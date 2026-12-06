@@ -349,7 +349,11 @@ class _AutomationCard extends StatelessWidget {
           value: automation.enabled,
           onChanged: onToggle,
           thumbIcon: WidgetStateProperty.all(
-            Icon(automation.enabled ? Icons.play_arrow : Icons.pause, size: 14),
+            Icon(
+              automation.enabled ? Icons.play_arrow : Icons.pause,
+              size: 14,
+              color: automation.enabled ? palette.brandFill : palette.surface,
+            ),
           ),
         ),
         IconButton(
@@ -451,17 +455,13 @@ class _AutomationCard extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.danger.withValues(alpha: 0.1),
+                  color: palette.danger.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.error_outline,
-                      size: 15,
-                      color: AppColors.danger,
-                    ),
+                    Icon(Icons.error_outline, size: 15, color: palette.danger),
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
@@ -486,7 +486,7 @@ class _AutomationCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.5,
-                  color: AppColors.danger,
+                  color: palette.danger,
                 ),
               ),
             ),
@@ -846,7 +846,7 @@ class _AutomationEditorState extends State<_AutomationEditor> {
                 const SizedBox(height: 14),
                 Text(
                   _error!,
-                  style: TextStyle(fontSize: 13, color: AppColors.danger),
+                  style: TextStyle(fontSize: 13, color: palette.danger),
                 ),
               ],
             ],
@@ -888,7 +888,7 @@ class _AutomationSkills extends StatelessWidget {
           return Text(
             'The skill library could not be read, so this cannot say which '
             'skills will be available.',
-            style: TextStyle(fontSize: 12.5, color: AppColors.danger),
+            style: TextStyle(fontSize: 12.5, color: palette.danger),
           );
         }
         final ready =
@@ -973,7 +973,7 @@ class _AllowlistPicker extends StatelessWidget {
               return Text(
                 'The list of tools could not be read, so this cannot say what is '
                 'available to allow. Existing ticks are unchanged.',
-                style: TextStyle(fontSize: 12.5, color: AppColors.danger),
+                style: TextStyle(fontSize: 12.5, color: palette.danger),
               );
             }
             // Memory, integration and team tools are refused to automations

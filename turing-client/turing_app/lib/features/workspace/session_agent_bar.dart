@@ -111,7 +111,7 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
         palette: palette,
         onTap: _openPicker,
         icon: Icons.computer_outlined,
-        iconColor: palette.textMuted,
+        iconColor: palette.success,
         label: 'Turing — this conversation stays on your machine',
         labelColor: palette.textMuted,
         action: 'Change',
@@ -120,9 +120,11 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
     return _BarShell(
       palette: palette,
       onTap: _openPicker,
-      background: AppColors.warning.withValues(alpha: 0.12),
+      background: palette.warning.withValues(
+        alpha: palette.isDark ? 0.14 : 0.10,
+      ),
       icon: Icons.cloud_upload_outlined,
-      iconColor: AppColors.warning,
+      iconColor: palette.warning,
       label: 'Goes to ${agent.displayName} — messages leave your machine',
       labelColor: palette.text,
       action: 'Change',
@@ -161,24 +163,36 @@ class _BarShell extends StatelessWidget {
           decoration: BoxDecoration(
             border: Border(bottom: BorderSide(color: palette.border)),
           ),
-          padding: const EdgeInsets.fromLTRB(16, 9, 12, 9),
-          child: Row(
-            children: [
-              Icon(icon, size: 15, color: iconColor),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: labelColor),
-                ),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 9),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: Row(
+                children: [
+                  Icon(icon, size: 15, color: iconColor),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, color: labelColor),
+                    ),
+                  ),
+                  if (action.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      action,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: palette.cyan,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              Text(
-                action,
-                style: TextStyle(fontSize: 12.5, color: AppColors.brand),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -342,7 +356,7 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                           style: TextStyle(
                             fontSize: 13.5,
                             height: 1.55,
-                            color: AppColors.danger,
+                            color: palette.danger,
                           ),
                         ),
                       )
@@ -380,7 +394,7 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                 child: Text(
                   _error!,
-                  style: TextStyle(fontSize: 12.5, color: AppColors.danger),
+                  style: TextStyle(fontSize: 12.5, color: palette.danger),
                 ),
               ),
             Padding(

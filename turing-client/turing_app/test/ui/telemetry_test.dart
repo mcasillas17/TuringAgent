@@ -374,6 +374,9 @@ void main() {
       expect(find.text('2026-03-10'), findsOneWidget);
       expect(find.text('busiest day: 4 runs'), findsOneWidget);
       expect(find.text('1.2 s'), findsOneWidget);
+      expect(find.byTooltip('2026-03-08: 0 runs'), findsOneWidget);
+      expect(find.byTooltip('2026-03-09: 4 runs'), findsOneWidget);
+      expect(find.byTooltip('2026-03-10: 1 run'), findsOneWidget);
 
       // The bars are the only place data becomes pixels, so the mapping is
       // asserted rather than assumed: proportional to the busiest day, and a

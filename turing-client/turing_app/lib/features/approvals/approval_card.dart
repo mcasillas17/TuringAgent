@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../constants/app_colors.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/approval.dart';
 
@@ -124,6 +125,7 @@ class _ApprovalCardState extends State<ApprovalCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final palette = AppColors.of(context);
     final details = _details;
     final file = details?.filePreview;
     final canApprove =
@@ -133,14 +135,31 @@ class _ApprovalCardState extends State<ApprovalCard> {
         !_expired &&
         details != null &&
         details.canApproveAt(DateTime.now());
+    final monoStyle = TextStyle(
+      fontFamily: 'Menlo',
+      fontFamilyFallback: const ['monospace'],
+      fontSize: 12.5,
+      height: 1.45,
+      color: palette.text,
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.55,
       ),
       child: Card(
+        color: palette.surface,
         margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(
+            color: palette.warning.withValues(
+              alpha: palette.isDark ? 0.55 : 0.48,
+            ),
+            width: 1.5,
+          ),
+        ),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -154,17 +173,35 @@ class _ApprovalCardState extends State<ApprovalCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          switch (widget.requester) {
-                            final requester? => l10n.approvalRequestedBy(
-                              requester,
-                              widget.toolName,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.pending_actions_outlined,
+                                size: 18,
+                                color: palette.warning,
+                              ),
                             ),
-                            null => l10n.approvalRequested(widget.toolName),
-                          },
-                          style: Theme.of(context).textTheme.titleMedium,
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                switch (widget.requester) {
+                                  final requester? => l10n.approvalRequestedBy(
+                                    requester,
+                                    widget.toolName,
+                                  ),
+                                  null => l10n.approvalRequested(
+                                    widget.toolName,
+                                  ),
+                                },
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         if (_loading)
                           Semantics(
                             liveRegion: true,
@@ -179,56 +216,110 @@ class _ApprovalCardState extends State<ApprovalCard> {
                         else ...[
                           Semantics(
                             liveRegion: true,
-                            child: Text(_stateCopy(l10n, details)),
+                            child: Text(
+                              _stateCopy(l10n, details),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ),
                           if (details.previewState ==
                                   ApprovalPreviewState.ready ||
                               details.previewState ==
                                   ApprovalPreviewState.unsupported) ...[
+                            const SizedBox(height: 6),
                             if (file != null) ...[
                               SelectableText(
                                 l10n.approvalTarget(file.physicalPath),
+                                style: monoStyle.copyWith(fontSize: 12),
                               ),
                               Text(
                                 file.beforeExists
                                     ? l10n.approvalExistingFile
                                     : l10n.approvalAbsentFile,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
-                              SelectableText(
-                                file.unifiedDiff,
-                                style: const TextStyle(fontFamily: 'monospace'),
+                              const SizedBox(height: 6),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: palette.background,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: palette.border),
+                                ),
+                                child: SelectableText(
+                                  file.unifiedDiff,
+                                  style: monoStyle,
+                                ),
                               ),
                               ExpansionTile(
+                                tilePadding: EdgeInsets.zero,
+                                childrenPadding: const EdgeInsets.only(
+                                  bottom: 8,
+                                ),
+                                expandedCrossAxisAlignment:
+                                    CrossAxisAlignment.start,
                                 title: Text(l10n.approvalBeforeAfter),
                                 children: [
                                   SelectableText(
                                     l10n.approvalBefore(file.beforeText),
+                                    style: monoStyle,
                                   ),
+                                  const SizedBox(height: 8),
                                   SelectableText(
                                     l10n.approvalAfter(file.afterText),
+                                    style: monoStyle,
                                   ),
                                 ],
                               ),
                             ] else if (details.argumentsJson.isNotEmpty)
-                              SelectableText(
-                                details.argumentsJson,
-                                style: const TextStyle(fontFamily: 'monospace'),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: palette.background,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: palette.border),
+                                ),
+                                child: SelectableText(
+                                  details.argumentsJson,
+                                  style: monoStyle,
+                                ),
                               ),
                             ExpansionTile(
+                              tilePadding: EdgeInsets.zero,
+                              childrenPadding: const EdgeInsets.only(bottom: 8),
+                              expandedCrossAxisAlignment:
+                                  CrossAxisAlignment.start,
                               title: Text(l10n.approvalBinding),
                               children: [
                                 SelectableText(
                                   l10n.approvalArgumentsHash(details.argsHash),
+                                  style: monoStyle.copyWith(
+                                    fontSize: 11.5,
+                                    color: palette.textMuted,
+                                  ),
                                 ),
                                 SelectableText(
                                   l10n.approvalPreviewHash(details.previewHash),
+                                  style: monoStyle.copyWith(
+                                    fontSize: 11.5,
+                                    color: palette.textMuted,
+                                  ),
                                 ),
                                 if (file != null) ...[
                                   SelectableText(
                                     l10n.approvalBeforeHash(file.beforeHash),
+                                    style: monoStyle.copyWith(
+                                      fontSize: 11.5,
+                                      color: palette.textMuted,
+                                    ),
                                   ),
                                   SelectableText(
                                     l10n.approvalAfterHash(file.afterHash),
+                                    style: monoStyle.copyWith(
+                                      fontSize: 11.5,
+                                      color: palette.textMuted,
+                                    ),
                                   ),
                                 ],
                               ],
@@ -254,7 +345,7 @@ class _ApprovalCardState extends State<ApprovalCard> {
                             }
                           }
                         : null,
-                    icon: const Icon(Icons.check),
+                    icon: const Icon(Icons.check, size: 18),
                     label: Text(l10n.approvalApprove),
                   ),
                   OutlinedButton.icon(
@@ -262,7 +353,7 @@ class _ApprovalCardState extends State<ApprovalCard> {
                         widget.busy || (details != null && !details.canDeny)
                         ? null
                         : widget.onDeny,
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.close, size: 18),
                     label: Text(l10n.approvalDeny),
                   ),
                   if (!_loading &&

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/chat/delegation_card.dart';
 import 'package:turing_flutter_app/features/chat/delegation_transcript_screen.dart';
 import 'package:turing_flutter_app/models/delegation.dart';
@@ -139,6 +140,32 @@ void main() {
     expect(find.text('queued'), findsOneWidget);
     expect(find.text('Cancel'), findsNothing);
     expect(find.text('View work'), findsNothing);
+  });
+
+  testWidgets('waiting_consent uses cloud upload icon and semantic warning', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: const Scaffold(
+          body: DelegationCard(
+            delegation: Delegation(
+              delegationId: 'dlg_consent',
+              parentRunId: 'run_parent',
+              displayName: 'Inbox',
+              emoji: '📨',
+              state: 'waiting_consent',
+              egressTools: ['github.list_issues'],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final icon = tester.widget<Icon>(find.byIcon(Icons.cloud_upload_outlined));
+    expect(icon.color, const AppPalette.dark().warning);
+    expect(find.byIcon(Icons.help_outline), findsNothing);
   });
 }
 

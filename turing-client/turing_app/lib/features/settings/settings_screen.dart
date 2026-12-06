@@ -2,10 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../chat/model_provider_selector.dart';
-
+import '../../constants/app_colors.dart';
 import '../../models/model_provider.dart';
 import '../../networking/auth_storage.dart';
+import '../../ui/widgets/turing_mark.dart';
+import '../chat/model_provider_selector.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -38,6 +39,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _modelProvider = localModelProvider;
   LocalEngine? _localEngine;
   bool _saving = false;
+  bool _obscureApiKey = true;
 
   @override
   void initState() {
@@ -50,56 +52,164 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final body = ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        TextField(
-          controller: _backendUrl,
-          decoration: const InputDecoration(labelText: 'Backend URL'),
-          keyboardType: TextInputType.url,
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _apiKey,
-          decoration: const InputDecoration(labelText: 'API key'),
-          obscureText: true,
-        ),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Model provider',
-                style: Theme.of(context).textTheme.titleMedium,
+    final palette = AppColors.of(context);
+    final body = SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 36),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!widget.embedded) ...[
+                Row(
+                  children: [
+                    const TuringMark(size: 32),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Connect to your Turing backend',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                              color: palette.text,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Stored locally on this machine. Run ./turing connect '
+                            'in turing-backend to view your URL and client key.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: palette.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+              ],
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.dns_outlined,
+                          size: 16,
+                          color: palette.brand,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Connection',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _backendUrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Backend URL',
+                        hintText: 'http://localhost:3000',
+                      ),
+                      keyboardType: TextInputType.url,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _apiKey,
+                      decoration: InputDecoration(
+                        labelText: 'API key',
+                        suffixIcon: IconButton(
+                          tooltip: _obscureApiKey
+                              ? 'Show API key'
+                              : 'Hide API key',
+                          icon: Icon(
+                            _obscureApiKey
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                            size: 18,
+                          ),
+                          onPressed: () =>
+                              setState(() => _obscureApiKey = !_obscureApiKey),
+                        ),
+                      ),
+                      obscureText: _obscureApiKey,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            // The full label is in the note below; the selector only has to
-            // fit beside its heading.
-            Flexible(
-              child: ModelProviderSelector(
-                value: _modelProvider,
-                localEngineLabel: _localEngine?.label,
-                onChanged: (value) => setState(() => _modelProvider = value),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: palette.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Model provider',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                        // The full label is in the note below; the selector only
+                        // has to fit beside its heading.
+                        Flexible(
+                          child: ModelProviderSelector(
+                            value: _modelProvider,
+                            localEngineLabel: _localEngine?.label,
+                            onChanged: (value) =>
+                                setState(() => _modelProvider = value),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      '${_localNote()} An OpenAI-compatible provider requires a '
+                      'destination and data-category confirmation for every send.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          '${_localNote()} An OpenAI-compatible provider requires a '
-          'destination and data-category confirmation for every send.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 20),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(
-            onPressed: _saving ? null : _save,
-            icon: const Icon(Icons.save),
-            label: Text(_saving ? 'Saving...' : 'Save'),
+              const SizedBox(height: 20),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: const Icon(Icons.save, size: 18),
+                  label: Text(_saving ? 'Saving...' : 'Save'),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
 
     if (widget.embedded) {

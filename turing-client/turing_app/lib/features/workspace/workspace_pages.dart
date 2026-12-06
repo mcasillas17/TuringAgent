@@ -455,7 +455,7 @@ class _ServerCard extends StatelessWidget {
                 // overflowing at compact widths.
                 Row(
                   children: [
-                    Icon(Icons.dns_outlined, size: 16, color: AppColors.brand),
+                    Icon(Icons.dns_outlined, size: 16, color: palette.brand),
                     const SizedBox(width: 9),
                     Expanded(
                       child: Text(
@@ -485,7 +485,7 @@ class _ServerCard extends StatelessWidget {
                       server.url.isEmpty ? Icons.link_off : Icons.link,
                       size: 13,
                       color: server.url.isEmpty
-                          ? AppColors.warning
+                          ? palette.warning
                           : palette.textMuted,
                     ),
                     const SizedBox(width: 6),
@@ -497,7 +497,7 @@ class _ServerCard extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: AppColors.warning,
+                                color: palette.warning,
                               ),
                             )
                           : Tooltip(
@@ -616,7 +616,7 @@ class _ServerCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     server.statusMessage,
-                    style: TextStyle(fontSize: 12, color: AppColors.danger),
+                    style: TextStyle(fontSize: 12, color: palette.danger),
                   ),
                 ],
               ],
@@ -822,7 +822,7 @@ class _AddServerCardState extends State<_AddServerCard> {
         children: [
           Row(
             children: [
-              Icon(Icons.add_circle_outline, size: 18, color: AppColors.brand),
+              Icon(Icons.add_circle_outline, size: 18, color: palette.brand),
               const SizedBox(width: 8),
               Text(
                 'Add server',
@@ -916,7 +916,7 @@ class _AddServerCardState extends State<_AddServerCard> {
               liveRegion: true,
               child: Text(
                 _error!,
-                style: TextStyle(fontSize: 12.5, color: AppColors.danger),
+                style: TextStyle(fontSize: 12.5, color: palette.danger),
               ),
             ),
           ],
@@ -926,7 +926,7 @@ class _AddServerCardState extends State<_AddServerCard> {
               liveRegion: true,
               child: Text(
                 _status!,
-                style: TextStyle(fontSize: 12.5, color: AppColors.success),
+                style: TextStyle(fontSize: 12.5, color: palette.success),
               ),
             ),
           ],
@@ -1308,7 +1308,10 @@ class _RotateTokenDialogState extends State<_RotateTokenDialog> {
                     liveRegion: true,
                     child: Text(
                       _error!,
-                      style: TextStyle(fontSize: 12.5, color: AppColors.danger),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.of(context).danger,
+                      ),
                     ),
                   ),
                 ],
@@ -1355,12 +1358,14 @@ class _PolicyPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final policyColor = palette.resolveSemantic(_policyColor(policy));
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: _maxWidth),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9),
         decoration: BoxDecoration(
-          color: _policyColor(policy).withValues(alpha: 0.13),
+          color: policyColor.withValues(alpha: 0.13),
           borderRadius: BorderRadius.circular(20),
         ),
         child: DropdownButtonHideUnderline(
@@ -1369,7 +1374,7 @@ class _PolicyPicker extends StatelessWidget {
             hint: Text(
               present ? 'Unknown policy' : 'Unavailable',
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: AppColors.warning, fontSize: 11.5),
+              style: TextStyle(color: palette.warning, fontSize: 11.5),
             ),
             isDense: true,
             isExpanded: true,
@@ -1403,7 +1408,10 @@ class _ServerBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = tone ?? AppColors.of(context).textMuted;
+    final palette = AppColors.of(context);
+    final color = tone == null
+        ? palette.textMuted
+        : palette.resolveSemantic(tone!);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -1496,13 +1504,23 @@ class WorkspaceNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final color = tone ?? palette.textMuted;
+    final resolved = tone == null ? null : palette.resolveSemantic(tone!);
+    final color = resolved ?? palette.textMuted;
+    final fill = resolved == null
+        ? palette.raised
+        : Color.alphaBlend(
+            resolved.withValues(alpha: palette.isDark ? 0.06 : 0.05),
+            palette.raised,
+          );
+    final borderColor = resolved == null
+        ? palette.border
+        : resolved.withValues(alpha: palette.isDark ? 0.32 : 0.28);
     return Container(
       padding: EdgeInsets.all(compact ? 12 : 18),
       decoration: BoxDecoration(
-        color: palette.raised,
+        color: fill,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.border),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

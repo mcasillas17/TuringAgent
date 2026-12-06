@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../constants/app_colors.dart';
 import '../../models/search_hit.dart';
 import '../../models/session_title.dart';
 import '../../networking/api_client.dart';
@@ -384,35 +385,42 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Search conversations')),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              key: const Key('search-field'),
-              controller: _controller,
-              focusNode: _focusNode,
-              textInputAction: TextInputAction.search,
-              onChanged: _handleChanged,
-              onSubmitted: _handleSubmitted,
-              decoration: InputDecoration(
-                labelText: 'Search conversations',
-                hintText: 'Search for an exact phrase',
-                helperText:
-                    'Matches the exact phrase you type, across every session.',
-                prefixIcon: const Icon(Icons.search),
-                border: const OutlineInputBorder(),
-                suffixIcon: IconButton(
-                  key: const Key('search-clear-button'),
-                  tooltip: 'Clear search',
-                  icon: const Icon(Icons.clear),
-                  onPressed: _handleClear,
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: TextField(
+                  key: const Key('search-field'),
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  textInputAction: TextInputAction.search,
+                  onChanged: _handleChanged,
+                  onSubmitted: _handleSubmitted,
+                  decoration: InputDecoration(
+                    labelText: 'Search conversations',
+                    hintText: 'Search for an exact phrase',
+                    helperText:
+                        'Matches the exact phrase you type, across every session.',
+                    prefixIcon: const Icon(Icons.search),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      key: const Key('search-clear-button'),
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.clear),
+                      onPressed: _handleClear,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
+          Divider(height: 1, color: palette.border),
           Expanded(child: _buildBody(context)),
         ],
       ),
@@ -420,15 +428,31 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildBody(BuildContext context) {
+    final palette = AppColors.of(context);
     if (_query.isEmpty) {
-      return const Center(
-        key: Key('search-initial'),
+      return Center(
+        key: const Key('search-initial'),
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Search your conversations. Type an exact phrase to find '
-            'matching messages across every session.',
-            textAlign: TextAlign.center,
+          padding: const EdgeInsets.all(28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.search, size: 30, color: palette.textMuted),
+                const SizedBox(height: 12),
+                Text(
+                  'Search your conversations. Type an exact phrase to find '
+                  'matching messages across every session.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.55,
+                    color: palette.textMuted,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -467,24 +491,29 @@ class _SearchScreenState extends State<SearchScreen> {
           label: message,
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Spoken from the label above; excluded here so the same
-                // sentence isn't read twice. Excluding the whole container
-                // instead would take Retry's semantics with it, leaving the
-                // only way out of this state unreachable, so the exclusion
-                // is scoped to the duplicated text alone.
-                ExcludeSemantics(
-                  child: Text(message, textAlign: TextAlign.center),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  key: const Key('search-retry'),
-                  onPressed: _handleRetry,
-                  child: const Text('Retry'),
-                ),
-              ],
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.error_outline, size: 28, color: palette.danger),
+                  const SizedBox(height: 10),
+                  // Spoken from the label above; excluded here so the same
+                  // sentence isn't read twice. Excluding the whole container
+                  // instead would take Retry's semantics with it, leaving the
+                  // only way out of this state unreachable, so the exclusion
+                  // is scoped to the duplicated text alone.
+                  ExcludeSemantics(
+                    child: Text(message, textAlign: TextAlign.center),
+                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(
+                    key: const Key('search-retry'),
+                    onPressed: _handleRetry,
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -515,10 +544,32 @@ class _SearchScreenState extends State<SearchScreen> {
           container: true,
           excludeSemantics: true,
           label: 'No results. $_emptyResultsCopy',
-          child: const Center(
+          child: Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
-              child: Text(_emptyResultsCopy, textAlign: TextAlign.center),
+              padding: const EdgeInsets.all(28),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 380),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.search_off_outlined,
+                      size: 30,
+                      color: palette.textMuted,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _emptyResultsCopy,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.55,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -528,12 +579,22 @@ class _SearchScreenState extends State<SearchScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildResultsStatus(context),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: _buildResultsStatus(context),
+          ),
+        ),
         Expanded(
           child: ListView.builder(
+            padding: const EdgeInsets.only(bottom: 24),
             itemCount: _groups.length,
-            itemBuilder: (context, index) =>
-                _buildGroup(context, _groups[index]),
+            itemBuilder: (context, index) => Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: _buildGroup(context, _groups[index]),
+              ),
+            ),
           ),
         ),
       ],
@@ -561,53 +622,77 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildResultsStatus(BuildContext context) {
     final summary = _resultsSummary;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: KeyedSubtree(
-        // Rebuilt per completed search: counts repeat, so two searches in a
-        // row often produce the same summary and only a node the platform
-        // hasn't seen before gets spoken. See [_completedSearches].
-        key: ValueKey('search-results-announcement-$_completedSearches'),
-        child: Semantics(
-          key: const Key('search-results-status'),
-          // Live only while these counts describe a search that actually
-          // completed for the query as it now stands. Results outlive the
-          // query they came from — they stay on screen through the next
-          // query's debounce so the screen isn't blanked mid-typing — and a
-          // keystroke landing while that query is in flight drops the loading
-          // state, putting them back on screen. That rebuilds this node from
-          // scratch (loading had torn it down), and a live region the
-          // platform hasn't seen before is spoken: the previous query's
-          // counts, announced as though a search had just finished, while
-          // none has. Staying silent costs nothing, because the completion
-          // that does arrive bumps [_completedSearches] and so is announced
-          // by a freshly keyed node of its own.
-          liveRegion: _hasCompletedSearch,
-          container: true,
-          excludeSemantics: true,
-          label: summary,
-          child: Text(summary, style: Theme.of(context).textTheme.bodySmall),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        child: KeyedSubtree(
+          // Rebuilt per completed search: counts repeat, so two searches in a
+          // row often produce the same summary and only a node the platform
+          // hasn't seen before gets spoken. See [_completedSearches].
+          key: ValueKey('search-results-announcement-$_completedSearches'),
+          child: Semantics(
+            key: const Key('search-results-status'),
+            // Live only while these counts describe a search that actually
+            // completed for the query as it now stands. Results outlive the
+            // query they came from — they stay on screen through the next
+            // query's debounce so the screen isn't blanked mid-typing — and a
+            // keystroke landing while that query is in flight drops the loading
+            // state, putting them back on screen. That rebuilds this node from
+            // scratch (loading had torn it down), and a live region the
+            // platform hasn't seen before is spoken: the previous query's
+            // counts, announced as though a search had just finished, while
+            // none has. Staying silent costs nothing, because the completion
+            // that does arrive bumps [_completedSearches] and so is announced
+            // by a freshly keyed node of its own.
+            liveRegion: _hasCompletedSearch,
+            container: true,
+            excludeSemantics: true,
+            label: summary,
+            child: Text(summary, style: Theme.of(context).textTheme.bodySmall),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildGroup(BuildContext context, _SessionGroup group) {
+    final palette = AppColors.of(context);
     final title = _titles[group.sessionId] ?? 'Session ${group.sessionId}';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-          child: Semantics(
-            key: ValueKey('group-header-${group.sessionId}'),
-            header: true,
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Semantics(
+              key: ValueKey('group-header-${group.sessionId}'),
+              header: true,
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
           ),
-        ),
-        for (final hit in group.hits) _buildHit(context, group.sessionId, hit),
-        const Divider(height: 1),
-      ],
+          Material(
+            color: palette.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: palette.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                for (var i = 0; i < group.hits.length; i++) ...[
+                  if (i > 0) Divider(height: 1, color: palette.border),
+                  _buildHit(context, group.sessionId, group.hits[i]),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

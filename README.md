@@ -4,6 +4,18 @@ TuringAgent is a local-first AI orchestration platform for running a private ass
 
 The project is designed for local development first: secrets stay in your local `.env`, data is stored under `turing-backend/data/`, file tools are constrained to `turing-backend/sandbox/`, and the memory vault — the persona, profile, beliefs and proposals Turing keeps as plain Markdown you can open in Obsidian — lives under `turing-backend/memory/`, which is ignored by git except for its `.gitkeep`. The specialists Turing can hand work to (experimental, off by default) are files too, one `turing-backend/team/<id>/AGENT.md` each, also ignored by git except for its `.gitkeep`.
 
+## Client preview
+
+The Flutter desktop client ships with **Earth-42 Dark** (primary) and **Earth-65 Light** appearances defined in [`DESIGN.md`](DESIGN.md).
+
+| Home workbench (dark) | Conversation, tool call & approval preview (dark) |
+| --- | --- |
+| ![TuringAgent home workbench in dark mode](docs/assets/turing-home-dark.png) | ![TuringAgent conversation with tool call and approval diff preview in dark mode](docs/assets/turing-chat-dark.png) |
+
+| Conversation & approval preview (light) | Local telemetry (dark) |
+| --- | --- |
+| ![TuringAgent conversation and approval preview in light mode](docs/assets/turing-chat-light.png) | ![TuringAgent local telemetry dashboard in dark mode](docs/assets/turing-telemetry-dark.png) |
+
 ## What it does
 
 - Runs a Go gRPC orchestrator for sessions, messages, runs, events, and approvals.

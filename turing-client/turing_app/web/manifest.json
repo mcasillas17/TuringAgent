@@ -1,11 +1,11 @@
 {
-    "name": "turing_app",
-    "short_name": "turing_app",
+    "name": "Project Turing",
+    "short_name": "Turing",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#08090F",
+    "theme_color": "#08090F",
+    "description": "Local-first AI orchestration workbench.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

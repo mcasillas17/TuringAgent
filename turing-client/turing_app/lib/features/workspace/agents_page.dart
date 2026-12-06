@@ -234,7 +234,7 @@ class _LocalAgentCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.smart_toy_outlined, size: 18, color: AppColors.brand),
+          Icon(Icons.smart_toy_outlined, size: 18, color: palette.brand),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -291,7 +291,7 @@ class _ExternalAgentCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.cloud_outlined, size: 18, color: AppColors.warning),
+              Icon(Icons.cloud_outlined, size: 18, color: palette.warning),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -369,18 +369,19 @@ class _CredentialChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolved = AppColors.of(context).resolveSemantic(color);
     return Align(
       alignment: Alignment.centerLeft,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.13),
+          color: resolved.withValues(alpha: 0.13),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: color),
+            Icon(icon, size: 13, color: resolved),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -390,7 +391,7 @@ class _CredentialChip extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: color,
+                  color: resolved,
                 ),
               ),
             ),
@@ -616,7 +617,7 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
                 const SizedBox(height: 14),
                 Text(
                   _error!,
-                  style: TextStyle(fontSize: 13, color: AppColors.danger),
+                  style: TextStyle(fontSize: 13, color: palette.danger),
                 ),
               ],
               const SizedBox(height: 14),

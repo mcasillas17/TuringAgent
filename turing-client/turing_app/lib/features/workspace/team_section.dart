@@ -359,10 +359,10 @@ class _ProfileCard extends StatelessWidget {
             Text(
               'team/${profile.profileId}/AGENT.md could not be read: '
               '${profile.parseError}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 height: 1.5,
-                color: AppColors.danger,
+                color: palette.danger,
               ),
             ),
           ] else ...[
@@ -405,10 +405,10 @@ class _ProfileCard extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '• $reason',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   height: 1.5,
-                  color: AppColors.warning,
+                  color: palette.warning,
                 ),
               ),
             ),
@@ -456,10 +456,11 @@ class _StateChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolved = AppColors.of(context).resolveSemantic(color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.13),
+        color: resolved.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -467,7 +468,7 @@ class _StateChip extends StatelessWidget {
         style: TextStyle(
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: color,
+          color: resolved,
         ),
       ),
     );

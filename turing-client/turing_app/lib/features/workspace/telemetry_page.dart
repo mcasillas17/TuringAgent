@@ -228,9 +228,16 @@ class _WindowChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected
-          ? AppColors.brand.withValues(alpha: 0.14)
+          ? palette.brand.withValues(alpha: palette.isDark ? 0.16 : 0.11)
           : palette.raised,
-      borderRadius: BorderRadius.circular(8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(
+          color: selected
+              ? palette.brand.withValues(alpha: 0.45)
+              : palette.border,
+        ),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(8),
@@ -242,6 +249,7 @@ class _WindowChoice extends StatelessWidget {
               fontSize: 13,
               fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               color: selected ? palette.text : palette.textMuted,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ),
@@ -577,17 +585,26 @@ class _DailyChart extends StatelessWidget {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                    child: Align(
-                      alignment: Alignment.bottomCenter,
-                      child: FractionallySizedBox(
-                        // A day with no runs draws nothing at all. A minimum
-                        // stub would make an empty day look like a small one.
-                        heightFactor: day.runs / busiest,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.brand,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(2),
+                    child: Tooltip(
+                      message:
+                          '${day.date}: ${formatTelemetryCount(day.runs)} '
+                          '${day.runs == 1 ? 'run' : 'runs'}',
+                      child: Align(
+                        alignment: Alignment.bottomCenter,
+                        child: FractionallySizedBox(
+                          // A day with no runs draws nothing at all. A minimum
+                          // stub would make an empty day look like a small one.
+                          heightFactor: day.runs / busiest,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                                colors: [palette.brand, palette.cyan],
+                              ),
+                              borderRadius: const BorderRadius.vertical(
+                                top: Radius.circular(3),
+                              ),
                             ),
                           ),
                         ),
@@ -609,21 +626,33 @@ class _DailyChart extends StatelessWidget {
             Flexible(
               child: Text(
                 daily.first.date,
-                style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: palette.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
             Flexible(
               child: Text(
                 'busiest day: ${formatTelemetryCount(busiest)} runs',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: palette.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
             Flexible(
               child: Text(
                 daily.last.date,
                 textAlign: TextAlign.end,
-                style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: palette.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
             ),
           ],
@@ -880,6 +909,7 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedTone = tone == null ? null : palette.resolveSemantic(tone!);
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 120),
       child: Container(
@@ -897,7 +927,10 @@ class _Stat extends StatelessWidget {
               style: TextStyle(
                 fontSize: unknown ? 13.5 : 18,
                 fontWeight: unknown ? FontWeight.w400 : FontWeight.w700,
-                color: unknown ? palette.textMuted : (tone ?? palette.text),
+                color: unknown
+                    ? palette.textMuted
+                    : (resolvedTone ?? palette.text),
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
             const SizedBox(height: 2),
@@ -929,7 +962,9 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = tone ?? palette.textMuted;
+    final color = tone == null
+        ? palette.textMuted
+        : palette.resolveSemantic(tone!);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
@@ -948,6 +983,7 @@ class _Fact extends StatelessWidget {
                 fontSize: 11.5,
                 color: color,
                 fontStyle: unknown ? FontStyle.italic : FontStyle.normal,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
