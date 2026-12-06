@@ -1,4 +1,6 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as legacy_l10n;
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,5 +55,42 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Select all'), findsOneWidget);
+  });
+
+  testWidgets(
+    'selectable markdown opens its Cupertino context menu on macOS',
+    (tester) async {
+      await tester.pumpWidget(
+        _host(const MarkdownBody(data: 'Found three notes.', selectable: true)),
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(EditableText)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Copy'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  test('explicitly retains legacy SDK delegates for flutter_markdown', () {
+    final explicitDelegates = appLocalizationsDelegates
+        .skip(AppLocalizations.localizationsDelegates.length)
+        .toList();
+    expect(
+      explicitDelegates,
+      containsAll(<Object>[
+        GlobalMaterialLocalizations.delegate,
+        // ignore: deprecated_member_use
+        legacy_l10n.GlobalMaterialLocalizations.delegate,
+        // ignore: deprecated_member_use
+        legacy_l10n.GlobalCupertinoLocalizations.delegate,
+      ]),
+    );
   });
 }
