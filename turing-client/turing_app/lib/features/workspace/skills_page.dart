@@ -324,15 +324,16 @@ class _StatusBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolved = AppColors.of(context).resolveSemantic(color);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: color),
+        Icon(icon, size: 16, color: resolved),
         const SizedBox(width: 7),
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontSize: 12.5, height: 1.35, color: color),
+            style: TextStyle(fontSize: 12.5, height: 1.35, color: resolved),
           ),
         ),
       ],

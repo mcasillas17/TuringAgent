@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:turing_flutter_app/features/chat/chat_screen.dart';
+import 'package:turing_flutter_app/features/search/search_screen.dart';
+import 'package:turing_flutter_app/features/settings/settings_screen.dart';
+import 'package:turing_flutter_app/ui/widgets/turing_mark.dart';
 import 'package:turing_flutter_app/features/workspace/agents_page.dart';
 import 'package:turing_flutter_app/features/workspace/session_agent_bar.dart';
 import 'package:turing_flutter_app/features/workspace/integrations_page.dart';
@@ -2344,6 +2348,81 @@ void main() {
         findsNothing,
         reason: 'creating a chat from the MCPs page is not what + means',
       );
+    });
+  });
+
+  group('brand emblem and desktop shortcuts', () {
+    testWidgets('renders TuringMark in sidebar and empty state', (
+      tester,
+    ) async {
+      await _pumpShell(tester, api: _FakeApi(), size: _desktop);
+
+      expect(find.byType(TuringMark), findsNWidgets(2));
+    });
+
+    testWidgets('Cmd/Ctrl+K opens Search, Cmd/Ctrl+N starts a new chat', (
+      tester,
+    ) async {
+      final api = _FakeApi();
+      await _pumpShell(tester, api: api, size: _desktop);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchScreen), findsOneWidget);
+
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.byType(SearchScreen), findsNothing);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatScreen), findsOneWidget);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
+    });
+
+    testWidgets(
+      'shortcuts still work after focusing and leaving the chat composer',
+      (tester) async {
+        final api = _FakeApi();
+        await _pumpShell(tester, api: api, size: _desktop);
+
+        await tester.tap(find.text('Existing chat'));
+        await tester.pumpAndSettle();
+
+        // Focus the composer TextField, then click outside it onto the sidebar
+        // (desktop unfocus moves focus to the enclosing FocusScope).
+        await tester.tap(find.byType(TextField));
+        await tester.pump();
+        await tester.tap(find.text('Turing'));
+        await tester.pump();
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SearchScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets('empty conversation fits a landscape phone without overflow', (
+      tester,
+    ) async {
+      await _pumpShell(tester, api: _FakeApi(), size: const Size(568, 320));
+      await tester.tap(find.byTooltip('New chat'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('What can I help with?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 

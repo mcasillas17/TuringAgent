@@ -118,23 +118,51 @@ class _TuringAppState extends State<TuringApp> {
     final palette = isDark ? const AppPalette.dark() : const AppPalette.light();
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: AppColors.brand,
+          seedColor: palette.brandFill,
           brightness: brightness,
         ).copyWith(
+          primary: palette.brandFill,
+          onPrimary: palette.onBrand,
+          secondary: palette.cyan,
+          onSecondary: isDark ? const Color(0xFF041A20) : Colors.white,
+          tertiary: palette.brand,
           surface: palette.surface,
           onSurface: palette.text,
+          onSurfaceVariant: palette.textMuted,
+          surfaceContainerLowest: palette.background,
+          surfaceContainerLow: palette.surface,
+          surfaceContainer: palette.surface,
+          surfaceContainerHigh: palette.raised,
+          surfaceContainerHighest: palette.raised,
+          outline: palette.border,
           outlineVariant: palette.border,
+          error: palette.danger,
+          onError: isDark ? const Color(0xFF1A050A) : Colors.white,
+          errorContainer: palette.errorContainer,
+          onErrorContainer: palette.onErrorContainer,
         );
 
     // A conversation is long-form reading, so the body text is sized and
     // spaced for that rather than for dense UI chrome.
     final base = isDark ? ThemeData.dark() : ThemeData.light();
     final text = base.textTheme.copyWith(
+      headlineSmall: TextStyle(
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.25,
+        color: palette.text,
+      ),
+      titleLarge: TextStyle(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.15,
+        color: palette.text,
+      ),
       bodyLarge: TextStyle(fontSize: 15, height: 1.55, color: palette.text),
       bodyMedium: TextStyle(fontSize: 14, height: 1.5, color: palette.text),
       bodySmall: TextStyle(
         fontSize: 12.5,
-        height: 1.4,
+        height: 1.45,
         color: palette.textMuted,
       ),
       titleMedium: TextStyle(
@@ -142,7 +170,26 @@ class _TuringAppState extends State<TuringApp> {
         fontWeight: FontWeight.w600,
         color: palette.text,
       ),
-      labelLarge: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+      titleSmall: TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: palette.text,
+      ),
+      labelLarge: TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: palette.text,
+      ),
+      labelMedium: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        color: palette.textMuted,
+      ),
+      labelSmall: TextStyle(
+        fontSize: 11.5,
+        fontWeight: FontWeight.w600,
+        color: palette.textMuted,
+      ),
     );
 
     return ThemeData(
@@ -157,11 +204,13 @@ class _TuringAppState extends State<TuringApp> {
         space: 1,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: palette.background,
+        backgroundColor: palette.surface,
         foregroundColor: palette.text,
         surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: false,
+        shape: Border(bottom: BorderSide(color: palette.border)),
         titleTextStyle: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w600,
@@ -169,59 +218,250 @@ class _TuringAppState extends State<TuringApp> {
         ),
       ),
       cardTheme: CardThemeData(
-        color: palette.raised,
+        color: palette.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: palette.border),
+          side: BorderSide(color: palette.border, width: 1.25),
         ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: palette.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: palette.border, width: 1.25),
+        ),
+        titleTextStyle: TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+          color: palette.text,
+        ),
+        contentTextStyle: TextStyle(
+          fontSize: 13.5,
+          height: 1.55,
+          color: palette.textMuted,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: palette.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        showDragHandle: true,
+        dragHandleColor: palette.cyan.withValues(alpha: 0.45),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+          side: BorderSide(color: palette.border, width: 1.25),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: palette.raised,
+        surfaceTintColor: Colors.transparent,
+        elevation: 4,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: palette.border, width: 1.25),
+        ),
+        textStyle: TextStyle(fontSize: 13.5, color: palette.text),
+      ),
+      tooltipTheme: TooltipThemeData(
+        waitDuration: const Duration(milliseconds: 450),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1D2336) : const Color(0xFF151824),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(
+            color: palette.cyan.withValues(alpha: 0.4),
+          ),
+        ),
+        textStyle: const TextStyle(fontSize: 12, color: Colors.white),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: palette.cyan,
+        selectionColor: palette.brand.withValues(alpha: 0.28),
+        selectionHandleColor: palette.brand,
+      ),
+      scrollbarTheme: ScrollbarThemeData(
+        radius: const Radius.circular(4),
+        thickness: WidgetStateProperty.all(6),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.dragged)) {
+            return palette.textMuted.withValues(alpha: 0.55);
+          }
+          return palette.border;
+        }),
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        iconColor: palette.textMuted,
+        collapsedIconColor: palette.textMuted,
+        textColor: palette.text,
+        collapsedTextColor: palette.text,
+        shape: const Border(),
+        collapsedShape: const Border(),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return palette.textMuted.withValues(alpha: 0.45);
+          }
+          if (states.contains(WidgetState.selected)) return palette.onBrand;
+          return palette.textMuted;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            if (states.contains(WidgetState.selected)) {
+              return palette.brandFill.withValues(alpha: 0.35);
+            }
+            return palette.raised.withValues(alpha: 0.6);
+          }
+          if (states.contains(WidgetState.selected)) return palette.brandFill;
+          return palette.raised;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return palette.border.withValues(alpha: 0.55);
+          }
+          if (states.contains(WidgetState.selected)) return Colors.transparent;
+          return palette.border;
+        }),
+      ),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            if (states.contains(WidgetState.selected)) {
+              return palette.textMuted.withValues(alpha: 0.35);
+            }
+            return Colors.transparent;
+          }
+          if (states.contains(WidgetState.selected)) return palette.brandFill;
+          return Colors.transparent;
+        }),
+        checkColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return palette.surface.withValues(alpha: 0.8);
+          }
+          return palette.onBrand;
+        }),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return BorderSide(
+              color: palette.textMuted.withValues(alpha: 0.4),
+              width: 1.5,
+            );
+          }
+          if (states.contains(WidgetState.selected)) {
+            return BorderSide(color: palette.brandFill, width: 1.5);
+          }
+          return BorderSide(color: palette.textMuted, width: 1.5);
+        }),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      badgeTheme: BadgeThemeData(
+        backgroundColor: palette.brandFill,
+        textColor: palette.onBrand,
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: palette.raised,
+        selectedColor: palette.brand.withValues(alpha: 0.16),
+        side: BorderSide(color: palette.border),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        labelStyle: TextStyle(fontSize: 12.5, color: palette.text),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: palette.surface,
         hintStyle: TextStyle(color: palette.textMuted),
+        labelStyle: TextStyle(color: palette.textMuted),
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith((states) {
+          if (states.contains(WidgetState.error)) {
+            return TextStyle(color: palette.danger);
+          }
+          if (states.contains(WidgetState.focused)) {
+            return TextStyle(color: palette.cyan);
+          }
+          return TextStyle(color: palette.textMuted);
+        }),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 12,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: palette.border),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: palette.border, width: 1.25),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: palette.border),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: palette.border, width: 1.25),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.brand, width: 1.5),
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: palette.cyan, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: palette.danger),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: palette.danger, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brand,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
+        style:
+            FilledButton.styleFrom(
+              foregroundColor: palette.onBrand,
+              disabledBackgroundColor: palette.raised,
+              disabledForegroundColor: palette.textMuted,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ).copyWith(
+              backgroundColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.disabled)) {
+                  return palette.raised;
+                }
+                if (states.contains(WidgetState.pressed)) {
+                  return AppColors.brandMuted;
+                }
+                return palette.brandFill;
+              }),
+            ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: palette.text,
+          side: BorderSide(color: palette.border, width: 1.25),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: AppColors.brand),
+        style: TextButton.styleFrom(
+          foregroundColor: palette.cyan,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        ),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: palette.textMuted,
         textColor: palette.text,
+        selectedColor: palette.brand,
+        selectedTileColor: palette.brand.withValues(alpha: 0.12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: palette.raised,
-        contentTextStyle: TextStyle(color: palette.text),
+        contentTextStyle: TextStyle(fontSize: 13.5, color: palette.text),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: palette.border),
+        ),
       ),
     );
   }

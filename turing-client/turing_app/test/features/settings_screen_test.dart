@@ -104,6 +104,32 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(saved, 'openai_compatible');
   });
+
+  testWidgets('API key field toggles visibility on demand', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(
+          authStorage: _AuthStorage(),
+          initialApiKey: 'secret-token',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    TextField apiKeyField() => tester.widget<TextField>(
+      find.ancestor(of: find.text('API key'), matching: find.byType(TextField)),
+    );
+
+    expect(apiKeyField().obscureText, isTrue);
+
+    await tester.tap(find.byTooltip('Show API key'));
+    await tester.pump();
+    expect(apiKeyField().obscureText, isFalse);
+
+    await tester.tap(find.byTooltip('Hide API key'));
+    await tester.pump();
+    expect(apiKeyField().obscureText, isTrue);
+  });
 }
 
 class _RecordingAuthStorage extends _AuthStorage {

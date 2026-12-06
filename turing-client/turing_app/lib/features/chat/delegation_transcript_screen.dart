@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 
+import '../../constants/app_colors.dart';
 import '../../models/delegation.dart';
 import '../../models/message.dart';
 import '../../networking/api_client.dart';
@@ -58,6 +59,7 @@ class _DelegationTranscriptScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final palette = AppColors.of(context);
     final delegation = widget.delegation;
     final messages = _messages
         ?.where(
@@ -77,37 +79,71 @@ class _DelegationTranscriptScreenState
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text('Task', style: theme.textTheme.labelMedium),
-          const SizedBox(height: 4),
-          Text(
-            delegation.task.isEmpty ? 'Not recorded' : delegation.task,
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 4),
-          Text(delegation.summary, style: theme.textTheme.bodySmall),
-          const Divider(height: 28),
-          if (_failed)
-            const Text(
-              "This task's work could not be loaded. Refresh to retry.",
-            )
-          else if (messages == null)
-            const Center(child: CircularProgressIndicator())
-          else if (messages.isEmpty)
-            const Text('Nothing to show yet.')
-          else
-            for (final message in messages)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: MarkdownBody(
-                  data: message.content,
-                  selectable: true,
-                  styleSheet: markdownStyleSheetFromTheme(theme),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: palette.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Task', style: theme.textTheme.labelMedium),
+                      const SizedBox(height: 6),
+                      Text(
+                        delegation.task.isEmpty
+                            ? 'Not recorded'
+                            : delegation.task,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      if (delegation.summary.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          delegation.summary,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-        ],
+                const SizedBox(height: 20),
+                if (_failed)
+                  const Text(
+                    "This task's work could not be loaded. Refresh to retry.",
+                  )
+                else if (messages == null)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (messages.isEmpty)
+                  Text(
+                    'Nothing to show yet.',
+                    style: TextStyle(color: palette.textMuted),
+                  )
+                else
+                  for (final message in messages)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: MarkdownBody(
+                        data: message.content,
+                        selectable: true,
+                        styleSheet: markdownStyleSheetFromTheme(theme),
+                      ),
+                    ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

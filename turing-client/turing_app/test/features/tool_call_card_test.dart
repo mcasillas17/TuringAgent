@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/chat/tool_call_card.dart';
 
 void main() {
@@ -197,5 +198,51 @@ void main() {
     expect(find.text('system.time'), findsOneWidget);
     expect(find.text('system'), findsOneWidget);
     expect(find.text('system / system.time'), findsNothing);
+  });
+
+  testWidgets('uses distinct semantic palette colors for each status', (
+    tester,
+  ) async {
+    for (final brightness in [Brightness.dark, Brightness.light]) {
+      final palette = brightness == Brightness.dark
+          ? const AppPalette.dark()
+          : const AppPalette.light();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          home: const Scaffold(
+            body: Column(
+              children: [
+                ToolCallCard(
+                  toolName: 'system.time',
+                  status: ToolCallStatus.running,
+                ),
+                ToolCallCard(
+                  toolName: 'system.date',
+                  status: ToolCallStatus.completed,
+                ),
+                ToolCallCard(
+                  toolName: 'files.create',
+                  status: ToolCallStatus.failed,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final spinner = tester.widget<CircularProgressIndicator>(
+        find.byType(CircularProgressIndicator),
+      );
+      final checkIcon = tester.widget<Icon>(
+        find.byIcon(Icons.check_circle_outline),
+      );
+      final errorIcon = tester.widget<Icon>(find.byIcon(Icons.error_outline));
+      expect(spinner.color, palette.cyan);
+      expect(checkIcon.color, palette.success);
+      expect(errorIcon.color, palette.danger);
+    }
   });
 }

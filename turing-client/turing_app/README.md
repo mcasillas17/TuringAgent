@@ -2,7 +2,17 @@
 
 This is the Flutter client for TuringAgent. It is a thin, protocol-driven UI for the local Go gRPC orchestrator: the backend owns sessions, messages, model routing, approvals, tool execution, persistence, and audit state.
 
-The client preserves the existing polished `ResponsiveShell` experience. Backend-connected chat, sessions, and settings are integrated into that shell instead of replacing it with a plain debug root.
+The client preserves the existing polished `ResponsiveShell` experience. Backend-connected chat, sessions, and settings are integrated into that shell instead of replacing it with a plain debug root. Visual tokens and component rules live in [`DESIGN.md`](../../DESIGN.md).
+
+## Screenshots
+
+| Home workbench (dark) | Conversation, tool call & approval preview (dark) |
+| --- | --- |
+| ![TuringAgent home workbench in dark mode](../../docs/assets/turing-home-dark.png) | ![TuringAgent conversation with tool call and approval diff preview in dark mode](../../docs/assets/turing-chat-dark.png) |
+
+| Conversation & approval preview (light) | Local telemetry (dark) |
+| --- | --- |
+| ![TuringAgent conversation and approval preview in light mode](../../docs/assets/turing-chat-light.png) | ![TuringAgent local telemetry dashboard in dark mode](../../docs/assets/turing-telemetry-dark.png) |
 
 ## Current Status
 

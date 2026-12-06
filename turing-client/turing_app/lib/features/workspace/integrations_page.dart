@@ -397,7 +397,7 @@ class _ConnectionCard extends StatelessWidget {
               Icon(
                 providerIcon(connection.provider),
                 size: 18,
-                color: AppColors.brand,
+                color: palette.brand,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -479,7 +479,7 @@ class _ConnectionCard extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.5,
-                color: AppColors.danger,
+                color: palette.danger,
               ),
             ),
           ],
@@ -645,13 +645,10 @@ class _StateChip extends StatelessWidget {
     final (label, color) = switch (state) {
       IntegrationConnectionState.connected => (
         'Stored: connected',
-        AppColors.brand,
+        palette.brand,
       ),
       IntegrationConnectionState.revoked => ('Revoked', palette.textMuted),
-      IntegrationConnectionState.unknown => (
-        'Unknown state',
-        AppColors.warning,
-      ),
+      IntegrationConnectionState.unknown => ('Unknown state', palette.warning),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -881,7 +878,7 @@ class _ConnectDialogState extends State<_ConnectDialog> {
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
-                    color: AppColors.warning,
+                    color: palette.warning,
                   ),
                 ),
               ],
@@ -910,7 +907,7 @@ class _ConnectDialogState extends State<_ConnectDialog> {
                 const SizedBox(height: 12),
                 Text(
                   _error!,
-                  style: TextStyle(fontSize: 13, color: AppColors.danger),
+                  style: TextStyle(fontSize: 13, color: palette.danger),
                 ),
               ],
             ],

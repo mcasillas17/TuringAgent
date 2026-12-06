@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../constants/app_colors.dart';
 import '../../models/delegation.dart';
 
 /// One task Turing delegated, under the turn that asked for it: who is doing
@@ -39,12 +40,25 @@ class DelegationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
+    final palette = AppColors.of(context);
+    final stateColor = _stateColor(delegation.state, palette);
+    final needsDecision =
+        delegation.state == 'waiting_approval' ||
+        delegation.state == 'waiting_consent';
     final title = delegation.task.isEmpty
         ? delegation.specialist
         : '${delegation.specialist} · working on: ${delegation.task}';
     return Card(
+      color: palette.surface,
       margin: const EdgeInsets.symmetric(vertical: 6),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: needsDecision
+              ? palette.warning.withValues(alpha: 0.45)
+              : palette.border,
+        ),
+      ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
         child: Column(
@@ -53,14 +67,23 @@ class DelegationCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(_stateIcon(delegation.state), size: 18, color: muted),
+                Padding(
+                  padding: const EdgeInsets.only(top: 1),
+                  child: Icon(
+                    _stateIcon(delegation.state),
+                    size: 18,
+                    color: stateColor,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: palette.text,
+                    ),
                   ),
                 ),
               ],
@@ -72,7 +95,9 @@ class DelegationCard extends StatelessWidget {
                 delegation.summary.isEmpty
                     ? delegation.state
                     : delegation.summary,
-                style: theme.textTheme.bodySmall?.copyWith(color: muted),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.textMuted,
+                ),
               ),
             ),
             ?approval,
@@ -80,7 +105,7 @@ class DelegationCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 'Wants to use: ${delegation.egressTools.join(', ')}',
-                style: theme.textTheme.bodySmall,
+                style: theme.textTheme.bodySmall?.copyWith(color: palette.text),
               ),
             ],
             Wrap(
@@ -88,6 +113,10 @@ class DelegationCard extends StatelessWidget {
               children: [
                 if (delegation.waitingForConsent && onAllowEgress != null)
                   TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: palette.brand.withValues(alpha: 0.12),
+                      foregroundColor: palette.brand,
+                    ),
                     onPressed: deciding ? null : onAllowEgress,
                     child: const Text('Allow…'),
                   ),
@@ -122,10 +151,19 @@ class DelegationCard extends StatelessWidget {
     'queued' => Icons.schedule,
     'running' => Icons.autorenew,
     'waiting_approval' => Icons.pending_actions,
+    'waiting_consent' => Icons.cloud_upload_outlined,
     'completed' => Icons.check_circle_outline,
     'failed' => Icons.error_outline,
     'cancelled' => Icons.block,
     _ => Icons.help_outline,
+  };
+
+  static Color _stateColor(String state, AppPalette palette) => switch (state) {
+    'running' => palette.cyan,
+    'waiting_approval' || 'waiting_consent' => palette.warning,
+    'completed' => palette.success,
+    'failed' => palette.danger,
+    _ => palette.textMuted,
   };
 }
 

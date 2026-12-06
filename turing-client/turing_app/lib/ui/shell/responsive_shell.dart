@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../widgets/spiderverse_backdrop.dart';
+import '../widgets/turing_mark.dart';
 import '../../features/attention/attention_queue.dart';
 import '../../features/attention/needs_you_page.dart';
 import '../../features/chat/chat_screen.dart';
@@ -1028,26 +1031,49 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         // rebuilding it.
         final body = KeyedSubtree(key: _bodyKey, child: _body(palette));
 
-        return Scaffold(
-          key: _scaffoldKey,
-          backgroundColor: palette.background,
-          appBar: compact ? _compactAppBar(palette) : null,
-          drawer: compact
-              ? Drawer(
-                  width: _sidebarWidth,
-                  backgroundColor: palette.surface,
-                  child: sidebar,
-                )
-              : null,
-          body: compact
-              ? body
-              : Row(
-                  children: [
-                    sidebar,
-                    VerticalDivider(width: 1, color: palette.border),
-                    Expanded(child: body),
-                  ],
-                ),
+        final shortcuts = <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+              _openSearch,
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+              _openSearch,
+          const SingleActivator(LogicalKeyboardKey.keyN, meta: true):
+              _newConversation,
+          const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+              _newConversation,
+          if (widget.authStorage != null) ...{
+            const SingleActivator(LogicalKeyboardKey.comma, meta: true):
+                _openSettings,
+            const SingleActivator(LogicalKeyboardKey.comma, control: true):
+                _openSettings,
+          },
+        };
+
+        return CallbackShortcuts(
+          bindings: shortcuts,
+          child: FocusScope(
+            autofocus: true,
+            child: Scaffold(
+              key: _scaffoldKey,
+              backgroundColor: palette.background,
+              appBar: compact ? _compactAppBar(palette) : null,
+              drawer: compact
+                  ? Drawer(
+                      width: _sidebarWidth,
+                      backgroundColor: palette.surface,
+                      child: sidebar,
+                    )
+                  : null,
+              body: compact
+                  ? body
+                  : Row(
+                      children: [
+                        sidebar,
+                        VerticalDivider(width: 1, color: palette.border),
+                        Expanded(child: body),
+                      ],
+                    ),
+            ),
+          ),
         );
       },
     );
@@ -1277,18 +1303,19 @@ class _Sidebar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const ChromaticHairline(height: 2),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           child: Row(
             children: [
-              Icon(Icons.auto_awesome, size: 18, color: AppColors.brand),
-              const SizedBox(width: 9),
+              const TuringMark(size: 24),
+              const SizedBox(width: 11),
               Text(
                 'Turing',
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
                   color: palette.text,
                 ),
               ),
@@ -1296,15 +1323,15 @@ class _Sidebar extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           child: FilledButton.icon(
             onPressed: creating ? null : onNewConversation,
             icon: creating
-                ? const SizedBox.square(
+                ? SizedBox.square(
                     dimension: 15,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: palette.textMuted,
                     ),
                   )
                 : const Icon(Icons.add, size: 18),
@@ -1316,13 +1343,25 @@ class _Sidebar extends StatelessWidget {
         // short to hold everything do the destinations join the scroll —
         // otherwise five fixed rows plus a fixed header and footer clip
         // the footer, which is where Settings lives.
-        if (pinNav) ...navItems,
+        if (pinNav) ...[
+          ...navItems,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Divider(height: 1, color: palette.border),
+          ),
+        ],
         Expanded(
           child: ListView(
             padding: const EdgeInsets.only(bottom: 8),
             children: [
-              if (!pinNav) ...navItems,
-              const SizedBox(height: 14),
+              if (!pinNav) ...[
+                ...navItems,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  child: Divider(height: 1, color: palette.border),
+                ),
+              ],
+              const SizedBox(height: 10),
               _ChatsHeader(
                 palette: palette,
                 selected: showingChats,
@@ -1472,22 +1511,38 @@ class _NavItem extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
       child: Material(
         color: selected
-            ? AppColors.brand.withValues(alpha: 0.14)
+            ? palette.brand.withValues(alpha: palette.isDark ? 0.14 : 0.10)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           onTap: onTap,
+          hoverColor: palette.raised,
           borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+            padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
             child: Row(
               children: [
+                Container(
+                  width: 3,
+                  height: 16,
+                  margin: const EdgeInsets.only(right: 8),
+                  decoration: BoxDecoration(
+                    gradient: selected
+                        ? LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [palette.brand, palette.cyan],
+                          )
+                        : null,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
                 Icon(
                   selected ? destination.selectedIcon : destination.icon,
                   size: 17,
-                  color: selected ? AppColors.brand : palette.textMuted,
+                  color: selected ? palette.brand : palette.textMuted,
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     destination.label,
@@ -1503,10 +1558,10 @@ class _NavItem extends StatelessWidget {
                     key: const ValueKey('needs-you-badge'),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 7,
-                      vertical: 1,
+                      vertical: 1.5,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.brand,
+                      color: palette.brandFill,
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: Semantics(
@@ -1514,10 +1569,10 @@ class _NavItem extends StatelessWidget {
                       child: ExcludeSemantics(
                         child: Text(
                           badge,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                            color: palette.onBrand,
                           ),
                         ),
                       ),
@@ -1569,14 +1624,15 @@ class _SessionTileState extends State<_SessionTile> {
         onExit: (_) => setState(() => _hovered = false),
         child: Material(
           color: widget.selected
-              ? AppColors.brand.withValues(alpha: 0.14)
-              : Colors.transparent,
+              ? palette.brand.withValues(alpha: palette.isDark ? 0.14 : 0.10)
+              : (_hovered ? palette.raised : Colors.transparent),
           borderRadius: BorderRadius.circular(8),
           child: InkWell(
             onTap: widget.onTap,
+            hoverColor: Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               child: Row(
                 children: [
                   Expanded(
@@ -2060,45 +2116,95 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.auto_awesome, size: 34, color: AppColors.brand),
-              const SizedBox(height: 18),
-              Text(
-                'Ask Turing anything',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w600,
-                  color: palette.text,
+    return SpiderVerseBackdrop(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(28),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const TuringMark(size: 52),
+                const SizedBox(height: 20),
+                Text(
+                  'Ask Turing anything',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
+                    color: palette.text,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Runs on your machine. It can use tools, and it remembers what '
-                'you told it in earlier conversations.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.5,
-                  color: palette.textMuted,
+                const SizedBox(height: 8),
+                Text(
+                  'Runs on your machine. It can use tools, and it remembers what '
+                  'you told it in earlier conversations.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.55,
+                    color: palette.textMuted,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 22),
-              FilledButton.icon(
-                onPressed: creating ? null : onNewConversation,
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(creating ? 'Starting...' : 'New chat'),
-              ),
-            ],
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: creating ? null : onNewConversation,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(creating ? 'Starting...' : 'New chat'),
+                ),
+                const SizedBox(height: 22),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 16,
+                  runSpacing: 8,
+                  children: [
+                    _CapabilityCue(
+                      icon: Icons.computer_outlined,
+                      label: 'Local-first',
+                      palette: palette,
+                    ),
+                    _CapabilityCue(
+                      icon: Icons.verified_user_outlined,
+                      label: 'Gated tools',
+                      palette: palette,
+                    ),
+                    _CapabilityCue(
+                      icon: Icons.psychology_outlined,
+                      label: 'Memory vault',
+                      palette: palette,
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CapabilityCue extends StatelessWidget {
+  const _CapabilityCue({
+    required this.icon,
+    required this.label,
+    required this.palette,
+  });
+
+  final IconData icon;
+  final String label;
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: palette.textMuted),
+        const SizedBox(width: 5),
+        Text(label, style: TextStyle(fontSize: 12, color: palette.textMuted)),
+      ],
     );
   }
 }

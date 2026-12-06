@@ -1632,13 +1632,16 @@ class _StatusLine extends StatelessWidget {
   final Color tone;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: Text(
-      text,
-      style: TextStyle(fontSize: 12.5, height: 1.4, color: tone),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final color = AppColors.of(context).resolveSemantic(tone);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 12.5, height: 1.4, color: color),
+      ),
+    );
+  }
 }
 
 class _ErrorLine extends StatelessWidget {
@@ -1647,27 +1650,22 @@ class _ErrorLine extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Icon(
-        Icons.warning_amber_rounded,
-        size: 16,
-        color: AppColors.danger,
-      ),
-      const SizedBox(width: 7),
-      Expanded(
-        child: SelectableText(
-          message,
-          style: const TextStyle(
-            fontSize: 12.5,
-            height: 1.35,
-            color: AppColors.danger,
+  Widget build(BuildContext context) {
+    final danger = AppColors.of(context).danger;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.warning_amber_rounded, size: 16, color: danger),
+        const SizedBox(width: 7),
+        Expanded(
+          child: SelectableText(
+            message,
+            style: TextStyle(fontSize: 12.5, height: 1.35, color: danger),
           ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
 
 Color _reasonTone(MemoryUnavailableReason reason) {

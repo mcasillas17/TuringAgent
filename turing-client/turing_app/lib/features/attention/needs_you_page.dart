@@ -206,7 +206,15 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
               compact: true,
             ),
           ),
-        if (rows.isEmpty) const Text('Nothing needs you right now.'),
+        if (rows.isEmpty)
+          const WorkspaceNotice(
+            icon: Icons.check_circle_outline,
+            title: 'Nothing needs you right now.',
+            body:
+                'Approvals, egress requests, blocked automations, and '
+                'pending deletions appear here when they need a decision.',
+            tone: AppColors.success,
+          ),
         for (final (:key, :row) in _keyed(rows))
           KeyedSubtree(
             key: ValueKey(key),
@@ -397,9 +405,15 @@ class _AttentionRowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     final detail = _detail;
-    final tone = row.stage == AttentionStage.unavailable
-        ? palette.textMuted
-        : AppColors.brand;
+    final tone = switch (row.stage) {
+      AttentionStage.approval || AttentionStage.consent => palette.warning,
+      AttentionStage.blocked || AttentionStage.deletion => palette.danger,
+      AttentionStage.proposal => palette.brand,
+      AttentionStage.unavailable => palette.textMuted,
+    };
+    final borderColor = row.stage == AttentionStage.unavailable
+        ? palette.border
+        : tone.withValues(alpha: palette.isDark ? 0.35 : 0.30);
     return Semantics(
       container: true,
       child: Container(
@@ -408,7 +422,7 @@ class _AttentionRowCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: palette.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: palette.border),
+          border: Border.all(color: borderColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

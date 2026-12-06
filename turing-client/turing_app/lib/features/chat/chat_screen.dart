@@ -6,6 +6,8 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 
 import '../../constants/app_colors.dart';
+import '../../ui/widgets/spiderverse_backdrop.dart';
+import '../../ui/widgets/turing_mark.dart';
 import '../../models/approval.dart';
 import '../../models/delegation.dart';
 import '../../models/message.dart';
@@ -1954,6 +1956,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     // A task's approval sits on its card; one whose card is not on screen
     // (its turn is older than the loaded page) still has to be decidable.
     final docked = _approvals
@@ -1974,65 +1977,77 @@ class _ChatScreenState extends State<ChatScreen> {
           // what to do in it.
           child: _messages.isEmpty && !_initializing && _approvals.isEmpty
               ? const _EmptyConversation()
-              : ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 20,
-                  ),
-                  itemCount: _messages.length,
-                  // Key on the entry itself: `_loadInitialMessages` prepends
-                  // history with `insertAll(0, ...)`, shifting every live entry's
-                  // index. Without a key Flutter re-associates Elements by
-                  // position, tearing down and re-subscribing each
-                  // ValueListenableBuilder and resetting a running card's spinner.
-                  itemBuilder: (context, index) {
-                    final entry = _messages[index];
-                    final runId =
-                        entry is _MessageEntry &&
-                            !entry.isUser &&
-                            entry.runId != null &&
-                            _assistantEntryIndexForRun(entry.runId!) == index
-                        ? entry.runId
-                        : null;
-                    final state = runId == null
-                        ? null
-                        : _runStateReconciler.stateFor(runId);
-                    // An answer Turing wrote from its team's results says who
-                    // helped.
-                    final helpers = runId == null
-                        ? const <Delegation>[]
-                        : _delegations.values
-                              .where(
-                                (delegation) =>
-                                    delegation.continuationRunId == runId,
-                              )
-                              .toList();
-                    return Column(
-                      key: ObjectKey(entry),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (entry is _DelegationsEntry)
-                          ..._delegations.values
-                              .where(
-                                (delegation) =>
-                                    delegation.parentRunId == entry.parentRunId,
-                              )
-                              .map(_delegationCard)
-                        else
-                          _ChatMessageTile(entry: entry),
-                        if (helpers.isNotEmpty)
-                          ContinuationChip(
-                            delegations: helpers,
-                            onPressed: () => _showDelegations(helpers),
-                          ),
-                        if (state != null && !_sessionDeleted)
-                          if (_runCancellations[state.runId] case final control?)
-                            RunStopControl(
-                              key: ValueKey('cancel-control-${state.runId}'),
-                              controller: control,
-                            ),
-                      ],
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final horizontalPadding = constraints.maxWidth > 876
+                        ? (constraints.maxWidth - 820) / 2
+                        : 28.0;
+                    return ListView.builder(
+                      controller: _scrollController,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                        vertical: 16,
+                      ),
+                      itemCount: _messages.length,
+                      // Key on the entry itself: `_loadInitialMessages` prepends
+                      // history with `insertAll(0, ...)`, shifting every live entry's
+                      // index. Without a key Flutter re-associates Elements by
+                      // position, tearing down and re-subscribing each
+                      // ValueListenableBuilder and resetting a running card's spinner.
+                      itemBuilder: (context, index) {
+                        final entry = _messages[index];
+                        final runId =
+                            entry is _MessageEntry &&
+                                !entry.isUser &&
+                                entry.runId != null &&
+                                _assistantEntryIndexForRun(entry.runId!) ==
+                                    index
+                            ? entry.runId
+                            : null;
+                        final state = runId == null
+                            ? null
+                            : _runStateReconciler.stateFor(runId);
+                        // An answer Turing wrote from its team's results says who
+                        // helped.
+                        final helpers = runId == null
+                            ? const <Delegation>[]
+                            : _delegations.values
+                                  .where(
+                                    (delegation) =>
+                                        delegation.continuationRunId == runId,
+                                  )
+                                  .toList();
+                        return Column(
+                          key: ObjectKey(entry),
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (entry is _DelegationsEntry)
+                              ..._delegations.values
+                                  .where(
+                                    (delegation) =>
+                                        delegation.parentRunId ==
+                                        entry.parentRunId,
+                                  )
+                                  .map(_delegationCard)
+                            else
+                              _ChatMessageTile(entry: entry),
+                            if (helpers.isNotEmpty)
+                              ContinuationChip(
+                                delegations: helpers,
+                                onPressed: () => _showDelegations(helpers),
+                              ),
+                            if (state != null && !_sessionDeleted)
+                              if (_runCancellations[state.runId]
+                                  case final control?)
+                                RunStopControl(
+                                  key: ValueKey(
+                                    'cancel-control-${state.runId}',
+                                  ),
+                                  controller: control,
+                                ),
+                          ],
+                        );
+                      },
                     );
                   },
                 ),
@@ -2078,50 +2093,111 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               child: SingleChildScrollView(
                 primary: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (final approval in docked) _approvalCard(approval),
-                    for (final delegation in dockedFailures)
-                      Card(
-                        margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: _approvalLoadFailure(delegation),
-                        ),
-                      ),
-                  ],
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 820),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final approval in docked) _approvalCard(approval),
+                        for (final delegation in dockedFailures)
+                          Card(
+                            margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: _approvalLoadFailure(delegation),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
+        Divider(height: 1, color: palette.border),
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    enabled: !_composerDisabled,
-                    onSubmitted: (_) => _sendMessage(),
-                    decoration: InputDecoration(
-                      hintText: _composerCopy('Ask Turing...'),
+            padding: const EdgeInsets.fromLTRB(28, 6, 28, 10),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _controller,
+                        enabled: !_composerDisabled,
+                        onSubmitted: (_) => _sendMessage(),
+                        decoration: InputDecoration(
+                          hintText: _composerCopy('Ask Turing...'),
+                          filled: true,
+                          fillColor: palette.surface,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(
+                              color: palette.border,
+                              width: 1.25,
+                            ),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(
+                              color: palette.border,
+                              width: 1.25,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(
+                              color: palette.cyan,
+                              width: 1.5,
+                            ),
+                          ),
+                          disabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(
+                              color: palette.border.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: _composerCopy('Send'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: palette.brandFill,
+                        foregroundColor: palette.onBrand,
+                        disabledBackgroundColor: palette.raised,
+                        disabledForegroundColor: palette.textMuted,
+                        minimumSize: const Size(44, 44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      icon: (_initializing || _sending)
+                          ? SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: palette.textMuted,
+                              ),
+                            )
+                          : const Icon(Icons.send, size: 18),
+                      onPressed: _composerDisabled ? null : _sendMessage,
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: _composerCopy('Send'),
-                  icon: (_initializing || _sending)
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.send),
-                  onPressed: _composerDisabled ? null : _sendMessage,
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -2834,6 +2910,7 @@ MarkdownStyleSheet _assistantMarkdown(
   final body = TextStyle(fontSize: 15, height: 1.6, color: palette.text);
   final mono = TextStyle(
     fontFamily: 'Menlo',
+    fontFamilyFallback: const ['monospace'],
     fontSize: 13,
     height: 1.5,
     color: palette.text,
@@ -2842,31 +2919,12 @@ MarkdownStyleSheet _assistantMarkdown(
     MarkdownStyleSheet(
       p: body,
       listBullet: body,
-      a: const TextStyle(color: AppColors.brand),
       strong: body.copyWith(fontWeight: FontWeight.w600),
       em: body.copyWith(fontStyle: FontStyle.italic),
       h1: body.copyWith(fontSize: 19, fontWeight: FontWeight.w700),
       h2: body.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
       h3: body.copyWith(fontSize: 15.5, fontWeight: FontWeight.w700),
       code: mono.copyWith(backgroundColor: Colors.transparent),
-      codeblockDecoration: BoxDecoration(
-        color: palette.raised,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: palette.border),
-      ),
-      codeblockPadding: const EdgeInsets.all(12),
-      blockquoteDecoration: BoxDecoration(
-        border: Border(left: BorderSide(color: palette.border, width: 3)),
-      ),
-      blockquotePadding: const EdgeInsets.only(left: 12),
-      tableBorder: TableBorder.all(color: palette.border),
-      tableCellsPadding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 6,
-      ),
-      horizontalRuleDecoration: BoxDecoration(
-        border: Border(top: BorderSide(color: palette.border)),
-      ),
       blockSpacing: 10,
     ),
   );
@@ -2905,38 +2963,40 @@ class _EmptyConversation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.auto_awesome,
-              size: 26,
-              color: AppColors.brand.withValues(alpha: 0.7),
+    return SpiderVerseBackdrop(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const TuringMark(size: 44),
+                const SizedBox(height: 18),
+                Text(
+                  'What can I help with?',
+                  style: TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.25,
+                    color: palette.text,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Runs on this machine, can use tools, and remembers earlier '
+                  'conversations.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.55,
+                    color: palette.textMuted,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 14),
-            Text(
-              'What can I help with?',
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w600,
-                color: palette.text,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Runs on this machine, can use tools, and remembers earlier '
-              'conversations.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: palette.textMuted,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -2977,16 +3037,32 @@ class _MessageBubble extends StatelessWidget {
               child: Container(
                 margin: const EdgeInsets.only(top: 14, bottom: 6, left: 40),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+                  horizontal: 13,
+                  vertical: 9,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.brand.withValues(alpha: 0.16),
+                  color: palette.brand.withValues(
+                    alpha: palette.isDark ? 0.14 : 0.09,
+                  ),
+                  border: Border.all(
+                    color: palette.brand.withValues(
+                      alpha: palette.isDark ? 0.48 : 0.35,
+                    ),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: palette.cyan.withValues(
+                        alpha: palette.isDark ? 0.24 : 0.18,
+                      ),
+                      offset: const Offset(2, 2),
+                      blurRadius: 0,
+                    ),
+                  ],
                   borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(12),
-                    topRight: Radius.circular(12),
-                    bottomLeft: Radius.circular(12),
-                    bottomRight: Radius.circular(4),
+                    topLeft: Radius.circular(10),
+                    topRight: Radius.circular(10),
+                    bottomLeft: Radius.circular(10),
+                    bottomRight: Radius.circular(3),
                   ),
                 ),
                 child: SelectableText(
