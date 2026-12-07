@@ -6,17 +6,53 @@ updates:
       - /turing-backend/mcp-files
       - /turing-backend/mcp-system
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      mcp-go-sdk:
+        patterns:
+          - github.com/modelcontextprotocol/go-sdk
+        group-by: dependency-name
+      go-minor-patch:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - github.com/modelcontextprotocol/go-sdk
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: npm
     directory: /turing-backend
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      npm-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: pub
     directory: /turing-client/turing_app
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      pub-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: docker
     directories:
@@ -25,9 +61,32 @@ updates:
       - /turing-backend/mcp-system
       - /turing-backend/orchestrator-go
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 2
+    groups:
+      golang-base:
+        patterns:
+          - golang
+        group-by: dependency-name
+      docker-updates:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - golang
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 1
+    groups:
+      github-actions-updates:
+        patterns:
+          - "*"
