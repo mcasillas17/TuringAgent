@@ -1,11 +1,14 @@
 package workflows_test
 
 import (
+	"fmt"
 	"go/parser"
 	"go/token"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -63,7 +66,27 @@ func TestCIWorkflowCoversCoreChecks(t *testing.T) {
 	requireContains(t, protoJob, `TURING_REQUIRE_BUF=1 go test ./tools/proto -run '^TestBreaking' -count=1`)
 	requireContains(t, protoJob, `tools/proto/breaking.sh "origin/${GITHUB_BASE_REF:-main}"`)
 	requireContains(t, protoJob, "tools/proto/check.sh")
-	requireContains(t, protoJob, "bash -n tools/proto/breaking.sh turing-backend/scripts/compose.sh turing-backend/scripts/dev.sh turing-backend/scripts/init.sh turing-backend/scripts/reset.sh turing-backend/scripts/rotate-client-key.sh turing-backend/scripts/smoke-grpc.sh turing-backend/scripts/smoke.sh turing-backend/scripts/verify-tool-loop.sh turing-backend/turing")
+	requireContains(t, protoJob, `bash -n "$script"`)
+	for _, script := range []string{
+		"tools/proto/breaking.sh",
+		"turing-backend/scripts/compose.sh",
+		"turing-backend/scripts/dev.sh",
+		"turing-backend/scripts/init.sh",
+		"turing-backend/scripts/reset.sh",
+		"turing-backend/scripts/rotate-client-key.sh",
+		"turing-backend/scripts/smoke-grpc.sh",
+		"turing-backend/scripts/smoke.sh",
+		"turing-backend/scripts/verify-tool-loop.sh",
+		"turing-backend/turing",
+		".github/scripts/ci-changes.sh",
+	} {
+		requireContains(t, protoJob, script)
+	}
+	goProtoPin := extractSinglePin(t, protoJob, `protoc-gen-go@(v[0-9]+\.[0-9]+\.[0-9]+)`)
+	goGRPCProtoPin := extractSinglePin(t, protoJob, `protoc-gen-go-grpc@v([0-9]+\.[0-9]+\.[0-9]+)`)
+	dartProtoPin := extractSinglePin(t, protoJob, `dart pub global activate protoc_plugin ([0-9]+\.[0-9]+\.[0-9]+)`)
+	requireContains(t, protoJob, "go-proto-plugins-${{ runner.os }}-${{ runner.arch }}-go1.26-"+goProtoPin+"-"+goGRPCProtoPin)
+	requireContains(t, protoJob, "dart-protoc-plugin-${{ runner.os }}-${{ runner.arch }}-${{ steps.dart-sdk.outputs.hash }}-"+dartProtoPin)
 	requireContains(t, workflow, "uses: dart-lang/setup-dart@v1")
 	requireContains(t, workflow, "dart pub global activate protoc_plugin 25.1.0")
 	requireContains(t, workflow, `echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"`)
@@ -107,6 +130,8 @@ func TestCIWorkflowRunsPinnedLintInRootAndNestedModules(t *testing.T) {
 		requireContains(t, requireIndentedBlock(t, workflow, job, 2), `go-version: "1.26.x"`)
 	}
 	requireContains(t, lintJob, "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2")
+	lintPin := extractSinglePin(t, lintJob, `golangci-lint/v2/cmd/golangci-lint@(v[0-9]+\.[0-9]+\.[0-9]+)`)
+	requireContains(t, lintJob, "golangci-lint-${{ runner.os }}-${{ runner.arch }}-go1.26-"+lintPin+"-")
 	requireContains(t, lintJob, `golangci-lint run --config "$GITHUB_WORKSPACE/.golangci.yml" --build-tags sqlite_fts5 ./... ./.github/workflows`)
 	requireRunsIn(t, lintJob, "turing-backend/mcp-files", `golangci-lint run --config "$GITHUB_WORKSPACE/.golangci.yml" ./...`)
 	requireRunsIn(t, lintJob, "turing-backend/mcp-system", `golangci-lint run --config "$GITHUB_WORKSPACE/.golangci.yml" ./...`)
@@ -143,6 +168,270 @@ func TestCIFlutterJobBuildsTheLinuxDesktopApp(t *testing.T) {
 		"name: Build the Linux desktop app",
 		"run: flutter build linux --debug",
 	)
+}
+
+func extractSinglePin(t *testing.T, text, pattern string) string {
+	t.Helper()
+	matches := regexp.MustCompile(pattern).FindAllStringSubmatch(text, -1)
+	if len(matches) != 1 {
+		t.Fatalf("pattern %q matched %d times, want 1", pattern, len(matches))
+	}
+	return matches[0][1]
+}
+
+func TestCIWorkflowCancelsSupersededPRRunsAndGatesSubsystemJobs(t *testing.T) {
+	data, err := os.ReadFile("ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow := string(data)
+
+	concurrency := requireIndentedBlock(t, workflow, "concurrency:", 0)
+	requireContains(t, concurrency, "group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}")
+	requireContains(t, concurrency, "cancel-in-progress: ${{ github.event_name == 'pull_request' }}")
+
+	changesJob := requireIndentedBlock(t, workflow, "  changes:", 2)
+	requireContains(t, changesJob, "bash .github/scripts/ci-changes.sh github")
+
+	for jobHeader, output := range map[string]string{
+		"  flutter:":    "flutter",
+		"  mcp-files:":  "mcp_files",
+		"  mcp-system:": "mcp_system",
+		"  lint:":       "lint",
+	} {
+		block := requireIndentedBlock(t, workflow, jobHeader, 2)
+		requireContains(t, block, "needs: changes")
+		requireContains(t, block, "if: ${{ !cancelled() && needs.changes.outputs."+output+" != 'false' }}")
+	}
+}
+
+func TestCIChangeClassifierCoversSubsystemDependenciesAndFailsSafe(t *testing.T) {
+	cases := []struct {
+		name  string
+		paths string
+		want  map[string]string
+	}{
+		{
+			name:  "empty input fails safe to all true",
+			paths: "",
+			want:  map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name:  "docs only skips optional subsystem jobs",
+			paths: "CLAUDE.md\ndocs/NORTH_STAR.md\n",
+			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "flutter only skips Go lint and MCP modules",
+			paths: "turing-client/turing_app/lib/app.dart\n",
+			want:  map[string]string{"flutter": "true", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "orchestrator Go change skips flutter and mcp-system",
+			paths: "turing-backend/orchestrator-go/internal/app/app.go\n",
+			want:  map[string]string{"flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "mcp-system change skips flutter and mcp-files",
+			paths: "turing-backend/mcp-system/cmd/server/main.go\n",
+			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name:  "mcp-system go.sum triggers mcp-system and lint",
+			paths: "turing-backend/mcp-system/go.sum\n",
+			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name:  "mcpwire change triggers mcp-files and lint without mcp-system",
+			paths: "turing-backend/mcpwire/mcpwire.go\n",
+			want:  map[string]string{"flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "proto change triggers flutter, mcp-files, and lint",
+			paths: "proto/turing/v1/chat.proto\n",
+			want:  map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "generated Go code triggers mcp-files and lint",
+			paths: "gen/turing/v1/go/turing/v1/chat.pb.go\n",
+			want:  map[string]string{"flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "root go.mod triggers mcp-files and lint",
+			paths: "go.mod\n",
+			want:  map[string]string{"flutter": "false", "mcp_files": "true", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "golangci config triggers lint only",
+			paths: ".golangci.yml\n",
+			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "true"},
+		},
+		{
+			name:  "ci workflow change triggers all subsystem jobs",
+			paths: ".github/workflows/ci.yml\n",
+			want:  map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name:  "classifier script change triggers all subsystem jobs",
+			paths: ".github/scripts/ci-changes.sh\n",
+			want:  map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name:  "shell scripts and turing wrapper skip flutter, lint, and MCP modules",
+			paths: "turing-backend/scripts/init.sh\nturing-backend/turing",
+			want:  map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name:  "multi-path input accumulates independent subsystem flags without trailing newline",
+			paths: "turing-client/turing_app/lib/app.dart\nturing-backend/mcp-system/cmd/server/main.go",
+			want:  map[string]string{"flutter": "true", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd := exec.Command("bash", "../scripts/ci-changes.sh", "classify")
+			cmd.Stdin = strings.NewReader(tc.paths)
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("ci-changes.sh failed: %v\n%s", err, out)
+			}
+			assertClassifierOutput(t, string(out), tc.want)
+		})
+	}
+}
+
+func TestCIChangeClassifierGitHubModeHandlesRenamesPaginationAndFallbacks(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq not installed locally")
+	}
+
+	// Build a large PR fixture (>64 KiB of paths after ci.yml) to guard against
+	// SIGPIPE when ci.yml appears first in a large file list.
+	var largePR strings.Builder
+	largePR.WriteString(`[{"filename":".github/workflows/ci.yml"}`)
+	for i := 0; i < 2000; i++ {
+		fmt.Fprintf(&largePR, `,{"filename":"docs/generated/example-long-path-segment-%04d/details.md"}`, i)
+	}
+	largePR.WriteString(`]`)
+
+	// Build a 300-entry compare fixture to verify compare truncation fails safe.
+	var truncatedCompare strings.Builder
+	truncatedCompare.WriteString(`{"files":[`)
+	for i := 0; i < 300; i++ {
+		if i > 0 {
+			truncatedCompare.WriteByte(',')
+		}
+		fmt.Fprintf(&truncatedCompare, `{"filename":"docs/file-%03d.md"}`, i)
+	}
+	truncatedCompare.WriteString(`]}`)
+
+	cases := []struct {
+		name        string
+		env         []string
+		ghScript    string
+		want        map[string]string
+		wantWarning bool
+	}{
+		{
+			name: "PR multi-page rename out of flutter still triggers flutter",
+			env:  []string{"GITHUB_EVENT_NAME=pull_request", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "PR_NUMBER=42"},
+			ghScript: `#!/usr/bin/env bash
+case "$*" in
+  *"pulls/42/files?per_page=100"*)
+    printf '%s\n' '[[{"filename":"docs/moved.md","previous_filename":"turing-client/turing_app/lib/old.dart"}],[{"filename":"README.md"}]]'
+    ;;
+  *) exit 1 ;;
+esac`,
+			want: map[string]string{"flutter": "true", "mcp_files": "false", "mcp_system": "false", "lint": "false"},
+		},
+		{
+			name: "PR touching ci.yml ahead of 2000 files exits cleanly with all true",
+			env:  []string{"GITHUB_EVENT_NAME=pull_request", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "PR_NUMBER=99"},
+			ghScript: fmt.Sprintf(`#!/usr/bin/env bash
+cat <<'JSON'
+[%s]
+JSON`, largePR.String()),
+			want: map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name: "push compare rename out of mcp-system triggers mcp-system and lint",
+			env:  []string{"GITHUB_EVENT_NAME=push", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "BEFORE_SHA=1111111111111111111111111111111111111111", "GITHUB_SHA=2222222222222222222222222222222222222222"},
+			ghScript: `#!/usr/bin/env bash
+case "$*" in
+  *"compare/1111111111111111111111111111111111111111...2222222222222222222222222222222222222222"*)
+    printf '%s\n' '{"files":[{"filename":"tools/moved.go","previous_filename":"turing-backend/mcp-system/cmd/server/old.go"}]}'
+    ;;
+  *) exit 1 ;;
+esac`,
+			want: map[string]string{"flutter": "false", "mcp_files": "false", "mcp_system": "true", "lint": "true"},
+		},
+		{
+			name:        "push with all-zero before SHA fails safe with warning",
+			env:         []string{"GITHUB_EVENT_NAME=push", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "BEFORE_SHA=0000000000000000000000000000000000000000", "GITHUB_SHA=2222222222222222222222222222222222222222"},
+			ghScript:    "#!/usr/bin/env bash\nexit 99\n",
+			want:        map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			wantWarning: true,
+		},
+		{
+			name:        "push compare hitting 300-file API cap fails safe with warning",
+			env:         []string{"GITHUB_EVENT_NAME=push", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "BEFORE_SHA=1111111111111111111111111111111111111111", "GITHUB_SHA=2222222222222222222222222222222222222222"},
+			ghScript:    fmt.Sprintf("#!/usr/bin/env bash\ncat <<'JSON'\n%s\nJSON\n", truncatedCompare.String()),
+			want:        map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			wantWarning: true,
+		},
+		{
+			name:        "gh API failure fails safe with warning",
+			env:         []string{"GITHUB_EVENT_NAME=pull_request", "GITHUB_REPOSITORY=mcasillas17/TuringAgent", "PR_NUMBER=42"},
+			ghScript:    "#!/usr/bin/env bash\nexit 1\n",
+			want:        map[string]string{"flutter": "true", "mcp_files": "true", "mcp_system": "true", "lint": "true"},
+			wantWarning: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fakeBin := t.TempDir()
+			ghPath := filepath.Join(fakeBin, "gh")
+			if err := os.WriteFile(ghPath, []byte(tc.ghScript), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			cmd := exec.Command("bash", "../scripts/ci-changes.sh", "github")
+			var stdout, stderr strings.Builder
+			cmd.Stdout = &stdout
+			cmd.Stderr = &stderr
+			cmd.Env = append(os.Environ(), "PATH="+fakeBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			cmd.Env = append(cmd.Env, tc.env...)
+			if err := cmd.Run(); err != nil {
+				t.Fatalf("ci-changes.sh github failed: %v\nstdout:\n%s\nstderr:\n%s", err, stdout.String(), stderr.String())
+			}
+			assertClassifierOutput(t, stdout.String(), tc.want)
+			if tc.wantWarning && !strings.Contains(stderr.String(), "::warning::") {
+				t.Errorf("expected ::warning:: on stderr, got %q", stderr.String())
+			}
+			if !tc.wantWarning && strings.Contains(stderr.String(), "::warning::") {
+				t.Errorf("unexpected ::warning:: on stderr: %q", stderr.String())
+			}
+		})
+	}
+}
+
+func assertClassifierOutput(t *testing.T, output string, want map[string]string) {
+	t.Helper()
+	got := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(output), "\n") {
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			t.Fatalf("unexpected output line %q", line)
+		}
+		got[k] = v
+	}
+	for key, wantVal := range want {
+		if got[key] != wantVal {
+			t.Errorf("%s = %q, want %q (full output:\n%s)", key, got[key], wantVal, output)
+		}
+	}
 }
 
 func TestMCPFilesImagePreparesSandboxBeforeDroppingPrivileges(t *testing.T) {
