@@ -778,6 +778,11 @@ func applyRunTransitionTx(
 	if err != nil {
 		return RunTransitionResult{}, err
 	}
+	if !isActiveRunLifecycle(transition.to) || transition.clearsOwnership {
+		if err := supersedeRunApprovalDeliveriesTx(ctx, tx, transition.runID, committed.StateVersion, transitionAt); err != nil {
+			return RunTransitionResult{}, err
+		}
+	}
 	transitioned := RunTransitionResult{State: committed, Events: append(events, event)}
 	// Every writer comes through here, so a delegated task reports each change
 	// of state, a run that fails or is cancelled stops the tasks it started,

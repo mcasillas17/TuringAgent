@@ -2,8 +2,10 @@ package testkit
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/approvalpreview"
@@ -409,4 +411,47 @@ func (r *Repository) RegisterLocalMCPServerWithTools(ctx context.Context, name, 
 		}
 	}
 	return r.inner.ReplaceMCPServerTools(ctx, server.ID, defs)
+}
+
+type dropOnceApprovalNotifier struct {
+	dropped atomic.Bool
+	inner   approvalsvc.Notifier
+}
+
+func (n *dropOnceApprovalNotifier) NotifyApprovalUpdated(ctx context.Context, runID, approvalID, statusStr, approvalToken string) error {
+	if !n.dropped.Swap(true) {
+		return errors.New("simulated lost post-commit approval notification")
+	}
+	return n.inner.NotifyApprovalUpdated(ctx, runID, approvalID, statusStr, approvalToken)
+}
+
+// DropNextApprovalNotification intercepts the next post-commit approval
+// notification and drops it so end-to-end tests can verify TUR-024 durable
+// ledger recovery. Returns a function reporting whether the drop fired.
+func (a *App) DropNextApprovalNotification() func() bool {
+	dropper := &dropOnceApprovalNotifier{inner: a.inner.RuntimeService}
+	a.inner.ApprovalService.SetNotifier(dropper)
+	return dropper.dropped.Load
+}
+
+// DeliverPendingApprovalDecisions triggers one TUR-024 durable approval
+// delivery recovery sweep.
+func (a *App) DeliverPendingApprovalDecisions(ctx context.Context) error {
+	return a.inner.RuntimeService.DeliverPendingApprovalDecisions(ctx)
+}
+
+// NotifyApprovalUpdated sends a direct approval notification through the
+// runtime service (for duplicate-delivery end-to-end tests).
+func (a *App) NotifyApprovalUpdated(ctx context.Context, runID, approvalID, statusStr, approvalToken string) error {
+	return a.inner.RuntimeService.NotifyApprovalUpdated(ctx, runID, approvalID, statusStr, approvalToken)
+}
+
+// GetApprovalDeliveryStatus returns the durable delivery_status and live token
+// for approvalID from approval_deliveries.
+func (a *App) GetApprovalDeliveryStatus(ctx context.Context, approvalID string) (string, string, error) {
+	rec, err := a.inner.Repository.GetApprovalDelivery(ctx, approvalID)
+	if err != nil {
+		return "", "", err
+	}
+	return rec.DeliveryStatus, rec.ApprovalToken, nil
 }

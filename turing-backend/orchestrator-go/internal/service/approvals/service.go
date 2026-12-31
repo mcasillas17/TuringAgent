@@ -185,6 +185,35 @@ func (s *Server) publishDelegation(ctx context.Context, transition repository.Ap
 	}
 }
 
+// AuthorizeToolCallWithApproval atomically checks active run/session/version
+// fencing, frozen tool selection, records the tool call + started event, and
+// creates the approval + running->waiting_approval transition in one SQLite
+// transaction (TUR-025). Post-commit side effects (bus publish, audit) run
+// only after the transaction commits.
+func (s *Server) AuthorizeToolCallWithApproval(ctx context.Context, input repository.ToolCallApprovalAuthInput) (repository.ToolCallApprovalAuthResult, error) {
+	if input.ToolCall.RunID == "" || input.ToolCall.ToolCallID == "" || input.AgentID == "" || input.ToolName == "" {
+		return repository.ToolCallApprovalAuthResult{}, status.Error(codes.InvalidArgument, "approval tool context is required")
+	}
+	if input.ExpiresAt == "" {
+		input.ExpiresAt = repository.FormatTimestamp(approvalExpiry(time.Now(), s.approvalTTL))
+	}
+	input.CheckToolSelection = true
+	res, err := s.repo.AuthorizeToolCallWithApproval(ctx, input)
+	if err != nil {
+		if errors.Is(err, repository.ErrToolNotSelected) {
+			return repository.ToolCallApprovalAuthResult{}, status.Error(codes.PermissionDenied, "tool is not selected for this run")
+		}
+		return repository.ToolCallApprovalAuthResult{}, err
+	}
+	for _, event := range res.Events {
+		s.publishEvent(event)
+	}
+	if res.ApprovalCreated {
+		_, _ = s.audit.RecordForExistingRun(ctx, res.Approval.RunID, "runtime", "", "approval.requested", res.Approval.ApprovalID, map[string]any{"toolName": res.Approval.ToolName})
+	}
+	return res, nil
+}
+
 func (s *Server) CreateApprovalForTool(ctx context.Context, runID string, toolCallID string, agentID string, toolName string, args map[string]any) (string, error) {
 	if runID == "" || toolCallID == "" || agentID == "" || toolName == "" {
 		return "", status.Error(codes.InvalidArgument, "approval tool context is required")
@@ -441,6 +470,26 @@ func (s *Server) expireApproval(ctx context.Context, approvalID string) (reposit
 	s.publishDelegation(ctx, transition)
 	s.finishPostCommit(expiredApproval, "system", "approval.expired", "expired", "")
 	return expiredApproval, nil
+}
+
+// ExpireDueApprovals expires pending or approved approvals whose deadline has
+// passed so waiting runs do not depend on worker 1-second polling to observe
+// expiry (TUR-012 / TUR-024). Registered on the maintenance loop.
+func (s *Server) ExpireDueApprovals(ctx context.Context) error {
+	ids, err := s.repo.ListExpiredApprovalIDs(ctx, time.Now().UTC(), 100)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if _, err := s.expireApproval(ctx, id); err != nil {
+			// Concurrent approval/cancellation/consumption is benign.
+			if errors.Is(err, sql.ErrNoRows) || strings.Contains(err.Error(), "not pending") || strings.Contains(err.Error(), "not found for approval") {
+				continue
+			}
+			log.Printf("expire due approval %s: %v", id, err)
+		}
+	}
+	return nil
 }
 
 func (s *Server) finishPostCommit(approval repository.ApprovalRecord, actorType string, action string, approvalStatus string, approvalToken string) {
@@ -963,6 +1012,12 @@ func mapApprovalError(err error) error {
 	}
 	if errors.Is(err, repository.ErrApprovalAlreadyConsumed) {
 		return status.Error(codes.FailedPrecondition, "approval already consumed")
+	}
+	if errors.Is(err, repository.ErrToolAuthorizationFenced) ||
+		errors.Is(err, repository.ErrSessionDeleting) ||
+		errors.Is(err, repository.ErrRunNotActive) ||
+		errors.Is(err, repository.ErrRunTransitionConflict) {
+		return status.Error(codes.FailedPrecondition, err.Error())
 	}
 	if strings.Contains(err.Error(), "not pending") || strings.Contains(err.Error(), "not approved") || strings.Contains(err.Error(), "not waiting") || strings.Contains(err.Error(), "not found for approval") {
 		return status.Error(codes.FailedPrecondition, err.Error())

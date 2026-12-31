@@ -753,6 +753,18 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-024 - Recover lost approval notifications
 
+- **Status:** Shipped. Migration `0050_approval_delivery_ledger.sql` adds the
+  coalesced `approval_deliveries` ledger keyed by `(approval_id, run_id,
+  assignment_id, attempt, state_version)` with monotonic `generation` fencing
+  (F21), written atomically in the approval decision transaction (`approveApproval`,
+  `terminalizeApproval`), confirmed on `ResumeApprovedRun`/`ConsumeApprovalWithEvent`,
+  and superseded on non-active or ownership-clearing run transitions.
+  `RuntimeService.DeliverPendingApprovalDecisions` (wired into `maintenance.Loop`,
+  recovery ticks, worker connect, and heartbeats) recovers lost post-commit
+  notifications, redelivers unconfirmed `sent` approvals after cooldown, defers
+  when no matching waiter is connected without counting a failure, marks
+  permanently unreachable waiters as content-free `gone` records, and ensures
+  older in-flight attempts cannot disturb a superseding generation.
 - **Outcome:** A committed decision reaches the matching waiter after a lost
   post-commit notification.
 - **Scope:** Durable idempotent delivery keyed by approval, run, assignment,
@@ -871,6 +883,17 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-025 - Fence tool authorization cancellation
 
+- **Status:** Shipped. `Repository.AuthorizeToolCallWithApproval` and
+  `Repository.RecordToolCallBeforeWithEventFenced` guard active run lifecycle
+  (`running`/`waiting_approval`), active session/parent deletion state,
+  `state_version`, worker/attempt ownership, frozen tool selection, tool-call
+  recording, started/denied events, approval creation, and the
+  `running -> waiting_approval` transition inside one SQLite transaction;
+  `approveApproval` and `ConsumeApprovalWithEvent` enforce the same active
+  session/run fences. Deterministic barrier and concurrent `-race` tests verify
+  that cancellation, failure, completion, ownership loss, version advance, or
+  session deletion leaves zero late approvals, tool records, events, or side
+  effects.
 - **Outcome:** A tool cannot be authorized after its run leaves an active
   lifecycle.
 - **Scope:** Guard active run/version and tool/approval creation in one
@@ -881,6 +904,15 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-012 - Push approved decisions
 
+- **Status:** Shipped. `RuntimeApprovalUpdated` carries the exact waiter
+  identity (`run_id`, `assignment_attempt_id`, `attempt`, `state_version`), and
+  `Worker` installs a push-first approval waiter (`ApprovalWaiterSetter` ->
+  `Runner.WaitApprovalPush`) that wakes matching tool waiters immediately from
+  pushed stream decisions without ordinary one-second `GetApprovalForRuntime`
+  polling, keeping fallback polling (`FallbackApprovalPollInterval`, default 5s)
+  as the reconnect safety net and registering `ApprovalService.ExpireDueApprovals`
+  on `maintenance.Loop`. Duplicate, late, and mismatched updates are filtered
+  idempotently and preserve single consumption (`APPROVAL_STATUS_CONSUMED`).
 - **Outcome:** Approval wakes the exact waiter without ordinary one-second
   polling.
 - **Scope:** Push approved decisions; polling remains reconnect fallback.

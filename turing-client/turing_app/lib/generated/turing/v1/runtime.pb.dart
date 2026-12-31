@@ -2800,12 +2800,19 @@ class RuntimeApprovalUpdated extends $pb.GeneratedMessage {
     $core.String? approvalToken,
     $core.String? status,
     $fixnum.Int64? stateVersion,
+    $core.String? runId,
+    $core.String? assignmentAttemptId,
+    $core.int? attempt,
   }) {
     final result = RuntimeApprovalUpdated._();
     if (approvalId != null) result.approvalId = approvalId;
     if (approvalToken != null) result.approvalToken = approvalToken;
     if (status != null) result.status = status;
     if (stateVersion != null) result.stateVersion = stateVersion;
+    if (runId != null) result.runId = runId;
+    if (assignmentAttemptId != null)
+      result.assignmentAttemptId = assignmentAttemptId;
+    if (attempt != null) result.attempt = attempt;
     return result;
   }
 
@@ -2826,6 +2833,9 @@ class RuntimeApprovalUpdated extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'approvalToken')
     ..aOS(3, _omitFieldNames ? '' : 'status')
     ..aInt64(4, _omitFieldNames ? '' : 'stateVersion')
+    ..aOS(5, _omitFieldNames ? '' : 'runId')
+    ..aOS(6, _omitFieldNames ? '' : 'assignmentAttemptId')
+    ..aI(7, _omitFieldNames ? '' : 'attempt')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2889,6 +2899,36 @@ class RuntimeApprovalUpdated extends $pb.GeneratedMessage {
   $core.bool hasStateVersion() => $_has(3);
   @$pb.TagNumber(4)
   void clearStateVersion() => $_clearField(4);
+
+  /// Exact waiter identity for durable approval delivery matching (TUR-024 /
+  /// TUR-012). A worker accepts the decision only when every populated field
+  /// matches its live owned assignment.
+  @$pb.TagNumber(5)
+  $core.String get runId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set runId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRunId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRunId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get assignmentAttemptId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set assignmentAttemptId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAssignmentAttemptId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAssignmentAttemptId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get attempt => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set attempt($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAttempt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAttempt() => $_clearField(7);
 }
 
 /// The orchestrator's durable acceptance of a resume: waiting-approval has

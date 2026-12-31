@@ -95,6 +95,14 @@ type Server struct {
 	healthStartupGrace time.Duration
 	seenLiveWorker     bool
 	healthNow          func() time.Time
+	// testBeforeToolAuthCommit, when non-nil, runs immediately before the
+	// single-transaction tool authorization commit (TUR-025 deterministic
+	// cancellation-race tests). Nil in production.
+	testBeforeToolAuthCommit func(runID string)
+	// deliveryMu guards inFlightDeliveries for TUR-024 approval decision
+	// delivery coalescing and supersession.
+	deliveryMu         sync.Mutex
+	inFlightDeliveries map[string]approvalDeliveryRef
 }
 
 // PostRunMemoryExtractor schedules bounded asynchronous local candidate
@@ -137,6 +145,14 @@ func (s *Server) SetContinuationArtifactPreparer(preparer ContinuationArtifactPr
 
 type approvalCreator interface {
 	CreateApprovalForTool(ctx context.Context, runID string, toolCallID string, agentID string, toolName string, args map[string]any) (string, error)
+}
+
+// atomicToolApprovalAuthorizer is satisfied by the real approval service and
+// commits tool-call creation, started event, approval creation, and the
+// running -> waiting_approval lifecycle transition under one transactional
+// fence (TUR-025).
+type atomicToolApprovalAuthorizer interface {
+	AuthorizeToolCallWithApproval(ctx context.Context, input repository.ToolCallApprovalAuthInput) (repository.ToolCallApprovalAuthResult, error)
 }
 
 // unattendedApprover is satisfied by the real approval service and is how an
@@ -217,8 +233,9 @@ type assignment struct {
 // and running it again would abort a live assignment. The flag is set only by
 // the ownership-proof path in this package, never derived from the command.
 type workerCommand struct {
-	command *turingv1.RuntimeCommand
-	refresh bool
+	command          *turingv1.RuntimeCommand
+	refresh          bool
+	approvalDelivery *approvalDeliveryRef
 }
 
 type DispatchConfig struct {
@@ -238,6 +255,9 @@ type DispatchConfig struct {
 	// streamed message.delta events. Its zero value flushes every delta
 	// synchronously.
 	DeltaBatch DeltaBatchConfig
+	// ApprovalRedeliveryInterval controls how long an unconfirmed 'sent'
+	// approved delivery waits before TUR-024 redelivers it. Zero defaults to 2s.
+	ApprovalRedeliveryInterval time.Duration
 }
 
 // QueueWaitPolicy bounds how long accepted queued work may wait, and says what
@@ -366,6 +386,7 @@ func NewWithConfig(repo *repository.Repository, bus *events.Bus, dispatch Dispat
 		workers:            map[string]*worker{},
 		unavailablePending: map[string]unavailableRoutingState{},
 		toolsets:           map[string]workerToolset{},
+		inFlightDeliveries: map[string]approvalDeliveryRef{},
 		dispatch:           dispatch,
 	}
 	server.deltas = newDeltaBatcher(dispatch.DeltaBatch, server.persistCoalescedDelta)
@@ -522,6 +543,7 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 			returnErr = errWorkerStreamCancelled
 		}
 		assignments := connectedWorker.close()
+		s.clearWorkerInFlightDeliveries(connectedWorker)
 		s.removeWorkerRegistration(ready.WorkerId, connectedWorker)
 		if err := s.removeDiscoveredTools(ready.GetWorkerId(), connectedWorker); err != nil {
 			returnErr = errors.Join(returnErr, fmt.Errorf("remove worker tool capabilities: %w", err))
@@ -561,6 +583,9 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 	}
 	if err := s.DispatchPending(ctx); err != nil {
 		return err
+	}
+	if err := s.DeliverPendingApprovalDecisions(ctx); err != nil {
+		log.Printf("deliver pending approval decisions after worker %s connect: %v", ready.WorkerId, err)
 	}
 	recvErr := make(chan error, 1)
 	go func() {
@@ -1175,6 +1200,7 @@ func (s *Server) renewWorkerLeases(ctx context.Context, workerID string, connect
 			return err
 		}
 	}
+	s.deliverPendingApprovalDecisionsForWorker(ctx, connectedWorker)
 	if reconciled {
 		s.RefreshHealth(ctx)
 		return s.DispatchPending(ctx)
@@ -1615,6 +1641,9 @@ func (s *Server) sendCommand(ctx context.Context, stream turingv1.RuntimeService
 	// delivered. Re-running the claim bookkeeping below would abort a live
 	// assignment, so it goes straight out.
 	if assigned == nil || queued.refresh {
+		if queued.approvalDelivery != nil {
+			return s.sendTrackedApprovalDelivery(sendCtx, stream, connectedWorker, queued)
+		}
 		return connectedWorker.commandSender(stream).send(sendCtx, cmd)
 	}
 	connectedWorker.updateMu.Lock()
@@ -1930,6 +1959,9 @@ func (s *Server) RecoverOrphanedAssignments(ctx context.Context) error {
 	}
 	s.RefreshHealth(recoveryCtx)
 	s.refreshPendingCapabilityStateAdvisory(recoveryCtx, "worker heartbeat expired", "", true, false)
+	if err := s.DeliverPendingApprovalDecisions(recoveryCtx); err != nil {
+		log.Printf("deliver pending approval decisions during recovery: %v", err)
+	}
 	return s.DispatchPending(recoveryCtx)
 }
 
@@ -3471,7 +3503,23 @@ func (s *Server) dispatchToolBeacon(ctx context.Context, beacon *turingv1.ToolCa
 	}
 }
 
+func toolAuthorizationFence(run repository.Run, workerID string, owner *worker) repository.ToolAuthorizationFence {
+	fence := repository.ToolAuthorizationFence{
+		ExpectedStateVersion: run.StateVersion,
+		WorkerID:             run.WorkerID,
+		AssignmentAttemptID:  run.ExecutionAttemptID,
+	}
+	if owner != nil {
+		if held, ok := owner.assignmentForRun(run.RunID); ok {
+			fence.WorkerID = workerID
+			fence.AssignmentAttemptID = held.attemptID
+		}
+	}
+	return fence
+}
+
 func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCallBeacon, run repository.Run, workerID string, owner *worker) (*turingv1.ToolPolicyDecision, error) {
+	fence := toolAuthorizationFence(run, workerID, owner)
 	args := beaconArgs(beacon)
 	argsJSON, argsHash, err := canonicalArgs(args)
 	if err != nil {
@@ -3486,7 +3534,7 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 		return nil, status.Error(codes.Internal, "read run tool selection failed")
 	}
 	if !selection.Allows(beaconServerName(beacon) + "/" + beacon.ToolName) {
-		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "tool_not_selected")
+		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "tool_not_selected", fence)
 	}
 	if beaconServerName(beacon) == backendegress.MemoryServerName {
 		memPolicy, hasMemPolicy, err := s.repo.RunMemoryPolicy(ctx, run.RunID)
@@ -3494,11 +3542,11 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 			return nil, status.Error(codes.Internal, "read run memory policy failed")
 		}
 		if hasMemPolicy && !memPolicy.AllowsMemoryTool(beacon.ToolName) {
-			return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "memory_tier_disabled")
+			return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "memory_tier_disabled", fence)
 		}
 	}
 	if workerID != "" && !s.workerHasTool(workerID, owner, beaconServerName(beacon), beacon.ToolName) {
-		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "unknown_tool")
+		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "unknown_tool", fence)
 	}
 	// An automation's run carries the consent its automation gave when it
 	// fired, and that consent is a ceiling that only narrows: every tool
@@ -3512,32 +3560,32 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 		return nil, status.Error(codes.Internal, "read automation grant failed")
 	}
 	if unattended.Fatal() {
-		return s.blockUnattendedTool(ctx, beacon, run, argsJSON, argsHash, unattended.Grant, unattended.Refusal)
+		return s.blockUnattendedToolFenced(ctx, beacon, run, argsJSON, argsHash, unattended.Grant, unattended.Refusal, fence)
 	}
 	if unattended.Refusal != "" {
-		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, unattended.Refusal)
+		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, unattended.Refusal, fence)
 	}
 	policy, ok, err := tools.GetPolicy(ctx, s.repo, beaconServerName(beacon), beacon.ToolName)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "get tool policy failed")
 	}
 	if !ok {
-		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "unknown_tool")
+		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "unknown_tool", fence)
 	}
 	if policy == tools.PolicyApprovalRequired && beacon.Args == nil {
-		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "approval_args_missing")
+		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "approval_args_missing", fence)
 	}
 	if policy == tools.PolicyApprovalRequired && beaconServerName(beacon) == "integrations" && !tools.ToolReadOnly("integrations", beacon.ToolName) {
 		render, renderErr := s.repo.IntegrationApprovalRender(ctx, beacon.ToolName, args)
 		if renderErr != nil {
-			return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "integration_approval_render_invalid")
+			return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "integration_approval_render_invalid", fence)
 		}
 		if len([]byte(render)) > repository.MaxIntegrationApprovalRenderBytes {
-			return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "integration_approval_render_too_large")
+			return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "integration_approval_render_too_large", fence)
 		}
 	}
 	if policy == tools.PolicyDisabled {
-		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "tool_disabled")
+		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "tool_disabled", fence)
 	}
 	if policy == tools.PolicyApprovalRequired {
 		// Whether anyone is awake to answer decides what "approval required"
@@ -3550,33 +3598,83 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 		// ceiling.
 		grant := unattended.Grant
 		if unattended.Unattended && !grant.Allows(beaconServerName(beacon), beacon.ToolName) {
-			return s.blockUnattendedTool(ctx, beacon, run, argsJSON, argsHash, grant, AutomationNotAllowlistedCode)
+			return s.blockUnattendedToolFenced(ctx, beacon, run, argsJSON, argsHash, grant, AutomationNotAllowlistedCode, fence)
+		}
+		if s.approvals == nil {
+			return nil, status.Error(codes.FailedPrecondition, "approval service is not configured")
 		}
 		eventInput, err := toolStartedEventInput(beacon, run)
 		if err != nil {
 			return nil, err
 		}
-		recorded, event, err := s.repo.RecordToolCallBeforeWithEvent(ctx, repository.ToolCallRecord{ToolCallID: beacon.ToolCallId, RunID: beacon.RunId, ModelToolCallID: beacon.ModelToolCallId}, "general_assistant", beaconServerName(beacon), beacon.ToolName, argsJSON, argsHash, eventInput)
-		if err != nil {
-			return nil, mapToolCallError(err)
+		if s.testBeforeToolAuthCommit != nil {
+			s.testBeforeToolAuthCommit(run.RunID)
 		}
-		if event.EventID != "" {
-			s.publishEvent(event)
-		}
-		if !recorded.Inserted {
-			if decision, handled := existingToolBeforeDecision(recorded.Record, "tool_denied", beaconServerName(beacon), beacon.ToolName); handled {
-				return s.withToolProvenance(ctx, decision, beacon, run, argsHash), nil
+		var approvalID string
+		if authorizer, ok := s.approvals.(atomicToolApprovalAuthorizer); ok {
+			res, authErr := authorizer.AuthorizeToolCallWithApproval(ctx, repository.ToolCallApprovalAuthInput{
+				ToolCall: repository.ToolCallRecord{
+					ToolCallID:      beacon.ToolCallId,
+					RunID:           beacon.RunId,
+					ModelToolCallID: beacon.ModelToolCallId,
+				},
+				AgentID:      "general_assistant",
+				ServerName:   beaconServerName(beacon),
+				ToolName:     beacon.ToolName,
+				ArgsJSON:     argsJSON,
+				ArgsHash:     argsHash,
+				StartedEvent: eventInput,
+				Fence:        fence,
+			})
+			if authErr != nil {
+				// Context cancellation/deadline on an atomic transaction leaves
+				// nothing committed; return it without permanently failing the
+				// run so normal worker-disconnect recovery can requeue it.
+				if errors.Is(authErr, context.Canceled) ||
+					errors.Is(authErr, context.DeadlineExceeded) ||
+					status.Code(authErr) == codes.Canceled ||
+					status.Code(authErr) == codes.DeadlineExceeded ||
+					errors.Is(authErr, repository.ErrToolAuthorizationFenced) ||
+					errors.Is(authErr, repository.ErrToolNotSelected) ||
+					errors.Is(authErr, repository.ErrToolCallConflict) ||
+					status.Code(authErr) == codes.PermissionDenied {
+					return nil, mapToolCallError(authErr)
+				}
+				if terminalizeErr := s.terminalizePostCommitApprovalFailure(ctx, beacon.RunId, beacon.ToolCallId); terminalizeErr != nil {
+					return nil, errors.Join(authErr, terminalizeErr)
+				}
+				return terminalRunDecision(beacon, "approval_delivery_failed"), authErr
 			}
-		}
-		if s.approvals == nil {
-			return nil, status.Error(codes.FailedPrecondition, "approval service is not configured")
-		}
-		approvalID, err := s.approvals.CreateApprovalForTool(ctx, beacon.RunId, beacon.ToolCallId, "general_assistant", beacon.ToolName, args)
-		if err != nil {
-			if terminalizeErr := s.terminalizePostCommitApprovalFailure(ctx, beacon.RunId, beacon.ToolCallId); terminalizeErr != nil {
-				return nil, errors.Join(err, terminalizeErr)
+			if !res.ToolCall.Inserted && !res.ApprovalCreated {
+				if decision, handled := existingToolBeforeDecision(res.ToolCall.Record, "tool_denied", beaconServerName(beacon), beacon.ToolName); handled {
+					return s.withToolProvenance(ctx, decision, beacon, run, argsHash), nil
+				}
 			}
-			return terminalRunDecision(beacon, "approval_delivery_failed"), err
+			approvalID = res.Approval.ApprovalID
+		} else {
+			recorded, event, err := s.repo.RecordToolCallBeforeWithEventFenced(ctx, repository.ToolCallRecord{ToolCallID: beacon.ToolCallId, RunID: beacon.RunId, ModelToolCallID: beacon.ModelToolCallId}, "general_assistant", beaconServerName(beacon), beacon.ToolName, argsJSON, argsHash, eventInput, fence)
+			if err != nil {
+				return nil, mapToolCallError(err)
+			}
+			if event.EventID != "" {
+				s.publishEvent(event)
+			}
+			if !recorded.Inserted {
+				if decision, handled := existingToolBeforeDecision(recorded.Record, "tool_denied", beaconServerName(beacon), beacon.ToolName); handled {
+					return s.withToolProvenance(ctx, decision, beacon, run, argsHash), nil
+				}
+			}
+			var createErr error
+			approvalID, createErr = s.approvals.CreateApprovalForTool(ctx, beacon.RunId, beacon.ToolCallId, "general_assistant", beacon.ToolName, args)
+			if createErr != nil {
+				if errors.Is(createErr, repository.ErrToolAuthorizationFenced) {
+					return nil, mapToolCallError(createErr)
+				}
+				if terminalizeErr := s.terminalizePostCommitApprovalFailure(ctx, beacon.RunId, beacon.ToolCallId); terminalizeErr != nil {
+					return nil, errors.Join(createErr, terminalizeErr)
+				}
+				return terminalRunDecision(beacon, "approval_delivery_failed"), createErr
+			}
 		}
 		if unattended.Unattended {
 			// Granted before the decision goes back, so the runtime's first
@@ -3614,7 +3712,10 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 	if err != nil {
 		return nil, err
 	}
-	recorded, event, err := s.repo.RecordToolCallBeforeWithEvent(ctx, repository.ToolCallRecord{ToolCallID: beacon.ToolCallId, RunID: beacon.RunId, Status: statusValue, ModelToolCallID: beacon.ModelToolCallId}, "general_assistant", beaconServerName(beacon), beacon.ToolName, argsJSON, argsHash, eventInput)
+	if s.testBeforeToolAuthCommit != nil {
+		s.testBeforeToolAuthCommit(run.RunID)
+	}
+	recorded, event, err := s.repo.RecordToolCallBeforeWithEventFenced(ctx, repository.ToolCallRecord{ToolCallID: beacon.ToolCallId, RunID: beacon.RunId, Status: statusValue, ModelToolCallID: beacon.ModelToolCallId}, "general_assistant", beaconServerName(beacon), beacon.ToolName, argsJSON, argsHash, eventInput, fence)
 	if err != nil {
 		return nil, mapToolCallError(err)
 	}
@@ -3640,7 +3741,7 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 			ReadOnly:        tools.ToolReadOnly(beaconServerName(beacon), beacon.ToolName),
 		}, nil
 	default:
-		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "unknown_policy")
+		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "unknown_policy", fence)
 	}
 }
 
@@ -3673,15 +3774,20 @@ func (s *Server) grantUnattendedApproval(ctx context.Context, approvalID string,
 // run moves, so a beacon that loses a race to another terminal transition
 // writes none.
 func (s *Server) blockUnattendedTool(ctx context.Context, beacon *turingv1.ToolCallBeacon, run repository.Run, argsJSON string, argsHash string, grant repository.AutomationRunGrant, code string) (*turingv1.ToolPolicyDecision, error) {
-	decision, err := s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, code)
-	if err != nil {
+	return s.blockUnattendedToolFenced(ctx, beacon, run, argsJSON, argsHash, grant, code, toolAuthorizationFence(run, "", nil))
+}
+
+func (s *Server) blockUnattendedToolFenced(ctx context.Context, beacon *turingv1.ToolCallBeacon, run repository.Run, argsJSON string, argsHash string, grant repository.AutomationRunGrant, code string, fence repository.ToolAuthorizationFence) (*turingv1.ToolPolicyDecision, error) {
+	decision, err := s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, code, fence)
+	if err != nil && status.Code(err) != codes.FailedPrecondition {
 		return nil, err
 	}
-	// The decision is discarded rather than merged: on a replayed beacon
-	// denyToolBefore reports why the tool call is ALREADY terminal
-	// ("tool_call_already_completed"), and letting that overwrite the reason
-	// here would make the runtime's terminal error disagree with the run's
-	// stored error_code.
+	// On FailedPrecondition (either the run already ended or its version moved),
+	// fall through to failBlockedUnattendedRun: it is a write-free no-op on
+	// already-terminal runs and still fails an active run whose version moved.
+	// On success, decision is discarded for the same reason as before: on a
+	// replayed beacon denyToolBefore reports why the tool call is ALREADY
+	// terminal, and letting that overwrite code would disagree with error_code.
 	_ = decision
 	return s.failBlockedUnattendedRun(ctx, beacon, grant, code)
 }
@@ -3841,7 +3947,7 @@ func toolStartedEventInput(beacon *turingv1.ToolCallBeacon, run repository.Run) 
 // was already promised plus the one category a denial can carry, so a client
 // reading tool.call.denied cannot tell a live denial from a migrated one, and
 // no policy string reaches it under any key.
-func (s *Server) denyToolBefore(ctx context.Context, beacon *turingv1.ToolCallBeacon, run repository.Run, argsJSON string, argsHash string, reason string) (*turingv1.ToolPolicyDecision, error) {
+func (s *Server) denyToolBefore(ctx context.Context, beacon *turingv1.ToolCallBeacon, run repository.Run, argsJSON string, argsHash string, reason string, fence repository.ToolAuthorizationFence) (*turingv1.ToolPolicyDecision, error) {
 	category, _ := runoutcome.ToolCallFailureCategory("tool.call.denied")
 	deniedPayload, err := safejson.MarshalCanonical(map[string]any{
 		"toolCallId": beacon.ToolCallId,
@@ -3852,7 +3958,10 @@ func (s *Server) denyToolBefore(ctx context.Context, beacon *turingv1.ToolCallBe
 	if err != nil {
 		return nil, err
 	}
-	recorded, event, err := s.repo.RecordToolCallBeforeWithEvent(
+	if s.testBeforeToolAuthCommit != nil {
+		s.testBeforeToolAuthCommit(run.RunID)
+	}
+	recorded, event, err := s.repo.RecordToolCallBeforeWithEventFenced(
 		ctx,
 		repository.ToolCallRecord{
 			ToolCallID: beacon.ToolCallId, RunID: beacon.RunId, Status: "denied",
@@ -3863,6 +3972,7 @@ func (s *Server) denyToolBefore(ctx context.Context, beacon *turingv1.ToolCallBe
 			SessionID: run.SessionID, TraceID: run.TraceID,
 			Type: "tool.call.denied", PayloadJSON: string(deniedPayload),
 		},
+		fence,
 	)
 	if err != nil {
 		return nil, mapToolCallError(err)
@@ -3962,32 +4072,6 @@ func (s *Server) handleToolAfter(ctx context.Context, beacon *turingv1.ToolCallB
 	return &turingv1.ToolPolicyDecision{Decision: turingv1.ToolPolicyDecision_DECISION_ALLOW, ToolCallId: beacon.ToolCallId}, nil
 }
 
-func (s *Server) NotifyApprovalUpdated(ctx context.Context, runID string, approvalID string, approvalStatus string, approvalToken string) error {
-	owner := s.workerForRun(runID)
-	if owner == nil {
-		if approvalStatus == "denied" || approvalStatus == "expired" {
-			s.releaseUnownedTerminalRun(ctx, runID)
-		}
-
-		return nil
-	}
-	sendCtx, cancel := withDefaultTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if err := owner.send(sendCtx, &turingv1.RuntimeCommand{Command: &turingv1.RuntimeCommand_ApprovalUpdated{ApprovalUpdated: &turingv1.RuntimeApprovalUpdated{
-		ApprovalId:    approvalID,
-		ApprovalToken: approvalToken,
-		Status:        approvalStatus,
-		// An approval decision moves the run's lifecycle, so the worker is told
-		// which version that landed on. Delivering the decision does not by
-		// itself resume the run; it only stops the worker reporting against a
-		// state that no longer exists.
-		StateVersion: s.committedVersion(ctx, runID, 0),
-	}}}); err != nil {
-		return err
-	}
-	return nil
-}
-
 func (s *Server) NotifyMCPRegistryChanged(ctx context.Context) error {
 	s.registryMu.Lock()
 	defer s.registryMu.Unlock()
@@ -4057,6 +4141,13 @@ func mapToolCallError(err error) error {
 		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, repository.ErrToolCallInvalidTransition):
 		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, repository.ErrToolNotSelected):
+		return status.Error(codes.PermissionDenied, err.Error())
+	case errors.Is(err, repository.ErrToolAuthorizationFenced),
+		errors.Is(err, repository.ErrRunNotActive),
+		errors.Is(err, repository.ErrRunTransitionConflict),
+		errors.Is(err, repository.ErrSessionDeleting):
+		return status.Error(codes.FailedPrecondition, "run is not active")
 	default:
 		return err
 	}

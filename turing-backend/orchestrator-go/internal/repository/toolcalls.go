@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 )
@@ -13,7 +14,61 @@ var (
 	ErrToolCallConflict          = errors.New("tool call conflict")
 	ErrToolCallNotFound          = errors.New("tool call not found")
 	ErrToolCallInvalidTransition = errors.New("tool call transition is invalid")
+	// ErrToolAuthorizationFenced reports that tool or approval authorization
+	// lost a race against cancellation, terminalization, ownership loss, state
+	// version advance, or session deletion inside the authorization transaction.
+	ErrToolAuthorizationFenced = errors.New("tool authorization fenced")
+	// ErrToolNotSelected reports that a tool lies outside the run's enforced
+	// frozen tool selection.
+	ErrToolNotSelected = errors.New("tool is not selected for this run")
 )
+
+// ToolAuthorizationFence is the transactional guard checked inside the same
+// SQLite transaction that records a tool call and/or creates an approval
+// (TUR-025). Active run lifecycle (running/waiting_approval) and active
+// session/parent deletion state are always enforced.
+type ToolAuthorizationFence struct {
+	ExpectedStateVersion int64
+	WorkerID             string
+	AssignmentAttemptID  string
+}
+
+func isActiveRunLifecycle(lifecycle string) bool {
+	return lifecycle == lifecycleRunning || lifecycle == lifecycleWaitingApproval
+}
+
+// checkToolAuthorizationFenceTx verifies inside tx that runID is still active,
+// its session (and any parent session) is not deleting, its state version has
+// not moved past ExpectedStateVersion, and its worker/attempt ownership still
+// matches. Any mismatch fails closed with ErrToolAuthorizationFenced.
+func checkToolAuthorizationFenceTx(ctx context.Context, tx *sql.Tx, runID string, fence ToolAuthorizationFence) (runRow, error) {
+	row, err := readRunRow(ctx, tx, runID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return runRow{}, fmt.Errorf("%w: %w", ErrToolAuthorizationFenced, ErrRunNotActive)
+	}
+	if err != nil {
+		return runRow{}, err
+	}
+	if err := requireActiveSessionTx(ctx, tx, row.sessionID); err != nil {
+		if errors.Is(err, ErrSessionDeleting) || errors.Is(err, ErrSessionNotFound) {
+			return runRow{}, fmt.Errorf("%w: %w", ErrToolAuthorizationFenced, err)
+		}
+		return runRow{}, err
+	}
+	if !isActiveRunLifecycle(row.lifecycle) {
+		return runRow{}, fmt.Errorf("%w: %w", ErrToolAuthorizationFenced, ErrRunNotActive)
+	}
+	if fence.ExpectedStateVersion > 0 && row.stateVersion != fence.ExpectedStateVersion {
+		return runRow{}, fmt.Errorf("%w: %w", ErrToolAuthorizationFenced, ErrRunTransitionConflict)
+	}
+	if fence.WorkerID != "" && row.workerID != fence.WorkerID {
+		return runRow{}, fmt.Errorf("%w: %w", ErrToolAuthorizationFenced, ErrRunTransitionConflict)
+	}
+	if fence.AssignmentAttemptID != "" && row.attemptID != fence.AssignmentAttemptID {
+		return runRow{}, fmt.Errorf("%w: %w", ErrToolAuthorizationFenced, ErrRunTransitionConflict)
+	}
+	return row, nil
+}
 
 type ToolCallRecord struct {
 	ToolCallID      string
@@ -72,11 +127,27 @@ func (r *Repository) RecordToolCallBeforeNew(ctx context.Context, record ToolCal
 }
 
 func (r *Repository) RecordToolCallBeforeWithEvent(ctx context.Context, record ToolCallRecord, agentID string, serverName string, toolName string, argsJSON string, argsHash string, eventInput ToolCallBeforeEvent) (ToolCallBeforeResult, Event, error) {
+	return r.recordToolCallBeforeWithEvent(ctx, record, agentID, serverName, toolName, argsJSON, argsHash, eventInput, nil)
+}
+
+// RecordToolCallBeforeWithEventFenced records a tool-before row and its
+// lifecycle event in the same transaction that verifies active run/session
+// lifecycle, state version, and worker/attempt ownership (TUR-025).
+func (r *Repository) RecordToolCallBeforeWithEventFenced(ctx context.Context, record ToolCallRecord, agentID string, serverName string, toolName string, argsJSON string, argsHash string, eventInput ToolCallBeforeEvent, fence ToolAuthorizationFence) (ToolCallBeforeResult, Event, error) {
+	return r.recordToolCallBeforeWithEvent(ctx, record, agentID, serverName, toolName, argsJSON, argsHash, eventInput, &fence)
+}
+
+func (r *Repository) recordToolCallBeforeWithEvent(ctx context.Context, record ToolCallRecord, agentID string, serverName string, toolName string, argsJSON string, argsHash string, eventInput ToolCallBeforeEvent, fence *ToolAuthorizationFence) (ToolCallBeforeResult, Event, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return ToolCallBeforeResult{}, Event{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if fence != nil {
+		if _, err := checkToolAuthorizationFenceTx(ctx, tx, record.RunID, *fence); err != nil {
+			return ToolCallBeforeResult{}, Event{}, err
+		}
+	}
 	result, err := recordToolCallBeforeTx(ctx, tx, record, agentID, serverName, toolName, argsJSON, argsHash)
 	if err != nil {
 		return ToolCallBeforeResult{}, Event{}, err

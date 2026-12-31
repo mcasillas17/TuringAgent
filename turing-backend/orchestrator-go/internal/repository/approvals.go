@@ -65,6 +65,123 @@ type ApprovalTerminalization struct {
 	Changed           bool
 }
 
+// ToolCallApprovalAuthInput carries the tool call, started event, approval
+// metadata, and transactional fence committed together by
+// AuthorizeToolCallWithApproval (TUR-025).
+type ToolCallApprovalAuthInput struct {
+	ToolCall           ToolCallRecord
+	AgentID            string
+	ServerName         string
+	ToolName           string
+	ArgsJSON           string
+	ArgsHash           string
+	ExpiresAt          string
+	StartedEvent       ToolCallBeforeEvent
+	Fence              ToolAuthorizationFence
+	CheckToolSelection bool
+}
+
+// ToolCallApprovalAuthResult reports the single-transaction outcome of
+// AuthorizeToolCallWithApproval. Events contains tool.call.started (if
+// newly emitted), approval.requested (if newly created), and any delegation
+// updates in commit order.
+type ToolCallApprovalAuthResult struct {
+	ToolCall        ToolCallBeforeResult
+	Approval        ApprovalRecord
+	ApprovalCreated bool
+	Events          []Event
+	StateVersion    int64
+}
+
+// AuthorizeToolCallWithApproval verifies active run/session/version/owner
+// fencing, optional frozen tool selection, tool-call recording, started-event
+// emission, approval creation, and the running -> waiting_approval transition
+// inside ONE SQLite transaction (TUR-025). If cancellation, failure,
+// completion, ownership loss, state-version advance, or session deletion wins
+// the race, the transaction rolls back leaving zero tool rows, zero approvals,
+// and zero events.
+func (r *Repository) AuthorizeToolCallWithApproval(ctx context.Context, input ToolCallApprovalAuthInput) (ToolCallApprovalAuthResult, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ToolCallApprovalAuthResult{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	row, err := checkToolAuthorizationFenceTx(ctx, tx, input.ToolCall.RunID, input.Fence)
+	if err != nil {
+		return ToolCallApprovalAuthResult{}, err
+	}
+	if input.CheckToolSelection {
+		selection, selErr := runToolSelectionTx(ctx, tx, input.ToolCall.RunID)
+		if selErr != nil && !errors.Is(selErr, sql.ErrNoRows) {
+			return ToolCallApprovalAuthResult{}, selErr
+		}
+		if selErr == nil && !selection.Allows(input.ServerName+"/"+input.ToolName) {
+			return ToolCallApprovalAuthResult{}, ErrToolNotSelected
+		}
+	}
+
+	recorded, err := recordToolCallBeforeTx(ctx, tx, input.ToolCall, input.AgentID, input.ServerName, input.ToolName, input.ArgsJSON, input.ArgsHash)
+	if err != nil {
+		return ToolCallApprovalAuthResult{}, err
+	}
+	var events []Event
+	if input.StartedEvent.Type != "" {
+		exists, err := toolCallEventExistsTx(ctx, tx, recorded.Record.RunID, input.StartedEvent.Type, recorded.Record.ToolCallID)
+		if err != nil {
+			return ToolCallApprovalAuthResult{}, err
+		}
+		if !exists {
+			startedEvent, err := appendRunEventTx(ctx, tx, input.StartedEvent.SessionID, recorded.Record.RunID, input.StartedEvent.TraceID, input.StartedEvent.Type, input.StartedEvent.PayloadJSON, now())
+			if err != nil {
+				return ToolCallApprovalAuthResult{}, err
+			}
+			events = append(events, startedEvent)
+		}
+	}
+	if !recorded.Inserted && recorded.Record.Status != "requested" && (recorded.Record.Status != "approval_required" || recorded.Record.ApprovalID != "") {
+		var existing ApprovalRecord
+		if recorded.Record.ApprovalID != "" {
+			existing, err = approvalByID(ctx, tx, recorded.Record.ApprovalID)
+			if err != nil {
+				return ToolCallApprovalAuthResult{}, err
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return ToolCallApprovalAuthResult{}, err
+		}
+		return ToolCallApprovalAuthResult{
+			ToolCall:        recorded,
+			Approval:        existing,
+			ApprovalCreated: false,
+			Events:          events,
+			StateVersion:    row.stateVersion,
+		}, nil
+	}
+
+	approval, approvalEvents, created, stateVersion, err := createApprovalInTx(
+		ctx, tx, row, input.ToolCall.RunID, input.ToolCall.ToolCallID, input.AgentID,
+		input.ToolName, input.ArgsJSON, input.ArgsHash, input.ExpiresAt,
+	)
+	if err != nil {
+		return ToolCallApprovalAuthResult{}, err
+	}
+	if created {
+		recorded.Record.Status = "approval_required"
+		recorded.Record.ApprovalID = approval.ApprovalID
+	}
+	if err := tx.Commit(); err != nil {
+		return ToolCallApprovalAuthResult{}, err
+	}
+	return ToolCallApprovalAuthResult{
+		ToolCall:        recorded,
+		Approval:        approval,
+		ApprovalCreated: created,
+		Events:          append(events, approvalEvents...),
+		StateVersion:    stateVersion,
+	}, nil
+}
+
 // CreateApprovalWithEvent is CreateApprovalWithEvents for a caller that wants
 // only the approval.requested event.
 func (r *Repository) CreateApprovalWithEvent(ctx context.Context, runID string, toolCallID string, agentID string, toolName string, argsJSON string, argsHash string, expiresAt string) (ApprovalRecord, Event, error) {
@@ -80,6 +197,37 @@ func (r *Repository) CreateApprovalWithEvent(ctx context.Context, runID string, 
 // update a waiting task reports on its parent's stream. An approval that
 // already existed returns no events.
 func (r *Repository) CreateApprovalWithEvents(ctx context.Context, runID string, toolCallID string, agentID string, toolName string, argsJSON string, argsHash string, expiresAt string) (ApprovalRecord, []Event, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ApprovalRecord{}, nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	row, err := checkToolAuthorizationFenceTx(ctx, tx, runID, ToolAuthorizationFence{})
+	if err != nil {
+		return ApprovalRecord{}, nil, err
+	}
+	record, events, _, _, err := createApprovalInTx(ctx, tx, row, runID, toolCallID, agentID, toolName, argsJSON, argsHash, expiresAt)
+	if err != nil {
+		return ApprovalRecord{}, nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ApprovalRecord{}, nil, err
+	}
+	return record, events, nil
+}
+
+func createApprovalInTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	row runRow,
+	runID string,
+	toolCallID string,
+	agentID string,
+	toolName string,
+	argsJSON string,
+	argsHash string,
+	expiresAt string,
+) (ApprovalRecord, []Event, bool, int64, error) {
 	createdAt := now()
 	record := ApprovalRecord{
 		ApprovalID: ids.New("appr"),
@@ -92,107 +240,94 @@ func (r *Repository) CreateApprovalWithEvents(ctx context.Context, runID string,
 		Status:     "pending",
 		ExpiresAt:  expiresAt,
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return ApprovalRecord{}, nil, err
-	}
-	defer func() { _ = tx.Rollback() }()
 	var nullableToolCallID any
 	if toolCallID != "" {
 		nullableToolCallID = toolCallID
 	}
 	result, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO approvals (id, run_id, tool_call_id, agent_id, tool_name, args_json, args_hash, status, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`, record.ApprovalID, runID, nullableToolCallID, agentID, toolName, argsJSON, argsHash, expiresAt, createdAt)
 	if err != nil {
-		return ApprovalRecord{}, nil, err
+		return ApprovalRecord{}, nil, false, 0, err
 	}
 	inserted, err := result.RowsAffected()
 	if err != nil {
-		return ApprovalRecord{}, nil, err
+		return ApprovalRecord{}, nil, false, 0, err
 	}
 	if inserted == 0 {
 		var existingID string
 		if err := tx.QueryRowContext(ctx, `SELECT id FROM approvals WHERE run_id = ? AND tool_call_id = ?`, runID, toolCallID).Scan(&existingID); err != nil {
-			return ApprovalRecord{}, nil, err
+			return ApprovalRecord{}, nil, false, 0, err
 		}
 		existing, err := approvalByID(ctx, tx, existingID)
 		if err != nil {
-			return ApprovalRecord{}, nil, err
+			return ApprovalRecord{}, nil, false, 0, err
 		}
 		if existing.AgentID != agentID || existing.ToolName != toolName || existing.ArgsHash != argsHash {
-			return ApprovalRecord{}, nil, errors.New("approval tool context conflicts with existing approval")
+			return ApprovalRecord{}, nil, false, 0, errors.New("approval tool context conflicts with existing approval")
 		}
-		if err := tx.Commit(); err != nil {
-			return ApprovalRecord{}, nil, err
-		}
-		return existing, nil, nil
+		return existing, nil, false, row.stateVersion, nil
 	}
 	if toolCallID != "" {
 		result, err = tx.ExecContext(ctx, `UPDATE tool_calls SET approval_id = ?, status = 'approval_required' WHERE id = ? AND run_id = ?`, record.ApprovalID, toolCallID, runID)
 		if err != nil {
-			return ApprovalRecord{}, nil, err
+			return ApprovalRecord{}, nil, false, 0, err
 		}
 		if err := expectOneRow(result, "tool call not found"); err != nil {
-			return ApprovalRecord{}, nil, err
+			return ApprovalRecord{}, nil, false, 0, err
 		}
 	}
 	record, err = approvalByID(ctx, tx, record.ApprovalID)
 	if err != nil {
-		return ApprovalRecord{}, nil, err
+		return ApprovalRecord{}, nil, false, 0, err
 	}
 	// approval.requested IS the lifecycle event for running -> waiting approval,
 	// so it carries the resulting state instead of a second state-changed event
 	// landing beside it.
-	var requestTraceID string
-	if err := tx.QueryRowContext(ctx, `SELECT trace_id FROM agent_runs WHERE id = ?`, runID).Scan(&requestTraceID); err != nil {
-		return ApprovalRecord{}, nil, err
-	}
-	requestPayload, err := approvalLifecyclePayloadTx(ctx, tx, record, requestTraceID, "approval.requested")
+	requestPayload, err := approvalLifecyclePayloadTx(ctx, tx, record, row.traceID, "approval.requested")
 	if err != nil {
-		return ApprovalRecord{}, nil, err
+		return ApprovalRecord{}, nil, false, 0, err
 	}
-	transition, err := awaitApprovalTransitionTx(ctx, tx, runID, record.ApprovalID,
-		requestPayload)
+	if row.lifecycle == lifecycleRunning {
+		transition, err := awaitApprovalTransitionTx(ctx, tx, runID, row.stateVersion, record.ApprovalID, requestPayload)
+		if err != nil {
+			return ApprovalRecord{}, nil, false, 0, err
+		}
+		var event Event
+		if len(transition.Events) > 0 {
+			event = transition.Events[0]
+		}
+		return record, append([]Event{event}, transition.Delegation...), true, transition.State.StateVersion, nil
+	}
+	// The run was already waiting on an earlier approval, so its lifecycle
+	// did not change. Validate correlation and announce the request inside
+	// this transaction carrying the run state as it stands.
+	if err := validateRunCorrelationLink(row.link()); err != nil {
+		return ApprovalRecord{}, nil, false, 0, err
+	}
+	event, err := appendApprovalRunStateEventTx(ctx, tx, record, "approval.requested", row.state(), createdAt)
 	if err != nil {
-		return ApprovalRecord{}, nil, err
+		return ApprovalRecord{}, nil, false, 0, err
 	}
-	var event Event
-	if len(transition.Events) > 0 {
-		event = transition.Events[0]
-	} else {
-		// The run was already waiting on an earlier approval, so its lifecycle
-		// did not change. The request still has to be announced, on the same
-		// terms as the decision below: inside this transaction, carrying the
-		// run state as it stands, so a client cannot receive one
-		// approval.requested with a state projection and another without.
-		event, err = appendApprovalRunStateEventTx(ctx, tx, record, "approval.requested", transition.State, createdAt)
-		if err != nil {
-			return ApprovalRecord{}, nil, err
-		}
-		// A task's card shows its newest pending approval, so it changed.
-		reported, err := reportDelegationTx(ctx, tx, runID, createdAt)
-		if err != nil {
-			return ApprovalRecord{}, nil, err
-		}
-		transition.Delegation = append(transition.Delegation, reported...)
+	// A task's card shows its newest pending approval, so it changed.
+	reported, err := reportDelegationTx(ctx, tx, runID, createdAt)
+	if err != nil {
+		return ApprovalRecord{}, nil, false, 0, err
 	}
-	if err := tx.Commit(); err != nil {
-		return ApprovalRecord{}, nil, err
-	}
-	return record, append([]Event{event}, transition.Delegation...), nil
+	return record, append([]Event{event}, reported...), true, row.stateVersion, nil
 }
 
-// awaitApprovalTransitionTx commits running -> waiting approval.
+// awaitApprovalTransitionTx commits running -> waiting approval guarded by the
+// exact expectedVersion observed inside the same transaction.
 //
 // Recovering is deliberately not an allowed source. A run whose worker
 // ownership is unproven cannot promise to make the call the user would be
 // authorizing, and a second pending approval on a run nobody owns is a decision
 // the user makes for nothing. Queued is not a source either: there is no worker
 // yet to have asked.
-func awaitApprovalTransitionTx(ctx context.Context, tx *sql.Tx, runID string, approvalID string, payload ...map[string]any) (RunTransitionResult, error) {
+func awaitApprovalTransitionTx(ctx context.Context, tx *sql.Tx, runID string, expectedVersion int64, approvalID string, payload ...map[string]any) (RunTransitionResult, error) {
 	transition := runTransition{
 		runID:            runID,
-		expectedVersion:  unresolvedStateVersion,
-		transactionLocal: true,
+		expectedVersion:  expectedVersion,
+		transactionLocal: expectedVersion == unresolvedStateVersion,
 		allowedFrom:      []string{lifecycleRunning},
 		to:               lifecycleWaitingApproval,
 		reason:           runoutcome.ReasonNone,
@@ -256,7 +391,9 @@ func (r *Repository) ResumeApprovedRun(ctx context.Context, input ResumeApproved
 		requiresAuthorizedApproval: true,
 		durableApprovalIdentity:    true,
 		eventPayload:               map[string]any{approvalIdentityPayloadKey: input.ApprovalID},
-	}, nil)
+	}, func(ctx context.Context, tx *sql.Tx, _ RunState, at string) ([]Event, error) {
+		return nil, markApprovalDeliveryConfirmedTx(ctx, tx, input.ApprovalID, input.ExpectedStateVersion, at)
+	})
 }
 
 func (r *Repository) GetApproval(ctx context.Context, approvalID string) (ApprovalRecord, error) {
@@ -453,6 +590,12 @@ func (r *Repository) approveApproval(ctx context.Context, approvalID string, app
 	if err != nil {
 		return ApprovalTerminalization{}, err
 	}
+	if err := requireActiveSessionTx(ctx, tx, row.sessionID); err != nil {
+		if errors.Is(err, ErrSessionDeleting) || errors.Is(err, ErrSessionNotFound) {
+			return ApprovalTerminalization{}, fmt.Errorf("%w: %w", ErrToolAuthorizationFenced, err)
+		}
+		return ApprovalTerminalization{}, err
+	}
 	// A decision may only be recorded for a run that could still act on it.
 	// Waiting-approval is the ordinary case; running covers a run an earlier
 	// decision already resumed while it still held this second authorization.
@@ -477,6 +620,14 @@ func (r *Repository) approveApproval(ctx context.Context, approvalID string, app
 		if err := guard.afterApprove(ctx, tx, record); err != nil {
 			return ApprovalTerminalization{}, err
 		}
+	}
+	if _, err := upsertApprovalDeliveryTx(ctx, tx, ApprovalDeliveryKey{
+		ApprovalID:   record.ApprovalID,
+		RunID:        record.RunID,
+		AssignmentID: row.attemptID,
+		StateVersion: row.stateVersion,
+	}, "approved", decidedAt); err != nil {
+		return ApprovalTerminalization{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return ApprovalTerminalization{}, err
@@ -682,6 +833,18 @@ func (r *Repository) terminalizeApproval(
 		}
 		delegationEvents, stopped, continuation = terminal.Delegation, terminal.StoppedTasks, terminal.ContinuationRunID
 	}
+	postRow, err := readRunRow(ctx, tx, record.RunID)
+	if err != nil {
+		return ApprovalTerminalization{}, err
+	}
+	if _, err := upsertApprovalDeliveryTx(ctx, tx, ApprovalDeliveryKey{
+		ApprovalID:   record.ApprovalID,
+		RunID:        record.RunID,
+		AssignmentID: postRow.attemptID,
+		StateVersion: postRow.stateVersion,
+	}, approvalStatus, decidedAt); err != nil {
+		return ApprovalTerminalization{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return ApprovalTerminalization{}, err
 	}
@@ -762,6 +925,13 @@ func (r *Repository) ConsumeApprovalWithEvent(ctx context.Context, approvalID st
 	if current.Status != "approved" {
 		return ApprovalTerminalization{}, errors.New("approval is not approved")
 	}
+	// Guard active run and active session inside the consumption transaction
+	// so a run that left active lifecycle or whose session started deleting
+	// can never consume an approval (TUR-025).
+	activeRow, err := checkToolAuthorizationFenceTx(ctx, tx, current.RunID, ToolAuthorizationFence{})
+	if err != nil {
+		return ApprovalTerminalization{}, err
+	}
 	result, err := tx.ExecContext(ctx, `
 		UPDATE approvals
 		SET status = 'consumed', consumed_at = ?
@@ -795,6 +965,9 @@ func (r *Repository) ConsumeApprovalWithEvent(ctx context.Context, approvalID st
 	}
 	event, err := appendApprovalLifecycleEventTx(ctx, tx, record, "approval.consumed", consumedAt)
 	if err != nil {
+		return ApprovalTerminalization{}, err
+	}
+	if err := markApprovalDeliveryConfirmedTx(ctx, tx, record.ApprovalID, activeRow.stateVersion, consumedAt); err != nil {
 		return ApprovalTerminalization{}, err
 	}
 	if err := tx.Commit(); err != nil {

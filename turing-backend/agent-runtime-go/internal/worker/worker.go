@@ -44,16 +44,25 @@ type ApprovalResumerSetter interface {
 	SetApprovalResumer(func(context.Context, tools.ApprovalResume) error)
 }
 
+// ApprovalWaiterSetter installs the worker's push-first approval waiter onto
+// the executor so committed decisions wake the waiting tool call directly from
+// the worker stream without ordinary 1-second polling, keeping the fallback
+// poller for reconnect recovery (TUR-012).
+type ApprovalWaiterSetter interface {
+	SetApprovalWaiter(func(context.Context, string, func(context.Context, string) (string, error)) (string, error))
+}
+
 type Options struct {
-	WorkerID                    string
-	AgentID                     turingv1.AgentId
-	MaxConcurrentRuns           int
-	HeartbeatInterval           time.Duration
-	DisconnectCleanupTimeout    time.Duration
-	DecisionTombstoneTTL        time.Duration
-	UpdateSendTimeout           time.Duration
-	Models                      []*turingv1.ModelCapability
-	ExternalAgentCredentialRefs []string
+	WorkerID                     string
+	AgentID                      turingv1.AgentId
+	MaxConcurrentRuns            int
+	HeartbeatInterval            time.Duration
+	DisconnectCleanupTimeout     time.Duration
+	DecisionTombstoneTTL         time.Duration
+	UpdateSendTimeout            time.Duration
+	FallbackApprovalPollInterval time.Duration
+	Models                       []*turingv1.ModelCapability
+	ExternalAgentCredentialRefs  []string
 	// RemoteEgressDecisionVersion is opt-in: only an executor that validates a
 	// frozen RunEgressDecision before provider I/O may advertise it.
 	RemoteEgressDecisionVersion int32
@@ -139,11 +148,26 @@ type decisionWaiter struct {
 // make the record-or-claim decision a single critical section: whichever side
 // reaches outcomeMu first determines the outcome, and the other observes it
 // rather than racing it again.
+type approvalDecision struct {
+	status       string
+	token        string
+	stateVersion int64
+	runID        string
+	attemptID    string
+	attempt      int32
+}
+
 type approvalResume struct {
 	runID      string
 	decided    chan struct{}
 	decideOnce sync.Once
 	deadline   time.Time
+
+	// decisionMu guards decision (the pushed RuntimeApprovalUpdated payload
+	// that woke this waiter under TUR-012). Lock ordering: never acquire w.mu
+	// while holding decisionMu.
+	decisionMu sync.Mutex
+	decision   *approvalDecision
 
 	// outcomeMu guards outcome, accepted, and readySendAttempted. It is
 	// deliberately its own lock, not the worker's w.mu: deliverResumeAcceptance
@@ -255,6 +279,9 @@ type activeRun struct {
 	// same-attempt refresh from a fenced predecessor's command: only the
 	// attempt that still owns the run may move its version.
 	attemptID string
+	// attempt is the job's monotonic attempt number (1, 2, ...), matched on
+	// pushed approval decisions (TUR-024 / TUR-012).
+	attempt int32
 	// version is the highest state version the orchestrator has committed for
 	// this assignment. It is echoed on terminal reports so the orchestrator can
 	// refuse anything computed against a state it has already left.
@@ -270,7 +297,12 @@ const (
 	defaultUpdateSendTimeout    = 5 * time.Second
 	defaultHeartbeatInterval    = 30 * time.Second
 	defaultDecisionTombstoneTTL = 100 * time.Millisecond
-	maxConcurrentRuns           = 128
+	// DefaultFallbackApprovalPollInterval is the reconnect/legacy fallback
+	// polling cadence used when a pushed RuntimeApprovalUpdated does not
+	// arrive (TUR-012). Exported so cmd/runtime and Worker share one cadence
+	// and never fall back to ordinary 1-second polling.
+	DefaultFallbackApprovalPollInterval = 5 * time.Second
+	maxConcurrentRuns                   = 128
 	// maxRememberedTerminalAttempts bounds the terminal-report memory.
 	//
 	// The window it has to cover is one round trip: the orchestrator proves
@@ -651,6 +683,11 @@ func (w *Worker) Run(ctx context.Context) error {
 			return w.resumeApproval(ctx, stream, resume)
 		})
 	}
+	if setter, ok := w.executor.(ApprovalWaiterSetter); ok {
+		setter.SetApprovalWaiter(func(ctx context.Context, approvalID string, fallback func(context.Context, string) (string, error)) (string, error) {
+			return w.waitApprovalDecision(ctx, approvalID, fallback)
+		})
+	}
 	ready := &turingv1.RuntimeWorkerReady{
 		WorkerId:          w.options.WorkerID,
 		AgentId:           w.options.AgentID,
@@ -847,17 +884,7 @@ func (w *Worker) handleCommand(ctx context.Context, stream RuntimeStream, cmd *t
 		w.deliverDecision(value.ToolPolicyDecision)
 	case *turingv1.RuntimeCommand_ApprovalUpdated:
 		if value.ApprovalUpdated != nil {
-			w.acceptCommandVersion(w.runForApproval(value.ApprovalUpdated.GetApprovalId()), value.ApprovalUpdated.GetStateVersion())
-			if value.ApprovalUpdated.Status == "denied" || value.ApprovalUpdated.Status == "expired" {
-				return w.cancelApprovalRun(ctx, stream, value.ApprovalUpdated.ApprovalId, value.ApprovalUpdated.Status)
-			}
-			if value.ApprovalUpdated.Status == "approved" {
-				// The decision this worker was waiting to be told about. It is
-				// what permits asking for a resume, and nothing more: the run
-				// is still waiting-approval until the orchestrator says
-				// otherwise.
-				w.markApprovalDecided(value.ApprovalUpdated.GetApprovalId())
-			}
+			return w.handleApprovalUpdated(ctx, stream, value.ApprovalUpdated)
 		}
 	case *turingv1.RuntimeCommand_ApprovalResumeAccepted:
 		w.deliverResumeAcceptance(value.ApprovalResumeAccepted)
@@ -967,6 +994,7 @@ func (w *Worker) startRun(parent context.Context, stream RuntimeStream, job *tur
 		cancel:    cancel,
 		done:      make(chan struct{}),
 		attemptID: job.GetAssignmentAttemptId(),
+		attempt:   job.GetAttempt(),
 		version:   job.GetExpectedStateVersion(),
 	}
 	w.mu.Lock()
@@ -1260,12 +1288,46 @@ func (w *Worker) rememberApproval(approvalID string, runID string) {
 		return
 	}
 	if pending.runID == "" {
-		// A decision that arrived before this requirement did. It is this run's
-		// after all, and now that the slot has an owner it is cleaned up with
-		// the run rather than by the orphan bound.
+		// A decision that arrived before this requirement did (e.g. an
+		// automation grant queued ahead of ToolPolicyDecision). Verify its
+		// recorded runID (when present) matches this run before claiming it.
+		if d := pending.currentDecision(); d != nil && d.runID != "" && d.runID != runID {
+			w.claimUnclaimedResumeLocked(approvalID)
+			w.resumes[approvalID] = newApprovalResume(runID)
+			return
+		}
 		pending.runID = runID
 		w.claimUnclaimedResumeLocked(approvalID)
 	}
+}
+
+func (p *approvalResume) recordDecision(d approvalDecision) bool {
+	p.decisionMu.Lock()
+	defer p.decisionMu.Unlock()
+	if p.decision != nil {
+		if d.stateVersion > 0 && p.decision.stateVersion > d.stateVersion {
+			return false
+		}
+		if p.decision.status == d.status && (d.stateVersion == 0 || p.decision.stateVersion == d.stateVersion) {
+			if p.decision.token == "" && d.token != "" {
+				p.decision.token = d.token
+			}
+			return true
+		}
+	}
+	copied := d
+	p.decision = &copied
+	return true
+}
+
+func (p *approvalResume) currentDecision() *approvalDecision {
+	p.decisionMu.Lock()
+	defer p.decisionMu.Unlock()
+	if p.decision == nil {
+		return nil
+	}
+	copied := *p.decision
+	return &copied
 }
 
 func newApprovalResume(runID string) *approvalResume {
@@ -1360,6 +1422,218 @@ func (p *approvalResume) abandonOrClaim() (*turingv1.RuntimeApprovalResumeAccept
 	return nil, false
 }
 
+func (w *Worker) fallbackApprovalPollInterval() time.Duration {
+	if w.options.FallbackApprovalPollInterval > 0 {
+		return w.options.FallbackApprovalPollInterval
+	}
+	return DefaultFallbackApprovalPollInterval
+}
+
+// handleApprovalUpdated validates an incoming RuntimeApprovalUpdated command
+// against the exact matching active assignment (approval_id, run_id,
+// assignment_attempt_id, attempt, state_version), records the pushed decision
+// to wake any waiting tool call immediately without polling (TUR-012), and
+// handles terminal denials/expiries idempotently.
+func (w *Worker) handleApprovalUpdated(ctx context.Context, stream RuntimeStream, updated *turingv1.RuntimeApprovalUpdated) error {
+	approvalID := updated.GetApprovalId()
+	if approvalID == "" {
+		return nil
+	}
+	knownRunID := w.runForApproval(approvalID)
+	if knownRunID != "" && updated.GetRunId() != "" && knownRunID != updated.GetRunId() {
+		return nil
+	}
+	runID := knownRunID
+	if runID == "" {
+		runID = updated.GetRunId()
+	}
+	if runID != "" {
+		entry := w.activeRun(runID)
+		if entry == nil {
+			if updated.GetRunId() != "" {
+				return nil
+			}
+		} else {
+			_, attemptID := entry.identity()
+			attempt := entry.attemptNumber()
+			if updated.GetAssignmentAttemptId() != "" && attemptID != "" && updated.GetAssignmentAttemptId() != attemptID {
+				return nil
+			}
+			if updated.GetAttempt() > 0 && attempt > 0 && updated.GetAttempt() != attempt {
+				return nil
+			}
+			if version := updated.GetStateVersion(); version > 0 {
+				if !entry.versionAcceptable(version) {
+					return nil
+				}
+				entry.acceptVersion(version)
+			}
+		}
+	}
+
+	decision := approvalDecision{
+		status:       updated.GetStatus(),
+		token:        updated.GetApprovalToken(),
+		stateVersion: updated.GetStateVersion(),
+		runID:        runID,
+		attemptID:    updated.GetAssignmentAttemptId(),
+		attempt:      updated.GetAttempt(),
+	}
+	switch updated.GetStatus() {
+	case "denied", "expired":
+		if pending := w.ensureApprovalResume(approvalID); pending != nil {
+			if !pending.recordDecision(decision) {
+				return nil
+			}
+			pending.decideOnce.Do(func() { close(pending.decided) })
+		}
+		if runID != "" {
+			return w.cancelRunWithCause(ctx, stream, runID, tools.TerminalApprovalError{Status: updated.GetStatus()})
+		}
+		return w.cancelApprovalRun(ctx, stream, approvalID, updated.GetStatus())
+	case "approved":
+		pending := w.ensureApprovalResume(approvalID)
+		if pending == nil {
+			return nil
+		}
+		if !pending.recordDecision(decision) {
+			return nil
+		}
+		pending.decideOnce.Do(func() { close(pending.decided) })
+	}
+	return nil
+}
+
+func (w *Worker) ensureApprovalResume(approvalID string) *approvalResume {
+	if approvalID == "" {
+		return nil
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	pending, exists := w.resumes[approvalID]
+	if !exists {
+		pending = newApprovalResume("")
+		w.resumes[approvalID] = pending
+		w.unclaimedResumes = append(w.unclaimedResumes, approvalID)
+		w.evictUnclaimedResumesLocked()
+	}
+	return pending
+}
+
+func pushedDecisionResult(pending *approvalResume) (token string, err error, done bool) {
+	d := pending.currentDecision()
+	if d == nil {
+		return "", nil, false
+	}
+	switch d.status {
+	case "approved":
+		if d.token != "" {
+			return d.token, nil, true
+		}
+		return "", nil, false
+	case "denied", "expired":
+		return "", tools.TerminalApprovalError{Status: d.status}, true
+	default:
+		return "", nil, false
+	}
+}
+
+// waitApprovalDecision wakes immediately when the orchestrator pushes a
+// matching RuntimeApprovalUpdated over the worker stream (TUR-012), avoiding
+// ordinary 1-second GetApprovalForRuntime polling while keeping fallback
+// polling as a reconnect / legacy safety net.
+func (w *Worker) waitApprovalDecision(
+	ctx context.Context,
+	approvalID string,
+	fallback func(context.Context, string) (string, error),
+) (string, error) {
+	if approvalID == "" {
+		return "", errors.New("approval_id is required")
+	}
+	w.mu.Lock()
+	pending := w.resumes[approvalID]
+	w.mu.Unlock()
+	if pending == nil {
+		if fallback != nil {
+			return fallback(ctx, approvalID)
+		}
+		return "", errors.New("approval waiter is not configured")
+	}
+
+	// Fast path: an unattended or early pushed decision already landed before
+	// WaitApproval started.
+	select {
+	case <-pending.decided:
+		if token, err, done := pushedDecisionResult(pending); done {
+			return token, err
+		}
+		if fallback != nil {
+			return fallback(ctx, approvalID)
+		}
+		return "", errors.New("approval token is missing")
+	default:
+	}
+
+	if fallback == nil {
+		select {
+		case <-pending.decided:
+			if token, err, done := pushedDecisionResult(pending); done {
+				return token, err
+			}
+			return "", errors.New("approval token is missing")
+		case <-ctx.Done():
+			return "", fmt.Errorf("approval timed out: %w", ctx.Err())
+		}
+	}
+
+	timer := time.NewTimer(w.fallbackApprovalPollInterval())
+	defer timer.Stop()
+	select {
+	case <-pending.decided:
+		if token, err, done := pushedDecisionResult(pending); done {
+			return token, err
+		}
+		return fallback(ctx, approvalID)
+	case <-ctx.Done():
+		return "", fmt.Errorf("approval timed out: %w", ctx.Err())
+	case <-timer.C:
+		return w.waitApprovalWithFallback(ctx, pending, approvalID, fallback)
+	}
+}
+
+func (w *Worker) waitApprovalWithFallback(
+	ctx context.Context,
+	pending *approvalResume,
+	approvalID string,
+	fallback func(context.Context, string) (string, error),
+) (string, error) {
+	type pollOutcome struct {
+		token string
+		err   error
+	}
+	pollCtx, cancelPoll := context.WithCancel(ctx)
+	defer cancelPoll()
+	ch := make(chan pollOutcome, 1)
+	go func() {
+		tok, err := fallback(pollCtx, approvalID)
+		ch <- pollOutcome{token: tok, err: err}
+	}()
+	select {
+	case <-pending.decided:
+		if token, err, done := pushedDecisionResult(pending); done {
+			cancelPoll()
+			return token, err
+		}
+		res := <-ch
+		return res.token, res.err
+	case res := <-ch:
+		return res.token, res.err
+	case <-ctx.Done():
+		cancelPoll()
+		return "", fmt.Errorf("approval timed out: %w", ctx.Err())
+	}
+}
+
 // markApprovalDecided records that the approved decision command arrived.
 //
 // This is the only thing that permits asking for a resume. A token this worker
@@ -1372,18 +1646,10 @@ func (p *approvalResume) abandonOrClaim() (*turingv1.RuntimeApprovalResumeAccept
 // approval opens a slot rather than being dropped — bounded, because a slot
 // nobody ever claims has no run to be cleaned up with.
 func (w *Worker) markApprovalDecided(approvalID string) {
-	if approvalID == "" {
+	pending := w.ensureApprovalResume(approvalID)
+	if pending == nil {
 		return
 	}
-	w.mu.Lock()
-	pending, exists := w.resumes[approvalID]
-	if !exists {
-		pending = newApprovalResume("")
-		w.resumes[approvalID] = pending
-		w.unclaimedResumes = append(w.unclaimedResumes, approvalID)
-		w.evictUnclaimedResumesLocked()
-	}
-	w.mu.Unlock()
 	pending.decideOnce.Do(func() { close(pending.decided) })
 }
 
@@ -2054,10 +2320,14 @@ func (w *Worker) deliverDecision(decision *turingv1.ToolPolicyDecision) {
 	if tombstone {
 		return
 	}
+	w.mu.Lock()
+	runID := w.toolCalls[decision.GetToolCallId()]
+	w.mu.Unlock()
+	// Adopt the committed run version synchronously on the command loop before
+	// handing the decision to the executor goroutine, so a stale command
+	// arriving next on the same stream cannot observe a pre-decision version.
+	w.acceptCommandVersion(runID, decision.GetRunStateVersion())
 	if decision.GetDecision() == turingv1.ToolPolicyDecision_DECISION_APPROVAL_REQUIRED && decision.GetApprovalId() != "" {
-		w.mu.Lock()
-		runID := w.toolCalls[decision.GetToolCallId()]
-		w.mu.Unlock()
 		w.rememberApproval(decision.GetApprovalId(), runID)
 	}
 	select {
@@ -2167,6 +2437,12 @@ func (r *activeRun) identity() (string, string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.runID, r.attemptID
+}
+
+func (r *activeRun) attemptNumber() int32 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.attempt
 }
 
 // expectedVersion is the highest state version this assignment has been told

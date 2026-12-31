@@ -372,6 +372,12 @@ message RuntimeApprovalUpdated {
   // The run version at the time of this decision. Delivering a decision does
   // not by itself resume the run; only a matching Ready/Accepted exchange does.
   int64 state_version = 4;
+  // Exact waiter identity for durable approval delivery matching (TUR-024 /
+  // TUR-012). A worker accepts the decision only when every populated field
+  // matches its live owned assignment.
+  string run_id = 5;
+  string assignment_attempt_id = 6;
+  int32 attempt = 7;
 }
 
 // The orchestrator's durable acceptance of a resume: waiting-approval has

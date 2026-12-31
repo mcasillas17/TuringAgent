@@ -2250,9 +2250,15 @@ type RuntimeApprovalUpdated struct {
 	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`
 	// The run version at the time of this decision. Delivering a decision does
 	// not by itself resume the run; only a matching Ready/Accepted exchange does.
-	StateVersion  int64 `protobuf:"varint,4,opt,name=state_version,json=stateVersion,proto3" json:"state_version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	StateVersion int64 `protobuf:"varint,4,opt,name=state_version,json=stateVersion,proto3" json:"state_version,omitempty"`
+	// Exact waiter identity for durable approval delivery matching (TUR-024 /
+	// TUR-012). A worker accepts the decision only when every populated field
+	// matches its live owned assignment.
+	RunId               string `protobuf:"bytes,5,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	AssignmentAttemptId string `protobuf:"bytes,6,opt,name=assignment_attempt_id,json=assignmentAttemptId,proto3" json:"assignment_attempt_id,omitempty"`
+	Attempt             int32  `protobuf:"varint,7,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RuntimeApprovalUpdated) Reset() {
@@ -2309,6 +2315,27 @@ func (x *RuntimeApprovalUpdated) GetStatus() string {
 func (x *RuntimeApprovalUpdated) GetStateVersion() int64 {
 	if x != nil {
 		return x.StateVersion
+	}
+	return 0
+}
+
+func (x *RuntimeApprovalUpdated) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RuntimeApprovalUpdated) GetAssignmentAttemptId() string {
+	if x != nil {
+		return x.AssignmentAttemptId
+	}
+	return ""
+}
+
+func (x *RuntimeApprovalUpdated) GetAttempt() int32 {
+	if x != nil {
+		return x.Attempt
 	}
 	return 0
 }
@@ -2835,13 +2862,16 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x13RuntimeRunCancelled\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12#\n" +
-	"\rstate_version\x18\x03 \x01(\x03R\fstateVersion\"\x9d\x01\n" +
+	"\rstate_version\x18\x03 \x01(\x03R\fstateVersion\"\x82\x02\n" +
 	"\x16RuntimeApprovalUpdated\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12%\n" +
 	"\x0eapproval_token\x18\x02 \x01(\tR\rapprovalToken\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12#\n" +
-	"\rstate_version\x18\x04 \x01(\x03R\fstateVersion\"\xb0\x01\n" +
+	"\rstate_version\x18\x04 \x01(\x03R\fstateVersion\x12\x15\n" +
+	"\x06run_id\x18\x05 \x01(\tR\x05runId\x122\n" +
+	"\x15assignment_attempt_id\x18\x06 \x01(\tR\x13assignmentAttemptId\x12\x18\n" +
+	"\aattempt\x18\a \x01(\x05R\aattempt\"\xb0\x01\n" +
 	"\x1dRuntimeApprovalResumeAccepted\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1f\n" +
 	"\vapproval_id\x18\x02 \x01(\tR\n" +

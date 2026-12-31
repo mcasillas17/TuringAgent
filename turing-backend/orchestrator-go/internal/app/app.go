@@ -812,6 +812,10 @@ func New(cfg config.Config) (*App, error) {
 	maintenanceLoop.Register("drain unattended work after quiet", automationService.DrainUnattendedQuiet)
 	// Bound expired/consumed pairing challenges and expired/revoked tokens.
 	maintenanceLoop.Register("purge expired device auth state", deviceService.PurgeExpired)
+	// Expire past-deadline approvals and redeliver any lost/deferred approval
+	// decisions from the durable approval_deliveries ledger (TUR-024 / TUR-012).
+	maintenanceLoop.Register("expire due approvals", approvalService.ExpireDueApprovals)
+	maintenanceLoop.Register("deliver pending approval decisions", runtimeService.DeliverPendingApprovalDecisions)
 	// Drain any remaining legacy system/error/unknown event rows if startup hit
 	// its per-pass scrub bound; a single atomic check once clean.
 	maintenanceLoop.Register("scrub legacy event payloads", func(ctx context.Context) error {
