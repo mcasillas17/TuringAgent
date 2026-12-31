@@ -19,20 +19,27 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	MemoryService_ListMemoryState_FullMethodName        = "/turing.v1.MemoryService/ListMemoryState"
-	MemoryService_GetMemorySettings_FullMethodName      = "/turing.v1.MemoryService/GetMemorySettings"
-	MemoryService_SetMemoryEnabled_FullMethodName       = "/turing.v1.MemoryService/SetMemoryEnabled"
-	MemoryService_ListMemoryCandidates_FullMethodName   = "/turing.v1.MemoryService/ListMemoryCandidates"
-	MemoryService_GetMemoryCandidate_FullMethodName     = "/turing.v1.MemoryService/GetMemoryCandidate"
-	MemoryService_PromoteMemoryCandidate_FullMethodName = "/turing.v1.MemoryService/PromoteMemoryCandidate"
-	MemoryService_RejectMemoryCandidate_FullMethodName  = "/turing.v1.MemoryService/RejectMemoryCandidate"
-	MemoryService_GetMemoryProfile_FullMethodName       = "/turing.v1.MemoryService/GetMemoryProfile"
-	MemoryService_ApplyMemoryProfile_FullMethodName     = "/turing.v1.MemoryService/ApplyMemoryProfile"
-	MemoryService_GetMemoryPersona_FullMethodName       = "/turing.v1.MemoryService/GetMemoryPersona"
-	MemoryService_SaveMemoryPersona_FullMethodName      = "/turing.v1.MemoryService/SaveMemoryPersona"
-	MemoryService_SaveMemoryProfile_FullMethodName      = "/turing.v1.MemoryService/SaveMemoryProfile"
-	MemoryService_ListMemoryTools_FullMethodName        = "/turing.v1.MemoryService/ListMemoryTools"
-	MemoryService_CallMemoryTool_FullMethodName         = "/turing.v1.MemoryService/CallMemoryTool"
+	MemoryService_ListMemoryState_FullMethodName                 = "/turing.v1.MemoryService/ListMemoryState"
+	MemoryService_GetMemorySettings_FullMethodName               = "/turing.v1.MemoryService/GetMemorySettings"
+	MemoryService_SetMemoryEnabled_FullMethodName                = "/turing.v1.MemoryService/SetMemoryEnabled"
+	MemoryService_ListMemoryCandidates_FullMethodName            = "/turing.v1.MemoryService/ListMemoryCandidates"
+	MemoryService_GetMemoryCandidate_FullMethodName              = "/turing.v1.MemoryService/GetMemoryCandidate"
+	MemoryService_PromoteMemoryCandidate_FullMethodName          = "/turing.v1.MemoryService/PromoteMemoryCandidate"
+	MemoryService_RejectMemoryCandidate_FullMethodName           = "/turing.v1.MemoryService/RejectMemoryCandidate"
+	MemoryService_GetMemoryProfile_FullMethodName                = "/turing.v1.MemoryService/GetMemoryProfile"
+	MemoryService_ApplyMemoryProfile_FullMethodName              = "/turing.v1.MemoryService/ApplyMemoryProfile"
+	MemoryService_GetMemoryPersona_FullMethodName                = "/turing.v1.MemoryService/GetMemoryPersona"
+	MemoryService_SaveMemoryPersona_FullMethodName               = "/turing.v1.MemoryService/SaveMemoryPersona"
+	MemoryService_SaveMemoryProfile_FullMethodName               = "/turing.v1.MemoryService/SaveMemoryProfile"
+	MemoryService_GetSessionMemorySettings_FullMethodName        = "/turing.v1.MemoryService/GetSessionMemorySettings"
+	MemoryService_SetSessionMemorySettings_FullMethodName        = "/turing.v1.MemoryService/SetSessionMemorySettings"
+	MemoryService_SetMemoryNoteSensitivity_FullMethodName        = "/turing.v1.MemoryService/SetMemoryNoteSensitivity"
+	MemoryService_SetMemoryTierSensitivity_FullMethodName        = "/turing.v1.MemoryService/SetMemoryTierSensitivity"
+	MemoryService_ListMemorySensitivityOverrides_FullMethodName  = "/turing.v1.MemoryService/ListMemorySensitivityOverrides"
+	MemoryService_SetMemorySensitivityOverride_FullMethodName    = "/turing.v1.MemoryService/SetMemorySensitivityOverride"
+	MemoryService_DeleteMemorySensitivityOverride_FullMethodName = "/turing.v1.MemoryService/DeleteMemorySensitivityOverride"
+	MemoryService_ListMemoryTools_FullMethodName                 = "/turing.v1.MemoryService/ListMemoryTools"
+	MemoryService_CallMemoryTool_FullMethodName                  = "/turing.v1.MemoryService/CallMemoryTool"
 )
 
 // MemoryServiceClient is the client API for MemoryService service.
@@ -60,6 +67,15 @@ type MemoryServiceClient interface {
 	GetMemoryPersona(ctx context.Context, in *GetMemoryPersonaRequest, opts ...grpc.CallOption) (*MemoryPersona, error)
 	SaveMemoryPersona(ctx context.Context, in *SaveMemoryPersonaRequest, opts ...grpc.CallOption) (*SaveMemoryPersonaResponse, error)
 	SaveMemoryProfile(ctx context.Context, in *SaveMemoryProfileRequest, opts ...grpc.CallOption) (*SaveMemoryProfileResponse, error)
+	// Per-session memory controls and explicit sensitivity governance. Public
+	// facet only.
+	GetSessionMemorySettings(ctx context.Context, in *GetSessionMemorySettingsRequest, opts ...grpc.CallOption) (*SessionMemorySettings, error)
+	SetSessionMemorySettings(ctx context.Context, in *SetSessionMemorySettingsRequest, opts ...grpc.CallOption) (*SessionMemorySettings, error)
+	SetMemoryNoteSensitivity(ctx context.Context, in *SetMemoryNoteSensitivityRequest, opts ...grpc.CallOption) (*MemoryNote, error)
+	SetMemoryTierSensitivity(ctx context.Context, in *SetMemoryTierSensitivityRequest, opts ...grpc.CallOption) (*MemorySettings, error)
+	ListMemorySensitivityOverrides(ctx context.Context, in *ListMemorySensitivityOverridesRequest, opts ...grpc.CallOption) (*ListMemorySensitivityOverridesResponse, error)
+	SetMemorySensitivityOverride(ctx context.Context, in *SetMemorySensitivityOverrideRequest, opts ...grpc.CallOption) (*MemorySensitivityOverride, error)
+	DeleteMemorySensitivityOverride(ctx context.Context, in *DeleteMemorySensitivityOverrideRequest, opts ...grpc.CallOption) (*DeleteMemorySensitivityOverrideResponse, error)
 	// Internal facet only.
 	ListMemoryTools(ctx context.Context, in *ListMemoryToolsRequest, opts ...grpc.CallOption) (*ListMemoryToolsResponse, error)
 	CallMemoryTool(ctx context.Context, in *CallMemoryToolRequest, opts ...grpc.CallOption) (*CallMemoryToolResponse, error)
@@ -193,6 +209,76 @@ func (c *memoryServiceClient) SaveMemoryProfile(ctx context.Context, in *SaveMem
 	return out, nil
 }
 
+func (c *memoryServiceClient) GetSessionMemorySettings(ctx context.Context, in *GetSessionMemorySettingsRequest, opts ...grpc.CallOption) (*SessionMemorySettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SessionMemorySettings)
+	err := c.cc.Invoke(ctx, MemoryService_GetSessionMemorySettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) SetSessionMemorySettings(ctx context.Context, in *SetSessionMemorySettingsRequest, opts ...grpc.CallOption) (*SessionMemorySettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SessionMemorySettings)
+	err := c.cc.Invoke(ctx, MemoryService_SetSessionMemorySettings_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) SetMemoryNoteSensitivity(ctx context.Context, in *SetMemoryNoteSensitivityRequest, opts ...grpc.CallOption) (*MemoryNote, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MemoryNote)
+	err := c.cc.Invoke(ctx, MemoryService_SetMemoryNoteSensitivity_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) SetMemoryTierSensitivity(ctx context.Context, in *SetMemoryTierSensitivityRequest, opts ...grpc.CallOption) (*MemorySettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MemorySettings)
+	err := c.cc.Invoke(ctx, MemoryService_SetMemoryTierSensitivity_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) ListMemorySensitivityOverrides(ctx context.Context, in *ListMemorySensitivityOverridesRequest, opts ...grpc.CallOption) (*ListMemorySensitivityOverridesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMemorySensitivityOverridesResponse)
+	err := c.cc.Invoke(ctx, MemoryService_ListMemorySensitivityOverrides_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) SetMemorySensitivityOverride(ctx context.Context, in *SetMemorySensitivityOverrideRequest, opts ...grpc.CallOption) (*MemorySensitivityOverride, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MemorySensitivityOverride)
+	err := c.cc.Invoke(ctx, MemoryService_SetMemorySensitivityOverride_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) DeleteMemorySensitivityOverride(ctx context.Context, in *DeleteMemorySensitivityOverrideRequest, opts ...grpc.CallOption) (*DeleteMemorySensitivityOverrideResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteMemorySensitivityOverrideResponse)
+	err := c.cc.Invoke(ctx, MemoryService_DeleteMemorySensitivityOverride_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *memoryServiceClient) ListMemoryTools(ctx context.Context, in *ListMemoryToolsRequest, opts ...grpc.CallOption) (*ListMemoryToolsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListMemoryToolsResponse)
@@ -238,6 +324,15 @@ type MemoryServiceServer interface {
 	GetMemoryPersona(context.Context, *GetMemoryPersonaRequest) (*MemoryPersona, error)
 	SaveMemoryPersona(context.Context, *SaveMemoryPersonaRequest) (*SaveMemoryPersonaResponse, error)
 	SaveMemoryProfile(context.Context, *SaveMemoryProfileRequest) (*SaveMemoryProfileResponse, error)
+	// Per-session memory controls and explicit sensitivity governance. Public
+	// facet only.
+	GetSessionMemorySettings(context.Context, *GetSessionMemorySettingsRequest) (*SessionMemorySettings, error)
+	SetSessionMemorySettings(context.Context, *SetSessionMemorySettingsRequest) (*SessionMemorySettings, error)
+	SetMemoryNoteSensitivity(context.Context, *SetMemoryNoteSensitivityRequest) (*MemoryNote, error)
+	SetMemoryTierSensitivity(context.Context, *SetMemoryTierSensitivityRequest) (*MemorySettings, error)
+	ListMemorySensitivityOverrides(context.Context, *ListMemorySensitivityOverridesRequest) (*ListMemorySensitivityOverridesResponse, error)
+	SetMemorySensitivityOverride(context.Context, *SetMemorySensitivityOverrideRequest) (*MemorySensitivityOverride, error)
+	DeleteMemorySensitivityOverride(context.Context, *DeleteMemorySensitivityOverrideRequest) (*DeleteMemorySensitivityOverrideResponse, error)
 	// Internal facet only.
 	ListMemoryTools(context.Context, *ListMemoryToolsRequest) (*ListMemoryToolsResponse, error)
 	CallMemoryTool(context.Context, *CallMemoryToolRequest) (*CallMemoryToolResponse, error)
@@ -286,6 +381,27 @@ func (UnimplementedMemoryServiceServer) SaveMemoryPersona(context.Context, *Save
 }
 func (UnimplementedMemoryServiceServer) SaveMemoryProfile(context.Context, *SaveMemoryProfileRequest) (*SaveMemoryProfileResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SaveMemoryProfile not implemented")
+}
+func (UnimplementedMemoryServiceServer) GetSessionMemorySettings(context.Context, *GetSessionMemorySettingsRequest) (*SessionMemorySettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSessionMemorySettings not implemented")
+}
+func (UnimplementedMemoryServiceServer) SetSessionMemorySettings(context.Context, *SetSessionMemorySettingsRequest) (*SessionMemorySettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetSessionMemorySettings not implemented")
+}
+func (UnimplementedMemoryServiceServer) SetMemoryNoteSensitivity(context.Context, *SetMemoryNoteSensitivityRequest) (*MemoryNote, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetMemoryNoteSensitivity not implemented")
+}
+func (UnimplementedMemoryServiceServer) SetMemoryTierSensitivity(context.Context, *SetMemoryTierSensitivityRequest) (*MemorySettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetMemoryTierSensitivity not implemented")
+}
+func (UnimplementedMemoryServiceServer) ListMemorySensitivityOverrides(context.Context, *ListMemorySensitivityOverridesRequest) (*ListMemorySensitivityOverridesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMemorySensitivityOverrides not implemented")
+}
+func (UnimplementedMemoryServiceServer) SetMemorySensitivityOverride(context.Context, *SetMemorySensitivityOverrideRequest) (*MemorySensitivityOverride, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetMemorySensitivityOverride not implemented")
+}
+func (UnimplementedMemoryServiceServer) DeleteMemorySensitivityOverride(context.Context, *DeleteMemorySensitivityOverrideRequest) (*DeleteMemorySensitivityOverrideResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteMemorySensitivityOverride not implemented")
 }
 func (UnimplementedMemoryServiceServer) ListMemoryTools(context.Context, *ListMemoryToolsRequest) (*ListMemoryToolsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMemoryTools not implemented")
@@ -530,6 +646,132 @@ func _MemoryService_SaveMemoryProfile_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MemoryService_GetSessionMemorySettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSessionMemorySettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).GetSessionMemorySettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_GetSessionMemorySettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).GetSessionMemorySettings(ctx, req.(*GetSessionMemorySettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_SetSessionMemorySettings_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetSessionMemorySettingsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).SetSessionMemorySettings(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_SetSessionMemorySettings_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).SetSessionMemorySettings(ctx, req.(*SetSessionMemorySettingsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_SetMemoryNoteSensitivity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetMemoryNoteSensitivityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).SetMemoryNoteSensitivity(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_SetMemoryNoteSensitivity_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).SetMemoryNoteSensitivity(ctx, req.(*SetMemoryNoteSensitivityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_SetMemoryTierSensitivity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetMemoryTierSensitivityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).SetMemoryTierSensitivity(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_SetMemoryTierSensitivity_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).SetMemoryTierSensitivity(ctx, req.(*SetMemoryTierSensitivityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_ListMemorySensitivityOverrides_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMemorySensitivityOverridesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).ListMemorySensitivityOverrides(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_ListMemorySensitivityOverrides_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).ListMemorySensitivityOverrides(ctx, req.(*ListMemorySensitivityOverridesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_SetMemorySensitivityOverride_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetMemorySensitivityOverrideRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).SetMemorySensitivityOverride(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_SetMemorySensitivityOverride_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).SetMemorySensitivityOverride(ctx, req.(*SetMemorySensitivityOverrideRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_DeleteMemorySensitivityOverride_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteMemorySensitivityOverrideRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).DeleteMemorySensitivityOverride(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_DeleteMemorySensitivityOverride_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).DeleteMemorySensitivityOverride(ctx, req.(*DeleteMemorySensitivityOverrideRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _MemoryService_ListMemoryTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListMemoryToolsRequest)
 	if err := dec(in); err != nil {
@@ -620,6 +862,34 @@ var MemoryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SaveMemoryProfile",
 			Handler:    _MemoryService_SaveMemoryProfile_Handler,
+		},
+		{
+			MethodName: "GetSessionMemorySettings",
+			Handler:    _MemoryService_GetSessionMemorySettings_Handler,
+		},
+		{
+			MethodName: "SetSessionMemorySettings",
+			Handler:    _MemoryService_SetSessionMemorySettings_Handler,
+		},
+		{
+			MethodName: "SetMemoryNoteSensitivity",
+			Handler:    _MemoryService_SetMemoryNoteSensitivity_Handler,
+		},
+		{
+			MethodName: "SetMemoryTierSensitivity",
+			Handler:    _MemoryService_SetMemoryTierSensitivity_Handler,
+		},
+		{
+			MethodName: "ListMemorySensitivityOverrides",
+			Handler:    _MemoryService_ListMemorySensitivityOverrides_Handler,
+		},
+		{
+			MethodName: "SetMemorySensitivityOverride",
+			Handler:    _MemoryService_SetMemorySensitivityOverride_Handler,
+		},
+		{
+			MethodName: "DeleteMemorySensitivityOverride",
+			Handler:    _MemoryService_DeleteMemorySensitivityOverride_Handler,
 		},
 		{
 			MethodName: "ListMemoryTools",

@@ -6,6 +6,7 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	toolpolicy "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/tools"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -144,6 +145,17 @@ func lookupMemoryTool(name string) (memoryTool, bool) {
 	return memoryTool{}, false
 }
 
+func tierSettingsAllowTool(settings repository.MemoryTierSettings, toolName string) bool {
+	switch toolName {
+	case ToolSearch, ToolRead:
+		return settings.BeliefActive()
+	case ToolRemember:
+		return settings.BeliefActive() || settings.ProfileActive()
+	default:
+		return false
+	}
+}
+
 // ListMemoryTools is the internal-facet discovery call the runtime uses to wire
 // memory tools dynamically.
 //
@@ -152,15 +164,18 @@ func lookupMemoryTool(name string) (memoryTool, bool) {
 // registry-change notification the toggle publishes — is what takes memory away
 // from a worker that is already connected, with no restart.
 func (s *Server) ListMemoryTools(ctx context.Context, _ *turingv1.ListMemoryToolsRequest) (*turingv1.ListMemoryToolsResponse, error) {
-	enabled, err := s.repo.MemoryEnabled(ctx)
+	tierSettings, err := s.repo.MemorySettings(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "read memory settings failed")
 	}
 	response := &turingv1.ListMemoryToolsResponse{Tools: make([]*turingv1.MemoryToolDescriptor, 0, len(memoryTools))}
-	if !enabled || s.vault == nil {
+	if !tierSettings.Enabled || s.vault == nil {
 		return response, nil
 	}
 	for _, tool := range memoryTools {
+		if !tierSettingsAllowTool(tierSettings, tool.name) {
+			continue
+		}
 		available, err := s.repo.PseudoServerToolAvailable(ctx, ServerName, tool.name)
 		if err != nil {
 			return nil, status.Error(codes.Internal, "list memory tools failed")

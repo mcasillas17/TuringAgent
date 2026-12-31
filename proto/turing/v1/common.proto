@@ -44,6 +44,26 @@ enum MemoryTier {
   MEMORY_TIER_NOTE = 4;
 }
 
+// Where a memory item may travel. Unspecified fails closed to local_only.
+enum MemorySensitivity {
+  MEMORY_SENSITIVITY_UNSPECIFIED = 0;
+  MEMORY_SENSITIVITY_LOCAL_ONLY = 1;
+  MEMORY_SENSITIVITY_REMOTE_OK = 2;
+  MEMORY_SENSITIVITY_AGENT_SHAREABLE = 3;
+}
+
+// Per-session or per-turn memory controls. Every field is optional: unset
+// inherits the enclosing scope (turn inherits session, session inherits global
+// memory settings). Setting a field to false disables that channel; global
+// settings remain a hard ceiling that no session or turn control can widen.
+message MemoryControl {
+  optional bool enabled = 1;
+  optional bool persona_enabled = 2;
+  optional bool profile_enabled = 3;
+  optional bool belief_enabled = 4;
+  optional bool recall_enabled = 5;
+}
+
 enum RoutingRequirementKind {
   ROUTING_REQUIREMENT_KIND_UNSPECIFIED = 0;
   ROUTING_REQUIREMENT_KIND_PROVIDER = 1;
@@ -290,6 +310,7 @@ message MemoryEgressDisclosure {
   string vault_path = 3;
   MemoryTier tier = 4;
   bool body_may_be_sent = 5;
+  MemorySensitivity sensitivity = 6;
 }
 
 message SkillEgressDisclosure {

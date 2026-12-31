@@ -182,30 +182,36 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	if err != nil {
 		return "", nil, err
 	}
+	continuationPayload := map[string]any{
+		"userText":                       userText,
+		"requestedTools":                 tools,
+		"requiredContextTokens":          inherited.requiredContextTokens,
+		"minimumWorkerMaxConcurrentRuns": 0,
+		"skills":                         inherited.skills,
+		"externalAgent":                  nil,
+		// No egress decision: a consent the parent carried never covers a
+		// turn that holds a specialist's output.
+		"egressDecision":            nil,
+		"selectedTools":             tools,
+		"pinnedPersona":             inherited.persona,
+		"pinnedProfile":             inherited.profile,
+		"memorySnapshotFingerprint": inherited.fingerprint,
+		// Specialist text must not choose what the continuation may call
+		// or steer a recall query.
+		"enforceSelectedTools": true,
+		"skipAutomaticRecall":  true,
+		// Only a worker that frames a join as data may replay one.
+		"minimumTeamProtocolVersion": 1,
+	}
+	if inherited.memoryPolicy != nil {
+		policy := *inherited.memoryPolicy
+		policy.Recall = false
+		continuationPayload["memoryPolicy"] = policy
+	}
 	queued, err := insertQueuedRunTx(ctx, tx, queuedRun{
 		runID: continuationRunID, sessionID: sessionID, anchor: anchor, continuesRunID: parentRunID,
 		modelProvider: provider, model: model,
-		payload: map[string]any{
-			"userText":                       userText,
-			"requestedTools":                 tools,
-			"requiredContextTokens":          inherited.requiredContextTokens,
-			"minimumWorkerMaxConcurrentRuns": 0,
-			"skills":                         inherited.skills,
-			"externalAgent":                  nil,
-			// No egress decision: a consent the parent carried never covers a
-			// turn that holds a specialist's output.
-			"egressDecision":            nil,
-			"selectedTools":             tools,
-			"pinnedPersona":             inherited.persona,
-			"pinnedProfile":             inherited.profile,
-			"memorySnapshotFingerprint": inherited.fingerprint,
-			// Specialist text must not choose what the continuation may call
-			// or steer a recall query.
-			"enforceSelectedTools": true,
-			"skipAutomaticRecall":  true,
-			// Only a worker that frames a join as data may replay one.
-			"minimumTeamProtocolVersion": 1,
-		},
+		payload: continuationPayload,
 	})
 	if err != nil {
 		return "", nil, err
@@ -509,6 +515,7 @@ type continuationInheritance struct {
 	skills                json.RawMessage
 	persona               PinnedPersonaSnapshot
 	profile               PinnedProfileSnapshot
+	memoryPolicy          *EffectiveMemoryPolicy
 	fingerprint           string
 	requiredContextTokens int
 }
@@ -517,12 +524,13 @@ type continuationInheritance struct {
 // and profile, and context requirement, and fingerprints the pins against the
 // continuation's own tools.
 func continuationInheritanceTx(ctx context.Context, tx *sql.Tx, parentRunID string, tools []string) (continuationInheritance, error) {
-	var skills, persona, profile sql.NullString
+	var skills, persona, profile, memoryPolicy sql.NullString
 	var inherited continuationInheritance
 	if err := tx.QueryRowContext(ctx, `
 		SELECT json_extract(payload_json, '$.skills'), json_extract(payload_json, '$.pinnedPersona'),
-			json_extract(payload_json, '$.pinnedProfile'), COALESCE(json_extract(payload_json, '$.requiredContextTokens'), 0)
-		FROM jobs WHERE run_id = ?`, parentRunID).Scan(&skills, &persona, &profile, &inherited.requiredContextTokens); err != nil {
+			json_extract(payload_json, '$.pinnedProfile'), json_extract(payload_json, '$.memoryPolicy'),
+			COALESCE(json_extract(payload_json, '$.requiredContextTokens'), 0)
+		FROM jobs WHERE run_id = ?`, parentRunID).Scan(&skills, &persona, &profile, &memoryPolicy, &inherited.requiredContextTokens); err != nil {
 		return continuationInheritance{}, err
 	}
 	// The parent's skills exactly as frozen; a parent with none carries null,
@@ -543,6 +551,13 @@ func continuationInheritanceTx(ctx context.Context, tx *sql.Tx, parentRunID stri
 			return continuationInheritance{}, err
 		}
 	}
+	if memoryPolicy.Valid {
+		var policy EffectiveMemoryPolicy
+		if err := json.Unmarshal([]byte(memoryPolicy.String), &policy); err != nil {
+			return continuationInheritance{}, err
+		}
+		inherited.memoryPolicy = &policy
+	}
 	fingerprint, err := backendegress.MemorySnapshotFingerprint(
 		continuationMemoryPreimage(inherited.persona, inherited.profile, tools))
 	if err != nil {
@@ -556,15 +571,19 @@ func continuationInheritanceTx(ctx context.Context, tx *sql.Tx, parentRunID stri
 // from, bound to the continuation's tools.
 func continuationMemoryPreimage(persona PinnedPersonaSnapshot, profile PinnedProfileSnapshot, tools []string) backendegress.MemorySnapshot {
 	return backendegress.MemorySnapshot{
-		PersonaID:           persona.PersonaID,
-		PersonaDisplayName:  persona.DisplayName,
-		PersonaBody:         persona.Body,
-		PersonaContentHash:  persona.ContentHash,
-		PersonaWithheld:     persona.Withheld,
-		ProfileID:           profile.ProfileID,
-		ProfileBody:         profile.Body,
-		ProfileContentHash:  profile.ContentHash,
-		ProfileWithheld:     profile.Withheld,
-		MemoryToolsSelected: backendegress.SelectedToolsIncludeMemory(tools),
+		PersonaID:                  persona.PersonaID,
+		PersonaDisplayName:         persona.DisplayName,
+		PersonaBody:                persona.Body,
+		PersonaContentHash:         persona.ContentHash,
+		PersonaWithheld:            persona.Withheld,
+		PersonaSensitivity:         persona.Sensitivity,
+		PersonaSensitivityOverride: persona.SensitivityOverride,
+		ProfileID:                  profile.ProfileID,
+		ProfileBody:                profile.Body,
+		ProfileContentHash:         profile.ContentHash,
+		ProfileWithheld:            profile.Withheld,
+		ProfileSensitivity:         profile.Sensitivity,
+		ProfileSensitivityOverride: profile.SensitivityOverride,
+		MemoryToolsSelected:        backendegress.SelectedToolsIncludeMemory(tools),
 	}.Canonical()
 }

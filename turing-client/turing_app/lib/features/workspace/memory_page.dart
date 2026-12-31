@@ -142,6 +142,8 @@ class _MemoryPageState extends State<MemoryPage> {
   String _personaError = '';
   String _profileError = '';
   String _inboxError = '';
+  String _overridesError = '';
+  List<MemorySensitivityOverride>? _overrides;
 
   /// Said after an apply whose write landed and whose proposal could not be
   /// removed. It is not an error — the user's profile holds what they accepted
@@ -258,6 +260,27 @@ class _MemoryPageState extends State<MemoryPage> {
       _profile.text = state.profile.content;
       _profileAdopted = state.profile.content;
       _profileHash = state.profile.contentHash;
+    }
+    try {
+      final overrides = await widget.apiClient.listMemorySensitivityOverrides();
+      if (mounted) {
+        _overrides = overrides;
+        _overridesError = '';
+      }
+    } on TuringApiException catch (error) {
+      if (mounted) {
+        if (error.code == 'memory_unsupported') {
+          _overrides = null;
+        } else {
+          _overrides ??= const [];
+          _overridesError = error.message;
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        _overrides ??= const [];
+        _overridesError = '$error';
+      }
     }
     return state;
   }
@@ -411,9 +434,50 @@ class _MemoryPageState extends State<MemoryPage> {
             profileError: _profileError,
             inboxError: _inboxError,
             inboxNotice: _inboxNotice,
+            overrides: _overrides,
+            overridesError: _overridesError,
             onToggle: (enabled) => _mutate(
               () => widget.apiClient.setMemoryEnabled(enabled: enabled),
               (message) => _settingsError = message,
+            ),
+            onToggleTier: (tier, enabled) => _mutate(
+              () => widget.apiClient.setMemoryTierEnabled(
+                tier: tier,
+                enabled: enabled,
+              ),
+              (message) => _settingsError = message,
+            ),
+            onChangeTierSensitivity: (tier, sensitivity) => _mutate(
+              () => widget.apiClient.setMemoryTierSensitivity(
+                tier: tier,
+                sensitivity: sensitivity,
+              ),
+              (message) => _settingsError = message,
+            ),
+            onChangeNoteSensitivity: (note, sensitivity) => _mutate(
+              () => widget.apiClient.setMemoryNoteSensitivity(
+                noteId: note.noteId,
+                sensitivity: sensitivity,
+              ),
+              (message) => _settingsError = message,
+            ),
+            onSetSensitivityOverride:
+                (targetKind, targetId, destinationKind, destination, allowed) =>
+                    _mutate(
+                      () => widget.apiClient.setMemorySensitivityOverride(
+                        targetKind: targetKind,
+                        targetId: targetId,
+                        destinationKind: destinationKind,
+                        destination: destination,
+                        allowed: allowed,
+                      ),
+                      (message) => _overridesError = message,
+                    ),
+            onDeleteSensitivityOverride: (overrideId) => _mutate(
+              () => widget.apiClient.deleteMemorySensitivityOverride(
+                overrideId: overrideId,
+              ),
+              (message) => _overridesError = message,
             ),
             onSavePersona: () => _saveDocument(
               controller: _persona,
@@ -517,7 +581,14 @@ class _MemoryBody extends StatelessWidget {
     required this.profileError,
     required this.inboxError,
     required this.inboxNotice,
+    required this.overrides,
+    required this.overridesError,
     required this.onToggle,
+    required this.onToggleTier,
+    required this.onChangeTierSensitivity,
+    required this.onChangeNoteSensitivity,
+    required this.onSetSensitivityOverride,
+    required this.onDeleteSensitivityOverride,
     required this.onSavePersona,
     required this.onSaveProfile,
     required this.onRereadPersona,
@@ -547,7 +618,23 @@ class _MemoryBody extends StatelessWidget {
   final String profileError;
   final String inboxError;
   final String inboxNotice;
+  final List<MemorySensitivityOverride>? overrides;
+  final String overridesError;
   final ValueChanged<bool> onToggle;
+  final void Function(MemoryTier tier, bool enabled) onToggleTier;
+  final void Function(MemoryTier tier, MemorySensitivity sensitivity)
+  onChangeTierSensitivity;
+  final void Function(MemoryNote note, MemorySensitivity sensitivity)
+  onChangeNoteSensitivity;
+  final void Function(
+    MemorySensitivityTargetKind targetKind,
+    String targetId,
+    MemorySensitivityDestinationKind destinationKind,
+    String destination,
+    bool allowed,
+  )
+  onSetSensitivityOverride;
+  final ValueChanged<String> onDeleteSensitivityOverride;
   final VoidCallback onSavePersona;
   final VoidCallback onSaveProfile;
   final VoidCallback onRereadPersona;
@@ -665,6 +752,9 @@ class _MemoryBody extends StatelessWidget {
           document: state.persona,
           editingHash: personaHash,
           vaultWritable: state.settings.vaultWritable,
+          masterEnabled: state.settings.enabled,
+          tierToggleKey: const Key('memory-tier-persona-toggle'),
+          sensitivityKey: const Key('memory-persona-sensitivity'),
           controller: persona,
           editorKey: const Key('memory-persona-editor'),
           saveKey: const Key('memory-persona-save'),
@@ -674,6 +764,9 @@ class _MemoryBody extends StatelessWidget {
           busy: busy,
           error: personaError,
           tier: _tierFor(MemoryTier.persona),
+          onToggleTier: (enabled) => onToggleTier(MemoryTier.persona, enabled),
+          onChangeSensitivity: (sensitivity) =>
+              onChangeTierSensitivity(MemoryTier.persona, sensitivity),
           onSave: onSavePersona,
           onReread: onRereadPersona,
         ),
@@ -685,6 +778,9 @@ class _MemoryBody extends StatelessWidget {
           document: state.profile,
           editingHash: profileHash,
           vaultWritable: state.settings.vaultWritable,
+          masterEnabled: state.settings.enabled,
+          tierToggleKey: const Key('memory-tier-profile-toggle'),
+          sensitivityKey: const Key('memory-profile-sensitivity'),
           controller: profile,
           editorKey: const Key('memory-profile-editor'),
           saveKey: const Key('memory-profile-save'),
@@ -694,6 +790,9 @@ class _MemoryBody extends StatelessWidget {
           busy: busy,
           error: profileError,
           tier: _tierFor(MemoryTier.profile),
+          onToggleTier: (enabled) => onToggleTier(MemoryTier.profile, enabled),
+          onChangeSensitivity: (sensitivity) =>
+              onChangeTierSensitivity(MemoryTier.profile, sensitivity),
           onSave: onSaveProfile,
           onReread: onRereadProfile,
         ),
@@ -731,7 +830,24 @@ class _MemoryBody extends StatelessWidget {
               ),
             ),
         const SizedBox(height: 22),
-        _SectionHeading(text: l10n.memoryBeliefsHeading, palette: palette),
+        Row(
+          children: [
+            Expanded(
+              child: _SectionHeading(
+                text: l10n.memoryBeliefsHeading,
+                palette: palette,
+              ),
+            ),
+            if (beliefTier.isNotEmpty)
+              Switch(
+                key: const Key('memory-tier-belief-toggle'),
+                value: beliefTier.first.enabled,
+                onChanged: busy || !state.settings.enabled
+                    ? null
+                    : (enabled) => onToggleTier(MemoryTier.belief, enabled),
+              ),
+          ],
+        ),
         if (beliefTier.isNotEmpty) ...[
           const SizedBox(height: 8),
           _TierStatus(tier: beliefTier.first, l10n: l10n, palette: palette),
@@ -746,8 +862,34 @@ class _MemoryBody extends StatelessWidget {
           for (final note in state.notes)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _NoteCard(note: note, l10n: l10n, palette: palette),
+              child: _NoteCard(
+                note: note,
+                l10n: l10n,
+                palette: palette,
+                busy: busy,
+                onChangeSensitivity: (sensitivity) =>
+                    onChangeNoteSensitivity(note, sensitivity),
+              ),
             ),
+        if (overrides case final currentOverrides?) ...[
+          const SizedBox(height: 22),
+          _SectionHeading(
+            text: l10n.memoryOverridesHeading,
+            palette: palette,
+          ),
+          const SizedBox(height: 10),
+          _OverridesCard(
+            key: const Key('memory-overrides-card'),
+            overrides: currentOverrides,
+            notes: state.notes,
+            l10n: l10n,
+            palette: palette,
+            busy: busy,
+            error: overridesError,
+            onAdd: onSetSensitivityOverride,
+            onDelete: onDeleteSensitivityOverride,
+          ),
+        ],
       ],
     );
   }
@@ -867,6 +1009,9 @@ class _DocumentCard extends StatelessWidget {
     required this.document,
     required this.editingHash,
     required this.vaultWritable,
+    required this.masterEnabled,
+    required this.tierToggleKey,
+    required this.sensitivityKey,
     required this.controller,
     required this.editorKey,
     required this.saveKey,
@@ -876,6 +1021,8 @@ class _DocumentCard extends StatelessWidget {
     required this.busy,
     required this.error,
     required this.tier,
+    required this.onToggleTier,
+    required this.onChangeSensitivity,
     required this.onSave,
     required this.onReread,
   });
@@ -883,27 +1030,11 @@ class _DocumentCard extends StatelessWidget {
   final String heading;
   final String description;
   final MemoryDocument document;
-
-  /// The compare-and-set token this editor was loaded at, and the one a save
-  /// will name.
-  ///
-  /// Deliberately not [MemoryDocument.contentHash]. A re-read leaves an editor
-  /// the user has typed into both its text and the token that text was composed
-  /// against, so the document beside it may already describe a newer version
-  /// nobody in this editor is editing. Showing that newer number would put a
-  /// sentence on screen that explains a refusal with a token the save never
-  /// sent — the one thing this line exists to do.
   final String editingHash;
-
-  /// Whether a vault is open at all, from `settings.vaultRoot`.
-  ///
-  /// [MemoryDocument.isWritable] is silent on this: the server reports
-  /// VAULT_MISSING on a document both when the vault is open and this file
-  /// has simply never been written, and when there is no vault open to write
-  /// into. Those are not the same refusal, and the document alone cannot
-  /// tell them apart — only the settings row can, so it is threaded down here
-  /// rather than folded into [MemoryDocument.isWritable]'s per-file meaning.
   final bool vaultWritable;
+  final bool masterEnabled;
+  final Key tierToggleKey;
+  final Key sensitivityKey;
   final TextEditingController controller;
   final Key editorKey;
   final Key saveKey;
@@ -913,6 +1044,8 @@ class _DocumentCard extends StatelessWidget {
   final bool busy;
   final String error;
   final MemoryTierState? tier;
+  final ValueChanged<bool> onToggleTier;
+  final ValueChanged<MemorySensitivity> onChangeSensitivity;
   final VoidCallback onSave;
   final VoidCallback onReread;
 
@@ -940,13 +1073,25 @@ class _DocumentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            heading,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: palette.text,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  heading,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: palette.text,
+                  ),
+                ),
+              ),
+              if (tier case final row?)
+                Switch(
+                  key: tierToggleKey,
+                  value: row.enabled,
+                  onChanged: busy || !masterEnabled ? null : onToggleTier,
+                ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
@@ -957,6 +1102,17 @@ class _DocumentCard extends StatelessWidget {
               color: palette.textMuted,
             ),
           ),
+          if (document.sensitivity != MemorySensitivity.unspecified) ...[
+            const SizedBox(height: 8),
+            _SensitivityPicker(
+              pickerKey: sensitivityKey,
+              value: document.sensitivity,
+              busy: busy,
+              l10n: l10n,
+              palette: palette,
+              onChanged: onChangeSensitivity,
+            ),
+          ],
           const SizedBox(height: 10),
           _StatusLine(
             text: localizedMemoryUnavailableCopy(
@@ -1378,14 +1534,22 @@ class _NoteCard extends StatelessWidget {
     required this.note,
     required this.l10n,
     required this.palette,
+    required this.busy,
+    required this.onChangeSensitivity,
   });
 
   final MemoryNote note;
   final AppLocalizations l10n;
   final AppPalette palette;
+  final bool busy;
+  final ValueChanged<MemorySensitivity> onChangeSensitivity;
 
   @override
   Widget build(BuildContext context) {
+    final canEditSensitivity =
+        note.noteId.isNotEmpty &&
+        note.isIndexable &&
+        note.sensitivity != MemorySensitivity.unspecified;
     return _Card(
       palette: palette,
       child: Column(
@@ -1420,6 +1584,22 @@ class _NoteCard extends StatelessWidget {
             text: localizedMemoryNoteStatusCopy(l10n, note.status),
             tone: palette.textMuted,
           ),
+          if (canEditSensitivity) ...[
+            const SizedBox(height: 6),
+            _SensitivityPicker(
+              pickerKey: Key('memory-note-sensitivity-${note.noteId}'),
+              value: note.sensitivity,
+              busy: busy,
+              l10n: l10n,
+              palette: palette,
+              onChanged: onChangeSensitivity,
+            ),
+          ] else if (note.sensitivity != MemorySensitivity.unspecified)
+            _StatusLine(
+              text:
+                  '${l10n.memorySensitivityLabel}: ${localizedMemorySensitivityCopy(l10n, note.sensitivity)}',
+              tone: palette.textMuted,
+            ),
           if (note.updatedAt case final updated?)
             _StatusLine(
               text: l10n.memoryLastChanged(
@@ -1497,9 +1677,16 @@ class _ProvenanceLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final source = provenance.sourceSessionTitle.isNotEmpty
-        ? '${provenance.sourceSessionTitle} · ${provenance.sourceSessionId}'
-        : provenance.sourceSessionId;
+    final source = switch ((
+      provenance.sourceSessionTitle.isNotEmpty,
+      provenance.sourceSessionId.isNotEmpty,
+    )) {
+      (true, true) =>
+        '${provenance.sourceSessionTitle} · ${provenance.sourceSessionId}',
+      (true, false) => provenance.sourceSessionTitle,
+      (false, true) => provenance.sourceSessionId,
+      (false, false) => '',
+    };
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Column(
@@ -1525,6 +1712,356 @@ class _ProvenanceLine extends StatelessWidget {
               text: l10n.memoryNoteNoEvidence,
               tone: AppColors.warning,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SensitivityPicker extends StatelessWidget {
+  const _SensitivityPicker({
+    required this.pickerKey,
+    required this.value,
+    required this.busy,
+    required this.l10n,
+    required this.palette,
+    required this.onChanged,
+  });
+
+  final Key pickerKey;
+  final MemorySensitivity value;
+  final bool busy;
+  final AppLocalizations l10n;
+  final AppPalette palette;
+  final ValueChanged<MemorySensitivity> onChanged;
+
+  static const _choices = <MemorySensitivity>[
+    MemorySensitivity.localOnly,
+    MemorySensitivity.remoteOk,
+    MemorySensitivity.agentShareable,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = _choices.contains(value)
+        ? value
+        : MemorySensitivity.localOnly;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '${l10n.memorySensitivityLabel}:',
+          style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+        ),
+        const SizedBox(width: 8),
+        DropdownButton<MemorySensitivity>(
+          key: pickerKey,
+          value: selected,
+          isDense: true,
+          onChanged: busy
+              ? null
+              : (next) {
+                  if (next != null && next != selected) {
+                    onChanged(next);
+                  }
+                },
+          items: [
+            for (final choice in _choices)
+              DropdownMenuItem<MemorySensitivity>(
+                value: choice,
+                child: Text(
+                  localizedMemorySensitivityCopy(l10n, choice),
+                  style: TextStyle(fontSize: 12.5, color: palette.text),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _OverridesCard extends StatefulWidget {
+  const _OverridesCard({
+    super.key,
+    required this.overrides,
+    required this.notes,
+    required this.l10n,
+    required this.palette,
+    required this.busy,
+    required this.error,
+    required this.onAdd,
+    required this.onDelete,
+  });
+
+  final List<MemorySensitivityOverride> overrides;
+  final List<MemoryNote> notes;
+  final AppLocalizations l10n;
+  final AppPalette palette;
+  final bool busy;
+  final String error;
+  final void Function(
+    MemorySensitivityTargetKind targetKind,
+    String targetId,
+    MemorySensitivityDestinationKind destinationKind,
+    String destination,
+    bool allowed,
+  )
+  onAdd;
+  final ValueChanged<String> onDelete;
+
+  @override
+  State<_OverridesCard> createState() => _OverridesCardState();
+}
+
+class _OverridesCardState extends State<_OverridesCard> {
+  MemorySensitivityTargetKind _targetKind = MemorySensitivityTargetKind.persona;
+  MemorySensitivityDestinationKind _destinationKind =
+      MemorySensitivityDestinationKind.remoteModel;
+  bool _allowed = true;
+  final TextEditingController _targetId = TextEditingController();
+  final TextEditingController _destination = TextEditingController();
+
+  @override
+  void dispose() {
+    _targetId.dispose();
+    _destination.dispose();
+    super.dispose();
+  }
+
+  String _targetLabel(MemorySensitivityOverride row) {
+    final l10n = widget.l10n;
+    return switch (row.targetKind) {
+      MemorySensitivityTargetKind.persona => l10n.memoryOverrideTargetPersona,
+      MemorySensitivityTargetKind.profile => l10n.memoryOverrideTargetProfile,
+      MemorySensitivityTargetKind.note =>
+        l10n.memoryOverrideTargetBeliefWithId(row.targetId),
+      MemorySensitivityTargetKind.unspecified => row.targetId,
+    };
+  }
+
+  String _destinationKindLabel(MemorySensitivityDestinationKind kind) {
+    final l10n = widget.l10n;
+    return switch (kind) {
+      MemorySensitivityDestinationKind.remoteModel =>
+        l10n.memoryOverrideDestRemoteModel,
+      MemorySensitivityDestinationKind.channel =>
+        l10n.memoryOverrideDestChannel,
+      MemorySensitivityDestinationKind.mcpExport =>
+        l10n.memoryOverrideDestMcpExport,
+      MemorySensitivityDestinationKind.a2a => l10n.memoryOverrideDestA2A,
+      MemorySensitivityDestinationKind.unspecified =>
+        l10n.memoryOverrideDestUnknown,
+    };
+  }
+
+  void _submit() {
+    final destination = _destination.text.trim();
+    final targetId = _targetKind == MemorySensitivityTargetKind.note
+        ? _targetId.text.trim()
+        : '';
+    if (destination.isEmpty) return;
+    if (_targetKind == MemorySensitivityTargetKind.note && targetId.isEmpty) {
+      return;
+    }
+    widget.onAdd(_targetKind, targetId, _destinationKind, destination, _allowed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    final palette = widget.palette;
+    final indexedNotes = [
+      for (final note in widget.notes)
+        if (note.noteId.isNotEmpty) note,
+    ];
+    return _Card(
+      palette: palette,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.memoryOverridesDescription,
+            style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+          ),
+          if (widget.error.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _ErrorLine(message: widget.error),
+          ],
+          const SizedBox(height: 12),
+          if (widget.overrides.isEmpty)
+            Text(
+              l10n.memoryOverridesEmpty,
+              style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+            )
+          else
+            for (final row in widget.overrides)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.memoryOverrideRowSummary(
+                              _targetLabel(row),
+                              _destinationKindLabel(row.destinationKind),
+                              row.destination,
+                            ),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: palette.text,
+                            ),
+                          ),
+                          Text(
+                            row.allowed
+                                ? l10n.memoryOverrideAllowed
+                                : l10n.memoryOverrideBlocked,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: row.allowed
+                                  ? AppColors.warning
+                                  : palette.danger,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      key: Key('memory-override-revoke-${row.overrideId}'),
+                      onPressed: widget.busy
+                          ? null
+                          : () => widget.onDelete(row.overrideId),
+                      child: Text(l10n.memoryOverrideRevoke),
+                    ),
+                  ],
+                ),
+              ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              DropdownButton<MemorySensitivityTargetKind>(
+                key: const Key('memory-override-target-kind'),
+                value: _targetKind,
+                isDense: true,
+                onChanged: widget.busy
+                    ? null
+                    : (next) {
+                        if (next == null) return;
+                        setState(() {
+                          _targetKind = next;
+                          if (next == MemorySensitivityTargetKind.note &&
+                              _targetId.text.isEmpty &&
+                              indexedNotes.isNotEmpty) {
+                            _targetId.text = indexedNotes.first.noteId;
+                          }
+                        });
+                      },
+                items: [
+                  DropdownMenuItem(
+                    value: MemorySensitivityTargetKind.persona,
+                    child: Text(l10n.memoryOverrideTargetPersona),
+                  ),
+                  DropdownMenuItem(
+                    value: MemorySensitivityTargetKind.profile,
+                    child: Text(l10n.memoryOverrideTargetProfile),
+                  ),
+                  DropdownMenuItem(
+                    value: MemorySensitivityTargetKind.note,
+                    child: Text(l10n.memoryOverrideTargetBelief),
+                  ),
+                ],
+              ),
+              if (_targetKind == MemorySensitivityTargetKind.note)
+                SizedBox(
+                  width: 180,
+                  child: TextField(
+                    key: const Key('memory-override-target-id'),
+                    controller: _targetId,
+                    enabled: !widget.busy,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: l10n.memoryOverrideNoteIdLabel,
+                    ),
+                  ),
+                ),
+              DropdownButton<MemorySensitivityDestinationKind>(
+                key: const Key('memory-override-destination-kind'),
+                value: _destinationKind,
+                isDense: true,
+                onChanged: widget.busy
+                    ? null
+                    : (next) {
+                        if (next != null) {
+                          setState(() => _destinationKind = next);
+                        }
+                      },
+                items: [
+                  DropdownMenuItem(
+                    value: MemorySensitivityDestinationKind.remoteModel,
+                    child: Text(l10n.memoryOverrideDestRemoteModel),
+                  ),
+                  DropdownMenuItem(
+                    value: MemorySensitivityDestinationKind.channel,
+                    child: Text(l10n.memoryOverrideDestChannel),
+                  ),
+                  DropdownMenuItem(
+                    value: MemorySensitivityDestinationKind.mcpExport,
+                    child: Text(l10n.memoryOverrideDestMcpExport),
+                  ),
+                  DropdownMenuItem(
+                    value: MemorySensitivityDestinationKind.a2a,
+                    child: Text(l10n.memoryOverrideDestA2A),
+                  ),
+                ],
+              ),
+              SizedBox(
+                width: 210,
+                child: TextField(
+                  key: const Key('memory-override-destination'),
+                  controller: _destination,
+                  enabled: !widget.busy,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: l10n.memoryOverrideDestinationLabel,
+                  ),
+                ),
+              ),
+              DropdownButton<bool>(
+                key: const Key('memory-override-allowed'),
+                value: _allowed,
+                isDense: true,
+                onChanged: widget.busy
+                    ? null
+                    : (next) {
+                        if (next != null) {
+                          setState(() => _allowed = next);
+                        }
+                      },
+                items: [
+                  DropdownMenuItem(
+                    value: true,
+                    child: Text(l10n.memoryOverrideAllowAction),
+                  ),
+                  DropdownMenuItem(
+                    value: false,
+                    child: Text(l10n.memoryOverrideBlockAction),
+                  ),
+                ],
+              ),
+              FilledButton(
+                key: const Key('memory-override-add-button'),
+                onPressed: widget.busy ? null : _submit,
+                child: Text(l10n.memoryOverrideSaveAction),
+              ),
+            ],
+          ),
         ],
       ),
     );

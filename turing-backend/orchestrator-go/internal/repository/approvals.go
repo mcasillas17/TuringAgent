@@ -315,6 +315,9 @@ func (r *Repository) ApproveUnattendedApprovalWithEvent(ctx context.Context, app
 			if !unattended {
 				return ErrRunNotUnattended
 			}
+			if record.ServerName == "memory" && !IsAutomationAllowedMemoryTool(record.ToolName) {
+				return ErrAutomationMemoryToolUnsupported
+			}
 			if err := state.Check(record.ServerName, record.ToolName); err != nil {
 				return err
 			}

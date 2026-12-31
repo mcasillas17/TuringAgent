@@ -245,6 +245,113 @@ func (MemoryProvenanceKind) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_memory_proto_rawDescGZIP(), []int{3}
 }
 
+type MemorySensitivityTargetKind int32
+
+const (
+	MemorySensitivityTargetKind_MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED MemorySensitivityTargetKind = 0
+	MemorySensitivityTargetKind_MEMORY_SENSITIVITY_TARGET_KIND_NOTE        MemorySensitivityTargetKind = 1
+	MemorySensitivityTargetKind_MEMORY_SENSITIVITY_TARGET_KIND_PERSONA     MemorySensitivityTargetKind = 2
+	MemorySensitivityTargetKind_MEMORY_SENSITIVITY_TARGET_KIND_PROFILE     MemorySensitivityTargetKind = 3
+)
+
+// Enum value maps for MemorySensitivityTargetKind.
+var (
+	MemorySensitivityTargetKind_name = map[int32]string{
+		0: "MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED",
+		1: "MEMORY_SENSITIVITY_TARGET_KIND_NOTE",
+		2: "MEMORY_SENSITIVITY_TARGET_KIND_PERSONA",
+		3: "MEMORY_SENSITIVITY_TARGET_KIND_PROFILE",
+	}
+	MemorySensitivityTargetKind_value = map[string]int32{
+		"MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED": 0,
+		"MEMORY_SENSITIVITY_TARGET_KIND_NOTE":        1,
+		"MEMORY_SENSITIVITY_TARGET_KIND_PERSONA":     2,
+		"MEMORY_SENSITIVITY_TARGET_KIND_PROFILE":     3,
+	}
+)
+
+func (x MemorySensitivityTargetKind) Enum() *MemorySensitivityTargetKind {
+	p := new(MemorySensitivityTargetKind)
+	*p = x
+	return p
+}
+
+func (x MemorySensitivityTargetKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MemorySensitivityTargetKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_memory_proto_enumTypes[4].Descriptor()
+}
+
+func (MemorySensitivityTargetKind) Type() protoreflect.EnumType {
+	return &file_turing_v1_memory_proto_enumTypes[4]
+}
+
+func (x MemorySensitivityTargetKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MemorySensitivityTargetKind.Descriptor instead.
+func (MemorySensitivityTargetKind) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{4}
+}
+
+type MemorySensitivityDestinationKind int32
+
+const (
+	MemorySensitivityDestinationKind_MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED  MemorySensitivityDestinationKind = 0
+	MemorySensitivityDestinationKind_MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL MemorySensitivityDestinationKind = 1
+	MemorySensitivityDestinationKind_MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL      MemorySensitivityDestinationKind = 2
+	MemorySensitivityDestinationKind_MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT   MemorySensitivityDestinationKind = 3
+	MemorySensitivityDestinationKind_MEMORY_SENSITIVITY_DESTINATION_KIND_A2A          MemorySensitivityDestinationKind = 4
+)
+
+// Enum value maps for MemorySensitivityDestinationKind.
+var (
+	MemorySensitivityDestinationKind_name = map[int32]string{
+		0: "MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED",
+		1: "MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL",
+		2: "MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL",
+		3: "MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT",
+		4: "MEMORY_SENSITIVITY_DESTINATION_KIND_A2A",
+	}
+	MemorySensitivityDestinationKind_value = map[string]int32{
+		"MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED":  0,
+		"MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL": 1,
+		"MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL":      2,
+		"MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT":   3,
+		"MEMORY_SENSITIVITY_DESTINATION_KIND_A2A":          4,
+	}
+)
+
+func (x MemorySensitivityDestinationKind) Enum() *MemorySensitivityDestinationKind {
+	p := new(MemorySensitivityDestinationKind)
+	*p = x
+	return p
+}
+
+func (x MemorySensitivityDestinationKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MemorySensitivityDestinationKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_memory_proto_enumTypes[5].Descriptor()
+}
+
+func (MemorySensitivityDestinationKind) Type() protoreflect.EnumType {
+	return &file_turing_v1_memory_proto_enumTypes[5]
+}
+
+func (x MemorySensitivityDestinationKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MemorySensitivityDestinationKind.Descriptor instead.
+func (MemorySensitivityDestinationKind) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{5}
+}
+
 // Why a read produced nothing. NONE is distinct from UNSPECIFIED so a client
 // can tell "the server answered: nothing is wrong" from "the server did not
 // say", and never renders an empty vault as a healthy one.
@@ -293,11 +400,11 @@ func (x MemoryUnavailableReason) String() string {
 }
 
 func (MemoryUnavailableReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_memory_proto_enumTypes[4].Descriptor()
+	return file_turing_v1_memory_proto_enumTypes[6].Descriptor()
 }
 
 func (MemoryUnavailableReason) Type() protoreflect.EnumType {
-	return &file_turing_v1_memory_proto_enumTypes[4]
+	return &file_turing_v1_memory_proto_enumTypes[6]
 }
 
 func (x MemoryUnavailableReason) Number() protoreflect.EnumNumber {
@@ -306,7 +413,7 @@ func (x MemoryUnavailableReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MemoryUnavailableReason.Descriptor instead.
 func (MemoryUnavailableReason) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{6}
 }
 
 // Where a claim came from, and whether it still stands.
@@ -440,7 +547,8 @@ type MemoryCandidate struct {
 	// and telling them it is would be a lie about who wrote a claim about them.
 	// It is listed rather than deleted, because a file they may already have
 	// read is not something to remove on a guess.
-	Untracked     bool `protobuf:"varint,15,opt,name=untracked,proto3" json:"untracked,omitempty"`
+	Untracked     bool              `protobuf:"varint,15,opt,name=untracked,proto3" json:"untracked,omitempty"`
+	Sensitivity   MemorySensitivity `protobuf:"varint,16,opt,name=sensitivity,proto3,enum=turing.v1.MemorySensitivity" json:"sensitivity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -580,6 +688,13 @@ func (x *MemoryCandidate) GetUntracked() bool {
 	return false
 }
 
+func (x *MemoryCandidate) GetSensitivity() MemorySensitivity {
+	if x != nil {
+		return x.Sensitivity
+	}
+	return MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
+}
+
 // An accepted memory: a Markdown file in the user's vault.
 type MemoryNote struct {
 	state             protoimpl.MessageState  `protogen:"open.v1"`
@@ -595,6 +710,7 @@ type MemoryNote struct {
 	UpdatedAt         *timestamppb.Timestamp  `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	ParseError        string                  `protobuf:"bytes,11,opt,name=parse_error,json=parseError,proto3" json:"parse_error,omitempty"`
 	UnavailableReason MemoryUnavailableReason `protobuf:"varint,12,opt,name=unavailable_reason,json=unavailableReason,proto3,enum=turing.v1.MemoryUnavailableReason" json:"unavailable_reason,omitempty"`
+	Sensitivity       MemorySensitivity       `protobuf:"varint,13,opt,name=sensitivity,proto3,enum=turing.v1.MemorySensitivity" json:"sensitivity,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -713,6 +829,13 @@ func (x *MemoryNote) GetUnavailableReason() MemoryUnavailableReason {
 	return MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_UNSPECIFIED
 }
 
+func (x *MemoryNote) GetSensitivity() MemorySensitivity {
+	if x != nil {
+		return x.Sensitivity
+	}
+	return MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
+}
+
 // The single profile document.
 type MemoryProfile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -738,7 +861,8 @@ type MemoryProfile struct {
 	// below the budget when it is truncated, its whole length when it is not,
 	// and zero when nothing survives trimming. It counts the document's own
 	// bytes, never the truncation notice the runtime appends to the pin.
-	PinnedBytes   int32 `protobuf:"varint,8,opt,name=pinned_bytes,json=pinnedBytes,proto3" json:"pinned_bytes,omitempty"`
+	PinnedBytes   int32             `protobuf:"varint,8,opt,name=pinned_bytes,json=pinnedBytes,proto3" json:"pinned_bytes,omitempty"`
+	Sensitivity   MemorySensitivity `protobuf:"varint,9,opt,name=sensitivity,proto3,enum=turing.v1.MemorySensitivity" json:"sensitivity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -829,6 +953,13 @@ func (x *MemoryProfile) GetPinnedBytes() int32 {
 	return 0
 }
 
+func (x *MemoryProfile) GetSensitivity() MemorySensitivity {
+	if x != nil {
+		return x.Sensitivity
+	}
+	return MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
+}
+
 // The single persona document: who Turing is.
 //
 // It is not a second profile. The profile is a description of the user that
@@ -851,7 +982,8 @@ type MemoryPersona struct {
 	// True when a run carries only part of this document.
 	PinnedTruncated bool `protobuf:"varint,7,opt,name=pinned_truncated,json=pinnedTruncated,proto3" json:"pinned_truncated,omitempty"`
 	// How many bytes of this document reach a prompt.
-	PinnedBytes   int32 `protobuf:"varint,8,opt,name=pinned_bytes,json=pinnedBytes,proto3" json:"pinned_bytes,omitempty"`
+	PinnedBytes   int32             `protobuf:"varint,8,opt,name=pinned_bytes,json=pinnedBytes,proto3" json:"pinned_bytes,omitempty"`
+	Sensitivity   MemorySensitivity `protobuf:"varint,9,opt,name=sensitivity,proto3,enum=turing.v1.MemorySensitivity" json:"sensitivity,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -940,6 +1072,13 @@ func (x *MemoryPersona) GetPinnedBytes() int32 {
 		return x.PinnedBytes
 	}
 	return 0
+}
+
+func (x *MemoryPersona) GetSensitivity() MemorySensitivity {
+	if x != nil {
+		return x.Sensitivity
+	}
+	return MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
 }
 
 type MemoryTierState struct {
@@ -1034,6 +1173,82 @@ func (x *MemoryTierState) GetParseError() string {
 	return ""
 }
 
+type MemoryTierToggles struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	PersonaEnabled     bool                   `protobuf:"varint,1,opt,name=persona_enabled,json=personaEnabled,proto3" json:"persona_enabled,omitempty"`
+	ProfileEnabled     bool                   `protobuf:"varint,2,opt,name=profile_enabled,json=profileEnabled,proto3" json:"profile_enabled,omitempty"`
+	BeliefEnabled      bool                   `protobuf:"varint,3,opt,name=belief_enabled,json=beliefEnabled,proto3" json:"belief_enabled,omitempty"`
+	PersonaSensitivity MemorySensitivity      `protobuf:"varint,4,opt,name=persona_sensitivity,json=personaSensitivity,proto3,enum=turing.v1.MemorySensitivity" json:"persona_sensitivity,omitempty"`
+	ProfileSensitivity MemorySensitivity      `protobuf:"varint,5,opt,name=profile_sensitivity,json=profileSensitivity,proto3,enum=turing.v1.MemorySensitivity" json:"profile_sensitivity,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *MemoryTierToggles) Reset() {
+	*x = MemoryTierToggles{}
+	mi := &file_turing_v1_memory_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemoryTierToggles) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemoryTierToggles) ProtoMessage() {}
+
+func (x *MemoryTierToggles) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemoryTierToggles.ProtoReflect.Descriptor instead.
+func (*MemoryTierToggles) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *MemoryTierToggles) GetPersonaEnabled() bool {
+	if x != nil {
+		return x.PersonaEnabled
+	}
+	return false
+}
+
+func (x *MemoryTierToggles) GetProfileEnabled() bool {
+	if x != nil {
+		return x.ProfileEnabled
+	}
+	return false
+}
+
+func (x *MemoryTierToggles) GetBeliefEnabled() bool {
+	if x != nil {
+		return x.BeliefEnabled
+	}
+	return false
+}
+
+func (x *MemoryTierToggles) GetPersonaSensitivity() MemorySensitivity {
+	if x != nil {
+		return x.PersonaSensitivity
+	}
+	return MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
+}
+
+func (x *MemoryTierToggles) GetProfileSensitivity() MemorySensitivity {
+	if x != nil {
+		return x.ProfileSensitivity
+	}
+	return MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
+}
+
 type MemorySettings struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
@@ -1042,13 +1257,14 @@ type MemorySettings struct {
 	VaultWritable     bool                    `protobuf:"varint,3,opt,name=vault_writable,json=vaultWritable,proto3" json:"vault_writable,omitempty"`
 	UnavailableReason MemoryUnavailableReason `protobuf:"varint,4,opt,name=unavailable_reason,json=unavailableReason,proto3,enum=turing.v1.MemoryUnavailableReason" json:"unavailable_reason,omitempty"`
 	ParseError        string                  `protobuf:"bytes,5,opt,name=parse_error,json=parseError,proto3" json:"parse_error,omitempty"`
+	TierToggles       *MemoryTierToggles      `protobuf:"bytes,6,opt,name=tier_toggles,json=tierToggles,proto3" json:"tier_toggles,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *MemorySettings) Reset() {
 	*x = MemorySettings{}
-	mi := &file_turing_v1_memory_proto_msgTypes[6]
+	mi := &file_turing_v1_memory_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1060,7 +1276,7 @@ func (x *MemorySettings) String() string {
 func (*MemorySettings) ProtoMessage() {}
 
 func (x *MemorySettings) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[6]
+	mi := &file_turing_v1_memory_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1073,7 +1289,7 @@ func (x *MemorySettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemorySettings.ProtoReflect.Descriptor instead.
 func (*MemorySettings) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *MemorySettings) GetEnabled() bool {
@@ -1111,6 +1327,13 @@ func (x *MemorySettings) GetParseError() string {
 	return ""
 }
 
+func (x *MemorySettings) GetTierToggles() *MemoryTierToggles {
+	if x != nil {
+		return x.TierToggles
+	}
+	return nil
+}
+
 type ListMemoryStateRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1119,7 +1342,7 @@ type ListMemoryStateRequest struct {
 
 func (x *ListMemoryStateRequest) Reset() {
 	*x = ListMemoryStateRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[7]
+	mi := &file_turing_v1_memory_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1131,7 +1354,7 @@ func (x *ListMemoryStateRequest) String() string {
 func (*ListMemoryStateRequest) ProtoMessage() {}
 
 func (x *ListMemoryStateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[7]
+	mi := &file_turing_v1_memory_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1144,7 +1367,7 @@ func (x *ListMemoryStateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoryStateRequest.ProtoReflect.Descriptor instead.
 func (*ListMemoryStateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{8}
 }
 
 type ListMemoryStateResponse struct {
@@ -1161,7 +1384,7 @@ type ListMemoryStateResponse struct {
 
 func (x *ListMemoryStateResponse) Reset() {
 	*x = ListMemoryStateResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[8]
+	mi := &file_turing_v1_memory_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1173,7 +1396,7 @@ func (x *ListMemoryStateResponse) String() string {
 func (*ListMemoryStateResponse) ProtoMessage() {}
 
 func (x *ListMemoryStateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[8]
+	mi := &file_turing_v1_memory_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1186,7 +1409,7 @@ func (x *ListMemoryStateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoryStateResponse.ProtoReflect.Descriptor instead.
 func (*ListMemoryStateResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{8}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListMemoryStateResponse) GetSettings() *MemorySettings {
@@ -1239,7 +1462,7 @@ type GetMemorySettingsRequest struct {
 
 func (x *GetMemorySettingsRequest) Reset() {
 	*x = GetMemorySettingsRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[9]
+	mi := &file_turing_v1_memory_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1251,7 +1474,7 @@ func (x *GetMemorySettingsRequest) String() string {
 func (*GetMemorySettingsRequest) ProtoMessage() {}
 
 func (x *GetMemorySettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[9]
+	mi := &file_turing_v1_memory_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1264,7 +1487,7 @@ func (x *GetMemorySettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMemorySettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetMemorySettingsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{9}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{10}
 }
 
 type SetMemoryEnabledRequest struct {
@@ -1278,7 +1501,7 @@ type SetMemoryEnabledRequest struct {
 
 func (x *SetMemoryEnabledRequest) Reset() {
 	*x = SetMemoryEnabledRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[10]
+	mi := &file_turing_v1_memory_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1290,7 +1513,7 @@ func (x *SetMemoryEnabledRequest) String() string {
 func (*SetMemoryEnabledRequest) ProtoMessage() {}
 
 func (x *SetMemoryEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[10]
+	mi := &file_turing_v1_memory_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1303,7 +1526,7 @@ func (x *SetMemoryEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemoryEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetMemoryEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{10}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetMemoryEnabledRequest) GetEnabled() bool {
@@ -1330,7 +1553,7 @@ type ListMemoryCandidatesRequest struct {
 
 func (x *ListMemoryCandidatesRequest) Reset() {
 	*x = ListMemoryCandidatesRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[11]
+	mi := &file_turing_v1_memory_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1342,7 +1565,7 @@ func (x *ListMemoryCandidatesRequest) String() string {
 func (*ListMemoryCandidatesRequest) ProtoMessage() {}
 
 func (x *ListMemoryCandidatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[11]
+	mi := &file_turing_v1_memory_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1355,7 +1578,7 @@ func (x *ListMemoryCandidatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoryCandidatesRequest.ProtoReflect.Descriptor instead.
 func (*ListMemoryCandidatesRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListMemoryCandidatesRequest) GetState() MemoryCandidateState {
@@ -1382,7 +1605,7 @@ type ListMemoryCandidatesResponse struct {
 
 func (x *ListMemoryCandidatesResponse) Reset() {
 	*x = ListMemoryCandidatesResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[12]
+	mi := &file_turing_v1_memory_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1394,7 +1617,7 @@ func (x *ListMemoryCandidatesResponse) String() string {
 func (*ListMemoryCandidatesResponse) ProtoMessage() {}
 
 func (x *ListMemoryCandidatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[12]
+	mi := &file_turing_v1_memory_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1407,7 +1630,7 @@ func (x *ListMemoryCandidatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoryCandidatesResponse.ProtoReflect.Descriptor instead.
 func (*ListMemoryCandidatesResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListMemoryCandidatesResponse) GetCandidates() []*MemoryCandidate {
@@ -1433,7 +1656,7 @@ type GetMemoryCandidateRequest struct {
 
 func (x *GetMemoryCandidateRequest) Reset() {
 	*x = GetMemoryCandidateRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[13]
+	mi := &file_turing_v1_memory_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1445,7 +1668,7 @@ func (x *GetMemoryCandidateRequest) String() string {
 func (*GetMemoryCandidateRequest) ProtoMessage() {}
 
 func (x *GetMemoryCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[13]
+	mi := &file_turing_v1_memory_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1458,7 +1681,7 @@ func (x *GetMemoryCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMemoryCandidateRequest.ProtoReflect.Descriptor instead.
 func (*GetMemoryCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetMemoryCandidateRequest) GetCandidateId() string {
@@ -1505,7 +1728,7 @@ type PromoteMemoryCandidateRequest struct {
 
 func (x *PromoteMemoryCandidateRequest) Reset() {
 	*x = PromoteMemoryCandidateRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[14]
+	mi := &file_turing_v1_memory_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1517,7 +1740,7 @@ func (x *PromoteMemoryCandidateRequest) String() string {
 func (*PromoteMemoryCandidateRequest) ProtoMessage() {}
 
 func (x *PromoteMemoryCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[14]
+	mi := &file_turing_v1_memory_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1530,7 +1753,7 @@ func (x *PromoteMemoryCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteMemoryCandidateRequest.ProtoReflect.Descriptor instead.
 func (*PromoteMemoryCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *PromoteMemoryCandidateRequest) GetCandidateId() string {
@@ -1579,7 +1802,7 @@ type PromoteMemoryCandidateResponse struct {
 
 func (x *PromoteMemoryCandidateResponse) Reset() {
 	*x = PromoteMemoryCandidateResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[15]
+	mi := &file_turing_v1_memory_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1591,7 +1814,7 @@ func (x *PromoteMemoryCandidateResponse) String() string {
 func (*PromoteMemoryCandidateResponse) ProtoMessage() {}
 
 func (x *PromoteMemoryCandidateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[15]
+	mi := &file_turing_v1_memory_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,7 +1827,7 @@ func (x *PromoteMemoryCandidateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteMemoryCandidateResponse.ProtoReflect.Descriptor instead.
 func (*PromoteMemoryCandidateResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *PromoteMemoryCandidateResponse) GetCandidate() *MemoryCandidate {
@@ -1652,7 +1875,7 @@ type RejectMemoryCandidateRequest struct {
 
 func (x *RejectMemoryCandidateRequest) Reset() {
 	*x = RejectMemoryCandidateRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[16]
+	mi := &file_turing_v1_memory_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1664,7 +1887,7 @@ func (x *RejectMemoryCandidateRequest) String() string {
 func (*RejectMemoryCandidateRequest) ProtoMessage() {}
 
 func (x *RejectMemoryCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[16]
+	mi := &file_turing_v1_memory_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1677,7 +1900,7 @@ func (x *RejectMemoryCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectMemoryCandidateRequest.ProtoReflect.Descriptor instead.
 func (*RejectMemoryCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RejectMemoryCandidateRequest) GetCandidateId() string {
@@ -1718,7 +1941,7 @@ type RejectMemoryCandidateResponse struct {
 
 func (x *RejectMemoryCandidateResponse) Reset() {
 	*x = RejectMemoryCandidateResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[17]
+	mi := &file_turing_v1_memory_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +1953,7 @@ func (x *RejectMemoryCandidateResponse) String() string {
 func (*RejectMemoryCandidateResponse) ProtoMessage() {}
 
 func (x *RejectMemoryCandidateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[17]
+	mi := &file_turing_v1_memory_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +1966,7 @@ func (x *RejectMemoryCandidateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectMemoryCandidateResponse.ProtoReflect.Descriptor instead.
 func (*RejectMemoryCandidateResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{17}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RejectMemoryCandidateResponse) GetCandidate() *MemoryCandidate {
@@ -1761,7 +1984,7 @@ type GetMemoryProfileRequest struct {
 
 func (x *GetMemoryProfileRequest) Reset() {
 	*x = GetMemoryProfileRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[18]
+	mi := &file_turing_v1_memory_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +1996,7 @@ func (x *GetMemoryProfileRequest) String() string {
 func (*GetMemoryProfileRequest) ProtoMessage() {}
 
 func (x *GetMemoryProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[18]
+	mi := &file_turing_v1_memory_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +2009,7 @@ func (x *GetMemoryProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMemoryProfileRequest.ProtoReflect.Descriptor instead.
 func (*GetMemoryProfileRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{18}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{19}
 }
 
 type ApplyMemoryProfileRequest struct {
@@ -1822,7 +2045,7 @@ type ApplyMemoryProfileRequest struct {
 
 func (x *ApplyMemoryProfileRequest) Reset() {
 	*x = ApplyMemoryProfileRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[19]
+	mi := &file_turing_v1_memory_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1834,7 +2057,7 @@ func (x *ApplyMemoryProfileRequest) String() string {
 func (*ApplyMemoryProfileRequest) ProtoMessage() {}
 
 func (x *ApplyMemoryProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[19]
+	mi := &file_turing_v1_memory_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1847,7 +2070,7 @@ func (x *ApplyMemoryProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyMemoryProfileRequest.ProtoReflect.Descriptor instead.
 func (*ApplyMemoryProfileRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{19}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ApplyMemoryProfileRequest) GetContent() string {
@@ -1894,7 +2117,7 @@ type ApplyMemoryProfileResponse struct {
 
 func (x *ApplyMemoryProfileResponse) Reset() {
 	*x = ApplyMemoryProfileResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[20]
+	mi := &file_turing_v1_memory_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1906,7 +2129,7 @@ func (x *ApplyMemoryProfileResponse) String() string {
 func (*ApplyMemoryProfileResponse) ProtoMessage() {}
 
 func (x *ApplyMemoryProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[20]
+	mi := &file_turing_v1_memory_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1919,7 +2142,7 @@ func (x *ApplyMemoryProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyMemoryProfileResponse.ProtoReflect.Descriptor instead.
 func (*ApplyMemoryProfileResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{20}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ApplyMemoryProfileResponse) GetProfile() *MemoryProfile {
@@ -1944,7 +2167,7 @@ type GetMemoryPersonaRequest struct {
 
 func (x *GetMemoryPersonaRequest) Reset() {
 	*x = GetMemoryPersonaRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[21]
+	mi := &file_turing_v1_memory_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1956,7 +2179,7 @@ func (x *GetMemoryPersonaRequest) String() string {
 func (*GetMemoryPersonaRequest) ProtoMessage() {}
 
 func (x *GetMemoryPersonaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[21]
+	mi := &file_turing_v1_memory_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1969,7 +2192,7 @@ func (x *GetMemoryPersonaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMemoryPersonaRequest.ProtoReflect.Descriptor instead.
 func (*GetMemoryPersonaRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{21}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{22}
 }
 
 // The user saving persona.md by hand. There is no candidate here and no path:
@@ -1990,7 +2213,7 @@ type SaveMemoryPersonaRequest struct {
 
 func (x *SaveMemoryPersonaRequest) Reset() {
 	*x = SaveMemoryPersonaRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[22]
+	mi := &file_turing_v1_memory_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2002,7 +2225,7 @@ func (x *SaveMemoryPersonaRequest) String() string {
 func (*SaveMemoryPersonaRequest) ProtoMessage() {}
 
 func (x *SaveMemoryPersonaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[22]
+	mi := &file_turing_v1_memory_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2015,7 +2238,7 @@ func (x *SaveMemoryPersonaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMemoryPersonaRequest.ProtoReflect.Descriptor instead.
 func (*SaveMemoryPersonaRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{22}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SaveMemoryPersonaRequest) GetContent() string {
@@ -2041,7 +2264,7 @@ type SaveMemoryPersonaResponse struct {
 
 func (x *SaveMemoryPersonaResponse) Reset() {
 	*x = SaveMemoryPersonaResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[23]
+	mi := &file_turing_v1_memory_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2053,7 +2276,7 @@ func (x *SaveMemoryPersonaResponse) String() string {
 func (*SaveMemoryPersonaResponse) ProtoMessage() {}
 
 func (x *SaveMemoryPersonaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[23]
+	mi := &file_turing_v1_memory_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2066,7 +2289,7 @@ func (x *SaveMemoryPersonaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMemoryPersonaResponse.ProtoReflect.Descriptor instead.
 func (*SaveMemoryPersonaResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{23}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *SaveMemoryPersonaResponse) GetPersona() *MemoryPersona {
@@ -2092,7 +2315,7 @@ type SaveMemoryProfileRequest struct {
 
 func (x *SaveMemoryProfileRequest) Reset() {
 	*x = SaveMemoryProfileRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[24]
+	mi := &file_turing_v1_memory_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2104,7 +2327,7 @@ func (x *SaveMemoryProfileRequest) String() string {
 func (*SaveMemoryProfileRequest) ProtoMessage() {}
 
 func (x *SaveMemoryProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[24]
+	mi := &file_turing_v1_memory_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2117,7 +2340,7 @@ func (x *SaveMemoryProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMemoryProfileRequest.ProtoReflect.Descriptor instead.
 func (*SaveMemoryProfileRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{24}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SaveMemoryProfileRequest) GetContent() string {
@@ -2143,7 +2366,7 @@ type SaveMemoryProfileResponse struct {
 
 func (x *SaveMemoryProfileResponse) Reset() {
 	*x = SaveMemoryProfileResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[25]
+	mi := &file_turing_v1_memory_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2155,7 +2378,7 @@ func (x *SaveMemoryProfileResponse) String() string {
 func (*SaveMemoryProfileResponse) ProtoMessage() {}
 
 func (x *SaveMemoryProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[25]
+	mi := &file_turing_v1_memory_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2168,7 +2391,7 @@ func (x *SaveMemoryProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMemoryProfileResponse.ProtoReflect.Descriptor instead.
 func (*SaveMemoryProfileResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{25}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SaveMemoryProfileResponse) GetProfile() *MemoryProfile {
@@ -2191,7 +2414,7 @@ type MemoryToolDescriptor struct {
 
 func (x *MemoryToolDescriptor) Reset() {
 	*x = MemoryToolDescriptor{}
-	mi := &file_turing_v1_memory_proto_msgTypes[26]
+	mi := &file_turing_v1_memory_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2203,7 +2426,7 @@ func (x *MemoryToolDescriptor) String() string {
 func (*MemoryToolDescriptor) ProtoMessage() {}
 
 func (x *MemoryToolDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[26]
+	mi := &file_turing_v1_memory_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2216,7 +2439,7 @@ func (x *MemoryToolDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryToolDescriptor.ProtoReflect.Descriptor instead.
 func (*MemoryToolDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{26}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *MemoryToolDescriptor) GetToolName() string {
@@ -2262,7 +2485,7 @@ type ListMemoryToolsRequest struct {
 
 func (x *ListMemoryToolsRequest) Reset() {
 	*x = ListMemoryToolsRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[27]
+	mi := &file_turing_v1_memory_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2274,7 +2497,7 @@ func (x *ListMemoryToolsRequest) String() string {
 func (*ListMemoryToolsRequest) ProtoMessage() {}
 
 func (x *ListMemoryToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[27]
+	mi := &file_turing_v1_memory_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2287,7 +2510,7 @@ func (x *ListMemoryToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoryToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListMemoryToolsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{27}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{28}
 }
 
 type ListMemoryToolsResponse struct {
@@ -2299,7 +2522,7 @@ type ListMemoryToolsResponse struct {
 
 func (x *ListMemoryToolsResponse) Reset() {
 	*x = ListMemoryToolsResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[28]
+	mi := &file_turing_v1_memory_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2311,7 +2534,7 @@ func (x *ListMemoryToolsResponse) String() string {
 func (*ListMemoryToolsResponse) ProtoMessage() {}
 
 func (x *ListMemoryToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[28]
+	mi := &file_turing_v1_memory_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2324,7 +2547,7 @@ func (x *ListMemoryToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMemoryToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListMemoryToolsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{28}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListMemoryToolsResponse) GetTools() []*MemoryToolDescriptor {
@@ -2352,7 +2575,7 @@ type CallMemoryToolRequest struct {
 
 func (x *CallMemoryToolRequest) Reset() {
 	*x = CallMemoryToolRequest{}
-	mi := &file_turing_v1_memory_proto_msgTypes[29]
+	mi := &file_turing_v1_memory_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2364,7 +2587,7 @@ func (x *CallMemoryToolRequest) String() string {
 func (*CallMemoryToolRequest) ProtoMessage() {}
 
 func (x *CallMemoryToolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[29]
+	mi := &file_turing_v1_memory_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2377,7 +2600,7 @@ func (x *CallMemoryToolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallMemoryToolRequest.ProtoReflect.Descriptor instead.
 func (*CallMemoryToolRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{29}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CallMemoryToolRequest) GetRunId() string {
@@ -2417,7 +2640,7 @@ type CallMemoryToolResponse struct {
 
 func (x *CallMemoryToolResponse) Reset() {
 	*x = CallMemoryToolResponse{}
-	mi := &file_turing_v1_memory_proto_msgTypes[30]
+	mi := &file_turing_v1_memory_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2429,7 +2652,7 @@ func (x *CallMemoryToolResponse) String() string {
 func (*CallMemoryToolResponse) ProtoMessage() {}
 
 func (x *CallMemoryToolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_memory_proto_msgTypes[30]
+	mi := &file_turing_v1_memory_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2442,7 +2665,7 @@ func (x *CallMemoryToolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallMemoryToolResponse.ProtoReflect.Descriptor instead.
 func (*CallMemoryToolResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_memory_proto_rawDescGZIP(), []int{30}
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CallMemoryToolResponse) GetResult() *structpb.Struct {
@@ -2450,6 +2673,642 @@ func (x *CallMemoryToolResponse) GetResult() *structpb.Struct {
 		return x.Result
 	}
 	return nil
+}
+
+type SessionMemorySettings struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Control       *MemoryControl         `protobuf:"bytes,2,opt,name=control,proto3" json:"control,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionMemorySettings) Reset() {
+	*x = SessionMemorySettings{}
+	mi := &file_turing_v1_memory_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionMemorySettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionMemorySettings) ProtoMessage() {}
+
+func (x *SessionMemorySettings) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionMemorySettings.ProtoReflect.Descriptor instead.
+func (*SessionMemorySettings) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *SessionMemorySettings) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SessionMemorySettings) GetControl() *MemoryControl {
+	if x != nil {
+		return x.Control
+	}
+	return nil
+}
+
+func (x *SessionMemorySettings) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type GetSessionMemorySettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSessionMemorySettingsRequest) Reset() {
+	*x = GetSessionMemorySettingsRequest{}
+	mi := &file_turing_v1_memory_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSessionMemorySettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSessionMemorySettingsRequest) ProtoMessage() {}
+
+func (x *GetSessionMemorySettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSessionMemorySettingsRequest.ProtoReflect.Descriptor instead.
+func (*GetSessionMemorySettingsRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetSessionMemorySettingsRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type SetSessionMemorySettingsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Control       *MemoryControl         `protobuf:"bytes,2,opt,name=control,proto3" json:"control,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSessionMemorySettingsRequest) Reset() {
+	*x = SetSessionMemorySettingsRequest{}
+	mi := &file_turing_v1_memory_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSessionMemorySettingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSessionMemorySettingsRequest) ProtoMessage() {}
+
+func (x *SetSessionMemorySettingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSessionMemorySettingsRequest.ProtoReflect.Descriptor instead.
+func (*SetSessionMemorySettingsRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *SetSessionMemorySettingsRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SetSessionMemorySettingsRequest) GetControl() *MemoryControl {
+	if x != nil {
+		return x.Control
+	}
+	return nil
+}
+
+type SetMemoryNoteSensitivityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NoteId        string                 `protobuf:"bytes,1,opt,name=note_id,json=noteId,proto3" json:"note_id,omitempty"`
+	Sensitivity   MemorySensitivity      `protobuf:"varint,2,opt,name=sensitivity,proto3,enum=turing.v1.MemorySensitivity" json:"sensitivity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMemoryNoteSensitivityRequest) Reset() {
+	*x = SetMemoryNoteSensitivityRequest{}
+	mi := &file_turing_v1_memory_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMemoryNoteSensitivityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMemoryNoteSensitivityRequest) ProtoMessage() {}
+
+func (x *SetMemoryNoteSensitivityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMemoryNoteSensitivityRequest.ProtoReflect.Descriptor instead.
+func (*SetMemoryNoteSensitivityRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *SetMemoryNoteSensitivityRequest) GetNoteId() string {
+	if x != nil {
+		return x.NoteId
+	}
+	return ""
+}
+
+func (x *SetMemoryNoteSensitivityRequest) GetSensitivity() MemorySensitivity {
+	if x != nil {
+		return x.Sensitivity
+	}
+	return MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
+}
+
+type SetMemoryTierSensitivityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tier          MemoryTier             `protobuf:"varint,1,opt,name=tier,proto3,enum=turing.v1.MemoryTier" json:"tier,omitempty"`
+	Sensitivity   MemorySensitivity      `protobuf:"varint,2,opt,name=sensitivity,proto3,enum=turing.v1.MemorySensitivity" json:"sensitivity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMemoryTierSensitivityRequest) Reset() {
+	*x = SetMemoryTierSensitivityRequest{}
+	mi := &file_turing_v1_memory_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMemoryTierSensitivityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMemoryTierSensitivityRequest) ProtoMessage() {}
+
+func (x *SetMemoryTierSensitivityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMemoryTierSensitivityRequest.ProtoReflect.Descriptor instead.
+func (*SetMemoryTierSensitivityRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SetMemoryTierSensitivityRequest) GetTier() MemoryTier {
+	if x != nil {
+		return x.Tier
+	}
+	return MemoryTier_MEMORY_TIER_UNSPECIFIED
+}
+
+func (x *SetMemoryTierSensitivityRequest) GetSensitivity() MemorySensitivity {
+	if x != nil {
+		return x.Sensitivity
+	}
+	return MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
+}
+
+type MemorySensitivityOverride struct {
+	state           protoimpl.MessageState           `protogen:"open.v1"`
+	OverrideId      string                           `protobuf:"bytes,1,opt,name=override_id,json=overrideId,proto3" json:"override_id,omitempty"`
+	TargetKind      MemorySensitivityTargetKind      `protobuf:"varint,2,opt,name=target_kind,json=targetKind,proto3,enum=turing.v1.MemorySensitivityTargetKind" json:"target_kind,omitempty"`
+	TargetId        string                           `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	DestinationKind MemorySensitivityDestinationKind `protobuf:"varint,4,opt,name=destination_kind,json=destinationKind,proto3,enum=turing.v1.MemorySensitivityDestinationKind" json:"destination_kind,omitempty"`
+	Destination     string                           `protobuf:"bytes,5,opt,name=destination,proto3" json:"destination,omitempty"`
+	Allowed         bool                             `protobuf:"varint,6,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	CreatedAt       *timestamppb.Timestamp           `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt       *timestamppb.Timestamp           `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *MemorySensitivityOverride) Reset() {
+	*x = MemorySensitivityOverride{}
+	mi := &file_turing_v1_memory_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MemorySensitivityOverride) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MemorySensitivityOverride) ProtoMessage() {}
+
+func (x *MemorySensitivityOverride) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MemorySensitivityOverride.ProtoReflect.Descriptor instead.
+func (*MemorySensitivityOverride) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *MemorySensitivityOverride) GetOverrideId() string {
+	if x != nil {
+		return x.OverrideId
+	}
+	return ""
+}
+
+func (x *MemorySensitivityOverride) GetTargetKind() MemorySensitivityTargetKind {
+	if x != nil {
+		return x.TargetKind
+	}
+	return MemorySensitivityTargetKind_MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED
+}
+
+func (x *MemorySensitivityOverride) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *MemorySensitivityOverride) GetDestinationKind() MemorySensitivityDestinationKind {
+	if x != nil {
+		return x.DestinationKind
+	}
+	return MemorySensitivityDestinationKind_MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED
+}
+
+func (x *MemorySensitivityOverride) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *MemorySensitivityOverride) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
+func (x *MemorySensitivityOverride) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *MemorySensitivityOverride) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type ListMemorySensitivityOverridesRequest struct {
+	state           protoimpl.MessageState           `protogen:"open.v1"`
+	TargetKind      MemorySensitivityTargetKind      `protobuf:"varint,1,opt,name=target_kind,json=targetKind,proto3,enum=turing.v1.MemorySensitivityTargetKind" json:"target_kind,omitempty"`
+	TargetId        string                           `protobuf:"bytes,2,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	DestinationKind MemorySensitivityDestinationKind `protobuf:"varint,3,opt,name=destination_kind,json=destinationKind,proto3,enum=turing.v1.MemorySensitivityDestinationKind" json:"destination_kind,omitempty"`
+	Destination     string                           `protobuf:"bytes,4,opt,name=destination,proto3" json:"destination,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ListMemorySensitivityOverridesRequest) Reset() {
+	*x = ListMemorySensitivityOverridesRequest{}
+	mi := &file_turing_v1_memory_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMemorySensitivityOverridesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMemorySensitivityOverridesRequest) ProtoMessage() {}
+
+func (x *ListMemorySensitivityOverridesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMemorySensitivityOverridesRequest.ProtoReflect.Descriptor instead.
+func (*ListMemorySensitivityOverridesRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ListMemorySensitivityOverridesRequest) GetTargetKind() MemorySensitivityTargetKind {
+	if x != nil {
+		return x.TargetKind
+	}
+	return MemorySensitivityTargetKind_MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED
+}
+
+func (x *ListMemorySensitivityOverridesRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *ListMemorySensitivityOverridesRequest) GetDestinationKind() MemorySensitivityDestinationKind {
+	if x != nil {
+		return x.DestinationKind
+	}
+	return MemorySensitivityDestinationKind_MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED
+}
+
+func (x *ListMemorySensitivityOverridesRequest) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+type ListMemorySensitivityOverridesResponse struct {
+	state         protoimpl.MessageState       `protogen:"open.v1"`
+	Overrides     []*MemorySensitivityOverride `protobuf:"bytes,1,rep,name=overrides,proto3" json:"overrides,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMemorySensitivityOverridesResponse) Reset() {
+	*x = ListMemorySensitivityOverridesResponse{}
+	mi := &file_turing_v1_memory_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMemorySensitivityOverridesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMemorySensitivityOverridesResponse) ProtoMessage() {}
+
+func (x *ListMemorySensitivityOverridesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMemorySensitivityOverridesResponse.ProtoReflect.Descriptor instead.
+func (*ListMemorySensitivityOverridesResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListMemorySensitivityOverridesResponse) GetOverrides() []*MemorySensitivityOverride {
+	if x != nil {
+		return x.Overrides
+	}
+	return nil
+}
+
+type SetMemorySensitivityOverrideRequest struct {
+	state           protoimpl.MessageState           `protogen:"open.v1"`
+	TargetKind      MemorySensitivityTargetKind      `protobuf:"varint,1,opt,name=target_kind,json=targetKind,proto3,enum=turing.v1.MemorySensitivityTargetKind" json:"target_kind,omitempty"`
+	TargetId        string                           `protobuf:"bytes,2,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	DestinationKind MemorySensitivityDestinationKind `protobuf:"varint,3,opt,name=destination_kind,json=destinationKind,proto3,enum=turing.v1.MemorySensitivityDestinationKind" json:"destination_kind,omitempty"`
+	Destination     string                           `protobuf:"bytes,4,opt,name=destination,proto3" json:"destination,omitempty"`
+	Allowed         bool                             `protobuf:"varint,5,opt,name=allowed,proto3" json:"allowed,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SetMemorySensitivityOverrideRequest) Reset() {
+	*x = SetMemorySensitivityOverrideRequest{}
+	mi := &file_turing_v1_memory_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMemorySensitivityOverrideRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMemorySensitivityOverrideRequest) ProtoMessage() {}
+
+func (x *SetMemorySensitivityOverrideRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMemorySensitivityOverrideRequest.ProtoReflect.Descriptor instead.
+func (*SetMemorySensitivityOverrideRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *SetMemorySensitivityOverrideRequest) GetTargetKind() MemorySensitivityTargetKind {
+	if x != nil {
+		return x.TargetKind
+	}
+	return MemorySensitivityTargetKind_MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED
+}
+
+func (x *SetMemorySensitivityOverrideRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *SetMemorySensitivityOverrideRequest) GetDestinationKind() MemorySensitivityDestinationKind {
+	if x != nil {
+		return x.DestinationKind
+	}
+	return MemorySensitivityDestinationKind_MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED
+}
+
+func (x *SetMemorySensitivityOverrideRequest) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *SetMemorySensitivityOverrideRequest) GetAllowed() bool {
+	if x != nil {
+		return x.Allowed
+	}
+	return false
+}
+
+type DeleteMemorySensitivityOverrideRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OverrideId    string                 `protobuf:"bytes,1,opt,name=override_id,json=overrideId,proto3" json:"override_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMemorySensitivityOverrideRequest) Reset() {
+	*x = DeleteMemorySensitivityOverrideRequest{}
+	mi := &file_turing_v1_memory_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMemorySensitivityOverrideRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMemorySensitivityOverrideRequest) ProtoMessage() {}
+
+func (x *DeleteMemorySensitivityOverrideRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMemorySensitivityOverrideRequest.ProtoReflect.Descriptor instead.
+func (*DeleteMemorySensitivityOverrideRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *DeleteMemorySensitivityOverrideRequest) GetOverrideId() string {
+	if x != nil {
+		return x.OverrideId
+	}
+	return ""
+}
+
+type DeleteMemorySensitivityOverrideResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deleted       bool                   `protobuf:"varint,1,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMemorySensitivityOverrideResponse) Reset() {
+	*x = DeleteMemorySensitivityOverrideResponse{}
+	mi := &file_turing_v1_memory_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMemorySensitivityOverrideResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMemorySensitivityOverrideResponse) ProtoMessage() {}
+
+func (x *DeleteMemorySensitivityOverrideResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_memory_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMemorySensitivityOverrideResponse.ProtoReflect.Descriptor instead.
+func (*DeleteMemorySensitivityOverrideResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_memory_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *DeleteMemorySensitivityOverrideResponse) GetDeleted() bool {
+	if x != nil {
+		return x.Deleted
+	}
+	return false
 }
 
 var File_turing_v1_memory_proto protoreflect.FileDescriptor
@@ -2465,7 +3324,7 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"observedAt\x12\x1c\n" +
 	"\twithdrawn\x18\x05 \x01(\bR\twithdrawn\x12=\n" +
 	"\fwithdrawn_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vwithdrawnAt\x12%\n" +
-	"\x0eevidence_count\x18\a \x01(\x05R\revidenceCount\"\xbf\x05\n" +
+	"\x0eevidence_count\x18\a \x01(\x05R\revidenceCount\"\xff\x05\n" +
 	"\x0fMemoryCandidate\x12!\n" +
 	"\fcandidate_id\x18\x01 \x01(\tR\vcandidateId\x122\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1e.turing.v1.MemoryCandidateKindR\x04kind\x12\x1d\n" +
@@ -2489,7 +3348,8 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"parseError\x12Q\n" +
 	"\x12unavailable_reason\x18\r \x01(\x0e2\".turing.v1.MemoryUnavailableReasonR\x11unavailableReason\x12\x18\n" +
 	"\amanaged\x18\x0e \x01(\bR\amanaged\x12\x1c\n" +
-	"\tuntracked\x18\x0f \x01(\bR\tuntracked\"\x93\x04\n" +
+	"\tuntracked\x18\x0f \x01(\bR\tuntracked\x12>\n" +
+	"\vsensitivity\x18\x10 \x01(\x0e2\x1c.turing.v1.MemorySensitivityR\vsensitivity\"\xd3\x04\n" +
 	"\n" +
 	"MemoryNote\x12\x17\n" +
 	"\anote_id\x18\x01 \x01(\tR\x06noteId\x12\x12\n" +
@@ -2509,7 +3369,8 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
 	"\vparse_error\x18\v \x01(\tR\n" +
 	"parseError\x12Q\n" +
-	"\x12unavailable_reason\x18\f \x01(\x0e2\".turing.v1.MemoryUnavailableReasonR\x11unavailableReason\"\xfe\x02\n" +
+	"\x12unavailable_reason\x18\f \x01(\x0e2\".turing.v1.MemoryUnavailableReasonR\x11unavailableReason\x12>\n" +
+	"\vsensitivity\x18\r \x01(\x0e2\x1c.turing.v1.MemorySensitivityR\vsensitivity\"\xbe\x03\n" +
 	"\rMemoryProfile\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\tR\acontent\x12!\n" +
 	"\fcontent_hash\x18\x02 \x01(\tR\vcontentHash\x123\n" +
@@ -2520,7 +3381,8 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"parseError\x12Q\n" +
 	"\x12unavailable_reason\x18\x06 \x01(\x0e2\".turing.v1.MemoryUnavailableReasonR\x11unavailableReason\x12)\n" +
 	"\x10pinned_truncated\x18\a \x01(\bR\x0fpinnedTruncated\x12!\n" +
-	"\fpinned_bytes\x18\b \x01(\x05R\vpinnedBytes\"\xfe\x02\n" +
+	"\fpinned_bytes\x18\b \x01(\x05R\vpinnedBytes\x12>\n" +
+	"\vsensitivity\x18\t \x01(\x0e2\x1c.turing.v1.MemorySensitivityR\vsensitivity\"\xbe\x03\n" +
 	"\rMemoryPersona\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\tR\acontent\x12!\n" +
 	"\fcontent_hash\x18\x02 \x01(\tR\vcontentHash\x123\n" +
@@ -2531,7 +3393,8 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"parseError\x12Q\n" +
 	"\x12unavailable_reason\x18\x06 \x01(\x0e2\".turing.v1.MemoryUnavailableReasonR\x11unavailableReason\x12)\n" +
 	"\x10pinned_truncated\x18\a \x01(\bR\x0fpinnedTruncated\x12!\n" +
-	"\fpinned_bytes\x18\b \x01(\x05R\vpinnedBytes\"\xdc\x02\n" +
+	"\fpinned_bytes\x18\b \x01(\x05R\vpinnedBytes\x12>\n" +
+	"\vsensitivity\x18\t \x01(\x0e2\x1c.turing.v1.MemorySensitivityR\vsensitivity\"\xdc\x02\n" +
 	"\x0fMemoryTierState\x12)\n" +
 	"\x04tier\x18\x01 \x01(\x0e2\x15.turing.v1.MemoryTierR\x04tier\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x1d\n" +
@@ -2542,7 +3405,13 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12Q\n" +
 	"\x12unavailable_reason\x18\x06 \x01(\x0e2\".turing.v1.MemoryUnavailableReasonR\x11unavailableReason\x12\x1f\n" +
 	"\vparse_error\x18\a \x01(\tR\n" +
-	"parseError\"\xe4\x01\n" +
+	"parseError\"\xaa\x02\n" +
+	"\x11MemoryTierToggles\x12'\n" +
+	"\x0fpersona_enabled\x18\x01 \x01(\bR\x0epersonaEnabled\x12'\n" +
+	"\x0fprofile_enabled\x18\x02 \x01(\bR\x0eprofileEnabled\x12%\n" +
+	"\x0ebelief_enabled\x18\x03 \x01(\bR\rbeliefEnabled\x12M\n" +
+	"\x13persona_sensitivity\x18\x04 \x01(\x0e2\x1c.turing.v1.MemorySensitivityR\x12personaSensitivity\x12M\n" +
+	"\x13profile_sensitivity\x18\x05 \x01(\x0e2\x1c.turing.v1.MemorySensitivityR\x12profileSensitivity\"\xa5\x02\n" +
 	"\x0eMemorySettings\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x1d\n" +
 	"\n" +
@@ -2550,7 +3419,8 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"\x0evault_writable\x18\x03 \x01(\bR\rvaultWritable\x12Q\n" +
 	"\x12unavailable_reason\x18\x04 \x01(\x0e2\".turing.v1.MemoryUnavailableReasonR\x11unavailableReason\x12\x1f\n" +
 	"\vparse_error\x18\x05 \x01(\tR\n" +
-	"parseError\"\x18\n" +
+	"parseError\x12?\n" +
+	"\ftier_toggles\x18\x06 \x01(\v2\x1c.turing.v1.MemoryTierTogglesR\vtierToggles\"\x18\n" +
 	"\x16ListMemoryStateRequest\"\xd3\x02\n" +
 	"\x17ListMemoryStateResponse\x125\n" +
 	"\bsettings\x18\x01 \x01(\v2\x19.turing.v1.MemorySettingsR\bsettings\x120\n" +
@@ -2628,7 +3498,59 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"\ttool_name\x18\x03 \x01(\tR\btoolName\x12+\n" +
 	"\x04args\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x04args\"I\n" +
 	"\x16CallMemoryToolResponse\x12/\n" +
-	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result*\x86\x01\n" +
+	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\xa5\x01\n" +
+	"\x15SessionMemorySettings\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x122\n" +
+	"\acontrol\x18\x02 \x01(\v2\x18.turing.v1.MemoryControlR\acontrol\x129\n" +
+	"\n" +
+	"updated_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"@\n" +
+	"\x1fGetSessionMemorySettingsRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"t\n" +
+	"\x1fSetSessionMemorySettingsRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x122\n" +
+	"\acontrol\x18\x02 \x01(\v2\x18.turing.v1.MemoryControlR\acontrol\"z\n" +
+	"\x1fSetMemoryNoteSensitivityRequest\x12\x17\n" +
+	"\anote_id\x18\x01 \x01(\tR\x06noteId\x12>\n" +
+	"\vsensitivity\x18\x02 \x01(\x0e2\x1c.turing.v1.MemorySensitivityR\vsensitivity\"\x8c\x01\n" +
+	"\x1fSetMemoryTierSensitivityRequest\x12)\n" +
+	"\x04tier\x18\x01 \x01(\x0e2\x15.turing.v1.MemoryTierR\x04tier\x12>\n" +
+	"\vsensitivity\x18\x02 \x01(\x0e2\x1c.turing.v1.MemorySensitivityR\vsensitivity\"\xac\x03\n" +
+	"\x19MemorySensitivityOverride\x12\x1f\n" +
+	"\voverride_id\x18\x01 \x01(\tR\n" +
+	"overrideId\x12G\n" +
+	"\vtarget_kind\x18\x02 \x01(\x0e2&.turing.v1.MemorySensitivityTargetKindR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x12V\n" +
+	"\x10destination_kind\x18\x04 \x01(\x0e2+.turing.v1.MemorySensitivityDestinationKindR\x0fdestinationKind\x12 \n" +
+	"\vdestination\x18\x05 \x01(\tR\vdestination\x12\x18\n" +
+	"\aallowed\x18\x06 \x01(\bR\aallowed\x129\n" +
+	"\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x87\x02\n" +
+	"%ListMemorySensitivityOverridesRequest\x12G\n" +
+	"\vtarget_kind\x18\x01 \x01(\x0e2&.turing.v1.MemorySensitivityTargetKindR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x12V\n" +
+	"\x10destination_kind\x18\x03 \x01(\x0e2+.turing.v1.MemorySensitivityDestinationKindR\x0fdestinationKind\x12 \n" +
+	"\vdestination\x18\x04 \x01(\tR\vdestination\"l\n" +
+	"&ListMemorySensitivityOverridesResponse\x12B\n" +
+	"\toverrides\x18\x01 \x03(\v2$.turing.v1.MemorySensitivityOverrideR\toverrides\"\x9f\x02\n" +
+	"#SetMemorySensitivityOverrideRequest\x12G\n" +
+	"\vtarget_kind\x18\x01 \x01(\x0e2&.turing.v1.MemorySensitivityTargetKindR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x12V\n" +
+	"\x10destination_kind\x18\x03 \x01(\x0e2+.turing.v1.MemorySensitivityDestinationKindR\x0fdestinationKind\x12 \n" +
+	"\vdestination\x18\x04 \x01(\tR\vdestination\x12\x18\n" +
+	"\aallowed\x18\x05 \x01(\bR\aallowed\"I\n" +
+	"&DeleteMemorySensitivityOverrideRequest\x12\x1f\n" +
+	"\voverride_id\x18\x01 \x01(\tR\n" +
+	"overrideId\"C\n" +
+	"'DeleteMemorySensitivityOverrideResponse\x12\x18\n" +
+	"\adeleted\x18\x01 \x01(\bR\adeleted*\x86\x01\n" +
 	"\x13MemoryCandidateKind\x12%\n" +
 	"!MEMORY_CANDIDATE_KIND_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cMEMORY_CANDIDATE_KIND_BELIEF\x10\x01\x12&\n" +
@@ -2649,7 +3571,18 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"\"MEMORY_PROVENANCE_KIND_UNSPECIFIED\x10\x00\x122\n" +
 	".MEMORY_PROVENANCE_KIND_PROMOTED_FROM_CANDIDATE\x10\x01\x12(\n" +
 	"$MEMORY_PROVENANCE_KIND_USER_AUTHORED\x10\x02\x12#\n" +
-	"\x1fMEMORY_PROVENANCE_KIND_IMPORTED\x10\x03*\xd2\x02\n" +
+	"\x1fMEMORY_PROVENANCE_KIND_IMPORTED\x10\x03*\xce\x01\n" +
+	"\x1bMemorySensitivityTargetKind\x12.\n" +
+	"*MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED\x10\x00\x12'\n" +
+	"#MEMORY_SENSITIVITY_TARGET_KIND_NOTE\x10\x01\x12*\n" +
+	"&MEMORY_SENSITIVITY_TARGET_KIND_PERSONA\x10\x02\x12*\n" +
+	"&MEMORY_SENSITIVITY_TARGET_KIND_PROFILE\x10\x03*\x9f\x02\n" +
+	" MemorySensitivityDestinationKind\x123\n" +
+	"/MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED\x10\x00\x124\n" +
+	"0MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL\x10\x01\x12/\n" +
+	"+MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL\x10\x02\x122\n" +
+	".MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT\x10\x03\x12+\n" +
+	"'MEMORY_SENSITIVITY_DESTINATION_KIND_A2A\x10\x04*\xd2\x02\n" +
 	"\x17MemoryUnavailableReason\x12)\n" +
 	"%MEMORY_UNAVAILABLE_REASON_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eMEMORY_UNAVAILABLE_REASON_NONE\x10\x01\x12&\n" +
@@ -2657,8 +3590,7 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"'MEMORY_UNAVAILABLE_REASON_VAULT_MISSING\x10\x03\x12.\n" +
 	"*MEMORY_UNAVAILABLE_REASON_VAULT_UNREADABLE\x10\x04\x122\n" +
 	".MEMORY_UNAVAILABLE_REASON_CONTENT_PARSE_FAILED\x10\x05\x12/\n" +
-	"+MEMORY_UNAVAILABLE_REASON_CONTENT_TOO_LARGE\x10\x062\xa5\n" +
-	"\n" +
+	"+MEMORY_UNAVAILABLE_REASON_CONTENT_TOO_LARGE\x10\x062\xc4\x10\n" +
 	"\rMemoryService\x12X\n" +
 	"\x0fListMemoryState\x12!.turing.v1.ListMemoryStateRequest\x1a\".turing.v1.ListMemoryStateResponse\x12S\n" +
 	"\x11GetMemorySettings\x12#.turing.v1.GetMemorySettingsRequest\x1a\x19.turing.v1.MemorySettings\x12Q\n" +
@@ -2671,7 +3603,14 @@ const file_turing_v1_memory_proto_rawDesc = "" +
 	"\x12ApplyMemoryProfile\x12$.turing.v1.ApplyMemoryProfileRequest\x1a%.turing.v1.ApplyMemoryProfileResponse\x12P\n" +
 	"\x10GetMemoryPersona\x12\".turing.v1.GetMemoryPersonaRequest\x1a\x18.turing.v1.MemoryPersona\x12^\n" +
 	"\x11SaveMemoryPersona\x12#.turing.v1.SaveMemoryPersonaRequest\x1a$.turing.v1.SaveMemoryPersonaResponse\x12^\n" +
-	"\x11SaveMemoryProfile\x12#.turing.v1.SaveMemoryProfileRequest\x1a$.turing.v1.SaveMemoryProfileResponse\x12X\n" +
+	"\x11SaveMemoryProfile\x12#.turing.v1.SaveMemoryProfileRequest\x1a$.turing.v1.SaveMemoryProfileResponse\x12h\n" +
+	"\x18GetSessionMemorySettings\x12*.turing.v1.GetSessionMemorySettingsRequest\x1a .turing.v1.SessionMemorySettings\x12h\n" +
+	"\x18SetSessionMemorySettings\x12*.turing.v1.SetSessionMemorySettingsRequest\x1a .turing.v1.SessionMemorySettings\x12]\n" +
+	"\x18SetMemoryNoteSensitivity\x12*.turing.v1.SetMemoryNoteSensitivityRequest\x1a\x15.turing.v1.MemoryNote\x12a\n" +
+	"\x18SetMemoryTierSensitivity\x12*.turing.v1.SetMemoryTierSensitivityRequest\x1a\x19.turing.v1.MemorySettings\x12\x85\x01\n" +
+	"\x1eListMemorySensitivityOverrides\x120.turing.v1.ListMemorySensitivityOverridesRequest\x1a1.turing.v1.ListMemorySensitivityOverridesResponse\x12t\n" +
+	"\x1cSetMemorySensitivityOverride\x12..turing.v1.SetMemorySensitivityOverrideRequest\x1a$.turing.v1.MemorySensitivityOverride\x12\x88\x01\n" +
+	"\x1fDeleteMemorySensitivityOverride\x121.turing.v1.DeleteMemorySensitivityOverrideRequest\x1a2.turing.v1.DeleteMemorySensitivityOverrideResponse\x12X\n" +
 	"\x0fListMemoryTools\x12!.turing.v1.ListMemoryToolsRequest\x1a\".turing.v1.ListMemoryToolsResponse\x12U\n" +
 	"\x0eCallMemoryTool\x12 .turing.v1.CallMemoryToolRequest\x1a!.turing.v1.CallMemoryToolResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
@@ -2687,133 +3626,185 @@ func file_turing_v1_memory_proto_rawDescGZIP() []byte {
 	return file_turing_v1_memory_proto_rawDescData
 }
 
-var file_turing_v1_memory_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_turing_v1_memory_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_turing_v1_memory_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_turing_v1_memory_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_turing_v1_memory_proto_goTypes = []any{
-	(MemoryCandidateKind)(0),               // 0: turing.v1.MemoryCandidateKind
-	(MemoryCandidateState)(0),              // 1: turing.v1.MemoryCandidateState
-	(MemoryNoteStatus)(0),                  // 2: turing.v1.MemoryNoteStatus
-	(MemoryProvenanceKind)(0),              // 3: turing.v1.MemoryProvenanceKind
-	(MemoryUnavailableReason)(0),           // 4: turing.v1.MemoryUnavailableReason
-	(*MemoryProvenance)(nil),               // 5: turing.v1.MemoryProvenance
-	(*MemoryCandidate)(nil),                // 6: turing.v1.MemoryCandidate
-	(*MemoryNote)(nil),                     // 7: turing.v1.MemoryNote
-	(*MemoryProfile)(nil),                  // 8: turing.v1.MemoryProfile
-	(*MemoryPersona)(nil),                  // 9: turing.v1.MemoryPersona
-	(*MemoryTierState)(nil),                // 10: turing.v1.MemoryTierState
-	(*MemorySettings)(nil),                 // 11: turing.v1.MemorySettings
-	(*ListMemoryStateRequest)(nil),         // 12: turing.v1.ListMemoryStateRequest
-	(*ListMemoryStateResponse)(nil),        // 13: turing.v1.ListMemoryStateResponse
-	(*GetMemorySettingsRequest)(nil),       // 14: turing.v1.GetMemorySettingsRequest
-	(*SetMemoryEnabledRequest)(nil),        // 15: turing.v1.SetMemoryEnabledRequest
-	(*ListMemoryCandidatesRequest)(nil),    // 16: turing.v1.ListMemoryCandidatesRequest
-	(*ListMemoryCandidatesResponse)(nil),   // 17: turing.v1.ListMemoryCandidatesResponse
-	(*GetMemoryCandidateRequest)(nil),      // 18: turing.v1.GetMemoryCandidateRequest
-	(*PromoteMemoryCandidateRequest)(nil),  // 19: turing.v1.PromoteMemoryCandidateRequest
-	(*PromoteMemoryCandidateResponse)(nil), // 20: turing.v1.PromoteMemoryCandidateResponse
-	(*RejectMemoryCandidateRequest)(nil),   // 21: turing.v1.RejectMemoryCandidateRequest
-	(*RejectMemoryCandidateResponse)(nil),  // 22: turing.v1.RejectMemoryCandidateResponse
-	(*GetMemoryProfileRequest)(nil),        // 23: turing.v1.GetMemoryProfileRequest
-	(*ApplyMemoryProfileRequest)(nil),      // 24: turing.v1.ApplyMemoryProfileRequest
-	(*ApplyMemoryProfileResponse)(nil),     // 25: turing.v1.ApplyMemoryProfileResponse
-	(*GetMemoryPersonaRequest)(nil),        // 26: turing.v1.GetMemoryPersonaRequest
-	(*SaveMemoryPersonaRequest)(nil),       // 27: turing.v1.SaveMemoryPersonaRequest
-	(*SaveMemoryPersonaResponse)(nil),      // 28: turing.v1.SaveMemoryPersonaResponse
-	(*SaveMemoryProfileRequest)(nil),       // 29: turing.v1.SaveMemoryProfileRequest
-	(*SaveMemoryProfileResponse)(nil),      // 30: turing.v1.SaveMemoryProfileResponse
-	(*MemoryToolDescriptor)(nil),           // 31: turing.v1.MemoryToolDescriptor
-	(*ListMemoryToolsRequest)(nil),         // 32: turing.v1.ListMemoryToolsRequest
-	(*ListMemoryToolsResponse)(nil),        // 33: turing.v1.ListMemoryToolsResponse
-	(*CallMemoryToolRequest)(nil),          // 34: turing.v1.CallMemoryToolRequest
-	(*CallMemoryToolResponse)(nil),         // 35: turing.v1.CallMemoryToolResponse
-	(*timestamppb.Timestamp)(nil),          // 36: google.protobuf.Timestamp
-	(MemoryTier)(0),                        // 37: turing.v1.MemoryTier
-	(ToolPolicy)(0),                        // 38: turing.v1.ToolPolicy
-	(*structpb.Struct)(nil),                // 39: google.protobuf.Struct
+	(MemoryCandidateKind)(0),                        // 0: turing.v1.MemoryCandidateKind
+	(MemoryCandidateState)(0),                       // 1: turing.v1.MemoryCandidateState
+	(MemoryNoteStatus)(0),                           // 2: turing.v1.MemoryNoteStatus
+	(MemoryProvenanceKind)(0),                       // 3: turing.v1.MemoryProvenanceKind
+	(MemorySensitivityTargetKind)(0),                // 4: turing.v1.MemorySensitivityTargetKind
+	(MemorySensitivityDestinationKind)(0),           // 5: turing.v1.MemorySensitivityDestinationKind
+	(MemoryUnavailableReason)(0),                    // 6: turing.v1.MemoryUnavailableReason
+	(*MemoryProvenance)(nil),                        // 7: turing.v1.MemoryProvenance
+	(*MemoryCandidate)(nil),                         // 8: turing.v1.MemoryCandidate
+	(*MemoryNote)(nil),                              // 9: turing.v1.MemoryNote
+	(*MemoryProfile)(nil),                           // 10: turing.v1.MemoryProfile
+	(*MemoryPersona)(nil),                           // 11: turing.v1.MemoryPersona
+	(*MemoryTierState)(nil),                         // 12: turing.v1.MemoryTierState
+	(*MemoryTierToggles)(nil),                       // 13: turing.v1.MemoryTierToggles
+	(*MemorySettings)(nil),                          // 14: turing.v1.MemorySettings
+	(*ListMemoryStateRequest)(nil),                  // 15: turing.v1.ListMemoryStateRequest
+	(*ListMemoryStateResponse)(nil),                 // 16: turing.v1.ListMemoryStateResponse
+	(*GetMemorySettingsRequest)(nil),                // 17: turing.v1.GetMemorySettingsRequest
+	(*SetMemoryEnabledRequest)(nil),                 // 18: turing.v1.SetMemoryEnabledRequest
+	(*ListMemoryCandidatesRequest)(nil),             // 19: turing.v1.ListMemoryCandidatesRequest
+	(*ListMemoryCandidatesResponse)(nil),            // 20: turing.v1.ListMemoryCandidatesResponse
+	(*GetMemoryCandidateRequest)(nil),               // 21: turing.v1.GetMemoryCandidateRequest
+	(*PromoteMemoryCandidateRequest)(nil),           // 22: turing.v1.PromoteMemoryCandidateRequest
+	(*PromoteMemoryCandidateResponse)(nil),          // 23: turing.v1.PromoteMemoryCandidateResponse
+	(*RejectMemoryCandidateRequest)(nil),            // 24: turing.v1.RejectMemoryCandidateRequest
+	(*RejectMemoryCandidateResponse)(nil),           // 25: turing.v1.RejectMemoryCandidateResponse
+	(*GetMemoryProfileRequest)(nil),                 // 26: turing.v1.GetMemoryProfileRequest
+	(*ApplyMemoryProfileRequest)(nil),               // 27: turing.v1.ApplyMemoryProfileRequest
+	(*ApplyMemoryProfileResponse)(nil),              // 28: turing.v1.ApplyMemoryProfileResponse
+	(*GetMemoryPersonaRequest)(nil),                 // 29: turing.v1.GetMemoryPersonaRequest
+	(*SaveMemoryPersonaRequest)(nil),                // 30: turing.v1.SaveMemoryPersonaRequest
+	(*SaveMemoryPersonaResponse)(nil),               // 31: turing.v1.SaveMemoryPersonaResponse
+	(*SaveMemoryProfileRequest)(nil),                // 32: turing.v1.SaveMemoryProfileRequest
+	(*SaveMemoryProfileResponse)(nil),               // 33: turing.v1.SaveMemoryProfileResponse
+	(*MemoryToolDescriptor)(nil),                    // 34: turing.v1.MemoryToolDescriptor
+	(*ListMemoryToolsRequest)(nil),                  // 35: turing.v1.ListMemoryToolsRequest
+	(*ListMemoryToolsResponse)(nil),                 // 36: turing.v1.ListMemoryToolsResponse
+	(*CallMemoryToolRequest)(nil),                   // 37: turing.v1.CallMemoryToolRequest
+	(*CallMemoryToolResponse)(nil),                  // 38: turing.v1.CallMemoryToolResponse
+	(*SessionMemorySettings)(nil),                   // 39: turing.v1.SessionMemorySettings
+	(*GetSessionMemorySettingsRequest)(nil),         // 40: turing.v1.GetSessionMemorySettingsRequest
+	(*SetSessionMemorySettingsRequest)(nil),         // 41: turing.v1.SetSessionMemorySettingsRequest
+	(*SetMemoryNoteSensitivityRequest)(nil),         // 42: turing.v1.SetMemoryNoteSensitivityRequest
+	(*SetMemoryTierSensitivityRequest)(nil),         // 43: turing.v1.SetMemoryTierSensitivityRequest
+	(*MemorySensitivityOverride)(nil),               // 44: turing.v1.MemorySensitivityOverride
+	(*ListMemorySensitivityOverridesRequest)(nil),   // 45: turing.v1.ListMemorySensitivityOverridesRequest
+	(*ListMemorySensitivityOverridesResponse)(nil),  // 46: turing.v1.ListMemorySensitivityOverridesResponse
+	(*SetMemorySensitivityOverrideRequest)(nil),     // 47: turing.v1.SetMemorySensitivityOverrideRequest
+	(*DeleteMemorySensitivityOverrideRequest)(nil),  // 48: turing.v1.DeleteMemorySensitivityOverrideRequest
+	(*DeleteMemorySensitivityOverrideResponse)(nil), // 49: turing.v1.DeleteMemorySensitivityOverrideResponse
+	(*timestamppb.Timestamp)(nil),                   // 50: google.protobuf.Timestamp
+	(MemorySensitivity)(0),                          // 51: turing.v1.MemorySensitivity
+	(MemoryTier)(0),                                 // 52: turing.v1.MemoryTier
+	(ToolPolicy)(0),                                 // 53: turing.v1.ToolPolicy
+	(*structpb.Struct)(nil),                         // 54: google.protobuf.Struct
+	(*MemoryControl)(nil),                           // 55: turing.v1.MemoryControl
 }
 var file_turing_v1_memory_proto_depIdxs = []int32{
 	3,  // 0: turing.v1.MemoryProvenance.kind:type_name -> turing.v1.MemoryProvenanceKind
-	36, // 1: turing.v1.MemoryProvenance.observed_at:type_name -> google.protobuf.Timestamp
-	36, // 2: turing.v1.MemoryProvenance.withdrawn_at:type_name -> google.protobuf.Timestamp
+	50, // 1: turing.v1.MemoryProvenance.observed_at:type_name -> google.protobuf.Timestamp
+	50, // 2: turing.v1.MemoryProvenance.withdrawn_at:type_name -> google.protobuf.Timestamp
 	0,  // 3: turing.v1.MemoryCandidate.kind:type_name -> turing.v1.MemoryCandidateKind
 	1,  // 4: turing.v1.MemoryCandidate.state:type_name -> turing.v1.MemoryCandidateState
-	5,  // 5: turing.v1.MemoryCandidate.provenance:type_name -> turing.v1.MemoryProvenance
-	36, // 6: turing.v1.MemoryCandidate.created_at:type_name -> google.protobuf.Timestamp
-	36, // 7: turing.v1.MemoryCandidate.updated_at:type_name -> google.protobuf.Timestamp
-	36, // 8: turing.v1.MemoryCandidate.decided_at:type_name -> google.protobuf.Timestamp
-	4,  // 9: turing.v1.MemoryCandidate.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
-	2,  // 10: turing.v1.MemoryNote.status:type_name -> turing.v1.MemoryNoteStatus
-	37, // 11: turing.v1.MemoryNote.tier:type_name -> turing.v1.MemoryTier
-	5,  // 12: turing.v1.MemoryNote.provenance:type_name -> turing.v1.MemoryProvenance
-	36, // 13: turing.v1.MemoryNote.created_at:type_name -> google.protobuf.Timestamp
-	36, // 14: turing.v1.MemoryNote.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 15: turing.v1.MemoryNote.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
-	2,  // 16: turing.v1.MemoryProfile.status:type_name -> turing.v1.MemoryNoteStatus
-	36, // 17: turing.v1.MemoryProfile.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 18: turing.v1.MemoryProfile.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
-	2,  // 19: turing.v1.MemoryPersona.status:type_name -> turing.v1.MemoryNoteStatus
-	36, // 20: turing.v1.MemoryPersona.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 21: turing.v1.MemoryPersona.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
-	37, // 22: turing.v1.MemoryTierState.tier:type_name -> turing.v1.MemoryTier
-	36, // 23: turing.v1.MemoryTierState.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 24: turing.v1.MemoryTierState.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
-	4,  // 25: turing.v1.MemorySettings.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
-	11, // 26: turing.v1.ListMemoryStateResponse.settings:type_name -> turing.v1.MemorySettings
-	10, // 27: turing.v1.ListMemoryStateResponse.tiers:type_name -> turing.v1.MemoryTierState
-	7,  // 28: turing.v1.ListMemoryStateResponse.notes:type_name -> turing.v1.MemoryNote
-	6,  // 29: turing.v1.ListMemoryStateResponse.candidates:type_name -> turing.v1.MemoryCandidate
-	8,  // 30: turing.v1.ListMemoryStateResponse.profile:type_name -> turing.v1.MemoryProfile
-	9,  // 31: turing.v1.ListMemoryStateResponse.persona:type_name -> turing.v1.MemoryPersona
-	37, // 32: turing.v1.SetMemoryEnabledRequest.tier:type_name -> turing.v1.MemoryTier
-	1,  // 33: turing.v1.ListMemoryCandidatesRequest.state:type_name -> turing.v1.MemoryCandidateState
-	0,  // 34: turing.v1.ListMemoryCandidatesRequest.kind:type_name -> turing.v1.MemoryCandidateKind
-	6,  // 35: turing.v1.ListMemoryCandidatesResponse.candidates:type_name -> turing.v1.MemoryCandidate
-	4,  // 36: turing.v1.ListMemoryCandidatesResponse.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
-	37, // 37: turing.v1.PromoteMemoryCandidateRequest.target_tier:type_name -> turing.v1.MemoryTier
-	6,  // 38: turing.v1.PromoteMemoryCandidateResponse.candidate:type_name -> turing.v1.MemoryCandidate
-	7,  // 39: turing.v1.PromoteMemoryCandidateResponse.note:type_name -> turing.v1.MemoryNote
-	6,  // 40: turing.v1.RejectMemoryCandidateResponse.candidate:type_name -> turing.v1.MemoryCandidate
-	8,  // 41: turing.v1.ApplyMemoryProfileResponse.profile:type_name -> turing.v1.MemoryProfile
-	9,  // 42: turing.v1.SaveMemoryPersonaResponse.persona:type_name -> turing.v1.MemoryPersona
-	8,  // 43: turing.v1.SaveMemoryProfileResponse.profile:type_name -> turing.v1.MemoryProfile
-	38, // 44: turing.v1.MemoryToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
-	39, // 45: turing.v1.MemoryToolDescriptor.schema:type_name -> google.protobuf.Struct
-	31, // 46: turing.v1.ListMemoryToolsResponse.tools:type_name -> turing.v1.MemoryToolDescriptor
-	39, // 47: turing.v1.CallMemoryToolRequest.args:type_name -> google.protobuf.Struct
-	39, // 48: turing.v1.CallMemoryToolResponse.result:type_name -> google.protobuf.Struct
-	12, // 49: turing.v1.MemoryService.ListMemoryState:input_type -> turing.v1.ListMemoryStateRequest
-	14, // 50: turing.v1.MemoryService.GetMemorySettings:input_type -> turing.v1.GetMemorySettingsRequest
-	15, // 51: turing.v1.MemoryService.SetMemoryEnabled:input_type -> turing.v1.SetMemoryEnabledRequest
-	16, // 52: turing.v1.MemoryService.ListMemoryCandidates:input_type -> turing.v1.ListMemoryCandidatesRequest
-	18, // 53: turing.v1.MemoryService.GetMemoryCandidate:input_type -> turing.v1.GetMemoryCandidateRequest
-	19, // 54: turing.v1.MemoryService.PromoteMemoryCandidate:input_type -> turing.v1.PromoteMemoryCandidateRequest
-	21, // 55: turing.v1.MemoryService.RejectMemoryCandidate:input_type -> turing.v1.RejectMemoryCandidateRequest
-	23, // 56: turing.v1.MemoryService.GetMemoryProfile:input_type -> turing.v1.GetMemoryProfileRequest
-	24, // 57: turing.v1.MemoryService.ApplyMemoryProfile:input_type -> turing.v1.ApplyMemoryProfileRequest
-	26, // 58: turing.v1.MemoryService.GetMemoryPersona:input_type -> turing.v1.GetMemoryPersonaRequest
-	27, // 59: turing.v1.MemoryService.SaveMemoryPersona:input_type -> turing.v1.SaveMemoryPersonaRequest
-	29, // 60: turing.v1.MemoryService.SaveMemoryProfile:input_type -> turing.v1.SaveMemoryProfileRequest
-	32, // 61: turing.v1.MemoryService.ListMemoryTools:input_type -> turing.v1.ListMemoryToolsRequest
-	34, // 62: turing.v1.MemoryService.CallMemoryTool:input_type -> turing.v1.CallMemoryToolRequest
-	13, // 63: turing.v1.MemoryService.ListMemoryState:output_type -> turing.v1.ListMemoryStateResponse
-	11, // 64: turing.v1.MemoryService.GetMemorySettings:output_type -> turing.v1.MemorySettings
-	11, // 65: turing.v1.MemoryService.SetMemoryEnabled:output_type -> turing.v1.MemorySettings
-	17, // 66: turing.v1.MemoryService.ListMemoryCandidates:output_type -> turing.v1.ListMemoryCandidatesResponse
-	6,  // 67: turing.v1.MemoryService.GetMemoryCandidate:output_type -> turing.v1.MemoryCandidate
-	20, // 68: turing.v1.MemoryService.PromoteMemoryCandidate:output_type -> turing.v1.PromoteMemoryCandidateResponse
-	22, // 69: turing.v1.MemoryService.RejectMemoryCandidate:output_type -> turing.v1.RejectMemoryCandidateResponse
-	8,  // 70: turing.v1.MemoryService.GetMemoryProfile:output_type -> turing.v1.MemoryProfile
-	25, // 71: turing.v1.MemoryService.ApplyMemoryProfile:output_type -> turing.v1.ApplyMemoryProfileResponse
-	9,  // 72: turing.v1.MemoryService.GetMemoryPersona:output_type -> turing.v1.MemoryPersona
-	28, // 73: turing.v1.MemoryService.SaveMemoryPersona:output_type -> turing.v1.SaveMemoryPersonaResponse
-	30, // 74: turing.v1.MemoryService.SaveMemoryProfile:output_type -> turing.v1.SaveMemoryProfileResponse
-	33, // 75: turing.v1.MemoryService.ListMemoryTools:output_type -> turing.v1.ListMemoryToolsResponse
-	35, // 76: turing.v1.MemoryService.CallMemoryTool:output_type -> turing.v1.CallMemoryToolResponse
-	63, // [63:77] is the sub-list for method output_type
-	49, // [49:63] is the sub-list for method input_type
-	49, // [49:49] is the sub-list for extension type_name
-	49, // [49:49] is the sub-list for extension extendee
-	0,  // [0:49] is the sub-list for field type_name
+	7,  // 5: turing.v1.MemoryCandidate.provenance:type_name -> turing.v1.MemoryProvenance
+	50, // 6: turing.v1.MemoryCandidate.created_at:type_name -> google.protobuf.Timestamp
+	50, // 7: turing.v1.MemoryCandidate.updated_at:type_name -> google.protobuf.Timestamp
+	50, // 8: turing.v1.MemoryCandidate.decided_at:type_name -> google.protobuf.Timestamp
+	6,  // 9: turing.v1.MemoryCandidate.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
+	51, // 10: turing.v1.MemoryCandidate.sensitivity:type_name -> turing.v1.MemorySensitivity
+	2,  // 11: turing.v1.MemoryNote.status:type_name -> turing.v1.MemoryNoteStatus
+	52, // 12: turing.v1.MemoryNote.tier:type_name -> turing.v1.MemoryTier
+	7,  // 13: turing.v1.MemoryNote.provenance:type_name -> turing.v1.MemoryProvenance
+	50, // 14: turing.v1.MemoryNote.created_at:type_name -> google.protobuf.Timestamp
+	50, // 15: turing.v1.MemoryNote.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 16: turing.v1.MemoryNote.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
+	51, // 17: turing.v1.MemoryNote.sensitivity:type_name -> turing.v1.MemorySensitivity
+	2,  // 18: turing.v1.MemoryProfile.status:type_name -> turing.v1.MemoryNoteStatus
+	50, // 19: turing.v1.MemoryProfile.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 20: turing.v1.MemoryProfile.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
+	51, // 21: turing.v1.MemoryProfile.sensitivity:type_name -> turing.v1.MemorySensitivity
+	2,  // 22: turing.v1.MemoryPersona.status:type_name -> turing.v1.MemoryNoteStatus
+	50, // 23: turing.v1.MemoryPersona.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 24: turing.v1.MemoryPersona.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
+	51, // 25: turing.v1.MemoryPersona.sensitivity:type_name -> turing.v1.MemorySensitivity
+	52, // 26: turing.v1.MemoryTierState.tier:type_name -> turing.v1.MemoryTier
+	50, // 27: turing.v1.MemoryTierState.updated_at:type_name -> google.protobuf.Timestamp
+	6,  // 28: turing.v1.MemoryTierState.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
+	51, // 29: turing.v1.MemoryTierToggles.persona_sensitivity:type_name -> turing.v1.MemorySensitivity
+	51, // 30: turing.v1.MemoryTierToggles.profile_sensitivity:type_name -> turing.v1.MemorySensitivity
+	6,  // 31: turing.v1.MemorySettings.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
+	13, // 32: turing.v1.MemorySettings.tier_toggles:type_name -> turing.v1.MemoryTierToggles
+	14, // 33: turing.v1.ListMemoryStateResponse.settings:type_name -> turing.v1.MemorySettings
+	12, // 34: turing.v1.ListMemoryStateResponse.tiers:type_name -> turing.v1.MemoryTierState
+	9,  // 35: turing.v1.ListMemoryStateResponse.notes:type_name -> turing.v1.MemoryNote
+	8,  // 36: turing.v1.ListMemoryStateResponse.candidates:type_name -> turing.v1.MemoryCandidate
+	10, // 37: turing.v1.ListMemoryStateResponse.profile:type_name -> turing.v1.MemoryProfile
+	11, // 38: turing.v1.ListMemoryStateResponse.persona:type_name -> turing.v1.MemoryPersona
+	52, // 39: turing.v1.SetMemoryEnabledRequest.tier:type_name -> turing.v1.MemoryTier
+	1,  // 40: turing.v1.ListMemoryCandidatesRequest.state:type_name -> turing.v1.MemoryCandidateState
+	0,  // 41: turing.v1.ListMemoryCandidatesRequest.kind:type_name -> turing.v1.MemoryCandidateKind
+	8,  // 42: turing.v1.ListMemoryCandidatesResponse.candidates:type_name -> turing.v1.MemoryCandidate
+	6,  // 43: turing.v1.ListMemoryCandidatesResponse.unavailable_reason:type_name -> turing.v1.MemoryUnavailableReason
+	52, // 44: turing.v1.PromoteMemoryCandidateRequest.target_tier:type_name -> turing.v1.MemoryTier
+	8,  // 45: turing.v1.PromoteMemoryCandidateResponse.candidate:type_name -> turing.v1.MemoryCandidate
+	9,  // 46: turing.v1.PromoteMemoryCandidateResponse.note:type_name -> turing.v1.MemoryNote
+	8,  // 47: turing.v1.RejectMemoryCandidateResponse.candidate:type_name -> turing.v1.MemoryCandidate
+	10, // 48: turing.v1.ApplyMemoryProfileResponse.profile:type_name -> turing.v1.MemoryProfile
+	11, // 49: turing.v1.SaveMemoryPersonaResponse.persona:type_name -> turing.v1.MemoryPersona
+	10, // 50: turing.v1.SaveMemoryProfileResponse.profile:type_name -> turing.v1.MemoryProfile
+	53, // 51: turing.v1.MemoryToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
+	54, // 52: turing.v1.MemoryToolDescriptor.schema:type_name -> google.protobuf.Struct
+	34, // 53: turing.v1.ListMemoryToolsResponse.tools:type_name -> turing.v1.MemoryToolDescriptor
+	54, // 54: turing.v1.CallMemoryToolRequest.args:type_name -> google.protobuf.Struct
+	54, // 55: turing.v1.CallMemoryToolResponse.result:type_name -> google.protobuf.Struct
+	55, // 56: turing.v1.SessionMemorySettings.control:type_name -> turing.v1.MemoryControl
+	50, // 57: turing.v1.SessionMemorySettings.updated_at:type_name -> google.protobuf.Timestamp
+	55, // 58: turing.v1.SetSessionMemorySettingsRequest.control:type_name -> turing.v1.MemoryControl
+	51, // 59: turing.v1.SetMemoryNoteSensitivityRequest.sensitivity:type_name -> turing.v1.MemorySensitivity
+	52, // 60: turing.v1.SetMemoryTierSensitivityRequest.tier:type_name -> turing.v1.MemoryTier
+	51, // 61: turing.v1.SetMemoryTierSensitivityRequest.sensitivity:type_name -> turing.v1.MemorySensitivity
+	4,  // 62: turing.v1.MemorySensitivityOverride.target_kind:type_name -> turing.v1.MemorySensitivityTargetKind
+	5,  // 63: turing.v1.MemorySensitivityOverride.destination_kind:type_name -> turing.v1.MemorySensitivityDestinationKind
+	50, // 64: turing.v1.MemorySensitivityOverride.created_at:type_name -> google.protobuf.Timestamp
+	50, // 65: turing.v1.MemorySensitivityOverride.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 66: turing.v1.ListMemorySensitivityOverridesRequest.target_kind:type_name -> turing.v1.MemorySensitivityTargetKind
+	5,  // 67: turing.v1.ListMemorySensitivityOverridesRequest.destination_kind:type_name -> turing.v1.MemorySensitivityDestinationKind
+	44, // 68: turing.v1.ListMemorySensitivityOverridesResponse.overrides:type_name -> turing.v1.MemorySensitivityOverride
+	4,  // 69: turing.v1.SetMemorySensitivityOverrideRequest.target_kind:type_name -> turing.v1.MemorySensitivityTargetKind
+	5,  // 70: turing.v1.SetMemorySensitivityOverrideRequest.destination_kind:type_name -> turing.v1.MemorySensitivityDestinationKind
+	15, // 71: turing.v1.MemoryService.ListMemoryState:input_type -> turing.v1.ListMemoryStateRequest
+	17, // 72: turing.v1.MemoryService.GetMemorySettings:input_type -> turing.v1.GetMemorySettingsRequest
+	18, // 73: turing.v1.MemoryService.SetMemoryEnabled:input_type -> turing.v1.SetMemoryEnabledRequest
+	19, // 74: turing.v1.MemoryService.ListMemoryCandidates:input_type -> turing.v1.ListMemoryCandidatesRequest
+	21, // 75: turing.v1.MemoryService.GetMemoryCandidate:input_type -> turing.v1.GetMemoryCandidateRequest
+	22, // 76: turing.v1.MemoryService.PromoteMemoryCandidate:input_type -> turing.v1.PromoteMemoryCandidateRequest
+	24, // 77: turing.v1.MemoryService.RejectMemoryCandidate:input_type -> turing.v1.RejectMemoryCandidateRequest
+	26, // 78: turing.v1.MemoryService.GetMemoryProfile:input_type -> turing.v1.GetMemoryProfileRequest
+	27, // 79: turing.v1.MemoryService.ApplyMemoryProfile:input_type -> turing.v1.ApplyMemoryProfileRequest
+	29, // 80: turing.v1.MemoryService.GetMemoryPersona:input_type -> turing.v1.GetMemoryPersonaRequest
+	30, // 81: turing.v1.MemoryService.SaveMemoryPersona:input_type -> turing.v1.SaveMemoryPersonaRequest
+	32, // 82: turing.v1.MemoryService.SaveMemoryProfile:input_type -> turing.v1.SaveMemoryProfileRequest
+	40, // 83: turing.v1.MemoryService.GetSessionMemorySettings:input_type -> turing.v1.GetSessionMemorySettingsRequest
+	41, // 84: turing.v1.MemoryService.SetSessionMemorySettings:input_type -> turing.v1.SetSessionMemorySettingsRequest
+	42, // 85: turing.v1.MemoryService.SetMemoryNoteSensitivity:input_type -> turing.v1.SetMemoryNoteSensitivityRequest
+	43, // 86: turing.v1.MemoryService.SetMemoryTierSensitivity:input_type -> turing.v1.SetMemoryTierSensitivityRequest
+	45, // 87: turing.v1.MemoryService.ListMemorySensitivityOverrides:input_type -> turing.v1.ListMemorySensitivityOverridesRequest
+	47, // 88: turing.v1.MemoryService.SetMemorySensitivityOverride:input_type -> turing.v1.SetMemorySensitivityOverrideRequest
+	48, // 89: turing.v1.MemoryService.DeleteMemorySensitivityOverride:input_type -> turing.v1.DeleteMemorySensitivityOverrideRequest
+	35, // 90: turing.v1.MemoryService.ListMemoryTools:input_type -> turing.v1.ListMemoryToolsRequest
+	37, // 91: turing.v1.MemoryService.CallMemoryTool:input_type -> turing.v1.CallMemoryToolRequest
+	16, // 92: turing.v1.MemoryService.ListMemoryState:output_type -> turing.v1.ListMemoryStateResponse
+	14, // 93: turing.v1.MemoryService.GetMemorySettings:output_type -> turing.v1.MemorySettings
+	14, // 94: turing.v1.MemoryService.SetMemoryEnabled:output_type -> turing.v1.MemorySettings
+	20, // 95: turing.v1.MemoryService.ListMemoryCandidates:output_type -> turing.v1.ListMemoryCandidatesResponse
+	8,  // 96: turing.v1.MemoryService.GetMemoryCandidate:output_type -> turing.v1.MemoryCandidate
+	23, // 97: turing.v1.MemoryService.PromoteMemoryCandidate:output_type -> turing.v1.PromoteMemoryCandidateResponse
+	25, // 98: turing.v1.MemoryService.RejectMemoryCandidate:output_type -> turing.v1.RejectMemoryCandidateResponse
+	10, // 99: turing.v1.MemoryService.GetMemoryProfile:output_type -> turing.v1.MemoryProfile
+	28, // 100: turing.v1.MemoryService.ApplyMemoryProfile:output_type -> turing.v1.ApplyMemoryProfileResponse
+	11, // 101: turing.v1.MemoryService.GetMemoryPersona:output_type -> turing.v1.MemoryPersona
+	31, // 102: turing.v1.MemoryService.SaveMemoryPersona:output_type -> turing.v1.SaveMemoryPersonaResponse
+	33, // 103: turing.v1.MemoryService.SaveMemoryProfile:output_type -> turing.v1.SaveMemoryProfileResponse
+	39, // 104: turing.v1.MemoryService.GetSessionMemorySettings:output_type -> turing.v1.SessionMemorySettings
+	39, // 105: turing.v1.MemoryService.SetSessionMemorySettings:output_type -> turing.v1.SessionMemorySettings
+	9,  // 106: turing.v1.MemoryService.SetMemoryNoteSensitivity:output_type -> turing.v1.MemoryNote
+	14, // 107: turing.v1.MemoryService.SetMemoryTierSensitivity:output_type -> turing.v1.MemorySettings
+	46, // 108: turing.v1.MemoryService.ListMemorySensitivityOverrides:output_type -> turing.v1.ListMemorySensitivityOverridesResponse
+	44, // 109: turing.v1.MemoryService.SetMemorySensitivityOverride:output_type -> turing.v1.MemorySensitivityOverride
+	49, // 110: turing.v1.MemoryService.DeleteMemorySensitivityOverride:output_type -> turing.v1.DeleteMemorySensitivityOverrideResponse
+	36, // 111: turing.v1.MemoryService.ListMemoryTools:output_type -> turing.v1.ListMemoryToolsResponse
+	38, // 112: turing.v1.MemoryService.CallMemoryTool:output_type -> turing.v1.CallMemoryToolResponse
+	92, // [92:113] is the sub-list for method output_type
+	71, // [71:92] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_memory_proto_init() }
@@ -2827,8 +3818,8 @@ func file_turing_v1_memory_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_memory_proto_rawDesc), len(file_turing_v1_memory_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   31,
+			NumEnums:      7,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

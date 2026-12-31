@@ -24,7 +24,7 @@ func TestRememberOnASessionMidDeletionIsARefusalNotAnInternal(t *testing.T) {
 	runID, sessionID := newRun(t, repo, ctx)
 	setPolicies(t, repo, ctx, "safe")
 
-	run, err := service.authorizeRun(ctx, runID)
+	run, err := service.authorizeRun(ctx, runID, ToolRemember)
 	if err != nil {
 		t.Fatalf("authorizeRun before the flip: %v", err)
 	}
@@ -32,9 +32,14 @@ func TestRememberOnASessionMidDeletionIsARefusalNotAnInternal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	response, err := service.callRemember(ctx, run, map[string]any{
-		"title": "Coffee", "body": "They drink it black.",
-	})
+	response, err := service.callRemember(
+		ctx,
+		run,
+		repository.MemoryTierSettings{Enabled: true, Persona: true, Profile: true, Belief: true},
+		repository.EffectiveMemoryPolicy{},
+		false,
+		map[string]any{"title": "Coffee", "body": "They drink it black."},
+	)
 	if status.Code(err) != codes.FailedPrecondition {
 		t.Fatalf("remember on a session mid-deletion = %v, want FailedPrecondition", err)
 	}

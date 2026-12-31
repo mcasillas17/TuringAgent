@@ -65,7 +65,12 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 		memoryFingerprint != job.GetMemorySnapshotFingerprint() {
 		return errors.New("remote run memory snapshot differs from the egress decision")
 	}
-	recallApplicable := providerRemote && job.GetExternalAgent() == nil
+	if providerRemote {
+		if err := validateRemoteMemorySensitivity(job); err != nil {
+			return err
+		}
+	}
+	recallApplicable := providerRemote && job.GetExternalAgent() == nil && !job.GetSkipAutomaticRecall()
 	// An equality mirror, not a "must be false" gate. The orchestrator decided
 	// this flag from the vault and the frozen tools; this process decides it
 	// again from the same inputs, and any disagreement — claiming memory on a
@@ -214,7 +219,7 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			required = append(required,
 				turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_SKILL_CONTENT)
 		}
-		if job.GetExternalAgent() == nil {
+		if recallApplicable {
 			required = append(required, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL)
 		}
 		if runtimeMemoryProfileApplicable(job) {

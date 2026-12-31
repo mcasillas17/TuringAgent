@@ -110,7 +110,7 @@ void main() {
       expect(sentence, contains('Nothing else'));
       // The two exceptions to "stops the run" are named, so the sentence
       // does not claim more than the server does.
-      expect(sentence, contains('memory and team tools are refused'));
+      expect(sentence, contains('memory.remember and team tools are refused'));
       expect(sentence, contains('Skill loaders you have marked safe'));
     });
 
@@ -683,18 +683,18 @@ void main() {
       expect(find.text('files.read'), findsOneWidget);
       // A disabled tool is not: nothing may run it, whatever is ticked.
       expect(find.text('files.delete'), findsNothing);
-      // Nor is a memory, integration or team tool, safe or approval-gated:
-      // the server refuses all three to automations unconditionally, so a
-      // tick here could only fail at Save.
+      // Read-only memory tools (memory.search / memory.read) are opt-in and
+      // offered; memory.remember, integrations and team delegation remain
+      // refused unconditionally so they are never offered.
+      expect(find.text('memory.search'), findsOneWidget);
       expect(find.text('memory.remember'), findsNothing);
-      expect(find.text('memory.search'), findsNothing);
       expect(find.text('github.list_issues'), findsNothing);
       expect(find.text('team.delegate'), findsNothing);
       expect(find.text('web.fetch'), findsNothing);
       expect(find.text('a2a.weather'), findsNothing);
       expect(
         find.textContaining(
-          'integrations, A2A peers, memory tools, web tools and team '
+          'integrations, A2A peers, memory.remember, web tools and team '
           'delegation are not available',
         ),
         findsOneWidget,

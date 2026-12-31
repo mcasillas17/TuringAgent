@@ -58,6 +58,7 @@ func prepareMemoryDisclosure(
 		SessionId: request.GetSessionId(), Content: request.GetContent(), ContentType: request.GetContentType(),
 		AgentId: request.GetAgentId(), ModelProvider: request.GetModelProvider(), Model: request.GetModel(),
 		IdempotencyKey: request.GetIdempotencyKey(), RequestedTools: request.GetRequestedTools(),
+		MemoryControl: request.GetMemoryControl(),
 	})
 	if err != nil {
 		t.Fatalf("PrepareRemoteEgress: %v", err)

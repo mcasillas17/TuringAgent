@@ -39,17 +39,67 @@ func runtimeMemorySnapshot(job *turingv1.AgentJob) backendegress.MemorySnapshot 
 	persona := job.GetPinnedPersona()
 	profile := job.GetPinnedProfile()
 	return backendegress.MemorySnapshot{
-		PersonaID:           persona.GetPersonaId(),
-		PersonaDisplayName:  persona.GetDisplayName(),
-		PersonaBody:         persona.GetBody(),
-		PersonaContentHash:  persona.GetContentHash(),
-		PersonaWithheld:     persona.GetWithheld(),
-		ProfileID:           profile.GetProfileId(),
-		ProfileBody:         profile.GetBody(),
-		ProfileContentHash:  profile.GetContentHash(),
-		ProfileWithheld:     profile.GetWithheld(),
-		MemoryToolsSelected: backendegress.SelectedToolsIncludeMemory(job.GetSelectedTools()),
+		PersonaID:                  persona.GetPersonaId(),
+		PersonaDisplayName:         persona.GetDisplayName(),
+		PersonaBody:                persona.GetBody(),
+		PersonaContentHash:         persona.GetContentHash(),
+		PersonaWithheld:            persona.GetWithheld(),
+		PersonaSensitivity:         memorySensitivityName(persona.GetSensitivity()),
+		PersonaSensitivityOverride: persona.GetSensitivityOverride(),
+		ProfileID:                  profile.GetProfileId(),
+		ProfileBody:                profile.GetBody(),
+		ProfileContentHash:         profile.GetContentHash(),
+		ProfileWithheld:            profile.GetWithheld(),
+		ProfileSensitivity:         memorySensitivityName(profile.GetSensitivity()),
+		ProfileSensitivityOverride: profile.GetSensitivityOverride(),
+		MemoryToolsSelected:        backendegress.SelectedToolsIncludeMemory(job.GetSelectedTools()),
 	}.Canonical()
+}
+
+func memorySensitivityName(value turingv1.MemorySensitivity) string {
+	switch value {
+	case turingv1.MemorySensitivity_MEMORY_SENSITIVITY_LOCAL_ONLY:
+		return backendegress.SensitivityLocalOnly
+	case turingv1.MemorySensitivity_MEMORY_SENSITIVITY_REMOTE_OK:
+		return backendegress.SensitivityRemoteOK
+	case turingv1.MemorySensitivity_MEMORY_SENSITIVITY_AGENT_SHAREABLE:
+		return backendegress.SensitivityAgentShareable
+	default:
+		return ""
+	}
+}
+
+// validateRemoteMemorySensitivity independently enforces the fail-closed
+// sensitivity boundary on the runtime side before any remote provider is
+// contacted: any non-withheld pinned document whose sensitivity does not
+// explicitly permit DestinationRemoteModel (including UNSPECIFIED, local_only,
+// or an unknown enum value) is refused unless carrying an explicit override.
+func validateRemoteMemorySensitivity(job *turingv1.AgentJob) error {
+	if persona := job.GetPinnedPersona(); persona != nil && !persona.GetWithheld() &&
+		strings.TrimSpace(persona.GetBody()) != "" &&
+		!backendegress.SensitivityPermitsDestination(
+			memorySensitivityName(persona.GetSensitivity()),
+			backendegress.DestinationRemoteModel,
+		) &&
+		!persona.GetSensitivityOverride() {
+		return fmt.Errorf(
+			"remote run carries persona with non-remote sensitivity %q without an explicit sensitivity override",
+			persona.GetSensitivity().String(),
+		)
+	}
+	if profile := job.GetPinnedProfile(); profile != nil && !profile.GetWithheld() &&
+		strings.TrimSpace(profile.GetBody()) != "" &&
+		!backendegress.SensitivityPermitsDestination(
+			memorySensitivityName(profile.GetSensitivity()),
+			backendegress.DestinationRemoteModel,
+		) &&
+		!profile.GetSensitivityOverride() {
+		return fmt.Errorf(
+			"remote run carries profile with non-remote sensitivity %q without an explicit sensitivity override",
+			profile.GetSensitivity().String(),
+		)
+	}
+	return nil
 }
 
 func runtimeMemorySnapshotFingerprint(job *turingv1.AgentJob) (string, error) {
@@ -99,12 +149,15 @@ func pinnedMemoryMessages(job *turingv1.AgentJob) ([]llm.ChatMessage, error) {
 		return agentProfileMessages(job), nil
 	}
 	messages := make([]llm.ChatMessage, 0, 2)
-	if persona := job.GetPinnedPersona(); persona != nil && !persona.GetWithheld() {
+	policy := job.GetMemoryPolicy()
+	if persona := job.GetPinnedPersona(); persona != nil && !persona.GetWithheld() &&
+		(policy == nil || policy.GetPersonaEnabled()) {
 		if body := persona.GetBody(); strings.TrimSpace(body) != "" {
 			messages = append(messages, llm.ChatMessage{Role: "system", Content: body})
 		}
 	}
-	if profile := job.GetPinnedProfile(); profile != nil && !profile.GetWithheld() {
+	if profile := job.GetPinnedProfile(); profile != nil && !profile.GetWithheld() &&
+		(policy == nil || policy.GetProfileEnabled()) {
 		if body := profile.GetBody(); strings.TrimSpace(body) != "" {
 			framed, err := backendegress.FrameRetrievedContent(memoryProfileFraming, []byte(body))
 			if err != nil {

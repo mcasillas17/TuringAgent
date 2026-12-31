@@ -299,6 +299,7 @@ func (r *Repository) PromoteMemoryCandidate(ctx context.Context, decision Memory
 		Content:     belief.Content,
 		ContentHash: belief.ContentHash,
 		Status:      status,
+		Sensitivity: string(belief.Sensitivity.EffectiveForBelief()),
 	}
 	if err := upsertMemoryNoteTx(ctx, tx, note); err != nil {
 		return MemoryNote{}, err

@@ -17,12 +17,14 @@ func pinPersona(job *turingv1.AgentJob, body string) {
 	job.PinnedPersona = &turingv1.PinnedPersonaSnapshot{
 		PersonaId: "persona.md", DisplayName: "persona.md", Body: body,
 		ContentHash: "persona-hash-" + body,
+		Sensitivity: turingv1.MemorySensitivity_MEMORY_SENSITIVITY_REMOTE_OK,
 	}
 }
 
 func pinProfile(job *turingv1.AgentJob, body string) {
 	job.PinnedProfile = &turingv1.PinnedProfileSnapshot{
 		ProfileId: "profile.md", Body: body, ContentHash: "profile-hash-" + body,
+		Sensitivity: turingv1.MemorySensitivity_MEMORY_SENSITIVITY_REMOTE_OK,
 	}
 }
 
@@ -625,8 +627,10 @@ func TestRuntimeMemoryPreimageMatchesTheSharedShape(t *testing.T) {
 	expected, err := backendegress.MemorySnapshotFingerprint(backendegress.MemorySnapshot{
 		PersonaID: "persona.md", PersonaDisplayName: "persona.md",
 		PersonaBody: "Speak plainly.", PersonaContentHash: "persona-hash-Speak plainly.",
-		ProfileID: "profile.md", ProfileBody: "The user keeps chickens.",
+		PersonaSensitivity: backendegress.SensitivityRemoteOK,
+		ProfileID:          "profile.md", ProfileBody: "The user keeps chickens.",
 		ProfileContentHash:  "profile-hash-The user keeps chickens.",
+		ProfileSensitivity:  backendegress.SensitivityRemoteOK,
 		MemoryToolsSelected: true,
 	})
 	if err != nil {

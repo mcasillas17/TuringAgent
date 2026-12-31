@@ -8,6 +8,113 @@ library;
 
 enum MemoryTier { unspecified, persona, profile, belief, note }
 
+/// Where a memory item may travel (MEM-017). [unspecified] fails closed to
+/// [localOnly] on the backend.
+enum MemorySensitivity { unspecified, localOnly, remoteOk, agentShareable }
+
+enum MemorySensitivityTargetKind { unspecified, note, persona, profile }
+
+enum MemorySensitivityDestinationKind {
+  unspecified,
+  remoteModel,
+  channel,
+  mcpExport,
+  a2a,
+}
+
+/// Optional per-session or per-turn memory channel overrides (MEM-008).
+/// Null fields inherit the enclosing scope; global disables remain a ceiling.
+class MemoryControl {
+  const MemoryControl({
+    this.enabled,
+    this.personaEnabled,
+    this.profileEnabled,
+    this.beliefEnabled,
+    this.recallEnabled,
+  });
+
+  final bool? enabled;
+  final bool? personaEnabled;
+  final bool? profileEnabled;
+  final bool? beliefEnabled;
+  final bool? recallEnabled;
+
+  bool get isEmpty =>
+      enabled == null &&
+      personaEnabled == null &&
+      profileEnabled == null &&
+      beliefEnabled == null &&
+      recallEnabled == null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MemoryControl &&
+      other.enabled == enabled &&
+      other.personaEnabled == personaEnabled &&
+      other.profileEnabled == profileEnabled &&
+      other.beliefEnabled == beliefEnabled &&
+      other.recallEnabled == recallEnabled;
+
+  @override
+  int get hashCode => Object.hash(
+    enabled,
+    personaEnabled,
+    profileEnabled,
+    beliefEnabled,
+    recallEnabled,
+  );
+}
+
+class SessionMemorySettings {
+  const SessionMemorySettings({
+    required this.sessionId,
+    this.control = const MemoryControl(),
+    this.updatedAt,
+  });
+
+  final String sessionId;
+  final MemoryControl control;
+  final DateTime? updatedAt;
+}
+
+class MemorySensitivityOverride {
+  const MemorySensitivityOverride({
+    required this.overrideId,
+    required this.targetKind,
+    required this.targetId,
+    required this.destinationKind,
+    required this.destination,
+    required this.allowed,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  final String overrideId;
+  final MemorySensitivityTargetKind targetKind;
+  final String targetId;
+  final MemorySensitivityDestinationKind destinationKind;
+  final String destination;
+  final bool allowed;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+}
+
+class MemoryTierToggles {
+  const MemoryTierToggles({
+    this.personaEnabled = true,
+    this.profileEnabled = true,
+    this.beliefEnabled = true,
+    this.personaSensitivity = MemorySensitivity.unspecified,
+    this.profileSensitivity = MemorySensitivity.unspecified,
+  });
+
+  final bool personaEnabled;
+  final bool profileEnabled;
+  final bool beliefEnabled;
+  final MemorySensitivity personaSensitivity;
+  final MemorySensitivity profileSensitivity;
+}
+
 enum MemoryCandidateKind { unspecified, belief, profileEdit }
 
 enum MemoryCandidateState {
@@ -59,6 +166,7 @@ class MemorySettings {
     this.vaultWritable = false,
     this.unavailableReason = MemoryUnavailableReason.unspecified,
     this.parseError = '',
+    this.tierToggles,
   });
 
   final bool enabled;
@@ -74,6 +182,7 @@ class MemorySettings {
   final bool vaultWritable;
   final MemoryUnavailableReason unavailableReason;
   final String parseError;
+  final MemoryTierToggles? tierToggles;
 }
 
 class MemoryTierState {
@@ -118,6 +227,7 @@ class MemoryDocument {
     this.unavailableReason = MemoryUnavailableReason.unspecified,
     this.pinnedTruncated = false,
     this.pinnedBytes = 0,
+    this.sensitivity = MemorySensitivity.unspecified,
   });
 
   final String content;
@@ -132,6 +242,7 @@ class MemoryDocument {
 
   /// How many of the document's own bytes reach a conversation.
   final int pinnedBytes;
+  final MemorySensitivity sensitivity;
 
   /// Whether this client may offer to write the document at all.
   ///
@@ -221,6 +332,7 @@ class MemoryNote {
     this.updatedAt,
     this.parseError = '',
     this.unavailableReason = MemoryUnavailableReason.unspecified,
+    this.sensitivity = MemorySensitivity.unspecified,
   }) : provenance = List.unmodifiable(provenance);
 
   final String noteId;
@@ -235,6 +347,7 @@ class MemoryNote {
   final DateTime? updatedAt;
   final String parseError;
   final MemoryUnavailableReason unavailableReason;
+  final MemorySensitivity sensitivity;
 
   /// Whether Turing can actually find this note when it searches memory.
   ///
@@ -277,6 +390,7 @@ class MemoryCandidate {
     this.decidedAt,
     this.parseError = '',
     this.unavailableReason = MemoryUnavailableReason.unspecified,
+    this.sensitivity = MemorySensitivity.unspecified,
   }) : provenance = List.unmodifiable(provenance);
 
   final String candidateId;
@@ -307,6 +421,7 @@ class MemoryCandidate {
   final DateTime? decidedAt;
   final String parseError;
   final MemoryUnavailableReason unavailableReason;
+  final MemorySensitivity sensitivity;
 
   /// Whether the user is being shown the whole proposal. A decision about text
   /// the page could not display is not a decision.

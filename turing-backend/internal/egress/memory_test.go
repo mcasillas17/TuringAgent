@@ -8,16 +8,20 @@ import (
 
 func populatedMemorySnapshot() MemorySnapshot {
 	return MemorySnapshot{
-		PersonaID:           "persona.md",
-		PersonaDisplayName:  "persona.md",
-		PersonaBody:         "Speak plainly.",
-		PersonaContentHash:  "persona-hash",
-		PersonaWithheld:     false,
-		ProfileID:           "profile.md",
-		ProfileBody:         "The user keeps chickens.",
-		ProfileContentHash:  "profile-hash",
-		ProfileWithheld:     false,
-		MemoryToolsSelected: true,
+		PersonaID:                  "persona.md",
+		PersonaDisplayName:         "persona.md",
+		PersonaBody:                "Speak plainly.",
+		PersonaContentHash:         "persona-hash",
+		PersonaWithheld:            false,
+		PersonaSensitivity:         SensitivityRemoteOK,
+		PersonaSensitivityOverride: false,
+		ProfileID:                  "profile.md",
+		ProfileBody:                "The user keeps chickens.",
+		ProfileContentHash:         "profile-hash",
+		ProfileWithheld:            false,
+		ProfileSensitivity:         SensitivityRemoteOK,
+		ProfileSensitivityOverride: false,
+		MemoryToolsSelected:        true,
 	}
 }
 
@@ -45,16 +49,20 @@ func TestMemorySnapshotFingerprintCoversEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 	mutations := map[string]func(*MemorySnapshot){
-		"PersonaID":           func(s *MemorySnapshot) { s.PersonaID = "other.md" },
-		"PersonaDisplayName":  func(s *MemorySnapshot) { s.PersonaDisplayName = "Other" },
-		"PersonaBody":         func(s *MemorySnapshot) { s.PersonaBody = "Speak grandly." },
-		"PersonaContentHash":  func(s *MemorySnapshot) { s.PersonaContentHash = "changed" },
-		"PersonaWithheld":     func(s *MemorySnapshot) { s.PersonaWithheld = true },
-		"ProfileID":           func(s *MemorySnapshot) { s.ProfileID = "other.md" },
-		"ProfileBody":         func(s *MemorySnapshot) { s.ProfileBody = "The user keeps bees." },
-		"ProfileContentHash":  func(s *MemorySnapshot) { s.ProfileContentHash = "changed" },
-		"ProfileWithheld":     func(s *MemorySnapshot) { s.ProfileWithheld = true },
-		"MemoryToolsSelected": func(s *MemorySnapshot) { s.MemoryToolsSelected = false },
+		"PersonaID":                  func(s *MemorySnapshot) { s.PersonaID = "other.md" },
+		"PersonaDisplayName":         func(s *MemorySnapshot) { s.PersonaDisplayName = "Other" },
+		"PersonaBody":                func(s *MemorySnapshot) { s.PersonaBody = "Speak grandly." },
+		"PersonaContentHash":         func(s *MemorySnapshot) { s.PersonaContentHash = "changed" },
+		"PersonaWithheld":            func(s *MemorySnapshot) { s.PersonaWithheld = true },
+		"PersonaSensitivity":         func(s *MemorySnapshot) { s.PersonaSensitivity = SensitivityAgentShareable },
+		"PersonaSensitivityOverride": func(s *MemorySnapshot) { s.PersonaSensitivityOverride = true },
+		"ProfileID":                  func(s *MemorySnapshot) { s.ProfileID = "other.md" },
+		"ProfileBody":                func(s *MemorySnapshot) { s.ProfileBody = "The user keeps bees." },
+		"ProfileContentHash":         func(s *MemorySnapshot) { s.ProfileContentHash = "changed" },
+		"ProfileWithheld":            func(s *MemorySnapshot) { s.ProfileWithheld = true },
+		"ProfileSensitivity":         func(s *MemorySnapshot) { s.ProfileSensitivity = SensitivityAgentShareable },
+		"ProfileSensitivityOverride": func(s *MemorySnapshot) { s.ProfileSensitivityOverride = true },
+		"MemoryToolsSelected":        func(s *MemorySnapshot) { s.MemoryToolsSelected = false },
 	}
 	fields := memorySnapshotJSONFieldNames(t)
 	if len(fields) != len(mutations) {
@@ -236,5 +244,47 @@ func TestIsMemoryToolName(t *testing.T) {
 		if IsMemoryToolName(name) {
 			t.Fatalf("%q was wrongly recognised as a memory tool", name)
 		}
+	}
+}
+
+func TestSensitivityPolicyFailsClosedAcrossDestinations(t *testing.T) {
+	cases := []struct {
+		sensitivity string
+		destination string
+		want        bool
+	}{
+		{"", DestinationLocal, true},
+		{"", DestinationRemoteModel, false},
+		{"unknown", DestinationRemoteModel, false},
+		{SensitivityLocalOnly, DestinationLocal, true},
+		{SensitivityLocalOnly, DestinationRemoteModel, false},
+		{SensitivityLocalOnly, DestinationChannel, false},
+		{SensitivityLocalOnly, DestinationMCPExport, false},
+		{SensitivityLocalOnly, DestinationA2A, false},
+		{SensitivityRemoteOK, DestinationLocal, true},
+		{SensitivityRemoteOK, DestinationRemoteModel, true},
+		{SensitivityRemoteOK, DestinationChannel, false},
+		{SensitivityRemoteOK, DestinationMCPExport, false},
+		{SensitivityRemoteOK, DestinationA2A, false},
+		{SensitivityAgentShareable, DestinationLocal, true},
+		{SensitivityAgentShareable, DestinationRemoteModel, true},
+		{SensitivityAgentShareable, DestinationChannel, true},
+		{SensitivityAgentShareable, DestinationMCPExport, true},
+		{SensitivityAgentShareable, DestinationA2A, true},
+		{SensitivityAgentShareable, "unknown_destination", false},
+	}
+	for _, tc := range cases {
+		if got := SensitivityPermitsDestination(tc.sensitivity, tc.destination); got != tc.want {
+			t.Fatalf("SensitivityPermitsDestination(%q, %q) = %v, want %v", tc.sensitivity, tc.destination, got, tc.want)
+		}
+	}
+	if got := StricterSensitivity(SensitivityRemoteOK, SensitivityLocalOnly); got != SensitivityLocalOnly {
+		t.Fatalf("StricterSensitivity(remote_ok, local_only) = %q, want local_only", got)
+	}
+	if got := StricterSensitivity(SensitivityAgentShareable, SensitivityRemoteOK); got != SensitivityRemoteOK {
+		t.Fatalf("StricterSensitivity(agent_shareable, remote_ok) = %q, want remote_ok", got)
+	}
+	if got := StricterSensitivity("bogus", SensitivityAgentShareable); got != SensitivityLocalOnly {
+		t.Fatalf("StricterSensitivity(bogus, agent_shareable) = %q, want local_only", got)
 	}
 }

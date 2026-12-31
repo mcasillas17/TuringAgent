@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 )
@@ -113,6 +114,7 @@ type MemoryCandidate struct {
 	InboxPath       string
 	ContentHash     string
 	Body            string
+	Sensitivity     string
 	EvidenceRefs    []string
 	State           string
 	PromotedNoteID  string
@@ -134,6 +136,7 @@ type CreateMemoryCandidateInput struct {
 	Kind               string
 	Title              string
 	Body               string
+	Sensitivity        string
 	ExternalClientID   string
 	ExternalClientName string
 }
@@ -223,6 +226,13 @@ func (r *Repository) CreateMemoryCandidate(ctx context.Context, input CreateMemo
 		}
 	}
 
+	sensitivity := input.Sensitivity
+	if sensitivity == "" {
+		sensitivity = egress.SensitivityLocalOnly
+	} else if !egress.ValidSensitivity(sensitivity) {
+		return MemoryCandidate{}, fmt.Errorf("%w: %q", ErrMemorySensitivityInvalid, sensitivity)
+	}
+
 	var externalSource *memoryfiles.ExternalNoteOrigin
 	if strings.TrimSpace(input.ExternalClientID) != "" {
 		externalSource = &memoryfiles.ExternalNoteOrigin{
@@ -235,6 +245,7 @@ func (r *Repository) CreateMemoryCandidate(ctx context.Context, input CreateMemo
 		Kind:           memoryfiles.NoteKind(kind),
 		Title:          title,
 		Body:           body,
+		Sensitivity:    memoryfiles.NoteSensitivity(sensitivity),
 		EvidenceRefs:   refs,
 		ExternalSource: externalSource,
 	})
@@ -262,6 +273,7 @@ func (r *Repository) CreateMemoryCandidate(ctx context.Context, input CreateMemo
 		InboxPath:       note.RelPath,
 		ContentHash:     note.ContentHash,
 		Body:            body,
+		Sensitivity:     sensitivity,
 		EvidenceRefs:    refs,
 		State:           MemoryCandidateStatePending,
 		CreatedAt:       createdAt,
@@ -289,9 +301,9 @@ func (r *Repository) recordMemoryCandidate(ctx context.Context, candidate Memory
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO memory_candidates (
-			id, source_session_id, kind, inbox_path, content_hash, body,
+			id, source_session_id, kind, inbox_path, content_hash, body, sensitivity,
 			evidence_refs_json, state, promoted_note_id, decided_at, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
 	`,
 		candidate.CandidateID,
 		candidate.SourceSessionID,
@@ -299,6 +311,7 @@ func (r *Repository) recordMemoryCandidate(ctx context.Context, candidate Memory
 		candidate.InboxPath,
 		candidate.ContentHash,
 		candidate.Body,
+		egress.NormalizeSensitivity(candidate.Sensitivity),
 		refsJSON,
 		candidate.State,
 		candidate.CreatedAt,
@@ -400,7 +413,7 @@ func (r *Repository) ListMemoryCandidates(ctx context.Context, query MemoryCandi
 		return nil, fmt.Errorf("%w: limit is outside 1..%d", ErrMemoryCandidateQuery, maxMemoryCandidateListLimit)
 	}
 	statement := `
-		SELECT id, source_session_id, kind, inbox_path, content_hash, body,
+		SELECT id, source_session_id, kind, inbox_path, content_hash, body, sensitivity,
 			evidence_refs_json, state, COALESCE(promoted_note_id, ''),
 			COALESCE(decided_at, ''), created_at, updated_at
 		FROM memory_candidates
@@ -610,6 +623,7 @@ func scanMemoryCandidate(scanner rowScanner) (MemoryCandidate, error) {
 		&candidate.InboxPath,
 		&candidate.ContentHash,
 		&candidate.Body,
+		&candidate.Sensitivity,
 		&refsJSON,
 		&candidate.State,
 		&candidate.PromotedNoteID,
@@ -629,7 +643,7 @@ func scanMemoryCandidate(scanner rowScanner) (MemoryCandidate, error) {
 
 func memoryCandidateByIDTx(ctx context.Context, q rowQuerier, candidateID string) (MemoryCandidate, error) {
 	candidate, err := scanMemoryCandidate(q.QueryRowContext(ctx, `
-		SELECT id, source_session_id, kind, inbox_path, content_hash, body,
+		SELECT id, source_session_id, kind, inbox_path, content_hash, body, sensitivity,
 			evidence_refs_json, state, COALESCE(promoted_note_id, ''),
 			COALESCE(decided_at, ''), created_at, updated_at
 		FROM memory_candidates

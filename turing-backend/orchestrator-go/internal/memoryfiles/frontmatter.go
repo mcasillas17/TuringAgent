@@ -18,11 +18,46 @@ const (
 	FrontmatterKeyCreatedAt         = "created_at"
 	FrontmatterKeyManaged           = "managed"
 	FrontmatterKeyRefs              = "refs"
+	FrontmatterKeySensitivity       = "sensitivity"
 	FrontmatterKeySource            = "source"
 	FrontmatterKeySourceClientID    = "source_client_id"
 	FrontmatterKeySourceClientName  = "source_client_name"
 	FrontmatterKeyUntrustedExternal = "untrusted_external"
 )
+
+// NoteSensitivity names where a memory item may travel (MEM-017).
+type NoteSensitivity string
+
+const (
+	SensitivityLocalOnly      NoteSensitivity = "local_only"
+	SensitivityRemoteOK       NoteSensitivity = "remote_ok"
+	SensitivityAgentShareable NoteSensitivity = "agent_shareable"
+)
+
+// Valid reports whether s is one of the closed sensitivity classes.
+func (s NoteSensitivity) Valid() bool {
+	return s == SensitivityLocalOnly || s == SensitivityRemoteOK || s == SensitivityAgentShareable
+}
+
+// EffectiveForBelief resolves a belief or candidate's sensitivity, failing
+// closed to local_only whenever omitted or unrecognized.
+func (s NoteSensitivity) EffectiveForBelief() NoteSensitivity {
+	if s.Valid() {
+		return s
+	}
+	return SensitivityLocalOnly
+}
+
+// EffectiveForPinned resolves a pinned document's sensitivity: user-authored
+// persona.md and profile.md default to remote_ok (gated by per-run remote
+// egress consent and excluded from MCP/A2A unless marked agent_shareable or
+// explicitly overridden). An explicit local_only keeps them strictly local.
+func (s NoteSensitivity) EffectiveForPinned() NoteSensitivity {
+	if s.Valid() {
+		return s
+	}
+	return SensitivityRemoteOK
+}
 
 // WithdrawnRefsMarker is what the refs key says once the conversations behind a
 // note have been deleted.
@@ -41,12 +76,13 @@ const frontmatterFence = "---"
 // type used to read a note back: reading is lenient and byte-preserving, and
 // round-tripping through this struct would discard everything a user added.
 type noteFrontmatter struct {
-	ID        string
-	Kind      NoteKind
-	Title     string
-	CreatedAt time.Time
-	Managed   bool
-	Refs      []string
+	ID          string
+	Kind        NoteKind
+	Title       string
+	CreatedAt   time.Time
+	Managed     bool
+	Sensitivity NoteSensitivity
+	Refs        []string
 }
 
 func renderNote(front noteFrontmatter, body string) string {
@@ -57,6 +93,9 @@ func renderNote(front noteFrontmatter, body string) string {
 	builder.WriteString(FrontmatterKeyTitle + ": " + yamlQuote(front.Title) + "\n")
 	builder.WriteString(FrontmatterKeyCreatedAt + ": " + yamlQuote(front.CreatedAt.UTC().Format(time.RFC3339)) + "\n")
 	fmt.Fprintf(&builder, "%s: %t\n", FrontmatterKeyManaged, front.Managed)
+	if front.Sensitivity.Valid() {
+		builder.WriteString(FrontmatterKeySensitivity + ": " + yamlQuote(string(front.Sensitivity)) + "\n")
+	}
 	if len(front.Refs) == 0 {
 		builder.WriteString(FrontmatterKeyRefs + ": []\n")
 	} else {
@@ -128,11 +167,12 @@ func noteParseError(relPath string, format string, args ...any) error {
 // own bytes: nothing this package writes back is produced by re-encoding them,
 // so a user's key order, comments and quoting survive a Turing edit.
 type ParsedNote struct {
-	ID      string
-	Kind    NoteKind
-	Title   string
-	Managed bool
-	Refs    []string
+	ID          string
+	Kind        NoteKind
+	Title       string
+	Managed     bool
+	Sensitivity NoteSensitivity
+	Refs        []string
 	// External provenance metadata for proposals submitted by external MCP clients.
 	Source            string
 	SourceClientID    string
@@ -239,6 +279,12 @@ func readFrontmatterFields(relPath string, parsed *ParsedNote, mapping *yaml.Nod
 			if value.Kind == yaml.ScalarNode {
 				parsed.Managed = strings.EqualFold(value.Value, "true")
 			}
+		case FrontmatterKeySensitivity:
+			sensitivity, err := readNoteSensitivity(relPath, value)
+			if err != nil {
+				return err
+			}
+			parsed.Sensitivity = sensitivity
 		case FrontmatterKeyRefs:
 			parsed.Refs, parsed.Withdrawn = readNoteRefs(value)
 		case FrontmatterKeySource:
@@ -260,6 +306,25 @@ func readFrontmatterFields(relPath string, parsed *ParsedNote, mapping *yaml.Nod
 		}
 	}
 	return nil
+}
+
+func readNoteSensitivity(relPath string, value *yaml.Node) (NoteSensitivity, error) {
+	if value.Kind != yaml.ScalarNode {
+		return "", noteParseError(relPath, "frontmatter key %q must be a plain value, one of %s", FrontmatterKeySensitivity, knownNoteSensitivities())
+	}
+	trimmed := strings.TrimSpace(value.Value)
+	if trimmed == "" {
+		return "", nil
+	}
+	sensitivity := NoteSensitivity(trimmed)
+	if !sensitivity.Valid() {
+		return "", noteParseError(relPath, "frontmatter declares sensitivity %q, which is not one of %s", value.Value, knownNoteSensitivities())
+	}
+	return sensitivity, nil
+}
+
+func knownNoteSensitivities() string {
+	return string(SensitivityLocalOnly) + ", " + string(SensitivityRemoteOK) + " or " + string(SensitivityAgentShareable)
 }
 
 // readNoteKind accepts the two kinds this package acts on, treats an absent or

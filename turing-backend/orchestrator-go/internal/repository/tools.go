@@ -338,8 +338,27 @@ func (r *Repository) PseudoServerToolPolicy(ctx context.Context, serverName, too
 // caller was admitted under, the run is still executing, and its conversation
 // is not being deleted. A run cancelled after the BEFORE beacon — or during an
 // approval wait — fails this, so a stopped run never touches the vault.
-func (r *Repository) MemoryDispatchActive(ctx context.Context, runID, toolName, expectedPolicy string) (bool, error) {
-	return pseudoServerDispatchActive(ctx, r.db, "memory", runID, toolName, expectedPolicy)
+// MemoryDispatchCheck re-reads memory dispatch liveness AND the unattended
+// automation allowlist ceiling in one read-only transaction immediately before
+// touching the vault, mirroring MCPDispatchActive.
+func (r *Repository) MemoryDispatchCheck(ctx context.Context, runID, toolName, expectedPolicy string) (bool, UnattendedCall, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return false, UnattendedCall{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	unattended, err := unattendedGrantCheck(ctx, tx, runID, "memory", toolName)
+	if err != nil {
+		return false, UnattendedCall{}, err
+	}
+	if unattended.Refusal != "" {
+		return false, unattended, tx.Commit()
+	}
+	active, err := pseudoServerDispatchActive(ctx, tx, "memory", runID, toolName, expectedPolicy)
+	if err != nil {
+		return false, UnattendedCall{}, err
+	}
+	return active, unattended, tx.Commit()
 }
 
 // WebDispatchActive answers whether one web tool call may still proceed
@@ -356,10 +375,12 @@ func pseudoServerDispatchActive(ctx context.Context, q rowQuerier, serverName, r
 			SELECT 1 FROM tools tool
 			JOIN agent_runs run ON run.id = ?
 			JOIN sessions session ON session.id = run.session_id
+			LEFT JOIN sessions parent ON parent.id = session.parent_session_id
 			WHERE tool.server_name = ? AND tool.tool_name = ?
 				AND tool.policy = ? AND tool.mcp_server_id IS NULL
 				AND run.execution_active = 1 AND run.status = 'running'
 				AND session.deletion_state = 'active'
+				AND (parent.id IS NULL OR parent.deletion_state = 'active')
 		)
 	`, runID, serverName, toolName, expectedPolicy).Scan(&active)
 	return active, err

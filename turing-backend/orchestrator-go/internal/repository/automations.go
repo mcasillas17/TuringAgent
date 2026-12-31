@@ -36,12 +36,9 @@ var (
 	ErrAutomationIntegrationToolUnsupported = errors.New("integration tools are not available to automations")
 	ErrAutomationWebhookToolUnsupported     = errors.New("webhook tools are not available to automations")
 	// ErrAutomationMemoryToolUnsupported refuses an allowlist entry for a
-	// memory tool. Memory is what Turing believes about the person, and an
-	// unattended run is the one context where nobody is present to see a
-	// belief being read or proposed. This is the save-time half of the rule;
-	// the memory service refuses the dispatch itself as well, because a tool
-	// the user has marked safe never reaches an allowlist at all.
-	ErrAutomationMemoryToolUnsupported = errors.New("memory tools are not available to automations")
+	// non-read-only memory tool (such as memory.remember). Read-only memory
+	// tools (memory.search and memory.read) may be explicitly allowlisted.
+	ErrAutomationMemoryToolUnsupported = errors.New("only read-only memory tools (memory.search, memory.read) are available to automations")
 	// ErrAutomationTeamToolUnsupported refuses an allowlist entry for a team
 	// tool. Delegation is offered only to attended runs: nobody is present on
 	// an unattended one to see what a specialist was asked to do.
@@ -230,7 +227,7 @@ func normalizeAllowedTools(tools []AutomationTool) ([]AutomationTool, error) {
 		if tool.ServerName == "webhooks" {
 			return nil, ErrAutomationWebhookToolUnsupported
 		}
-		if tool.ServerName == "memory" {
+		if tool.ServerName == "memory" && !IsAutomationAllowedMemoryTool(tool.ToolName) {
 			return nil, ErrAutomationMemoryToolUnsupported
 		}
 		if tool.ServerName == "team" {
@@ -931,9 +928,10 @@ const (
 	// fired: the automation was deleted or disabled, or the tool left its
 	// allowlist.
 	AutomationGrantRevokedCode = "automation_grant_revoked"
-	// AutomationToolUnsupportedCode is a memory or team tool, which no
-	// automation may use and no allowlist may hold, so its refusal cannot be
-	// something the owner fixes by adding the tool.
+	// AutomationToolUnsupportedCode is a team tool or a non-read-only memory
+	// tool (such as memory.remember), which no automation may use and no
+	// allowlist may hold, so its refusal cannot be something the owner fixes by
+	// adding the tool.
 	AutomationToolUnsupportedCode = "automation_tool_unsupported"
 	// UnattendedRepeatBlockedCode is a call the run already spent an approval
 	// on, refused at the approval commit (ErrUnattendedRepeatBlocked).
@@ -973,9 +971,10 @@ func (r *Repository) CheckUnattendedCall(ctx context.Context, runID string, serv
 //   - the skill loaders, skills/skills_list and skills/skill_view, which read
 //     only the owner-granted skills already pinned on the job and change
 //     nothing, are exempt;
-//   - a memory or team tool is refused with AutomationToolUnsupportedCode,
-//     without failing the run, because their own services already refuse
-//     every automation run that way and no allowlist may hold one.
+//   - team tools and non-read-only memory tools (such as memory.remember) are
+//     refused with AutomationToolUnsupportedCode, without failing the run,
+//     because no allowlist may hold one; read-only memory tools
+//     (memory.search, memory.read) fall through to the allowlist ceiling below.
 //
 // Everything else is held to UnattendedGrantState.Check, the same verdict the
 // approval commit reaches: AutomationGrantRevokedCode when the owner withdrew
@@ -990,7 +989,7 @@ func unattendedGrantCheck(ctx context.Context, q rowQuerier, runID string, serve
 	call := UnattendedCall{Unattended: true, Grant: state.Grant}
 	switch {
 	case serverName == "skills" && (toolName == "skills_list" || toolName == "skill_view"):
-	case serverName == "memory" || serverName == "team" || serverName == A2AServerName:
+	case serverName == "team" || serverName == A2AServerName || (serverName == "memory" && !IsAutomationAllowedMemoryTool(toolName)):
 		call.Refusal = AutomationToolUnsupportedCode
 	case serverName == "web":
 		// Only refuse the orchestrator's web pseudo-server; a pre-upgrade

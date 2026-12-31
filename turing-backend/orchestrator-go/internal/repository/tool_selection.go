@@ -46,6 +46,31 @@ func (r *Repository) RunToolSelection(ctx context.Context, runID string) (ToolSe
 	return ToolSelection{Enforced: true, Tools: tools}, nil
 }
 
+// RunMemoryPolicy reads the per-run memory channel policy frozen onto the
+// run's persisted job payload. Returns found=false for legacy jobs or runs
+// without a frozen policy (for example, specialist child jobs whose memory
+// access is governed by enforce_selected_tools).
+func (r *Repository) RunMemoryPolicy(ctx context.Context, runID string) (EffectiveMemoryPolicy, bool, error) {
+	var raw sql.NullString
+	err := r.db.QueryRowContext(ctx, `
+		SELECT json_extract(payload_json, '$.memoryPolicy')
+		FROM jobs WHERE run_id = ?`, runID).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EffectiveMemoryPolicy{}, false, nil
+	}
+	if err != nil {
+		return EffectiveMemoryPolicy{}, false, err
+	}
+	if !raw.Valid || raw.String == "" || raw.String == "null" {
+		return EffectiveMemoryPolicy{}, false, nil
+	}
+	var policy EffectiveMemoryPolicy
+	if err := json.Unmarshal([]byte(raw.String), &policy); err != nil {
+		return EffectiveMemoryPolicy{}, false, err
+	}
+	return policy, true, nil
+}
+
 // RunAllowsToolCall reports whether a recorded tool call of the run lies inside
 // the run's enforced selection. The server is read from the call's own record,
 // since a bare tool name could belong to more than one server. A job that does

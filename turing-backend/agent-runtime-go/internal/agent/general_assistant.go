@@ -274,10 +274,38 @@ func (a *GeneralAssistant) toolIterationLimit(job *turingv1.AgentJob) int {
 // call to a tool not offered here before a beacon is posted. The team tool is
 // not the registry's; teamDefinition offers it.
 func toolDefinitionsForJob(registry *ToolRegistry, job *turingv1.AgentJob) ([]llm.ToolDefinition, error) {
+	var definitions []llm.ToolDefinition
+	var err error
 	if job.GetEgressDecision() != nil || job.GetEnforceSelectedTools() {
-		return registry.DefinitionsFor(withoutTeamTool(job.GetSelectedTools()))
+		definitions, err = registry.DefinitionsFor(withoutTeamTool(job.GetSelectedTools()))
+	} else {
+		definitions = registry.Definitions()
 	}
-	return registry.Definitions(), nil
+	if err != nil {
+		return nil, err
+	}
+	return filterDefinitionsByMemoryPolicy(definitions, job.GetMemoryPolicy()), nil
+}
+
+func filterDefinitionsByMemoryPolicy(definitions []llm.ToolDefinition, policy *turingv1.RunMemoryPolicy) []llm.ToolDefinition {
+	if policy == nil {
+		return definitions
+	}
+	filtered := make([]llm.ToolDefinition, 0, len(definitions))
+	for _, def := range definitions {
+		switch def.Name {
+		case "memory.search", "memory.read":
+			if !policy.GetBeliefEnabled() {
+				continue
+			}
+		case "memory.remember":
+			if !policy.GetBeliefEnabled() && !policy.GetProfileEnabled() {
+				continue
+			}
+		}
+		filtered = append(filtered, def)
+	}
+	return filtered
 }
 
 func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, emit func(*turingv1.RuntimeUpdate) error) error {

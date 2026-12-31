@@ -26,6 +26,7 @@ type RewriteFrontmatterRefsRequest struct {
 	Refs                []string
 	Withdrawn           bool
 	NoteID              string
+	Sensitivity         NoteSensitivity
 	ExpectedContentHash string
 }
 
@@ -67,8 +68,11 @@ func (v *Vault) RewriteFrontmatterRefs(ctx context.Context, request RewriteFront
 	if err != nil {
 		return RewrittenNote{}, err
 	}
-	if request.Refs == nil && request.NoteID == "" && !request.Withdrawn {
-		return RewrittenNote{}, errors.New("rewrite requested with neither refs nor a withdrawal nor an identity to set")
+	if request.Refs == nil && request.NoteID == "" && !request.Withdrawn && request.Sensitivity == "" {
+		return RewrittenNote{}, errors.New("rewrite requested with neither refs nor a withdrawal nor an identity nor a sensitivity to set")
+	}
+	if request.Sensitivity != "" && !request.Sensitivity.Valid() {
+		return RewrittenNote{}, noteParseError(clean, "sensitivity %q is not one of %s", request.Sensitivity, knownNoteSensitivities())
 	}
 
 	unlock, err := v.locks.lockContext(ctx, v.pathLockKey(clean))
@@ -190,6 +194,9 @@ func verifyRewrittenNote(relPath string, current string, updated string, request
 	if request.NoteID != "" && parsed.ID != request.NoteID {
 		return noteParseError(relPath, "the rewritten frontmatter does not carry the identity it was given")
 	}
+	if request.Sensitivity != "" && parsed.Sensitivity != request.Sensitivity {
+		return noteParseError(relPath, "the rewritten frontmatter does not carry the sensitivity it was given")
+	}
 	switch {
 	case request.Withdrawn:
 		if !parsed.Withdrawn {
@@ -277,6 +284,14 @@ func spliceFrontmatterKeys(relPath string, raw string, newline string, request R
 	if request.NoteID != "" {
 		updated, err = spliceFrontmatterValue(relPath, updated, FrontmatterKeyID, newline, func(style valueStyle) string {
 			return style.renderScalar(yamlQuote(request.NoteID))
+		})
+		if err != nil {
+			return "", err
+		}
+	}
+	if request.Sensitivity != "" {
+		updated, err = spliceFrontmatterValue(relPath, updated, FrontmatterKeySensitivity, newline, func(style valueStyle) string {
+			return style.renderScalar(yamlQuote(string(request.Sensitivity)))
 		})
 		if err != nil {
 			return "", err

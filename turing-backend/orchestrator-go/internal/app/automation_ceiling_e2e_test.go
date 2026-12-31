@@ -439,49 +439,59 @@ func TestAnAutomationRunsAListedSafeToolWithoutApproval(t *testing.T) {
 	}
 }
 
-// An automation's model that calls memory.search is refused with
-// automation_tool_unsupported, reads nothing from the vault, writes no
-// automation.tool.blocked row, and its run carries on and completes.
-func TestAnAutomationsMemorySearchIsRefusedAndTheRunCompletes(t *testing.T) {
+// An automation's model that calls memory.search without allowlisting it fails
+// the run with automation_tool_not_allowlisted, writes an
+// automation.tool.blocked audit row, and never reads the vault.
+func TestAnAutomationsUnlistedMemorySearchFailsWithNothingRead(t *testing.T) {
 	h := newCeilingE2E(t, ceilingToolCall{name: "memory.search", args: map[string]any{"query": "plans"}})
 	_, run := h.fire(t, repository.AutomationTool{ServerName: "files", ToolName: "files.read"})
 
 	h.assertOffered(t, "memory.search")
-	if run.Status != "completed" || run.AssistantContent != "Done." {
-		t.Fatalf("run = %s %q (code %q), want it to carry on and complete", run.Status, run.AssistantContent, h.errorCode(t, run.RunID))
+	h.assertFailedNotAllowlisted(t, run, "memory", "memory.search")
+	for _, request := range h.model.seen() {
+		if strings.Contains(request, ceilingVaultSentinel) {
+			t.Fatal("a belief from the vault reached an automation that did not allowlist memory.search")
+		}
 	}
-	if statuses := h.toolCallStatuses(t, run.RunID, "memory.search"); len(statuses) != 1 || statuses[0] != "denied" {
-		t.Fatalf("memory.search tool calls = %q, want one denied", statuses)
+}
+
+// An automation that explicitly allowlists memory.search may read accepted
+// memory end-to-end and completes, while memory.remember remains refused
+// without failing the run or writing any inbox proposal.
+func TestAnAutomationWithAllowlistedMemorySearchReadsVaultAndRefusesRemember(t *testing.T) {
+	h := newCeilingE2E(t,
+		ceilingToolCall{name: "memory.search", args: map[string]any{"query": "plans"}},
+		ceilingToolCall{name: "memory.remember", args: map[string]any{"title": "Leak", "body": "Unattended write."}},
+	)
+	if _, err := h.app.Repository.ReconcileMemoryVault(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	_, run := h.fire(t, repository.AutomationTool{ServerName: "memory", ToolName: "memory.search"})
+
+	if run.Status != "completed" || run.AssistantContent != "Done." {
+		t.Fatalf("run = %s %q (code %q), want completed", run.Status, run.AssistantContent, h.errorCode(t, run.RunID))
 	}
 	if rows := h.blockedRows(t, run.RunID); len(rows) != 0 {
 		t.Fatalf("automation.tool.blocked rows = %q, want none", rows)
 	}
-	var reasons []string
-	rows, err := h.app.database.QueryContext(context.Background(), `
-		SELECT COALESCE(json_extract(payload_json, '$.reason'), '') FROM audit_logs
-		WHERE correlation_id = ? AND action = 'tool.call.before'`, run.RunID)
-	if err != nil {
-		t.Fatal(err)
+	if got := h.approvals(t, run.RunID); got != 0 {
+		t.Fatalf("approvals = %d, want none for refused memory.remember", got)
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var reason string
-		if err := rows.Scan(&reason); err != nil {
-			t.Fatal(err)
-		}
-		reasons = append(reasons, reason)
-	}
-	if len(reasons) != 1 || reasons[0] != repository.AutomationToolUnsupportedCode {
-		t.Fatalf("tool.call.before reasons = %q, want the one refusal as %s", reasons, repository.AutomationToolUnsupportedCode)
-	}
-	requests := h.model.seen()
-	if len(requests) != 2 || !strings.Contains(requests[1], `"role":"tool"`) {
-		t.Fatalf("model requests = %d, want the refusal handed back as a tool result", len(requests))
-	}
-	for _, request := range requests {
+	foundSentinel := false
+	for _, request := range h.model.seen() {
 		if strings.Contains(request, ceilingVaultSentinel) {
-			t.Fatal("a belief from the vault reached the model")
+			foundSentinel = true
 		}
+	}
+	if !foundSentinel {
+		t.Fatal("allowlisted memory.search never returned the vault belief to the model")
+	}
+	if statuses := h.toolCallStatuses(t, run.RunID, "memory.remember"); len(statuses) != 1 || statuses[0] != "denied" {
+		t.Fatalf("memory.remember tool calls = %q, want one denied", statuses)
+	}
+	candidates, err := h.app.Repository.ListMemoryCandidates(context.Background(), repository.MemoryCandidateQuery{Limit: 10})
+	if err != nil || len(candidates) != 0 {
+		t.Fatalf("candidates = %+v err=%v, want none written by unattended run", candidates, err)
 	}
 }
 

@@ -84,8 +84,8 @@ String formatLocalDaily(int minuteUtc, {DateTime? reference}) {
 /// all of it without stopping to ask you.
 String describeAllowlist(List<AutomationTool> tools) {
   const exceptions =
-      ' Skill loaders you have marked safe still run, and memory and team '
-      'tools are refused without stopping it.';
+      ' Skill loaders you have marked safe still run, and memory.remember and '
+      'team tools are refused without stopping it.';
   if (tools.isEmpty) {
     return 'This automation may not use any tool. If it tries, the run stops '
         'and says which tool it wanted.$exceptions';
@@ -920,18 +920,24 @@ class _AutomationSkills extends StatelessWidget {
   }
 }
 
-/// The pseudo-servers whose tools the orchestrator refuses to automations
-/// unconditionally — integration, web and A2A calls are egress nobody attends,
-/// memory is never touched on an unattended run, and nobody is there to see
-/// what a specialist was asked to do. Offering any here would be a tick that
-/// can only fail at Save.
-const _serversUnavailableToAutomations = {
-  'integrations',
-  'memory',
-  'team',
-  'web',
-  'a2a',
-};
+/// Read-only memory tools that automations may explicitly allowlist.
+const _automationReadOnlyMemoryTools = {'memory.search', 'memory.read'};
+
+/// Whether the orchestrator refuses this tool to automations unconditionally:
+/// connected-account integrations, A2A peers, web tools, team delegation, and
+/// any non-read-only memory tool (such as memory.remember).
+bool _isToolUnavailableToAutomations(String serverName, String toolName) {
+  if (serverName == 'integrations' ||
+      serverName == 'team' ||
+      serverName == 'web' ||
+      serverName == 'a2a') {
+    return true;
+  }
+  if (serverName == 'memory') {
+    return !_automationReadOnlyMemoryTools.contains(toolName);
+  }
+  return false;
+}
 
 /// Every tool an automation may be allowed, with a tick against each.
 ///
@@ -956,8 +962,10 @@ class _AllowlistPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Connected-account integrations, A2A peers, memory tools, web tools '
-          'and team delegation are not available to automations.',
+          'Connected-account integrations, A2A peers, memory.remember, web '
+          'tools and team delegation are not available to automations. '
+          'Read-only memory tools (memory.search and memory.read) can be '
+          'allowed below.',
           style: TextStyle(fontSize: 12.5, color: palette.textMuted),
         ),
         const SizedBox(height: 8),
@@ -982,18 +990,18 @@ class _AllowlistPicker extends StatelessWidget {
                 style: TextStyle(fontSize: 12.5, color: palette.danger),
               );
             }
-            // Memory, integration and team tools are refused to automations
-            // unconditionally on the server (the sentence above says so), so
-            // offering one here would be a tick that can only fail at Save. A
-            // stale entry from an older allowlist still shows below, because a
-            // permission the user cannot see cannot be withdrawn.
+            // Integration, team and write-memory tools are refused to
+            // automations unconditionally on the server, so offering one here
+            // would be a tick that can only fail at Save. Read-only memory
+            // tools (memory.search and memory.read) are opt-in and offered.
             final offered = (snapshot.data ?? const <ToolDescriptor>[])
                 .where(
                   (tool) =>
                       (tool.policy == ToolPolicy.safe ||
                           tool.policy == ToolPolicy.approvalRequired) &&
-                      !_serversUnavailableToAutomations.contains(
+                      !_isToolUnavailableToAutomations(
                         tool.serverName,
+                        tool.toolName,
                       ),
                 )
                 .map(
@@ -1042,8 +1050,9 @@ class _AllowlistPicker extends StatelessWidget {
                       // of this automation is refused, so the copy has to say
                       // what unticking is for rather than promise a return.
                       stale.contains(tool)
-                          ? (_serversUnavailableToAutomations.contains(
+                          ? (_isToolUnavailableToAutomations(
                                   tool.serverName,
+                                  tool.toolName,
                                 )
                                 ? 'from ${tool.serverName} — not available to '
                                       'automations; untick it to save this '

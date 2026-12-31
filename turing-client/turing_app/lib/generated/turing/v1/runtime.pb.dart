@@ -54,6 +54,7 @@ class AgentJob extends $pb.GeneratedMessage {
     AgentProfileSnapshot? agentProfile,
     $core.bool? enforceSelectedTools,
     $core.bool? skipAutomaticRecall,
+    RunMemoryPolicy? memoryPolicy,
   }) {
     final result = AgentJob._();
     if (jobId != null) result.jobId = jobId;
@@ -90,6 +91,7 @@ class AgentJob extends $pb.GeneratedMessage {
       result.enforceSelectedTools = enforceSelectedTools;
     if (skipAutomaticRecall != null)
       result.skipAutomaticRecall = skipAutomaticRecall;
+    if (memoryPolicy != null) result.memoryPolicy = memoryPolicy;
     return result;
   }
 
@@ -140,6 +142,8 @@ class AgentJob extends $pb.GeneratedMessage {
         subBuilder: AgentProfileSnapshot.$_createMessage)
     ..aOB(25, _omitFieldNames ? '' : 'enforceSelectedTools')
     ..aOB(26, _omitFieldNames ? '' : 'skipAutomaticRecall')
+    ..aOM<RunMemoryPolicy>(27, _omitFieldNames ? '' : 'memoryPolicy',
+        subBuilder: RunMemoryPolicy.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -414,6 +418,113 @@ class AgentJob extends $pb.GeneratedMessage {
   $core.bool hasSkipAutomaticRecall() => $_has(25);
   @$pb.TagNumber(26)
   void clearSkipAutomaticRecall() => $_clearField(26);
+
+  /// Resolved per-run memory policy frozen at enqueue (global + session + turn).
+  /// Absent on legacy jobs, where defaults apply.
+  @$pb.TagNumber(27)
+  RunMemoryPolicy get memoryPolicy => $_getN(26);
+  @$pb.TagNumber(27)
+  set memoryPolicy(RunMemoryPolicy value) => $_setField(27, value);
+  @$pb.TagNumber(27)
+  $core.bool hasMemoryPolicy() => $_has(26);
+  @$pb.TagNumber(27)
+  void clearMemoryPolicy() => $_clearField(27);
+  @$pb.TagNumber(27)
+  RunMemoryPolicy ensureMemoryPolicy() => $_ensure(26);
+}
+
+/// Effective memory channels allowed for one run, frozen at enqueue.
+class RunMemoryPolicy extends $pb.GeneratedMessage {
+  factory RunMemoryPolicy({
+    $core.bool? personaEnabled,
+    $core.bool? profileEnabled,
+    $core.bool? beliefEnabled,
+    $core.bool? recallEnabled,
+  }) {
+    final result = RunMemoryPolicy._();
+    if (personaEnabled != null) result.personaEnabled = personaEnabled;
+    if (profileEnabled != null) result.profileEnabled = profileEnabled;
+    if (beliefEnabled != null) result.beliefEnabled = beliefEnabled;
+    if (recallEnabled != null) result.recallEnabled = recallEnabled;
+    return result;
+  }
+
+  RunMemoryPolicy._();
+
+  factory RunMemoryPolicy.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunMemoryPolicy()..mergeFromBuffer(data, registry);
+  factory RunMemoryPolicy.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunMemoryPolicy()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunMemoryPolicy',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RunMemoryPolicy.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'personaEnabled')
+    ..aOB(2, _omitFieldNames ? '' : 'profileEnabled')
+    ..aOB(3, _omitFieldNames ? '' : 'beliefEnabled')
+    ..aOB(4, _omitFieldNames ? '' : 'recallEnabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunMemoryPolicy clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunMemoryPolicy copyWith(void Function(RunMemoryPolicy) updates) =>
+      super.copyWith((message) => updates(message as RunMemoryPolicy))
+          as RunMemoryPolicy;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RunMemoryPolicy() / RunMemoryPolicy.new instead')
+  static RunMemoryPolicy create() => RunMemoryPolicy._();
+  static $pb.GeneratedMessage $_createMessage() => RunMemoryPolicy._();
+  @$core.override
+  RunMemoryPolicy createEmptyInstance() => RunMemoryPolicy._();
+  @$core.pragma('dart2js:noInline')
+  static RunMemoryPolicy getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RunMemoryPolicy>(
+          RunMemoryPolicy.$_createMessage);
+  static RunMemoryPolicy? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get personaEnabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set personaEnabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPersonaEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPersonaEnabled() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get profileEnabled => $_getBF(1);
+  @$pb.TagNumber(2)
+  set profileEnabled($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasProfileEnabled() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearProfileEnabled() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get beliefEnabled => $_getBF(2);
+  @$pb.TagNumber(3)
+  set beliefEnabled($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBeliefEnabled() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBeliefEnabled() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get recallEnabled => $_getBF(3);
+  @$pb.TagNumber(4)
+  set recallEnabled($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRecallEnabled() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRecallEnabled() => $_clearField(4);
 }
 
 /// A specialist profile as it read when its delegation was created. revision
@@ -557,6 +668,8 @@ class PinnedPersonaSnapshot extends $pb.GeneratedMessage {
     $core.String? body,
     $core.String? contentHash,
     $core.bool? withheld,
+    $1.MemorySensitivity? sensitivity,
+    $core.bool? sensitivityOverride,
   }) {
     final result = PinnedPersonaSnapshot._();
     if (personaId != null) result.personaId = personaId;
@@ -564,6 +677,9 @@ class PinnedPersonaSnapshot extends $pb.GeneratedMessage {
     if (body != null) result.body = body;
     if (contentHash != null) result.contentHash = contentHash;
     if (withheld != null) result.withheld = withheld;
+    if (sensitivity != null) result.sensitivity = sensitivity;
+    if (sensitivityOverride != null)
+      result.sensitivityOverride = sensitivityOverride;
     return result;
   }
 
@@ -585,6 +701,9 @@ class PinnedPersonaSnapshot extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'body')
     ..aOS(4, _omitFieldNames ? '' : 'contentHash')
     ..aOB(5, _omitFieldNames ? '' : 'withheld')
+    ..aE<$1.MemorySensitivity>(6, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $1.MemorySensitivity.values)
+    ..aOB(7, _omitFieldNames ? '' : 'sensitivityOverride')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -655,6 +774,24 @@ class PinnedPersonaSnapshot extends $pb.GeneratedMessage {
   $core.bool hasWithheld() => $_has(4);
   @$pb.TagNumber(5)
   void clearWithheld() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $1.MemorySensitivity get sensitivity => $_getN(5);
+  @$pb.TagNumber(6)
+  set sensitivity($1.MemorySensitivity value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSensitivity() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSensitivity() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get sensitivityOverride => $_getBF(6);
+  @$pb.TagNumber(7)
+  set sensitivityOverride($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSensitivityOverride() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSensitivityOverride() => $_clearField(7);
 }
 
 class PinnedProfileSnapshot extends $pb.GeneratedMessage {
@@ -663,12 +800,17 @@ class PinnedProfileSnapshot extends $pb.GeneratedMessage {
     $core.String? body,
     $core.String? contentHash,
     $core.bool? withheld,
+    $1.MemorySensitivity? sensitivity,
+    $core.bool? sensitivityOverride,
   }) {
     final result = PinnedProfileSnapshot._();
     if (profileId != null) result.profileId = profileId;
     if (body != null) result.body = body;
     if (contentHash != null) result.contentHash = contentHash;
     if (withheld != null) result.withheld = withheld;
+    if (sensitivity != null) result.sensitivity = sensitivity;
+    if (sensitivityOverride != null)
+      result.sensitivityOverride = sensitivityOverride;
     return result;
   }
 
@@ -689,6 +831,9 @@ class PinnedProfileSnapshot extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'body')
     ..aOS(3, _omitFieldNames ? '' : 'contentHash')
     ..aOB(4, _omitFieldNames ? '' : 'withheld')
+    ..aE<$1.MemorySensitivity>(5, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $1.MemorySensitivity.values)
+    ..aOB(6, _omitFieldNames ? '' : 'sensitivityOverride')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -750,6 +895,24 @@ class PinnedProfileSnapshot extends $pb.GeneratedMessage {
   $core.bool hasWithheld() => $_has(3);
   @$pb.TagNumber(4)
   void clearWithheld() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $1.MemorySensitivity get sensitivity => $_getN(4);
+  @$pb.TagNumber(5)
+  set sensitivity($1.MemorySensitivity value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSensitivity() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSensitivity() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get sensitivityOverride => $_getBF(5);
+  @$pb.TagNumber(6)
+  set sensitivityOverride($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSensitivityOverride() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSensitivityOverride() => $_clearField(6);
 }
 
 /// Where to send a run that the user routed off this machine.

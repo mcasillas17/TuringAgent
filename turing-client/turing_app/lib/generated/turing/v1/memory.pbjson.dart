@@ -87,6 +87,45 @@ final $typed_data.Uint8List memoryProvenanceKindDescriptor = $convert.base64Deco
     'RRABEigKJE1FTU9SWV9QUk9WRU5BTkNFX0tJTkRfVVNFUl9BVVRIT1JFRBACEiMKH01FTU9SWV'
     '9QUk9WRU5BTkNFX0tJTkRfSU1QT1JURUQQAw==');
 
+@$core.Deprecated('Use memorySensitivityTargetKindDescriptor instead')
+const MemorySensitivityTargetKind$json = {
+  '1': 'MemorySensitivityTargetKind',
+  '2': [
+    {'1': 'MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'MEMORY_SENSITIVITY_TARGET_KIND_NOTE', '2': 1},
+    {'1': 'MEMORY_SENSITIVITY_TARGET_KIND_PERSONA', '2': 2},
+    {'1': 'MEMORY_SENSITIVITY_TARGET_KIND_PROFILE', '2': 3},
+  ],
+};
+
+/// Descriptor for `MemorySensitivityTargetKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List memorySensitivityTargetKindDescriptor = $convert.base64Decode(
+    'ChtNZW1vcnlTZW5zaXRpdml0eVRhcmdldEtpbmQSLgoqTUVNT1JZX1NFTlNJVElWSVRZX1RBUk'
+    'dFVF9LSU5EX1VOU1BFQ0lGSUVEEAASJwojTUVNT1JZX1NFTlNJVElWSVRZX1RBUkdFVF9LSU5E'
+    'X05PVEUQARIqCiZNRU1PUllfU0VOU0lUSVZJVFlfVEFSR0VUX0tJTkRfUEVSU09OQRACEioKJk'
+    '1FTU9SWV9TRU5TSVRJVklUWV9UQVJHRVRfS0lORF9QUk9GSUxFEAM=');
+
+@$core.Deprecated('Use memorySensitivityDestinationKindDescriptor instead')
+const MemorySensitivityDestinationKind$json = {
+  '1': 'MemorySensitivityDestinationKind',
+  '2': [
+    {'1': 'MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL', '2': 1},
+    {'1': 'MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL', '2': 2},
+    {'1': 'MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT', '2': 3},
+    {'1': 'MEMORY_SENSITIVITY_DESTINATION_KIND_A2A', '2': 4},
+  ],
+};
+
+/// Descriptor for `MemorySensitivityDestinationKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List memorySensitivityDestinationKindDescriptor = $convert.base64Decode(
+    'CiBNZW1vcnlTZW5zaXRpdml0eURlc3RpbmF0aW9uS2luZBIzCi9NRU1PUllfU0VOU0lUSVZJVF'
+    'lfREVTVElOQVRJT05fS0lORF9VTlNQRUNJRklFRBAAEjQKME1FTU9SWV9TRU5TSVRJVklUWV9E'
+    'RVNUSU5BVElPTl9LSU5EX1JFTU9URV9NT0RFTBABEi8KK01FTU9SWV9TRU5TSVRJVklUWV9ERV'
+    'NUSU5BVElPTl9LSU5EX0NIQU5ORUwQAhIyCi5NRU1PUllfU0VOU0lUSVZJVFlfREVTVElOQVRJ'
+    'T05fS0lORF9NQ1BfRVhQT1JUEAMSKwonTUVNT1JZX1NFTlNJVElWSVRZX0RFU1RJTkFUSU9OX0'
+    'tJTkRfQTJBEAQ=');
+
 @$core.Deprecated('Use memoryUnavailableReasonDescriptor instead')
 const MemoryUnavailableReason$json = {
   '1': 'MemoryUnavailableReason',
@@ -230,6 +269,14 @@ const MemoryCandidate$json = {
     },
     {'1': 'managed', '3': 14, '4': 1, '5': 8, '10': 'managed'},
     {'1': 'untracked', '3': 15, '4': 1, '5': 8, '10': 'untracked'},
+    {
+      '1': 'sensitivity',
+      '3': 16,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
   ],
 };
 
@@ -247,7 +294,8 @@ final $typed_data.Uint8List memoryCandidateDescriptor = $convert.base64Decode(
     'xlLnByb3RvYnVmLlRpbWVzdGFtcFIJZGVjaWRlZEF0Eh8KC3BhcnNlX2Vycm9yGAwgASgJUgpw'
     'YXJzZUVycm9yElEKEnVuYXZhaWxhYmxlX3JlYXNvbhgNIAEoDjIiLnR1cmluZy52MS5NZW1vcn'
     'lVbmF2YWlsYWJsZVJlYXNvblIRdW5hdmFpbGFibGVSZWFzb24SGAoHbWFuYWdlZBgOIAEoCFIH'
-    'bWFuYWdlZBIcCgl1bnRyYWNrZWQYDyABKAhSCXVudHJhY2tlZA==');
+    'bWFuYWdlZBIcCgl1bnRyYWNrZWQYDyABKAhSCXVudHJhY2tlZBI+CgtzZW5zaXRpdml0eRgQIA'
+    'EoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVILc2Vuc2l0aXZpdHk=');
 
 @$core.Deprecated('Use memoryNoteDescriptor instead')
 const MemoryNote$json = {
@@ -307,6 +355,14 @@ const MemoryNote$json = {
       '6': '.turing.v1.MemoryUnavailableReason',
       '10': 'unavailableReason'
     },
+    {
+      '1': 'sensitivity',
+      '3': 13,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
   ],
 };
 
@@ -321,7 +377,8 @@ final $typed_data.Uint8List memoryNoteDescriptor = $convert.base64Decode(
     'dWYuVGltZXN0YW1wUgljcmVhdGVkQXQSOQoKdXBkYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm'
     '90b2J1Zi5UaW1lc3RhbXBSCXVwZGF0ZWRBdBIfCgtwYXJzZV9lcnJvchgLIAEoCVIKcGFyc2VF'
     'cnJvchJRChJ1bmF2YWlsYWJsZV9yZWFzb24YDCABKA4yIi50dXJpbmcudjEuTWVtb3J5VW5hdm'
-    'FpbGFibGVSZWFzb25SEXVuYXZhaWxhYmxlUmVhc29u');
+    'FpbGFibGVSZWFzb25SEXVuYXZhaWxhYmxlUmVhc29uEj4KC3NlbnNpdGl2aXR5GA0gASgOMhwu'
+    'dHVyaW5nLnYxLk1lbW9yeVNlbnNpdGl2aXR5UgtzZW5zaXRpdml0eQ==');
 
 @$core.Deprecated('Use memoryProfileDescriptor instead')
 const MemoryProfile$json = {
@@ -356,6 +413,14 @@ const MemoryProfile$json = {
     },
     {'1': 'pinned_truncated', '3': 7, '4': 1, '5': 8, '10': 'pinnedTruncated'},
     {'1': 'pinned_bytes', '3': 8, '4': 1, '5': 5, '10': 'pinnedBytes'},
+    {
+      '1': 'sensitivity',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
   ],
 };
 
@@ -367,7 +432,9 @@ final $typed_data.Uint8List memoryProfileDescriptor = $convert.base64Decode(
     'YuVGltZXN0YW1wUgl1cGRhdGVkQXQSHwoLcGFyc2VfZXJyb3IYBSABKAlSCnBhcnNlRXJyb3IS'
     'UQoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgOMiIudHVyaW5nLnYxLk1lbW9yeVVuYXZhaWxhYm'
     'xlUmVhc29uUhF1bmF2YWlsYWJsZVJlYXNvbhIpChBwaW5uZWRfdHJ1bmNhdGVkGAcgASgIUg9w'
-    'aW5uZWRUcnVuY2F0ZWQSIQoMcGlubmVkX2J5dGVzGAggASgFUgtwaW5uZWRCeXRlcw==');
+    'aW5uZWRUcnVuY2F0ZWQSIQoMcGlubmVkX2J5dGVzGAggASgFUgtwaW5uZWRCeXRlcxI+CgtzZW'
+    '5zaXRpdml0eRgJIAEoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVILc2Vuc2l0aXZp'
+    'dHk=');
 
 @$core.Deprecated('Use memoryPersonaDescriptor instead')
 const MemoryPersona$json = {
@@ -402,6 +469,14 @@ const MemoryPersona$json = {
     },
     {'1': 'pinned_truncated', '3': 7, '4': 1, '5': 8, '10': 'pinnedTruncated'},
     {'1': 'pinned_bytes', '3': 8, '4': 1, '5': 5, '10': 'pinnedBytes'},
+    {
+      '1': 'sensitivity',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
   ],
 };
 
@@ -413,7 +488,9 @@ final $typed_data.Uint8List memoryPersonaDescriptor = $convert.base64Decode(
     'YuVGltZXN0YW1wUgl1cGRhdGVkQXQSHwoLcGFyc2VfZXJyb3IYBSABKAlSCnBhcnNlRXJyb3IS'
     'UQoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgOMiIudHVyaW5nLnYxLk1lbW9yeVVuYXZhaWxhYm'
     'xlUmVhc29uUhF1bmF2YWlsYWJsZVJlYXNvbhIpChBwaW5uZWRfdHJ1bmNhdGVkGAcgASgIUg9w'
-    'aW5uZWRUcnVuY2F0ZWQSIQoMcGlubmVkX2J5dGVzGAggASgFUgtwaW5uZWRCeXRlcw==');
+    'aW5uZWRUcnVuY2F0ZWQSIQoMcGlubmVkX2J5dGVzGAggASgFUgtwaW5uZWRCeXRlcxI+CgtzZW'
+    '5zaXRpdml0eRgJIAEoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVILc2Vuc2l0aXZp'
+    'dHk=');
 
 @$core.Deprecated('Use memoryTierStateDescriptor instead')
 const MemoryTierState$json = {
@@ -466,6 +543,41 @@ final $typed_data.Uint8List memoryTierStateDescriptor = $convert.base64Decode(
     'J5VW5hdmFpbGFibGVSZWFzb25SEXVuYXZhaWxhYmxlUmVhc29uEh8KC3BhcnNlX2Vycm9yGAcg'
     'ASgJUgpwYXJzZUVycm9y');
 
+@$core.Deprecated('Use memoryTierTogglesDescriptor instead')
+const MemoryTierToggles$json = {
+  '1': 'MemoryTierToggles',
+  '2': [
+    {'1': 'persona_enabled', '3': 1, '4': 1, '5': 8, '10': 'personaEnabled'},
+    {'1': 'profile_enabled', '3': 2, '4': 1, '5': 8, '10': 'profileEnabled'},
+    {'1': 'belief_enabled', '3': 3, '4': 1, '5': 8, '10': 'beliefEnabled'},
+    {
+      '1': 'persona_sensitivity',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'personaSensitivity'
+    },
+    {
+      '1': 'profile_sensitivity',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'profileSensitivity'
+    },
+  ],
+};
+
+/// Descriptor for `MemoryTierToggles`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List memoryTierTogglesDescriptor = $convert.base64Decode(
+    'ChFNZW1vcnlUaWVyVG9nZ2xlcxInCg9wZXJzb25hX2VuYWJsZWQYASABKAhSDnBlcnNvbmFFbm'
+    'FibGVkEicKD3Byb2ZpbGVfZW5hYmxlZBgCIAEoCFIOcHJvZmlsZUVuYWJsZWQSJQoOYmVsaWVm'
+    'X2VuYWJsZWQYAyABKAhSDWJlbGllZkVuYWJsZWQSTQoTcGVyc29uYV9zZW5zaXRpdml0eRgEIA'
+    'EoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVIScGVyc29uYVNlbnNpdGl2aXR5Ek0K'
+    'E3Byb2ZpbGVfc2Vuc2l0aXZpdHkYBSABKA4yHC50dXJpbmcudjEuTWVtb3J5U2Vuc2l0aXZpdH'
+    'lSEnByb2ZpbGVTZW5zaXRpdml0eQ==');
+
 @$core.Deprecated('Use memorySettingsDescriptor instead')
 const MemorySettings$json = {
   '1': 'MemorySettings',
@@ -482,6 +594,14 @@ const MemorySettings$json = {
       '10': 'unavailableReason'
     },
     {'1': 'parse_error', '3': 5, '4': 1, '5': 9, '10': 'parseError'},
+    {
+      '1': 'tier_toggles',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryTierToggles',
+      '10': 'tierToggles'
+    },
   ],
 };
 
@@ -491,7 +611,8 @@ final $typed_data.Uint8List memorySettingsDescriptor = $convert.base64Decode(
     'QYAiABKAlSCXZhdWx0Um9vdBIlCg52YXVsdF93cml0YWJsZRgDIAEoCFINdmF1bHRXcml0YWJs'
     'ZRJRChJ1bmF2YWlsYWJsZV9yZWFzb24YBCABKA4yIi50dXJpbmcudjEuTWVtb3J5VW5hdmFpbG'
     'FibGVSZWFzb25SEXVuYXZhaWxhYmxlUmVhc29uEh8KC3BhcnNlX2Vycm9yGAUgASgJUgpwYXJz'
-    'ZUVycm9y');
+    'ZUVycm9yEj8KDHRpZXJfdG9nZ2xlcxgGIAEoCzIcLnR1cmluZy52MS5NZW1vcnlUaWVyVG9nZ2'
+    'xlc1ILdGllclRvZ2dsZXM=');
 
 @$core.Deprecated('Use listMemoryStateRequestDescriptor instead')
 const ListMemoryStateRequest$json = {
@@ -1056,3 +1177,298 @@ final $typed_data.Uint8List callMemoryToolResponseDescriptor =
     $convert.base64Decode(
         'ChZDYWxsTWVtb3J5VG9vbFJlc3BvbnNlEi8KBnJlc3VsdBgBIAEoCzIXLmdvb2dsZS5wcm90b2'
         'J1Zi5TdHJ1Y3RSBnJlc3VsdA==');
+
+@$core.Deprecated('Use sessionMemorySettingsDescriptor instead')
+const SessionMemorySettings$json = {
+  '1': 'SessionMemorySettings',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {
+      '1': 'control',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryControl',
+      '10': 'control'
+    },
+    {
+      '1': 'updated_at',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'updatedAt'
+    },
+  ],
+};
+
+/// Descriptor for `SessionMemorySettings`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sessionMemorySettingsDescriptor = $convert.base64Decode(
+    'ChVTZXNzaW9uTWVtb3J5U2V0dGluZ3MSHQoKc2Vzc2lvbl9pZBgBIAEoCVIJc2Vzc2lvbklkEj'
+    'IKB2NvbnRyb2wYAiABKAsyGC50dXJpbmcudjEuTWVtb3J5Q29udHJvbFIHY29udHJvbBI5Cgp1'
+    'cGRhdGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJdXBkYXRlZEF0');
+
+@$core.Deprecated('Use getSessionMemorySettingsRequestDescriptor instead')
+const GetSessionMemorySettingsRequest$json = {
+  '1': 'GetSessionMemorySettingsRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+  ],
+};
+
+/// Descriptor for `GetSessionMemorySettingsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getSessionMemorySettingsRequestDescriptor =
+    $convert.base64Decode(
+        'Ch9HZXRTZXNzaW9uTWVtb3J5U2V0dGluZ3NSZXF1ZXN0Eh0KCnNlc3Npb25faWQYASABKAlSCX'
+        'Nlc3Npb25JZA==');
+
+@$core.Deprecated('Use setSessionMemorySettingsRequestDescriptor instead')
+const SetSessionMemorySettingsRequest$json = {
+  '1': 'SetSessionMemorySettingsRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {
+      '1': 'control',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryControl',
+      '10': 'control'
+    },
+  ],
+};
+
+/// Descriptor for `SetSessionMemorySettingsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setSessionMemorySettingsRequestDescriptor =
+    $convert.base64Decode(
+        'Ch9TZXRTZXNzaW9uTWVtb3J5U2V0dGluZ3NSZXF1ZXN0Eh0KCnNlc3Npb25faWQYASABKAlSCX'
+        'Nlc3Npb25JZBIyCgdjb250cm9sGAIgASgLMhgudHVyaW5nLnYxLk1lbW9yeUNvbnRyb2xSB2Nv'
+        'bnRyb2w=');
+
+@$core.Deprecated('Use setMemoryNoteSensitivityRequestDescriptor instead')
+const SetMemoryNoteSensitivityRequest$json = {
+  '1': 'SetMemoryNoteSensitivityRequest',
+  '2': [
+    {'1': 'note_id', '3': 1, '4': 1, '5': 9, '10': 'noteId'},
+    {
+      '1': 'sensitivity',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
+  ],
+};
+
+/// Descriptor for `SetMemoryNoteSensitivityRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setMemoryNoteSensitivityRequestDescriptor =
+    $convert.base64Decode(
+        'Ch9TZXRNZW1vcnlOb3RlU2Vuc2l0aXZpdHlSZXF1ZXN0EhcKB25vdGVfaWQYASABKAlSBm5vdG'
+        'VJZBI+CgtzZW5zaXRpdml0eRgCIAEoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVIL'
+        'c2Vuc2l0aXZpdHk=');
+
+@$core.Deprecated('Use setMemoryTierSensitivityRequestDescriptor instead')
+const SetMemoryTierSensitivityRequest$json = {
+  '1': 'SetMemoryTierSensitivityRequest',
+  '2': [
+    {
+      '1': 'tier',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryTier',
+      '10': 'tier'
+    },
+    {
+      '1': 'sensitivity',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
+  ],
+};
+
+/// Descriptor for `SetMemoryTierSensitivityRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setMemoryTierSensitivityRequestDescriptor =
+    $convert.base64Decode(
+        'Ch9TZXRNZW1vcnlUaWVyU2Vuc2l0aXZpdHlSZXF1ZXN0EikKBHRpZXIYASABKA4yFS50dXJpbm'
+        'cudjEuTWVtb3J5VGllclIEdGllchI+CgtzZW5zaXRpdml0eRgCIAEoDjIcLnR1cmluZy52MS5N'
+        'ZW1vcnlTZW5zaXRpdml0eVILc2Vuc2l0aXZpdHk=');
+
+@$core.Deprecated('Use memorySensitivityOverrideDescriptor instead')
+const MemorySensitivityOverride$json = {
+  '1': 'MemorySensitivityOverride',
+  '2': [
+    {'1': 'override_id', '3': 1, '4': 1, '5': 9, '10': 'overrideId'},
+    {
+      '1': 'target_kind',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivityTargetKind',
+      '10': 'targetKind'
+    },
+    {'1': 'target_id', '3': 3, '4': 1, '5': 9, '10': 'targetId'},
+    {
+      '1': 'destination_kind',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivityDestinationKind',
+      '10': 'destinationKind'
+    },
+    {'1': 'destination', '3': 5, '4': 1, '5': 9, '10': 'destination'},
+    {'1': 'allowed', '3': 6, '4': 1, '5': 8, '10': 'allowed'},
+    {
+      '1': 'created_at',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {
+      '1': 'updated_at',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'updatedAt'
+    },
+  ],
+};
+
+/// Descriptor for `MemorySensitivityOverride`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List memorySensitivityOverrideDescriptor = $convert.base64Decode(
+    'ChlNZW1vcnlTZW5zaXRpdml0eU92ZXJyaWRlEh8KC292ZXJyaWRlX2lkGAEgASgJUgpvdmVycm'
+    'lkZUlkEkcKC3RhcmdldF9raW5kGAIgASgOMiYudHVyaW5nLnYxLk1lbW9yeVNlbnNpdGl2aXR5'
+    'VGFyZ2V0S2luZFIKdGFyZ2V0S2luZBIbCgl0YXJnZXRfaWQYAyABKAlSCHRhcmdldElkElYKEG'
+    'Rlc3RpbmF0aW9uX2tpbmQYBCABKA4yKy50dXJpbmcudjEuTWVtb3J5U2Vuc2l0aXZpdHlEZXN0'
+    'aW5hdGlvbktpbmRSD2Rlc3RpbmF0aW9uS2luZBIgCgtkZXN0aW5hdGlvbhgFIAEoCVILZGVzdG'
+    'luYXRpb24SGAoHYWxsb3dlZBgGIAEoCFIHYWxsb3dlZBI5CgpjcmVhdGVkX2F0GAcgASgLMhou'
+    'Z29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0EjkKCnVwZGF0ZWRfYXQYCCABKA'
+    'syGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgl1cGRhdGVkQXQ=');
+
+@$core.Deprecated('Use listMemorySensitivityOverridesRequestDescriptor instead')
+const ListMemorySensitivityOverridesRequest$json = {
+  '1': 'ListMemorySensitivityOverridesRequest',
+  '2': [
+    {
+      '1': 'target_kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivityTargetKind',
+      '10': 'targetKind'
+    },
+    {'1': 'target_id', '3': 2, '4': 1, '5': 9, '10': 'targetId'},
+    {
+      '1': 'destination_kind',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivityDestinationKind',
+      '10': 'destinationKind'
+    },
+    {'1': 'destination', '3': 4, '4': 1, '5': 9, '10': 'destination'},
+  ],
+};
+
+/// Descriptor for `ListMemorySensitivityOverridesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMemorySensitivityOverridesRequestDescriptor =
+    $convert.base64Decode(
+        'CiVMaXN0TWVtb3J5U2Vuc2l0aXZpdHlPdmVycmlkZXNSZXF1ZXN0EkcKC3RhcmdldF9raW5kGA'
+        'EgASgOMiYudHVyaW5nLnYxLk1lbW9yeVNlbnNpdGl2aXR5VGFyZ2V0S2luZFIKdGFyZ2V0S2lu'
+        'ZBIbCgl0YXJnZXRfaWQYAiABKAlSCHRhcmdldElkElYKEGRlc3RpbmF0aW9uX2tpbmQYAyABKA'
+        '4yKy50dXJpbmcudjEuTWVtb3J5U2Vuc2l0aXZpdHlEZXN0aW5hdGlvbktpbmRSD2Rlc3RpbmF0'
+        'aW9uS2luZBIgCgtkZXN0aW5hdGlvbhgEIAEoCVILZGVzdGluYXRpb24=');
+
+@$core
+    .Deprecated('Use listMemorySensitivityOverridesResponseDescriptor instead')
+const ListMemorySensitivityOverridesResponse$json = {
+  '1': 'ListMemorySensitivityOverridesResponse',
+  '2': [
+    {
+      '1': 'overrides',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.MemorySensitivityOverride',
+      '10': 'overrides'
+    },
+  ],
+};
+
+/// Descriptor for `ListMemorySensitivityOverridesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMemorySensitivityOverridesResponseDescriptor =
+    $convert.base64Decode(
+        'CiZMaXN0TWVtb3J5U2Vuc2l0aXZpdHlPdmVycmlkZXNSZXNwb25zZRJCCglvdmVycmlkZXMYAS'
+        'ADKAsyJC50dXJpbmcudjEuTWVtb3J5U2Vuc2l0aXZpdHlPdmVycmlkZVIJb3ZlcnJpZGVz');
+
+@$core.Deprecated('Use setMemorySensitivityOverrideRequestDescriptor instead')
+const SetMemorySensitivityOverrideRequest$json = {
+  '1': 'SetMemorySensitivityOverrideRequest',
+  '2': [
+    {
+      '1': 'target_kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivityTargetKind',
+      '10': 'targetKind'
+    },
+    {'1': 'target_id', '3': 2, '4': 1, '5': 9, '10': 'targetId'},
+    {
+      '1': 'destination_kind',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivityDestinationKind',
+      '10': 'destinationKind'
+    },
+    {'1': 'destination', '3': 4, '4': 1, '5': 9, '10': 'destination'},
+    {'1': 'allowed', '3': 5, '4': 1, '5': 8, '10': 'allowed'},
+  ],
+};
+
+/// Descriptor for `SetMemorySensitivityOverrideRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setMemorySensitivityOverrideRequestDescriptor = $convert.base64Decode(
+    'CiNTZXRNZW1vcnlTZW5zaXRpdml0eU92ZXJyaWRlUmVxdWVzdBJHCgt0YXJnZXRfa2luZBgBIA'
+    'EoDjImLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVRhcmdldEtpbmRSCnRhcmdldEtpbmQS'
+    'GwoJdGFyZ2V0X2lkGAIgASgJUgh0YXJnZXRJZBJWChBkZXN0aW5hdGlvbl9raW5kGAMgASgOMi'
+    'sudHVyaW5nLnYxLk1lbW9yeVNlbnNpdGl2aXR5RGVzdGluYXRpb25LaW5kUg9kZXN0aW5hdGlv'
+    'bktpbmQSIAoLZGVzdGluYXRpb24YBCABKAlSC2Rlc3RpbmF0aW9uEhgKB2FsbG93ZWQYBSABKA'
+    'hSB2FsbG93ZWQ=');
+
+@$core
+    .Deprecated('Use deleteMemorySensitivityOverrideRequestDescriptor instead')
+const DeleteMemorySensitivityOverrideRequest$json = {
+  '1': 'DeleteMemorySensitivityOverrideRequest',
+  '2': [
+    {'1': 'override_id', '3': 1, '4': 1, '5': 9, '10': 'overrideId'},
+  ],
+};
+
+/// Descriptor for `DeleteMemorySensitivityOverrideRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteMemorySensitivityOverrideRequestDescriptor =
+    $convert.base64Decode(
+        'CiZEZWxldGVNZW1vcnlTZW5zaXRpdml0eU92ZXJyaWRlUmVxdWVzdBIfCgtvdmVycmlkZV9pZB'
+        'gBIAEoCVIKb3ZlcnJpZGVJZA==');
+
+@$core
+    .Deprecated('Use deleteMemorySensitivityOverrideResponseDescriptor instead')
+const DeleteMemorySensitivityOverrideResponse$json = {
+  '1': 'DeleteMemorySensitivityOverrideResponse',
+  '2': [
+    {'1': 'deleted', '3': 1, '4': 1, '5': 8, '10': 'deleted'},
+  ],
+};
+
+/// Descriptor for `DeleteMemorySensitivityOverrideResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteMemorySensitivityOverrideResponseDescriptor =
+    $convert.base64Decode(
+        'CidEZWxldGVNZW1vcnlTZW5zaXRpdml0eU92ZXJyaWRlUmVzcG9uc2USGAoHZGVsZXRlZBgBIA'
+        'EoCFIHZGVsZXRlZA==');

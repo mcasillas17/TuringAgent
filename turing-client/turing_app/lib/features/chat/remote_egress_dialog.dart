@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/memory_localizations.dart';
+import '../../models/memory.dart';
 import '../../models/model_provider.dart';
 import '../../models/remote_egress.dart';
 
@@ -381,6 +382,11 @@ class _MemoryRow extends StatelessWidget {
                 : l10n.memoryEgressNameOnly,
             style: small,
           ),
+          if (note.sensitivity != MemorySensitivity.unspecified)
+            Text(
+              '${l10n.memorySensitivityLabel}: ${localizedMemorySensitivityCopy(l10n, note.sensitivity)}',
+              style: small,
+            ),
         ],
       ),
     );

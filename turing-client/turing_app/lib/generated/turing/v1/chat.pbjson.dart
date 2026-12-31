@@ -98,6 +98,14 @@ const SendMessageRequest$json = {
       '6': '.turing.v1.RemoteEgressConsent',
       '10': 'remoteEgressConsent'
     },
+    {
+      '1': 'memory_control',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryControl',
+      '10': 'memoryControl'
+    },
   ],
 };
 
@@ -112,7 +120,8 @@ final $typed_data.Uint8List sendMessageRequestDescriptor = $convert.base64Decode
     'ZXF1aXJlZF9jb250ZXh0X3Rva2VucxgJIAEoBVIVcmVxdWlyZWRDb250ZXh0VG9rZW5zEkoKIm'
     '1pbmltdW1fd29ya2VyX21heF9jb25jdXJyZW50X3J1bnMYCiABKAVSHm1pbmltdW1Xb3JrZXJN'
     'YXhDb25jdXJyZW50UnVucxJSChVyZW1vdGVfZWdyZXNzX2NvbnNlbnQYCyABKAsyHi50dXJpbm'
-    'cudjEuUmVtb3RlRWdyZXNzQ29uc2VudFITcmVtb3RlRWdyZXNzQ29uc2VudA==');
+    'cudjEuUmVtb3RlRWdyZXNzQ29uc2VudFITcmVtb3RlRWdyZXNzQ29uc2VudBI/Cg5tZW1vcnlf'
+    'Y29udHJvbBgMIAEoCzIYLnR1cmluZy52MS5NZW1vcnlDb250cm9sUg1tZW1vcnlDb250cm9s');
 
 @$core.Deprecated('Use prepareRemoteEgressRequestDescriptor instead')
 const PrepareRemoteEgressRequest$json = {
@@ -154,6 +163,14 @@ const PrepareRemoteEgressRequest$json = {
       '5': 5,
       '10': 'minimumWorkerMaxConcurrentRuns'
     },
+    {
+      '1': 'memory_control',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryControl',
+      '10': 'memoryControl'
+    },
   ],
 };
 
@@ -167,7 +184,8 @@ final $typed_data.Uint8List prepareRemoteEgressRequestDescriptor = $convert.base
     'gJUg5pZGVtcG90ZW5jeUtleRInCg9yZXF1ZXN0ZWRfdG9vbHMYCCADKAlSDnJlcXVlc3RlZFRv'
     'b2xzEjYKF3JlcXVpcmVkX2NvbnRleHRfdG9rZW5zGAkgASgFUhVyZXF1aXJlZENvbnRleHRUb2'
     'tlbnMSSgoibWluaW11bV93b3JrZXJfbWF4X2NvbmN1cnJlbnRfcnVucxgKIAEoBVIebWluaW11'
-    'bVdvcmtlck1heENvbmN1cnJlbnRSdW5z');
+    'bVdvcmtlck1heENvbmN1cnJlbnRSdW5zEj8KDm1lbW9yeV9jb250cm9sGAsgASgLMhgudHVyaW'
+    '5nLnYxLk1lbW9yeUNvbnRyb2xSDW1lbW9yeUNvbnRyb2w=');
 
 @$core.Deprecated('Use prepareRemoteEgressResponseDescriptor instead')
 const PrepareRemoteEgressResponse$json = {

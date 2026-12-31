@@ -142,6 +142,36 @@ class MemoryTier extends $pb.ProtobufEnum {
   const MemoryTier._(super.value, super.name);
 }
 
+/// Where a memory item may travel. Unspecified fails closed to local_only.
+class MemorySensitivity extends $pb.ProtobufEnum {
+  static const MemorySensitivity MEMORY_SENSITIVITY_UNSPECIFIED =
+      MemorySensitivity._(
+          0, _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_UNSPECIFIED');
+  static const MemorySensitivity MEMORY_SENSITIVITY_LOCAL_ONLY =
+      MemorySensitivity._(
+          1, _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_LOCAL_ONLY');
+  static const MemorySensitivity MEMORY_SENSITIVITY_REMOTE_OK =
+      MemorySensitivity._(
+          2, _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_REMOTE_OK');
+  static const MemorySensitivity MEMORY_SENSITIVITY_AGENT_SHAREABLE =
+      MemorySensitivity._(
+          3, _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_AGENT_SHAREABLE');
+
+  static const $core.List<MemorySensitivity> values = <MemorySensitivity>[
+    MEMORY_SENSITIVITY_UNSPECIFIED,
+    MEMORY_SENSITIVITY_LOCAL_ONLY,
+    MEMORY_SENSITIVITY_REMOTE_OK,
+    MEMORY_SENSITIVITY_AGENT_SHAREABLE,
+  ];
+
+  static final $core.List<MemorySensitivity?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static MemorySensitivity? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MemorySensitivity._(super.value, super.name);
+}
+
 class RoutingRequirementKind extends $pb.ProtobufEnum {
   static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_UNSPECIFIED =
       RoutingRequirementKind._(

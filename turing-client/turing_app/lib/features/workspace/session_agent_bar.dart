@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../models/external_agent.dart';
+import '../../models/memory.dart';
 import '../../networking/api_client.dart';
 
 /// A strip above the conversation naming where its messages go.
@@ -76,6 +77,17 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
     if (changed != false) await _load();
   }
 
+  Future<void> _openMemoryControls() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _SessionMemorySheet(
+        apiClient: widget.apiClient,
+        sessionId: widget.sessionId,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
@@ -110,6 +122,7 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
       return _BarShell(
         palette: palette,
         onTap: _openPicker,
+        onMemoryTap: _openMemoryControls,
         icon: Icons.computer_outlined,
         iconColor: palette.success,
         label: 'Turing — this conversation stays on your machine',
@@ -120,6 +133,7 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
     return _BarShell(
       palette: palette,
       onTap: _openPicker,
+      onMemoryTap: _openMemoryControls,
       background: palette.warning.withValues(
         alpha: palette.isDark ? 0.14 : 0.10,
       ),
@@ -136,6 +150,7 @@ class _BarShell extends StatelessWidget {
   const _BarShell({
     required this.palette,
     required this.onTap,
+    this.onMemoryTap,
     required this.icon,
     required this.iconColor,
     required this.label,
@@ -146,6 +161,7 @@ class _BarShell extends StatelessWidget {
 
   final AppPalette palette;
   final VoidCallback onTap;
+  final VoidCallback? onMemoryTap;
   final IconData icon;
   final Color iconColor;
   final String label;
@@ -179,6 +195,28 @@ class _BarShell extends StatelessWidget {
                       style: TextStyle(fontSize: 12.5, color: labelColor),
                     ),
                   ),
+                  if (onMemoryTap != null) ...[
+                    const SizedBox(width: 8),
+                    InkWell(
+                      key: const Key('session-memory-controls-button'),
+                      onTap: onMemoryTap,
+                      borderRadius: BorderRadius.circular(4),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          'Memory',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (action.isNotEmpty) ...[
                     const SizedBox(width: 8),
                     Text(
@@ -444,6 +482,237 @@ class _DestinationTile extends StatelessWidget {
       ),
       title: Text(title),
       subtitle: Text(subtitle),
+    );
+  }
+}
+
+class _SessionMemorySheet extends StatefulWidget {
+  const _SessionMemorySheet({
+    required this.apiClient,
+    required this.sessionId,
+  });
+
+  final TuringApi apiClient;
+  final String sessionId;
+
+  @override
+  State<_SessionMemorySheet> createState() => _SessionMemorySheetState();
+}
+
+class _SessionMemorySheetState extends State<_SessionMemorySheet> {
+  bool _loading = true;
+  bool _loadFailed = false;
+  bool _saving = false;
+  String? _error;
+  bool _memoryEnabled = true;
+  bool _personaEnabled = true;
+  bool _profileEnabled = true;
+  bool _beliefEnabled = true;
+  bool _recallEnabled = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadFailed = false;
+      _error = null;
+    });
+    try {
+      final settings = await widget.apiClient.getSessionMemorySettings(
+        sessionId: widget.sessionId,
+      );
+      if (!mounted) return;
+      final control = settings.control;
+      setState(() {
+        _memoryEnabled = control.enabled ?? true;
+        // Unset channels inherit "enabled" so re-enabling the conversation
+        // master switch restores normal defaults instead of saving all
+        // individual channels as disabled.
+        _personaEnabled = control.personaEnabled ?? true;
+        _profileEnabled = control.profileEnabled ?? true;
+        _beliefEnabled = control.beliefEnabled ?? true;
+        _recallEnabled = control.recallEnabled ?? true;
+        _loading = false;
+        _loadFailed = false;
+        _error = null;
+      });
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+        _error = error is TuringApiException ? error.message : '$error';
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final control = !_memoryEnabled
+        ? const MemoryControl(enabled: false)
+        : MemoryControl(
+            personaEnabled: _personaEnabled ? null : false,
+            profileEnabled: _profileEnabled ? null : false,
+            beliefEnabled: _beliefEnabled ? null : false,
+            recallEnabled: _recallEnabled ? null : false,
+          );
+    try {
+      await widget.apiClient.setSessionMemorySettings(
+        sessionId: widget.sessionId,
+        control: control,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _error = error is TuringApiException ? error.message : '$error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Conversation memory',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: palette.text,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Narrow which memory channels this conversation may use. Global '
+              'off switches still apply.',
+              style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+            ),
+            const SizedBox(height: 12),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: SizedBox.square(
+                    dimension: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else if (_loadFailed)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _error ?? 'Could not load conversation memory settings.',
+                        style: TextStyle(fontSize: 12.5, color: palette.danger),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      key: const Key('session-memory-retry-button'),
+                      onPressed: _load,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              SwitchListTile(
+                key: const Key('session-memory-enabled-toggle'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Use memory in this conversation'),
+                value: _memoryEnabled,
+                onChanged: _saving
+                    ? null
+                    : (v) => setState(() => _memoryEnabled = v),
+              ),
+              SwitchListTile(
+                key: const Key('session-memory-persona-toggle'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Persona'),
+                value: _memoryEnabled && _personaEnabled,
+                onChanged: _saving || !_memoryEnabled
+                    ? null
+                    : (v) => setState(() => _personaEnabled = v),
+              ),
+              SwitchListTile(
+                key: const Key('session-memory-profile-toggle'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Profile'),
+                value: _memoryEnabled && _profileEnabled,
+                onChanged: _saving || !_memoryEnabled
+                    ? null
+                    : (v) => setState(() => _profileEnabled = v),
+              ),
+              SwitchListTile(
+                key: const Key('session-memory-belief-toggle'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Beliefs (memory tools)'),
+                value: _memoryEnabled && _beliefEnabled,
+                onChanged: _saving || !_memoryEnabled
+                    ? null
+                    : (v) => setState(() => _beliefEnabled = v),
+              ),
+              SwitchListTile(
+                key: const Key('session-memory-recall-toggle'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Cross-session recall'),
+                value: _memoryEnabled && _recallEnabled,
+                onChanged: _saving || !_memoryEnabled
+                    ? null
+                    : (v) => setState(() => _recallEnabled = v),
+              ),
+            ],
+            if (!_loadFailed && _error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: TextStyle(fontSize: 12.5, color: palette.danger),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: const Key('session-memory-save-button'),
+                  onPressed: _loading || _loadFailed || _saving ? null : _save,
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

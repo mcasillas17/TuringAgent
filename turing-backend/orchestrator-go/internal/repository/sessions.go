@@ -519,14 +519,19 @@ func requireChatSessionTx(ctx context.Context, q rowQuerier, sessionID string) e
 
 func requireActiveSessionTx(ctx context.Context, q rowQuerier, sessionID string) error {
 	var deletionState string
-	err := q.QueryRowContext(ctx, `SELECT deletion_state FROM sessions WHERE id = ?`, sessionID).Scan(&deletionState)
+	var parentDeletionState sql.NullString
+	err := q.QueryRowContext(ctx, `
+		SELECT s.deletion_state, parent.deletion_state
+		FROM sessions s
+		LEFT JOIN sessions parent ON parent.id = s.parent_session_id
+		WHERE s.id = ?`, sessionID).Scan(&deletionState, &parentDeletionState)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrSessionNotFound
 	}
 	if err != nil {
 		return err
 	}
-	if deletionState != "active" {
+	if deletionState != "active" || (parentDeletionState.Valid && parentDeletionState.String != "active") {
 		return ErrSessionDeleting
 	}
 	return nil

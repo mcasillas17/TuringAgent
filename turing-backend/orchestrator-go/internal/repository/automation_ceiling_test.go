@@ -29,12 +29,14 @@ func TestUnattendedGrantCheckBoundsEveryToolCall(t *testing.T) {
 		{name: "a skill loader that is not exempt", pair: AutomationTool{ServerName: "skills", ToolName: "skill_install"}, want: AutomationToolNotAllowlistedCode},
 		{name: "skills_list", pair: AutomationTool{ServerName: "skills", ToolName: "skills_list"}},
 		{name: "skill_view", pair: AutomationTool{ServerName: "skills", ToolName: "skill_view"}},
-		{name: "a memory tool", pair: AutomationTool{ServerName: "memory", ToolName: "memory.search"}, want: AutomationToolUnsupportedCode},
+		{name: "a memory write tool", pair: AutomationTool{ServerName: "memory", ToolName: "memory.remember"}, want: AutomationToolUnsupportedCode},
+		{name: "an unlisted read-only memory tool", pair: AutomationTool{ServerName: "memory", ToolName: "memory.search"}, want: AutomationToolNotAllowlistedCode},
 		{name: "a team tool", pair: AutomationTool{ServerName: "team", ToolName: "team.delegate"}, want: AutomationToolUnsupportedCode},
 		{name: "a listed tool, disabled", disable: true, pair: listed, want: AutomationGrantRevokedCode},
 		{name: "an unlisted tool, disabled", disable: true, pair: AutomationTool{ServerName: "files", ToolName: "files.read"}, want: AutomationGrantRevokedCode},
 		{name: "a skill loader, disabled", disable: true, pair: AutomationTool{ServerName: "skills", ToolName: "skill_view"}},
-		{name: "a memory tool, disabled", disable: true, pair: AutomationTool{ServerName: "memory", ToolName: "memory.search"}, want: AutomationToolUnsupportedCode},
+		{name: "a memory write tool, disabled", disable: true, pair: AutomationTool{ServerName: "memory", ToolName: "memory.remember"}, want: AutomationToolUnsupportedCode},
+		{name: "a read-only memory tool, disabled", disable: true, pair: AutomationTool{ServerName: "memory", ToolName: "memory.search"}, want: AutomationGrantRevokedCode},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			repo, ctx := newTitleTestRepo(t)
@@ -412,7 +414,7 @@ func TestAFiredAutomationsJobPayloadIsUnchanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `{"assistantMessageId":"` + run.AssistantMessageID + `","egressDecision":null,"externalAgent":null,` +
-		`"memorySnapshotFingerprint":"3c755b55291c032b26a2ef753e438e26039f536d9d75d42f7f5a19df424b9fb5",` +
+		`"memorySnapshotFingerprint":"c6d9712906c19802d26debebac25042dfd9510e012100a52606d4fb3d480b810",` +
 		`"minimumWorkerMaxConcurrentRuns":0,"model":"qwen2.5:7b","modelProvider":"ollama",` +
 		`"pinnedPersona":{"personaId":"persona.md","displayName":"persona.md","body":"","contentHash":"","withheld":true},` +
 		`"pinnedProfile":{"profileId":"profile.md","body":"","contentHash":"","withheld":true},` +

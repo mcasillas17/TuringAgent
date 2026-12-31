@@ -10,6 +10,7 @@ import '../../ui/widgets/spiderverse_backdrop.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../../models/approval.dart';
 import '../../models/delegation.dart';
+import '../../models/memory.dart';
 import '../../models/message.dart';
 import '../../models/remote_egress.dart';
 import '../../models/run_cancellation.dart';
@@ -278,6 +279,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// attempt does not depend on how the last one ended, only on whether one
   /// is still outstanding.
   bool _sending = false;
+  bool _turnMemoryDisabled = false;
   _RetryableSend? _retryableSend;
 
   /// True whenever a send could never reach the user — still starting up,
@@ -309,6 +311,7 @@ class _ChatScreenState extends State<ChatScreen> {
           retry.idempotencyKey,
           retry.attempt,
           null,
+          retry.memoryControl,
         );
       }
     }
@@ -1722,11 +1725,15 @@ class _ChatScreenState extends State<ChatScreen> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     final modelProvider = _modelProvider;
+    final MemoryControl? turnMemoryControl = _turnMemoryDisabled
+        ? const MemoryControl(enabled: false)
+        : null;
     final retry = _retryableSend;
     final isMatchingRetry =
         retry != null &&
         retry.content == text &&
-        retry.modelProvider == modelProvider;
+        retry.modelProvider == modelProvider &&
+        retry.memoryControl == turnMemoryControl;
     final idempotencyKey = isMatchingRetry
         ? retry.idempotencyKey
         : _newIdempotencyKey('send');
@@ -1737,12 +1744,20 @@ class _ChatScreenState extends State<ChatScreen> {
     if (remoteEgressConsent == null) {
       setState(() => _sending = true);
       try {
-        final disclosure = await remoteEgressApi.prepareRemoteEgress(
-          sessionId: widget.sessionId,
-          content: text,
-          modelProvider: modelProvider,
-          idempotencyKey: idempotencyKey,
-        );
+        final disclosure = turnMemoryControl == null
+            ? await remoteEgressApi.prepareRemoteEgress(
+                sessionId: widget.sessionId,
+                content: text,
+                modelProvider: modelProvider,
+                idempotencyKey: idempotencyKey,
+              )
+            : await remoteEgressApi.prepareRemoteEgressWithMemoryControl(
+                sessionId: widget.sessionId,
+                content: text,
+                modelProvider: modelProvider,
+                idempotencyKey: idempotencyKey,
+                memoryControl: turnMemoryControl,
+              );
         if (!mounted) return;
         if (disclosure != null) {
           final confirmed = await showRemoteEgressDialog(context, disclosure);
@@ -1803,7 +1818,16 @@ class _ChatScreenState extends State<ChatScreen> {
     // in this method. Left unguarded, this `await` rejecting becomes an
     // unhandled Future rejection — the bubble above is added, then silence.
     try {
-      final queued = remoteEgressConsent == null
+      final queued = turnMemoryControl != null
+          ? await widget.apiClient.sendMessageWithMemoryControl(
+              sessionId: widget.sessionId,
+              content: text,
+              modelProvider: modelProvider,
+              idempotencyKey: idempotencyKey,
+              consent: remoteEgressConsent,
+              memoryControl: turnMemoryControl,
+            )
+          : remoteEgressConsent == null
           ? await widget.apiClient.sendMessage(
               sessionId: widget.sessionId,
               content: text,
@@ -1822,6 +1846,7 @@ class _ChatScreenState extends State<ChatScreen> {
         final runId = _asString(queued['runId']);
         if (runId != null && runId.isNotEmpty) attempt.runId = runId;
         _sending = false;
+        _turnMemoryDisabled = false;
       });
     } on Exception catch (error) {
       if (!mounted) return;
@@ -1873,6 +1898,7 @@ class _ChatScreenState extends State<ChatScreen> {
             idempotencyKey,
             attempt,
             remoteEgressConsent,
+            turnMemoryControl,
           );
         }
         // Anchored immediately after `attempt`, never appended to the
@@ -2166,6 +2192,72 @@ class _ChatScreenState extends State<ChatScreen> {
                             borderRadius: BorderRadius.circular(10),
                             borderSide: BorderSide(
                               color: palette.border.withValues(alpha: 0.6),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Semantics(
+                      button: true,
+                      toggled: _turnMemoryDisabled,
+                      label: _turnMemoryDisabled
+                          ? 'Memory is off for this turn'
+                          : 'Turn off memory for this turn',
+                      child: Material(
+                        color: _turnMemoryDisabled
+                            ? palette.warning.withValues(alpha: 0.18)
+                            : palette.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: BorderSide(
+                            color: _turnMemoryDisabled
+                                ? palette.warning
+                                : palette.border,
+                          ),
+                        ),
+                        child: InkWell(
+                          key: const Key('chat-turn-memory-toggle'),
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: _composerDisabled
+                              ? null
+                              : () => setState(
+                                  () => _turnMemoryDisabled =
+                                      !_turnMemoryDisabled,
+                                ),
+                          child: SizedBox(
+                            height: 44,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _turnMemoryDisabled
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.psychology_outlined,
+                                    size: 16,
+                                    color: _turnMemoryDisabled
+                                        ? palette.warning
+                                        : palette.textMuted,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    _turnMemoryDisabled
+                                        ? 'No memory'
+                                        : 'Memory',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: _turnMemoryDisabled
+                                          ? palette.warning
+                                          : palette.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -2789,6 +2881,7 @@ class _RetryableSend {
     this.idempotencyKey,
     this.attempt,
     this.remoteEgressConsent,
+    this.memoryControl,
   );
 
   final String content;
@@ -2796,6 +2889,7 @@ class _RetryableSend {
   final String idempotencyKey;
   final _MessageEntry attempt;
   final RemoteEgressConsent? remoteEgressConsent;
+  final MemoryControl? memoryControl;
 }
 
 class _ChatMessageTile extends StatelessWidget {

@@ -24,6 +24,115 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'common.pbenum.dart';
 
+/// Per-session or per-turn memory controls. Every field is optional: unset
+/// inherits the enclosing scope (turn inherits session, session inherits global
+/// memory settings). Setting a field to false disables that channel; global
+/// settings remain a hard ceiling that no session or turn control can widen.
+class MemoryControl extends $pb.GeneratedMessage {
+  factory MemoryControl({
+    $core.bool? enabled,
+    $core.bool? personaEnabled,
+    $core.bool? profileEnabled,
+    $core.bool? beliefEnabled,
+    $core.bool? recallEnabled,
+  }) {
+    final result = MemoryControl._();
+    if (enabled != null) result.enabled = enabled;
+    if (personaEnabled != null) result.personaEnabled = personaEnabled;
+    if (profileEnabled != null) result.profileEnabled = profileEnabled;
+    if (beliefEnabled != null) result.beliefEnabled = beliefEnabled;
+    if (recallEnabled != null) result.recallEnabled = recallEnabled;
+    return result;
+  }
+
+  MemoryControl._();
+
+  factory MemoryControl.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryControl()..mergeFromBuffer(data, registry);
+  factory MemoryControl.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryControl()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MemoryControl',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: MemoryControl.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..aOB(2, _omitFieldNames ? '' : 'personaEnabled')
+    ..aOB(3, _omitFieldNames ? '' : 'profileEnabled')
+    ..aOB(4, _omitFieldNames ? '' : 'beliefEnabled')
+    ..aOB(5, _omitFieldNames ? '' : 'recallEnabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryControl clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryControl copyWith(void Function(MemoryControl) updates) =>
+      super.copyWith((message) => updates(message as MemoryControl))
+          as MemoryControl;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MemoryControl() / MemoryControl.new instead')
+  static MemoryControl create() => MemoryControl._();
+  static $pb.GeneratedMessage $_createMessage() => MemoryControl._();
+  @$core.override
+  MemoryControl createEmptyInstance() => MemoryControl._();
+  @$core.pragma('dart2js:noInline')
+  static MemoryControl getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MemoryControl>(
+          MemoryControl.$_createMessage);
+  static MemoryControl? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get personaEnabled => $_getBF(1);
+  @$pb.TagNumber(2)
+  set personaEnabled($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPersonaEnabled() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPersonaEnabled() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get profileEnabled => $_getBF(2);
+  @$pb.TagNumber(3)
+  set profileEnabled($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasProfileEnabled() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearProfileEnabled() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get beliefEnabled => $_getBF(3);
+  @$pb.TagNumber(4)
+  set beliefEnabled($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasBeliefEnabled() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearBeliefEnabled() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get recallEnabled => $_getBF(4);
+  @$pb.TagNumber(5)
+  set recallEnabled($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRecallEnabled() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRecallEnabled() => $_clearField(5);
+}
+
 /// The durable, self-contained answer to "what happened to this run", carried on
 /// history and on every lifecycle event so a reopened session and a live stream
 /// agree without replaying the timeline.
@@ -1138,6 +1247,7 @@ class MemoryEgressDisclosure extends $pb.GeneratedMessage {
     $core.String? vaultPath,
     MemoryTier? tier,
     $core.bool? bodyMayBeSent,
+    MemorySensitivity? sensitivity,
   }) {
     final result = MemoryEgressDisclosure._();
     if (noteId != null) result.noteId = noteId;
@@ -1145,6 +1255,7 @@ class MemoryEgressDisclosure extends $pb.GeneratedMessage {
     if (vaultPath != null) result.vaultPath = vaultPath;
     if (tier != null) result.tier = tier;
     if (bodyMayBeSent != null) result.bodyMayBeSent = bodyMayBeSent;
+    if (sensitivity != null) result.sensitivity = sensitivity;
     return result;
   }
 
@@ -1167,6 +1278,8 @@ class MemoryEgressDisclosure extends $pb.GeneratedMessage {
     ..aE<MemoryTier>(4, _omitFieldNames ? '' : 'tier',
         enumValues: MemoryTier.values)
     ..aOB(5, _omitFieldNames ? '' : 'bodyMayBeSent')
+    ..aE<MemorySensitivity>(6, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: MemorySensitivity.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1237,6 +1350,15 @@ class MemoryEgressDisclosure extends $pb.GeneratedMessage {
   $core.bool hasBodyMayBeSent() => $_has(4);
   @$pb.TagNumber(5)
   void clearBodyMayBeSent() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  MemorySensitivity get sensitivity => $_getN(5);
+  @$pb.TagNumber(6)
+  set sensitivity(MemorySensitivity value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSensitivity() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSensitivity() => $_clearField(6);
 }
 
 class SkillEgressDisclosure extends $pb.GeneratedMessage {

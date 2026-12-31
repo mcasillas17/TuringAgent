@@ -312,6 +312,7 @@ func New(cfg config.Config) (*App, error) {
 	memoryService := memorysvc.New(repo, memoryVault, auditService)
 	memoryService.SetMemoryDisplayRoot(cfg.MemoryDisplayRoot)
 	memoryService.SetApprovalEnforcer(approvalService)
+	memoryService.SetUnattendedRefuser(runtimeService)
 	memoryService.SetRegistryChangeNotifier(runtimeService)
 	webSearchProvider, err := websvc.NewSearchProvider(cfg.WebSearchProvider, cfg.WebSearchEndpoint, cfg.WebSearchAPIKey)
 	if err != nil {

@@ -91,6 +91,23 @@ final $typed_data.Uint8List memoryTierDescriptor = $convert.base64Decode(
     'JfUEVSU09OQRABEhcKE01FTU9SWV9USUVSX1BST0ZJTEUQAhIWChJNRU1PUllfVElFUl9CRUxJ'
     'RUYQAxIUChBNRU1PUllfVElFUl9OT1RFEAQ=');
 
+@$core.Deprecated('Use memorySensitivityDescriptor instead')
+const MemorySensitivity$json = {
+  '1': 'MemorySensitivity',
+  '2': [
+    {'1': 'MEMORY_SENSITIVITY_UNSPECIFIED', '2': 0},
+    {'1': 'MEMORY_SENSITIVITY_LOCAL_ONLY', '2': 1},
+    {'1': 'MEMORY_SENSITIVITY_REMOTE_OK', '2': 2},
+    {'1': 'MEMORY_SENSITIVITY_AGENT_SHAREABLE', '2': 3},
+  ],
+};
+
+/// Descriptor for `MemorySensitivity`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List memorySensitivityDescriptor = $convert.base64Decode(
+    'ChFNZW1vcnlTZW5zaXRpdml0eRIiCh5NRU1PUllfU0VOU0lUSVZJVFlfVU5TUEVDSUZJRUQQAB'
+    'IhCh1NRU1PUllfU0VOU0lUSVZJVFlfTE9DQUxfT05MWRABEiAKHE1FTU9SWV9TRU5TSVRJVklU'
+    'WV9SRU1PVEVfT0sQAhImCiJNRU1PUllfU0VOU0lUSVZJVFlfQUdFTlRfU0hBUkVBQkxFEAM=');
+
 @$core.Deprecated('Use routingRequirementKindDescriptor instead')
 const RoutingRequirementKind$json = {
   '1': 'RoutingRequirementKind',
@@ -254,6 +271,74 @@ final $typed_data.Uint8List queueWaitReasonDescriptor = $convert.base64Decode(
     'lRVUVVRV9XQUlUX1JFQVNPTl9VTktOT1dOEAESGgoWUVVFVUVfV0FJVF9SRUFTT05fTk9ORRAC'
     'EioKJlFVRVVFX1dBSVRfUkVBU09OX05PX0NPTVBBVElCTEVfV09SS0VSEAMSIwofUVVFVUVfV0'
     'FJVF9SRUFTT05fUVVFVUVfVElNRU9VVBAE');
+
+@$core.Deprecated('Use memoryControlDescriptor instead')
+const MemoryControl$json = {
+  '1': 'MemoryControl',
+  '2': [
+    {
+      '1': 'enabled',
+      '3': 1,
+      '4': 1,
+      '5': 8,
+      '9': 0,
+      '10': 'enabled',
+      '17': true
+    },
+    {
+      '1': 'persona_enabled',
+      '3': 2,
+      '4': 1,
+      '5': 8,
+      '9': 1,
+      '10': 'personaEnabled',
+      '17': true
+    },
+    {
+      '1': 'profile_enabled',
+      '3': 3,
+      '4': 1,
+      '5': 8,
+      '9': 2,
+      '10': 'profileEnabled',
+      '17': true
+    },
+    {
+      '1': 'belief_enabled',
+      '3': 4,
+      '4': 1,
+      '5': 8,
+      '9': 3,
+      '10': 'beliefEnabled',
+      '17': true
+    },
+    {
+      '1': 'recall_enabled',
+      '3': 5,
+      '4': 1,
+      '5': 8,
+      '9': 4,
+      '10': 'recallEnabled',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_enabled'},
+    {'1': '_persona_enabled'},
+    {'1': '_profile_enabled'},
+    {'1': '_belief_enabled'},
+    {'1': '_recall_enabled'},
+  ],
+};
+
+/// Descriptor for `MemoryControl`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List memoryControlDescriptor = $convert.base64Decode(
+    'Cg1NZW1vcnlDb250cm9sEh0KB2VuYWJsZWQYASABKAhIAFIHZW5hYmxlZIgBARIsCg9wZXJzb2'
+    '5hX2VuYWJsZWQYAiABKAhIAVIOcGVyc29uYUVuYWJsZWSIAQESLAoPcHJvZmlsZV9lbmFibGVk'
+    'GAMgASgISAJSDnByb2ZpbGVFbmFibGVkiAEBEioKDmJlbGllZl9lbmFibGVkGAQgASgISANSDW'
+    'JlbGllZkVuYWJsZWSIAQESKgoOcmVjYWxsX2VuYWJsZWQYBSABKAhIBFINcmVjYWxsRW5hYmxl'
+    'ZIgBAUIKCghfZW5hYmxlZEISChBfcGVyc29uYV9lbmFibGVkQhIKEF9wcm9maWxlX2VuYWJsZW'
+    'RCEQoPX2JlbGllZl9lbmFibGVkQhEKD19yZWNhbGxfZW5hYmxlZA==');
 
 @$core.Deprecated('Use runStateDescriptor instead')
 const RunState$json = {
@@ -649,6 +734,14 @@ const MemoryEgressDisclosure$json = {
       '10': 'tier'
     },
     {'1': 'body_may_be_sent', '3': 5, '4': 1, '5': 8, '10': 'bodyMayBeSent'},
+    {
+      '1': 'sensitivity',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
   ],
 };
 
@@ -657,7 +750,8 @@ final $typed_data.Uint8List memoryEgressDisclosureDescriptor = $convert.base64De
     'ChZNZW1vcnlFZ3Jlc3NEaXNjbG9zdXJlEhcKB25vdGVfaWQYASABKAlSBm5vdGVJZBIUCgV0aX'
     'RsZRgCIAEoCVIFdGl0bGUSHQoKdmF1bHRfcGF0aBgDIAEoCVIJdmF1bHRQYXRoEikKBHRpZXIY'
     'BCABKA4yFS50dXJpbmcudjEuTWVtb3J5VGllclIEdGllchInChBib2R5X21heV9iZV9zZW50GA'
-    'UgASgIUg1ib2R5TWF5QmVTZW50');
+    'UgASgIUg1ib2R5TWF5QmVTZW50Ej4KC3NlbnNpdGl2aXR5GAYgASgOMhwudHVyaW5nLnYxLk1l'
+    'bW9yeVNlbnNpdGl2aXR5UgtzZW5zaXRpdml0eQ==');
 
 @$core.Deprecated('Use skillEgressDisclosureDescriptor instead')
 const SkillEgressDisclosure$json = {

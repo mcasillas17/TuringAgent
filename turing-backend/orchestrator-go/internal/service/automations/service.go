@@ -154,7 +154,7 @@ func automationError(err error, fallback string) error {
 	case errors.Is(err, repository.ErrAutomationWebhookToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "webhook tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationMemoryToolUnsupported):
-		return status.Error(codes.FailedPrecondition, "memory tools are not available to automations")
+		return status.Error(codes.FailedPrecondition, "only read-only memory tools (memory.search, memory.read) are available to automations")
 	case errors.Is(err, repository.ErrAutomationTeamToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "team tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationWebToolUnsupported):

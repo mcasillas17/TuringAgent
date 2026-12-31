@@ -76,6 +76,7 @@ type BeliefNote struct {
 	Title       string
 	Content     string
 	ContentHash string
+	Sensitivity NoteSensitivity
 }
 
 // PromoteToBeliefs physically installs a candidate under beliefs/ and removes
@@ -205,6 +206,7 @@ func (v *Vault) PromoteToBeliefs(ctx context.Context, request PromoteToBeliefsRe
 		Title:       parsed.Title,
 		Content:     content,
 		ContentHash: ContentHash(content),
+		Sensitivity: parsed.Sensitivity.EffectiveForBelief(),
 	}, nil
 }
 

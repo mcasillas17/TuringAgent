@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/persisttime"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
@@ -31,10 +32,11 @@ const maxCandidateListing = 200
 // pass that may write runs. A tool call never does this; search uses the
 // read-only pass instead.
 func (s *Server) ListMemoryState(ctx context.Context, _ *turingv1.ListMemoryStateRequest) (*turingv1.ListMemoryStateResponse, error) {
-	settings, err := s.settings(ctx)
+	tierSettings, sensitivities, err := s.readMemoryGovernance(ctx)
 	if err != nil {
 		return nil, err
 	}
+	settings := s.settingsProto(tierSettings, sensitivities)
 	response := &turingv1.ListMemoryStateResponse{
 		Settings:   settings,
 		Tiers:      []*turingv1.MemoryTierState{},
@@ -56,10 +58,12 @@ func (s *Server) ListMemoryState(ctx context.Context, _ *turingv1.ListMemoryStat
 		response.Candidates = candidates
 		response.Profile = &turingv1.MemoryProfile{
 			UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_VAULT_MISSING,
+			Sensitivity:       sensitivityProto(backendegress.ResolvePinnedSensitivity("", sensitivities.Profile)),
 		}
 		response.Persona = &turingv1.MemoryPersona{
 			Status:            turingv1.MemoryNoteStatus_MEMORY_NOTE_STATUS_UNMANAGED,
 			UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_VAULT_MISSING,
+			Sensitivity:       sensitivityProto(backendegress.ResolvePinnedSensitivity("", sensitivities.Persona)),
 		}
 		return response, nil
 	}
@@ -79,9 +83,9 @@ func (s *Server) ListMemoryState(ctx context.Context, _ *turingv1.ListMemoryStat
 	}
 	response.Notes = view.notes
 	response.Candidates = view.candidates
-	response.Profile = s.profile(ctx, settings)
-	response.Persona = s.persona(ctx, settings)
-	response.Tiers = s.tiers(settings, view, response.Profile, response.Persona)
+	response.Profile = s.profile(ctx, tierSettings, sensitivities)
+	response.Persona = s.persona(ctx, tierSettings, sensitivities)
+	response.Tiers = s.tiers(tierSettings, view, response.Profile, response.Persona)
 	return response, nil
 }
 
@@ -89,7 +93,9 @@ func (s *Server) GetMemorySettings(ctx context.Context, _ *turingv1.GetMemorySet
 	return s.settings(ctx)
 }
 
-// SetMemoryEnabled writes the toggle and republishes the tool list.
+// SetMemoryEnabled writes either the master memory toggle (tier UNSPECIFIED)
+// or one per-tier toggle (persona, profile, or belief) and republishes the
+// tool list when tool visibility may have changed.
 //
 // The republish happens only when the value actually moved: telling every
 // connected worker to rebuild its tools because a setting was written to the
@@ -98,21 +104,54 @@ func (s *Server) SetMemoryEnabled(ctx context.Context, req *turingv1.SetMemoryEn
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "a memory toggle needs a value")
 	}
-	if req.GetTier() != turingv1.MemoryTier_MEMORY_TIER_UNSPECIFIED {
-		// Refused rather than quietly widened to the whole of memory: a user
-		// who asked to turn off beliefs and had persona turned off too would
-		// have been answered with something they did not ask for.
-		return nil, status.Error(codes.Unimplemented, "memory is turned on or off as a whole; per-tier toggles are not available")
+	tierName, err := memoryToggleTierName(req.GetTier())
+	if err != nil {
+		return nil, err
 	}
-	changed, err := s.repo.SetMemoryEnabled(ctx, req.GetEnabled())
+	changed, err := s.repo.SetMemoryTierEnabled(ctx, tierName, req.GetEnabled())
 	if err != nil {
 		return nil, memoryError(err, "write memory settings failed")
 	}
 	if changed {
-		s.record(ctx, "memory.enabled_changed", ServerName, map[string]any{"enabled": req.GetEnabled()})
-		s.notifyRegistryChanged()
+		target := ServerName
+		payload := map[string]any{"enabled": req.GetEnabled()}
+		if tierName != "" {
+			target = ServerName + "." + tierName
+			payload["tier"] = tierName
+		}
+		s.record(ctx, "memory.enabled_changed", target, payload)
+		if tierName == "" || tierName == repository.MemoryTierBelief || tierName == repository.MemoryTierProfile {
+			s.notifyRegistryChanged()
+		}
 	}
 	return s.settings(ctx)
+}
+
+func memoryToggleTierName(tier turingv1.MemoryTier) (string, error) {
+	switch tier {
+	case turingv1.MemoryTier_MEMORY_TIER_UNSPECIFIED:
+		return "", nil
+	case turingv1.MemoryTier_MEMORY_TIER_PERSONA:
+		return repository.MemoryTierPersona, nil
+	case turingv1.MemoryTier_MEMORY_TIER_PROFILE:
+		return repository.MemoryTierProfile, nil
+	case turingv1.MemoryTier_MEMORY_TIER_BELIEF:
+		return repository.MemoryTierBelief, nil
+	default:
+		return "", status.Error(codes.InvalidArgument, "per-tier memory toggles support persona, profile, or belief")
+	}
+}
+
+func (s *Server) readMemoryGovernance(ctx context.Context) (repository.MemoryTierSettings, repository.MemoryPinnedSensitivities, error) {
+	tierSettings, err := s.repo.MemorySettings(ctx)
+	if err != nil {
+		return repository.MemoryTierSettings{}, repository.MemoryPinnedSensitivities{}, memoryError(err, "read memory settings failed")
+	}
+	sensitivities, err := s.repo.MemoryPinnedSensitivities(ctx)
+	if err != nil {
+		return repository.MemoryTierSettings{}, repository.MemoryPinnedSensitivities{}, memoryError(err, "read memory sensitivity settings failed")
+	}
+	return tierSettings, sensitivities, nil
 }
 
 // settings describes what memory is doing, in the order a person can act on.
@@ -124,13 +163,27 @@ func (s *Server) SetMemoryEnabled(ctx context.Context, req *turingv1.SetMemoryEn
 // row keeps saying DISABLED, and the vault's own trouble is reported beside the
 // tier it actually stops from being read.
 func (s *Server) settings(ctx context.Context) (*turingv1.MemorySettings, error) {
-	enabled, err := s.repo.MemoryEnabled(ctx)
+	tierSettings, sensitivities, err := s.readMemoryGovernance(ctx)
 	if err != nil {
-		return nil, memoryError(err, "read memory settings failed")
+		return nil, err
 	}
+	return s.settingsProto(tierSettings, sensitivities), nil
+}
+
+func (s *Server) settingsProto(
+	tierSettings repository.MemoryTierSettings,
+	sensitivities repository.MemoryPinnedSensitivities,
+) *turingv1.MemorySettings {
 	settings := &turingv1.MemorySettings{
-		Enabled:           enabled,
+		Enabled:           tierSettings.Enabled,
 		UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
+		TierToggles: &turingv1.MemoryTierToggles{
+			PersonaEnabled:     tierSettings.Persona,
+			ProfileEnabled:     tierSettings.Profile,
+			BeliefEnabled:      tierSettings.Belief,
+			PersonaSensitivity: sensitivityProto(backendegress.ResolvePinnedSensitivity("", sensitivities.Persona)),
+			ProfileSensitivity: sensitivityProto(backendegress.ResolvePinnedSensitivity("", sensitivities.Profile)),
+		},
 	}
 	if s.vault != nil {
 		// The path handed to the client is the display root and never the one
@@ -142,12 +195,12 @@ func (s *Server) settings(ctx context.Context) (*turingv1.MemorySettings, error)
 		settings.VaultWritable = unix.Access(s.vault.Root(), unix.W_OK) == nil
 	}
 	switch {
-	case !enabled:
+	case !tierSettings.Enabled:
 		settings.UnavailableReason = turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_DISABLED
 	case s.vault == nil:
 		settings.UnavailableReason = turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_VAULT_MISSING
 	}
-	return settings, nil
+	return settings
 }
 
 // presentableVaultRoot is the last check before a path is shown to a person as
@@ -261,14 +314,14 @@ func (s *Server) readVault(ctx context.Context) (vaultView, error) {
 			refused[issue.RelPath] = issue.Reason
 		}
 	}
-	// The inbox as the walk just read it, keyed by path. A managed proposal's
-	// row records what Turing wrote; this is what the file says now, and the
-	// two are not the same thing the moment the user opens the vault.
+	// Collect beliefs and inbox entries first so all belief provenance session
+	// IDs are resolved in a single batched query rather than one query per note.
 	inbox := make(map[string]memoryfiles.NoteRow, len(scan.Notes))
+	beliefRows := make([]memoryfiles.NoteRow, 0, len(scan.Notes))
 	for _, row := range scan.Notes {
 		switch row.Area {
 		case memoryfiles.AreaBeliefs:
-			view.notes = append(view.notes, s.beliefProto(ctx, row, refused[row.RelPath]))
+			beliefRows = append(beliefRows, row)
 			view.beliefs++
 		case memoryfiles.AreaInbox:
 			inbox[row.RelPath] = row
@@ -280,6 +333,31 @@ func (s *Server) readVault(ctx context.Context) (vaultView, error) {
 				view.candidates = append(view.candidates, untrackedInboxProto(row))
 			}
 		}
+	}
+	evidenceByNote := make(map[string][]repository.MemoryNoteEvidence, len(beliefRows))
+	indexedByNote := make(map[string]repository.MemoryNote, len(beliefRows))
+	provSessionIDs := make([]string, 0, len(beliefRows))
+	for _, row := range beliefRows {
+		if row.NoteID == "" {
+			continue
+		}
+		if indexed, idxErr := s.repo.MemoryNoteByID(ctx, row.NoteID); idxErr == nil {
+			indexedByNote[row.NoteID] = indexed
+		}
+		if evidence, evErr := s.repo.MemoryNoteEvidence(ctx, row.NoteID); evErr == nil {
+			evidenceByNote[row.NoteID] = evidence
+			for _, cited := range evidence {
+				provSessionIDs = append(provSessionIDs, cited.SessionID)
+			}
+		}
+	}
+	resolvedBeliefSessions, err := s.repo.ResolveMemoryProvenanceSessions(ctx, provSessionIDs)
+	if err != nil {
+		return view, memoryError(err, "resolve memory provenance failed")
+	}
+	for _, row := range beliefRows {
+		indexed, hasIndexed := indexedByNote[row.NoteID]
+		view.notes = append(view.notes, beliefProto(row, refused[row.RelPath], indexed, hasIndexed, evidenceByNote[row.NoteID], resolvedBeliefSessions))
 	}
 	// Every candidate row, not just the pending ones: a decided candidate is
 	// deleted outright, so what is left is exactly what is still sitting in the
@@ -366,6 +444,7 @@ func overlayCandidateFile(
 	candidate.Content = candidateBodyText(row.Body)
 	candidate.ContentHash = row.ContentHash
 	candidate.Kind = candidateKindProto(string(row.Kind))
+	candidate.Sensitivity = sensitivityProto(string(row.Sensitivity.EffectiveForBelief()))
 	if row.UntrustedExternal {
 		candidate.Provenance = externalMCPProvenance(row.SourceClientID, row.SourceClientName)
 	}
@@ -433,6 +512,7 @@ func (s *Server) overlayCandidatesFromVault(ctx context.Context, candidates []*t
 		candidate.Content = candidateBodyText(note.Body)
 		candidate.ContentHash = note.ContentHash
 		candidate.Kind = candidateKindProto(string(note.Kind))
+		candidate.Sensitivity = sensitivityProto(string(note.Sensitivity.EffectiveForBelief()))
 		if note.UntrustedExternal {
 			candidate.Provenance = externalMCPProvenance(note.SourceClientID, note.SourceClientName)
 		}
@@ -464,7 +544,14 @@ func withholdCandidateBody(candidate *turingv1.MemoryCandidate, reason turingv1.
 // shows for a note something is structurally wrong with, and only when the
 // scan itself had nothing to say — the scan looked at the bytes, this looked at
 // what could be done with them, and the first is the more specific answer.
-func (s *Server) beliefProto(ctx context.Context, row memoryfiles.NoteRow, refusal string) *turingv1.MemoryNote {
+func beliefProto(
+	row memoryfiles.NoteRow,
+	refusal string,
+	indexed repository.MemoryNote,
+	hasIndexed bool,
+	evidence []repository.MemoryNoteEvidence,
+	resolved map[string]repository.MemoryProvenanceSession,
+) *turingv1.MemoryNote {
 	note := &turingv1.MemoryNote{
 		NoteId:            row.NoteID,
 		Path:              row.RelPath,
@@ -473,6 +560,7 @@ func (s *Server) beliefProto(ctx context.Context, row memoryfiles.NoteRow, refus
 		ContentHash:       row.ContentHash,
 		Status:            noteStatusProto(string(row.Status)),
 		Tier:              turingv1.MemoryTier_MEMORY_TIER_BELIEF,
+		Sensitivity:       sensitivityProto(string(row.Sensitivity.EffectiveForBelief())),
 		ParseError:        row.ParseError,
 		UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
 		Provenance:        []*turingv1.MemoryProvenance{},
@@ -481,48 +569,19 @@ func (s *Server) beliefProto(ctx context.Context, row memoryfiles.NoteRow, refus
 		note.UnavailableReason = turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_CONTENT_PARSE_FAILED
 	}
 	if refusal != "" {
-		// What the pass said about this file, which is the parse error plus
-		// whatever the pass alone knows — that a proposal is still tracked at
-		// an inbox path this file's name came from, for one. It is never less
-		// than the scan's own sentence, so preferring it can only add.
 		note.ParseError = refusal
 	}
 	if row.NoteID == "" {
 		return note
 	}
-	indexed, err := s.repo.MemoryNoteByID(ctx, row.NoteID)
-	if err == nil {
+	if hasIndexed {
 		note.Status = noteStatusProto(indexed.Status)
+		note.Sensitivity = sensitivityProto(indexed.Sensitivity)
 		note.CreatedAt = timestampProto(indexed.CreatedAt)
 		note.UpdatedAt = timestampProto(indexed.UpdatedAt)
 	}
-	evidence, err := s.repo.MemoryNoteEvidence(ctx, row.NoteID)
-	if err != nil {
-		return note
-	}
-	withdrawn := row.EvidenceWithdrawn || indexed.Status == repository.MemoryNoteStatusWithdrawn
-	// One provenance row per conversation the claim still rests on, carrying how
-	// many times that conversation cited it. Excerpts are never returned; the
-	// count is the whole of what is said about them.
-	for _, cited := range evidence {
-		note.Provenance = append(note.Provenance, &turingv1.MemoryProvenance{
-			Kind:            turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_PROMOTED_FROM_CANDIDATE,
-			SourceSessionId: cited.SessionID,
-			Withdrawn:       withdrawn,
-			EvidenceCount:   int32(cited.Count),
-		})
-	}
-	// A withdrawn note whose conversations are all gone would otherwise arrive
-	// with an empty list, which reads the same as a belief that never had any
-	// evidence. They are different histories, so the withdrawal is said out
-	// loud: no session to open, and nothing counted.
-	if withdrawn && len(note.Provenance) == 0 {
-		note.Provenance = append(note.Provenance, &turingv1.MemoryProvenance{
-			Kind:          turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_PROMOTED_FROM_CANDIDATE,
-			Withdrawn:     true,
-			EvidenceCount: 0,
-		})
-	}
+	withdrawn := row.EvidenceWithdrawn || (hasIndexed && indexed.Status == repository.MemoryNoteStatusWithdrawn)
+	note.Provenance = buildNoteProvenance(evidence, resolved, withdrawn)
 	return note
 }
 
@@ -557,6 +616,7 @@ func unmanagedDraftProto(row memoryfiles.NoteRow) *turingv1.MemoryCandidate {
 		ContentHash:       row.ContentHash,
 		State:             turingv1.MemoryCandidateState_MEMORY_CANDIDATE_STATE_UNSPECIFIED,
 		Managed:           false,
+		Sensitivity:       sensitivityProto(string(row.Sensitivity.EffectiveForBelief())),
 		ParseError:        row.ParseError,
 		UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
 		Provenance:        []*turingv1.MemoryProvenance{},
@@ -645,9 +705,17 @@ func (s *Server) listCandidates(ctx context.Context, query repository.MemoryCand
 	if err != nil {
 		return nil, memoryError(err, "list memory candidates failed")
 	}
+	sessionIDs := make([]string, 0, len(rows))
+	for _, row := range rows {
+		sessionIDs = append(sessionIDs, row.EvidenceRefs...)
+	}
+	resolved, err := s.repo.ResolveMemoryProvenanceSessions(ctx, sessionIDs)
+	if err != nil {
+		return nil, memoryError(err, "resolve memory provenance failed")
+	}
 	candidates := make([]*turingv1.MemoryCandidate, 0, len(rows))
 	for _, row := range rows {
-		candidates = append(candidates, candidateProto(row))
+		candidates = append(candidates, candidateProto(row, resolved))
 	}
 	return candidates, nil
 }
@@ -660,7 +728,11 @@ func (s *Server) GetMemoryCandidate(ctx context.Context, req *turingv1.GetMemory
 	if err != nil {
 		return nil, memoryError(err, "read memory candidate failed")
 	}
-	proposal := candidateProto(candidate)
+	resolved, err := s.repo.ResolveMemoryProvenanceSessions(ctx, candidate.EvidenceRefs)
+	if err != nil {
+		return nil, memoryError(err, "resolve memory provenance failed")
+	}
+	proposal := candidateProto(candidate, resolved)
 	s.overlayCandidatesFromVault(ctx, []*turingv1.MemoryCandidate{proposal})
 	return proposal, nil
 }
@@ -700,9 +772,11 @@ func (s *Server) PromoteMemoryCandidate(ctx context.Context, req *turingv1.Promo
 		}
 		return nil, memoryError(err, "promote memory candidate failed")
 	}
-	decided := candidateProto(candidate)
+	resolved, _ := s.repo.ResolveMemoryProvenanceSessions(ctx, candidate.EvidenceRefs)
+	decided := candidateProto(candidate, resolved)
 	decided.State = turingv1.MemoryCandidateState_MEMORY_CANDIDATE_STATE_PROMOTED
 	decided.PromotedNoteId = note.NoteID
+	noteProvenance := s.noteProvenanceProto(ctx, note.NoteID, note.Status == repository.MemoryNoteStatusWithdrawn)
 	return &turingv1.PromoteMemoryCandidateResponse{
 		Candidate: decided,
 		Note: &turingv1.MemoryNote{
@@ -712,10 +786,11 @@ func (s *Server) PromoteMemoryCandidate(ctx context.Context, req *turingv1.Promo
 			ContentHash:       note.ContentHash,
 			Status:            noteStatusProto(note.Status),
 			Tier:              turingv1.MemoryTier_MEMORY_TIER_BELIEF,
+			Sensitivity:       sensitivityProto(note.Sensitivity),
 			CreatedAt:         timestampProto(note.CreatedAt),
 			UpdatedAt:         timestampProto(note.UpdatedAt),
 			UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
-			Provenance:        []*turingv1.MemoryProvenance{},
+			Provenance:        noteProvenance,
 		},
 	}, nil
 }
@@ -735,17 +810,18 @@ func (s *Server) RejectMemoryCandidate(ctx context.Context, req *turingv1.Reject
 	}); err != nil {
 		return nil, memoryError(err, "reject memory candidate failed")
 	}
-	decided := candidateProto(candidate)
+	resolved, _ := s.repo.ResolveMemoryProvenanceSessions(ctx, candidate.EvidenceRefs)
+	decided := candidateProto(candidate, resolved)
 	decided.State = turingv1.MemoryCandidateState_MEMORY_CANDIDATE_STATE_REJECTED
 	return &turingv1.RejectMemoryCandidateResponse{Candidate: decided}, nil
 }
 
 func (s *Server) GetMemoryProfile(ctx context.Context, _ *turingv1.GetMemoryProfileRequest) (*turingv1.MemoryProfile, error) {
-	settings, err := s.settings(ctx)
+	tierSettings, sensitivities, err := s.readMemoryGovernance(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.profile(ctx, settings), nil
+	return s.profile(ctx, tierSettings, sensitivities), nil
 }
 
 // ApplyMemoryProfile writes profile.md on the authority of a profile_edit the
@@ -823,10 +899,15 @@ func candidateCompareAndSet(candidateHash string, deprecatedRowHash string) stri
 	return deprecatedRowHash
 }
 
-func (s *Server) profile(ctx context.Context, settings *turingv1.MemorySettings) *turingv1.MemoryProfile {
-	document, reason, detail := s.editableDocument(ctx, settings, func(ctx context.Context) memoryfiles.EditableDocument {
+func (s *Server) profile(
+	ctx context.Context,
+	tierSettings repository.MemoryTierSettings,
+	sensitivities repository.MemoryPinnedSensitivities,
+) *turingv1.MemoryProfile {
+	document, reason, detail := s.editableDocument(ctx, tierSettings.ProfileActive(), func(ctx context.Context) memoryfiles.EditableDocument {
 		return s.vault.EditableProfile(ctx)
 	})
+	effectiveSensitivity := effectivePinnedSensitivity(document.Sensitivity, sensitivities.Profile)
 	return &turingv1.MemoryProfile{
 		Content:           document.Content,
 		ContentHash:       document.ContentHash,
@@ -835,6 +916,7 @@ func (s *Server) profile(ctx context.Context, settings *turingv1.MemorySettings)
 		UnavailableReason: reason,
 		PinnedTruncated:   document.PinnedTruncated,
 		PinnedBytes:       int32(document.PinnedBytes),
+		Sensitivity:       sensitivityProto(effectiveSensitivity),
 	}
 }
 
@@ -846,7 +928,7 @@ func (s *Server) profile(ctx context.Context, settings *turingv1.MemorySettings)
 // a tier row saying "no persona" beside a persona row holding one is exactly
 // the kind of disagreement a user cannot resolve.
 func (s *Server) tiers(
-	settings *turingv1.MemorySettings,
+	tierSettings repository.MemoryTierSettings,
 	view vaultView,
 	profile *turingv1.MemoryProfile,
 	persona *turingv1.MemoryPersona,
@@ -862,7 +944,7 @@ func (s *Server) tiers(
 	}
 	personaTier := &turingv1.MemoryTierState{
 		Tier:              turingv1.MemoryTier_MEMORY_TIER_PERSONA,
-		Enabled:           settings.GetEnabled(),
+		Enabled:           tierSettings.PersonaActive(),
 		UnavailableReason: persona.GetUnavailableReason(),
 		ParseError:        persona.GetParseError(),
 	}
@@ -871,7 +953,7 @@ func (s *Server) tiers(
 	}
 	profileTier := &turingv1.MemoryTierState{
 		Tier:                  turingv1.MemoryTier_MEMORY_TIER_PROFILE,
-		Enabled:               settings.GetEnabled(),
+		Enabled:               tierSettings.ProfileActive(),
 		PendingCandidateCount: int32(profileCandidates),
 		UnavailableReason:     profile.GetUnavailableReason(),
 		ParseError:            profile.GetParseError(),
@@ -885,22 +967,72 @@ func (s *Server) tiers(
 	}
 	beliefTier := &turingv1.MemoryTierState{
 		Tier:                  turingv1.MemoryTier_MEMORY_TIER_BELIEF,
-		Enabled:               settings.GetEnabled(),
+		Enabled:               tierSettings.BeliefActive(),
 		NoteCount:             int32(view.beliefs),
 		PendingCandidateCount: int32(beliefCandidates),
 		UnavailableReason:     view.reason,
 		ParseError:            view.detail,
 	}
-	if !settings.GetEnabled() && view.reason == turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE {
-		// Memory being off is why this tier is idle, unless the vault has a
-		// problem of its own — in which case the tier is where that problem is
-		// visible, since the settings row is busy saying DISABLED.
+	if !tierSettings.BeliefActive() && view.reason == turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE {
+		// Memory or the belief tier being off is why this tier is idle, unless
+		// the vault has a problem of its own — in which case the tier is where
+		// that problem is visible, since the settings row is busy saying
+		// DISABLED.
 		beliefTier.UnavailableReason = turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_DISABLED
 	}
 	return []*turingv1.MemoryTierState{personaTier, profileTier, beliefTier}
 }
 
-func candidateProto(candidate repository.MemoryCandidate) *turingv1.MemoryCandidate {
+func (s *Server) noteProvenanceProto(ctx context.Context, noteID string, withdrawn bool) []*turingv1.MemoryProvenance {
+	evidence, err := s.repo.MemoryNoteEvidence(ctx, noteID)
+	if err != nil {
+		return []*turingv1.MemoryProvenance{}
+	}
+	sessionIDs := make([]string, 0, len(evidence))
+	for _, cited := range evidence {
+		sessionIDs = append(sessionIDs, cited.SessionID)
+	}
+	resolved, err := s.repo.ResolveMemoryProvenanceSessions(ctx, sessionIDs)
+	if err != nil {
+		// Never fall back to raw stored session IDs when provenance lookup
+		// fails, because a specialist's stored ID is a hidden delegation ID.
+		return []*turingv1.MemoryProvenance{}
+	}
+	return buildNoteProvenance(evidence, resolved, withdrawn)
+}
+
+func buildNoteProvenance(
+	evidence []repository.MemoryNoteEvidence,
+	resolved map[string]repository.MemoryProvenanceSession,
+	withdrawn bool,
+) []*turingv1.MemoryProvenance {
+	out := make([]*turingv1.MemoryProvenance, 0, len(evidence))
+	for _, cited := range evidence {
+		sourceID := cited.SessionID
+		sourceTitle := ""
+		if entry, ok := resolved[cited.SessionID]; ok {
+			sourceID = entry.DisplaySessionID
+			sourceTitle = entry.DisplayTitle
+		}
+		out = append(out, &turingv1.MemoryProvenance{
+			Kind:               turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_PROMOTED_FROM_CANDIDATE,
+			SourceSessionId:    sourceID,
+			SourceSessionTitle: sourceTitle,
+			Withdrawn:          withdrawn,
+			EvidenceCount:      int32(cited.Count),
+		})
+	}
+	if withdrawn && len(out) == 0 {
+		out = append(out, &turingv1.MemoryProvenance{
+			Kind:          turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_PROMOTED_FROM_CANDIDATE,
+			Withdrawn:     true,
+			EvidenceCount: 0,
+		})
+	}
+	return out
+}
+
+func candidateProto(candidate repository.MemoryCandidate, resolved map[string]repository.MemoryProvenanceSession) *turingv1.MemoryCandidate {
 	proposal := &turingv1.MemoryCandidate{
 		CandidateId:       candidate.CandidateID,
 		Kind:              candidateKindProto(candidate.Kind),
@@ -913,6 +1045,7 @@ func candidateProto(candidate repository.MemoryCandidate) *turingv1.MemoryCandid
 		UpdatedAt:         timestampProto(candidate.UpdatedAt),
 		DecidedAt:         timestampProto(candidate.DecidedAt),
 		Managed:           true,
+		Sensitivity:       sensitivityProto(candidate.Sensitivity),
 		UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
 		Provenance:        make([]*turingv1.MemoryProvenance, 0, len(candidate.EvidenceRefs)),
 	}
@@ -926,12 +1059,19 @@ func candidateProto(candidate repository.MemoryCandidate) *turingv1.MemoryCandid
 		evidenceCount = 0
 	}
 	for _, ref := range candidate.EvidenceRefs {
+		sourceID := ref
+		sourceTitle := ""
+		if entry, ok := resolved[ref]; ok {
+			sourceID = entry.DisplaySessionID
+			sourceTitle = entry.DisplayTitle
+		}
 		proposal.Provenance = append(proposal.Provenance, &turingv1.MemoryProvenance{
-			Kind:            turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_PROMOTED_FROM_CANDIDATE,
-			SourceSessionId: ref,
-			Withdrawn:       withdrawn,
-			WithdrawnAt:     timestampProto(candidate.DecidedAt),
-			EvidenceCount:   evidenceCount,
+			Kind:               turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_PROMOTED_FROM_CANDIDATE,
+			SourceSessionId:    sourceID,
+			SourceSessionTitle: sourceTitle,
+			Withdrawn:          withdrawn,
+			WithdrawnAt:        timestampProto(candidate.DecidedAt),
+			EvidenceCount:      evidenceCount,
 		})
 	}
 	// Withdrawn with no refs left would arrive looking like a proposal that

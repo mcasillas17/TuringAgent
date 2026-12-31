@@ -82,6 +82,7 @@ type egressContext struct {
 	MemoryProfileApplicable   bool
 	MemorySnapshotFingerprint string
 	MemorySnapshot            repository.MemoryEgressSnapshot
+	HasRemoteNoteOverride     bool
 	RemoteMCPServers          []repository.RemoteMCPServerEgress
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress
 	WebDestinations           []repository.WebEgressDestination
@@ -115,6 +116,7 @@ type egressChallengePayload struct {
 	RecallApplicable          bool                                   `json:"recall_applicable"`
 	MemoryProfileApplicable   bool                                   `json:"memory_profile_applicable"`
 	MemorySnapshotFingerprint string                                 `json:"memory_snapshot_fingerprint"`
+	HasRemoteNoteOverride     bool                                   `json:"has_remote_note_override,omitempty"`
 	RemoteMCPServers          []remoteMCPChallengeDestination        `json:"remote_mcp_servers,omitempty"`
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints,omitempty"`
 	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
@@ -181,6 +183,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 		RecallApplicable:          resolved.RecallApplicable,
 		MemoryProfileApplicable:   resolved.MemoryProfileApplicable,
 		MemorySnapshotFingerprint: resolved.MemorySnapshotFingerprint,
+		HasRemoteNoteOverride:     resolved.HasRemoteNoteOverride,
 		RemoteMCPServers:          toChallengeRemoteMCPServers(resolved.RemoteMCPServers),
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(resolved.IntegrationEndpoints),
 		WebDestinations:           repository.CloneWebDestinations(resolved.WebDestinations),
@@ -249,6 +252,7 @@ func toProtoMemoryEgressDisclosures(resolved egressContext) []*turingv1.MemoryEg
 			VaultPath:     tier.document.RelPath,
 			Tier:          tier.tier,
 			BodyMayBeSent: true,
+			Sensitivity:   egressSensitivityProto(tier.document.Sensitivity),
 		})
 	}
 	// A memory tool is a second, larger door: nothing is pinned through it, but
@@ -257,15 +261,66 @@ func toProtoMemoryEgressDisclosures(resolved egressContext) []*turingv1.MemoryEg
 	// which notes get sent depends on what the model asks for, and this
 	// disclosure is written before it asks.
 	if backendegress.SelectedToolsIncludeMemory(resolved.SelectedTools) {
+		title := "Accepted memory reachable by the memory tools"
+		sensitivity := turingv1.MemorySensitivity_MEMORY_SENSITIVITY_REMOTE_OK
+		if resolved.HasRemoteNoteOverride {
+			title = "Accepted memory reachable by the memory tools (includes local_only override)"
+			sensitivity = turingv1.MemorySensitivity_MEMORY_SENSITIVITY_LOCAL_ONLY
+		}
 		rows = append(rows, &turingv1.MemoryEgressDisclosure{
 			NoteId:        memoryfiles.BeliefsDirName,
-			Title:         "Accepted memory reachable by the memory tools",
+			Title:         title,
 			VaultPath:     memoryfiles.BeliefsDirName,
 			Tier:          turingv1.MemoryTier_MEMORY_TIER_BELIEF,
 			BodyMayBeSent: true,
+			Sensitivity:   sensitivity,
 		})
 	}
 	return rows
+}
+
+func egressSensitivityProto(value string) turingv1.MemorySensitivity {
+	switch value {
+	case backendegress.SensitivityLocalOnly:
+		return turingv1.MemorySensitivity_MEMORY_SENSITIVITY_LOCAL_ONLY
+	case backendegress.SensitivityRemoteOK:
+		return turingv1.MemorySensitivity_MEMORY_SENSITIVITY_REMOTE_OK
+	case backendegress.SensitivityAgentShareable:
+		return turingv1.MemorySensitivity_MEMORY_SENSITIVITY_AGENT_SHAREABLE
+	default:
+		return turingv1.MemorySensitivity_MEMORY_SENSITIVITY_LOCAL_ONLY
+	}
+}
+
+func memoryControlFromProto(ctrl *turingv1.MemoryControl) *repository.MemoryControl {
+	if ctrl == nil {
+		return nil
+	}
+	out := &repository.MemoryControl{}
+	if ctrl.Enabled != nil {
+		v := *ctrl.Enabled
+		out.Enabled = &v
+	}
+	if ctrl.PersonaEnabled != nil {
+		v := *ctrl.PersonaEnabled
+		out.PersonaEnabled = &v
+	}
+	if ctrl.ProfileEnabled != nil {
+		v := *ctrl.ProfileEnabled
+		out.ProfileEnabled = &v
+	}
+	if ctrl.BeliefEnabled != nil {
+		v := *ctrl.BeliefEnabled
+		out.BeliefEnabled = &v
+	}
+	if ctrl.RecallEnabled != nil {
+		v := *ctrl.RecallEnabled
+		out.RecallEnabled = &v
+	}
+	if out.IsEmpty() {
+		return nil
+	}
+	return out
 }
 
 func (s *Server) applyRemoteEgress(
@@ -497,6 +552,7 @@ func (s *Server) prepareEgressInput(req *turingv1.PrepareRemoteEgressRequest) (r
 		IdempotencyKey: req.GetIdempotencyKey(), RequestedTools: requestedTools,
 		RequiredContextTokens:          int(req.GetRequiredContextTokens()),
 		MinimumWorkerMaxConcurrentRuns: int(req.GetMinimumWorkerMaxConcurrentRuns()),
+		MemoryControl:                  memoryControlFromProto(req.GetMemoryControl()),
 	}, nil
 }
 
@@ -536,12 +592,20 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	if len(resolved.Model) == 0 || len(resolved.Model) > maxEgressModelBytes {
 		return nil, status.Error(codes.FailedPrecondition, "remote egress model name is too long")
 	}
+	memoryPolicy, err := s.repo.ResolveSessionMemoryPolicy(ctx, input.SessionID, input.MemoryControl)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "resolve remote egress memory policy failed")
+	}
+	resolved.RecallApplicable = resolved.RecallApplicable && memoryPolicy.Recall
 	route := repository.RoutingRequirements{
 		AgentID: input.AgentID, ModelProvider: resolved.Provider, Model: resolved.Model,
 		RequestedTools:                 input.RequestedTools,
 		RequiredContextTokens:          input.RequiredContextTokens,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		ExternalAgent:                  routed, ExternalAgentCredentialRef: externalCredentialRef,
+	}
+	if !memoryPolicy.Recall {
+		route.MinimumTeamProtocolVersion = 1
 	}
 	// Every later turn in a conversation that delegated needs a
 	// team-protocol worker, so only those workers' tools can be frozen for it.
@@ -575,6 +639,19 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	} else if source, ok := s.runtime.(liveToolSource); ok {
 		resolved.SelectedTools = source.LiveToolNames()
 	}
+	// Narrow memory tools to those allowed by the resolved per-run memory
+	// policy so disabled memory tiers are neither offered nor disclosed.
+	filteredTools := make([]string, 0, len(resolved.SelectedTools))
+	for _, tool := range resolved.SelectedTools {
+		if backendegress.IsMemoryToolName(tool) {
+			_, toolName, _ := strings.Cut(tool, "/")
+			if !memoryPolicy.AllowsMemoryTool(toolName) {
+				continue
+			}
+		}
+		filteredTools = append(filteredTools, tool)
+	}
+	resolved.SelectedTools = filteredTools
 	slices.Sort(resolved.SelectedTools)
 	resolved.SelectedTools = slices.Compact(resolved.SelectedTools)
 	if len(resolved.SelectedTools) > maxEgressTools {
@@ -703,9 +780,19 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	// and the disclosure. Reading it again for any of the three would let a run
 	// disclose one persona and bind another.
 	resolved.MemorySnapshotFingerprint, resolved.MemorySnapshot, err =
-		s.repo.EgressMemorySnapshotFingerprint(ctx, resolved.SelectedTools)
+		s.repo.EgressMemorySnapshotFingerprintForRun(ctx, resolved.SelectedTools, repository.MemoryEgressOptions{
+			Policy:      memoryPolicy,
+			Remote:      providerEgress,
+			Destination: resolved.EndpointHost,
+		})
 	if err != nil {
 		return nil, status.Error(codes.Internal, "resolve remote egress memory context failed")
+	}
+	if providerEgress && backendegress.SelectedToolsIncludeMemory(resolved.SelectedTools) {
+		resolved.HasRemoteNoteOverride, err = s.repo.HasAllowedRemoteNoteOverride(ctx, resolved.EndpointHost)
+		if err != nil {
+			return nil, status.Error(codes.Internal, "resolve remote memory sensitivity overrides failed")
+		}
 	}
 	// Memory is applicable when something of the user's own would actually
 	// travel: pinned words that survive a trim, or a memory tool whose
@@ -784,18 +871,24 @@ func egressSelection(source egressToolSource, route repository.RoutingRequiremen
 }
 
 func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, error) {
+	var memCtrl *repository.MemoryControl
+	if input.MemoryControl != nil && !input.MemoryControl.IsEmpty() {
+		copyCtrl := *input.MemoryControl
+		memCtrl = &copyCtrl
+	}
 	canonical, err := json.Marshal(struct {
-		Version                        int      `json:"version"`
-		SessionID                      string   `json:"session_id"`
-		Content                        string   `json:"content"`
-		ContentType                    string   `json:"content_type"`
-		AgentID                        string   `json:"agent_id"`
-		ModelProvider                  string   `json:"model_provider"`
-		RequestedModel                 string   `json:"requested_model"`
-		IdempotencyKey                 string   `json:"idempotency_key"`
-		RequestedTools                 []string `json:"requested_tools"`
-		RequiredContextTokens          int      `json:"required_context_tokens"`
-		MinimumWorkerMaxConcurrentRuns int      `json:"minimum_worker_max_concurrent_runs"`
+		Version                        int                       `json:"version"`
+		SessionID                      string                    `json:"session_id"`
+		Content                        string                    `json:"content"`
+		ContentType                    string                    `json:"content_type"`
+		AgentID                        string                    `json:"agent_id"`
+		ModelProvider                  string                    `json:"model_provider"`
+		RequestedModel                 string                    `json:"requested_model"`
+		IdempotencyKey                 string                    `json:"idempotency_key"`
+		RequestedTools                 []string                  `json:"requested_tools"`
+		RequiredContextTokens          int                       `json:"required_context_tokens"`
+		MinimumWorkerMaxConcurrentRuns int                       `json:"minimum_worker_max_concurrent_runs"`
+		MemoryControl                  *repository.MemoryControl `json:"memory_control,omitempty"`
 	}{
 		Version: 1, SessionID: input.SessionID, Content: input.Content,
 		ContentType: input.ContentType, AgentID: input.AgentID,
@@ -804,6 +897,7 @@ func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, erro
 		RequestedTools:                 append([]string(nil), input.RequestedTools...),
 		RequiredContextTokens:          input.RequiredContextTokens,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
+		MemoryControl:                  memCtrl,
 	})
 	if err != nil {
 		return "", err
@@ -1007,6 +1101,7 @@ func payloadMatchesEgressContext(payload egressChallengePayload, resolved egress
 		payload.RecallApplicable == resolved.RecallApplicable &&
 		payload.MemoryProfileApplicable == resolved.MemoryProfileApplicable &&
 		payload.MemorySnapshotFingerprint == resolved.MemorySnapshotFingerprint &&
+		payload.HasRemoteNoteOverride == resolved.HasRemoteNoteOverride &&
 		slices.Equal(payload.SelectedTools, resolved.SelectedTools) &&
 		slices.Equal(payload.RemoteMCPServers, toChallengeRemoteMCPServers(resolved.RemoteMCPServers)) &&
 		slices.EqualFunc(payload.IntegrationEndpoints, resolved.IntegrationEndpoints, func(left, right repository.IntegrationEndpointEgress) bool {

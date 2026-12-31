@@ -587,6 +587,155 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
+  /// Toggles one memory tier (or memory as a whole when [tier] is unspecified).
+  Future<MemorySettings> setMemoryTierEnabled({
+    required MemoryTier tier,
+    required bool enabled,
+  }) {
+    if (tier == MemoryTier.unspecified) {
+      return setMemoryEnabled(enabled: enabled);
+    }
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot toggle individual memory tiers',
+    );
+  }
+
+  /// Reads per-session memory channel overrides.
+  Future<SessionMemorySettings> getSessionMemorySettings({
+    required String sessionId,
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot read session memory settings',
+    );
+  }
+
+  /// Saves per-session memory channel overrides.
+  Future<SessionMemorySettings> setSessionMemorySettings({
+    required String sessionId,
+    required MemoryControl control,
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot save session memory settings',
+    );
+  }
+
+  /// Updates the sensitivity class of one accepted belief note.
+  Future<MemoryNote> setMemoryNoteSensitivity({
+    required String noteId,
+    required MemorySensitivity sensitivity,
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot update memory note sensitivity',
+    );
+  }
+
+  /// Updates the sensitivity class of persona or profile.
+  Future<MemorySettings> setMemoryTierSensitivity({
+    required MemoryTier tier,
+    required MemorySensitivity sensitivity,
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot update memory tier sensitivity',
+    );
+  }
+
+  /// Lists destination-specific memory sensitivity overrides.
+  Future<List<MemorySensitivityOverride>> listMemorySensitivityOverrides({
+    MemorySensitivityTargetKind targetKind =
+        MemorySensitivityTargetKind.unspecified,
+    String targetId = '',
+    MemorySensitivityDestinationKind destinationKind =
+        MemorySensitivityDestinationKind.unspecified,
+    String destination = '',
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot list memory sensitivity overrides',
+    );
+  }
+
+  /// Creates or updates a destination-specific memory sensitivity override.
+  Future<MemorySensitivityOverride> setMemorySensitivityOverride({
+    required MemorySensitivityTargetKind targetKind,
+    required String targetId,
+    required MemorySensitivityDestinationKind destinationKind,
+    required String destination,
+    required bool allowed,
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot save memory sensitivity overrides',
+    );
+  }
+
+  /// Revokes a destination-specific memory sensitivity override.
+  Future<bool> deleteMemorySensitivityOverride({required String overrideId}) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot delete memory sensitivity overrides',
+    );
+  }
+
+  /// Preflight remote egress disclosure with optional per-turn memory controls.
+  Future<RemoteEgressDisclosure?> prepareRemoteEgressWithMemoryControl({
+    required String sessionId,
+    required String content,
+    String modelProvider = localModelProvider,
+    required String idempotencyKey,
+    MemoryControl? memoryControl,
+  }) {
+    if (memoryControl == null || memoryControl.isEmpty) {
+      return prepareRemoteEgress(
+        sessionId: sessionId,
+        content: content,
+        modelProvider: modelProvider,
+        idempotencyKey: idempotencyKey,
+      );
+    }
+    throw const TuringApiException(
+      code: 'remote_egress_unsupported',
+      message: 'This client cannot prepare remote egress with memory controls',
+    );
+  }
+
+  /// Sends a message with optional per-turn memory controls and optional
+  /// remote egress consent.
+  Future<Map<String, dynamic>> sendMessageWithMemoryControl({
+    required String sessionId,
+    required String content,
+    String modelProvider = localModelProvider,
+    required String idempotencyKey,
+    RemoteEgressConsent? consent,
+    MemoryControl? memoryControl,
+  }) {
+    if (memoryControl == null || memoryControl.isEmpty) {
+      if (consent == null) {
+        return sendMessage(
+          sessionId: sessionId,
+          content: content,
+          modelProvider: modelProvider,
+          idempotencyKey: idempotencyKey,
+        );
+      }
+      return sendMessageWithRemoteEgressConsent(
+        sessionId: sessionId,
+        content: content,
+        modelProvider: modelProvider,
+        idempotencyKey: idempotencyKey,
+        consent: consent,
+      );
+    }
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot send per-turn memory controls',
+    );
+  }
+
   /// The assistants the user has configured that do NOT run on this machine.
   /// Turing's own assistant is not among them: it is the default, and it is
   /// the only destination that keeps a conversation local.

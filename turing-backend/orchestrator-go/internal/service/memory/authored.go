@@ -5,7 +5,9 @@ import (
 	"errors"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -20,11 +22,11 @@ import (
 
 // GetMemoryPersona reads persona.md as it stands on disk.
 func (s *Server) GetMemoryPersona(ctx context.Context, _ *turingv1.GetMemoryPersonaRequest) (*turingv1.MemoryPersona, error) {
-	settings, err := s.settings(ctx)
+	tierSettings, sensitivities, err := s.readMemoryGovernance(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.persona(ctx, settings), nil
+	return s.persona(ctx, tierSettings, sensitivities), nil
 }
 
 // SaveMemoryPersona writes persona.md on the user's explicit action.
@@ -48,6 +50,11 @@ func (s *Server) SaveMemoryPersona(ctx context.Context, req *turingv1.SaveMemory
 	// is. Not a word of what it says: persona.md is the user's own writing,
 	// and an audit row carrying it would be a second copy nobody asked for.
 	s.record(ctx, "memory.persona.saved", saved.RelPath, map[string]any{"bytes": len(saved.Content)})
+	sensitivities, _ := s.repo.MemoryPinnedSensitivities(ctx)
+	var fileSensitivity memoryfiles.NoteSensitivity
+	if parsed, parseErr := memoryfiles.ParseNote(saved.RelPath, saved.Content); parseErr == nil {
+		fileSensitivity = parsed.Sensitivity
+	}
 	return &turingv1.SaveMemoryPersonaResponse{Persona: &turingv1.MemoryPersona{
 		Content:           saved.Content,
 		ContentHash:       saved.ContentHash,
@@ -55,6 +62,7 @@ func (s *Server) SaveMemoryPersona(ctx context.Context, req *turingv1.SaveMemory
 		UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
 		PinnedTruncated:   saved.PinnedTruncated,
 		PinnedBytes:       int32(saved.PinnedBytes),
+		Sensitivity:       sensitivityProto(effectivePinnedSensitivity(fileSensitivity, sensitivities.Persona)),
 	}}, nil
 }
 
@@ -76,6 +84,11 @@ func (s *Server) SaveMemoryProfile(ctx context.Context, req *turingv1.SaveMemory
 		return nil, authoredSaveError(err, "save profile failed")
 	}
 	s.record(ctx, "memory.profile.saved", saved.RelPath, map[string]any{"bytes": len(saved.Content)})
+	sensitivities, _ := s.repo.MemoryPinnedSensitivities(ctx)
+	var fileSensitivity memoryfiles.NoteSensitivity
+	if parsed, parseErr := memoryfiles.ParseNote(saved.RelPath, saved.Content); parseErr == nil {
+		fileSensitivity = parsed.Sensitivity
+	}
 	return &turingv1.SaveMemoryProfileResponse{Profile: &turingv1.MemoryProfile{
 		Content:           saved.Content,
 		ContentHash:       saved.ContentHash,
@@ -83,6 +96,7 @@ func (s *Server) SaveMemoryProfile(ctx context.Context, req *turingv1.SaveMemory
 		UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
 		PinnedTruncated:   saved.PinnedTruncated,
 		PinnedBytes:       int32(saved.PinnedBytes),
+		Sensitivity:       sensitivityProto(effectivePinnedSensitivity(fileSensitivity, sensitivities.Profile)),
 	}}, nil
 }
 
@@ -123,10 +137,15 @@ func authoredSaveError(err error, fallback string) error {
 // only way to fix an unreadable persona would be to turn the thing that cannot
 // read it back on. The row says DISABLED so nobody mistakes a readable document
 // for one that is in use.
-func (s *Server) persona(ctx context.Context, settings *turingv1.MemorySettings) *turingv1.MemoryPersona {
-	document, reason, detail := s.editableDocument(ctx, settings, func(ctx context.Context) memoryfiles.EditableDocument {
+func (s *Server) persona(
+	ctx context.Context,
+	tierSettings repository.MemoryTierSettings,
+	sensitivities repository.MemoryPinnedSensitivities,
+) *turingv1.MemoryPersona {
+	document, reason, detail := s.editableDocument(ctx, tierSettings.PersonaActive(), func(ctx context.Context) memoryfiles.EditableDocument {
 		return s.vault.EditablePersona(ctx)
 	})
+	effectiveSensitivity := effectivePinnedSensitivity(document.Sensitivity, sensitivities.Persona)
 	return &turingv1.MemoryPersona{
 		Content:     document.Content,
 		ContentHash: document.ContentHash,
@@ -137,7 +156,12 @@ func (s *Server) persona(ctx context.Context, settings *turingv1.MemorySettings)
 		UnavailableReason: reason,
 		PinnedTruncated:   document.PinnedTruncated,
 		PinnedBytes:       int32(document.PinnedBytes),
+		Sensitivity:       sensitivityProto(effectiveSensitivity),
 	}
+}
+
+func effectivePinnedSensitivity(fileSensitivity memoryfiles.NoteSensitivity, configured string) string {
+	return backendegress.ResolvePinnedSensitivity(string(fileSensitivity), configured)
 }
 
 // editableDocument runs one editor-facing read and answers the two questions
@@ -153,7 +177,7 @@ func (s *Server) persona(ctx context.Context, settings *turingv1.MemorySettings)
 // the egress fingerprint.
 func (s *Server) editableDocument(
 	ctx context.Context,
-	settings *turingv1.MemorySettings,
+	tierActive bool,
 	load func(context.Context) memoryfiles.EditableDocument,
 ) (memoryfiles.EditableDocument, turingv1.MemoryUnavailableReason, string) {
 	if s.vault == nil {
@@ -165,7 +189,7 @@ func (s *Server) editableDocument(
 	// A document that could not be read says so even while memory is off: the
 	// user came here to fix it, and "memory is off" is not the answer to "why
 	// is my persona empty" when the real answer is that it is a symlink.
-	if reason == turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE && !settings.GetEnabled() {
+	if reason == turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE && !tierActive {
 		reason = turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_DISABLED
 	}
 	return document, reason, detail

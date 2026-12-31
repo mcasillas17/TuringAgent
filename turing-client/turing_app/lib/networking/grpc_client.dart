@@ -514,16 +514,37 @@ class TuringGrpcApi
     required String content,
     String modelProvider = localModelProvider,
     required String idempotencyKey,
+  }) {
+    return prepareRemoteEgressWithMemoryControl(
+      sessionId: sessionId,
+      content: content,
+      modelProvider: modelProvider,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  @override
+  Future<RemoteEgressDisclosure?> prepareRemoteEgressWithMemoryControl({
+    required String sessionId,
+    required String content,
+    String modelProvider = localModelProvider,
+    required String idempotencyKey,
+    MemoryControl? memoryControl,
   }) async {
+    final request = chatpb.PrepareRemoteEgressRequest(
+      sessionId: sessionId,
+      content: content,
+      contentType: 'text',
+      agentId: commonpb.AgentId.AGENT_ID_GENERAL_ASSISTANT,
+      modelProvider: GrpcMappers.modelProviderFromString(modelProvider),
+      idempotencyKey: idempotencyKey,
+    );
+    final protoControl = GrpcMappers.memoryControlToProto(memoryControl);
+    if (protoControl != null) {
+      request.memoryControl = protoControl;
+    }
     final response = await _chat.prepareRemoteEgress(
-      chatpb.PrepareRemoteEgressRequest(
-        sessionId: sessionId,
-        content: content,
-        contentType: 'text',
-        agentId: commonpb.AgentId.AGENT_ID_GENERAL_ASSISTANT,
-        modelProvider: GrpcMappers.modelProviderFromString(modelProvider),
-        idempotencyKey: idempotencyKey,
-      ),
+      request,
       options: grpc.CallOptions(timeout: _startupUnaryTimeout),
     );
     if (!response.hasDisclosure()) return null;
@@ -609,6 +630,16 @@ class TuringGrpcApi
               vaultPath: note.vaultPath,
               tier: _memoryEgressTierFromProto(note),
               bodyMayBeSent: note.bodyMayBeSent,
+              sensitivity: GrpcMappers.memorySensitivityToModel(
+                decodeClosedEnum(
+                  message: note,
+                  fieldNumber: 6,
+                  readValue: () => note.sensitivity,
+                  unknownValue: commonpb
+                      .MemorySensitivity
+                      .MEMORY_SENSITIVITY_UNSPECIFIED,
+                ),
+              ),
             ),
           )
           .toList(growable: false),
@@ -674,24 +705,53 @@ class TuringGrpcApi
     );
   }
 
+  @override
+  Future<Map<String, dynamic>> sendMessageWithMemoryControl({
+    required String sessionId,
+    required String content,
+    String modelProvider = localModelProvider,
+    required String idempotencyKey,
+    RemoteEgressConsent? consent,
+    MemoryControl? memoryControl,
+  }) {
+    return _sendMessage(
+      sessionId: sessionId,
+      content: content,
+      modelProvider: modelProvider,
+      idempotencyKey: idempotencyKey,
+      remoteEgressConsent: consent == null
+          ? null
+          : commonpb.RemoteEgressConsent(
+              challenge: consent.challenge,
+              acknowledged: true,
+              acknowledgedDataCategories: consent.acknowledgedDataCategories
+                  .map(_egressCategoryToProto),
+            ),
+      memoryControl: GrpcMappers.memoryControlToProto(memoryControl),
+    );
+  }
+
   Future<Map<String, dynamic>> _sendMessage({
     required String sessionId,
     required String content,
     required String modelProvider,
     String? idempotencyKey,
     commonpb.RemoteEgressConsent? remoteEgressConsent,
+    commonpb.MemoryControl? memoryControl,
   }) {
-    final stream = _chat.sendMessage(
-      chatpb.SendMessageRequest(
-        sessionId: sessionId,
-        content: content,
-        contentType: 'text',
-        agentId: commonpb.AgentId.AGENT_ID_GENERAL_ASSISTANT,
-        modelProvider: GrpcMappers.modelProviderFromString(modelProvider),
-        idempotencyKey: idempotencyKey ?? '',
-        remoteEgressConsent: remoteEgressConsent,
-      ),
+    final request = chatpb.SendMessageRequest(
+      sessionId: sessionId,
+      content: content,
+      contentType: 'text',
+      agentId: commonpb.AgentId.AGENT_ID_GENERAL_ASSISTANT,
+      modelProvider: GrpcMappers.modelProviderFromString(modelProvider),
+      idempotencyKey: idempotencyKey ?? '',
+      remoteEgressConsent: remoteEgressConsent,
     );
+    if (memoryControl != null) {
+      request.memoryControl = memoryControl;
+    }
+    final stream = _chat.sendMessage(request);
     final queued = Completer<Map<String, dynamic>>();
     late final StreamSubscription<chatpb.ChatStreamEvent> subscription;
     subscription = stream.listen(
@@ -1190,13 +1250,150 @@ class TuringGrpcApi
 
   @override
   Future<MemorySettings> setMemoryEnabled({required bool enabled}) {
+    return setMemoryTierEnabled(tier: MemoryTier.unspecified, enabled: enabled);
+  }
+
+  @override
+  Future<MemorySettings> setMemoryTierEnabled({
+    required MemoryTier tier,
+    required bool enabled,
+  }) {
     return _statusCall('memory', () async {
-      // No tier is named: this client only ever toggles memory as a whole, and
-      // the server refuses a per-tier toggle it cannot honour.
       final response = await _memory.setMemoryEnabled(
-        memorypb.SetMemoryEnabledRequest(enabled: enabled),
+        memorypb.SetMemoryEnabledRequest(
+          enabled: enabled,
+          tier: GrpcMappers.memoryTierFromModel(tier),
+        ),
       );
       return GrpcMappers.memorySettingsToModel(response);
+    });
+  }
+
+  @override
+  Future<SessionMemorySettings> getSessionMemorySettings({
+    required String sessionId,
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.getSessionMemorySettings(
+        memorypb.GetSessionMemorySettingsRequest(sessionId: sessionId),
+      );
+      return GrpcMappers.sessionMemorySettingsToModel(response);
+    });
+  }
+
+  @override
+  Future<SessionMemorySettings> setSessionMemorySettings({
+    required String sessionId,
+    required MemoryControl control,
+  }) {
+    return _statusCall('memory', () async {
+      final request = memorypb.SetSessionMemorySettingsRequest(
+        sessionId: sessionId,
+      );
+      final protoControl = GrpcMappers.memoryControlToProto(control);
+      if (protoControl != null) {
+        request.control = protoControl;
+      }
+      final response = await _memory.setSessionMemorySettings(request);
+      return GrpcMappers.sessionMemorySettingsToModel(response);
+    });
+  }
+
+  @override
+  Future<MemoryNote> setMemoryNoteSensitivity({
+    required String noteId,
+    required MemorySensitivity sensitivity,
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.setMemoryNoteSensitivity(
+        memorypb.SetMemoryNoteSensitivityRequest(
+          noteId: noteId,
+          sensitivity: GrpcMappers.memorySensitivityFromModel(sensitivity),
+        ),
+      );
+      return GrpcMappers.memoryNoteToModel(response);
+    });
+  }
+
+  @override
+  Future<MemorySettings> setMemoryTierSensitivity({
+    required MemoryTier tier,
+    required MemorySensitivity sensitivity,
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.setMemoryTierSensitivity(
+        memorypb.SetMemoryTierSensitivityRequest(
+          tier: GrpcMappers.memoryTierFromModel(tier),
+          sensitivity: GrpcMappers.memorySensitivityFromModel(sensitivity),
+        ),
+      );
+      return GrpcMappers.memorySettingsToModel(response);
+    });
+  }
+
+  @override
+  Future<List<MemorySensitivityOverride>> listMemorySensitivityOverrides({
+    MemorySensitivityTargetKind targetKind =
+        MemorySensitivityTargetKind.unspecified,
+    String targetId = '',
+    MemorySensitivityDestinationKind destinationKind =
+        MemorySensitivityDestinationKind.unspecified,
+    String destination = '',
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.listMemorySensitivityOverrides(
+        memorypb.ListMemorySensitivityOverridesRequest(
+          targetKind: GrpcMappers.memorySensitivityTargetKindFromModel(
+            targetKind,
+          ),
+          targetId: targetId,
+          destinationKind:
+              GrpcMappers.memorySensitivityDestinationKindFromModel(
+                destinationKind,
+              ),
+          destination: destination,
+        ),
+      );
+      return response.overrides
+          .map(GrpcMappers.memorySensitivityOverrideToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<MemorySensitivityOverride> setMemorySensitivityOverride({
+    required MemorySensitivityTargetKind targetKind,
+    required String targetId,
+    required MemorySensitivityDestinationKind destinationKind,
+    required String destination,
+    required bool allowed,
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.setMemorySensitivityOverride(
+        memorypb.SetMemorySensitivityOverrideRequest(
+          targetKind: GrpcMappers.memorySensitivityTargetKindFromModel(
+            targetKind,
+          ),
+          targetId: targetId,
+          destinationKind:
+              GrpcMappers.memorySensitivityDestinationKindFromModel(
+                destinationKind,
+              ),
+          destination: destination,
+          allowed: allowed,
+        ),
+      );
+      return GrpcMappers.memorySensitivityOverrideToModel(response);
+    });
+  }
+
+  @override
+  Future<bool> deleteMemorySensitivityOverride({required String overrideId}) {
+    return _statusCall('memory', () async {
+      final response = await _memory.deleteMemorySensitivityOverride(
+        memorypb.DeleteMemorySensitivityOverrideRequest(overrideId: overrideId),
+      );
+      return response.deleted;
     });
   }
 

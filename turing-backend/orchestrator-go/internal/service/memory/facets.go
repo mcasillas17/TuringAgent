@@ -62,6 +62,27 @@ func (s *PublicServer) SaveMemoryPersona(ctx context.Context, req *turingv1.Save
 func (s *PublicServer) SaveMemoryProfile(ctx context.Context, req *turingv1.SaveMemoryProfileRequest) (*turingv1.SaveMemoryProfileResponse, error) {
 	return s.service.SaveMemoryProfile(ctx, req)
 }
+func (s *PublicServer) GetSessionMemorySettings(ctx context.Context, req *turingv1.GetSessionMemorySettingsRequest) (*turingv1.SessionMemorySettings, error) {
+	return s.service.GetSessionMemorySettings(ctx, req)
+}
+func (s *PublicServer) SetSessionMemorySettings(ctx context.Context, req *turingv1.SetSessionMemorySettingsRequest) (*turingv1.SessionMemorySettings, error) {
+	return s.service.SetSessionMemorySettings(ctx, req)
+}
+func (s *PublicServer) SetMemoryNoteSensitivity(ctx context.Context, req *turingv1.SetMemoryNoteSensitivityRequest) (*turingv1.MemoryNote, error) {
+	return s.service.SetMemoryNoteSensitivity(ctx, req)
+}
+func (s *PublicServer) SetMemoryTierSensitivity(ctx context.Context, req *turingv1.SetMemoryTierSensitivityRequest) (*turingv1.MemorySettings, error) {
+	return s.service.SetMemoryTierSensitivity(ctx, req)
+}
+func (s *PublicServer) ListMemorySensitivityOverrides(ctx context.Context, req *turingv1.ListMemorySensitivityOverridesRequest) (*turingv1.ListMemorySensitivityOverridesResponse, error) {
+	return s.service.ListMemorySensitivityOverrides(ctx, req)
+}
+func (s *PublicServer) SetMemorySensitivityOverride(ctx context.Context, req *turingv1.SetMemorySensitivityOverrideRequest) (*turingv1.MemorySensitivityOverride, error) {
+	return s.service.SetMemorySensitivityOverride(ctx, req)
+}
+func (s *PublicServer) DeleteMemorySensitivityOverride(ctx context.Context, req *turingv1.DeleteMemorySensitivityOverrideRequest) (*turingv1.DeleteMemorySensitivityOverrideResponse, error) {
+	return s.service.DeleteMemorySensitivityOverride(ctx, req)
+}
 func (*PublicServer) ListMemoryTools(context.Context, *turingv1.ListMemoryToolsRequest) (*turingv1.ListMemoryToolsResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "memory tool discovery is internal")
 }
@@ -116,6 +137,27 @@ func (*InternalServer) SaveMemoryPersona(context.Context, *turingv1.SaveMemoryPe
 }
 func (*InternalServer) SaveMemoryProfile(context.Context, *turingv1.SaveMemoryProfileRequest) (*turingv1.SaveMemoryProfileResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "a hand-written profile save is the user's; propose an edit instead")
+}
+func (*InternalServer) GetSessionMemorySettings(context.Context, *turingv1.GetSessionMemorySettingsRequest) (*turingv1.SessionMemorySettings, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) SetSessionMemorySettings(context.Context, *turingv1.SetSessionMemorySettingsRequest) (*turingv1.SessionMemorySettings, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) SetMemoryNoteSensitivity(context.Context, *turingv1.SetMemoryNoteSensitivityRequest) (*turingv1.MemoryNote, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) SetMemoryTierSensitivity(context.Context, *turingv1.SetMemoryTierSensitivityRequest) (*turingv1.MemorySettings, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) ListMemorySensitivityOverrides(context.Context, *turingv1.ListMemorySensitivityOverridesRequest) (*turingv1.ListMemorySensitivityOverridesResponse, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) SetMemorySensitivityOverride(context.Context, *turingv1.SetMemorySensitivityOverrideRequest) (*turingv1.MemorySensitivityOverride, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) DeleteMemorySensitivityOverride(context.Context, *turingv1.DeleteMemorySensitivityOverrideRequest) (*turingv1.DeleteMemorySensitivityOverrideResponse, error) {
+	return nil, memoryManagementDenied()
 }
 func (s *InternalServer) ListMemoryTools(ctx context.Context, req *turingv1.ListMemoryToolsRequest) (*turingv1.ListMemoryToolsResponse, error) {
 	return s.service.ListMemoryTools(ctx, req)
