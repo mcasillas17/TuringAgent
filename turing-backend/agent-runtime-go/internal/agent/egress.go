@@ -24,7 +24,8 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 	hasIntegrations := len(decision.GetIntegrationEndpoints()) > 0
 	hasWeb := len(decision.GetWebDestinations()) > 0
 	hasWebhooks := len(decision.GetWebhookEndpoints()) > 0
-	if !providerRemote && !hasRemoteMCP && !hasIntegrations && !hasWeb && !hasWebhooks {
+	hasA2APeers := len(decision.GetA2APeers()) > 0
+	if !providerRemote && !hasRemoteMCP && !hasIntegrations && !hasWeb && !hasWebhooks && !hasA2APeers {
 		return errors.New("local run carries an inapplicable egress decision")
 	}
 	if providerRemote && job.GetModelProvider() != turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE {
@@ -171,6 +172,27 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			}
 		}
 	}
+	for index, destination := range decision.GetA2APeers() {
+		if destination.GetPeerId() == "" || destination.GetPeerName() == "" || destination.GetDisplayName() == "" ||
+			destination.GetToolName() == "" {
+			return errors.New("A2A peer destinations are invalid")
+		}
+		endpoint, err := backendegress.ParseKeyedEndpoint(destination.GetEndpoint())
+		if err != nil || endpoint.Class != backendegress.EndpointHTTPS ||
+			endpoint.Canonical != destination.GetEndpoint() || endpoint.Host != destination.GetEndpointHost() {
+			return errors.New("A2A peer destination endpoint is invalid")
+		}
+		if index > 0 {
+			previous := decision.GetA2APeers()[index-1]
+			if previous.GetPeerId() > destination.GetPeerId() ||
+				(previous.GetPeerId() == destination.GetPeerId() && previous.GetToolName() >= destination.GetToolName()) {
+				return errors.New("A2A peer destinations are unsorted")
+			}
+		}
+		if !slices.Contains(job.GetSelectedTools(), "a2a/"+destination.GetToolName()) {
+			return errors.New("A2A peer destination has an unselected tool")
+		}
+	}
 
 	present := make(map[turingv1.EgressDataCategory]struct{}, len(decision.GetDataCategories()))
 	for _, category := range decision.GetDataCategories() {
@@ -215,7 +237,7 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
 	}
-	if hasWeb {
+	if hasWeb || hasA2APeers {
 		required = append(required,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)

@@ -159,6 +159,8 @@ func automationError(err error, fallback string) error {
 		return status.Error(codes.FailedPrecondition, "team tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationWebToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "web tools are not available to automations")
+	case errors.Is(err, repository.ErrAutomationA2AToolUnsupported):
+		return status.Error(codes.FailedPrecondition, "A2A peer tools are not available to automations")
 	case errors.Is(err, repository.ErrScheduleKindUnknown):
 		return status.Error(codes.InvalidArgument, "schedule must be an interval or a daily time")
 	case errors.Is(err, repository.ErrScheduleIntervalRange):

@@ -47,17 +47,47 @@ func TestEnqueueFingerprintChangesWithIntegrationConnectionSet(t *testing.T) {
 	}
 }
 
+func TestEnqueueFingerprintChangesWithA2APeerDestination(t *testing.T) {
+	input := EnqueueUserMessageInput{
+		SessionID: "session", Content: "hello", AgentID: "general_assistant",
+		ModelProvider: "ollama", Model: "local", IdempotencyKey: "same-key",
+		EgressDecision: &PendingEgressDecision{
+			Version: RunEgressDecisionVersion, Provider: "ollama", Model: "local",
+			RequestDigest:  "digest",
+			DataCategories: []string{"EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS", "EGRESS_DATA_CATEGORY_TOOL_RESULTS"},
+			SelectedTools:  []string{"a2a/a2a.weather"},
+			A2APeers: []A2APeerEgress{{
+				PeerID: "a2a_1", PeerName: "weather", DisplayName: "Weather",
+				Endpoint: "https://one.example/v1", EndpointHost: "one.example", ToolName: "a2a.weather",
+			}},
+		},
+	}
+	first, err := EnqueueRequestFingerprint(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.EgressDecision.A2APeers[0].Endpoint = "https://two.example/v1"
+	input.EgressDecision.A2APeers[0].EndpointHost = "two.example"
+	second, err := EnqueueRequestFingerprint(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Fatal("A2A peer destination did not affect idempotency fingerprint")
+	}
+}
+
 // The local fingerprint version guards idempotency replay: a request accepted
 // under the old canonical shape must not silently satisfy a request composed
-// under the new one. Both literals are real fingerprints this exact input
-// produced — one at local version 5, captured before the memory bump, and one
-// after, with the memory snapshot fingerprint carried in the canonical egress
-// shape — so the test fails if the version is reverted, left behind, or moved
-// past the value the rest of this change assumes.
+// under the new one. The literals are real fingerprints this exact input
+// produced at versions 5, 6 (memory), and 7 (A2A peers), so the test fails if
+// the version is reverted, left behind, or moved past the value this change
+// assumes.
 func TestEnqueueFingerprintVersionMovedForMemorySnapshot(t *testing.T) {
 	const (
 		preMemoryBumpFingerprint  = "afbd1ccaad482e75dbc4bbf7bfecfd7319208b16d48581248220368e17ce009d"
 		postMemoryBumpFingerprint = "e8afcf90ae33103f26616639cff263dae3948cb6eb9aac1655c669449edc0aa5"
+		postA2ABumpFingerprint    = "4f7b9d3cf79b4fe1beced81bdae7ac94b56c78938677e57a0a6c40e472ab1198"
 	)
 	input := EnqueueUserMessageInput{
 		SessionID: "session", Content: "hello", AgentID: "general_assistant",
@@ -72,10 +102,10 @@ func TestEnqueueFingerprintVersionMovedForMemorySnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got == preMemoryBumpFingerprint {
-		t.Fatal("enqueue fingerprint still matches the pre-memory-bump canonical shape")
+	if got == preMemoryBumpFingerprint || got == postMemoryBumpFingerprint {
+		t.Fatalf("enqueue fingerprint %s still matches an earlier canonical shape", got)
 	}
-	if got != postMemoryBumpFingerprint {
-		t.Fatalf("enqueue fingerprint = %s, want the post-memory-bump %s", got, postMemoryBumpFingerprint)
+	if got != postA2ABumpFingerprint {
+		t.Fatalf("enqueue fingerprint = %s, want the post-A2A-bump %s", got, postA2ABumpFingerprint)
 	}
 }

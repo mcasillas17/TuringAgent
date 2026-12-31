@@ -4,6 +4,9 @@ import 'package:grpc/grpc.dart' as grpc;
 import 'package:protobuf/protobuf.dart' as pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as timestamppb;
+import 'package:turing_flutter_app/generated/turing/v1/a2a.pb.dart' as a2apb;
+import 'package:turing_flutter_app/generated/turing/v1/a2a.pbgrpc.dart'
+    as a2agrpc;
 import 'package:turing_flutter_app/generated/turing/v1/agents.pb.dart'
     as agentpb;
 import 'package:turing_flutter_app/generated/turing/v1/agents.pbgrpc.dart'
@@ -24,6 +27,7 @@ import 'package:turing_flutter_app/generated/turing/v1/sessions.pb.dart'
     as sessionpb;
 import 'package:turing_flutter_app/generated/turing/v1/sessions.pbgrpc.dart'
     as sessiongrpc;
+import 'package:turing_flutter_app/models/a2a_peer.dart';
 import 'package:turing_flutter_app/models/external_agent.dart';
 import 'package:turing_flutter_app/models/mcp_server.dart';
 import 'package:turing_flutter_app/models/session.dart';
@@ -73,6 +77,13 @@ void main() {
     expect(disclosure.skills[1].skillId, 'ops/locked');
     expect(disclosure.skills[1].displayName, 'Locked Skill');
     expect(disclosure.skills[1].bodyMayBeSent, isFalse);
+    expect(disclosure.a2aPeers, hasLength(1));
+    expect(disclosure.a2aPeers.single.peerId, 'a2a_1');
+    expect(disclosure.a2aPeers.single.peerName, 'weather-bot');
+    expect(disclosure.a2aPeers.single.displayName, 'Weather Bot');
+    expect(disclosure.a2aPeers.single.endpoint, 'https://weather.example/a2a');
+    expect(disclosure.a2aPeers.single.endpointHost, 'weather.example');
+    expect(disclosure.a2aPeers.single.toolName, 'a2a.weather-bot');
   });
 
   test(
@@ -298,65 +309,62 @@ void main() {
     expect(created['createdAtNanoseconds'], 1000000900);
   });
 
-  test(
-    'searchMessages requests hit format and preserves the raw query, empty session filter, limit, and bounded deadline',
-    () async {
-      final service = _CapturingSessionService();
-      service.searchMessagesResponse = sessionpb.SearchMessagesResponse(
-        hits: [
-          sessionpb.SearchHit(
-            message: commonpb.Message(
-              messageId: 'message-42',
-              sessionId: 'session-42',
-              runId: 'run-42',
-              role: commonpb.MessageRole.MESSAGE_ROLE_ASSISTANT,
-              content: 'hello  there',
-              sequence: Int64(99),
-              createdAt: timestamppb.Timestamp.fromDateTime(
-                DateTime.utc(2026, 8, 13, 12, 35, 56),
-              ),
+  test('searchMessages requests hit format and preserves the raw query, empty session filter, limit, and bounded deadline', () async {
+    final service = _CapturingSessionService();
+    service.searchMessagesResponse = sessionpb.SearchMessagesResponse(
+      hits: [
+        sessionpb.SearchHit(
+          message: commonpb.Message(
+            messageId: 'message-42',
+            sessionId: 'session-42',
+            runId: 'run-42',
+            role: commonpb.MessageRole.MESSAGE_ROLE_ASSISTANT,
+            content: 'hello  there',
+            sequence: Int64(99),
+            createdAt: timestamppb.Timestamp.fromDateTime(
+              DateTime.utc(2026, 8, 13, 12, 35, 56),
             ),
-            score: 0.5,
-            snippet: 'hello  there',
           ),
-        ],
-      );
-      final api = await _startSessionApi(service);
+          score: 0.5,
+          snippet: 'hello  there',
+        ),
+      ],
+    );
+    final api = await _startSessionApi(service);
 
-      final startedAt = DateTime.now();
-      final hits = await api.searchMessages(query: 'hello  there', limit: 25);
+    final startedAt = DateTime.now();
+    final hits = await api.searchMessages(query: 'hello  there', limit: 25);
 
-      expect(service.searchMessagesCallCount, 1);
-      expect(service.searchMessagesRequest?.query, 'hello  there');
-      expect(service.searchMessagesRequest?.sessionId, '');
-      expect(service.searchMessagesRequest?.limit, 25);
-      expect(
-        service.searchMessagesRequest?.responseFormat,
-        sessionpb
-            .SearchMessagesResponseFormat
-            .SEARCH_MESSAGES_RESPONSE_FORMAT_HITS,
-      );
-      expect(service.searchMessagesDeadline, isNotNull);
-      expect(service.searchMessagesDeadline!.isAfter(startedAt), isTrue);
-      expect(
-        service.searchMessagesDeadline!.difference(startedAt),
-        lessThanOrEqualTo(const Duration(seconds: 11)),
-      );
-      expect(hits, hasLength(1));
-      expect(hits.single.sessionId, 'session-42');
-      expect(hits.single.score, 0.5);
-      expect(hits.single.snippet, 'hello  there');
-      expect(hits.single.message.messageId, 'message-42');
-      expect(hits.single.message.runId, 'run-42');
-      expect(hits.single.message.role, 'assistant');
-      expect(hits.single.message.content, 'hello  there');
-      expect(hits.single.message.sequence, 99);
-      expect(
-        hits.single.message.createdAt,
-        DateTime.utc(2026, 8, 13, 12, 35, 56),
-      );
-    },
-  );
+    expect(service.searchMessagesCallCount, 1);
+    expect(service.searchMessagesRequest?.query, 'hello  there');
+    expect(service.searchMessagesRequest?.sessionId, '');
+    expect(service.searchMessagesRequest?.limit, 25);
+    expect(
+      service.searchMessagesRequest?.responseFormat,
+      sessionpb
+          .SearchMessagesResponseFormat
+          .SEARCH_MESSAGES_RESPONSE_FORMAT_HITS,
+    );
+    expect(service.searchMessagesDeadline, isNotNull);
+    expect(service.searchMessagesDeadline!.isAfter(startedAt), isTrue);
+    expect(
+      service.searchMessagesDeadline!.difference(startedAt),
+      lessThanOrEqualTo(const Duration(seconds: 11)),
+    );
+    expect(hits, hasLength(1));
+    expect(hits.single.sessionId, 'session-42');
+    expect(hits.single.score, 0.5);
+    expect(hits.single.snippet, 'hello  there');
+    expect(hits.single.message.messageId, 'message-42');
+    expect(hits.single.message.runId, 'run-42');
+    expect(hits.single.message.role, 'assistant');
+    expect(hits.single.message.content, 'hello  there');
+    expect(hits.single.message.sequence, 99);
+    expect(
+      hits.single.message.createdAt,
+      DateTime.utc(2026, 8, 13, 12, 35, 56),
+    );
+  });
 
   // The server ranks hits and the client must render that exact order: it may
   // not drop, reorder, or reverse rows on the way to the search list.
@@ -487,62 +495,59 @@ void main() {
     expect(hits.single.snippet, 'hello  there');
   });
 
-  test(
-    'searchMessages maps an old-server messages-only response through legacy fallback',
-    () async {
-      final service = _CapturingSessionService();
-      service.searchMessagesResponse = sessionpb.SearchMessagesResponse(
-        messages: [
-          commonpb.Message(
-            messageId: 'message-1',
-            sessionId: 'session-1',
-            runId: 'run-1',
-            role: commonpb.MessageRole.MESSAGE_ROLE_USER,
-            content: 'first  legacy',
-            sequence: Int64(1),
-            createdAt: timestamppb.Timestamp.fromDateTime(
-              DateTime.utc(2026, 8, 13, 12, 30),
-            ),
+  test('searchMessages maps an old-server messages-only response through legacy fallback', () async {
+    final service = _CapturingSessionService();
+    service.searchMessagesResponse = sessionpb.SearchMessagesResponse(
+      messages: [
+        commonpb.Message(
+          messageId: 'message-1',
+          sessionId: 'session-1',
+          runId: 'run-1',
+          role: commonpb.MessageRole.MESSAGE_ROLE_USER,
+          content: 'first  legacy',
+          sequence: Int64(1),
+          createdAt: timestamppb.Timestamp.fromDateTime(
+            DateTime.utc(2026, 8, 13, 12, 30),
           ),
-          commonpb.Message(
-            messageId: 'message-2',
-            sessionId: 'session-2',
-            role: commonpb.MessageRole.MESSAGE_ROLE_ASSISTANT,
-            content: 'second legacy',
-            sequence: Int64(2),
-            createdAt: timestamppb.Timestamp.fromDateTime(
-              DateTime.utc(2026, 8, 13, 12, 31),
-            ),
+        ),
+        commonpb.Message(
+          messageId: 'message-2',
+          sessionId: 'session-2',
+          role: commonpb.MessageRole.MESSAGE_ROLE_ASSISTANT,
+          content: 'second legacy',
+          sequence: Int64(2),
+          createdAt: timestamppb.Timestamp.fromDateTime(
+            DateTime.utc(2026, 8, 13, 12, 31),
           ),
-        ],
-      );
-      final api = await _startSessionApi(service);
+        ),
+      ],
+    );
+    final api = await _startSessionApi(service);
 
-      final hits = await api.searchMessages(query: 'legacy');
+    final hits = await api.searchMessages(query: 'legacy');
 
-      expect(service.searchMessagesCallCount, 1);
-      expect(hits.map((hit) => hit.message.messageId).toList(), <String>[
-        'message-1',
-        'message-2',
-      ]);
-      expect(hits.map((hit) => hit.sessionId).toList(), <String>[
-        'session-1',
-        'session-2',
-      ]);
-      expect(hits.every((hit) => hit.score == null), isTrue);
-      expect(hits.every((hit) => hit.snippet == null), isTrue);
-      expect(hits.first.message.runId, 'run-1');
-      expect(hits.first.message.role, 'user');
-      expect(hits.first.message.content, 'first  legacy');
-      expect(hits.first.message.sequence, 1);
-      expect(hits.first.message.createdAt, DateTime.utc(2026, 8, 13, 12, 30));
-      expect(hits.last.message.runId, isNull);
-      expect(hits.last.message.role, 'assistant');
-      expect(hits.last.message.content, 'second legacy');
-      expect(hits.last.message.sequence, 2);
-      expect(hits.last.message.createdAt, DateTime.utc(2026, 8, 13, 12, 31));
-    },
-  );
+    expect(service.searchMessagesCallCount, 1);
+    expect(hits.map((hit) => hit.message.messageId).toList(), <String>[
+      'message-1',
+      'message-2',
+    ]);
+    expect(hits.map((hit) => hit.sessionId).toList(), <String>[
+      'session-1',
+      'session-2',
+    ]);
+    expect(hits.every((hit) => hit.score == null), isTrue);
+    expect(hits.every((hit) => hit.snippet == null), isTrue);
+    expect(hits.first.message.runId, 'run-1');
+    expect(hits.first.message.role, 'user');
+    expect(hits.first.message.content, 'first  legacy');
+    expect(hits.first.message.sequence, 1);
+    expect(hits.first.message.createdAt, DateTime.utc(2026, 8, 13, 12, 30));
+    expect(hits.last.message.runId, isNull);
+    expect(hits.last.message.role, 'assistant');
+    expect(hits.last.message.content, 'second legacy');
+    expect(hits.last.message.sequence, 2);
+    expect(hits.last.message.createdAt, DateTime.utc(2026, 8, 13, 12, 31));
+  });
 
   test('searchMessages returns empty when both arrays are empty', () async {
     final service = _CapturingSessionService();
@@ -912,10 +917,7 @@ void main() {
 
     expect(service.listMcpServersCallCount, 1);
     expect(snapshot.registryDegraded, isTrue);
-    expect(
-      snapshot.registryDegradationReason,
-      'too many servers registered',
-    );
+    expect(snapshot.registryDegradationReason, 'too many servers registered');
   });
 
   test('listMcpServers maps an unset registry_degraded onto false and an '
@@ -1384,6 +1386,189 @@ void main() {
       );
     },
   );
+
+  test('A2A peer RPCs forward every request field and map responses', () async {
+    final service = _CapturingA2aService();
+    final api = await _startA2aApi(service);
+
+    final catalog = await api.listA2aPeers();
+    expect(catalog.credentialStorageConfigured, isTrue);
+    expect(catalog.peers.single.peerId, 'a2a_1');
+    expect(catalog.peers.single.authScheme, A2aAuthScheme.bearer);
+    expect(catalog.peers.single.liveness, A2aPeerLiveness.up);
+
+    const sentinelSecret = 'secret-a2a-token';
+    final registered = await api.registerA2aPeer(
+      name: 'weather-bot',
+      baseUrl: 'https://weather.example',
+      authScheme: A2aAuthScheme.apiKey,
+      authHeader: 'X-Weather-Key',
+      credential: sentinelSecret,
+      consentAcknowledged: true,
+    );
+    expect(service.registerRequest?.name, 'weather-bot');
+    expect(service.registerRequest?.baseUrl, 'https://weather.example');
+    expect(
+      service.registerRequest?.authScheme,
+      a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_API_KEY,
+    );
+    expect(service.registerRequest?.authHeader, 'X-Weather-Key');
+    expect(service.registerRequest?.credential, sentinelSecret);
+    expect(service.registerRequest?.consentAcknowledged, isTrue);
+    expect(registered.peerId, 'a2a_1');
+    expect(registered.toString(), isNot(contains(sentinelSecret)));
+
+    final enabled = await api.setA2aPeerEnabled(
+      peerId: 'a2a_1',
+      enabled: false,
+    );
+    expect(service.setEnabledRequest?.peerId, 'a2a_1');
+    expect(service.setEnabledRequest?.enabled, isFalse);
+    expect(enabled.enabled, isFalse);
+
+    final refreshed = await api.refreshA2aPeerCard(peerId: 'a2a_1');
+    expect(service.refreshRequest?.peerId, 'a2a_1');
+    expect(refreshed.peerId, 'a2a_1');
+
+    final rotated = await api.rotateA2aPeerCredential(
+      peerId: 'a2a_1',
+      authScheme: A2aAuthScheme.bearer,
+      credential: 'new-token',
+    );
+    expect(service.rotateRequest?.peerId, 'a2a_1');
+    expect(
+      service.rotateRequest?.authScheme,
+      a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_BEARER,
+    );
+    expect(service.rotateRequest?.credential, 'new-token');
+    expect(rotated.peerId, 'a2a_1');
+
+    await api.deleteA2aPeer(peerId: 'a2a_1');
+    expect(service.deleteRequest?.peerId, 'a2a_1');
+  });
+
+  test('A2A peer gRPC failures surface as typed TuringApiException', () async {
+    final service = _CapturingA2aService()
+      ..listError = const grpc.GrpcError.failedPrecondition(
+        'credential key missing',
+      );
+    final api = await _startA2aApi(service);
+
+    await expectLater(
+      api.listA2aPeers,
+      throwsA(
+        isA<TuringApiException>()
+            .having((e) => e.code, 'code', 'failed_precondition')
+            .having((e) => e.message, 'message', 'credential key missing'),
+      ),
+    );
+  });
+}
+
+Future<TuringGrpcApi> _startA2aApi(_CapturingA2aService service) async {
+  final server = grpc.Server.create(services: [service]);
+  await server.serve(address: '127.0.0.1', port: 0);
+  final channel = grpc.ClientChannel(
+    '127.0.0.1',
+    port: server.port!,
+    options: const grpc.ChannelOptions(
+      credentials: grpc.ChannelCredentials.insecure(),
+    ),
+  );
+  addTearDown(() async {
+    await channel.shutdown();
+    await server.shutdown();
+  });
+  return TuringGrpcApi(
+    baseUrl: 'http://127.0.0.1:${server.port}',
+    apiKey: 'client-key',
+    channel: channel,
+  );
+}
+
+class _CapturingA2aService extends a2agrpc.A2aServiceBase {
+  grpc.GrpcError? listError;
+  a2apb.RegisterA2aPeerRequest? registerRequest;
+  a2apb.SetA2aPeerEnabledRequest? setEnabledRequest;
+  a2apb.RefreshA2aPeerCardRequest? refreshRequest;
+  a2apb.RotateA2aPeerCredentialRequest? rotateRequest;
+  a2apb.DeleteA2aPeerRequest? deleteRequest;
+
+  a2apb.A2aPeer _samplePeer({bool enabled = true}) => a2apb.A2aPeer(
+    peerId: 'a2a_1',
+    name: 'weather-bot',
+    displayName: 'Weather Bot',
+    baseUrl: 'https://weather.example',
+    interfaceUrl: 'https://weather.example/a2a',
+    endpointHost: 'weather.example',
+    protocolVersion: '1.0',
+    authScheme: a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_BEARER,
+    credentialHint: '••••1234',
+    enabled: enabled,
+    liveness: a2apb.A2aPeerLiveness.A2A_PEER_LIVENESS_UP,
+    toolName: 'a2a.weather-bot',
+  );
+
+  @override
+  Future<a2apb.ListA2aPeersResponse> listA2aPeers(
+    grpc.ServiceCall call,
+    a2apb.ListA2aPeersRequest request,
+  ) async {
+    final error = listError;
+    if (error != null) throw error;
+    return a2apb.ListA2aPeersResponse(
+      peers: [_samplePeer()],
+      credentialStorageConfigured: true,
+    );
+  }
+
+  @override
+  Future<a2apb.A2aPeer> registerA2aPeer(
+    grpc.ServiceCall call,
+    a2apb.RegisterA2aPeerRequest request,
+  ) async {
+    registerRequest = request;
+    return _samplePeer(enabled: false);
+  }
+
+  @override
+  Future<a2apb.A2aPeer> setA2aPeerEnabled(
+    grpc.ServiceCall call,
+    a2apb.SetA2aPeerEnabledRequest request,
+  ) async {
+    setEnabledRequest = request;
+    return _samplePeer(enabled: request.enabled);
+  }
+
+  @override
+  Future<a2apb.A2aPeer> refreshA2aPeerCard(
+    grpc.ServiceCall call,
+    a2apb.RefreshA2aPeerCardRequest request,
+  ) async {
+    refreshRequest = request;
+    return _samplePeer();
+  }
+
+  @override
+  Future<a2apb.A2aPeer> rotateA2aPeerCredential(
+    grpc.ServiceCall call,
+    a2apb.RotateA2aPeerCredentialRequest request,
+  ) async {
+    rotateRequest = request;
+    return _samplePeer();
+  }
+
+  @override
+  Future<a2apb.DeleteA2aPeerResponse> deleteA2aPeer(
+    grpc.ServiceCall call,
+    a2apb.DeleteA2aPeerRequest request,
+  ) async {
+    deleteRequest = request;
+    return a2apb.DeleteA2aPeerResponse();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _MinimalTuringApi extends TuringApi {
@@ -1718,6 +1903,16 @@ class _RemoteEgressChatService extends chatgrpc.ChatServiceBase {
         expiresAt: timestamppb.Timestamp.fromDateTime(
           DateTime.utc(2026, 8, 22, 12),
         ),
+        a2aPeers: [
+          commonpb.A2aPeerEgressDestination(
+            peerId: 'a2a_1',
+            peerName: 'weather-bot',
+            displayName: 'Weather Bot',
+            endpoint: 'https://weather.example/a2a',
+            endpointHost: 'weather.example',
+            toolName: 'a2a.weather-bot',
+          ),
+        ],
         skills: [
           commonpb.SkillEgressDisclosure(
             skillId: 'writing/brief',

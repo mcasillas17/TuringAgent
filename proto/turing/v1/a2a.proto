@@ -1,0 +1,164 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "turing/v1/common.proto";
+
+enum A2aAuthScheme {
+  A2A_AUTH_SCHEME_UNSPECIFIED = 0;
+  A2A_AUTH_SCHEME_NONE = 1;
+  A2A_AUTH_SCHEME_BEARER = 2;
+  A2A_AUTH_SCHEME_API_KEY = 3;
+}
+
+enum A2aPeerLiveness {
+  A2A_PEER_LIVENESS_UNSPECIFIED = 0;
+  A2A_PEER_LIVENESS_UNKNOWN = 1;
+  A2A_PEER_LIVENESS_UP = 2;
+  A2A_PEER_LIVENESS_DOWN = 3;
+}
+
+// A skill advertised in the peer's Agent Card. Untrusted peer-authored
+// metadata displayed for operator review and never treated as authorization.
+message A2aPeerSkill {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  repeated string tags = 4;
+}
+
+// A registered outbound A2A v1.0 peer agent.
+//
+// No field here carries a credential, and none ever will: secrets are sealed
+// at rest via secretbox and never returned over any RPC.
+message A2aPeer {
+  string peer_id = 1;
+  // Local slug identity (e.g. "weather-bot"), also forming the tool name
+  // `a2a.{name}`. Unique case-insensitively.
+  string name = 2;
+  // Display name from the peer's Agent Card (sanitized), or name when absent.
+  string display_name = 3;
+  // Canonical HTTPS base URL registered by the user.
+  string base_url = 4;
+  // Canonical HTTPS A2A v1.0 HTTP/JSON interface URL pinned on the same
+  // origin as base_url.
+  string interface_url = 5;
+  string endpoint_host = 6;
+  string description = 7;
+  string version = 8;
+  string protocol_version = 9;
+  // SHA-256 hex digest of the last validated Agent Card JSON document.
+  string card_sha256 = 10;
+  repeated A2aPeerSkill skills = 11;
+  A2aAuthScheme auth_scheme = 12;
+  // Custom header name when auth_scheme is API_KEY (default X-API-Key).
+  string auth_header = 13;
+  // Redacted hint of the sealed credential, or empty when no credential is set.
+  string credential_hint = 14;
+  bool credential_unreadable = 15;
+  bool enabled = 16;
+  A2aPeerLiveness liveness = 17;
+  string status_message = 18;
+  // The orchestrator tool name exposed for this peer (`a2a.{name}`).
+  string tool_name = 19;
+  ToolPolicy tool_policy = 20;
+  google.protobuf.Timestamp last_checked_at = 21;
+  google.protobuf.Timestamp created_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+}
+
+message RegisterA2aPeerRequest {
+  string name = 1;
+  // Absolute HTTPS URL of the A2A v1.0 peer.
+  string base_url = 2;
+  A2aAuthScheme auth_scheme = 3;
+  // Custom header name when auth_scheme is API_KEY. Empty defaults to X-API-Key.
+  string auth_header = 4;
+  // Write-only credential. Sealed at rest, never echoed, never audited.
+  string credential = 5;
+  // Explicit user consent to fetch the peer's Agent Card and register it.
+  bool consent_acknowledged = 6;
+}
+
+message ListA2aPeersRequest {}
+
+message ListA2aPeersResponse {
+  repeated A2aPeer peers = 1;
+  bool credential_storage_configured = 2;
+  string storage_unconfigured_reason = 3;
+}
+
+message GetA2aPeerRequest {
+  string peer_id = 1;
+}
+
+message SetA2aPeerEnabledRequest {
+  string peer_id = 1;
+  bool enabled = 2;
+}
+
+message RefreshA2aPeerCardRequest {
+  string peer_id = 1;
+}
+
+message RotateA2aPeerCredentialRequest {
+  string peer_id = 1;
+  A2aAuthScheme auth_scheme = 2;
+  string auth_header = 3;
+  // Write-only replacement credential. Empty clears stored credential when
+  // auth_scheme is NONE.
+  string credential = 4;
+}
+
+message DeleteA2aPeerRequest {
+  string peer_id = 1;
+}
+
+message DeleteA2aPeerResponse {}
+
+message A2aToolDescriptor {
+  string tool_name = 1;
+  string description = 2;
+  google.protobuf.Struct schema = 3;
+  ToolPolicy policy = 4;
+  string peer_id = 5;
+  string peer_name = 6;
+}
+
+message ListA2aToolsRequest {}
+
+message ListA2aToolsResponse {
+  repeated A2aToolDescriptor tools = 1;
+}
+
+message CallA2aToolRequest {
+  string run_id = 1;
+  string assignment_attempt_id = 2;
+  string approval_id = 3;
+  string tool_call_id = 4;
+  string tool_name = 5;
+  google.protobuf.Struct args = 6;
+}
+
+message CallA2aToolResponse {
+  google.protobuf.Struct result = 1;
+}
+
+// Split into public management and internal runtime dispatch facets:
+// public manages peers; internal lists and invokes enabled peer tools.
+service A2aService {
+  rpc RegisterA2aPeer(RegisterA2aPeerRequest) returns (A2aPeer);
+  rpc ListA2aPeers(ListA2aPeersRequest) returns (ListA2aPeersResponse);
+  rpc GetA2aPeer(GetA2aPeerRequest) returns (A2aPeer);
+  rpc SetA2aPeerEnabled(SetA2aPeerEnabledRequest) returns (A2aPeer);
+  rpc RefreshA2aPeerCard(RefreshA2aPeerCardRequest) returns (A2aPeer);
+  rpc RotateA2aPeerCredential(RotateA2aPeerCredentialRequest) returns (A2aPeer);
+  rpc DeleteA2aPeer(DeleteA2aPeerRequest) returns (DeleteA2aPeerResponse);
+
+  rpc ListA2aTools(ListA2aToolsRequest) returns (ListA2aToolsResponse);
+  rpc CallA2aTool(CallA2aToolRequest) returns (CallA2aToolResponse);
+}

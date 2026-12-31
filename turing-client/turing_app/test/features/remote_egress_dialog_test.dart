@@ -246,6 +246,120 @@ void main() {
     },
   );
 
+  testWidgets('remote-model specialist disclosure names requester and host', (
+    tester,
+  ) async {
+    final disclosure = RemoteEgressDisclosure(
+      challenge: 'challenge',
+      provider: 'openai_compatible',
+      model: 'claude-sonnet-4-5',
+      endpoint: 'https://api.anthropic.com/v1',
+      endpointHost: 'api.anthropic.com',
+      externalAgentId: 'agent_1',
+      dataCategories: const [
+        EgressDataCategory.currentMessage,
+        EgressDataCategory.toolSchemas,
+      ],
+      expiresAt: DateTime.utc(2026, 8, 21),
+    );
+    await _open(tester, disclosure, requester: '🔬 Research');
+
+    expect(find.text('Send data to api.anthropic.com?'), findsOneWidget);
+    expect(
+      find.text('🔬 Research asks to run this task on api.anthropic.com.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('asks to use these tools'),
+      findsNothing,
+      reason: 'a remote-model specialist may ask for no tools at all',
+    );
+    expect(find.text('Allow'), findsOneWidget);
+    expect(find.text('Send'), findsNothing);
+  });
+
+  testWidgets(
+    'remote-model specialist disclosure without host falls back cleanly',
+    (tester) async {
+      final disclosure = RemoteEgressDisclosure(
+        challenge: 'challenge',
+        provider: 'openai_compatible',
+        model: 'claude-sonnet-4-5',
+        endpoint: '',
+        endpointHost: '',
+        externalAgentId: 'agent_1',
+        dataCategories: const [EgressDataCategory.currentMessage],
+        expiresAt: DateTime.utc(2026, 8, 21),
+      );
+      await _open(tester, disclosure, requester: '🔬 Research');
+
+      expect(find.text('Send data off this machine?'), findsOneWidget);
+      expect(
+        find.text('🔬 Research asks to run this task off this machine.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('A2A peer destinations render display name, endpoint, and tool', (
+    tester,
+  ) async {
+    final disclosure = RemoteEgressDisclosure(
+      challenge: 'challenge',
+      provider: 'ollama',
+      model: 'local',
+      endpoint: '',
+      endpointHost: '',
+      dataCategories: const [
+        EgressDataCategory.toolArguments,
+        EgressDataCategory.toolResults,
+      ],
+      expiresAt: DateTime.utc(2026, 8, 21),
+      a2aPeers: const [
+        A2aPeerEgressDestination(
+          peerId: 'a2a_1',
+          peerName: 'weather-bot',
+          displayName: 'Weather Bot',
+          endpoint: 'https://weather.example/a2a/v1',
+          endpointHost: 'weather.example',
+          toolName: 'a2a.weather-bot',
+        ),
+        A2aPeerEgressDestination(
+          peerId: 'a2a_2',
+          peerName: 'docs-peer',
+          displayName: '',
+          endpoint: 'https://docs.example/a2a',
+          endpointHost: 'docs.example',
+          toolName: 'a2a/a2a.docs-peer',
+        ),
+      ],
+    );
+    await _open(tester, disclosure);
+
+    expect(find.text('A2A peer destinations:'), findsOneWidget);
+    expect(find.text('Weather Bot · weather.example'), findsOneWidget);
+    expect(find.text('https://weather.example/a2a/v1'), findsOneWidget);
+    expect(find.text('a2a/a2a.weather-bot'), findsOneWidget);
+    expect(find.text('docs-peer · docs.example'), findsOneWidget);
+    expect(find.text('a2a/a2a.docs-peer'), findsOneWidget);
+  });
+
+  testWidgets('A2A peer heading is omitted when no A2A peers are disclosed', (
+    tester,
+  ) async {
+    final disclosure = RemoteEgressDisclosure(
+      challenge: 'challenge',
+      provider: 'ollama',
+      model: 'local',
+      endpoint: '',
+      endpointHost: '',
+      dataCategories: const [EgressDataCategory.toolArguments],
+      expiresAt: DateTime.utc(2026, 8, 21),
+    );
+    await _open(tester, disclosure);
+
+    expect(find.text('A2A peer destinations:'), findsNothing);
+  });
   group('memory disclosure', () {
     testWidgets('pinned memory names the tiers that would leave', (
       tester,

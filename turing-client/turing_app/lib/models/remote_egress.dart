@@ -61,6 +61,7 @@ class RemoteEgressDisclosure {
     List<IntegrationEgressDestination> integrationEndpoints = const [],
     List<WebEgressDestination> webDestinations = const [],
     List<WebhookEgressDestination> webhookEndpoints = const [],
+    List<A2aPeerEgressDestination> a2aPeers = const [],
     List<SkillEgressDisclosure> skills = const [],
     List<MemoryEgressDisclosure> memoryNotes = const [],
     this.memoryProfileMayBeSent = false,
@@ -70,6 +71,7 @@ class RemoteEgressDisclosure {
        integrationEndpoints = List.unmodifiable(integrationEndpoints),
        webDestinations = List.unmodifiable(webDestinations),
        webhookEndpoints = List.unmodifiable(webhookEndpoints),
+       a2aPeers = List.unmodifiable(a2aPeers),
        skills = List.unmodifiable(skills),
        memoryNotes = List.unmodifiable(memoryNotes);
 
@@ -85,6 +87,7 @@ class RemoteEgressDisclosure {
   final List<IntegrationEgressDestination> integrationEndpoints;
   final List<WebEgressDestination> webDestinations;
   final List<WebhookEgressDestination> webhookEndpoints;
+  final List<A2aPeerEgressDestination> a2aPeers;
   final List<SkillEgressDisclosure> skills;
 
   /// The pinned documents and beliefs this run may carry, note by note.
@@ -230,6 +233,24 @@ class RemoteMcpDestination {
   final String serverName;
   final String endpoint;
   final String endpointHost;
+}
+
+class A2aPeerEgressDestination {
+  const A2aPeerEgressDestination({
+    required this.peerId,
+    required this.peerName,
+    required this.displayName,
+    required this.endpoint,
+    required this.endpointHost,
+    required this.toolName,
+  });
+
+  final String peerId;
+  final String peerName;
+  final String displayName;
+  final String endpoint;
+  final String endpointHost;
+  final String toolName;
 }
 
 class RemoteEgressConsent {

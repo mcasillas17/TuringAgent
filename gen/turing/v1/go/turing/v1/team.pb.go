@@ -231,9 +231,9 @@ type AgentProfile struct {
 	UnavailableReasons []string                     `protobuf:"bytes,18,rep,name=unavailable_reasons,json=unavailableReasons,proto3" json:"unavailable_reasons,omitempty"`
 	ExcludedTools      []*AgentProfileToolExclusion `protobuf:"bytes,19,rep,name=excluded_tools,json=excludedTools,proto3" json:"excluded_tools,omitempty"`
 	ParseError         string                       `protobuf:"bytes,20,opt,name=parse_error,json=parseError,proto3" json:"parse_error,omitempty"`
-	// Declared tools that leave the machine (connected-account integrations
-	// and remote MCP servers), qualified as server/tool. A delegated run
-	// receives them only after the user consents for that one task.
+	// Declared tools that leave the machine (connected-account integrations,
+	// remote MCP servers, and A2A peers), qualified as server/tool. A delegated
+	// run receives them only after the user consents for that one task.
 	ConsentTools []string `protobuf:"bytes,21,rep,name=consent_tools,json=consentTools,proto3" json:"consent_tools,omitempty"`
 	// The per-run tool-call limit a delegated run would actually receive now,
 	// after applying live workers' TURING_MAX_TOOL_CALLS_PER_RUN ceiling.
@@ -251,8 +251,16 @@ type AgentProfile struct {
 	// The tightest per-run tool-iteration ceiling advertised by live workers on
 	// the profile's route. Zero when none advertise one.
 	WorkerMaxToolIterations int32 `protobuf:"varint,26,opt,name=worker_max_tool_iterations,json=workerMaxToolIterations,proto3" json:"worker_max_tool_iterations,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Optional ExternalAgent ID or display name for a remote-model specialist.
+	// Empty means the specialist runs on a local model.
+	ExternalAgent string `protobuf:"bytes,27,opt,name=external_agent,json=externalAgent,proto3" json:"external_agent,omitempty"`
+	// Resolved ExternalAgent identity when external_agent matches a configured
+	// ExternalAgent, empty otherwise.
+	ResolvedExternalAgentId           string `protobuf:"bytes,28,opt,name=resolved_external_agent_id,json=resolvedExternalAgentId,proto3" json:"resolved_external_agent_id,omitempty"`
+	ResolvedExternalAgentName         string `protobuf:"bytes,29,opt,name=resolved_external_agent_name,json=resolvedExternalAgentName,proto3" json:"resolved_external_agent_name,omitempty"`
+	ResolvedExternalAgentEndpointHost string `protobuf:"bytes,30,opt,name=resolved_external_agent_endpoint_host,json=resolvedExternalAgentEndpointHost,proto3" json:"resolved_external_agent_endpoint_host,omitempty"`
+	unknownFields                     protoimpl.UnknownFields
+	sizeCache                         protoimpl.SizeCache
 }
 
 func (x *AgentProfile) Reset() {
@@ -465,6 +473,34 @@ func (x *AgentProfile) GetWorkerMaxToolIterations() int32 {
 		return x.WorkerMaxToolIterations
 	}
 	return 0
+}
+
+func (x *AgentProfile) GetExternalAgent() string {
+	if x != nil {
+		return x.ExternalAgent
+	}
+	return ""
+}
+
+func (x *AgentProfile) GetResolvedExternalAgentId() string {
+	if x != nil {
+		return x.ResolvedExternalAgentId
+	}
+	return ""
+}
+
+func (x *AgentProfile) GetResolvedExternalAgentName() string {
+	if x != nil {
+		return x.ResolvedExternalAgentName
+	}
+	return ""
+}
+
+func (x *AgentProfile) GetResolvedExternalAgentEndpointHost() string {
+	if x != nil {
+		return x.ResolvedExternalAgentEndpointHost
+	}
+	return ""
 }
 
 type ListAgentProfilesRequest struct {
@@ -1002,10 +1038,16 @@ type Delegation struct {
 	EgressTools   []string `protobuf:"bytes,18,rep,name=egress_tools,json=egressTools,proto3" json:"egress_tools,omitempty"`
 	EgressConsent string   `protobuf:"bytes,19,opt,name=egress_consent,json=egressConsent,proto3" json:"egress_consent,omitempty"`
 	// Declining ends the task instead of running it without egress_tools,
-	// because the specialist requires them.
+	// because the specialist requires them (or targets a remote ExternalAgent).
 	EgressRequired bool `protobuf:"varint,20,opt,name=egress_required,json=egressRequired,proto3" json:"egress_required,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Set when this task runs on a remote ExternalAgent rather than a local
+	// model. Empty for local-model specialists.
+	ExternalAgentId           string `protobuf:"bytes,21,opt,name=external_agent_id,json=externalAgentId,proto3" json:"external_agent_id,omitempty"`
+	ExternalAgentName         string `protobuf:"bytes,22,opt,name=external_agent_name,json=externalAgentName,proto3" json:"external_agent_name,omitempty"`
+	ExternalAgentEndpointHost string `protobuf:"bytes,23,opt,name=external_agent_endpoint_host,json=externalAgentEndpointHost,proto3" json:"external_agent_endpoint_host,omitempty"`
+	Model                     string `protobuf:"bytes,24,opt,name=model,proto3" json:"model,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *Delegation) Reset() {
@@ -1176,6 +1218,34 @@ func (x *Delegation) GetEgressRequired() bool {
 		return x.EgressRequired
 	}
 	return false
+}
+
+func (x *Delegation) GetExternalAgentId() string {
+	if x != nil {
+		return x.ExternalAgentId
+	}
+	return ""
+}
+
+func (x *Delegation) GetExternalAgentName() string {
+	if x != nil {
+		return x.ExternalAgentName
+	}
+	return ""
+}
+
+func (x *Delegation) GetExternalAgentEndpointHost() string {
+	if x != nil {
+		return x.ExternalAgentEndpointHost
+	}
+	return ""
+}
+
+func (x *Delegation) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
 }
 
 type ListDelegationsRequest struct {
@@ -1465,7 +1535,8 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\x14turing/v1/team.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"G\n" +
 	"\x19AgentProfileToolExclusion\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x99\b\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x90\n" +
+	"\n" +
 	"\fAgentProfile\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x12\n" +
@@ -1495,7 +1566,11 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\x15worker_max_tool_calls\x18\x17 \x01(\x05R\x12workerMaxToolCalls\x12.\n" +
 	"\x13max_tool_iterations\x18\x18 \x01(\x05R\x11maxToolIterations\x12A\n" +
 	"\x1deffective_max_tool_iterations\x18\x19 \x01(\x05R\x1aeffectiveMaxToolIterations\x12;\n" +
-	"\x1aworker_max_tool_iterations\x18\x1a \x01(\x05R\x17workerMaxToolIterations\"\x1a\n" +
+	"\x1aworker_max_tool_iterations\x18\x1a \x01(\x05R\x17workerMaxToolIterations\x12%\n" +
+	"\x0eexternal_agent\x18\x1b \x01(\tR\rexternalAgent\x12;\n" +
+	"\x1aresolved_external_agent_id\x18\x1c \x01(\tR\x17resolvedExternalAgentId\x12?\n" +
+	"\x1cresolved_external_agent_name\x18\x1d \x01(\tR\x19resolvedExternalAgentName\x12P\n" +
+	"%resolved_external_agent_endpoint_host\x18\x1e \x01(\tR!resolvedExternalAgentEndpointHost\"\x1a\n" +
 	"\x18ListAgentProfilesRequest\"P\n" +
 	"\x19ListAgentProfilesResponse\x123\n" +
 	"\bprofiles\x18\x01 \x03(\v2\x17.turing.v1.AgentProfileR\bprofiles\"X\n" +
@@ -1527,7 +1602,7 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\ttool_name\x18\x05 \x01(\tR\btoolName\x12+\n" +
 	"\x04args\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x04args\"G\n" +
 	"\x14CallTeamToolResponse\x12/\n" +
-	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\xdc\x05\n" +
+	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\x8f\a\n" +
 	"\n" +
 	"Delegation\x12#\n" +
 	"\rdelegation_id\x18\x01 \x01(\tR\fdelegationId\x12*\n" +
@@ -1556,7 +1631,11 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\asummary\x18\x11 \x01(\tR\asummary\x12!\n" +
 	"\fegress_tools\x18\x12 \x03(\tR\vegressTools\x12%\n" +
 	"\x0eegress_consent\x18\x13 \x01(\tR\regressConsent\x12'\n" +
-	"\x0fegress_required\x18\x14 \x01(\bR\x0eegressRequired\"D\n" +
+	"\x0fegress_required\x18\x14 \x01(\bR\x0eegressRequired\x12*\n" +
+	"\x11external_agent_id\x18\x15 \x01(\tR\x0fexternalAgentId\x12.\n" +
+	"\x13external_agent_name\x18\x16 \x01(\tR\x11externalAgentName\x12?\n" +
+	"\x1cexternal_agent_endpoint_host\x18\x17 \x01(\tR\x19externalAgentEndpointHost\x12\x14\n" +
+	"\x05model\x18\x18 \x01(\tR\x05model\"D\n" +
 	"\x16ListDelegationsRequest\x12*\n" +
 	"\x11parent_session_id\x18\x01 \x01(\tR\x0fparentSessionId\"R\n" +
 	"\x17ListDelegationsResponse\x127\n" +

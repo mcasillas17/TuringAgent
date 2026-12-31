@@ -53,6 +53,7 @@ type GeneralAssistantTools struct {
 	RegisteredMCPServers func(context.Context) (map[string]ToolLister, error)
 	IntegrationTools     func(context.Context) (ToolLister, error)
 	WebhookTools         func(context.Context) (ToolLister, error)
+	A2ATools             func(context.Context) (ToolLister, error)
 	// MemoryTools is discovered per registry build rather than held as a fixed
 	// client, so the memory toggle reaches a connected worker: the orchestrator
 	// answers with an empty list when memory is off, and the registry rebuild it
@@ -1037,6 +1038,28 @@ discoveryLoop:
 					servers["webhooks"] = webhookClient
 				}
 			}
+			if a.tools.A2ATools != nil {
+				hasRegisteredA2A := false
+				for existing := range servers {
+					if strings.EqualFold(existing, "a2a") {
+						hasRegisteredA2A = true
+						break
+					}
+				}
+				if !hasRegisteredA2A {
+					a2aClient, loadErr := a.tools.A2ATools(ctx)
+					if loadErr != nil {
+						a.registryMu.Lock()
+						discovery.err = loadErr
+						discovery.retryAfterLeaderCancel = discovery.generation != a.registryGeneration || parentCtx.Err() != nil
+						a.discovery = nil
+						close(discovery.done)
+						a.registryMu.Unlock()
+						return nil, loadErr
+					}
+					servers["a2a"] = a2aClient
+				}
+			}
 			if a.tools.MemoryTools != nil {
 				memoryClient, loadErr := a.tools.MemoryTools(ctx)
 				if loadErr != nil {
@@ -1123,8 +1146,13 @@ func (a *GeneralAssistant) executeToolCall(
 		return toolErrorOutcome(call, "tool_runner_unavailable")
 	}
 	client := entry.Client
-	if entry.ServerName == "skills" {
+	switch entry.ServerName {
+	case "skills":
 		client = newSkillSnapshotClient(job.GetSkills())
+	case "a2a":
+		if a2aClient, ok := entry.Client.(*mcp.A2AClient); ok {
+			client = mcp.NewA2ACallClient(a2aClient.RPC(), job.GetAssignmentAttemptId(), call.ID)
+		}
 	}
 	runOutcome, err := a.tools.Runner.RunWithOutcome(ctx, tools.RunInput{
 		AgentID:         turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT,

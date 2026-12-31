@@ -25,6 +25,9 @@ type fakeRoutes struct {
 	// They are advertised first, so a default chosen without the minimum
 	// lands on one.
 	older []string
+	// externalCredentialRefs is the set of external-agent credential refs
+	// advertised by live team-protocol egress-aware workers.
+	externalCredentialRefs []string
 	// tools is, per model, what EgressToolNames returns for that route.
 	tools map[string][]string
 	// decisionTools, when set for a model, is what EgressToolNames returns
@@ -69,6 +72,12 @@ func (f *fakeRoutes) ValidateRouting(_ context.Context, route repository.Routing
 	f.validated = append(f.validated, route)
 	if f.refuseTools && len(route.RequestedTools) > 0 {
 		return status.Error(codes.FailedPrecondition, "no connected worker supports the requested tools")
+	}
+	if route.ExternalAgent {
+		if slices.Contains(f.externalCredentialRefs, route.ExternalAgentCredentialRef) {
+			return nil
+		}
+		return status.Error(codes.FailedPrecondition, "no connected worker holds that external agent credential")
 	}
 	if slices.Contains(f.models, route.Model) ||
 		(route.MinimumTeamProtocolVersion == 0 && slices.Contains(f.older, route.Model)) {

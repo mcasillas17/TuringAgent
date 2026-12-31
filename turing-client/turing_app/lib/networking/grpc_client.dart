@@ -6,6 +6,8 @@ import 'package:grpc/service_api.dart' as grpc_api;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as timestamppb;
 
+import '../generated/turing/v1/a2a.pb.dart' as a2apb;
+import '../generated/turing/v1/a2a.pbgrpc.dart' as a2agrpc;
 import '../generated/turing/v1/agents.pb.dart' as agentpb;
 import '../generated/turing/v1/agents.pbgrpc.dart' as agentgrpc;
 import '../generated/turing/v1/approvals.pb.dart' as approvalpb;
@@ -36,6 +38,7 @@ import '../generated/turing/v1/team.pb.dart' as teampb;
 import '../generated/turing/v1/team.pbgrpc.dart' as teamgrpc;
 import '../generated/turing/v1/telemetry.pb.dart' as telemetrypb;
 import '../generated/turing/v1/telemetry.pbgrpc.dart' as telemetrygrpc;
+import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
 import '../models/agent_profile.dart';
 import '../models/delegation.dart';
@@ -157,6 +160,7 @@ class TuringGrpcApi
     _mcpRegistry = mcpgrpc.McpRegistryServiceClient(_channel, options: options);
     _memory = memorygrpc.MemoryServiceClient(_channel, options: options);
     _devices = devicegrpc.DeviceServiceClient(_channel, options: options);
+    _a2a = a2agrpc.A2aServiceClient(_channel, options: options);
   }
 
   final String baseUrl;
@@ -178,6 +182,7 @@ class TuringGrpcApi
   late final mcpgrpc.McpRegistryServiceClient _mcpRegistry;
   late final memorygrpc.MemoryServiceClient _memory;
   late final devicegrpc.DeviceServiceClient _devices;
+  late final a2agrpc.A2aServiceClient _a2a;
 
   GrpcAuthMetadata get _metadata => GrpcAuthMetadata(apiKey: apiKey);
 
@@ -582,6 +587,9 @@ class TuringGrpcApi
               tools: List.unmodifiable(entry.tools),
             ),
           )
+          .toList(growable: false),
+      a2aPeers: disclosure.a2aPeers
+          .map(GrpcMappers.a2aPeerEgressDestinationToModel)
           .toList(growable: false),
       skills: disclosure.skills
           .map(
@@ -1497,6 +1505,91 @@ class TuringGrpcApi
         ),
       );
       return GrpcMappers.agentProfileToModel(response);
+    });
+  }
+
+  @override
+  Future<A2aPeersCatalog> listA2aPeers() {
+    return _statusCall('a2a', () async {
+      final response = await _a2a.listA2aPeers(
+        a2apb.ListA2aPeersRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.a2aPeersCatalogToModel(response);
+    });
+  }
+
+  @override
+  Future<A2aPeer> registerA2aPeer({
+    required String name,
+    required String baseUrl,
+    A2aAuthScheme authScheme = A2aAuthScheme.none,
+    String authHeader = '',
+    String credential = '',
+    required bool consentAcknowledged,
+  }) {
+    return _statusCall('a2a', () async {
+      final response = await _a2a.registerA2aPeer(
+        a2apb.RegisterA2aPeerRequest(
+          name: name,
+          baseUrl: baseUrl,
+          authScheme: GrpcMappers.a2aAuthSchemeToProto(authScheme),
+          authHeader: authHeader,
+          credential: credential,
+          consentAcknowledged: consentAcknowledged,
+        ),
+      );
+      return GrpcMappers.a2aPeerToModel(response);
+    });
+  }
+
+  @override
+  Future<A2aPeer> setA2aPeerEnabled({
+    required String peerId,
+    required bool enabled,
+  }) {
+    return _statusCall('a2a', () async {
+      final response = await _a2a.setA2aPeerEnabled(
+        a2apb.SetA2aPeerEnabledRequest(peerId: peerId, enabled: enabled),
+      );
+      return GrpcMappers.a2aPeerToModel(response);
+    });
+  }
+
+  @override
+  Future<A2aPeer> refreshA2aPeerCard({required String peerId}) {
+    return _statusCall('a2a', () async {
+      final response = await _a2a.refreshA2aPeerCard(
+        a2apb.RefreshA2aPeerCardRequest(peerId: peerId),
+      );
+      return GrpcMappers.a2aPeerToModel(response);
+    });
+  }
+
+  @override
+  Future<A2aPeer> rotateA2aPeerCredential({
+    required String peerId,
+    required A2aAuthScheme authScheme,
+    String authHeader = '',
+    String credential = '',
+  }) {
+    return _statusCall('a2a', () async {
+      final response = await _a2a.rotateA2aPeerCredential(
+        a2apb.RotateA2aPeerCredentialRequest(
+          peerId: peerId,
+          authScheme: GrpcMappers.a2aAuthSchemeToProto(authScheme),
+          authHeader: authHeader,
+          credential: credential,
+        ),
+      );
+      return GrpcMappers.a2aPeerToModel(response);
+    });
+  }
+
+  @override
+  Future<void> deleteA2aPeer({required String peerId}) {
+    return _statusCall('a2a', () async {
+      await _a2a.deleteA2aPeer(a2apb.DeleteA2aPeerRequest(peerId: peerId));
     });
   }
 

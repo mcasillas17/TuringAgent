@@ -50,6 +50,10 @@ var (
 	// tool. Web search and fetch require per-run interactive remote-egress
 	// consent, which an unattended automation cannot grant.
 	ErrAutomationWebToolUnsupported = errors.New("web tools are not available to automations")
+	// ErrAutomationA2AToolUnsupported refuses an allowlist entry for an
+	// outbound A2A peer tool, which sends data off-machine under per-run
+	// interactive egress consent.
+	ErrAutomationA2AToolUnsupported = errors.New("A2A peer tools are not available to automations")
 	// ErrAutomationGrantRevoked is an unattended run's consent withdrawn after
 	// it fired: its automation was deleted or disabled, or the pair it is
 	// about to use has left the automation's current allowlist.
@@ -234,6 +238,9 @@ func normalizeAllowedTools(tools []AutomationTool) ([]AutomationTool, error) {
 		}
 		if tool.ServerName == "web" {
 			return nil, ErrAutomationWebToolUnsupported
+		}
+		if tool.ServerName == A2AServerName {
+			return nil, ErrAutomationA2AToolUnsupported
 		}
 		if _, duplicate := seen[tool]; duplicate {
 			continue
@@ -983,7 +990,7 @@ func unattendedGrantCheck(ctx context.Context, q rowQuerier, runID string, serve
 	call := UnattendedCall{Unattended: true, Grant: state.Grant}
 	switch {
 	case serverName == "skills" && (toolName == "skills_list" || toolName == "skill_view"):
-	case serverName == "memory" || serverName == "team":
+	case serverName == "memory" || serverName == "team" || serverName == A2AServerName:
 		call.Refusal = AutomationToolUnsupportedCode
 	case serverName == "web":
 		// Only refuse the orchestrator's web pseudo-server; a pre-upgrade

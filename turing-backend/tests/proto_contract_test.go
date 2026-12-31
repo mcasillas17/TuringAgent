@@ -690,6 +690,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, disclosure, "memory_profile_may_be_sent", 14, protoreflect.BoolKind, false, "")
 	assertProtoField(t, disclosure, "web_destinations", 15, protoreflect.MessageKind, true, "turing.v1.WebEgressDestination")
 	assertProtoField(t, disclosure, "webhook_endpoints", 16, protoreflect.MessageKind, true, "turing.v1.WebhookEgressDestination")
+	assertProtoField(t, disclosure, "a2a_peers", 17, protoreflect.MessageKind, true, "turing.v1.A2aPeerEgressDestination")
 	// Membership is exact, not merely inclusive: this is the message the user
 	// reads before consenting, so a field appended without being pinned here
 	// is an undisclosed egress channel, the change class that churned field 15
@@ -700,7 +701,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"expires_at": 8, "remote_mcp_servers": 9, "selected_tools": 10,
 		"integration_endpoints": 11, "skills": 12, "memory_notes": 13,
 		"memory_profile_may_be_sent": 14, "web_destinations": 15,
-		"webhook_endpoints": 16,
+		"webhook_endpoints": 16, "a2a_peers": 17,
 	})
 
 	webDest := common.Messages().ByName("WebEgressDestination")
@@ -786,6 +787,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, decision, "memory_snapshot_fingerprint", 19, protoreflect.StringKind, false, "")
 	assertProtoField(t, decision, "web_destinations", 20, protoreflect.MessageKind, true, "turing.v1.WebEgressDestination")
 	assertProtoField(t, decision, "webhook_endpoints", 21, protoreflect.MessageKind, true, "turing.v1.WebhookEgressDestination")
+	assertProtoField(t, decision, "a2a_peers", 22, protoreflect.MessageKind, true, "turing.v1.A2aPeerEgressDestination")
 	// The decision is the frozen record of what the disclosure's consent
 	// covered; the same exactness applies — an unpinned field here is consent
 	// scope nobody reviewed.
@@ -798,7 +800,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"memory_profile_applicable": 14, "external_credential_ref_hash": 15,
 		"request_digest": 16, "remote_mcp_servers": 17,
 		"integration_endpoints": 18, "memory_snapshot_fingerprint": 19,
-		"web_destinations": 20, "webhook_endpoints": 21,
+		"web_destinations": 20, "webhook_endpoints": 21, "a2a_peers": 22,
 	})
 
 	provider := common.Messages().ByName("ProviderConfig")
@@ -1178,6 +1180,14 @@ func TestDelegationEgressProtoContract(t *testing.T) {
 	assertProtoField(t, delegation, "egress_tools", 18, protoreflect.StringKind, true, "")
 	assertProtoField(t, delegation, "egress_consent", 19, protoreflect.StringKind, false, "")
 	assertProtoField(t, delegation, "egress_required", 20, protoreflect.BoolKind, false, "")
+	assertProtoField(t, delegation, "external_agent_id", 21, protoreflect.StringKind, false, "")
+	assertProtoField(t, delegation, "external_agent_name", 22, protoreflect.StringKind, false, "")
+	assertProtoField(t, delegation, "external_agent_endpoint_host", 23, protoreflect.StringKind, false, "")
+	assertProtoField(t, delegation, "model", 24, protoreflect.StringKind, false, "")
+	assertProtoField(t, profile, "external_agent", 27, protoreflect.StringKind, false, "")
+	assertProtoField(t, profile, "resolved_external_agent_id", 28, protoreflect.StringKind, false, "")
+	assertProtoField(t, profile, "resolved_external_agent_name", 29, protoreflect.StringKind, false, "")
+	assertProtoField(t, profile, "resolved_external_agent_endpoint_host", 30, protoreflect.StringKind, false, "")
 	for name, want := range map[protoreflect.Name][2]protoreflect.FullName{
 		"PrepareDelegationEgress": {"turing.v1.PrepareDelegationEgressRequest", "turing.v1.PrepareDelegationEgressResponse"},
 		"DecideDelegationEgress":  {"turing.v1.DecideDelegationEgressRequest", "turing.v1.Delegation"},
@@ -1193,6 +1203,44 @@ func TestDelegationEgressProtoContract(t *testing.T) {
 	assertProtoField(t, decide, "delegation_id", 1, protoreflect.StringKind, false, "")
 	assertProtoField(t, decide, "consent", 2, protoreflect.MessageKind, false, "turing.v1.RemoteEgressConsent")
 	assertProtoFieldMembers(t, decide, map[protoreflect.Name]protoreflect.FieldNumber{"delegation_id": 1, "consent": 2})
+}
+
+func TestA2AProtoContract(t *testing.T) {
+	common := turingv1.File_turing_v1_common_proto
+	a2aDest := common.Messages().ByName("A2aPeerEgressDestination")
+	assertProtoField(t, a2aDest, "peer_id", 1, protoreflect.StringKind, false, "")
+	assertProtoField(t, a2aDest, "peer_name", 2, protoreflect.StringKind, false, "")
+	assertProtoField(t, a2aDest, "display_name", 3, protoreflect.StringKind, false, "")
+	assertProtoField(t, a2aDest, "endpoint", 4, protoreflect.StringKind, false, "")
+	assertProtoField(t, a2aDest, "endpoint_host", 5, protoreflect.StringKind, false, "")
+	assertProtoField(t, a2aDest, "tool_name", 6, protoreflect.StringKind, false, "")
+	assertProtoFieldMembers(t, a2aDest, map[protoreflect.Name]protoreflect.FieldNumber{
+		"peer_id": 1, "peer_name": 2, "display_name": 3, "endpoint": 4, "endpoint_host": 5, "tool_name": 6,
+	})
+
+	file := turingv1.File_turing_v1_a2a_proto
+	service := file.Services().ByName("A2aService")
+	for name, want := range map[protoreflect.Name][2]protoreflect.FullName{
+		"RegisterA2aPeer":         {"turing.v1.RegisterA2aPeerRequest", "turing.v1.A2aPeer"},
+		"ListA2aPeers":            {"turing.v1.ListA2aPeersRequest", "turing.v1.ListA2aPeersResponse"},
+		"GetA2aPeer":              {"turing.v1.GetA2aPeerRequest", "turing.v1.A2aPeer"},
+		"SetA2aPeerEnabled":       {"turing.v1.SetA2aPeerEnabledRequest", "turing.v1.A2aPeer"},
+		"RefreshA2aPeerCard":      {"turing.v1.RefreshA2aPeerCardRequest", "turing.v1.A2aPeer"},
+		"RotateA2aPeerCredential": {"turing.v1.RotateA2aPeerCredentialRequest", "turing.v1.A2aPeer"},
+		"DeleteA2aPeer":           {"turing.v1.DeleteA2aPeerRequest", "turing.v1.DeleteA2aPeerResponse"},
+		"ListA2aTools":            {"turing.v1.ListA2aToolsRequest", "turing.v1.ListA2aToolsResponse"},
+		"CallA2aTool":             {"turing.v1.CallA2aToolRequest", "turing.v1.CallA2aToolResponse"},
+	} {
+		method := service.Methods().ByName(name)
+		if method == nil || method.Input().FullName() != want[0] || method.Output().FullName() != want[1] {
+			t.Fatalf("A2aService.%s = %v, want %v", name, method, want)
+		}
+	}
+	// Credentials must never appear on any A2aPeer response field.
+	peer := file.Messages().ByName("A2aPeer")
+	if peer.Fields().ByName("credential") != nil || peer.Fields().ByName("credential_ciphertext") != nil {
+		t.Fatal("A2aPeer must never carry a raw or sealed credential")
+	}
 }
 
 // The owner's quiet switch (TUR-028a): a value and the revision a write must

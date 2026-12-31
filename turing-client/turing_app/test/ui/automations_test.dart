@@ -691,9 +691,11 @@ void main() {
       expect(find.text('github.list_issues'), findsNothing);
       expect(find.text('team.delegate'), findsNothing);
       expect(find.text('web.fetch'), findsNothing);
+      expect(find.text('a2a.weather'), findsNothing);
       expect(
         find.textContaining(
-          'integrations, memory tools, web tools and team delegation are not available',
+          'integrations, A2A peers, memory tools, web tools and team '
+          'delegation are not available',
         ),
         findsOneWidget,
       );
@@ -1341,6 +1343,16 @@ class _FakeApi
         serverName: 'team',
         toolName: 'team.delegate',
         policy: ToolPolicy.safe,
+      ),
+      ToolDescriptor(
+        serverName: 'web',
+        toolName: 'web.fetch',
+        policy: ToolPolicy.approvalRequired,
+      ),
+      ToolDescriptor(
+        serverName: 'a2a',
+        toolName: 'a2a.weather',
+        policy: ToolPolicy.approvalRequired,
       ),
     ];
   }

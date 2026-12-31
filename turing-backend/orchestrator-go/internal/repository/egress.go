@@ -127,6 +127,7 @@ type PendingEgressDecision struct {
 	IntegrationEndpoints      []IntegrationEndpointEgress
 	WebDestinations           []WebEgressDestination
 	WebhookEndpoints          []WebhookEndpointEgress
+	A2APeers                  []A2APeerEgress
 }
 
 type RunEgressDecision struct {
@@ -153,6 +154,7 @@ type RunEgressDecision struct {
 	IntegrationEndpoints      []IntegrationEndpointEgress `json:"integrationEndpoints"`
 	WebDestinations           []WebEgressDestination      `json:"webDestinations,omitempty"`
 	WebhookEndpoints          []WebhookEndpointEgress     `json:"webhookEndpoints,omitempty"`
+	A2APeers                  []A2APeerEgress             `json:"a2aPeers"`
 }
 
 func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgressDecision, error) {
@@ -166,6 +168,7 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 	normalized.IntegrationEndpoints = cloneIntegrationEndpoints(input.IntegrationEndpoints)
 	normalized.WebDestinations = CloneWebDestinations(input.WebDestinations)
 	normalized.WebhookEndpoints = cloneWebhookEndpoints(input.WebhookEndpoints)
+	normalized.A2APeers = cloneA2APeerEgress(input.A2APeers)
 	slices.Sort(normalized.SelectedTools)
 	slices.SortFunc(normalized.RemoteMCPServers, func(left, right RemoteMCPServerEgress) int {
 		return strings.Compare(left.ServerName, right.ServerName)
@@ -173,6 +176,7 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 	sortIntegrationEndpoints(normalized.IntegrationEndpoints)
 	SortWebDestinations(normalized.WebDestinations)
 	sortWebhookEndpoints(normalized.WebhookEndpoints)
+	sortA2APeerEgress(normalized.A2APeers)
 	if normalized.Version != RunEgressDecisionVersion ||
 		normalized.ChallengeNonce == "" ||
 		normalized.ChallengeFingerprint == "" ||
@@ -194,7 +198,8 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 	} else if normalized.Endpoint != "" || normalized.EndpointHost != "" ||
 		normalized.ExternalAgentID != "" || normalized.ExternalCredentialRefHash != "" ||
 		(len(normalized.RemoteMCPServers) == 0 && len(normalized.IntegrationEndpoints) == 0 &&
-			len(normalized.WebDestinations) == 0 && len(normalized.WebhookEndpoints) == 0) {
+			len(normalized.WebDestinations) == 0 && len(normalized.WebhookEndpoints) == 0 &&
+			len(normalized.A2APeers) == 0) {
 		return nil, ErrEgressDecisionInvalid
 	}
 	if len(normalized.DataCategories) == 0 {
@@ -267,6 +272,15 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 			return nil, ErrEgressDecisionInvalid
 		}
 	}
+	if len(normalized.A2APeers) > MaxA2APeerEndpoints {
+		return nil, ErrEgressDecisionInvalid
+	}
+	for index, destination := range normalized.A2APeers {
+		if ValidateA2APeerEgress(destination) != nil ||
+			(index > 0 && compareA2APeerEgress(normalized.A2APeers[index-1], destination) >= 0) {
+			return nil, ErrEgressDecisionInvalid
+		}
+	}
 	if _, err := time.Parse(time.RFC3339Nano, normalized.ConsentGrantedAt); err != nil {
 		return nil, ErrEgressDecisionInvalid
 	}
@@ -293,6 +307,7 @@ func clonePendingEgressDecision(input *PendingEgressDecision) *PendingEgressDeci
 	cloned.IntegrationEndpoints = cloneIntegrationEndpoints(input.IntegrationEndpoints)
 	cloned.WebDestinations = CloneWebDestinations(input.WebDestinations)
 	cloned.WebhookEndpoints = cloneWebhookEndpoints(input.WebhookEndpoints)
+	cloned.A2APeers = cloneA2APeerEgress(input.A2APeers)
 	slices.Sort(cloned.SelectedTools)
 	slices.SortFunc(cloned.RemoteMCPServers, func(left, right RemoteMCPServerEgress) int {
 		return strings.Compare(left.ServerName, right.ServerName)
@@ -300,6 +315,7 @@ func clonePendingEgressDecision(input *PendingEgressDecision) *PendingEgressDeci
 	sortIntegrationEndpoints(cloned.IntegrationEndpoints)
 	SortWebDestinations(cloned.WebDestinations)
 	sortWebhookEndpoints(cloned.WebhookEndpoints)
+	sortA2APeerEgress(cloned.A2APeers)
 	return &cloned
 }
 
@@ -390,6 +406,11 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 	if err != nil {
 		return RunEgressDecision{}, err
 	}
+	a2aPeers := cloneA2APeerEgress(pending.A2APeers)
+	a2aPeersJSON, err := json.Marshal(a2aPeers)
+	if err != nil {
+		return RunEgressDecision{}, err
+	}
 	decision := RunEgressDecision{
 		DecisionID:                ids.New("egress"),
 		RunID:                     runID,
@@ -414,6 +435,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		IntegrationEndpoints:      cloneIntegrationEndpoints(pending.IntegrationEndpoints),
 		WebDestinations:           webDestinations,
 		WebhookEndpoints:          webhookEndpoints,
+		A2APeers:                  a2aPeers,
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO run_egress_decisions (
@@ -424,8 +446,8 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
 			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
-			webhook_endpoints_json
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			webhook_endpoints_json, a2a_peers_json
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		decision.DecisionID,
 		decision.Version,
@@ -450,6 +472,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		decision.MemorySnapshotFingerprint,
 		string(webDestinationsJSON),
 		string(webhookEndpointsJSON),
+		string(a2aPeersJSON),
 	)
 	if err != nil {
 		if isUniqueViolation(err) &&
@@ -464,7 +487,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (RunEgressDecision, error) {
 	var decision RunEgressDecision
 	var externalAgentID sql.NullString
-	var categoriesJSON, toolsJSON, remoteMCPServersJSON, integrationEndpointsJSON, webDestinationsJSON, webhookEndpointsJSON string
+	var categoriesJSON, toolsJSON, remoteMCPServersJSON, integrationEndpointsJSON, webDestinationsJSON, webhookEndpointsJSON, a2aPeersJSON string
 	err := r.db.QueryRowContext(ctx, `
 		SELECT decision_id, run_id, decision_version, challenge_nonce,
 			challenge_fingerprint, request_digest, provider, model_name, external_agent_id,
@@ -473,7 +496,7 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
 			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
-			webhook_endpoints_json
+			webhook_endpoints_json, a2a_peers_json
 		FROM run_egress_decisions
 		WHERE run_id = ?
 	`, runID).Scan(
@@ -500,6 +523,7 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 		&decision.MemorySnapshotFingerprint,
 		&webDestinationsJSON,
 		&webhookEndpointsJSON,
+		&a2aPeersJSON,
 	)
 	if err != nil {
 		return RunEgressDecision{}, err
@@ -524,6 +548,9 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 		return RunEgressDecision{}, err
 	}
 	if err := json.Unmarshal([]byte(webhookEndpointsJSON), &decision.WebhookEndpoints); err != nil {
+		return RunEgressDecision{}, err
+	}
+	if err := json.Unmarshal([]byte(a2aPeersJSON), &decision.A2APeers); err != nil {
 		return RunEgressDecision{}, err
 	}
 	return decision, nil

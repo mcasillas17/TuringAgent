@@ -16,6 +16,10 @@ class Delegation {
     this.egressTools = const [],
     this.egressConsent = '',
     this.egressRequired = false,
+    this.externalAgentId = '',
+    this.externalAgentName = '',
+    this.externalAgentEndpointHost = '',
+    this.model = '',
   });
 
   final String delegationId;
@@ -51,6 +55,18 @@ class Delegation {
   final List<String> egressTools;
   final String egressConsent;
   final bool egressRequired;
+
+  /// Set when this task runs on a remote ExternalAgent rather than a local
+  /// model. Empty for local-model specialists.
+  final String externalAgentId;
+  final String externalAgentName;
+  final String externalAgentEndpointHost;
+
+  /// The model serving this task, when known.
+  final String model;
+
+  /// Whether this task targets a remote ExternalAgent.
+  bool get usesExternalAgent => externalAgentId.isNotEmpty;
 
   /// The task waits, unclaimed, for the user to allow or decline its tools.
   bool get waitingForConsent => state == 'waiting_consent';
@@ -108,6 +124,16 @@ class Delegation {
       egressRequired: required is bool
           ? required
           : current?.egressRequired ?? false,
+      externalAgentId: keep('externalAgentId', current?.externalAgentId ?? ''),
+      externalAgentName: keep(
+        'externalAgentName',
+        current?.externalAgentName ?? '',
+      ),
+      externalAgentEndpointHost: keep(
+        'externalAgentEndpointHost',
+        current?.externalAgentEndpointHost ?? '',
+      ),
+      model: keep('model', current?.model ?? ''),
     );
   }
 }

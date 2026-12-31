@@ -7,6 +7,7 @@ import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart'
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as timestamppb;
 
+import '../generated/turing/v1/a2a.pb.dart' as a2apb;
 import '../generated/turing/v1/agents.pb.dart' as agentpb;
 import '../generated/turing/v1/approvals.pb.dart' as approvalpb;
 import '../generated/turing/v1/attention.pb.dart' as attentionpb;
@@ -24,6 +25,7 @@ import '../generated/turing/v1/team.pb.dart' as teampb;
 import '../generated/turing/v1/telemetry.pb.dart' as telemetrypb;
 import '../utils/protobuf_enum.dart';
 import 'model_provider.dart';
+import 'a2a_peer.dart' as model_a2a;
 import 'agent_descriptor.dart' as model_agent;
 import 'agent_profile.dart' as model_agent_profile;
 import 'approval.dart' as model_approval;
@@ -393,6 +395,10 @@ class GrpcMappers {
       egressTools: List.unmodifiable(delegation.egressTools),
       egressConsent: delegation.egressConsent,
       egressRequired: delegation.egressRequired,
+      externalAgentId: delegation.externalAgentId,
+      externalAgentName: delegation.externalAgentName,
+      externalAgentEndpointHost: delegation.externalAgentEndpointHost,
+      model: delegation.model,
     );
   }
 
@@ -450,6 +456,142 @@ class GrpcMappers {
         ),
       ),
       parseError: profile.parseError,
+      externalAgent: profile.externalAgent,
+      resolvedExternalAgentId: profile.resolvedExternalAgentId,
+      resolvedExternalAgentName: profile.resolvedExternalAgentName,
+      resolvedExternalAgentEndpointHost:
+          profile.resolvedExternalAgentEndpointHost,
+    );
+  }
+
+  static model_egress.A2aPeerEgressDestination a2aPeerEgressDestinationToModel(
+    commonpb.A2aPeerEgressDestination destination,
+  ) {
+    return model_egress.A2aPeerEgressDestination(
+      peerId: destination.peerId,
+      peerName: destination.peerName,
+      displayName: destination.displayName,
+      endpoint: destination.endpoint,
+      endpointHost: destination.endpointHost,
+      toolName: destination.toolName,
+    );
+  }
+
+  static model_a2a.A2aAuthScheme a2aAuthSchemeToModel(
+    a2apb.A2aAuthScheme scheme,
+  ) {
+    switch (scheme) {
+      case a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_NONE:
+        return model_a2a.A2aAuthScheme.none;
+      case a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_BEARER:
+        return model_a2a.A2aAuthScheme.bearer;
+      case a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_API_KEY:
+        return model_a2a.A2aAuthScheme.apiKey;
+      default:
+        return model_a2a.A2aAuthScheme.unknown;
+    }
+  }
+
+  static a2apb.A2aAuthScheme a2aAuthSchemeToProto(
+    model_a2a.A2aAuthScheme scheme,
+  ) {
+    switch (scheme) {
+      case model_a2a.A2aAuthScheme.none:
+        return a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_NONE;
+      case model_a2a.A2aAuthScheme.bearer:
+        return a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_BEARER;
+      case model_a2a.A2aAuthScheme.apiKey:
+        return a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_API_KEY;
+      case model_a2a.A2aAuthScheme.unknown:
+        return a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_UNSPECIFIED;
+    }
+  }
+
+  static model_a2a.A2aPeerLiveness a2aPeerLivenessToModel(
+    a2apb.A2aPeerLiveness liveness,
+  ) {
+    switch (liveness) {
+      case a2apb.A2aPeerLiveness.A2A_PEER_LIVENESS_UP:
+        return model_a2a.A2aPeerLiveness.up;
+      case a2apb.A2aPeerLiveness.A2A_PEER_LIVENESS_DOWN:
+        return model_a2a.A2aPeerLiveness.down;
+      case a2apb.A2aPeerLiveness.A2A_PEER_LIVENESS_UNKNOWN:
+      default:
+        return model_a2a.A2aPeerLiveness.unknown;
+    }
+  }
+
+  static model_a2a.A2aPeerSkill a2aPeerSkillToModel(a2apb.A2aPeerSkill skill) {
+    return model_a2a.A2aPeerSkill(
+      id: skill.id,
+      name: skill.name,
+      description: skill.description,
+      tags: List.unmodifiable(skill.tags),
+    );
+  }
+
+  static model_a2a.A2aPeer a2aPeerToModel(a2apb.A2aPeer peer) {
+    return model_a2a.A2aPeer(
+      peerId: peer.peerId,
+      name: peer.name,
+      displayName: peer.displayName,
+      baseUrl: peer.baseUrl,
+      interfaceUrl: peer.interfaceUrl,
+      endpointHost: peer.endpointHost,
+      description: peer.description,
+      version: peer.version,
+      protocolVersion: peer.protocolVersion,
+      cardSha256: peer.cardSha256,
+      skills: List.unmodifiable(peer.skills.map(a2aPeerSkillToModel)),
+      authScheme: a2aAuthSchemeToModel(
+        decodeClosedEnum(
+          message: peer,
+          fieldNumber: 12,
+          readValue: () => peer.authScheme,
+          unknownValue: a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_UNSPECIFIED,
+        ),
+      ),
+      authHeader: peer.authHeader,
+      credentialHint: peer.credentialHint,
+      credentialUnreadable: peer.credentialUnreadable,
+      enabled: peer.enabled,
+      liveness: a2aPeerLivenessToModel(
+        decodeClosedEnum(
+          message: peer,
+          fieldNumber: 17,
+          readValue: () => peer.liveness,
+          unknownValue: a2apb.A2aPeerLiveness.A2A_PEER_LIVENESS_UNSPECIFIED,
+        ),
+      ),
+      statusMessage: peer.statusMessage,
+      toolName: peer.toolName,
+      toolPolicy: toolPolicyToModel(
+        decodeClosedEnum(
+          message: peer,
+          fieldNumber: 20,
+          readValue: () => peer.toolPolicy,
+          unknownValue: commonpb.ToolPolicy.TOOL_POLICY_UNSPECIFIED,
+        ),
+      ),
+      lastCheckedAt: peer.hasLastCheckedAt()
+          ? _timestampToDateTime(peer.lastCheckedAt)
+          : null,
+      createdAt: peer.hasCreatedAt()
+          ? _timestampToDateTime(peer.createdAt)
+          : null,
+      updatedAt: peer.hasUpdatedAt()
+          ? _timestampToDateTime(peer.updatedAt)
+          : null,
+    );
+  }
+
+  static model_a2a.A2aPeersCatalog a2aPeersCatalogToModel(
+    a2apb.ListA2aPeersResponse response,
+  ) {
+    return model_a2a.A2aPeersCatalog(
+      peers: List.unmodifiable(response.peers.map(a2aPeerToModel)),
+      credentialStorageConfigured: response.credentialStorageConfigured,
+      storageUnconfiguredReason: response.storageUnconfiguredReason,
     );
   }
 

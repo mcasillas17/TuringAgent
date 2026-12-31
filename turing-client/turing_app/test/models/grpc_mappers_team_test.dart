@@ -1,8 +1,15 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as timestamppb;
+import 'package:turing_flutter_app/generated/turing/v1/a2a.pb.dart' as a2apb;
+import 'package:turing_flutter_app/generated/turing/v1/common.pb.dart'
+    as commonpb;
 import 'package:turing_flutter_app/generated/turing/v1/team.pb.dart' as teampb;
+import 'package:turing_flutter_app/models/a2a_peer.dart';
 import 'package:turing_flutter_app/models/agent_profile.dart';
 import 'package:turing_flutter_app/models/grpc_mappers.dart';
+import 'package:turing_flutter_app/models/tool_descriptor.dart';
 
 void main() {
   test('agent profile mapper carries every declared and resolved field', () {
@@ -139,6 +146,166 @@ void main() {
 
     expect(model.label, 'broken');
     expect(model.grantsCurrentRevision, isFalse);
+    expect(model.usesExternalAgent, isFalse);
+  });
+
+  test('agent profile mapper carries remote external_agent fields', () {
+    final model = GrpcMappers.agentProfileToModel(
+      teampb.AgentProfile(
+        profileId: 'architect',
+        name: 'Architect',
+        externalAgent: 'Claude',
+        resolvedExternalAgentId: 'agent_1',
+        resolvedExternalAgentName: 'Claude',
+        resolvedExternalAgentEndpointHost: 'api.anthropic.com',
+        model: 'claude-sonnet-4-5',
+        resolvedModel: 'claude-sonnet-4-5',
+      ),
+    );
+
+    expect(model.usesExternalAgent, isTrue);
+    expect(model.externalAgent, 'Claude');
+    expect(model.resolvedExternalAgentId, 'agent_1');
+    expect(model.resolvedExternalAgentName, 'Claude');
+    expect(model.resolvedExternalAgentEndpointHost, 'api.anthropic.com');
+  });
+
+  test('maps A2aPeerEgressDestination fields verbatim', () {
+    final mapped = GrpcMappers.a2aPeerEgressDestinationToModel(
+      commonpb.A2aPeerEgressDestination(
+        peerId: 'a2a_1',
+        peerName: 'weather-bot',
+        displayName: 'Weather Bot',
+        endpoint: 'https://weather.example/a2a',
+        endpointHost: 'weather.example',
+        toolName: 'a2a.weather-bot',
+      ),
+    );
+
+    expect(mapped.peerId, 'a2a_1');
+    expect(mapped.peerName, 'weather-bot');
+    expect(mapped.displayName, 'Weather Bot');
+    expect(mapped.endpoint, 'https://weather.example/a2a');
+    expect(mapped.endpointHost, 'weather.example');
+    expect(mapped.toolName, 'a2a.weather-bot');
+  });
+
+  test('maps A2aPeer catalog, skills, enums, and timestamps', () {
+    final checked = DateTime.utc(2026, 12, 1, 10, 30);
+    final created = DateTime.utc(2026, 11, 20, 8, 0);
+    final updated = DateTime.utc(2026, 12, 1, 10, 35);
+    final catalog = GrpcMappers.a2aPeersCatalogToModel(
+      a2apb.ListA2aPeersResponse(
+        credentialStorageConfigured: false,
+        storageUnconfiguredReason: 'TURING_INTEGRATION_KEY is not set',
+        peers: [
+          a2apb.A2aPeer(
+            peerId: 'a2a_1',
+            name: 'weather-bot',
+            displayName: 'Weather Bot',
+            baseUrl: 'https://weather.example',
+            interfaceUrl: 'https://weather.example/a2a/v1',
+            endpointHost: 'weather.example',
+            description: 'Forecasts and alerts',
+            version: '2.1.0',
+            protocolVersion: '1.0',
+            cardSha256: 'deadbeef',
+            skills: [
+              a2apb.A2aPeerSkill(
+                id: 'forecast',
+                name: 'Forecast',
+                description: '7-day forecast',
+                tags: ['weather', 'daily'],
+              ),
+            ],
+            authScheme: a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_API_KEY,
+            authHeader: 'X-Weather-Key',
+            credentialHint: '••••9012',
+            credentialUnreadable: false,
+            enabled: true,
+            liveness: a2apb.A2aPeerLiveness.A2A_PEER_LIVENESS_UP,
+            statusMessage: 'Healthy',
+            toolName: 'a2a.weather-bot',
+            toolPolicy: commonpb.ToolPolicy.TOOL_POLICY_APPROVAL_REQUIRED,
+            lastCheckedAt: timestamppb.Timestamp.fromDateTime(checked),
+            createdAt: timestamppb.Timestamp.fromDateTime(created),
+            updatedAt: timestamppb.Timestamp.fromDateTime(updated),
+          ),
+        ],
+      ),
+    );
+
+    expect(catalog.credentialStorageConfigured, isFalse);
+    expect(
+      catalog.storageUnconfiguredReason,
+      'TURING_INTEGRATION_KEY is not set',
+    );
+    final peer = catalog.peers.single;
+    expect(peer.peerId, 'a2a_1');
+    expect(peer.name, 'weather-bot');
+    expect(peer.displayName, 'Weather Bot');
+    expect(peer.label, 'Weather Bot');
+    expect(peer.baseUrl, 'https://weather.example');
+    expect(peer.interfaceUrl, 'https://weather.example/a2a/v1');
+    expect(peer.endpointHost, 'weather.example');
+    expect(peer.description, 'Forecasts and alerts');
+    expect(peer.version, '2.1.0');
+    expect(peer.protocolVersion, '1.0');
+    expect(peer.cardSha256, 'deadbeef');
+    expect(peer.skills.single.id, 'forecast');
+    expect(peer.skills.single.name, 'Forecast');
+    expect(peer.skills.single.description, '7-day forecast');
+    expect(peer.skills.single.tags, ['weather', 'daily']);
+    expect(peer.authScheme, A2aAuthScheme.apiKey);
+    expect(peer.authHeader, 'X-Weather-Key');
+    expect(peer.credentialHint, '••••9012');
+    expect(peer.credentialUnreadable, isFalse);
+    expect(peer.enabled, isTrue);
+    expect(peer.liveness, A2aPeerLiveness.up);
+    expect(peer.statusMessage, 'Healthy');
+    expect(peer.toolName, 'a2a.weather-bot');
+    expect(peer.toolPolicy, ToolPolicy.approvalRequired);
+    expect(peer.lastCheckedAt, checked);
+    expect(peer.createdAt, created);
+    expect(peer.updatedAt, updated);
+  });
+
+  test('unknown A2A enum wire values decode safely without guessing', () {
+    final peer = a2apb.A2aPeer(peerId: 'a2a_future', name: 'future-peer');
+    peer.unknownFields.mergeVarintField(12, Int64(999));
+    peer.unknownFields.mergeVarintField(17, Int64(999));
+    peer.unknownFields.mergeVarintField(20, Int64(999));
+
+    final mapped = GrpcMappers.a2aPeerToModel(peer);
+
+    expect(mapped.authScheme, A2aAuthScheme.unknown);
+    expect(mapped.liveness, A2aPeerLiveness.unknown);
+    expect(mapped.toolPolicy, ToolPolicy.unspecified);
+    expect(mapped.label, 'future-peer');
+    expect(mapped.effectiveToolName, 'a2a.future-peer');
+    expect(mapped.lastCheckedAt, isNull);
+    expect(
+      GrpcMappers.a2aAuthSchemeToProto(A2aAuthScheme.unknown),
+      a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_UNSPECIFIED,
+    );
+    expect(
+      GrpcMappers.a2aAuthSchemeToProto(A2aAuthScheme.none),
+      a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_NONE,
+    );
+    expect(
+      GrpcMappers.a2aAuthSchemeToProto(A2aAuthScheme.bearer),
+      a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_BEARER,
+    );
+    expect(
+      GrpcMappers.a2aAuthSchemeToProto(A2aAuthScheme.apiKey),
+      a2apb.A2aAuthScheme.A2A_AUTH_SCHEME_API_KEY,
+    );
+    expect(
+      GrpcMappers.a2aPeerLivenessToModel(
+        a2apb.A2aPeerLiveness.A2A_PEER_LIVENESS_DOWN,
+      ),
+      A2aPeerLiveness.down,
+    );
   });
 
   test('clamping helpers are false unless a live ceiling cuts the request', () {

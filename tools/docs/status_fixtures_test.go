@@ -449,10 +449,9 @@ func TestStatusGuardRepositoryFixtures(t *testing.T) {
 		{"release network permission added", app + "android/app/src/main/AndroidManifest.xml", "<application", `<uses-permission android:name="android.permission.INTERNET"/><application`, "mobile-client"},
 		{"loopback bind widened", backend + "infra/docker-compose.yml", `"127.0.0.1:`, `"0.0.0.0:`, "mobile-reachability"},
 		{"wildcard publication added", backend + "infra/docker-compose.yml", `- "127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}"`, "- \"127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}\"\n      - \"0.0.0.0:4000:3000\"", "mobile-reachability"},
-		{"task marker removed", "docs/NORTH_STAR.md", "A2A-001 - Outbound", "A2A-099 - Outbound", "agent-delegation"},
-		{"A2A service added", orchestrator + "app/app.go", "turingv1.RegisterSessionServiceServer(publicServer, sessionService)", "turingv1.RegisterA2AServiceServer(publicServer, peerService)\nturingv1.RegisterSessionServiceServer(publicServer, sessionService)", "agent-delegation"},
-		{"A2A bridge added", orchestrator + "app/app.go", "turingv1.RegisterSessionServiceServer(publicServer, sessionService)", "NewA2ABridge(cfg)\nturingv1.RegisterSessionServiceServer(publicServer, sessionService)", "agent-delegation"},
-		{"agent-to-agent adapter added", orchestrator + "app/app.go", "turingv1.RegisterSessionServiceServer(publicServer, sessionService)", "agentToAgent.NewDelegator()\nturingv1.RegisterSessionServiceServer(publicServer, sessionService)", "agent-delegation"},
+		{"A2A public service removed", orchestrator + "app/app.go", "turingv1.RegisterA2AServiceServer(publicServer, a2asvc.NewPublicServer(a2aService))", "", "agent-delegation"},
+		{"A2A egress validation removed", orchestrator + "service/a2a/call.go", "s.validateA2ADecision(", "s.skippedA2ADecision(", "agent-delegation"},
+		{"A2A SSRF pinning removed", orchestrator + "service/a2a/transport.go", "backendegress.ResolvePublicAddress(", "allowAnyAddress(", "agent-delegation"},
 		{"placeholder destination added", app + "lib/ui/shell/shell_destination.dart", "enum ShellDestination {", "enum ShellDestination {\n devices(implemented: false),", "flutter-workspace"},
 	} {
 		if _, loaded := baseline[test.path]; !loaded {

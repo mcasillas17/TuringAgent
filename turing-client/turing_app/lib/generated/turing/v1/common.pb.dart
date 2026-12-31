@@ -810,6 +810,7 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     $core.bool? memoryProfileMayBeSent,
     $core.Iterable<WebEgressDestination>? webDestinations,
     $core.Iterable<WebhookEgressDestination>? webhookEndpoints,
+    $core.Iterable<A2aPeerEgressDestination>? a2aPeers,
   }) {
     final result = RemoteEgressDisclosure._();
     if (challenge != null) result.challenge = challenge;
@@ -832,6 +833,7 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     if (webDestinations != null) result.webDestinations.addAll(webDestinations);
     if (webhookEndpoints != null)
       result.webhookEndpoints.addAll(webhookEndpoints);
+    if (a2aPeers != null) result.a2aPeers.addAll(a2aPeers);
     return result;
   }
 
@@ -879,6 +881,8 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     ..pPM<WebhookEgressDestination>(
         16, _omitFieldNames ? '' : 'webhookEndpoints',
         subBuilder: WebhookEgressDestination.$_createMessage)
+    ..pPM<A2aPeerEgressDestination>(17, _omitFieldNames ? '' : 'a2aPeers',
+        subBuilder: A2aPeerEgressDestination.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1007,6 +1011,9 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(16)
   $pb.PbList<WebhookEgressDestination> get webhookEndpoints => $_getList(15);
+
+  @$pb.TagNumber(17)
+  $pb.PbList<A2aPeerEgressDestination> get a2aPeers => $_getList(16);
 }
 
 class WebEgressDestination extends $pb.GeneratedMessage {
@@ -1622,6 +1629,126 @@ class WebhookEgressDestination extends $pb.GeneratedMessage {
   $pb.PbList<$core.String> get tools => $_getList(5);
 }
 
+class A2aPeerEgressDestination extends $pb.GeneratedMessage {
+  factory A2aPeerEgressDestination({
+    $core.String? peerId,
+    $core.String? peerName,
+    $core.String? displayName,
+    $core.String? endpoint,
+    $core.String? endpointHost,
+    $core.String? toolName,
+  }) {
+    final result = A2aPeerEgressDestination._();
+    if (peerId != null) result.peerId = peerId;
+    if (peerName != null) result.peerName = peerName;
+    if (displayName != null) result.displayName = displayName;
+    if (endpoint != null) result.endpoint = endpoint;
+    if (endpointHost != null) result.endpointHost = endpointHost;
+    if (toolName != null) result.toolName = toolName;
+    return result;
+  }
+
+  A2aPeerEgressDestination._();
+
+  factory A2aPeerEgressDestination.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      A2aPeerEgressDestination()..mergeFromBuffer(data, registry);
+  factory A2aPeerEgressDestination.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      A2aPeerEgressDestination()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'A2aPeerEgressDestination',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: A2aPeerEgressDestination.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'peerId')
+    ..aOS(2, _omitFieldNames ? '' : 'peerName')
+    ..aOS(3, _omitFieldNames ? '' : 'displayName')
+    ..aOS(4, _omitFieldNames ? '' : 'endpoint')
+    ..aOS(5, _omitFieldNames ? '' : 'endpointHost')
+    ..aOS(6, _omitFieldNames ? '' : 'toolName')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  A2aPeerEgressDestination clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  A2aPeerEgressDestination copyWith(
+          void Function(A2aPeerEgressDestination) updates) =>
+      super.copyWith((message) => updates(message as A2aPeerEgressDestination))
+          as A2aPeerEgressDestination;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use A2aPeerEgressDestination() / A2aPeerEgressDestination.new instead')
+  static A2aPeerEgressDestination create() => A2aPeerEgressDestination._();
+  static $pb.GeneratedMessage $_createMessage() => A2aPeerEgressDestination._();
+  @$core.override
+  A2aPeerEgressDestination createEmptyInstance() =>
+      A2aPeerEgressDestination._();
+  @$core.pragma('dart2js:noInline')
+  static A2aPeerEgressDestination getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<A2aPeerEgressDestination>(
+          A2aPeerEgressDestination.$_createMessage);
+  static A2aPeerEgressDestination? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get peerId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set peerId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPeerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPeerId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get peerName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set peerName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPeerName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPeerName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get displayName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set displayName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDisplayName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDisplayName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get endpoint => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set endpoint($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEndpoint() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEndpoint() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get endpointHost => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set endpointHost($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasEndpointHost() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearEndpointHost() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get toolName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set toolName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasToolName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearToolName() => $_clearField(6);
+}
+
 class RemoteEgressConsent extends $pb.GeneratedMessage {
   factory RemoteEgressConsent({
     $core.String? challenge,
@@ -1729,6 +1856,7 @@ class RunEgressDecision extends $pb.GeneratedMessage {
     $core.String? memorySnapshotFingerprint,
     $core.Iterable<WebEgressDestination>? webDestinations,
     $core.Iterable<WebhookEgressDestination>? webhookEndpoints,
+    $core.Iterable<A2aPeerEgressDestination>? a2aPeers,
   }) {
     final result = RunEgressDecision._();
     if (decisionId != null) result.decisionId = decisionId;
@@ -1760,6 +1888,7 @@ class RunEgressDecision extends $pb.GeneratedMessage {
     if (webDestinations != null) result.webDestinations.addAll(webDestinations);
     if (webhookEndpoints != null)
       result.webhookEndpoints.addAll(webhookEndpoints);
+    if (a2aPeers != null) result.a2aPeers.addAll(a2aPeers);
     return result;
   }
 
@@ -1810,6 +1939,8 @@ class RunEgressDecision extends $pb.GeneratedMessage {
     ..pPM<WebhookEgressDestination>(
         21, _omitFieldNames ? '' : 'webhookEndpoints',
         subBuilder: WebhookEgressDestination.$_createMessage)
+    ..pPM<A2aPeerEgressDestination>(22, _omitFieldNames ? '' : 'a2aPeers',
+        subBuilder: A2aPeerEgressDestination.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1991,6 +2122,9 @@ class RunEgressDecision extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(21)
   $pb.PbList<WebhookEgressDestination> get webhookEndpoints => $_getList(20);
+
+  @$pb.TagNumber(22)
+  $pb.PbList<A2aPeerEgressDestination> get a2aPeers => $_getList(21);
 }
 
 class AgentDescriptor extends $pb.GeneratedMessage {

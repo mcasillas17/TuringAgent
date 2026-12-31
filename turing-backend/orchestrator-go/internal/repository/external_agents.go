@@ -325,6 +325,25 @@ func (r *Repository) GetExternalAgent(ctx context.Context, agentID string) (Exte
 	return agent, err
 }
 
+// ResolveExternalAgent looks up a configured ExternalAgent by its exact ID
+// first, then by case-insensitive display name (unique in SQLite).
+func (r *Repository) ResolveExternalAgent(ctx context.Context, ref string) (ExternalAgent, error) {
+	trimmed := strings.TrimSpace(ref)
+	if trimmed == "" {
+		return ExternalAgent{}, ErrExternalAgentNotFound
+	}
+	agent, err := r.GetExternalAgent(ctx, trimmed)
+	if err == nil || !errors.Is(err, ErrExternalAgentNotFound) {
+		return agent, err
+	}
+	agent, err = scanExternalAgent(r.db.QueryRowContext(ctx,
+		`SELECT `+externalAgentColumns+` FROM external_agents WHERE display_name = ? COLLATE NOCASE`, trimmed))
+	if errors.Is(err, sql.ErrNoRows) {
+		return ExternalAgent{}, ErrExternalAgentNotFound
+	}
+	return agent, err
+}
+
 // DeleteExternalAgent removes an agent, which also returns every conversation
 // routed to it to the local assistant (ON DELETE CASCADE). Failing towards
 // "stays on this machine" is the only safe direction.

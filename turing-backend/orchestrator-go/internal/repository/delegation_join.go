@@ -25,7 +25,7 @@ const (
 // joinedDelegation is one finished task as its join reports it.
 type joinedDelegation struct {
 	id, childSessionID, childRunID, profileID string
-	displayName, emoji                        string
+	displayName, emoji, externalAgentName     string
 	state, outcomeReason, errorCode           string
 	cancellationCode, finishedAt, result      string
 	// egressConsent and egressTools are the consent the task asked for, if
@@ -218,6 +218,7 @@ func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([
 		SELECT d.id, d.child_session_id, d.child_run_id, d.profile_id,
 			COALESCE(json_extract(job.payload_json, '$.agentProfile.displayName'), d.profile_id),
 			COALESCE(json_extract(job.payload_json, '$.agentProfile.emoji'), ''),
+			COALESCE(json_extract(job.payload_json, '$.externalAgent.displayName'), ''),
 			child.status, child.outcome_reason, COALESCE(child.error_code, ''),
 			COALESCE(child.cancellation_reason, ''), COALESCE(child.finished_at, ''), COALESCE(reply.content, ''),
 			d.egress_consent, d.egress_tools_json, d.handoff_files_json
@@ -235,8 +236,8 @@ func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([
 	for rows.Next() {
 		var d joinedDelegation
 		if err := rows.Scan(&d.id, &d.childSessionID, &d.childRunID, &d.profileID, &d.displayName, &d.emoji,
-			&d.state, &d.outcomeReason, &d.errorCode, &d.cancellationCode, &d.finishedAt, &d.result,
-			&d.egressConsent, &d.egressToolsJSON, &d.handoffFilesJSON); err != nil {
+			&d.externalAgentName, &d.state, &d.outcomeReason, &d.errorCode, &d.cancellationCode, &d.finishedAt,
+			&d.result, &d.egressConsent, &d.egressToolsJSON, &d.handoffFilesJSON); err != nil {
 			return nil, err
 		}
 		delegations = append(delegations, d)
@@ -260,7 +261,7 @@ func (d joinedDelegation) code() string {
 // the user declined to let it use. It says nothing of whether the task ran
 // without them: one declined and then cancelled never ran at all.
 func (d joinedDelegation) outcome() string {
-	outcome := delegationStatePhrase(d.state, d.outcomeReason, d.code())
+	outcome := delegationStatePhraseFor(d.state, d.outcomeReason, d.code(), d.externalAgentName)
 	var declined []string
 	if d.egressConsent == egressConsentDeclined && d.code() != runoutcome.CodeEgressConsentDeclined &&
 		json.Unmarshal([]byte(d.egressToolsJSON), &declined) == nil && len(declined) > 0 {

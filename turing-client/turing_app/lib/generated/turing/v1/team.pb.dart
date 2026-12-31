@@ -130,6 +130,10 @@ class AgentProfile extends $pb.GeneratedMessage {
     $core.int? maxToolIterations,
     $core.int? effectiveMaxToolIterations,
     $core.int? workerMaxToolIterations,
+    $core.String? externalAgent,
+    $core.String? resolvedExternalAgentId,
+    $core.String? resolvedExternalAgentName,
+    $core.String? resolvedExternalAgentEndpointHost,
   }) {
     final result = AgentProfile._();
     if (profileId != null) result.profileId = profileId;
@@ -163,6 +167,14 @@ class AgentProfile extends $pb.GeneratedMessage {
       result.effectiveMaxToolIterations = effectiveMaxToolIterations;
     if (workerMaxToolIterations != null)
       result.workerMaxToolIterations = workerMaxToolIterations;
+    if (externalAgent != null) result.externalAgent = externalAgent;
+    if (resolvedExternalAgentId != null)
+      result.resolvedExternalAgentId = resolvedExternalAgentId;
+    if (resolvedExternalAgentName != null)
+      result.resolvedExternalAgentName = resolvedExternalAgentName;
+    if (resolvedExternalAgentEndpointHost != null)
+      result.resolvedExternalAgentEndpointHost =
+          resolvedExternalAgentEndpointHost;
     return result;
   }
 
@@ -208,6 +220,10 @@ class AgentProfile extends $pb.GeneratedMessage {
     ..aI(24, _omitFieldNames ? '' : 'maxToolIterations')
     ..aI(25, _omitFieldNames ? '' : 'effectiveMaxToolIterations')
     ..aI(26, _omitFieldNames ? '' : 'workerMaxToolIterations')
+    ..aOS(27, _omitFieldNames ? '' : 'externalAgent')
+    ..aOS(28, _omitFieldNames ? '' : 'resolvedExternalAgentId')
+    ..aOS(29, _omitFieldNames ? '' : 'resolvedExternalAgentName')
+    ..aOS(30, _omitFieldNames ? '' : 'resolvedExternalAgentEndpointHost')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -386,9 +402,9 @@ class AgentProfile extends $pb.GeneratedMessage {
   @$pb.TagNumber(20)
   void clearParseError() => $_clearField(20);
 
-  /// Declared tools that leave the machine (connected-account integrations
-  /// and remote MCP servers), qualified as server/tool. A delegated run
-  /// receives them only after the user consents for that one task.
+  /// Declared tools that leave the machine (connected-account integrations,
+  /// remote MCP servers, and A2A peers), qualified as server/tool. A delegated
+  /// run receives them only after the user consents for that one task.
   @$pb.TagNumber(21)
   $pb.PbList<$core.String> get consentTools => $_getList(20);
 
@@ -448,6 +464,47 @@ class AgentProfile extends $pb.GeneratedMessage {
   $core.bool hasWorkerMaxToolIterations() => $_has(25);
   @$pb.TagNumber(26)
   void clearWorkerMaxToolIterations() => $_clearField(26);
+
+  /// Optional ExternalAgent ID or display name for a remote-model specialist.
+  /// Empty means the specialist runs on a local model.
+  @$pb.TagNumber(27)
+  $core.String get externalAgent => $_getSZ(26);
+  @$pb.TagNumber(27)
+  set externalAgent($core.String value) => $_setString(26, value);
+  @$pb.TagNumber(27)
+  $core.bool hasExternalAgent() => $_has(26);
+  @$pb.TagNumber(27)
+  void clearExternalAgent() => $_clearField(27);
+
+  /// Resolved ExternalAgent identity when external_agent matches a configured
+  /// ExternalAgent, empty otherwise.
+  @$pb.TagNumber(28)
+  $core.String get resolvedExternalAgentId => $_getSZ(27);
+  @$pb.TagNumber(28)
+  set resolvedExternalAgentId($core.String value) => $_setString(27, value);
+  @$pb.TagNumber(28)
+  $core.bool hasResolvedExternalAgentId() => $_has(27);
+  @$pb.TagNumber(28)
+  void clearResolvedExternalAgentId() => $_clearField(28);
+
+  @$pb.TagNumber(29)
+  $core.String get resolvedExternalAgentName => $_getSZ(28);
+  @$pb.TagNumber(29)
+  set resolvedExternalAgentName($core.String value) => $_setString(28, value);
+  @$pb.TagNumber(29)
+  $core.bool hasResolvedExternalAgentName() => $_has(28);
+  @$pb.TagNumber(29)
+  void clearResolvedExternalAgentName() => $_clearField(29);
+
+  @$pb.TagNumber(30)
+  $core.String get resolvedExternalAgentEndpointHost => $_getSZ(29);
+  @$pb.TagNumber(30)
+  set resolvedExternalAgentEndpointHost($core.String value) =>
+      $_setString(29, value);
+  @$pb.TagNumber(30)
+  $core.bool hasResolvedExternalAgentEndpointHost() => $_has(29);
+  @$pb.TagNumber(30)
+  void clearResolvedExternalAgentEndpointHost() => $_clearField(30);
 }
 
 class ListAgentProfilesRequest extends $pb.GeneratedMessage {
@@ -1140,6 +1197,10 @@ class Delegation extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? egressTools,
     $core.String? egressConsent,
     $core.bool? egressRequired,
+    $core.String? externalAgentId,
+    $core.String? externalAgentName,
+    $core.String? externalAgentEndpointHost,
+    $core.String? model,
   }) {
     final result = Delegation._();
     if (delegationId != null) result.delegationId = delegationId;
@@ -1162,6 +1223,11 @@ class Delegation extends $pb.GeneratedMessage {
     if (egressTools != null) result.egressTools.addAll(egressTools);
     if (egressConsent != null) result.egressConsent = egressConsent;
     if (egressRequired != null) result.egressRequired = egressRequired;
+    if (externalAgentId != null) result.externalAgentId = externalAgentId;
+    if (externalAgentName != null) result.externalAgentName = externalAgentName;
+    if (externalAgentEndpointHost != null)
+      result.externalAgentEndpointHost = externalAgentEndpointHost;
+    if (model != null) result.model = model;
     return result;
   }
 
@@ -1200,6 +1266,10 @@ class Delegation extends $pb.GeneratedMessage {
     ..pPS(18, _omitFieldNames ? '' : 'egressTools')
     ..aOS(19, _omitFieldNames ? '' : 'egressConsent')
     ..aOB(20, _omitFieldNames ? '' : 'egressRequired')
+    ..aOS(21, _omitFieldNames ? '' : 'externalAgentId')
+    ..aOS(22, _omitFieldNames ? '' : 'externalAgentName')
+    ..aOS(23, _omitFieldNames ? '' : 'externalAgentEndpointHost')
+    ..aOS(24, _omitFieldNames ? '' : 'model')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1412,7 +1482,7 @@ class Delegation extends $pb.GeneratedMessage {
   void clearEgressConsent() => $_clearField(19);
 
   /// Declining ends the task instead of running it without egress_tools,
-  /// because the specialist requires them.
+  /// because the specialist requires them (or targets a remote ExternalAgent).
   @$pb.TagNumber(20)
   $core.bool get egressRequired => $_getBF(19);
   @$pb.TagNumber(20)
@@ -1421,6 +1491,44 @@ class Delegation extends $pb.GeneratedMessage {
   $core.bool hasEgressRequired() => $_has(19);
   @$pb.TagNumber(20)
   void clearEgressRequired() => $_clearField(20);
+
+  /// Set when this task runs on a remote ExternalAgent rather than a local
+  /// model. Empty for local-model specialists.
+  @$pb.TagNumber(21)
+  $core.String get externalAgentId => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set externalAgentId($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasExternalAgentId() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearExternalAgentId() => $_clearField(21);
+
+  @$pb.TagNumber(22)
+  $core.String get externalAgentName => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set externalAgentName($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasExternalAgentName() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearExternalAgentName() => $_clearField(22);
+
+  @$pb.TagNumber(23)
+  $core.String get externalAgentEndpointHost => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set externalAgentEndpointHost($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasExternalAgentEndpointHost() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearExternalAgentEndpointHost() => $_clearField(23);
+
+  @$pb.TagNumber(24)
+  $core.String get model => $_getSZ(23);
+  @$pb.TagNumber(24)
+  set model($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasModel() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearModel() => $_clearField(24);
 }
 
 class ListDelegationsRequest extends $pb.GeneratedMessage {

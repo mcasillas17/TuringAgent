@@ -308,6 +308,7 @@
     }
   },
   "egressDialogWebhookHeading": "Outbound webhook destinations:",
+  "egressDialogA2aHeading": "A2A peer destinations:",
   "egressDialogSkillsHeading": "Skills that may be sent:",
   "egressSkillBodyMayBeSent": "full content may be sent",
   "egressSkillNameOnly": "name and description only",
@@ -331,6 +332,10 @@
   "egressDialogAllow": "Allow",
   "egressDialogRequester": "{requester} asks to use these tools for this one task.",
   "@egressDialogRequester": {"placeholders": {"requester": {"type": "String"}}},
+  "egressDialogRequesterRemoteHost": "{requester} asks to run this task on {host}.",
+  "@egressDialogRequesterRemoteHost": {"placeholders": {"requester": {"type": "String"}, "host": {"type": "String"}}},
+  "egressDialogRequesterRemote": "{requester} asks to run this task off this machine.",
+  "@egressDialogRequesterRemote": {"placeholders": {"requester": {"type": "String"}}},
   "egressCategoryCurrentMessage": "Current message",
   "egressCategoryConversationHistory": "Conversation history",
   "egressCategoryCrossSessionRecall": "Cross-session recall",

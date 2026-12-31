@@ -84,6 +84,15 @@ var publicMethodScopes = map[string][]string{
 	turingv1.IntegrationService_RevokeConnection_FullMethodName: {repository.DeviceScopeWorkspace},
 	turingv1.IntegrationService_DeleteConnection_FullMethodName: {repository.DeviceScopeWorkspace},
 
+	// A2aService (public facet only; internal tool RPCs stay unmapped -> denied)
+	turingv1.A2AService_ListA2APeers_FullMethodName:            {repository.DeviceScopeRead},
+	turingv1.A2AService_GetA2APeer_FullMethodName:              {repository.DeviceScopeRead},
+	turingv1.A2AService_RegisterA2APeer_FullMethodName:         {repository.DeviceScopeWorkspace},
+	turingv1.A2AService_SetA2APeerEnabled_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.A2AService_RefreshA2APeerCard_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.A2AService_RotateA2APeerCredential_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.A2AService_DeleteA2APeer_FullMethodName:           {repository.DeviceScopeWorkspace},
+
 	// McpRegistryService (public facet only)
 	turingv1.McpRegistryService_ListMcpServers_FullMethodName:            {repository.DeviceScopeRead},
 	turingv1.McpRegistryService_ListPseudoServerTools_FullMethodName:     {repository.DeviceScopeRead},

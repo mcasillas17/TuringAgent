@@ -47,9 +47,13 @@ type DelegationRecord struct {
 	// consent for; EgressConsent is where that consent stands (pending,
 	// granted, declined, or empty when none was needed); EgressRequired says
 	// declining ends the task.
-	EgressTools    []string
-	EgressConsent  string
-	EgressRequired bool
+	EgressTools               []string
+	EgressConsent             string
+	EgressRequired            bool
+	ExternalAgentID           string
+	ExternalAgentName         string
+	ExternalAgentEndpointHost string
+	Model                     string
 
 	outcomeReason string
 }
@@ -72,25 +76,33 @@ const delegationViewSelect = `
 		d.joined,
 		COALESCE((SELECT c.id FROM agent_runs c WHERE c.continues_run_id = d.parent_run_id), ''),
 		d.created_at, COALESCE(child.finished_at, ''),
-		d.egress_tools_json, d.egress_consent, d.egress_required
+		d.egress_tools_json, d.egress_consent, d.egress_required,
+		COALESCE(json_extract(job.payload_json, '$.externalAgent.agentId'), ''),
+		COALESCE(json_extract(job.payload_json, '$.externalAgent.displayName'), ''),
+		COALESCE(json_extract(job.payload_json, '$.externalAgent.baseUrl'), ''),
+		child.model_name
 	FROM delegations d
 	JOIN agent_runs child ON child.id = d.child_run_id
 	LEFT JOIN jobs job ON job.run_id = child.id`
 
 func scanDelegationRecord(scan func(...any) error) (DelegationRecord, error) {
 	var record DelegationRecord
-	var status, egressToolsJSON string
+	var status, egressToolsJSON, externalBaseURL string
 	if err := scan(&record.ID, &record.ParentSessionID, &record.ParentRunID, &record.ChildSessionID, &record.ChildRunID,
 		&record.ProfileID, &record.DisplayName, &record.Emoji, &record.Task, &status, &record.outcomeReason,
 		&record.ErrorCode, &record.ApprovalID, &record.Joined, &record.ContinuationRunID,
-		&record.CreatedAt, &record.FinishedAt, &egressToolsJSON, &record.EgressConsent, &record.EgressRequired); err != nil {
+		&record.CreatedAt, &record.FinishedAt, &egressToolsJSON, &record.EgressConsent, &record.EgressRequired,
+		&record.ExternalAgentID, &record.ExternalAgentName, &externalBaseURL, &record.Model); err != nil {
 		return DelegationRecord{}, err
+	}
+	if externalBaseURL != "" {
+		record.ExternalAgentEndpointHost = ExternalAgentEndpointHost(externalBaseURL)
 	}
 	if err := json.Unmarshal([]byte(egressToolsJSON), &record.EgressTools); err != nil {
 		return DelegationRecord{}, err
 	}
 	record.State = displayedState(status, record.EgressConsent)
-	record.Summary = delegationSummary(record.Emoji, record.DisplayName, record.State, record.outcomeReason, record.ErrorCode)
+	record.Summary = delegationSummaryFor(record.Emoji, record.DisplayName, record.State, record.outcomeReason, record.ErrorCode, record.ExternalAgentName)
 	return record, nil
 }
 
@@ -175,8 +187,7 @@ func displayedState(status, consent string) string {
 	return status
 }
 
-// delegationStatePhrase says how a task stands, after its specialist's name.
-func delegationStatePhrase(state, outcomeReason, code string) string {
+func delegationStatePhraseFor(state, outcomeReason, code, externalAgentName string) string {
 	switch state {
 	case lifecycleQueued:
 		return "is queued"
@@ -195,6 +206,9 @@ func delegationStatePhrase(state, outcomeReason, code string) string {
 		case code == runoutcome.CodeParentRunEnded:
 			return "was stopped because Turing's turn ended"
 		case code == runoutcome.CodeEgressConsentDeclined:
+			if externalAgentName != "" {
+				return "was not run because you declined sending it to " + externalAgentName
+			}
 			return "was not run because you declined the tools it needs"
 		case code == runoutcome.CodeProfileGrantRevoked:
 			return "was not run because its profile was disabled or changed"
@@ -205,8 +219,8 @@ func delegationStatePhrase(state, outcomeReason, code string) string {
 	}
 }
 
-func delegationSummary(emoji, displayName, state, outcomeReason, code string) string {
-	return specialistName(emoji, displayName) + " " + delegationStatePhrase(state, outcomeReason, code)
+func delegationSummaryFor(emoji, displayName, state, outcomeReason, code, externalAgentName string) string {
+	return specialistName(emoji, displayName) + " " + delegationStatePhraseFor(state, outcomeReason, code, externalAgentName)
 }
 
 func specialistName(emoji, displayName string) string {
@@ -259,6 +273,12 @@ func reportDelegationTx(ctx context.Context, tx *sql.Tx, runID, at string) ([]Ev
 		"egressTools":    append([]string{}, record.EgressTools...),
 		"egressConsent":  record.EgressConsent,
 		"egressRequired": record.EgressRequired,
+		"model":          record.Model,
+	}
+	if record.ExternalAgentID != "" {
+		payload["externalAgentId"] = record.ExternalAgentID
+		payload["externalAgentName"] = record.ExternalAgentName
+		payload["externalAgentEndpointHost"] = record.ExternalAgentEndpointHost
 	}
 	if record.ApprovalID != "" {
 		payload["approvalId"] = record.ApprovalID

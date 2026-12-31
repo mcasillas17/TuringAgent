@@ -86,6 +86,7 @@ type egressContext struct {
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress
 	WebDestinations           []repository.WebEgressDestination
 	WebhookEndpoints          []repository.WebhookEndpointEgress
+	A2APeers                  []repository.A2APeerEgress
 }
 
 type remoteMCPChallengeDestination struct {
@@ -118,6 +119,7 @@ type egressChallengePayload struct {
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints,omitempty"`
 	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
 	WebhookEndpoints          []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
+	A2APeers                  []repository.A2APeerEgress             `json:"a2a_peers,omitempty"`
 }
 
 func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareRemoteEgressRequest) (*turingv1.PrepareRemoteEgressResponse, error) {
@@ -183,6 +185,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(resolved.IntegrationEndpoints),
 		WebDestinations:           repository.CloneWebDestinations(resolved.WebDestinations),
 		WebhookEndpoints:          cloneChallengeWebhookEndpoints(resolved.WebhookEndpoints),
+		A2APeers:                  append([]repository.A2APeerEgress(nil), resolved.A2APeers...),
 	}
 	challenge, err := s.signEgressChallenge(payload)
 	if err != nil {
@@ -206,6 +209,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 			IntegrationEndpoints: repository.IntegrationEndpointsProto(resolved.IntegrationEndpoints),
 			WebDestinations:      repository.WebDestinationsProto(resolved.WebDestinations),
 			WebhookEndpoints:     repository.WebhookEndpointsProto(resolved.WebhookEndpoints),
+			A2APeers:             repository.A2APeersProto(resolved.A2APeers),
 			SelectedTools:        append([]string(nil), resolved.SelectedTools...),
 			Skills:               disclosedSkills,
 			MemoryNotes:          toProtoMemoryEgressDisclosures(*resolved),
@@ -340,6 +344,7 @@ func (s *Server) applyRemoteEgress(
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(payload.IntegrationEndpoints),
 		WebDestinations:           repository.CloneWebDestinations(payload.WebDestinations),
 		WebhookEndpoints:          cloneChallengeWebhookEndpoints(payload.WebhookEndpoints),
+		A2APeers:                  append([]repository.A2APeerEgress(nil), payload.A2APeers...),
 		ConsentGrantedAt:          repository.FormatTimestamp(s.now().UTC()),
 	}
 	currentModel := input.Model
@@ -632,8 +637,21 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			return nil, status.Error(codes.FailedPrecondition, "webhook egress entry is too large; shorten the webhook name or disable webhook tools")
 		}
 	}
+	resolved.A2APeers, err = s.repo.A2APeersForTools(ctx, resolved.SelectedTools)
+	if err != nil {
+		return nil, status.Error(codes.FailedPrecondition, "resolve A2A peer egress failed")
+	}
+	if len(resolved.A2APeers) > repository.MaxA2APeerEndpoints {
+		return nil, status.Error(codes.FailedPrecondition, "too many A2A peers selected; disable peers or disable A2A tools")
+	}
+	for _, destination := range resolved.A2APeers {
+		size, sizeErr := repository.A2APeerEndpointEntrySize(destination)
+		if sizeErr != nil || size > repository.MaxA2APeerEndpointEntryBytes {
+			return nil, status.Error(codes.FailedPrecondition, "A2A peer egress entry is too large; shorten the peer name or disable A2A tools")
+		}
+	}
 	if !providerEgress && len(resolved.RemoteMCPServers) == 0 && len(resolved.IntegrationEndpoints) == 0 &&
-		len(resolved.WebDestinations) == 0 && len(resolved.WebhookEndpoints) == 0 {
+		len(resolved.WebDestinations) == 0 && len(resolved.WebhookEndpoints) == 0 && len(resolved.A2APeers) == 0 {
 		return nil, nil
 	}
 	// Everything the enqueue will freeze is now known, so the route is rebuilt
@@ -735,7 +753,7 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
 	}
-	if len(resolved.WebDestinations) > 0 {
+	if len(resolved.WebDestinations) > 0 || len(resolved.A2APeers) > 0 {
 		resolved.DataCategories = append(resolved.DataCategories,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
@@ -853,7 +871,8 @@ func validChallengePayload(payload egressChallengePayload) bool {
 	} else if payload.Endpoint != "" || payload.EndpointHost != "" ||
 		payload.ExternalAgentID != "" || payload.ExternalCredentialRefHash != "" ||
 		(len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 &&
-			len(payload.WebDestinations) == 0 && len(payload.WebhookEndpoints) == 0) {
+			len(payload.WebDestinations) == 0 && len(payload.WebhookEndpoints) == 0 &&
+			len(payload.A2APeers) == 0) {
 		return false
 	}
 	for index, category := range payload.DataCategories {
@@ -959,6 +978,21 @@ func validChallengePayload(payload egressChallengePayload) bool {
 			return false
 		}
 	}
+	if len(payload.A2APeers) > repository.MaxA2APeerEndpoints {
+		return false
+	}
+	for index, destination := range payload.A2APeers {
+		if repository.ValidateA2APeerEgress(destination) != nil {
+			return false
+		}
+		if index > 0 {
+			previous := payload.A2APeers[index-1]
+			if previous.PeerID > destination.PeerID ||
+				(previous.PeerID == destination.PeerID && previous.ToolName >= destination.ToolName) {
+				return false
+			}
+		}
+	}
 	return true
 }
 
@@ -990,6 +1024,7 @@ func payloadMatchesEgressContext(payload egressChallengePayload, resolved egress
 			return left.WebhookID == right.WebhookID && left.Name == right.Name && left.DisplayName == right.DisplayName &&
 				left.Endpoint == right.Endpoint && left.EndpointHost == right.EndpointHost && slices.Equal(left.Tools, right.Tools)
 		}) &&
+		slices.Equal(payload.A2APeers, resolved.A2APeers) &&
 		slices.Equal(payload.DataCategories, categoryNumbers(resolved.DataCategories))
 }
 
