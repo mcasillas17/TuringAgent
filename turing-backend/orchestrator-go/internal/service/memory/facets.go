@@ -83,6 +83,21 @@ func (s *PublicServer) SetMemorySensitivityOverride(ctx context.Context, req *tu
 func (s *PublicServer) DeleteMemorySensitivityOverride(ctx context.Context, req *turingv1.DeleteMemorySensitivityOverrideRequest) (*turingv1.DeleteMemorySensitivityOverrideResponse, error) {
 	return s.service.DeleteMemorySensitivityOverride(ctx, req)
 }
+func (s *PublicServer) SetMemoryAutoExtractEnabled(ctx context.Context, req *turingv1.SetMemoryAutoExtractEnabledRequest) (*turingv1.MemorySettings, error) {
+	return s.service.SetMemoryAutoExtractEnabled(ctx, req)
+}
+func (s *PublicServer) ListMemoryNoteRevisions(ctx context.Context, req *turingv1.ListMemoryNoteRevisionsRequest) (*turingv1.ListMemoryNoteRevisionsResponse, error) {
+	return s.service.ListMemoryNoteRevisions(ctx, req)
+}
+func (s *PublicServer) SupersedeMemoryNote(ctx context.Context, req *turingv1.SupersedeMemoryNoteRequest) (*turingv1.SupersedeMemoryNoteResponse, error) {
+	return s.service.SupersedeMemoryNote(ctx, req)
+}
+func (s *PublicServer) RevertMemoryNoteRevision(ctx context.Context, req *turingv1.RevertMemoryNoteRevisionRequest) (*turingv1.RevertMemoryNoteRevisionResponse, error) {
+	return s.service.RevertMemoryNoteRevision(ctx, req)
+}
+func (s *PublicServer) DeleteMemoryNote(ctx context.Context, req *turingv1.DeleteMemoryNoteRequest) (*turingv1.DeleteMemoryNoteResponse, error) {
+	return s.service.DeleteMemoryNote(ctx, req)
+}
 func (*PublicServer) ListMemoryTools(context.Context, *turingv1.ListMemoryToolsRequest) (*turingv1.ListMemoryToolsResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "memory tool discovery is internal")
 }
@@ -157,6 +172,21 @@ func (*InternalServer) SetMemorySensitivityOverride(context.Context, *turingv1.S
 	return nil, memoryManagementDenied()
 }
 func (*InternalServer) DeleteMemorySensitivityOverride(context.Context, *turingv1.DeleteMemorySensitivityOverrideRequest) (*turingv1.DeleteMemorySensitivityOverrideResponse, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) SetMemoryAutoExtractEnabled(context.Context, *turingv1.SetMemoryAutoExtractEnabledRequest) (*turingv1.MemorySettings, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) ListMemoryNoteRevisions(context.Context, *turingv1.ListMemoryNoteRevisionsRequest) (*turingv1.ListMemoryNoteRevisionsResponse, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) SupersedeMemoryNote(context.Context, *turingv1.SupersedeMemoryNoteRequest) (*turingv1.SupersedeMemoryNoteResponse, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) RevertMemoryNoteRevision(context.Context, *turingv1.RevertMemoryNoteRevisionRequest) (*turingv1.RevertMemoryNoteRevisionResponse, error) {
+	return nil, memoryManagementDenied()
+}
+func (*InternalServer) DeleteMemoryNote(context.Context, *turingv1.DeleteMemoryNoteRequest) (*turingv1.DeleteMemoryNoteResponse, error) {
 	return nil, memoryManagementDenied()
 }
 func (s *InternalServer) ListMemoryTools(ctx context.Context, req *turingv1.ListMemoryToolsRequest) (*turingv1.ListMemoryToolsResponse, error) {

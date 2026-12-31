@@ -3380,6 +3380,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not update webhook tool policy: {error}'**
   String webhooksPolicyUpdateError(String error);
+
+  /// No description provided for @memoryAutoExtractTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local post-run candidate extraction'**
+  String get memoryAutoExtractTitle;
+
+  /// No description provided for @memoryAutoExtractDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract candidate proposals strictly locally from your own messages after completed chats. Zero network egress; proposals land in Inbox as local-only drafts and never activate automatically.'**
+  String get memoryAutoExtractDetail;
+
+  /// No description provided for @memoryCandidateOriginAutoExtract.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-extracted locally'**
+  String get memoryCandidateOriginAutoExtract;
+
+  /// No description provided for @memoryCandidateOriginTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed during chat'**
+  String get memoryCandidateOriginTool;
+
+  /// No description provided for @memoryCandidateOriginExternalMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed via external MCP'**
+  String get memoryCandidateOriginExternalMcp;
+
+  /// No description provided for @memoryCandidateOriginUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposal'**
+  String get memoryCandidateOriginUnspecified;
+
+  /// No description provided for @memoryEditBeforePromoteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit before promoting'**
+  String get memoryEditBeforePromoteAction;
+
+  /// No description provided for @memoryCancelEditAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel edit'**
+  String get memoryCancelEditAction;
+
+  /// No description provided for @memoryEditedProposalEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the belief text you want to promote.'**
+  String get memoryEditedProposalEmpty;
+
+  /// No description provided for @memoryNoteSuperseded.
+  ///
+  /// In en, this message translates to:
+  /// **'Superseded (excluded from current search and recall).'**
+  String get memoryNoteSuperseded;
+
+  /// No description provided for @memoryNoteSupersededBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Superseded by belief {noteId} (excluded from current search and recall).'**
+  String memoryNoteSupersededBy(String noteId);
+
+  /// No description provided for @memoryNoteRevisionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 revision} other{{count} revisions}}'**
+  String memoryNoteRevisionCount(int count);
+
+  /// No description provided for @memoryNoteSupersedeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Supersede'**
+  String get memoryNoteSupersedeAction;
+
+  /// No description provided for @memoryNoteRevisionsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Revisions'**
+  String get memoryNoteRevisionsAction;
+
+  /// No description provided for @memoryNoteDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete belief'**
+  String get memoryNoteDeleteAction;
+
+  /// No description provided for @memorySupersedeDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Supersede belief'**
+  String get memorySupersedeDialogTitle;
+
+  /// No description provided for @memorySupersedeContentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Replacement belief text'**
+  String get memorySupersedeContentLabel;
+
+  /// No description provided for @memorySupersedeReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for change (optional)'**
+  String get memorySupersedeReasonLabel;
+
+  /// No description provided for @memorySupersedeOtherLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Also mark another belief superseded (optional)'**
+  String get memorySupersedeOtherLabel;
+
+  /// No description provided for @memorySupersedeNoneOption.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get memorySupersedeNoneOption;
+
+  /// No description provided for @memoryRevisionsDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision history'**
+  String get memoryRevisionsDialogTitle;
+
+  /// No description provided for @memoryRevisionsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No revisions recorded yet.'**
+  String get memoryRevisionsEmpty;
+
+  /// No description provided for @memoryRevisionHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision #{number} — {action}'**
+  String memoryRevisionHeading(int number, String action);
+
+  /// No description provided for @memoryRevisionCurrentBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Current'**
+  String get memoryRevisionCurrentBadge;
+
+  /// No description provided for @memoryRevisionRevertAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Revert to this revision'**
+  String get memoryRevisionRevertAction;
+
+  /// No description provided for @memoryRevisionActionPromoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Promoted'**
+  String get memoryRevisionActionPromoted;
+
+  /// No description provided for @memoryRevisionActionSuperseded.
+  ///
+  /// In en, this message translates to:
+  /// **'Superseded'**
+  String get memoryRevisionActionSuperseded;
+
+  /// No description provided for @memoryRevisionActionReverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverted'**
+  String get memoryRevisionActionReverted;
+
+  /// No description provided for @memoryRevisionActionReconciled.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconciled'**
+  String get memoryRevisionActionReconciled;
+
+  /// No description provided for @memoryRevisionActionUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get memoryRevisionActionUnspecified;
+
+  /// No description provided for @memoryDeleteNoteDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete belief?'**
+  String get memoryDeleteNoteDialogTitle;
+
+  /// No description provided for @memoryDeleteNoteDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the belief file from your vault along with its search index, provenance, and revision history. Deleted beliefs cannot be recalled after restart.'**
+  String get memoryDeleteNoteDialogBody;
+
+  /// No description provided for @memoryConfirmDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get memoryConfirmDeleteAction;
+
+  /// No description provided for @chatDeleteMessageTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete message'**
+  String get chatDeleteMessageTooltip;
+
+  /// No description provided for @chatDeleteMessageDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete message?'**
+  String get chatDeleteMessageDialogTitle;
+
+  /// No description provided for @chatDeleteUserMessageDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting this message withdraws the turn, removes it from search, deletes inbox proposals derived from it, and withdraws beliefs whose only evidence came from it.'**
+  String get chatDeleteUserMessageDialogBody;
+
+  /// No description provided for @chatDeleteAssistantMessageDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting this reply removes it from the conversation and search index while keeping your prompt.'**
+  String get chatDeleteAssistantMessageDialogBody;
 }
 
 class _AppLocalizationsDelegate

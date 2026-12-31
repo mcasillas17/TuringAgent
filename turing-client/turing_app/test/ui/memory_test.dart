@@ -1587,6 +1587,7 @@ class _MemoryApi extends TuringApi
   Future<MemoryCandidate> promoteMemoryCandidate({
     required String candidateId,
     required String expectedCandidateHash,
+    String editedContent = '',
   }) async {
     if (promoteError case final error?) throw error;
     promotions.add((candidateId, expectedCandidateHash));

@@ -467,6 +467,22 @@ class TuringGrpcApi
   }
 
   @override
+  Future<MessageDeletionResult> deleteMessage({
+    required String sessionId,
+    required String messageId,
+  }) {
+    return _statusCall('session', () async {
+      final response = await _sessions.deleteMessage(
+        sessionpb.DeleteMessageRequest(
+          sessionId: sessionId,
+          messageId: messageId,
+        ),
+      );
+      return GrpcMappers.messageDeletionResultToModel(response);
+    });
+  }
+
+  @override
   Future<List<SearchHit>> searchMessages({
     required String query,
     int limit = 50,
@@ -1419,15 +1435,108 @@ class TuringGrpcApi
   }
 
   @override
+  Future<MemorySettings> setMemoryAutoExtractEnabled({required bool enabled}) {
+    return _statusCall('memory', () async {
+      final response = await _memory.setMemoryAutoExtractEnabled(
+        memorypb.SetMemoryAutoExtractEnabledRequest(enabled: enabled),
+      );
+      return GrpcMappers.memorySettingsToModel(response);
+    });
+  }
+
+  @override
+  Future<MemoryNoteRevisionsPage> listMemoryNoteRevisions({
+    required String noteId,
+    int limit = 50,
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.listMemoryNoteRevisions(
+        memorypb.ListMemoryNoteRevisionsRequest(noteId: noteId, limit: limit),
+      );
+      return GrpcMappers.memoryNoteRevisionsToModel(response);
+    });
+  }
+
+  @override
+  Future<MemoryNoteMutationResult> supersedeMemoryNote({
+    required String noteId,
+    required String expectedContentHash,
+    required String newContent,
+    String reason = '',
+    String candidateId = '',
+    String expectedCandidateHash = '',
+    String supersedesNoteId = '',
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.supersedeMemoryNote(
+        memorypb.SupersedeMemoryNoteRequest(
+          noteId: noteId,
+          expectedContentHash: expectedContentHash,
+          newContent: newContent,
+          reason: reason,
+          candidateId: candidateId,
+          expectedCandidateHash: expectedCandidateHash,
+          supersedesNoteId: supersedesNoteId,
+        ),
+      );
+      return MemoryNoteMutationResult(
+        note: GrpcMappers.memoryNoteToModel(response.note),
+        revision: GrpcMappers.memoryNoteRevisionToModel(response.revision),
+      );
+    });
+  }
+
+  @override
+  Future<MemoryNoteMutationResult> revertMemoryNoteRevision({
+    required String noteId,
+    required String targetRevisionId,
+    required String expectedContentHash,
+    String reason = '',
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.revertMemoryNoteRevision(
+        memorypb.RevertMemoryNoteRevisionRequest(
+          noteId: noteId,
+          targetRevisionId: targetRevisionId,
+          expectedContentHash: expectedContentHash,
+          reason: reason,
+        ),
+      );
+      return MemoryNoteMutationResult(
+        note: GrpcMappers.memoryNoteToModel(response.note),
+        revision: GrpcMappers.memoryNoteRevisionToModel(response.revision),
+      );
+    });
+  }
+
+  @override
+  Future<bool> deleteMemoryNote({
+    required String noteId,
+    required String expectedContentHash,
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.deleteMemoryNote(
+        memorypb.DeleteMemoryNoteRequest(
+          noteId: noteId,
+          expectedContentHash: expectedContentHash,
+        ),
+      );
+      return response.deleted;
+    });
+  }
+
+  @override
   Future<MemoryCandidate> promoteMemoryCandidate({
     required String candidateId,
     required String expectedCandidateHash,
+    String editedContent = '',
   }) {
     return _statusCall('memory', () async {
       final response = await _memory.promoteMemoryCandidate(
         memorypb.PromoteMemoryCandidateRequest(
           candidateId: candidateId,
           expectedCandidateHash: expectedCandidateHash,
+          editedContent: editedContent,
         ),
       );
       return GrpcMappers.memoryCandidateToModel(response.candidate);

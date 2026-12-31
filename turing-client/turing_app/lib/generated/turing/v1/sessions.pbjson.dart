@@ -457,6 +457,58 @@ final $typed_data.Uint8List listMessagesResponseDescriptor = $convert.base64Deco
     'ChRMaXN0TWVzc2FnZXNSZXNwb25zZRIuCghtZXNzYWdlcxgBIAMoCzISLnR1cmluZy52MS5NZX'
     'NzYWdlUghtZXNzYWdlcw==');
 
+@$core.Deprecated('Use deleteMessageRequestDescriptor instead')
+const DeleteMessageRequest$json = {
+  '1': 'DeleteMessageRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'message_id', '3': 2, '4': 1, '5': 9, '10': 'messageId'},
+  ],
+};
+
+/// Descriptor for `DeleteMessageRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteMessageRequestDescriptor = $convert.base64Decode(
+    'ChREZWxldGVNZXNzYWdlUmVxdWVzdBIdCgpzZXNzaW9uX2lkGAEgASgJUglzZXNzaW9uSWQSHQ'
+    'oKbWVzc2FnZV9pZBgCIAEoCVIJbWVzc2FnZUlk');
+
+@$core.Deprecated('Use deleteMessageResponseDescriptor instead')
+const DeleteMessageResponse$json = {
+  '1': 'DeleteMessageResponse',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'message_id', '3': 2, '4': 1, '5': 9, '10': 'messageId'},
+    {
+      '1': 'deleted_message_ids',
+      '3': 3,
+      '4': 3,
+      '5': 9,
+      '10': 'deletedMessageIds'
+    },
+    {
+      '1': 'deleted_candidate_count',
+      '3': 4,
+      '4': 1,
+      '5': 5,
+      '10': 'deletedCandidateCount'
+    },
+    {
+      '1': 'withdrawn_note_count',
+      '3': 5,
+      '4': 1,
+      '5': 5,
+      '10': 'withdrawnNoteCount'
+    },
+  ],
+};
+
+/// Descriptor for `DeleteMessageResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteMessageResponseDescriptor = $convert.base64Decode(
+    'ChVEZWxldGVNZXNzYWdlUmVzcG9uc2USHQoKc2Vzc2lvbl9pZBgBIAEoCVIJc2Vzc2lvbklkEh'
+    '0KCm1lc3NhZ2VfaWQYAiABKAlSCW1lc3NhZ2VJZBIuChNkZWxldGVkX21lc3NhZ2VfaWRzGAMg'
+    'AygJUhFkZWxldGVkTWVzc2FnZUlkcxI2ChdkZWxldGVkX2NhbmRpZGF0ZV9jb3VudBgEIAEoBV'
+    'IVZGVsZXRlZENhbmRpZGF0ZUNvdW50EjAKFHdpdGhkcmF3bl9ub3RlX2NvdW50GAUgASgFUhJ3'
+    'aXRoZHJhd25Ob3RlQ291bnQ=');
+
 @$core.Deprecated('Use searchHitDescriptor instead')
 const SearchHit$json = {
   '1': 'SearchHit',

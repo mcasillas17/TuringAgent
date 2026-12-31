@@ -100,6 +100,40 @@ String localizedMemorySensitivityCopy(
   }
 }
 
+String localizedMemoryCandidateOriginCopy(
+  AppLocalizations l10n,
+  MemoryCandidateOrigin origin,
+) {
+  switch (origin) {
+    case MemoryCandidateOrigin.autoExtract:
+      return l10n.memoryCandidateOriginAutoExtract;
+    case MemoryCandidateOrigin.tool:
+      return l10n.memoryCandidateOriginTool;
+    case MemoryCandidateOrigin.externalMcp:
+      return l10n.memoryCandidateOriginExternalMcp;
+    case MemoryCandidateOrigin.unspecified:
+      return l10n.memoryCandidateOriginUnspecified;
+  }
+}
+
+String localizedMemoryRevisionActionCopy(
+  AppLocalizations l10n,
+  MemoryNoteRevisionAction action,
+) {
+  switch (action) {
+    case MemoryNoteRevisionAction.promoted:
+      return l10n.memoryRevisionActionPromoted;
+    case MemoryNoteRevisionAction.superseded:
+      return l10n.memoryRevisionActionSuperseded;
+    case MemoryNoteRevisionAction.reverted:
+      return l10n.memoryRevisionActionReverted;
+    case MemoryNoteRevisionAction.reconciled:
+      return l10n.memoryRevisionActionReconciled;
+    case MemoryNoteRevisionAction.unspecified:
+      return l10n.memoryRevisionActionUnspecified;
+  }
+}
+
 /// The categories the consent dialog lists, in the user's words.
 ///
 /// Exhaustive for the same reason as the rest of this file: a category added

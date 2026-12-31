@@ -266,6 +266,12 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		kind:        schemaTableCascadeOwned,
 		sourceTable: "sessions",
 	},
+	// Immutable revision history owned by its belief note; deleting the note
+	// cascades every revision row.
+	{table: "memory_note_revisions", kind: schemaTableCascadeOwned, sourceTable: "memory_notes"},
+	// Revision-level supporting provenance (excerpt hashes only); cascades from
+	// both the owning revision and the source session/message.
+	{table: "memory_note_revision_evidence", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

@@ -545,6 +545,9 @@ func (r *Repository) AdvanceSessionDeletion(ctx context.Context, sessionID strin
 	if err != nil {
 		return SessionDeletionReceipt{}, err
 	}
+	if err := purgeSupersededRevisionsForSessionTx(ctx, tx, sessionID); err != nil {
+		return SessionDeletionReceipt{}, err
+	}
 	if r.memoryDeletionWithdrawalBarrier != nil {
 		if err := r.memoryDeletionWithdrawalBarrier(withdrawn); err != nil {
 			return SessionDeletionReceipt{}, err

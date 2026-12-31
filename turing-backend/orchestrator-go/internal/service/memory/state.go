@@ -175,8 +175,9 @@ func (s *Server) settingsProto(
 	sensitivities repository.MemoryPinnedSensitivities,
 ) *turingv1.MemorySettings {
 	settings := &turingv1.MemorySettings{
-		Enabled:           tierSettings.Enabled,
-		UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
+		Enabled:            tierSettings.Enabled,
+		AutoExtractEnabled: tierSettings.AutoExtract,
+		UnavailableReason:  turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
 		TierToggles: &turingv1.MemoryTierToggles{
 			PersonaEnabled:     tierSettings.Persona,
 			ProfileEnabled:     tierSettings.Profile,
@@ -337,10 +338,12 @@ func (s *Server) readVault(ctx context.Context) (vaultView, error) {
 	evidenceByNote := make(map[string][]repository.MemoryNoteEvidence, len(beliefRows))
 	indexedByNote := make(map[string]repository.MemoryNote, len(beliefRows))
 	provSessionIDs := make([]string, 0, len(beliefRows))
+	beliefNoteIDs := make([]string, 0, len(beliefRows))
 	for _, row := range beliefRows {
 		if row.NoteID == "" {
 			continue
 		}
+		beliefNoteIDs = append(beliefNoteIDs, row.NoteID)
 		if indexed, idxErr := s.repo.MemoryNoteByID(ctx, row.NoteID); idxErr == nil {
 			indexedByNote[row.NoteID] = indexed
 		}
@@ -351,13 +354,17 @@ func (s *Server) readVault(ctx context.Context) (vaultView, error) {
 			}
 		}
 	}
+	revisionCounts, err := s.repo.MemoryNoteRevisionCounts(ctx, beliefNoteIDs)
+	if err != nil {
+		return view, memoryError(err, "read memory revision counts failed")
+	}
 	resolvedBeliefSessions, err := s.repo.ResolveMemoryProvenanceSessions(ctx, provSessionIDs)
 	if err != nil {
 		return view, memoryError(err, "resolve memory provenance failed")
 	}
 	for _, row := range beliefRows {
 		indexed, hasIndexed := indexedByNote[row.NoteID]
-		view.notes = append(view.notes, beliefProto(row, refused[row.RelPath], indexed, hasIndexed, evidenceByNote[row.NoteID], resolvedBeliefSessions))
+		view.notes = append(view.notes, beliefProto(row, refused[row.RelPath], indexed, hasIndexed, revisionCounts[row.NoteID], evidenceByNote[row.NoteID], resolvedBeliefSessions))
 	}
 	// Every candidate row, not just the pending ones: a decided candidate is
 	// deleted outright, so what is left is exactly what is still sitting in the
@@ -549,6 +556,7 @@ func beliefProto(
 	refusal string,
 	indexed repository.MemoryNote,
 	hasIndexed bool,
+	revisionCount int,
 	evidence []repository.MemoryNoteEvidence,
 	resolved map[string]repository.MemoryProvenanceSession,
 ) *turingv1.MemoryNote {
@@ -577,6 +585,10 @@ func beliefProto(
 	if hasIndexed {
 		note.Status = noteStatusProto(indexed.Status)
 		note.Sensitivity = sensitivityProto(indexed.Sensitivity)
+		note.CurrentRevisionId = indexed.CurrentRevisionID
+		note.RevisionCount = int32(revisionCount)
+		note.SupersededByNoteId = indexed.SupersededByNoteID
+		note.SupersededAt = timestampProto(indexed.SupersededAt)
 		note.CreatedAt = timestampProto(indexed.CreatedAt)
 		note.UpdatedAt = timestampProto(indexed.UpdatedAt)
 	}
@@ -748,10 +760,15 @@ func (s *Server) PromoteMemoryCandidate(ctx context.Context, req *turingv1.Promo
 	if req == nil || req.GetCandidateId() == "" {
 		return nil, status.Error(codes.InvalidArgument, "candidate_id is required")
 	}
-	if strings.TrimSpace(req.GetEditedContent()) != "" {
-		// Accepting this and ignoring it would publish a claim the user thought
-		// they had rewritten. Refusing says so.
-		return nil, status.Error(codes.Unimplemented, "editing a proposal before accepting it is not available yet; edit the file in the vault instead")
+	editedContent := req.GetEditedContent()
+	expectedHash := candidateCompareAndSet(req.GetExpectedCandidateHash(), deprecatedPromoteHash(req))
+	if editedContent != "" {
+		if strings.TrimSpace(editedContent) == "" {
+			return nil, status.Error(codes.InvalidArgument, "edited_content must not be empty")
+		}
+		if expectedHash == "" {
+			return nil, status.Error(codes.InvalidArgument, "expected_candidate_hash is required when promoting with edited_content")
+		}
 	}
 	switch req.GetTargetTier() {
 	case turingv1.MemoryTier_MEMORY_TIER_UNSPECIFIED, turingv1.MemoryTier_MEMORY_TIER_BELIEF:
@@ -764,7 +781,8 @@ func (s *Server) PromoteMemoryCandidate(ctx context.Context, req *turingv1.Promo
 	}
 	note, err := s.repo.PromoteMemoryCandidate(ctx, repository.MemoryCandidateDecision{
 		CandidateID:           candidate.CandidateID,
-		ExpectedCandidateHash: candidateCompareAndSet(req.GetExpectedCandidateHash(), deprecatedPromoteHash(req)),
+		ExpectedCandidateHash: expectedHash,
+		EditedContent:         editedContent,
 	})
 	if err != nil {
 		if errors.Is(err, repository.ErrMemoryCandidateKind) {
@@ -776,21 +794,30 @@ func (s *Server) PromoteMemoryCandidate(ctx context.Context, req *turingv1.Promo
 	decided := candidateProto(candidate, resolved)
 	decided.State = turingv1.MemoryCandidateState_MEMORY_CANDIDATE_STATE_PROMOTED
 	decided.PromotedNoteId = note.NoteID
+	title := ""
+	if parsed, parseErr := memoryfiles.ParseNote(note.Path, note.Content); parseErr == nil {
+		title = parsed.Title
+	}
 	noteProvenance := s.noteProvenanceProto(ctx, note.NoteID, note.Status == repository.MemoryNoteStatusWithdrawn)
 	return &turingv1.PromoteMemoryCandidateResponse{
 		Candidate: decided,
 		Note: &turingv1.MemoryNote{
-			NoteId:            note.NoteID,
-			Path:              note.Path,
-			Content:           note.Content,
-			ContentHash:       note.ContentHash,
-			Status:            noteStatusProto(note.Status),
-			Tier:              turingv1.MemoryTier_MEMORY_TIER_BELIEF,
-			Sensitivity:       sensitivityProto(note.Sensitivity),
-			CreatedAt:         timestampProto(note.CreatedAt),
-			UpdatedAt:         timestampProto(note.UpdatedAt),
-			UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
-			Provenance:        noteProvenance,
+			NoteId:             note.NoteID,
+			Path:               note.Path,
+			Title:              title,
+			Content:            note.Content,
+			ContentHash:        note.ContentHash,
+			Status:             noteStatusProto(note.Status),
+			Tier:               turingv1.MemoryTier_MEMORY_TIER_BELIEF,
+			Sensitivity:        sensitivityProto(note.Sensitivity),
+			CurrentRevisionId:  note.CurrentRevisionID,
+			RevisionCount:      1,
+			SupersededByNoteId: note.SupersededByNoteID,
+			SupersededAt:       timestampProto(note.SupersededAt),
+			CreatedAt:          timestampProto(note.CreatedAt),
+			UpdatedAt:          timestampProto(note.UpdatedAt),
+			UnavailableReason:  turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
+			Provenance:         noteProvenance,
 		},
 	}, nil
 }
@@ -1046,6 +1073,7 @@ func candidateProto(candidate repository.MemoryCandidate, resolved map[string]re
 		DecidedAt:         timestampProto(candidate.DecidedAt),
 		Managed:           true,
 		Sensitivity:       sensitivityProto(candidate.Sensitivity),
+		Origin:            candidateOriginProto(candidate.Origin),
 		UnavailableReason: turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_NONE,
 		Provenance:        make([]*turingv1.MemoryProvenance, 0, len(candidate.EvidenceRefs)),
 	}

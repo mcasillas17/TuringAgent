@@ -1,9 +1,9 @@
 # Memory governance and derived-state contract
 
-**Status:** architecture contract for MEM-001, amended once. Phase 1 of the
-vault-backed memory work ships under Amendment 1 below, which rewrites five
-passages of the original contract and names two relaxations. Everything the
-amendment does not name is unchanged and binding.
+**Status:** architecture contract for MEM-001, amended twice. Phase 1 of the
+vault-backed memory work shipped under Amendment 1 below; MEM-009, in-app
+candidate editing, MEM-010, and MEM-011 ship under Amendment 2. Everything an
+amendment does not rewrite is unchanged and binding.
 
 ## Boundary and invariant
 
@@ -51,15 +51,13 @@ user-controlled memory** taxonomy row, §Correction's withdrawal sentence, and
 
 ### Relaxation 1 — promotion is authorship
 
-When the user promotes a candidate, with its full content displayed and — by
-editing its inbox file in the vault — editable before acceptance, that act is
-the item's source. Links to the session the proposal came from demote from
-load-bearing dependencies to annotations. The decision is bound to the exact
-text by hash: a candidate edited in the vault after the user read it is
-refused rather than accepted unseen, so what promotion authors is always text
-the user was shown. Editing a proposal inside the app before accepting it is
-deferred — the server refuses `edited_content` explicitly rather than
-accepting and ignoring it.
+When the user promotes a candidate, with its full content displayed and
+editable either in the vault or inline in the app (`edited_content`, bound by
+`expected_candidate_hash`), that act is the item's source. Links to the session
+the proposal came from demote from load-bearing dependencies to annotations.
+The decision is bound to the exact text by hash: a candidate edited in the
+vault after the user read it is refused rather than accepted unseen, so what
+promotion authors is always text the user reviewed.
 
 The consequences, stated rather than implied:
 
@@ -79,28 +77,48 @@ The consequences, stated rather than implied:
   with: a withdrawn note is refused by search *and* by a read of its identity,
   so a model still holding the id from before the deletion cannot retrieve it.
 
-### Relaxation 2 — vault beliefs defer the revision chain
+### Amendment 2 — local extraction, belief revisions, and granular forgetting (MEM-009 / MEM-010 / MEM-011)
 
-§Correction requires immutable revisions and supersession, and §Writers requires
-an authenticated orchestrator operation for every mutation. A folder the user
-edits in Obsidian offers neither: a file edit and an RPC converge in reconcile,
-which emits audit events for the changes it detects but cannot reconstruct a
-revision history the file never carried. Phase 1 therefore defers the belief
-revision chain, supersession, and lifecycle-validated vault edits to **MEM-010**,
-explicitly. `memory_candidates` rows, being machine-owned, keep validated
-lifecycle transitions and audit events from day one.
+Migration `0045_memory_revisions_and_forgetting.sql` layers four governed
+capabilities on top of Phase 1 while keeping the vault files authoritative:
 
-Nothing here ships revision history for vault files, automated content-scanning
-sensitivity classifiers, in-app editing of a proposal before acceptance, or
-automatic extraction. Explicit per-tier/session/turn enablement (MEM-008) and
-explicit sensitivity classes (`local_only`, `remote_ok`, `agent_shareable`)
-with audited destination overrides (MEM-017) are implemented on top of Phase 1
-(`session_memory_settings` as `cascade_owned` to `sessions`, and
-`memory_sensitivity_overrides` as `independent`).
-Automatic candidate extraction from conversation remains
-**MEM-009**: today a candidate exists only because a run called
-`memory.remember`, and assistant, tool, and recalled content are not a
-candidate source.
+- **Opt-in strictly local post-run candidate extraction (`MEM-009`):** Controlled
+  by `memory_auto_extract_enabled` (off by default, `SetMemoryAutoExtractEnabled`),
+  triggered asynchronously after completed attended chat turns with zero network
+  egress, bounded timeout, and bounded per-run/per-session budgets. Only
+  user-authored `role = 'user' AND content_type = 'text'` messages are eligible;
+  assistant replies, tool outputs, delegation results, and recalled excerpts are
+  excluded by query and sanitization. Extracted items land exclusively as inert
+  `pending` `local_only` candidates in `memory/inbox/` (`origin = 'auto_extract'`)
+  with `source_message_id` provenance and never silently activate beliefs.
+- **In-app candidate editing before promotion:** `PromoteMemoryCandidateRequest.edited_content`
+  splices the user's edited prose into the promoted belief while preserving
+  frontmatter and enforcing compare-and-set against `expected_candidate_hash`.
+- **Reversible belief revision & supersession (`MEM-010`):** `memory_note_revisions`
+  (`cascade_owned` to `memory_notes`) and `memory_note_revision_evidence`
+  (`cascade_owned` to `sessions`) record immutable preimage/postimage hashes,
+  actor, timestamp, supersession link, and evidence hashes for promotions,
+  `SupersedeMemoryNote`, `RevertMemoryNoteRevision`, and reconciled external
+  vault edits. Superseded notes (`superseded_by_note_id IS NOT NULL`) are
+  deterministically excluded from current-belief search and `memory.read`, while
+  remaining inspectable and reversible via `ListMemoryNoteRevisions` /
+  `RevertMemoryNoteRevision`.
+- **Fact- and message-level forgetting (`MEM-011`):** `DeleteMemoryNote` removes
+  a single belief via descriptor-verified safe unlink (`RemoveBeliefNote`),
+  cascades its index, FTS5 row, evidence, revisions, and note sensitivity
+  overrides, and writes a scrubbed audit tombstone. `DeleteMessage` withdraws a
+  single message from an active chat session while enforcing run-anchor rules
+  (refusing active runs; withdrawing paired terminal run artifacts/jobs/events
+  when deleting a user turn anchor), cascading through `messages_fts`, derived
+  `memory_candidates` (including inbox files), message-linked provenance (with
+  transactional belief withdrawal and vault reconcile when a note loses its last
+  evidence), audit payload scrubbing, and derived session title re-derivation.
+
+Not shipped and not to be claimed: automated content-scanning sensitivity
+classifiers. Explicit per-tier/session/turn enablement (MEM-008) and explicit
+sensitivity classes (`local_only`, `remote_ok`, `agent_shareable`) with audited
+destination overrides (MEM-017) remain governed by `session_memory_settings`
+(`cascade_owned` to `sessions`) and `memory_sensitivity_overrides` (`independent`).
 
 ### The vault is a governed projection, and its tables say so
 
@@ -139,6 +157,12 @@ table in the same change that created it:
 - `memory_notes_fts` — an **external-content FTS5 projection** over
   `memory_notes.content`, with insert, delete, and update triggers, verified by
   the same guard that verifies `messages_fts`.
+- `memory_note_revisions` — **cascade_owned**, source `memory_notes`. Immutable
+  preimage/postimage revision and supersession snapshots; deleting a belief
+  removes its entire revision timeline.
+- `memory_note_revision_evidence` — **cascade_owned**, source `sessions` (and
+  cascading from `memory_note_revisions` and `messages`). Excerpt hashes linking
+  a revision to supporting conversations/messages.
 
 Two further boundaries, kept honest: `memory.remember` writes bounded
 distillations, refused legibly when over the limit rather than truncated, and
@@ -300,7 +324,7 @@ the user authored, not a byte-level exception to anything.
 | User-authored evidence | User messages, explicit profile edits, a deliberate "remember this" action | May become active memory through an explicit user action. It is evidence of what the user said or requested, not proof that the statement is objectively true. |
 | Locally derived candidate | A fact, preference, summary, or consolidation proposed by a local model or deterministic process | Untrusted until reviewed. It may be stored as a source-linked candidate but must not silently become an active belief or instruction. |
 | External or delegated evidence | Assistant replies, remote-model output, tool results, files, web content, connector data, imported records | Untrusted content. It must retain source and egress attribution and cannot directly create an active belief or procedural instruction. Imports are isolated candidates until the user accepts them. |
-| Active user-controlled memory | A user-created item, or a candidate the user promoted with its full content shown, and editable in the vault, before acceptance | Eligible for recall within its scope. Recall must expose provenance and date, and active instructions must remain distinguishable from untrusted recalled content. Promotion is authorship: the promoted content's source is that act, and its links to the originating session are annotations rather than dependencies (Amendment 1, Relaxation 1). Immutable revision history is required of database-owned items and deferred for vault files (Relaxation 2). |
+| Active user-controlled memory | A user-created item, or a candidate the user promoted with its full content shown, and editable in the vault or inline in the app, before acceptance | Eligible for recall within its scope while not superseded or withdrawn. Recall must expose provenance and date, and active instructions must remain distinguishable from untrusted recalled content. Promotion is authorship: the promoted content's source is that act, and its links to the originating session are annotations rather than dependencies (Amendment 1, Relaxation 1). Immutable revision and supersession history is tracked in `memory_note_revisions` for promotions, supersessions, reverts, and reconciled external vault edits (Amendment 2). |
 | Operational metadata | IDs, timestamps, lifecycle state, hashes, model/extractor version, token counts | May support policy, audit, and explanation. It must not smuggle a content copy around deletion rules. |
 | Scrubbed audit tombstone | Minimal evidence that an action or deletion occurred | May survive source deletion only under the explicit exception above. It cannot be recalled as memory or reconstructed into deleted content. |
 
@@ -384,11 +408,17 @@ No derived row may outlive the source it depends on.
   promotion under Amendment 1, which depends on no session and remains until the
   user deletes it. Its machine-owned annotations still obey the sentence above:
   they are removed with the session they cite.
-- Candidate retention must be bounded and documented before automatic
-  extraction ships. Expired or rejected candidates are deleted, not hidden
-  indefinitely from the active view.
+- Candidate retention is bounded and enforced: locally auto-extracted proposals
+  (`origin = 'auto_extract'`) are capped at 3 per run and 20 pending per
+  session, and expire after 30 days (`AutoExtractCandidateTTL`), when the
+  maintenance loop retires them via manifest-bound removal (never deleting a
+  file the user edited in place). Rejected candidates are deleted immediately,
+  not hidden indefinitely from the active view.
 - Superseded revisions may remain for correction history only while all of
-  their sources survive. They are excluded from current beliefs and recall.
+  their sources survive: deleting a source message or session purges
+  non-current revision snapshots citing that source in the deleting
+  transaction. Superseded notes are excluded from current beliefs and recall
+  until explicitly reverted.
 - Caches, indexes, embeddings, summaries, and prompt snapshots are disposable
   projections. They are deleted with their source and may be rebuilt only from
   surviving sources.
@@ -422,13 +452,16 @@ backup feature before that feature can make an erasure claim.
 
 ## Correction, supersession, and withdrawal
 
-Correction creates a new immutable revision and marks the previous revision
-superseded; it does not rewrite history. Only active revisions participate in
-current beliefs or recall. The UI and API must show what changed, who changed
-it, when, and which evidence supports each revision. Amendment 1's Relaxation 2
-defers this for vault belief **files**, which the user edits in their own
-editor: those changes are detected and audited, not versioned. Database-owned
-candidates keep validated lifecycle transitions and audit events from day one.
+Correction creates a new immutable revision (`memory_note_revisions`) and marks
+any replaced belief superseded (`superseded_at` + `superseded_by_note_id`); it
+does not rewrite history. Only active, non-superseded, non-withdrawn beliefs
+participate in current beliefs or recall. The UI and API show what changed, who
+changed it, when, and which evidence supports each revision, and allow
+reverting body prose to any surviving revision without widening sensitivity or
+resurrecting withdrawn citations (Amendment 2). Hand-edits to belief files in
+Obsidian are also captured as immutable `reconciled` revisions on the next
+vault pass. Database-owned candidates keep validated lifecycle transitions and
+audit events from day one.
 
 Retraction records that an item should no longer be used while preserving its
 source-linked history. Deletion removes the item and its dependent

@@ -67,6 +67,11 @@ type PromoteToBeliefsRequest struct {
 	// user dropped into inbox/ themselves was never listed as a proposal, so
 	// there is no hash anybody could have shown them.
 	ExpectedContentHash string
+	// EditedBody optionally replaces the candidate's body prose at promotion
+	// time while keeping the candidate's frontmatter (id, kind, sensitivity,
+	// refs) intact. ExpectedContentHash still binds strictly to the original
+	// inbox file bytes on disk so an unseen edit in the vault is refused.
+	EditedBody string
 }
 
 // BeliefNote is an accepted note as it exists under beliefs/.
@@ -112,6 +117,14 @@ func (v *Vault) PromoteToBeliefs(ctx context.Context, request PromoteToBeliefsRe
 	if request.Kind != "" && request.Kind != KindBelief {
 		return BeliefNote{}, fmt.Errorf("candidate kind %q cannot be promoted to %s/: %w", request.Kind, BeliefsDirName, ErrKind)
 	}
+	if request.EditedBody != "" {
+		if request.ExpectedContentHash == "" {
+			return BeliefNote{}, fmt.Errorf("editing %q during promotion requires expected_content_hash: %w", source, ErrUnboundDecision)
+		}
+		if err := validateEditedBody(request.EditedBody, MaxCandidateBodyBytes); err != nil {
+			return BeliefNote{}, err
+		}
+	}
 
 	unlockSource, err := v.locks.lockContext(ctx, v.pathLockKey(source))
 	if err != nil {
@@ -141,14 +154,27 @@ func (v *Vault) PromoteToBeliefs(ctx context.Context, request PromoteToBeliefsRe
 		return BeliefNote{}, err
 	}
 
-	noteID := parsed.ID
+	destinationContent := content
+	destinationParsed := parsed
+	if request.EditedBody != "" {
+		destinationContent, err = spliceNoteBody(source, content, request.EditedBody)
+		if err != nil {
+			return BeliefNote{}, err
+		}
+		destinationParsed, err = ParseNote(source, destinationContent)
+		if err != nil {
+			return BeliefNote{}, err
+		}
+	}
+
+	noteID := destinationParsed.ID
 	if noteID == "" {
 		if noteID, err = NewNoteID(); err != nil {
 			return BeliefNote{}, err
 		}
 	}
 	if destination == "" {
-		if destination, err = requireBeliefsRelPath(BeliefsDirName + "/" + noteFileName(noteID, parsed.Title)); err != nil {
+		if destination, err = requireBeliefsRelPath(BeliefsDirName + "/" + noteFileName(noteID, destinationParsed.Title)); err != nil {
 			return BeliefNote{}, err
 		}
 	}
@@ -166,7 +192,7 @@ func (v *Vault) PromoteToBeliefs(ctx context.Context, request PromoteToBeliefsRe
 		return BeliefNote{}, err
 	}
 	defer func() { _ = destinationParent.Close() }()
-	if err := v.installStagedFile(ctx, destinationParent, destinationLeaf, destination, content); err != nil {
+	if err := v.installStagedFile(ctx, destinationParent, destinationLeaf, destination, destinationContent); err != nil {
 		return BeliefNote{}, err
 	}
 	// Remembered before anything else can touch the name, so a rollback removes
@@ -180,7 +206,7 @@ func (v *Vault) PromoteToBeliefs(ctx context.Context, request PromoteToBeliefsRe
 		// Nothing has been removed yet, so the promotion can still be undone
 		// whole: a failure before the source is unlinked leaves the vault the
 		// way the user left it.
-		rollbackErr := v.removeInstalledCopy(destinationParent, destinationLeaf, destination, installed, content)
+		rollbackErr := v.removeInstalledCopy(destinationParent, destinationLeaf, destination, installed, destinationContent)
 		if rollbackErr != nil {
 			return BeliefNote{}, fmt.Errorf(
 				"sync vault hierarchy after promoting to %q: %w (the copy at %q could not be removed either: %v)",
@@ -197,16 +223,16 @@ func (v *Vault) PromoteToBeliefs(ctx context.Context, request PromoteToBeliefsRe
 			// is left in the state the user can actually see.
 			return BeliefNote{}, fmt.Errorf("promoted %q to %q, but removing the original did not finish cleanly: %w", source, destination, err)
 		}
-		rollbackErr := v.removeInstalledCopy(destinationParent, destinationLeaf, destination, installed, content)
+		rollbackErr := v.removeInstalledCopy(destinationParent, destinationLeaf, destination, installed, destinationContent)
 		return BeliefNote{}, promotionAbandoned(source, destination, err, rollbackErr)
 	}
 	return BeliefNote{
 		NoteID:      noteID,
 		RelPath:     destination,
-		Title:       parsed.Title,
-		Content:     content,
-		ContentHash: ContentHash(content),
-		Sensitivity: parsed.Sensitivity.EffectiveForBelief(),
+		Title:       destinationParsed.Title,
+		Content:     destinationContent,
+		ContentHash: ContentHash(destinationContent),
+		Sensitivity: destinationParsed.Sensitivity.EffectiveForBelief(),
 	}, nil
 }
 

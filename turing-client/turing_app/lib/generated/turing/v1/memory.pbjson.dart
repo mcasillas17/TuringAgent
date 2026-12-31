@@ -31,6 +31,44 @@ final $typed_data.Uint8List memoryCandidateKindDescriptor = $convert.base64Decod
     'lFRBAAEiAKHE1FTU9SWV9DQU5ESURBVEVfS0lORF9CRUxJRUYQARImCiJNRU1PUllfQ0FORElE'
     'QVRFX0tJTkRfUFJPRklMRV9FRElUEAI=');
 
+@$core.Deprecated('Use memoryCandidateOriginDescriptor instead')
+const MemoryCandidateOrigin$json = {
+  '1': 'MemoryCandidateOrigin',
+  '2': [
+    {'1': 'MEMORY_CANDIDATE_ORIGIN_UNSPECIFIED', '2': 0},
+    {'1': 'MEMORY_CANDIDATE_ORIGIN_TOOL', '2': 1},
+    {'1': 'MEMORY_CANDIDATE_ORIGIN_AUTO_EXTRACT', '2': 2},
+    {'1': 'MEMORY_CANDIDATE_ORIGIN_EXTERNAL_MCP', '2': 3},
+  ],
+};
+
+/// Descriptor for `MemoryCandidateOrigin`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List memoryCandidateOriginDescriptor = $convert.base64Decode(
+    'ChVNZW1vcnlDYW5kaWRhdGVPcmlnaW4SJwojTUVNT1JZX0NBTkRJREFURV9PUklHSU5fVU5TUE'
+    'VDSUZJRUQQABIgChxNRU1PUllfQ0FORElEQVRFX09SSUdJTl9UT09MEAESKAokTUVNT1JZX0NB'
+    'TkRJREFURV9PUklHSU5fQVVUT19FWFRSQUNUEAISKAokTUVNT1JZX0NBTkRJREFURV9PUklHSU'
+    '5fRVhURVJOQUxfTUNQEAM=');
+
+@$core.Deprecated('Use memoryNoteRevisionActionDescriptor instead')
+const MemoryNoteRevisionAction$json = {
+  '1': 'MemoryNoteRevisionAction',
+  '2': [
+    {'1': 'MEMORY_NOTE_REVISION_ACTION_UNSPECIFIED', '2': 0},
+    {'1': 'MEMORY_NOTE_REVISION_ACTION_PROMOTED', '2': 1},
+    {'1': 'MEMORY_NOTE_REVISION_ACTION_SUPERSEDED', '2': 2},
+    {'1': 'MEMORY_NOTE_REVISION_ACTION_REVERTED', '2': 3},
+    {'1': 'MEMORY_NOTE_REVISION_ACTION_RECONCILED', '2': 4},
+  ],
+};
+
+/// Descriptor for `MemoryNoteRevisionAction`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List memoryNoteRevisionActionDescriptor = $convert.base64Decode(
+    'ChhNZW1vcnlOb3RlUmV2aXNpb25BY3Rpb24SKwonTUVNT1JZX05PVEVfUkVWSVNJT05fQUNUSU'
+    '9OX1VOU1BFQ0lGSUVEEAASKAokTUVNT1JZX05PVEVfUkVWSVNJT05fQUNUSU9OX1BST01PVEVE'
+    'EAESKgomTUVNT1JZX05PVEVfUkVWSVNJT05fQUNUSU9OX1NVUEVSU0VERUQQAhIoCiRNRU1PUl'
+    'lfTk9URV9SRVZJU0lPTl9BQ1RJT05fUkVWRVJURUQQAxIqCiZNRU1PUllfTk9URV9SRVZJU0lP'
+    'Tl9BQ1RJT05fUkVDT05DSUxFRBAE');
+
 @$core.Deprecated('Use memoryCandidateStateDescriptor instead')
 const MemoryCandidateState$json = {
   '1': 'MemoryCandidateState',
@@ -277,6 +315,14 @@ const MemoryCandidate$json = {
       '6': '.turing.v1.MemorySensitivity',
       '10': 'sensitivity'
     },
+    {
+      '1': 'origin',
+      '3': 17,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryCandidateOrigin',
+      '10': 'origin'
+    },
   ],
 };
 
@@ -295,7 +341,8 @@ final $typed_data.Uint8List memoryCandidateDescriptor = $convert.base64Decode(
     'YXJzZUVycm9yElEKEnVuYXZhaWxhYmxlX3JlYXNvbhgNIAEoDjIiLnR1cmluZy52MS5NZW1vcn'
     'lVbmF2YWlsYWJsZVJlYXNvblIRdW5hdmFpbGFibGVSZWFzb24SGAoHbWFuYWdlZBgOIAEoCFIH'
     'bWFuYWdlZBIcCgl1bnRyYWNrZWQYDyABKAhSCXVudHJhY2tlZBI+CgtzZW5zaXRpdml0eRgQIA'
-    'EoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVILc2Vuc2l0aXZpdHk=');
+    'EoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVILc2Vuc2l0aXZpdHkSOAoGb3JpZ2lu'
+    'GBEgASgOMiAudHVyaW5nLnYxLk1lbW9yeUNhbmRpZGF0ZU9yaWdpblIGb3JpZ2lu');
 
 @$core.Deprecated('Use memoryNoteDescriptor instead')
 const MemoryNote$json = {
@@ -363,6 +410,29 @@ const MemoryNote$json = {
       '6': '.turing.v1.MemorySensitivity',
       '10': 'sensitivity'
     },
+    {
+      '1': 'current_revision_id',
+      '3': 14,
+      '4': 1,
+      '5': 9,
+      '10': 'currentRevisionId'
+    },
+    {'1': 'revision_count', '3': 15, '4': 1, '5': 5, '10': 'revisionCount'},
+    {
+      '1': 'superseded_by_note_id',
+      '3': 16,
+      '4': 1,
+      '5': 9,
+      '10': 'supersededByNoteId'
+    },
+    {
+      '1': 'superseded_at',
+      '3': 17,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'supersededAt'
+    },
   ],
 };
 
@@ -378,7 +448,11 @@ final $typed_data.Uint8List memoryNoteDescriptor = $convert.base64Decode(
     '90b2J1Zi5UaW1lc3RhbXBSCXVwZGF0ZWRBdBIfCgtwYXJzZV9lcnJvchgLIAEoCVIKcGFyc2VF'
     'cnJvchJRChJ1bmF2YWlsYWJsZV9yZWFzb24YDCABKA4yIi50dXJpbmcudjEuTWVtb3J5VW5hdm'
     'FpbGFibGVSZWFzb25SEXVuYXZhaWxhYmxlUmVhc29uEj4KC3NlbnNpdGl2aXR5GA0gASgOMhwu'
-    'dHVyaW5nLnYxLk1lbW9yeVNlbnNpdGl2aXR5UgtzZW5zaXRpdml0eQ==');
+    'dHVyaW5nLnYxLk1lbW9yeVNlbnNpdGl2aXR5UgtzZW5zaXRpdml0eRIuChNjdXJyZW50X3Jldm'
+    'lzaW9uX2lkGA4gASgJUhFjdXJyZW50UmV2aXNpb25JZBIlCg5yZXZpc2lvbl9jb3VudBgPIAEo'
+    'BVINcmV2aXNpb25Db3VudBIxChVzdXBlcnNlZGVkX2J5X25vdGVfaWQYECABKAlSEnN1cGVyc2'
+    'VkZWRCeU5vdGVJZBI/Cg1zdXBlcnNlZGVkX2F0GBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRp'
+    'bWVzdGFtcFIMc3VwZXJzZWRlZEF0');
 
 @$core.Deprecated('Use memoryProfileDescriptor instead')
 const MemoryProfile$json = {
@@ -602,6 +676,13 @@ const MemorySettings$json = {
       '6': '.turing.v1.MemoryTierToggles',
       '10': 'tierToggles'
     },
+    {
+      '1': 'auto_extract_enabled',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '10': 'autoExtractEnabled'
+    },
   ],
 };
 
@@ -612,7 +693,8 @@ final $typed_data.Uint8List memorySettingsDescriptor = $convert.base64Decode(
     'ZRJRChJ1bmF2YWlsYWJsZV9yZWFzb24YBCABKA4yIi50dXJpbmcudjEuTWVtb3J5VW5hdmFpbG'
     'FibGVSZWFzb25SEXVuYXZhaWxhYmxlUmVhc29uEh8KC3BhcnNlX2Vycm9yGAUgASgJUgpwYXJz'
     'ZUVycm9yEj8KDHRpZXJfdG9nZ2xlcxgGIAEoCzIcLnR1cmluZy52MS5NZW1vcnlUaWVyVG9nZ2'
-    'xlc1ILdGllclRvZ2dsZXM=');
+    'xlc1ILdGllclRvZ2dsZXMSMAoUYXV0b19leHRyYWN0X2VuYWJsZWQYByABKAhSEmF1dG9FeHRy'
+    'YWN0RW5hYmxlZA==');
 
 @$core.Deprecated('Use listMemoryStateRequestDescriptor instead')
 const ListMemoryStateRequest$json = {
@@ -1472,3 +1554,295 @@ final $typed_data.Uint8List deleteMemorySensitivityOverrideResponseDescriptor =
     $convert.base64Decode(
         'CidEZWxldGVNZW1vcnlTZW5zaXRpdml0eU92ZXJyaWRlUmVzcG9uc2USGAoHZGVsZXRlZBgBIA'
         'EoCFIHZGVsZXRlZA==');
+
+@$core.Deprecated('Use setMemoryAutoExtractEnabledRequestDescriptor instead')
+const SetMemoryAutoExtractEnabledRequest$json = {
+  '1': 'SetMemoryAutoExtractEnabledRequest',
+  '2': [
+    {'1': 'enabled', '3': 1, '4': 1, '5': 8, '10': 'enabled'},
+  ],
+};
+
+/// Descriptor for `SetMemoryAutoExtractEnabledRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setMemoryAutoExtractEnabledRequestDescriptor =
+    $convert.base64Decode(
+        'CiJTZXRNZW1vcnlBdXRvRXh0cmFjdEVuYWJsZWRSZXF1ZXN0EhgKB2VuYWJsZWQYASABKAhSB2'
+        'VuYWJsZWQ=');
+
+@$core.Deprecated('Use memoryNoteRevisionDescriptor instead')
+const MemoryNoteRevision$json = {
+  '1': 'MemoryNoteRevision',
+  '2': [
+    {'1': 'revision_id', '3': 1, '4': 1, '5': 9, '10': 'revisionId'},
+    {'1': 'note_id', '3': 2, '4': 1, '5': 9, '10': 'noteId'},
+    {'1': 'revision_number', '3': 3, '4': 1, '5': 5, '10': 'revisionNumber'},
+    {
+      '1': 'action',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryNoteRevisionAction',
+      '10': 'action'
+    },
+    {'1': 'actor_type', '3': 5, '4': 1, '5': 9, '10': 'actorType'},
+    {'1': 'preimage_hash', '3': 6, '4': 1, '5': 9, '10': 'preimageHash'},
+    {'1': 'postimage_hash', '3': 7, '4': 1, '5': 9, '10': 'postimageHash'},
+    {'1': 'content', '3': 8, '4': 1, '5': 9, '10': 'content'},
+    {
+      '1': 'parent_revision_id',
+      '3': 9,
+      '4': 1,
+      '5': 9,
+      '10': 'parentRevisionId'
+    },
+    {
+      '1': 'supersedes_note_id',
+      '3': 10,
+      '4': 1,
+      '5': 9,
+      '10': 'supersedesNoteId'
+    },
+    {'1': 'reason', '3': 11, '4': 1, '5': 9, '10': 'reason'},
+    {
+      '1': 'provenance',
+      '3': 12,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.MemoryProvenance',
+      '10': 'provenance'
+    },
+    {
+      '1': 'created_at',
+      '3': 13,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+  ],
+};
+
+/// Descriptor for `MemoryNoteRevision`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List memoryNoteRevisionDescriptor = $convert.base64Decode(
+    'ChJNZW1vcnlOb3RlUmV2aXNpb24SHwoLcmV2aXNpb25faWQYASABKAlSCnJldmlzaW9uSWQSFw'
+    'oHbm90ZV9pZBgCIAEoCVIGbm90ZUlkEicKD3JldmlzaW9uX251bWJlchgDIAEoBVIOcmV2aXNp'
+    'b25OdW1iZXISOwoGYWN0aW9uGAQgASgOMiMudHVyaW5nLnYxLk1lbW9yeU5vdGVSZXZpc2lvbk'
+    'FjdGlvblIGYWN0aW9uEh0KCmFjdG9yX3R5cGUYBSABKAlSCWFjdG9yVHlwZRIjCg1wcmVpbWFn'
+    'ZV9oYXNoGAYgASgJUgxwcmVpbWFnZUhhc2gSJQoOcG9zdGltYWdlX2hhc2gYByABKAlSDXBvc3'
+    'RpbWFnZUhhc2gSGAoHY29udGVudBgIIAEoCVIHY29udGVudBIsChJwYXJlbnRfcmV2aXNpb25f'
+    'aWQYCSABKAlSEHBhcmVudFJldmlzaW9uSWQSLAoSc3VwZXJzZWRlc19ub3RlX2lkGAogASgJUh'
+    'BzdXBlcnNlZGVzTm90ZUlkEhYKBnJlYXNvbhgLIAEoCVIGcmVhc29uEjsKCnByb3ZlbmFuY2UY'
+    'DCADKAsyGy50dXJpbmcudjEuTWVtb3J5UHJvdmVuYW5jZVIKcHJvdmVuYW5jZRI5CgpjcmVhdG'
+    'VkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0');
+
+@$core.Deprecated('Use listMemoryNoteRevisionsRequestDescriptor instead')
+const ListMemoryNoteRevisionsRequest$json = {
+  '1': 'ListMemoryNoteRevisionsRequest',
+  '2': [
+    {'1': 'note_id', '3': 1, '4': 1, '5': 9, '10': 'noteId'},
+    {'1': 'limit', '3': 2, '4': 1, '5': 5, '10': 'limit'},
+  ],
+};
+
+/// Descriptor for `ListMemoryNoteRevisionsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMemoryNoteRevisionsRequestDescriptor =
+    $convert.base64Decode(
+        'Ch5MaXN0TWVtb3J5Tm90ZVJldmlzaW9uc1JlcXVlc3QSFwoHbm90ZV9pZBgBIAEoCVIGbm90ZU'
+        'lkEhQKBWxpbWl0GAIgASgFUgVsaW1pdA==');
+
+@$core.Deprecated('Use listMemoryNoteRevisionsResponseDescriptor instead')
+const ListMemoryNoteRevisionsResponse$json = {
+  '1': 'ListMemoryNoteRevisionsResponse',
+  '2': [
+    {
+      '1': 'revisions',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.MemoryNoteRevision',
+      '10': 'revisions'
+    },
+    {
+      '1': 'current_revision_id',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'currentRevisionId'
+    },
+  ],
+};
+
+/// Descriptor for `ListMemoryNoteRevisionsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMemoryNoteRevisionsResponseDescriptor =
+    $convert.base64Decode(
+        'Ch9MaXN0TWVtb3J5Tm90ZVJldmlzaW9uc1Jlc3BvbnNlEjsKCXJldmlzaW9ucxgBIAMoCzIdLn'
+        'R1cmluZy52MS5NZW1vcnlOb3RlUmV2aXNpb25SCXJldmlzaW9ucxIuChNjdXJyZW50X3Jldmlz'
+        'aW9uX2lkGAIgASgJUhFjdXJyZW50UmV2aXNpb25JZA==');
+
+@$core.Deprecated('Use supersedeMemoryNoteRequestDescriptor instead')
+const SupersedeMemoryNoteRequest$json = {
+  '1': 'SupersedeMemoryNoteRequest',
+  '2': [
+    {'1': 'note_id', '3': 1, '4': 1, '5': 9, '10': 'noteId'},
+    {
+      '1': 'expected_content_hash',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'expectedContentHash'
+    },
+    {'1': 'new_content', '3': 3, '4': 1, '5': 9, '10': 'newContent'},
+    {'1': 'reason', '3': 4, '4': 1, '5': 9, '10': 'reason'},
+    {'1': 'candidate_id', '3': 5, '4': 1, '5': 9, '10': 'candidateId'},
+    {
+      '1': 'expected_candidate_hash',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '10': 'expectedCandidateHash'
+    },
+    {
+      '1': 'supersedes_note_id',
+      '3': 7,
+      '4': 1,
+      '5': 9,
+      '10': 'supersedesNoteId'
+    },
+  ],
+};
+
+/// Descriptor for `SupersedeMemoryNoteRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List supersedeMemoryNoteRequestDescriptor = $convert.base64Decode(
+    'ChpTdXBlcnNlZGVNZW1vcnlOb3RlUmVxdWVzdBIXCgdub3RlX2lkGAEgASgJUgZub3RlSWQSMg'
+    'oVZXhwZWN0ZWRfY29udGVudF9oYXNoGAIgASgJUhNleHBlY3RlZENvbnRlbnRIYXNoEh8KC25l'
+    'd19jb250ZW50GAMgASgJUgpuZXdDb250ZW50EhYKBnJlYXNvbhgEIAEoCVIGcmVhc29uEiEKDG'
+    'NhbmRpZGF0ZV9pZBgFIAEoCVILY2FuZGlkYXRlSWQSNgoXZXhwZWN0ZWRfY2FuZGlkYXRlX2hh'
+    'c2gYBiABKAlSFWV4cGVjdGVkQ2FuZGlkYXRlSGFzaBIsChJzdXBlcnNlZGVzX25vdGVfaWQYBy'
+    'ABKAlSEHN1cGVyc2VkZXNOb3RlSWQ=');
+
+@$core.Deprecated('Use supersedeMemoryNoteResponseDescriptor instead')
+const SupersedeMemoryNoteResponse$json = {
+  '1': 'SupersedeMemoryNoteResponse',
+  '2': [
+    {
+      '1': 'note',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryNote',
+      '10': 'note'
+    },
+    {
+      '1': 'revision',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryNoteRevision',
+      '10': 'revision'
+    },
+  ],
+};
+
+/// Descriptor for `SupersedeMemoryNoteResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List supersedeMemoryNoteResponseDescriptor =
+    $convert.base64Decode(
+        'ChtTdXBlcnNlZGVNZW1vcnlOb3RlUmVzcG9uc2USKQoEbm90ZRgBIAEoCzIVLnR1cmluZy52MS'
+        '5NZW1vcnlOb3RlUgRub3RlEjkKCHJldmlzaW9uGAIgASgLMh0udHVyaW5nLnYxLk1lbW9yeU5v'
+        'dGVSZXZpc2lvblIIcmV2aXNpb24=');
+
+@$core.Deprecated('Use revertMemoryNoteRevisionRequestDescriptor instead')
+const RevertMemoryNoteRevisionRequest$json = {
+  '1': 'RevertMemoryNoteRevisionRequest',
+  '2': [
+    {'1': 'note_id', '3': 1, '4': 1, '5': 9, '10': 'noteId'},
+    {
+      '1': 'target_revision_id',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'targetRevisionId'
+    },
+    {
+      '1': 'expected_content_hash',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'expectedContentHash'
+    },
+    {'1': 'reason', '3': 4, '4': 1, '5': 9, '10': 'reason'},
+  ],
+};
+
+/// Descriptor for `RevertMemoryNoteRevisionRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List revertMemoryNoteRevisionRequestDescriptor =
+    $convert.base64Decode(
+        'Ch9SZXZlcnRNZW1vcnlOb3RlUmV2aXNpb25SZXF1ZXN0EhcKB25vdGVfaWQYASABKAlSBm5vdG'
+        'VJZBIsChJ0YXJnZXRfcmV2aXNpb25faWQYAiABKAlSEHRhcmdldFJldmlzaW9uSWQSMgoVZXhw'
+        'ZWN0ZWRfY29udGVudF9oYXNoGAMgASgJUhNleHBlY3RlZENvbnRlbnRIYXNoEhYKBnJlYXNvbh'
+        'gEIAEoCVIGcmVhc29u');
+
+@$core.Deprecated('Use revertMemoryNoteRevisionResponseDescriptor instead')
+const RevertMemoryNoteRevisionResponse$json = {
+  '1': 'RevertMemoryNoteRevisionResponse',
+  '2': [
+    {
+      '1': 'note',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryNote',
+      '10': 'note'
+    },
+    {
+      '1': 'revision',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.MemoryNoteRevision',
+      '10': 'revision'
+    },
+  ],
+};
+
+/// Descriptor for `RevertMemoryNoteRevisionResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List revertMemoryNoteRevisionResponseDescriptor =
+    $convert.base64Decode(
+        'CiBSZXZlcnRNZW1vcnlOb3RlUmV2aXNpb25SZXNwb25zZRIpCgRub3RlGAEgASgLMhUudHVyaW'
+        '5nLnYxLk1lbW9yeU5vdGVSBG5vdGUSOQoIcmV2aXNpb24YAiABKAsyHS50dXJpbmcudjEuTWVt'
+        'b3J5Tm90ZVJldmlzaW9uUghyZXZpc2lvbg==');
+
+@$core.Deprecated('Use deleteMemoryNoteRequestDescriptor instead')
+const DeleteMemoryNoteRequest$json = {
+  '1': 'DeleteMemoryNoteRequest',
+  '2': [
+    {'1': 'note_id', '3': 1, '4': 1, '5': 9, '10': 'noteId'},
+    {
+      '1': 'expected_content_hash',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'expectedContentHash'
+    },
+  ],
+};
+
+/// Descriptor for `DeleteMemoryNoteRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteMemoryNoteRequestDescriptor =
+    $convert.base64Decode(
+        'ChdEZWxldGVNZW1vcnlOb3RlUmVxdWVzdBIXCgdub3RlX2lkGAEgASgJUgZub3RlSWQSMgoVZX'
+        'hwZWN0ZWRfY29udGVudF9oYXNoGAIgASgJUhNleHBlY3RlZENvbnRlbnRIYXNo');
+
+@$core.Deprecated('Use deleteMemoryNoteResponseDescriptor instead')
+const DeleteMemoryNoteResponse$json = {
+  '1': 'DeleteMemoryNoteResponse',
+  '2': [
+    {'1': 'note_id', '3': 1, '4': 1, '5': 9, '10': 'noteId'},
+    {'1': 'deleted', '3': 2, '4': 1, '5': 8, '10': 'deleted'},
+  ],
+};
+
+/// Descriptor for `DeleteMemoryNoteResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteMemoryNoteResponseDescriptor =
+    $convert.base64Decode(
+        'ChhEZWxldGVNZW1vcnlOb3RlUmVzcG9uc2USFwoHbm90ZV9pZBgBIAEoCVIGbm90ZUlkEhgKB2'
+        'RlbGV0ZWQYAiABKAhSB2RlbGV0ZWQ=');

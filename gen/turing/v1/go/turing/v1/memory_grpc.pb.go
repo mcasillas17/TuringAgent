@@ -38,6 +38,11 @@ const (
 	MemoryService_ListMemorySensitivityOverrides_FullMethodName  = "/turing.v1.MemoryService/ListMemorySensitivityOverrides"
 	MemoryService_SetMemorySensitivityOverride_FullMethodName    = "/turing.v1.MemoryService/SetMemorySensitivityOverride"
 	MemoryService_DeleteMemorySensitivityOverride_FullMethodName = "/turing.v1.MemoryService/DeleteMemorySensitivityOverride"
+	MemoryService_SetMemoryAutoExtractEnabled_FullMethodName     = "/turing.v1.MemoryService/SetMemoryAutoExtractEnabled"
+	MemoryService_ListMemoryNoteRevisions_FullMethodName         = "/turing.v1.MemoryService/ListMemoryNoteRevisions"
+	MemoryService_SupersedeMemoryNote_FullMethodName             = "/turing.v1.MemoryService/SupersedeMemoryNote"
+	MemoryService_RevertMemoryNoteRevision_FullMethodName        = "/turing.v1.MemoryService/RevertMemoryNoteRevision"
+	MemoryService_DeleteMemoryNote_FullMethodName                = "/turing.v1.MemoryService/DeleteMemoryNote"
 	MemoryService_ListMemoryTools_FullMethodName                 = "/turing.v1.MemoryService/ListMemoryTools"
 	MemoryService_CallMemoryTool_FullMethodName                  = "/turing.v1.MemoryService/CallMemoryTool"
 )
@@ -76,6 +81,14 @@ type MemoryServiceClient interface {
 	ListMemorySensitivityOverrides(ctx context.Context, in *ListMemorySensitivityOverridesRequest, opts ...grpc.CallOption) (*ListMemorySensitivityOverridesResponse, error)
 	SetMemorySensitivityOverride(ctx context.Context, in *SetMemorySensitivityOverrideRequest, opts ...grpc.CallOption) (*MemorySensitivityOverride, error)
 	DeleteMemorySensitivityOverride(ctx context.Context, in *DeleteMemorySensitivityOverrideRequest, opts ...grpc.CallOption) (*DeleteMemorySensitivityOverrideResponse, error)
+	// Local candidate extraction toggle (MEM-009), reversible belief revisions &
+	// supersession (MEM-010), and single-fact forgetting (MEM-011). Public facet
+	// only.
+	SetMemoryAutoExtractEnabled(ctx context.Context, in *SetMemoryAutoExtractEnabledRequest, opts ...grpc.CallOption) (*MemorySettings, error)
+	ListMemoryNoteRevisions(ctx context.Context, in *ListMemoryNoteRevisionsRequest, opts ...grpc.CallOption) (*ListMemoryNoteRevisionsResponse, error)
+	SupersedeMemoryNote(ctx context.Context, in *SupersedeMemoryNoteRequest, opts ...grpc.CallOption) (*SupersedeMemoryNoteResponse, error)
+	RevertMemoryNoteRevision(ctx context.Context, in *RevertMemoryNoteRevisionRequest, opts ...grpc.CallOption) (*RevertMemoryNoteRevisionResponse, error)
+	DeleteMemoryNote(ctx context.Context, in *DeleteMemoryNoteRequest, opts ...grpc.CallOption) (*DeleteMemoryNoteResponse, error)
 	// Internal facet only.
 	ListMemoryTools(ctx context.Context, in *ListMemoryToolsRequest, opts ...grpc.CallOption) (*ListMemoryToolsResponse, error)
 	CallMemoryTool(ctx context.Context, in *CallMemoryToolRequest, opts ...grpc.CallOption) (*CallMemoryToolResponse, error)
@@ -279,6 +292,56 @@ func (c *memoryServiceClient) DeleteMemorySensitivityOverride(ctx context.Contex
 	return out, nil
 }
 
+func (c *memoryServiceClient) SetMemoryAutoExtractEnabled(ctx context.Context, in *SetMemoryAutoExtractEnabledRequest, opts ...grpc.CallOption) (*MemorySettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MemorySettings)
+	err := c.cc.Invoke(ctx, MemoryService_SetMemoryAutoExtractEnabled_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) ListMemoryNoteRevisions(ctx context.Context, in *ListMemoryNoteRevisionsRequest, opts ...grpc.CallOption) (*ListMemoryNoteRevisionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMemoryNoteRevisionsResponse)
+	err := c.cc.Invoke(ctx, MemoryService_ListMemoryNoteRevisions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) SupersedeMemoryNote(ctx context.Context, in *SupersedeMemoryNoteRequest, opts ...grpc.CallOption) (*SupersedeMemoryNoteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SupersedeMemoryNoteResponse)
+	err := c.cc.Invoke(ctx, MemoryService_SupersedeMemoryNote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) RevertMemoryNoteRevision(ctx context.Context, in *RevertMemoryNoteRevisionRequest, opts ...grpc.CallOption) (*RevertMemoryNoteRevisionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevertMemoryNoteRevisionResponse)
+	err := c.cc.Invoke(ctx, MemoryService_RevertMemoryNoteRevision_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) DeleteMemoryNote(ctx context.Context, in *DeleteMemoryNoteRequest, opts ...grpc.CallOption) (*DeleteMemoryNoteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteMemoryNoteResponse)
+	err := c.cc.Invoke(ctx, MemoryService_DeleteMemoryNote_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *memoryServiceClient) ListMemoryTools(ctx context.Context, in *ListMemoryToolsRequest, opts ...grpc.CallOption) (*ListMemoryToolsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListMemoryToolsResponse)
@@ -333,6 +396,14 @@ type MemoryServiceServer interface {
 	ListMemorySensitivityOverrides(context.Context, *ListMemorySensitivityOverridesRequest) (*ListMemorySensitivityOverridesResponse, error)
 	SetMemorySensitivityOverride(context.Context, *SetMemorySensitivityOverrideRequest) (*MemorySensitivityOverride, error)
 	DeleteMemorySensitivityOverride(context.Context, *DeleteMemorySensitivityOverrideRequest) (*DeleteMemorySensitivityOverrideResponse, error)
+	// Local candidate extraction toggle (MEM-009), reversible belief revisions &
+	// supersession (MEM-010), and single-fact forgetting (MEM-011). Public facet
+	// only.
+	SetMemoryAutoExtractEnabled(context.Context, *SetMemoryAutoExtractEnabledRequest) (*MemorySettings, error)
+	ListMemoryNoteRevisions(context.Context, *ListMemoryNoteRevisionsRequest) (*ListMemoryNoteRevisionsResponse, error)
+	SupersedeMemoryNote(context.Context, *SupersedeMemoryNoteRequest) (*SupersedeMemoryNoteResponse, error)
+	RevertMemoryNoteRevision(context.Context, *RevertMemoryNoteRevisionRequest) (*RevertMemoryNoteRevisionResponse, error)
+	DeleteMemoryNote(context.Context, *DeleteMemoryNoteRequest) (*DeleteMemoryNoteResponse, error)
 	// Internal facet only.
 	ListMemoryTools(context.Context, *ListMemoryToolsRequest) (*ListMemoryToolsResponse, error)
 	CallMemoryTool(context.Context, *CallMemoryToolRequest) (*CallMemoryToolResponse, error)
@@ -402,6 +473,21 @@ func (UnimplementedMemoryServiceServer) SetMemorySensitivityOverride(context.Con
 }
 func (UnimplementedMemoryServiceServer) DeleteMemorySensitivityOverride(context.Context, *DeleteMemorySensitivityOverrideRequest) (*DeleteMemorySensitivityOverrideResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteMemorySensitivityOverride not implemented")
+}
+func (UnimplementedMemoryServiceServer) SetMemoryAutoExtractEnabled(context.Context, *SetMemoryAutoExtractEnabledRequest) (*MemorySettings, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetMemoryAutoExtractEnabled not implemented")
+}
+func (UnimplementedMemoryServiceServer) ListMemoryNoteRevisions(context.Context, *ListMemoryNoteRevisionsRequest) (*ListMemoryNoteRevisionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMemoryNoteRevisions not implemented")
+}
+func (UnimplementedMemoryServiceServer) SupersedeMemoryNote(context.Context, *SupersedeMemoryNoteRequest) (*SupersedeMemoryNoteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SupersedeMemoryNote not implemented")
+}
+func (UnimplementedMemoryServiceServer) RevertMemoryNoteRevision(context.Context, *RevertMemoryNoteRevisionRequest) (*RevertMemoryNoteRevisionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevertMemoryNoteRevision not implemented")
+}
+func (UnimplementedMemoryServiceServer) DeleteMemoryNote(context.Context, *DeleteMemoryNoteRequest) (*DeleteMemoryNoteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteMemoryNote not implemented")
 }
 func (UnimplementedMemoryServiceServer) ListMemoryTools(context.Context, *ListMemoryToolsRequest) (*ListMemoryToolsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMemoryTools not implemented")
@@ -772,6 +858,96 @@ func _MemoryService_DeleteMemorySensitivityOverride_Handler(srv interface{}, ctx
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MemoryService_SetMemoryAutoExtractEnabled_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetMemoryAutoExtractEnabledRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).SetMemoryAutoExtractEnabled(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_SetMemoryAutoExtractEnabled_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).SetMemoryAutoExtractEnabled(ctx, req.(*SetMemoryAutoExtractEnabledRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_ListMemoryNoteRevisions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMemoryNoteRevisionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).ListMemoryNoteRevisions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_ListMemoryNoteRevisions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).ListMemoryNoteRevisions(ctx, req.(*ListMemoryNoteRevisionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_SupersedeMemoryNote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SupersedeMemoryNoteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).SupersedeMemoryNote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_SupersedeMemoryNote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).SupersedeMemoryNote(ctx, req.(*SupersedeMemoryNoteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_RevertMemoryNoteRevision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevertMemoryNoteRevisionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).RevertMemoryNoteRevision(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_RevertMemoryNoteRevision_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).RevertMemoryNoteRevision(ctx, req.(*RevertMemoryNoteRevisionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_DeleteMemoryNote_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteMemoryNoteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).DeleteMemoryNote(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_DeleteMemoryNote_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).DeleteMemoryNote(ctx, req.(*DeleteMemoryNoteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _MemoryService_ListMemoryTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListMemoryToolsRequest)
 	if err := dec(in); err != nil {
@@ -890,6 +1066,26 @@ var MemoryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteMemorySensitivityOverride",
 			Handler:    _MemoryService_DeleteMemorySensitivityOverride_Handler,
+		},
+		{
+			MethodName: "SetMemoryAutoExtractEnabled",
+			Handler:    _MemoryService_SetMemoryAutoExtractEnabled_Handler,
+		},
+		{
+			MethodName: "ListMemoryNoteRevisions",
+			Handler:    _MemoryService_ListMemoryNoteRevisions_Handler,
+		},
+		{
+			MethodName: "SupersedeMemoryNote",
+			Handler:    _MemoryService_SupersedeMemoryNote_Handler,
+		},
+		{
+			MethodName: "RevertMemoryNoteRevision",
+			Handler:    _MemoryService_RevertMemoryNoteRevision_Handler,
+		},
+		{
+			MethodName: "DeleteMemoryNote",
+			Handler:    _MemoryService_DeleteMemoryNote_Handler,
 		},
 		{
 			MethodName: "ListMemoryTools",

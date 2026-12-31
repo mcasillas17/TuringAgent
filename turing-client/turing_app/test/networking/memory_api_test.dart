@@ -615,6 +615,116 @@ class _MemoryService extends memorygrpc.MemoryServiceBase {
     memorypb.DeleteMemorySensitivityOverrideRequest request,
   ) async => memorypb.DeleteMemorySensitivityOverrideResponse(deleted: true);
 
+  @override
+  Future<memorypb.MemorySettings> setMemoryAutoExtractEnabled(
+    grpc.ServiceCall call,
+    memorypb.SetMemoryAutoExtractEnabledRequest request,
+  ) async => memorypb.MemorySettings(
+    enabled: true,
+    autoExtractEnabled: request.enabled,
+    vaultRoot: '/memory',
+    vaultWritable: true,
+    unavailableReason:
+        memorypb.MemoryUnavailableReason.MEMORY_UNAVAILABLE_REASON_NONE,
+  );
+
+  @override
+  Future<memorypb.ListMemoryNoteRevisionsResponse> listMemoryNoteRevisions(
+    grpc.ServiceCall call,
+    memorypb.ListMemoryNoteRevisionsRequest request,
+  ) async => memorypb.ListMemoryNoteRevisionsResponse(
+    currentRevisionId: 'memrev-1',
+    revisions: [
+      memorypb.MemoryNoteRevision(
+        revisionId: 'memrev-1',
+        noteId: request.noteId,
+        revisionNumber: 1,
+        action: memorypb
+            .MemoryNoteRevisionAction
+            .MEMORY_NOTE_REVISION_ACTION_PROMOTED,
+        actorType: 'client',
+        postimageHash: 'sha256:note',
+        content: 'They take their coffee black.',
+      ),
+    ],
+  );
+
+  @override
+  Future<memorypb.SupersedeMemoryNoteResponse> supersedeMemoryNote(
+    grpc.ServiceCall call,
+    memorypb.SupersedeMemoryNoteRequest request,
+  ) async => memorypb.SupersedeMemoryNoteResponse(
+    note: memorypb.MemoryNote(
+      noteId: request.noteId,
+      path: 'beliefs/people/ada.md',
+      title: 'Ada',
+      content: request.newContent,
+      contentHash: 'sha256:note-v2',
+      status: memorypb.MemoryNoteStatus.MEMORY_NOTE_STATUS_MANAGED,
+      tier: commonpb.MemoryTier.MEMORY_TIER_BELIEF,
+      currentRevisionId: 'memrev-2',
+      revisionCount: 2,
+      unavailableReason:
+          memorypb.MemoryUnavailableReason.MEMORY_UNAVAILABLE_REASON_NONE,
+    ),
+    revision: memorypb.MemoryNoteRevision(
+      revisionId: 'memrev-2',
+      noteId: request.noteId,
+      revisionNumber: 2,
+      action: memorypb
+          .MemoryNoteRevisionAction
+          .MEMORY_NOTE_REVISION_ACTION_SUPERSEDED,
+      actorType: 'client',
+      preimageHash: request.expectedContentHash,
+      postimageHash: 'sha256:note-v2',
+      content: request.newContent,
+      supersedesNoteId: request.supersedesNoteId,
+      reason: request.reason,
+    ),
+  );
+
+  @override
+  Future<memorypb.RevertMemoryNoteRevisionResponse> revertMemoryNoteRevision(
+    grpc.ServiceCall call,
+    memorypb.RevertMemoryNoteRevisionRequest request,
+  ) async => memorypb.RevertMemoryNoteRevisionResponse(
+    note: memorypb.MemoryNote(
+      noteId: request.noteId,
+      path: 'beliefs/people/ada.md',
+      title: 'Ada',
+      content: 'They take their coffee black.',
+      contentHash: 'sha256:note',
+      status: memorypb.MemoryNoteStatus.MEMORY_NOTE_STATUS_MANAGED,
+      tier: commonpb.MemoryTier.MEMORY_TIER_BELIEF,
+      currentRevisionId: 'memrev-3',
+      revisionCount: 3,
+      unavailableReason:
+          memorypb.MemoryUnavailableReason.MEMORY_UNAVAILABLE_REASON_NONE,
+    ),
+    revision: memorypb.MemoryNoteRevision(
+      revisionId: 'memrev-3',
+      noteId: request.noteId,
+      revisionNumber: 3,
+      action: memorypb
+          .MemoryNoteRevisionAction
+          .MEMORY_NOTE_REVISION_ACTION_REVERTED,
+      actorType: 'client',
+      preimageHash: request.expectedContentHash,
+      postimageHash: 'sha256:note',
+      content: 'They take their coffee black.',
+      reason: request.reason,
+    ),
+  );
+
+  @override
+  Future<memorypb.DeleteMemoryNoteResponse> deleteMemoryNote(
+    grpc.ServiceCall call,
+    memorypb.DeleteMemoryNoteRequest request,
+  ) async => memorypb.DeleteMemoryNoteResponse(
+    noteId: request.noteId,
+    deleted: true,
+  );
+
   // The internal facet. A public client must never reach these, and this fake
   // refuses them the way the real server's public facet does.
   @override

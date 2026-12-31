@@ -185,6 +185,7 @@ class MemoryCandidate extends $pb.GeneratedMessage {
     $core.bool? managed,
     $core.bool? untracked,
     $3.MemorySensitivity? sensitivity,
+    MemoryCandidateOrigin? origin,
   }) {
     final result = MemoryCandidate._();
     if (candidateId != null) result.candidateId = candidateId;
@@ -203,6 +204,7 @@ class MemoryCandidate extends $pb.GeneratedMessage {
     if (managed != null) result.managed = managed;
     if (untracked != null) result.untracked = untracked;
     if (sensitivity != null) result.sensitivity = sensitivity;
+    if (origin != null) result.origin = origin;
     return result;
   }
 
@@ -244,6 +246,8 @@ class MemoryCandidate extends $pb.GeneratedMessage {
     ..aOB(15, _omitFieldNames ? '' : 'untracked')
     ..aE<$3.MemorySensitivity>(16, _omitFieldNames ? '' : 'sensitivity',
         enumValues: $3.MemorySensitivity.values)
+    ..aE<MemoryCandidateOrigin>(17, _omitFieldNames ? '' : 'origin',
+        enumValues: MemoryCandidateOrigin.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -428,6 +432,15 @@ class MemoryCandidate extends $pb.GeneratedMessage {
   $core.bool hasSensitivity() => $_has(15);
   @$pb.TagNumber(16)
   void clearSensitivity() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  MemoryCandidateOrigin get origin => $_getN(16);
+  @$pb.TagNumber(17)
+  set origin(MemoryCandidateOrigin value) => $_setField(17, value);
+  @$pb.TagNumber(17)
+  $core.bool hasOrigin() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearOrigin() => $_clearField(17);
 }
 
 /// An accepted memory: a Markdown file in the user's vault.
@@ -446,6 +459,10 @@ class MemoryNote extends $pb.GeneratedMessage {
     $core.String? parseError,
     MemoryUnavailableReason? unavailableReason,
     $3.MemorySensitivity? sensitivity,
+    $core.String? currentRevisionId,
+    $core.int? revisionCount,
+    $core.String? supersededByNoteId,
+    $1.Timestamp? supersededAt,
   }) {
     final result = MemoryNote._();
     if (noteId != null) result.noteId = noteId;
@@ -461,6 +478,11 @@ class MemoryNote extends $pb.GeneratedMessage {
     if (parseError != null) result.parseError = parseError;
     if (unavailableReason != null) result.unavailableReason = unavailableReason;
     if (sensitivity != null) result.sensitivity = sensitivity;
+    if (currentRevisionId != null) result.currentRevisionId = currentRevisionId;
+    if (revisionCount != null) result.revisionCount = revisionCount;
+    if (supersededByNoteId != null)
+      result.supersededByNoteId = supersededByNoteId;
+    if (supersededAt != null) result.supersededAt = supersededAt;
     return result;
   }
 
@@ -498,6 +520,11 @@ class MemoryNote extends $pb.GeneratedMessage {
         enumValues: MemoryUnavailableReason.values)
     ..aE<$3.MemorySensitivity>(13, _omitFieldNames ? '' : 'sensitivity',
         enumValues: $3.MemorySensitivity.values)
+    ..aOS(14, _omitFieldNames ? '' : 'currentRevisionId')
+    ..aI(15, _omitFieldNames ? '' : 'revisionCount')
+    ..aOS(16, _omitFieldNames ? '' : 'supersededByNoteId')
+    ..aOM<$1.Timestamp>(17, _omitFieldNames ? '' : 'supersededAt',
+        subBuilder: $1.Timestamp.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -634,6 +661,51 @@ class MemoryNote extends $pb.GeneratedMessage {
   $core.bool hasSensitivity() => $_has(12);
   @$pb.TagNumber(13)
   void clearSensitivity() => $_clearField(13);
+
+  /// Current active revision ID for this belief, when tracked.
+  @$pb.TagNumber(14)
+  $core.String get currentRevisionId => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set currentRevisionId($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasCurrentRevisionId() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearCurrentRevisionId() => $_clearField(14);
+
+  /// Total immutable revisions recorded for this belief.
+  @$pb.TagNumber(15)
+  $core.int get revisionCount => $_getIZ(14);
+  @$pb.TagNumber(15)
+  set revisionCount($core.int value) => $_setSignedInt32(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasRevisionCount() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearRevisionCount() => $_clearField(15);
+
+  /// Non-empty when this belief was superseded by another belief. A superseded
+  /// belief is excluded from current-belief search and recall while remaining
+  /// inspectable and reversible in revision history.
+  @$pb.TagNumber(16)
+  $core.String get supersededByNoteId => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set supersededByNoteId($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasSupersededByNoteId() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearSupersededByNoteId() => $_clearField(16);
+
+  /// Set when this belief was superseded; remains set even if the superseding
+  /// note is later deleted, until explicitly reverted.
+  @$pb.TagNumber(17)
+  $1.Timestamp get supersededAt => $_getN(16);
+  @$pb.TagNumber(17)
+  set supersededAt($1.Timestamp value) => $_setField(17, value);
+  @$pb.TagNumber(17)
+  $core.bool hasSupersededAt() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearSupersededAt() => $_clearField(17);
+  @$pb.TagNumber(17)
+  $1.Timestamp ensureSupersededAt() => $_ensure(16);
 }
 
 /// The single profile document.
@@ -1235,6 +1307,7 @@ class MemorySettings extends $pb.GeneratedMessage {
     MemoryUnavailableReason? unavailableReason,
     $core.String? parseError,
     MemoryTierToggles? tierToggles,
+    $core.bool? autoExtractEnabled,
   }) {
     final result = MemorySettings._();
     if (enabled != null) result.enabled = enabled;
@@ -1243,6 +1316,8 @@ class MemorySettings extends $pb.GeneratedMessage {
     if (unavailableReason != null) result.unavailableReason = unavailableReason;
     if (parseError != null) result.parseError = parseError;
     if (tierToggles != null) result.tierToggles = tierToggles;
+    if (autoExtractEnabled != null)
+      result.autoExtractEnabled = autoExtractEnabled;
     return result;
   }
 
@@ -1267,6 +1342,7 @@ class MemorySettings extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'parseError')
     ..aOM<MemoryTierToggles>(6, _omitFieldNames ? '' : 'tierToggles',
         subBuilder: MemoryTierToggles.$_createMessage)
+    ..aOB(7, _omitFieldNames ? '' : 'autoExtractEnabled')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1347,6 +1423,17 @@ class MemorySettings extends $pb.GeneratedMessage {
   void clearTierToggles() => $_clearField(6);
   @$pb.TagNumber(6)
   MemoryTierToggles ensureTierToggles() => $_ensure(5);
+
+  /// Opt-in strictly local post-run candidate extraction from user-authored
+  /// chat messages (MEM-009). Off by default.
+  @$pb.TagNumber(7)
+  $core.bool get autoExtractEnabled => $_getBF(6);
+  @$pb.TagNumber(7)
+  set autoExtractEnabled($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAutoExtractEnabled() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAutoExtractEnabled() => $_clearField(7);
 }
 
 class ListMemoryStateRequest extends $pb.GeneratedMessage {
@@ -4145,6 +4232,966 @@ class DeleteMemorySensitivityOverrideResponse extends $pb.GeneratedMessage {
   $core.bool hasDeleted() => $_has(0);
   @$pb.TagNumber(1)
   void clearDeleted() => $_clearField(1);
+}
+
+class SetMemoryAutoExtractEnabledRequest extends $pb.GeneratedMessage {
+  factory SetMemoryAutoExtractEnabledRequest({
+    $core.bool? enabled,
+  }) {
+    final result = SetMemoryAutoExtractEnabledRequest._();
+    if (enabled != null) result.enabled = enabled;
+    return result;
+  }
+
+  SetMemoryAutoExtractEnabledRequest._();
+
+  factory SetMemoryAutoExtractEnabledRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMemoryAutoExtractEnabledRequest()..mergeFromBuffer(data, registry);
+  factory SetMemoryAutoExtractEnabledRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMemoryAutoExtractEnabledRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetMemoryAutoExtractEnabledRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SetMemoryAutoExtractEnabledRequest.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'enabled')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMemoryAutoExtractEnabledRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMemoryAutoExtractEnabledRequest copyWith(
+          void Function(SetMemoryAutoExtractEnabledRequest) updates) =>
+      super.copyWith((message) =>
+              updates(message as SetMemoryAutoExtractEnabledRequest))
+          as SetMemoryAutoExtractEnabledRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetMemoryAutoExtractEnabledRequest() / SetMemoryAutoExtractEnabledRequest.new instead')
+  static SetMemoryAutoExtractEnabledRequest create() =>
+      SetMemoryAutoExtractEnabledRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetMemoryAutoExtractEnabledRequest._();
+  @$core.override
+  SetMemoryAutoExtractEnabledRequest createEmptyInstance() =>
+      SetMemoryAutoExtractEnabledRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetMemoryAutoExtractEnabledRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetMemoryAutoExtractEnabledRequest>(
+          SetMemoryAutoExtractEnabledRequest.$_createMessage);
+  static SetMemoryAutoExtractEnabledRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get enabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set enabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEnabled() => $_clearField(1);
+}
+
+/// One immutable snapshot in a belief's revision and supersession history.
+class MemoryNoteRevision extends $pb.GeneratedMessage {
+  factory MemoryNoteRevision({
+    $core.String? revisionId,
+    $core.String? noteId,
+    $core.int? revisionNumber,
+    MemoryNoteRevisionAction? action,
+    $core.String? actorType,
+    $core.String? preimageHash,
+    $core.String? postimageHash,
+    $core.String? content,
+    $core.String? parentRevisionId,
+    $core.String? supersedesNoteId,
+    $core.String? reason,
+    $core.Iterable<MemoryProvenance>? provenance,
+    $1.Timestamp? createdAt,
+  }) {
+    final result = MemoryNoteRevision._();
+    if (revisionId != null) result.revisionId = revisionId;
+    if (noteId != null) result.noteId = noteId;
+    if (revisionNumber != null) result.revisionNumber = revisionNumber;
+    if (action != null) result.action = action;
+    if (actorType != null) result.actorType = actorType;
+    if (preimageHash != null) result.preimageHash = preimageHash;
+    if (postimageHash != null) result.postimageHash = postimageHash;
+    if (content != null) result.content = content;
+    if (parentRevisionId != null) result.parentRevisionId = parentRevisionId;
+    if (supersedesNoteId != null) result.supersedesNoteId = supersedesNoteId;
+    if (reason != null) result.reason = reason;
+    if (provenance != null) result.provenance.addAll(provenance);
+    if (createdAt != null) result.createdAt = createdAt;
+    return result;
+  }
+
+  MemoryNoteRevision._();
+
+  factory MemoryNoteRevision.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryNoteRevision()..mergeFromBuffer(data, registry);
+  factory MemoryNoteRevision.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryNoteRevision()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MemoryNoteRevision',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: MemoryNoteRevision.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'revisionId')
+    ..aOS(2, _omitFieldNames ? '' : 'noteId')
+    ..aI(3, _omitFieldNames ? '' : 'revisionNumber')
+    ..aE<MemoryNoteRevisionAction>(4, _omitFieldNames ? '' : 'action',
+        enumValues: MemoryNoteRevisionAction.values)
+    ..aOS(5, _omitFieldNames ? '' : 'actorType')
+    ..aOS(6, _omitFieldNames ? '' : 'preimageHash')
+    ..aOS(7, _omitFieldNames ? '' : 'postimageHash')
+    ..aOS(8, _omitFieldNames ? '' : 'content')
+    ..aOS(9, _omitFieldNames ? '' : 'parentRevisionId')
+    ..aOS(10, _omitFieldNames ? '' : 'supersedesNoteId')
+    ..aOS(11, _omitFieldNames ? '' : 'reason')
+    ..pPM<MemoryProvenance>(12, _omitFieldNames ? '' : 'provenance',
+        subBuilder: MemoryProvenance.$_createMessage)
+    ..aOM<$1.Timestamp>(13, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryNoteRevision clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryNoteRevision copyWith(void Function(MemoryNoteRevision) updates) =>
+      super.copyWith((message) => updates(message as MemoryNoteRevision))
+          as MemoryNoteRevision;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MemoryNoteRevision() / MemoryNoteRevision.new instead')
+  static MemoryNoteRevision create() => MemoryNoteRevision._();
+  static $pb.GeneratedMessage $_createMessage() => MemoryNoteRevision._();
+  @$core.override
+  MemoryNoteRevision createEmptyInstance() => MemoryNoteRevision._();
+  @$core.pragma('dart2js:noInline')
+  static MemoryNoteRevision getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MemoryNoteRevision>(
+          MemoryNoteRevision.$_createMessage);
+  static MemoryNoteRevision? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get revisionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set revisionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRevisionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRevisionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get noteId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set noteId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNoteId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNoteId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get revisionNumber => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set revisionNumber($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRevisionNumber() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRevisionNumber() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  MemoryNoteRevisionAction get action => $_getN(3);
+  @$pb.TagNumber(4)
+  set action(MemoryNoteRevisionAction value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAction() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAction() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get actorType => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set actorType($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasActorType() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearActorType() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get preimageHash => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set preimageHash($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasPreimageHash() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearPreimageHash() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get postimageHash => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set postimageHash($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasPostimageHash() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearPostimageHash() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get content => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set content($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasContent() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearContent() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get parentRevisionId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set parentRevisionId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasParentRevisionId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearParentRevisionId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get supersedesNoteId => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set supersedesNoteId($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasSupersedesNoteId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearSupersedesNoteId() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get reason => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set reason($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasReason() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearReason() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $pb.PbList<MemoryProvenance> get provenance => $_getList(11);
+
+  @$pb.TagNumber(13)
+  $1.Timestamp get createdAt => $_getN(12);
+  @$pb.TagNumber(13)
+  set createdAt($1.Timestamp value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasCreatedAt() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearCreatedAt() => $_clearField(13);
+  @$pb.TagNumber(13)
+  $1.Timestamp ensureCreatedAt() => $_ensure(12);
+}
+
+class ListMemoryNoteRevisionsRequest extends $pb.GeneratedMessage {
+  factory ListMemoryNoteRevisionsRequest({
+    $core.String? noteId,
+    $core.int? limit,
+  }) {
+    final result = ListMemoryNoteRevisionsRequest._();
+    if (noteId != null) result.noteId = noteId;
+    if (limit != null) result.limit = limit;
+    return result;
+  }
+
+  ListMemoryNoteRevisionsRequest._();
+
+  factory ListMemoryNoteRevisionsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemoryNoteRevisionsRequest()..mergeFromBuffer(data, registry);
+  factory ListMemoryNoteRevisionsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemoryNoteRevisionsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMemoryNoteRevisionsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListMemoryNoteRevisionsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'noteId')
+    ..aI(2, _omitFieldNames ? '' : 'limit')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemoryNoteRevisionsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemoryNoteRevisionsRequest copyWith(
+          void Function(ListMemoryNoteRevisionsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListMemoryNoteRevisionsRequest))
+          as ListMemoryNoteRevisionsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMemoryNoteRevisionsRequest() / ListMemoryNoteRevisionsRequest.new instead')
+  static ListMemoryNoteRevisionsRequest create() =>
+      ListMemoryNoteRevisionsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListMemoryNoteRevisionsRequest._();
+  @$core.override
+  ListMemoryNoteRevisionsRequest createEmptyInstance() =>
+      ListMemoryNoteRevisionsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListMemoryNoteRevisionsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMemoryNoteRevisionsRequest>(
+          ListMemoryNoteRevisionsRequest.$_createMessage);
+  static ListMemoryNoteRevisionsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get noteId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set noteId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNoteId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNoteId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get limit => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set limit($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLimit() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLimit() => $_clearField(2);
+}
+
+class ListMemoryNoteRevisionsResponse extends $pb.GeneratedMessage {
+  factory ListMemoryNoteRevisionsResponse({
+    $core.Iterable<MemoryNoteRevision>? revisions,
+    $core.String? currentRevisionId,
+  }) {
+    final result = ListMemoryNoteRevisionsResponse._();
+    if (revisions != null) result.revisions.addAll(revisions);
+    if (currentRevisionId != null) result.currentRevisionId = currentRevisionId;
+    return result;
+  }
+
+  ListMemoryNoteRevisionsResponse._();
+
+  factory ListMemoryNoteRevisionsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemoryNoteRevisionsResponse()..mergeFromBuffer(data, registry);
+  factory ListMemoryNoteRevisionsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemoryNoteRevisionsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMemoryNoteRevisionsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListMemoryNoteRevisionsResponse.$_createMessage)
+    ..pPM<MemoryNoteRevision>(1, _omitFieldNames ? '' : 'revisions',
+        subBuilder: MemoryNoteRevision.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'currentRevisionId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemoryNoteRevisionsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemoryNoteRevisionsResponse copyWith(
+          void Function(ListMemoryNoteRevisionsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListMemoryNoteRevisionsResponse))
+          as ListMemoryNoteRevisionsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMemoryNoteRevisionsResponse() / ListMemoryNoteRevisionsResponse.new instead')
+  static ListMemoryNoteRevisionsResponse create() =>
+      ListMemoryNoteRevisionsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListMemoryNoteRevisionsResponse._();
+  @$core.override
+  ListMemoryNoteRevisionsResponse createEmptyInstance() =>
+      ListMemoryNoteRevisionsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListMemoryNoteRevisionsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMemoryNoteRevisionsResponse>(
+          ListMemoryNoteRevisionsResponse.$_createMessage);
+  static ListMemoryNoteRevisionsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<MemoryNoteRevision> get revisions => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get currentRevisionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set currentRevisionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCurrentRevisionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCurrentRevisionId() => $_clearField(2);
+}
+
+class SupersedeMemoryNoteRequest extends $pb.GeneratedMessage {
+  factory SupersedeMemoryNoteRequest({
+    $core.String? noteId,
+    $core.String? expectedContentHash,
+    $core.String? newContent,
+    $core.String? reason,
+    $core.String? candidateId,
+    $core.String? expectedCandidateHash,
+    $core.String? supersedesNoteId,
+  }) {
+    final result = SupersedeMemoryNoteRequest._();
+    if (noteId != null) result.noteId = noteId;
+    if (expectedContentHash != null)
+      result.expectedContentHash = expectedContentHash;
+    if (newContent != null) result.newContent = newContent;
+    if (reason != null) result.reason = reason;
+    if (candidateId != null) result.candidateId = candidateId;
+    if (expectedCandidateHash != null)
+      result.expectedCandidateHash = expectedCandidateHash;
+    if (supersedesNoteId != null) result.supersedesNoteId = supersedesNoteId;
+    return result;
+  }
+
+  SupersedeMemoryNoteRequest._();
+
+  factory SupersedeMemoryNoteRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SupersedeMemoryNoteRequest()..mergeFromBuffer(data, registry);
+  factory SupersedeMemoryNoteRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SupersedeMemoryNoteRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SupersedeMemoryNoteRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SupersedeMemoryNoteRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'noteId')
+    ..aOS(2, _omitFieldNames ? '' : 'expectedContentHash')
+    ..aOS(3, _omitFieldNames ? '' : 'newContent')
+    ..aOS(4, _omitFieldNames ? '' : 'reason')
+    ..aOS(5, _omitFieldNames ? '' : 'candidateId')
+    ..aOS(6, _omitFieldNames ? '' : 'expectedCandidateHash')
+    ..aOS(7, _omitFieldNames ? '' : 'supersedesNoteId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SupersedeMemoryNoteRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SupersedeMemoryNoteRequest copyWith(
+          void Function(SupersedeMemoryNoteRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SupersedeMemoryNoteRequest))
+          as SupersedeMemoryNoteRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SupersedeMemoryNoteRequest() / SupersedeMemoryNoteRequest.new instead')
+  static SupersedeMemoryNoteRequest create() => SupersedeMemoryNoteRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SupersedeMemoryNoteRequest._();
+  @$core.override
+  SupersedeMemoryNoteRequest createEmptyInstance() =>
+      SupersedeMemoryNoteRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SupersedeMemoryNoteRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SupersedeMemoryNoteRequest>(
+          SupersedeMemoryNoteRequest.$_createMessage);
+  static SupersedeMemoryNoteRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get noteId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set noteId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNoteId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNoteId() => $_clearField(1);
+
+  /// Compare-and-set against MemoryNote.content_hash as currently shown.
+  @$pb.TagNumber(2)
+  $core.String get expectedContentHash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set expectedContentHash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedContentHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedContentHash() => $_clearField(2);
+
+  /// Replacement belief body prose. Required unless candidate_id is set.
+  @$pb.TagNumber(3)
+  $core.String get newContent => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set newContent($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNewContent() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNewContent() => $_clearField(3);
+
+  /// Optional explanation recorded on the new immutable revision.
+  @$pb.TagNumber(4)
+  $core.String get reason => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set reason($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReason() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReason() => $_clearField(4);
+
+  /// Optional pending belief candidate whose claim replaces this belief.
+  @$pb.TagNumber(5)
+  $core.String get candidateId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set candidateId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCandidateId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCandidateId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get expectedCandidateHash => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set expectedCandidateHash($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExpectedCandidateHash() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExpectedCandidateHash() => $_clearField(6);
+
+  /// Optional ID of another active belief that this note supersedes.
+  @$pb.TagNumber(7)
+  $core.String get supersedesNoteId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set supersedesNoteId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSupersedesNoteId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSupersedesNoteId() => $_clearField(7);
+}
+
+class SupersedeMemoryNoteResponse extends $pb.GeneratedMessage {
+  factory SupersedeMemoryNoteResponse({
+    MemoryNote? note,
+    MemoryNoteRevision? revision,
+  }) {
+    final result = SupersedeMemoryNoteResponse._();
+    if (note != null) result.note = note;
+    if (revision != null) result.revision = revision;
+    return result;
+  }
+
+  SupersedeMemoryNoteResponse._();
+
+  factory SupersedeMemoryNoteResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SupersedeMemoryNoteResponse()..mergeFromBuffer(data, registry);
+  factory SupersedeMemoryNoteResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SupersedeMemoryNoteResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SupersedeMemoryNoteResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SupersedeMemoryNoteResponse.$_createMessage)
+    ..aOM<MemoryNote>(1, _omitFieldNames ? '' : 'note',
+        subBuilder: MemoryNote.$_createMessage)
+    ..aOM<MemoryNoteRevision>(2, _omitFieldNames ? '' : 'revision',
+        subBuilder: MemoryNoteRevision.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SupersedeMemoryNoteResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SupersedeMemoryNoteResponse copyWith(
+          void Function(SupersedeMemoryNoteResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as SupersedeMemoryNoteResponse))
+          as SupersedeMemoryNoteResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SupersedeMemoryNoteResponse() / SupersedeMemoryNoteResponse.new instead')
+  static SupersedeMemoryNoteResponse create() =>
+      SupersedeMemoryNoteResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SupersedeMemoryNoteResponse._();
+  @$core.override
+  SupersedeMemoryNoteResponse createEmptyInstance() =>
+      SupersedeMemoryNoteResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SupersedeMemoryNoteResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SupersedeMemoryNoteResponse>(
+          SupersedeMemoryNoteResponse.$_createMessage);
+  static SupersedeMemoryNoteResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  MemoryNote get note => $_getN(0);
+  @$pb.TagNumber(1)
+  set note(MemoryNote value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNote() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNote() => $_clearField(1);
+  @$pb.TagNumber(1)
+  MemoryNote ensureNote() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  MemoryNoteRevision get revision => $_getN(1);
+  @$pb.TagNumber(2)
+  set revision(MemoryNoteRevision value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRevision() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRevision() => $_clearField(2);
+  @$pb.TagNumber(2)
+  MemoryNoteRevision ensureRevision() => $_ensure(1);
+}
+
+class RevertMemoryNoteRevisionRequest extends $pb.GeneratedMessage {
+  factory RevertMemoryNoteRevisionRequest({
+    $core.String? noteId,
+    $core.String? targetRevisionId,
+    $core.String? expectedContentHash,
+    $core.String? reason,
+  }) {
+    final result = RevertMemoryNoteRevisionRequest._();
+    if (noteId != null) result.noteId = noteId;
+    if (targetRevisionId != null) result.targetRevisionId = targetRevisionId;
+    if (expectedContentHash != null)
+      result.expectedContentHash = expectedContentHash;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  RevertMemoryNoteRevisionRequest._();
+
+  factory RevertMemoryNoteRevisionRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevertMemoryNoteRevisionRequest()..mergeFromBuffer(data, registry);
+  factory RevertMemoryNoteRevisionRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevertMemoryNoteRevisionRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RevertMemoryNoteRevisionRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RevertMemoryNoteRevisionRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'noteId')
+    ..aOS(2, _omitFieldNames ? '' : 'targetRevisionId')
+    ..aOS(3, _omitFieldNames ? '' : 'expectedContentHash')
+    ..aOS(4, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevertMemoryNoteRevisionRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevertMemoryNoteRevisionRequest copyWith(
+          void Function(RevertMemoryNoteRevisionRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as RevertMemoryNoteRevisionRequest))
+          as RevertMemoryNoteRevisionRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RevertMemoryNoteRevisionRequest() / RevertMemoryNoteRevisionRequest.new instead')
+  static RevertMemoryNoteRevisionRequest create() =>
+      RevertMemoryNoteRevisionRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RevertMemoryNoteRevisionRequest._();
+  @$core.override
+  RevertMemoryNoteRevisionRequest createEmptyInstance() =>
+      RevertMemoryNoteRevisionRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RevertMemoryNoteRevisionRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RevertMemoryNoteRevisionRequest>(
+          RevertMemoryNoteRevisionRequest.$_createMessage);
+  static RevertMemoryNoteRevisionRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get noteId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set noteId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNoteId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNoteId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get targetRevisionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set targetRevisionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTargetRevisionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTargetRevisionId() => $_clearField(2);
+
+  /// Compare-and-set against MemoryNote.content_hash as currently shown.
+  @$pb.TagNumber(3)
+  $core.String get expectedContentHash => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set expectedContentHash($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpectedContentHash() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpectedContentHash() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get reason => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set reason($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasReason() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearReason() => $_clearField(4);
+}
+
+class RevertMemoryNoteRevisionResponse extends $pb.GeneratedMessage {
+  factory RevertMemoryNoteRevisionResponse({
+    MemoryNote? note,
+    MemoryNoteRevision? revision,
+  }) {
+    final result = RevertMemoryNoteRevisionResponse._();
+    if (note != null) result.note = note;
+    if (revision != null) result.revision = revision;
+    return result;
+  }
+
+  RevertMemoryNoteRevisionResponse._();
+
+  factory RevertMemoryNoteRevisionResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevertMemoryNoteRevisionResponse()..mergeFromBuffer(data, registry);
+  factory RevertMemoryNoteRevisionResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RevertMemoryNoteRevisionResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RevertMemoryNoteRevisionResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RevertMemoryNoteRevisionResponse.$_createMessage)
+    ..aOM<MemoryNote>(1, _omitFieldNames ? '' : 'note',
+        subBuilder: MemoryNote.$_createMessage)
+    ..aOM<MemoryNoteRevision>(2, _omitFieldNames ? '' : 'revision',
+        subBuilder: MemoryNoteRevision.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevertMemoryNoteRevisionResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RevertMemoryNoteRevisionResponse copyWith(
+          void Function(RevertMemoryNoteRevisionResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as RevertMemoryNoteRevisionResponse))
+          as RevertMemoryNoteRevisionResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RevertMemoryNoteRevisionResponse() / RevertMemoryNoteRevisionResponse.new instead')
+  static RevertMemoryNoteRevisionResponse create() =>
+      RevertMemoryNoteRevisionResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RevertMemoryNoteRevisionResponse._();
+  @$core.override
+  RevertMemoryNoteRevisionResponse createEmptyInstance() =>
+      RevertMemoryNoteRevisionResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RevertMemoryNoteRevisionResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RevertMemoryNoteRevisionResponse>(
+          RevertMemoryNoteRevisionResponse.$_createMessage);
+  static RevertMemoryNoteRevisionResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  MemoryNote get note => $_getN(0);
+  @$pb.TagNumber(1)
+  set note(MemoryNote value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNote() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNote() => $_clearField(1);
+  @$pb.TagNumber(1)
+  MemoryNote ensureNote() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  MemoryNoteRevision get revision => $_getN(1);
+  @$pb.TagNumber(2)
+  set revision(MemoryNoteRevision value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRevision() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRevision() => $_clearField(2);
+  @$pb.TagNumber(2)
+  MemoryNoteRevision ensureRevision() => $_ensure(1);
+}
+
+class DeleteMemoryNoteRequest extends $pb.GeneratedMessage {
+  factory DeleteMemoryNoteRequest({
+    $core.String? noteId,
+    $core.String? expectedContentHash,
+  }) {
+    final result = DeleteMemoryNoteRequest._();
+    if (noteId != null) result.noteId = noteId;
+    if (expectedContentHash != null)
+      result.expectedContentHash = expectedContentHash;
+    return result;
+  }
+
+  DeleteMemoryNoteRequest._();
+
+  factory DeleteMemoryNoteRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMemoryNoteRequest()..mergeFromBuffer(data, registry);
+  factory DeleteMemoryNoteRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMemoryNoteRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteMemoryNoteRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: DeleteMemoryNoteRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'noteId')
+    ..aOS(2, _omitFieldNames ? '' : 'expectedContentHash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMemoryNoteRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMemoryNoteRequest copyWith(
+          void Function(DeleteMemoryNoteRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteMemoryNoteRequest))
+          as DeleteMemoryNoteRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteMemoryNoteRequest() / DeleteMemoryNoteRequest.new instead')
+  static DeleteMemoryNoteRequest create() => DeleteMemoryNoteRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteMemoryNoteRequest._();
+  @$core.override
+  DeleteMemoryNoteRequest createEmptyInstance() => DeleteMemoryNoteRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteMemoryNoteRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteMemoryNoteRequest>(
+          DeleteMemoryNoteRequest.$_createMessage);
+  static DeleteMemoryNoteRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get noteId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set noteId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNoteId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNoteId() => $_clearField(1);
+
+  /// Compare-and-set against MemoryNote.content_hash as currently shown.
+  @$pb.TagNumber(2)
+  $core.String get expectedContentHash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set expectedContentHash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedContentHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedContentHash() => $_clearField(2);
+}
+
+class DeleteMemoryNoteResponse extends $pb.GeneratedMessage {
+  factory DeleteMemoryNoteResponse({
+    $core.String? noteId,
+    $core.bool? deleted,
+  }) {
+    final result = DeleteMemoryNoteResponse._();
+    if (noteId != null) result.noteId = noteId;
+    if (deleted != null) result.deleted = deleted;
+    return result;
+  }
+
+  DeleteMemoryNoteResponse._();
+
+  factory DeleteMemoryNoteResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMemoryNoteResponse()..mergeFromBuffer(data, registry);
+  factory DeleteMemoryNoteResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMemoryNoteResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteMemoryNoteResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: DeleteMemoryNoteResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'noteId')
+    ..aOB(2, _omitFieldNames ? '' : 'deleted')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMemoryNoteResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMemoryNoteResponse copyWith(
+          void Function(DeleteMemoryNoteResponse) updates) =>
+      super.copyWith((message) => updates(message as DeleteMemoryNoteResponse))
+          as DeleteMemoryNoteResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteMemoryNoteResponse() / DeleteMemoryNoteResponse.new instead')
+  static DeleteMemoryNoteResponse create() => DeleteMemoryNoteResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteMemoryNoteResponse._();
+  @$core.override
+  DeleteMemoryNoteResponse createEmptyInstance() =>
+      DeleteMemoryNoteResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteMemoryNoteResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteMemoryNoteResponse>(
+          DeleteMemoryNoteResponse.$_createMessage);
+  static DeleteMemoryNoteResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get noteId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set noteId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNoteId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNoteId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get deleted => $_getBF(1);
+  @$pb.TagNumber(2)
+  set deleted($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDeleted() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDeleted() => $_clearField(2);
 }
 
 const $core.bool _omitFieldNames =

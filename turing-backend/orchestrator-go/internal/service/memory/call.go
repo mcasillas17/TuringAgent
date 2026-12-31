@@ -475,11 +475,13 @@ func (s *Server) callRemember(
 	}
 
 	candidate, err := s.repo.CreateMemoryCandidate(ctx, repository.CreateMemoryCandidateInput{
-		SessionID:   run.SessionID,
-		Kind:        kind,
-		Title:       title,
-		Body:        body,
-		Sensitivity: backendegress.SensitivityLocalOnly,
+		SessionID:       run.SessionID,
+		SourceMessageID: run.UserMessageID,
+		Origin:          repository.MemoryCandidateOriginTool,
+		Kind:            kind,
+		Title:           title,
+		Body:            body,
+		Sensitivity:     backendegress.SensitivityLocalOnly,
 	})
 	if err != nil {
 		return nil, memoryError(err, "file memory proposal failed")

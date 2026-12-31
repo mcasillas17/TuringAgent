@@ -35,6 +35,7 @@ var publicMethodScopes = map[string][]string{
 	turingv1.SessionService_GetSession_FullMethodName:                  {repository.DeviceScopeRead},
 	turingv1.SessionService_ListSessionDeletionReceipts_FullMethodName: {repository.DeviceScopeRead},
 	turingv1.SessionService_ListMessages_FullMethodName:                {repository.DeviceScopeRead},
+	turingv1.SessionService_DeleteMessage_FullMethodName:               {repository.DeviceScopeChat},
 	turingv1.SessionService_SearchMessages_FullMethodName:              {repository.DeviceScopeRead},
 	turingv1.SessionService_GetConfig_FullMethodName:                   {repository.DeviceScopeRead},
 	turingv1.SessionService_ListAgents_FullMethodName:                  {repository.DeviceScopeRead},
@@ -126,6 +127,11 @@ var publicMethodScopes = map[string][]string{
 	turingv1.MemoryService_ListMemorySensitivityOverrides_FullMethodName:  {repository.DeviceScopeRead},
 	turingv1.MemoryService_SetMemorySensitivityOverride_FullMethodName:    {repository.DeviceScopeWorkspace},
 	turingv1.MemoryService_DeleteMemorySensitivityOverride_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_SetMemoryAutoExtractEnabled_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_ListMemoryNoteRevisions_FullMethodName:         {repository.DeviceScopeRead},
+	turingv1.MemoryService_SupersedeMemoryNote_FullMethodName:             {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_RevertMemoryNoteRevision_FullMethodName:        {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_DeleteMemoryNote_FullMethodName:                {repository.DeviceScopeWorkspace},
 
 	// AutomationService
 	turingv1.AutomationService_ListAutomations_FullMethodName:      {repository.DeviceScopeRead},

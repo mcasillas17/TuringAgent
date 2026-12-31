@@ -162,11 +162,17 @@ func TestMemoryPromotionAcceptsOnlyABeliefAndOnlyTheTextTheUserRead(t *testing.T
 	}); status.Code(err) != codes.FailedPrecondition {
 		t.Fatalf("profile-edit promotion error = %v, want FailedPrecondition", err)
 	}
-	// Silently discarding an edit the user typed would be worse than refusing it.
+	// An in-app edit requires compare-and-set against the exact candidate file
+	// reviewed, and rejects whitespace-only edits.
 	if _, err := service.PromoteMemoryCandidate(ctx, &turingv1.PromoteMemoryCandidateRequest{
-		CandidateId: belief.CandidateID, ExpectedContentHash: belief.ContentHash, EditedContent: "changed",
-	}); status.Code(err) != codes.Unimplemented {
-		t.Fatalf("edited promotion error = %v, want Unimplemented", err)
+		CandidateId: belief.CandidateID, EditedContent: "changed",
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("edited promotion without CAS hash error = %v, want InvalidArgument", err)
+	}
+	if _, err := service.PromoteMemoryCandidate(ctx, &turingv1.PromoteMemoryCandidateRequest{
+		CandidateId: belief.CandidateID, ExpectedCandidateHash: belief.ContentHash, EditedContent: "   \n  ",
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("whitespace-only edited promotion error = %v, want InvalidArgument", err)
 	}
 
 	promoted, err := service.PromoteMemoryCandidate(ctx, &turingv1.PromoteMemoryCandidateRequest{
