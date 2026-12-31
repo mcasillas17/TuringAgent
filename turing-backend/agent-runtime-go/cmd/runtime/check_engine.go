@@ -50,12 +50,13 @@ func (f failure) Error() string { return f.reason + "; " + f.fix }
 
 // engineProbe is the configured local engine, as the four steps see it.
 type engineProbe struct {
-	engine   string
-	baseURL  string
-	apiKey   string
-	model    string
-	client   *http.Client
-	provider llm.Provider
+	engine              string
+	baseURL             string
+	apiKey              string
+	model               string
+	contextWindowTokens int
+	client              *http.Client
+	provider            llm.Provider
 }
 
 // checkEngine proves the configured local engine is usable for Turing in four
@@ -74,12 +75,13 @@ func checkEngine(environ []string, progress io.Writer) ([]string, error) {
 		return nil, err
 	}
 	probe := &engineProbe{
-		engine:   cfg.LocalEngine,
-		baseURL:  strings.TrimRight(cfg.LocalEngineURL, "/"),
-		apiKey:   cfg.LocalEngineAPIKey,
-		model:    cfg.LocalModel,
-		client:   backendegress.NoRedirectClient(client),
-		provider: provider,
+		engine:              cfg.LocalEngine,
+		baseURL:             strings.TrimRight(cfg.LocalEngineURL, "/"),
+		apiKey:              cfg.LocalEngineAPIKey,
+		model:               cfg.LocalModel,
+		contextWindowTokens: cfg.LocalContextWindowTokens,
+		client:              backendegress.NoRedirectClient(client),
+		provider:            provider,
 	}
 	steps := []struct {
 		name    string
@@ -140,30 +142,43 @@ func (p *engineProbe) modelPresent(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	names, err := listedNames(p.engine, body)
+	models, err := listedModels(p.engine, body)
 	if err != nil {
 		return "", failure{
 			reason: fmt.Sprintf("the engine's model list is not in the %q format", p.engine),
 			fix:    "check that TURING_LOCAL_ENGINE matches the server at TURING_LOCAL_ENGINE_URL",
 		}
 	}
+	names := make([]string, len(models))
+	for i, model := range models {
+		names[i] = model.name
+	}
 	listed, alias := modelListed(p.engine, p.model, names)
-	switch {
-	case listed:
-		return "", nil
-	case alias:
-		return aliasNote, nil
-	case p.engine == llm.LocalEngineOllama:
-		return "", failure{
-			reason: fmt.Sprintf("the model %q is not installed in Ollama", p.model),
-			fix:    fmt.Sprintf("run ollama pull %s, or set TURING_LOCAL_MODEL to a model ollama list shows", p.model),
+	if !listed && !alias {
+		if p.engine == llm.LocalEngineOllama {
+			return "", failure{
+				reason: fmt.Sprintf("the model %q is not installed in Ollama", p.model),
+				fix:    fmt.Sprintf("run ollama pull %s, or set TURING_LOCAL_MODEL to a model ollama list shows", p.model),
+			}
 		}
-	default:
 		return "", failure{
 			reason: "the engine lists no models",
 			fix:    "load a model in the server and run the check again, or check TURING_LOCAL_ENGINE_URL",
 		}
 	}
+	var notes []string
+	if alias {
+		notes = append(notes, aliasNote)
+	}
+	if p.engine == llm.LocalEngineOpenAI {
+		if serverCtx := reportedContextLength(models, p.model, listed); serverCtx > 0 && p.contextWindowTokens > serverCtx {
+			notes = append(notes, fmt.Sprintf(
+				"server context_length is %d, below TURING_LOCAL_CONTEXT_WINDOW_TOKENS=%d; lower TURING_LOCAL_CONTEXT_WINDOW_TOKENS or start the server with a larger context",
+				serverCtx, p.contextWindowTokens,
+			))
+		}
+	}
+	return strings.Join(notes, "; "), nil
 }
 
 // streaming asks for one short completion and needs text and a clean finish.
@@ -365,10 +380,15 @@ func (p *engineProbe) streamEnded(ctx context.Context, limit time.Duration) fail
 	}
 }
 
-// listedNames is the model names an engine's listing reports: /api/tags for
-// Ollama, /models for an OpenAI-compatible server.
-func listedNames(engine string, body []byte) ([]string, error) {
-	var names []string
+type listedModel struct {
+	name          string
+	contextLength int
+}
+
+// listedModels is the model entries an engine's listing reports: /api/tags for
+// Ollama, /models for an OpenAI-compatible server (including optional
+// context_length metadata such as ds4-server reports).
+func listedModels(engine string, body []byte) ([]listedModel, error) {
 	if engine == llm.LocalEngineOllama {
 		var listing struct {
 			Models []struct {
@@ -378,23 +398,87 @@ func listedNames(engine string, body []byte) ([]string, error) {
 		if err := json.Unmarshal(body, &listing); err != nil {
 			return nil, err
 		}
+		models := make([]listedModel, 0, len(listing.Models))
 		for _, model := range listing.Models {
-			names = append(names, model.Name)
+			models = append(models, listedModel{name: model.Name})
 		}
-		return names, nil
+		return models, nil
 	}
 	var listing struct {
 		Data []struct {
-			ID string `json:"id"`
+			ID            string          `json:"id"`
+			ContextLength json.RawMessage `json:"context_length"`
+			TopProvider   json.RawMessage `json:"top_provider"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &listing); err != nil {
 		return nil, err
 	}
+	models := make([]listedModel, 0, len(listing.Data))
 	for _, model := range listing.Data {
-		names = append(names, model.ID)
+		ctxLen := positiveJSONInt(model.ContextLength)
+		if ctxLen == 0 {
+			ctxLen = topProviderContextLength(model.TopProvider)
+		}
+		models = append(models, listedModel{name: model.ID, contextLength: ctxLen})
 	}
-	return names, nil
+	return models, nil
+}
+
+// topProviderContextLength extracts top_provider.context_length leniently so a
+// server sending a non-object top_provider never breaks step 2's format check.
+func topProviderContextLength(raw json.RawMessage) int {
+	if len(raw) == 0 {
+		return 0
+	}
+	var top struct {
+		ContextLength json.RawMessage `json:"context_length"`
+	}
+	if err := json.Unmarshal(raw, &top); err != nil {
+		return 0
+	}
+	return positiveJSONInt(top.ContextLength)
+}
+
+// positiveJSONInt parses an optional positive JSON integer leniently, returning
+// 0 for absent, null, negative, fractional, or non-numeric values so quirky
+// server metadata never breaks step 2's format validation.
+func positiveJSONInt(raw json.RawMessage) int {
+	if len(raw) == 0 {
+		return 0
+	}
+	var value int
+	if err := json.Unmarshal(raw, &value); err != nil || value <= 0 {
+		return 0
+	}
+	return value
+}
+
+// reportedContextLength returns the server's reported context_length for target:
+// the matching model's value when listed, or the largest reported value when
+// target is an unlisted alias and every listed entry reports a positive
+// context_length. Using the maximum avoids guessing on heterogeneous servers
+// while still warning when every listed model is smaller than the configured
+// window (and matches the shared ctx_size ds4-server reports on every alias).
+func reportedContextLength(models []listedModel, target string, listed bool) int {
+	if listed {
+		for _, model := range models {
+			if model.name == target {
+				return model.contextLength
+			}
+		}
+		return 0
+	}
+	maximum := 0
+	for _, model := range models {
+		if model.contextLength <= 0 {
+			return 0
+		}
+		if model.contextLength > maximum {
+			maximum = model.contextLength
+		}
+	}
+	return maximum
 }
 
 // modelListed says whether the engine lists model. Ollama also lists an

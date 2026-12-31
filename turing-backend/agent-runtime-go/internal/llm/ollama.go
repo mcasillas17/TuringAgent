@@ -19,6 +19,9 @@ import (
 
 const (
 	maxStreamTokenBytes                     = 1024 * 1024
+	maxOllamaHTTPErrorBodyBytes             = 64 * 1024
+	maxOllamaHTTPErrorDetailRunes           = 256
+	defaultOllamaHTTPErrorBodyTimeout       = 2 * time.Second
 	maxOllamaToolCalls                      = 128
 	maxOllamaToolCallIDBytes                = 1024
 	maxOllamaToolCallNameBytes              = 1024
@@ -27,11 +30,12 @@ const (
 )
 
 type Ollama struct {
-	baseURL             string
-	client              *http.Client
-	keepAlive           json.RawMessage
-	contextWindowTokens int
-	maxOutputTokens     int
+	baseURL              string
+	client               *http.Client
+	keepAlive            json.RawMessage
+	contextWindowTokens  int
+	maxOutputTokens      int
+	httpErrorBodyTimeout time.Duration
 }
 
 var _ Provider = (*Ollama)(nil)
@@ -41,10 +45,11 @@ func NewOllama(baseURL string, client *http.Client) *Ollama {
 		client = http.DefaultClient
 	}
 	return &Ollama{
-		baseURL:             strings.TrimRight(baseURL, "/"),
-		client:              egress.NoRedirectClient(client),
-		contextWindowTokens: DefaultContextWindowTokens,
-		maxOutputTokens:     DefaultMaxOutputTokens,
+		baseURL:              strings.TrimRight(baseURL, "/"),
+		client:               egress.NoRedirectClient(client),
+		contextWindowTokens:  DefaultContextWindowTokens,
+		maxOutputTokens:      DefaultMaxOutputTokens,
+		httpErrorBodyTimeout: defaultOllamaHTTPErrorBodyTimeout,
 	}
 }
 
@@ -140,7 +145,7 @@ func (p *Ollama) StreamChat(ctx context.Context, req ChatRequest) (<-chan Stream
 		defer close(out)
 		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			sendStreamEvent(ctx, out, providerError(providerHTTPErrorCode(resp.StatusCode), fmt.Sprintf("Ollama returned %d", resp.StatusCode)))
+			sendStreamEvent(ctx, out, providerError(providerHTTPErrorCode(resp.StatusCode), p.httpErrorMessage(ctx, resp.StatusCode, resp.Body)))
 			return
 		}
 		scanner := bufio.NewScanner(resp.Body)
@@ -325,13 +330,52 @@ func ollamaContextBucket(required, cap int) int {
 // the user asked for against something they did not.
 func ollamaTokenUsage(chunk map[string]any) *TokenUsage {
 	usage := TokenUsage{
-		InputTokens:  ollamaTokenCount(chunk["prompt_eval_count"]),
-		OutputTokens: ollamaTokenCount(chunk["eval_count"]),
+		InputTokens:     ollamaTokenCount(chunk["prompt_eval_count"]),
+		OutputTokens:    ollamaTokenCount(chunk["eval_count"]),
+		CacheReadTokens: ollamaTokenCount(chunk["prompt_eval_cached_count"]),
 	}
 	if !usage.Reported() {
 		return nil
 	}
 	return &usage
+}
+
+// httpErrorMessage formats a non-2xx HTTP status and appends Ollama's own JSON
+// {"error":"..."} detail when present, bounded in size, and received promptly.
+// A stalled error body closes after httpErrorBodyTimeout and falls back to the
+// status-only message so a non-retryable HTTP 4xx never turns into a retryable
+// model_timeout. Code and Origin still come strictly from the HTTP status.
+func (p *Ollama) httpErrorMessage(ctx context.Context, status int, body io.ReadCloser) string {
+	base := fmt.Sprintf("Ollama returned %d", status)
+	timeout := p.httpErrorBodyTimeout
+	if timeout <= 0 {
+		timeout = defaultOllamaHTTPErrorBodyTimeout
+	}
+	if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= timeout {
+		return base
+	}
+	timer := time.AfterFunc(timeout, func() {
+		_ = body.Close()
+	})
+	raw, err := io.ReadAll(io.LimitReader(body, int64(maxOllamaHTTPErrorBodyBytes)+1))
+	timer.Stop()
+	if err != nil || len(raw) == 0 || len(raw) > maxOllamaHTTPErrorBodyBytes {
+		return base
+	}
+	var reported struct {
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &reported); err != nil {
+		return base
+	}
+	detail := strings.Join(strings.Fields(reported.Error), " ")
+	if detail == "" {
+		return base
+	}
+	if runes := []rune(detail); len(runes) > maxOllamaHTTPErrorDetailRunes {
+		detail = string(runes[:maxOllamaHTTPErrorDetailRunes]) + "…"
+	}
+	return base + ": " + detail
 }
 
 func ollamaTokenCount(value any) *int64 {

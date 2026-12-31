@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 )
 
@@ -213,4 +214,93 @@ func TestTheLocalOpenAIEngineAlwaysSendsMaxTokens(t *testing.T) {
 			t.Fatalf("%s: body = %v, want max_tokens 512 and no max_completion_tokens", model, engine.body)
 		}
 	}
+}
+
+// ds4-server sends SSE keepalive comments during hidden reasoning, streams
+// DSML tool calls as a start delta (arguments:"") followed by argument
+// fragments without id/name, reports cached_tokens + cache_write_tokens in the
+// trailing usage chunk, emits SSE event:error envelopes, and returns HTTP 408
+// on stalled uploads.
+func TestTheLocalOpenAIEngineHandlesDS4WireContract(t *testing.T) {
+	t.Run("keepalives, live tool deltas, and cache usage", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("content-type", "text/event-stream")
+			_, _ = io.WriteString(w, ": keepalive\n\n")
+			_, _ = io.WriteString(w, `data: {"id":"ds4_1","object":"chat.completion.chunk","created":1767225600,"model":"deepseek-chat","choices":[{"index":0,"delta":{"role":"assistant"},"finish_reason":null}]}`+"\n\n")
+			_, _ = io.WriteString(w, `data: {"id":"ds4_1","object":"chat.completion.chunk","created":1767225600,"model":"deepseek-chat","choices":[{"index":0,"delta":{"reasoning_content":"checking"},"finish_reason":null}]}`+"\n\n")
+			_, _ = io.WriteString(w, ": keepalive\n\n")
+			_, _ = io.WriteString(w, `data: {"id":"ds4_1","object":"chat.completion.chunk","created":1767225600,"model":"deepseek-chat","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_ds4_0","type":"function","function":{"name":"files_read","arguments":""}}]},"finish_reason":null}]}`+"\n\n")
+			_, _ = io.WriteString(w, `data: {"id":"ds4_1","object":"chat.completion.chunk","created":1767225600,"model":"deepseek-chat","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"{\"path\":\"a.txt\"}"}}]},"finish_reason":null}]}`+"\n\n")
+			_, _ = io.WriteString(w, `data: {"id":"ds4_1","object":"chat.completion.chunk","created":1767225600,"model":"deepseek-chat","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`+"\n\n")
+			_, _ = io.WriteString(w, `data: {"id":"ds4_1","object":"chat.completion.chunk","created":1767225600,"model":"deepseek-chat","choices":[],"usage":{"prompt_tokens":120,"completion_tokens":14,"total_tokens":134,"prompt_tokens_details":{"cached_tokens":96,"cache_write_tokens":24}}}`+"\n\n")
+			_, _ = io.WriteString(w, "data: [DONE]\n\n")
+		}))
+		t.Cleanup(server.Close)
+
+		events, err := newLocalOpenAI(t, server.URL+"/v1", "").StreamChat(context.Background(), ChatRequest{
+			Model:    "deepseek-chat",
+			Messages: []ChatMessage{{Role: "user", Content: "read a.txt"}},
+			Tools:    []ToolDefinition{{Name: "files_read", Parameters: map[string]any{"type": "object"}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := collectEvents(events)
+		if len(got) != 2 || got[0].Type != "tool_call" || got[1].Type != "completed" {
+			t.Fatalf("events = %+v, want [tool_call, completed]", got)
+		}
+		if len(got[0].ToolCalls) != 1 || got[0].ToolCalls[0].ID != "call_ds4_0" ||
+			got[0].ToolCalls[0].Name != "files_read" || got[0].ToolCalls[0].Arguments["path"] != "a.txt" {
+			t.Fatalf("tool calls = %+v", got[0].ToolCalls)
+		}
+		usage := got[1].Usage
+		if usage == nil || usage.InputTokens == nil || *usage.InputTokens != 120 ||
+			usage.OutputTokens == nil || *usage.OutputTokens != 14 ||
+			usage.CacheReadTokens == nil || *usage.CacheReadTokens != 96 ||
+			usage.CacheCreationTokens == nil || *usage.CacheCreationTokens != 24 {
+			t.Fatalf("usage = %+v, want input=120 output=14 cacheRead=96 cacheCreation=24", usage)
+		}
+	})
+
+	t.Run("SSE error event", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("content-type", "text/event-stream")
+			_, _ = io.WriteString(w, "event: error\ndata: {\"error\":{\"message\":\"backend failure\",\"type\":\"server_error\"}}\n\n")
+		}))
+		t.Cleanup(server.Close)
+
+		events, err := newLocalOpenAI(t, server.URL+"/v1", "").StreamChat(context.Background(), ChatRequest{Model: "deepseek-chat"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := collectEvents(events)
+		if len(got) != 1 || got[0].Type != "error" || got[0].Code != "model_unavailable" ||
+			got[0].Origin != turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL {
+			t.Fatalf("events = %+v, want model_unavailable protocol error", got)
+		}
+	})
+
+	t.Run("HTTP 408 request timeout is unavailable without retry", func(t *testing.T) {
+		requests := 0
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requests++
+			w.Header().Set("content-type", "application/json")
+			w.WriteHeader(http.StatusRequestTimeout)
+			_, _ = io.WriteString(w, `{"error":{"message":"request timed out","type":"request_timeout"}}`)
+		}))
+		t.Cleanup(server.Close)
+
+		events, err := newLocalOpenAI(t, server.URL+"/v1", "").StreamChat(context.Background(), ChatRequest{Model: "deepseek-chat"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := collectEvents(events)
+		if requests != 1 {
+			t.Fatalf("requests = %d, want 1 (408 must not retry without stream_options)", requests)
+		}
+		if len(got) != 1 || got[0].Type != "error" || got[0].Code != "model_unavailable" ||
+			got[0].Origin != turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL {
+			t.Fatalf("events = %+v, want model_unavailable protocol error", got)
+		}
+	})
 }
