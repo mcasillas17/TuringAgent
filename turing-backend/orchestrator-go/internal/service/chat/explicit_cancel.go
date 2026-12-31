@@ -14,9 +14,17 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+type terminalDeltaFlusher interface {
+	BeginRunTerminalFlush(ctx context.Context, sessionID, runID string) func()
+}
+
 func (s *Server) CancelRun(ctx context.Context, req *turingv1.CancelRunRequest) (*turingv1.CancelRunResponse, error) {
 	if req == nil || req.SessionId == "" || req.RunId == "" {
 		return nil, status.Error(codes.InvalidArgument, "session_id and run_id are required")
+	}
+	if flusher, ok := s.runtime.(terminalDeltaFlusher); ok {
+		release := flusher.BeginRunTerminalFlush(ctx, req.SessionId, req.RunId)
+		defer release()
 	}
 	result, err := s.repo.CancelUserRun(ctx, req.SessionId, req.RunId, req.IdempotencyKey)
 	if cancellationUnavailable(err) {

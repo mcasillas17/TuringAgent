@@ -295,6 +295,38 @@ func reportDelegationTx(ctx context.Context, tx *sql.Tx, runID, at string) ([]Ev
 	return []Event{event}, nil
 }
 
+// ActiveDelegationChildRunIDs returns the child run IDs of unjoined
+// delegations spawned by parentRunID whose runs are still active. Used by
+// terminal flush barriers (TUR-011) so buffered child deltas flush before a
+// parent failure or cancellation stops delegated tasks.
+func (r *Repository) ActiveDelegationChildRunIDs(ctx context.Context, parentRunID string) ([]string, error) {
+	if parentRunID == "" {
+		return nil, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT d.child_run_id
+		FROM delegations d
+		JOIN agent_runs r ON r.id = d.child_run_id
+		WHERE d.parent_run_id = ?
+		  AND d.joined = 0
+		  AND r.status IN ('running', 'waiting_approval')
+		ORDER BY d.created_at, d.id
+	`, parentRunID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var childRunIDs []string
+	for rows.Next() {
+		var childRunID string
+		if err := rows.Scan(&childRunID); err != nil {
+			return nil, err
+		}
+		childRunIDs = append(childRunIDs, childRunID)
+	}
+	return childRunIDs, rows.Err()
+}
+
 // stopDelegatedTasksTx stops the tasks a run delegated that have not
 // finished, inside the transaction in which the run failed or was cancelled.
 // Each is cancelled as the orchestrator giving up on it, never as the user's

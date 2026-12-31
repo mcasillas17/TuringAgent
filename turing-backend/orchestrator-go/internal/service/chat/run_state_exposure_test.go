@@ -386,9 +386,17 @@ func TestChatLiveHostileRunStateSnapshotsBecomeUnknownOrNothing(t *testing.T) {
 	// (appendApprovalRunStateEventTx) as approval.requested, so it is not
 	// separately exercised, but every type in this arm really is one whose
 	// committer merges a RunState in.
-	persistedArm := []string{"approval.requested", "agent.run.queued"}
-	for _, eventType := range persistedArm {
-		live.appendLegacy(t, eventType, hostile("7"))
+	persistedCases := []struct {
+		eventType string
+		keepKey   string
+		keepValue string
+	}{
+		{eventType: "approval.requested", keepKey: "runId", keepValue: live.run.runID},
+		{eventType: "agent.run.queued", keepKey: "jobId", keepValue: "job_1"},
+	}
+	for _, tc := range persistedCases {
+		payload := strings.Replace(hostile("7"), `"jobId":"job_1",`, `"`+tc.keepKey+`":"`+tc.keepValue+`",`, 1)
+		live.appendLegacy(t, tc.eventType, payload)
 	}
 	live.cancelNow(t, runoutcome.AbandonedCancellation())
 
@@ -411,8 +419,9 @@ func TestChatLiveHostileRunStateSnapshotsBecomeUnknownOrNothing(t *testing.T) {
 			if _, republished := persisted.GetPayload().AsMap()["runState"]; republished {
 				t.Fatalf("the persisted arm republished the stored snapshot: %s", persisted.GetPayload())
 			}
-			if got := persisted.GetPayload().GetFields()["jobId"].GetStringValue(); got != "job_1" {
-				t.Fatalf("the drop took the writer's own payload with it: %s", persisted.GetPayload())
+			wantCase := persistedCases[persistedStates]
+			if got := persisted.GetPayload().GetFields()[wantCase.keepKey].GetStringValue(); got != wantCase.keepValue {
+				t.Fatalf("the drop took the writer's own payload with it (%s): %s", wantCase.eventType, persisted.GetPayload())
 			}
 			persistedStates++
 			state = persisted.GetRunState()
@@ -437,11 +446,11 @@ func TestChatLiveHostileRunStateSnapshotsBecomeUnknownOrNothing(t *testing.T) {
 	// absence, so both halves of the rule are exercised, and every carrier
 	// type without a dedicated union went through the arm that publishes a
 	// payload.
-	if namedStates != 2+len(persistedArm) || absentStates != 2 {
-		t.Fatalf("named=%d absent=%d, want %d and 2", namedStates, absentStates, 2+len(persistedArm))
+	if namedStates != 2+len(persistedCases) || absentStates != 2 {
+		t.Fatalf("named=%d absent=%d, want %d and 2", namedStates, absentStates, 2+len(persistedCases))
 	}
-	if persistedStates != len(persistedArm) {
-		t.Fatalf("persisted arm saw %d rows, want %d", persistedStates, len(persistedArm))
+	if persistedStates != len(persistedCases) {
+		t.Fatalf("persisted arm saw %d rows, want %d", persistedStates, len(persistedCases))
 	}
 }
 
@@ -453,15 +462,28 @@ func TestChatLiveHostileRunStateSnapshotsBecomeUnknownOrNothing(t *testing.T) {
 // all, honest-unknown or otherwise, because nothing about their own writer
 // ever committed one; the only thing that would have made this snapshot
 // believable is which event type carries it, not how well-formed it looks.
-// The writer's own (non-runState) payload content still has to survive —
-// this is a narrower gate, not a blanket scrub of legacy payload content.
+// Each known event type's allowlisted payload fields survive; system projects
+// empty under TUR-023's strict allowlist.
 func TestChatLiveNonCarrierHostileRunStateSnapshotsNeverProjectState(t *testing.T) {
 	live := startLiveChatRun(t, "non-carrier hostile snapshots")
 	hostile := hostileSelfNamingRunState(live.run.runID, live.run.assistantMessageID, "7")
-	nonCarrierArm := []string{"tool.call.started", "system", "message.started", "agent.run.step"}
+	nonCarrierCases := []struct {
+		eventType string
+		keepKey   string
+		keepValue string
+	}{
+		{eventType: "tool.call.started", keepKey: "toolName", keepValue: "system.time"},
+		{eventType: "system"},
+		{eventType: "message.started", keepKey: "role", keepValue: "assistant"},
+		{eventType: "agent.run.step", keepKey: "note", keepValue: "still working"},
+	}
 	var firstSeeded int64
-	for _, eventType := range nonCarrierArm {
-		seeded := live.appendLegacy(t, eventType, hostile)
+	for _, tc := range nonCarrierCases {
+		payload := hostile
+		if tc.keepKey != "" {
+			payload = strings.Replace(hostile, `"jobId":"job_1",`, `"`+tc.keepKey+`":"`+tc.keepValue+`",`, 1)
+		}
+		seeded := live.appendLegacy(t, tc.eventType, payload)
 		if firstSeeded == 0 {
 			firstSeeded = seeded.Sequence
 		}
@@ -481,16 +503,21 @@ func TestChatLiveNonCarrierHostileRunStateSnapshotsNeverProjectState(t *testing.
 		if _, republished := persisted.GetPayload().AsMap()["runState"]; republished {
 			t.Fatalf("a non-carrier row republished the stored snapshot: %s", persisted.GetPayload())
 		}
-		if got := persisted.GetPayload().GetFields()["jobId"].GetStringValue(); got != "job_1" {
-			t.Fatalf("the drop took the writer's own payload with it: %s", persisted.GetPayload())
+		wantCase := nonCarrierCases[checked]
+		if wantCase.keepKey == "" {
+			if len(persisted.GetPayload().GetFields()) != 0 {
+				t.Fatalf("%s published non-empty payload: %s", wantCase.eventType, persisted.GetPayload())
+			}
+		} else if got := persisted.GetPayload().GetFields()[wantCase.keepKey].GetStringValue(); got != wantCase.keepValue {
+			t.Fatalf("the drop took the writer's own payload with it (%s): %s", wantCase.eventType, persisted.GetPayload())
 		}
 		if state := persisted.GetRunState(); state != nil {
 			t.Fatalf("a non-carrier type projected a typed RunState from a self-naming snapshot it never authored: %+v", state)
 		}
 		checked++
 	}
-	if checked != len(nonCarrierArm) {
-		t.Fatalf("checked %d non-carrier rows, want every seeded one (%d)", checked, len(nonCarrierArm))
+	if checked != len(nonCarrierCases) {
+		t.Fatalf("checked %d non-carrier rows, want every seeded one (%d)", checked, len(nonCarrierCases))
 	}
 }
 

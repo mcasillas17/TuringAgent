@@ -25,6 +25,67 @@ func TestLoadFromEnvRequiresSecretsAndDefaultsPorts(t *testing.T) {
 	if cfg.MCPServerEnabled || cfg.MCPServerPort != 3002 || len(cfg.MCPServerAllowedOrigins) != 0 {
 		t.Fatalf("MCP server defaults = enabled:%v port:%d origins:%v", cfg.MCPServerEnabled, cfg.MCPServerPort, cfg.MCPServerAllowedOrigins)
 	}
+	if cfg.DeltaFlushIntervalMS != defaultDeltaFlushIntervalMS || cfg.DeltaFlushMaxBytes != defaultDeltaFlushMaxBytes {
+		t.Fatalf("delta flush defaults = %dms / %dB, want %dms / %dB",
+			cfg.DeltaFlushIntervalMS, cfg.DeltaFlushMaxBytes, defaultDeltaFlushIntervalMS, defaultDeltaFlushMaxBytes)
+	}
+}
+
+func TestLoadFromMapValidatesDeltaFlushSettings(t *testing.T) {
+	t.Run("explicit custom bounds", func(t *testing.T) {
+		env := requiredEnv()
+		env["TURING_DELTA_FLUSH_INTERVAL_MS"] = "120"
+		env["TURING_DELTA_FLUSH_MAX_BYTES"] = "8192"
+		cfg, err := LoadFromMap(env)
+		if err != nil {
+			t.Fatalf("LoadFromMap: %v", err)
+		}
+		if cfg.DeltaFlushIntervalMS != 120 || cfg.DeltaFlushMaxBytes != 8192 {
+			t.Fatalf("delta flush = %dms / %dB, want 120ms / 8192B", cfg.DeltaFlushIntervalMS, cfg.DeltaFlushMaxBytes)
+		}
+	})
+
+	t.Run("zero disables coalescing", func(t *testing.T) {
+		env := requiredEnv()
+		env["TURING_DELTA_FLUSH_INTERVAL_MS"] = "0"
+		env["TURING_DELTA_FLUSH_MAX_BYTES"] = "0"
+		cfg, err := LoadFromMap(env)
+		if err != nil {
+			t.Fatalf("LoadFromMap: %v", err)
+		}
+		if cfg.DeltaFlushIntervalMS != 0 || cfg.DeltaFlushMaxBytes != 0 {
+			t.Fatalf("delta flush = %dms / %dB, want 0 / 0", cfg.DeltaFlushIntervalMS, cfg.DeltaFlushMaxBytes)
+		}
+	})
+
+	for name, mutate := range map[string]func(map[string]string){
+		"negative interval": func(env map[string]string) {
+			env["TURING_DELTA_FLUSH_INTERVAL_MS"] = "-1"
+		},
+		"interval above max": func(env map[string]string) {
+			env["TURING_DELTA_FLUSH_INTERVAL_MS"] = strconv.Itoa(maxDeltaFlushIntervalMS + 1)
+		},
+		"non-integer interval": func(env map[string]string) {
+			env["TURING_DELTA_FLUSH_INTERVAL_MS"] = "50ms"
+		},
+		"negative max bytes": func(env map[string]string) {
+			env["TURING_DELTA_FLUSH_MAX_BYTES"] = "-10"
+		},
+		"max bytes above max": func(env map[string]string) {
+			env["TURING_DELTA_FLUSH_MAX_BYTES"] = strconv.Itoa(maxDeltaFlushMaxBytes + 1)
+		},
+		"non-integer max bytes": func(env map[string]string) {
+			env["TURING_DELTA_FLUSH_MAX_BYTES"] = "4kb"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := requiredEnv()
+			mutate(env)
+			if _, err := LoadFromMap(env); err == nil {
+				t.Fatalf("%s: expected error", name)
+			}
+		})
+	}
 }
 
 func TestLoadFromMapValidatesInboundMCPServerSettings(t *testing.T) {

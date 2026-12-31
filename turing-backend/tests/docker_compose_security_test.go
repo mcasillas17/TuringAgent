@@ -293,6 +293,10 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_QUEUE_NO_WORKER_TIMEOUT_MS",
 			"TURING_QUEUE_MAX_WAIT_MS",
 			"TURING_QUEUE_TIMEOUT_POLICY",
+			// TUR-011's delta coalescing bounds belong to the orchestrator alone,
+			// since it owns SQLite persistence of streamed message.delta events.
+			"TURING_DELTA_FLUSH_INTERVAL_MS",
+			"TURING_DELTA_FLUSH_MAX_BYTES",
 			"TURING_AUTOMATION_TICK_MS",
 			"TURING_JOB_MAX_ATTEMPTS",
 			"TURING_MAX_CONCURRENT_RUNS_GENERAL",

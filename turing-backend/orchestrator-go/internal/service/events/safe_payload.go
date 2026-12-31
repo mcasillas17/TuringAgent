@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"math"
-	"slices"
 	"strings"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
@@ -107,11 +106,38 @@ var approvalIdentityKeys = []string{"approvalId", "toolCallId", "toolName", "run
 // this list that could drift from what the public boundary allows.
 var ToolCallIdentityKeys = []string{"toolCallId", "toolName", "serverName", "modelToolCallId"}
 
-// executionOnlyKeys are payload keys that identify who is executing a run
-// rather than what happened to it. A client has no business knowing which
-// worker or which assignment attempt holds a run, and the durable log keeps
-// them for recovery, so they are dropped on the way out.
-var executionOnlyKeys = []string{"assignmentAttemptId", "workerId", "leaseOwner", "executionState"}
+var (
+	delegationCommonStringKeys = []string{
+		"delegationId", "parentRunId", "childRunId", "childSessionId",
+		"profileId", "displayName", "state", "summary",
+	}
+	delegationEgressStringKeys = []string{
+		"egressConsent", "model",
+		"externalAgentId", "externalAgentName", "externalAgentEndpointHost",
+	}
+	governedRunStepStringKeys = []string{
+		"note", "provider", "endpoint", "model", "setting",
+		"automationId", "automationName", "toolName",
+		"cause", "agentId", "unavailableCapability", "requested",
+	}
+	governedRunStepBoolKeys = []string{
+		"unattended", "recallOmitted", "skillIndexOmitted", "memoryOmitted",
+	}
+	governedRunStepIntKeys = []string{
+		"decisionVersion", "maxOutputTokens", "maxToolIterations",
+		"historyMessagesOmitted", "toolDefinitionsOmitted", "toolResultsOmitted",
+		"requiredContextTokens", "minimumWorkerMaxConcurrentRuns", "minimumTeamProtocolVersion",
+	}
+	governedRunStepStringListKeys = []string{
+		"dataCategories", "requiredTools", "available",
+	}
+	governedRunStepReasons = map[string]bool{
+		"context_budget":                 true,
+		"model_output_limit":             true,
+		"routing_capability_unavailable": true,
+		"routing_capability_restored":    true,
+	}
+)
 
 // The bounded retry/recovery projection's keys — category, attempt, attempts,
 // maxAttempts, stateVersion — form the vocabulary only the repository can
@@ -188,45 +214,170 @@ func decodeEventPayload(payloadJSON string) (map[string]any, error) {
 	return safejson.DecodeObject(json.NewDecoder(strings.NewReader(payloadJSON)))
 }
 
-// publicPayload applies the allowlist for the event types whose payloads are
-// failure-like or carry execution identity. Every other type keeps the payload
-// its writer built, minus the canonical snapshot, because those are the
-// governed projections this product deliberately shows: an assistant's own
-// output, the egress warning, an approval request's argument summary.
+// publicPayload applies strict per-type allowlist projections for every
+// canonical event type (TUR-023). No type passes arbitrary stored keys through:
+// system, error, attention.changed, and unrecognized event types fail closed
+// to an empty payload, and every known durable type projects only its exact
+// allowlisted keys with validated scalar/list value types.
 //
 // It takes the canonical type rather than the stored string, so a row cannot
 // dodge its allowlist by being spelled differently from the name this build
 // writes.
 func publicPayload(canonicalType string, payload map[string]any) map[string]any {
 	switch canonicalType {
+	case "message.started":
+		return projectNonEmptyStrings(payload, "messageId", "message_id", "role")
+	case "message.delta":
+		public := projectNonEmptyStrings(payload, "messageId", "message_id")
+		copyString(public, payload, "delta")
+		return public
+	case "message.completed":
+		public := projectNonEmptyStrings(payload, "messageId", "message_id")
+		copyString(public, payload, "content")
+		return public
+	case "agent.run.queued":
+		return projectNonEmptyStrings(payload, "runId", "jobId", "job_id", "status", "agentId")
+	case "agent.run.started":
+		public := projectNonEmptyStrings(payload, "runId", "jobId", "job_id", "status", "agentId")
+		copyInt64(public, payload, "attempt")
+		return public
+	case "agent.run.step":
+		return publicRunStep(payload)
+	case "agent.run.completed":
+		return projectNonEmptyStrings(payload, "runId", "assistantMessageId", "assistant_message_id")
 	case "agent.run.failed", "agent.run.cancelled":
 		// The canonical state says everything a client is allowed to learn
 		// about a terminal outcome, and it travels in the typed field.
 		return map[string]any{}
-	case "agent.run.step":
-		return publicRunStep(payload)
-	case "approval.denied", "approval.expired":
-		return identityPayload(payload, approvalIdentityKeys, approvalCategory(canonicalType))
+	case "agent.run.state_changed":
+		return projectNonEmptyStrings(payload, "runId", "approvalId")
+	case "tool.call.started", "tool.call.completed":
+		return projectNonEmptyStrings(payload, ToolCallIdentityKeys...)
 	case "tool.call.failed", "tool.call.denied":
 		return identityPayload(payload, ToolCallIdentityKeys, toolCallCategory(canonicalType))
+	case "approval.requested":
+		public := projectNonEmptyStrings(payload, approvalIdentityKeys...)
+		copyString(public, payload, "argsSummary")
+		copyString(public, payload, "fullArguments")
+		return public
+	case "approval.approved", "approval.consumed":
+		return projectNonEmptyStrings(payload, approvalIdentityKeys...)
+	case "approval.denied", "approval.expired":
+		return identityPayload(payload, approvalIdentityKeys, approvalCategory(canonicalType))
+	case "session.updated":
+		public := projectNonEmptyStrings(payload, "status", "updatedAt")
+		copyString(public, payload, "title")
+		return public
+	case "session.deleted":
+		public := make(map[string]any, 3)
+		copyInt64(public, payload, "lifecycleVersion")
+		copyInt64(public, payload, "runs")
+		copyInt64(public, payload, "messages")
+		return public
+	case "delegation.started":
+		public := projectDelegationBase(payload)
+		copyNonEmptyString(public, payload, "task")
+		copyDelegationEgress(public, payload)
+		return public
+	case "delegation.updated":
+		public := projectDelegationBase(payload)
+		copyNonEmptyString(public, payload, "approvalId")
+		copyDelegationEgress(public, payload)
+		return public
+	case "delegation.finished":
+		public := projectDelegationBase(payload)
+		copyNonEmptyString(public, payload, "continuationRunId")
+		return public
+	case "system", "error", AttentionChangedType:
+		return map[string]any{}
 	default:
-		return withoutInternalKeys(payload)
+		return map[string]any{}
 	}
 }
 
-// withoutInternalKeys copies a payload that is otherwise published as written,
-// dropping the snapshot the typed field carries and the execution identities no
-// client may see.
-func withoutInternalKeys(payload map[string]any) map[string]any {
-	public := make(map[string]any, len(payload))
-	for key, value := range payload {
-		if key == runStatePayloadKey {
-			continue
+func projectNonEmptyStrings(payload map[string]any, keys ...string) map[string]any {
+	public := make(map[string]any, len(keys))
+	for _, key := range keys {
+		copyNonEmptyString(public, payload, key)
+	}
+	return public
+}
+
+func copyNonEmptyString(dst, src map[string]any, key string) {
+	if text, ok := src[key].(string); ok && text != "" {
+		dst[key] = text
+	}
+}
+
+func copyString(dst, src map[string]any, key string) {
+	if text, ok := src[key].(string); ok {
+		dst[key] = text
+	}
+}
+
+func copyBool(dst, src map[string]any, key string) {
+	if value, ok := src[key].(bool); ok {
+		dst[key] = value
+	}
+}
+
+func copyInt64(dst, src map[string]any, key string) {
+	if value, ok := payloadInt64(src, key); ok {
+		dst[key] = value
+	}
+}
+
+func copyStringList(dst, src map[string]any, key string) {
+	raw, ok := src[key].([]any)
+	if !ok {
+		return
+	}
+	items := make([]any, 0, len(raw))
+	for _, entry := range raw {
+		text, ok := entry.(string)
+		if !ok {
+			return
 		}
-		if slices.Contains(executionOnlyKeys, key) {
-			continue
+		items = append(items, text)
+	}
+	dst[key] = items
+}
+
+func projectDelegationBase(payload map[string]any) map[string]any {
+	public := projectNonEmptyStrings(payload, delegationCommonStringKeys...)
+	copyString(public, payload, "emoji")
+	return public
+}
+
+func copyDelegationEgress(dst, src map[string]any) {
+	for _, key := range delegationEgressStringKeys {
+		copyNonEmptyString(dst, src, key)
+	}
+	copyStringList(dst, src, "egressTools")
+	copyBool(dst, src, "egressRequired")
+}
+
+func projectGovernedRunStep(payload map[string]any) map[string]any {
+	public := projectNonEmptyStrings(payload, governedRunStepStringKeys...)
+	if reason, ok := payload["reason"].(string); ok && governedRunStepReasons[reason] {
+		public["reason"] = reason
+	}
+	switch externalAgent := payload["externalAgent"].(type) {
+	case string:
+		if externalAgent != "" {
+			public["externalAgent"] = externalAgent
 		}
-		public[key] = value
+	case bool:
+		public["externalAgent"] = externalAgent
+	}
+	for _, key := range governedRunStepBoolKeys {
+		copyBool(public, payload, key)
+	}
+	for _, key := range governedRunStepIntKeys {
+		copyInt64(public, payload, key)
+	}
+	for _, key := range governedRunStepStringListKeys {
+		copyStringList(public, payload, key)
 	}
 	return public
 }
@@ -270,7 +421,7 @@ func toolCallCategory(eventType string) runoutcome.Reason {
 func publicRunStep(payload map[string]any) map[string]any {
 	category, attempt, maxAttempts, failureLike := runStepNotice(payload)
 	if !failureLike {
-		return withoutInternalKeys(payload)
+		return projectGovernedRunStep(payload)
 	}
 	public := map[string]any{"category": string(category)}
 	// Published only when a writer actually supplied one. Zero is protobuf

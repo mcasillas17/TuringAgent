@@ -1925,8 +1925,8 @@ func TestMapChatEventFallsBackToPersistedEvent(t *testing.T) {
 	if persisted.EventId != "evt_1" || persisted.Type != turingv1.TuringEventType_TURING_EVENT_TYPE_SYSTEM || persisted.CreatedAt == nil {
 		t.Fatalf("persisted event = %+v", persisted)
 	}
-	if !persisted.Payload.GetFields()["ready"].GetBoolValue() {
-		t.Fatalf("payload = %+v", persisted.Payload)
+	if len(persisted.Payload.GetFields()) != 0 {
+		t.Fatalf("system event payload = %+v, want empty under strict projection", persisted.Payload)
 	}
 }
 

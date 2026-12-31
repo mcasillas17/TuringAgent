@@ -517,6 +517,10 @@ const maxCancelVersionAttempts = 3
 func (s *Server) cancelRun(runID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	if flusher, ok := s.runtime.(terminalDeltaFlusher); ok {
+		release := flusher.BeginRunTerminalFlush(ctx, "", runID)
+		defer release()
+	}
 	if err := s.abandonRun(ctx, runID); err != nil {
 		// Losing the whole budget is not a no-op: a run that was supposed to
 		// stop is still marked as going, and nobody is watching it. Discarding
@@ -716,13 +720,16 @@ func payloadString(payload map[string]any, names ...string) string {
 
 func payloadInt32(payload map[string]any, names ...string) int32 {
 	for _, name := range names {
-		value, ok := payload[name].(json.Number)
-		if !ok {
-			continue
-		}
-		parsed, err := value.Int64()
-		if err == nil && parsed >= -2147483648 && parsed <= 2147483647 {
-			return int32(parsed)
+		switch value := payload[name].(type) {
+		case int64:
+			if value >= -2147483648 && value <= 2147483647 {
+				return int32(value)
+			}
+		case json.Number:
+			parsed, err := value.Int64()
+			if err == nil && parsed >= -2147483648 && parsed <= 2147483647 {
+				return int32(parsed)
+			}
 		}
 	}
 	return 0
