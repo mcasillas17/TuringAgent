@@ -417,9 +417,10 @@ func (s *Server) SchedulePostRunExtraction(runID string) {
 }
 
 // ExtractRunSync executes local post-run candidate extraction synchronously for
-// one completed attended chat run and returns how many inert pending inbox
-// candidates were created. Any timeout, extractor error, or malformed item
-// writes nothing.
+// one completed attended native-chat run and returns how many inert pending
+// inbox candidates were created. External ingress origins (channel gateway,
+// inbound MCP, inbound A2A), automations, delegations, continuations, and any
+// timeout, extractor error, or malformed item write nothing.
 func (s *Server) ExtractRunSync(ctx context.Context, runID string) (int, error) {
 	if s.vault == nil || s.repo == nil || s.extractor == nil {
 		return 0, nil

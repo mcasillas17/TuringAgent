@@ -29,14 +29,15 @@ it does not add new audited actions, and it never reads the vault. A future
 action can already be retrieved through this API the moment it is recorded —
 see [Action allowlist](#action-allowlist) — but it is redacted to metadata
 only until someone reviews it and writes an explicit typed rule for it. That
-is how the `memory.*` actions memory now records — candidate lifecycle,
-promotion, and profile application on the curated-memory paths; note
-indexing/withdrawal and orphan cleanup on the vault reconcile and erasure
-paths; id and status only, never content — surface here: as metadata, with
-no typed payload rule yet. Retry decisions remain uninspectable — nothing beyond the
-`tool.call.*` `reason` field says why a run retried — and the "why did
-Turing remember or use this?" tracing question is still MEM-012's job,
-tracked as its own task, not implied here.
+is how unreviewed `memory.*` actions (such as vault reconciliation and orphan
+cleanup) still surface as metadata-only, while reviewed governance,
+extraction, revision, and forgetting actions (`memory.sensitivity.*`,
+`memory.candidate.extracted|expired`, `memory.auto_extract.changed`,
+`memory.note.superseded|reverted|deleted`, `message.deleted`) disclose only
+the content-free typed fields listed in the allowlist below. Retry decisions
+remain uninspectable — nothing beyond the `tool.call.*` `reason` field says
+why a run retried — and the "why did Turing remember or use this?" tracing
+question is still MEM-012's job, tracked as its own task, not implied here.
 
 - Proto: `proto/turing/v1/audit.proto`
 - Service: `turing-backend/orchestrator-go/internal/service/audit/service.go`
@@ -272,7 +273,7 @@ be returned, so `mapAuditEntry` drops them by action (`auditDisclosureFor` in
 | Action(s) | Omitted field | Why |
 |---|---|---|
 | `approval.*` — every current and future approval action | `target` | Approval rows are written with the approval id as `target` (`service/approvals/service.go`), and that same approval id is the `jti` claim of the short-lived approval JWT that authorizes a mutating file tool. Returning `target` would return a JTI, which this API never does. The rule is a **prefix**, not a five-way list, so a future `approval.*` writer inherits the omission instead of leaking a JTI until someone notices. |
-| `auth.failed` | `actor_id` | `app.go`'s `persistAuthFailure` stores the caller's peer address as `actor_id`. A recorded peer address is never returned (see [Never returned](#never-returned)). |
+| `auth.failed`, `inbound_mcp.auth.failed`, `inbound_mcp.origin.rejected`, `inbound_mcp.oauth.dcr_rejected`, `inbound_mcp.oauth.authorize_rate_limited`, `inbound_a2a.auth.failed`, `inbound_a2a.origin.rejected` | `actor_id` | Unauthenticated auth/origin/rate-limit rejections may record a caller's peer address or untrusted caller identifier as `actor_id`. Recorded peer addresses are never returned (see [Never returned](#never-returned)). |
 
 Everything else on those rows still maps. An `approval.*` entry keeps its
 correlation id (the run), actor type, actor id, action, timestamp, and its
@@ -333,16 +334,69 @@ else in the JSON object is silently ignored, whatever the action:
 | `approval.denied` | the above common fields, plus the **denial reason** the person gave and, when the stored record says so, a **denial reason truncated** flag |
 | `automation.tool.blocked` | tool name, server name, automation id, automation name |
 | `integration.connected`, `integration.revoked`, `integration.deleted` | provider, display name |
-| `auth.failed` | method, request id |
+| `auth.failed` | method, request id, device id, reason |
+| `device.paired` | device id, display name, public key fingerprint, scopes |
+| `device.token.issued` | device id, token id, scopes, reason |
+| `device.revoked` | device id, display name, reason |
 | `session.deleted` | deleted run count, deleted message count |
+| `session.artifact.cleanup.failed` | status (`state`), reason (`policy`), error code |
 | `egress.consent.recorded` | provider, endpoint host, typed data categories, decision version, consent timestamp |
 | `automation.remote_egress_blocked` | error code, provider |
 | `mcp.server.registered` | server name, MCP server tier, MCP server URL, adopted (bool) |
 | `mcp.server.enabled`, `mcp.server.disabled` | server name, MCP server tier, remote discovery attempted (bool), discovery succeeded (bool) |
 | `mcp.server.token_rotated`, `mcp.server.token_cleared` | server name, token configured (bool) — never the token or its sealed form |
+| `mcp.server.headers_updated`, `mcp.server.headers_cleared`, `mcp.server.oauth_updated`, `mcp.server.oauth_cleared` | server name — never sealed headers, client secrets, or tokens |
 | `mcp.server.reimported` | imported/skipped/refused server counts, status (`completed` or `partial`) — never the server names or refusal reasons |
 | `mcp.server.deleted` | server name, MCP server tier |
 | `mcp.server.tool_policy_changed` | server name, tool name, tool policy (the canonical `safe` / `approval_required` / `disabled` string) |
+| `mcp.operation.started`, `mcp.operation.updated`, `mcp.operation.cancel_requested`, `mcp.operation.finished` | server name, tool name, endpoint host, status, error code — never remote `task_id` handles, sealed handles, results, or peer prose |
+| `a2a.peer.registered`, `a2a.peer.enabled`, `a2a.peer.disabled`, `a2a.peer.card_refreshed` | server name (`name`), endpoint host |
+| `a2a.peer.credential_rotated`, `a2a.peer.credential_cleared` | server name (`name`), token configured (`credentialConfigured`) |
+| `a2a.peer.deleted` | server name (`name`) |
+| `webhook.created`, `webhook.revoked`, `webhook.deleted` | server name (`name`), display name, endpoint host |
+| `webhook.triggered` | server name (`name`), endpoint host, status |
+| `inbound_mcp.client.created`, `inbound_mcp.client.scopes_updated` | display name (`name`), scopes |
+| `inbound_mcp.client.token_rotated`, `inbound_mcp.client.revoked`, `inbound_mcp.client.deleted` | display name (`name`) |
+| `inbound_mcp.client.egress_policy_updated` | display name (`name`), status (`egress_granted` / `egress_denied`) |
+| `inbound_mcp.auth.failed`, `inbound_mcp.origin.rejected` | method, reason (`actor_id` omitted) |
+| `inbound_mcp.tool.called`, `inbound_mcp.tool.denied` | tool name, status, reason |
+| `inbound_mcp.task.read` | status |
+| `inbound_mcp.task.denied` | method, reason |
+| `inbound_mcp.task.cancelled` | status, reason |
+| `inbound_mcp.oauth.dcr_rejected` | reason, endpoint host (`redirectHost`; `actor_id` omitted) |
+| `inbound_mcp.oauth.client_registered` | display name (`name`), method (`authMode`), provider (`hostProfile`) |
+| `inbound_mcp.oauth.authorize_rate_limited` | reason (`actor_id` omitted) |
+| `inbound_mcp.oauth.authorize_requested` | scopes (`requestedScopes`), endpoint host (`redirectHost`) |
+| `inbound_mcp.oauth.authorize_approved` | scopes (`approvedScopes`), endpoint host (`redirectHost`), status (`egress_granted` / `egress_denied`) |
+| `inbound_mcp.oauth.authorize_denied` | endpoint host (`redirectHost`) |
+| `inbound_mcp.oauth.token_rejected`, `inbound_mcp.oauth.refresh_reuse_detected` | method (`grant`), reason |
+| `inbound_mcp.oauth.token_issued`, `inbound_mcp.oauth.token_refreshed` | method (`grant`), token id (`familyId` — internal non-secret family ID), scopes |
+| `inbound_mcp.oauth.token_revoked` | token id (`familyId`), reason |
+| `inbound_mcp.subscription.created`, `inbound_mcp.subscription.revoked`, `inbound_mcp.event.delivered`, `inbound_mcp.event.delivery_failed` | method (`eventName`), endpoint host (`callbackHost`), status, reason |
+| `inbound_a2a.peer.created`, `inbound_a2a.peer.policy_updated` | display name (`name`), scopes |
+| `inbound_a2a.peer.token_rotated`, `inbound_a2a.peer.revoked`, `inbound_a2a.peer.deleted` | display name (`name`) |
+| `inbound_a2a.origin.rejected`, `inbound_a2a.auth.failed` | method, reason (`actor_id` omitted) |
+| `inbound_a2a.rate_limited` | reason, status (`rate_limited` when `limit` is present) |
+| `inbound_a2a.denied` | reason, scopes (single-element `requiredScope`, rendered as "Required scope" in Flutter) |
+| `inbound_a2a.card.read` | status (`ok` when `skillCount` is present) |
+| `inbound_a2a.task.submitted` | status (`submitted` / `replayed`) |
+| `inbound_a2a.task.read`, `inbound_a2a.task.cancelled` | status, reason |
+| `channel.binding.created`, `channel.binding.tokens_rotated`, `channel.binding.revoked`, `channel.binding.deleted` | provider (`platform`), display name |
+| `channel.inbound.accepted`, `channel.inbound.rejected` | provider (`platform`), status, reason |
+| `channel.delivery.sent`, `channel.delivery.dropped`, `channel.delivery.gone`, `channel.delivery.uncertain` | status, reason |
+| `memory.sensitivity.changed` | phase (`targetKind`), status (`sensitivity`) |
+| `memory.sensitivity.override_set` | phase (`targetKind`), provider (`destinationKind`), endpoint host (`destination`), status (`allowed` / `blocked`) |
+| `memory.sensitivity.override_revoked`, `memory.sensitivity.override_used` | phase (`targetKind`), provider (`destinationKind`), endpoint host (`destination`) |
+| `memory.candidate.extracted`, `memory.candidate.expired` | phase (`kind`), status (`origin`) |
+| `memory.auto_extract.changed` | status (`enabled` / `disabled`) |
+| `memory.note.superseded` | phase (`vN` or `replaced`), status (`superseded`), request id (`supersedesNoteId`, `candidateId`, `revisionId`, or `supersededByNoteId`) — never belief prose or user reason |
+| `memory.note.reverted` | phase (`vN`), status (`reverted`), request id (`targetRevisionId`) — never belief prose |
+| `memory.note.deleted` | status (`deleted`) |
+| `message.deleted` | deleted message count (`deletedMessages`) |
+| `team.ask` | server name, tool name, display name (target specialist profile ID), status, reason — never task or context prose |
+| `team.profile.saved` | display name (`profileId`), status (`created` / `updated`) |
+| `skill.import.staged`, `skill.import.installed`, `skill.import.discarded`, `skill.import.rolled_back`, `skill.document.saved` | display name (`skillId`), request id (`importId` / `rollbackId`), status (`new`/`update`, `removed`/`restored`, `created`/`updated`) |
+| `server.settings.updated` | phase (`group`), scopes (`changedFields` — rendered as "Changed fields" in Flutter) |
 | `unattended.quiet.changed` | status: `on` or `off`, the way the owner set the quiet switch (TUR-028a) — nothing else |
 | `session.routed`, `session.unrouted`, and any unknown or future action | metadata only — no payload fields at all |
 
@@ -435,12 +489,15 @@ also scrubs those two rows on disk — see
 "default-deny by action": being retrievable and being disclosed are different
 guarantees, and only the second is action-specific.
 
-This also means a hypothetical future memory action (write, retraction,
-recall-used, and so on) would land here the moment it started calling
+This also means any future unreviewed action (for example a future `MEM-012`
+observability trace action) would land here the moment it started calling
 `Record`, and would already be *retrievable* — but strictly metadata-only,
 with the same `PRESENT` state and no fields, until someone adds a reviewed
-row to this table. TUR-013 does not add such a row and does not implement any
-memory-specific action; that remains MEM-012's scope.
+row to the table above. Generic proto fields reused across reviewed families
+(such as `scopes` for changed settings fields or `inbound_a2a.denied`'s
+required scope, `token_id` for OAuth token family IDs, and `request_id` for
+memory revision/note or skill import/rollback IDs) carry context-specific
+localized labels in the Flutter Audit viewer.
 
 Every value copied out is additionally type- and shape-guarded, never
 truncated or coerced:

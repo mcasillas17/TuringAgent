@@ -1269,6 +1269,247 @@ void main() {
       });
     }
   });
+
+  group('Wave 2 actors, actions, and context-accurate payload labels', () {
+    testWidgets(
+      'filters by channel-gateway actor chip and renders Wave 2 labels',
+      (tester) async {
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                _entry(
+                  auditId: 'w2_ch',
+                  action: 'channel.inbound.accepted',
+                  actorType: 'channel-gateway',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    provider: 'slack',
+                    status: 'enqueued',
+                  ),
+                ),
+                _entry(
+                  auditId: 'w2_oauth',
+                  action: 'inbound_mcp.oauth.token_issued',
+                  actorType: 'mcp',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    method: 'authorization_code',
+                    tokenId: 'fam_1',
+                    scopes: ['memory:read'],
+                  ),
+                ),
+                _entry(
+                  auditId: 'w2_a2a',
+                  action: 'inbound_a2a.task.submitted',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'submitted',
+                  ),
+                ),
+                _entry(
+                  auditId: 'w2_mem',
+                  action: 'memory.note.superseded',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    phase: 'v2',
+                    status: 'superseded',
+                    requestId: 'note_old',
+                  ),
+                ),
+                _entry(
+                  auditId: 'w2_mcpop',
+                  action: 'mcp.operation.finished',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'vendor',
+                    toolName: 'vendor.build',
+                    endpointHost: 'mcp.vendor.example',
+                    status: 'completed',
+                  ),
+                ),
+                _entry(
+                  auditId: 'w2_ask',
+                  action: 'team.ask',
+                  actorType: 'runtime',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'team',
+                    toolName: 'team.ask',
+                    displayName: 'research',
+                    status: 'queued',
+                  ),
+                ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1200, 1100));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Channel inbound message accepted'), findsOneWidget);
+        expect(find.text('MCP OAuth token issued'), findsOneWidget);
+        expect(find.text('Inbound A2A task submitted'), findsOneWidget);
+        expect(find.text('Memory belief superseded'), findsOneWidget);
+        expect(find.text('Remote MCP operation finished'), findsOneWidget);
+        expect(find.text('Specialist brokered peer request'), findsOneWidget);
+
+        // Expand entries and verify context-accurate labels.
+        await tapVisible(tester, find.text('MCP OAuth token issued'));
+        expect(find.text('OAuth grant'), findsOneWidget);
+        expect(find.text('Token family'), findsOneWidget);
+        expect(find.text('fam_1'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Memory belief superseded'));
+        expect(find.text('Revision'), findsOneWidget);
+        expect(find.text('Reference ID'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Specialist brokered peer request'));
+        expect(find.text('Specialist'), findsOneWidget);
+        expect(find.text('research'), findsOneWidget);
+
+        // Filter by the channel-gateway actor chip.
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey('audit-actor-channel-gateway')),
+        );
+        expect(find.text('Channel inbound message accepted'), findsOneWidget);
+        expect(find.text('MCP OAuth token issued'), findsNothing);
+        expect(find.text('Specialist brokered peer request'), findsNothing);
+
+        await tapVisible(tester, find.text('Channel inbound message accepted'));
+        expect(find.text('Platform'), findsOneWidget);
+        expect(find.text('slack'), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'renders Wave 2 icons, mcp.operation.finished accents, and inbound_a2a.denied required scope label',
+      (tester) async {
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                _entry(
+                  auditId: 'ic_oauth',
+                  action: 'inbound_mcp.oauth.token_issued',
+                  actorType: 'mcp',
+                ),
+                _entry(
+                  auditId: 'ic_a2a_deny',
+                  action: 'inbound_a2a.denied',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    reason: 'missing_scope',
+                    scopes: ['tasks:submit'],
+                  ),
+                ),
+                _entry(
+                  auditId: 'ic_ch',
+                  action: 'channel.delivery.sent',
+                  actorType: 'channel-gateway',
+                ),
+                _entry(
+                  auditId: 'ic_team',
+                  action: 'team.ask',
+                  actorType: 'runtime',
+                ),
+                _entry(
+                  auditId: 'ic_skill',
+                  action: 'skill.import.staged',
+                  actorType: 'client',
+                ),
+                _entry(
+                  auditId: 'ic_cfg',
+                  action: 'server.settings.updated',
+                  actorType: 'client',
+                ),
+                _entry(
+                  auditId: 'op_ok',
+                  action: 'mcp.operation.finished',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'completed',
+                  ),
+                ),
+                _entry(
+                  auditId: 'op_cxl',
+                  action: 'mcp.operation.finished',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'cancelled',
+                  ),
+                ),
+                _entry(
+                  auditId: 'op_fail',
+                  action: 'mcp.operation.finished',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'failed',
+                  ),
+                ),
+                _entry(
+                  auditId: 'op_unk',
+                  action: 'mcp.operation.finished',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'unknown_outcome',
+                  ),
+                ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1200, 1400));
+        await tester.pumpAndSettle();
+
+        final palette = AppColors.of(tester.element(find.byType(AuditPage)));
+
+        Icon iconInRow(String rowKey) => tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(ValueKey(rowKey)),
+            matching: find.byType(Icon),
+          ).first,
+        );
+
+        expect(iconInRow('audit-row-0-ic_oauth').icon, Icons.vpn_key_outlined);
+        expect(iconInRow('audit-row-0-ic_oauth').color, palette.success);
+        expect(
+          iconInRow('audit-row-1-ic_a2a_deny').icon,
+          Icons.swap_horiz_outlined,
+        );
+        expect(iconInRow('audit-row-1-ic_a2a_deny').color, palette.danger);
+        expect(iconInRow('audit-row-2-ic_ch').icon, Icons.chat_bubble_outline);
+        expect(iconInRow('audit-row-2-ic_ch').color, palette.success);
+        expect(iconInRow('audit-row-3-ic_team').icon, Icons.groups_outlined);
+        expect(iconInRow('audit-row-3-ic_team').color, palette.success);
+        expect(
+          iconInRow('audit-row-4-ic_skill').icon,
+          Icons.auto_awesome_outlined,
+        );
+        expect(iconInRow('audit-row-5-ic_cfg').icon, Icons.tune_outlined);
+        expect(iconInRow('audit-row-5-ic_cfg').color, palette.warning);
+
+        expect(iconInRow('audit-row-6-op_ok').icon, Icons.sync_alt_outlined);
+        expect(iconInRow('audit-row-6-op_ok').color, palette.success);
+        expect(iconInRow('audit-row-7-op_cxl').color, palette.warning);
+        expect(iconInRow('audit-row-8-op_fail').color, palette.danger);
+        expect(iconInRow('audit-row-9-op_unk').color, palette.danger);
+
+        await tapVisible(tester, find.text('Inbound A2A request denied'));
+        expect(find.text('Required scope'), findsOneWidget);
+        expect(find.text('tasks:submit'), findsOneWidget);
+      },
+    );
+  });
 }
 
 AuditEntry _entry({

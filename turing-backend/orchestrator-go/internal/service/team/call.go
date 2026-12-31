@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -34,8 +35,14 @@ type EventPublisher interface {
 	Publish(events.Event)
 }
 
+// AuditRecorder persists content-free run-scoped team audit records.
+type AuditRecorder interface {
+	RecordForExistingRun(ctx context.Context, runID, actorType, actorID, action, target string, payload map[string]any) (bool, error)
+}
+
 func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer) { s.approvals = enforcer }
 func (s *Server) SetEventPublisher(publisher EventPublisher)    { s.events = publisher }
+func (s *Server) SetAuditRecorder(recorder AuditRecorder)       { s.audit = recorder }
 func (s *Server) SetMaxDelegationsPerRun(limit int) {
 	s.settingsMu.Lock()
 	s.maxDelegationsPerRun = limit
@@ -193,6 +200,18 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 		for _, event := range created.Events {
 			s.events.Publish(events.FromRepositoryEvent(event))
 		}
+	}
+	if toolName == askToolName && !created.Replayed && s.audit != nil {
+		auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		if _, err := s.audit.RecordForExistingRun(auditCtx, runID, "runtime", created.Delegation.AskedByDelegationID, "team.ask", created.Delegation.ID, map[string]any{
+			"serverName":  serverName,
+			"toolName":    askToolName,
+			"displayName": created.Delegation.ProfileID,
+			"status":      created.Delegation.State,
+		}); err != nil {
+			log.Printf("team: record team.ask audit for %s: %v", created.Delegation.ID, err)
+		}
+		cancel()
 	}
 	s.nudgeDispatch(ctx, created.Delegation.ChildRunID)
 	return delegationResult(created.Delegation)

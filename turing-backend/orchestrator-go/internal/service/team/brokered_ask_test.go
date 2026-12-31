@@ -2,6 +2,7 @@ package team
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -878,5 +879,80 @@ func TestBrokeredTeamAskReverseJoinApprovalReplayFileTaintAndSessionDeletion(t *
 	}
 	if current, err := h.repo.DelegationAssignmentCurrent(ctx, claimedDevCont.RunID, claimedDevCont.AssignmentAttemptID); err != nil || current {
 		t.Fatalf("DelegationAssignmentCurrent after root delete = %v, %v; want false", current, err)
+	}
+}
+
+func TestBrokeredTeamAskEmitsContentFreeAuditEntry(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	auditSrv := audit.New(h.repo)
+	h.server.SetAuditRecorder(auditSrv)
+
+	d := h.startRootTurnWithProfiles(t, "safe", map[string]string{
+		"dev":    devAskFrontmatter,
+		"helper": leafHelperFrontmatter,
+	})
+	devResp, err := h.delegate(d, "call_aud_root", "", map[string]any{"agent": "dev", "task": "Investigate"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	devView, _ := h.server.GetDelegation(ctx, &turingv1.GetDelegationRequest{DelegationId: devResp.GetResult().AsMap()["delegation_id"].(string)})
+	claimedDev := h.claimRun(t, devView.GetChildRunId())
+
+	const sentinelTask = "SENTINEL_TEAM_ASK_TASK_PROSE"
+	const sentinelCtx = "SENTINEL_TEAM_ASK_CONTEXT_PROSE"
+	askArgs := map[string]any{"agent": "helper", "task": sentinelTask, "context": sentinelCtx}
+	askResp, err := h.callAsk(claimedDev.RunID, claimedDev.AssignmentAttemptID, "call_aud_ask", "", askArgs)
+	if err != nil {
+		t.Fatalf("team.ask: %v", err)
+	}
+	// Exact replay must not duplicate the audit row.
+	if _, err := h.callAsk(claimedDev.RunID, claimedDev.AssignmentAttemptID, "call_aud_ask", "", askArgs); err != nil {
+		t.Fatalf("team.ask replay: %v", err)
+	}
+
+	action := "team.ask"
+	listed, err := auditSrv.ListAuditEntries(ctx, &turingv1.ListAuditEntriesRequest{
+		CorrelationId: &claimedDev.RunID,
+		Action:        &action,
+	})
+	if err != nil {
+		t.Fatalf("ListAuditEntries: %v", err)
+	}
+	if len(listed.GetEntries()) != 1 {
+		t.Fatalf("team.ask audit entries = %d, want 1", len(listed.GetEntries()))
+	}
+	entry := listed.GetEntries()[0]
+	if entry.GetActorType() != "runtime" || entry.GetActorId() != devView.GetDelegationId() ||
+		entry.GetTarget() != askResp.GetResult().AsMap()["delegation_id"].(string) {
+		t.Fatalf("team.ask audit metadata = %+v", entry)
+	}
+	payload := entry.GetPayload()
+	if payload.GetServerName() != "team" || payload.GetToolName() != "team.ask" ||
+		payload.GetDisplayName() != "helper" || payload.GetStatus() != "queued" {
+		t.Fatalf("team.ask audit payload = %+v", payload)
+	}
+	records, err := h.repo.ListAuditRecords(ctx, repository.AuditQuery{
+		Action: sql.NullString{String: "team.ask", Valid: true},
+		Limit:  10,
+	})
+	if err != nil || len(records) != 1 {
+		t.Fatalf("ListAuditRecords(team.ask) = (%d, %v), want 1", len(records), err)
+	}
+	rawPayload := records[0].PayloadJSON.String
+	if strings.Contains(rawPayload, sentinelTask) || strings.Contains(rawPayload, sentinelCtx) {
+		t.Fatalf("team.ask audit row stored prompt prose: %s", rawPayload)
+	}
+
+	// Session deletion fence: RecordForExistingRun refuses a late write once
+	// the owning delegation session begins withdrawal.
+	if _, err := h.repo.BeginDelegationSessionDeletion(ctx, devView.GetChildSessionId()); err != nil {
+		t.Fatal(err)
+	}
+	recorded, err := auditSrv.RecordForExistingRun(ctx, claimedDev.RunID, "runtime", devView.GetDelegationId(), "team.ask", "del_late", map[string]any{
+		"serverName": "team", "toolName": "team.ask", "displayName": "helper", "status": "queued",
+	})
+	if err != nil || recorded {
+		t.Fatalf("RecordForExistingRun after session deletion = (%v, %v), want (false, nil)", recorded, err)
 	}
 }

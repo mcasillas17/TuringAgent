@@ -1577,6 +1577,12 @@ abstract class AppLocalizations {
   /// **'MCP client'**
   String get auditActorMcp;
 
+  /// No description provided for @auditActorChannelGateway.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel gateway'**
+  String get auditActorChannelGateway;
+
   /// No description provided for @auditActorSystem.
   ///
   /// In en, this message translates to:
@@ -1601,11 +1607,29 @@ abstract class AppLocalizations {
   /// **'Actor filter applies to loaded entries only — load more to check additional pages.'**
   String get auditActorFilterScopeNote;
 
+  /// No description provided for @auditActionFamilyInboundMcpOAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP OAuth'**
+  String get auditActionFamilyInboundMcpOAuth;
+
   /// No description provided for @auditActionFamilyInboundMcp.
   ///
   /// In en, this message translates to:
   /// **'Inbound MCP'**
   String get auditActionFamilyInboundMcp;
+
+  /// No description provided for @auditActionFamilyInboundA2a.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A'**
+  String get auditActionFamilyInboundA2a;
+
+  /// No description provided for @auditActionFamilyChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel gateway'**
+  String get auditActionFamilyChannel;
 
   /// No description provided for @auditActionFamilyWebhook.
   ///
@@ -1631,11 +1655,23 @@ abstract class AppLocalizations {
   /// **'Memory'**
   String get auditActionFamilyMemory;
 
+  /// No description provided for @auditActionFamilyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get auditActionFamilyMessage;
+
   /// No description provided for @auditActionFamilyWeb.
   ///
   /// In en, this message translates to:
   /// **'Web tools'**
   String get auditActionFamilyWeb;
+
+  /// No description provided for @auditActionFamilyMcpOperation.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote MCP operation'**
+  String get auditActionFamilyMcpOperation;
 
   /// No description provided for @auditActionFamilyMcpOAuth.
   ///
@@ -1654,6 +1690,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MCP registry'**
   String get auditActionFamilyMcp;
+
+  /// No description provided for @auditActionFamilyTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Specialist team'**
+  String get auditActionFamilyTeam;
+
+  /// No description provided for @auditActionFamilySkill.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill'**
+  String get auditActionFamilySkill;
+
+  /// No description provided for @auditActionFamilyServerSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Server settings'**
+  String get auditActionFamilyServerSettings;
 
   /// No description provided for @auditActionFamilyDevice.
   ///
@@ -1739,6 +1793,12 @@ abstract class AppLocalizations {
   /// **'Inbound MCP client deleted'**
   String get auditActionInboundMcpClientDeleted;
 
+  /// No description provided for @auditActionInboundMcpClientEgressPolicyUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP egress policy updated'**
+  String get auditActionInboundMcpClientEgressPolicyUpdated;
+
   /// No description provided for @auditActionInboundMcpAuthFailed.
   ///
   /// In en, this message translates to:
@@ -1763,6 +1823,90 @@ abstract class AppLocalizations {
   /// **'Inbound MCP tool denied'**
   String get auditActionInboundMcpToolDenied;
 
+  /// No description provided for @auditActionInboundMcpTaskRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP task read'**
+  String get auditActionInboundMcpTaskRead;
+
+  /// No description provided for @auditActionInboundMcpTaskDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP task denied'**
+  String get auditActionInboundMcpTaskDenied;
+
+  /// No description provided for @auditActionInboundMcpTaskCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP task cancelled'**
+  String get auditActionInboundMcpTaskCancelled;
+
+  /// No description provided for @auditActionInboundMcpOAuthDcrRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth registration rejected'**
+  String get auditActionInboundMcpOAuthDcrRejected;
+
+  /// No description provided for @auditActionInboundMcpOAuthClientRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth client registered'**
+  String get auditActionInboundMcpOAuthClientRegistered;
+
+  /// No description provided for @auditActionInboundMcpOAuthAuthorizeRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth authorize rate limited'**
+  String get auditActionInboundMcpOAuthAuthorizeRateLimited;
+
+  /// No description provided for @auditActionInboundMcpOAuthAuthorizeRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth authorization requested'**
+  String get auditActionInboundMcpOAuthAuthorizeRequested;
+
+  /// No description provided for @auditActionInboundMcpOAuthAuthorizeApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth authorization approved'**
+  String get auditActionInboundMcpOAuthAuthorizeApproved;
+
+  /// No description provided for @auditActionInboundMcpOAuthAuthorizeDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth authorization denied'**
+  String get auditActionInboundMcpOAuthAuthorizeDenied;
+
+  /// No description provided for @auditActionInboundMcpOAuthTokenRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth token rejected'**
+  String get auditActionInboundMcpOAuthTokenRejected;
+
+  /// No description provided for @auditActionInboundMcpOAuthTokenIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth token issued'**
+  String get auditActionInboundMcpOAuthTokenIssued;
+
+  /// No description provided for @auditActionInboundMcpOAuthTokenRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth token refreshed'**
+  String get auditActionInboundMcpOAuthTokenRefreshed;
+
+  /// No description provided for @auditActionInboundMcpOAuthRefreshReuseDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth refresh token reuse detected'**
+  String get auditActionInboundMcpOAuthRefreshReuseDetected;
+
+  /// No description provided for @auditActionInboundMcpOAuthTokenRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth token revoked'**
+  String get auditActionInboundMcpOAuthTokenRevoked;
+
   /// No description provided for @auditActionInboundMcpSubscriptionCreated.
   ///
   /// In en, this message translates to:
@@ -1786,6 +1930,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MCP Event delivery failed'**
   String get auditActionInboundMcpEventDeliveryFailed;
+
+  /// No description provided for @auditActionInboundA2aPeerCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A peer created'**
+  String get auditActionInboundA2aPeerCreated;
+
+  /// No description provided for @auditActionInboundA2aPeerPolicyUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A peer policy updated'**
+  String get auditActionInboundA2aPeerPolicyUpdated;
+
+  /// No description provided for @auditActionInboundA2aPeerTokenRotated.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A peer token rotated'**
+  String get auditActionInboundA2aPeerTokenRotated;
+
+  /// No description provided for @auditActionInboundA2aPeerRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A peer revoked'**
+  String get auditActionInboundA2aPeerRevoked;
+
+  /// No description provided for @auditActionInboundA2aPeerDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A peer deleted'**
+  String get auditActionInboundA2aPeerDeleted;
+
+  /// No description provided for @auditActionInboundA2aOriginRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A origin rejected'**
+  String get auditActionInboundA2aOriginRejected;
+
+  /// No description provided for @auditActionInboundA2aAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A authentication failed'**
+  String get auditActionInboundA2aAuthFailed;
+
+  /// No description provided for @auditActionInboundA2aRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A request rate limited'**
+  String get auditActionInboundA2aRateLimited;
+
+  /// No description provided for @auditActionInboundA2aDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A request denied'**
+  String get auditActionInboundA2aDenied;
+
+  /// No description provided for @auditActionInboundA2aCardRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A agent card read'**
+  String get auditActionInboundA2aCardRead;
+
+  /// No description provided for @auditActionInboundA2aTaskSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A task submitted'**
+  String get auditActionInboundA2aTaskSubmitted;
+
+  /// No description provided for @auditActionInboundA2aTaskRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A task read'**
+  String get auditActionInboundA2aTaskRead;
+
+  /// No description provided for @auditActionInboundA2aTaskCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A task cancelled'**
+  String get auditActionInboundA2aTaskCancelled;
+
+  /// No description provided for @auditActionChannelBindingCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel binding created'**
+  String get auditActionChannelBindingCreated;
+
+  /// No description provided for @auditActionChannelBindingTokensRotated.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel binding tokens rotated'**
+  String get auditActionChannelBindingTokensRotated;
+
+  /// No description provided for @auditActionChannelBindingRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel binding revoked'**
+  String get auditActionChannelBindingRevoked;
+
+  /// No description provided for @auditActionChannelBindingDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel binding deleted'**
+  String get auditActionChannelBindingDeleted;
+
+  /// No description provided for @auditActionChannelInboundAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel inbound message accepted'**
+  String get auditActionChannelInboundAccepted;
+
+  /// No description provided for @auditActionChannelInboundRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel inbound message rejected'**
+  String get auditActionChannelInboundRejected;
+
+  /// No description provided for @auditActionChannelDeliverySent.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel reply delivered'**
+  String get auditActionChannelDeliverySent;
+
+  /// No description provided for @auditActionChannelDeliveryDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel reply dropped'**
+  String get auditActionChannelDeliveryDropped;
+
+  /// No description provided for @auditActionChannelDeliveryGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel destination gone'**
+  String get auditActionChannelDeliveryGone;
+
+  /// No description provided for @auditActionChannelDeliveryUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel delivery outcome uncertain'**
+  String get auditActionChannelDeliveryUncertain;
 
   /// No description provided for @auditActionWebhookCreated.
   ///
@@ -1882,6 +2164,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Conversation memory settings changed'**
   String get auditActionMemorySessionSettingsChanged;
+
+  /// No description provided for @auditActionMemoryCandidateExtracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory candidate auto-extracted'**
+  String get auditActionMemoryCandidateExtracted;
+
+  /// No description provided for @auditActionMemoryCandidateExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-extracted memory candidate expired'**
+  String get auditActionMemoryCandidateExpired;
+
+  /// No description provided for @auditActionMemoryAutoExtractChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory auto-extraction setting changed'**
+  String get auditActionMemoryAutoExtractChanged;
+
+  /// No description provided for @auditActionMemoryNoteSuperseded.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory belief superseded'**
+  String get auditActionMemoryNoteSuperseded;
+
+  /// No description provided for @auditActionMemoryNoteReverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory belief reverted'**
+  String get auditActionMemoryNoteReverted;
+
+  /// No description provided for @auditActionMemoryNoteDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory belief deleted'**
+  String get auditActionMemoryNoteDeleted;
+
+  /// No description provided for @auditActionMessageDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation message deleted'**
+  String get auditActionMessageDeleted;
+
+  /// No description provided for @auditActionMcpOperationStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote MCP operation started'**
+  String get auditActionMcpOperationStarted;
+
+  /// No description provided for @auditActionMcpOperationUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote MCP operation updated'**
+  String get auditActionMcpOperationUpdated;
+
+  /// No description provided for @auditActionMcpOperationCancelRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote MCP operation cancel requested'**
+  String get auditActionMcpOperationCancelRequested;
+
+  /// No description provided for @auditActionMcpOperationFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote MCP operation finished'**
+  String get auditActionMcpOperationFinished;
+
+  /// No description provided for @auditActionTeamAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Specialist brokered peer request'**
+  String get auditActionTeamAsk;
+
+  /// No description provided for @auditActionTeamProfileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Specialist profile saved'**
+  String get auditActionTeamProfileSaved;
+
+  /// No description provided for @auditActionSkillImportStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill import staged'**
+  String get auditActionSkillImportStaged;
+
+  /// No description provided for @auditActionSkillImportInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill installed from quarantine'**
+  String get auditActionSkillImportInstalled;
+
+  /// No description provided for @auditActionSkillImportDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Staged skill import discarded'**
+  String get auditActionSkillImportDiscarded;
+
+  /// No description provided for @auditActionSkillImportRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill import rolled back'**
+  String get auditActionSkillImportRolledBack;
+
+  /// No description provided for @auditActionSkillDocumentSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill document saved'**
+  String get auditActionSkillDocumentSaved;
+
+  /// No description provided for @auditActionServerSettingsUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Server settings updated'**
+  String get auditActionServerSettingsUpdated;
 
   /// No description provided for @auditActionMcpServerHeadersUpdated.
   ///
@@ -2111,6 +2507,24 @@ abstract class AppLocalizations {
   /// **'Memory target'**
   String get auditFieldMemoryTarget;
 
+  /// No description provided for @auditFieldCandidateKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Candidate kind'**
+  String get auditFieldCandidateKind;
+
+  /// No description provided for @auditFieldRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision'**
+  String get auditFieldRevision;
+
+  /// No description provided for @auditFieldSettingsGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings group'**
+  String get auditFieldSettingsGroup;
+
   /// No description provided for @auditFieldStatus.
   ///
   /// In en, this message translates to:
@@ -2147,6 +2561,18 @@ abstract class AppLocalizations {
   /// **'Provider'**
   String get auditFieldProvider;
 
+  /// No description provided for @auditFieldPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform'**
+  String get auditFieldPlatform;
+
+  /// No description provided for @auditFieldHostProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Host profile'**
+  String get auditFieldHostProfile;
+
   /// No description provided for @auditFieldDestinationType.
   ///
   /// In en, this message translates to:
@@ -2158,6 +2584,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Display name'**
   String get auditFieldDisplayName;
+
+  /// No description provided for @auditFieldSpecialist.
+  ///
+  /// In en, this message translates to:
+  /// **'Specialist'**
+  String get auditFieldSpecialist;
+
+  /// No description provided for @auditFieldSkillId.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill'**
+  String get auditFieldSkillId;
 
   /// No description provided for @auditFieldUnattended.
   ///
@@ -2189,11 +2627,35 @@ abstract class AppLocalizations {
   /// **'Event'**
   String get auditFieldEventName;
 
+  /// No description provided for @auditFieldOAuthGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth grant'**
+  String get auditFieldOAuthGrant;
+
+  /// No description provided for @auditFieldAuthMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Auth mode'**
+  String get auditFieldAuthMode;
+
   /// No description provided for @auditFieldRequestId.
   ///
   /// In en, this message translates to:
   /// **'Request ID'**
   String get auditFieldRequestId;
+
+  /// No description provided for @auditFieldRevisionRef.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference ID'**
+  String get auditFieldRevisionRef;
+
+  /// No description provided for @auditFieldImportOrRollbackId.
+  ///
+  /// In en, this message translates to:
+  /// **'Import / rollback ID'**
+  String get auditFieldImportOrRollbackId;
 
   /// No description provided for @auditFieldDeletedRuns.
   ///
@@ -2242,6 +2704,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Endpoint host'**
   String get auditFieldEndpointHost;
+
+  /// No description provided for @auditFieldRedirectHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Redirect host'**
+  String get auditFieldRedirectHost;
+
+  /// No description provided for @auditFieldTokenFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Token family'**
+  String get auditFieldTokenFamily;
+
+  /// No description provided for @auditFieldChangedFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed fields'**
+  String get auditFieldChangedFields;
+
+  /// No description provided for @auditFieldRequiredScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Required scope'**
+  String get auditFieldRequiredScope;
 
   /// No description provided for @auditFieldEgressCategories.
   ///

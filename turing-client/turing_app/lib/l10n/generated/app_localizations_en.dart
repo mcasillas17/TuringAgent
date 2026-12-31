@@ -915,6 +915,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActorMcp => 'MCP client';
 
   @override
+  String get auditActorChannelGateway => 'Channel gateway';
+
+  @override
   String get auditActorSystem => 'System';
 
   @override
@@ -928,7 +931,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Actor filter applies to loaded entries only — load more to check additional pages.';
 
   @override
+  String get auditActionFamilyInboundMcpOAuth => 'Inbound MCP OAuth';
+
+  @override
   String get auditActionFamilyInboundMcp => 'Inbound MCP';
+
+  @override
+  String get auditActionFamilyInboundA2a => 'Inbound A2A';
+
+  @override
+  String get auditActionFamilyChannel => 'Channel gateway';
 
   @override
   String get auditActionFamilyWebhook => 'Outbound webhook';
@@ -943,7 +955,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActionFamilyMemory => 'Memory';
 
   @override
+  String get auditActionFamilyMessage => 'Message';
+
+  @override
   String get auditActionFamilyWeb => 'Web tools';
+
+  @override
+  String get auditActionFamilyMcpOperation => 'Remote MCP operation';
 
   @override
   String get auditActionFamilyMcpOAuth => 'MCP OAuth';
@@ -953,6 +971,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditActionFamilyMcp => 'MCP registry';
+
+  @override
+  String get auditActionFamilyTeam => 'Specialist team';
+
+  @override
+  String get auditActionFamilySkill => 'Skill';
+
+  @override
+  String get auditActionFamilyServerSettings => 'Server settings';
 
   @override
   String get auditActionFamilyDevice => 'Device identity';
@@ -999,6 +1026,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActionInboundMcpClientDeleted => 'Inbound MCP client deleted';
 
   @override
+  String get auditActionInboundMcpClientEgressPolicyUpdated =>
+      'Inbound MCP egress policy updated';
+
+  @override
   String get auditActionInboundMcpAuthFailed =>
       'Inbound MCP authentication failed';
 
@@ -1011,6 +1042,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditActionInboundMcpToolDenied => 'Inbound MCP tool denied';
+
+  @override
+  String get auditActionInboundMcpTaskRead => 'Inbound MCP task read';
+
+  @override
+  String get auditActionInboundMcpTaskDenied => 'Inbound MCP task denied';
+
+  @override
+  String get auditActionInboundMcpTaskCancelled => 'Inbound MCP task cancelled';
+
+  @override
+  String get auditActionInboundMcpOAuthDcrRejected =>
+      'MCP OAuth registration rejected';
+
+  @override
+  String get auditActionInboundMcpOAuthClientRegistered =>
+      'MCP OAuth client registered';
+
+  @override
+  String get auditActionInboundMcpOAuthAuthorizeRateLimited =>
+      'MCP OAuth authorize rate limited';
+
+  @override
+  String get auditActionInboundMcpOAuthAuthorizeRequested =>
+      'MCP OAuth authorization requested';
+
+  @override
+  String get auditActionInboundMcpOAuthAuthorizeApproved =>
+      'MCP OAuth authorization approved';
+
+  @override
+  String get auditActionInboundMcpOAuthAuthorizeDenied =>
+      'MCP OAuth authorization denied';
+
+  @override
+  String get auditActionInboundMcpOAuthTokenRejected =>
+      'MCP OAuth token rejected';
+
+  @override
+  String get auditActionInboundMcpOAuthTokenIssued => 'MCP OAuth token issued';
+
+  @override
+  String get auditActionInboundMcpOAuthTokenRefreshed =>
+      'MCP OAuth token refreshed';
+
+  @override
+  String get auditActionInboundMcpOAuthRefreshReuseDetected =>
+      'MCP OAuth refresh token reuse detected';
+
+  @override
+  String get auditActionInboundMcpOAuthTokenRevoked =>
+      'MCP OAuth token revoked';
 
   @override
   String get auditActionInboundMcpSubscriptionCreated =>
@@ -1026,6 +1109,84 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get auditActionInboundMcpEventDeliveryFailed =>
       'MCP Event delivery failed';
+
+  @override
+  String get auditActionInboundA2aPeerCreated => 'Inbound A2A peer created';
+
+  @override
+  String get auditActionInboundA2aPeerPolicyUpdated =>
+      'Inbound A2A peer policy updated';
+
+  @override
+  String get auditActionInboundA2aPeerTokenRotated =>
+      'Inbound A2A peer token rotated';
+
+  @override
+  String get auditActionInboundA2aPeerRevoked => 'Inbound A2A peer revoked';
+
+  @override
+  String get auditActionInboundA2aPeerDeleted => 'Inbound A2A peer deleted';
+
+  @override
+  String get auditActionInboundA2aOriginRejected =>
+      'Inbound A2A origin rejected';
+
+  @override
+  String get auditActionInboundA2aAuthFailed =>
+      'Inbound A2A authentication failed';
+
+  @override
+  String get auditActionInboundA2aRateLimited =>
+      'Inbound A2A request rate limited';
+
+  @override
+  String get auditActionInboundA2aDenied => 'Inbound A2A request denied';
+
+  @override
+  String get auditActionInboundA2aCardRead => 'Inbound A2A agent card read';
+
+  @override
+  String get auditActionInboundA2aTaskSubmitted => 'Inbound A2A task submitted';
+
+  @override
+  String get auditActionInboundA2aTaskRead => 'Inbound A2A task read';
+
+  @override
+  String get auditActionInboundA2aTaskCancelled => 'Inbound A2A task cancelled';
+
+  @override
+  String get auditActionChannelBindingCreated => 'Channel binding created';
+
+  @override
+  String get auditActionChannelBindingTokensRotated =>
+      'Channel binding tokens rotated';
+
+  @override
+  String get auditActionChannelBindingRevoked => 'Channel binding revoked';
+
+  @override
+  String get auditActionChannelBindingDeleted => 'Channel binding deleted';
+
+  @override
+  String get auditActionChannelInboundAccepted =>
+      'Channel inbound message accepted';
+
+  @override
+  String get auditActionChannelInboundRejected =>
+      'Channel inbound message rejected';
+
+  @override
+  String get auditActionChannelDeliverySent => 'Channel reply delivered';
+
+  @override
+  String get auditActionChannelDeliveryDropped => 'Channel reply dropped';
+
+  @override
+  String get auditActionChannelDeliveryGone => 'Channel destination gone';
+
+  @override
+  String get auditActionChannelDeliveryUncertain =>
+      'Channel delivery outcome uncertain';
 
   @override
   String get auditActionWebhookCreated => 'Outbound webhook created';
@@ -1081,6 +1242,68 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get auditActionMemorySessionSettingsChanged =>
       'Conversation memory settings changed';
+
+  @override
+  String get auditActionMemoryCandidateExtracted =>
+      'Memory candidate auto-extracted';
+
+  @override
+  String get auditActionMemoryCandidateExpired =>
+      'Auto-extracted memory candidate expired';
+
+  @override
+  String get auditActionMemoryAutoExtractChanged =>
+      'Memory auto-extraction setting changed';
+
+  @override
+  String get auditActionMemoryNoteSuperseded => 'Memory belief superseded';
+
+  @override
+  String get auditActionMemoryNoteReverted => 'Memory belief reverted';
+
+  @override
+  String get auditActionMemoryNoteDeleted => 'Memory belief deleted';
+
+  @override
+  String get auditActionMessageDeleted => 'Conversation message deleted';
+
+  @override
+  String get auditActionMcpOperationStarted => 'Remote MCP operation started';
+
+  @override
+  String get auditActionMcpOperationUpdated => 'Remote MCP operation updated';
+
+  @override
+  String get auditActionMcpOperationCancelRequested =>
+      'Remote MCP operation cancel requested';
+
+  @override
+  String get auditActionMcpOperationFinished => 'Remote MCP operation finished';
+
+  @override
+  String get auditActionTeamAsk => 'Specialist brokered peer request';
+
+  @override
+  String get auditActionTeamProfileSaved => 'Specialist profile saved';
+
+  @override
+  String get auditActionSkillImportStaged => 'Skill import staged';
+
+  @override
+  String get auditActionSkillImportInstalled =>
+      'Skill installed from quarantine';
+
+  @override
+  String get auditActionSkillImportDiscarded => 'Staged skill import discarded';
+
+  @override
+  String get auditActionSkillImportRolledBack => 'Skill import rolled back';
+
+  @override
+  String get auditActionSkillDocumentSaved => 'Skill document saved';
+
+  @override
+  String get auditActionServerSettingsUpdated => 'Server settings updated';
 
   @override
   String get auditActionMcpServerHeadersUpdated => 'MCP server headers updated';
@@ -1202,6 +1425,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldMemoryTarget => 'Memory target';
 
   @override
+  String get auditFieldCandidateKind => 'Candidate kind';
+
+  @override
+  String get auditFieldRevision => 'Revision';
+
+  @override
+  String get auditFieldSettingsGroup => 'Settings group';
+
+  @override
   String get auditFieldStatus => 'Status';
 
   @override
@@ -1220,10 +1452,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldProvider => 'Provider';
 
   @override
+  String get auditFieldPlatform => 'Platform';
+
+  @override
+  String get auditFieldHostProfile => 'Host profile';
+
+  @override
   String get auditFieldDestinationType => 'Destination type';
 
   @override
   String get auditFieldDisplayName => 'Display name';
+
+  @override
+  String get auditFieldSpecialist => 'Specialist';
+
+  @override
+  String get auditFieldSkillId => 'Skill';
 
   @override
   String get auditFieldUnattended => 'Unattended';
@@ -1241,7 +1485,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldEventName => 'Event';
 
   @override
+  String get auditFieldOAuthGrant => 'OAuth grant';
+
+  @override
+  String get auditFieldAuthMode => 'Auth mode';
+
+  @override
   String get auditFieldRequestId => 'Request ID';
+
+  @override
+  String get auditFieldRevisionRef => 'Reference ID';
+
+  @override
+  String get auditFieldImportOrRollbackId => 'Import / rollback ID';
 
   @override
   String get auditFieldDeletedRuns => 'Deleted runs';
@@ -1266,6 +1522,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldEndpointHost => 'Endpoint host';
+
+  @override
+  String get auditFieldRedirectHost => 'Redirect host';
+
+  @override
+  String get auditFieldTokenFamily => 'Token family';
+
+  @override
+  String get auditFieldChangedFields => 'Changed fields';
+
+  @override
+  String get auditFieldRequiredScope => 'Required scope';
 
   @override
   String get auditFieldEgressCategories => 'Data categories';

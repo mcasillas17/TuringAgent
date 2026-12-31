@@ -46,6 +46,13 @@ func (r *recordingAuditRecorder) Record(_ context.Context, _ string, _ string, _
 	return fail
 }
 
+func (r *recordingAuditRecorder) RecordForExistingRun(ctx context.Context, runID, actorType, actorID, action, target string, payload map[string]any) (bool, error) {
+	if err := r.Record(ctx, runID, actorType, actorID, action, target, payload); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func TestRegisterMcpServerIsAuditedWithNameTierAndURL(t *testing.T) {
 	service, _ := newRegistryTestService(t)
 	recorder := &recordingAuditRecorder{}
@@ -155,6 +162,13 @@ func (r *ctxLivenessAuditRecorder) Record(ctx context.Context, _ string, _ strin
 		r.sawLive = true
 	}
 	return nil
+}
+
+func (r *ctxLivenessAuditRecorder) RecordForExistingRun(ctx context.Context, runID, actorType, actorID, action, target string, payload map[string]any) (bool, error) {
+	if err := r.Record(ctx, runID, actorType, actorID, action, target, payload); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // cancelingRegistryChangeNotifier simulates a post-commit side effect (the

@@ -657,6 +657,7 @@ func New(cfg config.Config) (*App, error) {
 	teamService := teamsvc.New(repo, runtimeService, cfg.LocalModel, effectiveSettings.Delegation.AgentTeamEnabled)
 	teamService.SetApprovalEnforcer(approvalService)
 	teamService.SetEventPublisher(eventBus)
+	teamService.SetAuditRecorder(auditService)
 	teamService.SetMaxDelegationsPerRun(effectiveSettings.Delegation.MaxDelegationsPerRun)
 	teamService.SetDelegationResultMaxBytes(effectiveSettings.Delegation.DelegationResultMaxBytes)
 	teamService.SetEgressSigningSecret(cfg.EgressSigningSecret)

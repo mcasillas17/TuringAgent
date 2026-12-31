@@ -62,6 +62,8 @@ String localizedAuditActorLabel(AppLocalizations l10n, String actorType) {
       return l10n.auditActorAutomation;
     case 'mcp':
       return l10n.auditActorMcp;
+    case 'channel-gateway':
+      return l10n.auditActorChannelGateway;
     case 'system':
       return l10n.auditActorSystem;
     case 'approval-consumer':
@@ -80,8 +82,17 @@ String? localizedAuditActionFamilyLabel(
   String action, {
   String? serverName,
 }) {
+  if (action.startsWith('inbound_mcp.oauth.')) {
+    return l10n.auditActionFamilyInboundMcpOAuth;
+  }
   if (action.startsWith('inbound_mcp.')) {
     return l10n.auditActionFamilyInboundMcp;
+  }
+  if (action.startsWith('inbound_a2a.')) {
+    return l10n.auditActionFamilyInboundA2a;
+  }
+  if (action.startsWith('channel.')) {
+    return l10n.auditActionFamilyChannel;
   }
   if (action.startsWith('webhook.')) {
     return l10n.auditActionFamilyWebhook;
@@ -96,8 +107,26 @@ String? localizedAuditActionFamilyLabel(
   if (action.startsWith('memory.')) {
     return l10n.auditActionFamilyMemory;
   }
+  if (action.startsWith('message.')) {
+    return l10n.auditActionFamilyMessage;
+  }
   if (action.startsWith('tool.call.') && serverName == 'web') {
     return l10n.auditActionFamilyWeb;
+  }
+  if (action.startsWith('tool.call.') && serverName == 'team') {
+    return l10n.auditActionFamilyTeam;
+  }
+  if (action.startsWith('team.')) {
+    return l10n.auditActionFamilyTeam;
+  }
+  if (action.startsWith('skill.')) {
+    return l10n.auditActionFamilySkill;
+  }
+  if (action.startsWith('server.settings.')) {
+    return l10n.auditActionFamilyServerSettings;
+  }
+  if (action.startsWith('mcp.operation.')) {
+    return l10n.auditActionFamilyMcpOperation;
   }
   if (action.startsWith('mcp.server.oauth_')) {
     return l10n.auditActionFamilyMcpOAuth;
@@ -139,7 +168,7 @@ String? localizedAuditActionFamilyLabel(
   return null;
 }
 
-/// Clean localized human-readable label for known Wave 1 audit actions, or
+/// Clean localized human-readable label for known audit actions, or
 /// null when the canonical wire action name itself is the primary label.
 String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
   switch (action) {
@@ -153,6 +182,8 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionInboundMcpClientRevoked;
     case 'inbound_mcp.client.deleted':
       return l10n.auditActionInboundMcpClientDeleted;
+    case 'inbound_mcp.client.egress_policy_updated':
+      return l10n.auditActionInboundMcpClientEgressPolicyUpdated;
     case 'inbound_mcp.auth.failed':
       return l10n.auditActionInboundMcpAuthFailed;
     case 'inbound_mcp.origin.rejected':
@@ -161,6 +192,34 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionInboundMcpToolCalled;
     case 'inbound_mcp.tool.denied':
       return l10n.auditActionInboundMcpToolDenied;
+    case 'inbound_mcp.task.read':
+      return l10n.auditActionInboundMcpTaskRead;
+    case 'inbound_mcp.task.denied':
+      return l10n.auditActionInboundMcpTaskDenied;
+    case 'inbound_mcp.task.cancelled':
+      return l10n.auditActionInboundMcpTaskCancelled;
+    case 'inbound_mcp.oauth.dcr_rejected':
+      return l10n.auditActionInboundMcpOAuthDcrRejected;
+    case 'inbound_mcp.oauth.client_registered':
+      return l10n.auditActionInboundMcpOAuthClientRegistered;
+    case 'inbound_mcp.oauth.authorize_rate_limited':
+      return l10n.auditActionInboundMcpOAuthAuthorizeRateLimited;
+    case 'inbound_mcp.oauth.authorize_requested':
+      return l10n.auditActionInboundMcpOAuthAuthorizeRequested;
+    case 'inbound_mcp.oauth.authorize_approved':
+      return l10n.auditActionInboundMcpOAuthAuthorizeApproved;
+    case 'inbound_mcp.oauth.authorize_denied':
+      return l10n.auditActionInboundMcpOAuthAuthorizeDenied;
+    case 'inbound_mcp.oauth.token_rejected':
+      return l10n.auditActionInboundMcpOAuthTokenRejected;
+    case 'inbound_mcp.oauth.token_issued':
+      return l10n.auditActionInboundMcpOAuthTokenIssued;
+    case 'inbound_mcp.oauth.token_refreshed':
+      return l10n.auditActionInboundMcpOAuthTokenRefreshed;
+    case 'inbound_mcp.oauth.refresh_reuse_detected':
+      return l10n.auditActionInboundMcpOAuthRefreshReuseDetected;
+    case 'inbound_mcp.oauth.token_revoked':
+      return l10n.auditActionInboundMcpOAuthTokenRevoked;
     case 'inbound_mcp.subscription.created':
       return l10n.auditActionInboundMcpSubscriptionCreated;
     case 'inbound_mcp.subscription.revoked':
@@ -169,6 +228,52 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionInboundMcpEventDelivered;
     case 'inbound_mcp.event.delivery_failed':
       return l10n.auditActionInboundMcpEventDeliveryFailed;
+    case 'inbound_a2a.peer.created':
+      return l10n.auditActionInboundA2aPeerCreated;
+    case 'inbound_a2a.peer.policy_updated':
+      return l10n.auditActionInboundA2aPeerPolicyUpdated;
+    case 'inbound_a2a.peer.token_rotated':
+      return l10n.auditActionInboundA2aPeerTokenRotated;
+    case 'inbound_a2a.peer.revoked':
+      return l10n.auditActionInboundA2aPeerRevoked;
+    case 'inbound_a2a.peer.deleted':
+      return l10n.auditActionInboundA2aPeerDeleted;
+    case 'inbound_a2a.origin.rejected':
+      return l10n.auditActionInboundA2aOriginRejected;
+    case 'inbound_a2a.auth.failed':
+      return l10n.auditActionInboundA2aAuthFailed;
+    case 'inbound_a2a.rate_limited':
+      return l10n.auditActionInboundA2aRateLimited;
+    case 'inbound_a2a.denied':
+      return l10n.auditActionInboundA2aDenied;
+    case 'inbound_a2a.card.read':
+      return l10n.auditActionInboundA2aCardRead;
+    case 'inbound_a2a.task.submitted':
+      return l10n.auditActionInboundA2aTaskSubmitted;
+    case 'inbound_a2a.task.read':
+      return l10n.auditActionInboundA2aTaskRead;
+    case 'inbound_a2a.task.cancelled':
+      return l10n.auditActionInboundA2aTaskCancelled;
+    case 'channel.binding.created':
+      return l10n.auditActionChannelBindingCreated;
+    case 'channel.binding.tokens_rotated':
+      return l10n.auditActionChannelBindingTokensRotated;
+    case 'channel.binding.revoked':
+      return l10n.auditActionChannelBindingRevoked;
+    case 'channel.binding.deleted':
+      return l10n.auditActionChannelBindingDeleted;
+    case 'channel.inbound.accepted':
+      return l10n.auditActionChannelInboundAccepted;
+    case 'channel.inbound.rejected':
+      return l10n.auditActionChannelInboundRejected;
+    case 'channel.delivery.sent':
+      return l10n.auditActionChannelDeliverySent;
+    case 'channel.delivery.dropped':
+      return l10n.auditActionChannelDeliveryDropped;
+    case 'channel.delivery.gone':
+      return l10n.auditActionChannelDeliveryGone;
+    case 'channel.delivery.uncertain':
+      return l10n.auditActionChannelDeliveryUncertain;
     case 'webhook.created':
       return l10n.auditActionWebhookCreated;
     case 'webhook.revoked':
@@ -201,6 +306,44 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionMemorySensitivityOverrideUsed;
     case 'memory.session_settings.changed':
       return l10n.auditActionMemorySessionSettingsChanged;
+    case 'memory.candidate.extracted':
+      return l10n.auditActionMemoryCandidateExtracted;
+    case 'memory.candidate.expired':
+      return l10n.auditActionMemoryCandidateExpired;
+    case 'memory.auto_extract.changed':
+      return l10n.auditActionMemoryAutoExtractChanged;
+    case 'memory.note.superseded':
+      return l10n.auditActionMemoryNoteSuperseded;
+    case 'memory.note.reverted':
+      return l10n.auditActionMemoryNoteReverted;
+    case 'memory.note.deleted':
+      return l10n.auditActionMemoryNoteDeleted;
+    case 'message.deleted':
+      return l10n.auditActionMessageDeleted;
+    case 'mcp.operation.started':
+      return l10n.auditActionMcpOperationStarted;
+    case 'mcp.operation.updated':
+      return l10n.auditActionMcpOperationUpdated;
+    case 'mcp.operation.cancel_requested':
+      return l10n.auditActionMcpOperationCancelRequested;
+    case 'mcp.operation.finished':
+      return l10n.auditActionMcpOperationFinished;
+    case 'team.ask':
+      return l10n.auditActionTeamAsk;
+    case 'team.profile.saved':
+      return l10n.auditActionTeamProfileSaved;
+    case 'skill.import.staged':
+      return l10n.auditActionSkillImportStaged;
+    case 'skill.import.installed':
+      return l10n.auditActionSkillImportInstalled;
+    case 'skill.import.discarded':
+      return l10n.auditActionSkillImportDiscarded;
+    case 'skill.import.rolled_back':
+      return l10n.auditActionSkillImportRolledBack;
+    case 'skill.document.saved':
+      return l10n.auditActionSkillDocumentSaved;
+    case 'server.settings.updated':
+      return l10n.auditActionServerSettingsUpdated;
     case 'mcp.server.headers_updated':
       return l10n.auditActionMcpServerHeadersUpdated;
     case 'mcp.server.headers_cleared':

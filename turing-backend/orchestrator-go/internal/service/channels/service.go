@@ -535,8 +535,10 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 	}
 
 	// Minimal-context default (CHN-SL-001) + MEM-017 DestinationChannel
-	// sensitivity (local_only excluded; cross-session recall off by default).
-	// Local turns queue durably even while a worker is restarting (TUR-010).
+	// sensitivity (local_only excluded; cross-session recall off by default) +
+	// explicit non-chat TriggerOrigin so MEM-009 local auto-extraction never
+	// harvests channel turns into user beliefs. Local turns queue durably even
+	// while a worker is restarting (TUR-010).
 	recallOff := false
 	enqueued, err := s.repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
 		SessionID:      binding.SessionID,
@@ -547,6 +549,7 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 		Model:          s.localModel,
 		ExecutionModel: executionModel,
 		IdempotencyKey: "ch:" + binding.BindingID + ":" + eventID,
+		TriggerOrigin:  repository.RunTriggerOriginChannel,
 		MemoryDestination: &repository.RunMemoryDestination{
 			DestinationKind: backendegress.DestinationChannel,
 			Destination:     binding.DestinationKey(),

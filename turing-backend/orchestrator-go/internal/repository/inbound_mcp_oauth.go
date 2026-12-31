@@ -958,9 +958,9 @@ func (r *Repository) RotateInboundMCPOAuthRefreshToken(
 
 // RevokeInboundMCPOAuthToken revokes an OAuth access token (or an entire token
 // family when revoking a refresh token) owned by clientID.
-func (r *Repository) RevokeInboundMCPOAuthToken(ctx context.Context, clientID, tokenHash string, at time.Time) (bool, error) {
+func (r *Repository) RevokeInboundMCPOAuthToken(ctx context.Context, clientID, tokenHash string, at time.Time) (string, bool, error) {
 	if !strings.HasPrefix(tokenHash, "sha256:") {
-		return false, nil
+		return "", false, nil
 	}
 	if at.IsZero() {
 		at = time.Now().UTC()
@@ -968,7 +968,7 @@ func (r *Repository) RevokeInboundMCPOAuthToken(ctx context.Context, clientID, t
 	ts := FormatTimestamp(at.UTC())
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -979,31 +979,31 @@ func (r *Repository) RevokeInboundMCPOAuthToken(ctx context.Context, clientID, t
 		WHERE token_hash = ?
 	`, tokenHash).Scan(&tokenID, &ownerID, &familyID, &kind)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return "", false, nil
 	}
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
 	if clientID != "" && ownerID != clientID {
-		return false, nil
+		return "", false, nil
 	}
 	if kind == InboundMCPOAuthTokenKindRefresh {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE inbound_mcp_oauth_tokens SET revoked_at = ? WHERE family_id = ? AND revoked_at IS NULL
 		`, ts, familyID); err != nil {
-			return false, err
+			return "", false, err
 		}
 	} else {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE inbound_mcp_oauth_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL
 		`, ts, tokenID); err != nil {
-			return false, err
+			return "", false, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return false, err
+		return "", false, err
 	}
-	return true, nil
+	return familyID, true, nil
 }
 
 // AuthenticateInboundMCPToken resolves either a static bearer token on
@@ -1188,7 +1188,7 @@ func (r *Repository) CancelExternalTaskRun(
 		res.Events = transition.Events
 		res.StoppedTasks = transition.StoppedTasks
 		if auditAction != "" {
-			if err := recordAuditTx(ctx, tx, runID, actorType, actorID, auditAction, runID, ""); err != nil {
+			if err := recordAuditTx(ctx, tx, runID, actorType, actorID, auditAction, runID, `{"status":"cancelled"}`); err != nil {
 				return CancelExternalTaskRunResult{}, err
 			}
 		}

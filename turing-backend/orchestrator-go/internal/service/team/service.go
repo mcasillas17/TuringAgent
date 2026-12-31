@@ -55,6 +55,8 @@ type Server struct {
 	approvals ApprovalEnforcer
 	// events publishes a delegation's events after it commits.
 	events EventPublisher
+	// audit records content-free delegation audit entries (e.g. brokered team.ask).
+	audit AuditRecorder
 	// artifactCopier copies bounded sandbox files read-only between parent and
 	// child session namespaces in mcp-files.
 	artifactCopier ArtifactCopier

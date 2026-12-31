@@ -395,6 +395,7 @@ func (s *Server) forgetCredentialLockIfCurrent(serverID string, lock *sync.RWMut
 // configured — never the token itself.
 type AuditRecorder interface {
 	Record(ctx context.Context, correlationID, actorType, actorID, action, target string, payload map[string]any) error
+	RecordForExistingRun(ctx context.Context, runID, actorType, actorID, action, target string, payload map[string]any) (bool, error)
 }
 
 // SetAuditRecorder wires an audit sink for registration and rotation. A nil
