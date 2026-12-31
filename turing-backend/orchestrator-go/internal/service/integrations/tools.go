@@ -29,8 +29,15 @@ var githubTools = []integrationTool{
 		"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": maxListLimit, "description": fmt.Sprintf("Rows per page, default %d; a call returns at most %d, so a larger limit is read as %d", rowsPerFrame, rowsPerFrame, rowsPerFrame)},
 		"page":  map[string]any{"type": "integer", "minimum": 1, "maximum": maxListPage, "description": "Page to read, counted in pages of limit rows, default 1"},
 	})},
-	{name: "github.get_issue", description: "Get one GitHub issue or pull request: the fields a list shows and its body, cut with a visible marker where it does not fit", readOnly: true, schema: objectSchema([]string{"connection_id", "owner", "repo", "issue_number"}, map[string]any{
-		"connection_id": stringSchema("Connected GitHub account id"), "owner": stringSchema("Repository owner"), "repo": stringSchema("Repository name"), "issue_number": map[string]any{"type": "integer", "minimum": 1},
+	{name: "github.get_issue", description: "Get one GitHub issue or pull request: the fields a list shows and one bounded slice of its body starting at body_offset (default 0). " +
+		"A result includes body_offset, body_total_bytes, and body_revision, and ends with either next (body_offset and body_revision to pass to read the following slice, also named by next_body_offset) or complete when no body bytes remain. " +
+		"Any call with a nonzero body_offset must pass the body_revision from the first slice; if the body changed between slices, the call returns body_changed and you must read again from body_offset 0", readOnly: true, schema: objectSchema([]string{"connection_id", "owner", "repo", "issue_number"}, map[string]any{
+		"connection_id": stringSchema("Connected GitHub account id"),
+		"owner":         stringSchema("Repository owner"),
+		"repo":          stringSchema("Repository name"),
+		"issue_number":  map[string]any{"type": "integer", "minimum": 1},
+		"body_offset":   map[string]any{"type": "integer", "minimum": 0, "maximum": maxBodyOffset, "description": "Raw UTF-8 byte offset in the body to start this slice from, default 0"},
+		"body_revision": stringSchema("SHA-256 body_revision returned by the first slice; required when body_offset is nonzero"),
 	})},
 	{name: "github.get_file", description: "Get a file from a GitHub repository", readOnly: true, schema: objectSchema([]string{"connection_id", "owner", "repo", "path"}, map[string]any{
 		"connection_id": stringSchema("Connected GitHub account id"), "owner": stringSchema("Repository owner"), "repo": stringSchema("Repository name"), "path": stringSchema("Repository-relative path"), "ref": stringSchema("Optional branch, tag, or commit"),
