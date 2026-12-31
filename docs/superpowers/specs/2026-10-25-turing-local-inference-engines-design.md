@@ -232,6 +232,12 @@ Compose passes both names through.
 > `OLLAMA_*` names. The facts, the table, the four `check` steps and the Linux
 > guidance below are unchanged.
 
+> **Amended 2026-12-31.** The recommendation table in
+> [docs/architecture/local-engines.md](../../architecture/local-engines.md)
+> supersedes the table below: ds4 retired Qwen3.8 Flash Next from
+> `download_model.sh` and added Qwen4 35B and Mistral 5 across Metal, CUDA and
+> ROCm, adding the Apple Silicon 48 GB class.
+
 A new script, `turing-backend/scripts/local-engine.sh`, has three commands.
 
 **`detect`** prints what it finds and a recommendation. It changes nothing.

@@ -1,9 +1,12 @@
 package machine
 
-import "slices"
+import (
+	"fmt"
+	"slices"
+)
 
-// Recommendation is the engine suited to a machine, from the table in the
-// local inference engines design (section 5.4).
+// Recommendation is the engine suited to a machine, from the table in
+// docs/architecture/local-engines.md.
 type Recommendation struct {
 	// Engine is the TURING_LOCAL_ENGINE value: "ollama" or "openai".
 	Engine string
@@ -21,10 +24,11 @@ type Recommendation struct {
 	Reason string
 }
 
-// The memory classes, in GiB. The tolerance below the nominal 64 and 96 GB
+// The memory classes, in GiB. The tolerance below the nominal 48, 64 and 96 GB
 // covers what firmware and the kernel keep for themselves.
 const (
 	gib             = uint64(1) << 30
+	class48Floor    = 44 * gib
 	class64Floor    = 58 * gib
 	class96Floor    = 88 * gib
 	ollamaModel     = "qwen2.5:7b"
@@ -66,17 +70,23 @@ func Recommend(f Facts) Recommendation {
 		return ollama("this machine's memory could not be read, so Turing recommends Ollama, which fits any machine")
 	}
 	switch {
+	case f.AppleSilicon && f.MemoryBytes < class48Floor:
+		return ollama(fmt.Sprintf("Apple Silicon with less memory than the 48 GB class (under %d GiB)", class48Floor/gib))
 	case f.AppleSilicon && f.MemoryBytes < class64Floor:
-		return ollama("Apple Silicon with less memory than the 64 GB class (under 58 GiB)")
+		return ds4("Metal", "Qwen4 35B Q4 (23.56 GiB weights); Mistral 5 Nano streams from SSD",
+			fmt.Sprintf("Apple Silicon in the 48 GB class (%d to under %d GiB)", class48Floor/gib, class64Floor/gib))
 	case f.AppleSilicon && f.MemoryBytes < class96Floor:
-		return ds4("Metal", "Qwen3.8 Q2, about 42 GiB resident", "Apple Silicon in the 64 GB class (58 to under 88 GiB)")
+		return ds4("Metal", "Mistral 5 Nano balanced (45.66 GiB) or Qwen4 35B Q4 (23.56 GiB weights)",
+			fmt.Sprintf("Apple Silicon in the 64 GB class (%d to under %d GiB)", class64Floor/gib, class96Floor/gib))
 	case f.AppleSilicon:
-		return ds4("Metal", "DeepSeek V4 Flash Q2", "Apple Silicon in the 96-128 GB class (88 GiB or more)")
+		return ds4("Metal", "DeepSeek V4 Flash Q2 (at 128 GB also Mistral 5 Nano best or GLM 5.3 Flash Q2; Qwen4 35B Q4 fits all)",
+			fmt.Sprintf("Apple Silicon in the 96-128 GB class (%d GiB or more)", class96Floor/gib))
 	case f.StrixHalo && f.MemoryBytes >= class96Floor:
-		return ds4("ROCm", "DeepSeek V4 Flash Q2 or GLM 5.3 Q2; not Qwen3.8",
-			"an AMD Strix Halo in the 96 GB+ class (88 GiB or more, counting the memory the GPU reserves)")
+		return ds4("ROCm", "DeepSeek V4 Flash Q2 or Mistral 5 Nano best (GLM 5.3 Flash Q2 streams from SSD; Qwen4 35B Q4 also runs on ROCm)",
+			fmt.Sprintf("an AMD Strix Halo in the 96 GB+ class (%d GiB or more, counting the memory the GPU reserves)", class96Floor/gib))
 	case slices.Contains(f.GPUs, "nvidia") && f.MemoryBytes >= class96Floor:
-		return ds4("CUDA", "DeepSeek V4 Flash or GLM 5.3 Q2", "Linux with an NVIDIA GPU in the 96 GB+ class (88 GiB or more)")
+		return ds4("CUDA", "DeepSeek V4 Flash Q2 or Mistral 5 Nano best; at 128 GB also GLM 5.3 Flash Q2 (unified memory such as DGX Spark, or 96 GB+ total VRAM)",
+			fmt.Sprintf("Linux with an NVIDIA GPU in the 96 GB+ class (%d GiB or more)", class96Floor/gib))
 	default:
 		return ollama(reasonNoRowFits)
 	}

@@ -306,6 +306,10 @@ func TestSetupFirstRunWithYesKeepsTheOllamaDefaultsUnlessTheRecommendationIsTheO
 		{"the recommendation is Ollama", func(s *setupHarness) {
 			s.onMacMini()
 		}, ""},
+		{"48 GB Mac recommends ds4 when nothing answers", func(s *setupHarness) {
+			s.GOOS = "darwin"
+			s.Machine = macMachine("arm64", "Apple M4 Pro", 48)
+		}, ds4Use},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

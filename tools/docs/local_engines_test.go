@@ -33,10 +33,18 @@ func TestTheEngineGuideStatesWhatTheCodeDoes(t *testing.T) {
 	recommend := repoFile(t, recommendSource)
 	check := repoFile(t, checkSource)
 
+	floor48 := extract(t, recommend, recommendSource, `class48Floor\s*=\s*(\d+) \* gib`)
 	floor64 := extract(t, recommend, recommendSource, `class64Floor\s*=\s*(\d+) \* gib`)
 	floor96 := extract(t, recommend, recommendSource, `class96Floor\s*=\s*(\d+) \* gib`)
-	if !attributes(guide, "64 GB class", floor64+" GiB") || !attributes(guide, "96 GB+ class", floor96+" GiB") {
-		t.Errorf("%s does not state the memory classes as %s and %s GiB, which recommend.go draws them at", engineGuide, floor64, floor96)
+	for _, want := range []struct{ class, bound string }{
+		{"below the 48 GB class", "Under " + floor48 + " GiB"},
+		{"48 GB class", floor48 + " GiB to under " + floor64 + " GiB"},
+		{"64 GB class", floor64 + " GiB to under " + floor96 + " GiB"},
+		{"96 GB+ class", floor96 + " GiB and over"},
+	} {
+		if !attributes(guide, want.class, want.bound) {
+			t.Errorf("%s does not state %q as %q, which recommend.go draws it at", engineGuide, want.class, want.bound)
+		}
 	}
 	for _, name := range []string{"ollamaModel", "ds4ServedModel"} {
 		model := extract(t, recommend, recommendSource, name+`\s*=\s*"([^"]+)"`)
@@ -48,10 +56,25 @@ func TestTheEngineGuideStatesWhatTheCodeDoes(t *testing.T) {
 	if len(rows) == 0 {
 		t.Fatalf("%s has no ds4 rows; this guard reads them from there", recommendSource)
 	}
+	guideLines := strings.Split(guide, "\n")
+	searchFrom := 0
 	for _, row := range rows {
-		if !attributes(guide, "ds4 ("+row[1]+")", row[2]) {
-			t.Errorf("%s has no row for ds4 (%s) with the model hint %q", engineGuide, row[1], row[2])
+		subject, value := "ds4 ("+row[1]+")", row[2]
+		matched := -1
+		for i := searchFrom; i < len(guideLines); i++ {
+			if strings.Contains(guideLines[i], subject) && strings.Contains(guideLines[i], value) {
+				matched = i
+				break
+			}
 		}
+		if matched < 0 {
+			t.Errorf("%s has no row in order for %s with the model hint %q", engineGuide, subject, value)
+			continue
+		}
+		searchFrom = matched + 1
+	}
+	if !strings.Contains(guide, "`rocminfo`") {
+		t.Errorf("%s does not mention `rocminfo` for Strix Halo GPU memory limits", engineGuide)
 	}
 
 	seconds := map[string]string{
