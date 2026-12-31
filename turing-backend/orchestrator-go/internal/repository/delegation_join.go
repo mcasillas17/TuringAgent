@@ -34,7 +34,11 @@ type joinedDelegation struct {
 	// egressConsent and egressTools are the consent the task asked for, if
 	// any, and the tools it covered.
 	egressConsent, egressToolsJSON string
+	selectedTools                  []string
+	handoffFiles                   []string
 	handoffFilesJSON               string
+	handoffState                   string
+	toolCallCount                  int
 	returnFiles                    []string
 	omittedReturnFiles             int
 }
@@ -226,31 +230,33 @@ func tryJoinParentTx(ctx context.Context, tx *sql.Tx, parentRunID string) (strin
 		continuationRunID = ids.New("run")
 	}
 	if !isSpecialistParent && queueContinuation {
-		remainingReturn := backendegress.DelegationReturnMaxFiles
+		candidates := make([]returnArtifactCandidate, 0, len(delegations))
+		indexByID := make(map[string]int, len(delegations))
 		for i := range delegations {
 			if delegations[i].state != lifecycleCompleted {
 				continue
 			}
-			authored, omitted, err := childAuthoredSandboxArtifactsForDelegationTx(
-				ctx, tx,
-				delegations[i].childSessionID,
-				delegations[i].childRunID,
-				delegations[i].resultRunID,
-				handoffPathSet(delegations[i].handoffFilesJSON),
-				remainingReturn,
-			)
-			if err != nil {
-				return "", nil, err
+			indexByID[delegations[i].id] = i
+			candidates = append(candidates, returnArtifactCandidate{
+				delegationID:   delegations[i].id,
+				childSessionID: delegations[i].childSessionID,
+				childRunID:     delegations[i].childRunID,
+				resultRunID:    delegations[i].resultRunID,
+				handoffJSON:    delegations[i].handoffFilesJSON,
+			})
+		}
+		planned, omittedByID, err := planTurnReturnArtifacts(ctx, tx, sessionID, continuationRunID, candidates)
+		if err != nil {
+			return "", nil, err
+		}
+		for id, omitted := range omittedByID {
+			if idx, ok := indexByID[id]; ok {
+				delegations[idx].omittedReturnFiles = omitted
 			}
-			delegations[i].omittedReturnFiles = omitted
-			for _, art := range authored {
-				targetLogical := path.Join(backendegress.DelegationReturnDirPrefix, delegations[i].id, art.LogicalPath)
-				if !returnArtifactFits(sessionID, continuationRunID, targetLogical) {
-					delegations[i].omittedReturnFiles++
-					continue
-				}
-				delegations[i].returnFiles = append(delegations[i].returnFiles, targetLogical)
-				remainingReturn--
+		}
+		for _, item := range planned {
+			if idx, ok := indexByID[item.delegationID]; ok {
+				delegations[idx].returnFiles = append(delegations[idx].returnFiles, item.targetLogicalPath)
 			}
 		}
 	}
@@ -283,6 +289,14 @@ func tryJoinParentTx(ctx context.Context, tx *sql.Tx, parentRunID string) (strin
 			nullableText(delegation.finishedAt), len(delegation.result), nullableText(delegation.code()), delegation.id); err != nil {
 			return "", nil, err
 		}
+		finishedStepSummary := delegationStepSummary(DelegationRecord{
+			State:           delegation.state,
+			Joined:          true,
+			HandoffState:    delegation.handoffState,
+			HandoffFiles:    delegation.handoffFiles,
+			ReturnArtifacts: delegation.returnFiles,
+			ToolCallCount:   delegation.toolCallCount,
+		})
 		finishedMap := map[string]any{
 			"delegationId":      delegation.id,
 			"parentRunId":       parentRunID,
@@ -295,8 +309,20 @@ func tryJoinParentTx(ctx context.Context, tx *sql.Tx, parentRunID string) (strin
 			"emoji":             delegation.emoji,
 			"state":             delegation.state,
 			"summary":           specialistName(delegation.emoji, delegation.displayName) + " " + delegation.outcome(),
+			"stepSummary":       finishedStepSummary,
+			"traceId":           eventTraceID,
+			"selectedTools":     append([]string{}, delegation.selectedTools...),
+			"handoffFiles":      append([]string{}, delegation.handoffFiles...),
+			"handoffState":      delegation.handoffState,
+			"toolCallCount":     delegation.toolCallCount,
 			"continuationRunId": continuationRunID,
 			"depth":             delegation.depth,
+		}
+		if len(delegation.returnFiles) > 0 {
+			finishedMap["returnArtifacts"] = append([]string{}, delegation.returnFiles...)
+		}
+		if code := delegation.code(); code != "" {
+			finishedMap["errorCode"] = code
 		}
 		if delegation.askedByDelegationID != "" {
 			finishedMap["askedByDelegationId"] = delegation.askedByDelegationID
@@ -455,7 +481,12 @@ func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([
 			eff.status, eff.outcome_reason, COALESCE(eff.error_code, ''),
 			COALESCE(eff.cancellation_reason, ''), COALESCE(d.error_code, ''),
 			COALESCE(eff.finished_at, COALESCE(d.finished_at, '')), COALESCE(reply.content, ''),
-			d.egress_consent, d.egress_tools_json, d.handoff_files_json
+			d.egress_consent, d.egress_tools_json,
+			COALESCE(json_extract(job.payload_json, '$.selectedTools'), '[]'),
+			d.handoff_files_json, d.handoff_state,
+			(SELECT COUNT(*) FROM tool_calls tc
+				WHERE tc.run_id = d.child_run_id
+					OR (d.result_run_id IS NOT NULL AND tc.run_id = d.result_run_id))
 		FROM delegations d
 		JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
 		LEFT JOIN jobs job ON job.run_id = d.child_run_id
@@ -471,12 +502,22 @@ func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([
 	var delegations []joinedDelegation
 	for rows.Next() {
 		var d joinedDelegation
-		var delegationErrCode string
+		var delegationErrCode, selectedToolsJSON string
 		if err := rows.Scan(&d.id, &d.childSessionID, &d.childRunID, &d.resultRunID, &d.profileID, &d.displayName, &d.emoji,
 			&d.externalAgentName, &d.askedByDelegationID, &d.askedByProfileID, &d.askedByDisplayName, &d.askedByEmoji,
 			&d.rootRunID, &d.depth, &d.state, &d.outcomeReason, &d.errorCode, &d.cancellationCode, &delegationErrCode, &d.finishedAt,
-			&d.result, &d.egressConsent, &d.egressToolsJSON, &d.handoffFilesJSON); err != nil {
+			&d.result, &d.egressConsent, &d.egressToolsJSON, &selectedToolsJSON, &d.handoffFilesJSON, &d.handoffState, &d.toolCallCount); err != nil {
 			return nil, err
+		}
+		if selectedToolsJSON != "" && selectedToolsJSON != "null" {
+			if err := json.Unmarshal([]byte(selectedToolsJSON), &d.selectedTools); err != nil {
+				return nil, err
+			}
+		}
+		if d.handoffFilesJSON != "" && d.handoffFilesJSON != "null" {
+			if err := json.Unmarshal([]byte(d.handoffFilesJSON), &d.handoffFiles); err != nil {
+				return nil, err
+			}
 		}
 		if stoppedState, stoppedReason, stoppedCode, ok := stoppedWaitingDelegationOutcome(d.state, delegationErrCode); ok {
 			d.state = stoppedState
@@ -488,23 +529,23 @@ func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([
 	return delegations, rows.Err()
 }
 
-func childAuthoredSandboxArtifactsForDelegationTx(
+func childAuthoredSandboxArtifactsForDelegation(
 	ctx context.Context,
-	tx *sql.Tx,
+	q rowsQuerier,
 	childSessionID, childRunID, resultRunID string,
 	handoffPaths map[string]struct{},
 	limit int,
 ) ([]ChildAuthoredArtifact, int, error) {
-	first, omitted, err := childAuthoredSandboxArtifactsTx(ctx, tx, childSessionID, childRunID, handoffPaths, limit)
+	first, omitted, err := childAuthoredSandboxArtifactsTx(ctx, q, childSessionID, childRunID, handoffPaths, limit)
 	if err != nil || resultRunID == "" || resultRunID == childRunID {
 		return first, omitted, err
 	}
 	remaining := limit - len(first)
 	if remaining <= 0 {
-		extra, extraOmitted, err := childAuthoredSandboxArtifactsTx(ctx, tx, childSessionID, resultRunID, handoffPaths, 0)
+		extra, extraOmitted, err := childAuthoredSandboxArtifactsTx(ctx, q, childSessionID, resultRunID, handoffPaths, 0)
 		return first, omitted + len(extra) + extraOmitted, err
 	}
-	second, secondOmitted, err := childAuthoredSandboxArtifactsTx(ctx, tx, childSessionID, resultRunID, handoffPaths, remaining)
+	second, secondOmitted, err := childAuthoredSandboxArtifactsTx(ctx, q, childSessionID, resultRunID, handoffPaths, remaining)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -688,6 +729,117 @@ func returnArtifactFits(parentSessionID, continuationRunID, targetLogicalPath st
 	return len(physical) <= maxSandboxPhysicalPathBytes && len(strings.Split(physical, "/")) <= maxSandboxPhysicalPathDepth
 }
 
+type returnArtifactCandidate struct {
+	delegationID   string
+	childSessionID string
+	childRunID     string
+	resultRunID    string
+	handoffJSON    string
+}
+
+type plannedReturnArtifact struct {
+	delegationID       string
+	sourceSessionID    string
+	logicalPath        string
+	targetLogicalPath  string
+	sourcePhysicalPath string
+	targetPhysicalPath string
+}
+
+// planTurnReturnArtifacts is the single shared rule deciding which
+// child-authored sandbox files from one root chat turn's completed delegations
+// are promoted into continuationRunID under the turn-wide
+// DelegationReturnMaxFiles cap and returnArtifactFits path bounds. Used by
+// maybeJoinTx, ContinuationReturnHandoffs, and DelegationRecord reads so live
+// events, file copies, and reopened cards can never disagree.
+func planTurnReturnArtifacts(
+	ctx context.Context,
+	q rowsQuerier,
+	parentSessionID, continuationRunID string,
+	children []returnArtifactCandidate,
+) ([]plannedReturnArtifact, map[string]int, error) {
+	if parentSessionID == "" || continuationRunID == "" || len(children) == 0 {
+		return nil, nil, nil
+	}
+	remaining := backendegress.DelegationReturnMaxFiles
+	omittedByID := make(map[string]int, len(children))
+	var plans []plannedReturnArtifact
+	for _, child := range children {
+		authored, omitted, err := childAuthoredSandboxArtifactsForDelegation(
+			ctx, q,
+			child.childSessionID, child.childRunID, child.resultRunID,
+			handoffPathSet(child.handoffJSON),
+			remaining,
+		)
+		if err != nil {
+			return nil, nil, err
+		}
+		omittedByID[child.delegationID] = omitted
+		for _, art := range authored {
+			targetLogical := path.Join(backendegress.DelegationReturnDirPrefix, child.delegationID, art.LogicalPath)
+			if !returnArtifactFits(parentSessionID, continuationRunID, targetLogical) {
+				omittedByID[child.delegationID]++
+				continue
+			}
+			plans = append(plans, plannedReturnArtifact{
+				delegationID:       child.delegationID,
+				sourceSessionID:    child.childSessionID,
+				logicalPath:        art.LogicalPath,
+				targetLogicalPath:  targetLogical,
+				sourcePhysicalPath: art.PhysicalPath,
+				targetPhysicalPath: OwnedSandboxPath(parentSessionID, continuationRunID, targetLogical),
+			})
+			remaining--
+		}
+	}
+	return plans, omittedByID, nil
+}
+
+// joinedTurnReturnArtifactsByDelegation computes the exact promoted return
+// artifact paths for every joined root-turn delegation under parentRunID.
+func joinedTurnReturnArtifactsByDelegation(
+	ctx context.Context,
+	q rowsQuerier,
+	parentSessionID, parentRunID, continuationRunID string,
+) (map[string][]string, error) {
+	if parentSessionID == "" || parentRunID == "" || continuationRunID == "" {
+		return nil, nil
+	}
+	rows, err := q.QueryContext(ctx, `
+		SELECT d.id, d.child_session_id, d.child_run_id, COALESCE(d.result_run_id, ''), d.handoff_files_json
+		FROM delegations d
+		JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
+		WHERE d.parent_run_id = ?
+			AND d.joined = 1
+			AND d.asked_by_delegation_id IS NULL
+			AND d.depth = 1
+			AND eff.status = 'completed'
+		ORDER BY d.created_at, d.id`, parentRunID)
+	if err != nil {
+		return nil, err
+	}
+	var children []returnArtifactCandidate
+	for rows.Next() {
+		var c returnArtifactCandidate
+		if err := rows.Scan(&c.delegationID, &c.childSessionID, &c.childRunID, &c.resultRunID, &c.handoffJSON); err != nil {
+			return nil, errors.Join(err, rows.Close())
+		}
+		children = append(children, c)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	plans, _, err := planTurnReturnArtifacts(ctx, q, parentSessionID, continuationRunID, children)
+	if err != nil {
+		return nil, err
+	}
+	byID := make(map[string][]string, len(children))
+	for _, item := range plans {
+		byID[item.delegationID] = append(byID[item.delegationID], item.targetLogicalPath)
+	}
+	return byID, nil
+}
+
 // ContinuationReturnHandoffs discovers finalized child-authored sandbox files
 // from completed delegations of continuesRunID, reserves manifest rows for them
 // on the parent continuation run, and returns the copy specifications along
@@ -707,18 +859,19 @@ func (r *Repository) ContinuationReturnHandoffs(
 		SELECT d.id, d.child_session_id, d.child_run_id, COALESCE(d.result_run_id, ''), d.handoff_files_json
 		FROM delegations d
 		JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
-		WHERE d.parent_run_id = ? AND d.joined = 1 AND eff.status = 'completed'
+		WHERE d.parent_run_id = ?
+			AND d.joined = 1
+			AND d.asked_by_delegation_id IS NULL
+			AND d.depth = 1
+			AND eff.status = 'completed'
 		ORDER BY d.created_at, d.id`, continuesRunID)
 	if err != nil {
 		return nil, 0, err
 	}
-	type childInfo struct {
-		id, sessionID, runID, resultRunID, handoffJSON string
-	}
-	var children []childInfo
+	var children []returnArtifactCandidate
 	for rows.Next() {
-		var c childInfo
-		if err := rows.Scan(&c.id, &c.sessionID, &c.runID, &c.resultRunID, &c.handoffJSON); err != nil {
+		var c returnArtifactCandidate
+		if err := rows.Scan(&c.delegationID, &c.childSessionID, &c.childRunID, &c.resultRunID, &c.handoffJSON); err != nil {
 			return nil, 0, errors.Join(err, rows.Close())
 		}
 		children = append(children, c)
@@ -727,42 +880,9 @@ func (r *Repository) ContinuationReturnHandoffs(
 		return nil, 0, err
 	}
 
-	remaining := backendegress.DelegationReturnMaxFiles
-	type planned struct {
-		sourceSessionID    string
-		logicalPath        string
-		targetLogicalPath  string
-		sourcePhysicalPath string
-		targetPhysicalPath string
-	}
-	var plans []planned
-	for _, child := range children {
-		if remaining <= 0 {
-			break
-		}
-		authored, _, err := childAuthoredSandboxArtifactsForDelegationTx(
-			ctx, tx, child.sessionID, child.runID, child.resultRunID, handoffPathSet(child.handoffJSON), remaining,
-		)
-		if err != nil {
-			return nil, 0, err
-		}
-		for _, art := range authored {
-			targetLogical := path.Join(backendegress.DelegationReturnDirPrefix, child.id, art.LogicalPath)
-			if !returnArtifactFits(parentSessionID, continuationRunID, targetLogical) {
-				continue
-			}
-			plans = append(plans, planned{
-				sourceSessionID:    child.sessionID,
-				logicalPath:        art.LogicalPath,
-				targetLogicalPath:  targetLogical,
-				sourcePhysicalPath: art.PhysicalPath,
-				targetPhysicalPath: OwnedSandboxPath(parentSessionID, continuationRunID, targetLogical),
-			})
-			remaining--
-			if remaining <= 0 {
-				break
-			}
-		}
+	plans, _, err := planTurnReturnArtifacts(ctx, tx, parentSessionID, continuationRunID, children)
+	if err != nil {
+		return nil, 0, err
 	}
 	if len(plans) == 0 {
 		return nil, 0, nil

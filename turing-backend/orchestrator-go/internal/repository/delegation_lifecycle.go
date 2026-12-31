@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -61,9 +62,19 @@ type DelegationRecord struct {
 	ExternalAgentName         string
 	ExternalAgentEndpointHost string
 	Model                     string
+	// AGT-003 structured planning, scope, handoff artifacts, and correlation.
+	SelectedTools   []string
+	HandoffFiles    []string
+	HandoffState    string
+	ReturnArtifacts []string
+	TraceID         string
+	StepSummary     string
+	ToolCallCount   int
 
-	outcomeReason  string
-	waitingOnPeers bool
+	resultRunID      string
+	handoffFilesJSON string
+	outcomeReason    string
+	waitingOnPeers   bool
 }
 
 // delegationViewSelect reads delegations as their cards show them. The
@@ -74,6 +85,7 @@ type DelegationRecord struct {
 const delegationViewSelect = `
 	SELECT d.id, d.parent_session_id, d.parent_run_id, d.root_run_id,
 		d.child_session_id, d.child_run_id, COALESCE(d.result_run_id, d.child_run_id),
+		COALESCE(d.result_run_id, ''),
 		d.profile_id,
 		COALESCE(json_extract(job.payload_json, '$.agentProfile.displayName'), d.profile_id),
 		COALESCE(json_extract(job.payload_json, '$.agentProfile.emoji'), ''),
@@ -98,21 +110,29 @@ const delegationViewSelect = `
 		COALESCE(json_extract(job.payload_json, '$.externalAgent.displayName'), ''),
 		COALESCE(json_extract(job.payload_json, '$.externalAgent.baseUrl'), ''),
 		eff.model_name,
+		COALESCE(json_extract(job.payload_json, '$.selectedTools'), '[]'),
+		d.handoff_files_json,
+		d.handoff_state,
+		COALESCE(root_run.trace_id, eff.trace_id),
+		(SELECT COUNT(*) FROM tool_calls tc
+			WHERE tc.run_id = d.child_run_id
+				OR (d.result_run_id IS NOT NULL AND tc.run_id = d.result_run_id)),
 		CASE WHEN d.result_run_id IS NULL AND eff.status = 'completed' AND EXISTS (
 			SELECT 1 FROM delegations sub WHERE sub.parent_run_id = d.child_run_id AND sub.joined = 0
 		) THEN 1 ELSE 0 END
 	FROM delegations d
 	JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
+	LEFT JOIN agent_runs root_run ON root_run.id = d.root_run_id
 	LEFT JOIN jobs job ON job.run_id = d.child_run_id
 	LEFT JOIN delegations asker ON asker.id = d.asked_by_delegation_id
 	LEFT JOIN jobs asker_job ON asker_job.run_id = asker.child_run_id`
 
 func scanDelegationRecord(scan func(...any) error) (DelegationRecord, error) {
 	var record DelegationRecord
-	var status, egressToolsJSON, externalBaseURL string
+	var status, egressToolsJSON, externalBaseURL, selectedToolsJSON string
 	var waitingOnPeers int
 	if err := scan(&record.ID, &record.ParentSessionID, &record.ParentRunID, &record.RootRunID,
-		&record.ChildSessionID, &record.ChildRunID, &record.ActiveRunID,
+		&record.ChildSessionID, &record.ChildRunID, &record.ActiveRunID, &record.resultRunID,
 		&record.ProfileID, &record.DisplayName, &record.Emoji,
 		&record.AskedByDelegationID, &record.AskedByProfileID, &record.AskedByDisplayName, &record.AskedByEmoji,
 		&record.Depth,
@@ -120,6 +140,7 @@ func scanDelegationRecord(scan func(...any) error) (DelegationRecord, error) {
 		&record.ErrorCode, &record.ApprovalID, &record.Joined, &record.ContinuationRunID,
 		&record.CreatedAt, &record.FinishedAt, &egressToolsJSON, &record.EgressConsent, &record.EgressRequired,
 		&record.ExternalAgentID, &record.ExternalAgentName, &externalBaseURL, &record.Model,
+		&selectedToolsJSON, &record.handoffFilesJSON, &record.HandoffState, &record.TraceID, &record.ToolCallCount,
 		&waitingOnPeers); err != nil {
 		return DelegationRecord{}, err
 	}
@@ -128,6 +149,16 @@ func scanDelegationRecord(scan func(...any) error) (DelegationRecord, error) {
 	}
 	if err := json.Unmarshal([]byte(egressToolsJSON), &record.EgressTools); err != nil {
 		return DelegationRecord{}, err
+	}
+	if selectedToolsJSON != "" && selectedToolsJSON != "null" {
+		if err := json.Unmarshal([]byte(selectedToolsJSON), &record.SelectedTools); err != nil {
+			return DelegationRecord{}, err
+		}
+	}
+	if record.handoffFilesJSON != "" && record.handoffFilesJSON != "null" {
+		if err := json.Unmarshal([]byte(record.handoffFilesJSON), &record.HandoffFiles); err != nil {
+			return DelegationRecord{}, err
+		}
 	}
 	record.waitingOnPeers = waitingOnPeers == 1
 	if record.waitingOnPeers {
@@ -143,7 +174,128 @@ func scanDelegationRecord(scan func(...any) error) (DelegationRecord, error) {
 		record.State = displayedState(status, record.EgressConsent)
 		record.Summary = delegationSummaryFor(record.Emoji, record.DisplayName, record.State, record.outcomeReason, record.ErrorCode, record.ExternalAgentName)
 	}
+	record.StepSummary = delegationStepSummary(record)
 	return record, nil
+}
+
+func populateDelegationReturnArtifacts(ctx context.Context, q rowsQuerier, record *DelegationRecord) error {
+	// Return artifacts are promoted strictly on joined, completed root-turn
+	// delegations (never brokered team.ask children and never before join),
+	// sharing DelegationReturnMaxFiles across the turn's delegations through
+	// the exact same planner used by maybeJoinTx and ContinuationReturnHandoffs.
+	if !record.Joined || record.State != lifecycleCompleted ||
+		record.ContinuationRunID == "" || record.AskedByDelegationID != "" || record.Depth != 1 {
+		record.ReturnArtifacts = nil
+		record.StepSummary = delegationStepSummary(*record)
+		return nil
+	}
+	byID, err := joinedTurnReturnArtifactsByDelegation(ctx, q, record.ParentSessionID, record.ParentRunID, record.ContinuationRunID)
+	if err != nil {
+		return err
+	}
+	record.ReturnArtifacts = byID[record.ID]
+	record.StepSummary = delegationStepSummary(*record)
+	return nil
+}
+
+func populateDelegationsReturnArtifacts(ctx context.Context, q rowsQuerier, records []DelegationRecord) error {
+	type turnKey struct {
+		parentSessionID   string
+		parentRunID       string
+		continuationRunID string
+	}
+	cache := make(map[turnKey]map[string][]string)
+	for i := range records {
+		rec := &records[i]
+		if !rec.Joined || rec.State != lifecycleCompleted ||
+			rec.ContinuationRunID == "" || rec.AskedByDelegationID != "" || rec.Depth != 1 {
+			rec.ReturnArtifacts = nil
+			rec.StepSummary = delegationStepSummary(*rec)
+			continue
+		}
+		key := turnKey{
+			parentSessionID:   rec.ParentSessionID,
+			parentRunID:       rec.ParentRunID,
+			continuationRunID: rec.ContinuationRunID,
+		}
+		byID, ok := cache[key]
+		if !ok {
+			var err error
+			byID, err = joinedTurnReturnArtifactsByDelegation(ctx, q, key.parentSessionID, key.parentRunID, key.continuationRunID)
+			if err != nil {
+				return err
+			}
+			cache[key] = byID
+		}
+		rec.ReturnArtifacts = byID[rec.ID]
+		rec.StepSummary = delegationStepSummary(*rec)
+	}
+	return nil
+}
+
+func delegationStepSummary(record DelegationRecord) string {
+	switch {
+	case record.HandoffState == DelegationHandoffStatePending &&
+		(record.State == lifecycleQueued || record.State == DelegationWaitingConsent):
+		if len(record.HandoffFiles) == 1 {
+			return "Preparing 1 handoff file"
+		}
+		if len(record.HandoffFiles) > 1 {
+			return fmt.Sprintf("Preparing %d handoff files", len(record.HandoffFiles))
+		}
+		return "Preparing sandbox handoff"
+	case record.HandoffState == DelegationHandoffStateFailed && record.State == lifecycleFailed:
+		return "Sandbox handoff failed"
+	case record.State == DelegationWaitingConsent:
+		if record.ExternalAgentID != "" && len(record.EgressTools) > 0 {
+			return "Awaiting consent for remote agent and egress tools"
+		}
+		if record.ExternalAgentID != "" {
+			return "Awaiting consent for remote agent"
+		}
+		return "Awaiting consent for egress tools"
+	case record.State == lifecycleQueued:
+		if len(record.HandoffFiles) > 0 && record.HandoffState == DelegationHandoffStateReady {
+			return "Handoff ready · queued for specialist"
+		}
+		return "Queued for specialist"
+	case record.waitingOnPeers:
+		return "Waiting on peer specialist"
+	case record.State == lifecycleWaitingApproval:
+		return "Awaiting approval for tool action"
+	case record.State == lifecycleRunning:
+		if record.ActiveRunID != "" && record.ActiveRunID != record.ChildRunID {
+			return "Synthesizing peer results"
+		}
+		if record.ToolCallCount == 1 {
+			return "Executing (1 tool call)"
+		}
+		if record.ToolCallCount > 1 {
+			return fmt.Sprintf("Executing (%d tool calls)", record.ToolCallCount)
+		}
+		return "Executing delegated task"
+	case record.State == lifecycleCompleted:
+		if record.Joined {
+			if len(record.ReturnArtifacts) == 1 {
+				return "Handed back with 1 artifact"
+			}
+			if len(record.ReturnArtifacts) > 1 {
+				return fmt.Sprintf("Handed back with %d artifacts", len(record.ReturnArtifacts))
+			}
+			return "Handed back to parent turn"
+		}
+		if len(record.ReturnArtifacts) == 1 {
+			return "Completed with 1 artifact · awaiting join"
+		}
+		if len(record.ReturnArtifacts) > 1 {
+			return fmt.Sprintf("Completed with %d artifacts · awaiting join", len(record.ReturnArtifacts))
+		}
+		return "Completed · awaiting join"
+	case record.State == lifecycleCancelled:
+		return "Stopped"
+	default:
+		return "Failed"
+	}
 }
 
 // stoppedWaitingDelegationOutcome projects a delegation whose initial run had
@@ -198,27 +350,44 @@ func activeDelegationsTx(ctx context.Context, tx *sql.Tx, parentSessionID string
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	records := []DelegationRecord{}
 	for rows.Next() {
 		record, err := scanDelegationRecord(rows.Scan)
 		if err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		records = append(records, record)
 	}
-	return records, rows.Err()
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, err
+	}
+	if err := populateDelegationsReturnArtifacts(ctx, tx, records); err != nil {
+		return nil, err
+	}
+	return records, nil
 }
 
 // GetDelegation is one delegation, unless its conversation is being deleted.
 func (r *Repository) GetDelegation(ctx context.Context, delegationID string) (DelegationRecord, error) {
-	record, err := scanDelegationRecord(r.db.QueryRowContext(ctx, delegationViewSelect+`
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return DelegationRecord{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	record, err := scanDelegationRecord(tx.QueryRowContext(ctx, delegationViewSelect+`
 		JOIN sessions parent ON parent.id = d.parent_session_id AND parent.deletion_state = 'active'
 		WHERE d.id = ?`, delegationID).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DelegationRecord{}, ErrDelegationNotFound
 	}
-	return record, err
+	if err != nil {
+		return DelegationRecord{}, err
+	}
+	if err := populateDelegationReturnArtifacts(ctx, tx, &record); err != nil {
+		return DelegationRecord{}, err
+	}
+	return record, tx.Commit()
 }
 
 func delegationByChildRunTx(ctx context.Context, tx *sql.Tx, childRunID string) (DelegationRecord, bool, error) {
@@ -240,7 +409,13 @@ func delegationByChildRunTx(ctx context.Context, tx *sql.Tx, childRunID string) 
 	if errors.Is(err, sql.ErrNoRows) {
 		return DelegationRecord{}, false, nil
 	}
-	return record, err == nil, err
+	if err != nil {
+		return DelegationRecord{}, false, err
+	}
+	if err := populateDelegationReturnArtifacts(ctx, tx, &record); err != nil {
+		return DelegationRecord{}, false, err
+	}
+	return record, true, nil
 }
 
 // displayedState is a task's run status as a card shows it, given where its
@@ -346,11 +521,23 @@ func reportDelegationTx(ctx context.Context, tx *sql.Tx, runID, at string) ([]Ev
 		"emoji":          record.Emoji,
 		"state":          record.State,
 		"summary":        record.Summary,
+		"stepSummary":    record.StepSummary,
+		"traceId":        traceID,
+		"selectedTools":  append([]string{}, record.SelectedTools...),
+		"handoffFiles":   append([]string{}, record.HandoffFiles...),
+		"handoffState":   record.HandoffState,
+		"toolCallCount":  record.ToolCallCount,
 		"egressTools":    append([]string{}, record.EgressTools...),
 		"egressConsent":  record.EgressConsent,
 		"egressRequired": record.EgressRequired,
 		"model":          record.Model,
 		"depth":          record.Depth,
+	}
+	if len(record.ReturnArtifacts) > 0 {
+		payload["returnArtifacts"] = append([]string{}, record.ReturnArtifacts...)
+	}
+	if record.ErrorCode != "" {
+		payload["errorCode"] = record.ErrorCode
 	}
 	if record.AskedByDelegationID != "" {
 		payload["askedByDelegationId"] = record.AskedByDelegationID

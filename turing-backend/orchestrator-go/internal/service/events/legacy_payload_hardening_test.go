@@ -249,16 +249,20 @@ func TestStrictPerTypeAllowlistDropsArbitrarySecretsAndKeepsAllowlistedFields(t 
 		{
 			eventType: "delegation.started",
 			payload: map[string]any{
-				"delegationId": "del_1", "parentRunId": "run_p", "childRunId": "run_c", "childSessionId": "sess_c",
+				"delegationId": "del_1", "parentRunId": "run_p", "rootRunId": "run_p", "childRunId": "run_c", "activeRunId": "run_c", "childSessionId": "sess_c",
 				"profileId": "research", "displayName": "Research", "emoji": "🔬", "state": "queued",
-				"summary": "Asked Research", "task": "Find facts", "egressTools": []any{"web/web.search"},
-				"egressConsent": "pending", "egressRequired": true, "model": "qwen2.5:7b", "secret": leaked,
+				"summary": "Asked Research", "stepSummary": "Preparing 1 handoff file", "traceId": "trace_1",
+				"task": "Find facts", "selectedTools": []any{"files/files.read"}, "handoffFiles": []any{"notes/draft.md"},
+				"handoffState": "pending", "depth": 1, "toolCallCount": 0,
+				"egressTools": []any{"web/web.search"}, "egressConsent": "pending", "egressRequired": true, "model": "qwen2.5:7b", "secret": leaked,
 			},
 			want: map[string]any{
-				"delegationId": "del_1", "parentRunId": "run_p", "childRunId": "run_c", "childSessionId": "sess_c",
+				"delegationId": "del_1", "parentRunId": "run_p", "rootRunId": "run_p", "childRunId": "run_c", "activeRunId": "run_c", "childSessionId": "sess_c",
 				"profileId": "research", "displayName": "Research", "emoji": "🔬", "state": "queued",
-				"summary": "Asked Research", "task": "Find facts", "egressTools": []any{"web/web.search"},
-				"egressConsent": "pending", "egressRequired": true, "model": "qwen2.5:7b",
+				"summary": "Asked Research", "stepSummary": "Preparing 1 handoff file", "traceId": "trace_1",
+				"task": "Find facts", "selectedTools": []any{"files/files.read"}, "handoffFiles": []any{"notes/draft.md"},
+				"handoffState": "pending", "depth": int64(1), "toolCallCount": int64(0),
+				"egressTools": []any{"web/web.search"}, "egressConsent": "pending", "egressRequired": true, "model": "qwen2.5:7b",
 			},
 		},
 		{
@@ -266,12 +270,16 @@ func TestStrictPerTypeAllowlistDropsArbitrarySecretsAndKeepsAllowlistedFields(t 
 			payload: map[string]any{
 				"delegationId": "del_1", "parentRunId": "run_p", "childRunId": "run_c", "childSessionId": "sess_c",
 				"profileId": "research", "displayName": "Research", "emoji": "", "state": "waiting_approval",
-				"summary": "Waiting", "approvalId": "appr_9", "secret": leaked,
+				"summary": "Waiting", "stepSummary": "Awaiting approval for tool action", "approvalId": "appr_9",
+				"askedByDelegationId": "del_0", "askedByProfileId": "dev", "askedByDisplayName": "Dev", "askedByEmoji": "💻",
+				"depth": 2, "secret": leaked,
 			},
 			want: map[string]any{
 				"delegationId": "del_1", "parentRunId": "run_p", "childRunId": "run_c", "childSessionId": "sess_c",
 				"profileId": "research", "displayName": "Research", "emoji": "", "state": "waiting_approval",
-				"summary": "Waiting", "approvalId": "appr_9",
+				"summary": "Waiting", "stepSummary": "Awaiting approval for tool action", "approvalId": "appr_9",
+				"askedByDelegationId": "del_0", "askedByProfileId": "dev", "askedByDisplayName": "Dev", "askedByEmoji": "💻",
+				"depth": int64(2),
 			},
 		},
 		{
@@ -279,12 +287,16 @@ func TestStrictPerTypeAllowlistDropsArbitrarySecretsAndKeepsAllowlistedFields(t 
 			payload: map[string]any{
 				"delegationId": "del_1", "parentRunId": "run_p", "childRunId": "run_c", "childSessionId": "sess_c",
 				"profileId": "research", "displayName": "Research", "emoji": "🔬", "state": "completed",
-				"summary": "Done", "continuationRunId": "run_cont", "rawOutput": leaked,
+				"summary": "Done", "stepSummary": "Handed back with 1 artifact", "traceId": "trace_1",
+				"returnArtifacts": []any{"delegations/del_1/report.md"}, "toolCallCount": 2,
+				"continuationRunId": "run_cont", "rawOutput": leaked,
 			},
 			want: map[string]any{
 				"delegationId": "del_1", "parentRunId": "run_p", "childRunId": "run_c", "childSessionId": "sess_c",
 				"profileId": "research", "displayName": "Research", "emoji": "🔬", "state": "completed",
-				"summary": "Done", "continuationRunId": "run_cont",
+				"summary": "Done", "stepSummary": "Handed back with 1 artifact", "traceId": "trace_1",
+				"returnArtifacts": []any{"delegations/del_1/report.md"}, "toolCallCount": int64(2),
+				"continuationRunId": "run_cont",
 			},
 		},
 	}

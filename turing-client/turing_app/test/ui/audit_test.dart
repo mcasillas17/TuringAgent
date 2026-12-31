@@ -22,6 +22,7 @@ void main() {
     WidgetTester tester,
     _FakeAuditApi api, {
     DateTime Function()? clock,
+    String? initialCorrelationId,
     Size size = const Size(1000, 900),
     Brightness brightness = Brightness.dark,
   }) async {
@@ -38,13 +39,59 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: AuditPage(apiClient: api, clock: clock),
+          body: AuditPage(
+            apiClient: api,
+            clock: clock,
+            initialCorrelationId: initialCorrelationId,
+          ),
         ),
       ),
     );
   }
 
   group('loading, empty, error, and unsupported states', () {
+    testWidgets('pre-filters by initialCorrelationId when opened from AGT-003', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_del_1',
+                correlationId: 'run_parent_77',
+                action: 'team.delegate',
+                actorType: 'runtime',
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api, initialCorrelationId: 'run_parent_77');
+      await tester.pumpAndSettle();
+
+      expect(api.calls.single.correlationId, 'run_parent_77');
+      expect(find.text('Task delegated to specialist'), findsOneWidget);
+
+      // didUpdateWidget switches filter when initialCorrelationId changes.
+      api.pages = [
+        AuditEntryPage(
+          entries: [
+            _entry(
+              auditId: 'audit_del_2',
+              correlationId: 'run_parent_88',
+              action: 'team.handoff.completed',
+              actorType: 'runtime',
+            ),
+          ],
+        ),
+      ];
+      await pumpAudit(tester, api, initialCorrelationId: 'run_parent_88');
+      await tester.pumpAndSettle();
+
+      expect(api.calls.last.correlationId, 'run_parent_88');
+      expect(find.text('Sandbox handoff ready'), findsOneWidget);
+    });
     testWidgets('shows loading indicator while first page is in flight', (
       tester,
     ) async {

@@ -236,6 +236,23 @@ func (s *Server) FailStalePendingHandoffs(ctx context.Context) error {
 				s.events.Publish(events.FromRepositoryEvent(event))
 			}
 		}
+		if s.audit != nil {
+			for _, failed := range batch.Failures {
+				auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				if _, auditErr := s.audit.RecordForExistingRun(auditCtx, failed.ParentRunID, "system", failed.ParentRunID, "team.handoff.failed", failed.DelegationID, map[string]any{
+					"serverName":  serverName,
+					"toolName":    delegateToolName,
+					"displayName": failed.ProfileID,
+					"phase":       "parent_to_child",
+					"status":      repository.DelegationHandoffStateFailed,
+					"requestId":   failed.ChildRunID,
+					"reason":      "stale_handoff_recovered",
+				}); auditErr != nil {
+					log.Printf("team: record stale handoff failure audit for %s: %v", failed.DelegationID, auditErr)
+				}
+				cancel()
+			}
+		}
 		for _, contRunID := range batch.ContinuationRunIDs {
 			s.nudgeDispatch(ctx, contRunID)
 		}

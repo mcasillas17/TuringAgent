@@ -3704,6 +3704,9 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 			if event.EventID != "" {
 				s.publishEvent(event)
 			}
+			for _, delEvent := range recorded.DelegationEvents {
+				s.publishEvent(delEvent)
+			}
 			if !recorded.Inserted {
 				if decision, handled := existingToolBeforeDecision(recorded.Record, "tool_denied", beaconServerName(beacon), beacon.ToolName); handled {
 					return s.withToolProvenance(ctx, decision, beacon, run, argsHash), nil
@@ -3766,6 +3769,9 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 	}
 	if event.EventID != "" {
 		s.publishEvent(event)
+	}
+	for _, delEvent := range recorded.DelegationEvents {
+		s.publishEvent(delEvent)
 	}
 	if !recorded.Inserted {
 		if decision, handled := existingToolBeforeDecision(recorded.Record, "tool_denied", beaconServerName(beacon), beacon.ToolName); handled {
@@ -4024,6 +4030,9 @@ func (s *Server) denyToolBefore(ctx context.Context, beacon *turingv1.ToolCallBe
 	}
 	if event.EventID != "" {
 		s.publishEvent(event)
+	}
+	for _, delEvent := range recorded.DelegationEvents {
+		s.publishEvent(delEvent)
 	}
 	if !recorded.Inserted {
 		if decision, handled := existingToolBeforeDecision(recorded.Record, reason, beaconServerName(beacon), beacon.ToolName); handled {

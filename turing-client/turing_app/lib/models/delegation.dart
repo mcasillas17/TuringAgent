@@ -18,6 +18,7 @@ class Delegation {
     this.task = '',
     this.state = 'queued',
     this.approvalId = '',
+    this.errorCode = '',
     this.summary = '',
     this.continuationRunId = '',
     this.egressTools = const [],
@@ -27,6 +28,13 @@ class Delegation {
     this.externalAgentName = '',
     this.externalAgentEndpointHost = '',
     this.model = '',
+    this.selectedTools = const [],
+    this.handoffFiles = const [],
+    this.handoffState = '',
+    this.returnArtifacts = const [],
+    this.traceId = '',
+    this.stepSummary = '',
+    this.toolCallCount = 0,
   });
 
   final String delegationId;
@@ -69,6 +77,9 @@ class Delegation {
   /// The approval the task waits on, while it waits.
   final String approvalId;
 
+  /// Failure or cancellation code once ended, when present.
+  final String errorCode;
+
   /// One line written by the orchestrator, never by a model.
   final String summary;
 
@@ -90,6 +101,27 @@ class Delegation {
 
   /// The model serving this task, when known.
   final String model;
+
+  /// Frozen local tool scope granted to this delegated run (AGT-003).
+  final List<String> selectedTools;
+
+  /// Read-only parent -> child sandbox files handed off for this task (#214).
+  final List<String> handoffFiles;
+
+  /// Sandbox handoff state: '', 'pending', 'ready', or 'failed'.
+  final String handoffState;
+
+  /// Child-authored sandbox artifacts promoted back to the parent conversation.
+  final List<String> returnArtifacts;
+
+  /// AUD-001 event/trace correlation ID for this delegation's root turn.
+  final String traceId;
+
+  /// Orchestrator-authored active planning/handoff step summary.
+  final String stepSummary;
+
+  /// Number of tool calls recorded across this specialist run so far.
+  final int toolCallCount;
 
   /// Whether this task targets a remote ExternalAgent.
   bool get usesExternalAgent => externalAgentId.isNotEmpty;
@@ -113,6 +145,10 @@ class Delegation {
 
   /// Run ID to target when cancelling this task.
   String get cancelRunId => activeRunId.isNotEmpty ? activeRunId : childRunId;
+
+  /// AUD-001 correlation ID identifying this delegation's audit records.
+  String get auditCorrelationId =>
+      parentRunId.isNotEmpty ? parentRunId : childRunId;
 
   bool matchesRunId(String? runId) =>
       runId != null &&
@@ -141,12 +177,23 @@ class Delegation {
       return value.isEmpty ? old : value;
     }
 
-    final tools = payload['egressTools'];
+    List<String> keepList(String key, List<String> old) {
+      final raw = payload[key];
+      if (raw is List && raw.isNotEmpty) {
+        return List.unmodifiable(raw.whereType<String>());
+      }
+      return old;
+    }
+
     final required = payload['egressRequired'];
     final rawDepth = payload['depth'];
     final depth = rawDepth is num && rawDepth.toInt() >= 1
         ? rawDepth.toInt()
         : current?.depth ?? 1;
+    final rawToolCalls = payload['toolCallCount'];
+    final toolCallCount = rawToolCalls is num && rawToolCalls.toInt() >= 0
+        ? rawToolCalls.toInt()
+        : current?.toolCallCount ?? 0;
 
     final id = read('delegationId');
     if (current != null && current.delegationId != id) return current;
@@ -179,14 +226,13 @@ class Delegation {
       task: keep('task', current?.task ?? ''),
       state: keep('state', current?.state ?? 'queued'),
       approvalId: read('approvalId'),
+      errorCode: keep('errorCode', current?.errorCode ?? ''),
       summary: keep('summary', current?.summary ?? ''),
       continuationRunId: keep(
         'continuationRunId',
         current?.continuationRunId ?? '',
       ),
-      egressTools: tools is List && tools.isNotEmpty
-          ? List.unmodifiable(tools.whereType<String>())
-          : current?.egressTools ?? const [],
+      egressTools: keepList('egressTools', current?.egressTools ?? const []),
       egressConsent: keep('egressConsent', current?.egressConsent ?? ''),
       egressRequired: required is bool
           ? required
@@ -201,6 +247,19 @@ class Delegation {
         current?.externalAgentEndpointHost ?? '',
       ),
       model: keep('model', current?.model ?? ''),
+      selectedTools: keepList(
+        'selectedTools',
+        current?.selectedTools ?? const [],
+      ),
+      handoffFiles: keepList('handoffFiles', current?.handoffFiles ?? const []),
+      handoffState: keep('handoffState', current?.handoffState ?? ''),
+      returnArtifacts: keepList(
+        'returnArtifacts',
+        current?.returnArtifacts ?? const [],
+      ),
+      traceId: keep('traceId', current?.traceId ?? ''),
+      stepSummary: keep('stepSummary', current?.stepSummary ?? ''),
+      toolCallCount: toolCallCount,
     );
   }
 }

@@ -1394,7 +1394,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Watch thread reached run limit';
 
   @override
+  String get auditActionTeamDelegate => 'Task delegated to specialist';
+
+  @override
   String get auditActionTeamAsk => 'Specialist brokered peer request';
+
+  @override
+  String get auditActionTeamHandoffCompleted => 'Sandbox handoff ready';
+
+  @override
+  String get auditActionTeamHandoffFailed => 'Sandbox handoff failed';
 
   @override
   String get auditActionTeamProfileSaved => 'Specialist profile saved';

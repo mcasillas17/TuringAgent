@@ -73,6 +73,7 @@ class ChatScreen extends StatefulWidget {
     this.onPickAttachment,
     this.onCaptureAudio,
     this.onPlayAudio,
+    this.onInspectAudit,
   });
 
   final String sessionId;
@@ -92,6 +93,7 @@ class ChatScreen extends StatefulWidget {
   /// not need to poll after a send.
   final ValueChanged<TuringEvent>? onSessionUpdated;
   final ValueChanged<String>? onSessionDeleted;
+  final ValueChanged<String>? onInspectAudit;
 
   /// Invoked before reconnecting or resyncing after background resume so the
   /// shell can refresh an expiring paired-device token first.
@@ -3717,6 +3719,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       onViewWork: delegation.childSessionId.isEmpty
           ? null
           : () => _openDelegationTranscript(delegation),
+      onInspectAudit:
+          widget.onInspectAudit == null ||
+              delegation.auditCorrelationId.isEmpty
+          ? null
+          : () => widget.onInspectAudit!(delegation.auditCorrelationId),
       deciding: _decidingDelegations.contains(delegation.delegationId),
       onAllowEgress: _sessionDeleted
           ? null
@@ -4451,17 +4458,26 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   void _openDelegationTranscript(Delegation delegation) {
+    final onInspectAudit = widget.onInspectAudit;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => DelegationTranscriptScreen(
+        builder: (routeContext) => DelegationTranscriptScreen(
           delegation: delegation,
           apiClient: widget.apiClient,
+          onInspectAudit:
+              onInspectAudit == null || delegation.auditCorrelationId.isEmpty
+              ? null
+              : () {
+                  Navigator.of(routeContext).pop();
+                  onInspectAudit(delegation.auditCorrelationId);
+                },
         ),
       ),
     );
   }
 
   void _showDelegations(List<Delegation> delegations) {
+    final onInspectAudit = widget.onInspectAudit;
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -4474,7 +4490,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               delegation: delegation,
               onViewWork: delegation.childSessionId.isEmpty
                   ? null
-                  : () => _openDelegationTranscript(delegation),
+                  : () {
+                      // Dismiss the helper sheet before pushing the transcript
+                      // so tapping Audit from the transcript cannot leave an
+                      // orphaned sheet over AuditPage after ChatScreen unmounts.
+                      Navigator.of(sheetContext).pop();
+                      _openDelegationTranscript(delegation);
+                    },
+              onInspectAudit:
+                  onInspectAudit == null ||
+                      delegation.auditCorrelationId.isEmpty
+                  ? null
+                  : () {
+                      Navigator.of(sheetContext).pop();
+                      onInspectAudit(delegation.auditCorrelationId);
+                    },
             ),
         ],
       ),

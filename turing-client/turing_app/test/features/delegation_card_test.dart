@@ -215,4 +215,55 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'AGT-003 planning, scope, handoff files, returned artifacts, and Audit action render cleanly',
+    (tester) async {
+      var auditOpened = 0;
+      await _pumpCard(
+        tester,
+        DelegationCard(
+          delegation: const Delegation(
+            delegationId: 'dlg_handoff',
+            parentRunId: 'run_parent',
+            childSessionId: 'sess_child',
+            childRunId: 'run_child',
+            displayName: 'Research',
+            emoji: '🔬',
+            task: 'Review draft',
+            state: 'completed',
+            summary: '🔬 Research completed',
+            selectedTools: ['files/files.read', 'system/system.time'],
+            handoffFiles: ['notes/draft.md'],
+            handoffState: 'ready',
+            returnArtifacts: ['delegations/dlg_handoff/summary.md'],
+            traceId: 'trace_1',
+            stepSummary: 'Handed back with 1 artifact',
+            toolCallCount: 1,
+          ),
+          onViewWork: () {},
+          onInspectAudit: () => auditOpened++,
+        ),
+        size: const Size(320, 640),
+      );
+
+      expect(find.text('Step: Handed back with 1 artifact'), findsOneWidget);
+      expect(find.text('Tool calls: 1'), findsOneWidget);
+      expect(
+        find.text('Scope: files/files.read, system/system.time'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Handoff (ready): notes/draft.md'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Returned artifacts: delegations/dlg_handoff/summary.md'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Audit'));
+      expect(auditOpened, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -93,6 +93,13 @@ func delegationProto(record repository.DelegationRecord) (*turingv1.Delegation, 
 		ExternalAgentEndpointHost: record.ExternalAgentEndpointHost,
 		Model:                     record.Model,
 		Summary:                   record.Summary,
+		SelectedTools:             record.SelectedTools,
+		HandoffFiles:              record.HandoffFiles,
+		HandoffState:              record.HandoffState,
+		ReturnArtifacts:           record.ReturnArtifacts,
+		TraceId:                   record.TraceID,
+		StepSummary:               record.StepSummary,
+		ToolCallCount:             int32(record.ToolCallCount),
 	}
 	if record.FinishedAt != "" {
 		finishedAt, err := persisttime.ParseCanonical(record.FinishedAt)

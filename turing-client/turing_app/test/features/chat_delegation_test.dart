@@ -1055,6 +1055,73 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     await _close(tester, events);
   });
+
+  testWidgets(
+    'helper sheet View work closes sheet before Audit jump so no orphaned modal remains',
+    (tester) async {
+      final inspected = <String>[];
+      final api = _DelegationApi()
+        ..history = [
+          ..._turn,
+          _message(
+            'msg_cont',
+            'assistant',
+            'Here is the combined answer.',
+            runId: 'run_continuation',
+            sequence: 3,
+          ),
+        ]
+        ..delegations = [_research]
+        ..transcripts = {
+          'sess_child': [
+            _message(
+              'msg_result',
+              'assistant',
+              'Specialist finished.',
+              runId: 'run_child',
+              sequence: 2,
+            ),
+          ],
+        };
+      final events = StreamController<TuringEvent>(sync: true);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ChatScreen(
+            sessionId: 'sess_1',
+            apiClient: api,
+            eventSource: _EventSource(events.stream),
+            onInspectAudit: inspected.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Open helper bottom sheet from ContinuationChip.
+      await tester.tap(find.text('with 🔬 Research'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+
+      // Tap View work inside the sheet -> sheet dismisses and transcript opens.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('View work'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Specialist finished.'), findsOneWidget);
+
+      // Tap Audit in transcript -> pops transcript cleanly and invokes callback.
+      await tester.tap(find.text('Audit'));
+      await tester.pumpAndSettle();
+      expect(inspected, ['run_parent']);
+      expect(find.byType(BottomSheet), findsNothing);
+      await _close(tester, events);
+    },
+  );
 }
 
 Delegation _withState(

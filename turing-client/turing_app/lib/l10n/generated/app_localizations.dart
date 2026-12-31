@@ -2405,11 +2405,29 @@ abstract class AppLocalizations {
   /// **'Watch thread reached run limit'**
   String get auditActionWatchThreadSessionFull;
 
+  /// No description provided for @auditActionTeamDelegate.
+  ///
+  /// In en, this message translates to:
+  /// **'Task delegated to specialist'**
+  String get auditActionTeamDelegate;
+
   /// No description provided for @auditActionTeamAsk.
   ///
   /// In en, this message translates to:
   /// **'Specialist brokered peer request'**
   String get auditActionTeamAsk;
+
+  /// No description provided for @auditActionTeamHandoffCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sandbox handoff ready'**
+  String get auditActionTeamHandoffCompleted;
+
+  /// No description provided for @auditActionTeamHandoffFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Sandbox handoff failed'**
+  String get auditActionTeamHandoffFailed;
 
   /// No description provided for @auditActionTeamProfileSaved.
   ///
