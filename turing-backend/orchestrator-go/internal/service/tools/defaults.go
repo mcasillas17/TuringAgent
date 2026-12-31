@@ -46,6 +46,7 @@ var pseudoSeedPolicies = map[policyKey]Policy{
 	{serverName: "memory", toolName: "memory.search"}: PolicySafe,
 	{serverName: "memory", toolName: "memory.read"}:   PolicySafe,
 	{serverName: "team", toolName: "team.delegate"}:   PolicySafe,
+	{serverName: "team", toolName: "team.ask"}:        PolicySafe,
 }
 
 // DefaultPolicyFor assigns an orchestrator-owned policy to a tool when it is

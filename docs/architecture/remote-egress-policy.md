@@ -96,10 +96,18 @@ equal the decision's *and* the job's own copy, and the applicability flag is an
 equality mirror, not a must-be-false gate. Claiming memory on a run that would
 send none, or denying it on one that would, ends the run.
 
-Memory rides to **routed external agents**, unlike cross-session recall. The
-divergence is deliberate: recall is withheld there because the transcript belongs
-to a conversation the user pointed elsewhere, while the persona is how the user
-asked to be spoken to, and they asked it of this conversation.
+Memory rides to **routed external agents**, unlike cross-session recall, which
+stays off by default for routed external agents. A user may explicitly opt an
+external-agent conversation (per-session or per-turn via
+`external_recall_enabled`) into cross-session recall, in which case
+`PrepareRemoteEgress` discloses `EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL` and
+binds `RecallApplicable` + `allow_external_agent_recall` into the run-owned
+decision; the runtime independently refuses any mismatch fail-closed. Similarly,
+a routed external-agent conversation may explicitly opt into strictly local-only
+specialist delegation (`external_delegation_enabled`, default off), disclosing
+`team/team.delegate` in `selected_tools` and freezing a local-model continuation
+so specialist work and joined results stay on-machine unless explicitly sent in
+a later consented turn.
 
 Pinned tiers are consented over **whole**, per run, governed by their explicit
 sensitivity class (`local_only`, `remote_ok`, `agent_shareable`; failing closed
@@ -263,7 +271,19 @@ client), and is joined like any other task that ended.
 
 Consent is per task (spec §17, question 6): never inherited from Turing's send,
 never shared with another task, and never carried by the continuation, whose
-tools exclude every tool that leaves the machine. A task waiting for consent is
+tools exclude every tool that leaves the machine. Remote-model specialist tasks
+(`external_agent` profiles) carrying memory tools enforce the same `MEM-017`
+belief sensitivity classes and explicit per-destination overrides as direct
+remote chats: `PrepareDelegationEgress` discloses the belief sensitivity class
+and binds a canonical fingerprint over the destination's allowed note overrides,
+`GrantDelegationEgress` re-verifies and freezes that override set onto the child
+run, and `CallMemoryTool` refuses any post-consent override while immediately
+honoring revocations. Local specialists declaring `team.ask` may broker bounded
+peer requests (`AGT-004`) without widening privileges, subject to cycle, depth,
+tree-budget, and fail-closed private-to-egress flow-taint enforcement (a
+specialist that read `local_only` memory, local sandbox files, or inherited
+taint from an ancestor cannot broker a request to an egress-capable specialist).
+A task waiting for consent is
 still a queued run, so `TURING_QUEUE_MAX_WAIT_MS` bounds the wait (the orchestrator
 refuses to start with it, or the recovery loop it runs on, switched off while
 delegation is on or any task still waits for consent), and it ends,

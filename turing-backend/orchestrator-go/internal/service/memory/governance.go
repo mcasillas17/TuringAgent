@@ -253,11 +253,13 @@ func memoryControlFromProto(ctrl *turingv1.MemoryControl) repository.MemoryContr
 		return repository.MemoryControl{}
 	}
 	return repository.MemoryControl{
-		Enabled:        cloneBoolPtr(ctrl.Enabled),
-		PersonaEnabled: cloneBoolPtr(ctrl.PersonaEnabled),
-		ProfileEnabled: cloneBoolPtr(ctrl.ProfileEnabled),
-		BeliefEnabled:  cloneBoolPtr(ctrl.BeliefEnabled),
-		RecallEnabled:  cloneBoolPtr(ctrl.RecallEnabled),
+		Enabled:                   cloneBoolPtr(ctrl.Enabled),
+		PersonaEnabled:            cloneBoolPtr(ctrl.PersonaEnabled),
+		ProfileEnabled:            cloneBoolPtr(ctrl.ProfileEnabled),
+		BeliefEnabled:             cloneBoolPtr(ctrl.BeliefEnabled),
+		RecallEnabled:             cloneBoolPtr(ctrl.RecallEnabled),
+		ExternalRecallEnabled:     cloneBoolPtr(ctrl.ExternalRecallEnabled),
+		ExternalDelegationEnabled: cloneBoolPtr(ctrl.ExternalDelegationEnabled),
 	}
 }
 
@@ -266,11 +268,13 @@ func memoryControlToProto(ctrl repository.MemoryControl) *turingv1.MemoryControl
 		return nil
 	}
 	return &turingv1.MemoryControl{
-		Enabled:        cloneBoolPtr(ctrl.Enabled),
-		PersonaEnabled: cloneBoolPtr(ctrl.PersonaEnabled),
-		ProfileEnabled: cloneBoolPtr(ctrl.ProfileEnabled),
-		BeliefEnabled:  cloneBoolPtr(ctrl.BeliefEnabled),
-		RecallEnabled:  cloneBoolPtr(ctrl.RecallEnabled),
+		Enabled:                   cloneBoolPtr(ctrl.Enabled),
+		PersonaEnabled:            cloneBoolPtr(ctrl.PersonaEnabled),
+		ProfileEnabled:            cloneBoolPtr(ctrl.ProfileEnabled),
+		BeliefEnabled:             cloneBoolPtr(ctrl.BeliefEnabled),
+		RecallEnabled:             cloneBoolPtr(ctrl.RecallEnabled),
+		ExternalRecallEnabled:     cloneBoolPtr(ctrl.ExternalRecallEnabled),
+		ExternalDelegationEnabled: cloneBoolPtr(ctrl.ExternalDelegationEnabled),
 	}
 }
 

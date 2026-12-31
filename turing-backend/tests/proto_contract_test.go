@@ -543,7 +543,7 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 		"egress_decision": 17, "selected_tools": 18, "expected_state_version": 19, "assignment_attempt_id": 20,
 		"pinned_persona": 21, "pinned_profile": 22, "memory_snapshot_fingerprint": 23,
 		"agent_profile": 24, "enforce_selected_tools": 25, "skip_automatic_recall": 26,
-		"memory_policy": 27,
+		"memory_policy": 27, "allow_external_agent_recall": 28,
 	})
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunCompleted"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "assistant_message_id": 2, "content": 3, "usage": 4, "token_usage": 5, "expected_state_version": 6, "provider_timing": 7,

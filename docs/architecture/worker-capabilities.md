@@ -246,48 +246,55 @@ decline the rest for that task; allowing adds them and a decision bound to the
 child run (see [remote-egress-policy.md](remote-egress-policy.md#a-specialists-task)).
 
 **How the runtime offers it.** A worker built with the team client
-(`GeneralAssistantTools.Team`) advertises `team/team.delegate` from a constant,
-so the orchestrator accepts its beacon and the name can enter a frozen set; the
-team is never in the cached tool registry, because its schema belongs to one
-run. A frozen set is resolved with `team/team.delegate` set aside, so naming it
-never makes the set unavailable, and the job's `selected_tools` is not changed.
-Then, per run and never cached, the runtime asks `ListTeamTools(run_id)` when
-the job has no frozen set or its set names `team/team.delegate`, and appends an
-enabled, non-disabled `team.delegate` to the tools it offers. Children and
-continuations, whose sets never name it, are offered nothing; so is a run whose
-registry already holds a tool named `team.delegate`, and a run whose listing
-fails or outlasts the tool timeout, because the team is optional. A `team.delegate` call goes through the
-tool runner like any other — a `team/team.delegate` beacon, the policy and, when
-it requires one, the user's approval — and is dispatched to `CallTeamTool` with
-the job's assignment attempt and the model's tool-call ID, only when that run's
-own tools included it; anywhere else it is an unknown tool, refused before a
-beacon.
+(`GeneralAssistantTools.Team`) advertises `team/team.delegate` and
+`team/team.ask` from constants, so the orchestrator accepts their beacons and
+the names can enter frozen sets; the team is never in the cached tool registry,
+because each run's schema belongs to one run. A frozen set is resolved with
+`team/team.delegate` and `team/team.ask` set aside, so naming them never makes
+the set unavailable, and the job's `selected_tools` is not changed. Then, per
+run and never cached, the runtime asks `ListTeamTools(run_id)` when a chat run
+may use `team.delegate` or a local specialist run may use `team.ask`, and
+appends the enabled, non-disabled tool to the tools it offers. Continuations,
+remote specialists, leaf specialists at max depth, and runs whose registry
+already holds a tool of the same name are offered nothing; so is a run whose
+listing fails or outlasts the tool timeout, because the team is optional. Both
+`team.delegate` and `team.ask` go through the tool runner like any other — a
+`team/*` beacon, the policy and, when it requires one, the user's approval —
+and are dispatched to `CallTeamTool` with the job's assignment attempt and the
+model's tool-call ID, only when that run's own tools included them; anywhere
+else they are unknown tools, refused before a beacon.
 
 **The join and the continuation.** Once the parent run has completed and
-every task it delegated has finished, the transaction that finishes the last
-of them, child or parent, joins them: it writes a role-system
-`delegation_results` message into the parent's conversation, unframed, with
-each task in the order it was asked for, who did it, how it ended, and its
-result cut visibly on a UTF-8 boundary to `TURING_DELEGATION_RESULT_MAX_BYTES`;
-it marks the delegations joined and appends one `delegation.finished` each; and
-each result is also cut to what the parent's actual number of tasks leaves
-room for in the 64 KiB frame, so a delegation limit raised by a restart can
-never make the frame cut the whole; and it queues the continuation, a run with
-`continues_run_id` naming the parent
-(unique, so there is never a second) on the parent's route, anchored on the
-join. Its job is the contract above with Turing speaking: `userText` is the
-results framed as `DELEGATION_RESULTS`, `enforceSelectedTools` and
-`skipAutomaticRecall` are set, `minimumTeamProtocolVersion` is 1, it carries no
-egress decision and no roster, so it cannot delegate, and it pins the parent's
-persona, profile and skills. Its tools were frozen onto the parent's job as
-`teamContinuation` beside the roster: the tools of the parent's route on
-team-protocol workers, less the team, egressing tools and disabled ones, and
-only those the parent's frozen set held. Every later turn in a conversation
-that has delegated carries `minimumTeamProtocolVersion: 1`, roster or not,
-because its history holds the results and an older worker would replay them
-as system text; such a turn is refused rather than handed to one, and a
-consented one freezes only the team-protocol workers' tools. Nothing is joined
-while the parent's conversation is being deleted.
+every task it delegated (or brokered via `team.ask`) has finished, the
+transaction that finishes the last of them, child or parent, joins them: it
+writes a role-system `delegation_results` message into the parent's session
+(the chat conversation for Turing, or the asking specialist's hidden delegation
+session for `team.ask`), unframed, with each task in the order it was asked
+for, who did it, how it ended, and its result cut visibly on a UTF-8 boundary
+to `TURING_DELEGATION_RESULT_MAX_BYTES`; it marks the delegations joined and
+appends one `delegation.finished` each on the root chat stream; and each result
+is also cut to what the parent's actual number of tasks leaves room for in the
+64 KiB frame, so a delegation limit raised by a restart can never make the
+frame cut the whole; and it queues the continuation, a run with
+`continues_run_id` naming the parent (unique, so there is never a second),
+anchored on the join. For a brokered `team.ask` join, the continuation runs in
+the asking specialist's own session as that specialist (recording
+`delegations.result_run_id` without Turing spending a relay model call); for an
+external-agent chat turn that explicitly opted into local-only delegation, the
+continuation uses the frozen local `ollama` model override so specialist
+results stay on-machine. Continuations always carry `enforceSelectedTools`,
+`skipAutomaticRecall`, `minimumTeamProtocolVersion: 1`, no egress decision, and
+no team roster, so they never re-delegate or send specialist results off-machine.
+Its tools were frozen onto the parent's job as `teamContinuation` beside the
+roster: the tools of the parent's route on team-protocol workers, less the team,
+egressing tools and disabled ones, and only those the parent's frozen set held.
+Every later turn in a conversation that has delegated carries
+`minimumTeamProtocolVersion: 1`, roster or not, because its history holds the
+results and an older worker would replay them as system text; such a turn is
+refused rather than handed to one, and a consented one freezes only the
+team-protocol workers' tools. Nothing is joined while the parent's conversation
+is being deleted or after any ancestor run in the chain has failed or been
+cancelled.
 
 **A turn that fails or is cancelled stops its tasks.** In the transaction that
 fails or cancels a run, every task it delegated that has not finished is

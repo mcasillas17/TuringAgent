@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -218,4 +219,21 @@ func SelectedToolsIncludeMemory(selectedTools []string) bool {
 		}
 	}
 	return false
+}
+
+// RemoteNoteOverrideFingerprint returns a canonical SHA-256 hex digest over the
+// sorted, deduplicated set of note IDs that currently have an explicit allow
+// override for a remote destination. Always non-empty, including for an empty
+// override set, so consent challenges and transactions can detect any addition
+// or removal of overrides.
+func RemoteNoteOverrideFingerprint(noteIDs []string) string {
+	canonical := slices.Clone(noteIDs)
+	if canonical == nil {
+		canonical = []string{}
+	}
+	slices.Sort(canonical)
+	canonical = slices.Compact(canonical)
+	encoded, _ := json.Marshal(canonical)
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
 }

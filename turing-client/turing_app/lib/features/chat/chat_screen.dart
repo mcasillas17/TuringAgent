@@ -2196,7 +2196,7 @@ class _ChatScreenState extends State<ChatScreen> {
         .where(
           (delegation) =>
               _relayFailedApprovals.contains(delegation.approvalId) &&
-              !_delegationEntries.containsKey(delegation.parentRunId),
+              !_delegationEntries.containsKey(delegation.turnRunId),
         )
         .toList();
     final body = Column(
@@ -2263,13 +2263,9 @@ class _ChatScreenState extends State<ChatScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (entry is _DelegationsEntry)
-                              ..._delegations.values
-                                  .where(
-                                    (delegation) =>
-                                        delegation.parentRunId ==
-                                        entry.parentRunId,
-                                  )
-                                  .map(_delegationCard)
+                              ..._orderedDelegationsForTurn(
+                                entry.parentRunId,
+                              ).map(_delegationCard)
                             else if (entry is _RemoteOperationsEntry)
                               ..._remoteOperations.values
                                   .where(
@@ -2628,14 +2624,52 @@ class _ChatScreenState extends State<ChatScreen> {
     busy: _approvalsInFlight.contains(approval.approvalId),
   );
 
+  /// Orders all delegations belonging to a root chat turn as a depth-first
+  /// tree so brokered `team.ask` cards sit directly beneath the specialist that
+  /// asked them.
+  List<Delegation> _orderedDelegationsForTurn(String turnRunId) {
+    final matching = _delegations.values
+        .where((delegation) => delegation.turnRunId == turnRunId)
+        .toList();
+    if (matching.length <= 1) return matching;
+    final byId = {for (final d in matching) d.delegationId: d};
+    final children = <String, List<Delegation>>{};
+    final roots = <Delegation>[];
+    for (final d in matching) {
+      if (d.askedByDelegationId.isNotEmpty &&
+          byId.containsKey(d.askedByDelegationId)) {
+        children.putIfAbsent(d.askedByDelegationId, () => []).add(d);
+      } else {
+        roots.add(d);
+      }
+    }
+    final ordered = <Delegation>[];
+    final visited = <String>{};
+    void visit(Delegation d) {
+      if (!visited.add(d.delegationId)) return;
+      ordered.add(d);
+      for (final child in children[d.delegationId] ?? const <Delegation>[]) {
+        visit(child);
+      }
+    }
+
+    for (final root in roots) {
+      visit(root);
+    }
+    for (final d in matching) {
+      visit(d);
+    }
+    return ordered;
+  }
+
   /// The on-screen card of the task a relayed [approval] belongs to.
   Delegation? _cardFor(_PendingApproval approval) {
     if (approval.requester == null) return null;
     return _delegations.values
         .where(
           (delegation) =>
-              delegation.childRunId == approval.runId &&
-              _delegationEntries.containsKey(delegation.parentRunId),
+              delegation.matchesRunId(approval.runId) &&
+              _delegationEntries.containsKey(delegation.turnRunId),
         )
         .firstOrNull;
   }
@@ -2723,7 +2757,7 @@ class _ChatScreenState extends State<ChatScreen> {
         .where(
           (approval) =>
               approval.requester != null &&
-              approval.runId == delegation.childRunId,
+              delegation.matchesRunId(approval.runId),
         )
         .firstOrNull;
     return DelegationCard(
@@ -2821,7 +2855,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Must be called from inside a `setState`.
   void _placeDelegations() {
     final runIds = {
-      for (final delegation in _delegations.values) delegation.parentRunId,
+      for (final delegation in _delegations.values) delegation.turnRunId,
     };
     for (final runId in runIds) {
       final assistantIndex = _assistantEntryIndexForRun(runId);
@@ -2892,7 +2926,7 @@ class _ChatScreenState extends State<ChatScreen> {
           current.approvalId != approvalId ||
           details.approvalId != approvalId ||
           details.sessionId != delegation.childSessionId ||
-          details.runId != delegation.childRunId ||
+          !delegation.matchesRunId(details.runId) ||
           details.status != 'pending' ||
           _isApprovalPending(approvalId)) {
         return;
@@ -2902,7 +2936,7 @@ class _ChatScreenState extends State<ChatScreen> {
           _PendingApproval(
             approvalId: approvalId,
             toolName: details.toolName,
-            runId: delegation.childRunId,
+            runId: details.runId,
             sessionId: delegation.childSessionId,
             requester: delegation.specialist,
           ),
@@ -2927,7 +2961,7 @@ class _ChatScreenState extends State<ChatScreen> {
       // you". The card follows from the task's next update.
       final receipt = await widget.apiClient.cancelRun(
         sessionId: delegation.childSessionId,
-        runId: delegation.childRunId,
+        runId: delegation.cancelRunId,
         idempotencyKey: _newIdempotencyKey('cancel'),
       );
       problem = switch (receipt.result) {

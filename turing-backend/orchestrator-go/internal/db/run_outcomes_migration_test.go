@@ -1332,6 +1332,7 @@ func TestRunOutcomeMigrationPreservesEveryExistingRunColumnAndForeignKey(t *test
 		"cache_read_tokens",
 		"continues_run_id",
 		"first_token_ms",
+		"flow_taint_json",
 		"model_turns",
 		"outcome_reason",
 		"provider_duration_ms",

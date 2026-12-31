@@ -15,7 +15,6 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/webhooksign"
-	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -68,27 +67,28 @@ type egressToolSource interface {
 }
 
 type egressContext struct {
-	Provider                  string
-	Model                     string
-	ExternalAgentID           string
-	ExternalCredentialRefHash string
-	Endpoint                  string
-	EndpointHost              string
-	DataCategories            []turingv1.EgressDataCategory
-	SelectedTools             []string
-	SkillSnapshotFingerprint  string
-	SkillInfo                 []repository.SkillEgressInfo
-	RecallApplicable          bool
-	MemoryProfileApplicable   bool
-	MemorySnapshotFingerprint string
-	MemorySnapshot            repository.MemoryEgressSnapshot
-	HasRemoteNoteOverride     bool
-	RemoteMCPServers          []repository.RemoteMCPServerEgress
-	RemoteMCPDeferredPolling  bool
-	IntegrationEndpoints      []repository.IntegrationEndpointEgress
-	WebDestinations           []repository.WebEgressDestination
-	WebhookEndpoints          []repository.WebhookEndpointEgress
-	A2APeers                  []repository.A2APeerEgress
+	Provider                      string
+	Model                         string
+	ExternalAgentID               string
+	ExternalCredentialRefHash     string
+	Endpoint                      string
+	EndpointHost                  string
+	DataCategories                []turingv1.EgressDataCategory
+	SelectedTools                 []string
+	SkillSnapshotFingerprint      string
+	SkillInfo                     []repository.SkillEgressInfo
+	RecallApplicable              bool
+	MemoryProfileApplicable       bool
+	MemorySnapshotFingerprint     string
+	MemorySnapshot                repository.MemoryEgressSnapshot
+	HasRemoteNoteOverride         bool
+	RemoteNoteOverrideFingerprint string
+	RemoteMCPServers              []repository.RemoteMCPServerEgress
+	RemoteMCPDeferredPolling      bool
+	IntegrationEndpoints          []repository.IntegrationEndpointEgress
+	WebDestinations               []repository.WebEgressDestination
+	WebhookEndpoints              []repository.WebhookEndpointEgress
+	A2APeers                      []repository.A2APeerEgress
 }
 
 type remoteMCPChallengeDestination struct {
@@ -98,32 +98,33 @@ type remoteMCPChallengeDestination struct {
 }
 
 type egressChallengePayload struct {
-	Version                   int                                    `json:"version"`
-	Nonce                     string                                 `json:"nonce"`
-	IssuedAtUnixNano          int64                                  `json:"issued_at_unix_nano"`
-	ExpiresAtUnixNano         int64                                  `json:"expires_at_unix_nano"`
-	SessionID                 string                                 `json:"session_id"`
-	IdempotencyKey            string                                 `json:"idempotency_key"`
-	RequestDigest             string                                 `json:"request_digest"`
-	Provider                  string                                 `json:"provider"`
-	Model                     string                                 `json:"model"`
-	ExternalAgentID           string                                 `json:"external_agent_id,omitempty"`
-	ExternalCredentialRefHash string                                 `json:"external_credential_ref_hash,omitempty"`
-	Endpoint                  string                                 `json:"endpoint"`
-	EndpointHost              string                                 `json:"endpoint_host"`
-	DataCategories            []int32                                `json:"data_categories"`
-	SelectedTools             []string                               `json:"selected_tools"`
-	SkillSnapshotFingerprint  string                                 `json:"skill_snapshot_fingerprint"`
-	RecallApplicable          bool                                   `json:"recall_applicable"`
-	MemoryProfileApplicable   bool                                   `json:"memory_profile_applicable"`
-	MemorySnapshotFingerprint string                                 `json:"memory_snapshot_fingerprint"`
-	HasRemoteNoteOverride     bool                                   `json:"has_remote_note_override,omitempty"`
-	RemoteMCPServers          []remoteMCPChallengeDestination        `json:"remote_mcp_servers,omitempty"`
-	RemoteMCPDeferredPolling  bool                                   `json:"remote_mcp_deferred_polling,omitempty"`
-	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints,omitempty"`
-	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
-	WebhookEndpoints          []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
-	A2APeers                  []repository.A2APeerEgress             `json:"a2a_peers,omitempty"`
+	Version                       int                                    `json:"version"`
+	Nonce                         string                                 `json:"nonce"`
+	IssuedAtUnixNano              int64                                  `json:"issued_at_unix_nano"`
+	ExpiresAtUnixNano             int64                                  `json:"expires_at_unix_nano"`
+	SessionID                     string                                 `json:"session_id"`
+	IdempotencyKey                string                                 `json:"idempotency_key"`
+	RequestDigest                 string                                 `json:"request_digest"`
+	Provider                      string                                 `json:"provider"`
+	Model                         string                                 `json:"model"`
+	ExternalAgentID               string                                 `json:"external_agent_id,omitempty"`
+	ExternalCredentialRefHash     string                                 `json:"external_credential_ref_hash,omitempty"`
+	Endpoint                      string                                 `json:"endpoint"`
+	EndpointHost                  string                                 `json:"endpoint_host"`
+	DataCategories                []int32                                `json:"data_categories"`
+	SelectedTools                 []string                               `json:"selected_tools"`
+	SkillSnapshotFingerprint      string                                 `json:"skill_snapshot_fingerprint"`
+	RecallApplicable              bool                                   `json:"recall_applicable"`
+	MemoryProfileApplicable       bool                                   `json:"memory_profile_applicable"`
+	MemorySnapshotFingerprint     string                                 `json:"memory_snapshot_fingerprint"`
+	HasRemoteNoteOverride         bool                                   `json:"has_remote_note_override,omitempty"`
+	RemoteNoteOverrideFingerprint string                                 `json:"remote_note_override_fingerprint,omitempty"`
+	RemoteMCPServers              []remoteMCPChallengeDestination        `json:"remote_mcp_servers,omitempty"`
+	RemoteMCPDeferredPolling      bool                                   `json:"remote_mcp_deferred_polling,omitempty"`
+	IntegrationEndpoints          []repository.IntegrationEndpointEgress `json:"integration_endpoints,omitempty"`
+	WebDestinations               []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
+	WebhookEndpoints              []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
+	A2APeers                      []repository.A2APeerEgress             `json:"a2a_peers,omitempty"`
 }
 
 func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareRemoteEgressRequest) (*turingv1.PrepareRemoteEgressResponse, error) {
@@ -166,32 +167,33 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 		return nil, status.Error(codes.Internal, "create remote egress disclosure failed")
 	}
 	payload := egressChallengePayload{
-		Version:                   egressChallengeVersion,
-		Nonce:                     nonce,
-		IssuedAtUnixNano:          now.UnixNano(),
-		ExpiresAtUnixNano:         now.Add(defaultEgressChallengeTTL).UnixNano(),
-		SessionID:                 input.SessionID,
-		IdempotencyKey:            input.IdempotencyKey,
-		RequestDigest:             requestDigest,
-		Provider:                  resolved.Provider,
-		Model:                     resolved.Model,
-		ExternalAgentID:           resolved.ExternalAgentID,
-		ExternalCredentialRefHash: resolved.ExternalCredentialRefHash,
-		Endpoint:                  resolved.Endpoint,
-		EndpointHost:              resolved.EndpointHost,
-		DataCategories:            categoryNumbers(resolved.DataCategories),
-		SelectedTools:             append([]string(nil), resolved.SelectedTools...),
-		SkillSnapshotFingerprint:  resolved.SkillSnapshotFingerprint,
-		RecallApplicable:          resolved.RecallApplicable,
-		MemoryProfileApplicable:   resolved.MemoryProfileApplicable,
-		MemorySnapshotFingerprint: resolved.MemorySnapshotFingerprint,
-		HasRemoteNoteOverride:     resolved.HasRemoteNoteOverride,
-		RemoteMCPServers:          toChallengeRemoteMCPServers(resolved.RemoteMCPServers),
-		RemoteMCPDeferredPolling:  resolved.RemoteMCPDeferredPolling,
-		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(resolved.IntegrationEndpoints),
-		WebDestinations:           repository.CloneWebDestinations(resolved.WebDestinations),
-		WebhookEndpoints:          cloneChallengeWebhookEndpoints(resolved.WebhookEndpoints),
-		A2APeers:                  append([]repository.A2APeerEgress(nil), resolved.A2APeers...),
+		Version:                       egressChallengeVersion,
+		Nonce:                         nonce,
+		IssuedAtUnixNano:              now.UnixNano(),
+		ExpiresAtUnixNano:             now.Add(defaultEgressChallengeTTL).UnixNano(),
+		SessionID:                     input.SessionID,
+		IdempotencyKey:                input.IdempotencyKey,
+		RequestDigest:                 requestDigest,
+		Provider:                      resolved.Provider,
+		Model:                         resolved.Model,
+		ExternalAgentID:               resolved.ExternalAgentID,
+		ExternalCredentialRefHash:     resolved.ExternalCredentialRefHash,
+		Endpoint:                      resolved.Endpoint,
+		EndpointHost:                  resolved.EndpointHost,
+		DataCategories:                categoryNumbers(resolved.DataCategories),
+		SelectedTools:                 append([]string(nil), resolved.SelectedTools...),
+		SkillSnapshotFingerprint:      resolved.SkillSnapshotFingerprint,
+		RecallApplicable:              resolved.RecallApplicable,
+		MemoryProfileApplicable:       resolved.MemoryProfileApplicable,
+		MemorySnapshotFingerprint:     resolved.MemorySnapshotFingerprint,
+		HasRemoteNoteOverride:         resolved.HasRemoteNoteOverride,
+		RemoteNoteOverrideFingerprint: resolved.RemoteNoteOverrideFingerprint,
+		RemoteMCPServers:              toChallengeRemoteMCPServers(resolved.RemoteMCPServers),
+		RemoteMCPDeferredPolling:      resolved.RemoteMCPDeferredPolling,
+		IntegrationEndpoints:          cloneChallengeIntegrationEndpoints(resolved.IntegrationEndpoints),
+		WebDestinations:               repository.CloneWebDestinations(resolved.WebDestinations),
+		WebhookEndpoints:              cloneChallengeWebhookEndpoints(resolved.WebhookEndpoints),
+		A2APeers:                      append([]repository.A2APeerEgress(nil), resolved.A2APeers...),
 	}
 	challenge, err := s.signEgressChallenge(payload)
 	if err != nil {
@@ -265,20 +267,7 @@ func toProtoMemoryEgressDisclosures(resolved egressContext) []*turingv1.MemoryEg
 	// which notes get sent depends on what the model asks for, and this
 	// disclosure is written before it asks.
 	if backendegress.SelectedToolsIncludeMemory(resolved.SelectedTools) {
-		title := "Accepted memory reachable by the memory tools"
-		sensitivity := turingv1.MemorySensitivity_MEMORY_SENSITIVITY_REMOTE_OK
-		if resolved.HasRemoteNoteOverride {
-			title = "Accepted memory reachable by the memory tools (includes local_only override)"
-			sensitivity = turingv1.MemorySensitivity_MEMORY_SENSITIVITY_LOCAL_ONLY
-		}
-		rows = append(rows, &turingv1.MemoryEgressDisclosure{
-			NoteId:        memoryfiles.BeliefsDirName,
-			Title:         title,
-			VaultPath:     memoryfiles.BeliefsDirName,
-			Tier:          turingv1.MemoryTier_MEMORY_TIER_BELIEF,
-			BodyMayBeSent: true,
-			Sensitivity:   sensitivity,
-		})
+		rows = append(rows, repository.BeliefToolEgressDisclosure(resolved.HasRemoteNoteOverride))
 	}
 	return rows
 }
@@ -320,6 +309,14 @@ func memoryControlFromProto(ctrl *turingv1.MemoryControl) *repository.MemoryCont
 	if ctrl.RecallEnabled != nil {
 		v := *ctrl.RecallEnabled
 		out.RecallEnabled = &v
+	}
+	if ctrl.ExternalRecallEnabled != nil {
+		v := *ctrl.ExternalRecallEnabled
+		out.ExternalRecallEnabled = &v
+	}
+	if ctrl.ExternalDelegationEnabled != nil {
+		v := *ctrl.ExternalDelegationEnabled
+		out.ExternalDelegationEnabled = &v
 	}
 	if out.IsEmpty() {
 		return nil
@@ -383,29 +380,30 @@ func (s *Server) applyRemoteEgress(
 	}
 	fingerprintSum := sha256.Sum256(payloadBytes)
 	pending := &repository.PendingEgressDecision{
-		Version:                   payload.Version,
-		ChallengeNonce:            payload.Nonce,
-		ChallengeFingerprint:      hex.EncodeToString(fingerprintSum[:]),
-		RequestDigest:             payload.RequestDigest,
-		Provider:                  payload.Provider,
-		Model:                     payload.Model,
-		ExternalAgentID:           payload.ExternalAgentID,
-		ExternalCredentialRefHash: payload.ExternalCredentialRefHash,
-		Endpoint:                  payload.Endpoint,
-		EndpointHost:              payload.EndpointHost,
-		DataCategories:            storageCategoryNames(payload.DataCategories),
-		SelectedTools:             append([]string(nil), payload.SelectedTools...),
-		SkillSnapshotFingerprint:  payload.SkillSnapshotFingerprint,
-		RecallApplicable:          payload.RecallApplicable,
-		MemoryProfileApplicable:   payload.MemoryProfileApplicable,
-		MemorySnapshotFingerprint: payload.MemorySnapshotFingerprint,
-		RemoteMCPServers:          fromChallengeRemoteMCPServers(payload.RemoteMCPServers),
-		RemoteMCPDeferredPolling:  payload.RemoteMCPDeferredPolling,
-		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(payload.IntegrationEndpoints),
-		WebDestinations:           repository.CloneWebDestinations(payload.WebDestinations),
-		WebhookEndpoints:          cloneChallengeWebhookEndpoints(payload.WebhookEndpoints),
-		A2APeers:                  append([]repository.A2APeerEgress(nil), payload.A2APeers...),
-		ConsentGrantedAt:          repository.FormatTimestamp(s.now().UTC()),
+		Version:                       payload.Version,
+		ChallengeNonce:                payload.Nonce,
+		ChallengeFingerprint:          hex.EncodeToString(fingerprintSum[:]),
+		RequestDigest:                 payload.RequestDigest,
+		Provider:                      payload.Provider,
+		Model:                         payload.Model,
+		ExternalAgentID:               payload.ExternalAgentID,
+		ExternalCredentialRefHash:     payload.ExternalCredentialRefHash,
+		Endpoint:                      payload.Endpoint,
+		EndpointHost:                  payload.EndpointHost,
+		DataCategories:                storageCategoryNames(payload.DataCategories),
+		SelectedTools:                 append([]string(nil), payload.SelectedTools...),
+		SkillSnapshotFingerprint:      payload.SkillSnapshotFingerprint,
+		RecallApplicable:              payload.RecallApplicable,
+		MemoryProfileApplicable:       payload.MemoryProfileApplicable,
+		MemorySnapshotFingerprint:     payload.MemorySnapshotFingerprint,
+		RemoteNoteOverrideFingerprint: payload.RemoteNoteOverrideFingerprint,
+		RemoteMCPServers:              fromChallengeRemoteMCPServers(payload.RemoteMCPServers),
+		RemoteMCPDeferredPolling:      payload.RemoteMCPDeferredPolling,
+		IntegrationEndpoints:          cloneChallengeIntegrationEndpoints(payload.IntegrationEndpoints),
+		WebDestinations:               repository.CloneWebDestinations(payload.WebDestinations),
+		WebhookEndpoints:              cloneChallengeWebhookEndpoints(payload.WebhookEndpoints),
+		A2APeers:                      append([]repository.A2APeerEgress(nil), payload.A2APeers...),
+		ConsentGrantedAt:              repository.FormatTimestamp(s.now().UTC()),
 	}
 	currentModel := input.Model
 	currentExecutionModel := input.ExecutionModel
@@ -601,7 +599,13 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	if err != nil {
 		return nil, status.Error(codes.Internal, "resolve remote egress memory policy failed")
 	}
-	resolved.RecallApplicable = resolved.RecallApplicable && memoryPolicy.Recall
+	if routed {
+		// Routed ExternalAgent conversations withhold cross-session recall by
+		// default and include it only on explicit session or turn opt-in.
+		resolved.RecallApplicable = memoryPolicy.ExternalRecall
+	} else {
+		resolved.RecallApplicable = resolved.RecallApplicable && memoryPolicy.Recall
+	}
 	route := repository.RoutingRequirements{
 		AgentID: input.AgentID, ModelProvider: resolved.Provider, Model: resolved.Model,
 		RequestedTools:                 input.RequestedTools,
@@ -633,8 +637,8 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	}
 	if source, ok := s.runtime.(egressToolSource); ok {
 		offeredTeam := len(input.TeamRoster) > 0
-		if input.EgressDecision != nil {
-			// A consented send picks the set the consent covered. Reading
+		if !providerEgress && input.EgressDecision != nil {
+			// A consented local send picks the set the consent covered. Reading
 			// the team again here could flip the choice and refuse a send
 			// the user agreed to; the repository drops a roster the frozen
 			// set cannot use.
@@ -646,8 +650,17 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	}
 	// Narrow memory tools to those allowed by the resolved per-run memory
 	// policy so disabled memory tiers are neither offered nor disclosed.
+	// Chat turns never receive team/team.ask (specialists only), and remote
+	// model turns receive team/team.delegate only when explicitly opted in with
+	// a local-only roster.
 	filteredTools := make([]string, 0, len(resolved.SelectedTools))
 	for _, tool := range resolved.SelectedTools {
+		if tool == repository.TeamAskTool {
+			continue
+		}
+		if providerEgress && tool == repository.TeamDelegateTool && len(input.TeamRoster) == 0 {
+			continue
+		}
 		if backendegress.IsMemoryToolName(tool) {
 			_, toolName, _ := strings.Cut(tool, "/")
 			if !memoryPolicy.AllowsMemoryTool(toolName) {
@@ -794,10 +807,12 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 		return nil, status.Error(codes.Internal, "resolve remote egress memory context failed")
 	}
 	if providerEgress && backendegress.SelectedToolsIncludeMemory(resolved.SelectedTools) {
-		resolved.HasRemoteNoteOverride, err = s.repo.HasAllowedRemoteNoteOverride(ctx, resolved.EndpointHost)
+		overrideIDs, overrideFP, err := s.repo.RemoteNoteOverrideBinding(ctx, resolved.EndpointHost)
 		if err != nil {
 			return nil, status.Error(codes.Internal, "resolve remote memory sensitivity overrides failed")
 		}
+		resolved.HasRemoteNoteOverride = len(overrideIDs) > 0
+		resolved.RemoteNoteOverrideFingerprint = overrideFP
 	}
 	// Memory is applicable when something of the user's own would actually
 	// travel: pinned words that survive a trim, or a memory tool whose
@@ -1110,6 +1125,7 @@ func payloadMatchesEgressContext(payload egressChallengePayload, resolved egress
 		payload.MemoryProfileApplicable == resolved.MemoryProfileApplicable &&
 		payload.MemorySnapshotFingerprint == resolved.MemorySnapshotFingerprint &&
 		payload.HasRemoteNoteOverride == resolved.HasRemoteNoteOverride &&
+		payload.RemoteNoteOverrideFingerprint == resolved.RemoteNoteOverrideFingerprint &&
 		slices.Equal(payload.SelectedTools, resolved.SelectedTools) &&
 		slices.Equal(payload.RemoteMCPServers, toChallengeRemoteMCPServers(resolved.RemoteMCPServers)) &&
 		payload.RemoteMCPDeferredPolling == resolved.RemoteMCPDeferredPolling &&

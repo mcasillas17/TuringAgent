@@ -365,13 +365,17 @@ func (s *Server) callSearch(ctx context.Context, run repository.Run, args map[st
 	if _, err := s.repo.RefreshMemoryIndex(ctx); err != nil {
 		return nil, memoryError(err, "refresh memory index failed")
 	}
-	hits, err := s.repo.SearchMemoryNotesHybrid(ctx, query, maxMemorySearchResults, repository.MemorySearchScope(dest), s.embedder)
+	hits, err := s.repo.SearchMemoryNotesHybrid(ctx, query, maxMemorySearchResults, dest.SearchScope(), s.embedder)
 	if err != nil {
 		return nil, memoryError(err, "memory search failed")
 	}
 	notes := make([]repository.MemoryNote, len(hits))
+	readLocalOnly := false
 	for index, hit := range hits {
 		notes[index] = hit.Note
+		if backendegress.NormalizeSensitivity(hit.Note.Sensitivity) == backendegress.SensitivityLocalOnly {
+			readLocalOnly = true
+		}
 		if hit.OverrideUsed {
 			if err := s.recordOverrideUsedForRun(ctx, run.RunID, hit.Note.NoteID, map[string]any{
 				"targetKind":      repository.MemorySensitivityTargetNote,
@@ -381,6 +385,14 @@ func (s *Server) callSearch(ctx context.Context, run repository.Run, args map[st
 			}); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if readLocalOnly {
+		// Fail closed: if flow taint cannot be recorded durably, never release
+		// local_only beliefs to the model where they could later be brokered to
+		// an egress-capable specialist.
+		if err := s.repo.RecordRunFlowTaint(ctx, run.RunID, backendegress.FlowTaintLocalOnlyMemory); err != nil {
+			return nil, status.Error(codes.Internal, "record memory flow taint failed")
 		}
 	}
 	return framedResult(searchFraming, renderSearchResults(notes))
@@ -414,7 +426,7 @@ func (s *Server) callRead(ctx context.Context, run repository.Run, args map[stri
 	if err != nil {
 		return nil, status.Error(codes.Internal, "read run destination failed")
 	}
-	document, overrideUsed, err := s.repo.ReadMemoryBeliefScoped(ctx, beliefID, repository.MemorySearchScope(dest))
+	document, overrideUsed, err := s.repo.ReadMemoryBeliefScoped(ctx, beliefID, dest.SearchScope())
 	if err != nil {
 		return nil, memoryError(err, "read memory belief failed")
 	}
@@ -426,6 +438,11 @@ func (s *Server) callRead(ctx context.Context, run repository.Run, args map[stri
 			"tool":            ToolRead,
 		}); err != nil {
 			return nil, err
+		}
+	}
+	if string(document.Sensitivity.EffectiveForBelief()) == backendegress.SensitivityLocalOnly {
+		if err := s.repo.RecordRunFlowTaint(ctx, run.RunID, backendegress.FlowTaintLocalOnlyMemory); err != nil {
+			return nil, status.Error(codes.Internal, "record memory flow taint failed")
 		}
 	}
 	return framedResult(readFraming, document.Content)

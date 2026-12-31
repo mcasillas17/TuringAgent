@@ -60,6 +60,13 @@ type Server struct {
 	artifactCopier ArtifactCopier
 	// maxDelegationsPerRun is TURING_MAX_DELEGATIONS_PER_RUN.
 	maxDelegationsPerRun int
+	// maxDelegationDepth bounds brokered team.ask chains (Turing = 0,
+	// team.delegate = 1, team.ask = 2..maxDelegationDepth).
+	maxDelegationDepth int
+	// maxDelegationsPerTree bounds total delegations across one root turn's
+	// entire tree (team.delegate + all team.ask hops). Zero falls back to
+	// max(DefaultMaxDelegationsPerTree, maxDelegationsPerRun).
+	maxDelegationsPerTree int
 	// delegationResultMaxBytes is TURING_DELEGATION_RESULT_MAX_BYTES.
 	delegationResultMaxBytes int
 	// egressSecret signs the disclosures a task waiting for consent is
@@ -77,6 +84,7 @@ type Server struct {
 func New(repo *repository.Repository, routes Routes, defaultModel string, enabled bool) *Server {
 	return &Server{
 		repo: repo, routes: routes, defaultModel: defaultModel, enabled: enabled,
+		maxDelegationDepth:       backendegress.DefaultMaxDelegationDepth,
 		delegationResultMaxBytes: backendegress.DefaultDelegationResultMaxBytes,
 		now:                      time.Now,
 		nonce:                    backendegress.NewChallengeNonce,
@@ -116,6 +124,27 @@ func (s *Server) ApplyDelegationSettings(enabled bool, maxDelegations int, resul
 	if resultMaxBytes > 0 {
 		s.delegationResultMaxBytes = resultMaxBytes
 	}
+}
+
+func (s *Server) effectiveMaxDelegationDepth() int {
+	s.settingsMu.RLock()
+	depth := s.maxDelegationDepth
+	s.settingsMu.RUnlock()
+	if depth > 0 {
+		return depth
+	}
+	return backendegress.DefaultMaxDelegationDepth
+}
+
+func (s *Server) effectiveMaxDelegationsPerTree() int {
+	s.settingsMu.RLock()
+	perTree := s.maxDelegationsPerTree
+	perRun := s.maxDelegationsPerRun
+	s.settingsMu.RUnlock()
+	if perTree > 0 {
+		return perTree
+	}
+	return max(backendegress.DefaultMaxDelegationsPerTree, perRun)
 }
 
 func (s *Server) ListAgentProfiles(ctx context.Context, _ *turingv1.ListAgentProfilesRequest) (*turingv1.ListAgentProfilesResponse, error) {
@@ -543,7 +572,7 @@ func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfi
 			continue
 		}
 		qualified := entry.ServerName + "/" + entry.ToolName
-		reason := exclusionReason(entry, profile.Memory, noRoute || routeTools[qualified])
+		reason := exclusionReasonFor(entry, profile.Memory, noRoute || routeTools[qualified], profile.ExternalAgent != "", false)
 		// A tool that leaves the machine is the user's to allow for each
 		// task, and worth asking about only if a worker that can carry
 		// their decision would then run it.
@@ -612,10 +641,38 @@ func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfi
 	return out
 }
 
-// exclusionReason says why a declared tool is withheld, or "" when a delegated
-// run would receive it. The first applicable reason wins.
+// exclusionReason says why a declared tool is withheld for a continuation, or
+// "" when allowed.
 func exclusionReason(entry repository.ToolCatalogEntry, memory string, onRoute bool) string {
+	return exclusionReasonFor(entry, memory, onRoute, false, true)
+}
+
+// exclusionReasonFor says why a declared tool is withheld, or "" when a
+// delegated run would receive it. The first applicable reason wins.
+//
+// team/team.ask is permitted for local specialists (not remote specialists and
+// never continuations) so they can broker peer requests through the
+// orchestrator under flow-taint, cycle, depth, and budget guards (AGT-004).
+// team.delegate and any third-party team.* tool remain strictly excluded.
+func exclusionReasonFor(entry repository.ToolCatalogEntry, memory string, onRoute bool, isRemote bool, isContinuation bool) string {
 	switch {
+	case entry.ServerName == serverName && entry.ToolName == askToolName:
+		if isContinuation {
+			return "nested delegation is not allowed: specialists cannot delegate"
+		}
+		if isRemote {
+			return "remote specialists cannot broker peer requests"
+		}
+		if entry.Policy == "disabled" {
+			return "disabled by policy"
+		}
+		if !entry.Enabled {
+			return "its server is disabled"
+		}
+		if !onRoute {
+			return routeReason
+		}
+		return ""
 	case strings.HasPrefix(entry.ToolName, "team."):
 		return "nested delegation is not allowed: specialists cannot delegate"
 	case entry.Policy == "disabled":

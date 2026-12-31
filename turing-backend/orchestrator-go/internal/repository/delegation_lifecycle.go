@@ -18,16 +18,23 @@ var ErrDelegationNotFound = errors.New("delegation not found")
 
 // DelegationRecord is a delegation as its card shows it.
 type DelegationRecord struct {
-	ID              string
-	ParentSessionID string
-	ParentRunID     string
-	ChildSessionID  string
-	ChildRunID      string
-	ProfileID       string
-	DisplayName     string
-	Emoji           string
-	// Task is what Turing asked for, as the model wrote it; empty for a
-	// delegation made before it was recorded.
+	ID                  string
+	ParentSessionID     string
+	ParentRunID         string
+	RootRunID           string
+	ChildSessionID      string
+	ChildRunID          string
+	ActiveRunID         string
+	ProfileID           string
+	DisplayName         string
+	Emoji               string
+	AskedByDelegationID string
+	AskedByProfileID    string
+	AskedByDisplayName  string
+	AskedByEmoji        string
+	Depth               int
+	// Task is what Turing (or a peer specialist) asked for, as the model wrote
+	// it; empty for a delegation made before it was recorded.
 	Task string
 	// State is the child run's status, with recovering shown as running.
 	State string
@@ -55,44 +62,65 @@ type DelegationRecord struct {
 	ExternalAgentEndpointHost string
 	Model                     string
 
-	outcomeReason string
+	outcomeReason  string
+	waitingOnPeers bool
 }
 
 // delegationViewSelect reads delegations as their cards show them. The
 // specialist's name comes from the job its task was frozen into, so a later
-// edit to the profile does not rewrite it.
+// edit to the profile does not rewrite it. Effective run state follows
+// COALESCE(d.result_run_id, d.child_run_id) so a specialist continuation
+// synthesizing brokered team.ask replies drives the card honestly.
 const delegationViewSelect = `
-	SELECT d.id, d.parent_session_id, d.parent_run_id, d.child_session_id, d.child_run_id, d.profile_id,
+	SELECT d.id, d.parent_session_id, d.parent_run_id, d.root_run_id,
+		d.child_session_id, d.child_run_id, COALESCE(d.result_run_id, d.child_run_id),
+		d.profile_id,
 		COALESCE(json_extract(job.payload_json, '$.agentProfile.displayName'), d.profile_id),
 		COALESCE(json_extract(job.payload_json, '$.agentProfile.emoji'), ''),
-		d.task, child.status, child.outcome_reason,
-		CASE child.status
-			WHEN 'failed' THEN COALESCE(child.error_code, '')
-			WHEN 'cancelled' THEN COALESCE(child.cancellation_reason, '')
-			ELSE '' END,
-		CASE WHEN child.status = 'waiting_approval' THEN COALESCE((
-			SELECT a.id FROM approvals a WHERE a.run_id = child.id AND a.status = 'pending'
+		COALESCE(d.asked_by_delegation_id, ''),
+		COALESCE(asker.profile_id, ''),
+		COALESCE(json_extract(asker_job.payload_json, '$.agentProfile.displayName'), COALESCE(asker.profile_id, '')),
+		COALESCE(json_extract(asker_job.payload_json, '$.agentProfile.emoji'), ''),
+		d.depth,
+		d.task, eff.status, eff.outcome_reason,
+		CASE eff.status
+			WHEN 'failed' THEN COALESCE(eff.error_code, '')
+			WHEN 'cancelled' THEN COALESCE(eff.cancellation_reason, '')
+			ELSE COALESCE(d.error_code, '') END,
+		CASE WHEN eff.status = 'waiting_approval' THEN COALESCE((
+			SELECT a.id FROM approvals a WHERE a.run_id = eff.id AND a.status = 'pending'
 			ORDER BY a.created_at DESC, a.id DESC LIMIT 1), '') ELSE '' END,
 		d.joined,
 		COALESCE((SELECT c.id FROM agent_runs c WHERE c.continues_run_id = d.parent_run_id), ''),
-		d.created_at, COALESCE(child.finished_at, ''),
+		d.created_at, COALESCE(eff.finished_at, COALESCE(d.finished_at, '')),
 		d.egress_tools_json, d.egress_consent, d.egress_required,
 		COALESCE(json_extract(job.payload_json, '$.externalAgent.agentId'), ''),
 		COALESCE(json_extract(job.payload_json, '$.externalAgent.displayName'), ''),
 		COALESCE(json_extract(job.payload_json, '$.externalAgent.baseUrl'), ''),
-		child.model_name
+		eff.model_name,
+		CASE WHEN d.result_run_id IS NULL AND eff.status = 'completed' AND EXISTS (
+			SELECT 1 FROM delegations sub WHERE sub.parent_run_id = d.child_run_id AND sub.joined = 0
+		) THEN 1 ELSE 0 END
 	FROM delegations d
-	JOIN agent_runs child ON child.id = d.child_run_id
-	LEFT JOIN jobs job ON job.run_id = child.id`
+	JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
+	LEFT JOIN jobs job ON job.run_id = d.child_run_id
+	LEFT JOIN delegations asker ON asker.id = d.asked_by_delegation_id
+	LEFT JOIN jobs asker_job ON asker_job.run_id = asker.child_run_id`
 
 func scanDelegationRecord(scan func(...any) error) (DelegationRecord, error) {
 	var record DelegationRecord
 	var status, egressToolsJSON, externalBaseURL string
-	if err := scan(&record.ID, &record.ParentSessionID, &record.ParentRunID, &record.ChildSessionID, &record.ChildRunID,
-		&record.ProfileID, &record.DisplayName, &record.Emoji, &record.Task, &status, &record.outcomeReason,
+	var waitingOnPeers int
+	if err := scan(&record.ID, &record.ParentSessionID, &record.ParentRunID, &record.RootRunID,
+		&record.ChildSessionID, &record.ChildRunID, &record.ActiveRunID,
+		&record.ProfileID, &record.DisplayName, &record.Emoji,
+		&record.AskedByDelegationID, &record.AskedByProfileID, &record.AskedByDisplayName, &record.AskedByEmoji,
+		&record.Depth,
+		&record.Task, &status, &record.outcomeReason,
 		&record.ErrorCode, &record.ApprovalID, &record.Joined, &record.ContinuationRunID,
 		&record.CreatedAt, &record.FinishedAt, &egressToolsJSON, &record.EgressConsent, &record.EgressRequired,
-		&record.ExternalAgentID, &record.ExternalAgentName, &externalBaseURL, &record.Model); err != nil {
+		&record.ExternalAgentID, &record.ExternalAgentName, &externalBaseURL, &record.Model,
+		&waitingOnPeers); err != nil {
 		return DelegationRecord{}, err
 	}
 	if externalBaseURL != "" {
@@ -101,9 +129,38 @@ func scanDelegationRecord(scan func(...any) error) (DelegationRecord, error) {
 	if err := json.Unmarshal([]byte(egressToolsJSON), &record.EgressTools); err != nil {
 		return DelegationRecord{}, err
 	}
-	record.State = displayedState(status, record.EgressConsent)
-	record.Summary = delegationSummaryFor(record.Emoji, record.DisplayName, record.State, record.outcomeReason, record.ErrorCode, record.ExternalAgentName)
+	record.waitingOnPeers = waitingOnPeers == 1
+	if record.waitingOnPeers {
+		record.State = lifecycleRunning
+		record.FinishedAt = ""
+		record.Summary = specialistName(record.Emoji, record.DisplayName) + " is waiting on peers"
+	} else if stoppedState, stoppedReason, stoppedCode, ok := stoppedWaitingDelegationOutcome(status, record.ErrorCode); ok {
+		record.State = stoppedState
+		record.outcomeReason = stoppedReason
+		record.ErrorCode = stoppedCode
+		record.Summary = delegationSummaryFor(record.Emoji, record.DisplayName, record.State, record.outcomeReason, record.ErrorCode, record.ExternalAgentName)
+	} else {
+		record.State = displayedState(status, record.EgressConsent)
+		record.Summary = delegationSummaryFor(record.Emoji, record.DisplayName, record.State, record.outcomeReason, record.ErrorCode, record.ExternalAgentName)
+	}
 	return record, nil
+}
+
+// stoppedWaitingDelegationOutcome projects a delegation whose initial run had
+// already completed while waiting on peer asks, and which was then stopped
+// before a specialist continuation ran.
+func stoppedWaitingDelegationOutcome(runStatus, delegationErrorCode string) (state, outcomeReason, code string, stopped bool) {
+	if runStatus != lifecycleCompleted {
+		return "", "", "", false
+	}
+	switch delegationErrorCode {
+	case runoutcome.CodeParentRunEnded:
+		return lifecycleCancelled, string(runoutcome.ReasonAbandoned), delegationErrorCode, true
+	case runoutcome.CodeUserCancelled:
+		return lifecycleCancelled, string(runoutcome.ReasonUserCancelled), delegationErrorCode, true
+	default:
+		return "", "", "", false
+	}
 }
 
 // ListDelegations is every task a conversation delegated, in the order they
@@ -165,8 +222,21 @@ func (r *Repository) GetDelegation(ctx context.Context, delegationID string) (De
 }
 
 func delegationByChildRunTx(ctx context.Context, tx *sql.Tx, childRunID string) (DelegationRecord, bool, error) {
+	// Resolve by indexed unique keys first so non-delegation runs never scan
+	// agent_runs through a COALESCE join.
+	var delegationID string
+	err := tx.QueryRowContext(ctx, `SELECT id FROM delegations WHERE child_run_id = ?`, childRunID).Scan(&delegationID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = tx.QueryRowContext(ctx, `SELECT id FROM delegations WHERE result_run_id = ?`, childRunID).Scan(&delegationID)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return DelegationRecord{}, false, nil
+	}
+	if err != nil {
+		return DelegationRecord{}, false, err
+	}
 	record, err := scanDelegationRecord(tx.QueryRowContext(ctx, delegationViewSelect+`
-		WHERE d.child_run_id = ?`, childRunID).Scan)
+		WHERE d.id = ?`, delegationID).Scan)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DelegationRecord{}, false, nil
 	}
@@ -250,10 +320,14 @@ func reportDelegationTx(ctx context.Context, tx *sql.Tx, runID, at string) ([]Ev
 	if err != nil || !found {
 		return nil, err
 	}
+	eventRunID := record.RootRunID
+	if eventRunID == "" {
+		eventRunID = record.ParentRunID
+	}
 	var deletionState, traceID string
 	if err := tx.QueryRowContext(ctx, `
 		SELECT session.deletion_state, run.trace_id FROM agent_runs run
-		JOIN sessions session ON session.id = run.session_id WHERE run.id = ?`, record.ParentRunID).
+		JOIN sessions session ON session.id = run.session_id WHERE run.id = ?`, eventRunID).
 		Scan(&deletionState, &traceID); err != nil {
 		return nil, err
 	}
@@ -263,7 +337,9 @@ func reportDelegationTx(ctx context.Context, tx *sql.Tx, runID, at string) ([]Ev
 	payload := map[string]any{
 		"delegationId":   record.ID,
 		"parentRunId":    record.ParentRunID,
+		"rootRunId":      eventRunID,
 		"childRunId":     record.ChildRunID,
+		"activeRunId":    record.ActiveRunID,
 		"childSessionId": record.ChildSessionID,
 		"profileId":      record.ProfileID,
 		"displayName":    record.DisplayName,
@@ -274,6 +350,13 @@ func reportDelegationTx(ctx context.Context, tx *sql.Tx, runID, at string) ([]Ev
 		"egressConsent":  record.EgressConsent,
 		"egressRequired": record.EgressRequired,
 		"model":          record.Model,
+		"depth":          record.Depth,
+	}
+	if record.AskedByDelegationID != "" {
+		payload["askedByDelegationId"] = record.AskedByDelegationID
+		payload["askedByProfileId"] = record.AskedByProfileID
+		payload["askedByDisplayName"] = record.AskedByDisplayName
+		payload["askedByEmoji"] = record.AskedByEmoji
 	}
 	if record.ExternalAgentID != "" {
 		payload["externalAgentId"] = record.ExternalAgentID
@@ -287,7 +370,7 @@ func reportDelegationTx(ctx context.Context, tx *sql.Tx, runID, at string) ([]Ev
 	if err != nil {
 		return nil, err
 	}
-	event, err := appendRunEventTx(ctx, tx, record.ParentSessionID, record.ParentRunID, traceID,
+	event, err := appendRunEventTx(ctx, tx, record.ParentSessionID, eventRunID, traceID,
 		"delegation.updated", string(payloadJSON), at)
 	if err != nil {
 		return nil, err
@@ -295,23 +378,24 @@ func reportDelegationTx(ctx context.Context, tx *sql.Tx, runID, at string) ([]Ev
 	return []Event{event}, nil
 }
 
-// ActiveDelegationChildRunIDs returns the child run IDs of unjoined
-// delegations spawned by parentRunID whose runs are still active. Used by
-// terminal flush barriers (TUR-011) so buffered child deltas flush before a
-// parent failure or cancellation stops delegated tasks.
+// ActiveDelegationChildRunIDs returns the active run IDs of unjoined
+// delegations spawned under parentRunID (including brokered team.ask
+// descendants and specialist continuations). Used by terminal flush barriers
+// (TUR-011) so buffered child deltas flush before a parent failure or
+// cancellation stops delegated tasks.
 func (r *Repository) ActiveDelegationChildRunIDs(ctx context.Context, parentRunID string) ([]string, error) {
 	if parentRunID == "" {
 		return nil, nil
 	}
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT d.child_run_id
+		SELECT COALESCE(d.result_run_id, d.child_run_id)
 		FROM delegations d
-		JOIN agent_runs r ON r.id = d.child_run_id
-		WHERE d.parent_run_id = ?
+		JOIN agent_runs r ON r.id = COALESCE(d.result_run_id, d.child_run_id)
+		WHERE (d.parent_run_id = ? OR d.root_run_id = ?)
 		  AND d.joined = 0
 		  AND r.status IN ('running', 'waiting_approval')
 		ORDER BY d.created_at, d.id
-	`, parentRunID)
+	`, parentRunID, parentRunID)
 	if err != nil {
 		return nil, err
 	}
@@ -327,35 +411,66 @@ func (r *Repository) ActiveDelegationChildRunIDs(ctx context.Context, parentRunI
 	return childRunIDs, rows.Err()
 }
 
-// stopDelegatedTasksTx stops the tasks a run delegated that have not
-// finished, inside the transaction in which the run failed or was cancelled.
-// Each is cancelled as the orchestrator giving up on it, never as the user's
-// doing, and reports its own last state. While the run's conversation is
-// active, one notice there says whose work was stopped; a conversation being
-// deleted takes no new message. Nothing is joined: only a completed run is.
+// stopDelegatedTasksTx stops the tasks a run delegated (and recursively any
+// brokered team.ask sub-tasks under them) that have not finished, inside the
+// transaction in which the run failed or was cancelled. Each is cancelled as
+// the orchestrator giving up on it, never as the user's doing, and reports its
+// own last state. While a root chat conversation is active, one notice there
+// says whose work was stopped; a conversation being deleted takes no new
+// message. Nothing is joined: only a completed run is.
 //
-// It returns the stopped runs, which a worker may still be executing, and
-// every event the stopping appended, in any session.
+// It returns every stopped run across the subtree, which a worker may still be
+// executing, and every event the stopping appended, in any session.
 func stopDelegatedTasksTx(ctx context.Context, tx *sql.Tx, runID string) ([]string, []Event, error) {
+	// Fast-path O(1) index probe so runs that never delegated skip joining
+	// agent_runs altogether.
+	var hasChildren bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM delegations WHERE parent_run_id = ?)`, runID).Scan(&hasChildren); err != nil {
+		return nil, nil, err
+	}
+	if !hasChildren {
+		return nil, nil, nil
+	}
 	rows, err := tx.QueryContext(ctx, `
-		SELECT d.child_run_id,
+		SELECT d.id, d.child_run_id,
+			COALESCE(d.result_run_id, d.child_run_id),
+			eff.status,
+			CASE WHEN d.result_run_id IS NULL AND eff.status = 'completed' AND EXISTS (
+				SELECT 1 FROM delegations sub WHERE sub.parent_run_id = d.child_run_id AND sub.joined = 0
+			) THEN 1 ELSE 0 END,
 			COALESCE(json_extract(job.payload_json, '$.agentProfile.displayName'), d.profile_id),
 			COALESCE(json_extract(job.payload_json, '$.agentProfile.emoji'), '')
 		FROM delegations d
-		JOIN agent_runs child ON child.id = d.child_run_id
-		LEFT JOIN jobs job ON job.run_id = child.id
-		WHERE d.parent_run_id = ? AND child.status NOT IN ('completed', 'failed', 'cancelled')
+		JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
+		LEFT JOIN jobs job ON job.run_id = d.child_run_id
+		WHERE d.parent_run_id = ?
+			AND (
+				eff.status NOT IN ('completed', 'failed', 'cancelled')
+				OR (d.result_run_id IS NULL AND eff.status = 'completed' AND EXISTS (
+					SELECT 1 FROM delegations sub WHERE sub.parent_run_id = d.child_run_id AND sub.joined = 0
+				))
+			)
 		ORDER BY d.created_at, d.id`, runID)
 	if err != nil {
 		return nil, nil, err
 	}
-	var stopped, names []string
+	type childStop struct {
+		delegationID   string
+		childRunID     string
+		effRunID       string
+		waitingOnPeers bool
+	}
+	var targets []childStop
+	var names []string
 	for rows.Next() {
-		var childRunID, displayName, emoji string
-		if err := rows.Scan(&childRunID, &displayName, &emoji); err != nil {
+		var item childStop
+		var effStatus, displayName, emoji string
+		var waiting int
+		if err := rows.Scan(&item.delegationID, &item.childRunID, &item.effRunID, &effStatus, &waiting, &displayName, &emoji); err != nil {
 			return nil, nil, errors.Join(err, rows.Close())
 		}
-		stopped = append(stopped, childRunID)
+		item.waitingOnPeers = waiting == 1
+		targets = append(targets, item)
 		if name := specialistName(emoji, displayName); !slices.Contains(names, name) {
 			names = append(names, name)
 		}
@@ -363,34 +478,88 @@ func stopDelegatedTasksTx(ctx context.Context, tx *sql.Tx, runID string) ([]stri
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return nil, nil, err
 	}
-	if len(stopped) == 0 {
+	if len(targets) == 0 {
 		return nil, nil, nil
 	}
+	var allStopped []string
 	var events []Event
-	for _, childRunID := range stopped {
+	stoppedAt := now()
+	for _, target := range targets {
+		if target.waitingOnPeers {
+			// The child's first run already completed while waiting on its
+			// brokered team.ask peers: recursively stop those peers, mark the
+			// orphaned sub-delegations and this waiting delegation settled so
+			// its card does not stay stuck in "running / waiting on peers",
+			// and report its stopped state on the root chat stream.
+			subStopped, subEvents, err := stopDelegatedTasksTx(ctx, tx, target.childRunID)
+			if err != nil {
+				return nil, nil, err
+			}
+			allStopped = append(allStopped, subStopped...)
+			events = append(events, subEvents...)
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE delegations
+				SET joined = 1,
+					error_code = COALESCE(NULLIF(error_code, ''), ?),
+					finished_at = COALESCE(finished_at, ?)
+				WHERE parent_run_id = ? AND joined = 0`,
+				runoutcome.CodeParentRunEnded, stoppedAt, target.childRunID); err != nil {
+				return nil, nil, err
+			}
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE delegations
+				SET joined = 1,
+					error_code = COALESCE(NULLIF(error_code, ''), ?),
+					finished_at = COALESCE(finished_at, ?)
+				WHERE id = ? AND joined = 0`,
+				runoutcome.CodeParentRunEnded, stoppedAt, target.delegationID); err != nil {
+				return nil, nil, err
+			}
+			updated, err := reportDelegationTx(ctx, tx, target.childRunID, stoppedAt)
+			if err != nil {
+				return nil, nil, err
+			}
+			events = append(events, updated...)
+			continue
+		}
 		cancelled, err := cancelRunTx(ctx, tx, CancelRunInput{
-			RunID: childRunID, Cancellation: runoutcome.ParentEndedCancellation(), resolveVersionInTx: true,
+			RunID: target.effRunID, Cancellation: runoutcome.ParentEndedCancellation(), resolveVersionInTx: true,
 		})
 		if err != nil {
 			return nil, nil, err
 		}
+		allStopped = append(allStopped, target.effRunID)
+		allStopped = append(allStopped, cancelled.StoppedTasks...)
 		events = append(events, cancelled.Events...)
 	}
-	var sessionID, deletionState string
+	var sessionID, sessionKind, deletionState string
 	if err := tx.QueryRowContext(ctx, `
-		SELECT session.id, session.deletion_state FROM agent_runs run
+		SELECT session.id, session.kind, session.deletion_state FROM agent_runs run
 		JOIN sessions session ON session.id = run.session_id WHERE run.id = ?`, runID).
-		Scan(&sessionID, &deletionState); err != nil {
+		Scan(&sessionID, &sessionKind, &deletionState); err != nil {
 		return nil, nil, err
 	}
-	if deletionState == "active" {
+	if sessionKind == "delegation" {
+		// A failed or cancelled specialist run will never join its stopped
+		// peer asks; mark them settled so its card and ancestors stay consistent.
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE delegations
+			SET joined = 1,
+				error_code = COALESCE(NULLIF(error_code, ''), ?),
+				finished_at = COALESCE(finished_at, ?)
+			WHERE parent_run_id = ? AND joined = 0`,
+			runoutcome.CodeParentRunEnded, stoppedAt, runID); err != nil {
+			return nil, nil, err
+		}
+	}
+	if sessionKind == "chat" && deletionState == "active" && len(allStopped) > 0 {
 		if err := insertSessionMessageTx(ctx, tx, sessionID, "system", backendegress.DelegationNoticeContentType,
 			"Turing's turn ended before these specialists finished, so their work was stopped: "+
 				strings.Join(names, ", ")+"."); err != nil {
 			return nil, nil, err
 		}
 	}
-	return stopped, events, nil
+	return allStopped, events, nil
 }
 
 // insertSessionMessageTx writes one orchestrator-authored message at the end

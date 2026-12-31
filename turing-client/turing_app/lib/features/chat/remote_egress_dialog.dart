@@ -247,6 +247,18 @@ Future<bool> showRemoteEgressDialog(
                     ],
                     if (disclosure.mentionsMemory)
                       _MemorySection(disclosure: disclosure),
+                    if (disclosure.provider != localModelProvider &&
+                        disclosure.selectedTools.contains(
+                          'team/team.delegate',
+                        )) ...[
+                      const SizedBox(height: 8),
+                      _Heading(l10n.egressDialogLocalDelegationHeading),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.egressDialogLocalDelegationDetail,
+                        style: small,
+                      ),
+                    ],
                     const SizedBox(height: 8),
                     Text(l10n.egressDialogSingleRunNotice),
                     const SizedBox(height: 4),

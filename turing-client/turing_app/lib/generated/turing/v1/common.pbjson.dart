@@ -321,6 +321,24 @@ const MemoryControl$json = {
       '10': 'recallEnabled',
       '17': true
     },
+    {
+      '1': 'external_recall_enabled',
+      '3': 6,
+      '4': 1,
+      '5': 8,
+      '9': 5,
+      '10': 'externalRecallEnabled',
+      '17': true
+    },
+    {
+      '1': 'external_delegation_enabled',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '9': 6,
+      '10': 'externalDelegationEnabled',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_enabled'},
@@ -328,6 +346,8 @@ const MemoryControl$json = {
     {'1': '_profile_enabled'},
     {'1': '_belief_enabled'},
     {'1': '_recall_enabled'},
+    {'1': '_external_recall_enabled'},
+    {'1': '_external_delegation_enabled'},
   ],
 };
 
@@ -337,8 +357,12 @@ final $typed_data.Uint8List memoryControlDescriptor = $convert.base64Decode(
     '5hX2VuYWJsZWQYAiABKAhIAVIOcGVyc29uYUVuYWJsZWSIAQESLAoPcHJvZmlsZV9lbmFibGVk'
     'GAMgASgISAJSDnByb2ZpbGVFbmFibGVkiAEBEioKDmJlbGllZl9lbmFibGVkGAQgASgISANSDW'
     'JlbGllZkVuYWJsZWSIAQESKgoOcmVjYWxsX2VuYWJsZWQYBSABKAhIBFINcmVjYWxsRW5hYmxl'
-    'ZIgBAUIKCghfZW5hYmxlZEISChBfcGVyc29uYV9lbmFibGVkQhIKEF9wcm9maWxlX2VuYWJsZW'
-    'RCEQoPX2JlbGllZl9lbmFibGVkQhEKD19yZWNhbGxfZW5hYmxlZA==');
+    'ZIgBARI7ChdleHRlcm5hbF9yZWNhbGxfZW5hYmxlZBgGIAEoCEgFUhVleHRlcm5hbFJlY2FsbE'
+    'VuYWJsZWSIAQESQwobZXh0ZXJuYWxfZGVsZWdhdGlvbl9lbmFibGVkGAcgASgISAZSGWV4dGVy'
+    'bmFsRGVsZWdhdGlvbkVuYWJsZWSIAQFCCgoIX2VuYWJsZWRCEgoQX3BlcnNvbmFfZW5hYmxlZE'
+    'ISChBfcHJvZmlsZV9lbmFibGVkQhEKD19iZWxpZWZfZW5hYmxlZEIRCg9fcmVjYWxsX2VuYWJs'
+    'ZWRCGgoYX2V4dGVybmFsX3JlY2FsbF9lbmFibGVkQh4KHF9leHRlcm5hbF9kZWxlZ2F0aW9uX2'
+    'VuYWJsZWQ=');
 
 @$core.Deprecated('Use runStateDescriptor instead')
 const RunState$json = {

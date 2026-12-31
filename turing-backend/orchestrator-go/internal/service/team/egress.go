@@ -13,7 +13,6 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
-	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
 	"google.golang.org/grpc/codes"
@@ -40,28 +39,30 @@ var localDelegationEgressCategories = []turingv1.EgressDataCategory{
 // delegationEgressChallenge is what a disclosure binds: the task, by its
 // delegation and its own run, and everything the decision will freeze.
 type delegationEgressChallenge struct {
-	Version                   int                                    `json:"version"`
-	Nonce                     string                                 `json:"nonce"`
-	IssuedAtUnixNano          int64                                  `json:"issued_at_unix_nano"`
-	ExpiresAtUnixNano         int64                                  `json:"expires_at_unix_nano"`
-	DelegationID              string                                 `json:"delegation_id"`
-	ChildRunID                string                                 `json:"child_run_id"`
-	Provider                  string                                 `json:"provider"`
-	Model                     string                                 `json:"model"`
-	ExternalAgentID           string                                 `json:"external_agent_id,omitempty"`
-	ExternalCredentialRefHash string                                 `json:"external_credential_ref_hash,omitempty"`
-	Endpoint                  string                                 `json:"endpoint,omitempty"`
-	EndpointHost              string                                 `json:"endpoint_host,omitempty"`
-	MemoryProfileApplicable   bool                                   `json:"memory_profile_applicable,omitempty"`
-	SelectedTools             []string                               `json:"selected_tools"`
-	DataCategories            []int32                                `json:"data_categories"`
-	SkillSnapshotFingerprint  string                                 `json:"skill_snapshot_fingerprint"`
-	MemorySnapshotFingerprint string                                 `json:"memory_snapshot_fingerprint"`
-	RemoteMCPServers          []repository.RemoteMCPServerEgress     `json:"remote_mcp_servers"`
-	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints"`
-	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
-	WebhookEndpoints          []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
-	A2APeers                  []repository.A2APeerEgress             `json:"a2a_peers,omitempty"`
+	Version                       int                                    `json:"version"`
+	Nonce                         string                                 `json:"nonce"`
+	IssuedAtUnixNano              int64                                  `json:"issued_at_unix_nano"`
+	ExpiresAtUnixNano             int64                                  `json:"expires_at_unix_nano"`
+	DelegationID                  string                                 `json:"delegation_id"`
+	ChildRunID                    string                                 `json:"child_run_id"`
+	Provider                      string                                 `json:"provider"`
+	Model                         string                                 `json:"model"`
+	ExternalAgentID               string                                 `json:"external_agent_id,omitempty"`
+	ExternalCredentialRefHash     string                                 `json:"external_credential_ref_hash,omitempty"`
+	Endpoint                      string                                 `json:"endpoint,omitempty"`
+	EndpointHost                  string                                 `json:"endpoint_host,omitempty"`
+	MemoryProfileApplicable       bool                                   `json:"memory_profile_applicable,omitempty"`
+	HasRemoteNoteOverride         bool                                   `json:"has_remote_note_override,omitempty"`
+	RemoteNoteOverrideFingerprint string                                 `json:"remote_note_override_fingerprint,omitempty"`
+	SelectedTools                 []string                               `json:"selected_tools"`
+	DataCategories                []int32                                `json:"data_categories"`
+	SkillSnapshotFingerprint      string                                 `json:"skill_snapshot_fingerprint"`
+	MemorySnapshotFingerprint     string                                 `json:"memory_snapshot_fingerprint"`
+	RemoteMCPServers              []repository.RemoteMCPServerEgress     `json:"remote_mcp_servers"`
+	IntegrationEndpoints          []repository.IntegrationEndpointEgress `json:"integration_endpoints"`
+	WebDestinations               []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
+	WebhookEndpoints              []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
+	A2APeers                      []repository.A2APeerEgress             `json:"a2a_peers,omitempty"`
 }
 
 type resolvedDelegationEgress struct {
@@ -127,13 +128,9 @@ func (s *Server) PrepareDelegationEgress(ctx context.Context, req *turingv1.Prep
 	}
 	var memoryNotes []*turingv1.MemoryEgressDisclosure
 	if challenge.MemoryProfileApplicable {
-		memoryNotes = []*turingv1.MemoryEgressDisclosure{{
-			NoteId:        memoryfiles.BeliefsDirName,
-			Title:         "Accepted memory reachable by the memory tools",
-			VaultPath:     memoryfiles.BeliefsDirName,
-			Tier:          turingv1.MemoryTier_MEMORY_TIER_BELIEF,
-			BodyMayBeSent: true,
-		}}
+		memoryNotes = []*turingv1.MemoryEgressDisclosure{
+			repository.BeliefToolEgressDisclosure(challenge.HasRemoteNoteOverride),
+		}
 	}
 	return &turingv1.PrepareDelegationEgressResponse{Disclosure: &turingv1.RemoteEgressDisclosure{
 		Challenge:              backendegress.SignChallenge(s.egressSecret, delegationEgressChallengeDomain, payload),
@@ -246,27 +243,28 @@ func (s *Server) consentedDecision(ctx context.Context, id string, consent *turi
 		categories[index] = category.String()
 	}
 	return &repository.PendingEgressDecision{
-		Version:                   challenge.Version,
-		ChallengeNonce:            challenge.Nonce,
-		ChallengeFingerprint:      hex.EncodeToString(fingerprint[:]),
-		RequestDigest:             hex.EncodeToString(requestDigest[:]),
-		Provider:                  challenge.Provider,
-		Model:                     challenge.Model,
-		ExternalAgentID:           challenge.ExternalAgentID,
-		ExternalCredentialRefHash: challenge.ExternalCredentialRefHash,
-		Endpoint:                  challenge.Endpoint,
-		EndpointHost:              challenge.EndpointHost,
-		DataCategories:            categories,
-		SelectedTools:             challenge.SelectedTools,
-		SkillSnapshotFingerprint:  challenge.SkillSnapshotFingerprint,
-		MemoryProfileApplicable:   challenge.MemoryProfileApplicable,
-		MemorySnapshotFingerprint: challenge.MemorySnapshotFingerprint,
-		ConsentGrantedAt:          repository.FormatTimestamp(s.now().UTC()),
-		RemoteMCPServers:          challenge.RemoteMCPServers,
-		IntegrationEndpoints:      challenge.IntegrationEndpoints,
-		WebDestinations:           repository.CloneWebDestinations(challenge.WebDestinations),
-		WebhookEndpoints:          challenge.WebhookEndpoints,
-		A2APeers:                  challenge.A2APeers,
+		Version:                       challenge.Version,
+		ChallengeNonce:                challenge.Nonce,
+		ChallengeFingerprint:          hex.EncodeToString(fingerprint[:]),
+		RequestDigest:                 hex.EncodeToString(requestDigest[:]),
+		Provider:                      challenge.Provider,
+		Model:                         challenge.Model,
+		ExternalAgentID:               challenge.ExternalAgentID,
+		ExternalCredentialRefHash:     challenge.ExternalCredentialRefHash,
+		Endpoint:                      challenge.Endpoint,
+		EndpointHost:                  challenge.EndpointHost,
+		DataCategories:                categories,
+		SelectedTools:                 challenge.SelectedTools,
+		SkillSnapshotFingerprint:      challenge.SkillSnapshotFingerprint,
+		MemoryProfileApplicable:       challenge.MemoryProfileApplicable,
+		MemorySnapshotFingerprint:     challenge.MemorySnapshotFingerprint,
+		RemoteNoteOverrideFingerprint: challenge.RemoteNoteOverrideFingerprint,
+		ConsentGrantedAt:              repository.FormatTimestamp(s.now().UTC()),
+		RemoteMCPServers:              challenge.RemoteMCPServers,
+		IntegrationEndpoints:          challenge.IntegrationEndpoints,
+		WebDestinations:               repository.CloneWebDestinations(challenge.WebDestinations),
+		WebhookEndpoints:              challenge.WebhookEndpoints,
+		A2APeers:                      challenge.A2APeers,
 	}, nil
 }
 
@@ -349,7 +347,8 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (resolv
 
 	provider := childProvider
 	var externalAgentID, credentialRefHash, endpointCanonical, endpointHost string
-	var memoryApplicable bool
+	var memoryApplicable, hasRemoteNoteOverride bool
+	var remoteNoteOverrideFingerprint string
 	var categoryEnums []turingv1.EgressDataCategory
 	if egress.ExternalAgent != nil {
 		// Re-check that the ExternalAgent still exists unchanged so consent is
@@ -386,6 +385,14 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (resolv
 		endpointCanonical = endpoint.Canonical
 		endpointHost = endpoint.Host
 		memoryApplicable = backendegress.SelectedToolsIncludeMemory(egress.SelectedTools)
+		if memoryApplicable {
+			overrideIDs, overrideFP, err := s.repo.RemoteNoteOverrideBinding(ctx, endpointHost)
+			if err != nil {
+				return resolvedDelegationEgress{}, status.Error(codes.Internal, "resolve remote memory sensitivity overrides failed")
+			}
+			hasRemoteNoteOverride = len(overrideIDs) > 0
+			remoteNoteOverrideFingerprint = overrideFP
+		}
 		categoryEnums = []turingv1.EgressDataCategory{
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_CURRENT_MESSAGE,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_CONVERSATION_HISTORY,
@@ -432,25 +439,27 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (resolv
 	}
 	return resolvedDelegationEgress{
 		challenge: delegationEgressChallenge{
-			Version:                   backendegress.DecisionVersion,
-			DelegationID:              egress.DelegationID,
-			ChildRunID:                egress.ChildRunID,
-			Provider:                  provider,
-			Model:                     egress.Model,
-			ExternalAgentID:           externalAgentID,
-			ExternalCredentialRefHash: credentialRefHash,
-			Endpoint:                  endpointCanonical,
-			EndpointHost:              endpointHost,
-			MemoryProfileApplicable:   memoryApplicable,
-			SelectedTools:             egress.SelectedTools,
-			DataCategories:            categories,
-			SkillSnapshotFingerprint:  egress.SkillSnapshotFingerprint,
-			MemorySnapshotFingerprint: egress.MemorySnapshotFingerprint,
-			RemoteMCPServers:          remotes,
-			IntegrationEndpoints:      integrations,
-			WebDestinations:           repository.CloneWebDestinations(webDestinations),
-			WebhookEndpoints:          webhooks,
-			A2APeers:                  a2aPeers,
+			Version:                       backendegress.DecisionVersion,
+			DelegationID:                  egress.DelegationID,
+			ChildRunID:                    egress.ChildRunID,
+			Provider:                      provider,
+			Model:                         egress.Model,
+			ExternalAgentID:               externalAgentID,
+			ExternalCredentialRefHash:     credentialRefHash,
+			Endpoint:                      endpointCanonical,
+			EndpointHost:                  endpointHost,
+			MemoryProfileApplicable:       memoryApplicable,
+			HasRemoteNoteOverride:         hasRemoteNoteOverride,
+			RemoteNoteOverrideFingerprint: remoteNoteOverrideFingerprint,
+			SelectedTools:                 egress.SelectedTools,
+			DataCategories:                categories,
+			SkillSnapshotFingerprint:      egress.SkillSnapshotFingerprint,
+			MemorySnapshotFingerprint:     egress.MemorySnapshotFingerprint,
+			RemoteMCPServers:              remotes,
+			IntegrationEndpoints:          integrations,
+			WebDestinations:               repository.CloneWebDestinations(webDestinations),
+			WebhookEndpoints:              webhooks,
+			A2APeers:                      a2aPeers,
 		},
 		categories: categoryEnums,
 		skills:     egress.Skills,
@@ -463,6 +472,8 @@ func delegationEgressError(err error) error {
 		return status.Error(codes.NotFound, "delegation not found")
 	case errors.Is(err, repository.ErrDelegationEgressNotPending), errors.Is(err, repository.ErrEgressChallengeAlreadyUsed):
 		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, repository.ErrEgressMemorySnapshotChanged):
+		return status.Error(codes.FailedPrecondition, "memory sensitivity overrides or snapshot changed since they were disclosed; review them again")
 	case errors.Is(err, repository.ErrEgressDecisionInvalid):
 		return status.Error(codes.FailedPrecondition, "the task's tools changed since they were disclosed; review them again")
 	}

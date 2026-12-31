@@ -236,6 +236,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0048_channels_and_mail_integrations",
 		"0049_provider_usage_and_timing",
 		"0050_approval_delivery_ledger",
+		"0052_brokered_team_ask_and_external_controls",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -768,8 +769,8 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0050" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0050", got)
+	if got != "0052" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0052", got)
 	}
 }
 

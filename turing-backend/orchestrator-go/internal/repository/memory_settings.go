@@ -91,13 +91,17 @@ type MemoryPinnedSensitivities struct {
 }
 
 // MemoryControl carries optional per-session or per-turn memory overrides.
-// Nil fields inherit the enclosing scope.
+// Nil fields inherit the enclosing scope. ExternalRecallEnabled and
+// ExternalDelegationEnabled default to false on ExternalAgent conversations
+// and require explicit opt-in plus per-run PrepareRemoteEgress acknowledgment.
 type MemoryControl struct {
-	Enabled        *bool `json:"enabled,omitempty"`
-	PersonaEnabled *bool `json:"personaEnabled,omitempty"`
-	ProfileEnabled *bool `json:"profileEnabled,omitempty"`
-	BeliefEnabled  *bool `json:"beliefEnabled,omitempty"`
-	RecallEnabled  *bool `json:"recallEnabled,omitempty"`
+	Enabled                   *bool `json:"enabled,omitempty"`
+	PersonaEnabled            *bool `json:"personaEnabled,omitempty"`
+	ProfileEnabled            *bool `json:"profileEnabled,omitempty"`
+	BeliefEnabled             *bool `json:"beliefEnabled,omitempty"`
+	RecallEnabled             *bool `json:"recallEnabled,omitempty"`
+	ExternalRecallEnabled     *bool `json:"externalRecallEnabled,omitempty"`
+	ExternalDelegationEnabled *bool `json:"externalDelegationEnabled,omitempty"`
 }
 
 // IsEmpty reports whether no override is set.
@@ -106,7 +110,9 @@ func (c MemoryControl) IsEmpty() bool {
 		c.PersonaEnabled == nil &&
 		c.ProfileEnabled == nil &&
 		c.BeliefEnabled == nil &&
-		c.RecallEnabled == nil
+		c.RecallEnabled == nil &&
+		c.ExternalRecallEnabled == nil &&
+		c.ExternalDelegationEnabled == nil
 }
 
 // SessionMemorySettings is one conversation's persisted memory control overrides.
@@ -118,15 +124,18 @@ type SessionMemorySettings struct {
 
 // EffectiveMemoryPolicy is the resolved, fail-closed memory policy for one run.
 type EffectiveMemoryPolicy struct {
-	Persona bool `json:"persona"`
-	Profile bool `json:"profile"`
-	Belief  bool `json:"belief"`
-	Recall  bool `json:"recall"`
+	Persona            bool `json:"persona"`
+	Profile            bool `json:"profile"`
+	Belief             bool `json:"belief"`
+	Recall             bool `json:"recall"`
+	ExternalRecall     bool `json:"externalRecall,omitempty"`
+	ExternalDelegation bool `json:"externalDelegation,omitempty"`
 }
 
-// IsAllEnabled reports whether every memory channel is enabled (the default).
+// IsAllEnabled reports whether the policy matches the exact default (all
+// local memory channels enabled and external-agent opt-ins off).
 func (p EffectiveMemoryPolicy) IsAllEnabled() bool {
-	return p.Persona && p.Profile && p.Belief && p.Recall
+	return p.Persona && p.Profile && p.Belief && p.Recall && !p.ExternalRecall && !p.ExternalDelegation
 }
 
 // AllowsMemoryTool reports whether this policy allows one memory tool.
@@ -145,27 +154,35 @@ func (p EffectiveMemoryPolicy) AllowsMemoryTool(toolName string) bool {
 
 // ResolveEffectiveMemoryPolicy composes global tier settings, optional session
 // settings, and optional per-turn overrides. Global disables remain a hard
-// ceiling that neither session nor turn controls can widen.
+// ceiling that neither session nor turn controls can widen. External-agent
+// opt-ins (ExternalRecall and ExternalDelegation) always default to false.
 func ResolveEffectiveMemoryPolicy(global MemoryTierSettings, session MemoryControl, turn *MemoryControl) EffectiveMemoryPolicy {
 	policy := EffectiveMemoryPolicy{
-		Persona: global.PersonaActive(),
-		Profile: global.ProfileActive(),
-		Belief:  global.BeliefActive(),
-		Recall:  true,
+		Persona:            global.PersonaActive(),
+		Profile:            global.ProfileActive(),
+		Belief:             global.BeliefActive(),
+		Recall:             true,
+		ExternalRecall:     false,
+		ExternalDelegation: false,
 	}
 	applyControl := func(ctrl MemoryControl, allowRebase bool) {
 		if ctrl.Enabled != nil {
 			if !*ctrl.Enabled {
-				policy = EffectiveMemoryPolicy{}
+				policy.Persona = false
+				policy.Profile = false
+				policy.Belief = false
+				policy.Recall = false
+				policy.ExternalRecall = false
+				if ctrl.ExternalDelegationEnabled != nil {
+					policy.ExternalDelegation = *ctrl.ExternalDelegationEnabled
+				}
 				return
 			}
 			if allowRebase {
-				policy = EffectiveMemoryPolicy{
-					Persona: global.PersonaActive(),
-					Profile: global.ProfileActive(),
-					Belief:  global.BeliefActive(),
-					Recall:  true,
-				}
+				policy.Persona = global.PersonaActive()
+				policy.Profile = global.ProfileActive()
+				policy.Belief = global.BeliefActive()
+				policy.Recall = true
 			}
 		}
 		if ctrl.PersonaEnabled != nil {
@@ -179,6 +196,15 @@ func ResolveEffectiveMemoryPolicy(global MemoryTierSettings, session MemoryContr
 		}
 		if ctrl.RecallEnabled != nil {
 			policy.Recall = *ctrl.RecallEnabled
+		}
+		if ctrl.ExternalRecallEnabled != nil {
+			policy.ExternalRecall = *ctrl.ExternalRecallEnabled
+		}
+		if ctrl.ExternalDelegationEnabled != nil {
+			policy.ExternalDelegation = *ctrl.ExternalDelegationEnabled
+		}
+		if !policy.Recall {
+			policy.ExternalRecall = false
 		}
 	}
 	applyControl(session, false)
@@ -443,24 +469,43 @@ func memoryPinnedSensitivitiesTx(ctx context.Context, q contextQuerier) (MemoryP
 	return sensitivities, rows.Err()
 }
 
-// HasAllowedRemoteNoteOverride reports whether any belief note currently has
-// an explicit allow override for the given remote_model destination host.
-func (r *Repository) HasAllowedRemoteNoteOverride(ctx context.Context, destination string) (bool, error) {
+// RemoteNoteOverrideBinding returns the sorted allowed note IDs and their
+// canonical SHA-256 fingerprint for binding into remote egress disclosures and
+// run-owned decisions (MEM-017).
+func (r *Repository) RemoteNoteOverrideBinding(ctx context.Context, destination string) ([]string, string, error) {
+	ids, err := allowedRemoteNoteOverrideIDsTx(ctx, r.db, destination)
+	if err != nil {
+		return nil, "", err
+	}
+	return ids, backendegress.RemoteNoteOverrideFingerprint(ids), nil
+}
+
+func allowedRemoteNoteOverrideIDsTx(ctx context.Context, q contextQuerier, destination string) ([]string, error) {
 	normDest := strings.ToLower(strings.TrimSpace(destination))
 	if normDest == "" {
-		return false, nil
+		return []string{}, nil
 	}
-	var exists bool
-	err := r.db.QueryRowContext(ctx, `
-		SELECT EXISTS(
-			SELECT 1 FROM memory_sensitivity_overrides
-			WHERE target_kind = 'note'
-			  AND destination_kind = ?
-			  AND destination = ?
-			  AND allowed = 1
-		)
-	`, backendegress.DestinationRemoteModel, normDest).Scan(&exists)
-	return exists, err
+	rows, err := q.QueryContext(ctx, `
+		SELECT target_id FROM memory_sensitivity_overrides
+		WHERE target_kind = 'note'
+		  AND destination_kind = ?
+		  AND destination = ?
+		  AND allowed = 1
+		ORDER BY target_id
+	`, backendegress.DestinationRemoteModel, normDest)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // SetMemoryTierSensitivity updates the sensitivity class for persona or
@@ -562,14 +607,17 @@ func (r *Repository) SetSessionMemorySettings(ctx context.Context, sessionID str
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO session_memory_settings (
 				session_id, memory_enabled, persona_enabled, profile_enabled,
-				belief_enabled, recall_enabled, updated_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?)
+				belief_enabled, recall_enabled, external_recall_enabled,
+				external_delegation_enabled, updated_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(session_id) DO UPDATE SET
 				memory_enabled = excluded.memory_enabled,
 				persona_enabled = excluded.persona_enabled,
 				profile_enabled = excluded.profile_enabled,
 				belief_enabled = excluded.belief_enabled,
 				recall_enabled = excluded.recall_enabled,
+				external_recall_enabled = excluded.external_recall_enabled,
+				external_delegation_enabled = excluded.external_delegation_enabled,
 				updated_at = excluded.updated_at
 		`,
 			sessionID,
@@ -578,6 +626,8 @@ func (r *Repository) SetSessionMemorySettings(ctx context.Context, sessionID str
 			nullableBoolInt(control.ProfileEnabled),
 			nullableBoolInt(control.BeliefEnabled),
 			nullableBoolInt(control.RecallEnabled),
+			nullableBoolInt(control.ExternalRecallEnabled),
+			nullableBoolInt(control.ExternalDelegationEnabled),
 			updatedAt,
 		); err != nil {
 			return SessionMemorySettings{}, err
@@ -603,13 +653,16 @@ func (r *Repository) SetSessionMemorySettings(ctx context.Context, sessionID str
 func sessionMemorySettingsTx(ctx context.Context, q rowQuerier, sessionID string) (SessionMemorySettings, error) {
 	var (
 		memoryEnabled, personaEnabled, profileEnabled, beliefEnabled, recallEnabled sql.NullInt64
+		externalRecallEnabled, externalDelegationEnabled                            sql.NullInt64
 		updatedAt                                                                   string
 	)
 	err := q.QueryRowContext(ctx, `
-		SELECT memory_enabled, persona_enabled, profile_enabled, belief_enabled, recall_enabled, updated_at
+		SELECT memory_enabled, persona_enabled, profile_enabled, belief_enabled, recall_enabled,
+			external_recall_enabled, external_delegation_enabled, updated_at
 		FROM session_memory_settings
 		WHERE session_id = ?
-	`, sessionID).Scan(&memoryEnabled, &personaEnabled, &profileEnabled, &beliefEnabled, &recallEnabled, &updatedAt)
+	`, sessionID).Scan(&memoryEnabled, &personaEnabled, &profileEnabled, &beliefEnabled, &recallEnabled,
+		&externalRecallEnabled, &externalDelegationEnabled, &updatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SessionMemorySettings{SessionID: sessionID}, nil
 	}
@@ -619,11 +672,13 @@ func sessionMemorySettingsTx(ctx context.Context, q rowQuerier, sessionID string
 	return SessionMemorySettings{
 		SessionID: sessionID,
 		Control: MemoryControl{
-			Enabled:        nullIntToBoolPtr(memoryEnabled),
-			PersonaEnabled: nullIntToBoolPtr(personaEnabled),
-			ProfileEnabled: nullIntToBoolPtr(profileEnabled),
-			BeliefEnabled:  nullIntToBoolPtr(beliefEnabled),
-			RecallEnabled:  nullIntToBoolPtr(recallEnabled),
+			Enabled:                   nullIntToBoolPtr(memoryEnabled),
+			PersonaEnabled:            nullIntToBoolPtr(personaEnabled),
+			ProfileEnabled:            nullIntToBoolPtr(profileEnabled),
+			BeliefEnabled:             nullIntToBoolPtr(beliefEnabled),
+			RecallEnabled:             nullIntToBoolPtr(recallEnabled),
+			ExternalRecallEnabled:     nullIntToBoolPtr(externalRecallEnabled),
+			ExternalDelegationEnabled: nullIntToBoolPtr(externalDelegationEnabled),
 		},
 		UpdatedAt: updatedAt,
 	}, nil

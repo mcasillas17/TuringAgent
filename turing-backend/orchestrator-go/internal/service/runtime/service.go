@@ -4338,6 +4338,7 @@ func mapJob(job repository.Job) *turingv1.AgentJob {
 		EnforceSelectedTools:           job.EnforceSelectedTools,
 		SkipAutomaticRecall:            job.SkipAutomaticRecall,
 		MemoryPolicy:                   toProtoRunMemoryPolicy(job.MemoryPolicy),
+		AllowExternalAgentRecall:       job.AllowExternalAgentRecall,
 	}
 }
 
@@ -4346,10 +4347,12 @@ func toProtoRunMemoryPolicy(policy *repository.EffectiveMemoryPolicy) *turingv1.
 		return nil
 	}
 	return &turingv1.RunMemoryPolicy{
-		PersonaEnabled: policy.Persona,
-		ProfileEnabled: policy.Profile,
-		BeliefEnabled:  policy.Belief,
-		RecallEnabled:  policy.Recall,
+		PersonaEnabled:            policy.Persona,
+		ProfileEnabled:            policy.Profile,
+		BeliefEnabled:             policy.Belief,
+		RecallEnabled:             policy.Recall,
+		ExternalRecallEnabled:     policy.ExternalRecall,
+		ExternalDelegationEnabled: policy.ExternalDelegation,
 	}
 }
 

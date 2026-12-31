@@ -70,7 +70,8 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			return err
 		}
 	}
-	recallApplicable := providerRemote && job.GetExternalAgent() == nil && !job.GetSkipAutomaticRecall()
+	recallAllowedForRoute := job.GetExternalAgent() == nil || job.GetAllowExternalAgentRecall()
+	recallApplicable := providerRemote && recallAllowedForRoute && !job.GetSkipAutomaticRecall() && job.GetAgentProfile() == nil
 	// An equality mirror, not a "must be false" gate. The orchestrator decided
 	// this flag from the vault and the frozen tools; this process decides it
 	// again from the same inputs, and any disagreement — claiming memory on a

@@ -56,12 +56,18 @@ enum MemorySensitivity {
 // inherits the enclosing scope (turn inherits session, session inherits global
 // memory settings). Setting a field to false disables that channel; global
 // settings remain a hard ceiling that no session or turn control can widen.
+//
+// external_recall_enabled and external_delegation_enabled default to false on
+// ExternalAgent-routed conversations and require explicit opt-in plus per-run
+// PrepareRemoteEgress acknowledgment.
 message MemoryControl {
   optional bool enabled = 1;
   optional bool persona_enabled = 2;
   optional bool profile_enabled = 3;
   optional bool belief_enabled = 4;
   optional bool recall_enabled = 5;
+  optional bool external_recall_enabled = 6;
+  optional bool external_delegation_enabled = 7;
 }
 
 enum RoutingRequirementKind {

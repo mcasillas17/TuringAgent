@@ -84,6 +84,7 @@ class _SessionAgentBarState extends State<SessionAgentBar> {
       builder: (_) => _SessionMemorySheet(
         apiClient: widget.apiClient,
         sessionId: widget.sessionId,
+        isExternalAgent: _agent != null,
       ),
     );
   }
@@ -371,8 +372,9 @@ class _DestinationPickerState extends State<_DestinationPicker> {
                         'conversation, and the results of any tool it runs, '
                         'to that company. Enabled skill metadata and any '
                         'skill text the agent loads are sent too. Material '
-                        'recalled from your other conversations is never sent '
-                        'to one.',
+                        'recalled from your other conversations and local '
+                        'specialist delegation stay off by default unless you '
+                        'opt in under Memory.',
                         style: TextStyle(
                           fontSize: 12.5,
                           color: palette.textMuted,
@@ -490,10 +492,12 @@ class _SessionMemorySheet extends StatefulWidget {
   const _SessionMemorySheet({
     required this.apiClient,
     required this.sessionId,
+    this.isExternalAgent = false,
   });
 
   final TuringApi apiClient;
   final String sessionId;
+  final bool isExternalAgent;
 
   @override
   State<_SessionMemorySheet> createState() => _SessionMemorySheetState();
@@ -509,6 +513,8 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
   bool _profileEnabled = true;
   bool _beliefEnabled = true;
   bool _recallEnabled = true;
+  bool _externalRecallEnabled = false;
+  bool _externalDelegationEnabled = false;
 
   @override
   void initState() {
@@ -537,6 +543,8 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
         _profileEnabled = control.profileEnabled ?? true;
         _beliefEnabled = control.beliefEnabled ?? true;
         _recallEnabled = control.recallEnabled ?? true;
+        _externalRecallEnabled = control.externalRecallEnabled ?? false;
+        _externalDelegationEnabled = control.externalDelegationEnabled ?? false;
         _loading = false;
         _loadFailed = false;
         _error = null;
@@ -557,12 +565,17 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
       _error = null;
     });
     final control = !_memoryEnabled
-        ? const MemoryControl(enabled: false)
+        ? MemoryControl(
+            enabled: false,
+            externalDelegationEnabled: _externalDelegationEnabled ? true : null,
+          )
         : MemoryControl(
             personaEnabled: _personaEnabled ? null : false,
             profileEnabled: _profileEnabled ? null : false,
             beliefEnabled: _beliefEnabled ? null : false,
             recallEnabled: _recallEnabled ? null : false,
+            externalRecallEnabled: _externalRecallEnabled ? true : null,
+            externalDelegationEnabled: _externalDelegationEnabled ? true : null,
           );
     try {
       await widget.apiClient.setSessionMemorySettings(
@@ -584,12 +597,16 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.8,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             Text(
               'Conversation memory',
               style: TextStyle(
@@ -686,6 +703,60 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
                     ? null
                     : (v) => setState(() => _recallEnabled = v),
               ),
+              if (widget.isExternalAgent ||
+                  _externalRecallEnabled ||
+                  _externalDelegationEnabled) ...[
+                const Divider(height: 20),
+                Text(
+                  'External agent opt-ins',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: palette.text,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Off by default. Both require explicit confirmation before '
+                  'each send.',
+                  style: TextStyle(fontSize: 12, color: palette.textMuted),
+                ),
+                SwitchListTile(
+                  key: const Key('session-external-recall-toggle'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Allow cross-session recall on external agent',
+                  ),
+                  subtitle: const Text(
+                    'Includes relevant snippets from other conversations after '
+                    'your confirmation.',
+                  ),
+                  value:
+                      _memoryEnabled &&
+                      _recallEnabled &&
+                      _externalRecallEnabled,
+                  onChanged: _saving || !_memoryEnabled || !_recallEnabled
+                      ? null
+                      : (v) => setState(() => _externalRecallEnabled = v),
+                ),
+                SwitchListTile(
+                  key: const Key('session-external-delegation-toggle'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    'Allow local-only specialist delegation',
+                  ),
+                  subtitle: const Text(
+                    'Lets this agent delegate to local-only specialists; '
+                    'specialist work and results stay on this machine.',
+                  ),
+                  value: _externalDelegationEnabled,
+                  onChanged: _saving
+                      ? null
+                      : (v) => setState(() => _externalDelegationEnabled = v),
+                ),
+              ],
             ],
             if (!_loadFailed && _error != null) ...[
               const SizedBox(height: 8),
@@ -711,6 +782,7 @@ class _SessionMemorySheetState extends State<_SessionMemorySheet> {
               ],
             ),
           ],
+          ),
         ),
       ),
     );

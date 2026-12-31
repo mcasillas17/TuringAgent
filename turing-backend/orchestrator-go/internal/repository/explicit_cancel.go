@@ -28,6 +28,10 @@ type CancelUserRunResult struct {
 	// StoppedTasks are the delegated runs cancelling this one stopped; see
 	// RunTransitionResult.StoppedTasks.
 	StoppedTasks []string
+	// ContinuationRunID is set when cancelling a waiting-on-peers delegation
+	// settled the last outstanding task of its parent turn and queued the
+	// parent's continuation.
+	ContinuationRunID string
 }
 
 // ReadRunCancellation checks withdrawal and exact session ownership in the same
@@ -106,8 +110,63 @@ func (r *Repository) CancelUserRun(ctx context.Context, sessionID, runID, key st
 			}
 			result.Accepted, result.State, result.Events = true, transition.State, transition.Events
 			result.StoppedTasks = transition.StoppedTasks
+			result.ContinuationRunID = transition.ContinuationRunID
 			if err := recordAuditTx(ctx, tx, runID, "client", "", "run.cancel", runID, ""); err != nil {
 				return CancelUserRunResult{}, err
+			}
+		} else if row.lifecycle == lifecycleCompleted {
+			// A specialist whose initial run already completed while waiting
+			// on brokered team.ask peers is still shown as running; cancelling
+			// it stops all of its unfinished peers and settles the task cleanly.
+			var waitingDelegationID string
+			err := tx.QueryRowContext(ctx, `
+				SELECT d.id FROM delegations d
+				WHERE d.child_run_id = ? AND d.result_run_id IS NULL AND d.joined = 0
+					AND EXISTS (SELECT 1 FROM delegations sub WHERE sub.parent_run_id = d.child_run_id AND sub.joined = 0)`,
+				runID).Scan(&waitingDelegationID)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return CancelUserRunResult{}, err
+			}
+			if waitingDelegationID != "" {
+				stoppedAt := now()
+				// Mark the waiting delegation stopped FIRST so stopping its
+				// peer sub-delegations below cannot trigger an orphan
+				// specialist continuation inside cancelRunTx -> maybeJoinTx.
+				if _, err := tx.ExecContext(ctx, `
+					UPDATE delegations
+					SET error_code = ?, finished_at = COALESCE(finished_at, ?)
+					WHERE id = ?`,
+					runoutcome.CodeUserCancelled, stoppedAt, waitingDelegationID); err != nil {
+					return CancelUserRunResult{}, err
+				}
+				subStopped, subEvents, err := stopDelegatedTasksTx(ctx, tx, runID)
+				if err != nil {
+					return CancelUserRunResult{}, err
+				}
+				if _, err := tx.ExecContext(ctx, `
+					UPDATE delegations
+					SET joined = 1,
+						error_code = COALESCE(NULLIF(error_code, ''), ?),
+						finished_at = COALESCE(finished_at, ?)
+					WHERE parent_run_id = ? AND joined = 0`,
+					runoutcome.CodeParentRunEnded, stoppedAt, runID); err != nil {
+					return CancelUserRunResult{}, err
+				}
+				updated, err := reportDelegationTx(ctx, tx, runID, stoppedAt)
+				if err != nil {
+					return CancelUserRunResult{}, err
+				}
+				contRunID, joinedEvents, err := maybeJoinTx(ctx, tx, runID)
+				if err != nil {
+					return CancelUserRunResult{}, err
+				}
+				result.Accepted = true
+				result.StoppedTasks = subStopped
+				result.ContinuationRunID = contRunID
+				result.Events = append(append(subEvents, updated...), joinedEvents...)
+				if err := recordAuditTx(ctx, tx, runID, "client", "", "run.cancel", runID, ""); err != nil {
+					return CancelUserRunResult{}, err
+				}
 			}
 		}
 		encoded, err := json.Marshal(result.State)

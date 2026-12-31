@@ -2098,4 +2098,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get chatDeleteAssistantMessageDialogBody =>
       'Deleting this reply removes it from the conversation and search index while keeping your prompt.';
+
+  @override
+  String get egressDialogLocalDelegationHeading =>
+      'Local specialist delegation';
+
+  @override
+  String get egressDialogLocalDelegationDetail =>
+      'team/team.delegate is enabled for local-only specialists. Specialist work and joined results stay on this machine.';
 }

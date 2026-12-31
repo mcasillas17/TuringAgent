@@ -7,11 +7,15 @@ import (
 	"slices"
 )
 
-// TeamDelegateTool is the qualified name of the one team tool. A frozen tool
-// set names it when a run may delegate.
-const TeamDelegateTool = "team/team.delegate"
+// TeamDelegateTool and TeamAskTool are the qualified names of the two team
+// pseudo-tools. Turing runs use team.delegate; local specialist runs whose
+// profile declares team.ask may broker peer requests via team.ask.
+const (
+	TeamDelegateTool = "team/team.delegate"
+	TeamAskTool      = "team/team.ask"
+)
 
-// TeamRosterEntry is one specialist a Turing run may delegate to, frozen onto
+// TeamRosterEntry is one specialist a run may delegate or ask, frozen onto
 // the run's job when it is enqueued: a profile edited, disabled or revoked
 // while the run waits never changes the team that run was offered.
 type TeamRosterEntry struct {
@@ -21,21 +25,45 @@ type TeamRosterEntry struct {
 	Emoji       string   `json:"emoji"`
 	Description string   `json:"description"`
 	Tools       []string `json:"tools"`
+	// HasEgress is true when the specialist uses a remote ExternalAgent or
+	// declares any egressing tool (integrations, remote MCP, web, webhooks,
+	// A2A). Tainted specialists and ExternalAgent conversations cannot target
+	// entries with HasEgress.
+	HasEgress bool `json:"hasEgress,omitempty"`
 }
 
 // teamRosterForRoute is the roster a run on this route may carry. The service
 // builds one only for a run that can delegate; this is the writer refusing to
-// freeze one onto a run that cannot. A remote model never delegates, and an
-// external agent is one, and a run whose tools are frozen by an egress decision
-// delegates only if that set names team.delegate.
+// freeze one onto a run that cannot.
 //
-// The roster, not the frozen tool set, decides whether a run may delegate. A
-// consented send freezes the set it was consented with, team.delegate
-// included, even when the team could not be read at send time and the run has
-// no roster; such a run is offered no team tool.
-func teamRosterForRoute(input EnqueueUserMessageInput, route RoutingRequirements) []TeamRosterEntry {
-	if len(input.TeamRoster) == 0 || route.ModelProvider == "openai_compatible" {
+// A local-model run may carry any active roster (subject to an egress
+// decision naming team.delegate if present). An ExternalAgent-routed run may
+// carry a strictly local-only roster ONLY when explicitly opted in via
+// memoryPolicy.ExternalDelegation AND covered by an egress decision that names
+// team/team.delegate. Direct OpenAI runs never carry a roster.
+func teamRosterForRoute(input EnqueueUserMessageInput, route RoutingRequirements, memoryPolicy EffectiveMemoryPolicy) []TeamRosterEntry {
+	if len(input.TeamRoster) == 0 {
 		return nil
+	}
+	if route.ModelProvider == "openai_compatible" {
+		if !route.ExternalAgent || !memoryPolicy.ExternalDelegation {
+			return nil
+		}
+		if input.EgressDecision == nil || !slices.Contains(input.EgressDecision.SelectedTools, TeamDelegateTool) {
+			return nil
+		}
+		// ExternalAgent opt-in delegation is strictly local-only: every entry
+		// must have HasEgress == false, and the frozen continuation must target
+		// a local model so specialist results never leave the machine.
+		if input.TeamContinuation.ModelProvider != "ollama" || input.TeamContinuation.Model == "" {
+			return nil
+		}
+		for _, entry := range input.TeamRoster {
+			if entry.HasEgress {
+				return nil
+			}
+		}
+		return input.TeamRoster
 	}
 	if input.EgressDecision != nil && !slices.Contains(input.EgressDecision.SelectedTools, TeamDelegateTool) {
 		return nil
@@ -53,6 +81,11 @@ type TeamContinuation struct {
 	Tools []string `json:"tools"`
 	// ResultMaxBytes is how much of each specialist's result the join keeps.
 	ResultMaxBytes int `json:"resultMaxBytes"`
+	// Optional local model override for ExternalAgent-routed chat turns so the
+	// join synthesizes local specialist results on-machine without off-machine
+	// egress.
+	ModelProvider string `json:"modelProvider,omitempty"`
+	Model         string `json:"model,omitempty"`
 }
 
 // frozenTeamContinuation is the continuation frozen onto a run that keeps its
@@ -104,6 +137,43 @@ func runTeamContinuation(ctx context.Context, q rowQuerier, runID string) (TeamC
 	}
 	err := json.Unmarshal([]byte(raw.String), &continuation)
 	return continuation, err
+}
+
+// RunTeamToolContext returns the session kind ('chat' or 'delegation'), the
+// frozen roster, and the enforced tool selection for runID in one query.
+// Returns sql.ErrNoRows when the run has no job.
+func (r *Repository) RunTeamToolContext(ctx context.Context, runID string) (string, []TeamRosterEntry, ToolSelection, error) {
+	var kind string
+	var rosterRaw sql.NullString
+	var enforced bool
+	var selectedJSON string
+	if err := r.db.QueryRowContext(ctx, `
+		SELECT s.kind,
+			json_extract(j.payload_json, '$.teamRoster'),
+			COALESCE(json_extract(j.payload_json, '$.enforceSelectedTools'), 0) = 1,
+			COALESCE(json_extract(j.payload_json, '$.selectedTools'), '[]')
+		FROM jobs j
+		JOIN agent_runs r ON r.id = j.run_id
+		JOIN sessions s ON s.id = r.session_id
+		WHERE j.run_id = ?`, runID,
+	).Scan(&kind, &rosterRaw, &enforced, &selectedJSON); err != nil {
+		return "", nil, ToolSelection{}, err
+	}
+	var roster []TeamRosterEntry
+	if rosterRaw.Valid && rosterRaw.String != "" && rosterRaw.String != "null" {
+		if err := json.Unmarshal([]byte(rosterRaw.String), &roster); err != nil {
+			return "", nil, ToolSelection{}, err
+		}
+	}
+	var selection ToolSelection
+	if enforced {
+		var tools []string
+		if err := json.Unmarshal([]byte(selectedJSON), &tools); err != nil {
+			return "", nil, ToolSelection{}, err
+		}
+		selection = ToolSelection{Enforced: true, Tools: tools}
+	}
+	return kind, roster, selection, nil
 }
 
 // RunTeamRoster reads the roster frozen onto the run's job, never the live

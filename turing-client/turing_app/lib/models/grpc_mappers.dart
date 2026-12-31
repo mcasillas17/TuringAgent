@@ -664,10 +664,17 @@ class GrpcMappers {
     return model_delegation.Delegation(
       delegationId: delegation.delegationId,
       parentRunId: delegation.parentRunId,
+      rootRunId: delegation.rootRunId,
       childSessionId: delegation.childSessionId,
       childRunId: delegation.childRunId,
+      activeRunId: delegation.activeRunId,
       displayName: delegation.displayName,
       emoji: delegation.emoji,
+      askedByDelegationId: delegation.askedByDelegationId,
+      askedByProfileId: delegation.askedByProfileId,
+      askedByDisplayName: delegation.askedByDisplayName,
+      askedByEmoji: delegation.askedByEmoji,
+      depth: delegation.depth > 0 ? delegation.depth : 1,
       task: delegation.task,
       state: delegation.state,
       approvalId: delegation.approvalId,
@@ -3050,6 +3057,12 @@ class GrpcMappers {
     if (control.recallEnabled != null) {
       proto.recallEnabled = control.recallEnabled!;
     }
+    if (control.externalRecallEnabled != null) {
+      proto.externalRecallEnabled = control.externalRecallEnabled!;
+    }
+    if (control.externalDelegationEnabled != null) {
+      proto.externalDelegationEnabled = control.externalDelegationEnabled!;
+    }
     return proto;
   }
 
@@ -3066,6 +3079,12 @@ class GrpcMappers {
           : null,
       beliefEnabled: control.hasBeliefEnabled() ? control.beliefEnabled : null,
       recallEnabled: control.hasRecallEnabled() ? control.recallEnabled : null,
+      externalRecallEnabled: control.hasExternalRecallEnabled()
+          ? control.externalRecallEnabled
+          : null,
+      externalDelegationEnabled: control.hasExternalDelegationEnabled()
+          ? control.externalDelegationEnabled
+          : null,
     );
   }
 

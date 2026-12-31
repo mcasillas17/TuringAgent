@@ -1007,5 +1007,7 @@
   "chatDeleteMessageTooltip": "Delete message",
   "chatDeleteMessageDialogTitle": "Delete message?",
   "chatDeleteUserMessageDialogBody": "Deleting this message withdraws the turn, removes it from search, deletes inbox proposals derived from it, and withdraws beliefs whose only evidence came from it.",
-  "chatDeleteAssistantMessageDialogBody": "Deleting this reply removes it from the conversation and search index while keeping your prompt."
+  "chatDeleteAssistantMessageDialogBody": "Deleting this reply removes it from the conversation and search index while keeping your prompt.",
+  "egressDialogLocalDelegationHeading": "Local specialist delegation",
+  "egressDialogLocalDelegationDetail": "team/team.delegate is enabled for local-only specialists. Specialist work and joined results stay on this machine."
 }

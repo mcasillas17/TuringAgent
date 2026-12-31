@@ -199,7 +199,7 @@ func TestAnEgressSetOffersTheTeamOnlyWhenItNamesIt(t *testing.T) {
 			job.SelectedTools = test.selected
 			job.EgressDecision = &turingv1.RunEgressDecision{DecisionId: "egress_1"}
 
-			_, offered := assistant.teamDefinition(context.Background(), job, registry)
+			offered := len(assistant.teamDefinitions(context.Background(), job, registry)) > 0
 			if offered != test.want || (len(team.listed) == 1) != test.want {
 				t.Fatalf("offered = %v after %d listings, want %v", offered, len(team.listed), test.want)
 			}

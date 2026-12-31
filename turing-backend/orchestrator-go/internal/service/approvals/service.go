@@ -195,7 +195,7 @@ func (s *Server) AuthorizeToolCallWithApproval(ctx context.Context, input reposi
 		return repository.ToolCallApprovalAuthResult{}, status.Error(codes.InvalidArgument, "approval tool context is required")
 	}
 	if input.ExpiresAt == "" {
-		input.ExpiresAt = repository.FormatTimestamp(approvalExpiry(time.Now(), s.approvalTTL))
+		input.ExpiresAt = repository.FormatTimestamp(approvalExpiry(time.Now(), s.ApprovalTTL()))
 	}
 	input.CheckToolSelection = true
 	res, err := s.repo.AuthorizeToolCallWithApproval(ctx, input)

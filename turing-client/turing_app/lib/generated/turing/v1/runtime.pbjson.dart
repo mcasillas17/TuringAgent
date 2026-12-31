@@ -235,6 +235,13 @@ const AgentJob$json = {
       '6': '.turing.v1.RunMemoryPolicy',
       '10': 'memoryPolicy'
     },
+    {
+      '1': 'allow_external_agent_recall',
+      '3': 28,
+      '4': 1,
+      '5': 8,
+      '10': 'allowExternalAgentRecall'
+    },
   ],
 };
 
@@ -264,7 +271,8 @@ final $typed_data.Uint8List agentJobDescriptor = $convert.base64Decode(
     'Nob3RSDGFnZW50UHJvZmlsZRI0ChZlbmZvcmNlX3NlbGVjdGVkX3Rvb2xzGBkgASgIUhRlbmZv'
     'cmNlU2VsZWN0ZWRUb29scxIyChVza2lwX2F1dG9tYXRpY19yZWNhbGwYGiABKAhSE3NraXBBdX'
     'RvbWF0aWNSZWNhbGwSPwoNbWVtb3J5X3BvbGljeRgbIAEoCzIaLnR1cmluZy52MS5SdW5NZW1v'
-    'cnlQb2xpY3lSDG1lbW9yeVBvbGljeQ==');
+    'cnlQb2xpY3lSDG1lbW9yeVBvbGljeRI9ChthbGxvd19leHRlcm5hbF9hZ2VudF9yZWNhbGwYHC'
+    'ABKAhSGGFsbG93RXh0ZXJuYWxBZ2VudFJlY2FsbA==');
 
 @$core.Deprecated('Use runMemoryPolicyDescriptor instead')
 const RunMemoryPolicy$json = {
@@ -274,6 +282,20 @@ const RunMemoryPolicy$json = {
     {'1': 'profile_enabled', '3': 2, '4': 1, '5': 8, '10': 'profileEnabled'},
     {'1': 'belief_enabled', '3': 3, '4': 1, '5': 8, '10': 'beliefEnabled'},
     {'1': 'recall_enabled', '3': 4, '4': 1, '5': 8, '10': 'recallEnabled'},
+    {
+      '1': 'external_recall_enabled',
+      '3': 5,
+      '4': 1,
+      '5': 8,
+      '10': 'externalRecallEnabled'
+    },
+    {
+      '1': 'external_delegation_enabled',
+      '3': 6,
+      '4': 1,
+      '5': 8,
+      '10': 'externalDelegationEnabled'
+    },
   ],
 };
 
@@ -282,7 +304,9 @@ final $typed_data.Uint8List runMemoryPolicyDescriptor = $convert.base64Decode(
     'Cg9SdW5NZW1vcnlQb2xpY3kSJwoPcGVyc29uYV9lbmFibGVkGAEgASgIUg5wZXJzb25hRW5hYm'
     'xlZBInCg9wcm9maWxlX2VuYWJsZWQYAiABKAhSDnByb2ZpbGVFbmFibGVkEiUKDmJlbGllZl9l'
     'bmFibGVkGAMgASgIUg1iZWxpZWZFbmFibGVkEiUKDnJlY2FsbF9lbmFibGVkGAQgASgIUg1yZW'
-    'NhbGxFbmFibGVk');
+    'NhbGxFbmFibGVkEjYKF2V4dGVybmFsX3JlY2FsbF9lbmFibGVkGAUgASgIUhVleHRlcm5hbFJl'
+    'Y2FsbEVuYWJsZWQSPgobZXh0ZXJuYWxfZGVsZWdhdGlvbl9lbmFibGVkGAYgASgIUhlleHRlcm'
+    '5hbERlbGVnYXRpb25FbmFibGVk');
 
 @$core.Deprecated('Use agentProfileSnapshotDescriptor instead')
 const AgentProfileSnapshot$json = {
