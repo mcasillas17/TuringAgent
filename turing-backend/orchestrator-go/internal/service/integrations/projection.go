@@ -2,6 +2,8 @@ package integrations
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +23,10 @@ const (
 	// maxGitHubElementBytes bounds one issue as GitHub sends it. GitHub caps
 	// a body at 65,536 characters, at most 256 KiB, so no real issue nears it.
 	maxGitHubElementBytes = 1 << 20
+	// maxBodyOffset is the largest body_offset get_issue accepts: a 1 MiB raw
+	// JSON issue can expand at most 3x when encoding/json replaces invalid
+	// UTF-8 bytes with 3-byte U+FFFD, so no valid continuation can pass this.
+	maxBodyOffset = 3 * maxGitHubElementBytes
 	// maxIssueRowBytes bounds one projected row, serialized. The field
 	// bounds below keep every row within it, whatever the issue holds.
 	maxIssueRowBytes = 1024
@@ -313,25 +319,96 @@ func readIssueList(response *http.Response, plan githubPlan, credential []byte) 
 	return frameProjection(content, credential)
 }
 
-// issueView is one issue as get_issue shows it: its row, then its body.
-type issueView struct {
-	issueRow
-	Body string `json:"body"`
+// ErrBodyChanged refuses a body slice whose revision is missing or no longer
+// matches the redacted decoded body read from GitHub.
+var ErrBodyChanged = errors.New("body_changed")
+
+func bodyChangedError(message string) error {
+	return &answerRefusal{message: "body_changed: " + message, reason: ErrBodyChanged}
 }
 
-// readIssue answers one get_issue call: the issue's row and as much of its
-// body as the rest of one frame holds, cut visibly where it stops.
-func readIssue(body io.Reader, credential []byte) (string, error) {
+// issueBodyContinuation names the call that reads the next slice of an issue's
+// body: the raw UTF-8 byte offset where it starts and the revision it must
+// still match so slices of two versions are never spliced.
+type issueBodyContinuation struct {
+	BodyOffset   int    `json:"body_offset"`
+	BodyRevision string `json:"body_revision"`
+}
+
+// issueView is one issue as get_issue shows it: its projected row, one bounded
+// slice of its body, its slice metadata, and exactly one continuation.
+type issueView struct {
+	issueRow
+	Body           string                 `json:"body"`
+	BodyOffset     int                    `json:"body_offset"`
+	BodyTotalBytes int                    `json:"body_total_bytes"`
+	BodyRevision   string                 `json:"body_revision"`
+	NextBodyOffset *int                   `json:"next_body_offset,omitempty"`
+	Next           *issueBodyContinuation `json:"next,omitempty"`
+	Complete       bool                   `json:"complete,omitempty"`
+}
+
+// bodyRevision is the hex SHA-256 of the decoded body after credential
+// redaction, so it never commits to the token itself while still changing
+// whenever the body the model can read changes.
+func bodyRevision(redactedBody string) string {
+	sum := sha256.Sum256([]byte(redactedBody))
+	return hex.EncodeToString(sum[:])
+}
+
+// readIssue answers one get_issue call: the issue's projected fields, one
+// bounded slice of its body starting at plan.bodyOffset, and either a next
+// continuation or complete.
+func readIssue(body io.Reader, plan githubPlan, credential []byte) (string, error) {
 	issue, err := boundedjson.DecodeValue[githubIssue](body, maxGitHubElementBytes)
 	if err != nil {
 		return "", refusedAnswer(err, "an issue")
 	}
-	view := issueView{issueRow: projectIssueRow(issue.githubIssueFields, credential)}
-	withoutBody, err := json.Marshal(view)
+	redactedBody := redactString(issue.Body, credential)
+	revision := bodyRevision(redactedBody)
+	if plan.bodyOffset > 0 && plan.bodyRevision != revision {
+		return "", bodyChangedError("the issue body changed since the previous slice; read again from body_offset 0")
+	}
+	if plan.bodyOffset < len(redactedBody) && !utf8.RuneStart(redactedBody[plan.bodyOffset]) {
+		return "", errors.New("body_offset must land on a UTF-8 character boundary")
+	}
+	view := issueView{
+		issueRow:       projectIssueRow(issue.githubIssueFields, credential),
+		BodyOffset:     plan.bodyOffset,
+		BodyTotalBytes: len(redactedBody),
+		BodyRevision:   revision,
+	}
+	rest := ""
+	if plan.bodyOffset < len(redactedBody) {
+		rest = redactedBody[plan.bodyOffset:]
+	}
+	completeProbe := view
+	completeProbe.Complete = true
+	completeEnvelope, err := json.Marshal(completeProbe)
 	if err != nil {
 		return "", err
 	}
-	view.Body = shownText(issue.Body, credential, githubFrameContentBytes-len(withoutBody))
+	if escapesWithin(rest, githubFrameContentBytes-len(completeEnvelope)) {
+		view.Body = rest
+		view.Complete = true
+	} else {
+		zero := 0
+		continuedProbe := view
+		continuedProbe.NextBodyOffset = &zero
+		continuedProbe.Next = &issueBodyContinuation{BodyOffset: 0, BodyRevision: revision}
+		continuedBase, err := json.Marshal(continuedProbe)
+		if err != nil {
+			return "", err
+		}
+		kept := sliceBodyToFrame(rest, plan.bodyOffset, len(continuedBase))
+		if kept == 0 {
+			return "", fmt.Errorf("an issue slice at offset %d cannot fit one frame", plan.bodyOffset)
+		}
+		nextOffset := plan.bodyOffset + kept
+		view.Body = rest[:kept]
+		view.NextBodyOffset = &nextOffset
+		view.Next = &issueBodyContinuation{BodyOffset: nextOffset, BodyRevision: revision}
+	}
 	content, err := json.Marshal(view)
 	if err != nil {
 		return "", err
@@ -340,6 +417,34 @@ func readIssue(body io.Reader, credential []byte) (string, error) {
 		return "", fmt.Errorf("an issue is %d bytes, over the %d one frame holds", len(content), githubFrameContentBytes)
 	}
 	return frameProjection(content, credential)
+}
+
+// sliceBodyToFrame returns the length in raw bytes of the longest UTF-8 prefix
+// of rest whose JSON-escaped form fits one GitHub frame beside the continued
+// issue envelope. baseEnvelopeBytes is the serialized length of that envelope
+// with an empty body and both next offsets set to 0 (one digit each).
+func sliceBodyToFrame(rest string, offset, baseEnvelopeBytes int) int {
+	kept, used := 0, 0
+	for kept < len(rest) {
+		r, width := utf8.DecodeRuneInString(rest[kept:])
+		cost := jsonEscapedLen(r, width)
+		nextDigits := decimalDigits(offset + kept + width)
+		envelopeBytes := baseEnvelopeBytes + 2*(nextDigits-1)
+		if envelopeBytes+used+cost > githubFrameContentBytes {
+			break
+		}
+		kept, used = kept+width, used+cost
+	}
+	return kept
+}
+
+func decimalDigits(n int) int {
+	digits := 1
+	for n >= 10 {
+		n /= 10
+		digits++
+	}
+	return digits
 }
 
 // frameProjection frames a projection for the model. Every decoded string was

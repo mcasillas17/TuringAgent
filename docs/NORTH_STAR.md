@@ -1618,21 +1618,30 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-009 - Bounded, navigable GitHub reads
 
-- **Status:** Partly shipped: INT-009a (projection). `github.list_issues`
-  returns rows of at most 1 KiB (number, title, state, `is_pull_request`,
-  author, up to five label names and their count, comment count,
-  `updated_at`, `html_url`; never a body), and asks GitHub for at most
-  `rowsPerFrame` (15) issues a call, the rows one frame holds whole beside
-  the longest continuation, so the frame never cuts a page. It takes `page`
-  (at most 2^53) and ends every result with `next: {page, limit}`, naming the page size
-  actually sent, when GitHub's `Link` header says `rel="next"` (read, never
-  followed), or `complete`. The answer is decoded one issue at a time, each
-  at most 1 MiB and no more than the page size, and an answer over a bound
-  or malformed is a typed error. `get_issue` reads at most 1 MiB and shows
-  the same fields and as much body as one frame holds, cut visibly. The
-  credential is redacted from decoded strings. On a recorded-shape issue a
-  row is 274 bytes against 5.9 KB raw (18.1 KB with a 12 KiB body), and 100
-  issues take seven calls. INT-009b (body slices) is next.
+- **Status:** Shipped: INT-009a (projection) and INT-009b (pages and body
+  slices). `github.list_issues` returns rows of at most 1 KiB (number, title,
+  state, `is_pull_request`, author, up to five label names and their count,
+  comment count, `updated_at`, `html_url`; never a body), and asks GitHub for
+  at most `rowsPerFrame` (15) issues a call, the rows one frame holds whole
+  beside the longest continuation, so the frame never cuts a page. It takes
+  `page` (at most 2^53) and ends every result with `next: {page, limit}`,
+  naming the page size actually sent, when GitHub's `Link` header says
+  `rel="next"` (read, never followed), or `complete`. The answer is decoded
+  one issue at a time, each at most 1 MiB and no more than the page size, and
+  an answer over a bound or malformed is a typed error. `github.get_issue`
+  reads at most 1 MiB and returns the same fields plus one bounded UTF-8 body
+  slice (`body_offset`, `body_total_bytes`, `body_revision` — hex SHA-256 of
+  the redacted decoded body — and either `next_body_offset` +
+  `next: {body_offset, body_revision}` or `complete`), sized against the same
+  frame budget after JSON escaping so slices reassemble byte-for-byte without
+  frame truncation. Any call with a nonzero `body_offset` must carry
+  `body_revision` and is refused with a typed `body_changed` error
+  (`ErrBodyChanged`, gRPC `FailedPrecondition`, holding no body) when the
+  revision is missing or the body changed, even with unchanged `updated_at`;
+  mid-UTF-8-rune offsets are refused, and every page and slice repeats the
+  run, selection, credential, and egress gates. The credential is redacted
+  from decoded strings. On a recorded-shape issue a row is 274 bytes against
+  5.9 KB raw (18.1 KB with a 12 KiB body), and 100 issues take seven calls.
 - **Outcome:** GitHub reads give the model the fields it needs and can reach
   past the first page.
 - **Scope:** Projected rows for `github.list_issues` and `github.get_issue`,

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -88,7 +89,7 @@ func (s *Server) callGitHubGuarded(
 	case "github.list_issues":
 		return readIssueList(response, plan, credential)
 	case "github.get_issue":
-		return readIssue(response.Body, credential)
+		return readIssue(response.Body, plan, credential)
 	}
 	// Read far enough past the result boundary to catch a credential that
 	// begins just before it. Redaction preserves byte length, so framing still
@@ -121,13 +122,16 @@ func redactCredential(raw, credential []byte) {
 
 // githubPlan is one request to GitHub, built only from validated arguments.
 // For a list it also carries the page it asks for and the page size it sends,
-// which the continuation repeats.
+// which the continuation repeats; for get_issue it carries the body slice
+// offset and revision fence.
 type githubPlan struct {
-	method  string
-	url     string
-	body    io.Reader
-	page    int64
-	perPage int
+	method       string
+	url          string
+	body         io.Reader
+	page         int64
+	perPage      int
+	bodyOffset   int
+	bodyRevision string
 }
 
 func githubRequest(toolName string, args map[string]any) (githubPlan, error) {
@@ -188,7 +192,27 @@ func githubRequest(toolName string, args map[string]any) (githubPlan, error) {
 		if err != nil {
 			return githubPlan{}, err
 		}
-		return githubPlan{method: http.MethodGet, url: base + "/issues/" + strconv.Itoa(number)}, nil
+		bodyOffset, _, err := optionalNonNegativeInt(args, "body_offset", maxBodyOffset)
+		if err != nil {
+			return githubPlan{}, err
+		}
+		var bodyRevision string
+		if raw, present := args["body_revision"]; present {
+			text, ok := raw.(string)
+			if !ok {
+				return githubPlan{}, errors.New("body_revision must be a string")
+			}
+			bodyRevision = text
+		}
+		if bodyOffset > 0 && bodyRevision == "" {
+			return githubPlan{}, bodyChangedError("body_revision is required for a nonzero body_offset; read from body_offset 0 first")
+		}
+		return githubPlan{
+			method:       http.MethodGet,
+			url:          base + "/issues/" + strconv.Itoa(number),
+			bodyOffset:   bodyOffset,
+			bodyRevision: bodyRevision,
+		}, nil
 	case "github.get_file":
 		path, err := requiredString(args, "path")
 		if err != nil || strings.Trim(path, "/") == "" {
@@ -272,6 +296,20 @@ func optionalPositiveInt(args map[string]any, key string) (int, bool, error) {
 	number, ok := value.(float64)
 	if !ok || number < 1 || number != float64(int(number)) {
 		return 0, false, fmt.Errorf("%s must be a positive integer", key)
+	}
+	return int(number), true, nil
+}
+func optionalNonNegativeInt(args map[string]any, key string, maximum int) (int, bool, error) {
+	value, ok := args[key]
+	if !ok {
+		return 0, false, nil
+	}
+	number, ok := value.(float64)
+	if !ok || math.IsNaN(number) || math.IsInf(number, 0) || number < 0 || math.Trunc(number) != number {
+		return 0, false, fmt.Errorf("%s must be a non-negative integer", key)
+	}
+	if number > float64(maximum) {
+		return 0, false, fmt.Errorf("%s must not exceed %d", key, maximum)
 	}
 	return int(number), true, nil
 }

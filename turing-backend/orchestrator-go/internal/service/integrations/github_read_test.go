@@ -3,6 +3,8 @@ package integrations
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/integrations/boundedjson"
@@ -768,12 +771,118 @@ func TestGetIssueOverOneMiBIsRefused(t *testing.T) {
 	}
 }
 
+type slicedIssue struct {
+	listedRow
+	Body           string `json:"body"`
+	BodyOffset     int    `json:"body_offset"`
+	BodyTotalBytes int    `json:"body_total_bytes"`
+	BodyRevision   string `json:"body_revision"`
+	NextBodyOffset *int   `json:"next_body_offset"`
+	Next           *struct {
+		BodyOffset   int    `json:"body_offset"`
+		BodyRevision string `json:"body_revision"`
+	} `json:"next"`
+	Complete bool `json:"complete"`
+}
+
+func sha256Hex(value string) string {
+	sum := sha256.Sum256([]byte(value))
+	return hex.EncodeToString(sum[:])
+}
+
+// issueResult checks one get_issue slice's shape: the projected row fields,
+// body, slice metadata, and mutually exclusive next/next_body_offset vs
+// complete.
+func issueResult(t *testing.T, framed string) slicedIssue {
+	t.Helper()
+	content := framedContent(t, framed)
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(content, &keys); err != nil {
+		t.Fatalf("result is not one JSON object: %v", err)
+	}
+	_, hasNext := keys["next"]
+	_, hasNextOffset := keys["next_body_offset"]
+	_, hasComplete := keys["complete"]
+	if hasNext != hasNextOffset || hasNext == hasComplete {
+		t.Fatalf("result keys %v, want next+next_body_offset XOR complete", slices.Sorted(maps.Keys(keys)))
+	}
+	wantKeys := []string{
+		"author", "body", "body_offset", "body_revision", "body_total_bytes",
+		"comments", "html_url", "is_pull_request", "label_count", "labels",
+		"number", "state", "title", "updated_at",
+	}
+	if hasNext {
+		wantKeys = append(wantKeys, "next", "next_body_offset")
+	} else {
+		wantKeys = append(wantKeys, "complete")
+	}
+	slices.Sort(wantKeys)
+	if got := slices.Sorted(maps.Keys(keys)); !slices.Equal(got, wantKeys) {
+		t.Fatalf("issue keys %v, want %v", got, wantKeys)
+	}
+	var got slicedIssue
+	if err := json.Unmarshal(content, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !utf8.ValidString(got.Body) {
+		t.Fatal("slice body is not valid UTF-8")
+	}
+	if hasComplete && !got.Complete {
+		t.Fatalf("complete is %s, want true", keys["complete"])
+	}
+	if hasNext {
+		if got.Next == nil || got.NextBodyOffset == nil {
+			t.Fatalf("next=%+v next_body_offset=%v, want both populated", got.Next, got.NextBodyOffset)
+		}
+		if *got.NextBodyOffset != got.Next.BodyOffset || got.Next.BodyOffset != got.BodyOffset+len(got.Body) {
+			t.Fatalf("next_body_offset=%d next.body_offset=%d body_offset+len=%d, want all equal",
+				*got.NextBodyOffset, got.Next.BodyOffset, got.BodyOffset+len(got.Body))
+		}
+		if got.Next.BodyRevision != got.BodyRevision {
+			t.Fatalf("next.body_revision=%q != body_revision=%q", got.Next.BodyRevision, got.BodyRevision)
+		}
+		if got.Next.BodyOffset >= got.BodyTotalBytes {
+			t.Fatalf("next.body_offset=%d >= body_total_bytes=%d", got.Next.BodyOffset, got.BodyTotalBytes)
+		}
+	}
+	return got
+}
+
+// followBodySlices reads a full issue body the way a model is told to: the
+// first call with no offset or revision, then each result's next continuation,
+// until a result says complete.
+func followBodySlices(t *testing.T, server *Server, args map[string]any, credential string) (reassembled string, slicesRead []slicedIssue, framed []string) {
+	t.Helper()
+	var builder strings.Builder
+	for range 100 {
+		result, err := server.callGitHub(context.Background(), "github.get_issue", args, []byte(credential))
+		if err != nil {
+			t.Fatal(err)
+		}
+		slice := issueResult(t, result)
+		builder.WriteString(slice.Body)
+		slicesRead = append(slicesRead, slice)
+		framed = append(framed, result)
+		if slice.Next == nil {
+			return builder.String(), slicesRead, framed
+		}
+		args = withArgs(args, map[string]any{
+			"body_offset":   float64(slice.Next.BodyOffset),
+			"body_revision": slice.Next.BodyRevision,
+		})
+	}
+	t.Fatal("the issue body never said complete")
+	return "", nil, nil
+}
+
 func TestGetIssueShowsItsRowAndAsMuchBodyAsOneFrameHolds(t *testing.T) {
 	const credential = "ghp_int009aSentinelCredential0123456789"
 	issue := recordedIssue(t)
-	issue["body"] = "Credential " + credential + " pasted here. " + strings.Repeat("<é", 100<<10)
+	rawBody := "Credential " + credential + " pasted here. " + strings.Repeat("<é", 100<<10)
+	redactedBody := "Credential " + strings.Repeat("\n", len(credential)) + " pasted here. " + strings.Repeat("<é", 100<<10)
+	issue["body"] = rawBody
 	server := readServer(roundTripFunc(func(request *http.Request) (*http.Response, error) {
-		if request.URL.Path != "/repos/octo/app/issues/1347" {
+		if request.URL.Path != "/repos/octo/app/issues/1347" || request.URL.RawQuery != "" {
 			t.Fatalf("requested %s", request.URL)
 		}
 		return githubAnswer(http.StatusOK, encodeIssue(t, issue), nil), nil
@@ -785,23 +894,451 @@ func TestGetIssueShowsItsRowAndAsMuchBodyAsOneFrameHolds(t *testing.T) {
 	if strings.Contains(result, credential) {
 		t.Fatal("the credential reached the result")
 	}
-	var got struct {
-		listedRow
-		Body string `json:"body"`
-	}
-	content := framedContent(t, result)
-	if err := json.Unmarshal(content, &got); err != nil {
-		t.Fatal(err)
-	}
+	got := issueResult(t, result)
 	if got.Number != 1347 || got.Author != "octocat" || !slices.Equal(got.Labels, []string{"bug", "release"}) || got.IsPullRequest {
 		t.Fatalf("issue fields = %+v", got.listedRow)
 	}
-	if !strings.HasPrefix(got.Body, "Credential "+strings.Repeat("\n", len(credential))+" pasted here. <é") || !strings.HasSuffix(got.Body, " bytes not shown]") {
-		t.Fatalf("body = %q, want the redacted start and a visible cut", got.Body)
+	if got.BodyOffset != 0 || got.BodyTotalBytes != len(redactedBody) || got.BodyRevision != sha256Hex(redactedBody) {
+		t.Fatalf("slice metadata = offset %d total %d rev %q, want 0, %d, %q",
+			got.BodyOffset, got.BodyTotalBytes, got.BodyRevision, len(redactedBody), sha256Hex(redactedBody))
+	}
+	if got.Next == nil || got.Complete {
+		t.Fatalf("expected continuation for oversized body, got next=%+v complete=%v", got.Next, got.Complete)
+	}
+	if !strings.HasPrefix(got.Body, "Credential "+strings.Repeat("\n", len(credential))+" pasted here. <é") {
+		t.Fatalf("body = %q, want the redacted start", got.Body)
+	}
+	if got.Body != redactedBody[:len(got.Body)] {
+		t.Fatal("first slice body does not match the exact prefix of the redacted body")
 	}
 	// The body fills the frame: the widest character here escapes to six
-	// bytes, so a cut leaves fewer than six of the frame's bytes unused.
+	// bytes, so a slice leaves fewer than six of the frame's bytes unused.
 	if unused := backendegress.MaxFramedContentBytes - len(result); unused >= 6 {
 		t.Fatalf("the framed issue leaves %d of %d bytes unused, want the body to fill the frame", unused, backendegress.MaxFramedContentBytes)
+	}
+}
+
+func TestOneHundredTwentyIssuesAreReachedByFollowingNext(t *testing.T) {
+	github := &pagedGitHub{issues: smallIssues(t, 120)}
+	rows, pages, _ := followNext(t, readServer(github), listArgs(nil), "")
+	if got := numbersOf(rows); !slices.Equal(got, oneToN(120)) {
+		t.Fatalf("rows reached %v, want each of 1..120 exactly once", got)
+	}
+	calls := (120 + rowsPerFrame - 1) / rowsPerFrame
+	if len(pages) != calls {
+		t.Fatalf("calls = %d, want %d", len(pages), calls)
+	}
+	requested, perPage := github.pagesRequested(t)
+	if !slices.Equal(requested, consecutivePages(calls)) || !slices.Equal(perPage, repeated(rowsPerFrame, calls)) {
+		t.Fatalf("pages %v of %v, want consecutive pages at per_page=%d", requested, perPage, rowsPerFrame)
+	}
+}
+
+func TestAFullLastPageWithoutRelNextSaysComplete(t *testing.T) {
+	count := rowsPerFrame * 2
+	github := &pagedGitHub{issues: smallIssues(t, count)}
+	rows, pages, _ := followNext(t, readServer(github), listArgs(nil), "")
+	if got := numbersOf(rows); !slices.Equal(got, oneToN(count)) {
+		t.Fatalf("rows reached %v, want 1..%d", got, count)
+	}
+	if len(pages) != 2 {
+		t.Fatalf("calls = %d, want 2 with no trailing empty page", len(pages))
+	}
+	last := pages[len(pages)-1]
+	if len(last.Issues) != rowsPerFrame || !last.Complete || last.Next != nil {
+		t.Fatalf("last page = %d rows complete=%v next=%+v, want full page marked complete", len(last.Issues), last.Complete, last.Next)
+	}
+}
+
+func TestPageFiftyReturnsPageFiftyOneAndPageFiftyOneIsAccepted(t *testing.T) {
+	var requested []*url.URL
+	server := readServer(roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		requested = append(requested, request.URL)
+		page := request.URL.Query().Get("page")
+		header := http.Header{}
+		if page == "50" {
+			header.Set("Link", `<https://evil.example/issues?page=51>; rel="next"`)
+		}
+		return githubAnswer(http.StatusOK, "["+smallIssues(t, 1)[0]+"]", header), nil
+	}))
+	first, err := server.callGitHub(context.Background(), "github.list_issues", listArgs(map[string]any{"page": float64(50)}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page50, _ := listResult(t, first)
+	if page50.Next == nil || page50.Next.Page != 51 || page50.Next.Limit != rowsPerFrame {
+		t.Fatalf("page 50 continuation = %+v, want page 51 limit %d", page50.Next, rowsPerFrame)
+	}
+	second, err := server.callGitHub(context.Background(), "github.list_issues", listArgs(map[string]any{
+		"page": float64(page50.Next.Page), "limit": float64(page50.Next.Limit),
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page51, _ := listResult(t, second)
+	if !page51.Complete || page51.Next != nil {
+		t.Fatalf("page 51 = complete=%v next=%+v, want complete", page51.Complete, page51.Next)
+	}
+	if len(requested) != 2 || requested[0].Query().Get("page") != "50" || requested[1].Query().Get("page") != "51" ||
+		requested[1].Query().Get("per_page") != strconv.Itoa(rowsPerFrame) || requested[1].Host != "api.github.com" {
+		t.Fatalf("requests = %v, want pages 50 then 51 on api.github.com", requested)
+	}
+}
+
+func TestGetIssueBodySlicesReassembleExactly(t *testing.T) {
+	plain40K := strings.Repeat("0123456789abcdef\n", (40<<10)/17+1) + "tail"
+	escapedAndMultibyte40K := strings.Repeat(`<é😀"`+"\u2028", (40<<10)/len(`<é😀"`+"\u2028")+1) + "<end>"
+	if len(plain40K) < 40<<10 || len(escapedAndMultibyte40K) < 40<<10 {
+		t.Fatalf("fixture lengths = %d, %d, want at least 40 KiB", len(plain40K), len(escapedAndMultibyte40K))
+	}
+	for _, test := range []struct {
+		name      string
+		body      string
+		worstRow  bool
+		minSlices int
+	}{
+		{name: "40 KiB plain body", body: plain40K, minSlices: 3},
+		{name: "40 KiB body of < and multi-byte characters", body: escapedAndMultibyte40K, minSlices: 5},
+		{name: "worst-case 1 KiB row with 40 KiB escaped body", body: escapedAndMultibyte40K, worstRow: true, minSlices: 5},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			issue := recordedIssue(t)
+			if test.worstRow {
+				issue["title"] = strings.Repeat("<", 1000)
+				labels := make([]map[string]any, 100)
+				for index := range labels {
+					labels[index] = map[string]any{"name": strings.Repeat(`"`, 200)}
+				}
+				issue["labels"] = labels
+				issue["html_url"] = "https://github.com/octo/app/issues/" + strings.Repeat(">", 500)
+			}
+			issue["body"] = test.body
+			answer := encodeIssue(t, issue)
+			var requests []*url.URL
+			server := readServer(roundTripFunc(func(request *http.Request) (*http.Response, error) {
+				requests = append(requests, request.URL)
+				if request.URL.Scheme != "https" || request.URL.Host != "api.github.com" ||
+					request.URL.Path != "/repos/octo/app/issues/1347" || request.URL.RawQuery != "" {
+					t.Fatalf("unexpected request URL %s", request.URL)
+				}
+				return githubAnswer(http.StatusOK, answer, nil), nil
+			}))
+			reassembled, slicesRead, _ := followBodySlices(t, server, listArgs(map[string]any{"issue_number": float64(1347)}), "")
+			if reassembled != test.body {
+				t.Fatalf("reassembled body length %d != original %d", len(reassembled), len(test.body))
+			}
+			if len(slicesRead) < test.minSlices {
+				t.Fatalf("slices = %d, want at least %d", len(slicesRead), test.minSlices)
+			}
+			if len(requests) != len(slicesRead) {
+				t.Fatalf("requests = %d, slices = %d, want one fresh request per slice", len(requests), len(slicesRead))
+			}
+			wantRevision := sha256Hex(test.body)
+			for index, slice := range slicesRead {
+				if slice.BodyTotalBytes != len(test.body) || slice.BodyRevision != wantRevision {
+					t.Fatalf("slice %d metadata mismatch: total=%d rev=%q", index, slice.BodyTotalBytes, slice.BodyRevision)
+				}
+				if index < len(slicesRead)-1 && slice.Next == nil {
+					t.Fatalf("slice %d ended early without next", index)
+				}
+			}
+		})
+	}
+}
+
+func TestGetIssueSingleFrameEmptyAndExactBoundaryBodies(t *testing.T) {
+	makeServerWith := func(body any) *Server {
+		issue := recordedIssue(t)
+		issue["body"] = body
+		answer := encodeIssue(t, issue)
+		return readServer(roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return githubAnswer(http.StatusOK, answer, nil), nil
+		}))
+	}
+	makeServer := func(body string) *Server { return makeServerWith(body) }
+	for _, tc := range []struct {
+		name string
+		raw  any
+		want string
+	}{
+		{name: "null body", raw: nil, want: ""},
+		{name: "empty body", raw: "", want: ""},
+		{name: "short body", raw: "short body with é and <", want: "short body with é and <"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			result, err := makeServerWith(tc.raw).callGitHub(context.Background(), "github.get_issue", listArgs(map[string]any{"issue_number": float64(1347)}), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := issueResult(t, result)
+			if got.Body != tc.want || got.BodyOffset != 0 || got.BodyTotalBytes != len(tc.want) || got.BodyRevision != sha256Hex(tc.want) || !got.Complete || got.Next != nil {
+				t.Fatalf("body=%v got=%+v, want complete single slice", tc.raw, got)
+			}
+		})
+	}
+
+	// Find the exact 1-frame ASCII ceiling from a 10,000-byte body (already
+	// five digits in body_total_bytes), then prove exact-fit stays one slice
+	// and +1 byte splits cleanly into two.
+	tenKResult, err := makeServer(strings.Repeat("a", 10000)).callGitHub(context.Background(), "github.get_issue", listArgs(map[string]any{"issue_number": float64(1347)}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exactBodyLen := 10000 + (githubFrameContentBytes - len(framedContent(t, tenKResult)))
+	exactBody := strings.Repeat("a", exactBodyLen)
+	exactResult, err := makeServer(exactBody).callGitHub(context.Background(), "github.get_issue", listArgs(map[string]any{"issue_number": float64(1347)}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotExact := issueResult(t, exactResult)
+	if !gotExact.Complete || gotExact.Body != exactBody {
+		t.Fatalf("exact-fit body did not stay one complete slice: complete=%v len=%d", gotExact.Complete, len(gotExact.Body))
+	}
+
+	oneOver := exactBody + "Z"
+	reassembled, slicesRead, _ := followBodySlices(t, makeServer(oneOver), listArgs(map[string]any{"issue_number": float64(1347)}), "")
+	if len(slicesRead) != 2 || reassembled != oneOver {
+		t.Fatalf("one-over body took %d slices and reassembled match=%v, want 2 slices and exact match", len(slicesRead), reassembled == oneOver)
+	}
+}
+
+func TestGetIssueBodyChangedBetweenSlicesReturnsBodyChangedWithNoBody(t *testing.T) {
+	const unchangedTimestamp = "2026-11-21T09:56:27Z"
+	const editedSentinel = "edited-body-must-not-leak-into-error"
+	bodyV1 := strings.Repeat("first version line.\n", 2000)
+	for _, test := range []struct {
+		name   string
+		bodyV2 string
+	}{
+		{name: "same-second edit with unchanged updated_at", bodyV2: strings.Repeat("second version line.\n", 2000) + editedSentinel},
+		{name: "body shrank past the requested offset with unchanged updated_at", bodyV2: editedSentinel},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			currentBody := bodyV1
+			server := readServer(roundTripFunc(func(*http.Request) (*http.Response, error) {
+				issue := recordedIssue(t)
+				issue["updated_at"] = unchangedTimestamp
+				issue["body"] = currentBody
+				return githubAnswer(http.StatusOK, encodeIssue(t, issue), nil), nil
+			}))
+			first, err := server.callGitHub(context.Background(), "github.get_issue", listArgs(map[string]any{"issue_number": float64(1347)}), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			slice1 := issueResult(t, first)
+			if slice1.Next == nil {
+				t.Fatal("expected first slice to have a continuation")
+			}
+
+			currentBody = test.bodyV2
+			second, err := server.callGitHub(context.Background(), "github.get_issue", listArgs(map[string]any{
+				"issue_number":  float64(1347),
+				"body_offset":   float64(slice1.Next.BodyOffset),
+				"body_revision": slice1.Next.BodyRevision,
+			}), nil)
+			if !errors.Is(err, ErrBodyChanged) || second != "" || !strings.Contains(err.Error(), "body_changed") || strings.Contains(err.Error(), editedSentinel) {
+				t.Fatalf("second slice result=%q err=%v, want ErrBodyChanged with no body", second, err)
+			}
+			// Following the recovery instruction ("read again from body_offset 0")
+			// must succeed even if the caller leaves the stale body_revision in place.
+			restarted, err := server.callGitHub(context.Background(), "github.get_issue", listArgs(map[string]any{
+				"issue_number":  float64(1347),
+				"body_offset":   float64(0),
+				"body_revision": slice1.BodyRevision,
+			}), nil)
+			if err != nil {
+				t.Fatalf("restart from offset 0 with stale revision failed: %v", err)
+			}
+			fresh := issueResult(t, restarted)
+			if fresh.BodyOffset != 0 || fresh.BodyRevision != sha256Hex(test.bodyV2) {
+				t.Fatalf("fresh slice = offset %d rev %q, want 0 and %q", fresh.BodyOffset, fresh.BodyRevision, sha256Hex(test.bodyV2))
+			}
+		})
+	}
+}
+
+func TestGetIssueNonzeroOffsetWithoutRevisionIsRefusedAndFirstSliceNeedsNone(t *testing.T) {
+	issue := recordedIssue(t)
+	issue["body"] = strings.Repeat("x", 30<<10)
+	answer := encodeIssue(t, issue)
+	networkCalls := 0
+	server := readServer(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		networkCalls++
+		return githubAnswer(http.StatusOK, answer, nil), nil
+	}))
+	for _, extra := range []map[string]any{
+		{"issue_number": float64(1347), "body_offset": float64(100)},
+		{"issue_number": float64(1347), "body_offset": float64(100), "body_revision": ""},
+	} {
+		result, err := server.callGitHub(context.Background(), "github.get_issue", listArgs(extra), nil)
+		if !errors.Is(err, ErrBodyChanged) || result != "" || !strings.Contains(err.Error(), "body_changed") {
+			t.Fatalf("extra=%v: result=%q err=%v, want ErrBodyChanged refusal with no body", extra, result, err)
+		}
+	}
+	if networkCalls != 0 {
+		t.Fatalf("network calls = %d, want 0 when body_revision is missing", networkCalls)
+	}
+	// First slice needs no body_revision (whether omitted, explicit offset 0, or empty string).
+	for _, extra := range []map[string]any{
+		{"issue_number": float64(1347)},
+		{"issue_number": float64(1347), "body_offset": float64(0)},
+		{"issue_number": float64(1347), "body_offset": float64(0), "body_revision": ""},
+	} {
+		result, err := server.callGitHub(context.Background(), "github.get_issue", listArgs(extra), nil)
+		if err != nil {
+			t.Fatalf("first slice extra=%v failed: %v", extra, err)
+		}
+		got := issueResult(t, result)
+		if got.BodyOffset != 0 || got.BodyRevision == "" {
+			t.Fatalf("first slice = %+v", got)
+		}
+	}
+}
+
+func TestGetIssueBodyRevisionIsHashedAfterRedactionAndCredentialAcrossSliceBoundaryIsHidden(t *testing.T) {
+	const credential = "ghp_int009bSentinelCredential0123456789"
+	escapedCred := ""
+	for _, ch := range credential {
+		escapedCred += fmt.Sprintf(`\u%04x`, ch)
+	}
+	issue := recordedIssue(t)
+	// Place copies of the credential densely across 30 KiB so at least one
+	// straddles a slice boundary (asserted below), and encode one with JSON escapes.
+	rawBody := strings.Repeat("prefix "+credential+" middle ", 600)
+	redactedBody := strings.ReplaceAll(rawBody, credential, strings.Repeat("\n", len(credential)))
+	issue["body"] = rawBody
+	encoded := strings.Replace(encodeIssue(t, issue), credential, escapedCred, 1)
+	server := readServer(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return githubAnswer(http.StatusOK, encoded, nil), nil
+	}))
+	reassembled, slicesRead, framed := followBodySlices(t, server, listArgs(map[string]any{"issue_number": float64(1347)}), credential)
+	if len(slicesRead) < 2 {
+		t.Fatalf("expected multiple slices, got %d", len(slicesRead))
+	}
+	if reassembled != redactedBody {
+		t.Fatalf("reassembled body did not match redacted body (got %d bytes, want %d)", len(reassembled), len(redactedBody))
+	}
+	wantRevision := sha256Hex(redactedBody)
+	if wantRevision == sha256Hex(rawBody) {
+		t.Fatal("fixture failed to distinguish raw and redacted hashes")
+	}
+	for index, result := range framed {
+		assertNoPartOf(t, framedContent(t, result), credential)
+		if slicesRead[index].BodyRevision != wantRevision {
+			t.Fatalf("slice %d body_revision = %q, want sha256 of redacted body %q", index, slicesRead[index].BodyRevision, wantRevision)
+		}
+	}
+	// Prove at least one slice boundary actually split a redacted credential run.
+	straddled := false
+	for index := 0; index+1 < len(slicesRead); index++ {
+		if strings.HasSuffix(slicesRead[index].Body, "\n") && strings.HasPrefix(slicesRead[index+1].Body, "\n") {
+			straddled = true
+			break
+		}
+	}
+	if !straddled {
+		t.Fatal("fixture never placed a credential copy across a slice boundary")
+	}
+}
+
+func TestGetIssueRefusesMidRuneOffsetAndCompletesAtOrPastEnd(t *testing.T) {
+	issue := recordedIssue(t)
+	issue["body"] = "ééé"
+	answer := encodeIssue(t, issue)
+	revision := sha256Hex("ééé")
+	server := readServer(roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return githubAnswer(http.StatusOK, answer, nil), nil
+	}))
+	// Offset 1 lands inside the two-byte rune 'é'.
+	if result, err := server.callGitHub(context.Background(), "github.get_issue", listArgs(map[string]any{
+		"issue_number": float64(1347), "body_offset": float64(1), "body_revision": revision,
+	}), nil); err == nil || result != "" || errors.Is(err, ErrBodyChanged) || !strings.Contains(err.Error(), "UTF-8 character boundary") {
+		t.Fatalf("mid-rune offset: result=%q err=%v, want UTF-8 boundary refusal (not ErrBodyChanged) with no body", result, err)
+	}
+	// Offset at or past the end with a valid revision answers complete with empty body.
+	for _, offset := range []int{len("ééé"), len("ééé") + 50} {
+		result, err := server.callGitHub(context.Background(), "github.get_issue", listArgs(map[string]any{
+			"issue_number": float64(1347), "body_offset": float64(offset), "body_revision": revision,
+		}), nil)
+		if err != nil {
+			t.Fatalf("offset %d: %v", offset, err)
+		}
+		got := issueResult(t, result)
+		if got.Body != "" || got.BodyOffset != offset || got.BodyTotalBytes != len("ééé") || !got.Complete || got.Next != nil {
+			t.Fatalf("offset %d got=%+v, want empty complete slice", offset, got)
+		}
+	}
+}
+
+func TestGetIssueSchemaMatchesContinuationAndServerBounds(t *testing.T) {
+	tool, ok := lookupIntegrationTool("github.get_issue")
+	if !ok {
+		t.Fatal("github.get_issue is not a tool")
+	}
+	properties := tool.schema["properties"].(map[string]any)
+	offsetSchema, ok := properties["body_offset"].(map[string]any)
+	if !ok || offsetSchema["type"] != "integer" {
+		t.Fatalf("body_offset schema = %v, want integer", properties["body_offset"])
+	}
+	minimum, hasMin := offsetSchema["minimum"].(int)
+	maximum, hasMax := offsetSchema["maximum"].(int)
+	if !hasMin || !hasMax || minimum != 0 {
+		t.Fatalf("body_offset bounds = [%v, %v], want [0, max]", offsetSchema["minimum"], offsetSchema["maximum"])
+	}
+	revSchema, ok := properties["body_revision"].(map[string]any)
+	if !ok || revSchema["type"] != "string" {
+		t.Fatalf("body_revision schema = %v, want string", properties["body_revision"])
+	}
+	encodedContinuation, err := json.Marshal(issueBodyContinuation{BodyOffset: maximum, BodyRevision: sha256Hex("sample")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var continuation map[string]any
+	if err := json.Unmarshal(encodedContinuation, &continuation); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range continuation {
+		declared, ok := properties[name].(map[string]any)
+		if !ok {
+			t.Fatalf("continuation field %q is not declared in github.get_issue schema", name)
+		}
+		switch declared["type"] {
+		case "integer":
+			number, ok := value.(float64)
+			if !ok || number < float64(minimum) || number > float64(maximum) {
+				t.Fatalf("continuation %s=%v outside [%d, %d]", name, value, minimum, maximum)
+			}
+		case "string":
+			if text, ok := value.(string); !ok || text == "" {
+				t.Fatalf("continuation %s=%v is not a non-empty string", name, value)
+			}
+		default:
+			t.Fatalf("unexpected continuation schema type %v for %q", declared["type"], name)
+		}
+	}
+	for _, test := range []struct {
+		name     string
+		extra    map[string]any
+		accepted bool
+	}{
+		{name: "below minimum", extra: map[string]any{"body_offset": float64(minimum - 1), "body_revision": "rev"}, accepted: false},
+		{name: "at minimum without revision", extra: map[string]any{"body_offset": float64(minimum)}, accepted: true},
+		{name: "at maximum with revision", extra: map[string]any{"body_offset": float64(maximum), "body_revision": "rev"}, accepted: true},
+		{name: "above maximum", extra: map[string]any{"body_offset": float64(maximum + 1), "body_revision": "rev"}, accepted: false},
+		{name: "fractional offset", extra: map[string]any{"body_offset": 1.5, "body_revision": "rev"}, accepted: false},
+		{name: "NaN offset", extra: map[string]any{"body_offset": math.NaN(), "body_revision": "rev"}, accepted: false},
+		{name: "+Inf offset", extra: map[string]any{"body_offset": math.Inf(1), "body_revision": "rev"}, accepted: false},
+		{name: "-Inf offset", extra: map[string]any{"body_offset": math.Inf(-1), "body_revision": "rev"}, accepted: false},
+		{name: "string offset", extra: map[string]any{"body_offset": "10", "body_revision": "rev"}, accepted: false},
+		{name: "offset past int64", extra: map[string]any{"body_offset": 1e19, "body_revision": "rev"}, accepted: false},
+		{name: "non-string revision", extra: map[string]any{"body_revision": float64(7)}, accepted: false},
+		{name: "empty revision at offset 0", extra: map[string]any{"body_offset": float64(0), "body_revision": ""}, accepted: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := githubRequest("github.get_issue", listArgs(withArgs(map[string]any{"issue_number": float64(1)}, test.extra)))
+			if (err == nil) != test.accepted {
+				t.Fatalf("extra=%v err=%v, want accepted=%v", test.extra, err, test.accepted)
+			}
+		})
 	}
 }

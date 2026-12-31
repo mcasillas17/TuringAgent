@@ -115,6 +115,9 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 		return nil, dispatchGateErr
 	}
 	if err != nil {
+		if errors.Is(err, ErrBodyChanged) {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
 		return nil, status.Error(codes.Unavailable, err.Error())
 	}
 	result, err := structpb.NewStruct(map[string]any{"content": content})

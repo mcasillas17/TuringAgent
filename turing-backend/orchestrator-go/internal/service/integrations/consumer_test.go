@@ -1042,3 +1042,163 @@ func TestIntegrationDiscoveryExcludesUnreadableGitHubConnectionsWithoutDecryptin
 		t.Fatal("discovery touched credentials instead of checking headers")
 	}
 }
+
+func TestNextPageAndNextBodySliceAreRefusedAfterRevocationOrRunEnd(t *testing.T) {
+	for _, tool := range []string{"github.list_issues", "github.get_issue"} {
+		for _, revoke := range []struct {
+			name        string
+			wantCode    codes.Code
+			wantMessage string
+			act         func(*Server, *db.DB, string, string) error
+		}{
+			{
+				name: "revoked connection", wantCode: codes.FailedPrecondition, wantMessage: "integration connection is unavailable",
+				act: func(server *Server, _ *db.DB, _ string, connectionID string) error {
+					_, err := server.RevokeConnection(context.Background(), &turingv1.RevokeConnectionRequest{ConnectionId: connectionID})
+					return err
+				},
+			},
+			{
+				name: "ended run", wantCode: codes.FailedPrecondition, wantMessage: "integration call was revoked before dispatch",
+				act: func(_ *Server, database *db.DB, runID string, _ string) error {
+					_, err := database.ExecContext(context.Background(), `UPDATE agent_runs SET execution_active=0,status='completed' WHERE id=?`, runID)
+					return err
+				},
+			},
+		} {
+			t.Run(tool+"/"+revoke.name, func(t *testing.T) {
+				server, repo, database, runID, connectionID := integrationCallHarness(t, "paging-gate-token")
+				if tool == "github.get_issue" {
+					configureHarnessTool(t, repo, database, runID, "github.get_issue", []repository.IntegrationEndpointEgress{{
+						Endpoint: repository.GitHubIntegrationEndpoint, EndpointHost: repository.GitHubIntegrationEndpointHost,
+						ConnectionID: connectionID, DisplayName: "Personal GitHub", Tools: []string{"github.get_issue"},
+					}})
+					if err := repo.SetToolPolicyByName(context.Background(), "integrations", "github.get_issue", "safe"); err != nil {
+						t.Fatal(err)
+					}
+				}
+				longBody := strings.Repeat("body line for paging gate.\n", 1500)
+				issue := recordedIssue(t)
+				issue["body"] = longBody
+				issueJSON := encodeIssue(t, issue)
+				var calls atomic.Int32
+				server.SetHTTPClient(&http.Client{Transport: roundTripFunc(func(request *http.Request) (*http.Response, error) {
+					calls.Add(1)
+					if tool == "github.list_issues" {
+						header := http.Header{"Link": []string{`<https://api.github.com/repos/owner/repo/issues?page=2>; rel="next"`}}
+						return githubAnswer(http.StatusOK, "["+smallIssues(t, 1)[0]+"]", header), nil
+					}
+					return githubAnswer(http.StatusOK, issueJSON, nil), nil
+				})})
+
+				firstArgsMap := map[string]any{"connection_id": connectionID, "owner": "owner", "repo": "repo"}
+				if tool == "github.get_issue" {
+					firstArgsMap["issue_number"] = float64(1347)
+				}
+				firstArgs, _ := structpb.NewStruct(firstArgsMap)
+				firstResp, err := server.CallIntegrationTool(context.Background(), &turingv1.CallIntegrationToolRequest{
+					RunId: runID, ToolName: tool, Args: firstArgs,
+				})
+				if err != nil {
+					t.Fatalf("first call failed: %v", err)
+				}
+				content, _ := firstResp.GetResult().AsMap()["content"].(string)
+				nextArgsMap := map[string]any{"connection_id": connectionID, "owner": "owner", "repo": "repo"}
+				if tool == "github.list_issues" {
+					page, _ := listResult(t, content)
+					if page.Next == nil {
+						t.Fatal("first list page had no next continuation")
+					}
+					nextArgsMap["page"] = float64(page.Next.Page)
+					nextArgsMap["limit"] = float64(page.Next.Limit)
+				} else {
+					slice := issueResult(t, content)
+					if slice.Next == nil {
+						t.Fatal("first body slice had no next continuation")
+					}
+					nextArgsMap["issue_number"] = float64(1347)
+					nextArgsMap["body_offset"] = float64(slice.Next.BodyOffset)
+					nextArgsMap["body_revision"] = slice.Next.BodyRevision
+				}
+				if calls.Load() != 1 {
+					t.Fatalf("calls after first request = %d, want 1", calls.Load())
+				}
+
+				if err := revoke.act(server, database, runID, connectionID); err != nil {
+					t.Fatal(err)
+				}
+				nextArgs, _ := structpb.NewStruct(nextArgsMap)
+				nextResp, err := server.CallIntegrationTool(context.Background(), &turingv1.CallIntegrationToolRequest{
+					RunId: runID, ToolName: tool, Args: nextArgs,
+				})
+				if nextResp != nil || status.Code(err) != revoke.wantCode || !strings.Contains(status.Convert(err).Message(), revoke.wantMessage) {
+					t.Fatalf("follow-up after %s: resp=%+v err=%v, want %s %q", revoke.name, nextResp, err, revoke.wantCode, revoke.wantMessage)
+				}
+				if calls.Load() != 1 {
+					t.Fatalf("network touched after %s: calls=%d", revoke.name, calls.Load())
+				}
+			})
+		}
+	}
+}
+
+func TestCallIntegrationToolReturnsFailedPreconditionOnBodyChanged(t *testing.T) {
+	server, repo, database, runID, connectionID := integrationCallHarness(t, "body-changed-grpc-token")
+	configureHarnessTool(t, repo, database, runID, "github.get_issue", []repository.IntegrationEndpointEgress{{
+		Endpoint: repository.GitHubIntegrationEndpoint, EndpointHost: repository.GitHubIntegrationEndpointHost,
+		ConnectionID: connectionID, DisplayName: "Personal GitHub", Tools: []string{"github.get_issue"},
+	}})
+	if err := repo.SetToolPolicyByName(context.Background(), "integrations", "github.get_issue", "safe"); err != nil {
+		t.Fatal(err)
+	}
+	currentBody := strings.Repeat("original content line.\n", 1500)
+	server.SetHTTPClient(&http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		issue := recordedIssue(t)
+		issue["body"] = currentBody
+		return githubAnswer(http.StatusOK, encodeIssue(t, issue), nil), nil
+	})})
+
+	firstArgs, _ := structpb.NewStruct(map[string]any{
+		"connection_id": connectionID, "owner": "owner", "repo": "repo", "issue_number": float64(1347),
+	})
+	firstResp, err := server.CallIntegrationTool(context.Background(), &turingv1.CallIntegrationToolRequest{
+		RunId: runID, ToolName: "github.get_issue", Args: firstArgs,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slice1 := issueResult(t, firstResp.GetResult().AsMap()["content"].(string))
+	if slice1.Next == nil {
+		t.Fatal("expected continuation on first slice")
+	}
+
+	currentBody = strings.Repeat("mutated content line.\n", 1500)
+	nextArgs, _ := structpb.NewStruct(map[string]any{
+		"connection_id": connectionID, "owner": "owner", "repo": "repo", "issue_number": float64(1347),
+		"body_offset": float64(slice1.Next.BodyOffset), "body_revision": slice1.Next.BodyRevision,
+	})
+	resp, err := server.CallIntegrationTool(context.Background(), &turingv1.CallIntegrationToolRequest{
+		RunId: runID, ToolName: "github.get_issue", Args: nextArgs,
+	})
+	if resp != nil || status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "body_changed") {
+		t.Fatalf("resp=%+v err=%v, want nil response and FailedPrecondition body_changed", resp, err)
+	}
+
+	// Nonzero body_offset without body_revision returns the same status before
+	// touching the network.
+	var missingRevCalls atomic.Int32
+	server.SetHTTPClient(&http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		missingRevCalls.Add(1)
+		return nil, errors.New("network must not be touched")
+	})})
+	missingRevArgs, _ := structpb.NewStruct(map[string]any{
+		"connection_id": connectionID, "owner": "owner", "repo": "repo", "issue_number": float64(1347),
+		"body_offset": float64(slice1.Next.BodyOffset),
+	})
+	resp, err = server.CallIntegrationTool(context.Background(), &turingv1.CallIntegrationToolRequest{
+		RunId: runID, ToolName: "github.get_issue", Args: missingRevArgs,
+	})
+	if resp != nil || status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "body_changed") || missingRevCalls.Load() != 0 {
+		t.Fatalf("missing revision: resp=%+v err=%v calls=%d, want FailedPrecondition body_changed with 0 network calls", resp, err, missingRevCalls.Load())
+	}
+}

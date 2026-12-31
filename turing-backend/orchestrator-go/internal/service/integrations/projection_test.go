@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -153,5 +154,58 @@ func TestLinkHeaderNamesANextPageOnlyThroughItsRelation(t *testing.T) {
 				t.Fatalf("linkHasNext = %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+func TestDecimalDigitsMatchesItoa(t *testing.T) {
+	for _, value := range []int{0, 1, 9, 10, 99, 100, 999, 1000, 9999, 10000, 99999, 100000, maxBodyOffset} {
+		if got, want := decimalDigits(value), len(strconv.Itoa(value)); got != want {
+			t.Errorf("decimalDigits(%d) = %d, want %d", value, got, want)
+		}
+	}
+}
+
+// A slice whose next_body_offset crosses a power of ten grows both
+// next_body_offset and next.body_offset by one digit each (+2 bytes). The
+// slicer accounts for that jump before keeping the rune that triggers it.
+func TestSliceBodyToFrameHandlesDigitWidthBoundaryCrossing(t *testing.T) {
+	rev := bodyRevision("sample")
+	zero := 0
+	probe := issueView{
+		issueRow:       projectIssueRow(githubIssueFields{Number: 1, Title: "t", State: "open"}, nil),
+		BodyOffset:     9990,
+		BodyTotalBytes: 30000,
+		BodyRevision:   rev,
+		NextBodyOffset: &zero,
+		Next:           &issueBodyContinuation{BodyOffset: 0, BodyRevision: rev},
+	}
+	base, err := json.Marshal(probe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Construct a body whose first 9 ASCII bytes reach offset 9999 (4 digits)
+	// and whose 10th byte crosses to 10000 (5 digits), leaving exact room for
+	// 9 bytes at 4 digits (2 bytes short of crossing to 10000 + 1 byte).
+	// Adjust the title padding so base+2*(4-1)+9 == githubFrameContentBytes-2.
+	for _, slack := range []int{0, 1, 2, 3} {
+		// Pad via a synthetic baseEnvelopeBytes so offset 9999 uses
+		// githubFrameContentBytes - slack bytes.
+		syntheticBase := githubFrameContentBytes - slack - 9 - 2*(decimalDigits(9999)-1)
+		if syntheticBase < len(base) {
+			t.Fatalf("syntheticBase=%d < len(base)=%d", syntheticBase, len(base))
+		}
+		kept := sliceBodyToFrame(strings.Repeat("a", 50), 9990, syntheticBase)
+		nextOffset := 9990 + kept
+		used := syntheticBase + 2*(decimalDigits(nextOffset)-1) + kept
+		if used > githubFrameContentBytes {
+			t.Fatalf("slack=%d: kept=%d nextOffset=%d used=%d > %d", slack, kept, nextOffset, used, githubFrameContentBytes)
+		}
+		// Crossing from 9999 to 10000 costs +3 bytes (+1 body, +2 offset digits).
+		if slack < 3 && nextOffset != 9999 {
+			t.Fatalf("slack=%d: nextOffset=%d, want 9999 (cannot afford +3 digit-jump cost)", slack, nextOffset)
+		}
+		if slack == 3 && nextOffset != 10000 {
+			t.Fatalf("slack=%d: nextOffset=%d, want 10000 (exact fit across digit jump)", slack, nextOffset)
+		}
 	}
 }
