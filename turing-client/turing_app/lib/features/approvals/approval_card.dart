@@ -39,7 +39,6 @@ class ApprovalCard extends StatefulWidget {
   /// characters for selection and clipboard copy. `---`/`+++` lines are treated
   /// as muted file headers only before the first `@@` hunk so removed/added
   /// lines starting with `--` or `++` keep their semantic colour.
-  @visibleForTesting
   static TextSpan styledDiffSpan(
     String unifiedDiff,
     TextStyle baseStyle,
@@ -170,6 +169,7 @@ class _ApprovalCardState extends State<ApprovalCard> {
     final palette = AppColors.of(context);
     final details = _details;
     final file = details?.filePreview;
+    final xtool = details?.xtoolPreview;
     final canApprove =
         !widget.busy &&
         !_loading &&
@@ -318,6 +318,85 @@ class _ApprovalCardState extends State<ApprovalCard> {
                                   ),
                                 ],
                               ),
+                            ] else if (xtool != null) ...[
+                              Container(
+                                key: const Key('xtoolApprovalPreview'),
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: palette.background,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: palette.border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      children: [
+                                        _PreviewChip(
+                                          label: 'Runtime: ${xtool.runtime}',
+                                          color: palette.cyan,
+                                        ),
+                                        _PreviewChip(
+                                          label: 'Timeout: ${xtool.timeoutMs} ms',
+                                          color: palette.violet,
+                                        ),
+                                        _PreviewChip(
+                                          label:
+                                              'Output cap: ${xtool.maxOutputBytes} B',
+                                          color: palette.violet,
+                                        ),
+                                        if (xtool.networkDisabled)
+                                          _PreviewChip(
+                                            label: 'No network',
+                                            color: palette.success,
+                                          )
+                                        else
+                                          _PreviewChip(
+                                            label: 'Shared container network',
+                                            color: palette.warning,
+                                          ),
+                                        if (xtool.ephemeralWorkspace)
+                                          _PreviewChip(
+                                            label:
+                                                'Same-UID subprocess · ephemeral 0700 workspace',
+                                            color: palette.warning,
+                                          ),
+                                        _PreviewChip(
+                                          label: xtool.declaredEnv.isEmpty
+                                              ? 'Scrubbed env (F7)'
+                                              : 'Env: ${xtool.declaredEnv.join(", ")}',
+                                          color: palette.textMuted,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    SelectableText(
+                                      'Source SHA-256: ${xtool.sourceSha256}',
+                                      style: monoStyle.copyWith(
+                                        fontSize: 11.5,
+                                        color: palette.textMuted,
+                                      ),
+                                    ),
+                                    if (xtool.declaredInputsJson.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Declared inputs',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.labelSmall,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      SelectableText(
+                                        xtool.declaredInputsJson,
+                                        style: monoStyle,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
                             ] else if (details.argumentsJson.isNotEmpty)
                               Container(
                                 width: double.infinity,
@@ -430,5 +509,32 @@ class _ApprovalCardState extends State<ApprovalCard> {
     _readVersion++;
     _expiryTimer?.cancel();
     super.dispose();
+  }
+}
+
+class _PreviewChip extends StatelessWidget {
+  const _PreviewChip({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
   }
 }

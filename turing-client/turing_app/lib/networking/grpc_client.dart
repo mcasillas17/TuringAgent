@@ -59,6 +59,8 @@ import '../generated/turing/v1/watches.pb.dart' as watchpb;
 import '../generated/turing/v1/watches.pbgrpc.dart' as watchgrpc;
 import '../generated/turing/v1/webhooks.pb.dart' as webhookpb;
 import '../generated/turing/v1/webhooks.pbgrpc.dart' as webhookgrpc;
+import '../generated/turing/v1/xtools.pb.dart' as xtoolpb;
+import '../generated/turing/v1/xtools.pbgrpc.dart' as xtoolgrpc;
 import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
 import '../models/agent_profile.dart';
@@ -98,6 +100,7 @@ import '../models/tool_descriptor.dart';
 import '../models/turing_event.dart';
 import '../models/watch.dart';
 import '../models/webhook.dart';
+import '../models/xtool.dart';
 import '../utils/protobuf_enum.dart';
 import 'api_client.dart';
 import 'blind_relay_crypto.dart';
@@ -215,6 +218,7 @@ class TuringGrpcApi
     );
     _channels = channelgrpc.ChannelServiceClient(_channel, options: options);
     _webhooks = webhookgrpc.WebhookServiceClient(_channel, options: options);
+    _xtools = xtoolgrpc.XToolServiceClient(_channel, options: options);
     _settings = settingsgrpc.SettingsServiceClient(_channel, options: options);
     _dbSecurity = dbsecgrpc.DatabaseSecurityServiceClient(
       _channel,
@@ -254,6 +258,7 @@ class TuringGrpcApi
   late final inboundmcpgrpc.InboundMcpServiceClient _inboundMcp;
   late final channelgrpc.ChannelServiceClient _channels;
   late final webhookgrpc.WebhookServiceClient _webhooks;
+  late final xtoolgrpc.XToolServiceClient _xtools;
   late final settingsgrpc.SettingsServiceClient _settings;
   late final dbsecgrpc.DatabaseSecurityServiceClient _dbSecurity;
   late final watchgrpc.WatchServiceClient _watches;
@@ -4277,6 +4282,155 @@ class TuringGrpcApi
     return _statusCall('webhooks', () async {
       await _webhooks.deleteWebhook(
         webhookpb.DeleteWebhookRequest(webhookId: webhookId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<ToolCandidatesCatalog> listToolCandidates() {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.listToolCandidates(
+        xtoolpb.ListToolCandidatesRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.toolCandidatesCatalogToModel(response);
+    });
+  }
+
+  @override
+  Future<ToolCandidate> getToolCandidate({required String candidateId}) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.getToolCandidate(
+        xtoolpb.GetToolCandidateRequest(candidateId: candidateId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.toolCandidateToModel(response);
+    });
+  }
+
+  @override
+  Future<ToolCandidate> createToolCandidate({
+    required String name,
+    required String displayName,
+    required String description,
+    required XToolRuntime runtime,
+    required String inputSchemaJson,
+    required String sourceCode,
+    List<String> declaredEnv = const [],
+    int timeoutMs = 10000,
+    int maxOutputBytes = 16384,
+  }) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.createToolCandidate(
+        xtoolpb.CreateToolCandidateRequest(
+          name: name,
+          displayName: displayName,
+          description: description,
+          runtime: GrpcMappers.xtoolRuntimeToProto(runtime),
+          inputSchemaJson: inputSchemaJson,
+          sourceCode: sourceCode,
+          declaredEnv: declaredEnv,
+          timeoutMs: timeoutMs,
+          maxOutputBytes: maxOutputBytes,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.toolCandidateToModel(response);
+    });
+  }
+
+  @override
+  Future<ToolCandidate> updateToolCandidate({
+    required String candidateId,
+    required String displayName,
+    required String description,
+    required XToolRuntime runtime,
+    required String inputSchemaJson,
+    required String sourceCode,
+    List<String> declaredEnv = const [],
+    int timeoutMs = 10000,
+    int maxOutputBytes = 16384,
+  }) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.updateToolCandidate(
+        xtoolpb.UpdateToolCandidateRequest(
+          candidateId: candidateId,
+          displayName: displayName,
+          description: description,
+          runtime: GrpcMappers.xtoolRuntimeToProto(runtime),
+          inputSchemaJson: inputSchemaJson,
+          sourceCode: sourceCode,
+          declaredEnv: declaredEnv,
+          timeoutMs: timeoutMs,
+          maxOutputBytes: maxOutputBytes,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.toolCandidateToModel(response);
+    });
+  }
+
+  @override
+  Future<ToolCandidate> approveToolCandidate({
+    required String candidateId,
+    required String sourceSha256,
+  }) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.approveToolCandidate(
+        xtoolpb.ApproveToolCandidateRequest(
+          candidateId: candidateId,
+          sourceSha256: sourceSha256,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.toolCandidateToModel(response);
+    });
+  }
+
+  @override
+  Future<ToolCandidate> rejectToolCandidate({
+    required String candidateId,
+    String sourceSha256 = '',
+    String reason = '',
+  }) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.rejectToolCandidate(
+        xtoolpb.RejectToolCandidateRequest(
+          candidateId: candidateId,
+          sourceSha256: sourceSha256,
+          reason: reason,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.toolCandidateToModel(response);
+    });
+  }
+
+  @override
+  Future<ToolCandidate> setToolCandidateEnabled({
+    required String candidateId,
+    required bool enabled,
+    String sourceSha256 = '',
+  }) {
+    return _statusCall('xtools', () async {
+      final response = await _xtools.setToolCandidateEnabled(
+        xtoolpb.SetToolCandidateEnabledRequest(
+          candidateId: candidateId,
+          enabled: enabled,
+          sourceSha256: sourceSha256,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.toolCandidateToModel(response);
+    });
+  }
+
+  @override
+  Future<void> deleteToolCandidate({required String candidateId}) {
+    return _statusCall('xtools', () async {
+      await _xtools.deleteToolCandidate(
+        xtoolpb.DeleteToolCandidateRequest(candidateId: candidateId),
         options: grpc.CallOptions(timeout: _startupUnaryTimeout),
       );
     });

@@ -208,6 +208,7 @@ class ApprovalDetails extends $pb.GeneratedMessage {
     FileMutationPreview? filePreview,
     $core.bool? canApprove,
     $core.bool? canDeny,
+    XToolExecutionPreview? xtoolPreview,
   }) {
     final result = ApprovalDetails._();
     if (approvalId != null) result.approvalId = approvalId;
@@ -225,6 +226,7 @@ class ApprovalDetails extends $pb.GeneratedMessage {
     if (filePreview != null) result.filePreview = filePreview;
     if (canApprove != null) result.canApprove = canApprove;
     if (canDeny != null) result.canDeny = canDeny;
+    if (xtoolPreview != null) result.xtoolPreview = xtoolPreview;
     return result;
   }
 
@@ -259,6 +261,8 @@ class ApprovalDetails extends $pb.GeneratedMessage {
         subBuilder: FileMutationPreview.$_createMessage)
     ..aOB(14, _omitFieldNames ? '' : 'canApprove')
     ..aOB(15, _omitFieldNames ? '' : 'canDeny')
+    ..aOM<XToolExecutionPreview>(16, _omitFieldNames ? '' : 'xtoolPreview',
+        subBuilder: XToolExecutionPreview.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -419,6 +423,183 @@ class ApprovalDetails extends $pb.GeneratedMessage {
   $core.bool hasCanDeny() => $_has(14);
   @$pb.TagNumber(15)
   void clearCanDeny() => $_clearField(15);
+
+  /// Populated for sandboxed custom executable tool calls (XTOOL-001/TUR-021),
+  /// binding the approval preview to the exact tool name, source SHA-256,
+  /// sanitized inputs, and runtime sandbox bounds.
+  @$pb.TagNumber(16)
+  XToolExecutionPreview get xtoolPreview => $_getN(15);
+  @$pb.TagNumber(16)
+  set xtoolPreview(XToolExecutionPreview value) => $_setField(16, value);
+  @$pb.TagNumber(16)
+  $core.bool hasXtoolPreview() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearXtoolPreview() => $_clearField(16);
+  @$pb.TagNumber(16)
+  XToolExecutionPreview ensureXtoolPreview() => $_ensure(15);
+}
+
+class XToolExecutionPreview extends $pb.GeneratedMessage {
+  factory XToolExecutionPreview({
+    $core.String? candidateId,
+    $core.String? toolName,
+    $core.String? runtime,
+    $core.String? sourceSha256,
+    $core.String? declaredInputsJson,
+    $core.int? timeoutMs,
+    $core.int? maxOutputBytes,
+    $core.Iterable<$core.String>? declaredEnv,
+    $core.bool? networkDisabled,
+    $core.bool? ephemeralWorkspace,
+  }) {
+    final result = XToolExecutionPreview._();
+    if (candidateId != null) result.candidateId = candidateId;
+    if (toolName != null) result.toolName = toolName;
+    if (runtime != null) result.runtime = runtime;
+    if (sourceSha256 != null) result.sourceSha256 = sourceSha256;
+    if (declaredInputsJson != null)
+      result.declaredInputsJson = declaredInputsJson;
+    if (timeoutMs != null) result.timeoutMs = timeoutMs;
+    if (maxOutputBytes != null) result.maxOutputBytes = maxOutputBytes;
+    if (declaredEnv != null) result.declaredEnv.addAll(declaredEnv);
+    if (networkDisabled != null) result.networkDisabled = networkDisabled;
+    if (ephemeralWorkspace != null)
+      result.ephemeralWorkspace = ephemeralWorkspace;
+    return result;
+  }
+
+  XToolExecutionPreview._();
+
+  factory XToolExecutionPreview.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      XToolExecutionPreview()..mergeFromBuffer(data, registry);
+  factory XToolExecutionPreview.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      XToolExecutionPreview()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'XToolExecutionPreview',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: XToolExecutionPreview.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'candidateId')
+    ..aOS(2, _omitFieldNames ? '' : 'toolName')
+    ..aOS(3, _omitFieldNames ? '' : 'runtime')
+    ..aOS(4, _omitFieldNames ? '' : 'sourceSha256')
+    ..aOS(5, _omitFieldNames ? '' : 'declaredInputsJson')
+    ..aI(6, _omitFieldNames ? '' : 'timeoutMs')
+    ..aI(7, _omitFieldNames ? '' : 'maxOutputBytes')
+    ..pPS(8, _omitFieldNames ? '' : 'declaredEnv')
+    ..aOB(9, _omitFieldNames ? '' : 'networkDisabled')
+    ..aOB(10, _omitFieldNames ? '' : 'ephemeralWorkspace')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  XToolExecutionPreview clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  XToolExecutionPreview copyWith(
+          void Function(XToolExecutionPreview) updates) =>
+      super.copyWith((message) => updates(message as XToolExecutionPreview))
+          as XToolExecutionPreview;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use XToolExecutionPreview() / XToolExecutionPreview.new instead')
+  static XToolExecutionPreview create() => XToolExecutionPreview._();
+  static $pb.GeneratedMessage $_createMessage() => XToolExecutionPreview._();
+  @$core.override
+  XToolExecutionPreview createEmptyInstance() => XToolExecutionPreview._();
+  @$core.pragma('dart2js:noInline')
+  static XToolExecutionPreview getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<XToolExecutionPreview>(
+          XToolExecutionPreview.$_createMessage);
+  static XToolExecutionPreview? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get candidateId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set candidateId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasCandidateId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearCandidateId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get toolName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set toolName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasToolName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearToolName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get runtime => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set runtime($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRuntime() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRuntime() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get sourceSha256 => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set sourceSha256($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSourceSha256() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSourceSha256() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get declaredInputsJson => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set declaredInputsJson($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDeclaredInputsJson() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDeclaredInputsJson() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get timeoutMs => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set timeoutMs($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTimeoutMs() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTimeoutMs() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get maxOutputBytes => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set maxOutputBytes($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMaxOutputBytes() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMaxOutputBytes() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $pb.PbList<$core.String> get declaredEnv => $_getList(7);
+
+  @$pb.TagNumber(9)
+  $core.bool get networkDisabled => $_getBF(8);
+  @$pb.TagNumber(9)
+  set networkDisabled($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasNetworkDisabled() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearNetworkDisabled() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.bool get ephemeralWorkspace => $_getBF(9);
+  @$pb.TagNumber(10)
+  set ephemeralWorkspace($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasEphemeralWorkspace() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearEphemeralWorkspace() => $_clearField(10);
 }
 
 class FileMutationPreview extends $pb.GeneratedMessage {

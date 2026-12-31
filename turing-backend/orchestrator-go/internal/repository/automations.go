@@ -57,6 +57,10 @@ var (
 	// tool. Web search and fetch require per-run interactive remote-egress
 	// consent, which an unattended automation cannot grant.
 	ErrAutomationWebToolUnsupported = errors.New("web tools are not available to automations")
+	// ErrAutomationXToolUnsupported refuses an allowlist entry for a custom
+	// executable tool. Sandboxed executable tools require interactive TUR-021
+	// argument- and hash-bound approval on every invocation.
+	ErrAutomationXToolUnsupported = errors.New("custom executable tools are not available to automations")
 	// ErrAutomationA2AToolUnsupported refuses an allowlist entry for an
 	// outbound A2A peer tool, which sends data off-machine under per-run
 	// interactive egress consent.
@@ -326,6 +330,9 @@ func normalizeAllowedTools(tools []AutomationTool) ([]AutomationTool, error) {
 		}
 		if tool.ServerName == "web" {
 			return nil, ErrAutomationWebToolUnsupported
+		}
+		if tool.ServerName == XToolServerName {
+			return nil, ErrAutomationXToolUnsupported
 		}
 		if tool.ServerName == A2AServerName {
 			return nil, ErrAutomationA2AToolUnsupported
@@ -1283,6 +1290,21 @@ func unattendedGrantCheck(ctx context.Context, q rowQuerier, runID string, serve
 		call.Refusal = AutomationToolUnsupportedCode
 	case serverName == "team" || serverName == A2AServerName || (serverName == "memory" && !IsAutomationAllowedMemoryTool(toolName)):
 		call.Refusal = AutomationToolUnsupportedCode
+	case serverName == XToolServerName:
+		collision, colErr := xtoolNameCollision(ctx, q)
+		if colErr != nil {
+			return UnattendedCall{}, colErr
+		}
+		if !collision {
+			call.Refusal = AutomationToolUnsupportedCode
+		} else {
+			switch err := state.Check(serverName, toolName); {
+			case errors.Is(err, ErrAutomationGrantRevoked):
+				call.Refusal = AutomationGrantRevokedCode
+			case errors.Is(err, ErrAutomationToolNotAllowlisted):
+				call.Refusal = AutomationToolNotAllowlistedCode
+			}
+		}
 	case serverName == "web":
 		// Only refuse the orchestrator's web pseudo-server; a pre-upgrade
 		// user MCP server named "web" continues through the ordinary allowlist.

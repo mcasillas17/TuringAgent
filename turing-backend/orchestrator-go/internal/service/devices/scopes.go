@@ -261,6 +261,16 @@ var publicMethodScopes = map[string][]string{
 	turingv1.WebhookService_RevokeWebhook_FullMethodName: {repository.DeviceScopeWorkspace},
 	turingv1.WebhookService_DeleteWebhook_FullMethodName: {repository.DeviceScopeWorkspace},
 
+	// XToolService (public facet only; ListXTools/CallXTool stay unmapped -> denied)
+	turingv1.XToolService_ListToolCandidates_FullMethodName:      {repository.DeviceScopeRead},
+	turingv1.XToolService_GetToolCandidate_FullMethodName:        {repository.DeviceScopeRead, repository.DeviceScopeApprovals},
+	turingv1.XToolService_CreateToolCandidate_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.XToolService_UpdateToolCandidate_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.XToolService_ApproveToolCandidate_FullMethodName:    {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
+	turingv1.XToolService_RejectToolCandidate_FullMethodName:     {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
+	turingv1.XToolService_SetToolCandidateEnabled_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.XToolService_DeleteToolCandidate_FullMethodName:     {repository.DeviceScopeWorkspace},
+
 	// ChannelService (public owner management facet only; internal channel-gateway
 	// ingest/poll/report RPCs stay unmapped -> denied for devices)
 	turingv1.ChannelService_ListChannelBindings_FullMethodName:        {repository.DeviceScopeRead},

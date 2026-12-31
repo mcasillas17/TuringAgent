@@ -195,6 +195,10 @@ var table = []Key{
 	wiring("TURING_BLIND_RELAY_REQUEST_TIMEOUT_MS", Number),
 	wiring("TURING_BLIND_RELAY_ENVELOPE_TTL_MS", Number),
 	wiring("TURING_BLIND_RELAY_MAX_PAYLOAD_BYTES", Number),
+	wiring("TURING_XTOOLS_ENABLED", Boolean),
+	wiring("TURING_XTOOLS_TIMEOUT_MS", Number),
+	wiring("TURING_XTOOLS_MAX_OUTPUT_BYTES", Number),
+	wiring("TURING_XTOOLS_WORKSPACE_ROOT", Text),
 }
 
 func (k Key) clone() Key {

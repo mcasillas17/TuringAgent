@@ -168,6 +168,10 @@ func mapRow(row repository.AttentionRow) *turingv1.AttentionRow {
 		SkillId:                row.SkillID,
 		SkillImportId:          row.SkillImportID,
 		SkillProposalKind:      closedCode(row.SkillProposalKind),
+		ToolCandidateId:        row.ToolCandidateID,
+		ToolCandidateName:      row.ToolCandidateName,
+		ToolCandidateSha256:    row.ToolCandidateSHA256,
+		ToolCandidateRuntime:   closedCode(row.ToolCandidateRuntime),
 	}
 }
 
@@ -189,6 +193,8 @@ func wireKind(kind projection.Kind) turingv1.AttentionSourceKind {
 		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_MCP_ELICITATION
 	case projection.KindReminder:
 		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_REMINDER
+	case projection.KindToolCandidate:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_TOOL_CANDIDATE
 	case projection.KindSkillProposal:
 		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_SKILL_PROPOSAL
 	default:

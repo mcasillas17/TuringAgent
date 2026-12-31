@@ -32,7 +32,7 @@ type DiscoveredTool struct {
 // others is a tool that registers and then vanishes.
 func IsPseudoServerName(serverName string) bool {
 	switch serverName {
-	case "skills", "integrations", "memory", "team", "web", "webhooks", "a2a":
+	case "skills", "integrations", "memory", "team", "web", "webhooks", "a2a", "xtools":
 		return true
 	default:
 		return false
@@ -105,6 +105,26 @@ func webhookNameCollision(ctx context.Context, q rowQuerier) (bool, error) {
 	var exists bool
 	err := q.QueryRowContext(ctx, `
 		SELECT EXISTS(SELECT 1 FROM mcp_servers WHERE lower(name) = 'webhooks')
+	`).Scan(&exists)
+	return exists, err
+}
+
+// IsXToolServerName reports whether serverName is xtools in any letter case.
+func IsXToolServerName(serverName string) bool {
+	return strings.EqualFold(serverName, "xtools")
+}
+
+// XToolNameCollision reports whether an existing user MCP server occupies the
+// reserved "xtools" name (any case). While true, built-in xtools pseudo-tools
+// are withheld rather than shadowing the user's server.
+func (r *Repository) XToolNameCollision(ctx context.Context) (bool, error) {
+	return xtoolNameCollision(ctx, r.db)
+}
+
+func xtoolNameCollision(ctx context.Context, q rowQuerier) (bool, error) {
+	var exists bool
+	err := q.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM mcp_servers WHERE lower(name) = 'xtools')
 	`).Scan(&exists)
 	return exists, err
 }
@@ -186,6 +206,10 @@ func (r *Repository) UpsertTools(ctx context.Context, tools []DiscoveredTool) er
 	if err != nil {
 		return err
 	}
+	xtoolCollision, err := xtoolNameCollision(ctx, tx)
+	if err != nil {
+		return err
+	}
 	discoveredAt := now()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE tools
@@ -210,6 +234,9 @@ func (r *Repository) UpsertTools(ctx context.Context, tools []DiscoveredTool) er
 			continue
 		}
 		if webhookCollision && IsWebhookServerName(tool.ServerName) {
+			continue
+		}
+		if xtoolCollision && IsXToolServerName(tool.ServerName) {
 			continue
 		}
 		if IsPseudoServerName(tool.ServerName) && (webCollision == "" || !IsWebServerName(tool.ServerName)) {

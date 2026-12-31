@@ -58,9 +58,11 @@ import (
 	watchesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/watches"
 	websvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/web"
 	webhooksvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/webhooks"
+	xtoolsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/xtools"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/skillfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/teamfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/voice"
+	xtoolrt "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/xtools"
 	"golang.org/x/sys/unix"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -107,6 +109,7 @@ type App struct {
 	RuntimeService          *runtimesvc.Server
 	IntegrationService      *integrationsvc.Server
 	WebhookService          *webhooksvc.Server
+	XToolService            *xtoolsvc.Server
 	InboundMCPService       *inboundmcpsvc.Server
 	InboundA2AService       *inbounda2asvc.Server
 	ChannelService          *channelsvc.Server
@@ -477,6 +480,29 @@ func New(cfg config.Config) (*App, error) {
 	webhookService := webhooksvc.New(repo, integrationSealer, auditService)
 	webhookService.SetApprovalEnforcer(approvalService)
 	webhookService.SetRegistryChangeNotifier(runtimeService)
+	xtoolsWorkspaceRoot := cfg.XToolsWorkspaceRoot
+	if xtoolsWorkspaceRoot == "" && cfg.DatabasePath != "" && cfg.DatabasePath != ":memory:" && !strings.HasPrefix(cfg.DatabasePath, "file:") {
+		if absDB, absErr := filepath.Abs(cfg.DatabasePath); absErr == nil {
+			xtoolsWorkspaceRoot = filepath.Join(filepath.Dir(absDB), "xtools-workspaces")
+		}
+	}
+	xtoolsRunner, err := xtoolrt.NewRunner(xtoolrt.RunnerConfig{
+		WorkspaceRoot:  xtoolsWorkspaceRoot,
+		MaxTimeoutMS:   cfg.XToolsTimeoutMS,
+		MaxOutputBytes: cfg.XToolsMaxOutputBytes,
+	})
+	if err != nil {
+		closeDB()
+		return nil, fmt.Errorf("initialize xtools runner: %w", err)
+	}
+	if err := xtoolsRunner.CleanStaleWorkspaces(); err != nil {
+		log.Printf("clean stale xtools workspaces: %v", err)
+	}
+	xtoolService := xtoolsvc.New(repo, xtoolsRunner, cfg.XToolsEnabled, auditService)
+	xtoolService.SetApprovalEnforcer(approvalService)
+	xtoolService.SetRegistryChangeNotifier(runtimeService)
+	xtoolService.SetAttentionHints(eventBus)
+	approvalService.SetXToolPreviewConfig(xtoolService.RuntimeEnabled, xtoolsRunner.NetworkIsolated, xtoolsRunner.MaxTimeoutMS(), xtoolsRunner.MaxOutputBytes())
 	inboundMCPService := inboundmcpsvc.New(repo, memoryVault, eventBus, runtimeService, integrationSealer, auditService, inboundmcpsvc.Options{
 		LocalModel:               cfg.LocalModel,
 		AllowedOrigins:           cfg.MCPServerAllowedOrigins,
@@ -685,6 +711,8 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.IntegrationService_CallIntegrationTool_FullMethodName,
 			turingv1.WebhookService_ListWebhookTools_FullMethodName,
 			turingv1.WebhookService_CallWebhookTool_FullMethodName,
+			turingv1.XToolService_ListXTools_FullMethodName,
+			turingv1.XToolService_CallXTool_FullMethodName,
 			turingv1.MemoryService_ListMemoryTools_FullMethodName,
 			turingv1.MemoryService_CallMemoryTool_FullMethodName,
 			turingv1.MemoryService_RecordMemoryTraces_FullMethodName,
@@ -1174,6 +1202,7 @@ func New(cfg config.Config) (*App, error) {
 	// and dispatch tools. Neither facet ever returns a sealed credential.
 	turingv1.RegisterIntegrationServiceServer(publicServer, integrationsvc.NewPublicServer(integrationService))
 	turingv1.RegisterWebhookServiceServer(publicServer, webhooksvc.NewPublicServer(webhookService))
+	turingv1.RegisterXToolServiceServer(publicServer, xtoolsvc.NewPublicServer(xtoolService))
 	// Public only: pairing, scoping, rotating, and revoking external inbound
 	// MCP clients, OAuth requests, event subscriptions, and inbound A2A peers
 	// are owner actions.
@@ -1251,6 +1280,7 @@ func New(cfg config.Config) (*App, error) {
 		turingv1.RegisterTeamServiceServer(relayPublicServer, teamsvc.NewPublicServer(teamService))
 		turingv1.RegisterIntegrationServiceServer(relayPublicServer, integrationsvc.NewPublicServer(integrationService))
 		turingv1.RegisterWebhookServiceServer(relayPublicServer, webhooksvc.NewPublicServer(webhookService))
+		turingv1.RegisterXToolServiceServer(relayPublicServer, xtoolsvc.NewPublicServer(xtoolService))
 		turingv1.RegisterInboundMcpServiceServer(relayPublicServer, inboundMCPService)
 		turingv1.RegisterInboundA2AServiceServer(relayPublicServer, inboundA2AService)
 		turingv1.RegisterChannelServiceServer(relayPublicServer, channelsvc.NewPublicServer(channelService))
@@ -1318,6 +1348,7 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterMcpRegistryServiceServer(internalServer, mcpregistrysvc.NewInternalServer(mcpRegistryService))
 	turingv1.RegisterIntegrationServiceServer(internalServer, integrationsvc.NewInternalServer(integrationService))
 	turingv1.RegisterWebhookServiceServer(internalServer, webhooksvc.NewInternalServer(webhookService))
+	turingv1.RegisterXToolServiceServer(internalServer, xtoolsvc.NewInternalServer(xtoolService))
 	turingv1.RegisterChannelServiceServer(internalServer, channelsvc.NewInternalServer(channelService))
 	turingv1.RegisterA2AServiceServer(internalServer, a2asvc.NewInternalServer(a2aService))
 	turingv1.RegisterMemoryServiceServer(internalServer, memorysvc.NewInternalServer(memoryService))
@@ -1334,6 +1365,7 @@ func New(cfg config.Config) (*App, error) {
 		RuntimeService:          runtimeService,
 		IntegrationService:      integrationService,
 		WebhookService:          webhookService,
+		XToolService:            xtoolService,
 		InboundMCPService:       inboundMCPService,
 		InboundA2AService:       inboundA2AService,
 		ChannelService:          channelService,

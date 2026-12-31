@@ -12,6 +12,7 @@ import '../../models/mcp_elicitation.dart';
 import '../../models/remote_egress.dart';
 import '../../models/skill.dart';
 import '../../models/watch.dart';
+import '../../models/xtool.dart';
 import '../../networking/api_client.dart';
 import '../approvals/approval_card.dart';
 import '../chat/delegation_card.dart';
@@ -127,7 +128,9 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
       row.stage == AttentionStage.consent ||
       row.stage == AttentionStage.input ||
       (row.stage == AttentionStage.proposal &&
-          (row.watchThreadId.isNotEmpty || row.skillProposalId.isNotEmpty));
+          (row.watchThreadId.isNotEmpty ||
+              row.skillProposalId.isNotEmpty ||
+              row.toolCandidateId.isNotEmpty));
 
   void _toggle(String key) {
     setState(() => _expanded = _expanded == key ? null : key);
@@ -351,6 +354,15 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
           onStale: widget.queue.requestRefresh,
           onProblem: _report,
         ),
+      AttentionStage.proposal when row.toolCandidateId.isNotEmpty =>
+        _ToolCandidateReview(
+          key: ValueKey('review-$key'),
+          row: row,
+          apiClient: widget.apiClient,
+          onResolved: () => _resolved(key),
+          onStale: widget.queue.requestRefresh,
+          onProblem: _report,
+        ),
       AttentionStage.input => _ElicitationReview(
         key: ValueKey('review-$key'),
         row: row,
@@ -445,6 +457,10 @@ class _AttentionRowCard extends StatelessWidget {
       row.stage == AttentionStage.proposal &&
       row.kind == AttentionSourceKind.skillProposal;
 
+  bool get _isToolCandidate =>
+      row.stage == AttentionStage.proposal &&
+      row.kind == AttentionSourceKind.toolCandidate;
+
   String _headline(BuildContext context) {
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     return switch (row.stage) {
@@ -466,7 +482,7 @@ class _AttentionRowCard extends StatelessWidget {
             ? (row.skillProposalKind == 'improvement'
                   ? 'Skill improvement proposal'
                   : 'Self-authored skill candidate')
-            : 'Watch proposal',
+            : (_isToolCandidate ? 'Custom tool candidate' : 'Watch proposal'),
       AttentionStage.reminder =>
         _isMissedReminder ? 'Missed reminder delivery' : 'Reminder due',
       AttentionStage.unavailable => "Turing couldn't read this item",
@@ -484,6 +500,10 @@ class _AttentionRowCard extends StatelessWidget {
     }
     if (_isSkillProposal && row.skillId.isNotEmpty) {
       return row.skillId;
+    }
+    if (_isToolCandidate) {
+      if (row.toolCandidateName.isNotEmpty) return row.toolCandidateName;
+      if (row.toolName.isNotEmpty) return row.toolName;
     }
     if (_isProposal) {
       if (row.repository.isNotEmpty && row.issueNumber > 0) {
@@ -503,6 +523,11 @@ class _AttentionRowCard extends StatelessWidget {
   String _detail(BuildContext context) {
     final since = row.reminderDueAt ?? row.since;
     final cause = _cause(context);
+    final shortSha = row.toolCandidateSha256.length > 12
+        ? 'sha256:${row.toolCandidateSha256.substring(0, 12)}'
+        : (row.toolCandidateSha256.isNotEmpty
+              ? 'sha256:${row.toolCandidateSha256}'
+              : '');
     return [
       if (since != null)
         _isReminder
@@ -511,6 +536,9 @@ class _AttentionRowCard extends StatelessWidget {
       if (_isProposal && row.watchName.isNotEmpty) row.watchName,
       if (_isProposal && row.eventKind.isNotEmpty) row.eventKind,
       if (_isSkillProposal && row.sessionTitle.isNotEmpty) row.sessionTitle,
+      if (_isToolCandidate && row.toolCandidateRuntime.isNotEmpty)
+        row.toolCandidateRuntime,
+      if (_isToolCandidate && shortSha.isNotEmpty) shortSha,
       ?cause,
     ].join(' · ');
   }
@@ -551,7 +579,9 @@ class _AttentionRowCard extends StatelessWidget {
           ? (row.skillProposalKind == 'improvement'
                 ? Icons.auto_fix_high_outlined
                 : Icons.note_add_outlined)
-          : Icons.lightbulb_outline,
+          : (_isToolCandidate
+                ? Icons.terminal_outlined
+                : Icons.lightbulb_outline),
     AttentionStage.reminder =>
       _isMissedReminder ? Icons.alarm_off_outlined : Icons.alarm_on_outlined,
     AttentionStage.unavailable => Icons.help_outline,
@@ -564,7 +594,8 @@ class _AttentionRowCard extends StatelessWidget {
           row.stage == AttentionStage.consent ||
           row.stage == AttentionStage.input ||
           (_isProposal && row.watchThreadId.isNotEmpty) ||
-          (_isSkillProposal && row.skillProposalId.isNotEmpty))
+          (_isSkillProposal && row.skillProposalId.isNotEmpty) ||
+          (_isToolCandidate && row.toolCandidateId.isNotEmpty))
         FilledButton.tonal(
           onPressed: onToggle,
           child: Text(expanded ? 'Hide' : 'Review'),
@@ -1539,6 +1570,220 @@ class _SkillProposalAttentionReviewState
         onAccepted: (_) => widget.onResolved(),
         onRejected: widget.onResolved,
         onProblem: widget.onProblem,
+      ),
+    );
+  }
+}
+
+class _ToolCandidateReview extends StatefulWidget {
+  const _ToolCandidateReview({
+    super.key,
+    required this.row,
+    required this.apiClient,
+    required this.onResolved,
+    required this.onStale,
+    required this.onProblem,
+  });
+
+  final AttentionRow row;
+  final TuringApi apiClient;
+  final VoidCallback onResolved;
+  final VoidCallback onStale;
+  final ValueChanged<String> onProblem;
+
+  @override
+  State<_ToolCandidateReview> createState() => _ToolCandidateReviewState();
+}
+
+class _ToolCandidateReviewState extends State<_ToolCandidateReview> {
+  ToolCandidate? _candidate;
+  bool _loading = true;
+  bool _acting = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final candidate = await widget.apiClient.getToolCandidate(
+        candidateId: widget.row.toolCandidateId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _candidate = candidate;
+        _loading = false;
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
+    }
+  }
+
+  Future<void> _decide(bool approve) async {
+    final candidate = _candidate;
+    if (_acting || candidate == null) return;
+    setState(() => _acting = true);
+    try {
+      if (approve) {
+        await widget.apiClient.approveToolCandidate(
+          candidateId: candidate.candidateId,
+          sourceSha256: candidate.sourceSha256,
+        );
+      } else {
+        await widget.apiClient.rejectToolCandidate(
+          candidateId: candidate.candidateId,
+          sourceSha256: candidate.sourceSha256,
+        );
+      }
+      if (!mounted) return;
+      widget.onResolved();
+    } on Exception catch (error) {
+      if (!mounted) return;
+      widget.onProblem(
+        _attentionProblem(
+          approve
+              ? 'Could not approve the tool candidate'
+              : 'Could not reject the tool candidate',
+          error,
+        ),
+      );
+      widget.onStale();
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const _ReviewLoading();
+    final candidate = _candidate;
+    if (_failed || candidate == null) {
+      return _ReviewProblem(
+        message: 'Could not load this tool candidate.',
+        onRetry: _load,
+      );
+    }
+    final palette = AppColors.of(context);
+    final monoStyle = TextStyle(
+      fontFamily: 'Menlo',
+      fontFamilyFallback: const ['monospace'],
+      fontSize: 12,
+      height: 1.45,
+      color: palette.text,
+    );
+    return Padding(
+      key: Key('needsYouToolCandidateReview_${candidate.candidateId}'),
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${candidate.toolName} · ${candidate.runtimeLabel} · timeout ${candidate.timeoutMs} ms · output <= ${candidate.maxOutputBytes} B',
+            style: monoStyle.copyWith(color: palette.cyan),
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            'SHA-256: ${candidate.sourceSha256}',
+            style: monoStyle.copyWith(fontSize: 11.5, color: palette.textMuted),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            candidate.description,
+            style: TextStyle(fontSize: 13, color: palette.textMuted),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            candidate.declaredEnv.isEmpty
+                ? 'Declared env: scrubbed (empty)'
+                : 'Declared env: ${candidate.declaredEnv.join(", ")}',
+            style: monoStyle.copyWith(fontSize: 11.5, color: palette.textMuted),
+          ),
+          if (candidate.inputSchemaJson.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Input JSON Schema',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: palette.textMuted,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: palette.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: palette.border),
+              ),
+              child: SelectableText(
+                candidate.inputSchemaJson,
+                style: monoStyle,
+              ),
+            ),
+          ],
+          if (candidate.scanFindings.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final f in candidate.scanFindings)
+              Text(
+                'L${f.line} [${f.severity.name.toUpperCase()}] ${f.code}: ${f.message}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: f.severity == XToolScanSeverity.high
+                      ? palette.danger
+                      : palette.warning,
+                ),
+              ),
+          ],
+          if (candidate.sourceDiff.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: palette.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: palette.border),
+              ),
+              child: SelectableText.rich(
+                ApprovalCard.styledDiffSpan(
+                  candidate.sourceDiff,
+                  monoStyle,
+                  palette,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                key: Key('needsYouApproveToolCandidate_${candidate.candidateId}'),
+                onPressed: _acting ? null : () => _decide(true),
+                child: const Text('Approve revision'),
+              ),
+              OutlinedButton(
+                key: Key('needsYouRejectToolCandidate_${candidate.candidateId}'),
+                onPressed: _acting ? null : () => _decide(false),
+                child: const Text('Reject'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

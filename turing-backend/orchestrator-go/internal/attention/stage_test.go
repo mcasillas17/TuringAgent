@@ -16,7 +16,7 @@ var wantTable = []struct {
 	{PersonInput, []string{"PendingInput"}},
 	{PersonBlocked, []string{"BlockedAutomation", "SuspendedWatch"}},
 	{PersonDeletion, []string{"RetryableDeletion"}},
-	{PersonProposal, []string{"OpenProposal", "PendingSkillProposal"}},
+	{PersonProposal, []string{"OpenProposal", "PendingSkillProposal", "PendingToolCandidate"}},
 	{PersonReminder, []string{"DueReminder"}},
 }
 
@@ -101,21 +101,23 @@ func TestRanksFollowTheTablesOrder(t *testing.T) {
 func TestEachSourceKindSitsInOneStage(t *testing.T) {
 	want := []struct {
 		kind  Kind
+		value int
 		stage StageID
 	}{
-		{KindApproval, PersonApproval},
-		{KindDelegation, PersonConsent},
-		{KindAutomation, PersonBlocked},
-		{KindDeletion, PersonDeletion},
-		{KindWatch, PersonBlocked},
-		{KindProposal, PersonProposal},
-		{KindMCPElicitation, PersonInput},
-		{KindReminder, PersonReminder},
-		{KindSkillProposal, PersonProposal},
+		{KindApproval, 1, PersonApproval},
+		{KindDelegation, 2, PersonConsent},
+		{KindAutomation, 3, PersonBlocked},
+		{KindDeletion, 4, PersonDeletion},
+		{KindWatch, 5, PersonBlocked},
+		{KindProposal, 6, PersonProposal},
+		{KindMCPElicitation, 7, PersonInput},
+		{KindReminder, 8, PersonReminder},
+		{KindToolCandidate, 9, PersonProposal},
+		{KindSkillProposal, 10, PersonProposal},
 	}
-	for index, row := range want {
-		if int(row.kind) != index+1 {
-			t.Fatalf("kind %d sorts at %d, want %d", row.kind, row.kind, index+1)
+	for _, row := range want {
+		if int(row.kind) != row.value {
+			t.Fatalf("kind %d sorts at %d, want %d", row.kind, row.kind, row.value)
 		}
 		if got := SourceStage(row.kind); got != row.stage {
 			t.Fatalf("SourceStage(%d) = %s, want %s", row.kind, got, row.stage)

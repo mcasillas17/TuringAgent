@@ -5,6 +5,7 @@ import '../../models/mcp_server.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
 import 'curated_catalog_sections.dart';
+import 'custom_tools_section.dart';
 import 'inbound_mcp_section.dart';
 
 /// Shared page scaffolding so every destination gets the same measure,
@@ -419,6 +420,8 @@ class _McpsPageState extends State<McpsPage> {
             onImported: _reload,
           ),
           InboundMcpSection(apiClient: widget.apiClient),
+          const SizedBox(height: 24),
+          CustomToolsSection(apiClient: widget.apiClient),
         ],
       ),
     );

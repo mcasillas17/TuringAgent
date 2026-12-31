@@ -58,6 +58,32 @@ class FileMutationPreview {
   final String unifiedDiff;
 }
 
+class XToolExecutionPreview {
+  const XToolExecutionPreview({
+    required this.candidateId,
+    required this.toolName,
+    required this.runtime,
+    required this.sourceSha256,
+    required this.declaredInputsJson,
+    required this.timeoutMs,
+    required this.maxOutputBytes,
+    required this.declaredEnv,
+    required this.networkDisabled,
+    required this.ephemeralWorkspace,
+  });
+
+  final String candidateId;
+  final String toolName;
+  final String runtime;
+  final String sourceSha256;
+  final String declaredInputsJson;
+  final int timeoutMs;
+  final int maxOutputBytes;
+  final List<String> declaredEnv;
+  final bool networkDisabled;
+  final bool ephemeralWorkspace;
+}
+
 class ApprovalDetails {
   const ApprovalDetails({
     required this.approvalId,
@@ -75,6 +101,7 @@ class ApprovalDetails {
     required this.canApprove,
     required this.canDeny,
     this.filePreview,
+    this.xtoolPreview,
   });
 
   final String approvalId;
@@ -92,6 +119,10 @@ class ApprovalDetails {
   final bool canApprove;
   final bool canDeny;
   final FileMutationPreview? filePreview;
+  final XToolExecutionPreview? xtoolPreview;
+
+  bool get _isCustomExecutableTool =>
+      serverName == 'xtools' && toolName != 'xtools.propose_candidate';
 
   bool canApproveAt(DateTime now) {
     final expiry = expiresAt;
@@ -101,6 +132,14 @@ class ApprovalDetails {
             file.physicalPath.isEmpty ||
             file.afterHash.isEmpty ||
             (file.beforeExists && file.beforeHash.isEmpty))) {
+      return false;
+    }
+    final xt = xtoolPreview;
+    if (_isCustomExecutableTool &&
+        (xt == null ||
+            xt.sourceSha256.isEmpty ||
+            xt.toolName.isEmpty ||
+            previewState != ApprovalPreviewState.ready)) {
       return false;
     }
     return canApprove &&
@@ -115,6 +154,7 @@ class ApprovalDetails {
         now.isBefore(expiry) &&
         (previewState == ApprovalPreviewState.ready ||
             (previewState == ApprovalPreviewState.unsupported &&
-                serverName != 'files'));
+                serverName != 'files' &&
+                !_isCustomExecutableTool));
   }
 }

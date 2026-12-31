@@ -56,6 +56,23 @@ message ApprovalDetails {
   FileMutationPreview file_preview = 13;
   bool can_approve = 14;
   bool can_deny = 15;
+  // Populated for sandboxed custom executable tool calls (XTOOL-001/TUR-021),
+  // binding the approval preview to the exact tool name, source SHA-256,
+  // sanitized inputs, and runtime sandbox bounds.
+  XToolExecutionPreview xtool_preview = 16;
+}
+
+message XToolExecutionPreview {
+  string candidate_id = 1;
+  string tool_name = 2;
+  string runtime = 3;
+  string source_sha256 = 4;
+  string declared_inputs_json = 5;
+  int32 timeout_ms = 6;
+  int32 max_output_bytes = 7;
+  repeated string declared_env = 8;
+  bool network_disabled = 9;
+  bool ephemeral_workspace = 10;
 }
 
 message FileMutationPreview {

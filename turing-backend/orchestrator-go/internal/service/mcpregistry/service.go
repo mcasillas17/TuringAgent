@@ -654,14 +654,15 @@ var managedPseudoServerNames = map[string]struct{}{
 	"web":          {},
 	"webhooks":     {},
 	"a2a":          {},
+	"xtools":       {},
 }
 
 func (s *Server) ListPseudoServerTools(ctx context.Context, req *turingv1.ListPseudoServerToolsRequest) (*turingv1.ListPseudoServerToolsResponse, error) {
 	if req == nil {
-		return nil, status.Error(codes.InvalidArgument, "server_name must be skills, integrations, memory, team, web, webhooks, or a2a")
+		return nil, status.Error(codes.InvalidArgument, "server_name must be skills, integrations, memory, team, web, webhooks, a2a, or xtools")
 	}
 	if _, managed := managedPseudoServerNames[req.GetServerName()]; !managed {
-		return nil, status.Error(codes.InvalidArgument, "server_name must be skills, integrations, memory, team, web, webhooks, or a2a")
+		return nil, status.Error(codes.InvalidArgument, "server_name must be skills, integrations, memory, team, web, webhooks, a2a, or xtools")
 	}
 	tools, err := s.repo.ListPseudoServerTools(ctx, req.GetServerName())
 	if err != nil {

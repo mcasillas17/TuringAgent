@@ -23,20 +23,25 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/xtools"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
 type Server struct {
 	turingv1.UnimplementedApprovalServiceServer
-	repo           *repository.Repository
-	bus            *events.Bus
-	audit          *audit.Server
-	notifier       Notifier
-	runControl     RunControl
-	jwtSecret      string
-	approvalTTL    atomic.Int64
-	previewBaseURL string
+	repo                 *repository.Repository
+	bus                  *events.Bus
+	audit                *audit.Server
+	notifier             Notifier
+	runControl           RunControl
+	jwtSecret            string
+	approvalTTL          atomic.Int64
+	previewBaseURL       string
+	xtoolEnabled         func() bool
+	xtoolNetworkIsolated func() bool
+	xtoolMaxTimeoutMS    int
+	xtoolMaxOutputBytes  int
 }
 
 type PublicServer struct {
@@ -162,6 +167,46 @@ func (s *Server) SetNotifier(notifier Notifier) {
 
 func (s *Server) SetRunControl(runControl RunControl) {
 	s.runControl = runControl
+}
+
+// SetXToolPreviewConfig wires the orchestrator's XTOOL-001 runtime enablement,
+// verified network-isolation status, and ceiling bounds so TUR-021 approval
+// previews disclose honest sandbox boundaries and fail closed while
+// TURING_XTOOLS_ENABLED is off.
+func (s *Server) SetXToolPreviewConfig(enabled func() bool, networkIsolated func() bool, maxTimeoutMS, maxOutputBytes int) {
+	s.xtoolEnabled = enabled
+	s.xtoolNetworkIsolated = networkIsolated
+	s.xtoolMaxTimeoutMS = maxTimeoutMS
+	s.xtoolMaxOutputBytes = maxOutputBytes
+}
+
+// ConsumeApprovalForXTool enforces that a custom executable tool approval was
+// reviewed via a READY TUR-021 preview bound to the exact approved
+// source_sha256 before consuming the single-use approval.
+func (s *Server) ConsumeApprovalForXTool(
+	ctx context.Context,
+	approvalID string,
+	runID string,
+	toolName string,
+	expectedSourceSHA256 string,
+	args map[string]any,
+) error {
+	if approvalID == "" {
+		return status.Error(codes.FailedPrecondition, "approval is required for custom executable tool execution")
+	}
+	preview, err := s.repo.GetApprovalPreview(ctx, approvalID)
+	if err != nil {
+		return status.Error(codes.FailedPrecondition, "custom executable tool approval has no reviewed preview")
+	}
+	var snapshot approvalpreview.Snapshot
+	if json.Unmarshal([]byte(preview.SnapshotJSON), &snapshot) != nil ||
+		snapshot.State != turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_READY ||
+		snapshot.XTool == nil ||
+		snapshot.XTool.ToolName != toolName ||
+		!xtools.EqualSHA256(snapshot.XTool.SourceSha256, expectedSourceSHA256) {
+		return status.Error(codes.FailedPrecondition, "custom executable tool approval preview does not match current tool revision")
+	}
+	return s.ConsumeApprovalForThirdParty(ctx, approvalID, runID, repository.XToolServerName, "", toolName, args)
 }
 
 // publishDelegation publishes what an approval decision did to delegation,

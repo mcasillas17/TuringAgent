@@ -48,6 +48,8 @@ func TestEveryPublicRPCMethodIsClassifiedForDeviceScopes(t *testing.T) {
 		turingv1.IntegrationService_CallIntegrationTool_FullMethodName:      {},
 		turingv1.WebhookService_ListWebhookTools_FullMethodName:             {},
 		turingv1.WebhookService_CallWebhookTool_FullMethodName:              {},
+		turingv1.XToolService_ListXTools_FullMethodName:                     {},
+		turingv1.XToolService_CallXTool_FullMethodName:                      {},
 		turingv1.McpRegistryService_CallRegisteredMcpTool_FullMethodName:    {},
 		turingv1.MemoryService_ListMemoryTools_FullMethodName:               {},
 		turingv1.MemoryService_CallMemoryTool_FullMethodName:                {},

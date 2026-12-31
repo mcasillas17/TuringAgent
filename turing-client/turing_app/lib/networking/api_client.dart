@@ -40,6 +40,7 @@ import '../models/tool_descriptor.dart';
 import '../models/turing_event.dart';
 import '../models/watch.dart';
 import '../models/webhook.dart';
+import '../models/xtool.dart';
 
 abstract class TuringApi implements RemoteEgressApi {
   Future<Map<String, dynamic>> createSession({String? title});
@@ -2197,6 +2198,95 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'webhooks_unsupported',
       message: 'This client cannot delete outbound webhooks',
+    );
+  }
+
+  // --- XTOOL-001 / XTOOL-002 Sandboxed Custom Executable Tools ---
+
+  Future<ToolCandidatesCatalog> listToolCandidates() async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot list custom tool candidates',
+    );
+  }
+
+  Future<ToolCandidate> getToolCandidate({required String candidateId}) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot read custom tool candidates',
+    );
+  }
+
+  Future<ToolCandidate> createToolCandidate({
+    required String name,
+    required String displayName,
+    required String description,
+    required XToolRuntime runtime,
+    required String inputSchemaJson,
+    required String sourceCode,
+    List<String> declaredEnv = const [],
+    int timeoutMs = 10000,
+    int maxOutputBytes = 16384,
+  }) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot create custom tool candidates',
+    );
+  }
+
+  Future<ToolCandidate> updateToolCandidate({
+    required String candidateId,
+    required String displayName,
+    required String description,
+    required XToolRuntime runtime,
+    required String inputSchemaJson,
+    required String sourceCode,
+    List<String> declaredEnv = const [],
+    int timeoutMs = 10000,
+    int maxOutputBytes = 16384,
+  }) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot update custom tool candidates',
+    );
+  }
+
+  Future<ToolCandidate> approveToolCandidate({
+    required String candidateId,
+    required String sourceSha256,
+  }) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot approve custom tool candidates',
+    );
+  }
+
+  Future<ToolCandidate> rejectToolCandidate({
+    required String candidateId,
+    String sourceSha256 = '',
+    String reason = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot reject custom tool candidates',
+    );
+  }
+
+  Future<ToolCandidate> setToolCandidateEnabled({
+    required String candidateId,
+    required bool enabled,
+    String sourceSha256 = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot toggle custom tool candidates',
+    );
+  }
+
+  Future<void> deleteToolCandidate({required String candidateId}) async {
+    throw const TuringApiException(
+      code: 'xtools_unsupported',
+      message: 'This client cannot delete custom tool candidates',
     );
   }
 

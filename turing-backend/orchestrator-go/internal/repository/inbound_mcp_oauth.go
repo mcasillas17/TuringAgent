@@ -34,6 +34,7 @@ var forbiddenInboundToolServers = map[string]struct{}{
 	"webhooks":     {},
 	"a2a":          {},
 	"team":         {},
+	"xtools":       {},
 }
 
 // NormalizeOAuthRedirectURI validates an exact HTTPS redirect URI with no

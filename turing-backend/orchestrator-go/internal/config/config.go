@@ -17,6 +17,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/secretbox"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/xtools"
 )
 
 const (
@@ -229,6 +230,16 @@ type Config struct {
 	WebMaxResponseBytes int
 	// WebTimeoutMS caps each outbound HTTP request made by web tools.
 	WebTimeoutMS int
+	// XToolsEnabled opts in to sandboxed out-of-process custom executable tools
+	// (XTOOL-001/XTOOL-002). Off by default.
+	XToolsEnabled bool
+	// XToolsTimeoutMS bounds wall-clock execution time for any custom tool.
+	XToolsTimeoutMS int
+	// XToolsMaxOutputBytes bounds combined stdout+stderr captured from any custom tool.
+	XToolsMaxOutputBytes int
+	// XToolsWorkspaceRoot optionally overrides the base directory for ephemeral
+	// 0700 per-invocation workspaces. Empty uses a subdirectory beside DatabasePath.
+	XToolsWorkspaceRoot string
 	// MCPClientEra selects whether MCP clients speak legacy 2025-11-25 only
 	// ("legacy", default) or probe modern 2026-07-28 via server/discover first
 	// with legacy fallback ("dual").
@@ -978,6 +989,30 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if _, err := BuildPublicTLSConfig(publicTLSCertFile, publicTLSKeyFile, publicTLSClientCAFile); err != nil {
 		return Config{}, err
 	}
+	xtoolsEnabled, err := boolValue("TURING_XTOOLS_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	xtoolsTimeoutMS, err := positiveIntValue("TURING_XTOOLS_TIMEOUT_MS", xtools.DefaultTimeoutMS)
+	if err != nil {
+		return Config{}, err
+	}
+	if xtoolsTimeoutMS < xtools.MinTimeoutMS || xtoolsTimeoutMS > xtools.MaxTimeoutMS {
+		return Config{}, fmt.Errorf("TURING_XTOOLS_TIMEOUT_MS must be between %d and %d", xtools.MinTimeoutMS, xtools.MaxTimeoutMS)
+	}
+	xtoolsMaxOutputBytes, err := positiveIntValue("TURING_XTOOLS_MAX_OUTPUT_BYTES", xtools.DefaultOutputBytes)
+	if err != nil {
+		return Config{}, err
+	}
+	if xtoolsMaxOutputBytes < xtools.MinOutputBytes || xtoolsMaxOutputBytes > xtools.MaxOutputBytes {
+		return Config{}, fmt.Errorf("TURING_XTOOLS_MAX_OUTPUT_BYTES must be between %d and %d", xtools.MinOutputBytes, xtools.MaxOutputBytes)
+	}
+	xtoolsWorkspaceRoot := strings.TrimSpace(env["TURING_XTOOLS_WORKSPACE_ROOT"])
+	if xtoolsWorkspaceRoot != "" {
+		if !filepath.IsAbs(xtoolsWorkspaceRoot) || filepath.Clean(xtoolsWorkspaceRoot) != xtoolsWorkspaceRoot || xtoolsWorkspaceRoot == "/" {
+			return Config{}, fmt.Errorf("TURING_XTOOLS_WORKSPACE_ROOT must be a clean non-root absolute path")
+		}
+	}
 	return Config{
 		ClientAPIKey:                clientKey,
 		RuntimeToken:                runtimeToken,
@@ -1079,6 +1114,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		BlindRelayRequestTimeoutMS:  blindRelayRequestTimeoutMS,
 		BlindRelayEnvelopeTTLMS:     blindRelayEnvelopeTTLMS,
 		BlindRelayMaxPayloadBytes:   blindRelayMaxPayloadBytes,
+		XToolsEnabled:               xtoolsEnabled,
+		XToolsTimeoutMS:             xtoolsTimeoutMS,
+		XToolsMaxOutputBytes:        xtoolsMaxOutputBytes,
+		XToolsWorkspaceRoot:         xtoolsWorkspaceRoot,
 	}, nil
 }
 

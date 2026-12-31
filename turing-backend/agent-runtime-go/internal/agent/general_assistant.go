@@ -78,6 +78,7 @@ type GeneralAssistantTools struct {
 	RegisteredMCPServers func(context.Context) (map[string]ToolLister, error)
 	IntegrationTools     func(context.Context) (ToolLister, error)
 	WebhookTools         func(context.Context) (ToolLister, error)
+	XToolTools           func(context.Context) (ToolLister, error)
 	A2ATools             func(context.Context) (ToolLister, error)
 	// MemoryTools is discovered per registry build rather than held as a fixed
 	// client, so the memory toggle reaches a connected worker: the orchestrator
@@ -1541,6 +1542,28 @@ discoveryLoop:
 						return nil, loadErr
 					}
 					servers["webhooks"] = webhookClient
+				}
+			}
+			if a.tools.XToolTools != nil {
+				hasRegisteredXTools := false
+				for existing := range servers {
+					if strings.EqualFold(existing, "xtools") {
+						hasRegisteredXTools = true
+						break
+					}
+				}
+				if !hasRegisteredXTools {
+					xtoolClient, loadErr := a.tools.XToolTools(ctx)
+					if loadErr != nil {
+						a.registryMu.Lock()
+						discovery.err = loadErr
+						discovery.retryAfterLeaderCancel = discovery.generation != a.registryGeneration || parentCtx.Err() != nil
+						a.discovery = nil
+						close(discovery.done)
+						a.registryMu.Unlock()
+						return nil, loadErr
+					}
+					servers["xtools"] = xtoolClient
 				}
 			}
 			if a.tools.A2ATools != nil {
