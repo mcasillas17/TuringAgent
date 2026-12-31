@@ -1224,6 +1224,10 @@ func New(cfg config.Config) (*App, error) {
 				auth.UnaryInterceptor("", relayPublicAuth),
 				dbSecurityService.UnaryGateInterceptor(),
 			),
+			grpc.ChainStreamInterceptor(
+				auth.StreamInterceptor("", relayPublicAuth),
+				dbSecurityService.StreamGateInterceptor(),
+			),
 			grpc.MaxRecvMsgSize(maxGRPCMessageSize),
 			grpc.MaxSendMsgSize(maxGRPCMessageSize),
 		)

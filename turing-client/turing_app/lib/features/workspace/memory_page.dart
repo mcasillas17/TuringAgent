@@ -5,6 +5,8 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/memory_localizations.dart';
 import '../../models/memory.dart';
 import '../../networking/api_client.dart';
+import 'learning_journey_model.dart';
+import 'learning_journey_screen.dart';
 import 'workspace_pages.dart';
 
 /// The vault, as a page.
@@ -893,7 +895,24 @@ class _MemoryPageState extends State<MemoryPage> {
           }
           _lastRendered = state;
           final reloading = snapshot.connectionState != ConnectionState.done;
-          return _MemoryBody(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  key: const Key('memory-open-learning-journey'),
+                  onPressed: () => openLearningJourneyScreen(
+                    context,
+                    apiClient: widget.apiClient,
+                    initialFilter: LearningJourneyFilter.all,
+                  ),
+                  icon: const Icon(Icons.timeline_outlined, size: 16),
+                  label: const Text('Learning & provenance'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _MemoryBody(
             state: state,
             l10n: l10n,
             persona: _persona,
@@ -1055,6 +1074,8 @@ class _MemoryPageState extends State<MemoryPage> {
               state.profile.contentHash,
             ),
             onCandidatesBuilt: _retainProfileResults,
+              ),
+            ],
           );
         },
       ),

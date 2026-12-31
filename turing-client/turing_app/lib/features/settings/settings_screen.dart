@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../logic/theme_logic.dart';
+import '../../models/blind_relay.dart';
 import '../../models/device.dart';
 import '../../models/model_provider.dart';
 import '../../networking/api_client.dart';
@@ -16,6 +17,7 @@ import '../chat/model_provider_selector.dart';
 import 'database_security_section.dart';
 import 'device_pairing_sheet.dart';
 import 'devices_section.dart';
+import 'private_relay_section.dart';
 import 'readiness_panel.dart';
 import 'server_settings_section.dart';
 
@@ -45,6 +47,7 @@ class SettingsScreen extends StatefulWidget {
     this.testConnectionWithTls,
     this.pairingApiFactory,
     this.deviceAuthStatus = DeviceAuthStatus.notPaired,
+    this.blindRelayStatus,
     this.apiClient,
   });
 
@@ -71,6 +74,9 @@ class SettingsScreen extends StatefulWidget {
   /// Current paired-device authentication status when connected as a paired
   /// device.
   final DeviceAuthStatus deviceAuthStatus;
+
+  /// Current MOB-002 blind-relay transport status when private relay is enabled.
+  final BlindRelayStatus? blindRelayStatus;
 
   /// Authenticated backend API for managing paired remote devices. Absent
   /// before the app is configured.
@@ -458,6 +464,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (!_showMobilePairingAboveConnection) ...[
                 const SizedBox(height: 16),
                 _buildMobilePairingCard(context, palette),
+              ],
+              if (widget.authStorage is BlindRelayStorage) ...[
+                const SizedBox(height: 16),
+                PrivateRelaySection(
+                  storage: widget.authStorage as BlindRelayStorage,
+                  status: widget.blindRelayStatus,
+                  isPairedDevice: _pairedDevice != null,
+                  onConfigChanged: widget.onSaved,
+                ),
               ],
               const SizedBox(height: 16),
               Container(

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../models/blind_relay.dart';
 import '../models/device.dart';
 import 'tls_config.dart';
 
@@ -47,12 +48,23 @@ abstract interface class PairedDeviceStorage {
   Future<void> clearPairedDevice();
 }
 
+/// Opt-in persistence for MOB-002 private blind-relay client configuration
+/// (relay HTTPS URL, pinned hub public keys, and this device's local Ed25519 +
+/// X25519 keypairs) so existing [ClientAuthStorage] test fakes remain
+/// unaffected.
+abstract interface class BlindRelayStorage {
+  Future<BlindRelayConfig?> readBlindRelayConfig();
+
+  Future<void> saveBlindRelayConfig(BlindRelayConfig? config);
+}
+
 class AuthStorage
     implements
         ClientAuthStorage,
         ThemePreferenceStorage,
         TlsTrustStorage,
-        PairedDeviceStorage {
+        PairedDeviceStorage,
+        BlindRelayStorage {
   const AuthStorage([this._storage = _defaultStorage]);
 
   /// macOS defaults to the data-protection keychain, which only works for an
@@ -81,6 +93,7 @@ class AuthStorage
   static const _tlsCaPemKey = 'turing_tls_ca_pem';
   static const _tlsCertFingerprintKey = 'turing_tls_cert_fingerprint';
   static const _pairedDeviceKey = 'turing_paired_device_identity';
+  static const _blindRelayConfigKey = 'turing_blind_relay_config';
 
   @override
   Future<void> save({
@@ -158,6 +171,25 @@ class AuthStorage
   @override
   Future<void> clearPairedDevice() async {
     await _storage.delete(key: _pairedDeviceKey);
+  }
+
+  @override
+  Future<BlindRelayConfig?> readBlindRelayConfig() async {
+    final raw = await _storage.read(key: _blindRelayConfigKey);
+    if (raw == null || raw.isEmpty) return null;
+    return BlindRelayConfig.tryParseJson(raw);
+  }
+
+  @override
+  Future<void> saveBlindRelayConfig(BlindRelayConfig? config) async {
+    if (config == null) {
+      await _storage.delete(key: _blindRelayConfigKey);
+      return;
+    }
+    await _storage.write(
+      key: _blindRelayConfigKey,
+      value: jsonEncode(config.toJson()),
+    );
   }
 
   @override

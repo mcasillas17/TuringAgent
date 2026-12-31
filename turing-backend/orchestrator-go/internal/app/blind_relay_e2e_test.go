@@ -532,15 +532,121 @@ func TestAppBlindRelayEndToEndMCPMEM017A2ASec001ZeroPlaintextRevocationAndOutage
 		t.Fatalf("blind_relay component = %+v, want optional READY", relayComp)
 	}
 
+	// (a4) ChatService/SendMessage over blind relay: requires idempotency_key + DEVICE_SCOPE_CHAT,
+	// returns single-ack RunQueued ChatStreamEvent, and leaks zero plaintext to the relay!
+	chatChallenge, err := deviceClient.CreatePairingChallenge(clientCtx, &turingv1.CreatePairingChallengeRequest{
+		DisplayName: "Remote Chat Phone",
+		Scopes: []turingv1.DeviceScope{
+			turingv1.DeviceScope_DEVICE_SCOPE_READ,
+			turingv1.DeviceScope_DEVICE_SCOPE_CHAT,
+		},
+		TtlSeconds: 120,
+	})
+	if err != nil {
+		t.Fatalf("CreatePairingChallenge (chat): %v", err)
+	}
+	chatDevPub, chatDevPriv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chatPairSig := ed25519.Sign(chatDevPriv, repository.DevicePairingSignPayload(chatChallenge.GetChallengeId(), chatChallenge.GetChallengeNonce(), chatDevPub))
+	chatPaired, err := deviceClient.CompletePairing(ctx, &turingv1.CompletePairingRequest{
+		ChallengeId: chatChallenge.GetChallengeId(),
+		PairingCode: chatChallenge.GetPairingCode(),
+		PublicKey:   chatDevPub,
+		Signature:   chatPairSig,
+	})
+	if err != nil {
+		t.Fatalf("CompletePairing (chat): %v", err)
+	}
+	chatToken := chatPaired.GetAccessToken()
+
+	const relayChatSentinel = "RELAY_CHAT_MESSAGE_SECRET_7744"
+	noIdemSendBytes, _ := proto.Marshal(&turingv1.SendMessageRequest{
+		SessionId:     seedSess.GetSessionId(),
+		Content:       relayChatSentinel,
+		ContentType:   "text",
+		AgentId:       turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT,
+		ModelProvider: turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
+	})
+	noIdemResp := roundTripRelay(t, ctx, peerClient, hub.Public(), blindrelay.TunnelRequest{
+		RequestID: "req_grpc_send_no_idem",
+		Target:    blindrelay.TunnelTargetGRPC,
+		Method:    turingv1.ChatService_SendMessage_FullMethodName,
+		Headers:   map[string][]string{"Authorization": {"Bearer " + chatToken}},
+		Body:      noIdemSendBytes,
+	})
+	if codes.Code(noIdemResp.GRPCCode) != codes.InvalidArgument {
+		t.Fatalf("SendMessage without idempotency_key over relay = %v, want InvalidArgument", codes.Code(noIdemResp.GRPCCode))
+	}
+
+	readOnlySendBytes, _ := proto.Marshal(&turingv1.SendMessageRequest{
+		SessionId:      seedSess.GetSessionId(),
+		Content:        relayChatSentinel,
+		ContentType:    "text",
+		AgentId:        turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT,
+		ModelProvider:  turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
+		IdempotencyKey: "idem-relay-readonly-1",
+	})
+	readOnlySendResp := roundTripRelay(t, ctx, peerClient, hub.Public(), blindrelay.TunnelRequest{
+		RequestID: "req_grpc_send_readonly",
+		Target:    blindrelay.TunnelTargetGRPC,
+		Method:    turingv1.ChatService_SendMessage_FullMethodName,
+		Headers:   map[string][]string{"Authorization": {"Bearer " + deviceToken}},
+		Body:      readOnlySendBytes,
+	})
+	if codes.Code(readOnlySendResp.GRPCCode) != codes.PermissionDenied {
+		t.Fatalf("read-only device SendMessage over relay = %v, want PermissionDenied", codes.Code(readOnlySendResp.GRPCCode))
+	}
+
+	desktopSendResp := roundTripRelay(t, ctx, peerClient, hub.Public(), blindrelay.TunnelRequest{
+		RequestID: "req_grpc_send_desktop_key",
+		Target:    blindrelay.TunnelTargetGRPC,
+		Method:    turingv1.ChatService_SendMessage_FullMethodName,
+		Headers:   map[string][]string{"Authorization": {"Bearer desktop-loopback-secret-key"}},
+		Body:      readOnlySendBytes,
+	})
+	if codes.Code(desktopSendResp.GRPCCode) != codes.Unauthenticated {
+		t.Fatalf("desktop key SendMessage over relay = %v, want Unauthenticated", codes.Code(desktopSendResp.GRPCCode))
+	}
+
+	chatSendBytes, _ := proto.Marshal(&turingv1.SendMessageRequest{
+		SessionId:      seedSess.GetSessionId(),
+		Content:        relayChatSentinel,
+		ContentType:    "text",
+		AgentId:        turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT,
+		ModelProvider:  turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
+		IdempotencyKey: "idem-relay-chat-1",
+	})
+	chatSendResp := roundTripRelay(t, ctx, peerClient, hub.Public(), blindrelay.TunnelRequest{
+		RequestID: "req_grpc_send_ok",
+		Target:    blindrelay.TunnelTargetGRPC,
+		Method:    turingv1.ChatService_SendMessage_FullMethodName,
+		Headers:   map[string][]string{"Authorization": {"Bearer " + chatToken}},
+		Body:      chatSendBytes,
+	})
+	if codes.Code(chatSendResp.GRPCCode) != codes.OK {
+		t.Fatalf("paired chat device SendMessage over relay = %v (%s)", codes.Code(chatSendResp.GRPCCode), chatSendResp.GRPCMessage)
+	}
+	var queuedEvent turingv1.ChatStreamEvent
+	if err := proto.Unmarshal(chatSendResp.Body, &queuedEvent); err != nil {
+		t.Fatalf("unmarshal ChatStreamEvent: %v", err)
+	}
+	if queuedEvent.GetRunQueued() == nil || queuedEvent.GetRunQueued().GetRunId() == "" {
+		t.Fatalf("SendMessage relay response missing RunQueued: %+v", &queuedEvent)
+	}
+
 	// (b) ZERO plaintext sentinels or bearer credentials observed on the blind relay wire!
 	wireLog := spy.snapshot()
 	for _, secret := range []string{
 		shareableSentinel,
 		privateSentinel,
 		a2aSentinel,
+		relayChatSentinel,
 		mcpToken,
 		a2aToken,
 		deviceToken,
+		chatToken,
 		"desktop-loopback-secret-key",
 		"turing.memory.search",
 		"vaultquery",

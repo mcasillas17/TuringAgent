@@ -318,11 +318,12 @@ identity and opt-in public TLS/mTLS) and `MOB-001` (Android/iOS `dev.turingagent
 packaging with release `INTERNET`, TLS-by-default ATS/network security config,
 custom CA/SHA-256 pinning, on-device Ed25519 pairing/rotation/revocation UX,
 and resume resync) are shipped, along with the standalone opaque-envelope blind
-relay (`cmd/turing-relay` `serve` + `edge-proxy`) and the opt-in outbound-only
-orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`), while
-Compose stays loopback-only by default and native Flutter/Dart mobile
-blind-relay client transport, release signing keys, mobile CI builds, and manual
-physical-device sign-off remain separate. See the
+relay (`cmd/turing-relay` `serve` + `edge-proxy`), the opt-in outbound-only
+orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`), and the
+native pure-Dart Flutter blind-relay client transport (Settings → **Private
+relay (MOB-002)**, with zero relay plaintext custody and visible outage/revoked
+banners), while Compose stays loopback-only by default and release signing
+keys, mobile CI builds, and manual physical-device sign-off remain separate. See the
 [Flutter deployment limits](turing-client/turing_app/README.md#run-locally);
 do not widen the host publication or add a public tunnel as a shortcut.
 

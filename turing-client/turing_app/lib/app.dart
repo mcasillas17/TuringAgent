@@ -8,9 +8,13 @@ import 'features/settings/settings_screen.dart';
 import 'logic/theme_logic.dart';
 import 'l10n/app_localizations_delegates.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'models/blind_relay.dart';
 import 'models/device.dart';
 import 'networking/api_client.dart';
 import 'networking/auth_storage.dart';
+import 'networking/blind_relay_client.dart';
+import 'networking/blind_relay_event_source.dart';
+import 'networking/blind_relay_grpc_channel.dart';
 import 'networking/device_auth_controller.dart';
 import 'networking/grpc_client.dart';
 import 'networking/grpc_event_source.dart';
@@ -32,11 +36,14 @@ class TuringApp extends StatefulWidget {
     this.authStorage = const AuthStorage(),
     this.apiFactory,
     this.eventSourceFactory,
+    @visibleForTesting this.blindRelayClientFactory,
   });
 
   final ClientAuthStorage authStorage;
   final TuringApiFactory? apiFactory;
   final TuringEventSourceFactory? eventSourceFactory;
+  final BlindRelayClient Function(BlindRelayConfig config)?
+  blindRelayClientFactory;
 
   @override
   State<TuringApp> createState() => _TuringAppState();
@@ -44,6 +51,8 @@ class TuringApp extends StatefulWidget {
 
 class _TuringAppState extends State<TuringApp> {
   _ClientConfig? _config;
+  BlindRelayConfig? _cachedBlindRelay;
+  BlindRelayClient? _activeRelayClient;
   bool _initialLoadComplete = false;
   int _configLoadGeneration = 0;
 
@@ -110,8 +119,11 @@ class _TuringAppState extends State<TuringApp> {
                   config: config,
                   authStorage: widget.authStorage,
                   onSettingsChanged: _reloadConfig,
+                  onActiveRelayClientChanged: (client) =>
+                      _activeRelayClient = client,
                   apiFactory: widget.apiFactory,
                   eventSourceFactory: widget.eventSourceFactory,
+                  blindRelayClientFactory: widget.blindRelayClientFactory,
                   testConnection: _probeBackendHealth,
                   testConnectionWithTls: _probeBackendHealthWithTls,
                   pairingApiFactory: _buildPairingApi,
@@ -128,6 +140,17 @@ class _TuringAppState extends State<TuringApp> {
     final override = widget.apiFactory;
     if (override != null) {
       return override(baseUrl: baseUrl, apiKey: '');
+    }
+    final relay = _cachedBlindRelay;
+    if (relay != null && relay.enabled) {
+      return _buildBlindRelayGrpcApi(
+        baseUrl: baseUrl,
+        apiKey: '',
+        tlsConfig: tlsConfig,
+        relayConfig: relay,
+        sharedClient: _activeRelayClient,
+        clientFactory: widget.blindRelayClientFactory,
+      );
     }
     return TuringGrpcApi(baseUrl: baseUrl, apiKey: '', tlsConfig: tlsConfig);
   }
@@ -168,6 +191,15 @@ class _TuringAppState extends State<TuringApp> {
   }
 
   Future<_ClientConfig?> _loadConfig() async {
+    BlindRelayConfig? blindRelay;
+    if (widget.authStorage is BlindRelayStorage) {
+      try {
+        blindRelay = await (widget.authStorage as BlindRelayStorage)
+            .readBlindRelayConfig();
+      } catch (_) {}
+    }
+    _cachedBlindRelay = blindRelay;
+
     final backendUrl = await widget.authStorage.readBackendUrl();
     final apiKey = await widget.authStorage.readApiKey();
     if (backendUrl == null ||
@@ -195,6 +227,7 @@ class _TuringAppState extends State<TuringApp> {
       apiKey: apiKey,
       tlsConfig: tlsConfig,
       pairedDevice: pairedDevice,
+      blindRelay: blindRelay,
     );
   }
 
@@ -578,12 +611,41 @@ class _ClientConfig {
     required this.apiKey,
     this.tlsConfig,
     this.pairedDevice,
+    this.blindRelay,
   });
 
   final String backendUrl;
   final String apiKey;
   final TuringTlsConfig? tlsConfig;
   final PairedDeviceIdentity? pairedDevice;
+  final BlindRelayConfig? blindRelay;
+}
+
+TuringGrpcApi _buildBlindRelayGrpcApi({
+  required String baseUrl,
+  required String apiKey,
+  required BlindRelayConfig relayConfig,
+  TuringTlsConfig? tlsConfig,
+  BlindRelayClient? sharedClient,
+  BlindRelayClient Function(BlindRelayConfig)? clientFactory,
+  void Function(BlindRelayClient)? onCreatedClient,
+}) {
+  final ownsClient = sharedClient == null;
+  final client =
+      sharedClient ??
+      (clientFactory?.call(relayConfig) ??
+          BlindRelayClient.fromConfig(relayConfig));
+  if (ownsClient) {
+    onCreatedClient?.call(client);
+  }
+  final channel = BlindRelayGrpcChannel(client, ownsClient: ownsClient);
+  return TuringGrpcApi(
+    baseUrl: baseUrl,
+    apiKey: apiKey,
+    tlsConfig: tlsConfig,
+    channel: channel,
+    ownsChannel: true,
+  );
 }
 
 class _ConfiguredTuringShell extends StatefulWidget {
@@ -591,8 +653,10 @@ class _ConfiguredTuringShell extends StatefulWidget {
     required this.config,
     required this.authStorage,
     required this.onSettingsChanged,
+    this.onActiveRelayClientChanged,
     required this.apiFactory,
     required this.eventSourceFactory,
+    this.blindRelayClientFactory,
     required this.testConnection,
     required this.testConnectionWithTls,
     required this.pairingApiFactory,
@@ -601,8 +665,10 @@ class _ConfiguredTuringShell extends StatefulWidget {
   final _ClientConfig config;
   final ClientAuthStorage authStorage;
   final VoidCallback onSettingsChanged;
+  final ValueChanged<BlindRelayClient?>? onActiveRelayClientChanged;
   final TuringApiFactory? apiFactory;
   final TuringEventSourceFactory? eventSourceFactory;
+  final BlindRelayClient Function(BlindRelayConfig)? blindRelayClientFactory;
   final BackendConnectionTester testConnection;
   final BackendTlsConnectionTester testConnectionWithTls;
   final PairingApiFactory pairingApiFactory;
@@ -613,8 +679,12 @@ class _ConfiguredTuringShell extends StatefulWidget {
 
 class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
   late TuringApi _apiClient;
+  BlindRelayClient? _relayClient;
   final ValueNotifier<DeviceAuthStatus> _deviceAuthStatus = ValueNotifier(
     DeviceAuthStatus.notPaired,
+  );
+  final ValueNotifier<BlindRelayStatus> _blindRelayStatus = ValueNotifier(
+    const BlindRelayStatus(),
   );
   Timer? _proactiveRefreshTimer;
   Future<DeviceAuthStatus>? _refreshInFlight;
@@ -633,7 +703,9 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
     if (oldWidget.config.backendUrl != widget.config.backendUrl ||
         oldWidget.config.apiKey != widget.config.apiKey ||
         oldWidget.config.tlsConfig != widget.config.tlsConfig ||
+        oldWidget.config.blindRelay != widget.config.blindRelay ||
         oldWidget.apiFactory != widget.apiFactory) {
+      _detachRelayClient();
       _closeApiClient(_apiClient);
       _apiClient = _createApiClient();
     }
@@ -768,6 +840,28 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
     }
   }
 
+  Future<void> _retryBlindRelay() async {
+    final relay = _relayClient;
+    if (relay == null) return;
+    await relay.probeRelay();
+  }
+
+  void _onRelayStatusChanged() {
+    final relay = _relayClient;
+    if (relay == null || !mounted) return;
+    _blindRelayStatus.value = relay.status;
+  }
+
+  void _detachRelayClient() {
+    final old = _relayClient;
+    if (old != null) {
+      old.statusListenable.removeListener(_onRelayStatusChanged);
+      _relayClient = null;
+    }
+    widget.onActiveRelayClientChanged?.call(null);
+    _blindRelayStatus.value = const BlindRelayStatus();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ResponsiveShell(
@@ -780,6 +874,8 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
       testConnectionWithTls: widget.testConnectionWithTls,
       pairingApiFactory: widget.pairingApiFactory,
       deviceAuthStatus: _deviceAuthStatus,
+      blindRelayStatus: _blindRelayStatus,
+      onRetryBlindRelay: _relayClient != null ? _retryBlindRelay : null,
       onCheckDeviceAuth: _ensureDeviceAuth,
       onRepairDevice: _repairDevice,
       eventSourceFactory: _createEventSource,
@@ -797,7 +893,9 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
   @override
   void dispose() {
     _proactiveRefreshTimer?.cancel();
+    _detachRelayClient();
     _deviceAuthStatus.dispose();
+    _blindRelayStatus.dispose();
     _closeApiClient(_apiClient);
     super.dispose();
   }
@@ -808,6 +906,22 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
       return override(
         baseUrl: widget.config.backendUrl,
         apiKey: widget.config.apiKey,
+      );
+    }
+    final relayConfig = widget.config.blindRelay;
+    if (relayConfig != null && relayConfig.enabled) {
+      return _buildBlindRelayGrpcApi(
+        baseUrl: widget.config.backendUrl,
+        apiKey: widget.config.apiKey,
+        tlsConfig: widget.config.tlsConfig,
+        relayConfig: relayConfig,
+        clientFactory: widget.blindRelayClientFactory,
+        onCreatedClient: (relayClient) {
+          _relayClient = relayClient;
+          widget.onActiveRelayClientChanged?.call(relayClient);
+          relayClient.statusListenable.addListener(_onRelayStatusChanged);
+          _blindRelayStatus.value = relayClient.status;
+        },
       );
     }
     return TuringGrpcApi(
@@ -824,6 +938,9 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
         baseUrl: widget.config.backendUrl,
         apiKey: widget.config.apiKey,
       );
+    }
+    if (_relayClient != null) {
+      return BlindRelayEventSource(apiClient: _apiClient);
     }
     return TuringGrpcEventSource(
       baseUrl: widget.config.backendUrl,

@@ -100,6 +100,8 @@ import '../models/watch.dart';
 import '../models/webhook.dart';
 import '../utils/protobuf_enum.dart';
 import 'api_client.dart';
+import 'blind_relay_crypto.dart';
+import 'blind_relay_grpc_channel.dart';
 import 'tls_config.dart';
 
 const _startupUnaryTimeout = Duration(seconds: 10);
@@ -160,10 +162,11 @@ class TuringGrpcApi
     required this.baseUrl,
     required this.apiKey,
     this.tlsConfig,
-    grpc.ClientChannel? channel,
+    grpc_api.ClientChannel? channel,
+    bool? ownsChannel,
   }) : _channel =
            channel ?? createTuringGrpcChannel(baseUrl, tlsConfig: tlsConfig),
-       _ownsChannel = channel == null {
+       _ownsChannel = ownsChannel ?? (channel == null) {
     final options = grpc.CallOptions(metadata: _metadata.headers());
     _health = healthgrpc.HealthServiceClient(_channel, options: options);
     _sessions = sessiongrpc.SessionServiceClient(_channel, options: options);
@@ -228,7 +231,7 @@ class TuringGrpcApi
   final String baseUrl;
   final String apiKey;
   final TuringTlsConfig? tlsConfig;
-  final grpc.ClientChannel _channel;
+  final grpc_api.ClientChannel _channel;
   final bool _ownsChannel;
   late final healthgrpc.HealthServiceClient _health;
   late final sessiongrpc.SessionServiceClient _sessions;
@@ -505,21 +508,94 @@ class TuringGrpcApi
     );
   }
 
+  static bool _isRelayPayloadTooLarge(grpc.GrpcError err) {
+    if (err.code != grpc.StatusCode.resourceExhausted) return false;
+    final msg = (err.message ?? '').toLowerCase();
+    // Never mistake transient backpressure (`hub_busy` / `queue_full`) for an
+    // oversized response frame.
+    if (msg.contains('hub_busy') || msg.contains('queue_full')) return false;
+    return true;
+  }
+
   @override
   Future<MessagePage> listMessagePage({
     required String sessionId,
     int limit = 50,
     String? before,
   }) async {
-    final response = await _sessions.listMessages(
-      sessionpb.ListMessagesRequest(
-        sessionId: sessionId,
-        limit: limit,
-        beforeMessageId: before ?? '',
-      ),
-      options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+    final targetLimit = limit < 1 ? 1 : limit;
+    if (_channel is! BlindRelayGrpcChannel) {
+      final response = await _sessions.listMessages(
+        sessionpb.ListMessagesRequest(
+          sessionId: sessionId,
+          limit: targetLimit,
+          beforeMessageId: before ?? '',
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.messagePageToModel(response);
+    }
+
+    // Over the blind relay, a full page may exceed the envelope byte cap.
+    // Adaptively halve chunk size on payload-size rejections and stitch
+    // older chunks via `beforeMessageId` until `targetLimit` messages are
+    // assembled (or the start of history is reached) so callers never mistake
+    // a shortened chunk for the beginning of the conversation.
+    var chunkLimit = targetLimit;
+    var cursorBefore = before ?? '';
+    final chunksNewestFirst = <List<Message>>[];
+    var collectedCount = 0;
+    var latestEventSequence = 0;
+    var capturedSnapshotSeq = false;
+
+    while (collectedCount < targetLimit) {
+      final remaining = targetLimit - collectedCount;
+      final requestLimit = chunkLimit < remaining ? chunkLimit : remaining;
+      try {
+        final response = await _sessions.listMessages(
+          sessionpb.ListMessagesRequest(
+            sessionId: sessionId,
+            limit: requestLimit,
+            beforeMessageId: cursorBefore,
+          ),
+          options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+        );
+        final page = GrpcMappers.messagePageToModel(response);
+        if (!capturedSnapshotSeq) {
+          latestEventSequence = page.latestEventSequence;
+          capturedSnapshotSeq = true;
+        }
+        if (page.messages.isEmpty) {
+          break;
+        }
+        chunksNewestFirst.add(page.messages);
+        collectedCount += page.messages.length;
+        if (page.messages.length < requestLimit) {
+          // Reached the actual start of the conversation.
+          break;
+        }
+        final oldestId = page.messages.first.messageId;
+        if (oldestId.isEmpty || oldestId == cursorBefore) {
+          break;
+        }
+        cursorBefore = oldestId;
+      } on grpc.GrpcError catch (err) {
+        if (_isRelayPayloadTooLarge(err) && requestLimit > 1) {
+          chunkLimit = (requestLimit ~/ 2).clamp(1, requestLimit - 1);
+          continue;
+        }
+        rethrow;
+      }
+    }
+
+    final merged = <Message>[];
+    for (var i = chunksNewestFirst.length - 1; i >= 0; i--) {
+      merged.addAll(chunksNewestFirst[i]);
+    }
+    return MessagePage(
+      messages: merged,
+      latestEventSequence: latestEventSequence,
     );
-    return GrpcMappers.messagePageToModel(response);
   }
 
   @override
@@ -584,22 +660,37 @@ class TuringGrpcApi
     int? after,
     int limit = 500,
   }) async {
-    final response = await _events.listEvents(
-      eventpb.ListEventsRequest(
-        sessionId: sessionId,
-        afterSequence: Int64(after ?? 0),
-        limit: limit,
-      ),
-      options: grpc.CallOptions(timeout: _startupUnaryTimeout),
-    );
-    return TuringEventPage(
-      events: response.events
-          .map(GrpcMappers.turingEventToTuringEvent)
-          .toList(),
-      latestSequence: response.latestSequence.toInt(),
-      resyncRequired: response.resyncRequired,
-      prunedThroughSequence: response.prunedThroughSequence.toInt(),
-    );
+    final isRelay = _channel is BlindRelayGrpcChannel;
+    var effectiveLimit = limit < 1 ? 1 : limit;
+    if (isRelay && effectiveLimit > 150) {
+      effectiveLimit = 150;
+    }
+    while (true) {
+      try {
+        final response = await _events.listEvents(
+          eventpb.ListEventsRequest(
+            sessionId: sessionId,
+            afterSequence: Int64(after ?? 0),
+            limit: effectiveLimit,
+          ),
+          options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+        );
+        return TuringEventPage(
+          events: response.events
+              .map(GrpcMappers.turingEventToTuringEvent)
+              .toList(),
+          latestSequence: response.latestSequence.toInt(),
+          resyncRequired: response.resyncRequired,
+          prunedThroughSequence: response.prunedThroughSequence.toInt(),
+        );
+      } on grpc.GrpcError catch (err) {
+        if (isRelay && _isRelayPayloadTooLarge(err) && effectiveLimit > 1) {
+          effectiveLimit = (effectiveLimit ~/ 2).clamp(1, effectiveLimit - 1);
+          continue;
+        }
+        rethrow;
+      }
+    }
   }
 
   @override
@@ -895,13 +986,19 @@ class TuringGrpcApi
     commonpb.MemoryControl? memoryControl,
     List<String> attachmentIds = const [],
   }) {
+    final effectiveIdemKey =
+        (idempotencyKey != null && idempotencyKey.isNotEmpty)
+            ? idempotencyKey
+            : (_channel is BlindRelayGrpcChannel
+                  ? BlindRelayTunnel.generateRequestId()
+                  : '');
     final request = chatpb.SendMessageRequest(
       sessionId: sessionId,
       content: content,
       contentType: 'text',
       agentId: commonpb.AgentId.AGENT_ID_GENERAL_ASSISTANT,
       modelProvider: GrpcMappers.modelProviderFromString(modelProvider),
-      idempotencyKey: idempotencyKey ?? '',
+      idempotencyKey: effectiveIdemKey,
       remoteEgressConsent: remoteEgressConsent,
       attachmentIds: attachmentIds,
     );

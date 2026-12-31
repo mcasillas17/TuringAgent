@@ -136,17 +136,18 @@ firewall accepts **zero** inbound connections:
 
 > **Shipped scope note:** `turing-backend/internal/blindrelay`,
 > `turing-backend/cmd/turing-relay` (`keygen`, `serve`, `status`,
-> `register-peer`, `revoke-peer`, and **`edge-proxy`**), and the opt-in
+> `register-peer`, `revoke-peer`, and **`edge-proxy`**), the opt-in
 > **orchestrator blind-relay hub bridge** (`TURING_BLIND_RELAY_ENABLED=true`,
-> `orchestrator-go/internal/service/relaybridge`) are shipped. The home hub
+> `orchestrator-go/internal/service/relaybridge`), and the **native pure-Dart
+> Flutter blind-relay client transport** (`Settings → Private relay (MOB-002)`,
+> `lib/networking/blind_relay_*.dart`) are shipped end-to-end. The home hub
 > opens **zero public ports** and polls the blind relay outbound over HTTPS
 > (`NoRedirectClient`, TLS ≥ 1.2), forwarding strictly allowlisted inner
 > `inboundmcp`, `inbounda2a`, and `SEC-001` paired-device unary gRPC requests
 > through Turing's full auth, `MEM-017`, egress, and native-approval membrane
-> (never accepting `TURING_CLIENT_API_KEY` over the relay). Native Flutter/Dart
-> mobile blind-relay transport remains separate — mobile Flutter clients today
-> connect over direct HTTPS/TLS with certificate pinning via Tailscale Serve
-> (Option A) or a private reverse proxy.
+> (never accepting `TURING_CLIENT_API_KEY` over the relay). Mobile Flutter
+> clients can connect either directly over HTTPS/TLS+pinning (Option A) or
+> end-to-end encrypted through `turing-relay` (Option C).
 
 When a paired remote client or cloud edge proxy must reach the home hub across
 untrusted networks without opening any inbound port on the home router or host
