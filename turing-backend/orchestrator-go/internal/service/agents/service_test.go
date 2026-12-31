@@ -40,6 +40,10 @@ func TestAgentErrorMapsEachFailureToItsCode(t *testing.T) {
 		{"malformed credential name", repository.ErrExternalAgentCredentialRefFormat, codes.InvalidArgument},
 		{"over-long credential name", repository.ErrExternalAgentCredentialRefLong, codes.InvalidArgument},
 		{"unsupported provider", repository.ErrExternalAgentProviderInvalid, codes.InvalidArgument},
+		{"unsupported wire protocol", repository.ErrExternalAgentWireProtocolInvalid, codes.InvalidArgument},
+		{"invalid context window", repository.ErrExternalAgentContextWindowInvalid, codes.InvalidArgument},
+		{"invalid max output", repository.ErrExternalAgentMaxOutputInvalid, codes.InvalidArgument},
+		{"invalid token budget", repository.ErrExternalAgentTokenBudgetInvalid, codes.InvalidArgument},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -217,6 +221,60 @@ func TestExternalAgentRequestsMapToActionableCodes(t *testing.T) {
 			})
 			return err
 		}, codes.InvalidArgument},
+		{"unknown wire protocol on create", func() error {
+			request := createRequest()
+			request.DisplayName = "Other"
+			request.WireProtocol = turingv1.ExternalAgentWireProtocol(99)
+			_, err := server.CreateExternalAgent(ctx, request)
+			return err
+		}, codes.InvalidArgument},
+		{"unknown wire protocol on update", func() error {
+			_, err := server.UpdateExternalAgent(ctx, &turingv1.UpdateExternalAgentRequest{
+				AgentId:       existing.GetAgentId(),
+				DisplayName:   "Claude",
+				Provider:      turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+				BaseUrl:       "https://api.anthropic.com/v1",
+				Model:         "claude-sonnet-4-5",
+				CredentialRef: "claude",
+				WireProtocol:  turingv1.ExternalAgentWireProtocol(99),
+			})
+			return err
+		}, codes.InvalidArgument},
+		{"invalid context window on create", func() error {
+			request := createRequest()
+			request.DisplayName = "Other"
+			request.ContextWindowTokens = 1
+			_, err := server.CreateExternalAgent(ctx, request)
+			return err
+		}, codes.InvalidArgument},
+		{"negative max output on create", func() error {
+			request := createRequest()
+			request.DisplayName = "Other"
+			request.MaxOutputTokens = -1
+			_, err := server.CreateExternalAgent(ctx, request)
+			return err
+		}, codes.InvalidArgument},
+		{"max output >= context window on create", func() error {
+			request := createRequest()
+			request.DisplayName = "Other"
+			request.ContextWindowTokens = 4096
+			request.MaxOutputTokens = 4096
+			_, err := server.CreateExternalAgent(ctx, request)
+			return err
+		}, codes.InvalidArgument},
+		{"max output >= context window on update", func() error {
+			_, err := server.UpdateExternalAgent(ctx, &turingv1.UpdateExternalAgentRequest{
+				AgentId:             existing.GetAgentId(),
+				DisplayName:         "Claude",
+				Provider:            turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+				BaseUrl:             "https://api.anthropic.com/v1",
+				Model:               "claude-sonnet-4-5",
+				CredentialRef:       "claude",
+				ContextWindowTokens: 4096,
+				MaxOutputTokens:     8192,
+			})
+			return err
+		}, codes.InvalidArgument},
 		{"update unknown agent", func() error {
 			_, err := server.UpdateExternalAgent(ctx, &turingv1.UpdateExternalAgentRequest{
 				AgentId:       "agent_nope",
@@ -370,8 +428,8 @@ func TestUnknownStoredProviderIsReportedAsUnspecified(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if _, err := database.ExecContext(ctx, `UPDATE external_agents SET provider = 'from-the-future'`); err != nil {
-		t.Fatalf("rewrite provider: %v", err)
+	if _, err := database.ExecContext(ctx, `UPDATE external_agents SET provider = 'from-the-future', wire_protocol = 'future_proto'`); err != nil {
+		t.Fatalf("rewrite provider and wire_protocol: %v", err)
 	}
 
 	listed, err := server.ListExternalAgents(ctx, &turingv1.ListExternalAgentsRequest{})
@@ -380,6 +438,115 @@ func TestUnknownStoredProviderIsReportedAsUnspecified(t *testing.T) {
 	}
 	if got := listed.GetAgents()[0].GetProvider(); got != turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_UNSPECIFIED {
 		t.Fatalf("provider = %v, want UNSPECIFIED for a value this build does not know", got)
+	}
+	if got := listed.GetAgents()[0].GetWireProtocol(); got != turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED {
+		t.Fatalf("wire_protocol = %v, want UNSPECIFIED for a value this build does not know", got)
+	}
+}
+
+func TestExternalAgentWireProtocolAndBudgetsRoundTrip(t *testing.T) {
+	server, repo, database, ctx := newAgentServer(t, "claude")
+	session, err := repo.CreateSession(ctx, "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	// Older clients omit wire_protocol (UNSPECIFIED = 0), which defaults to AUTO.
+	defaulted, err := server.CreateExternalAgent(ctx, createRequest())
+	if err != nil {
+		t.Fatalf("create default: %v", err)
+	}
+	if defaulted.GetWireProtocol() != turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO ||
+		defaulted.GetContextWindowTokens() != 0 || defaulted.GetMaxOutputTokens() != 0 {
+		t.Fatalf("defaulted agent = protocol %v context %d maxOutput %d, want AUTO / 0 / 0",
+			defaulted.GetWireProtocol(), defaulted.GetContextWindowTokens(), defaulted.GetMaxOutputTokens())
+	}
+
+	// Explicit protocol and budgets survive Create, List, SetSessionAgent, and GetSessionAgent.
+	explicitReq := createRequest()
+	explicitReq.DisplayName = "Claude Native"
+	explicitReq.WireProtocol = turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES
+	explicitReq.ContextWindowTokens = 200000
+	explicitReq.MaxOutputTokens = 8192
+	created, err := server.CreateExternalAgent(ctx, explicitReq)
+	if err != nil {
+		t.Fatalf("create explicit: %v", err)
+	}
+	if created.GetWireProtocol() != turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES ||
+		created.GetContextWindowTokens() != 200000 || created.GetMaxOutputTokens() != 8192 {
+		t.Fatalf("created = protocol %v context %d maxOutput %d",
+			created.GetWireProtocol(), created.GetContextWindowTokens(), created.GetMaxOutputTokens())
+	}
+
+	routed, err := server.SetSessionAgent(ctx, &turingv1.SetSessionAgentRequest{
+		SessionId: session.SessionID,
+		AgentId:   created.GetAgentId(),
+	})
+	if err != nil {
+		t.Fatalf("set session agent: %v", err)
+	}
+	if routed.GetAgent().GetWireProtocol() != turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES ||
+		routed.GetAgent().GetContextWindowTokens() != 200000 || routed.GetAgent().GetMaxOutputTokens() != 8192 {
+		t.Fatalf("routed agent = %+v", routed.GetAgent())
+	}
+
+	for _, tc := range []struct {
+		send    turingv1.ExternalAgentWireProtocol
+		want    turingv1.ExternalAgentWireProtocol
+		context int32
+		output  int32
+	}{
+		{turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS, turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS, 128000, 4096},
+		{turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES, turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES, 256000, 16384},
+		{turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI, turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI, 1000000, 8192},
+		{turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO, turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO, 0, 0},
+		{turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED, turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO, 65536, 0},
+	} {
+		updated, err := server.UpdateExternalAgent(ctx, &turingv1.UpdateExternalAgentRequest{
+			AgentId:             created.GetAgentId(),
+			DisplayName:         "Claude Native",
+			Provider:            turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+			BaseUrl:             "https://api.anthropic.com/v1",
+			Model:               "claude-sonnet-4-5",
+			CredentialRef:       "claude",
+			WireProtocol:        tc.send,
+			ContextWindowTokens: tc.context,
+			MaxOutputTokens:     tc.output,
+		})
+		if err != nil {
+			t.Fatalf("update (%v): %v", tc.send, err)
+		}
+		if updated.GetWireProtocol() != tc.want ||
+			updated.GetContextWindowTokens() != tc.context ||
+			updated.GetMaxOutputTokens() != tc.output {
+			t.Fatalf("update (%v) = protocol %v context %d maxOutput %d, want %v / %d / %d",
+				tc.send, updated.GetWireProtocol(), updated.GetContextWindowTokens(), updated.GetMaxOutputTokens(),
+				tc.want, tc.context, tc.output)
+		}
+	}
+
+	// Output-only override without an explicit context window is refused.
+	_, err = server.UpdateExternalAgent(ctx, &turingv1.UpdateExternalAgentRequest{
+		AgentId:         created.GetAgentId(),
+		DisplayName:     "Claude Native",
+		Provider:        turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+		BaseUrl:         "https://api.anthropic.com/v1",
+		Model:           "claude-sonnet-4-5",
+		CredentialRef:   "claude",
+		MaxOutputTokens: 4096,
+	})
+	assertCode(t, err, codes.InvalidArgument)
+
+	// Empty wire_protocol stored defensively maps to AUTO on read.
+	if _, err := database.ExecContext(ctx, `UPDATE external_agents SET wire_protocol = '' WHERE id = ?`, created.GetAgentId()); err != nil {
+		t.Fatalf("clear wire_protocol: %v", err)
+	}
+	fetched, err := server.GetSessionAgent(ctx, &turingv1.GetSessionAgentRequest{SessionId: session.SessionID})
+	if err != nil {
+		t.Fatalf("get session agent: %v", err)
+	}
+	if fetched.GetAgent().GetWireProtocol() != turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO {
+		t.Fatalf("empty wire_protocol mapped to %v, want AUTO", fetched.GetAgent().GetWireProtocol())
 	}
 }
 

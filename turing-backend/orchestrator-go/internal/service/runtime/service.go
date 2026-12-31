@@ -20,6 +20,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
+	agentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/agents"
 	approvalsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/approvals"
 	auditsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
@@ -3918,10 +3919,14 @@ func toProtoExternalAgent(target *repository.ExternalAgentTarget) *turingv1.Exte
 		return nil
 	}
 	return &turingv1.ExternalAgentTarget{
-		AgentId:       target.AgentID,
-		DisplayName:   target.DisplayName,
-		BaseUrl:       target.BaseURL,
-		CredentialRef: target.CredentialRef,
+		AgentId:             target.AgentID,
+		DisplayName:         target.DisplayName,
+		BaseUrl:             target.BaseURL,
+		CredentialRef:       target.CredentialRef,
+		Provider:            agentsvc.ProviderFromString(target.Provider),
+		WireProtocol:        agentsvc.TargetWireProtocolFromString(target.WireProtocol),
+		ContextWindowTokens: int32(target.ContextWindowTokens),
+		MaxOutputTokens:     int32(target.MaxOutputTokens),
 	}
 }
 

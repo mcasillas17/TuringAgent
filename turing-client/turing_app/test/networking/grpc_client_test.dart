@@ -3,6 +3,10 @@ import 'package:fixnum/fixnum.dart';
 import 'package:grpc/grpc.dart' as grpc;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as timestamppb;
+import 'package:turing_flutter_app/generated/turing/v1/agents.pb.dart'
+    as agentpb;
+import 'package:turing_flutter_app/generated/turing/v1/agents.pbgrpc.dart'
+    as agentgrpc;
 import 'package:turing_flutter_app/generated/turing/v1/chat.pb.dart' as chatpb;
 import 'package:turing_flutter_app/generated/turing/v1/chat.pbgrpc.dart'
     as chatgrpc;
@@ -19,6 +23,7 @@ import 'package:turing_flutter_app/generated/turing/v1/sessions.pb.dart'
     as sessionpb;
 import 'package:turing_flutter_app/generated/turing/v1/sessions.pbgrpc.dart'
     as sessiongrpc;
+import 'package:turing_flutter_app/models/external_agent.dart';
 import 'package:turing_flutter_app/models/mcp_server.dart';
 import 'package:turing_flutter_app/models/session.dart';
 import 'package:turing_flutter_app/models/session_page.dart';
@@ -927,6 +932,79 @@ void main() {
     expect(snapshot.registryDegraded, isFalse);
     expect(snapshot.registryDegradationReason, '');
   });
+
+  test(
+    'createExternalAgent and updateExternalAgent send wireProtocol and token budgets',
+    () async {
+      final service = _CapturingExternalAgentService();
+      final server = grpc.Server.create(services: [service]);
+      await server.serve(address: '127.0.0.1', port: 0);
+      final channel = grpc.ClientChannel(
+        '127.0.0.1',
+        port: server.port!,
+        options: const grpc.ChannelOptions(
+          credentials: grpc.ChannelCredentials.insecure(),
+        ),
+      );
+      addTearDown(() async {
+        await channel.shutdown();
+        await server.shutdown();
+      });
+      final api = TuringGrpcApi(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        apiKey: 'client-key',
+        channel: channel,
+      );
+
+      final created = await api.createExternalAgent(
+        displayName: 'Claude',
+        provider: ExternalAgentProvider.anthropic,
+        baseUrl: 'https://api.anthropic.com/v1',
+        model: 'claude-sonnet-4-5',
+        credentialRef: 'claude',
+        wireProtocol: ExternalAgentWireProtocol.anthropicMessages,
+        contextWindowTokens: 200000,
+        maxOutputTokens: 8192,
+      );
+
+      expect(
+        service.createRequest?.wireProtocol,
+        agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES,
+      );
+      expect(service.createRequest?.contextWindowTokens, 200000);
+      expect(service.createRequest?.maxOutputTokens, 8192);
+      expect(created.wireProtocol, ExternalAgentWireProtocol.anthropicMessages);
+      expect(created.contextWindowTokens, 200000);
+      expect(created.maxOutputTokens, 8192);
+
+      final updated = await api.updateExternalAgent(
+        agentId: 'agent_1',
+        displayName: 'ChatGPT',
+        provider: ExternalAgentProvider.openai,
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-6',
+        credentialRef: 'openai',
+        wireProtocol: ExternalAgentWireProtocol.openaiResponses,
+        contextWindowTokens: 128000,
+        maxOutputTokens: 16384,
+      );
+
+      expect(service.updateRequest?.agentId, 'agent_1');
+      expect(
+        service.updateRequest?.wireProtocol,
+        agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES,
+      );
+      expect(service.updateRequest?.contextWindowTokens, 128000);
+      expect(service.updateRequest?.maxOutputTokens, 16384);
+      expect(updated.wireProtocol, ExternalAgentWireProtocol.openaiResponses);
+      expect(updated.contextWindowTokens, 128000);
+      expect(updated.maxOutputTokens, 16384);
+    },
+  );
 }
 
 /// Starts an in-process MCP registry server bound to a client for one test
@@ -1239,6 +1317,55 @@ class _RemoteEgressChatService extends chatgrpc.ChatServiceBase {
           ),
         ],
       ),
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CapturingExternalAgentService
+    extends agentgrpc.ExternalAgentServiceBase {
+  agentpb.CreateExternalAgentRequest? createRequest;
+  agentpb.UpdateExternalAgentRequest? updateRequest;
+
+  @override
+  Future<agentpb.ExternalAgent> createExternalAgent(
+    grpc.ServiceCall call,
+    agentpb.CreateExternalAgentRequest request,
+  ) async {
+    createRequest = request;
+    return agentpb.ExternalAgent(
+      agentId: 'agent_1',
+      displayName: request.displayName,
+      provider: request.provider,
+      baseUrl: request.baseUrl,
+      model: request.model,
+      credentialRef: request.credentialRef,
+      credentialAvailable: true,
+      wireProtocol: request.wireProtocol,
+      contextWindowTokens: request.contextWindowTokens,
+      maxOutputTokens: request.maxOutputTokens,
+    );
+  }
+
+  @override
+  Future<agentpb.ExternalAgent> updateExternalAgent(
+    grpc.ServiceCall call,
+    agentpb.UpdateExternalAgentRequest request,
+  ) async {
+    updateRequest = request;
+    return agentpb.ExternalAgent(
+      agentId: request.agentId,
+      displayName: request.displayName,
+      provider: request.provider,
+      baseUrl: request.baseUrl,
+      model: request.model,
+      credentialRef: request.credentialRef,
+      credentialAvailable: true,
+      wireProtocol: request.wireProtocol,
+      contextWindowTokens: request.contextWindowTokens,
+      maxOutputTokens: request.maxOutputTokens,
     );
   }
 

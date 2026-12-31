@@ -749,13 +749,18 @@ func (x *PinnedProfileSnapshot) GetWithheld() bool {
 // is ever written to the database, sent over this stream, or handed to a
 // client.
 type ExternalAgentTarget struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DisplayName   string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	BaseUrl       string                 `protobuf:"bytes,2,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
-	CredentialRef string                 `protobuf:"bytes,3,opt,name=credential_ref,json=credentialRef,proto3" json:"credential_ref,omitempty"`
-	AgentId       string                 `protobuf:"bytes,4,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	DisplayName   string                    `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	BaseUrl       string                    `protobuf:"bytes,2,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	CredentialRef string                    `protobuf:"bytes,3,opt,name=credential_ref,json=credentialRef,proto3" json:"credential_ref,omitempty"`
+	AgentId       string                    `protobuf:"bytes,4,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	Provider      ExternalAgentProvider     `protobuf:"varint,5,opt,name=provider,proto3,enum=turing.v1.ExternalAgentProvider" json:"provider,omitempty"`
+	WireProtocol  ExternalAgentWireProtocol `protobuf:"varint,6,opt,name=wire_protocol,json=wireProtocol,proto3,enum=turing.v1.ExternalAgentWireProtocol" json:"wire_protocol,omitempty"`
+	// Zero means inherit the runtime's default remote budget.
+	ContextWindowTokens int32 `protobuf:"varint,7,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
+	MaxOutputTokens     int32 `protobuf:"varint,8,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ExternalAgentTarget) Reset() {
@@ -814,6 +819,34 @@ func (x *ExternalAgentTarget) GetAgentId() string {
 		return x.AgentId
 	}
 	return ""
+}
+
+func (x *ExternalAgentTarget) GetProvider() ExternalAgentProvider {
+	if x != nil {
+		return x.Provider
+	}
+	return ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_UNSPECIFIED
+}
+
+func (x *ExternalAgentTarget) GetWireProtocol() ExternalAgentWireProtocol {
+	if x != nil {
+		return x.WireProtocol
+	}
+	return ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED
+}
+
+func (x *ExternalAgentTarget) GetContextWindowTokens() int32 {
+	if x != nil {
+		return x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *ExternalAgentTarget) GetMaxOutputTokens() int32 {
+	if x != nil {
+		return x.MaxOutputTokens
+	}
+	return 0
 }
 
 // A frozen skill snapshot as the runtime sees it. instructions retains field 2
@@ -1304,11 +1337,13 @@ func (x *RuntimeHeartbeat) GetWorkerId() string {
 // nobody measured is worse than no token count, because someone will spend a
 // decision on it.
 type RunTokenUsage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	InputTokens   *int64                 `protobuf:"varint,1,opt,name=input_tokens,json=inputTokens,proto3,oneof" json:"input_tokens,omitempty"`
-	OutputTokens  *int64                 `protobuf:"varint,2,opt,name=output_tokens,json=outputTokens,proto3,oneof" json:"output_tokens,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	InputTokens         *int64                 `protobuf:"varint,1,opt,name=input_tokens,json=inputTokens,proto3,oneof" json:"input_tokens,omitempty"`
+	OutputTokens        *int64                 `protobuf:"varint,2,opt,name=output_tokens,json=outputTokens,proto3,oneof" json:"output_tokens,omitempty"`
+	CacheReadTokens     *int64                 `protobuf:"varint,3,opt,name=cache_read_tokens,json=cacheReadTokens,proto3,oneof" json:"cache_read_tokens,omitempty"`
+	CacheCreationTokens *int64                 `protobuf:"varint,4,opt,name=cache_creation_tokens,json=cacheCreationTokens,proto3,oneof" json:"cache_creation_tokens,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RunTokenUsage) Reset() {
@@ -1351,6 +1386,20 @@ func (x *RunTokenUsage) GetInputTokens() int64 {
 func (x *RunTokenUsage) GetOutputTokens() int64 {
 	if x != nil && x.OutputTokens != nil {
 		return *x.OutputTokens
+	}
+	return 0
+}
+
+func (x *RunTokenUsage) GetCacheReadTokens() int64 {
+	if x != nil && x.CacheReadTokens != nil {
+		return *x.CacheReadTokens
+	}
+	return 0
+}
+
+func (x *RunTokenUsage) GetCacheCreationTokens() int64 {
+	if x != nil && x.CacheCreationTokens != nil {
+		return *x.CacheCreationTokens
 	}
 	return 0
 }
@@ -2394,7 +2443,7 @@ var File_turing_v1_runtime_proto protoreflect.FileDescriptor
 
 const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\n" +
-	"\x17turing/v1/runtime.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\x1a\x15turing/v1/tools.proto\"\x89\n" +
+	"\x17turing/v1/runtime.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/agents.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\x1a\x15turing/v1/tools.proto\"\x89\n" +
 	"\n" +
 	"\bAgentJob\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x15\n" +
@@ -2445,12 +2494,16 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12!\n" +
 	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\x12\x1a\n" +
-	"\bwithheld\x18\x04 \x01(\bR\bwithheld\"\x95\x01\n" +
+	"\bwithheld\x18\x04 \x01(\bR\bwithheld\"\xfe\x02\n" +
 	"\x13ExternalAgentTarget\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12\x19\n" +
 	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\x12%\n" +
 	"\x0ecredential_ref\x18\x03 \x01(\tR\rcredentialRef\x12\x19\n" +
-	"\bagent_id\x18\x04 \x01(\tR\aagentId\"\xf8\x02\n" +
+	"\bagent_id\x18\x04 \x01(\tR\aagentId\x12<\n" +
+	"\bprovider\x18\x05 \x01(\x0e2 .turing.v1.ExternalAgentProviderR\bprovider\x12I\n" +
+	"\rwire_protocol\x18\x06 \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
+	"\x15context_window_tokens\x18\a \x01(\x05R\x13contextWindowTokens\x12*\n" +
+	"\x11max_output_tokens\x18\b \x01(\x05R\x0fmaxOutputTokens\"\xf8\x02\n" +
 	"\rSkillSnapshot\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\"\n" +
 	"\finstructions\x18\x02 \x01(\tR\finstructions\x12\x19\n" +
@@ -2492,12 +2545,16 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x0fregistration_id\x18\x02 \x01(\tR\x0eregistrationId\x12A\n" +
 	"\fcapabilities\x18\x03 \x01(\v2\x1d.turing.v1.WorkerCapabilitiesR\fcapabilities\"/\n" +
 	"\x10RuntimeHeartbeat\x12\x1b\n" +
-	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\x84\x01\n" +
+	"\tworker_id\x18\x01 \x01(\tR\bworkerId\"\x9e\x02\n" +
 	"\rRunTokenUsage\x12&\n" +
 	"\finput_tokens\x18\x01 \x01(\x03H\x00R\vinputTokens\x88\x01\x01\x12(\n" +
-	"\routput_tokens\x18\x02 \x01(\x03H\x01R\foutputTokens\x88\x01\x01B\x0f\n" +
+	"\routput_tokens\x18\x02 \x01(\x03H\x01R\foutputTokens\x88\x01\x01\x12/\n" +
+	"\x11cache_read_tokens\x18\x03 \x01(\x03H\x02R\x0fcacheReadTokens\x88\x01\x01\x127\n" +
+	"\x15cache_creation_tokens\x18\x04 \x01(\x03H\x03R\x13cacheCreationTokens\x88\x01\x01B\x0f\n" +
 	"\r_input_tokensB\x10\n" +
-	"\x0e_output_tokens\"\x98\x02\n" +
+	"\x0e_output_tokensB\x14\n" +
+	"\x12_cache_read_tokensB\x18\n" +
+	"\x16_cache_creation_tokens\"\x98\x02\n" +
 	"\x13RuntimeRunCompleted\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x120\n" +
 	"\x14assistant_message_id\x18\x02 \x01(\tR\x12assistantMessageId\x12\x18\n" +
@@ -2649,11 +2706,13 @@ var file_turing_v1_runtime_proto_goTypes = []any{
 	(AgentId)(0),                             // 28: turing.v1.AgentId
 	(ModelProvider)(0),                       // 29: turing.v1.ModelProvider
 	(*RunEgressDecision)(nil),                // 30: turing.v1.RunEgressDecision
-	(*structpb.Struct)(nil),                  // 31: google.protobuf.Struct
-	(*ModelCapability)(nil),                  // 32: turing.v1.ModelCapability
-	(*TuringEvent)(nil),                      // 33: turing.v1.TuringEvent
-	(*ToolCallBeacon)(nil),                   // 34: turing.v1.ToolCallBeacon
-	(*ToolPolicyDecision)(nil),               // 35: turing.v1.ToolPolicyDecision
+	(ExternalAgentProvider)(0),               // 31: turing.v1.ExternalAgentProvider
+	(ExternalAgentWireProtocol)(0),           // 32: turing.v1.ExternalAgentWireProtocol
+	(*structpb.Struct)(nil),                  // 33: google.protobuf.Struct
+	(*ModelCapability)(nil),                  // 34: turing.v1.ModelCapability
+	(*TuringEvent)(nil),                      // 35: turing.v1.TuringEvent
+	(*ToolCallBeacon)(nil),                   // 36: turing.v1.ToolCallBeacon
+	(*ToolPolicyDecision)(nil),               // 37: turing.v1.ToolPolicyDecision
 }
 var file_turing_v1_runtime_proto_depIdxs = []int32{
 	28, // 0: turing.v1.AgentJob.agent_id:type_name -> turing.v1.AgentId
@@ -2664,44 +2723,46 @@ var file_turing_v1_runtime_proto_depIdxs = []int32{
 	5,  // 5: turing.v1.AgentJob.pinned_persona:type_name -> turing.v1.PinnedPersonaSnapshot
 	6,  // 6: turing.v1.AgentJob.pinned_profile:type_name -> turing.v1.PinnedProfileSnapshot
 	4,  // 7: turing.v1.AgentJob.agent_profile:type_name -> turing.v1.AgentProfileSnapshot
-	27, // 8: turing.v1.SkillSnapshot.references:type_name -> turing.v1.SkillSnapshot.ReferencesEntry
-	31, // 9: turing.v1.DiscoveredTool.schema:type_name -> google.protobuf.Struct
-	32, // 10: turing.v1.WorkerCapabilities.models:type_name -> turing.v1.ModelCapability
-	28, // 11: turing.v1.WorkerCapabilities.agent_ids:type_name -> turing.v1.AgentId
-	9,  // 12: turing.v1.WorkerCapabilities.tools:type_name -> turing.v1.DiscoveredTool
-	28, // 13: turing.v1.RuntimeWorkerReady.agent_id:type_name -> turing.v1.AgentId
-	9,  // 14: turing.v1.RuntimeWorkerReady.tools:type_name -> turing.v1.DiscoveredTool
-	2,  // 15: turing.v1.RuntimeWorkerReady.tool_discovery_status:type_name -> turing.v1.ToolDiscoveryStatus
-	10, // 16: turing.v1.RuntimeWorkerReady.capabilities:type_name -> turing.v1.WorkerCapabilities
-	10, // 17: turing.v1.RuntimeWorkerCapabilitiesUpdated.capabilities:type_name -> turing.v1.WorkerCapabilities
-	31, // 18: turing.v1.RuntimeRunCompleted.usage:type_name -> google.protobuf.Struct
-	14, // 19: turing.v1.RuntimeRunCompleted.token_usage:type_name -> turing.v1.RunTokenUsage
-	0,  // 20: turing.v1.RuntimeRunFailed.failure_origin:type_name -> turing.v1.FailureOrigin
-	1,  // 21: turing.v1.RuntimeRunFailed.automatic_retry_class:type_name -> turing.v1.AutomaticRetryClass
-	11, // 22: turing.v1.RuntimeUpdate.worker_ready:type_name -> turing.v1.RuntimeWorkerReady
-	13, // 23: turing.v1.RuntimeUpdate.heartbeat:type_name -> turing.v1.RuntimeHeartbeat
-	33, // 24: turing.v1.RuntimeUpdate.event:type_name -> turing.v1.TuringEvent
-	34, // 25: turing.v1.RuntimeUpdate.tool_beacon:type_name -> turing.v1.ToolCallBeacon
-	15, // 26: turing.v1.RuntimeUpdate.run_completed:type_name -> turing.v1.RuntimeRunCompleted
-	16, // 27: turing.v1.RuntimeUpdate.run_failed:type_name -> turing.v1.RuntimeRunFailed
-	17, // 28: turing.v1.RuntimeUpdate.run_cancelled_ack:type_name -> turing.v1.RuntimeCancelledAck
-	12, // 29: turing.v1.RuntimeUpdate.worker_capabilities_updated:type_name -> turing.v1.RuntimeWorkerCapabilitiesUpdated
-	18, // 30: turing.v1.RuntimeUpdate.approval_resume_ready:type_name -> turing.v1.RuntimeApprovalResumeReady
-	20, // 31: turing.v1.RuntimeCommand.worker_accepted:type_name -> turing.v1.RuntimeWorkerAccepted
-	3,  // 32: turing.v1.RuntimeCommand.run_assigned:type_name -> turing.v1.AgentJob
-	21, // 33: turing.v1.RuntimeCommand.run_cancelled:type_name -> turing.v1.RuntimeRunCancelled
-	22, // 34: turing.v1.RuntimeCommand.approval_updated:type_name -> turing.v1.RuntimeApprovalUpdated
-	24, // 35: turing.v1.RuntimeCommand.shutdown_requested:type_name -> turing.v1.RuntimeShutdownRequested
-	35, // 36: turing.v1.RuntimeCommand.tool_policy_decision:type_name -> turing.v1.ToolPolicyDecision
-	25, // 37: turing.v1.RuntimeCommand.mcp_registry_changed:type_name -> turing.v1.RuntimeMcpRegistryChanged
-	23, // 38: turing.v1.RuntimeCommand.approval_resume_accepted:type_name -> turing.v1.RuntimeApprovalResumeAccepted
-	19, // 39: turing.v1.RuntimeService.ConnectWorker:input_type -> turing.v1.RuntimeUpdate
-	26, // 40: turing.v1.RuntimeService.ConnectWorker:output_type -> turing.v1.RuntimeCommand
-	40, // [40:41] is the sub-list for method output_type
-	39, // [39:40] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	31, // 8: turing.v1.ExternalAgentTarget.provider:type_name -> turing.v1.ExternalAgentProvider
+	32, // 9: turing.v1.ExternalAgentTarget.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
+	27, // 10: turing.v1.SkillSnapshot.references:type_name -> turing.v1.SkillSnapshot.ReferencesEntry
+	33, // 11: turing.v1.DiscoveredTool.schema:type_name -> google.protobuf.Struct
+	34, // 12: turing.v1.WorkerCapabilities.models:type_name -> turing.v1.ModelCapability
+	28, // 13: turing.v1.WorkerCapabilities.agent_ids:type_name -> turing.v1.AgentId
+	9,  // 14: turing.v1.WorkerCapabilities.tools:type_name -> turing.v1.DiscoveredTool
+	28, // 15: turing.v1.RuntimeWorkerReady.agent_id:type_name -> turing.v1.AgentId
+	9,  // 16: turing.v1.RuntimeWorkerReady.tools:type_name -> turing.v1.DiscoveredTool
+	2,  // 17: turing.v1.RuntimeWorkerReady.tool_discovery_status:type_name -> turing.v1.ToolDiscoveryStatus
+	10, // 18: turing.v1.RuntimeWorkerReady.capabilities:type_name -> turing.v1.WorkerCapabilities
+	10, // 19: turing.v1.RuntimeWorkerCapabilitiesUpdated.capabilities:type_name -> turing.v1.WorkerCapabilities
+	33, // 20: turing.v1.RuntimeRunCompleted.usage:type_name -> google.protobuf.Struct
+	14, // 21: turing.v1.RuntimeRunCompleted.token_usage:type_name -> turing.v1.RunTokenUsage
+	0,  // 22: turing.v1.RuntimeRunFailed.failure_origin:type_name -> turing.v1.FailureOrigin
+	1,  // 23: turing.v1.RuntimeRunFailed.automatic_retry_class:type_name -> turing.v1.AutomaticRetryClass
+	11, // 24: turing.v1.RuntimeUpdate.worker_ready:type_name -> turing.v1.RuntimeWorkerReady
+	13, // 25: turing.v1.RuntimeUpdate.heartbeat:type_name -> turing.v1.RuntimeHeartbeat
+	35, // 26: turing.v1.RuntimeUpdate.event:type_name -> turing.v1.TuringEvent
+	36, // 27: turing.v1.RuntimeUpdate.tool_beacon:type_name -> turing.v1.ToolCallBeacon
+	15, // 28: turing.v1.RuntimeUpdate.run_completed:type_name -> turing.v1.RuntimeRunCompleted
+	16, // 29: turing.v1.RuntimeUpdate.run_failed:type_name -> turing.v1.RuntimeRunFailed
+	17, // 30: turing.v1.RuntimeUpdate.run_cancelled_ack:type_name -> turing.v1.RuntimeCancelledAck
+	12, // 31: turing.v1.RuntimeUpdate.worker_capabilities_updated:type_name -> turing.v1.RuntimeWorkerCapabilitiesUpdated
+	18, // 32: turing.v1.RuntimeUpdate.approval_resume_ready:type_name -> turing.v1.RuntimeApprovalResumeReady
+	20, // 33: turing.v1.RuntimeCommand.worker_accepted:type_name -> turing.v1.RuntimeWorkerAccepted
+	3,  // 34: turing.v1.RuntimeCommand.run_assigned:type_name -> turing.v1.AgentJob
+	21, // 35: turing.v1.RuntimeCommand.run_cancelled:type_name -> turing.v1.RuntimeRunCancelled
+	22, // 36: turing.v1.RuntimeCommand.approval_updated:type_name -> turing.v1.RuntimeApprovalUpdated
+	24, // 37: turing.v1.RuntimeCommand.shutdown_requested:type_name -> turing.v1.RuntimeShutdownRequested
+	37, // 38: turing.v1.RuntimeCommand.tool_policy_decision:type_name -> turing.v1.ToolPolicyDecision
+	25, // 39: turing.v1.RuntimeCommand.mcp_registry_changed:type_name -> turing.v1.RuntimeMcpRegistryChanged
+	23, // 40: turing.v1.RuntimeCommand.approval_resume_accepted:type_name -> turing.v1.RuntimeApprovalResumeAccepted
+	19, // 41: turing.v1.RuntimeService.ConnectWorker:input_type -> turing.v1.RuntimeUpdate
+	26, // 42: turing.v1.RuntimeService.ConnectWorker:output_type -> turing.v1.RuntimeCommand
+	42, // [42:43] is the sub-list for method output_type
+	41, // [41:42] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_runtime_proto_init() }
@@ -2709,6 +2770,7 @@ func file_turing_v1_runtime_proto_init() {
 	if File_turing_v1_runtime_proto != nil {
 		return
 	}
+	file_turing_v1_agents_proto_init()
 	file_turing_v1_common_proto_init()
 	file_turing_v1_events_proto_init()
 	file_turing_v1_tools_proto_init()

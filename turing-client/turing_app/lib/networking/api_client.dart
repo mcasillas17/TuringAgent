@@ -500,6 +500,9 @@ abstract class TuringApi implements RemoteEgressApi {
     required String baseUrl,
     required String model,
     required String credentialRef,
+    ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
+    int contextWindowTokens = 0,
+    int maxOutputTokens = 0,
   });
 
   Future<ExternalAgent> updateExternalAgent({
@@ -509,6 +512,9 @@ abstract class TuringApi implements RemoteEgressApi {
     required String baseUrl,
     required String model,
     required String credentialRef,
+    ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
+    int contextWindowTokens = 0,
+    int maxOutputTokens = 0,
   });
 
   /// Removes an agent, which also returns every conversation routed to it to

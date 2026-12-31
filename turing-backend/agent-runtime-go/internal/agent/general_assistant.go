@@ -497,7 +497,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			)
 		}
 		if finishReason == "length" {
-			setting := maxOutputTokensSetting(provider)
+			setting := maxOutputTokensSetting(provider, job)
 			if err := emit(messageEvent(job, turingv1.TuringEventType_TURING_EVENT_TYPE_AGENT_RUN_STEP, map[string]any{
 				"note": fmt.Sprintf(
 					"Model stopped after reaching the configured %d-token output limit. Increase %s if the selected model supports a longer answer.",
@@ -871,11 +871,14 @@ func (a *GeneralAssistant) prepareRecallForRun(
 	return a.recall.PrepareRecall(ctx, job.GetSessionId(), job.GetUserText())
 }
 
-func maxOutputTokensSetting(provider llm.Provider) string {
+func maxOutputTokensSetting(provider llm.Provider, job *turingv1.AgentJob) string {
+	if job.GetExternalAgent() != nil && job.GetExternalAgent().GetMaxOutputTokens() > 0 {
+		return "the agent's max_output_tokens setting"
+	}
 	switch provider.ID() {
 	case backendegress.LocalProvider:
 		return "TURING_LOCAL_MAX_OUTPUT_TOKENS"
-	case "openai_compatible":
+	case "openai_compatible", "openai_responses", "anthropic", "gemini":
 		return "OPENAI_MAX_OUTPUT_TOKENS"
 	default:
 		return "the provider max-output setting"
@@ -1302,11 +1305,15 @@ func validProviderToolCallID(id string) bool {
 // provider can report one and not the other, and folding a missing half into a
 // zero would turn silence into a claim.
 type runTokenAccumulator struct {
-	input      int64
-	output     int64
-	hasInput   bool
-	hasOutput  bool
-	overflowed bool
+	input            int64
+	output           int64
+	cacheRead        int64
+	cacheCreation    int64
+	hasInput         bool
+	hasOutput        bool
+	hasCacheRead     bool
+	hasCacheCreation bool
+	overflowed       bool
 }
 
 func (a *runTokenAccumulator) add(usage *llm.TokenUsage) {
@@ -1332,6 +1339,22 @@ func (a *runTokenAccumulator) add(usage *llm.TokenUsage) {
 		a.output += *count
 		a.hasOutput = true
 	}
+	if count := usage.CacheReadTokens; count != nil && *count >= 0 {
+		if a.cacheRead > math.MaxInt64-*count {
+			a.overflowed = true
+			return
+		}
+		a.cacheRead += *count
+		a.hasCacheRead = true
+	}
+	if count := usage.CacheCreationTokens; count != nil && *count >= 0 {
+		if a.cacheCreation > math.MaxInt64-*count {
+			a.overflowed = true
+			return
+		}
+		a.cacheCreation += *count
+		a.hasCacheCreation = true
+	}
 }
 
 // reported returns nil when nothing was reported, which is what "unknown"
@@ -1355,6 +1378,14 @@ func (a *runTokenAccumulator) reported() *turingv1.RunTokenUsage {
 	if a.hasOutput {
 		output := a.output
 		usage.OutputTokens = &output
+	}
+	if a.hasCacheRead {
+		cacheRead := a.cacheRead
+		usage.CacheReadTokens = &cacheRead
+	}
+	if a.hasCacheCreation {
+		cacheCreation := a.cacheCreation
+		usage.CacheCreationTokens = &cacheCreation
 	}
 	return usage
 }

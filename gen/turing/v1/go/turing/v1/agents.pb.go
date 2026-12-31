@@ -22,9 +22,9 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Which vendor an external agent is. Purely descriptive: every provider below
-// is reached through the same OpenAI-compatible chat-completions endpoint, so
-// this changes the label and the suggested base URL, not the transport.
+// Which vendor an external agent is. Shapes labels, suggested endpoints and
+// default token budgets, and lets AUTO wire-protocol selection choose the
+// vendor's native API when pointed at a native endpoint.
 type ExternalAgentProvider int32
 
 const (
@@ -84,6 +84,67 @@ func (ExternalAgentProvider) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_agents_proto_rawDescGZIP(), []int{0}
 }
 
+// Which HTTP wire protocol the runtime speaks to an external agent's endpoint.
+// AUTO selects the vendor's native API for Anthropic and Google endpoints that
+// are not OpenAI-compatible proxies, and OpenAI chat completions otherwise.
+type ExternalAgentWireProtocol int32
+
+const (
+	ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED             ExternalAgentWireProtocol = 0
+	ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO                    ExternalAgentWireProtocol = 1
+	ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS ExternalAgentWireProtocol = 2
+	ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES        ExternalAgentWireProtocol = 3
+	ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES      ExternalAgentWireProtocol = 4
+	ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI           ExternalAgentWireProtocol = 5
+)
+
+// Enum value maps for ExternalAgentWireProtocol.
+var (
+	ExternalAgentWireProtocol_name = map[int32]string{
+		0: "EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED",
+		1: "EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO",
+		2: "EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS",
+		3: "EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES",
+		4: "EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES",
+		5: "EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI",
+	}
+	ExternalAgentWireProtocol_value = map[string]int32{
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED":             0,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO":                    1,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS": 2,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES":        3,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES":      4,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI":           5,
+	}
+)
+
+func (x ExternalAgentWireProtocol) Enum() *ExternalAgentWireProtocol {
+	p := new(ExternalAgentWireProtocol)
+	*p = x
+	return p
+}
+
+func (x ExternalAgentWireProtocol) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ExternalAgentWireProtocol) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_agents_proto_enumTypes[1].Descriptor()
+}
+
+func (ExternalAgentWireProtocol) Type() protoreflect.EnumType {
+	return &file_turing_v1_agents_proto_enumTypes[1]
+}
+
+func (x ExternalAgentWireProtocol) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ExternalAgentWireProtocol.Descriptor instead.
+func (ExternalAgentWireProtocol) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_agents_proto_rawDescGZIP(), []int{1}
+}
+
 // An assistant that does NOT run on this machine.
 //
 // Turing's own local assistant is not one of these: it is the default and it
@@ -106,11 +167,18 @@ type ExternalAgent struct {
 	// Whether the backend can currently resolve credential_ref. Reported so the
 	// client can say "this will not work yet" instead of letting the user find
 	// out by sending a message that fails.
-	CredentialAvailable bool                   `protobuf:"varint,7,opt,name=credential_available,json=credentialAvailable,proto3" json:"credential_available,omitempty"`
-	CreatedAt           *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt           *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	CredentialAvailable bool                      `protobuf:"varint,7,opt,name=credential_available,json=credentialAvailable,proto3" json:"credential_available,omitempty"`
+	CreatedAt           *timestamppb.Timestamp    `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt           *timestamppb.Timestamp    `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	WireProtocol        ExternalAgentWireProtocol `protobuf:"varint,10,opt,name=wire_protocol,json=wireProtocol,proto3,enum=turing.v1.ExternalAgentWireProtocol" json:"wire_protocol,omitempty"`
+	// Optional per-agent context window in tokens. Zero inherits the runtime's
+	// global default (OPENAI_CONTEXT_WINDOW_TOKENS).
+	ContextWindowTokens int32 `protobuf:"varint,11,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
+	// Optional per-agent output token reservation. Zero inherits the runtime's
+	// global default (OPENAI_MAX_OUTPUT_TOKENS).
+	MaxOutputTokens int32 `protobuf:"varint,12,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ExternalAgent) Reset() {
@@ -206,15 +274,39 @@ func (x *ExternalAgent) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ExternalAgent) GetWireProtocol() ExternalAgentWireProtocol {
+	if x != nil {
+		return x.WireProtocol
+	}
+	return ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED
+}
+
+func (x *ExternalAgent) GetContextWindowTokens() int32 {
+	if x != nil {
+		return x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *ExternalAgent) GetMaxOutputTokens() int32 {
+	if x != nil {
+		return x.MaxOutputTokens
+	}
+	return 0
+}
+
 type CreateExternalAgentRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DisplayName   string                 `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	Provider      ExternalAgentProvider  `protobuf:"varint,2,opt,name=provider,proto3,enum=turing.v1.ExternalAgentProvider" json:"provider,omitempty"`
-	BaseUrl       string                 `protobuf:"bytes,3,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
-	Model         string                 `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
-	CredentialRef string                 `protobuf:"bytes,5,opt,name=credential_ref,json=credentialRef,proto3" json:"credential_ref,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState    `protogen:"open.v1"`
+	DisplayName         string                    `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Provider            ExternalAgentProvider     `protobuf:"varint,2,opt,name=provider,proto3,enum=turing.v1.ExternalAgentProvider" json:"provider,omitempty"`
+	BaseUrl             string                    `protobuf:"bytes,3,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	Model               string                    `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
+	CredentialRef       string                    `protobuf:"bytes,5,opt,name=credential_ref,json=credentialRef,proto3" json:"credential_ref,omitempty"`
+	WireProtocol        ExternalAgentWireProtocol `protobuf:"varint,6,opt,name=wire_protocol,json=wireProtocol,proto3,enum=turing.v1.ExternalAgentWireProtocol" json:"wire_protocol,omitempty"`
+	ContextWindowTokens int32                     `protobuf:"varint,7,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
+	MaxOutputTokens     int32                     `protobuf:"varint,8,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CreateExternalAgentRequest) Reset() {
@@ -282,16 +374,40 @@ func (x *CreateExternalAgentRequest) GetCredentialRef() string {
 	return ""
 }
 
+func (x *CreateExternalAgentRequest) GetWireProtocol() ExternalAgentWireProtocol {
+	if x != nil {
+		return x.WireProtocol
+	}
+	return ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED
+}
+
+func (x *CreateExternalAgentRequest) GetContextWindowTokens() int32 {
+	if x != nil {
+		return x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *CreateExternalAgentRequest) GetMaxOutputTokens() int32 {
+	if x != nil {
+		return x.MaxOutputTokens
+	}
+	return 0
+}
+
 type UpdateExternalAgentRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AgentId       string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	DisplayName   string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	Provider      ExternalAgentProvider  `protobuf:"varint,3,opt,name=provider,proto3,enum=turing.v1.ExternalAgentProvider" json:"provider,omitempty"`
-	BaseUrl       string                 `protobuf:"bytes,4,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
-	Model         string                 `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
-	CredentialRef string                 `protobuf:"bytes,6,opt,name=credential_ref,json=credentialRef,proto3" json:"credential_ref,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState    `protogen:"open.v1"`
+	AgentId             string                    `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	DisplayName         string                    `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Provider            ExternalAgentProvider     `protobuf:"varint,3,opt,name=provider,proto3,enum=turing.v1.ExternalAgentProvider" json:"provider,omitempty"`
+	BaseUrl             string                    `protobuf:"bytes,4,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	Model               string                    `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
+	CredentialRef       string                    `protobuf:"bytes,6,opt,name=credential_ref,json=credentialRef,proto3" json:"credential_ref,omitempty"`
+	WireProtocol        ExternalAgentWireProtocol `protobuf:"varint,7,opt,name=wire_protocol,json=wireProtocol,proto3,enum=turing.v1.ExternalAgentWireProtocol" json:"wire_protocol,omitempty"`
+	ContextWindowTokens int32                     `protobuf:"varint,8,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
+	MaxOutputTokens     int32                     `protobuf:"varint,9,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *UpdateExternalAgentRequest) Reset() {
@@ -364,6 +480,27 @@ func (x *UpdateExternalAgentRequest) GetCredentialRef() string {
 		return x.CredentialRef
 	}
 	return ""
+}
+
+func (x *UpdateExternalAgentRequest) GetWireProtocol() ExternalAgentWireProtocol {
+	if x != nil {
+		return x.WireProtocol
+	}
+	return ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED
+}
+
+func (x *UpdateExternalAgentRequest) GetContextWindowTokens() int32 {
+	if x != nil {
+		return x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *UpdateExternalAgentRequest) GetMaxOutputTokens() int32 {
+	if x != nil {
+		return x.MaxOutputTokens
+	}
+	return 0
 }
 
 type DeleteExternalAgentRequest struct {
@@ -717,7 +854,7 @@ var File_turing_v1_agents_proto protoreflect.FileDescriptor
 
 const file_turing_v1_agents_proto_rawDesc = "" +
 	"\n" +
-	"\x16turing/v1/agents.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8c\x03\n" +
+	"\x16turing/v1/agents.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb7\x04\n" +
 	"\rExternalAgent\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -729,20 +866,30 @@ const file_turing_v1_agents_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xd5\x01\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12I\n" +
+	"\rwire_protocol\x18\n" +
+	" \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
+	"\x15context_window_tokens\x18\v \x01(\x05R\x13contextWindowTokens\x12*\n" +
+	"\x11max_output_tokens\x18\f \x01(\x05R\x0fmaxOutputTokens\"\x80\x03\n" +
 	"\x1aCreateExternalAgentRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12<\n" +
 	"\bprovider\x18\x02 \x01(\x0e2 .turing.v1.ExternalAgentProviderR\bprovider\x12\x19\n" +
 	"\bbase_url\x18\x03 \x01(\tR\abaseUrl\x12\x14\n" +
 	"\x05model\x18\x04 \x01(\tR\x05model\x12%\n" +
-	"\x0ecredential_ref\x18\x05 \x01(\tR\rcredentialRef\"\xf0\x01\n" +
+	"\x0ecredential_ref\x18\x05 \x01(\tR\rcredentialRef\x12I\n" +
+	"\rwire_protocol\x18\x06 \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
+	"\x15context_window_tokens\x18\a \x01(\x05R\x13contextWindowTokens\x12*\n" +
+	"\x11max_output_tokens\x18\b \x01(\x05R\x0fmaxOutputTokens\"\x9b\x03\n" +
 	"\x1aUpdateExternalAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
 	"\bprovider\x18\x03 \x01(\x0e2 .turing.v1.ExternalAgentProviderR\bprovider\x12\x19\n" +
 	"\bbase_url\x18\x04 \x01(\tR\abaseUrl\x12\x14\n" +
 	"\x05model\x18\x05 \x01(\tR\x05model\x12%\n" +
-	"\x0ecredential_ref\x18\x06 \x01(\tR\rcredentialRef\"7\n" +
+	"\x0ecredential_ref\x18\x06 \x01(\tR\rcredentialRef\x12I\n" +
+	"\rwire_protocol\x18\a \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
+	"\x15context_window_tokens\x18\b \x01(\x05R\x13contextWindowTokens\x12*\n" +
+	"\x11max_output_tokens\x18\t \x01(\x05R\x0fmaxOutputTokens\"7\n" +
 	"\x1aDeleteExternalAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\"\x1d\n" +
 	"\x1bDeleteExternalAgentResponse\"\x1b\n" +
@@ -767,7 +914,14 @@ const file_turing_v1_agents_proto_rawDesc = "" +
 	"\x1eEXTERNAL_AGENT_PROVIDER_OPENAI\x10\x02\x12\"\n" +
 	"\x1eEXTERNAL_AGENT_PROVIDER_GOOGLE\x10\x03\x12\x1f\n" +
 	"\x1bEXTERNAL_AGENT_PROVIDER_XAI\x10\x04\x12!\n" +
-	"\x1dEXTERNAL_AGENT_PROVIDER_OTHER\x10\x052\x98\x05\n" +
+	"\x1dEXTERNAL_AGENT_PROVIDER_OTHER\x10\x05*\xc2\x02\n" +
+	"\x19ExternalAgentWireProtocol\x12,\n" +
+	"(EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED\x10\x00\x12%\n" +
+	"!EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO\x10\x01\x128\n" +
+	"4EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS\x10\x02\x121\n" +
+	"-EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES\x10\x03\x123\n" +
+	"/EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES\x10\x04\x12.\n" +
+	"*EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI\x10\x052\x98\x05\n" +
 	"\x14ExternalAgentService\x12V\n" +
 	"\x13CreateExternalAgent\x12%.turing.v1.CreateExternalAgentRequest\x1a\x18.turing.v1.ExternalAgent\x12V\n" +
 	"\x13UpdateExternalAgent\x12%.turing.v1.UpdateExternalAgentRequest\x1a\x18.turing.v1.ExternalAgent\x12d\n" +
@@ -789,50 +943,54 @@ func file_turing_v1_agents_proto_rawDescGZIP() []byte {
 	return file_turing_v1_agents_proto_rawDescData
 }
 
-var file_turing_v1_agents_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_turing_v1_agents_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_turing_v1_agents_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_turing_v1_agents_proto_goTypes = []any{
 	(ExternalAgentProvider)(0),          // 0: turing.v1.ExternalAgentProvider
-	(*ExternalAgent)(nil),               // 1: turing.v1.ExternalAgent
-	(*CreateExternalAgentRequest)(nil),  // 2: turing.v1.CreateExternalAgentRequest
-	(*UpdateExternalAgentRequest)(nil),  // 3: turing.v1.UpdateExternalAgentRequest
-	(*DeleteExternalAgentRequest)(nil),  // 4: turing.v1.DeleteExternalAgentRequest
-	(*DeleteExternalAgentResponse)(nil), // 5: turing.v1.DeleteExternalAgentResponse
-	(*ListExternalAgentsRequest)(nil),   // 6: turing.v1.ListExternalAgentsRequest
-	(*ListExternalAgentsResponse)(nil),  // 7: turing.v1.ListExternalAgentsResponse
-	(*GetSessionAgentRequest)(nil),      // 8: turing.v1.GetSessionAgentRequest
-	(*SetSessionAgentRequest)(nil),      // 9: turing.v1.SetSessionAgentRequest
-	(*ClearSessionAgentRequest)(nil),    // 10: turing.v1.ClearSessionAgentRequest
-	(*SessionAgentResponse)(nil),        // 11: turing.v1.SessionAgentResponse
-	(*timestamppb.Timestamp)(nil),       // 12: google.protobuf.Timestamp
+	(ExternalAgentWireProtocol)(0),      // 1: turing.v1.ExternalAgentWireProtocol
+	(*ExternalAgent)(nil),               // 2: turing.v1.ExternalAgent
+	(*CreateExternalAgentRequest)(nil),  // 3: turing.v1.CreateExternalAgentRequest
+	(*UpdateExternalAgentRequest)(nil),  // 4: turing.v1.UpdateExternalAgentRequest
+	(*DeleteExternalAgentRequest)(nil),  // 5: turing.v1.DeleteExternalAgentRequest
+	(*DeleteExternalAgentResponse)(nil), // 6: turing.v1.DeleteExternalAgentResponse
+	(*ListExternalAgentsRequest)(nil),   // 7: turing.v1.ListExternalAgentsRequest
+	(*ListExternalAgentsResponse)(nil),  // 8: turing.v1.ListExternalAgentsResponse
+	(*GetSessionAgentRequest)(nil),      // 9: turing.v1.GetSessionAgentRequest
+	(*SetSessionAgentRequest)(nil),      // 10: turing.v1.SetSessionAgentRequest
+	(*ClearSessionAgentRequest)(nil),    // 11: turing.v1.ClearSessionAgentRequest
+	(*SessionAgentResponse)(nil),        // 12: turing.v1.SessionAgentResponse
+	(*timestamppb.Timestamp)(nil),       // 13: google.protobuf.Timestamp
 }
 var file_turing_v1_agents_proto_depIdxs = []int32{
 	0,  // 0: turing.v1.ExternalAgent.provider:type_name -> turing.v1.ExternalAgentProvider
-	12, // 1: turing.v1.ExternalAgent.created_at:type_name -> google.protobuf.Timestamp
-	12, // 2: turing.v1.ExternalAgent.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 3: turing.v1.CreateExternalAgentRequest.provider:type_name -> turing.v1.ExternalAgentProvider
-	0,  // 4: turing.v1.UpdateExternalAgentRequest.provider:type_name -> turing.v1.ExternalAgentProvider
-	1,  // 5: turing.v1.ListExternalAgentsResponse.agents:type_name -> turing.v1.ExternalAgent
-	1,  // 6: turing.v1.SessionAgentResponse.agent:type_name -> turing.v1.ExternalAgent
-	2,  // 7: turing.v1.ExternalAgentService.CreateExternalAgent:input_type -> turing.v1.CreateExternalAgentRequest
-	3,  // 8: turing.v1.ExternalAgentService.UpdateExternalAgent:input_type -> turing.v1.UpdateExternalAgentRequest
-	4,  // 9: turing.v1.ExternalAgentService.DeleteExternalAgent:input_type -> turing.v1.DeleteExternalAgentRequest
-	6,  // 10: turing.v1.ExternalAgentService.ListExternalAgents:input_type -> turing.v1.ListExternalAgentsRequest
-	8,  // 11: turing.v1.ExternalAgentService.GetSessionAgent:input_type -> turing.v1.GetSessionAgentRequest
-	9,  // 12: turing.v1.ExternalAgentService.SetSessionAgent:input_type -> turing.v1.SetSessionAgentRequest
-	10, // 13: turing.v1.ExternalAgentService.ClearSessionAgent:input_type -> turing.v1.ClearSessionAgentRequest
-	1,  // 14: turing.v1.ExternalAgentService.CreateExternalAgent:output_type -> turing.v1.ExternalAgent
-	1,  // 15: turing.v1.ExternalAgentService.UpdateExternalAgent:output_type -> turing.v1.ExternalAgent
-	5,  // 16: turing.v1.ExternalAgentService.DeleteExternalAgent:output_type -> turing.v1.DeleteExternalAgentResponse
-	7,  // 17: turing.v1.ExternalAgentService.ListExternalAgents:output_type -> turing.v1.ListExternalAgentsResponse
-	11, // 18: turing.v1.ExternalAgentService.GetSessionAgent:output_type -> turing.v1.SessionAgentResponse
-	11, // 19: turing.v1.ExternalAgentService.SetSessionAgent:output_type -> turing.v1.SessionAgentResponse
-	11, // 20: turing.v1.ExternalAgentService.ClearSessionAgent:output_type -> turing.v1.SessionAgentResponse
-	14, // [14:21] is the sub-list for method output_type
-	7,  // [7:14] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	13, // 1: turing.v1.ExternalAgent.created_at:type_name -> google.protobuf.Timestamp
+	13, // 2: turing.v1.ExternalAgent.updated_at:type_name -> google.protobuf.Timestamp
+	1,  // 3: turing.v1.ExternalAgent.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
+	0,  // 4: turing.v1.CreateExternalAgentRequest.provider:type_name -> turing.v1.ExternalAgentProvider
+	1,  // 5: turing.v1.CreateExternalAgentRequest.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
+	0,  // 6: turing.v1.UpdateExternalAgentRequest.provider:type_name -> turing.v1.ExternalAgentProvider
+	1,  // 7: turing.v1.UpdateExternalAgentRequest.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
+	2,  // 8: turing.v1.ListExternalAgentsResponse.agents:type_name -> turing.v1.ExternalAgent
+	2,  // 9: turing.v1.SessionAgentResponse.agent:type_name -> turing.v1.ExternalAgent
+	3,  // 10: turing.v1.ExternalAgentService.CreateExternalAgent:input_type -> turing.v1.CreateExternalAgentRequest
+	4,  // 11: turing.v1.ExternalAgentService.UpdateExternalAgent:input_type -> turing.v1.UpdateExternalAgentRequest
+	5,  // 12: turing.v1.ExternalAgentService.DeleteExternalAgent:input_type -> turing.v1.DeleteExternalAgentRequest
+	7,  // 13: turing.v1.ExternalAgentService.ListExternalAgents:input_type -> turing.v1.ListExternalAgentsRequest
+	9,  // 14: turing.v1.ExternalAgentService.GetSessionAgent:input_type -> turing.v1.GetSessionAgentRequest
+	10, // 15: turing.v1.ExternalAgentService.SetSessionAgent:input_type -> turing.v1.SetSessionAgentRequest
+	11, // 16: turing.v1.ExternalAgentService.ClearSessionAgent:input_type -> turing.v1.ClearSessionAgentRequest
+	2,  // 17: turing.v1.ExternalAgentService.CreateExternalAgent:output_type -> turing.v1.ExternalAgent
+	2,  // 18: turing.v1.ExternalAgentService.UpdateExternalAgent:output_type -> turing.v1.ExternalAgent
+	6,  // 19: turing.v1.ExternalAgentService.DeleteExternalAgent:output_type -> turing.v1.DeleteExternalAgentResponse
+	8,  // 20: turing.v1.ExternalAgentService.ListExternalAgents:output_type -> turing.v1.ListExternalAgentsResponse
+	12, // 21: turing.v1.ExternalAgentService.GetSessionAgent:output_type -> turing.v1.SessionAgentResponse
+	12, // 22: turing.v1.ExternalAgentService.SetSessionAgent:output_type -> turing.v1.SessionAgentResponse
+	12, // 23: turing.v1.ExternalAgentService.ClearSessionAgent:output_type -> turing.v1.SessionAgentResponse
+	17, // [17:24] is the sub-list for method output_type
+	10, // [10:17] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_agents_proto_init() }
@@ -845,7 +1003,7 @@ func file_turing_v1_agents_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_agents_proto_rawDesc), len(file_turing_v1_agents_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,

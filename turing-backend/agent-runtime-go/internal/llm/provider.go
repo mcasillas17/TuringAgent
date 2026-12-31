@@ -38,6 +38,10 @@ type ToolCall struct {
 	ID        string         `json:"id"`
 	Name      string         `json:"name"`
 	Arguments map[string]any `json:"arguments"`
+	// ThoughtSignature carries an opaque provider-supplied signature (such as
+	// Gemini's functionCall thoughtSignature) that must be replayed verbatim on
+	// the matching tool call in subsequent turns of the same run.
+	ThoughtSignature string `json:"-"`
 }
 
 type ChatRequest struct {
@@ -57,8 +61,10 @@ type ChatRequest struct {
 // provider ever produced, and somebody would eventually make a decision with
 // it — so this type has no way to hold one.
 type TokenUsage struct {
-	InputTokens  *int64
-	OutputTokens *int64
+	InputTokens         *int64
+	OutputTokens        *int64
+	CacheReadTokens     *int64
+	CacheCreationTokens *int64
 }
 
 // Reported says whether the provider gave any number at all. A TokenUsage with
@@ -105,9 +111,22 @@ type EgressProvider interface {
 	EgressEndpoint() string
 }
 
-// EstimateRequestTokens applies the runtime's conservative admission rule: one
-// serialized UTF-8 request byte counts as one upper-bound token estimate.
-// Providers must estimate their exact wire representation.
+// IsRemoteProviderID reports whether id names one of the remote model provider
+// implementations that require per-run egress disclosure before provider I/O.
+func IsRemoteProviderID(id string) bool {
+	switch id {
+	case "openai_compatible", "openai_responses", "anthropic", "gemini":
+		return true
+	default:
+		return false
+	}
+}
+
+// EstimateRequestTokens returns the provider's deterministic token estimate for
+// req computed from its exact serialized wire representation. Remote and
+// OpenAI-compatible providers use the calibrated UTF-8/CJK-safe estimator
+// (EstimateWireTokens); Ollama uses its exact wire-byte upper bound for
+// num_ctx bucket admission.
 func EstimateRequestTokens(provider Provider, req ChatRequest) (int, error) {
 	if ProviderIsNil(provider) {
 		return 0, errors.New("model provider is unavailable")

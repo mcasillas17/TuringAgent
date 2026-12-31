@@ -5,6 +5,7 @@ package turing.v1;
 option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
 
 import "google/protobuf/struct.proto";
+import "turing/v1/agents.proto";
 import "turing/v1/common.proto";
 import "turing/v1/events.proto";
 import "turing/v1/tools.proto";
@@ -147,6 +148,11 @@ message ExternalAgentTarget {
   string base_url = 2;
   string credential_ref = 3;
   string agent_id = 4;
+  ExternalAgentProvider provider = 5;
+  ExternalAgentWireProtocol wire_protocol = 6;
+  // Zero means inherit the runtime's default remote budget.
+  int32 context_window_tokens = 7;
+  int32 max_output_tokens = 8;
 }
 
 // A frozen skill snapshot as the runtime sees it. instructions retains field 2
@@ -240,6 +246,8 @@ message RuntimeHeartbeat {
 message RunTokenUsage {
   optional int64 input_tokens = 1;
   optional int64 output_tokens = 2;
+  optional int64 cache_read_tokens = 3;
+  optional int64 cache_creation_tokens = 4;
 }
 
 message RuntimeRunCompleted {

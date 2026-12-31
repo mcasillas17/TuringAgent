@@ -124,12 +124,87 @@ class GrpcMappers {
     return model_external_agent.ExternalAgent(
       agentId: agent.agentId,
       displayName: agent.displayName,
-      provider: externalAgentProviderToModel(agent.provider),
+      provider: decodeClosedEnum(
+        message: agent,
+        fieldNumber: 3,
+        unknownValue: model_external_agent.ExternalAgentProvider.unknown,
+        readValue: () => externalAgentProviderToModel(agent.provider),
+      ),
       baseUrl: agent.baseUrl,
       model: agent.model,
       credentialRef: agent.credentialRef,
       credentialAvailable: agent.credentialAvailable,
+      wireProtocol: decodeClosedEnum(
+        message: agent,
+        fieldNumber: 10,
+        unknownValue: model_external_agent.ExternalAgentWireProtocol.unknown,
+        readValue: () => externalAgentWireProtocolToModel(agent.wireProtocol),
+      ),
+      contextWindowTokens: agent.contextWindowTokens,
+      maxOutputTokens: agent.maxOutputTokens,
     );
+  }
+
+  static model_external_agent.ExternalAgentWireProtocol
+  externalAgentWireProtocolToModel(agentpb.ExternalAgentWireProtocol protocol) {
+    switch (protocol) {
+      case agentpb
+          .ExternalAgentWireProtocol
+          .EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED:
+      case agentpb.ExternalAgentWireProtocol.EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO:
+        return model_external_agent.ExternalAgentWireProtocol.auto;
+      case agentpb
+          .ExternalAgentWireProtocol
+          .EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS:
+        return model_external_agent
+            .ExternalAgentWireProtocol
+            .openaiChatCompletions;
+      case agentpb
+          .ExternalAgentWireProtocol
+          .EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES:
+        return model_external_agent.ExternalAgentWireProtocol.openaiResponses;
+      case agentpb
+          .ExternalAgentWireProtocol
+          .EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES:
+        return model_external_agent.ExternalAgentWireProtocol.anthropicMessages;
+      case agentpb
+          .ExternalAgentWireProtocol
+          .EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI:
+        return model_external_agent.ExternalAgentWireProtocol.googleGemini;
+      default:
+        return model_external_agent.ExternalAgentWireProtocol.unknown;
+    }
+  }
+
+  static agentpb.ExternalAgentWireProtocol externalAgentWireProtocolToProto(
+    model_external_agent.ExternalAgentWireProtocol protocol,
+  ) {
+    switch (protocol) {
+      case model_external_agent.ExternalAgentWireProtocol.auto:
+        return agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO;
+      case model_external_agent.ExternalAgentWireProtocol.openaiChatCompletions:
+        return agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS;
+      case model_external_agent.ExternalAgentWireProtocol.openaiResponses:
+        return agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES;
+      case model_external_agent.ExternalAgentWireProtocol.anthropicMessages:
+        return agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES;
+      case model_external_agent.ExternalAgentWireProtocol.googleGemini:
+        return agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI;
+      case model_external_agent.ExternalAgentWireProtocol.unknown:
+        return agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED;
+    }
   }
 
   static model_external_agent.ExternalAgentProvider

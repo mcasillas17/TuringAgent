@@ -6,9 +6,9 @@ option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv
 
 import "google/protobuf/timestamp.proto";
 
-// Which vendor an external agent is. Purely descriptive: every provider below
-// is reached through the same OpenAI-compatible chat-completions endpoint, so
-// this changes the label and the suggested base URL, not the transport.
+// Which vendor an external agent is. Shapes labels, suggested endpoints and
+// default token budgets, and lets AUTO wire-protocol selection choose the
+// vendor's native API when pointed at a native endpoint.
 enum ExternalAgentProvider {
   EXTERNAL_AGENT_PROVIDER_UNSPECIFIED = 0;
   EXTERNAL_AGENT_PROVIDER_ANTHROPIC = 1;
@@ -17,6 +17,18 @@ enum ExternalAgentProvider {
   EXTERNAL_AGENT_PROVIDER_XAI = 4;
   // An OpenAI-compatible endpoint that is none of the above.
   EXTERNAL_AGENT_PROVIDER_OTHER = 5;
+}
+
+// Which HTTP wire protocol the runtime speaks to an external agent's endpoint.
+// AUTO selects the vendor's native API for Anthropic and Google endpoints that
+// are not OpenAI-compatible proxies, and OpenAI chat completions otherwise.
+enum ExternalAgentWireProtocol {
+  EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED = 0;
+  EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO = 1;
+  EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS = 2;
+  EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES = 3;
+  EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES = 4;
+  EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI = 5;
 }
 
 // An assistant that does NOT run on this machine.
@@ -43,6 +55,13 @@ message ExternalAgent {
   bool credential_available = 7;
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp updated_at = 9;
+  ExternalAgentWireProtocol wire_protocol = 10;
+  // Optional per-agent context window in tokens. Zero inherits the runtime's
+  // global default (OPENAI_CONTEXT_WINDOW_TOKENS).
+  int32 context_window_tokens = 11;
+  // Optional per-agent output token reservation. Zero inherits the runtime's
+  // global default (OPENAI_MAX_OUTPUT_TOKENS).
+  int32 max_output_tokens = 12;
 }
 
 message CreateExternalAgentRequest {
@@ -51,6 +70,9 @@ message CreateExternalAgentRequest {
   string base_url = 3;
   string model = 4;
   string credential_ref = 5;
+  ExternalAgentWireProtocol wire_protocol = 6;
+  int32 context_window_tokens = 7;
+  int32 max_output_tokens = 8;
 }
 
 message UpdateExternalAgentRequest {
@@ -60,6 +82,9 @@ message UpdateExternalAgentRequest {
   string base_url = 4;
   string model = 5;
   string credential_ref = 6;
+  ExternalAgentWireProtocol wire_protocol = 7;
+  int32 context_window_tokens = 8;
+  int32 max_output_tokens = 9;
 }
 
 message DeleteExternalAgentRequest {

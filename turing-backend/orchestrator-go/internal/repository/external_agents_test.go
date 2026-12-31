@@ -104,6 +104,14 @@ func TestCreateExternalAgentValidatesEveryField(t *testing.T) {
 		{"credential with a space", func(in *ExternalAgentInput) { in.CredentialRef = "my key" }, ErrExternalAgentCredentialRefFormat},
 		{"credential with a slash", func(in *ExternalAgentInput) { in.CredentialRef = "../secret" }, ErrExternalAgentCredentialRefFormat},
 		{"unknown provider", func(in *ExternalAgentInput) { in.Provider = "skynet" }, ErrExternalAgentProviderInvalid},
+		{"unknown wire protocol", func(in *ExternalAgentInput) { in.WireProtocol = "grpc" }, ErrExternalAgentWireProtocolInvalid},
+		{"negative context window", func(in *ExternalAgentInput) { in.ContextWindowTokens = -1 }, ErrExternalAgentContextWindowInvalid},
+		{"context window of one", func(in *ExternalAgentInput) { in.ContextWindowTokens = 1 }, ErrExternalAgentContextWindowInvalid},
+		{"over-max context window", func(in *ExternalAgentInput) { in.ContextWindowTokens = maxExternalAgentContextWindowTokens + 1 }, ErrExternalAgentContextWindowInvalid},
+		{"negative max output", func(in *ExternalAgentInput) { in.MaxOutputTokens = -1 }, ErrExternalAgentMaxOutputInvalid},
+		{"over-max max output", func(in *ExternalAgentInput) { in.MaxOutputTokens = maxExternalAgentContextWindowTokens + 1 }, ErrExternalAgentMaxOutputInvalid},
+		{"max output equals context window", func(in *ExternalAgentInput) { in.ContextWindowTokens = 8192; in.MaxOutputTokens = 8192 }, ErrExternalAgentTokenBudgetInvalid},
+		{"max output exceeds context window", func(in *ExternalAgentInput) { in.ContextWindowTokens = 8192; in.MaxOutputTokens = 8193 }, ErrExternalAgentTokenBudgetInvalid},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
@@ -211,6 +219,27 @@ func TestUpdateExternalAgentRewritesEveryFieldAndStillValidates(t *testing.T) {
 	agent := mustCreateAgent(t, ctx, repo, anthropicAgent())
 
 	updated, err := repo.UpdateExternalAgent(ctx, agent.AgentID, ExternalAgentInput{
+		DisplayName:         "ChatGPT",
+		Provider:            "openai",
+		BaseURL:             "https://api.openai.com/v1",
+		Model:               "gpt-4o",
+		CredentialRef:       "openai",
+		WireProtocol:        "openai_responses",
+		ContextWindowTokens: 128000,
+		MaxOutputTokens:     16384,
+	})
+	if err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	if updated.DisplayName != "ChatGPT" || updated.Provider != "openai" ||
+		updated.Model != "gpt-4o" || updated.CredentialRef != "openai" ||
+		updated.BaseURL != "https://api.openai.com/v1" ||
+		updated.WireProtocol != "openai_responses" ||
+		updated.ContextWindowTokens != 128000 || updated.MaxOutputTokens != 16384 {
+		t.Fatalf("updated agent = %+v, want every field rewritten", updated)
+	}
+
+	reset, err := repo.UpdateExternalAgent(ctx, agent.AgentID, ExternalAgentInput{
 		DisplayName:   "ChatGPT",
 		Provider:      "openai",
 		BaseURL:       "https://api.openai.com/v1",
@@ -218,18 +247,122 @@ func TestUpdateExternalAgentRewritesEveryFieldAndStillValidates(t *testing.T) {
 		CredentialRef: "openai",
 	})
 	if err != nil {
-		t.Fatalf("update: %v", err)
+		t.Fatalf("reset update: %v", err)
 	}
-	if updated.DisplayName != "ChatGPT" || updated.Provider != "openai" ||
-		updated.Model != "gpt-4o" || updated.CredentialRef != "openai" ||
-		updated.BaseURL != "https://api.openai.com/v1" {
-		t.Fatalf("updated agent = %+v, want every field rewritten", updated)
+	if reset.WireProtocol != "auto" || reset.ContextWindowTokens != 0 || reset.MaxOutputTokens != 0 {
+		t.Fatalf("reset agent = %+v, want auto / 0 / 0", reset)
 	}
 
 	invalid := anthropicAgent()
 	invalid.BaseURL = "http://api.openai.com/v1"
 	if _, err := repo.UpdateExternalAgent(ctx, agent.AgentID, invalid); !errors.Is(err, ErrExternalAgentBaseURLInsecure) {
 		t.Fatalf("update with plaintext remote URL = %v, want ErrExternalAgentBaseURLInsecure", err)
+	}
+
+	invalidProtocol := anthropicAgent()
+	invalidProtocol.WireProtocol = "soap"
+	if _, err := repo.UpdateExternalAgent(ctx, agent.AgentID, invalidProtocol); !errors.Is(err, ErrExternalAgentWireProtocolInvalid) {
+		t.Fatalf("update with unsupported wire protocol = %v, want ErrExternalAgentWireProtocolInvalid", err)
+	}
+
+	invalidBudget := anthropicAgent()
+	invalidBudget.ContextWindowTokens = 4096
+	invalidBudget.MaxOutputTokens = 4096
+	if _, err := repo.UpdateExternalAgent(ctx, agent.AgentID, invalidBudget); !errors.Is(err, ErrExternalAgentTokenBudgetInvalid) {
+		t.Fatalf("update with max output == context window = %v, want ErrExternalAgentTokenBudgetInvalid", err)
+	}
+}
+
+func TestCreateExternalAgentWireProtocolDefaultsAndExplicitValues(t *testing.T) {
+	repo, ctx := newTitleTestRepo(t)
+
+	defaulted := mustCreateAgent(t, ctx, repo, anthropicAgent())
+	if defaulted.WireProtocol != "auto" || defaulted.ContextWindowTokens != 0 || defaulted.MaxOutputTokens != 0 {
+		t.Fatalf("defaulted agent = %+v, want wire_protocol=auto and 0/0 budgets", defaulted)
+	}
+
+	cases := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"blank whitespace", "   ", "auto"},
+		{"auto", "auto", "auto"},
+		{"openai chat completions", "openai_chat_completions", "openai_chat_completions"},
+		{"openai responses normalized", "  OpenAI_Responses  ", "openai_responses"},
+		{"anthropic messages", "anthropic_messages", "anthropic_messages"},
+		{"google gemini", "google_gemini", "google_gemini"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := anthropicAgent()
+			in.DisplayName = "Agent " + tc.name
+			in.WireProtocol = tc.input
+			created := mustCreateAgent(t, ctx, repo, in)
+			if created.WireProtocol != tc.want {
+				t.Fatalf("created WireProtocol = %q, want %q", created.WireProtocol, tc.want)
+			}
+			fetched, err := repo.GetExternalAgent(ctx, created.AgentID)
+			if err != nil {
+				t.Fatalf("get: %v", err)
+			}
+			if fetched.WireProtocol != tc.want {
+				t.Fatalf("fetched WireProtocol = %q, want %q", fetched.WireProtocol, tc.want)
+			}
+		})
+	}
+}
+
+func TestCreateExternalAgentValidatesTokenBudgetBoundaries(t *testing.T) {
+	repo, ctx := newTitleTestRepo(t)
+	cases := []struct {
+		name    string
+		context int
+		output  int
+	}{
+		{"both inherit default", 0, 0},
+		{"smallest valid pair", 2, 1},
+		{"context only", 200000, 0},
+		{"largest valid pair", maxExternalAgentContextWindowTokens, maxExternalAgentContextWindowTokens - 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := anthropicAgent()
+			in.DisplayName = "Budget " + tc.name
+			in.ContextWindowTokens = tc.context
+			in.MaxOutputTokens = tc.output
+			created := mustCreateAgent(t, ctx, repo, in)
+			fetched, err := repo.GetExternalAgent(ctx, created.AgentID)
+			if err != nil {
+				t.Fatalf("get: %v", err)
+			}
+			if fetched.ContextWindowTokens != tc.context || fetched.MaxOutputTokens != tc.output {
+				t.Fatalf("stored budgets = %d/%d, want %d/%d",
+					fetched.ContextWindowTokens, fetched.MaxOutputTokens, tc.context, tc.output)
+			}
+		})
+	}
+
+	// Setting max_output_tokens without context_window_tokens, or at the full
+	// context ceiling, must be refused at save time rather than failing at run time.
+	for _, tc := range []struct {
+		name    string
+		context int
+		output  int
+		wantErr error
+	}{
+		{"output only without context", 0, 8192, ErrExternalAgentTokenBudgetInvalid},
+		{"output at context ceiling", 0, maxExternalAgentContextWindowTokens, ErrExternalAgentMaxOutputInvalid},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := anthropicAgent()
+			in.DisplayName = "Rejected " + tc.name
+			in.ContextWindowTokens = tc.context
+			in.MaxOutputTokens = tc.output
+			if _, err := repo.CreateExternalAgent(ctx, in); !errors.Is(err, tc.wantErr) {
+				t.Fatalf("error = %v, want %v", err, tc.wantErr)
+			}
+		})
 	}
 }
 
@@ -738,6 +871,85 @@ func TestDeletingASessionRemovesItsRouting(t *testing.T) {
 	// conversation.
 	if _, err := repo.GetExternalAgent(ctx, agent.AgentID); err != nil {
 		t.Fatalf("agent was removed along with the conversation: %v", err)
+	}
+}
+
+func TestEnqueueAndClaimFreezeExternalAgentProtocolAndBudgets(t *testing.T) {
+	repo, ctx := newTitleTestRepo(t)
+	session, err := repo.CreateSession(ctx, "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	agent := mustCreateAgent(t, ctx, repo, ExternalAgentInput{
+		DisplayName:         "Gemini",
+		Provider:            "google",
+		BaseURL:             "https://generativelanguage.googleapis.com/v1beta",
+		Model:               "gemini-2.5-pro",
+		CredentialRef:       "gemini",
+		WireProtocol:        "google_gemini",
+		ContextWindowTokens: 1000000,
+		MaxOutputTokens:     8192,
+	})
+	if _, err := repo.SetSessionAgent(ctx, session.SessionID, agent.AgentID); err != nil {
+		t.Fatalf("route: %v", err)
+	}
+
+	enqueued, err := repo.EnqueueUserMessage(ctx, EnqueueUserMessageInput{
+		SessionID:      session.SessionID,
+		Content:        "hello",
+		AgentID:        "general_assistant",
+		ModelProvider:  "ollama",
+		Model:          "qwen2.5:7b",
+		EgressDecision: testRemoteEgressDecision(t, agent.Model, agent.BaseURL, agent.AgentID, agent.CredentialRef),
+	})
+	if err != nil {
+		t.Fatalf("enqueue: %v", err)
+	}
+
+	// Mutating the agent after enqueue must not change the queued job's frozen target.
+	if _, err := repo.UpdateExternalAgent(ctx, agent.AgentID, ExternalAgentInput{
+		DisplayName:         "Gemini Updated",
+		Provider:            "openai",
+		BaseURL:             "https://api.openai.com/v1",
+		Model:               "gpt-4o",
+		CredentialRef:       "openai",
+		WireProtocol:        "openai_responses",
+		ContextWindowTokens: 128000,
+		MaxOutputTokens:     4096,
+	}); err != nil {
+		t.Fatalf("update agent: %v", err)
+	}
+
+	payloadTarget := payloadExternalAgent(t, ctx, repo, enqueued.JobID)
+	if payloadTarget == nil ||
+		payloadTarget.Provider != "google" ||
+		payloadTarget.WireProtocol != "google_gemini" ||
+		payloadTarget.ContextWindowTokens != 1000000 ||
+		payloadTarget.MaxOutputTokens != 8192 {
+		t.Fatalf("payload target = %+v, want frozen provider/protocol/budgets", payloadTarget)
+	}
+
+	claimed, err := repo.ClaimNextCompatibleJobWithLimit(ctx, "general_assistant", "worker-1", 0, 0, nil, nil)
+	if err != nil {
+		t.Fatalf("claim: %v", err)
+	}
+	if claimed.ExternalAgent == nil ||
+		claimed.ExternalAgent.Provider != "google" ||
+		claimed.ExternalAgent.WireProtocol != "google_gemini" ||
+		claimed.ExternalAgent.ContextWindowTokens != 1000000 ||
+		claimed.ExternalAgent.MaxOutputTokens != 8192 {
+		t.Fatalf("claimed target = %+v, want frozen provider/protocol/budgets", claimed.ExternalAgent)
+	}
+
+	// Legacy queued payloads predate provider, wireProtocol and token budgets
+	// and must still decode cleanly with empty/zero values.
+	var legacy ExternalAgentTarget
+	if err := json.Unmarshal([]byte(`{"agentId":"agent_old","displayName":"Old","baseUrl":"https://api.openai.com/v1","credentialRef":"openai"}`), &legacy); err != nil {
+		t.Fatalf("decode legacy target: %v", err)
+	}
+	if legacy.AgentID != "agent_old" || legacy.Provider != "" || legacy.WireProtocol != "" ||
+		legacy.ContextWindowTokens != 0 || legacy.MaxOutputTokens != 0 {
+		t.Fatalf("legacy target = %+v, want original fields and empty/zero defaults", legacy)
 	}
 }
 

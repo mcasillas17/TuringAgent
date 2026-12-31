@@ -145,10 +145,19 @@ func TestOpenAIReasoningModelUsesMaxCompletionTokens(t *testing.T) {
 		"o1",
 		"o3-mini",
 		"o4-mini",
+		"o5",
+		"o5-mini",
+		"o5.1",
 		"openai/o3",
+		"openai/o5-pro",
 		"gpt-5",
 		"gpt-5-mini",
 		"openai/gpt-5.1",
+		"gpt-6",
+		"gpt-6-mini",
+		"gpt-6.2",
+		"openai/gpt-6.3-astra",
+		"gpt-10",
 	} {
 		t.Run(model, func(t *testing.T) {
 			_, body := captureOpenAIRequestForModel(t, model, nil, nil)
@@ -156,14 +165,22 @@ func TestOpenAIReasoningModelUsesMaxCompletionTokens(t *testing.T) {
 				t.Fatalf("max_completion_tokens = %#v, want %d", body["max_completion_tokens"], DefaultMaxOutputTokens)
 			}
 			if _, present := body["max_tokens"]; present {
-				t.Fatalf("o-series request included incompatible max_tokens: %#v", body)
+				t.Fatalf("o-series/gpt-5+ request included incompatible max_tokens: %#v", body)
 			}
 		})
 	}
 }
 
 func TestOpenAILegacyCompatibleModelsKeepMaxTokens(t *testing.T) {
-	for _, model := range []string{"gpt-4o-mini", "claude-sonnet-4"} {
+	for _, model := range []string{
+		"gpt-4o-mini",
+		"gpt-4.1",
+		"claude-sonnet-4",
+		"grok-4",
+		"ollama",
+		"opus-4",
+		"orca-mini",
+	} {
 		t.Run(model, func(t *testing.T) {
 			_, body := captureOpenAIRequestForModel(t, model, nil, nil)
 			if body["max_tokens"] != float64(DefaultMaxOutputTokens) {

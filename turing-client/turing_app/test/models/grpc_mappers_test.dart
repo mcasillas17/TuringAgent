@@ -1,5 +1,7 @@
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:turing_flutter_app/generated/turing/v1/agents.pb.dart'
+    as agentpb;
 import 'package:turing_flutter_app/generated/turing/v1/automations.pb.dart'
     as automationpb;
 import 'package:turing_flutter_app/generated/turing/v1/chat.pb.dart';
@@ -11,6 +13,7 @@ import 'package:turing_flutter_app/generated/turing/v1/sessions.pb.dart'
     as sessionpb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as timestamppb;
+import 'package:turing_flutter_app/models/external_agent.dart';
 import 'package:turing_flutter_app/models/grpc_mappers.dart';
 import 'package:turing_flutter_app/models/session.dart';
 import 'package:turing_flutter_app/models/session_page.dart';
@@ -615,5 +618,99 @@ void main() {
     expect(mapped.message.content, 'find  this text');
     expect(mapped.message.sequence, 99);
     expect(mapped.message.createdAt, DateTime.utc(2026, 8, 13, 12, 34, 56));
+  });
+
+  group('external agent mappers', () {
+    test('round-trips every wire protocol and preserves token budgets', () {
+      const cases = {
+        ExternalAgentWireProtocol.auto: agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+        ExternalAgentWireProtocol.openaiChatCompletions: agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS,
+        ExternalAgentWireProtocol.openaiResponses: agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES,
+        ExternalAgentWireProtocol.anthropicMessages: agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES,
+        ExternalAgentWireProtocol.googleGemini: agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI,
+      };
+
+      for (final entry in cases.entries) {
+        final protoProtocol = GrpcMappers.externalAgentWireProtocolToProto(
+          entry.key,
+        );
+        expect(protoProtocol, entry.value, reason: '${entry.key}');
+
+        final mapped = GrpcMappers.externalAgentToModel(
+          agentpb.ExternalAgent(
+            agentId: 'agent_1',
+            displayName: 'Agent',
+            provider:
+                agentpb.ExternalAgentProvider.EXTERNAL_AGENT_PROVIDER_OPENAI,
+            baseUrl: 'https://api.openai.com/v1',
+            model: 'gpt-4o',
+            credentialRef: 'openai',
+            credentialAvailable: true,
+            wireProtocol: protoProtocol,
+            contextWindowTokens: 128000,
+            maxOutputTokens: 16384,
+          ),
+        );
+        expect(mapped.wireProtocol, entry.key, reason: '${entry.key}');
+        expect(mapped.contextWindowTokens, 128000);
+        expect(mapped.maxOutputTokens, 16384);
+      }
+
+      expect(
+        GrpcMappers.externalAgentWireProtocolToProto(
+          ExternalAgentWireProtocol.unknown,
+        ),
+        agentpb
+            .ExternalAgentWireProtocol
+            .EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED,
+      );
+    });
+
+    test('maps unset/unspecified wire protocol from older backend to auto', () {
+      final mapped = GrpcMappers.externalAgentToModel(
+        agentpb.ExternalAgent(
+          agentId: 'agent_legacy',
+          displayName: 'Legacy',
+          provider:
+              agentpb.ExternalAgentProvider.EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+          baseUrl: 'https://api.anthropic.com/v1',
+          model: 'claude-sonnet-4-5',
+          credentialRef: 'claude',
+          credentialAvailable: true,
+        ),
+      );
+
+      expect(mapped.wireProtocol, ExternalAgentWireProtocol.auto);
+      expect(mapped.contextWindowTokens, 0);
+      expect(mapped.maxOutputTokens, 0);
+    });
+
+    test('decodes unknown future wire protocol and provider enums as unknown', () {
+      final proto = agentpb.ExternalAgent(
+        agentId: 'agent_future',
+        displayName: 'Future',
+        baseUrl: 'https://future.example/v1',
+        model: 'future-1',
+        credentialRef: 'future',
+        credentialAvailable: true,
+      );
+      proto.unknownFields.mergeVarintField(3, Int64(4242));
+      proto.unknownFields.mergeVarintField(10, Int64(4242));
+
+      final mapped = GrpcMappers.externalAgentToModel(proto);
+
+      expect(mapped.provider, ExternalAgentProvider.unknown);
+      expect(mapped.wireProtocol, ExternalAgentWireProtocol.unknown);
+    });
   });
 }

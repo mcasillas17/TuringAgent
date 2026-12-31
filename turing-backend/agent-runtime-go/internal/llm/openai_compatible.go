@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -25,8 +24,6 @@ const (
 	maxOpenAIToolCallAggregateArgumentBytes   = maxStreamTokenBytes
 	maxOpenAIToolCallAggregateIdentifierBytes = 64 * 1024
 )
-
-var errOpenAIPhysicalSSELineTooLong = errors.New("OpenAI-compatible SSE line exceeds maximum size")
 
 // defaultOpenAIUsageDrainTimeout bounds how long the stream waits after the
 // terminal event for the trailing usage chunk. Generous next to a conforming
@@ -320,7 +317,7 @@ func (p *OpenAICompatible) StreamChat(ctx context.Context, req ChatRequest) (<-c
 			}
 			if ctx.Err() == nil {
 				code := "model_stream_error"
-				if errors.Is(err, errOpenAIPhysicalSSELineTooLong) {
+				if isSSEBadChunkError(err) {
 					code = "model_bad_chunk"
 				}
 				sendStreamEvent(ctx, out, providerError(code, err.Error()))
@@ -350,7 +347,7 @@ func (p *OpenAICompatible) EstimateRequestTokens(req ChatRequest) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return len(body), nil
+	return EstimateWireTokens(body), nil
 }
 
 func (p *OpenAICompatible) marshalRequest(req ChatRequest) ([]byte, openAIToolAliases, error) {
@@ -393,31 +390,6 @@ func (p *OpenAICompatible) marshalRequestWithUsage(
 	return body, aliases, err
 }
 
-func splitSSELines(data []byte, atEOF bool) (advance int, token []byte, err error) {
-	for i, b := range data {
-		switch b {
-		case '\n':
-			return i + 1, data[:i], nil
-		case '\r':
-			if i+1 == len(data) && !atEOF {
-				return 0, nil, nil
-			}
-			advance := i + 1
-			if i+1 < len(data) && data[i+1] == '\n' {
-				advance++
-			}
-			return advance, data[:i], nil
-		}
-	}
-	if len(data) >= maxStreamTokenBytes {
-		return 0, nil, errOpenAIPhysicalSSELineTooLong
-	}
-	if atEOF && len(data) > 0 {
-		return len(data), data, nil
-	}
-	return 0, nil, nil
-}
-
 type openAIChatRequest struct {
 	Model               string               `json:"model"`
 	Messages            []openAIMessage      `json:"messages"`
@@ -443,19 +415,48 @@ func reasoningMaxTokens(model string, maxTokens int) int {
 	return 0
 }
 
+// usesMaxCompletionTokens reports whether an OpenAI chat-completions model
+// rejects the deprecated max_tokens parameter in favor of max_completion_tokens.
+// Covers all OpenAI o-series reasoning families (o1, o3, o4, o5, ...) and
+// GPT-5+ families (gpt-5*, gpt-6*, ...) while leaving legacy GPT-3.5/4 and
+// third-party OpenAI-compatible models on max_tokens.
 func usesMaxCompletionTokens(model string) bool {
 	name := strings.ToLower(strings.TrimSpace(model))
 	if index := strings.LastIndexByte(name, '/'); index >= 0 {
 		name = name[index+1:]
 	}
-	for _, family := range []string{"o1", "o3", "o4"} {
-		if name == family || strings.HasPrefix(name, family+"-") {
-			return true
-		}
+	if major, ok := parseVersionedFamily(name, "o"); ok && major >= 1 {
+		return true
 	}
-	return name == "gpt-5" ||
-		strings.HasPrefix(name, "gpt-5-") ||
-		strings.HasPrefix(name, "gpt-5.")
+	if major, ok := parseVersionedFamily(name, "gpt-"); ok && major >= 5 {
+		return true
+	}
+	return false
+}
+
+// parseVersionedFamily matches "<prefix><digits>" followed by end-of-string,
+// '-', or '.', returning the parsed major version number.
+func parseVersionedFamily(name, prefix string) (int, bool) {
+	if !strings.HasPrefix(name, prefix) {
+		return 0, false
+	}
+	rest := name[len(prefix):]
+	digits := 0
+	value := 0
+	for digits < len(rest) && rest[digits] >= '0' && rest[digits] <= '9' {
+		if value > 1_000_000 {
+			return 0, false
+		}
+		value = value*10 + int(rest[digits]-'0')
+		digits++
+	}
+	if digits == 0 {
+		return 0, false
+	}
+	if digits < len(rest) && rest[digits] != '-' && rest[digits] != '.' {
+		return 0, false
+	}
+	return value, true
 }
 
 type openAIStreamOptions struct {
@@ -567,6 +568,15 @@ type openAIToolAliases struct {
 }
 
 func buildOpenAIToolAliases(definitions []ToolDefinition) (openAIToolAliases, error) {
+	return buildToolAliases(definitions, "OpenAI", isOpenAIFunctionName, openAIToolAlias)
+}
+
+func buildToolAliases(
+	definitions []ToolDefinition,
+	providerLabel string,
+	isValid func(string) bool,
+	makeAlias func(string, int) string,
+) (openAIToolAliases, error) {
 	aliases := openAIToolAliases{
 		byOriginal: make(map[string]string, len(definitions)),
 		byAlias:    make(map[string]string, len(definitions)),
@@ -576,10 +586,10 @@ func buildOpenAIToolAliases(definitions []ToolDefinition) (openAIToolAliases, er
 	seen := make(map[string]struct{}, len(definitions))
 	for _, definition := range definitions {
 		if _, duplicate := seen[definition.Name]; duplicate {
-			return openAIToolAliases{}, fmt.Errorf("duplicate OpenAI tool definition %q", definition.Name)
+			return openAIToolAliases{}, fmt.Errorf("duplicate %s tool definition %q", providerLabel, definition.Name)
 		}
 		seen[definition.Name] = struct{}{}
-		if isOpenAIFunctionName(definition.Name) {
+		if isValid(definition.Name) {
 			aliases.byOriginal[definition.Name] = definition.Name
 			aliases.byAlias[definition.Name] = definition.Name
 			used[definition.Name] = struct{}{}
@@ -591,7 +601,7 @@ func buildOpenAIToolAliases(definitions []ToolDefinition) (openAIToolAliases, er
 	sort.Strings(invalid)
 	for _, original := range invalid {
 		for attempt := 0; ; attempt++ {
-			alias := openAIToolAlias(original, attempt)
+			alias := makeAlias(original, attempt)
 			if _, collision := used[alias]; collision {
 				continue
 			}
@@ -672,8 +682,11 @@ type openAIEnvelope struct {
 // Pointers so an omitted field stays unknown: several proxies send `usage`
 // with only the field they happen to track.
 type openAIUsage struct {
-	PromptTokens     *int64 `json:"prompt_tokens"`
-	CompletionTokens *int64 `json:"completion_tokens"`
+	PromptTokens        *int64 `json:"prompt_tokens"`
+	CompletionTokens    *int64 `json:"completion_tokens"`
+	PromptTokensDetails *struct {
+		CachedTokens *int64 `json:"cached_tokens"`
+	} `json:"prompt_tokens_details"`
 }
 
 type openAIChoice struct {
@@ -733,6 +746,10 @@ func (state *openAIStreamState) absorbUsage(raw json.RawMessage) {
 	}
 	input := nonNegativeTokenCount(reported.PromptTokens)
 	output := nonNegativeTokenCount(reported.CompletionTokens)
+	var cached *int64
+	if reported.PromptTokensDetails != nil {
+		cached = nonNegativeTokenCount(reported.PromptTokensDetails.CachedTokens)
+	}
 	if input == nil && output == nil {
 		return
 	}
@@ -748,6 +765,9 @@ func (state *openAIStreamState) absorbUsage(raw json.RawMessage) {
 	}
 	if output != nil {
 		state.usage.OutputTokens = output
+	}
+	if cached != nil {
+		state.usage.CacheReadTokens = cached
 	}
 }
 

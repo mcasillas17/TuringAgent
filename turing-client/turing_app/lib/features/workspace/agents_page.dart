@@ -264,6 +264,16 @@ class _LocalAgentCard extends StatelessWidget {
   }
 }
 
+String _formatTokenCount(int value) {
+  final digits = value.abs().toString();
+  final buffer = StringBuffer();
+  for (var index = 0; index < digits.length; index++) {
+    if (index > 0 && (digits.length - index) % 3 == 0) buffer.write(',');
+    buffer.write(digits[index]);
+  }
+  return value < 0 ? '-$buffer' : buffer.toString();
+}
+
 class _ExternalAgentCard extends StatelessWidget {
   const _ExternalAgentCard({
     required this.agent,
@@ -279,6 +289,14 @@ class _ExternalAgentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final details = <String>[
+      if (agent.wireProtocol != ExternalAgentWireProtocol.auto)
+        agent.wireProtocol.label,
+      if (agent.contextWindowTokens > 0)
+        '${_formatTokenCount(agent.contextWindowTokens)} ctx',
+      if (agent.maxOutputTokens > 0)
+        '${_formatTokenCount(agent.maxOutputTokens)} out',
+    ];
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -332,6 +350,19 @@ class _ExternalAgentCard extends StatelessWidget {
               color: palette.textMuted,
             ),
           ),
+          if (details.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(
+              details.join(' · '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: palette.textMuted,
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           // Said here rather than discovered on the first failed message: an
           // agent whose key the backend cannot find is configuration that
@@ -421,6 +452,10 @@ class ExternalAgentEditor extends StatefulWidget {
 }
 
 class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
+  static const int _maxTokenBudget = 16777216;
+
+  static String _initialTokenText(int tokens) => tokens > 0 ? '$tokens' : '';
+
   late final TextEditingController _name = TextEditingController(
     text: widget.existing?.displayName ?? '',
   );
@@ -435,8 +470,24 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
   late final TextEditingController _credentialRef = TextEditingController(
     text: widget.existing?.credentialRef ?? '',
   );
+  late final TextEditingController _contextWindow = TextEditingController(
+    text: _initialTokenText(
+      widget.existing != null
+          ? widget.existing!.contextWindowTokens
+          : ExternalAgentProvider.anthropic.suggestedContextWindowTokens,
+    ),
+  );
+  late final TextEditingController _maxOutput = TextEditingController(
+    text: _initialTokenText(
+      widget.existing != null
+          ? widget.existing!.maxOutputTokens
+          : ExternalAgentProvider.anthropic.suggestedMaxOutputTokens,
+    ),
+  );
   late ExternalAgentProvider _provider =
       widget.existing?.provider ?? ExternalAgentProvider.anthropic;
+  late ExternalAgentWireProtocol _wireProtocol =
+      widget.existing?.wireProtocol ?? ExternalAgentWireProtocol.auto;
   bool _saving = false;
   String? _error;
 
@@ -452,31 +503,91 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
     ...ExternalAgentProvider.selectable,
   ];
 
+  /// Same forward-compatibility rule for the wire protocol: an unrecognised
+  /// value stays selectable in place so the dialog opens, and saving it is
+  /// refused until a known protocol is chosen.
+  List<ExternalAgentWireProtocol> get _wireProtocolChoices => [
+    if (_wireProtocol == ExternalAgentWireProtocol.unknown) _wireProtocol,
+    ...ExternalAgentWireProtocol.selectable,
+  ];
+
   @override
   void dispose() {
     _name.dispose();
     _baseUrl.dispose();
     _model.dispose();
     _credentialRef.dispose();
+    _contextWindow.dispose();
+    _maxOutput.dispose();
     super.dispose();
   }
 
-  /// Changing the vendor refills the endpoint only when the current one is
-  /// still a suggestion. Overwriting a URL someone typed would silently
-  /// re-point their agent at a different company.
+  /// Changing the vendor refills the endpoint and suggested token budgets only
+  /// when their current values are still suggestions (or blank). Overwriting a
+  /// URL or budget someone typed would silently clobber their configuration.
   void _selectProvider(ExternalAgentProvider provider) {
-    final wasSuggested = ExternalAgentProvider.values.any(
-      (candidate) =>
-          candidate.suggestedBaseUrl.isNotEmpty &&
-          candidate.suggestedBaseUrl == _baseUrl.text.trim(),
+    final wasSuggestedUrl = ExternalAgentProvider.isSuggestedBaseUrl(
+      _baseUrl.text,
+    );
+    final wasSuggestedContext = ExternalAgentProvider.isSuggestedContextWindow(
+      _contextWindow.text,
+    );
+    final wasSuggestedOutput = ExternalAgentProvider.isSuggestedMaxOutput(
+      _maxOutput.text,
     );
     setState(() {
       _provider = provider;
-      if ((wasSuggested || _baseUrl.text.trim().isEmpty) &&
+      if ((wasSuggestedUrl || _baseUrl.text.trim().isEmpty) &&
           provider.suggestedBaseUrl.isNotEmpty) {
         _baseUrl.text = provider.suggestedBaseUrl;
       }
+      if (wasSuggestedContext || _contextWindow.text.trim().isEmpty) {
+        _contextWindow.text = _initialTokenText(
+          provider.suggestedContextWindowTokens,
+        );
+      }
+      if (wasSuggestedOutput || _maxOutput.text.trim().isEmpty) {
+        _maxOutput.text = _initialTokenText(provider.suggestedMaxOutputTokens);
+      }
     });
+  }
+
+  (int?, String?) _parseTokenBudget(
+    String raw, {
+    required String fieldLabel,
+    required int minPositive,
+    int maxAllowed = _maxTokenBudget,
+  }) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return (0, null);
+    if (!RegExp(r'^-?\d+$').hasMatch(trimmed)) {
+      return (null, '$fieldLabel must be a whole number.');
+    }
+    if (trimmed.startsWith('-')) {
+      return (
+        null,
+        minPositive == 1
+            ? '$fieldLabel must be a positive whole number (or leave blank for '
+                  'the default).'
+            : '$fieldLabel must be at least $minPositive (or leave blank for '
+                  'the default).',
+      );
+    }
+    final parsed = int.tryParse(trimmed, radix: 10);
+    if (parsed == null || parsed > maxAllowed) {
+      return (null, '$fieldLabel must be at most $maxAllowed.');
+    }
+    if (parsed < minPositive) {
+      return (
+        null,
+        minPositive == 1
+            ? '$fieldLabel must be a positive whole number (or leave blank for '
+                  'the default).'
+            : '$fieldLabel must be at least $minPositive (or leave blank for '
+                  'the default).',
+      );
+    }
+    return (parsed, null);
   }
 
   Future<void> _save() async {
@@ -502,6 +613,49 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
       );
       return;
     }
+    if (_wireProtocol == ExternalAgentWireProtocol.unknown) {
+      setState(
+        () => _error =
+            'This agent was set up by a newer version and its wire protocol is '
+            'not one this app recognises. Pick one before saving.',
+      );
+      return;
+    }
+    final (contextWindowTokens, contextError) = _parseTokenBudget(
+      _contextWindow.text,
+      fieldLabel: 'Context window tokens',
+      minPositive: 2,
+    );
+    if (contextError != null || contextWindowTokens == null) {
+      setState(() => _error = contextError);
+      return;
+    }
+    final (maxOutputTokens, outputError) = _parseTokenBudget(
+      _maxOutput.text,
+      fieldLabel: 'Max output tokens',
+      minPositive: 1,
+      maxAllowed: _maxTokenBudget - 1,
+    );
+    if (outputError != null || maxOutputTokens == null) {
+      setState(() => _error = outputError);
+      return;
+    }
+    if (maxOutputTokens > 0 && contextWindowTokens == 0) {
+      setState(
+        () => _error =
+            'Set Context window tokens when specifying Max output tokens.',
+      );
+      return;
+    }
+    if (contextWindowTokens > 0 &&
+        maxOutputTokens > 0 &&
+        maxOutputTokens >= contextWindowTokens) {
+      setState(
+        () => _error =
+            'Max output tokens must be less than context window tokens.',
+      );
+      return;
+    }
     setState(() {
       _saving = true;
       _error = null;
@@ -515,6 +669,9 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
           baseUrl: baseUrl,
           model: model,
           credentialRef: credentialRef,
+          wireProtocol: _wireProtocol,
+          contextWindowTokens: contextWindowTokens,
+          maxOutputTokens: maxOutputTokens,
         );
       } else {
         await widget.apiClient.updateExternalAgent(
@@ -524,6 +681,9 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
           baseUrl: baseUrl,
           model: model,
           credentialRef: credentialRef,
+          wireProtocol: _wireProtocol,
+          contextWindowTokens: contextWindowTokens,
+          maxOutputTokens: maxOutputTokens,
         );
       }
       if (!mounted) return;
@@ -574,11 +734,38 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
                   for (final provider in _providerChoices)
                     DropdownMenuItem(
                       value: provider,
-                      child: Text(provider.label),
+                      child: Text(
+                        provider.label,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
                 onChanged: (value) {
                   if (value != null) _selectProvider(value);
+                },
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<ExternalAgentWireProtocol>(
+                initialValue: _wireProtocol,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Wire protocol',
+                  helperText:
+                      'Auto uses the vendor\'s native API when available; pick '
+                      'an explicit protocol for proxies or custom gateways.',
+                ),
+                items: [
+                  for (final protocol in _wireProtocolChoices)
+                    DropdownMenuItem(
+                      value: protocol,
+                      child: Text(
+                        protocol.label,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _wireProtocol = value);
                 },
               ),
               const SizedBox(height: 16),
@@ -587,7 +774,7 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
                 decoration: const InputDecoration(
                   labelText: 'Endpoint',
                   helperText:
-                      'The OpenAI-compatible base URL. Prefilled as a '
+                      'Base URL for the provider\'s API. Prefilled as a '
                       'starting point — check it against the vendor. A '
                       'gateway on this machine is reached at '
                       'host.docker.internal, not localhost, because the '
@@ -611,6 +798,26 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
                       'A name, not the key. Put the key itself in '
                       'TURING_AGENT_API_KEYS in turing-backend/.env, then '
                       'restart the backend.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _contextWindow,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Context window tokens',
+                  helperText:
+                      'Optional. Leave blank to inherit the backend default.',
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _maxOutput,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Max output tokens',
+                  helperText:
+                      'Optional. Leave blank to inherit the backend default.',
                 ),
               ),
               if (_error != null) ...[

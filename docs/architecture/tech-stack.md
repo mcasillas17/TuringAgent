@@ -196,9 +196,9 @@ OPENAI_CONTEXT_WINDOW_TOKENS=32768
 OPENAI_MAX_OUTPUT_TOKENS=2048
 ```
 
-Both context values must be integers from `1` through `16777216`. Each is also the exact routing ceiling advertised by the runtime; Turing does not infer limits from model names. Each output value must be positive and smaller than its context window; invalid configuration stops the runtime at startup. Ollama receives `num_predict` plus an explicit `num_ctx` rounded up to a stable power-of-two bucket that covers exact admitted request bytes and output reserve, capped by `TURING_LOCAL_CONTEXT_WINDOW_TOKENS`; small requests avoid the cap's full KV-cache allocation while nearby turns reuse one runner size. Remote OpenAI-compatible providers and routed external agents use their window for local admission and receive `max_completion_tokens` for o1/o3/o4 and GPT-5 model families, or `max_tokens` otherwise; the OpenAI-compatible local engine always receives `max_tokens`. No Ollama-only option leaks onto either OpenAI-compatible wire format. Operators must match each cap to the selected model.
+Both context values must be integers from `1` through `16777216`. Each is also the exact routing ceiling advertised by the runtime; Turing does not infer limits from model names. Each output value must be positive and smaller than its context window; invalid configuration stops the runtime at startup. Ollama receives `num_predict` plus an explicit `num_ctx` rounded up to a stable power-of-two bucket that covers exact admitted request bytes and output reserve, capped by `TURING_LOCAL_CONTEXT_WINDOW_TOKENS`; small requests avoid the cap's full KV-cache allocation while nearby turns reuse one runner size. Remote OpenAI-compatible providers and routed external agents use their window for local admission (each external agent may override `context_window_tokens` and `max_output_tokens`, falling back to `OPENAI_CONTEXT_WINDOW_TOKENS` and `OPENAI_MAX_OUTPUT_TOKENS` when zero). On `/chat/completions`, OpenAI o-series (`o1`, `o3`, `o4`, `o5+`) and GPT-5+ (`gpt-5*`, `gpt-6*`, …) families receive `max_completion_tokens`, while older and third-party compatible models receive `max_tokens`; the OpenAI-compatible local engine always receives `max_tokens`. No Ollama-only option leaks onto any remote wire format. Operators must match each cap to the selected model.
 
-Before dispatch, each built-in provider serializes the exact JSON request it would send. The runtime conservatively counts one UTF-8 request byte as an upper bound of one prompt token and requires that bound plus the output reservation fit the configured window. This intentionally avoids claiming exact tokenizer or billing usage while providing one deterministic bound for messages, tool schemas, aliases, and provider framing.
+Before dispatch, each built-in provider serializes the exact JSON request it would send. OpenAI-compatible, OpenAI Responses, Anthropic Messages, and Google Gemini providers estimate prompt tokens from that exact wire body using a conservative, deterministic, UTF-8/CJK-safe calibrated estimator (`llm.EstimateWireTokens`), while Ollama retains an exact wire-byte upper bound for `num_ctx` bucket admission; the estimate plus the output reservation must fit the configured window. This intentionally avoids claiming exact tokenizer or billing usage while providing one deterministic bound for messages, tool schemas, aliases, and provider framing without the 3–4× overestimation penalty on large-context remote models.
 
 Admission priority is:
 
@@ -215,13 +215,10 @@ A provider completion with finish reason `length` emits a durable `agent.run.ste
 
 The Flutter client sends the selected provider with each message. The backend owns provider routing, context admission, and model execution.
 
-The Agents page manages endpoint records and Turing's team of specialist
+The Agents page manages endpoint records (including per-agent wire protocol and token budgets) and Turing's team of specialist
 profiles (enablement and revision-bound grants, and the tools each asks you about for every task; delegation is off by default and experimental, and its tasks show as cards in the conversation). `SessionAgentBar` reads/sets/clears
 the conversation route through `ExternalAgentService`, and the runtime's
-resolver performs inference using the OpenAI-compatible transport.
-Vendor names are descriptive labels, not native Anthropic/Gemini
-adapters and not A2A delegation or access to an existing vendor chat session.
-Native transports (PROV-001) and A2A are future roadmap work.
+resolver performs inference using native Anthropic Messages (`/v1/messages` with prompt caching), native Google Gemini (`:streamGenerateContent?alt=sse`), OpenAI Responses (`/v1/responses`), or OpenAI-compatible chat completions (`/chat/completions`). Under `auto`, Anthropic and Google agents select their native transport for official native endpoints (`api.anthropic.com` and `generativelanguage.googleapis.com` without an `/openai` or `/openapi` path segment) and stay on OpenAI-compatible chat completions for shims and custom gateways; native proxies can select the explicit wire protocol. All remote transports remain inference under per-run signed egress disclosure — not A2A delegation or access to an existing vendor chat session. A2A remains future roadmap work.
 
 ## Account integrations
 

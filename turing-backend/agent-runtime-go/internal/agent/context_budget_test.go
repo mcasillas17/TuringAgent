@@ -587,3 +587,85 @@ func containsMessageContent(messages []llm.ChatMessage, content string) bool {
 	}
 	return false
 }
+
+func TestBuildBudgetedContextCalibratedEstimationAvoidsPrematureOmissions(t *testing.T) {
+	// A 12,000-byte English conversation + tool schemas inside an 8,192-token
+	// window (with 1,024 reserved for output -> 7,168 input budget). Under the
+	// old 1-byte = 1-token rule this overflowed and omitted history/tools; with
+	// calibrated estimation it fits cleanly with zero omissions across every
+	// remote provider.
+	history := []llm.ChatMessage{
+		{Role: "user", Content: strings.Repeat("Summarize the backend architecture decisions and trade-offs. ", 70)},
+		{Role: "assistant", Content: strings.Repeat("The orchestrator owns durable state, approvals, and egress disclosure. ", 70)},
+	}
+	tools := []llm.ToolDefinition{
+		{
+			Name:        "files.read_file",
+			Description: "Read a text file inside the sandbox directory.",
+			Parameters: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"path": map[string]any{"type": "string", "description": "Relative sandbox file path."},
+				},
+			},
+		},
+	}
+	live := []llm.ChatMessage{{Role: "user", Content: "What remains before launch?"}}
+
+	providers := []struct {
+		name  string
+		model string
+		build func() (llm.Provider, error)
+	}{
+		{
+			name:  "OpenAICompatible",
+			model: "gpt-6",
+			build: func() (llm.Provider, error) {
+				return llm.NewOpenAICompatibleWithLimits("https://api.openai.com/v1", "k", nil, 8192, 1024)
+			},
+		},
+		{
+			name:  "OpenAIResponses",
+			model: "gpt-6",
+			build: func() (llm.Provider, error) {
+				return llm.NewOpenAIResponsesWithLimits("https://api.openai.com/v1", "k", nil, 8192, 1024)
+			},
+		},
+		{
+			name:  "Anthropic",
+			model: "claude-sonnet-4-5",
+			build: func() (llm.Provider, error) {
+				return llm.NewAnthropicWithLimits("https://api.anthropic.com/v1", "k", nil, 8192, 1024)
+			},
+		},
+		{
+			name:  "Gemini",
+			model: "gemini-2.5-pro",
+			build: func() (llm.Provider, error) {
+				return llm.NewGeminiWithLimits("https://generativelanguage.googleapis.com/v1beta", "k", nil, 8192, 1024)
+			},
+		},
+	}
+
+	for _, tc := range providers {
+		t.Run(tc.name, func(t *testing.T) {
+			provider, err := tc.build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := buildBudgetedContext(provider, tc.model, contextInput{
+				history: history,
+				live:    live,
+			}, tools)
+			if err != nil {
+				t.Fatalf("buildBudgetedContext failed: %v", err)
+			}
+			if got.Omissions != (contextOmissions{}) {
+				t.Fatalf("unexpected omissions with calibrated estimator: %+v (estimate=%d)", got.Omissions, got.Estimate)
+			}
+			if got.Estimate >= 6000 || got.Estimate <= 2000 {
+				t.Fatalf("estimate = %d, want calibrated estimate well inside (2000, 6000)", got.Estimate)
+			}
+		})
+	}
+}

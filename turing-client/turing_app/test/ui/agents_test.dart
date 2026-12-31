@@ -251,6 +251,338 @@ void main() {
       // Untouched fields survive the edit rather than being blanked.
       expect(api.updated.single.credentialRef, 'claude');
     });
+
+    testWidgets(
+      'new agent prefills provider budgets and updates non-destructively',
+      (tester) async {
+        await _pumpAgents(tester, _AgentApi());
+
+        await _openEditor(tester);
+        TextField fieldAt(int index) =>
+            tester.widget<TextField>(find.byType(TextField).at(index));
+
+        // Starts with Anthropic's endpoint and suggested budgets.
+        expect(fieldAt(1).controller!.text, 'https://api.anthropic.com/v1');
+        expect(fieldAt(4).controller!.text, '200000');
+        expect(fieldAt(5).controller!.text, '8192');
+
+        // Switching to Google adopts the native Gemini endpoint and budgets.
+        await tester.tap(find.text('Anthropic'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Google').last);
+        await tester.pumpAndSettle();
+
+        expect(
+          fieldAt(1).controller!.text,
+          'https://generativelanguage.googleapis.com/v1beta',
+        );
+        expect(fieldAt(4).controller!.text, '1048576');
+        expect(fieldAt(5).controller!.text, '8192');
+
+        // Switching to OpenAI updates to OpenAI's endpoint and budgets.
+        await tester.tap(find.text('Google'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OpenAI').last);
+        await tester.pumpAndSettle();
+
+        expect(fieldAt(1).controller!.text, 'https://api.openai.com/v1');
+        expect(fieldAt(4).controller!.text, '128000');
+        expect(fieldAt(5).controller!.text, '16384');
+
+        // Switching to Other clears suggested budgets so backend defaults apply.
+        await tester.tap(find.text('OpenAI'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Other OpenAI-compatible').last);
+        await tester.pumpAndSettle();
+
+        expect(fieldAt(4).controller!.text, '');
+        expect(fieldAt(5).controller!.text, '');
+
+        // User-typed custom values are preserved across provider switches.
+        await tester.enterText(
+          find.byType(TextField).at(1),
+          'https://gateway.example/v1',
+        );
+        await tester.enterText(find.byType(TextField).at(4), '64000');
+        await tester.enterText(find.byType(TextField).at(5), '4096');
+
+        await _tapVisible(tester, find.text('Other OpenAI-compatible'));
+        await tester.tap(find.text('xAI').last);
+        await tester.pumpAndSettle();
+
+        expect(fieldAt(1).controller!.text, 'https://gateway.example/v1');
+        expect(fieldAt(4).controller!.text, '64000');
+        expect(fieldAt(5).controller!.text, '4096');
+      },
+    );
+
+    testWidgets(
+      'switching away from a legacy suggested Google URL updates the endpoint',
+      (tester) async {
+        final api = _AgentApi()
+          ..agents.add(
+            const ExternalAgent(
+              agentId: 'agent_legacy_google',
+              displayName: 'Gemini',
+              provider: ExternalAgentProvider.google,
+              baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+              model: 'gemini-2.5-pro',
+              credentialRef: 'gemini',
+              credentialAvailable: true,
+            ),
+          );
+        await _pumpAgents(tester, api);
+
+        await _tapVisible(tester, find.byTooltip('Edit agent'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Google'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OpenAI').last);
+        await tester.pumpAndSettle();
+
+        final endpoint = tester.widget<TextField>(find.byType(TextField).at(1));
+        expect(endpoint.controller!.text, 'https://api.openai.com/v1');
+      },
+    );
+
+    testWidgets(
+      'selecting an explicit wire protocol and custom budgets saves and renders them',
+      (tester) async {
+        final api = _AgentApi();
+        await _pumpAgents(tester, api);
+
+        await _openEditor(tester);
+        await tester.enterText(find.byType(TextField).at(0), 'ChatGPT');
+        await tester.tap(find.text('Anthropic'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OpenAI').last);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Auto (native when available)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OpenAI Responses').last);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(find.byType(TextField).at(2), 'gpt-5');
+        await tester.enterText(find.byType(TextField).at(3), 'openai');
+        await tester.enterText(find.byType(TextField).at(4), '64000');
+        await tester.enterText(find.byType(TextField).at(5), '4096');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(api.created.length, 1);
+        final created = api.created.single;
+        expect(created.wireProtocol, ExternalAgentWireProtocol.openaiResponses);
+        expect(created.contextWindowTokens, 64000);
+        expect(created.maxOutputTokens, 4096);
+        expect(
+          find.text('OpenAI Responses · 64,000 ctx · 4,096 out'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('invalid token budgets are refused inline before round-trip', (
+      tester,
+    ) async {
+      final api = _AgentApi();
+      await _pumpAgents(tester, api);
+
+      await _openEditor(tester);
+      await tester.enterText(find.byType(TextField).at(0), 'Claude');
+      await tester.enterText(find.byType(TextField).at(2), 'claude-sonnet-4-5');
+      await tester.enterText(find.byType(TextField).at(3), 'claude');
+
+      // Non-numeric context window.
+      await tester.enterText(find.byType(TextField).at(4), 'abc');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Context window tokens must be a whole number.'),
+        findsOneWidget,
+      );
+      expect(api.created, isEmpty);
+
+      // Negative max output.
+      await tester.enterText(find.byType(TextField).at(4), '200000');
+      await tester.enterText(find.byType(TextField).at(5), '-10');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Max output tokens must be a positive whole number'),
+        findsOneWidget,
+      );
+      expect(api.created, isEmpty);
+
+      // Context window below 2.
+      await tester.enterText(find.byType(TextField).at(4), '1');
+      await tester.enterText(find.byType(TextField).at(5), '');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Context window tokens must be at least 2'),
+        findsOneWidget,
+      );
+      expect(api.created, isEmpty);
+
+      // Above upper bound.
+      await tester.enterText(find.byType(TextField).at(4), '16777217');
+      await tester.enterText(find.byType(TextField).at(5), '4096');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Context window tokens must be at most 16777216.'),
+        findsOneWidget,
+      );
+      expect(api.created, isEmpty);
+
+      // maxOutput >= contextWindow.
+      await tester.enterText(find.byType(TextField).at(4), '8192');
+      await tester.enterText(find.byType(TextField).at(5), '8192');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Max output tokens must be less than context window tokens.',
+        ),
+        findsOneWidget,
+      );
+      expect(api.created, isEmpty);
+    });
+
+    testWidgets(
+      'editing an agent preserves stored wire protocol and zero/custom budgets',
+      (tester) async {
+        final api = _AgentApi()
+          ..agents.addAll([
+            const ExternalAgent(
+              agentId: 'agent_custom',
+              displayName: 'Claude Native',
+              provider: ExternalAgentProvider.anthropic,
+              baseUrl: 'https://api.anthropic.com/v1',
+              model: 'claude-sonnet-4-5',
+              credentialRef: 'claude',
+              credentialAvailable: true,
+              wireProtocol: ExternalAgentWireProtocol.anthropicMessages,
+              contextWindowTokens: 200000,
+              maxOutputTokens: 8192,
+            ),
+            const ExternalAgent(
+              agentId: 'agent_defaults',
+              displayName: 'OpenAI Inherited',
+              provider: ExternalAgentProvider.openai,
+              baseUrl: 'https://api.openai.com/v1',
+              model: 'gpt-4o',
+              credentialRef: 'openai',
+              credentialAvailable: true,
+              wireProtocol: ExternalAgentWireProtocol.openaiResponses,
+              contextWindowTokens: 0,
+              maxOutputTokens: 0,
+            ),
+          ]);
+        await _pumpAgents(tester, api);
+
+        // First agent: explicit protocol and non-zero budgets survive edit.
+        await _tapVisible(tester, find.byTooltip('Edit agent').at(0));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextField).at(2),
+          'claude-opus-4-5',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(api.updated.length, 1);
+        expect(
+          api.updated.last.wireProtocol,
+          ExternalAgentWireProtocol.anthropicMessages,
+        );
+        expect(api.updated.last.contextWindowTokens, 200000);
+        expect(api.updated.last.maxOutputTokens, 8192);
+
+        // Second agent: 0 budgets open blank and stay 0 on save.
+        await _tapVisible(tester, find.byTooltip('Edit agent').at(1));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(find.byType(TextField).at(4)).controller!.text,
+          '',
+        );
+        expect(
+          tester.widget<TextField>(find.byType(TextField).at(5)).controller!.text,
+          '',
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(api.updated.length, 2);
+        expect(
+          api.updated.last.wireProtocol,
+          ExternalAgentWireProtocol.openaiResponses,
+        );
+        expect(api.updated.last.contextWindowTokens, 0);
+        expect(api.updated.last.maxOutputTokens, 0);
+      },
+    );
+
+    testWidgets(
+      'an agent with a wire protocol this build does not know opens and refuses save',
+      (tester) async {
+        final api = _AgentApi()
+          ..agents.add(
+            const ExternalAgent(
+              agentId: 'agent_future_proto',
+              displayName: 'Future Agent',
+              provider: ExternalAgentProvider.openai,
+              baseUrl: 'https://api.openai.com/v1',
+              model: 'gpt-next',
+              credentialRef: 'openai',
+              credentialAvailable: true,
+              wireProtocol: ExternalAgentWireProtocol.unknown,
+            ),
+          );
+        await _pumpAgents(tester, api);
+
+        await _tapVisible(tester, find.byTooltip('Edit agent'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('wire protocol'), findsOneWidget);
+        expect(find.textContaining('Pick one before saving'), findsOneWidget);
+        expect(api.updated, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'refuses max output tokens without a context window before round trip',
+      (tester) async {
+        final api = _AgentApi();
+        await _pumpAgents(tester, api);
+
+        await _openEditor(tester);
+        await tester.enterText(find.byType(TextField).at(0), 'Claude');
+        await tester.enterText(
+          find.byType(TextField).at(2),
+          'claude-sonnet-4-5',
+        );
+        await tester.enterText(find.byType(TextField).at(3), 'claude');
+        await tester.enterText(find.byType(TextField).at(4), '');
+        await tester.enterText(find.byType(TextField).at(5), '8192');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'Set Context window tokens when specifying Max output tokens.',
+          ),
+          findsOneWidget,
+        );
+        expect(api.created, isEmpty);
+      },
+    );
   });
 
   group('the bar above the conversation', () {
@@ -1332,6 +1664,9 @@ class _AgentApi extends TuringApi
     required String baseUrl,
     required String model,
     required String credentialRef,
+    ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
+    int contextWindowTokens = 0,
+    int maxOutputTokens = 0,
   }) async {
     final error = createError;
     if (error != null) throw error;
@@ -1343,6 +1678,9 @@ class _AgentApi extends TuringApi
       model: model,
       credentialRef: credentialRef,
       credentialAvailable: true,
+      wireProtocol: wireProtocol,
+      contextWindowTokens: contextWindowTokens,
+      maxOutputTokens: maxOutputTokens,
     );
     created.add(agent);
     agents.add(agent);
@@ -1357,6 +1695,9 @@ class _AgentApi extends TuringApi
     required String baseUrl,
     required String model,
     required String credentialRef,
+    ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
+    int contextWindowTokens = 0,
+    int maxOutputTokens = 0,
   }) async {
     final agent = ExternalAgent(
       agentId: agentId,
@@ -1366,6 +1707,9 @@ class _AgentApi extends TuringApi
       model: model,
       credentialRef: credentialRef,
       credentialAvailable: true,
+      wireProtocol: wireProtocol,
+      contextWindowTokens: contextWindowTokens,
+      maxOutputTokens: maxOutputTokens,
     );
     updated.add(agent);
     final index = agents.indexWhere((a) => a.agentId == agentId);

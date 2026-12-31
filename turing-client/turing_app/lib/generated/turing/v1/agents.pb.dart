@@ -40,6 +40,9 @@ class ExternalAgent extends $pb.GeneratedMessage {
     $core.bool? credentialAvailable,
     $1.Timestamp? createdAt,
     $1.Timestamp? updatedAt,
+    ExternalAgentWireProtocol? wireProtocol,
+    $core.int? contextWindowTokens,
+    $core.int? maxOutputTokens,
   }) {
     final result = ExternalAgent._();
     if (agentId != null) result.agentId = agentId;
@@ -52,6 +55,10 @@ class ExternalAgent extends $pb.GeneratedMessage {
       result.credentialAvailable = credentialAvailable;
     if (createdAt != null) result.createdAt = createdAt;
     if (updatedAt != null) result.updatedAt = updatedAt;
+    if (wireProtocol != null) result.wireProtocol = wireProtocol;
+    if (contextWindowTokens != null)
+      result.contextWindowTokens = contextWindowTokens;
+    if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
     return result;
   }
 
@@ -80,6 +87,10 @@ class ExternalAgent extends $pb.GeneratedMessage {
         subBuilder: $1.Timestamp.$_createMessage)
     ..aOM<$1.Timestamp>(9, _omitFieldNames ? '' : 'updatedAt',
         subBuilder: $1.Timestamp.$_createMessage)
+    ..aE<ExternalAgentWireProtocol>(10, _omitFieldNames ? '' : 'wireProtocol',
+        enumValues: ExternalAgentWireProtocol.values)
+    ..aI(11, _omitFieldNames ? '' : 'contextWindowTokens')
+    ..aI(12, _omitFieldNames ? '' : 'maxOutputTokens')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -195,6 +206,37 @@ class ExternalAgent extends $pb.GeneratedMessage {
   void clearUpdatedAt() => $_clearField(9);
   @$pb.TagNumber(9)
   $1.Timestamp ensureUpdatedAt() => $_ensure(8);
+
+  @$pb.TagNumber(10)
+  ExternalAgentWireProtocol get wireProtocol => $_getN(9);
+  @$pb.TagNumber(10)
+  set wireProtocol(ExternalAgentWireProtocol value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasWireProtocol() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearWireProtocol() => $_clearField(10);
+
+  /// Optional per-agent context window in tokens. Zero inherits the runtime's
+  /// global default (OPENAI_CONTEXT_WINDOW_TOKENS).
+  @$pb.TagNumber(11)
+  $core.int get contextWindowTokens => $_getIZ(10);
+  @$pb.TagNumber(11)
+  set contextWindowTokens($core.int value) => $_setSignedInt32(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasContextWindowTokens() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearContextWindowTokens() => $_clearField(11);
+
+  /// Optional per-agent output token reservation. Zero inherits the runtime's
+  /// global default (OPENAI_MAX_OUTPUT_TOKENS).
+  @$pb.TagNumber(12)
+  $core.int get maxOutputTokens => $_getIZ(11);
+  @$pb.TagNumber(12)
+  set maxOutputTokens($core.int value) => $_setSignedInt32(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasMaxOutputTokens() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearMaxOutputTokens() => $_clearField(12);
 }
 
 class CreateExternalAgentRequest extends $pb.GeneratedMessage {
@@ -204,6 +246,9 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
     $core.String? baseUrl,
     $core.String? model,
     $core.String? credentialRef,
+    ExternalAgentWireProtocol? wireProtocol,
+    $core.int? contextWindowTokens,
+    $core.int? maxOutputTokens,
   }) {
     final result = CreateExternalAgentRequest._();
     if (displayName != null) result.displayName = displayName;
@@ -211,6 +256,10 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
     if (baseUrl != null) result.baseUrl = baseUrl;
     if (model != null) result.model = model;
     if (credentialRef != null) result.credentialRef = credentialRef;
+    if (wireProtocol != null) result.wireProtocol = wireProtocol;
+    if (contextWindowTokens != null)
+      result.contextWindowTokens = contextWindowTokens;
+    if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
     return result;
   }
 
@@ -233,6 +282,10 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'baseUrl')
     ..aOS(4, _omitFieldNames ? '' : 'model')
     ..aOS(5, _omitFieldNames ? '' : 'credentialRef')
+    ..aE<ExternalAgentWireProtocol>(6, _omitFieldNames ? '' : 'wireProtocol',
+        enumValues: ExternalAgentWireProtocol.values)
+    ..aI(7, _omitFieldNames ? '' : 'contextWindowTokens')
+    ..aI(8, _omitFieldNames ? '' : 'maxOutputTokens')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -306,6 +359,33 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
   $core.bool hasCredentialRef() => $_has(4);
   @$pb.TagNumber(5)
   void clearCredentialRef() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  ExternalAgentWireProtocol get wireProtocol => $_getN(5);
+  @$pb.TagNumber(6)
+  set wireProtocol(ExternalAgentWireProtocol value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasWireProtocol() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearWireProtocol() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get contextWindowTokens => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set contextWindowTokens($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasContextWindowTokens() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearContextWindowTokens() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get maxOutputTokens => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set maxOutputTokens($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasMaxOutputTokens() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearMaxOutputTokens() => $_clearField(8);
 }
 
 class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
@@ -316,6 +396,9 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
     $core.String? baseUrl,
     $core.String? model,
     $core.String? credentialRef,
+    ExternalAgentWireProtocol? wireProtocol,
+    $core.int? contextWindowTokens,
+    $core.int? maxOutputTokens,
   }) {
     final result = UpdateExternalAgentRequest._();
     if (agentId != null) result.agentId = agentId;
@@ -324,6 +407,10 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
     if (baseUrl != null) result.baseUrl = baseUrl;
     if (model != null) result.model = model;
     if (credentialRef != null) result.credentialRef = credentialRef;
+    if (wireProtocol != null) result.wireProtocol = wireProtocol;
+    if (contextWindowTokens != null)
+      result.contextWindowTokens = contextWindowTokens;
+    if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
     return result;
   }
 
@@ -347,6 +434,10 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'baseUrl')
     ..aOS(5, _omitFieldNames ? '' : 'model')
     ..aOS(6, _omitFieldNames ? '' : 'credentialRef')
+    ..aE<ExternalAgentWireProtocol>(7, _omitFieldNames ? '' : 'wireProtocol',
+        enumValues: ExternalAgentWireProtocol.values)
+    ..aI(8, _omitFieldNames ? '' : 'contextWindowTokens')
+    ..aI(9, _omitFieldNames ? '' : 'maxOutputTokens')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -429,6 +520,33 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
   $core.bool hasCredentialRef() => $_has(5);
   @$pb.TagNumber(6)
   void clearCredentialRef() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  ExternalAgentWireProtocol get wireProtocol => $_getN(6);
+  @$pb.TagNumber(7)
+  set wireProtocol(ExternalAgentWireProtocol value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasWireProtocol() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearWireProtocol() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get contextWindowTokens => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set contextWindowTokens($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasContextWindowTokens() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearContextWindowTokens() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.int get maxOutputTokens => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set maxOutputTokens($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasMaxOutputTokens() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearMaxOutputTokens() => $_clearField(9);
 }
 
 class DeleteExternalAgentRequest extends $pb.GeneratedMessage {

@@ -321,6 +321,30 @@ const ExternalAgentTarget$json = {
     {'1': 'base_url', '3': 2, '4': 1, '5': 9, '10': 'baseUrl'},
     {'1': 'credential_ref', '3': 3, '4': 1, '5': 9, '10': 'credentialRef'},
     {'1': 'agent_id', '3': 4, '4': 1, '5': 9, '10': 'agentId'},
+    {
+      '1': 'provider',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.ExternalAgentProvider',
+      '10': 'provider'
+    },
+    {
+      '1': 'wire_protocol',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.ExternalAgentWireProtocol',
+      '10': 'wireProtocol'
+    },
+    {
+      '1': 'context_window_tokens',
+      '3': 7,
+      '4': 1,
+      '5': 5,
+      '10': 'contextWindowTokens'
+    },
+    {'1': 'max_output_tokens', '3': 8, '4': 1, '5': 5, '10': 'maxOutputTokens'},
   ],
 };
 
@@ -328,7 +352,11 @@ const ExternalAgentTarget$json = {
 final $typed_data.Uint8List externalAgentTargetDescriptor = $convert.base64Decode(
     'ChNFeHRlcm5hbEFnZW50VGFyZ2V0EiEKDGRpc3BsYXlfbmFtZRgBIAEoCVILZGlzcGxheU5hbW'
     'USGQoIYmFzZV91cmwYAiABKAlSB2Jhc2VVcmwSJQoOY3JlZGVudGlhbF9yZWYYAyABKAlSDWNy'
-    'ZWRlbnRpYWxSZWYSGQoIYWdlbnRfaWQYBCABKAlSB2FnZW50SWQ=');
+    'ZWRlbnRpYWxSZWYSGQoIYWdlbnRfaWQYBCABKAlSB2FnZW50SWQSPAoIcHJvdmlkZXIYBSABKA'
+    '4yIC50dXJpbmcudjEuRXh0ZXJuYWxBZ2VudFByb3ZpZGVyUghwcm92aWRlchJJCg13aXJlX3By'
+    'b3RvY29sGAYgASgOMiQudHVyaW5nLnYxLkV4dGVybmFsQWdlbnRXaXJlUHJvdG9jb2xSDHdpcm'
+    'VQcm90b2NvbBIyChVjb250ZXh0X3dpbmRvd190b2tlbnMYByABKAVSE2NvbnRleHRXaW5kb3dU'
+    'b2tlbnMSKgoRbWF4X291dHB1dF90b2tlbnMYCCABKAVSD21heE91dHB1dFRva2Vucw==');
 
 @$core.Deprecated('Use skillSnapshotDescriptor instead')
 const SkillSnapshot$json = {
@@ -597,18 +625,41 @@ const RunTokenUsage$json = {
       '10': 'outputTokens',
       '17': true
     },
+    {
+      '1': 'cache_read_tokens',
+      '3': 3,
+      '4': 1,
+      '5': 3,
+      '9': 2,
+      '10': 'cacheReadTokens',
+      '17': true
+    },
+    {
+      '1': 'cache_creation_tokens',
+      '3': 4,
+      '4': 1,
+      '5': 3,
+      '9': 3,
+      '10': 'cacheCreationTokens',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_input_tokens'},
     {'1': '_output_tokens'},
+    {'1': '_cache_read_tokens'},
+    {'1': '_cache_creation_tokens'},
   ],
 };
 
 /// Descriptor for `RunTokenUsage`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List runTokenUsageDescriptor = $convert.base64Decode(
     'Cg1SdW5Ub2tlblVzYWdlEiYKDGlucHV0X3Rva2VucxgBIAEoA0gAUgtpbnB1dFRva2Vuc4gBAR'
-    'IoCg1vdXRwdXRfdG9rZW5zGAIgASgDSAFSDG91dHB1dFRva2Vuc4gBAUIPCg1faW5wdXRfdG9r'
-    'ZW5zQhAKDl9vdXRwdXRfdG9rZW5z');
+    'IoCg1vdXRwdXRfdG9rZW5zGAIgASgDSAFSDG91dHB1dFRva2Vuc4gBARIvChFjYWNoZV9yZWFk'
+    'X3Rva2VucxgDIAEoA0gCUg9jYWNoZVJlYWRUb2tlbnOIAQESNwoVY2FjaGVfY3JlYXRpb25fdG'
+    '9rZW5zGAQgASgDSANSE2NhY2hlQ3JlYXRpb25Ub2tlbnOIAQFCDwoNX2lucHV0X3Rva2Vuc0IQ'
+    'Cg5fb3V0cHV0X3Rva2Vuc0IUChJfY2FjaGVfcmVhZF90b2tlbnNCGAoWX2NhY2hlX2NyZWF0aW'
+    '9uX3Rva2Vucw==');
 
 @$core.Deprecated('Use runtimeRunCompletedDescriptor instead')
 const RuntimeRunCompleted$json = {
