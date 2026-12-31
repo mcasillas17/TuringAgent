@@ -59,6 +59,9 @@ const EgressDataCategory$json = {
     {'1': 'EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS', '2': 7},
     {'1': 'EGRESS_DATA_CATEGORY_TOOL_RESULTS', '2': 8},
     {'1': 'EGRESS_DATA_CATEGORY_ATTACHMENTS', '2': 9},
+    {'1': 'EGRESS_DATA_CATEGORY_IMAGES', '2': 10},
+    {'1': 'EGRESS_DATA_CATEGORY_AUDIO', '2': 11},
+    {'1': 'EGRESS_DATA_CATEGORY_FILES', '2': 12},
   ],
 };
 
@@ -71,7 +74,9 @@ final $typed_data.Uint8List egressDataCategoryDescriptor = $convert.base64Decode
     'T1JZX1BST0ZJTEUQBBImCiJFR1JFU1NfREFUQV9DQVRFR09SWV9TS0lMTF9DT05URU5UEAUSJQ'
     'ohRUdSRVNTX0RBVEFfQ0FURUdPUllfVE9PTF9TQ0hFTUFTEAYSJwojRUdSRVNTX0RBVEFfQ0FU'
     'RUdPUllfVE9PTF9BUkdVTUVOVFMQBxIlCiFFR1JFU1NfREFUQV9DQVRFR09SWV9UT09MX1JFU1'
-    'VMVFMQCBIkCiBFR1JFU1NfREFUQV9DQVRFR09SWV9BVFRBQ0hNRU5UUxAJ');
+    'VMVFMQCBIkCiBFR1JFU1NfREFUQV9DQVRFR09SWV9BVFRBQ0hNRU5UUxAJEh8KG0VHUkVTU19E'
+    'QVRBX0NBVEVHT1JZX0lNQUdFUxAKEh4KGkVHUkVTU19EQVRBX0NBVEVHT1JZX0FVRElPEAsSHg'
+    'oaRUdSRVNTX0RBVEFfQ0FURUdPUllfRklMRVMQDA==');
 
 @$core.Deprecated('Use memoryTierDescriptor instead')
 const MemoryTier$json = {
@@ -120,6 +125,8 @@ const RoutingRequirementKind$json = {
     {'1': 'ROUTING_REQUIREMENT_KIND_AGENT', '2': 5},
     {'1': 'ROUTING_REQUIREMENT_KIND_CAPACITY', '2': 6},
     {'1': 'ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL', '2': 7},
+    {'1': 'ROUTING_REQUIREMENT_KIND_VISION', '2': 8},
+    {'1': 'ROUTING_REQUIREMENT_KIND_ATTACHMENTS', '2': 9},
   ],
 };
 
@@ -131,7 +138,8 @@ final $typed_data.Uint8List routingRequirementKindDescriptor = $convert.base64De
     'lORF9DT05URVhUEAMSIQodUk9VVElOR19SRVFVSVJFTUVOVF9LSU5EX1RPT0wQBBIiCh5ST1VU'
     'SU5HX1JFUVVJUkVNRU5UX0tJTkRfQUdFTlQQBRIlCiFST1VUSU5HX1JFUVVJUkVNRU5UX0tJTk'
     'RfQ0FQQUNJVFkQBhI2CjJST1VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfRVhURVJOQUxfQUdFTlRf'
-    'Q1JFREVOVElBTBAH');
+    'Q1JFREVOVElBTBAHEiMKH1JPVVRJTkdfUkVRVUlSRU1FTlRfS0lORF9WSVNJT04QCBIoCiRST1'
+    'VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfQVRUQUNITUVOVFMQCQ==');
 
 @$core.Deprecated('Use messageRoleDescriptor instead')
 const MessageRole$json = {
@@ -606,6 +614,7 @@ const ModelCapability$json = {
       '10': 'maxContextTokens'
     },
     {'1': 'engine', '3': 4, '4': 1, '5': 9, '10': 'engine'},
+    {'1': 'supports_vision', '3': 5, '4': 1, '5': 8, '10': 'supportsVision'},
   ],
 };
 
@@ -613,7 +622,8 @@ const ModelCapability$json = {
 final $typed_data.Uint8List modelCapabilityDescriptor = $convert.base64Decode(
     'Cg9Nb2RlbENhcGFiaWxpdHkSNAoIcHJvdmlkZXIYASABKA4yGC50dXJpbmcudjEuTW9kZWxQcm'
     '92aWRlclIIcHJvdmlkZXISFAoFbW9kZWwYAiABKAlSBW1vZGVsEiwKEm1heF9jb250ZXh0X3Rv'
-    'a2VucxgDIAEoBVIQbWF4Q29udGV4dFRva2VucxIWCgZlbmdpbmUYBCABKAlSBmVuZ2luZQ==');
+    'a2VucxgDIAEoBVIQbWF4Q29udGV4dFRva2VucxIWCgZlbmdpbmUYBCABKAlSBmVuZ2luZRInCg'
+    '9zdXBwb3J0c192aXNpb24YBSABKAhSDnN1cHBvcnRzVmlzaW9u');
 
 @$core.Deprecated('Use providerConfigDescriptor instead')
 const ProviderConfig$json = {
@@ -761,6 +771,14 @@ const RemoteEgressDisclosure$json = {
       '5': 8,
       '10': 'remoteMcpDeferredPolling'
     },
+    {
+      '1': 'attachments',
+      '3': 19,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.AttachmentEgressDisclosure',
+      '10': 'attachments'
+    },
   ],
 };
 
@@ -785,7 +803,64 @@ final $typed_data.Uint8List remoteEgressDisclosureDescriptor = $convert.base64De
     'LnYxLldlYmhvb2tFZ3Jlc3NEZXN0aW5hdGlvblIQd2ViaG9va0VuZHBvaW50cxJACglhMmFfcG'
     'VlcnMYESADKAsyIy50dXJpbmcudjEuQTJhUGVlckVncmVzc0Rlc3RpbmF0aW9uUghhMmFQZWVy'
     'cxI9ChtyZW1vdGVfbWNwX2RlZmVycmVkX3BvbGxpbmcYEiABKAhSGHJlbW90ZU1jcERlZmVycm'
-    'VkUG9sbGluZw==');
+    'VkUG9sbGluZxJHCgthdHRhY2htZW50cxgTIAEoCzIlLnR1cmluZy52MS5BdHRhY2htZW50RWdy'
+    'ZXNzRGlzY2xvc3VyZVILYXR0YWNobWVudHM=');
+
+@$core.Deprecated('Use attachmentEgressDisclosureDescriptor instead')
+const AttachmentEgressDisclosure$json = {
+  '1': 'AttachmentEgressDisclosure',
+  '2': [
+    {'1': 'image_count', '3': 1, '4': 1, '5': 5, '10': 'imageCount'},
+    {'1': 'audio_count', '3': 2, '4': 1, '5': 5, '10': 'audioCount'},
+    {'1': 'file_count', '3': 3, '4': 1, '5': 5, '10': 'fileCount'},
+    {'1': 'total_bytes', '3': 4, '4': 1, '5': 3, '10': 'totalBytes'},
+    {
+      '1': 'items',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.AttachmentEgressItem',
+      '10': 'items'
+    },
+  ],
+};
+
+/// Descriptor for `AttachmentEgressDisclosure`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List attachmentEgressDisclosureDescriptor = $convert.base64Decode(
+    'ChpBdHRhY2htZW50RWdyZXNzRGlzY2xvc3VyZRIfCgtpbWFnZV9jb3VudBgBIAEoBVIKaW1hZ2'
+    'VDb3VudBIfCgthdWRpb19jb3VudBgCIAEoBVIKYXVkaW9Db3VudBIdCgpmaWxlX2NvdW50GAMg'
+    'ASgFUglmaWxlQ291bnQSHwoLdG90YWxfYnl0ZXMYBCABKANSCnRvdGFsQnl0ZXMSNQoFaXRlbX'
+    'MYBSADKAsyHy50dXJpbmcudjEuQXR0YWNobWVudEVncmVzc0l0ZW1SBWl0ZW1z');
+
+@$core.Deprecated('Use attachmentEgressItemDescriptor instead')
+const AttachmentEgressItem$json = {
+  '1': 'AttachmentEgressItem',
+  '2': [
+    {'1': 'attachment_id', '3': 1, '4': 1, '5': 9, '10': 'attachmentId'},
+    {'1': 'kind', '3': 2, '4': 1, '5': 9, '10': 'kind'},
+    {'1': 'mime_type', '3': 3, '4': 1, '5': 9, '10': 'mimeType'},
+    {'1': 'display_name', '3': 4, '4': 1, '5': 9, '10': 'displayName'},
+    {'1': 'size_bytes', '3': 5, '4': 1, '5': 3, '10': 'sizeBytes'},
+    {'1': 'sha256', '3': 6, '4': 1, '5': 9, '10': 'sha256'},
+    {
+      '1': 'metadata_stripped',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '10': 'metadataStripped'
+    },
+    {'1': 'has_transcript', '3': 8, '4': 1, '5': 8, '10': 'hasTranscript'},
+  ],
+};
+
+/// Descriptor for `AttachmentEgressItem`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List attachmentEgressItemDescriptor = $convert.base64Decode(
+    'ChRBdHRhY2htZW50RWdyZXNzSXRlbRIjCg1hdHRhY2htZW50X2lkGAEgASgJUgxhdHRhY2htZW'
+    '50SWQSEgoEa2luZBgCIAEoCVIEa2luZBIbCgltaW1lX3R5cGUYAyABKAlSCG1pbWVUeXBlEiEK'
+    'DGRpc3BsYXlfbmFtZRgEIAEoCVILZGlzcGxheU5hbWUSHQoKc2l6ZV9ieXRlcxgFIAEoA1IJc2'
+    'l6ZUJ5dGVzEhYKBnNoYTI1NhgGIAEoCVIGc2hhMjU2EisKEW1ldGFkYXRhX3N0cmlwcGVkGAcg'
+    'ASgIUhBtZXRhZGF0YVN0cmlwcGVkEiUKDmhhc190cmFuc2NyaXB0GAggASgIUg1oYXNUcmFuc2'
+    'NyaXB0');
 
 @$core.Deprecated('Use webEgressDestinationDescriptor instead')
 const WebEgressDestination$json = {
@@ -1078,6 +1153,34 @@ const RunEgressDecision$json = {
       '6': '.turing.v1.A2aPeerEgressDestination',
       '10': 'a2aPeers'
     },
+    {
+      '1': 'attachment_snapshot_fingerprint',
+      '3': 23,
+      '4': 1,
+      '5': 9,
+      '10': 'attachmentSnapshotFingerprint'
+    },
+    {
+      '1': 'image_attachment_count',
+      '3': 24,
+      '4': 1,
+      '5': 5,
+      '10': 'imageAttachmentCount'
+    },
+    {
+      '1': 'audio_attachment_count',
+      '3': 25,
+      '4': 1,
+      '5': 5,
+      '10': 'audioAttachmentCount'
+    },
+    {
+      '1': 'file_attachment_count',
+      '3': 26,
+      '4': 1,
+      '5': 5,
+      '10': 'fileAttachmentCount'
+    },
   ],
 };
 
@@ -1105,7 +1208,11 @@ final $typed_data.Uint8List runEgressDecisionDescriptor = $convert.base64Decode(
     'dlYkVncmVzc0Rlc3RpbmF0aW9uUg93ZWJEZXN0aW5hdGlvbnMSUAoRd2ViaG9va19lbmRwb2lu'
     'dHMYFSADKAsyIy50dXJpbmcudjEuV2ViaG9va0VncmVzc0Rlc3RpbmF0aW9uUhB3ZWJob29rRW'
     '5kcG9pbnRzEkAKCWEyYV9wZWVycxgWIAMoCzIjLnR1cmluZy52MS5BMmFQZWVyRWdyZXNzRGVz'
-    'dGluYXRpb25SCGEyYVBlZXJz');
+    'dGluYXRpb25SCGEyYVBlZXJzEkYKH2F0dGFjaG1lbnRfc25hcHNob3RfZmluZ2VycHJpbnQYFy'
+    'ABKAlSHWF0dGFjaG1lbnRTbmFwc2hvdEZpbmdlcnByaW50EjQKFmltYWdlX2F0dGFjaG1lbnRf'
+    'Y291bnQYGCABKAVSFGltYWdlQXR0YWNobWVudENvdW50EjQKFmF1ZGlvX2F0dGFjaG1lbnRfY2'
+    '91bnQYGSABKAVSFGF1ZGlvQXR0YWNobWVudENvdW50EjIKFWZpbGVfYXR0YWNobWVudF9jb3Vu'
+    'dBgaIAEoBVITZmlsZUF0dGFjaG1lbnRDb3VudA==');
 
 @$core.Deprecated('Use agentDescriptorDescriptor instead')
 const AgentDescriptor$json = {
@@ -1269,6 +1376,14 @@ const Message$json = {
       '6': '.turing.v1.TranscriptItem',
       '10': 'transcriptItems'
     },
+    {
+      '1': 'attachments',
+      '3': 12,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.AttachmentSummary',
+      '10': 'attachments'
+    },
   ],
 };
 
@@ -1282,4 +1397,37 @@ final $typed_data.Uint8List messageDescriptor = $convert.base64Decode(
     'NyZWF0ZWRBdBIwCglydW5fc3RhdGUYCSABKAsyEy50dXJpbmcudjEuUnVuU3RhdGVSCHJ1blN0'
     'YXRlEiUKDmV2ZW50X3NlcXVlbmNlGAogASgDUg1ldmVudFNlcXVlbmNlEkQKEHRyYW5zY3JpcH'
     'RfaXRlbXMYCyADKAsyGS50dXJpbmcudjEuVHJhbnNjcmlwdEl0ZW1SD3RyYW5zY3JpcHRJdGVt'
-    'cw==');
+    'cxI+CgthdHRhY2htZW50cxgMIAMoCzIcLnR1cmluZy52MS5BdHRhY2htZW50U3VtbWFyeVILYX'
+    'R0YWNobWVudHM=');
+
+@$core.Deprecated('Use attachmentSummaryDescriptor instead')
+const AttachmentSummary$json = {
+  '1': 'AttachmentSummary',
+  '2': [
+    {'1': 'attachment_id', '3': 1, '4': 1, '5': 9, '10': 'attachmentId'},
+    {'1': 'kind', '3': 2, '4': 1, '5': 9, '10': 'kind'},
+    {'1': 'mime_type', '3': 3, '4': 1, '5': 9, '10': 'mimeType'},
+    {'1': 'display_name', '3': 4, '4': 1, '5': 9, '10': 'displayName'},
+    {'1': 'size_bytes', '3': 5, '4': 1, '5': 3, '10': 'sizeBytes'},
+    {'1': 'sha256', '3': 6, '4': 1, '5': 9, '10': 'sha256'},
+    {'1': 'width', '3': 7, '4': 1, '5': 5, '10': 'width'},
+    {'1': 'height', '3': 8, '4': 1, '5': 5, '10': 'height'},
+    {'1': 'transcript', '3': 9, '4': 1, '5': 9, '10': 'transcript'},
+    {
+      '1': 'metadata_stripped',
+      '3': 10,
+      '4': 1,
+      '5': 8,
+      '10': 'metadataStripped'
+    },
+  ],
+};
+
+/// Descriptor for `AttachmentSummary`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List attachmentSummaryDescriptor = $convert.base64Decode(
+    'ChFBdHRhY2htZW50U3VtbWFyeRIjCg1hdHRhY2htZW50X2lkGAEgASgJUgxhdHRhY2htZW50SW'
+    'QSEgoEa2luZBgCIAEoCVIEa2luZBIbCgltaW1lX3R5cGUYAyABKAlSCG1pbWVUeXBlEiEKDGRp'
+    'c3BsYXlfbmFtZRgEIAEoCVILZGlzcGxheU5hbWUSHQoKc2l6ZV9ieXRlcxgFIAEoA1IJc2l6ZU'
+    'J5dGVzEhYKBnNoYTI1NhgGIAEoCVIGc2hhMjU2EhQKBXdpZHRoGAcgASgFUgV3aWR0aBIWCgZo'
+    'ZWlnaHQYCCABKAVSBmhlaWdodBIeCgp0cmFuc2NyaXB0GAkgASgJUgp0cmFuc2NyaXB0EisKEW'
+    '1ldGFkYXRhX3N0cmlwcGVkGAogASgIUhBtZXRhZGF0YVN0cmlwcGVk');

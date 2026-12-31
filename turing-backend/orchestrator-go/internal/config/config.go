@@ -281,6 +281,23 @@ type Config struct {
 	// false; no inbound webhook listener). Requires TURING_INTEGRATION_KEY to
 	// unseal binding tokens.
 	TelegramPollingEnabled bool
+	// LocalVisionEnabled and OpenAIVisionEnabled declare vision support for
+	// legacy/fallback model capability descriptors (MOD-002; default false).
+	LocalVisionEnabled  bool
+	OpenAIVisionEnabled bool
+	// Local-first voice STT/TTS configuration (MOD-003). Both URLs default to
+	// empty (unconfigured/disabled) and must target this machine via
+	// egress.ParseLocalEndpoint when set.
+	VoiceSTTURL          string
+	VoiceSTTModel        string
+	VoiceTTSURL          string
+	VoiceTTSModel        string
+	VoiceTTSVoice        string
+	VoiceTimeoutMS       int
+	VoiceAudioTTLSeconds int
+	// VoiceAudioTTLSet distinguishes an explicit 0 (never retain voice audio)
+	// from an unset zero value.
+	VoiceAudioTTLSet bool
 }
 
 func Load() (Config, error) {
@@ -724,6 +741,57 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if openAIContextWindowTokens > maxContextWindowTokens {
 		return Config{}, fmt.Errorf("OPENAI_CONTEXT_WINDOW_TOKENS must be between 1 and %d", maxContextWindowTokens)
 	}
+	localVisionEnabled, err := boolValue("TURING_LOCAL_VISION_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	openAIVisionEnabled, err := boolValue("OPENAI_VISION_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	voiceSTTURL := strings.TrimSpace(env["TURING_VOICE_STT_URL"])
+	if voiceSTTURL != "" {
+		endpoint, parseErr := egress.ParseLocalEndpoint(voiceSTTURL)
+		if parseErr != nil {
+			return Config{}, fmt.Errorf("TURING_VOICE_STT_URL: %w", parseErr)
+		}
+		voiceSTTURL = endpoint.Canonical
+	}
+	voiceSTTModel := strings.TrimSpace(stringValue("TURING_VOICE_STT_MODEL", "whisper-1"))
+	if len(voiceSTTModel) > 256 {
+		return Config{}, errors.New("TURING_VOICE_STT_MODEL must be at most 256 bytes")
+	}
+	voiceTTSURL := strings.TrimSpace(env["TURING_VOICE_TTS_URL"])
+	if voiceTTSURL != "" {
+		endpoint, parseErr := egress.ParseLocalEndpoint(voiceTTSURL)
+		if parseErr != nil {
+			return Config{}, fmt.Errorf("TURING_VOICE_TTS_URL: %w", parseErr)
+		}
+		voiceTTSURL = endpoint.Canonical
+	}
+	voiceTTSModel := strings.TrimSpace(stringValue("TURING_VOICE_TTS_MODEL", "tts-1"))
+	if len(voiceTTSModel) > 256 {
+		return Config{}, errors.New("TURING_VOICE_TTS_MODEL must be at most 256 bytes")
+	}
+	voiceTTSVoice := strings.TrimSpace(stringValue("TURING_VOICE_TTS_VOICE", "alloy"))
+	if len(voiceTTSVoice) > 128 {
+		return Config{}, errors.New("TURING_VOICE_TTS_VOICE must be at most 128 bytes")
+	}
+	voiceTimeoutMS, err := positiveIntValue("TURING_VOICE_TIMEOUT_MS", 30000)
+	if err != nil {
+		return Config{}, err
+	}
+	if voiceTimeoutMS < 1000 || voiceTimeoutMS > 120000 {
+		return Config{}, errors.New("TURING_VOICE_TIMEOUT_MS must be between 1000 and 120000")
+	}
+	voiceAudioTTLSet := env["TURING_VOICE_AUDIO_TTL_SECONDS"] != ""
+	voiceAudioTTLSeconds, err := intValue("TURING_VOICE_AUDIO_TTL_SECONDS", 300)
+	if err != nil {
+		return Config{}, err
+	}
+	if voiceAudioTTLSeconds > 86400 {
+		return Config{}, errors.New("TURING_VOICE_AUDIO_TTL_SECONDS must be between 0 and 86400")
+	}
 	maxTools, err := positiveIntValue("TURING_MAX_TOOL_CALLS_PER_RUN", 10)
 	if err != nil {
 		return Config{}, err
@@ -921,6 +989,16 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		InboundA2AAllowedOrigins:    inboundA2AAllowedOrigins,
 		SlackSocketModeEnabled:      slackSocketModeEnabled,
 		TelegramPollingEnabled:      telegramPollingEnabled,
+		LocalVisionEnabled:          localVisionEnabled,
+		OpenAIVisionEnabled:         openAIVisionEnabled,
+		VoiceSTTURL:                 voiceSTTURL,
+		VoiceSTTModel:               voiceSTTModel,
+		VoiceTTSURL:                 voiceTTSURL,
+		VoiceTTSModel:               voiceTTSModel,
+		VoiceTTSVoice:               voiceTTSVoice,
+		VoiceTimeoutMS:              voiceTimeoutMS,
+		VoiceAudioTTLSeconds:        voiceAudioTTLSeconds,
+		VoiceAudioTTLSet:            voiceAudioTTLSet,
 	}, nil
 }
 

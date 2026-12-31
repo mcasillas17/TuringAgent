@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -91,11 +92,12 @@ func (p *Gemini) streamURL(model string) string {
 }
 
 func (p *Gemini) EstimateRequestTokens(req ChatRequest) (int, error) {
-	body, _, err := p.marshalRequest(req)
+	imageCount := countMessageImages(req.Messages)
+	body, _, err := p.marshalRequest(stripMessageImages(req))
 	if err != nil {
 		return 0, err
 	}
-	return EstimateWireTokens(body), nil
+	return EstimateWireTokens(body) + imageCount*estimatedTokensPerImage, nil
 }
 
 func (p *Gemini) StreamChat(ctx context.Context, req ChatRequest) (<-chan StreamEvent, error) {
@@ -233,8 +235,14 @@ func (p *Gemini) StreamChat(ctx context.Context, req ChatRequest) (<-chan Stream
 	return out, nil
 }
 
+type geminiInlineData struct {
+	MimeType string `json:"mimeType"`
+	Data     string `json:"data"`
+}
+
 type geminiPart struct {
 	Text             string                  `json:"text,omitempty"`
+	InlineData       *geminiInlineData       `json:"inlineData,omitempty"`
 	FunctionCall     *geminiFunctionCall     `json:"functionCall,omitempty"`
 	FunctionResponse *geminiFunctionResponse `json:"functionResponse,omitempty"`
 	ThoughtSignature string                  `json:"thoughtSignature,omitempty"`
@@ -311,9 +319,19 @@ func (p *Gemini) marshalRequest(req ChatRequest) ([]byte, openAIToolAliases, err
 				systemParts = append(systemParts, geminiPart{Text: msg.Content})
 			}
 		case "user":
+			parts := make([]geminiPart, 0, len(msg.Images)+1)
 			if strings.TrimSpace(msg.Content) != "" {
-				appendParts("user", []geminiPart{{Text: msg.Content}})
+				parts = append(parts, geminiPart{Text: msg.Content})
 			}
+			for _, img := range msg.Images {
+				parts = append(parts, geminiPart{
+					InlineData: &geminiInlineData{
+						MimeType: img.MIMEType,
+						Data:     base64.StdEncoding.EncodeToString(img.Data),
+					},
+				})
+			}
+			appendParts("user", parts)
 		case "assistant":
 			parts := make([]geminiPart, 0, 1+len(msg.ToolCalls))
 			if strings.TrimSpace(msg.Content) != "" {

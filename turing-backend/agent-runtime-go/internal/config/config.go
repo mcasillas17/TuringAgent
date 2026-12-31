@@ -57,6 +57,7 @@ type Config struct {
 	LocalModel               string
 	LocalContextWindowTokens int
 	LocalMaxOutputTokens     int
+	LocalVisionEnabled       bool
 	OllamaKeepAlive          string
 	// DeprecatedKeys holds one sentence for each OLLAMA_* setting that was read
 	// because its TURING_LOCAL_* replacement was unset, for the runtime to log.
@@ -66,6 +67,7 @@ type Config struct {
 	OpenAIModel               string
 	OpenAIContextWindowTokens int
 	OpenAIMaxOutputTokens     int
+	OpenAIVisionEnabled       bool
 	// AgentAPIKeys maps an external agent's credential_ref to its API key.
 	// This is the only place a third-party key exists in the whole system: it
 	// is never written to SQLite, never crosses the orchestrator, and never
@@ -114,6 +116,14 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		"OPENAI_CONTEXT_WINDOW_TOKENS",
 		"OPENAI_MAX_OUTPUT_TOKENS",
 	)
+	if err != nil {
+		return Config{}, err
+	}
+	localVisionEnabled, err := boolValue(getenv, "TURING_LOCAL_VISION_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	openAIVisionEnabled, err := boolValue(getenv, "OPENAI_VISION_ENABLED", false)
 	if err != nil {
 		return Config{}, err
 	}
@@ -208,6 +218,7 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		LocalModel:                local.LocalModel,
 		LocalContextWindowTokens:  local.LocalContextWindowTokens,
 		LocalMaxOutputTokens:      local.LocalMaxOutputTokens,
+		LocalVisionEnabled:        localVisionEnabled,
 		DeprecatedKeys:            local.DeprecatedKeys,
 		OllamaKeepAlive:           keepAlive,
 		OpenAIBaseURL:             openAIBaseURL,
@@ -215,6 +226,7 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		OpenAIModel:               defaultString(getenv("OPENAI_MODEL"), "gpt-4o-mini"),
 		OpenAIContextWindowTokens: openAIContextWindowTokens,
 		OpenAIMaxOutputTokens:     openAIMaxOutputTokens,
+		OpenAIVisionEnabled:       openAIVisionEnabled,
 		AgentAPIKeys:              agentAPIKeys,
 		MCPSystemBaseURL:          mcpSystemBaseURL,
 		MCPFilesBaseURL:           mcpFilesBaseURL,
@@ -350,6 +362,21 @@ func intValue(getenv func(string) string, name string, defaultValue int) (int, e
 		return 0, fmt.Errorf("%s must be an integer", name)
 	}
 	return parsed, nil
+}
+
+func boolValue(getenv func(string) string, name string, defaultValue bool) (bool, error) {
+	raw := getenv(name)
+	if raw == "" {
+		return defaultValue, nil
+	}
+	switch raw {
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return false, fmt.Errorf("%s must be \"true\" or \"false\"", name)
+	}
 }
 
 func nonNegativeInt32Value(getenv func(string) string, name string, defaultValue int) (int, error) {

@@ -334,6 +334,7 @@ func cloneChatMessages(messages []llm.ChatMessage) []llm.ChatMessage {
 	copy(cloned, messages)
 	for index := range cloned {
 		cloned[index].ToolCalls = append([]llm.ToolCall(nil), cloned[index].ToolCalls...)
+		cloned[index].Images = append([]llm.ImagePart(nil), cloned[index].Images...)
 	}
 	return cloned
 }

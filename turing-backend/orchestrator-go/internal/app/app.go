@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/attachmentstore"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/auth"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
@@ -25,6 +28,7 @@ import (
 	a2asvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/a2a"
 	agentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/agents"
 	approvalsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/approvals"
+	attachmentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/attachments"
 	attentionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/attention"
 	auditsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
 	automationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/automations"
@@ -51,6 +55,7 @@ import (
 	webhooksvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/webhooks"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/skillfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/teamfiles"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/voice"
 	"golang.org/x/sys/unix"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials"
@@ -99,6 +104,7 @@ type App struct {
 	SessionService     *sessionsvc.Server
 	EventService       *eventsvc.Server
 	ChatService        *chatsvc.Server
+	AttachmentService  *attachmentsvc.Server
 	ApprovalService    *approvalsvc.Server
 	AuditService       *auditsvc.Server
 	DeviceService      *devicesvc.Server
@@ -118,10 +124,11 @@ type App struct {
 	// hardcoded copy that can silently drift from it.
 	InternalIdentityNames []string
 
-	database     *db.DB
-	stopOnce     sync.Once
-	reaperCancel context.CancelFunc
-	reaperDone   chan struct{}
+	database        *db.DB
+	attachmentStore *attachmentstore.Store
+	stopOnce        sync.Once
+	reaperCancel    context.CancelFunc
+	reaperDone      chan struct{}
 	// The scheduler gets its own cancel/done pair rather than sharing the
 	// reaper's: they stop independently, and a shutdown that waited on one
 	// while the other was still firing runs would be a shutdown that queues
@@ -263,12 +270,14 @@ func New(cfg config.Config) (*App, error) {
 		Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
 		Model:            cfg.LocalModel,
 		MaxContextTokens: int32(cfg.LocalContextWindowTokens),
+		SupportsVision:   cfg.LocalVisionEnabled,
 	}}
 	if cfg.OpenAIEnabled {
 		legacyModels = append(legacyModels, &turingv1.ModelCapability{
 			Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE,
 			Model:            cfg.OpenAIModel,
 			MaxContextTokens: int32(cfg.OpenAIContextWindowTokens),
+			SupportsVision:   cfg.OpenAIVisionEnabled,
 		})
 	}
 	runtimeService := runtimesvc.NewWithConfig(repo, eventBus, runtimesvc.DispatchConfig{
@@ -332,9 +341,39 @@ func New(cfg config.Config) (*App, error) {
 		_ = database.Close()
 		return nil, err
 	}
-	// Two scopes, two cleaners, one list. Each owns its own manifest end to
-	// end, so a sandbox that will not answer cannot leave the user's vault
-	// notes behind and a vault the user has open cannot strand sandbox scratch.
+	var attStore *attachmentstore.Store
+	if strings.TrimSpace(cfg.DatabasePath) == "" || cfg.DatabasePath == ":memory:" || strings.HasPrefix(cfg.DatabasePath, "file::memory:") {
+		attStore, err = attachmentstore.OpenEphemeral()
+	} else {
+		absDBPath, absErr := filepath.Abs(cfg.DatabasePath)
+		if absErr != nil {
+			_ = database.Close()
+			return nil, fmt.Errorf("resolve attachment store path: %w", absErr)
+		}
+		attStore, err = attachmentstore.Open(filepath.Join(filepath.Dir(absDBPath), "attachments"))
+	}
+	if err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("open attachment store: %w", err)
+	}
+	started := false
+	defer func() {
+		if !started {
+			_ = attStore.Close()
+		}
+	}()
+	closeResources := func() {
+		_ = attStore.Close()
+		_ = database.Close()
+	}
+	repo.SetAttachmentStore(attStore)
+	if swept, sweepErr := repo.SweepOrphanAttachmentBlobs(context.Background()); sweepErr != nil {
+		log.Printf("sweep orphan attachment blobs at startup: %v", sweepErr)
+	} else if swept > 0 {
+		log.Printf("swept %d orphan attachment blob(s) at startup", swept)
+	}
+	// Three scopes, three cleaners, one list. Each owns its own manifest end to
+	// end, so one failing store cannot strand another store's files.
 	sessionService.RegisterArtifactCleaners(
 		sessionsvc.NewMCPArtifactCleaner(
 			repo,
@@ -343,6 +382,7 @@ func New(cfg config.Config) (*App, error) {
 			nil,
 		),
 		sessionsvc.NewVaultArtifactCleaner(repo),
+		sessionsvc.NewAttachmentArtifactCleaner(repo),
 	)
 	// A withdrawal is not finished while a belief the user kept still cites the
 	// conversation it just removed. The rewrite happens as part of the
@@ -622,6 +662,7 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.WebService_CallWebTool_FullMethodName,
 			turingv1.A2AService_ListA2ATools_FullMethodName,
 			turingv1.A2AService_CallA2ATool_FullMethodName,
+			turingv1.AttachmentService_FetchAttachmentForRuntime_FullMethodName,
 		),
 		auth.NewServiceIdentity("approval-consumer", cfg.ApprovalConsumerToken,
 			turingv1.ApprovalService_ConsumeApproval_FullMethodName,
@@ -770,6 +811,38 @@ func New(cfg config.Config) (*App, error) {
 	watchService.SetDispatcher(runtimeService)
 	watchService.SetSessionWithdrawer(sessionService.BeginWatchThreadWithdrawal)
 	automationService.SetQuietActivatedHook(watchService.CancelAllPolls)
+	var sttProvider voice.STTProvider
+	if cfg.VoiceSTTURL != "" {
+		sttProvider, err = voice.NewLocalSTT(voice.LocalSTTConfig{
+			BaseURL: cfg.VoiceSTTURL,
+			Model:   cfg.VoiceSTTModel,
+			Timeout: time.Duration(cfg.VoiceTimeoutMS) * time.Millisecond,
+		}, nil)
+		if err != nil {
+			closeResources()
+			return nil, fmt.Errorf("initialize local voice STT provider: %w", err)
+		}
+	}
+	var ttsProvider voice.TTSProvider
+	if cfg.VoiceTTSURL != "" {
+		ttsProvider, err = voice.NewLocalTTS(voice.LocalTTSConfig{
+			BaseURL: cfg.VoiceTTSURL,
+			Model:   cfg.VoiceTTSModel,
+			Voice:   cfg.VoiceTTSVoice,
+			Timeout: time.Duration(cfg.VoiceTimeoutMS) * time.Millisecond,
+		}, nil)
+		if err != nil {
+			closeResources()
+			return nil, fmt.Errorf("initialize local voice TTS provider: %w", err)
+		}
+	}
+	attachmentService := attachmentsvc.New(repo, attStore, auditService, attachmentsvc.Options{
+		STT:                     sttProvider,
+		TTS:                     ttsProvider,
+		EphemeralAudioTTL:       time.Duration(cfg.VoiceAudioTTLSeconds) * time.Second,
+		EphemeralAudioTTLZeroOK: cfg.VoiceAudioTTLSet,
+	})
+	turingv1.RegisterAttachmentServiceServer(publicServer, attachmentsvc.NewPublicServer(attachmentService))
 	turingv1.RegisterWatchServiceServer(publicServer, watchService)
 	turingv1.RegisterSessionServiceServer(internalServer, sessionService)
 	turingv1.RegisterApprovalServiceServer(internalServer, approvalsvc.NewInternalServer(approvalService))
@@ -782,6 +855,7 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterMemoryServiceServer(internalServer, memorysvc.NewInternalServer(memoryService))
 	turingv1.RegisterTeamServiceServer(internalServer, teamsvc.NewInternalServer(teamService))
 	turingv1.RegisterWebServiceServer(internalServer, webService)
+	turingv1.RegisterAttachmentServiceServer(internalServer, attachmentsvc.NewInternalServer(attachmentService))
 
 	application := &App{
 		PublicServer:          publicServer,
@@ -798,6 +872,7 @@ func New(cfg config.Config) (*App, error) {
 		SessionService:        sessionService,
 		EventService:          eventService,
 		ChatService:           chatService,
+		AttachmentService:     attachmentService,
 		ApprovalService:       approvalService,
 		AuditService:          auditService,
 		DeviceService:         deviceService,
@@ -810,6 +885,7 @@ func New(cfg config.Config) (*App, error) {
 		HealthTracker:         healthTracker,
 		InternalIdentityNames: internalIdentityNames,
 		database:              database,
+		attachmentStore:       attStore,
 		authFailures:          authFailures,
 		localEmbedder:         localEmbedder,
 		reaperDone:            make(chan struct{}),
@@ -924,6 +1000,8 @@ func New(cfg config.Config) (*App, error) {
 	// and due GitHub watch polling on the maintenance goroutine (never the job reaper).
 	maintenanceLoop.Register("sweep proactive watch and integration retention", watchService.SweepRetentionDuty)
 	maintenanceLoop.Register("poll due GitHub watches", watchService.PollDueWatchesDuty)
+	// MOD-001 / MOD-003: purge expired ephemeral voice audio and abandoned staged attachments.
+	maintenanceLoop.Register("purge expired attachments", attachmentService.PurgeExpiredAttachments)
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel
@@ -960,6 +1038,7 @@ func New(cfg config.Config) (*App, error) {
 	if cfg.MCPServerEnabled {
 		inboundMCPService.StartPublisher(context.Background())
 	}
+	started = true
 	return application, nil
 }
 
@@ -1036,6 +1115,9 @@ func (a *App) Stop() {
 			closeCtx, cancel := context.WithTimeout(context.Background(), gracefulStopTimeout)
 			_ = a.authFailures.Close(closeCtx)
 			cancel()
+		}
+		if a.attachmentStore != nil {
+			_ = a.attachmentStore.Close()
 		}
 		if a.database != nil {
 			_ = a.database.Close()

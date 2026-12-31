@@ -724,12 +724,14 @@ class ModelCapability extends $pb.GeneratedMessage {
     $core.String? model,
     $core.int? maxContextTokens,
     $core.String? engine,
+    $core.bool? supportsVision,
   }) {
     final result = ModelCapability._();
     if (provider != null) result.provider = provider;
     if (model != null) result.model = model;
     if (maxContextTokens != null) result.maxContextTokens = maxContextTokens;
     if (engine != null) result.engine = engine;
+    if (supportsVision != null) result.supportsVision = supportsVision;
     return result;
   }
 
@@ -751,6 +753,7 @@ class ModelCapability extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'model')
     ..aI(3, _omitFieldNames ? '' : 'maxContextTokens')
     ..aOS(4, _omitFieldNames ? '' : 'engine')
+    ..aOB(5, _omitFieldNames ? '' : 'supportsVision')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -814,6 +817,17 @@ class ModelCapability extends $pb.GeneratedMessage {
   $core.bool hasEngine() => $_has(3);
   @$pb.TagNumber(4)
   void clearEngine() => $_clearField(4);
+
+  /// Operator-declared vision capability for this model route. Image
+  /// attachments are refused before enqueue unless this is true.
+  @$pb.TagNumber(5)
+  $core.bool get supportsVision => $_getBF(4);
+  @$pb.TagNumber(5)
+  set supportsVision($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSupportsVision() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSupportsVision() => $_clearField(5);
 }
 
 class ProviderConfig extends $pb.GeneratedMessage {
@@ -951,6 +965,7 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     $core.Iterable<WebhookEgressDestination>? webhookEndpoints,
     $core.Iterable<A2aPeerEgressDestination>? a2aPeers,
     $core.bool? remoteMcpDeferredPolling,
+    AttachmentEgressDisclosure? attachments,
   }) {
     final result = RemoteEgressDisclosure._();
     if (challenge != null) result.challenge = challenge;
@@ -976,6 +991,7 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     if (a2aPeers != null) result.a2aPeers.addAll(a2aPeers);
     if (remoteMcpDeferredPolling != null)
       result.remoteMcpDeferredPolling = remoteMcpDeferredPolling;
+    if (attachments != null) result.attachments = attachments;
     return result;
   }
 
@@ -1026,6 +1042,8 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     ..pPM<A2aPeerEgressDestination>(17, _omitFieldNames ? '' : 'a2aPeers',
         subBuilder: A2aPeerEgressDestination.$_createMessage)
     ..aOB(18, _omitFieldNames ? '' : 'remoteMcpDeferredPolling')
+    ..aOM<AttachmentEgressDisclosure>(19, _omitFieldNames ? '' : 'attachments',
+        subBuilder: AttachmentEgressDisclosure.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1169,6 +1187,268 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
   $core.bool hasRemoteMcpDeferredPolling() => $_has(17);
   @$pb.TagNumber(18)
   void clearRemoteMcpDeferredPolling() => $_clearField(18);
+
+  /// Explicit summary of staged attachments (counts by kind and sanitized
+  /// metadata) that would leave the machine on this run (MOD-001/MOD-002/MOD-003).
+  @$pb.TagNumber(19)
+  AttachmentEgressDisclosure get attachments => $_getN(18);
+  @$pb.TagNumber(19)
+  set attachments(AttachmentEgressDisclosure value) => $_setField(19, value);
+  @$pb.TagNumber(19)
+  $core.bool hasAttachments() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearAttachments() => $_clearField(19);
+  @$pb.TagNumber(19)
+  AttachmentEgressDisclosure ensureAttachments() => $_ensure(18);
+}
+
+class AttachmentEgressDisclosure extends $pb.GeneratedMessage {
+  factory AttachmentEgressDisclosure({
+    $core.int? imageCount,
+    $core.int? audioCount,
+    $core.int? fileCount,
+    $fixnum.Int64? totalBytes,
+    $core.Iterable<AttachmentEgressItem>? items,
+  }) {
+    final result = AttachmentEgressDisclosure._();
+    if (imageCount != null) result.imageCount = imageCount;
+    if (audioCount != null) result.audioCount = audioCount;
+    if (fileCount != null) result.fileCount = fileCount;
+    if (totalBytes != null) result.totalBytes = totalBytes;
+    if (items != null) result.items.addAll(items);
+    return result;
+  }
+
+  AttachmentEgressDisclosure._();
+
+  factory AttachmentEgressDisclosure.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AttachmentEgressDisclosure()..mergeFromBuffer(data, registry);
+  factory AttachmentEgressDisclosure.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AttachmentEgressDisclosure()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AttachmentEgressDisclosure',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: AttachmentEgressDisclosure.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'imageCount')
+    ..aI(2, _omitFieldNames ? '' : 'audioCount')
+    ..aI(3, _omitFieldNames ? '' : 'fileCount')
+    ..aInt64(4, _omitFieldNames ? '' : 'totalBytes')
+    ..pPM<AttachmentEgressItem>(5, _omitFieldNames ? '' : 'items',
+        subBuilder: AttachmentEgressItem.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AttachmentEgressDisclosure clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AttachmentEgressDisclosure copyWith(
+          void Function(AttachmentEgressDisclosure) updates) =>
+      super.copyWith(
+              (message) => updates(message as AttachmentEgressDisclosure))
+          as AttachmentEgressDisclosure;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AttachmentEgressDisclosure() / AttachmentEgressDisclosure.new instead')
+  static AttachmentEgressDisclosure create() => AttachmentEgressDisclosure._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AttachmentEgressDisclosure._();
+  @$core.override
+  AttachmentEgressDisclosure createEmptyInstance() =>
+      AttachmentEgressDisclosure._();
+  @$core.pragma('dart2js:noInline')
+  static AttachmentEgressDisclosure getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AttachmentEgressDisclosure>(
+          AttachmentEgressDisclosure.$_createMessage);
+  static AttachmentEgressDisclosure? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get imageCount => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set imageCount($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasImageCount() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearImageCount() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get audioCount => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set audioCount($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAudioCount() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAudioCount() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get fileCount => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set fileCount($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFileCount() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFileCount() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get totalBytes => $_getI64(3);
+  @$pb.TagNumber(4)
+  set totalBytes($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTotalBytes() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTotalBytes() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<AttachmentEgressItem> get items => $_getList(4);
+}
+
+class AttachmentEgressItem extends $pb.GeneratedMessage {
+  factory AttachmentEgressItem({
+    $core.String? attachmentId,
+    $core.String? kind,
+    $core.String? mimeType,
+    $core.String? displayName,
+    $fixnum.Int64? sizeBytes,
+    $core.String? sha256,
+    $core.bool? metadataStripped,
+    $core.bool? hasTranscript,
+  }) {
+    final result = AttachmentEgressItem._();
+    if (attachmentId != null) result.attachmentId = attachmentId;
+    if (kind != null) result.kind = kind;
+    if (mimeType != null) result.mimeType = mimeType;
+    if (displayName != null) result.displayName = displayName;
+    if (sizeBytes != null) result.sizeBytes = sizeBytes;
+    if (sha256 != null) result.sha256 = sha256;
+    if (metadataStripped != null) result.metadataStripped = metadataStripped;
+    if (hasTranscript != null) result.hasTranscript = hasTranscript;
+    return result;
+  }
+
+  AttachmentEgressItem._();
+
+  factory AttachmentEgressItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AttachmentEgressItem()..mergeFromBuffer(data, registry);
+  factory AttachmentEgressItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AttachmentEgressItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AttachmentEgressItem',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: AttachmentEgressItem.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'attachmentId')
+    ..aOS(2, _omitFieldNames ? '' : 'kind')
+    ..aOS(3, _omitFieldNames ? '' : 'mimeType')
+    ..aOS(4, _omitFieldNames ? '' : 'displayName')
+    ..aInt64(5, _omitFieldNames ? '' : 'sizeBytes')
+    ..aOS(6, _omitFieldNames ? '' : 'sha256')
+    ..aOB(7, _omitFieldNames ? '' : 'metadataStripped')
+    ..aOB(8, _omitFieldNames ? '' : 'hasTranscript')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AttachmentEgressItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AttachmentEgressItem copyWith(void Function(AttachmentEgressItem) updates) =>
+      super.copyWith((message) => updates(message as AttachmentEgressItem))
+          as AttachmentEgressItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AttachmentEgressItem() / AttachmentEgressItem.new instead')
+  static AttachmentEgressItem create() => AttachmentEgressItem._();
+  static $pb.GeneratedMessage $_createMessage() => AttachmentEgressItem._();
+  @$core.override
+  AttachmentEgressItem createEmptyInstance() => AttachmentEgressItem._();
+  @$core.pragma('dart2js:noInline')
+  static AttachmentEgressItem getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AttachmentEgressItem>(
+          AttachmentEgressItem.$_createMessage);
+  static AttachmentEgressItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get attachmentId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set attachmentId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAttachmentId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAttachmentId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get kind => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set kind($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get mimeType => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set mimeType($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMimeType() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMimeType() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get displayName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set displayName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDisplayName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDisplayName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get sizeBytes => $_getI64(4);
+  @$pb.TagNumber(5)
+  set sizeBytes($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSizeBytes() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSizeBytes() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get sha256 => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set sha256($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSha256() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSha256() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get metadataStripped => $_getBF(6);
+  @$pb.TagNumber(7)
+  set metadataStripped($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMetadataStripped() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMetadataStripped() => $_clearField(7);
+
+  /// True when an audio attachment carries a derived transcript that will be
+  /// included in the prompt sent off this machine.
+  @$pb.TagNumber(8)
+  $core.bool get hasTranscript => $_getBF(7);
+  @$pb.TagNumber(8)
+  set hasTranscript($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasHasTranscript() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearHasTranscript() => $_clearField(8);
 }
 
 class WebEgressDestination extends $pb.GeneratedMessage {
@@ -2025,6 +2305,10 @@ class RunEgressDecision extends $pb.GeneratedMessage {
     $core.Iterable<WebEgressDestination>? webDestinations,
     $core.Iterable<WebhookEgressDestination>? webhookEndpoints,
     $core.Iterable<A2aPeerEgressDestination>? a2aPeers,
+    $core.String? attachmentSnapshotFingerprint,
+    $core.int? imageAttachmentCount,
+    $core.int? audioAttachmentCount,
+    $core.int? fileAttachmentCount,
   }) {
     final result = RunEgressDecision._();
     if (decisionId != null) result.decisionId = decisionId;
@@ -2057,6 +2341,14 @@ class RunEgressDecision extends $pb.GeneratedMessage {
     if (webhookEndpoints != null)
       result.webhookEndpoints.addAll(webhookEndpoints);
     if (a2aPeers != null) result.a2aPeers.addAll(a2aPeers);
+    if (attachmentSnapshotFingerprint != null)
+      result.attachmentSnapshotFingerprint = attachmentSnapshotFingerprint;
+    if (imageAttachmentCount != null)
+      result.imageAttachmentCount = imageAttachmentCount;
+    if (audioAttachmentCount != null)
+      result.audioAttachmentCount = audioAttachmentCount;
+    if (fileAttachmentCount != null)
+      result.fileAttachmentCount = fileAttachmentCount;
     return result;
   }
 
@@ -2109,6 +2401,10 @@ class RunEgressDecision extends $pb.GeneratedMessage {
         subBuilder: WebhookEgressDestination.$_createMessage)
     ..pPM<A2aPeerEgressDestination>(22, _omitFieldNames ? '' : 'a2aPeers',
         subBuilder: A2aPeerEgressDestination.$_createMessage)
+    ..aOS(23, _omitFieldNames ? '' : 'attachmentSnapshotFingerprint')
+    ..aI(24, _omitFieldNames ? '' : 'imageAttachmentCount')
+    ..aI(25, _omitFieldNames ? '' : 'audioAttachmentCount')
+    ..aI(26, _omitFieldNames ? '' : 'fileAttachmentCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2293,6 +2589,45 @@ class RunEgressDecision extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(22)
   $pb.PbList<A2aPeerEgressDestination> get a2aPeers => $_getList(21);
+
+  /// One-way digest and counts binding the exact attachment snapshot the user
+  /// consented to send off this machine (empty / 0 when no attachments leave).
+  @$pb.TagNumber(23)
+  $core.String get attachmentSnapshotFingerprint => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set attachmentSnapshotFingerprint($core.String value) =>
+      $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasAttachmentSnapshotFingerprint() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearAttachmentSnapshotFingerprint() => $_clearField(23);
+
+  @$pb.TagNumber(24)
+  $core.int get imageAttachmentCount => $_getIZ(23);
+  @$pb.TagNumber(24)
+  set imageAttachmentCount($core.int value) => $_setSignedInt32(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasImageAttachmentCount() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearImageAttachmentCount() => $_clearField(24);
+
+  @$pb.TagNumber(25)
+  $core.int get audioAttachmentCount => $_getIZ(24);
+  @$pb.TagNumber(25)
+  set audioAttachmentCount($core.int value) => $_setSignedInt32(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasAudioAttachmentCount() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearAudioAttachmentCount() => $_clearField(25);
+
+  @$pb.TagNumber(26)
+  $core.int get fileAttachmentCount => $_getIZ(25);
+  @$pb.TagNumber(26)
+  set fileAttachmentCount($core.int value) => $_setSignedInt32(25, value);
+  @$pb.TagNumber(26)
+  $core.bool hasFileAttachmentCount() => $_has(25);
+  @$pb.TagNumber(26)
+  void clearFileAttachmentCount() => $_clearField(26);
 }
 
 class AgentDescriptor extends $pb.GeneratedMessage {
@@ -2688,6 +3023,7 @@ class Message extends $pb.GeneratedMessage {
     RunState? runState,
     $fixnum.Int64? eventSequence,
     $core.Iterable<TranscriptItem>? transcriptItems,
+    $core.Iterable<AttachmentSummary>? attachments,
   }) {
     final result = Message._();
     if (messageId != null) result.messageId = messageId;
@@ -2701,6 +3037,7 @@ class Message extends $pb.GeneratedMessage {
     if (runState != null) result.runState = runState;
     if (eventSequence != null) result.eventSequence = eventSequence;
     if (transcriptItems != null) result.transcriptItems.addAll(transcriptItems);
+    if (attachments != null) result.attachments.addAll(attachments);
     return result;
   }
 
@@ -2732,6 +3069,8 @@ class Message extends $pb.GeneratedMessage {
     ..aInt64(10, _omitFieldNames ? '' : 'eventSequence')
     ..pPM<TranscriptItem>(11, _omitFieldNames ? '' : 'transcriptItems',
         subBuilder: TranscriptItem.$_createMessage)
+    ..pPM<AttachmentSummary>(12, _omitFieldNames ? '' : 'attachments',
+        subBuilder: AttachmentSummary.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2860,6 +3199,176 @@ class Message extends $pb.GeneratedMessage {
   /// without durable events, and search results.
   @$pb.TagNumber(11)
   $pb.PbList<TranscriptItem> get transcriptItems => $_getList(10);
+
+  /// Sanitized metadata for typed attachments bound to this message (no binary
+  /// bytes inline; clients fetch bytes on demand via AttachmentService).
+  @$pb.TagNumber(12)
+  $pb.PbList<AttachmentSummary> get attachments => $_getList(11);
+}
+
+class AttachmentSummary extends $pb.GeneratedMessage {
+  factory AttachmentSummary({
+    $core.String? attachmentId,
+    $core.String? kind,
+    $core.String? mimeType,
+    $core.String? displayName,
+    $fixnum.Int64? sizeBytes,
+    $core.String? sha256,
+    $core.int? width,
+    $core.int? height,
+    $core.String? transcript,
+    $core.bool? metadataStripped,
+  }) {
+    final result = AttachmentSummary._();
+    if (attachmentId != null) result.attachmentId = attachmentId;
+    if (kind != null) result.kind = kind;
+    if (mimeType != null) result.mimeType = mimeType;
+    if (displayName != null) result.displayName = displayName;
+    if (sizeBytes != null) result.sizeBytes = sizeBytes;
+    if (sha256 != null) result.sha256 = sha256;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (transcript != null) result.transcript = transcript;
+    if (metadataStripped != null) result.metadataStripped = metadataStripped;
+    return result;
+  }
+
+  AttachmentSummary._();
+
+  factory AttachmentSummary.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AttachmentSummary()..mergeFromBuffer(data, registry);
+  factory AttachmentSummary.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AttachmentSummary()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AttachmentSummary',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: AttachmentSummary.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'attachmentId')
+    ..aOS(2, _omitFieldNames ? '' : 'kind')
+    ..aOS(3, _omitFieldNames ? '' : 'mimeType')
+    ..aOS(4, _omitFieldNames ? '' : 'displayName')
+    ..aInt64(5, _omitFieldNames ? '' : 'sizeBytes')
+    ..aOS(6, _omitFieldNames ? '' : 'sha256')
+    ..aI(7, _omitFieldNames ? '' : 'width')
+    ..aI(8, _omitFieldNames ? '' : 'height')
+    ..aOS(9, _omitFieldNames ? '' : 'transcript')
+    ..aOB(10, _omitFieldNames ? '' : 'metadataStripped')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AttachmentSummary clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AttachmentSummary copyWith(void Function(AttachmentSummary) updates) =>
+      super.copyWith((message) => updates(message as AttachmentSummary))
+          as AttachmentSummary;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AttachmentSummary() / AttachmentSummary.new instead')
+  static AttachmentSummary create() => AttachmentSummary._();
+  static $pb.GeneratedMessage $_createMessage() => AttachmentSummary._();
+  @$core.override
+  AttachmentSummary createEmptyInstance() => AttachmentSummary._();
+  @$core.pragma('dart2js:noInline')
+  static AttachmentSummary getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AttachmentSummary>(
+          AttachmentSummary.$_createMessage);
+  static AttachmentSummary? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get attachmentId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set attachmentId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAttachmentId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAttachmentId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get kind => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set kind($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get mimeType => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set mimeType($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMimeType() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMimeType() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get displayName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set displayName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDisplayName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDisplayName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get sizeBytes => $_getI64(4);
+  @$pb.TagNumber(5)
+  set sizeBytes($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSizeBytes() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSizeBytes() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get sha256 => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set sha256($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSha256() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSha256() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get width => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set width($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasWidth() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearWidth() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get height => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set height($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasHeight() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearHeight() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get transcript => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set transcript($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasTranscript() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearTranscript() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.bool get metadataStripped => $_getBF(9);
+  @$pb.TagNumber(10)
+  set metadataStripped($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasMetadataStripped() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearMetadataStripped() => $_clearField(10);
 }
 
 const $core.bool _omitFieldNames =

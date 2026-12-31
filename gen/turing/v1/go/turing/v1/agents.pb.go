@@ -177,8 +177,11 @@ type ExternalAgent struct {
 	// Optional per-agent output token reservation. Zero inherits the runtime's
 	// global default (OPENAI_MAX_OUTPUT_TOKENS).
 	MaxOutputTokens int32 `protobuf:"varint,12,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Operator-declared vision support for this external agent's model. Image
+	// attachments are refused before enqueue unless this is true.
+	SupportsVision bool `protobuf:"varint,13,opt,name=supports_vision,json=supportsVision,proto3" json:"supports_vision,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ExternalAgent) Reset() {
@@ -295,6 +298,13 @@ func (x *ExternalAgent) GetMaxOutputTokens() int32 {
 	return 0
 }
 
+func (x *ExternalAgent) GetSupportsVision() bool {
+	if x != nil {
+		return x.SupportsVision
+	}
+	return false
+}
+
 type CreateExternalAgentRequest struct {
 	state               protoimpl.MessageState    `protogen:"open.v1"`
 	DisplayName         string                    `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
@@ -305,6 +315,7 @@ type CreateExternalAgentRequest struct {
 	WireProtocol        ExternalAgentWireProtocol `protobuf:"varint,6,opt,name=wire_protocol,json=wireProtocol,proto3,enum=turing.v1.ExternalAgentWireProtocol" json:"wire_protocol,omitempty"`
 	ContextWindowTokens int32                     `protobuf:"varint,7,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
 	MaxOutputTokens     int32                     `protobuf:"varint,8,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	SupportsVision      bool                      `protobuf:"varint,9,opt,name=supports_vision,json=supportsVision,proto3" json:"supports_vision,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -395,6 +406,13 @@ func (x *CreateExternalAgentRequest) GetMaxOutputTokens() int32 {
 	return 0
 }
 
+func (x *CreateExternalAgentRequest) GetSupportsVision() bool {
+	if x != nil {
+		return x.SupportsVision
+	}
+	return false
+}
+
 type UpdateExternalAgentRequest struct {
 	state               protoimpl.MessageState    `protogen:"open.v1"`
 	AgentId             string                    `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
@@ -406,6 +424,7 @@ type UpdateExternalAgentRequest struct {
 	WireProtocol        ExternalAgentWireProtocol `protobuf:"varint,7,opt,name=wire_protocol,json=wireProtocol,proto3,enum=turing.v1.ExternalAgentWireProtocol" json:"wire_protocol,omitempty"`
 	ContextWindowTokens int32                     `protobuf:"varint,8,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
 	MaxOutputTokens     int32                     `protobuf:"varint,9,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
+	SupportsVision      bool                      `protobuf:"varint,10,opt,name=supports_vision,json=supportsVision,proto3" json:"supports_vision,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -501,6 +520,13 @@ func (x *UpdateExternalAgentRequest) GetMaxOutputTokens() int32 {
 		return x.MaxOutputTokens
 	}
 	return 0
+}
+
+func (x *UpdateExternalAgentRequest) GetSupportsVision() bool {
+	if x != nil {
+		return x.SupportsVision
+	}
+	return false
 }
 
 type DeleteExternalAgentRequest struct {
@@ -854,7 +880,7 @@ var File_turing_v1_agents_proto protoreflect.FileDescriptor
 
 const file_turing_v1_agents_proto_rawDesc = "" +
 	"\n" +
-	"\x16turing/v1/agents.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb7\x04\n" +
+	"\x16turing/v1/agents.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe0\x04\n" +
 	"\rExternalAgent\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -870,7 +896,8 @@ const file_turing_v1_agents_proto_rawDesc = "" +
 	"\rwire_protocol\x18\n" +
 	" \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
 	"\x15context_window_tokens\x18\v \x01(\x05R\x13contextWindowTokens\x12*\n" +
-	"\x11max_output_tokens\x18\f \x01(\x05R\x0fmaxOutputTokens\"\x80\x03\n" +
+	"\x11max_output_tokens\x18\f \x01(\x05R\x0fmaxOutputTokens\x12'\n" +
+	"\x0fsupports_vision\x18\r \x01(\bR\x0esupportsVision\"\xa9\x03\n" +
 	"\x1aCreateExternalAgentRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12<\n" +
 	"\bprovider\x18\x02 \x01(\x0e2 .turing.v1.ExternalAgentProviderR\bprovider\x12\x19\n" +
@@ -879,7 +906,8 @@ const file_turing_v1_agents_proto_rawDesc = "" +
 	"\x0ecredential_ref\x18\x05 \x01(\tR\rcredentialRef\x12I\n" +
 	"\rwire_protocol\x18\x06 \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
 	"\x15context_window_tokens\x18\a \x01(\x05R\x13contextWindowTokens\x12*\n" +
-	"\x11max_output_tokens\x18\b \x01(\x05R\x0fmaxOutputTokens\"\x9b\x03\n" +
+	"\x11max_output_tokens\x18\b \x01(\x05R\x0fmaxOutputTokens\x12'\n" +
+	"\x0fsupports_vision\x18\t \x01(\bR\x0esupportsVision\"\xc4\x03\n" +
 	"\x1aUpdateExternalAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -889,7 +917,9 @@ const file_turing_v1_agents_proto_rawDesc = "" +
 	"\x0ecredential_ref\x18\x06 \x01(\tR\rcredentialRef\x12I\n" +
 	"\rwire_protocol\x18\a \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
 	"\x15context_window_tokens\x18\b \x01(\x05R\x13contextWindowTokens\x12*\n" +
-	"\x11max_output_tokens\x18\t \x01(\x05R\x0fmaxOutputTokens\"7\n" +
+	"\x11max_output_tokens\x18\t \x01(\x05R\x0fmaxOutputTokens\x12'\n" +
+	"\x0fsupports_vision\x18\n" +
+	" \x01(\bR\x0esupportsVision\"7\n" +
 	"\x1aDeleteExternalAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\"\x1d\n" +
 	"\x1bDeleteExternalAgentResponse\"\x1b\n" +

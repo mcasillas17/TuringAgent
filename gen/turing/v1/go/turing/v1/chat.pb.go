@@ -145,6 +145,8 @@ type SendMessageRequest struct {
 	// Optional per-turn memory overrides. Unset inherits session and global
 	// memory settings; global disables remain a hard ceiling.
 	MemoryControl *MemoryControl `protobuf:"bytes,12,opt,name=memory_control,json=memoryControl,proto3" json:"memory_control,omitempty"`
+	// Staged attachment IDs belonging to session_id to bind to this user turn.
+	AttachmentIds []string `protobuf:"bytes,13,rep,name=attachment_ids,json=attachmentIds,proto3" json:"attachment_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -263,6 +265,13 @@ func (x *SendMessageRequest) GetMemoryControl() *MemoryControl {
 	return nil
 }
 
+func (x *SendMessageRequest) GetAttachmentIds() []string {
+	if x != nil {
+		return x.AttachmentIds
+	}
+	return nil
+}
+
 // Side-effect-free preflight for the exact SendMessage payload that may leave
 // the machine. The exact idempotency_key value is bound, including empty.
 type PrepareRemoteEgressRequest struct {
@@ -278,8 +287,10 @@ type PrepareRemoteEgressRequest struct {
 	RequiredContextTokens          int32                  `protobuf:"varint,9,opt,name=required_context_tokens,json=requiredContextTokens,proto3" json:"required_context_tokens,omitempty"`
 	MinimumWorkerMaxConcurrentRuns int32                  `protobuf:"varint,10,opt,name=minimum_worker_max_concurrent_runs,json=minimumWorkerMaxConcurrentRuns,proto3" json:"minimum_worker_max_concurrent_runs,omitempty"`
 	MemoryControl                  *MemoryControl         `protobuf:"bytes,11,opt,name=memory_control,json=memoryControl,proto3" json:"memory_control,omitempty"`
-	unknownFields                  protoimpl.UnknownFields
-	sizeCache                      protoimpl.SizeCache
+	// Staged attachment IDs belonging to session_id to bind to this user turn.
+	AttachmentIds []string `protobuf:"bytes,12,rep,name=attachment_ids,json=attachmentIds,proto3" json:"attachment_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PrepareRemoteEgressRequest) Reset() {
@@ -385,6 +396,13 @@ func (x *PrepareRemoteEgressRequest) GetMinimumWorkerMaxConcurrentRuns() int32 {
 func (x *PrepareRemoteEgressRequest) GetMemoryControl() *MemoryControl {
 	if x != nil {
 		return x.MemoryControl
+	}
+	return nil
+}
+
+func (x *PrepareRemoteEgressRequest) GetAttachmentIds() []string {
+	if x != nil {
+		return x.AttachmentIds
 	}
 	return nil
 }
@@ -1723,7 +1741,7 @@ var File_turing_v1_chat_proto protoreflect.FileDescriptor
 
 const file_turing_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x14turing/v1/chat.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\"\xe1\x04\n" +
+	"\x14turing/v1/chat.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\"\x88\x05\n" +
 	"\x12SendMessageRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
@@ -1738,7 +1756,8 @@ const file_turing_v1_chat_proto_rawDesc = "" +
 	"\"minimum_worker_max_concurrent_runs\x18\n" +
 	" \x01(\x05R\x1eminimumWorkerMaxConcurrentRuns\x12R\n" +
 	"\x15remote_egress_consent\x18\v \x01(\v2\x1e.turing.v1.RemoteEgressConsentR\x13remoteEgressConsent\x12?\n" +
-	"\x0ememory_control\x18\f \x01(\v2\x18.turing.v1.MemoryControlR\rmemoryControl\"\x95\x04\n" +
+	"\x0ememory_control\x18\f \x01(\v2\x18.turing.v1.MemoryControlR\rmemoryControl\x12%\n" +
+	"\x0eattachment_ids\x18\r \x03(\tR\rattachmentIds\"\xbc\x04\n" +
 	"\x1aPrepareRemoteEgressRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
@@ -1752,7 +1771,8 @@ const file_turing_v1_chat_proto_rawDesc = "" +
 	"\x17required_context_tokens\x18\t \x01(\x05R\x15requiredContextTokens\x12J\n" +
 	"\"minimum_worker_max_concurrent_runs\x18\n" +
 	" \x01(\x05R\x1eminimumWorkerMaxConcurrentRuns\x12?\n" +
-	"\x0ememory_control\x18\v \x01(\v2\x18.turing.v1.MemoryControlR\rmemoryControl\"`\n" +
+	"\x0ememory_control\x18\v \x01(\v2\x18.turing.v1.MemoryControlR\rmemoryControl\x12%\n" +
+	"\x0eattachment_ids\x18\f \x03(\tR\rattachmentIds\"`\n" +
 	"\x1bPrepareRemoteEgressResponse\x12A\n" +
 	"\n" +
 	"disclosure\x18\x01 \x01(\v2!.turing.v1.RemoteEgressDisclosureR\n" +

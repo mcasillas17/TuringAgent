@@ -38,6 +38,7 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     $core.int? minimumWorkerMaxConcurrentRuns,
     $1.RemoteEgressConsent? remoteEgressConsent,
     $1.MemoryControl? memoryControl,
+    $core.Iterable<$core.String>? attachmentIds,
   }) {
     final result = SendMessageRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -55,6 +56,7 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     if (remoteEgressConsent != null)
       result.remoteEgressConsent = remoteEgressConsent;
     if (memoryControl != null) result.memoryControl = memoryControl;
+    if (attachmentIds != null) result.attachmentIds.addAll(attachmentIds);
     return result;
   }
 
@@ -88,6 +90,7 @@ class SendMessageRequest extends $pb.GeneratedMessage {
         subBuilder: $1.RemoteEgressConsent.$_createMessage)
     ..aOM<$1.MemoryControl>(12, _omitFieldNames ? '' : 'memoryControl',
         subBuilder: $1.MemoryControl.$_createMessage)
+    ..pPS(13, _omitFieldNames ? '' : 'attachmentIds')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -224,6 +227,10 @@ class SendMessageRequest extends $pb.GeneratedMessage {
   void clearMemoryControl() => $_clearField(12);
   @$pb.TagNumber(12)
   $1.MemoryControl ensureMemoryControl() => $_ensure(11);
+
+  /// Staged attachment IDs belonging to session_id to bind to this user turn.
+  @$pb.TagNumber(13)
+  $pb.PbList<$core.String> get attachmentIds => $_getList(12);
 }
 
 /// Side-effect-free preflight for the exact SendMessage payload that may leave
@@ -241,6 +248,7 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     $core.int? requiredContextTokens,
     $core.int? minimumWorkerMaxConcurrentRuns,
     $1.MemoryControl? memoryControl,
+    $core.Iterable<$core.String>? attachmentIds,
   }) {
     final result = PrepareRemoteEgressRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -256,6 +264,7 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     if (minimumWorkerMaxConcurrentRuns != null)
       result.minimumWorkerMaxConcurrentRuns = minimumWorkerMaxConcurrentRuns;
     if (memoryControl != null) result.memoryControl = memoryControl;
+    if (attachmentIds != null) result.attachmentIds.addAll(attachmentIds);
     return result;
   }
 
@@ -286,6 +295,7 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     ..aI(10, _omitFieldNames ? '' : 'minimumWorkerMaxConcurrentRuns')
     ..aOM<$1.MemoryControl>(11, _omitFieldNames ? '' : 'memoryControl',
         subBuilder: $1.MemoryControl.$_createMessage)
+    ..pPS(12, _omitFieldNames ? '' : 'attachmentIds')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -410,6 +420,10 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
   void clearMemoryControl() => $_clearField(11);
   @$pb.TagNumber(11)
   $1.MemoryControl ensureMemoryControl() => $_ensure(10);
+
+  /// Staged attachment IDs belonging to session_id to bind to this user turn.
+  @$pb.TagNumber(12)
+  $pb.PbList<$core.String> get attachmentIds => $_getList(11);
 }
 
 class PrepareRemoteEgressResponse extends $pb.GeneratedMessage {

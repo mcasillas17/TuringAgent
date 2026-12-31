@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
@@ -30,6 +31,7 @@ type Client struct {
 	team         turingv1.TeamServiceClient
 	web          turingv1.WebServiceClient
 	a2a          turingv1.A2AServiceClient
+	attachments  turingv1.AttachmentServiceClient
 }
 
 const defaultApprovalWaitTimeout = 71 * time.Second
@@ -67,7 +69,20 @@ func New(conn *grpc.ClientConn, token string) *Client {
 		team:         turingv1.NewTeamServiceClient(conn),
 		web:          turingv1.NewWebServiceClient(conn),
 		a2a:          turingv1.NewA2AServiceClient(conn),
+		attachments:  turingv1.NewAttachmentServiceClient(conn),
 	}
+}
+
+func (c *Client) FetchAttachmentForRuntime(ctx context.Context, runID, assignmentAttemptID, attachmentID string) (*turingv1.Attachment, []byte, error) {
+	resp, err := c.attachments.FetchAttachmentForRuntime(c.withAuth(ctx), &turingv1.FetchAttachmentForRuntimeRequest{
+		RunId:               runID,
+		AssignmentAttemptId: assignmentAttemptID,
+		AttachmentId:        attachmentID,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return resp.GetAttachment(), resp.GetContent(), nil
 }
 
 func (c *Client) Close() error {
@@ -425,6 +440,21 @@ func historyMessage(message *turingv1.Message) (llm.ChatMessage, bool, error) {
 			return llm.ChatMessage{}, false, fmt.Errorf("frame watch event: %w", err)
 		}
 		content = framed
+	}
+	// Preserve lightweight metadata awareness for attachments on prior turns
+	// without re-sending raw binary bytes, and ensure attachment-only user
+	// turns never serialize as empty (which Anthropic drops).
+	if len(message.GetAttachments()) > 0 {
+		notes := make([]string, 0, len(message.GetAttachments()))
+		for _, att := range message.GetAttachments() {
+			notes = append(notes, fmt.Sprintf("[Attached %s: %s (%s)]", att.GetKind(), att.GetDisplayName(), att.GetMimeType()))
+		}
+		suffix := strings.Join(notes, " ")
+		if strings.TrimSpace(content) == "" {
+			content = suffix
+		} else {
+			content = content + "\n" + suffix
+		}
 	}
 	return llm.ChatMessage{MessageID: message.GetMessageId(), Role: role, Content: content}, true, nil
 }

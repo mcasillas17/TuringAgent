@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../ui/widgets/spiderverse_backdrop.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../../models/approval.dart';
+import '../../models/attachment.dart';
 import '../../models/delegation.dart';
 import '../../models/mcp_elicitation.dart';
 import '../../models/memory.dart';
@@ -27,6 +29,7 @@ import '../../networking/event_source.dart';
 import '../../utils/content_presence.dart';
 import '../approvals/approval_card.dart';
 import 'approval_outcome_row.dart';
+import 'attachment_widgets.dart';
 import 'delegation_card.dart';
 import 'delegation_transcript_screen.dart';
 import 'elicitation_form_card.dart';
@@ -67,6 +70,9 @@ class ChatScreen extends StatefulWidget {
     this.onSessionDeleted,
     this.onBeforeReconnect,
     this.onAuthFailure,
+    this.onPickAttachment,
+    this.onCaptureAudio,
+    this.onPlayAudio,
   });
 
   final String sessionId;
@@ -94,6 +100,17 @@ class ChatScreen extends StatefulWidget {
   /// Invoked when an RPC or stream rejects with `UNAUTHENTICATED` so the shell
   /// can rotate the paired device token or surface an explicit revocation notice.
   final VoidCallback? onAuthFailure;
+
+  /// Optional override for selecting a local attachment file (images, audio,
+  /// or safe text/PDF documents) without coupling tests to OS file dialogs.
+  final Future<PendingAttachmentInput?> Function()? onPickAttachment;
+
+  /// Optional override for capturing local audio bytes for STT transcription.
+  final Future<PendingAttachmentInput?> Function()? onCaptureAudio;
+
+  /// Optional override for playing synthesized local TTS audio bytes.
+  final Future<void> Function(Uint8List audioBytes, String mimeType)?
+  onPlayAudio;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -268,6 +285,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   bool _historyLoadFailed = false;
   bool _sessionDeleted = false;
 
+  // Staged composer attachments & bounded in-memory thumbnail cache (MOD-001/MOD-002).
+  final List<Attachment> _stagedAttachments = [];
+  bool _uploadingAttachment = false;
+  final Map<String, Uint8List> _imageBytesCache = {};
+
+  // Local-first voice capabilities & cancellation/interruption state (MOD-003).
+  VoiceCapabilities _voiceCapabilities = const VoiceCapabilities();
+  bool _voiceBusy = false;
+  String? _voiceBannerMessage;
+  String? _transcribingAttachmentId;
+  String? _speakingMessageId;
+  int _voiceGeneration = 0;
+  VoiceCancelToken? _activeVoiceCancelToken;
+  Process? _activeAudioProcess;
+
   /// True while startup is still IN PROGRESS — not yet ready, but also not
   /// yet known to have failed. The composer stays disabled, with a spinner
   /// in place of the send icon, for as long as this holds. See
@@ -349,7 +381,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   /// that bypasses the widget's `enabled`/`onPressed` gating is refused for
   /// exactly the same reasons.
   bool get _composerDisabled =>
-      _initializing || _startupFailed || _streamEnded || _sending;
+      _initializing ||
+      _startupFailed ||
+      _streamEnded ||
+      _sending ||
+      _uploadingAttachment;
 
   @override
   void initState() {
@@ -495,6 +531,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(ChatScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.apiClient != widget.apiClient) {
+      unawaited(_loadVoiceCapabilities());
+    }
     if (oldWidget.modelProvider != widget.modelProvider) {
       final retry = _retryableSend;
       if (retry != null) {
@@ -505,6 +544,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           retry.attempt,
           null,
           retry.memoryControl,
+          retry.attachmentIds,
         );
       }
     }
@@ -586,6 +626,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     await _loadDelegations();
     await _loadRemoteOperations();
     await _loadPendingElicitations();
+    unawaited(_loadVoiceCapabilities());
     if (!mounted || !replayBoundaryLoaded) return;
     if (!_openSubscription()) {
       setState(() {
@@ -2596,7 +2637,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     // already in flight — see [_sending]'s own doc for why that matters.
     if (_composerDisabled) return;
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    final staged = List<Attachment>.from(_stagedAttachments);
+    final attachmentIds = staged
+        .map((a) => a.attachmentId)
+        .toList(growable: false);
+    if (text.isEmpty && attachmentIds.isEmpty) return;
     final modelProvider = _modelProvider;
     final MemoryControl? turnMemoryControl = _turnMemoryDisabled
         ? const MemoryControl(enabled: false)
@@ -2606,7 +2651,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         retry != null &&
         retry.content == text &&
         retry.modelProvider == modelProvider &&
-        retry.memoryControl == turnMemoryControl;
+        retry.memoryControl == turnMemoryControl &&
+        _stringListEquals(retry.attachmentIds, attachmentIds);
     final idempotencyKey = isMatchingRetry
         ? retry.idempotencyKey
         : _newIdempotencyKey('send');
@@ -2617,7 +2663,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (remoteEgressConsent == null) {
       setState(() => _sending = true);
       try {
-        final disclosure = turnMemoryControl == null
+        final disclosure = attachmentIds.isNotEmpty
+            ? await remoteEgressApi.prepareRemoteEgressWithAttachments(
+                sessionId: widget.sessionId,
+                content: text,
+                modelProvider: modelProvider,
+                idempotencyKey: idempotencyKey,
+                memoryControl: turnMemoryControl,
+                attachmentIds: attachmentIds,
+              )
+            : turnMemoryControl == null
             ? await remoteEgressApi.prepareRemoteEgress(
                 sessionId: widget.sessionId,
                 content: text,
@@ -2670,6 +2725,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         : _MessageEntry.user(
             messageId: 'local_${DateTime.now().microsecondsSinceEpoch}',
             content: text,
+            attachments: staged.map((a) => a.toSummary()).toList(),
             canAdoptPersistedIdentity: true,
           );
     setState(() {
@@ -2679,6 +2735,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       } else {
         _messages.add(attempt);
       }
+      _stagedAttachments.clear();
       _sending = true;
     });
     _controller.clear();
@@ -2693,7 +2750,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     // in this method. Left unguarded, this `await` rejecting becomes an
     // unhandled Future rejection — the bubble above is added, then silence.
     try {
-      final queued = turnMemoryControl != null
+      final queued = attachmentIds.isNotEmpty
+          ? await widget.apiClient.sendMessageWithAttachments(
+              sessionId: widget.sessionId,
+              content: text,
+              modelProvider: modelProvider,
+              idempotencyKey: idempotencyKey,
+              consent: remoteEgressConsent,
+              memoryControl: turnMemoryControl,
+              attachmentIds: attachmentIds,
+            )
+          : turnMemoryControl != null
           ? await widget.apiClient.sendMessageWithMemoryControl(
               sessionId: widget.sessionId,
               content: text,
@@ -2765,6 +2832,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         // else about recovering from this rejection (draft restoration,
         // anchoring, the mounted guard above) is identical for both.
         _controller.text = text;
+        if (staged.isNotEmpty) {
+          _stagedAttachments
+            ..clear()
+            ..addAll(staged);
+        }
         if (_isConfirmedPreEnqueueSendFailure(error)) {
           _retryableSend = null;
         } else {
@@ -2775,6 +2847,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             attempt,
             remoteEgressConsent,
             turnMemoryControl,
+            attachmentIds,
           );
         }
         // Anchored immediately after `attempt`, never appended to the
@@ -2964,6 +3037,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                         _canDeleteMessage(entry)
                                     ? () => _confirmDeleteMessage(entry)
                                     : null,
+                                loadImageBytes: _loadAttachmentImageBytes,
+                                onSpeakMessage:
+                                    entry is _MessageEntry &&
+                                        !entry.isUser &&
+                                        _voiceCapabilities.ttsAvailable
+                                    ? () => _speakAssistantMessage(entry)
+                                    : null,
+                                isSpeakingMessage:
+                                    entry is _MessageEntry &&
+                                    _speakingMessageId == entry.messageId,
                               ),
                             if (helpers.isNotEmpty)
                               ContinuationChip(
@@ -3085,11 +3168,122 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 820),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: TextField(
+                    if (_voiceBusy || _voiceBannerMessage != null)
+                      VoiceActivityBanner(
+                        label: _voiceBannerMessage ?? 'Local voice active...',
+                        busy: _voiceBusy,
+                        onCancel: _voiceBusy ? _cancelVoiceOperation : null,
+                        onDismiss: _voiceBusy
+                            ? null
+                            : () => setState(() => _voiceBannerMessage = null),
+                      ),
+                    if (_stagedAttachments.isNotEmpty)
+                      StagedAttachmentsBar(
+                        attachments: _stagedAttachments,
+                        onRemove: _removeStagedAttachment,
+                        onTranscribe: _transcribeStagedAttachment,
+                        transcribingAttachmentId: _transcribingAttachmentId,
+                        sttAvailable: _voiceCapabilities.sttAvailable,
+                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Semantics(
+                          button: true,
+                          label: 'Attach image, audio, or file',
+                          child: Material(
+                            color: palette.surface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide(
+                                color: palette.border,
+                                width: 1.25,
+                              ),
+                            ),
+                            child: InkWell(
+                              key: const Key('chat-attach-button'),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: (_composerDisabled || _uploadingAttachment)
+                                  ? null
+                                  : _pickAndStageAttachment,
+                              child: SizedBox(
+                                width: 40,
+                                height: 44,
+                                child: Center(
+                                  child: _uploadingAttachment
+                                      ? SizedBox.square(
+                                          dimension: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: palette.cyan,
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.attach_file,
+                                          size: 18,
+                                          color: palette.textMuted,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Semantics(
+                          button: true,
+                          label: _voiceBusy
+                              ? 'Stop local voice'
+                              : _voiceCapabilities.sttAvailable
+                              ? 'Local voice input'
+                              : 'Local voice not configured',
+                          child: Material(
+                            color: _voiceBusy
+                                ? palette.cyan.withValues(alpha: 0.16)
+                                : palette.surface,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide(
+                                color: _voiceBusy
+                                    ? palette.cyan
+                                    : palette.border,
+                                width: 1.25,
+                              ),
+                            ),
+                            child: InkWell(
+                              key: const Key('chat-voice-button'),
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: _composerDisabled
+                                  ? null
+                                  : _handleVoiceButton,
+                              child: SizedBox(
+                                width: 40,
+                                height: 44,
+                                child: Center(
+                                  child: Icon(
+                                    _voiceBusy
+                                        ? Icons.stop_circle_outlined
+                                        : _voiceCapabilities.sttAvailable
+                                        ? Icons.mic_none_outlined
+                                        : Icons.mic_off_outlined,
+                                    size: 18,
+                                    color: _voiceBusy
+                                        ? palette.cyan
+                                        : _voiceCapabilities.sttAvailable
+                                        ? palette.text
+                                        : palette.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
                         controller: _controller,
                         focusNode: _composerFocusNode,
                         enabled: !_composerDisabled,
@@ -3207,7 +3401,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     ValueListenableBuilder<TextEditingValue>(
                       valueListenable: _controller,
                       builder: (context, value, _) {
-                        final hasDraft = value.text.trim().isNotEmpty;
+                        final hasDraft =
+                            value.text.trim().isNotEmpty ||
+                            _stagedAttachments.isNotEmpty;
                         return IconButton(
                           tooltip: _composerCopy('Send'),
                           style: IconButton.styleFrom(
@@ -3240,6 +3436,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         );
                       },
                     ),
+                  ],
+                ),
                   ],
                 ),
               ),
@@ -3461,6 +3659,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             removedEntries.add(entry);
             if (entry is _MessageEntry) {
               _assistantEntries.remove(entry.messageId);
+              for (final att in entry.attachments) {
+                _imageBytesCache.remove(att.attachmentId);
+              }
             } else if (entry is _ToolCallEntry) {
               final key = _toolEntryKey(entry.runId, entry.toolCallId);
               if (identical(_toolEntries[key], entry)) {
@@ -3541,6 +3742,423 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       ),
     ],
   );
+
+  Future<void> _loadVoiceCapabilities() async {
+    try {
+      final caps = await widget.apiClient.getVoiceCapabilities();
+      if (!mounted) return;
+      setState(() => _voiceCapabilities = caps);
+    } on Exception {
+      // Degrade cleanly to unavailable when voice is unsupported or unreachable.
+    }
+  }
+
+  Future<PendingAttachmentInput?> _pickDesktopAttachment({
+    bool audioOnly = false,
+  }) async {
+    if (audioOnly && widget.onCaptureAudio != null) {
+      return widget.onCaptureAudio!();
+    }
+    if (!audioOnly && widget.onPickAttachment != null) {
+      return widget.onPickAttachment!();
+    }
+    try {
+      String? chosenPath;
+      if (Platform.isMacOS) {
+        final prompt = audioOnly
+            ? 'Choose an audio file to transcribe locally'
+            : 'Choose an image, audio, or document to attach';
+        final result = await Process.run('osascript', [
+          '-e',
+          'POSIX path of (choose file with prompt "$prompt")',
+        ]);
+        if (result.exitCode == 0) {
+          chosenPath = (result.stdout as String).trim();
+        } else {
+          final stderrText = '${result.stderr}'.toLowerCase();
+          if (stderrText.contains('user canceled') ||
+              stderrText.contains('-128')) {
+            return null;
+          }
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Could not open the system file picker.'),
+              ),
+            );
+          }
+          return null;
+        }
+      } else if (Platform.isLinux) {
+        final result = await Process.run('zenity', [
+          '--file-selection',
+          '--title=${audioOnly ? 'Choose audio file' : 'Choose attachment'}',
+        ]);
+        if (result.exitCode == 0) {
+          chosenPath = (result.stdout as String).trim();
+        } else if (result.exitCode == 1) {
+          return null;
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Could not open the system file picker.'),
+              ),
+            );
+          }
+          return null;
+        }
+      }
+      if (chosenPath == null || chosenPath.isEmpty) return null;
+      final file = File(chosenPath);
+      final bytes = await file.readAsBytes();
+      final name = chosenPath.split(Platform.pathSeparator).last;
+      return PendingAttachmentInput(
+        displayName: name,
+        bytes: bytes,
+        retention: audioOnly
+            ? AttachmentRetention.ephemeral
+            : AttachmentRetention.unspecified,
+      );
+    } on Object catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not read selected file: $error')),
+        );
+      }
+      return null;
+    }
+  }
+
+  Future<void> _pickAndStageAttachment() async {
+    final picked = await _pickDesktopAttachment();
+    if (picked == null || !mounted) return;
+    setState(() => _uploadingAttachment = true);
+    try {
+      final uploaded = await widget.apiClient.uploadAttachment(
+        sessionId: widget.sessionId,
+        displayName: picked.displayName,
+        content: picked.bytes,
+        declaredMimeType: picked.declaredMimeType,
+        retention: picked.retention,
+      );
+      if (!mounted) return;
+      // Do not cache pre-upload client bytes: thumbnails load the server's
+      // EXIF-stripped canonical bytes via GetAttachment on demand.
+      setState(() {
+        _stagedAttachments.add(uploaded);
+        _uploadingAttachment = false;
+      });
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(() => _uploadingAttachment = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not attach file: $error')),
+      );
+    }
+  }
+
+  Future<void> _removeStagedAttachment(Attachment att) async {
+    setState(() {
+      _stagedAttachments.removeWhere((a) => a.attachmentId == att.attachmentId);
+      _imageBytesCache.remove(att.attachmentId);
+    });
+    try {
+      await widget.apiClient.deleteAttachment(
+        sessionId: widget.sessionId,
+        attachmentId: att.attachmentId,
+      );
+    } on Exception {
+      // Best-effort cleanup of staged attachment; maintenance loop also sweeps.
+    }
+  }
+
+  VoiceCancelToken _beginVoiceToken() {
+    _activeVoiceCancelToken?.cancel();
+    _stopDesktopAudioProcess();
+    final token = VoiceCancelToken();
+    _activeVoiceCancelToken = token;
+    return token;
+  }
+
+  void _stopDesktopAudioProcess() {
+    final proc = _activeAudioProcess;
+    _activeAudioProcess = null;
+    if (proc != null) {
+      try {
+        proc.kill();
+      } on Object {
+        // Process may already have exited.
+      }
+    }
+  }
+
+  Future<bool> _playDesktopAudio(
+    Uint8List bytes,
+    String mimeType,
+    VoiceCancelToken token,
+  ) async {
+    if (bytes.isEmpty || token.isCancelled) return false;
+    final List<String> player;
+    if (Platform.isMacOS) {
+      player = const ['afplay'];
+    } else if (Platform.isLinux) {
+      player = mimeType == 'audio/wav'
+          ? const ['aplay', '-q']
+          : const ['paplay'];
+    } else {
+      return false;
+    }
+    final ext = switch (mimeType) {
+      'audio/mpeg' => 'mp3',
+      'audio/ogg' => 'ogg',
+      'audio/mp4' => 'm4a',
+      _ => 'wav',
+    };
+    Directory? tmpDir;
+    try {
+      tmpDir = await Directory.systemTemp.createTemp('turing_tts_');
+      final tmpFile = File('${tmpDir.path}${Platform.pathSeparator}speech.$ext');
+      await tmpFile.writeAsBytes(bytes, flush: true);
+      if (token.isCancelled) return false;
+      final process = await Process.start(player.first, [
+        ...player.skip(1),
+        tmpFile.path,
+      ]);
+      _activeAudioProcess = process;
+      token.onCancel(() {
+        try {
+          process.kill();
+        } on Object {
+          // Already exited.
+        }
+      });
+      final exitCode = await process.exitCode;
+      if (identical(_activeAudioProcess, process)) {
+        _activeAudioProcess = null;
+      }
+      return exitCode == 0 && !token.isCancelled;
+    } on Object {
+      return false;
+    } finally {
+      if (tmpDir != null) {
+        try {
+          await tmpDir.delete(recursive: true);
+        } on Object {
+          // Best-effort temp cleanup.
+        }
+      }
+    }
+  }
+
+  Future<void> _transcribeStagedAttachment(Attachment att) async {
+    if (!_voiceCapabilities.sttAvailable) {
+      setState(() {
+        _voiceBannerMessage = _voiceCapabilities.statusDetail.isNotEmpty
+            ? _voiceCapabilities.statusDetail
+            : 'Local voice is not configured.';
+      });
+      return;
+    }
+    final generation = ++_voiceGeneration;
+    final cancelToken = _beginVoiceToken();
+    setState(() {
+      _voiceBusy = true;
+      _transcribingAttachmentId = att.attachmentId;
+      _voiceBannerMessage = 'Transcribing ${att.displayName} locally...';
+    });
+    try {
+      final result = await widget.apiClient.transcribeAudio(
+        sessionId: widget.sessionId,
+        attachmentId: att.attachmentId,
+        cancelToken: cancelToken,
+      );
+      if (!mounted || generation != _voiceGeneration) return;
+      setState(() {
+        _voiceBusy = false;
+        _transcribingAttachmentId = null;
+        if (result.attachment != null) {
+          final idx = _stagedAttachments.indexWhere(
+            (a) => a.attachmentId == att.attachmentId,
+          );
+          if (idx >= 0) {
+            _stagedAttachments[idx] = result.attachment!;
+          }
+        }
+        if (result.transcript.trim().isNotEmpty) {
+          final existing = _controller.text.trim();
+          _controller.text = existing.isEmpty
+              ? result.transcript.trim()
+              : '$existing ${result.transcript.trim()}';
+          _voiceBannerMessage = 'Transcribed locally (${result.durationMs} ms)';
+        } else {
+          _voiceBannerMessage = 'No speech detected in audio clip.';
+        }
+      });
+    } on Exception catch (error) {
+      if (!mounted || generation != _voiceGeneration) return;
+      setState(() {
+        _voiceBusy = false;
+        _transcribingAttachmentId = null;
+        _voiceBannerMessage = 'Local transcription failed: $error';
+      });
+    }
+  }
+
+  Future<void> _handleVoiceButton() async {
+    if (_voiceBusy) {
+      _cancelVoiceOperation();
+      return;
+    }
+    if (!_voiceCapabilities.sttAvailable) {
+      setState(() {
+        _voiceBannerMessage = _voiceCapabilities.statusDetail.isNotEmpty
+            ? _voiceCapabilities.statusDetail
+            : 'Local voice is not configured.';
+      });
+      return;
+    }
+    final picked = await _pickDesktopAttachment(audioOnly: true);
+    if (picked == null || !mounted) return;
+    final generation = ++_voiceGeneration;
+    final cancelToken = _beginVoiceToken();
+    setState(() {
+      _voiceBusy = true;
+      _voiceBannerMessage = 'Transcribing audio locally...';
+    });
+    try {
+      final result = await widget.apiClient.transcribeAudio(
+        sessionId: widget.sessionId,
+        displayName: picked.displayName,
+        declaredMimeType: picked.declaredMimeType,
+        audioContent: picked.bytes,
+        stageAttachment: true,
+        retention: AttachmentRetention.ephemeral,
+        cancelToken: cancelToken,
+      );
+      if (!mounted || generation != _voiceGeneration) return;
+      setState(() {
+        _voiceBusy = false;
+        if (result.attachment != null) {
+          _stagedAttachments.add(result.attachment!);
+        }
+        if (result.transcript.trim().isNotEmpty) {
+          final existing = _controller.text.trim();
+          _controller.text = existing.isEmpty
+              ? result.transcript.trim()
+              : '$existing ${result.transcript.trim()}';
+          _voiceBannerMessage = 'Transcribed locally (${result.durationMs} ms)';
+        } else {
+          _voiceBannerMessage = 'No speech detected.';
+        }
+      });
+    } on Exception catch (error) {
+      if (!mounted || generation != _voiceGeneration) return;
+      setState(() {
+        _voiceBusy = false;
+        _voiceBannerMessage = 'Local transcription failed: $error';
+      });
+    }
+  }
+
+  Future<void> _speakAssistantMessage(_MessageEntry entry) async {
+    if (_speakingMessageId == entry.messageId && _voiceBusy) {
+      _cancelVoiceOperation();
+      return;
+    }
+    if (!_voiceCapabilities.ttsAvailable) return;
+    final text = entry.content.value.trim();
+    if (text.isEmpty) return;
+    final generation = ++_voiceGeneration;
+    final cancelToken = _beginVoiceToken();
+    setState(() {
+      _voiceBusy = true;
+      _speakingMessageId = entry.messageId;
+      _voiceBannerMessage = 'Synthesizing speech locally...';
+    });
+    try {
+      final result = await widget.apiClient.synthesizeSpeech(
+        sessionId: widget.sessionId,
+        text: text,
+        cancelToken: cancelToken,
+      );
+      if (!mounted || generation != _voiceGeneration) return;
+      var played = false;
+      if (widget.onPlayAudio != null) {
+        setState(() => _voiceBannerMessage = 'Playing local speech...');
+        await widget.onPlayAudio!(result.audioBytes, result.mimeType);
+        played = !cancelToken.isCancelled;
+      } else {
+        setState(() => _voiceBannerMessage = 'Playing local speech...');
+        played = await _playDesktopAudio(
+          result.audioBytes,
+          result.mimeType,
+          cancelToken,
+        );
+      }
+      if (!mounted || generation != _voiceGeneration) return;
+      setState(() {
+        _voiceBusy = false;
+        _speakingMessageId = null;
+        final sizeLabel = formatAttachmentBytes(result.audioBytes.length);
+        _voiceBannerMessage = played
+            ? 'Speech played locally ($sizeLabel)'
+            : 'Speech synthesized locally ($sizeLabel; local playback unavailable)';
+      });
+    } on Exception catch (error) {
+      if (!mounted || generation != _voiceGeneration) return;
+      setState(() {
+        _voiceBusy = false;
+        _speakingMessageId = null;
+        _voiceBannerMessage = 'Local speech failed: $error';
+      });
+    }
+  }
+
+  void _cancelVoiceOperation() {
+    _voiceGeneration++;
+    _activeVoiceCancelToken?.cancel();
+    _activeVoiceCancelToken = null;
+    _stopDesktopAudioProcess();
+    setState(() {
+      _voiceBusy = false;
+      _transcribingAttachmentId = null;
+      _speakingMessageId = null;
+      _voiceBannerMessage = 'Voice operation stopped.';
+    });
+  }
+
+  Future<Uint8List?> _loadAttachmentImageBytes(String attachmentId) async {
+    final cached = _imageBytesCache[attachmentId];
+    if (cached != null) return cached;
+    try {
+      final loaded = await widget.apiClient.getAttachment(
+        sessionId: widget.sessionId,
+        attachmentId: attachmentId,
+        includeContent: true,
+      );
+      if (!mounted) return null;
+      _cacheImageBytes(attachmentId, loaded.bytes);
+      return loaded.bytes;
+    } on Exception {
+      return null;
+    }
+  }
+
+  void _cacheImageBytes(String attachmentId, Uint8List bytes) {
+    if (_imageBytesCache.length >= 24) {
+      _imageBytesCache.remove(_imageBytesCache.keys.first);
+    }
+    _imageBytesCache[attachmentId] = bytes;
+  }
+
+  static bool _stringListEquals(List<String> a, List<String> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
 
   /// Reads the durable cards once, at startup. A server without the read API,
   /// or with the team switched off, refuses it; the replayed events then
@@ -4340,6 +4958,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _activeVoiceCancelToken?.cancel();
+    _activeVoiceCancelToken = null;
+    _stopDesktopAudioProcess();
     _subscription?.cancel();
     // The instance captured at mount, not widget.eventSource: if the host
     // rebuilt with a different source, widget.eventSource is one this screen
@@ -4368,8 +4989,9 @@ class _RetryableSend {
     this.idempotencyKey,
     this.attempt,
     this.remoteEgressConsent,
-    this.memoryControl,
-  );
+    this.memoryControl, [
+    this.attachmentIds = const [],
+  ]);
 
   final String content;
   final String modelProvider;
@@ -4377,13 +4999,23 @@ class _RetryableSend {
   final _MessageEntry attempt;
   final RemoteEgressConsent? remoteEgressConsent;
   final MemoryControl? memoryControl;
+  final List<String> attachmentIds;
 }
 
 class _ChatMessageTile extends StatelessWidget {
-  const _ChatMessageTile({required this.entry, this.onDeleteMessage});
+  const _ChatMessageTile({
+    required this.entry,
+    this.onDeleteMessage,
+    this.loadImageBytes,
+    this.onSpeakMessage,
+    this.isSpeakingMessage = false,
+  });
 
   final _ChatEntry entry;
   final VoidCallback? onDeleteMessage;
+  final Future<Uint8List?> Function(String attachmentId)? loadImageBytes;
+  final VoidCallback? onSpeakMessage;
+  final bool isSpeakingMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -4401,7 +5033,13 @@ class _ChatMessageTile extends StatelessWidget {
           when message.contentType == 'watch_event':
         return _WatchEventCard(content: message.content.value);
       case _MessageEntry message:
-        return _MessageBubble(entry: message, onDelete: onDeleteMessage);
+        return _MessageBubble(
+          entry: message,
+          onDelete: onDeleteMessage,
+          loadImageBytes: loadImageBytes,
+          onSpeak: onSpeakMessage,
+          isSpeaking: isSpeakingMessage,
+        );
       case _DelegationsEntry _:
       case _RemoteOperationsEntry _:
         // Rendered by the screen itself, which owns the cards' actions.
@@ -4817,10 +5455,19 @@ class _EmptyConversation extends StatelessWidget {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.entry, this.onDelete});
+  const _MessageBubble({
+    required this.entry,
+    this.onDelete,
+    this.loadImageBytes,
+    this.onSpeak,
+    this.isSpeaking = false,
+  });
 
   final _MessageEntry entry;
   final VoidCallback? onDelete;
+  final Future<Uint8List?> Function(String attachmentId)? loadImageBytes;
+  final VoidCallback? onSpeak;
+  final bool isSpeaking;
 
   /// A conversation should read as a conversation, not a column of equal-weight
   /// boxes. So the two roles are rendered differently on purpose:
@@ -4848,7 +5495,9 @@ class _MessageBubble extends StatelessWidget {
     return ValueListenableBuilder<String>(
       valueListenable: entry.content,
       builder: (context, content, _) {
-        if (!hasDisplayableContent(content)) return const SizedBox.shrink();
+        if (!hasDisplayableContent(content) && entry.attachments.isEmpty) {
+          return const SizedBox.shrink();
+        }
         final deleteButton = onDelete == null
             ? null
             : Semantics(
@@ -4913,13 +5562,25 @@ class _MessageBubble extends StatelessWidget {
                           bottomRight: Radius.circular(3),
                         ),
                       ),
-                      child: SelectableText(
-                        content,
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          height: 1.5,
-                          color: palette.text,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (entry.attachments.isNotEmpty)
+                            MessageAttachmentsView(
+                              attachments: entry.attachments,
+                              loadImageBytes: loadImageBytes,
+                            ),
+                          if (hasDisplayableContent(content))
+                            SelectableText(
+                              content,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                height: 1.5,
+                                color: palette.text,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -4933,9 +5594,12 @@ class _MessageBubble extends StatelessWidget {
         // difference between a transcript you can read and one you have to
         // decode. Selectable with a one-click copy action beside the answer.
         return _AssistantMessageView(
+          messageId: entry.messageId,
           content: content,
           palette: palette,
           deleteButton: deleteButton,
+          onSpeak: onSpeak,
+          isSpeaking: isSpeaking,
         );
       },
     );
@@ -4944,14 +5608,20 @@ class _MessageBubble extends StatelessWidget {
 
 class _AssistantMessageView extends StatefulWidget {
   const _AssistantMessageView({
+    required this.messageId,
     required this.content,
     required this.palette,
     this.deleteButton,
+    this.onSpeak,
+    this.isSpeaking = false,
   });
 
+  final String messageId;
   final String content;
   final AppPalette palette;
   final Widget? deleteButton;
+  final VoidCallback? onSpeak;
+  final bool isSpeaking;
 
   @override
   State<_AssistantMessageView> createState() => _AssistantMessageViewState();
@@ -5019,6 +5689,33 @@ class _AssistantMessageViewState extends State<_AssistantMessageView> {
                   ),
                 ),
               ),
+              if (widget.onSpeak != null) ...[
+                const SizedBox(width: 2),
+                Semantics(
+                  button: true,
+                  label: widget.isSpeaking ? 'Stop reading' : 'Read aloud',
+                  child: InkWell(
+                    key: Key('chat-speak-message-${widget.messageId}'),
+                    onTap: widget.onSpeak,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      child: Icon(
+                        widget.isSpeaking
+                            ? Icons.stop_circle_outlined
+                            : Icons.volume_up_outlined,
+                        size: 14,
+                        color: widget.isSpeaking
+                            ? palette.cyan
+                            : palette.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               if (widget.deleteButton != null) ...[
                 const SizedBox(width: 2),
                 widget.deleteButton!,
@@ -5043,6 +5740,7 @@ class _MessageEntry extends _ChatEntry {
     this.runId,
     this.canAdoptPersistedIdentity = false,
     this.contentType = 'text',
+    this.attachments = const [],
   }) : content = ValueNotifier(content);
 
   factory _MessageEntry.user({
@@ -5050,6 +5748,7 @@ class _MessageEntry extends _ChatEntry {
     required String content,
     String? runId,
     bool canAdoptPersistedIdentity = false,
+    List<AttachmentSummary> attachments = const [],
   }) {
     return _MessageEntry(
       messageId: messageId,
@@ -5057,6 +5756,7 @@ class _MessageEntry extends _ChatEntry {
       content: content,
       runId: runId,
       canAdoptPersistedIdentity: canAdoptPersistedIdentity,
+      attachments: attachments,
     );
   }
 
@@ -5080,6 +5780,7 @@ class _MessageEntry extends _ChatEntry {
       content: message.content,
       runId: message.runId,
       contentType: message.contentType,
+      attachments: message.attachments,
     );
   }
 
@@ -5089,6 +5790,7 @@ class _MessageEntry extends _ChatEntry {
   /// A team's results (`delegation_results`) and a notice that tasks were
   /// stopped (`delegation_notice`) render as their own rows, not as answers.
   final String contentType;
+  final List<AttachmentSummary> attachments;
 
   /// The run this row belongs to, if any — used by
   /// [_ChatScreenState._assistantEntryIndexForRun] to place (and find) the

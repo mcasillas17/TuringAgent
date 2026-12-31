@@ -53,6 +53,7 @@ func (s *Server) CreateExternalAgent(ctx context.Context, req *turingv1.CreateEx
 		WireProtocol:        wireProtocol,
 		ContextWindowTokens: int(req.GetContextWindowTokens()),
 		MaxOutputTokens:     int(req.GetMaxOutputTokens()),
+		SupportsVision:      req.GetSupportsVision(),
 	})
 	if err != nil {
 		return nil, agentError(err, "create agent failed")
@@ -81,6 +82,7 @@ func (s *Server) UpdateExternalAgent(ctx context.Context, req *turingv1.UpdateEx
 		WireProtocol:        wireProtocol,
 		ContextWindowTokens: int(req.GetContextWindowTokens()),
 		MaxOutputTokens:     int(req.GetMaxOutputTokens()),
+		SupportsVision:      req.GetSupportsVision(),
 	})
 	if err != nil {
 		return nil, agentError(err, "update agent failed")
@@ -316,6 +318,7 @@ func (s *Server) toProto(agent repository.ExternalAgent) *turingv1.ExternalAgent
 		WireProtocol:        WireProtocolFromString(agent.WireProtocol),
 		ContextWindowTokens: int32(agent.ContextWindowTokens),
 		MaxOutputTokens:     int32(agent.MaxOutputTokens),
+		SupportsVision:      agent.SupportsVision,
 	}
 }
 

@@ -338,6 +338,10 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		rationale: "User-initiated local Markdown/JSON import batches are user-owned provenance roots with explicit rollback removing every derived projection.",
 	},
 	{table: "local_memory_import_items", kind: schemaTableCascadeOwned, sourceTable: "local_memory_imports"},
+	// Confined local attachment metadata and derived audio transcripts belong
+	// strictly to their conversation (and message when bound); session
+	// withdrawal deletes their confined files before cascading the rows.
+	{table: "attachments", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

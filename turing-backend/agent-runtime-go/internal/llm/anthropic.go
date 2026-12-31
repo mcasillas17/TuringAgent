@@ -3,6 +3,7 @@ package llm
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -90,11 +91,12 @@ func (p *Anthropic) messagesURL() string {
 }
 
 func (p *Anthropic) EstimateRequestTokens(req ChatRequest) (int, error) {
-	body, _, err := p.marshalRequest(req)
+	imageCount := countMessageImages(req.Messages)
+	body, _, err := p.marshalRequest(stripMessageImages(req))
 	if err != nil {
 		return 0, err
 	}
-	return EstimateWireTokens(body), nil
+	return EstimateWireTokens(body) + imageCount*estimatedTokensPerImage, nil
 }
 
 func (p *Anthropic) StreamChat(ctx context.Context, req ChatRequest) (<-chan StreamEvent, error) {
@@ -200,11 +202,18 @@ type anthropicTool struct {
 	CacheControl *anthropicCacheControl `json:"cache_control,omitempty"`
 }
 
+type anthropicImageSource struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	Data      string `json:"data"`
+}
+
 type anthropicContentBlock struct {
-	Type string `json:"type"`
-	Text string `json:"text,omitempty"`
-	ID   string `json:"id,omitempty"`
-	Name string `json:"name,omitempty"`
+	Type   string                `json:"type"`
+	Text   string                `json:"text,omitempty"`
+	Source *anthropicImageSource `json:"source,omitempty"`
+	ID     string                `json:"id,omitempty"`
+	Name   string                `json:"name,omitempty"`
 	// Input uses json.RawMessage so an empty JSON object "{}" (two bytes) is
 	// always emitted on tool_use blocks while nil is omitted on text and
 	// tool_result blocks. Using map[string]any with omitempty would drop "{}"
@@ -260,9 +269,21 @@ func (p *Anthropic) marshalRequest(req ChatRequest) ([]byte, openAIToolAliases, 
 				system = append(system, anthropicSystemBlock{Type: "text", Text: msg.Content})
 			}
 		case "user":
-			if strings.TrimSpace(msg.Content) != "" {
-				appendBlocks("user", []anthropicContentBlock{{Type: "text", Text: msg.Content}})
+			blocks := make([]anthropicContentBlock, 0, len(msg.Images)+1)
+			for _, img := range msg.Images {
+				blocks = append(blocks, anthropicContentBlock{
+					Type: "image",
+					Source: &anthropicImageSource{
+						Type:      "base64",
+						MediaType: img.MIMEType,
+						Data:      base64.StdEncoding.EncodeToString(img.Data),
+					},
+				})
 			}
+			if strings.TrimSpace(msg.Content) != "" {
+				blocks = append(blocks, anthropicContentBlock{Type: "text", Text: msg.Content})
+			}
+			appendBlocks("user", blocks)
 		case "assistant":
 			blocks := make([]anthropicContentBlock, 0, 1+len(msg.ToolCalls))
 			if strings.TrimSpace(msg.Content) != "" {

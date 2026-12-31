@@ -2267,6 +2267,7 @@ func repositoryRoutingCapabilities(capabilities *registeredWorkerCapabilities) *
 	for _, model := range capabilities.models {
 		models = append(models, repository.RoutingModelCapability{
 			Provider: model.provider, Model: model.model, MaxContextTokens: model.maxContextTokens,
+			SupportsVision: model.supportsVision,
 		})
 	}
 	tools := make([]string, 0, len(capabilities.tools))
@@ -2284,13 +2285,16 @@ func repositoryRoutingCapabilities(capabilities *registeredWorkerCapabilities) *
 		ExternalAgentCredentialRefs: credentialRefs,
 		RemoteEgressDecisionVersion: capabilities.remoteEgressDecisionVersion,
 		TeamProtocolVersion:         capabilities.teamProtocolVersion,
+		SupportsAttachments:         capabilities.supportsAttachments,
 	}
 }
 
 func routingRequirementsForJob(job repository.Job) repository.RoutingRequirements {
 	externalAgentCredentialRef := ""
+	externalAgentSupportsVision := false
 	if job.ExternalAgent != nil {
 		externalAgentCredentialRef = job.ExternalAgent.CredentialRef
+		externalAgentSupportsVision = job.ExternalAgent.SupportsVision
 	}
 	return repository.RoutingRequirements{
 		AgentID:                        job.AgentID,
@@ -2302,7 +2306,11 @@ func routingRequirementsForJob(job repository.Job) repository.RoutingRequirement
 		MinimumWorkerMaxConcurrentRuns: job.MinimumWorkerMaxConcurrentRuns,
 		ExternalAgent:                  job.ExternalAgent != nil,
 		ExternalAgentCredentialRef:     externalAgentCredentialRef,
+		ExternalAgentSupportsVision:    externalAgentSupportsVision,
+		RemoteEgressDecision:           job.EgressDecision != nil,
 		MinimumTeamProtocolVersion:     job.MinimumTeamProtocolVersion,
+		RequiresAttachments:            len(job.Attachments) > 0,
+		RequiresVision:                 repository.AttachmentSnapshotsHaveImages(job.Attachments),
 	}
 }
 
@@ -2311,8 +2319,17 @@ func routingRequirementsForAgentJob(job *turingv1.AgentJob) repository.RoutingRe
 		return repository.RoutingRequirements{}
 	}
 	externalAgentCredentialRef := ""
+	externalAgentSupportsVision := false
 	if job.GetExternalAgent() != nil {
 		externalAgentCredentialRef = job.GetExternalAgent().GetCredentialRef()
+		externalAgentSupportsVision = job.GetExternalAgent().GetSupportsVision()
+	}
+	requiresVision := false
+	for _, att := range job.GetAttachments() {
+		if att.GetKind() == backendegress.AttachmentKindImage {
+			requiresVision = true
+			break
+		}
 	}
 	return repository.RoutingRequirements{
 		AgentID:                        agentIDName(job.GetAgentId()),
@@ -2324,6 +2341,10 @@ func routingRequirementsForAgentJob(job *turingv1.AgentJob) repository.RoutingRe
 		MinimumWorkerMaxConcurrentRuns: int(job.GetMinimumWorkerMaxConcurrentRuns()),
 		ExternalAgent:                  job.GetExternalAgent() != nil,
 		ExternalAgentCredentialRef:     externalAgentCredentialRef,
+		ExternalAgentSupportsVision:    externalAgentSupportsVision,
+		RemoteEgressDecision:           job.GetEgressDecision() != nil,
+		RequiresAttachments:            len(job.GetAttachments()) > 0,
+		RequiresVision:                 requiresVision,
 	}
 }
 
@@ -4353,7 +4374,31 @@ func mapJob(job repository.Job) *turingv1.AgentJob {
 		SkipAutomaticRecall:            job.SkipAutomaticRecall,
 		MemoryPolicy:                   toProtoRunMemoryPolicy(job.MemoryPolicy),
 		AllowExternalAgentRecall:       job.AllowExternalAgentRecall,
+		Attachments:                    toProtoJobAttachments(job.Attachments),
 	}
+}
+
+func toProtoJobAttachments(attachments []repository.AttachmentSnapshot) []*turingv1.JobAttachment {
+	if len(attachments) == 0 {
+		return nil
+	}
+	out := make([]*turingv1.JobAttachment, 0, len(attachments))
+	for _, att := range attachments {
+		out = append(out, &turingv1.JobAttachment{
+			AttachmentId:     att.AttachmentID,
+			Kind:             att.Kind,
+			MimeType:         att.MIMEType,
+			DisplayName:      att.DisplayName,
+			SizeBytes:        att.SizeBytes,
+			Sha256:           att.SHA256,
+			Width:            int32(att.Width),
+			Height:           int32(att.Height),
+			Transcript:       att.Transcript,
+			MetadataStripped: att.MetadataStripped,
+			TranscriptSha256: att.TranscriptSHA256,
+		})
+	}
+	return out
 }
 
 func toProtoRunMemoryPolicy(policy *repository.EffectiveMemoryPolicy) *turingv1.RunMemoryPolicy {
@@ -4463,28 +4508,32 @@ func toProtoEgressDecision(decision *repository.RunEgressDecision) *turingv1.Run
 	}
 	webhookEndpoints := repository.WebhookEndpointsProto(decision.WebhookEndpoints)
 	return &turingv1.RunEgressDecision{
-		DecisionId:                decision.DecisionID,
-		Version:                   int32(decision.Version),
-		Provider:                  providerToProto(decision.Provider),
-		Model:                     decision.Model,
-		Endpoint:                  decision.Endpoint,
-		EndpointHost:              decision.EndpointHost,
-		ExternalAgentId:           decision.ExternalAgentID,
-		DataCategories:            categories,
-		ConsentGrantedAt:          timestamppb.New(consentedAt),
-		ChallengeFingerprint:      decision.ChallengeFingerprint,
-		SelectedTools:             append([]string(nil), decision.SelectedTools...),
-		SkillSnapshotFingerprint:  decision.SkillSnapshotFingerprint,
-		RecallApplicable:          decision.RecallApplicable,
-		MemoryProfileApplicable:   decision.MemoryProfileApplicable,
-		ExternalCredentialRefHash: decision.ExternalCredentialRefHash,
-		RequestDigest:             decision.RequestDigest,
-		RemoteMcpServers:          remoteMCPServers,
-		IntegrationEndpoints:      integrationEndpoints,
-		WebDestinations:           repository.WebDestinationsProto(decision.WebDestinations),
-		A2APeers:                  repository.A2APeersProto(decision.A2APeers),
-		MemorySnapshotFingerprint: decision.MemorySnapshotFingerprint,
-		WebhookEndpoints:          webhookEndpoints,
+		DecisionId:                    decision.DecisionID,
+		Version:                       int32(decision.Version),
+		Provider:                      providerToProto(decision.Provider),
+		Model:                         decision.Model,
+		Endpoint:                      decision.Endpoint,
+		EndpointHost:                  decision.EndpointHost,
+		ExternalAgentId:               decision.ExternalAgentID,
+		DataCategories:                categories,
+		ConsentGrantedAt:              timestamppb.New(consentedAt),
+		ChallengeFingerprint:          decision.ChallengeFingerprint,
+		SelectedTools:                 append([]string(nil), decision.SelectedTools...),
+		SkillSnapshotFingerprint:      decision.SkillSnapshotFingerprint,
+		RecallApplicable:              decision.RecallApplicable,
+		MemoryProfileApplicable:       decision.MemoryProfileApplicable,
+		ExternalCredentialRefHash:     decision.ExternalCredentialRefHash,
+		RequestDigest:                 decision.RequestDigest,
+		RemoteMcpServers:              remoteMCPServers,
+		IntegrationEndpoints:          integrationEndpoints,
+		WebDestinations:               repository.WebDestinationsProto(decision.WebDestinations),
+		A2APeers:                      repository.A2APeersProto(decision.A2APeers),
+		MemorySnapshotFingerprint:     decision.MemorySnapshotFingerprint,
+		WebhookEndpoints:              webhookEndpoints,
+		AttachmentSnapshotFingerprint: decision.AttachmentSnapshotFingerprint,
+		ImageAttachmentCount:          int32(decision.ImageAttachmentCount),
+		AudioAttachmentCount:          int32(decision.AudioAttachmentCount),
+		FileAttachmentCount:           int32(decision.FileAttachmentCount),
 	}
 }
 
@@ -4514,6 +4563,7 @@ func toProtoExternalAgent(target *repository.ExternalAgentTarget) *turingv1.Exte
 		WireProtocol:        agentsvc.TargetWireProtocolFromString(target.WireProtocol),
 		ContextWindowTokens: int32(target.ContextWindowTokens),
 		MaxOutputTokens:     int32(target.MaxOutputTokens),
+		SupportsVision:      target.SupportsVision,
 	}
 }
 

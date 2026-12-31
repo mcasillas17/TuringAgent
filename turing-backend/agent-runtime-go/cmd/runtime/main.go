@@ -158,6 +158,8 @@ func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolR
 		Team:         client,
 		MemoryTraces: client,
 		ToolEvidence: client,
+		// Verified attachment bytes are fetched on demand per run attempt.
+		Attachments: client,
 	}
 }
 
@@ -174,6 +176,7 @@ func workerOptions(cfg config.Config, discoverTools func(context.Context) ([]*tu
 		Models:                      advertisedModels(cfg),
 		ExternalAgentCredentialRefs: agentCredentialRefs(cfg.AgentAPIKeys),
 		SupportsExternalAgents:      len(cfg.AgentAPIKeys) > 0,
+		SupportsAttachments:         true,
 		RemoteEgressDecisionVersion: int32(backendegress.DecisionVersion),
 		TeamProtocolVersion:         agent.TeamProtocolVersion,
 		MaxToolCallsPerRun:          int32(cfg.MaxToolCallsPerRun),
@@ -249,12 +252,14 @@ func advertisedModels(cfg config.Config) []*turingv1.ModelCapability {
 		Model:            cfg.LocalModel,
 		MaxContextTokens: int32(cfg.LocalContextWindowTokens),
 		Engine:           cfg.LocalEngineLabel,
+		SupportsVision:   cfg.LocalVisionEnabled,
 	}}
 	if cfg.OpenAIAPIKey != "" {
 		models = append(models, &turingv1.ModelCapability{
 			Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE,
 			Model:            cfg.OpenAIModel,
 			MaxContextTokens: int32(cfg.OpenAIContextWindowTokens),
+			SupportsVision:   cfg.OpenAIVisionEnabled,
 		})
 	}
 	return models

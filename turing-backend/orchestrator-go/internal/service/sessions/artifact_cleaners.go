@@ -14,8 +14,9 @@ import (
 // user-visible notes inside the vault the user opens in their editor — and
 // because either can fail while the other finishes.
 const (
-	ArtifactScopeSandbox = "sandbox"
-	ArtifactScopeVault   = "vault"
+	ArtifactScopeSandbox     = "sandbox"
+	ArtifactScopeVault       = "vault"
+	ArtifactScopeAttachments = "attachments"
 )
 
 // SessionArtifactCleaner withdraws the external files of exactly one manifest
@@ -103,6 +104,32 @@ func (c *vaultArtifactCleaner) CleanupSessionArtifacts(ctx context.Context, sess
 // failure kept are still naming notes in the user's vault.
 func (c *vaultArtifactCleaner) ForgetCleanedArtifacts(ctx context.Context, sessionID string) error {
 	_, err := c.purger.PurgeSessionVaultArtifacts(ctx, sessionID)
+	return err
+}
+
+type attachmentArtifactPurger interface {
+	PurgeSessionAttachments(ctx context.Context, sessionID string) (int, error)
+}
+
+type attachmentArtifactCleaner struct {
+	purger attachmentArtifactPurger
+}
+
+// NewAttachmentArtifactCleaner withdraws every confined attachment blob and
+// derived audio transcript row owned by a deleted conversation (MOD-001).
+func NewAttachmentArtifactCleaner(purger attachmentArtifactPurger) SessionArtifactCleaner {
+	return &attachmentArtifactCleaner{purger: purger}
+}
+
+func (c *attachmentArtifactCleaner) ArtifactScope() string { return ArtifactScopeAttachments }
+
+func (c *attachmentArtifactCleaner) CleanupSessionArtifacts(ctx context.Context, sessionID string, _ int64) error {
+	_, err := c.purger.PurgeSessionAttachments(ctx, sessionID)
+	return err
+}
+
+func (c *attachmentArtifactCleaner) ForgetCleanedArtifacts(ctx context.Context, sessionID string) error {
+	_, err := c.purger.PurgeSessionAttachments(ctx, sessionID)
 	return err
 }
 

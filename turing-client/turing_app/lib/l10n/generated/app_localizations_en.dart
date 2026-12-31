@@ -755,6 +755,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get egressCategoryAttachments => 'Attachments';
 
   @override
+  String get egressCategoryImages => 'Image attachments (vision)';
+
+  @override
+  String get egressCategoryAudio => 'Audio attachments and transcripts';
+
+  @override
+  String get egressCategoryFiles => 'Document and text file attachments';
+
+  @override
+  String get egressDialogAttachmentsHeading =>
+      'Attachments that may leave this machine:';
+
+  @override
+  String egressAttachmentImagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images',
+      one: '1 image',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String egressAttachmentAudioCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count audio clips',
+      one: '1 audio clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String egressAttachmentFilesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get egressAttachmentExifStripped => 'EXIF stripped';
+
+  @override
+  String get egressAttachmentIncludesTranscript => 'includes transcript';
+
+  @override
   String get egressMemoryTierUnspecified => 'Memory';
 
   @override

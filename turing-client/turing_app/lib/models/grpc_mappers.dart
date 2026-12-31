@@ -11,6 +11,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 import '../generated/turing/v1/a2a.pb.dart' as a2apb;
 import '../generated/turing/v1/agents.pb.dart' as agentpb;
 import '../generated/turing/v1/approvals.pb.dart' as approvalpb;
+import '../generated/turing/v1/attachments.pb.dart' as attachmentpb;
 import '../generated/turing/v1/attention.pb.dart' as attentionpb;
 import '../generated/turing/v1/audit.pb.dart' as auditpb;
 import '../generated/turing/v1/automations.pb.dart' as automationpb;
@@ -38,6 +39,7 @@ import 'a2a_peer.dart' as model_a2a;
 import 'agent_descriptor.dart' as model_agent;
 import 'agent_profile.dart' as model_agent_profile;
 import 'approval.dart' as model_approval;
+import 'attachment.dart' as model_attachment;
 import 'attention.dart' as model_attention;
 import 'audit.dart' as model_audit;
 import 'backend_health.dart' as model_health;
@@ -162,6 +164,7 @@ class GrpcMappers {
       ),
       contextWindowTokens: agent.contextWindowTokens,
       maxOutputTokens: agent.maxOutputTokens,
+      supportsVision: agent.supportsVision,
     );
   }
 
@@ -2182,7 +2185,166 @@ class GrpcMappers {
       transcriptItems: message.transcriptItems
           .map(transcriptItemToModel)
           .toList(growable: false),
+      attachments: message.attachments
+          .map(attachmentSummaryToModel)
+          .toList(growable: false),
       createdAt: _timestampToDateTime(message.createdAt),
+    );
+  }
+
+  static model_attachment.AttachmentKind attachmentKindFromString(String kind) {
+    switch (kind) {
+      case 'image':
+        return model_attachment.AttachmentKind.image;
+      case 'audio':
+        return model_attachment.AttachmentKind.audio;
+      case 'file':
+        return model_attachment.AttachmentKind.file;
+      default:
+        return model_attachment.AttachmentKind.unspecified;
+    }
+  }
+
+  static model_attachment.AttachmentKind attachmentKindToModel(
+    attachmentpb.AttachmentKind kind,
+  ) {
+    switch (kind) {
+      case attachmentpb.AttachmentKind.ATTACHMENT_KIND_IMAGE:
+        return model_attachment.AttachmentKind.image;
+      case attachmentpb.AttachmentKind.ATTACHMENT_KIND_AUDIO:
+        return model_attachment.AttachmentKind.audio;
+      case attachmentpb.AttachmentKind.ATTACHMENT_KIND_FILE:
+        return model_attachment.AttachmentKind.file;
+      default:
+        return model_attachment.AttachmentKind.unspecified;
+    }
+  }
+
+  static model_attachment.AttachmentRetention attachmentRetentionToModel(
+    attachmentpb.AttachmentRetention retention,
+  ) {
+    switch (retention) {
+      case attachmentpb.AttachmentRetention.ATTACHMENT_RETENTION_SESSION:
+        return model_attachment.AttachmentRetention.session;
+      case attachmentpb.AttachmentRetention.ATTACHMENT_RETENTION_EPHEMERAL:
+        return model_attachment.AttachmentRetention.ephemeral;
+      default:
+        return model_attachment.AttachmentRetention.unspecified;
+    }
+  }
+
+  static attachmentpb.AttachmentRetention attachmentRetentionToProto(
+    model_attachment.AttachmentRetention retention,
+  ) {
+    switch (retention) {
+      case model_attachment.AttachmentRetention.session:
+        return attachmentpb.AttachmentRetention.ATTACHMENT_RETENTION_SESSION;
+      case model_attachment.AttachmentRetention.ephemeral:
+        return attachmentpb.AttachmentRetention.ATTACHMENT_RETENTION_EPHEMERAL;
+      case model_attachment.AttachmentRetention.unspecified:
+        return attachmentpb
+            .AttachmentRetention
+            .ATTACHMENT_RETENTION_UNSPECIFIED;
+    }
+  }
+
+  static model_attachment.AttachmentSummary attachmentSummaryToModel(
+    commonpb.AttachmentSummary summary,
+  ) {
+    return model_attachment.AttachmentSummary(
+      attachmentId: summary.attachmentId,
+      kind: attachmentKindFromString(summary.kind),
+      mimeType: summary.mimeType,
+      displayName: summary.displayName,
+      sizeBytes: summary.sizeBytes.toInt(),
+      sha256: summary.sha256,
+      width: summary.width,
+      height: summary.height,
+      transcript: summary.transcript,
+      metadataStripped: summary.metadataStripped,
+    );
+  }
+
+  static model_attachment.Attachment attachmentToModel(
+    attachmentpb.Attachment att,
+  ) {
+    return model_attachment.Attachment(
+      attachmentId: att.attachmentId,
+      sessionId: att.sessionId,
+      messageId: att.messageId,
+      kind: attachmentKindToModel(
+        decodeClosedEnum(
+          message: att,
+          fieldNumber: 4,
+          readValue: () => att.kind,
+          unknownValue:
+              attachmentpb.AttachmentKind.ATTACHMENT_KIND_UNSPECIFIED,
+        ),
+      ),
+      mimeType: att.mimeType,
+      displayName: att.displayName,
+      sizeBytes: att.sizeBytes.toInt(),
+      sha256: att.sha256,
+      retention: attachmentRetentionToModel(
+        decodeClosedEnum(
+          message: att,
+          fieldNumber: 9,
+          readValue: () => att.retention,
+          unknownValue:
+              attachmentpb.AttachmentRetention.ATTACHMENT_RETENTION_UNSPECIFIED,
+        ),
+      ),
+      createdAt: att.hasCreatedAt()
+          ? _timestampToDateTime(att.createdAt)
+          : null,
+      expiresAt: att.hasExpiresAt()
+          ? _timestampToDateTime(att.expiresAt)
+          : null,
+      width: att.width,
+      height: att.height,
+      transcript: att.transcript,
+      metadataStripped: att.metadataStripped,
+    );
+  }
+
+  static model_attachment.VoiceCapabilities voiceCapabilitiesToModel(
+    attachmentpb.VoiceCapabilities caps,
+  ) {
+    return model_attachment.VoiceCapabilities(
+      sttAvailable: caps.sttAvailable,
+      ttsAvailable: caps.ttsAvailable,
+      sttEngine: caps.sttEngine,
+      ttsEngine: caps.ttsEngine,
+      sttModel: caps.sttModel,
+      ttsModel: caps.ttsModel,
+      ttsVoice: caps.ttsVoice,
+      localOnly: caps.localOnly,
+      ephemeralAudioTtlSeconds: caps.ephemeralAudioTtlSeconds,
+      statusDetail: caps.statusDetail,
+    );
+  }
+
+  static model_attachment.AttachmentEgressDisclosure
+  attachmentEgressDisclosureToModel(commonpb.AttachmentEgressDisclosure d) {
+    return model_attachment.AttachmentEgressDisclosure(
+      imageCount: d.imageCount,
+      audioCount: d.audioCount,
+      fileCount: d.fileCount,
+      totalBytes: d.totalBytes.toInt(),
+      items: d.items
+          .map(
+            (item) => model_attachment.AttachmentEgressItem(
+              attachmentId: item.attachmentId,
+              kind: item.kind,
+              mimeType: item.mimeType,
+              displayName: item.displayName,
+              sizeBytes: item.sizeBytes.toInt(),
+              sha256: item.sha256,
+              metadataStripped: item.metadataStripped,
+              hasTranscript: item.hasTranscript,
+            ),
+          )
+          .toList(growable: false),
     );
   }
 
@@ -3668,6 +3830,12 @@ class GrpcMappers {
         return 'tool_results';
       case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_ATTACHMENTS:
         return 'attachments';
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_IMAGES:
+        return 'images';
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_AUDIO:
+        return 'audio';
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_FILES:
+        return 'files';
       case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_UNSPECIFIED:
         throw StateError('Unspecified egress category cannot be displayed');
     }
@@ -4815,6 +4983,12 @@ class GrpcMappers {
         return model_egress.EgressDataCategory.toolResults;
       case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_ATTACHMENTS:
         return model_egress.EgressDataCategory.attachments;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_IMAGES:
+        return model_egress.EgressDataCategory.images;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_AUDIO:
+        return model_egress.EgressDataCategory.audio;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_FILES:
+        return model_egress.EgressDataCategory.files;
       case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_UNSPECIFIED:
         return null;
     }

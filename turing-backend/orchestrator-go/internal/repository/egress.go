@@ -129,6 +129,9 @@ var validEgressDataCategories = map[string]int{
 	"EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS":       7,
 	"EGRESS_DATA_CATEGORY_TOOL_RESULTS":         8,
 	"EGRESS_DATA_CATEGORY_ATTACHMENTS":          9,
+	"EGRESS_DATA_CATEGORY_IMAGES":               10,
+	"EGRESS_DATA_CATEGORY_AUDIO":                11,
+	"EGRESS_DATA_CATEGORY_FILES":                12,
 }
 
 type PendingEgressDecision struct {
@@ -149,6 +152,10 @@ type PendingEgressDecision struct {
 	MemoryProfileApplicable       bool
 	MemorySnapshotFingerprint     string
 	RemoteNoteOverrideFingerprint string
+	AttachmentSnapshotFingerprint string
+	ImageAttachmentCount          int
+	AudioAttachmentCount          int
+	FileAttachmentCount           int
 	ConsentGrantedAt              string
 	RemoteMCPServers              []RemoteMCPServerEgress
 	RemoteMCPDeferredPolling      bool
@@ -159,31 +166,35 @@ type PendingEgressDecision struct {
 }
 
 type RunEgressDecision struct {
-	DecisionID                string                      `json:"decisionId"`
-	RunID                     string                      `json:"runId"`
-	Version                   int                         `json:"version"`
-	ChallengeNonce            string                      `json:"challengeNonce"`
-	ChallengeFingerprint      string                      `json:"challengeFingerprint"`
-	RequestDigest             string                      `json:"requestDigest"`
-	Provider                  string                      `json:"provider"`
-	Model                     string                      `json:"model"`
-	ExternalAgentID           string                      `json:"externalAgentId,omitempty"`
-	ExternalCredentialRefHash string                      `json:"externalCredentialRefHash,omitempty"`
-	Endpoint                  string                      `json:"endpoint"`
-	EndpointHost              string                      `json:"endpointHost"`
-	DataCategories            []string                    `json:"dataCategories"`
-	SelectedTools             []string                    `json:"selectedTools"`
-	SkillSnapshotFingerprint  string                      `json:"skillSnapshotFingerprint"`
-	RecallApplicable          bool                        `json:"recallApplicable"`
-	MemoryProfileApplicable   bool                        `json:"memoryProfileApplicable"`
-	MemorySnapshotFingerprint string                      `json:"memorySnapshotFingerprint"`
-	ConsentGrantedAt          string                      `json:"consentGrantedAt"`
-	RemoteMCPServers          []RemoteMCPServerEgress     `json:"remoteMcpServers"`
-	RemoteMCPDeferredPolling  bool                        `json:"remoteMcpDeferredPolling,omitempty"`
-	IntegrationEndpoints      []IntegrationEndpointEgress `json:"integrationEndpoints"`
-	WebDestinations           []WebEgressDestination      `json:"webDestinations,omitempty"`
-	WebhookEndpoints          []WebhookEndpointEgress     `json:"webhookEndpoints,omitempty"`
-	A2APeers                  []A2APeerEgress             `json:"a2aPeers"`
+	DecisionID                    string                      `json:"decisionId"`
+	RunID                         string                      `json:"runId"`
+	Version                       int                         `json:"version"`
+	ChallengeNonce                string                      `json:"challengeNonce"`
+	ChallengeFingerprint          string                      `json:"challengeFingerprint"`
+	RequestDigest                 string                      `json:"requestDigest"`
+	Provider                      string                      `json:"provider"`
+	Model                         string                      `json:"model"`
+	ExternalAgentID               string                      `json:"externalAgentId,omitempty"`
+	ExternalCredentialRefHash     string                      `json:"externalCredentialRefHash,omitempty"`
+	Endpoint                      string                      `json:"endpoint"`
+	EndpointHost                  string                      `json:"endpointHost"`
+	DataCategories                []string                    `json:"dataCategories"`
+	SelectedTools                 []string                    `json:"selectedTools"`
+	SkillSnapshotFingerprint      string                      `json:"skillSnapshotFingerprint"`
+	RecallApplicable              bool                        `json:"recallApplicable"`
+	MemoryProfileApplicable       bool                        `json:"memoryProfileApplicable"`
+	MemorySnapshotFingerprint     string                      `json:"memorySnapshotFingerprint"`
+	AttachmentSnapshotFingerprint string                      `json:"attachmentSnapshotFingerprint,omitempty"`
+	ImageAttachmentCount          int                         `json:"imageAttachmentCount,omitempty"`
+	AudioAttachmentCount          int                         `json:"audioAttachmentCount,omitempty"`
+	FileAttachmentCount           int                         `json:"fileAttachmentCount,omitempty"`
+	ConsentGrantedAt              string                      `json:"consentGrantedAt"`
+	RemoteMCPServers              []RemoteMCPServerEgress     `json:"remoteMcpServers"`
+	RemoteMCPDeferredPolling      bool                        `json:"remoteMcpDeferredPolling,omitempty"`
+	IntegrationEndpoints          []IntegrationEndpointEgress `json:"integrationEndpoints"`
+	WebDestinations               []WebEgressDestination      `json:"webDestinations,omitempty"`
+	WebhookEndpoints              []WebhookEndpointEgress     `json:"webhookEndpoints,omitempty"`
+	A2APeers                      []A2APeerEgress             `json:"a2aPeers"`
 }
 
 func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgressDecision, error) {
@@ -216,6 +227,9 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 		(normalized.ExternalAgentID == "" && normalized.ExternalCredentialRefHash != "") ||
 		normalized.SkillSnapshotFingerprint == "" ||
 		normalized.MemorySnapshotFingerprint == "" ||
+		normalized.ImageAttachmentCount < 0 ||
+		normalized.AudioAttachmentCount < 0 ||
+		normalized.FileAttachmentCount < 0 ||
 		normalized.ConsentGrantedAt == "" ||
 		hasEmptyOrDuplicate(normalized.SelectedTools) {
 		return nil, ErrEgressDecisionInvalid
@@ -441,31 +455,35 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		return RunEgressDecision{}, err
 	}
 	decision := RunEgressDecision{
-		DecisionID:                ids.New("egress"),
-		RunID:                     runID,
-		Version:                   pending.Version,
-		ChallengeNonce:            pending.ChallengeNonce,
-		ChallengeFingerprint:      pending.ChallengeFingerprint,
-		RequestDigest:             pending.RequestDigest,
-		Provider:                  pending.Provider,
-		Model:                     pending.Model,
-		ExternalAgentID:           pending.ExternalAgentID,
-		ExternalCredentialRefHash: pending.ExternalCredentialRefHash,
-		Endpoint:                  pending.Endpoint,
-		EndpointHost:              pending.EndpointHost,
-		DataCategories:            append([]string(nil), pending.DataCategories...),
-		SelectedTools:             append([]string(nil), pending.SelectedTools...),
-		SkillSnapshotFingerprint:  pending.SkillSnapshotFingerprint,
-		RecallApplicable:          pending.RecallApplicable,
-		MemoryProfileApplicable:   pending.MemoryProfileApplicable,
-		MemorySnapshotFingerprint: pending.MemorySnapshotFingerprint,
-		ConsentGrantedAt:          pending.ConsentGrantedAt,
-		RemoteMCPServers:          append([]RemoteMCPServerEgress{}, pending.RemoteMCPServers...),
-		RemoteMCPDeferredPolling:  pending.RemoteMCPDeferredPolling,
-		IntegrationEndpoints:      cloneIntegrationEndpoints(pending.IntegrationEndpoints),
-		WebDestinations:           webDestinations,
-		WebhookEndpoints:          webhookEndpoints,
-		A2APeers:                  a2aPeers,
+		DecisionID:                    ids.New("egress"),
+		RunID:                         runID,
+		Version:                       pending.Version,
+		ChallengeNonce:                pending.ChallengeNonce,
+		ChallengeFingerprint:          pending.ChallengeFingerprint,
+		RequestDigest:                 pending.RequestDigest,
+		Provider:                      pending.Provider,
+		Model:                         pending.Model,
+		ExternalAgentID:               pending.ExternalAgentID,
+		ExternalCredentialRefHash:     pending.ExternalCredentialRefHash,
+		Endpoint:                      pending.Endpoint,
+		EndpointHost:                  pending.EndpointHost,
+		DataCategories:                append([]string(nil), pending.DataCategories...),
+		SelectedTools:                 append([]string(nil), pending.SelectedTools...),
+		SkillSnapshotFingerprint:      pending.SkillSnapshotFingerprint,
+		RecallApplicable:              pending.RecallApplicable,
+		MemoryProfileApplicable:       pending.MemoryProfileApplicable,
+		MemorySnapshotFingerprint:     pending.MemorySnapshotFingerprint,
+		AttachmentSnapshotFingerprint: pending.AttachmentSnapshotFingerprint,
+		ImageAttachmentCount:          pending.ImageAttachmentCount,
+		AudioAttachmentCount:          pending.AudioAttachmentCount,
+		FileAttachmentCount:           pending.FileAttachmentCount,
+		ConsentGrantedAt:              pending.ConsentGrantedAt,
+		RemoteMCPServers:              append([]RemoteMCPServerEgress{}, pending.RemoteMCPServers...),
+		RemoteMCPDeferredPolling:      pending.RemoteMCPDeferredPolling,
+		IntegrationEndpoints:          cloneIntegrationEndpoints(pending.IntegrationEndpoints),
+		WebDestinations:               webDestinations,
+		WebhookEndpoints:              webhookEndpoints,
+		A2APeers:                      a2aPeers,
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO run_egress_decisions (
@@ -476,8 +494,9 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
 			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
-			webhook_endpoints_json, a2a_peers_json, remote_mcp_deferred_polling
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			webhook_endpoints_json, a2a_peers_json, remote_mcp_deferred_polling,
+			attachment_snapshot_fingerprint, image_attachment_count, audio_attachment_count, file_attachment_count
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		decision.DecisionID,
 		decision.Version,
@@ -504,6 +523,10 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		string(webhookEndpointsJSON),
 		string(a2aPeersJSON),
 		decision.RemoteMCPDeferredPolling,
+		decision.AttachmentSnapshotFingerprint,
+		decision.ImageAttachmentCount,
+		decision.AudioAttachmentCount,
+		decision.FileAttachmentCount,
 	)
 	if err != nil {
 		if isUniqueViolation(err) &&
@@ -531,7 +554,8 @@ func getRunEgressDecision(ctx context.Context, q rowQuerier, runID string) (RunE
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
 			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
-			webhook_endpoints_json, a2a_peers_json, remote_mcp_deferred_polling
+			webhook_endpoints_json, a2a_peers_json, remote_mcp_deferred_polling,
+			attachment_snapshot_fingerprint, image_attachment_count, audio_attachment_count, file_attachment_count
 		FROM run_egress_decisions
 		WHERE run_id = ?
 	`, runID).Scan(
@@ -560,6 +584,10 @@ func getRunEgressDecision(ctx context.Context, q rowQuerier, runID string) (RunE
 		&webhookEndpointsJSON,
 		&a2aPeersJSON,
 		&decision.RemoteMCPDeferredPolling,
+		&decision.AttachmentSnapshotFingerprint,
+		&decision.ImageAttachmentCount,
+		&decision.AudioAttachmentCount,
+		&decision.FileAttachmentCount,
 	)
 	if err != nil {
 		return RunEgressDecision{}, err

@@ -120,6 +120,7 @@ const ExternalAgent$json = {
       '5': 5,
       '10': 'maxOutputTokens'
     },
+    {'1': 'supports_vision', '3': 13, '4': 1, '5': 8, '10': 'supportsVision'},
   ],
 };
 
@@ -135,7 +136,7 @@ final $typed_data.Uint8List externalAgentDescriptor = $convert.base64Decode(
     'BkYXRlZEF0EkkKDXdpcmVfcHJvdG9jb2wYCiABKA4yJC50dXJpbmcudjEuRXh0ZXJuYWxBZ2Vu'
     'dFdpcmVQcm90b2NvbFIMd2lyZVByb3RvY29sEjIKFWNvbnRleHRfd2luZG93X3Rva2VucxgLIA'
     'EoBVITY29udGV4dFdpbmRvd1Rva2VucxIqChFtYXhfb3V0cHV0X3Rva2VucxgMIAEoBVIPbWF4'
-    'T3V0cHV0VG9rZW5z');
+    'T3V0cHV0VG9rZW5zEicKD3N1cHBvcnRzX3Zpc2lvbhgNIAEoCFIOc3VwcG9ydHNWaXNpb24=');
 
 @$core.Deprecated('Use createExternalAgentRequestDescriptor instead')
 const CreateExternalAgentRequest$json = {
@@ -169,6 +170,7 @@ const CreateExternalAgentRequest$json = {
       '10': 'contextWindowTokens'
     },
     {'1': 'max_output_tokens', '3': 8, '4': 1, '5': 5, '10': 'maxOutputTokens'},
+    {'1': 'supports_vision', '3': 9, '4': 1, '5': 8, '10': 'supportsVision'},
   ],
 };
 
@@ -180,7 +182,8 @@ final $typed_data.Uint8List createExternalAgentRequestDescriptor = $convert.base
     'lSBW1vZGVsEiUKDmNyZWRlbnRpYWxfcmVmGAUgASgJUg1jcmVkZW50aWFsUmVmEkkKDXdpcmVf'
     'cHJvdG9jb2wYBiABKA4yJC50dXJpbmcudjEuRXh0ZXJuYWxBZ2VudFdpcmVQcm90b2NvbFIMd2'
     'lyZVByb3RvY29sEjIKFWNvbnRleHRfd2luZG93X3Rva2VucxgHIAEoBVITY29udGV4dFdpbmRv'
-    'd1Rva2VucxIqChFtYXhfb3V0cHV0X3Rva2VucxgIIAEoBVIPbWF4T3V0cHV0VG9rZW5z');
+    'd1Rva2VucxIqChFtYXhfb3V0cHV0X3Rva2VucxgIIAEoBVIPbWF4T3V0cHV0VG9rZW5zEicKD3'
+    'N1cHBvcnRzX3Zpc2lvbhgJIAEoCFIOc3VwcG9ydHNWaXNpb24=');
 
 @$core.Deprecated('Use updateExternalAgentRequestDescriptor instead')
 const UpdateExternalAgentRequest$json = {
@@ -215,6 +218,7 @@ const UpdateExternalAgentRequest$json = {
       '10': 'contextWindowTokens'
     },
     {'1': 'max_output_tokens', '3': 9, '4': 1, '5': 5, '10': 'maxOutputTokens'},
+    {'1': 'supports_vision', '3': 10, '4': 1, '5': 8, '10': 'supportsVision'},
   ],
 };
 
@@ -227,7 +231,8 @@ final $typed_data.Uint8List updateExternalAgentRequestDescriptor = $convert.base
     'ASgJUg1jcmVkZW50aWFsUmVmEkkKDXdpcmVfcHJvdG9jb2wYByABKA4yJC50dXJpbmcudjEuRX'
     'h0ZXJuYWxBZ2VudFdpcmVQcm90b2NvbFIMd2lyZVByb3RvY29sEjIKFWNvbnRleHRfd2luZG93'
     'X3Rva2VucxgIIAEoBVITY29udGV4dFdpbmRvd1Rva2VucxIqChFtYXhfb3V0cHV0X3Rva2Vucx'
-    'gJIAEoBVIPbWF4T3V0cHV0VG9rZW5z');
+    'gJIAEoBVIPbWF4T3V0cHV0VG9rZW5zEicKD3N1cHBvcnRzX3Zpc2lvbhgKIAEoCFIOc3VwcG9y'
+    'dHNWaXNpb24=');
 
 @$core.Deprecated('Use deleteExternalAgentRequestDescriptor instead')
 const DeleteExternalAgentRequest$json = {

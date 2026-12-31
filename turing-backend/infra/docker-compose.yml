@@ -69,6 +69,7 @@ services:
       # TURING_LOCAL_* replacement is empty.
       TURING_LOCAL_MODEL: ${TURING_LOCAL_MODEL:-}
       TURING_LOCAL_CONTEXT_WINDOW_TOKENS: ${TURING_LOCAL_CONTEXT_WINDOW_TOKENS:-}
+      TURING_LOCAL_VISION_ENABLED: ${TURING_LOCAL_VISION_ENABLED:-}
       # Opt-in local-only semantic embeddings (MEM-013, off by default). Passed
       # through empty so the orchestrator owns defaults and enforces local-only URLs.
       TURING_LOCAL_EMBEDDINGS_ENABLED: ${TURING_LOCAL_EMBEDDINGS_ENABLED:-}
@@ -90,6 +91,7 @@ services:
       OPENAI_ENABLED: ${OPENAI_API_KEY:+true}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       OPENAI_CONTEXT_WINDOW_TOKENS: ${OPENAI_CONTEXT_WINDOW_TOKENS:-32768}
+      OPENAI_VISION_ENABLED: ${OPENAI_VISION_ENABLED:-false}
       MCP_FILES_ENABLED: ${MCP_FILES_TOKEN_GENERAL:+true}
       # Parsed here for the names only: the orchestrator answers "can this
       # agent actually run?" for the client and never calls a vendor, so it
@@ -159,6 +161,14 @@ services:
       TURING_CHANNEL_GATEWAY_TOKEN: ${TURING_CHANNEL_GATEWAY_TOKEN:-}
       TURING_SLACK_SOCKET_MODE_ENABLED: ${TURING_SLACK_SOCKET_MODE_ENABLED:-false}
       TURING_TELEGRAM_POLLING_ENABLED: ${TURING_TELEGRAM_POLLING_ENABLED:-false}
+      # Local-first voice STT/TTS (MOD-003; orchestrator only; disabled when URLs are empty).
+      TURING_VOICE_STT_URL: ${TURING_VOICE_STT_URL:-}
+      TURING_VOICE_STT_MODEL: ${TURING_VOICE_STT_MODEL:-whisper-1}
+      TURING_VOICE_TTS_URL: ${TURING_VOICE_TTS_URL:-}
+      TURING_VOICE_TTS_MODEL: ${TURING_VOICE_TTS_MODEL:-tts-1}
+      TURING_VOICE_TTS_VOICE: ${TURING_VOICE_TTS_VOICE:-alloy}
+      TURING_VOICE_TIMEOUT_MS: ${TURING_VOICE_TIMEOUT_MS:-30000}
+      TURING_VOICE_AUDIO_TTL_SECONDS: ${TURING_VOICE_AUDIO_TTL_SECONDS:-300}
     ports:
       - "127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}"
     expose:
@@ -228,6 +238,7 @@ services:
       TURING_LOCAL_MODEL: ${TURING_LOCAL_MODEL:-}
       TURING_LOCAL_CONTEXT_WINDOW_TOKENS: ${TURING_LOCAL_CONTEXT_WINDOW_TOKENS:-}
       TURING_LOCAL_MAX_OUTPUT_TOKENS: ${TURING_LOCAL_MAX_OUTPUT_TOKENS:-}
+      TURING_LOCAL_VISION_ENABLED: ${TURING_LOCAL_VISION_ENABLED:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-2m}
@@ -238,6 +249,7 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       OPENAI_CONTEXT_WINDOW_TOKENS: ${OPENAI_CONTEXT_WINDOW_TOKENS:-32768}
       OPENAI_MAX_OUTPUT_TOKENS: ${OPENAI_MAX_OUTPUT_TOKENS:-2048}
+      OPENAI_VISION_ENABLED: ${OPENAI_VISION_ENABLED:-false}
       # The only process that actually calls an external agent, and so the only
       # one that needs the keys themselves rather than just their names.
       TURING_AGENT_API_KEYS: ${TURING_AGENT_API_KEYS:-}

@@ -63,6 +63,10 @@ type WorkerConfig struct {
 	// EnableRecall wires the real cross-session memory.Recaller into
 	// GeneralAssistant.
 	EnableRecall bool
+	// LocalSupportsVision and OpenAISupportsVision declare vision capability
+	// on the models advertised by RunWorker / RunWorkerWithExecutor.
+	LocalSupportsVision  bool
+	OpenAISupportsVision bool
 }
 
 type WorkerExecutor interface {
@@ -139,6 +143,7 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 		Team:         client,
 		MemoryTraces: client,
 		ToolEvidence: client,
+		Attachments:  client,
 	}
 	// A test without an MCP server leaves it out rather than discovering
 	// tools from a server that is not there.
@@ -196,6 +201,7 @@ func generalAssistantWorkerOptions(cfg WorkerConfig, discoverTools func(context.
 		Models:                      cfg.models(),
 		ExternalAgentCredentialRefs: credRefs,
 		SupportsExternalAgents:      len(credRefs) > 0,
+		SupportsAttachments:         true,
 		RemoteEgressDecisionVersion: int32(backendegress.DecisionVersion),
 		TeamProtocolVersion:         agent.TeamProtocolVersion,
 		MaxToolCallsPerRun:          int32(maxToolCalls),
@@ -284,6 +290,7 @@ func (cfg WorkerConfig) models() []*turingv1.ModelCapability {
 		Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE,
 		Model:            model,
 		MaxContextTokens: int32(cfg.contextWindowTokens()),
+		SupportsVision:   cfg.OpenAISupportsVision,
 	}}
 	if _, url := cfg.localEngine(); url != "" {
 		localModel := cfg.LocalModel
@@ -299,6 +306,7 @@ func (cfg WorkerConfig) models() []*turingv1.ModelCapability {
 			Model:            localModel,
 			MaxContextTokens: int32(cfg.contextWindowTokens()),
 			Engine:           label,
+			SupportsVision:   cfg.LocalSupportsVision,
 		})
 	}
 	return models

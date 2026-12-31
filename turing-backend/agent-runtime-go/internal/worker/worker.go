@@ -78,7 +78,10 @@ type Options struct {
 	// SupportsExternalAgents mirrors the coarse legacy wire field. Exact
 	// routing authorization comes only from ExternalAgentCredentialRefs.
 	SupportsExternalAgents bool
-	NewRegistrationID      func() (string, error)
+	// SupportsAttachments advertises that this worker hydrates AgentJob.attachments
+	// through AttachmentService.FetchAttachmentForRuntime.
+	SupportsAttachments bool
+	NewRegistrationID   func() (string, error)
 
 	// DiscoverTools enumerates the tools this worker can execute, reported to the
 	// orchestrator on every connect. The orchestrator persists the snapshot as
@@ -613,6 +616,7 @@ func cloneModelCapabilities(models []*turingv1.ModelCapability) []*turingv1.Mode
 			Model:            model.GetModel(),
 			MaxContextTokens: model.GetMaxContextTokens(),
 			Engine:           model.GetEngine(),
+			SupportsVision:   model.GetSupportsVision(),
 		})
 	}
 	return cloned
@@ -725,6 +729,7 @@ func (w *Worker) Run(ctx context.Context) error {
 			TeamProtocolVersion:         w.options.TeamProtocolVersion,
 			MaxToolCallsPerRun:          w.options.MaxToolCallsPerRun,
 			MaxToolIterations:           w.options.MaxToolIterations,
+			SupportsAttachments:         w.options.SupportsAttachments,
 		}
 	}
 	if err := w.send(streamCtx, stream, &turingv1.RuntimeUpdate{Update: &turingv1.RuntimeUpdate_WorkerReady{WorkerReady: ready}}, nil); err != nil {
@@ -981,6 +986,7 @@ func (w *Worker) refreshMCPRegistry(
 					TeamProtocolVersion:         w.options.TeamProtocolVersion,
 					MaxToolCallsPerRun:          w.options.MaxToolCallsPerRun,
 					MaxToolIterations:           w.options.MaxToolIterations,
+					SupportsAttachments:         w.options.SupportsAttachments,
 				},
 			},
 		},

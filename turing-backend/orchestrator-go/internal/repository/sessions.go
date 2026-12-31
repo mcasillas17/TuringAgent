@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/attachmentstore"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
@@ -30,6 +31,9 @@ type Repository struct {
 	// attaches one, and every memory method refuses rather than pretending
 	// there is nothing to remember.
 	memoryVault *memoryfiles.Vault
+	// attachmentStore is the confined local blob store for MOD-001 typed
+	// attachments. Nil means attachments are unavailable (fail closed).
+	attachmentStore *attachmentstore.Store
 	// memoryScanCache is what the last whole-vault pass read, kept so the next
 	// one does not open every note again to learn nothing changed. It belongs
 	// to the vault it was filled from and is replaced whenever one is
@@ -196,7 +200,8 @@ type Message struct {
 	// message, present only when both directions of the run/message link agree.
 	// Its ContentSHA256 is always empty: the digest is internal duplicate-report
 	// identity, and the history reader below never selects it.
-	RunState *RunState
+	RunState    *RunState
+	Attachments []Attachment
 }
 
 // historyPageColumns is the message projection a bounded page selects. The

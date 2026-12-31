@@ -109,6 +109,7 @@ var table = []Key{
 	setting("OLLAMA_KEEP_ALIVE", sectionLocal, Duration),
 	setting("TURING_LOCAL_CONTEXT_WINDOW_TOKENS", sectionLocal, Number).replaces("OLLAMA_CONTEXT_WINDOW_TOKENS"),
 	setting("TURING_LOCAL_MAX_OUTPUT_TOKENS", sectionLocal, Number).replaces("OLLAMA_MAX_OUTPUT_TOKENS"),
+	wiring("TURING_LOCAL_VISION_ENABLED", Boolean),
 	wiring("TURING_LOCAL_EMBEDDINGS_ENABLED", Boolean),
 	wiring("TURING_LOCAL_EMBEDDINGS_ENGINE", Choice).withChoices("ollama", "openai"),
 	wiring("TURING_LOCAL_EMBEDDINGS_URL", URL),
@@ -122,6 +123,7 @@ var table = []Key{
 	setting("OPENAI_MODEL", sectionRemote, Text),
 	setting("OPENAI_CONTEXT_WINDOW_TOKENS", sectionRemote, Number),
 	setting("OPENAI_MAX_OUTPUT_TOKENS", sectionRemote, Number),
+	wiring("OPENAI_VISION_ENABLED", Boolean),
 
 	setting("TURING_AGENT_API_KEYS", sectionAgents, SecretMap),
 
@@ -176,6 +178,13 @@ var table = []Key{
 	wiring("TURING_CHANNEL_GATEWAY_TOKEN", Secret),
 	wiring("TURING_SLACK_SOCKET_MODE_ENABLED", Boolean),
 	wiring("TURING_TELEGRAM_POLLING_ENABLED", Boolean),
+	wiring("TURING_VOICE_STT_URL", URL),
+	wiring("TURING_VOICE_STT_MODEL", Text),
+	wiring("TURING_VOICE_TTS_URL", URL),
+	wiring("TURING_VOICE_TTS_MODEL", Text),
+	wiring("TURING_VOICE_TTS_VOICE", Text),
+	wiring("TURING_VOICE_TIMEOUT_MS", Number),
+	wiring("TURING_VOICE_AUDIO_TTL_SECONDS", Number),
 }
 
 func (k Key) clone() Key {

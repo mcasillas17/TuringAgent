@@ -96,6 +96,9 @@ type GeneralAssistantTools struct {
 	MemoryTraces MemoryTraceReporter
 	// ToolEvidence reports allowlisted read-only MCP tool outputs (MEM-015).
 	ToolEvidence ToolEvidenceReporter
+	// Attachments fetches verified bytes for a run's frozen attachment
+	// snapshot (MOD-001 / MOD-002 / MOD-003).
+	Attachments AttachmentClient
 }
 
 const (
@@ -401,11 +404,19 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 		}
 		return emitRunFailed(emit, job, "tool_discovery_failed", turingv1.FailureOrigin_FAILURE_ORIGIN_TOOL_INFRASTRUCTURE, retryClass(ToolDiscoveryRetryable(err)))
 	}
+	hydrated, err := a.hydrateJobAttachments(ctx, job, provider)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return emitRunFailed(emit, job, "attachment_fetch_failed", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(retryableMessageFetchError(err)))
+	}
 	historyMessages := append([]llm.ChatMessage{}, messages...)
 	liveMessages := []llm.ChatMessage{{
 		MessageID: job.GetUserMessageId(),
 		Role:      "user",
-		Content:   job.GetUserText(),
+		Content:   hydrated.UserText,
+		Images:    hydrated.Images,
 	}}
 	// Filesystem skills contribute a bounded metadata index. Bodies arrive only
 	// through skill_view or an exact $path/id invocation. Legacy queued jobs

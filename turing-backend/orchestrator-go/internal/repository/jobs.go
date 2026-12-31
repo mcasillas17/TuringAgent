@@ -108,7 +108,10 @@ type EnqueueUserMessageInput struct {
 	// (for example mcp_export:<client_id> or a2a:<peer_id> when a local run's
 	// response leaves Turing over an inbound bridge).
 	MemoryDestination *RunMemoryDestination
-	ValidateRouting   func(context.Context, RoutingRequirements) error
+	// AttachmentIDs names staged attachments in SessionID to bind to this
+	// user message and freeze onto the queued job (MOD-001/MOD-002/MOD-003).
+	AttachmentIDs   []string
+	ValidateRouting func(context.Context, RoutingRequirements) error
 }
 
 type RoutingRequirements struct {
@@ -121,6 +124,7 @@ type RoutingRequirements struct {
 	MinimumWorkerMaxConcurrentRuns int
 	ExternalAgent                  bool
 	ExternalAgentCredentialRef     string
+	ExternalAgentSupportsVision    bool
 	// RemoteEgressDecision is true when the job carries a frozen egress
 	// decision of any shape — a remote model, an external agent, or a local
 	// model whose tools reach a remote MCP server or an integration. The
@@ -132,12 +136,19 @@ type RoutingRequirements struct {
 	// MinimumTeamProtocolVersion is the lowest agent-team protocol a worker
 	// must speak to run the job. Zero is every worker.
 	MinimumTeamProtocolVersion int
+	// RequiresAttachments is true when the job binds one or more typed
+	// attachments and therefore requires a worker advertising supports_attachments.
+	RequiresAttachments bool
+	// RequiresVision is true when the job includes one or more image
+	// attachments and therefore requires a route/model declaring supports_vision.
+	RequiresVision bool
 }
 
 type RoutingModelCapability struct {
 	Provider         string
 	Model            string
 	MaxContextTokens int
+	SupportsVision   bool
 }
 
 type WorkerRoutingCapabilities struct {
@@ -147,6 +158,7 @@ type WorkerRoutingCapabilities struct {
 	ExternalAgentCredentialRefs []string
 	RemoteEgressDecisionVersion int
 	TeamProtocolVersion         int
+	SupportsAttachments         bool
 }
 
 type PendingRoutingWork struct {
@@ -235,6 +247,9 @@ type Job struct {
 	// explicitly opted into cross-session recall and its RunEgressDecision
 	// discloses and acknowledges CROSS_SESSION_RECALL.
 	AllowExternalAgentRecall bool
+	// Attachments carries frozen metadata for typed attachments bound to the
+	// run's user message. Bytes are fetched via FetchAttachmentForRuntime.
+	Attachments []AttachmentSnapshot
 	// DelegationProfileID and DelegationProfileRevision name the specialist
 	// a delegated task was created for, from its delegation row, so the
 	// dispatcher can check that profile file is still active at that
@@ -304,6 +319,9 @@ type queuedJobPayload struct {
 	SkipAutomaticRecall        bool                   `json:"skipAutomaticRecall"`
 	MemoryPolicy               *EffectiveMemoryPolicy `json:"memoryPolicy,omitempty"`
 	AllowExternalAgentRecall   bool                   `json:"allowExternalAgentRecall,omitempty"`
+	Attachments                []AttachmentSnapshot   `json:"attachments,omitempty"`
+	RequiresAttachments        bool                   `json:"requiresAttachments,omitempty"`
+	RequiresVision             bool                   `json:"requiresVision,omitempty"`
 }
 
 type Assignment struct {
@@ -377,50 +395,58 @@ func pinnedProfileSnapshot(preimage backendegress.MemorySnapshot) PinnedProfileS
 
 func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 	type egressFingerprint struct {
-		Version                   int                         `json:"version"`
-		Provider                  string                      `json:"provider"`
-		Model                     string                      `json:"model"`
-		RequestDigest             string                      `json:"request_digest"`
-		ExternalAgentID           string                      `json:"external_agent_id"`
-		ExternalCredentialRefHash string                      `json:"external_credential_ref_hash"`
-		Endpoint                  string                      `json:"endpoint"`
-		EndpointHost              string                      `json:"endpoint_host"`
-		DataCategories            []string                    `json:"data_categories"`
-		SelectedTools             []string                    `json:"selected_tools"`
-		SkillSnapshotFingerprint  string                      `json:"skill_snapshot_fingerprint"`
-		RecallApplicable          bool                        `json:"recall_applicable"`
-		MemoryProfileApplicable   bool                        `json:"memory_profile_applicable"`
-		MemorySnapshotFingerprint string                      `json:"memory_snapshot_fingerprint"`
-		RemoteMCPServers          []RemoteMCPServerEgress     `json:"remote_mcp_servers"`
-		RemoteMCPDeferredPolling  bool                        `json:"remote_mcp_deferred_polling,omitempty"`
-		IntegrationEndpoints      []IntegrationEndpointEgress `json:"integration_endpoints"`
-		WebDestinations           []WebEgressDestination      `json:"web_destinations,omitempty"`
-		WebhookEndpoints          []WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
-		A2APeers                  []A2APeerEgress             `json:"a2a_peers"`
+		Version                       int                         `json:"version"`
+		Provider                      string                      `json:"provider"`
+		Model                         string                      `json:"model"`
+		RequestDigest                 string                      `json:"request_digest"`
+		ExternalAgentID               string                      `json:"external_agent_id"`
+		ExternalCredentialRefHash     string                      `json:"external_credential_ref_hash"`
+		Endpoint                      string                      `json:"endpoint"`
+		EndpointHost                  string                      `json:"endpoint_host"`
+		DataCategories                []string                    `json:"data_categories"`
+		SelectedTools                 []string                    `json:"selected_tools"`
+		SkillSnapshotFingerprint      string                      `json:"skill_snapshot_fingerprint"`
+		RecallApplicable              bool                        `json:"recall_applicable"`
+		MemoryProfileApplicable       bool                        `json:"memory_profile_applicable"`
+		MemorySnapshotFingerprint     string                      `json:"memory_snapshot_fingerprint"`
+		AttachmentSnapshotFingerprint string                      `json:"attachment_snapshot_fingerprint,omitempty"`
+		ImageAttachmentCount          int                         `json:"image_attachment_count,omitempty"`
+		AudioAttachmentCount          int                         `json:"audio_attachment_count,omitempty"`
+		FileAttachmentCount           int                         `json:"file_attachment_count,omitempty"`
+		RemoteMCPServers              []RemoteMCPServerEgress     `json:"remote_mcp_servers"`
+		RemoteMCPDeferredPolling      bool                        `json:"remote_mcp_deferred_polling,omitempty"`
+		IntegrationEndpoints          []IntegrationEndpointEgress `json:"integration_endpoints"`
+		WebDestinations               []WebEgressDestination      `json:"web_destinations,omitempty"`
+		WebhookEndpoints              []WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
+		A2APeers                      []A2APeerEgress             `json:"a2a_peers"`
 	}
 	var egressDecision *egressFingerprint
 	if input.EgressDecision != nil {
 		egressDecision = &egressFingerprint{
-			Version:                   input.EgressDecision.Version,
-			Provider:                  input.EgressDecision.Provider,
-			Model:                     input.EgressDecision.Model,
-			RequestDigest:             input.EgressDecision.RequestDigest,
-			ExternalAgentID:           input.EgressDecision.ExternalAgentID,
-			ExternalCredentialRefHash: input.EgressDecision.ExternalCredentialRefHash,
-			Endpoint:                  input.EgressDecision.Endpoint,
-			EndpointHost:              input.EgressDecision.EndpointHost,
-			DataCategories:            append([]string(nil), input.EgressDecision.DataCategories...),
-			SelectedTools:             append([]string(nil), input.EgressDecision.SelectedTools...),
-			SkillSnapshotFingerprint:  input.EgressDecision.SkillSnapshotFingerprint,
-			RecallApplicable:          input.EgressDecision.RecallApplicable,
-			MemoryProfileApplicable:   input.EgressDecision.MemoryProfileApplicable,
-			MemorySnapshotFingerprint: input.EgressDecision.MemorySnapshotFingerprint,
-			RemoteMCPServers:          append([]RemoteMCPServerEgress(nil), input.EgressDecision.RemoteMCPServers...),
-			RemoteMCPDeferredPolling:  input.EgressDecision.RemoteMCPDeferredPolling,
-			IntegrationEndpoints:      cloneIntegrationEndpoints(input.EgressDecision.IntegrationEndpoints),
-			WebDestinations:           CloneWebDestinations(input.EgressDecision.WebDestinations),
-			WebhookEndpoints:          cloneWebhookEndpoints(input.EgressDecision.WebhookEndpoints),
-			A2APeers:                  cloneA2APeerEgress(input.EgressDecision.A2APeers),
+			Version:                       input.EgressDecision.Version,
+			Provider:                      input.EgressDecision.Provider,
+			Model:                         input.EgressDecision.Model,
+			RequestDigest:                 input.EgressDecision.RequestDigest,
+			ExternalAgentID:               input.EgressDecision.ExternalAgentID,
+			ExternalCredentialRefHash:     input.EgressDecision.ExternalCredentialRefHash,
+			Endpoint:                      input.EgressDecision.Endpoint,
+			EndpointHost:                  input.EgressDecision.EndpointHost,
+			DataCategories:                append([]string(nil), input.EgressDecision.DataCategories...),
+			SelectedTools:                 append([]string(nil), input.EgressDecision.SelectedTools...),
+			SkillSnapshotFingerprint:      input.EgressDecision.SkillSnapshotFingerprint,
+			RecallApplicable:              input.EgressDecision.RecallApplicable,
+			MemoryProfileApplicable:       input.EgressDecision.MemoryProfileApplicable,
+			MemorySnapshotFingerprint:     input.EgressDecision.MemorySnapshotFingerprint,
+			AttachmentSnapshotFingerprint: input.EgressDecision.AttachmentSnapshotFingerprint,
+			ImageAttachmentCount:          input.EgressDecision.ImageAttachmentCount,
+			AudioAttachmentCount:          input.EgressDecision.AudioAttachmentCount,
+			FileAttachmentCount:           input.EgressDecision.FileAttachmentCount,
+			RemoteMCPServers:              append([]RemoteMCPServerEgress(nil), input.EgressDecision.RemoteMCPServers...),
+			RemoteMCPDeferredPolling:      input.EgressDecision.RemoteMCPDeferredPolling,
+			IntegrationEndpoints:          cloneIntegrationEndpoints(input.EgressDecision.IntegrationEndpoints),
+			WebDestinations:               CloneWebDestinations(input.EgressDecision.WebDestinations),
+			WebhookEndpoints:              cloneWebhookEndpoints(input.EgressDecision.WebhookEndpoints),
+			A2APeers:                      cloneA2APeerEgress(input.EgressDecision.A2APeers),
 		}
 	}
 	version := 7
@@ -461,6 +487,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		EnforceAllowedSkills           bool                  `json:"enforce_allowed_skills,omitempty"`
 		AllowedSkillFolders            []string              `json:"allowed_skill_folders,omitempty"`
 		MemoryDestination              *RunMemoryDestination `json:"memory_destination,omitempty"`
+		AttachmentIDs                  []string              `json:"attachment_ids,omitempty"`
 	}{
 		Version:                        version,
 		SessionID:                      input.SessionID,
@@ -479,6 +506,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		EnforceAllowedSkills:           input.EnforceAllowedSkills,
 		AllowedSkillFolders:            input.AllowedSkillFolders,
 		MemoryDestination:              memDest,
+		AttachmentIDs:                  sortedAttachmentIDs(input.AttachmentIDs),
 	})
 	if err != nil {
 		return "", err
@@ -1106,6 +1134,7 @@ func resolveEnqueueRouteTx(ctx context.Context, tx *sql.Tx, input EnqueueUserMes
 	resolved.requirements.Model = routedAgent.Model
 	resolved.requirements.ExternalAgent = true
 	resolved.requirements.ExternalAgentCredentialRef = routedAgent.CredentialRef
+	resolved.requirements.ExternalAgentSupportsVision = routedAgent.SupportsVision
 	resolved.routedAgent = routedAgent
 	canonicalEndpoint, err := backendegress.ParseKeyedEndpoint(routedAgent.BaseURL)
 	if err != nil {
@@ -1120,6 +1149,7 @@ func resolveEnqueueRouteTx(ctx context.Context, tx *sql.Tx, input EnqueueUserMes
 		WireProtocol:        routedAgent.WireProtocol,
 		ContextWindowTokens: routedAgent.ContextWindowTokens,
 		MaxOutputTokens:     routedAgent.MaxOutputTokens,
+		SupportsVision:      routedAgent.SupportsVision,
 	}
 	resolved.externalAgentName = sql.NullString{String: routedAgent.DisplayName, Valid: true}
 	resolved.externalAgentHost = sql.NullString{String: canonicalEndpoint.Host, Valid: true}
@@ -1169,6 +1199,23 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if attachedWatchThread && (resolvedRoute.requirements.ModelProvider != backendegress.LocalProvider || resolvedRoute.requirements.ExternalAgent) {
 		return EnqueueUserMessageResult{}, ErrWatchThreadLocalOnly
+	}
+	// Resolve staged attachments before routing validation so image attachments
+	// on a non-vision model or external agent are refused BEFORE enqueue.
+	stagedAttachments, err := resolveStagedAttachmentsTx(ctx, tx, input.SessionID, input.AttachmentIDs, time.Now().UTC())
+	if err != nil {
+		return EnqueueUserMessageResult{}, err
+	}
+	var attachmentSnapshots []AttachmentSnapshot
+	if len(stagedAttachments) > 0 {
+		attachmentSnapshots = make([]AttachmentSnapshot, len(stagedAttachments))
+		for i, att := range stagedAttachments {
+			attachmentSnapshots[i] = att.Snapshot()
+		}
+		resolvedRoute.requirements.RequiresAttachments = true
+		if AttachmentSnapshotsHaveImages(attachmentSnapshots) {
+			resolvedRoute.requirements.RequiresVision = true
+		}
 	}
 	// A conversation that has delegated replays its specialists' results in
 	// every later turn, and an older worker would replay them as system text,
@@ -1257,6 +1304,36 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
 			}
 		}
+		if modelProvider == "openai_compatible" {
+			actualAttFP, fpErr := AttachmentSnapshotsFingerprint(attachmentSnapshots)
+			if fpErr != nil {
+				return EnqueueUserMessageResult{}, fpErr
+			}
+			imgCount, audCount, fileCount := AttachmentSnapshotsCounts(attachmentSnapshots)
+			if egressDecision.AttachmentSnapshotFingerprint != actualAttFP ||
+				egressDecision.ImageAttachmentCount != imgCount ||
+				egressDecision.AudioAttachmentCount != audCount ||
+				egressDecision.FileAttachmentCount != fileCount {
+				return EnqueueUserMessageResult{}, ErrEgressAttachmentSnapshotChanged
+			}
+			if len(attachmentSnapshots) > 0 && !slices.Contains(egressDecision.DataCategories, "EGRESS_DATA_CATEGORY_ATTACHMENTS") {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
+			if imgCount > 0 && !slices.Contains(egressDecision.DataCategories, "EGRESS_DATA_CATEGORY_IMAGES") {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
+			if audCount > 0 && !slices.Contains(egressDecision.DataCategories, "EGRESS_DATA_CATEGORY_AUDIO") {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
+			if fileCount > 0 && !slices.Contains(egressDecision.DataCategories, "EGRESS_DATA_CATEGORY_FILES") {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
+		} else if egressDecision.AttachmentSnapshotFingerprint != "" ||
+			egressDecision.ImageAttachmentCount != 0 ||
+			egressDecision.AudioAttachmentCount != 0 ||
+			egressDecision.FileAttachmentCount != 0 {
+			return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+		}
 	}
 
 	created := time.Now().UTC()
@@ -1271,9 +1348,21 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	createdAt := FormatTimestamp(created)
 	assistantCreatedAt := FormatTimestamp(created.Add(time.Nanosecond))
-	derivedTitle := DeriveSessionTitle(input.Content)
+	// Never derive the session title from an attachment's transcript or
+	// filename: deleting or expiring an attachment must leave zero trace of
+	// its derived text or filename in session metadata.
+	titleSource := input.Content
+	if strings.TrimSpace(titleSource) == "" && len(attachmentSnapshots) > 0 {
+		titleSource = "Attachment"
+	}
+	derivedTitle := DeriveSessionTitle(titleSource)
 	if _, err := tx.ExecContext(ctx, `INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at) VALUES (?, ?, 'user', ?, ?, ?, ?)`, userMessageID, input.SessionID, input.Content, input.ContentType, next, createdAt); err != nil {
 		return EnqueueUserMessageResult{}, err
+	}
+	if len(stagedAttachments) > 0 {
+		if err := bindStagedAttachmentsTx(ctx, tx, input.SessionID, userMessageID, stagedAttachments); err != nil {
+			return EnqueueUserMessageResult{}, err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO messages (id, session_id, run_id, role, content, content_type, sequence, created_at) VALUES (?, ?, ?, 'assistant', '', ?, ?, ?)`, assistantMessageID, input.SessionID, runID, input.ContentType, next+1, assistantCreatedAt); err != nil {
 		return EnqueueUserMessageResult{}, err
@@ -1569,6 +1658,13 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if resolvedRoute.requirements.ExternalAgent && memoryPolicy.ExternalRecall {
 		payload["allowExternalAgentRecall"] = true
 	}
+	if len(attachmentSnapshots) > 0 {
+		payload["attachments"] = attachmentSnapshots
+		payload["requiresAttachments"] = true
+		if resolvedRoute.requirements.RequiresVision {
+			payload["requiresVision"] = true
+		}
+	}
 	if remoteNoteOverrides != nil {
 		payload["remoteNoteOverrides"] = remoteNoteOverrides
 	}
@@ -1733,6 +1829,12 @@ func egressCategoryLabel(category string) string {
 		return "Tool results"
 	case "EGRESS_DATA_CATEGORY_ATTACHMENTS":
 		return "Attachments"
+	case "EGRESS_DATA_CATEGORY_IMAGES":
+		return "Images"
+	case "EGRESS_DATA_CATEGORY_AUDIO":
+		return "Audio"
+	case "EGRESS_DATA_CATEGORY_FILES":
+		return "Files"
 	default:
 		return "Unknown data category"
 	}
@@ -1748,6 +1850,7 @@ func normalizeEnqueueUserMessageInput(input EnqueueUserMessageInput) EnqueueUser
 	input.SelectedTools = append([]string{}, input.SelectedTools...)
 	sort.Strings(input.SelectedTools)
 	input.SelectedTools = slices.Compact(input.SelectedTools)
+	input.AttachmentIDs = normalizeAttachmentIDs(input.AttachmentIDs)
 	input.EgressDecision = clonePendingEgressDecision(input.EgressDecision)
 	return input
 }
@@ -1882,10 +1985,15 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		candidate.SkipAutomaticRecall = payload.SkipAutomaticRecall
 		candidate.MemoryPolicy = payload.MemoryPolicy
 		candidate.AllowExternalAgentRecall = payload.AllowExternalAgentRecall
+		candidate.Attachments = payload.Attachments
 		externalAgentCredentialRef := ""
+		externalAgentSupportsVision := false
 		if candidate.ExternalAgent != nil {
 			externalAgentCredentialRef = candidate.ExternalAgent.CredentialRef
+			externalAgentSupportsVision = candidate.ExternalAgent.SupportsVision
 		}
+		requiresAttachments := payload.RequiresAttachments || len(payload.Attachments) > 0
+		requiresVision := payload.RequiresVision || AttachmentSnapshotsHaveImages(payload.Attachments)
 		if compatible != nil && !compatible(RoutingRequirements{
 			AgentID:                        candidate.AgentID,
 			ModelProvider:                  candidate.ModelProvider,
@@ -1896,8 +2004,11 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 			MinimumWorkerMaxConcurrentRuns: candidate.MinimumWorkerMaxConcurrentRuns,
 			ExternalAgent:                  candidate.ExternalAgent != nil,
 			ExternalAgentCredentialRef:     externalAgentCredentialRef,
+			ExternalAgentSupportsVision:    externalAgentSupportsVision,
 			RemoteEgressDecision:           candidate.EgressDecision != nil,
 			MinimumTeamProtocolVersion:     candidate.MinimumTeamProtocolVersion,
+			RequiresAttachments:            requiresAttachments,
+			RequiresVision:                 requiresVision,
 		}) {
 			continue
 		}
@@ -2140,17 +2251,26 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 			`+externalAgentType+` = 'object'
 			AND json_extract(j.payload_json, '$.externalAgent.credentialRef') IN (`+strings.Join(placeholders, ", ")+`)
 			AND COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0) <= 0
+			AND (
+				COALESCE(CAST(json_extract(j.payload_json, '$.requiresVision') AS INTEGER), 0) = 0
+				OR COALESCE(CAST(json_extract(j.payload_json, '$.externalAgent.supportsVision') AS INTEGER), 0) = 1
+			)
 		)`)
 	}
 	for _, model := range capabilities.Models {
 		if model.Provider == "openai_compatible" && !egressAware {
 			continue
 		}
+		visionClause := `AND COALESCE(CAST(json_extract(j.payload_json, '$.requiresVision') AS INTEGER), 0) = 0`
+		if model.SupportsVision {
+			visionClause = ""
+		}
 		destinations = append(destinations, `(
 			COALESCE(`+externalAgentType+`, 'null') <> 'object'
 			AND r.model_provider = ?
 			AND r.model_name = ?
 			AND COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0) <= ?
+			`+visionClause+`
 		)`)
 		args = append(args, model.Provider, model.Model, model.MaxContextTokens)
 	}
@@ -2164,6 +2284,10 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 			1
 		) <= ?
 		AND COALESCE(CAST(json_extract(j.payload_json, '$.minimumTeamProtocolVersion') AS INTEGER), 0) <= ?`
+	if !capabilities.SupportsAttachments {
+		filter += `
+		AND COALESCE(CAST(json_extract(j.payload_json, '$.requiresAttachments') AS INTEGER), 0) = 0`
+	}
 	// The team version is gated here rather than by the tool set: a child or
 	// continuation can hold no tools at all, and an empty set matches every
 	// model-compatible worker.
@@ -2273,9 +2397,12 @@ func (r *Repository) ListPendingRoutingWorkPage(
 		item.Requirements.ExternalAgent = payload.ExternalAgent != nil
 		if payload.ExternalAgent != nil {
 			item.Requirements.ExternalAgentCredentialRef = payload.ExternalAgent.CredentialRef
+			item.Requirements.ExternalAgentSupportsVision = payload.ExternalAgent.SupportsVision
 		}
 		item.Requirements.RemoteEgressDecision = payload.EgressDecision != nil
 		item.Requirements.MinimumTeamProtocolVersion = payload.MinimumTeamProtocolVersion
+		item.Requirements.RequiresAttachments = payload.RequiresAttachments || len(payload.Attachments) > 0
+		item.Requirements.RequiresVision = payload.RequiresVision || AttachmentSnapshotsHaveImages(payload.Attachments)
 		work = append(work, item)
 	}
 	if err := rows.Err(); err != nil {

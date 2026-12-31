@@ -331,6 +331,12 @@ String localizedEgressCategoryCopy(
       return l10n.egressCategoryToolResults;
     case EgressDataCategory.attachments:
       return l10n.egressCategoryAttachments;
+    case EgressDataCategory.images:
+      return l10n.egressCategoryImages;
+    case EgressDataCategory.audio:
+      return l10n.egressCategoryAudio;
+    case EgressDataCategory.files:
+      return l10n.egressCategoryFiles;
   }
 }
 

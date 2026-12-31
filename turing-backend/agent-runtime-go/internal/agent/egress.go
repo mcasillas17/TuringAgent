@@ -203,7 +203,7 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 	present := make(map[turingv1.EgressDataCategory]struct{}, len(decision.GetDataCategories()))
 	for _, category := range decision.GetDataCategories() {
 		if category <= turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_UNSPECIFIED ||
-			category > turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_ATTACHMENTS {
+			category > turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_FILES {
 			return errors.New("remote run decision has an unknown data category")
 		}
 		if _, duplicate := present[category]; duplicate {
@@ -211,6 +211,43 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 		}
 		present[category] = struct{}{}
 	}
+	attachmentBindings := make([]backendegress.AttachmentBinding, len(job.GetAttachments()))
+	for idx, att := range job.GetAttachments() {
+		transcriptSHA := att.GetTranscriptSha256()
+		if transcriptSHA == "" && att.GetTranscript() != "" {
+			transcriptSHA = backendegress.HashAttachmentTranscript(att.GetTranscript())
+		}
+		attachmentBindings[idx] = backendegress.AttachmentBinding{
+			AttachmentID:     att.GetAttachmentId(),
+			Kind:             att.GetKind(),
+			MIMEType:         att.GetMimeType(),
+			SHA256:           att.GetSha256(),
+			SizeBytes:        att.GetSizeBytes(),
+			TranscriptSHA256: transcriptSHA,
+		}
+	}
+	attachmentFingerprint, err := backendegress.AttachmentSnapshotFingerprint(attachmentBindings)
+	if err != nil {
+		return errors.New("remote run attachment fingerprint could not be computed")
+	}
+	imageCount, audioCount, fileCount := backendegress.CountAttachmentKinds(attachmentBindings)
+	if providerRemote {
+		if decision.GetAttachmentSnapshotFingerprint() != attachmentFingerprint ||
+			int(decision.GetImageAttachmentCount()) != imageCount ||
+			int(decision.GetAudioAttachmentCount()) != audioCount ||
+			int(decision.GetFileAttachmentCount()) != fileCount {
+			return errors.New("remote run attachments differ from the egress decision")
+		}
+		if imageCount > 0 && job.GetExternalAgent() != nil && !job.GetExternalAgent().GetSupportsVision() {
+			return errors.New("external agent does not declare vision support for image attachments")
+		}
+	} else if decision.GetAttachmentSnapshotFingerprint() != "" ||
+		decision.GetImageAttachmentCount() != 0 ||
+		decision.GetAudioAttachmentCount() != 0 ||
+		decision.GetFileAttachmentCount() != 0 {
+		return errors.New("local-provider decision contains remote attachment bindings")
+	}
+
 	required := make([]turingv1.EgressDataCategory, 0)
 	if providerRemote {
 		required = append(required,
@@ -219,6 +256,18 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 		if len(job.GetSkills()) > 0 {
 			required = append(required,
 				turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_SKILL_CONTENT)
+		}
+		if len(attachmentBindings) > 0 {
+			required = append(required, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_ATTACHMENTS)
+		}
+		if imageCount > 0 {
+			required = append(required, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_IMAGES)
+		}
+		if audioCount > 0 {
+			required = append(required, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_AUDIO)
+		}
+		if fileCount > 0 {
+			required = append(required, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_FILES)
 		}
 		if recallApplicable {
 			required = append(required, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL)

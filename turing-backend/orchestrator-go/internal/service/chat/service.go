@@ -13,6 +13,7 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/attachmentstore"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
@@ -86,7 +87,11 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 	if req.SessionId == "" {
 		return status.Error(codes.InvalidArgument, "session_id is required")
 	}
-	if req.Content == "" {
+	attachmentIDs, err := requestAttachmentIDs(req.GetAttachmentIds())
+	if err != nil {
+		return err
+	}
+	if req.Content == "" && len(attachmentIDs) == 0 {
 		return status.Error(codes.InvalidArgument, "content is required")
 	}
 	if err := requestContentType(req.ContentType); err != nil {
@@ -101,7 +106,7 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 			return err
 		}
 		if len(consent.GetChallenge()) > maxEgressChallengeBytes*2 ||
-			len(consent.GetAcknowledgedDataCategories()) > int(turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_ATTACHMENTS) {
+			len(consent.GetAcknowledgedDataCategories()) > int(turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_FILES) {
 			return status.Error(codes.InvalidArgument, "remote egress consent is too large")
 		}
 	}
@@ -158,6 +163,7 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 		RequiredContextTokens:          int(req.GetRequiredContextTokens()),
 		MinimumWorkerMaxConcurrentRuns: int(req.GetMinimumWorkerMaxConcurrentRuns()),
 		MemoryControl:                  memoryControlFromProto(req.GetMemoryControl()),
+		AttachmentIDs:                  attachmentIDs,
 	}
 	if s.runtime != nil {
 		input.ValidateRouting = s.runtime.ValidateRouting
@@ -390,6 +396,29 @@ func requestTools(requested []string) ([]string, error) {
 	return tools, nil
 }
 
+func requestAttachmentIDs(raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	if len(raw) > attachmentstore.MaxAttachmentsPerMessage {
+		return nil, status.Error(codes.InvalidArgument, "too many attachment_ids entries")
+	}
+	seen := make(map[string]struct{}, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, entry := range raw {
+		id := strings.TrimSpace(entry)
+		if id == "" || len(id) > maxEgressIDBytes {
+			return nil, status.Error(codes.InvalidArgument, "attachment_id is invalid")
+		}
+		if _, dup := seen[id]; dup {
+			return nil, status.Error(codes.InvalidArgument, "duplicate attachment_id")
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
 func requestModelProvider(provider turingv1.ModelProvider) (string, error) {
 	switch provider {
 	case turingv1.ModelProvider_MODEL_PROVIDER_UNSPECIFIED, turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA:
@@ -462,6 +491,17 @@ func mapEnqueueError(ctx context.Context, err error) error {
 	// and leave the user with nothing to act on.
 	if errors.Is(err, repository.ErrEgressMemorySnapshotChanged) {
 		return status.Error(codes.FailedPrecondition, memoryDriftMessage)
+	}
+	if errors.Is(err, repository.ErrEgressAttachmentSnapshotChanged) {
+		return status.Error(codes.FailedPrecondition, "the attachments changed since consent was prepared; prepare the send again")
+	}
+	if errors.Is(err, repository.ErrAttachmentNotFound) {
+		return status.Error(codes.NotFound, "attachment not found")
+	}
+	if errors.Is(err, repository.ErrAttachmentInvalid) ||
+		errors.Is(err, repository.ErrAttachmentExpired) ||
+		errors.Is(err, repository.ErrAttachmentMessageLimitExceeded) {
+		return status.Error(codes.FailedPrecondition, err.Error())
 	}
 	if errors.Is(err, repository.ErrRemoteEgressConsentRequired) ||
 		errors.Is(err, repository.ErrLocalEgressDecisionForbidden) ||

@@ -106,6 +106,7 @@ const SendMessageRequest$json = {
       '6': '.turing.v1.MemoryControl',
       '10': 'memoryControl'
     },
+    {'1': 'attachment_ids', '3': 13, '4': 3, '5': 9, '10': 'attachmentIds'},
   ],
 };
 
@@ -121,7 +122,8 @@ final $typed_data.Uint8List sendMessageRequestDescriptor = $convert.base64Decode
     '1pbmltdW1fd29ya2VyX21heF9jb25jdXJyZW50X3J1bnMYCiABKAVSHm1pbmltdW1Xb3JrZXJN'
     'YXhDb25jdXJyZW50UnVucxJSChVyZW1vdGVfZWdyZXNzX2NvbnNlbnQYCyABKAsyHi50dXJpbm'
     'cudjEuUmVtb3RlRWdyZXNzQ29uc2VudFITcmVtb3RlRWdyZXNzQ29uc2VudBI/Cg5tZW1vcnlf'
-    'Y29udHJvbBgMIAEoCzIYLnR1cmluZy52MS5NZW1vcnlDb250cm9sUg1tZW1vcnlDb250cm9s');
+    'Y29udHJvbBgMIAEoCzIYLnR1cmluZy52MS5NZW1vcnlDb250cm9sUg1tZW1vcnlDb250cm9sEi'
+    'UKDmF0dGFjaG1lbnRfaWRzGA0gAygJUg1hdHRhY2htZW50SWRz');
 
 @$core.Deprecated('Use prepareRemoteEgressRequestDescriptor instead')
 const PrepareRemoteEgressRequest$json = {
@@ -171,6 +173,7 @@ const PrepareRemoteEgressRequest$json = {
       '6': '.turing.v1.MemoryControl',
       '10': 'memoryControl'
     },
+    {'1': 'attachment_ids', '3': 12, '4': 3, '5': 9, '10': 'attachmentIds'},
   ],
 };
 
@@ -185,7 +188,8 @@ final $typed_data.Uint8List prepareRemoteEgressRequestDescriptor = $convert.base
     'b2xzEjYKF3JlcXVpcmVkX2NvbnRleHRfdG9rZW5zGAkgASgFUhVyZXF1aXJlZENvbnRleHRUb2'
     'tlbnMSSgoibWluaW11bV93b3JrZXJfbWF4X2NvbmN1cnJlbnRfcnVucxgKIAEoBVIebWluaW11'
     'bVdvcmtlck1heENvbmN1cnJlbnRSdW5zEj8KDm1lbW9yeV9jb250cm9sGAsgASgLMhgudHVyaW'
-    '5nLnYxLk1lbW9yeUNvbnRyb2xSDW1lbW9yeUNvbnRyb2w=');
+    '5nLnYxLk1lbW9yeUNvbnRyb2xSDW1lbW9yeUNvbnRyb2wSJQoOYXR0YWNobWVudF9pZHMYDCAD'
+    'KAlSDWF0dGFjaG1lbnRJZHM=');
 
 @$core.Deprecated('Use prepareRemoteEgressResponseDescriptor instead')
 const PrepareRemoteEgressResponse$json = {

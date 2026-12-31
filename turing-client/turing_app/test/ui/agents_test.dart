@@ -2390,6 +2390,38 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'supportsVision toggle creates vision-capable agents and preserves setting on edit',
+      (tester) async {
+        final api = _AgentApi();
+        await _pumpAgents(tester, api);
+
+        await _openEditor(tester);
+        await tester.enterText(find.byType(TextField).at(0), 'Claude Vision');
+        await tester.enterText(find.byType(TextField).at(2), 'claude-sonnet-4-5');
+        await tester.enterText(find.byType(TextField).at(3), 'claude');
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('agent-supports-vision-toggle')),
+        );
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(api.created, hasLength(1));
+        expect(api.created.single.supportsVision, isTrue);
+
+        // Editing an unrelated field preserves supportsVision: true.
+        await _tapVisible(tester, find.byTooltip('Edit agent'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).at(2), 'claude-opus-4-5');
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        expect(api.updated, hasLength(1));
+        expect(api.updated.single.supportsVision, isTrue);
+      },
+    );
   });
 }
 
@@ -2509,6 +2541,7 @@ class _AgentApi extends TuringApi
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   }) async {
     final error = createError;
     if (error != null) throw error;
@@ -2523,6 +2556,7 @@ class _AgentApi extends TuringApi
       wireProtocol: wireProtocol,
       contextWindowTokens: contextWindowTokens,
       maxOutputTokens: maxOutputTokens,
+      supportsVision: supportsVision,
     );
     created.add(agent);
     agents.add(agent);
@@ -2540,6 +2574,7 @@ class _AgentApi extends TuringApi
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   }) async {
     final agent = ExternalAgent(
       agentId: agentId,
@@ -2552,6 +2587,7 @@ class _AgentApi extends TuringApi
       wireProtocol: wireProtocol,
       contextWindowTokens: contextWindowTokens,
       maxOutputTokens: maxOutputTokens,
+      supportsVision: supportsVision,
     );
     updated.add(agent);
     final index = agents.indexWhere((a) => a.agentId == agentId);

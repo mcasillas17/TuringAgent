@@ -34,7 +34,8 @@ type registeredModelCapability struct {
 	model            string
 	maxContextTokens int
 	// engine is the display label of the engine serving the model.
-	engine string
+	engine         string
+	supportsVision bool
 }
 
 type registeredWorkerCapabilities struct {
@@ -47,6 +48,7 @@ type registeredWorkerCapabilities struct {
 	teamProtocolVersion         int
 	maxToolCallsPerRun          int
 	maxToolIterations           int
+	supportsAttachments         bool
 }
 
 func cloneRegisteredWorkerCapabilities(input *registeredWorkerCapabilities) *registeredWorkerCapabilities {
@@ -63,6 +65,7 @@ func cloneRegisteredWorkerCapabilities(input *registeredWorkerCapabilities) *reg
 		teamProtocolVersion:         input.teamProtocolVersion,
 		maxToolCallsPerRun:          input.maxToolCallsPerRun,
 		maxToolIterations:           input.maxToolIterations,
+		supportsAttachments:         input.supportsAttachments,
 	}
 	for value := range input.agentIDs {
 		cloned.agentIDs[value] = struct{}{}
@@ -129,6 +132,7 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 			model:            model,
 			maxContextTokens: int(advertised.GetMaxContextTokens()),
 			engine:           advertised.GetEngine(),
+			supportsVision:   advertised.GetSupportsVision(),
 		})
 	}
 	sort.Slice(models, func(i, j int) bool {
@@ -175,6 +179,7 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 		teamProtocolVersion:         int(snapshot.GetTeamProtocolVersion()),
 		maxToolCallsPerRun:          int(snapshot.GetMaxToolCallsPerRun()),
 		maxToolIterations:           int(snapshot.GetMaxToolIterations()),
+		supportsAttachments:         snapshot.GetSupportsAttachments(),
 	}, discovered, nil
 }
 
@@ -319,12 +324,16 @@ func workerCapabilitiesSupportRoute(capabilities *registeredWorkerCapabilities, 
 	if capabilities.teamProtocolVersion < route.MinimumTeamProtocolVersion {
 		return false
 	}
+	if route.RequiresAttachments && !capabilities.supportsAttachments {
+		return false
+	}
 	if _, ok := capabilities.agentIDs[route.AgentID]; !ok {
 		return false
 	}
 	if route.ExternalAgent {
 		if _, ok := capabilities.externalAgentCredentialRefs[route.ExternalAgentCredentialRef]; !ok ||
-			route.RequiredContextTokens > 0 {
+			route.RequiredContextTokens > 0 ||
+			(route.RequiresVision && !route.ExternalAgentSupportsVision) {
 			return false
 		}
 	} else {
@@ -332,7 +341,8 @@ func workerCapabilitiesSupportRoute(capabilities *registeredWorkerCapabilities, 
 		for _, model := range capabilities.models {
 			if model.provider == route.ModelProvider &&
 				model.model == route.Model &&
-				(route.RequiredContextTokens <= 0 || model.maxContextTokens >= route.RequiredContextTokens) {
+				(route.RequiredContextTokens <= 0 || model.maxContextTokens >= route.RequiredContextTokens) &&
+				(!route.RequiresVision || model.supportsVision) {
 				modelSupported = true
 				break
 			}
@@ -417,6 +427,7 @@ func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.M
 	}
 	advertised := make(map[modelKey]int32)
 	engines := make(map[modelKey][]string)
+	vision := make(map[modelKey]bool)
 	for _, candidate := range s.liveRoutingCandidates(time.Now().UTC()) {
 		for _, model := range candidate.capabilities.models {
 			provider := modelProviderProto(model.provider)
@@ -434,6 +445,9 @@ func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.M
 			}
 			if model.engine != "" && !slices.Contains(engines[key], model.engine) {
 				engines[key] = append(engines[key], model.engine)
+			}
+			if model.supportsVision {
+				vision[key] = true
 			}
 		}
 	}
@@ -455,6 +469,7 @@ func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.M
 			Model:            key.model,
 			MaxContextTokens: advertised[key],
 			Engine:           strings.Join(engines[key], ", "),
+			SupportsVision:   vision[key],
 		})
 	}
 	return out
@@ -501,15 +516,22 @@ func (s *Server) matchingRoutingCandidates(route repository.RoutingRequirements)
 		if capabilities.teamProtocolVersion < route.MinimumTeamProtocolVersion {
 			return false
 		}
+		if route.RequiresAttachments && !capabilities.supportsAttachments {
+			return false
+		}
 		if route.ExternalAgent {
 			if _, ok := capabilities.externalAgentCredentialRefs[route.ExternalAgentCredentialRef]; !ok {
+				return false
+			}
+			if route.RequiresVision && !route.ExternalAgentSupportsVision {
 				return false
 			}
 		} else {
 			matched := false
 			for _, model := range capabilities.models {
 				if model.provider == route.ModelProvider && model.model == route.Model &&
-					(route.RequiredContextTokens <= 0 || model.maxContextTokens >= route.RequiredContextTokens) {
+					(route.RequiredContextTokens <= 0 || model.maxContextTokens >= route.RequiredContextTokens) &&
+					(!route.RequiresVision || model.supportsVision) {
 					matched = true
 					break
 				}
@@ -983,6 +1005,10 @@ func routingRequirementLabel(kind turingv1.RoutingRequirementKind) string {
 		return "capacity"
 	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL:
 		return "external-agent credential"
+	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_VISION:
+		return "vision"
+	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_ATTACHMENTS:
+		return "attachments"
 	default:
 		return "routing capability"
 	}
@@ -999,7 +1025,10 @@ func routingRequirementsFingerprint(route repository.RoutingRequirements) string
 		strconv.Itoa(route.MinimumWorkerMaxConcurrentRuns),
 		strconv.FormatBool(route.ExternalAgent),
 		route.ExternalAgentCredentialRef,
+		strconv.FormatBool(route.ExternalAgentSupportsVision),
 		strconv.Itoa(route.MinimumTeamProtocolVersion),
+		strconv.FormatBool(route.RequiresAttachments),
+		strconv.FormatBool(route.RequiresVision),
 	}, "\x00")
 }
 
@@ -1060,6 +1089,18 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 			)
 		}
 	}
+	if route.RequiresAttachments {
+		candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+			return capabilities.supportsAttachments
+		})
+		if len(candidates) == 0 {
+			return routingUnavailable(
+				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_ATTACHMENTS,
+				"attachments",
+				nil,
+			)
+		}
+	}
 	if route.ExternalAgent {
 		candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 			_, ok := capabilities.externalAgentCredentialRefs[route.ExternalAgentCredentialRef]
@@ -1069,6 +1110,13 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 			return routingUnavailable(
 				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL,
 				route.ExternalAgentCredentialRef,
+				nil,
+			)
+		}
+		if route.RequiresVision && !route.ExternalAgentSupportsVision {
+			return routingUnavailable(
+				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_VISION,
+				route.Model,
 				nil,
 			)
 		}
@@ -1109,6 +1157,25 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 				route.ModelProvider+"/"+route.Model,
 				s.availableModels(route.ModelProvider),
 			)
+		}
+		if route.RequiresVision {
+			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+				for _, model := range capabilities.models {
+					if model.provider == route.ModelProvider &&
+						model.model == route.Model &&
+						model.supportsVision {
+						return true
+					}
+				}
+				return false
+			})
+			if len(candidates) == 0 {
+				return routingUnavailable(
+					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_VISION,
+					route.ModelProvider+"/"+route.Model,
+					s.availableVisionModels(route.ModelProvider),
+				)
+			}
 		}
 		if route.RequiredContextTokens > 0 {
 			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
@@ -1221,6 +1288,18 @@ func (s *Server) availableModels(provider string) []string {
 		values := make([]string, 0, len(capabilities.models))
 		for _, model := range capabilities.models {
 			if model.provider == provider {
+				values = append(values, model.model)
+			}
+		}
+		return values
+	})
+}
+
+func (s *Server) availableVisionModels(provider string) []string {
+	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
+		values := make([]string, 0, len(capabilities.models))
+		for _, model := range capabilities.models {
+			if model.provider == provider && model.supportsVision {
 				values = append(values, model.model)
 			}
 		}

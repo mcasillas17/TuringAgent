@@ -403,9 +403,11 @@ func TestRunOutcomeProtoContractUsesApprovedAllocations(t *testing.T) {
 	assertProtoField(t, common.Messages().ByName("Message"), "run_state", 9, protoreflect.MessageKind, false, "turing.v1.RunState")
 	assertProtoField(t, common.Messages().ByName("Message"), "event_sequence", 10, protoreflect.Int64Kind, false, "")
 	assertProtoField(t, common.Messages().ByName("Message"), "transcript_items", 11, protoreflect.MessageKind, true, "turing.v1.TranscriptItem")
+	assertProtoField(t, common.Messages().ByName("Message"), "attachments", 12, protoreflect.MessageKind, true, "turing.v1.AttachmentSummary")
 	assertProtoFieldMembers(t, common.Messages().ByName("Message"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"message_id": 1, "session_id": 2, "run_id": 3, "role": 4, "content": 5, "content_type": 6,
 		"sequence": 7, "created_at": 8, "run_state": 9, "event_sequence": 10, "transcript_items": 11,
+		"attachments": 12,
 	})
 	assertProtoField(t, turingv1.File_turing_v1_sessions_proto.Messages().ByName("ListMessagesResponse"), "latest_event_sequence", 2, protoreflect.Int64Kind, false, "")
 
@@ -546,7 +548,7 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 		"egress_decision": 17, "selected_tools": 18, "expected_state_version": 19, "assignment_attempt_id": 20,
 		"pinned_persona": 21, "pinned_profile": 22, "memory_snapshot_fingerprint": 23,
 		"agent_profile": 24, "enforce_selected_tools": 25, "skip_automatic_recall": 26,
-		"memory_policy": 27, "allow_external_agent_recall": 28,
+		"memory_policy": 27, "allow_external_agent_recall": 28, "attachments": 29,
 	})
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunCompleted"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "assistant_message_id": 2, "content": 3, "usage": 4, "token_usage": 5, "expected_state_version": 6, "provider_timing": 7,
@@ -697,6 +699,9 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS",
 		"EGRESS_DATA_CATEGORY_TOOL_RESULTS",
 		"EGRESS_DATA_CATEGORY_ATTACHMENTS",
+		"EGRESS_DATA_CATEGORY_IMAGES",
+		"EGRESS_DATA_CATEGORY_AUDIO",
+		"EGRESS_DATA_CATEGORY_FILES",
 	} {
 		if categories == nil || categories.Values().ByName(name) == nil {
 			t.Fatalf("EgressDataCategory is missing %s", name)
@@ -723,6 +728,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, disclosure, "webhook_endpoints", 16, protoreflect.MessageKind, true, "turing.v1.WebhookEgressDestination")
 	assertProtoField(t, disclosure, "a2a_peers", 17, protoreflect.MessageKind, true, "turing.v1.A2aPeerEgressDestination")
 	assertProtoField(t, disclosure, "remote_mcp_deferred_polling", 18, protoreflect.BoolKind, false, "")
+	assertProtoField(t, disclosure, "attachments", 19, protoreflect.MessageKind, false, "turing.v1.AttachmentEgressDisclosure")
 	// Membership is exact, not merely inclusive: this is the message the user
 	// reads before consenting, so a field appended without being pinned here
 	// is an undisclosed egress channel, the change class that churned field 15
@@ -734,7 +740,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"integration_endpoints": 11, "skills": 12, "memory_notes": 13,
 		"memory_profile_may_be_sent": 14, "web_destinations": 15,
 		"webhook_endpoints": 16, "a2a_peers": 17,
-		"remote_mcp_deferred_polling": 18,
+		"remote_mcp_deferred_polling": 18, "attachments": 19,
 	})
 
 	webDest := common.Messages().ByName("WebEgressDestination")
@@ -822,6 +828,10 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, decision, "web_destinations", 20, protoreflect.MessageKind, true, "turing.v1.WebEgressDestination")
 	assertProtoField(t, decision, "webhook_endpoints", 21, protoreflect.MessageKind, true, "turing.v1.WebhookEgressDestination")
 	assertProtoField(t, decision, "a2a_peers", 22, protoreflect.MessageKind, true, "turing.v1.A2aPeerEgressDestination")
+	assertProtoField(t, decision, "attachment_snapshot_fingerprint", 23, protoreflect.StringKind, false, "")
+	assertProtoField(t, decision, "image_attachment_count", 24, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, decision, "audio_attachment_count", 25, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, decision, "file_attachment_count", 26, protoreflect.Int32Kind, false, "")
 	// The decision is the frozen record of what the disclosure's consent
 	// covered; the same exactness applies — an unpinned field here is consent
 	// scope nobody reviewed.
@@ -835,6 +845,8 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"request_digest": 16, "remote_mcp_servers": 17,
 		"integration_endpoints": 18, "memory_snapshot_fingerprint": 19,
 		"web_destinations": 20, "webhook_endpoints": 21, "a2a_peers": 22,
+		"attachment_snapshot_fingerprint": 23, "image_attachment_count": 24,
+		"audio_attachment_count": 25, "file_attachment_count": 26,
 	})
 
 	provider := common.Messages().ByName("ProviderConfig")
@@ -1422,8 +1434,9 @@ func TestAttentionProtoContract(t *testing.T) {
 func TestModelCapabilityCarriesTheEngine(t *testing.T) {
 	capability := turingv1.File_turing_v1_common_proto.Messages().ByName("ModelCapability")
 	assertProtoField(t, capability, "engine", 4, protoreflect.StringKind, false, "")
+	assertProtoField(t, capability, "supports_vision", 5, protoreflect.BoolKind, false, "")
 	assertProtoFieldMembers(t, capability, map[protoreflect.Name]protoreflect.FieldNumber{
-		"provider": 1, "model": 2, "max_context_tokens": 3, "engine": 4,
+		"provider": 1, "model": 2, "max_context_tokens": 3, "engine": 4, "supports_vision": 5,
 	})
 }
 
@@ -1588,9 +1601,11 @@ func TestExternalAgentProvidersAndBudgetsProtoContract(t *testing.T) {
 	assertProtoField(t, externalTarget, "wire_protocol", 6, protoreflect.EnumKind, false, "")
 	assertProtoField(t, externalTarget, "context_window_tokens", 7, protoreflect.Int32Kind, false, "")
 	assertProtoField(t, externalTarget, "max_output_tokens", 8, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, externalTarget, "supports_vision", 9, protoreflect.BoolKind, false, "")
 	assertProtoFieldMembers(t, externalTarget, map[protoreflect.Name]protoreflect.FieldNumber{
 		"display_name": 1, "base_url": 2, "credential_ref": 3, "agent_id": 4,
 		"provider": 5, "wire_protocol": 6, "context_window_tokens": 7, "max_output_tokens": 8,
+		"supports_vision": 9,
 	})
 
 	tokenUsage := turingv1.File_turing_v1_runtime_proto.Messages().ByName("RunTokenUsage")

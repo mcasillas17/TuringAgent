@@ -32,6 +32,9 @@ enum EgressDataCategory {
   EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS = 7;
   EGRESS_DATA_CATEGORY_TOOL_RESULTS = 8;
   EGRESS_DATA_CATEGORY_ATTACHMENTS = 9;
+  EGRESS_DATA_CATEGORY_IMAGES = 10;
+  EGRESS_DATA_CATEGORY_AUDIO = 11;
+  EGRESS_DATA_CATEGORY_FILES = 12;
 }
 
 // The vault's shelves. A tier is the unit a user turns on or off, so the
@@ -79,6 +82,8 @@ enum RoutingRequirementKind {
   ROUTING_REQUIREMENT_KIND_AGENT = 5;
   ROUTING_REQUIREMENT_KIND_CAPACITY = 6;
   ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL = 7;
+  ROUTING_REQUIREMENT_KIND_VISION = 8;
+  ROUTING_REQUIREMENT_KIND_ATTACHMENTS = 9;
 }
 
 enum MessageRole {
@@ -261,6 +266,9 @@ message ModelCapability {
   // Display label of the engine serving this model, such as "Ollama" or
   // "ds4". Never used for routing.
   string engine = 4;
+  // Operator-declared vision capability for this model route. Image
+  // attachments are refused before enqueue unless this is true.
+  bool supports_vision = 5;
 }
 
 message ProviderConfig {
@@ -299,6 +307,30 @@ message RemoteEgressDisclosure {
   // cancellation (tasks/cancel) may continue to the disclosed remote MCP
   // endpoint(s) after the initial turn completes, up to the operation deadline.
   bool remote_mcp_deferred_polling = 18;
+  // Explicit summary of staged attachments (counts by kind and sanitized
+  // metadata) that would leave the machine on this run (MOD-001/MOD-002/MOD-003).
+  AttachmentEgressDisclosure attachments = 19;
+}
+
+message AttachmentEgressDisclosure {
+  int32 image_count = 1;
+  int32 audio_count = 2;
+  int32 file_count = 3;
+  int64 total_bytes = 4;
+  repeated AttachmentEgressItem items = 5;
+}
+
+message AttachmentEgressItem {
+  string attachment_id = 1;
+  string kind = 2;
+  string mime_type = 3;
+  string display_name = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  bool metadata_stripped = 7;
+  // True when an audio attachment carries a derived transcript that will be
+  // included in the prompt sent off this machine.
+  bool has_transcript = 8;
 }
 
 message WebEgressDestination {
@@ -397,6 +429,12 @@ message RunEgressDecision {
   repeated WebEgressDestination web_destinations = 20;
   repeated WebhookEgressDestination webhook_endpoints = 21;
   repeated A2aPeerEgressDestination a2a_peers = 22;
+  // One-way digest and counts binding the exact attachment snapshot the user
+  // consented to send off this machine (empty / 0 when no attachments leave).
+  string attachment_snapshot_fingerprint = 23;
+  int32 image_attachment_count = 24;
+  int32 audio_attachment_count = 25;
+  int32 file_attachment_count = 26;
 }
 
 message AgentDescriptor {
@@ -496,4 +534,20 @@ message Message {
   // single-segment completed answers, user/system messages, legacy runs
   // without durable events, and search results.
   repeated TranscriptItem transcript_items = 11;
+  // Sanitized metadata for typed attachments bound to this message (no binary
+  // bytes inline; clients fetch bytes on demand via AttachmentService).
+  repeated AttachmentSummary attachments = 12;
+}
+
+message AttachmentSummary {
+  string attachment_id = 1;
+  string kind = 2;
+  string mime_type = 3;
+  string display_name = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  int32 width = 7;
+  int32 height = 8;
+  string transcript = 9;
+  bool metadata_stripped = 10;
 }
