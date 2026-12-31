@@ -154,3 +154,84 @@ func TestIntegrationWriteApprovalUsesFullRenderOrRefusesBeforeCreatingApproval(t
 		})
 	}
 }
+
+func TestGmailDraftApprovalPublishesFullRenderInApprovalRequestedEvent(t *testing.T) {
+	h := newHarness(t)
+	conn, err := h.repo.CreateConnection(context.Background(), repository.NewConnection{
+		ConnectionID:         "conn_runtime_gmail",
+		Provider:             "google_workspace",
+		DisplayName:          "Work Gmail",
+		AccountLabel:         "owner@example.com",
+		CredentialCiphertext: []byte("sealed-gmail-token"),
+		CredentialHint:       "…1234",
+		GrantedScopes:        []string{"gmail.create_draft"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.repo.UpsertTools(context.Background(), []repository.DiscoveredTool{{
+		ServerName: "integrations", ToolName: "gmail.create_draft", SchemaJSON: `{}`, Policy: "approval_required",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	session, err := h.repo.CreateSession(context.Background(), "gmail draft approval")
+	if err != nil {
+		t.Fatal(err)
+	}
+	enqueued, err := h.repo.EnqueueUserMessage(context.Background(), repository.EnqueueUserMessageInput{
+		SessionID: session.SessionID, Content: "draft reply", AgentID: "general_assistant",
+		ModelProvider: "ollama", Model: "llama3.2",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.repo.MarkRunRunning(context.Background(), enqueued.RunID); err != nil {
+		t.Fatal(err)
+	}
+	argsMap := map[string]any{
+		"connection_id": conn.ConnectionID,
+		"to":            "alice@example.com",
+		"subject":       "Re: Q4 Report",
+		"body":          "Looks good to ship.",
+	}
+	wantRender, err := h.repo.IntegrationApprovalRender(context.Background(), "gmail.create_draft", argsMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, err := structpb.NewStruct(argsMap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision, err := h.service.handleToolBeacon(context.Background(), &turingv1.ToolCallBeacon{
+		RunId: enqueued.RunID, TraceId: enqueued.TraceID, ToolCallId: "call_gmail_draft",
+		AgentId: turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT, ToolName: "gmail.create_draft",
+		Phase: turingv1.ToolCallPhase_TOOL_CALL_PHASE_BEFORE, Args: args,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if decision.GetDecision() != turingv1.ToolPolicyDecision_DECISION_APPROVAL_REQUIRED {
+		t.Fatalf("decision=%+v, want approval_required", decision)
+	}
+	events, _, err := h.repo.ReplayEvents(context.Background(), enqueued.SessionID, 0, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, event := range events {
+		if event.Type != "approval.requested" {
+			continue
+		}
+		found = true
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(event.PayloadJSON), &payload); err != nil {
+			t.Fatal(err)
+		}
+		if gotRender, _ := payload["fullArguments"].(string); gotRender != wantRender {
+			t.Fatalf("approval.requested fullArguments = %q, want %q", gotRender, wantRender)
+		}
+	}
+	if !found {
+		t.Fatal("missing approval.requested event for gmail.create_draft")
+	}
+}

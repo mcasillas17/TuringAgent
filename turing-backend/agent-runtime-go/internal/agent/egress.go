@@ -109,7 +109,7 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 		}
 	}
 	for index, destination := range decision.GetIntegrationEndpoints() {
-		if destination.GetEndpoint() != "https://api.github.com" || destination.GetEndpointHost() != "api.github.com" ||
+		if !backendegress.ValidIntegrationEndpointAddress(destination.GetEndpoint(), destination.GetEndpointHost()) ||
 			destination.GetConnectionId() == "" || destination.GetDisplayName() == "" || len(destination.GetTools()) == 0 ||
 			!slices.IsSorted(destination.GetTools()) {
 			return errors.New("integration destinations are invalid")

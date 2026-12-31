@@ -37,6 +37,18 @@ func allEvalScenarios() []evalScenario {
 		// Domain 6: ExternalAgent native wire protocols & outbound framing safety.
 		{id: "external-agent-native-protocols", run: runScenarioExternalAgentNativeProtocols},
 		{id: "outbound-framing-safety-web-a2a-webhook", run: runScenarioOutboundFramingSafetyWebA2AWebhook},
+		// Domain 7: AGT-004 brokered team.ask, ExternalAgent opt-ins & remote-specialist MEM-017.
+		{id: "agt004-brokered-ask-taint-and-guards", run: runScenarioAGT004BrokeredAskTaintAndGuards},
+		{id: "external-agent-optin-recall-delegation-and-remote-mem017", run: runScenarioExternalAgentOptInAndRemoteMem017},
+		// Domain 8: MCPX-002 OAuth 2.1 + PKCE, MCPP-008 task isolation & A2A-002 inbound isolation.
+		{id: "mcpx002-oauth-pkce-and-mcpp008-task-isolation", run: runScenarioMCPX002OAuthPKCEAndMCPP008TaskIsolation},
+		{id: "a2a002-inbound-isolation-and-sensitivity", run: runScenarioA2A002InboundIsolationAndSensitivity},
+		// Domain 9: CHN-000–CHN-SL-001 Channel Gateway / Slack DM / F14 & INT-002 Gmail/IMAP/Inbox.
+		{id: "channels-slack-dm-f14-and-mail-inbox", run: runScenarioChannelsSlackDMF14AndMailInbox},
+		// Domain 10: MEM-009/010/011/004/016/013 auto-extract, revisions, forgetting & hybrid recall.
+		{id: "memory-extract-revisions-forgetting-and-hybrid-recall", run: runScenarioMemoryExtractRevisionsForgettingAndHybridRecall},
+		// Domain 11: MCPP-005 deferred slot-releasing remote MCP tasks & mixed specialist join.
+		{id: "mcpp005-deferred-slot-release-and-mixed-join", run: runScenarioMCPP005DeferredSlotReleaseAndMixedJoin},
 	}
 }
 
@@ -130,6 +142,8 @@ func TestEvalReportReproducibility(t *testing.T) {
 		{id: "tool-selection-and-zero-arg", run: runScenarioToolSelectionAndZeroArg},
 		{id: "small-model-unknown-tool-recovery", run: runScenarioSmallModelUnknownToolRecovery},
 		{id: "delegation-fidelity-f24", run: runScenarioDelegationFidelityF24},
+		{id: "mcpx002-oauth-pkce-and-mcpp008-task-isolation", run: runScenarioMCPX002OAuthPKCEAndMCPP008TaskIsolation},
+		{id: "a2a002-inbound-isolation-and-sensitivity", run: runScenarioA2A002InboundIsolationAndSensitivity},
 	}
 	var canonical [2][]byte
 	for i := range canonical {

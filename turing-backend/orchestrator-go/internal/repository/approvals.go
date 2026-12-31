@@ -1079,7 +1079,7 @@ func approvalLifecyclePayloadTx(ctx context.Context, tx *sql.Tx, approval Approv
 	if approval.ToolCallID != "" {
 		_ = tx.QueryRowContext(ctx, `SELECT server_name FROM tool_calls WHERE id = ?`, approval.ToolCallID).Scan(&serverName)
 	}
-	if serverName != "integrations" || approval.ToolName != "github.create_comment" {
+	if serverName != "integrations" || !integrationApprovalRenderSupported(approval.ToolName) {
 		return payload, nil
 	}
 	var args map[string]any
@@ -1198,10 +1198,22 @@ func (r *Repository) IntegrationApprovalRender(ctx context.Context, toolName str
 	return buildIntegrationApprovalRender(ctx, r.db, toolName, args)
 }
 
+func integrationApprovalRenderSupported(toolName string) bool {
+	return toolName == "github.create_comment" || toolName == "gmail.create_draft"
+}
+
 func buildIntegrationApprovalRender(ctx context.Context, queryer approvalRenderQueryer, toolName string, args map[string]any) (string, error) {
-	if toolName != "github.create_comment" {
+	switch toolName {
+	case "github.create_comment":
+		return buildGitHubCommentApprovalRender(ctx, queryer, args)
+	case "gmail.create_draft":
+		return buildGmailDraftApprovalRender(ctx, queryer, args)
+	default:
 		return "", errors.New("integration approval render is not defined for this tool")
 	}
+}
+
+func buildGitHubCommentApprovalRender(ctx context.Context, queryer approvalRenderQueryer, args map[string]any) (string, error) {
 	connectionID, ok := args["connection_id"].(string)
 	if !ok || connectionID == "" {
 		return "", errors.New("connection_id is required")
@@ -1221,6 +1233,66 @@ func buildIntegrationApprovalRender(ctx context.Context, queryer approvalRenderQ
 		return "", err
 	}
 	return fmt.Sprintf("Connection: %s (%s)\nDestination: api.github.com/%s/%s/issues/%d\nAction: create issue comment\n\nFull comment body:\n%s", displayName, connectionID, owner, repo, int(number), body), nil
+}
+
+func hasApprovalHeaderInjection(s string) bool {
+	return strings.ContainsAny(s, "\r\n\x00")
+}
+
+func buildGmailDraftApprovalRender(ctx context.Context, queryer approvalRenderQueryer, args map[string]any) (string, error) {
+	connectionID, ok := args["connection_id"].(string)
+	if !ok || strings.TrimSpace(connectionID) == "" {
+		return "", errors.New("connection_id is required")
+	}
+	to, toOK := args["to"].(string)
+	subject, subjectOK := args["subject"].(string)
+	body, bodyOK := args["body"].(string)
+	if !toOK || !subjectOK || !bodyOK || strings.TrimSpace(to) == "" || strings.TrimSpace(subject) == "" || strings.TrimSpace(body) == "" {
+		return "", errors.New("gmail draft approval arguments are invalid")
+	}
+	if hasApprovalHeaderInjection(to) || hasApprovalHeaderInjection(subject) {
+		return "", errors.New("gmail draft approval header contains invalid control characters")
+	}
+	var cc, threadID, inReplyTo string
+	if raw, present := args["cc"]; present && raw != nil {
+		v, ok := raw.(string)
+		if !ok || hasApprovalHeaderInjection(v) {
+			return "", errors.New("gmail draft cc is invalid")
+		}
+		cc = strings.TrimSpace(v)
+	}
+	if raw, present := args["thread_id"]; present && raw != nil {
+		v, ok := raw.(string)
+		if !ok || hasApprovalHeaderInjection(v) {
+			return "", errors.New("gmail draft thread_id is invalid")
+		}
+		threadID = strings.TrimSpace(v)
+	}
+	if raw, present := args["in_reply_to"]; present && raw != nil {
+		v, ok := raw.(string)
+		if !ok || hasApprovalHeaderInjection(v) {
+			return "", errors.New("gmail draft in_reply_to is invalid")
+		}
+		inReplyTo = strings.TrimSpace(v)
+	}
+	var displayName string
+	if err := queryer.QueryRowContext(ctx, `SELECT display_name FROM integration_connections WHERE id = ? AND provider = 'google_workspace' AND status = 'connected'`, connectionID).Scan(&displayName); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Connection: %s (%s)\nDestination: gmail.googleapis.com (draft only — will not send)\nAction: create Gmail draft\nTo: %s\n", displayName, connectionID, strings.TrimSpace(to))
+	if cc != "" {
+		fmt.Fprintf(&b, "Cc: %s\n", cc)
+	}
+	fmt.Fprintf(&b, "Subject: %s\n", strings.TrimSpace(subject))
+	if threadID != "" {
+		fmt.Fprintf(&b, "Thread: %s\n", threadID)
+	}
+	if inReplyTo != "" {
+		fmt.Fprintf(&b, "In-Reply-To: %s\n", inReplyTo)
+	}
+	fmt.Fprintf(&b, "\nFull draft body:\n%s", body)
+	return b.String(), nil
 }
 
 func approvalArgsSummary(argsJSON string) string {

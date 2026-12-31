@@ -741,6 +741,9 @@ func (r *Repository) SetMemoryNoteSensitivity(ctx context.Context, noteID string
 		rollbackFile()
 		return MemoryNote{}, err
 	}
+	if r.memoryScanCache != nil {
+		r.memoryScanCache.Drop(note.Path)
+	}
 	return updated, nil
 }
 

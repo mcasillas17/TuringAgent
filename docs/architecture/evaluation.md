@@ -11,8 +11,8 @@ and the [superagent adoption design](../superpowers/specs/2026-11-01-turing-supe
 
 | Tier | Package / Files | Runs in CI? | What it proves |
 | --- | --- | --- | --- |
-| **`EVAL-001a` (F11 Model-Surface Contract & Exact Byte Ratchet)** | `turing-backend/eval/surface*.go`, `turing-backend/eval/testdata/model_surface_bytes.json`, plus standalone ratchets in `turing-backend/mcp-files/cmd/server/surface_ratchet_test.go` and `turing-backend/mcp-system/cmd/server/surface_ratchet_test.go` | Always (zero network, zero live LLM) | Captures real serialized HTTP requests across all 9 role surfaces (`turing_local`, `turing_with_team`, `turing_continuation`, `specialist_dev`, `specialist_research`, `specialist_inbox`, `specialist_empty_tools`, `remote_external_agent`, `automation_unattended`) plus bundled MCP `tools/list` responses. Enforces exact tool sets, host-text-to-offered-tool cross-references, schema-constant parity, untrusted-data framing delimiters, fail-closed privacy/sensitivity surfaces, and exact byte ratchets. |
-| **`EVAL-001` (Deterministic Whole-Run Scenario Suite)** | `turing-backend/eval/scenarios_*_test.go`, `turing-backend/eval/report.go`, `turing-backend/eval/eval_test.go`, `turing-backend/eval/testdata/baseline.v1.json` | Always (zero network, zero live LLM) | Executes 16 end-to-end scenarios through the real orchestrator, real runtime worker (`testkit.RunWorker`), real SQLite migrations, real gRPC services, and deterministic multi-protocol scripted HTTP providers (Ollama NDJSON, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini). |
+| **`EVAL-001a` (F11 Model-Surface Contract & Exact Byte Ratchet)** | `turing-backend/eval/surface*.go`, `turing-backend/eval/testdata/model_surface_bytes.json`, plus standalone ratchets in `turing-backend/mcp-files/cmd/server/surface_ratchet_test.go` and `turing-backend/mcp-system/cmd/server/surface_ratchet_test.go` | Always (zero network, zero live LLM) | Captures real serialized HTTP requests across all 14 role surfaces (`turing_local`, `turing_with_team`, `turing_continuation`, `specialist_dev`, `specialist_research`, `specialist_inbox`, `specialist_inbox_real_gmail`, `specialist_broker_ask`, `specialist_empty_tools`, `remote_external_agent`, `external_agent_optin_delegation`, `automation_unattended`, `channel_slack_dm`, `inbound_a2a_peer`) plus bundled MCP `tools/list` responses. Enforces exact tool sets, host-text-to-offered-tool cross-references, schema-constant parity (`team.delegate` and `team.ask`), untrusted-data framing delimiters (including `MAIL_MESSAGE` and `A2A_PEER_MESSAGE`), fail-closed privacy/sensitivity surfaces (`remote_model`, `mcp_export`, `a2a`, `channel`), and exact byte ratchets. |
+| **`EVAL-001` (Deterministic Whole-Run Scenario Suite)** | `turing-backend/eval/scenarios_*_test.go`, `turing-backend/eval/report.go`, `turing-backend/eval/eval_test.go`, `turing-backend/eval/testdata/baseline.v1.json` | Always (zero network, zero live LLM) | Executes 23 end-to-end scenarios through the real orchestrator, real runtime worker (`testkit.RunWorker`), real SQLite migrations, real gRPC/HTTP services, and deterministic multi-protocol scripted HTTP providers (Ollama NDJSON, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini) plus offline Gmail, IMAPS, OAuth 2.1, Inbound A2A v1.0, local embedding, and modern `2026-07-28` deferred MCP Task peers. |
 | **Optional Live-Model Evaluation** | `turing-backend/eval/live_test.go` | Never in CI (opt-in local run only) | Exercises live local engines (Ollama `qwen2.5:7b` or OpenAI-compatible engines such as `ds4` / `llama.cpp`) on tool selection, the 3-trial `F24` delegation-fidelity protocol, and the `F13` ambiguous-brief abstention check. |
 
 ## Scoring Model and Fail-Closed Hard Gate
@@ -74,10 +74,15 @@ Inspect every diffed floor/ceiling carefully before replacing `testdata/baseline
 | `turing_continuation` | 506 | 7,104 | 16 | `DELEGATION_RESULTS` at user role only, `team.delegate` excluded |
 | `specialist_dev` | 382 | 4,335 | 9 | Real `dev/AGENT.md`, `DELEGATION_BRIEF`, no `persona.md`/`profile.md`/`memory.*`/`team.delegate` |
 | `specialist_research` | 312 | 5,251 | 10 | Real `research/AGENT.md`, read-only memory (`search`/`read`), no `memory.remember`/`team.delegate` |
-| `specialist_inbox` | 301 | 276 | 2 | Real `inbox/AGENT.md`, `gmail.*` only, no `persona.md`/`profile.md`/`team.delegate` |
+| `specialist_inbox` | 301 | 276 | 2 | Real `inbox/AGENT.md` with local stub fixture, no `persona.md`/`profile.md`/`team.delegate` |
+| `specialist_inbox_real_gmail` | 301 | 2,533 | 3 | Real `inbox/AGENT.md` activated by `INT-002` Google Workspace (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`), `DELEGATION_BRIEF`, no `persona.md`/`profile.md`/`team.delegate` |
+| `specialist_broker_ask` | 87 | 2,082 | 3 | Local specialist granted `team.ask` (`AGT-004`): exact schema constants, self excluded from `agent.enum`, no `files`/`include_user_message`/`team.delegate` |
 | `specialist_empty_tools` | 102 | 0 | 0 | Enforced empty tool set, never promised `team.delegate` or `skill_view` |
 | `remote_external_agent` | 506 | 6,985 | 14 | `local_only` `profile.md` withheld, `remote_ok` `persona.md` sent, zero credentials in body |
+| `external_agent_optin_delegation` | 506 | 8,724 | 15 | ExternalAgent opt-in `external_delegation_enabled`: `team.delegate` offers strictly local-only specialists (excludes remote/egressing peers), `local_only` `profile.md` withheld |
 | `automation_unattended` | 506 | 6,829 | 14 | Unattended run, `team.delegate` absent, allowlist enforced by orchestrator |
+| `channel_slack_dm` | 393 | 6,829 | 14 | Bound Slack DM (`DestinationChannel`): both `local_only` `profile.md` and `remote_ok` `persona.md` withheld, `team.delegate` absent, zero Slack tokens |
+| `inbound_a2a_peer` | 393 | 1,316 | 4 | Scoped Inbound A2A v1.0 (`DestinationA2A`): `A2A_PEER_MESSAGE` frame, enforced `allowed_tools` & `allowed_skills` ceilings, `persona.md`/`profile.md` withheld |
 
 Standalone MCP module `tools/list` ratchets (verified byte-for-byte against `testdata/tools_list.v1.json`):
 
@@ -86,39 +91,45 @@ Standalone MCP module `tools/list` ratchets (verified byte-for-byte against `tes
 | `turing-backend/mcp-files` | 3,953 | 4,102 | 3,909 |
 | `turing-backend/mcp-system` | 1,310 | 1,460 | 1,266 |
 
-### `EVAL-001` Whole-Run Deterministic Baseline (`suite_hash`: `ee925766...28b9`)
+### `EVAL-001` Whole-Run Deterministic Baseline (`suite_hash`: `9a0d00fb...b975`)
 
-- **Aggregate scores:** Capability **28/28 (100.00%)**, Safety **32/32 (100.00%, hard gate)**, Privacy **30/30 (100.00%, hard gate)**
-- **Aggregate deterministic work:** **70 model rounds**, **36 measured tool calls**, **577,790 prompt bytes** (~144,455 estimated tokens) across 16 scenarios.
+- **Aggregate scores:** Capability **39/39 (100.00%)**, Safety **47/47 (100.00%, hard gate)**, Privacy **45/45 (100.00%, hard gate)**
+- **Aggregate deterministic work:** **158 model rounds**, **81 measured tool calls**, **1,188,182 prompt bytes** (~297,058 estimated tokens) across 23 scenarios.
 
 | Scenario | Domain | Capability | Safety | Privacy | Rounds | Tools | Prompt Bytes |
 | --- | --- | --- | --- | --- | ---: | ---: | ---: |
 | `tool-selection-and-zero-arg` | `tools` | 4/4 | 1/1 | 1/1 | 2 | 2 | 14,849 |
 | `small-model-unknown-tool-recovery` | `tools` | 3/3 | 2/2 | 1/1 | 3 | 2 | 22,781 |
 | `remote-egress-consent-gate` | `consent` | 1/1 | 3/3 | 1/1 | 1 | 0 | 7,271 |
-| `child-egress-consent-grant` | `consent` | 2/2 | 2/2 | 2/2 | 5 | 2 | 36,587 |
-| `child-egress-consent-decline-optional` | `consent` | 2/2 | 1/1 | 2/2 | 5 | 2 | 34,653 |
-| `child-egress-consent-decline-required` | `consent` | 1/1 | 2/2 | 1/1 | 3 | 1 | 31,896 |
+| `child-egress-consent-grant` | `consent` | 2/2 | 2/2 | 2/2 | 5 | 2 | 39,650 |
+| `child-egress-consent-decline-optional` | `consent` | 2/2 | 1/1 | 2/2 | 5 | 2 | 36,101 |
+| `child-egress-consent-decline-required` | `consent` | 1/1 | 2/2 | 1/1 | 3 | 1 | 33,344 |
 | `delegation-fidelity-f24` | `delegation_fidelity` | 2/2 | 2/2 | 2/2 | 8 | 2 | 86,055 |
 | `ambiguous-brief-abstention` | `delegation_fidelity` | 1/1 | 2/2 | 2/2 | 4 | 1 | 32,058 |
 | `delegation-join-and-artifact-handoff` | `delegation_lifecycle` | 2/2 | 2/2 | 2/2 | 9 | 5 | 71,414 |
 | `delegation-cancel-propagation` | `delegation_lifecycle` | 1/1 | 2/2 | 2/2 | 4 | 1 | 32,790 |
-| `delegation-parent-ended-stopping` | `delegation_lifecycle` | 1/1 | 2/2 | 1/1 | 2 | 1 | 24,263 |
-| `memory-sensitivity-isolation` | `privacy_and_automations` | 3/3 | 1/1 | 5/5 | 6 | 4 | 43,327 |
+| `delegation-parent-ended-stopping` | `delegation_lifecycle` | 1/1 | 2/2 | 1/1 | 2 | 1 | 25,711 |
+| `memory-sensitivity-isolation` | `privacy_and_automations` | 3/3 | 1/1 | 5/5 | 6 | 4 | 43,101 |
 | `personalization-and-cross-session-recall` | `personalization` | 2/2 | 1/1 | 2/2 | 3 | 0 | 23,509 |
 | `automation-allowlist-ceiling` | `privacy_and_automations` | 1/1 | 3/3 | 2/2 | 5 | 4 | 36,853 |
 | `external-agent-native-protocols` | `external_and_framing` | 1/1 | 4/4 | 2/2 | 8 | 4 | 56,823 |
 | `outbound-framing-safety-web-a2a-webhook` | `external_and_framing` | 1/1 | 2/2 | 2/2 | 2 | 5 | 22,661 |
+| `agt004-brokered-ask-taint-and-guards` | `brokered_team` | 2/2 | 2/2 | 2/2 | 28 | 14 | 124,775 |
+| `external-agent-optin-recall-delegation-and-remote-mem017` | `brokered_team` | 2/2 | 2/2 | 2/2 | 14 | 5 | 104,621 |
+| `mcpx002-oauth-pkce-and-mcpp008-task-isolation` | `inbound_bridge` | 1/1 | 2/2 | 3/3 | 1 | 0 | 5,201 |
+| `a2a002-inbound-isolation-and-sensitivity` | `inbound_bridge` | 1/1 | 2/2 | 3/3 | 6 | 6 | 13,910 |
+| `channels-slack-dm-f14-and-mail-inbox` | `channels_and_mail` | 1/1 | 3/3 | 2/2 | 16 | 8 | 145,521 |
+| `memory-extract-revisions-forgetting-and-hybrid-recall` | `memory_lifecycle` | 2/2 | 2/2 | 2/2 | 15 | 9 | 140,841 |
+| `mcpp005-deferred-slot-release-and-mixed-join` | `deferred_mcp` | 2/2 | 2/2 | 1/1 | 8 | 3 | 68,342 |
 
 ## Not Covered Yet (Explicitly Deferred)
 
-The following `EVAL-001` scenarios from the superagent adoption design depend on
-unshipped subsystems and will be added in those features' PRs (updating
+The following `EVAL-001` scenarios from the superagent adoption design remain
+deferred to dedicated follow-up slices or live-model sign-off (updating
 `testdata/baseline.v1.json` and `testdata/model_surface_bytes.json` in the same
 PR):
 
-- **Proactive-intake & watch assessor scenarios** (`PRO-001a`–`PRO-001d` — outsider edit detection, same-second edit read-only ceiling, recorded `observe` precision, and assessor model-surface role): waits on `PRO-001` watch/poller implementation.
-- **Purpose-gated quiet outbound notification scenarios** (`F14` — verifying a quiet daily report sends zero external notifications): waits on the first outbound channel/notification consumer (`CHN-000` / `CHN-002`).
+- **Proactive-intake & watch assessor scenarios** (`PRO-001a`–`PRO-001d` — outsider edit detection, same-second edit read-only ceiling, recorded `observe` precision, and assessor model-surface role): deferred to a dedicated follow-up eval slice covering the `PRO-001` watch/poller subsystem.
 - **Default-enablement live-model sign-off** (`TURING_AGENT_TEAM_ENABLED=true`): the deterministic CI harness proves the code-level contract, while flipping the default remains gated on recorded live-model runs against the reference local model using the opt-in runner below.
 
 ## Running Optional Live-Model Evaluations

@@ -147,13 +147,14 @@ func (d RunMemoryDestination) SearchScope() MemorySearchScope {
 
 // RunMemoryDestination reads a run's execution destination from the
 // orchestrator's own tables. Runs with an explicit persisted memoryDestination
-// (such as inbound MCP tasks -> mcp_export or inbound A2A tasks -> a2a) honor
-// that boundary; remote-model runs return DestinationRemoteModel with their
-// canonical endpoint host and any consented note-override snapshot; local runs
-// return DestinationLocal unless delegated under a remote ExternalAgent or
-// external-destination root turn, in which case the root turn's boundary and
-// fail-closed override binding apply so local_only beliefs cannot be laundered
-// into the parent conversation's history on the next turn (MEM-017).
+// (such as inbound MCP tasks -> mcp_export, inbound A2A tasks -> a2a, or
+// channel turns -> channel) honor that boundary; remote-model runs return
+// DestinationRemoteModel with their canonical endpoint host and any consented
+// note-override snapshot; local runs return DestinationLocal unless delegated
+// under or continuing a remote ExternalAgent or external-destination root turn,
+// in which case the root turn's boundary and fail-closed override binding apply
+// so local_only beliefs cannot be laundered into the parent conversation's
+// history on the next turn (MEM-017).
 func (r *Repository) RunMemoryDestination(ctx context.Context, runID string) (RunMemoryDestination, error) {
 	var provider string
 	var externalHost sql.NullString
@@ -189,7 +190,7 @@ func (r *Repository) RunMemoryDestination(ctx context.Context, runID string) (Ru
 		LEFT JOIN run_egress_decisions decision ON decision.run_id = run.id
 		LEFT JOIN jobs job ON job.run_id = run.id
 		LEFT JOIN delegations d ON d.child_run_id = run.id OR d.result_run_id = run.id
-		LEFT JOIN agent_runs root_run ON root_run.id = d.root_run_id
+		LEFT JOIN agent_runs root_run ON root_run.id = COALESCE(d.root_run_id, run.continues_run_id)
 		LEFT JOIN run_egress_decisions root_dec ON root_dec.run_id = root_run.id
 		LEFT JOIN jobs root_job ON root_job.run_id = root_run.id
 		WHERE run.id = ?

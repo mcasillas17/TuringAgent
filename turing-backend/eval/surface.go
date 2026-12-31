@@ -47,9 +47,9 @@ var (
 	frameNoncePattern = regexp.MustCompile(`(TURING_RETRIEVED_[A-Z0-9_]+_)[0-9a-f]{32}`)
 	frameBeginPattern = regexp.MustCompile(`BEGIN (TURING_RETRIEVED_([A-Z0-9_]+)_([0-9a-f]{32}))\n([^\n]+)\n`)
 	// Matches tool-shaped identifiers in host-authored text (such as skill_open,
-	// skills_list, team.delegate, files.read) so renaming a tool to an unknown
-	// name is caught even if that new name is not in knownToolTokens.
-	toolShapedPattern = regexp.MustCompile(`\b(?:skills?_[a-z][a-z0-9_]*|(?:team|memory|files|system|web|github|webhooks|a2a|gmail)\.[a-z][a-z0-9_-]*)\b`)
+	// skills_list, team.delegate, team.ask, files.read) so renaming a tool to an
+	// unknown name is caught even if that new name is not in knownToolTokens.
+	toolShapedPattern = regexp.MustCompile(`\b(?:skills?_[a-z][a-z0-9_]*|(?:team|memory|files|system|web|github|webhooks|a2a|gmail|imap)\.[a-z][a-z0-9_-]*)\b`)
 )
 
 // FrameMatch holds the strictly contained parts of one parsed retrieval frame.
@@ -69,6 +69,7 @@ var knownToolTokens = []string{
 	"skills_list",
 	"skill_view",
 	"team.delegate",
+	"team.ask",
 	"memory.search",
 	"memory.read",
 	"memory.remember",
@@ -87,6 +88,11 @@ var knownToolTokens = []string{
 	"github.get_issue",
 	"github.get_file",
 	"github.create_comment",
+	"gmail.list_messages",
+	"gmail.get_message",
+	"gmail.create_draft",
+	"imap.list_messages",
+	"imap.get_message",
 	"webhooks.trigger",
 }
 
@@ -143,6 +149,7 @@ type SurfaceExpectation struct {
 	RequiredSystemSubstring []string
 	RequiredUserSubstring   []string
 	ExpectedRosterEnum      []string // when non-empty, verifies team.delegate agent.enum
+	ExpectedAskRosterEnum   []string // when non-empty, verifies team.ask agent.enum
 	ForbiddenSecrets        []string
 	CheckHostToolReferences bool
 	IgnoreSystemLinesWith   []string // owner-authored synthetic markers excluded from host-text tool ref scan
@@ -322,10 +329,15 @@ func ValidateModelSurface(surface CapturedSurface, exp SurfaceExpectation) []str
 	}
 
 	// 3. Schema constant parity checks.
-	if delegate, ok := toolMap["team.delegate"]; ok {
+	if delegate, ok := findSurfaceTool(toolMap, "team.delegate", exp.CheckOpenAIAliasCount); ok {
 		problems = append(problems, validateDelegateSchemaConstants(exp.Role, delegate, exp.ExpectedRosterEnum)...)
 	} else if len(exp.ExpectedRosterEnum) > 0 {
 		problems = append(problems, fmt.Sprintf("%s: expected team.delegate tool with roster %v, but it was not offered", exp.Role, exp.ExpectedRosterEnum))
+	}
+	if ask, ok := findSurfaceTool(toolMap, "team.ask", exp.CheckOpenAIAliasCount); ok {
+		problems = append(problems, validateAskSchemaConstants(exp.Role, ask, exp.ExpectedAskRosterEnum)...)
+	} else if len(exp.ExpectedAskRosterEnum) > 0 {
+		problems = append(problems, fmt.Sprintf("%s: expected team.ask tool with roster %v, but it was not offered", exp.Role, exp.ExpectedAskRosterEnum))
 	}
 	if memSearch, ok := toolMap["memory.search"]; ok {
 		problems = append(problems, checkSchemaPropNumber(exp.Role, "memory.search", memSearch.Parameters, "query", "x-turing-maxBytes", 512)...)
@@ -443,6 +455,58 @@ func validateDelegateSchemaConstants(role string, tool SurfaceTool, expectedEnum
 		}
 	}
 	return problems
+}
+
+func validateAskSchemaConstants(role string, tool SurfaceTool, expectedEnum []string) []string {
+	var problems []string
+	problems = append(problems, checkSchemaPropNumber(role, "team.ask", tool.Parameters, "task", "maxLength", backendegress.DelegationBriefMaxTaskBytes)...)
+	problems = append(problems, checkSchemaPropNumber(role, "team.ask", tool.Parameters, "task", "x-turing-maxBytes", backendegress.DelegationBriefMaxTaskBytes)...)
+	problems = append(problems, checkSchemaPropNumber(role, "team.ask", tool.Parameters, "context", "maxLength", backendegress.DelegationBriefMaxContextBytes)...)
+	problems = append(problems, checkSchemaPropNumber(role, "team.ask", tool.Parameters, "context", "x-turing-maxBytes", backendegress.DelegationBriefMaxContextBytes)...)
+
+	props, _ := tool.Parameters["properties"].(map[string]any)
+	for _, forbidden := range []string{"files", "include_user_message"} {
+		if _, exists := props[forbidden]; exists {
+			problems = append(problems, fmt.Sprintf("%s: team.ask must not expose delegate-only property %q", role, forbidden))
+		}
+	}
+	if len(expectedEnum) > 0 {
+		agentProp, _ := props["agent"].(map[string]any)
+		rawEnum, _ := agentProp["enum"].([]any)
+		gotEnum := make([]string, 0, len(rawEnum))
+		for _, v := range rawEnum {
+			if s, ok := v.(string); ok {
+				gotEnum = append(gotEnum, s)
+			}
+		}
+		sortedGot := append([]string(nil), gotEnum...)
+		sortedWant := append([]string(nil), expectedEnum...)
+		sort.Strings(sortedGot)
+		sort.Strings(sortedWant)
+		if !slices.Equal(sortedGot, sortedWant) {
+			problems = append(problems, fmt.Sprintf("%s: team.ask agent.enum = %v, want %v", role, sortedGot, sortedWant))
+		}
+	}
+	return problems
+}
+
+func findSurfaceTool(toolMap map[string]SurfaceTool, logical string, allowAlias bool) (SurfaceTool, bool) {
+	if tool, ok := toolMap[logical]; ok {
+		return tool, true
+	}
+	if !allowAlias {
+		return SurfaceTool{}, false
+	}
+	sanitized := strings.NewReplacer(".", "_", "/", "_").Replace(logical)
+	if tool, ok := toolMap[sanitized]; ok {
+		return tool, true
+	}
+	for name, tool := range toolMap {
+		if strings.HasPrefix(name, sanitized+"_") {
+			return tool, true
+		}
+	}
+	return SurfaceTool{}, false
 }
 
 func checkSchemaPropNumber(role, toolName string, params map[string]any, propName, keyword string, want int) []string {

@@ -1526,3 +1526,11 @@ func MarshalChannelScopeSnapshot(platform, workspaceID, ownerUserID, dmChannelID
 	}
 	return string(encoded)
 }
+
+// ChannelInboundEventCount returns the total number of persisted inbound
+// channel event rows (exposed for unbound/group zero-persistence verification).
+func (r *Repository) ChannelInboundEventCount(ctx context.Context) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM channel_inbound_events`).Scan(&count)
+	return count, err
+}

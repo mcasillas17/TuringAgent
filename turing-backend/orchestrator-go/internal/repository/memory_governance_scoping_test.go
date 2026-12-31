@@ -646,3 +646,285 @@ func TestDeletingParentChatWithdrawsSpecialistProposedBelief(t *testing.T) {
 		t.Fatalf("status after child delegation deletion = %q, want withdrawn", after.Status)
 	}
 }
+
+func TestRunMemoryDestinationInheritsRootRemoteBoundaryOnLocalContinuation(t *testing.T) {
+	repo, _, _ := newMemoryTestRepo(t)
+	ctx := context.Background()
+
+	// 1. Local continuation of a remote ExternalAgent root turn must inherit
+	// DestinationRemoteModel with NoteOverridesBound=true so local_only beliefs
+	// cannot be laundered into the remote conversation's history.
+	remoteSess, err := repo.CreateSession(ctx, "Remote Continuation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent, err := repo.CreateExternalAgent(ctx, ExternalAgentInput{
+		DisplayName: "Remote OpenAI", BaseURL: "https://api.openai.com/v1",
+		Model: "gpt-4.1-mini", CredentialRef: "OPENAI_KEY",
+		Provider: "openai", WireProtocol: "openai_chat_completions",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSessionAgent(ctx, remoteSess.SessionID, agent.AgentID); err != nil {
+		t.Fatal(err)
+	}
+	ts := FormatTimestamp(time.Now().UTC())
+	// Record a minimal remote root run + its local continuation row directly via
+	// the schema's continues_run_id link (as maybeJoinTx writes).
+	if _, err := repo.db.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at)
+		VALUES ('msg_ru', ?, 'user', 'hi', 'text', 1, ?),
+		       ('msg_ra', ?, 'assistant', 'delegated', 'text', 2, ?),
+		       ('msg_cu', ?, 'system', 'results', 'delegation_results', 3, ?),
+		       ('msg_ca', ?, 'assistant', '', 'text', 4, ?)
+	`, remoteSess.SessionID, ts, remoteSess.SessionID, ts, remoteSess.SessionID, ts, remoteSess.SessionID, ts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `
+		INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, trigger_origin)
+		VALUES ('run_remote_root', ?, 'msg_ru', 'msg_ra', 'general_assistant', 'tr1', 'completed', 'openai_compatible', 'gpt-4.1-mini', 'Remote OpenAI', 'api.openai.com', ?, 3, ?, 'none', ?, 1, 'chat')
+	`, remoteSess.SessionID, ts, ts, emptyAssistantContentSHA256); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `
+		INSERT INTO jobs (id, run_id, agent_id, status, payload_json, created_at, created_at_ns)
+		VALUES ('job_remote_root', 'run_remote_root', 'general_assistant', 'completed', '{"remoteNoteOverrides":{"bound":true,"noteIds":["mem_allowed"]}}', ?, 1)
+	`, ts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `
+		INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, continues_run_id, trigger_origin)
+		VALUES ('run_local_cont', ?, 'msg_cu', 'msg_ca', 'general_assistant', 'tr2', 'running', 'ollama', 'qwen2.5:7b', ?, 2, ?, 'none', ?, 2, 'run_remote_root', 'chat')
+	`, remoteSess.SessionID, ts, ts, emptyAssistantContentSHA256); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `
+		INSERT INTO jobs (id, run_id, agent_id, status, payload_json, created_at, created_at_ns)
+		VALUES ('job_local_cont', 'run_local_cont', 'general_assistant', 'in_progress', '{}', ?, 2)
+	`, ts); err != nil {
+		t.Fatal(err)
+	}
+
+	dest, err := repo.RunMemoryDestination(ctx, "run_local_cont")
+	if err != nil {
+		t.Fatalf("RunMemoryDestination(remote root continuation): %v", err)
+	}
+	if dest.DestinationKind != backendegress.DestinationRemoteModel || dest.Destination != "api.openai.com" || !dest.NoteOverridesBound || !slices.Equal(dest.AllowedNoteOverrides, []string{"mem_allowed"}) {
+		t.Fatalf("RunMemoryDestination(remote root continuation) = %+v, want remote_model/api.openai.com bound=[mem_allowed]", dest)
+	}
+
+	// 2. A normal local chat continuation still gets DestinationLocal.
+	localSess, err := repo.CreateSession(ctx, "Local Continuation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at)
+		VALUES ('msg_lu', ?, 'user', 'hi', 'text', 1, ?),
+		       ('msg_la', ?, 'assistant', 'delegated', 'text', 2, ?),
+		       ('msg_lcu', ?, 'system', 'results', 'delegation_results', 3, ?),
+		       ('msg_lca', ?, 'assistant', '', 'text', 4, ?)
+	`, localSess.SessionID, ts, localSess.SessionID, ts, localSess.SessionID, ts, localSess.SessionID, ts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `
+		INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, trigger_origin)
+		VALUES ('run_local_root', ?, 'msg_lu', 'msg_la', 'general_assistant', 'tr3', 'completed', 'ollama', 'qwen2.5:7b', ?, 3, ?, 'none', ?, 3, 'chat'),
+		       ('run_local_root_cont', ?, 'msg_lcu', 'msg_lca', 'general_assistant', 'tr4', 'running', 'ollama', 'qwen2.5:7b', ?, 2, ?, 'none', ?, 4, 'chat')
+	`, localSess.SessionID, ts, ts, emptyAssistantContentSHA256, localSess.SessionID, ts, ts, emptyAssistantContentSHA256); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.db.ExecContext(ctx, `UPDATE agent_runs SET continues_run_id = 'run_local_root' WHERE id = 'run_local_root_cont'`); err != nil {
+		t.Fatal(err)
+	}
+	localDest, err := repo.RunMemoryDestination(ctx, "run_local_root_cont")
+	if err != nil {
+		t.Fatalf("RunMemoryDestination(local root continuation): %v", err)
+	}
+	if localDest.DestinationKind != backendegress.DestinationLocal {
+		t.Fatalf("RunMemoryDestination(local root continuation) = %+v, want local", localDest)
+	}
+}
+
+func TestSupersedeMemoryNotePurgesStaleSupersededEmbedding(t *testing.T) {
+	repo, _, _ := newMemoryTestRepo(t)
+	ctx := context.Background()
+	sess, err := repo.CreateSession(ctx, "Supersede Embed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldNote := mustPromoteTestNote(t, repo, ctx, sess.SessionID, "OldChoice", "User prefers old framework.")
+	newNote := mustPromoteTestNote(t, repo, ctx, sess.SessionID, "NewChoice", "User prefers new framework v1.")
+	if err := repo.UpsertMemoryEmbedding(ctx, oldNote.NoteID, "embed-m1", "h1", []float32{1, 0, 0}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := repo.SupersedeMemoryNote(ctx, SupersedeMemoryNoteInput{
+		NoteID:              newNote.NoteID,
+		ExpectedContentHash: newNote.ContentHash,
+		NewContent:          "User prefers new framework v2.",
+		SupersedesNoteID:    oldNote.NoteID,
+		Reason:              "updated choice",
+	}); err != nil {
+		t.Fatalf("SupersedeMemoryNote: %v", err)
+	}
+	var count int
+	if err := repo.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM memory_embeddings WHERE note_id = ?`, oldNote.NoteID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Fatalf("memory_embeddings count for superseded note = %d, want 0", count)
+	}
+}
+
+func TestSupersedeAndRevertMemoryNoteInvalidateScanCache(t *testing.T) {
+	repo, vault, _ := newMemoryTestRepo(t)
+	ctx := context.Background()
+	sess, err := repo.CreateSession(ctx, "Scan Cache Supersede & Revert")
+	if err != nil {
+		t.Fatal(err)
+	}
+	noteV1 := mustPromoteTestNote(t, repo, ctx, sess.SessionID, "StackChoice", "Prefer Go v1 for services.")
+	fullPath := filepath.Join(vault.Root(), filepath.FromSlash(noteV1.Path))
+
+	// 1. Warm memoryScanCache with v1, then supersede with equal-length v2 and
+	// pin mtime to the pre-write timestamp so stale cache would deterministically
+	// hit without Drop(note.Path).
+	if _, err := repo.RefreshMemoryIndex(ctx); err != nil {
+		t.Fatalf("RefreshMemoryIndex(v1): %v", err)
+	}
+	v1Stat, err := os.Stat(fullPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noteV2, _, err := repo.SupersedeMemoryNote(ctx, SupersedeMemoryNoteInput{
+		NoteID:              noteV1.NoteID,
+		ExpectedContentHash: noteV1.ContentHash,
+		NewContent:          "Prefer Go v2 for services.",
+		Reason:              "upgrade",
+	})
+	if err != nil {
+		t.Fatalf("SupersedeMemoryNote: %v", err)
+	}
+	if err := os.Chtimes(fullPath, v1Stat.ModTime(), v1Stat.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.RefreshMemoryIndex(ctx); err != nil {
+		t.Fatalf("RefreshMemoryIndex(after supersede): %v", err)
+	}
+	afterSup, err := repo.MemoryNoteByID(ctx, noteV2.NoteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(afterSup.Content, "Prefer Go v2 for services.") {
+		t.Fatalf("RefreshMemoryIndex overwrote superseded v2 content with stale v1 cache: %q", afterSup.Content)
+	}
+	revs, _, err := repo.ListMemoryNoteRevisions(ctx, noteV2.NoteID, 10)
+	if err != nil || len(revs) != 2 {
+		t.Fatalf("revs after supersede + refresh = %d (err=%v), want 2", len(revs), err)
+	}
+
+	// 2. Now memoryScanCache is warm with v2; revert to equal-length v1, restore
+	// v2's mtime, and verify RefreshMemoryIndex keeps v1 with exactly 3 revisions!
+	v2Stat, err := os.Stat(fullPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rev1ID string
+	for _, r := range revs {
+		if r.RevisionNumber == 1 {
+			rev1ID = r.RevisionID
+		}
+	}
+	if _, _, err := repo.RevertMemoryNoteRevision(ctx, RevertMemoryNoteRevisionInput{
+		NoteID:              noteV2.NoteID,
+		TargetRevisionID:    rev1ID,
+		ExpectedContentHash: noteV2.ContentHash,
+		Reason:              "revert to v1",
+	}); err != nil {
+		t.Fatalf("RevertMemoryNoteRevision: %v", err)
+	}
+	if err := os.Chtimes(fullPath, v2Stat.ModTime(), v2Stat.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.RefreshMemoryIndex(ctx); err != nil {
+		t.Fatalf("RefreshMemoryIndex(after revert): %v", err)
+	}
+	after, err := repo.MemoryNoteByID(ctx, noteV2.NoteID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(after.Content, "Prefer Go v1 for services.") {
+		t.Fatalf("RefreshMemoryIndex overwrote reverted content with stale cache: %q", after.Content)
+	}
+	afterRevs, _, err := repo.ListMemoryNoteRevisions(ctx, noteV2.NoteID, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(afterRevs) != 3 {
+		t.Fatalf("revisions after revert + refresh = %d, want 3 (no spurious reconciled revision)", len(afterRevs))
+	}
+}
+
+func TestLoadUserExtractionEvidenceExcludesChannelInboundEventWithoutMemoryDestination(t *testing.T) {
+	repo, _, _ := newMemoryTestRepo(t)
+	ctx := context.Background()
+	sess, err := repo.CreateSession(ctx, "Channel Inbound SQL Guard")
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, err := repo.CreateChannelBinding(ctx, NewChannelBinding{
+		BindingID:            "chb_extract_guard",
+		Platform:             ChannelPlatformSlack,
+		DisplayName:          "Guard DM",
+		WorkspaceID:          "T01GUARD1",
+		OwnerUserID:          "U01GUARD1",
+		DMChannelID:          "D01GUARD1",
+		SessionID:            sess.SessionID,
+		AppTokenCiphertext:   []byte("sealed-app"),
+		AppTokenHint:         "…1111",
+		BotTokenCiphertext:   []byte("sealed-bot"),
+		BotTokenHint:         "…2222",
+		AllowPointerFallback: true,
+		ScopeSnapshotJSON:    `{}`,
+	})
+	if err != nil {
+		t.Fatalf("CreateChannelBinding: %v", err)
+	}
+	// Enqueue a normal local chat run WITHOUT MemoryDestination, complete it,
+	// and link it in channel_inbound_events so ONLY the SQL NOT EXISTS guard
+	// excludes it.
+	enq, err := repo.EnqueueUserMessage(ctx, EnqueueUserMessageInput{
+		SessionID: sess.SessionID, Content: "I prefer Go over Python.",
+		ContentType: "text", AgentID: "general_assistant", ModelProvider: "ollama", Model: "qwen2.5:7b",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkRunRunning(ctx, enq.RunID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CompleteRunCanonical(ctx, CompleteRunInput{
+		RunID: enq.RunID, AssistantMessageID: enq.AssistantMessageID,
+		Content: "OK.", ExpectedStateVersion: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// Before linking channel_inbound_events, the run IS eligible.
+	if _, eligible, err := repo.LoadUserExtractionEvidence(ctx, enq.RunID); err != nil || !eligible {
+		t.Fatalf("before channel link: eligible=%v err=%v, want true", eligible, err)
+	}
+	nowTS := FormatTimestamp(time.Now().UTC())
+	expTS := FormatTimestamp(time.Now().UTC().Add(time.Hour))
+	if _, _, err := repo.RecordChannelInboundEvent(ctx, ChannelInboundEvent{
+		BindingID: binding.BindingID, SessionID: sess.SessionID, PlatformEventID: "ev_guard_1",
+		RunID: enq.RunID, MessageID: enq.UserMessageID, CreatedAt: nowTS, ExpiresAt: expTS,
+	}); err != nil {
+		t.Fatalf("RecordChannelInboundEvent: %v", err)
+	}
+	// After linking channel_inbound_events (still no memoryDestination in payload_json),
+	// LoadUserExtractionEvidence MUST reject it.
+	if _, eligible, err := repo.LoadUserExtractionEvidence(ctx, enq.RunID); err != nil || eligible {
+		t.Fatalf("after channel_inbound_events link: eligible=%v err=%v, want false", eligible, err)
+	}
+}

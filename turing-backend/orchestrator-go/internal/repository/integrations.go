@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 )
 
 // Bounded here rather than in an editor, which is one client of several.
@@ -176,21 +178,7 @@ func isPlausibleHost(endpoint string) bool {
 	if endpoint == "" {
 		return true // absent is fine; whether one is required is the provider's business
 	}
-	if strings.ContainsAny(endpoint, " \t\r\n/\\?#@") {
-		return false
-	}
-	if strings.Contains(endpoint, "://") {
-		return false
-	}
-	if strings.HasPrefix(endpoint, ".") || strings.Contains(endpoint, "..") {
-		return false
-	}
-	for _, r := range endpoint {
-		if r < 0x20 || r == 0x7f {
-			return false
-		}
-	}
-	return true
+	return backendegress.IsPlausibleIntegrationHost(endpoint)
 }
 
 func (r *Repository) CreateConnection(ctx context.Context, input NewConnection) (Connection, error) {

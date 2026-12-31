@@ -6,10 +6,30 @@
       "tools_bytes": 6829,
       "tool_count": 14
     },
+    "channel_slack_dm": {
+      "system_bytes": 393,
+      "tools_bytes": 6829,
+      "tool_count": 14
+    },
+    "external_agent_optin_delegation": {
+      "system_bytes": 506,
+      "tools_bytes": 8724,
+      "tool_count": 15
+    },
+    "inbound_a2a_peer": {
+      "system_bytes": 393,
+      "tools_bytes": 1316,
+      "tool_count": 4
+    },
     "remote_external_agent": {
       "system_bytes": 506,
       "tools_bytes": 6985,
       "tool_count": 14
+    },
+    "specialist_broker_ask": {
+      "system_bytes": 87,
+      "tools_bytes": 2082,
+      "tool_count": 3
     },
     "specialist_dev": {
       "system_bytes": 382,
@@ -25,6 +45,11 @@
       "system_bytes": 301,
       "tools_bytes": 276,
       "tool_count": 2
+    },
+    "specialist_inbox_real_gmail": {
+      "system_bytes": 301,
+      "tools_bytes": 2533,
+      "tool_count": 3
     },
     "specialist_research": {
       "system_bytes": 312,
