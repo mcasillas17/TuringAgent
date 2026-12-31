@@ -1,0 +1,168 @@
+[
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List files and directories at a sandbox-relative path.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "maximum": 1000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Sandbox-relative path limited to 4096 bytes, 255 bytes per component, and 64 components; byte limits are enforced by the server because JSON Schema maxLength counts characters.",
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "name": "files.list",
+    "policy": "safe"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Search UTF-8 files for a query within a sandbox-relative path.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "maximum": 200,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Sandbox-relative path limited to 4096 bytes, 255 bytes per component, and 64 components; byte limits are enforced by the server because JSON Schema maxLength counts characters.",
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "query": {
+          "description": "Nonblank text to find.",
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "files.search",
+    "policy": "safe"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read a UTF-8 file from a sandbox-relative path.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "maxBytes": {
+          "maximum": 65536,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Sandbox-relative path limited to 4096 bytes, 255 bytes per component, and 64 components; byte limits are enforced by the server because JSON Schema maxLength counts characters.",
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "name": "files.read",
+    "policy": "safe"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Create a UTF-8 file at a sandbox-relative path. Requires an inspectable approval preview: before and after content must each fit within 64 KiB (65536 bytes); oversized previews cannot be approved.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "UTF-8 content with a 524288-byte server-enforced limit; maxLength is intentionally omitted because it counts characters.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Sandbox-relative path limited to 4096 bytes, 255 bytes per component, and 64 components; byte limits are enforced by the server because JSON Schema maxLength counts characters.",
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "type": "object"
+    },
+    "name": "files.create",
+    "policy": "approval_required"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Replace a UTF-8 file, optionally requiring its current SHA-256 hash. Requires an inspectable approval preview: before and after content must each fit within 64 KiB (65536 bytes); oversized previews cannot be approved.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "description": "UTF-8 content with a 524288-byte server-enforced limit; maxLength is intentionally omitted because it counts characters.",
+          "type": "string"
+        },
+        "expectedHash": {
+          "description": "Exact lowercase sha256: digest of the expected current content.",
+          "maxLength": 71,
+          "minLength": 71,
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "path": {
+          "description": "Sandbox-relative path limited to 4096 bytes, 255 bytes per component, and 64 components; byte limits are enforced by the server because JSON Schema maxLength counts characters.",
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "content"
+      ],
+      "type": "object"
+    },
+    "name": "files.update",
+    "policy": "approval_required"
+  }
+]

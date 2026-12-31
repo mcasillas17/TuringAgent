@@ -44,6 +44,15 @@ func NewScheduler(repo *repository.Repository, bus *events.Bus, dispatcher Dispa
 	return &Scheduler{repo: repo, bus: bus, dispatcher: dispatcher, defaults: defaults, now: time.Now}
 }
 
+// SetClock overrides the wall clock used by Tick, for deterministic testing.
+func (s *Scheduler) SetClock(now func() time.Time) {
+	if now == nil {
+		s.now = time.Now
+		return
+	}
+	s.now = now
+}
+
 // Run ticks until the context is cancelled, mirroring the recovery loop's
 // shape so there is one pattern for background work in this process.
 func (s *Scheduler) Run(ctx context.Context, interval time.Duration) {

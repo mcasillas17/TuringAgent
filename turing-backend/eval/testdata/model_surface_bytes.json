@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "roles": {
+    "automation_unattended": {
+      "system_bytes": 506,
+      "tools_bytes": 6829,
+      "tool_count": 14
+    },
+    "remote_external_agent": {
+      "system_bytes": 506,
+      "tools_bytes": 6985,
+      "tool_count": 14
+    },
+    "specialist_dev": {
+      "system_bytes": 382,
+      "tools_bytes": 4335,
+      "tool_count": 9
+    },
+    "specialist_empty_tools": {
+      "system_bytes": 102,
+      "tools_bytes": 0,
+      "tool_count": 0
+    },
+    "specialist_inbox": {
+      "system_bytes": 301,
+      "tools_bytes": 276,
+      "tool_count": 2
+    },
+    "specialist_research": {
+      "system_bytes": 312,
+      "tools_bytes": 5251,
+      "tool_count": 10
+    },
+    "turing_continuation": {
+      "system_bytes": 506,
+      "tools_bytes": 7104,
+      "tool_count": 16
+    },
+    "turing_local": {
+      "system_bytes": 506,
+      "tools_bytes": 6829,
+      "tool_count": 14
+    },
+    "turing_with_team": {
+      "system_bytes": 506,
+      "tools_bytes": 9105,
+      "tool_count": 17
+    }
+  }
+}

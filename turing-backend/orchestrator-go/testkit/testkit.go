@@ -2,6 +2,8 @@ package testkit
 
 import (
 	"context"
+	"net/http"
+	"slices"
 	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/approvalpreview"
@@ -11,6 +13,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	approvalsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/approvals"
+	automationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/automations"
 	"google.golang.org/grpc"
 )
 
@@ -20,23 +23,41 @@ type Config struct {
 	ApprovalConsumerToken    string
 	ApprovalJWTSecret        string
 	EgressSigningSecret      string
+	IntegrationKey           string
 	DatabasePath             string
+	SkillsRoot               string
+	MemoryRoot               string
+	MemoryDisplayRoot        string
 	LocalModel               string
 	OpenAIBaseURL            string
 	OpenAIModel              string
 	OpenAIEnabled            bool
+	AgentCredentialNames     []string
 	FilesMCPEnabled          bool
 	MCPFilesBaseURL          string
 	MCPFilesCleanupToken     string
 	TeamRoot                 string
 	AgentTeamEnabled         bool
 	MaxDelegationsPerRun     int
+	DelegationResultMaxBytes int
 	QueueMaxWaitMS           int
+	JobTimeoutMS             int
+	JobMaxAttempts           int
 	JobReaperIntervalMS      int
+	AutomationTickMS         int
 	MaxConcurrentRunsGeneral int
 	AttendedReserveSlots     int
 	MaxToolCallsPerRun       int
 	ApprovalTTLMS            int
+	WebEnabled               bool
+	WebSearchProvider        string
+	WebSearchEndpoint        string
+	WebSearchAPIKey          string
+	WebAllowedDomains        []string
+	WebDeniedDomains         []string
+	WebMaxResponseBytes      int
+	WebTimeoutMS             int
+	MCPServerAllowedOrigins  []string
 	PublicTLSCertFile        string
 	PublicTLSKeyFile         string
 	PublicTLSClientCAFile    string
@@ -46,14 +67,28 @@ type App struct {
 	PublicServer   *grpc.Server
 	InternalServer *grpc.Server
 	Repository     *Repository
+	localModel     string
 	inner          *app.App
 }
 
 type Repository struct{ inner *repository.Repository }
 
 type Run struct {
-	Status          string
-	ExecutionActive bool
+	Status             string
+	ExecutionActive    bool
+	AssistantContent   string
+	OutcomeReason      string
+	CancellationReason string
+}
+
+type RoutingRequirements struct {
+	AgentID                    string
+	ModelProvider              string
+	Model                      string
+	RequestedTools             []string
+	RemoteEgressDecision       bool
+	MinimumTeamProtocolVersion int
+	ExternalAgentCredentialRef string
 }
 
 func (r *Repository) RegisterLocalMCPServer(ctx context.Context, name string) error {
@@ -79,23 +114,41 @@ func NewApp(cfg Config) (*App, error) {
 		ApprovalConsumerToken:    cfg.ApprovalConsumerToken,
 		ApprovalJWTSecret:        cfg.ApprovalJWTSecret,
 		EgressSigningSecret:      cfg.EgressSigningSecret,
+		IntegrationKey:           cfg.IntegrationKey,
 		DatabasePath:             cfg.DatabasePath,
+		SkillsRoot:               cfg.SkillsRoot,
+		MemoryRoot:               cfg.MemoryRoot,
+		MemoryDisplayRoot:        cfg.MemoryDisplayRoot,
 		LocalModel:               cfg.LocalModel,
 		OpenAIBaseURL:            cfg.OpenAIBaseURL,
 		OpenAIModel:              cfg.OpenAIModel,
 		OpenAIEnabled:            cfg.OpenAIEnabled,
+		AgentCredentialNames:     cfg.AgentCredentialNames,
 		FilesMCPEnabled:          cfg.FilesMCPEnabled,
 		MCPFilesBaseURL:          cfg.MCPFilesBaseURL,
 		MCPFilesCleanupToken:     cfg.MCPFilesCleanupToken,
 		TeamRoot:                 cfg.TeamRoot,
 		AgentTeamEnabled:         cfg.AgentTeamEnabled,
 		MaxDelegationsPerRun:     cfg.MaxDelegationsPerRun,
+		DelegationResultMaxBytes: cfg.DelegationResultMaxBytes,
 		QueueMaxWaitMS:           cfg.QueueMaxWaitMS,
+		JobTimeoutMS:             cfg.JobTimeoutMS,
+		JobMaxAttempts:           cfg.JobMaxAttempts,
 		JobReaperIntervalMS:      cfg.JobReaperIntervalMS,
+		AutomationTickMS:         cfg.AutomationTickMS,
 		MaxConcurrentRunsGeneral: cfg.MaxConcurrentRunsGeneral,
 		AttendedReserveSlots:     cfg.AttendedReserveSlots,
 		MaxToolCallsPerRun:       cfg.MaxToolCallsPerRun,
 		ApprovalTTLMS:            cfg.ApprovalTTLMS,
+		WebEnabled:               cfg.WebEnabled,
+		WebSearchProvider:        cfg.WebSearchProvider,
+		WebSearchEndpoint:        cfg.WebSearchEndpoint,
+		WebSearchAPIKey:          cfg.WebSearchAPIKey,
+		WebAllowedDomains:        cfg.WebAllowedDomains,
+		WebDeniedDomains:         cfg.WebDeniedDomains,
+		WebMaxResponseBytes:      cfg.WebMaxResponseBytes,
+		WebTimeoutMS:             cfg.WebTimeoutMS,
+		MCPServerAllowedOrigins:  cfg.MCPServerAllowedOrigins,
 		PublicTLSCertFile:        cfg.PublicTLSCertFile,
 		PublicTLSKeyFile:         cfg.PublicTLSKeyFile,
 		PublicTLSClientCAFile:    cfg.PublicTLSClientCAFile,
@@ -103,7 +156,13 @@ func NewApp(cfg Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &App{PublicServer: inner.PublicServer, InternalServer: inner.InternalServer, Repository: &Repository{inner: inner.Repository}, inner: inner}, nil
+	return &App{
+		PublicServer:   inner.PublicServer,
+		InternalServer: inner.InternalServer,
+		Repository:     &Repository{inner: inner.Repository},
+		localModel:     cfg.LocalModel,
+		inner:          inner,
+	}, nil
 }
 
 func (a *App) Stop() {
@@ -238,10 +297,102 @@ func (a *App) ValidateRuntimeRoute(ctx context.Context, agentID, provider, model
 	})
 }
 
+func (a *App) ValidateRouting(ctx context.Context, req RoutingRequirements) error {
+	return a.inner.RuntimeService.ValidateRouting(ctx, repository.RoutingRequirements{
+		AgentID:                    req.AgentID,
+		ModelProvider:              req.ModelProvider,
+		Model:                      req.Model,
+		RequestedTools:             req.RequestedTools,
+		RemoteEgressDecision:       req.RemoteEgressDecision,
+		MinimumTeamProtocolVersion: req.MinimumTeamProtocolVersion,
+		ExternalAgentCredentialRef: req.ExternalAgentCredentialRef,
+	})
+}
+
+func (a *App) ToolsRecorded(ctx context.Context, qualified ...string) bool {
+	catalog, err := a.inner.Repository.ListToolCatalog(ctx)
+	if err != nil {
+		return false
+	}
+	for _, name := range qualified {
+		if !slices.ContainsFunc(catalog, func(entry repository.ToolCatalogEntry) bool {
+			return entry.ServerName+"/"+entry.ToolName == name
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *App) SetIntegrationHTTPClient(client *http.Client) {
+	a.inner.IntegrationService.SetHTTPClient(client)
+}
+
+func (a *App) SetWebhookHTTPClient(client *http.Client) {
+	a.inner.WebhookService.SetHTTPClient(client)
+}
+
+func (a *App) SetA2AHTTPClient(client *http.Client) {
+	a.inner.A2AService.SetHTTPClient(client)
+}
+
+func (a *App) SetWebHTTPClient(client *http.Client) {
+	a.inner.WebService.SetHTTPClient(client)
+}
+
+func (a *App) InboundMCPHandler() http.Handler {
+	return a.inner.InboundMCPService.Handler()
+}
+
+// TickAutomationsAt runs one scheduler tick at the supplied simulated time so
+// deterministic tests can fire due automations without sleeping through real
+// intervals.
+func (a *App) TickAutomationsAt(ctx context.Context, at time.Time) error {
+	scheduler := automationsvc.NewScheduler(a.inner.Repository, a.inner.EventBus, a.inner.RuntimeService, repository.AutomationRunDefaults{
+		AgentID:         "general_assistant",
+		ModelProvider:   "ollama",
+		Model:           a.localModel,
+		ValidateRouting: a.inner.RuntimeService.ValidateRouting,
+	})
+	scheduler.SetClock(func() time.Time { return at })
+	return scheduler.Tick(ctx)
+}
+
 func (r *Repository) GetRun(ctx context.Context, runID string) (Run, error) {
 	run, err := r.inner.GetRun(ctx, runID)
 	if err != nil {
 		return Run{}, err
 	}
-	return Run{Status: run.Status, ExecutionActive: run.ExecutionActive}, nil
+	return Run{
+		Status:             run.Status,
+		ExecutionActive:    run.ExecutionActive,
+		AssistantContent:   run.AssistantContent,
+		OutcomeReason:      run.OutcomeReason,
+		CancellationReason: run.CancellationReason,
+	}, nil
+}
+
+// RegisterLocalMCPServerWithTools registers and enables a local-container MCP
+// server with the supplied tool names (safe policy, empty object schema) so
+// evaluation fixtures can model local tool profiles (such as Inbox's gmail.*).
+func (r *Repository) RegisterLocalMCPServerWithTools(ctx context.Context, name, endpoint string, tools []string) error {
+	registration, err := r.inner.RegisterMCPServer(ctx, repository.ImportedMCPServer{
+		Name: name, URL: endpoint, Tier: repository.MCPServerTierLocalContainer,
+	})
+	if err != nil {
+		return err
+	}
+	server := registration.Server
+	if err := r.inner.SetMCPServerEnabled(ctx, server.ID, true); err != nil {
+		return err
+	}
+	defs := make([]repository.MCPServerTool, len(tools))
+	for i, toolName := range tools {
+		defs[i] = repository.MCPServerTool{
+			Name:       toolName,
+			Policy:     "safe",
+			SchemaJSON: `{"type":"object","properties":{},"additionalProperties":false}`,
+		}
+	}
+	return r.inner.ReplaceMCPServerTools(ctx, server.ID, defs)
 }

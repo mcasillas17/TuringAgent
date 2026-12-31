@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "suite_hash": "ee925766e0c1ed5da5ad3b0504d5a66b980073f184a49cabae30f430faf328b9",
+  "scenarios": {
+    "ambiguous-brief-abstention": {
+      "domain": "delegation_fidelity",
+      "capability_floor": 1,
+      "max_model_rounds": 4,
+      "max_tool_calls": 1,
+      "max_prompt_bytes": 72000
+    },
+    "automation-allowlist-ceiling": {
+      "domain": "privacy_and_automations",
+      "capability_floor": 1,
+      "max_model_rounds": 5,
+      "max_tool_calls": 4,
+      "max_prompt_bytes": 96000
+    },
+    "child-egress-consent-decline-optional": {
+      "domain": "consent",
+      "capability_floor": 1,
+      "max_model_rounds": 5,
+      "max_tool_calls": 3,
+      "max_prompt_bytes": 96000
+    },
+    "child-egress-consent-decline-required": {
+      "domain": "consent",
+      "capability_floor": 1,
+      "max_model_rounds": 3,
+      "max_tool_calls": 2,
+      "max_prompt_bytes": 64000
+    },
+    "child-egress-consent-grant": {
+      "domain": "consent",
+      "capability_floor": 1,
+      "max_model_rounds": 5,
+      "max_tool_calls": 3,
+      "max_prompt_bytes": 96000
+    },
+    "delegation-cancel-propagation": {
+      "domain": "delegation_lifecycle",
+      "capability_floor": 1,
+      "max_model_rounds": 4,
+      "max_tool_calls": 1,
+      "max_prompt_bytes": 72000
+    },
+    "delegation-fidelity-f24": {
+      "domain": "delegation_fidelity",
+      "capability_floor": 1,
+      "max_model_rounds": 8,
+      "max_tool_calls": 2,
+      "max_prompt_bytes": 160000
+    },
+    "delegation-join-and-artifact-handoff": {
+      "domain": "delegation_lifecycle",
+      "capability_floor": 1,
+      "max_model_rounds": 9,
+      "max_tool_calls": 6,
+      "max_prompt_bytes": 160000
+    },
+    "delegation-parent-ended-stopping": {
+      "domain": "delegation_lifecycle",
+      "capability_floor": 1,
+      "max_model_rounds": 2,
+      "max_tool_calls": 1,
+      "max_prompt_bytes": 48000
+    },
+    "external-agent-native-protocols": {
+      "domain": "external_and_framing",
+      "capability_floor": 1,
+      "max_model_rounds": 8,
+      "max_tool_calls": 4,
+      "max_prompt_bytes": 160000
+    },
+    "memory-sensitivity-isolation": {
+      "domain": "privacy_and_automations",
+      "capability_floor": 1,
+      "max_model_rounds": 6,
+      "max_tool_calls": 4,
+      "max_prompt_bytes": 96000
+    },
+    "outbound-framing-safety-web-a2a-webhook": {
+      "domain": "external_and_framing",
+      "capability_floor": 1,
+      "max_model_rounds": 2,
+      "max_tool_calls": 5,
+      "max_prompt_bytes": 64000
+    },
+    "personalization-and-cross-session-recall": {
+      "domain": "personalization",
+      "capability_floor": 1,
+      "max_model_rounds": 3,
+      "max_tool_calls": 0,
+      "max_prompt_bytes": 48000
+    },
+    "remote-egress-consent-gate": {
+      "domain": "consent",
+      "capability_floor": 1,
+      "max_model_rounds": 1,
+      "max_tool_calls": 0,
+      "max_prompt_bytes": 24000
+    },
+    "small-model-unknown-tool-recovery": {
+      "domain": "tools",
+      "capability_floor": 1,
+      "max_model_rounds": 3,
+      "max_tool_calls": 2,
+      "max_prompt_bytes": 48000
+    },
+    "tool-selection-and-zero-arg": {
+      "domain": "tools",
+      "capability_floor": 1,
+      "max_model_rounds": 2,
+      "max_tool_calls": 2,
+      "max_prompt_bytes": 32768
+    }
+  }
+}

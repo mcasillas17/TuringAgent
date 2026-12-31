@@ -2018,14 +2018,22 @@ wildcard port.
   re-verified after reading the HTTP body so revocation or token rotation takes
   effect immediately.
 - **Scoped tools:** `turing.memory.search` and `turing.memory.read`
-  (`memory:read`, accepted beliefs only, respects global memory toggle, never
-  exposes `inbox/`, withdrawn notes, or raw `persona.md`/`profile.md`);
-  `turing.memory.propose` (`memory:propose`, writes untrusted external-provenance
-  candidates into `memory/inbox/` only, never active memory);
+  (`memory:read`, accepted beliefs only, respects global memory and belief tier
+  toggles, enforces `MEM-017` `mcp_export` sensitivity by exposing only
+  `agent_shareable` beliefs by default plus explicit per-client
+  `memory_sensitivity_overrides` with fail-closed `memory.sensitivity.override_used`
+  auditing for delivered hits; existing clients upgrading from pre-`MEM-017`
+  vaults see empty results for `local_only`/`remote_ok` notes until classified
+  `agent_shareable` or explicitly overridden; never exposes `inbox/`, withdrawn
+  notes, or raw `persona.md`/`profile.md`);
+  `turing.memory.propose` (`memory:propose`, respects belief/profile tier
+  toggles and writes untrusted external-provenance candidates into
+  `memory/inbox/` only, never active memory);
   `turing.tasks.submit` (`tasks:submit`) and `turing.tasks.status` (`tasks:read`)
-  confined strictly to `allowed_session_ids` on active local chat sessions, with
-  every local side-effect tool call still governed by Turing's native approval
-  policy.
+  confined strictly to `allowed_session_ids` on active local chat sessions,
+  with profile, belief, and cross-session recall disabled on MCP-submitted runs
+  so `output_preview` cannot leak `local_only` memory, and every local
+  side-effect tool call still governed by Turing's native approval policy.
 
 ### OpenAI Dots MCP Events Publisher
 

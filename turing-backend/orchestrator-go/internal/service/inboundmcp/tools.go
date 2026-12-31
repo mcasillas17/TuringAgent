@@ -50,7 +50,7 @@ var inboundTools = []inboundToolDef{
 	{
 		name:        toolMemorySearch,
 		scope:       repository.InboundMCPScopeMemoryRead,
-		description: "Search accepted Turing memory beliefs. Never exposes inbox proposals, withdrawn notes, persona.md, or profile.md.",
+		description: "Search accepted Turing memory beliefs permitted for MCP export (agent_shareable by default, or explicitly overridden for this client). Never exposes inbox proposals, withdrawn notes, persona.md, or profile.md.",
 		inputSchema: map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,
@@ -75,7 +75,7 @@ var inboundTools = []inboundToolDef{
 	{
 		name:        toolMemoryRead,
 		scope:       repository.InboundMCPScopeMemoryRead,
-		description: "Read one accepted Turing memory belief by its stable belief_id.",
+		description: "Read one accepted Turing memory belief permitted for MCP export (agent_shareable by default, or explicitly overridden for this client) by its stable belief_id.",
 		inputSchema: map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,
@@ -300,9 +300,9 @@ func (s *Server) handleToolsCall(
 	extraAudit := map[string]any{}
 	switch tool.name {
 	case toolMemorySearch:
-		result, callErr = s.callMemorySearch(ctx, args)
+		result, callErr = s.callMemorySearch(ctx, client, args)
 	case toolMemoryRead:
-		result, callErr = s.callMemoryRead(ctx, args)
+		result, callErr = s.callMemoryRead(ctx, client, args)
 	case toolMemoryPropose:
 		result, callErr = s.callMemoryPropose(ctx, client, args)
 	case toolTasksSubmit:
@@ -340,7 +340,7 @@ func (s *Server) handleToolsCall(
 	return result, callErr
 }
 
-func (s *Server) callMemorySearch(ctx context.Context, args map[string]json.RawMessage) (map[string]any, *rpcError) {
+func (s *Server) callMemorySearch(ctx context.Context, client repository.InboundMCPClient, args map[string]json.RawMessage) (map[string]any, *rpcError) {
 	if err := rejectUnknownKeys(args, "query", "limit"); err != nil {
 		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}
 	}
@@ -357,25 +357,47 @@ func (s *Server) callMemorySearch(ctx context.Context, args map[string]json.RawM
 		limit = parsed
 	}
 
-	if msg, unavailable := s.checkMemoryAvailable(ctx); unavailable {
+	if msg, unavailable := s.checkMemoryBeliefReadAvailable(ctx); unavailable {
 		return toolErrorResult(msg), nil
 	}
 	if _, err := s.repo.RefreshMemoryIndex(ctx); err != nil {
 		return toolErrorResult("memory index is currently unavailable"), nil
 	}
-	notes, err := s.repo.SearchMemoryNotes(ctx, query, limit)
+	scope := repository.MemorySearchScope{
+		DestinationKind: backendegress.DestinationMCPExport,
+		Destination:     client.ClientID,
+	}
+	hits, err := s.repo.SearchMemoryNotesScoped(ctx, query, limit, scope)
 	if err != nil {
 		return toolErrorResult("memory search failed"), nil
 	}
 
+	notes := make([]repository.MemoryNote, len(hits))
+	overriddenIDs := make(map[string]bool)
+	for i, hit := range hits {
+		notes[i] = hit.Note
+		if hit.OverrideUsed {
+			overriddenIDs[hit.Note.NoteID] = true
+		}
+	}
+
 	results, truncated, summaryText := buildBoundedSearchResults(notes, maxToolResponseBytes)
+	// Audit only overridden beliefs that actually survived the 16 KiB response
+	// bound, and fail closed if recording any audit row fails.
+	for _, item := range results {
+		if id, _ := item["belief_id"].(string); overriddenIDs[id] {
+			if err := s.recordSensitivityOverrideUsed(ctx, client.ClientID, id, toolMemorySearch); err != nil {
+				return toolErrorResult("memory sensitivity override auditing is unavailable"), nil
+			}
+		}
+	}
 	return toolSuccessResult(summaryText, map[string]any{
 		"results":   results,
 		"truncated": truncated,
 	}), nil
 }
 
-func (s *Server) callMemoryRead(ctx context.Context, args map[string]json.RawMessage) (map[string]any, *rpcError) {
+func (s *Server) callMemoryRead(ctx context.Context, client repository.InboundMCPClient, args map[string]json.RawMessage) (map[string]any, *rpcError) {
 	if err := rejectUnknownKeys(args, "belief_id"); err != nil {
 		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}
 	}
@@ -384,15 +406,26 @@ func (s *Server) callMemoryRead(ctx context.Context, args map[string]json.RawMes
 		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}
 	}
 
-	if msg, unavailable := s.checkMemoryAvailable(ctx); unavailable {
+	if msg, unavailable := s.checkMemoryBeliefReadAvailable(ctx); unavailable {
 		return toolErrorResult(msg), nil
 	}
-	doc, err := s.repo.ReadMemoryBelief(ctx, beliefID)
+	scope := repository.MemorySearchScope{
+		DestinationKind: backendegress.DestinationMCPExport,
+		Destination:     client.ClientID,
+	}
+	doc, overrideUsed, err := s.repo.ReadMemoryBeliefScoped(ctx, beliefID, scope)
 	if err != nil {
-		if errors.Is(err, repository.ErrMemoryNoteNotFound) || errors.Is(err, repository.ErrMemoryNoteWithdrawn) {
-			return toolErrorResult("belief not found"), nil
+		if !errors.Is(err, repository.ErrMemoryNoteNotFound) &&
+			!errors.Is(err, repository.ErrMemoryNoteWithdrawn) &&
+			!errors.Is(err, repository.ErrMemorySensitivityBlocked) {
+			log.Printf("inboundmcp: read memory belief failed unexpectedly: %v", err)
 		}
 		return toolErrorResult("belief not found"), nil
+	}
+	if overrideUsed {
+		if err := s.recordSensitivityOverrideUsed(ctx, client.ClientID, doc.NoteID, toolMemoryRead); err != nil {
+			return toolErrorResult("memory sensitivity override auditing is unavailable"), nil
+		}
 	}
 
 	content, truncated, summaryText := buildBoundedReadResult(doc.NoteID, doc.Title, doc.Content, maxToolResponseBytes)
@@ -437,7 +470,7 @@ func (s *Server) callMemoryPropose(ctx context.Context, client repository.Inboun
 		sessionID = parsed
 	}
 
-	if msg, unavailable := s.checkMemoryAvailable(ctx); unavailable {
+	if msg, unavailable := s.checkMemoryProposeAvailable(ctx, kind); unavailable {
 		return toolErrorResult(msg), nil
 	}
 
@@ -533,15 +566,25 @@ func (s *Server) callTasksSubmit(ctx context.Context, client repository.InboundM
 		validateRouting = s.dispatcher.ValidateRouting
 	}
 
+	// External MCP task submissions must never read local_only/private profile,
+	// beliefs, or cross-session recall that could be echoed back through
+	// turing.tasks.status output_preview (MEM-017). Clients read explicitly
+	// shared beliefs via turing.memory.search / turing.memory.read instead.
+	memoryOff := false
 	enqueued, err := s.repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
-		SessionID:       sessionID,
-		Content:         prompt,
-		ContentType:     "text",
-		AgentID:         "general_assistant",
-		ModelProvider:   backendegress.LocalProvider,
-		Model:           s.localModel,
-		ExecutionModel:  executionModel,
-		IdempotencyKey:  namespacedIdempotencyKey,
+		SessionID:      sessionID,
+		Content:        prompt,
+		ContentType:    "text",
+		AgentID:        "general_assistant",
+		ModelProvider:  backendegress.LocalProvider,
+		Model:          s.localModel,
+		ExecutionModel: executionModel,
+		IdempotencyKey: namespacedIdempotencyKey,
+		MemoryControl: &repository.MemoryControl{
+			ProfileEnabled: &memoryOff,
+			BeliefEnabled:  &memoryOff,
+			RecallEnabled:  &memoryOff,
+		},
 		ValidateRouting: validateRouting,
 	})
 	if err != nil {
@@ -610,18 +653,53 @@ func (s *Server) callTasksStatus(ctx context.Context, client repository.InboundM
 	return toolSuccessResult(marshalCompactJSON(structured), structured), nil
 }
 
-func (s *Server) checkMemoryAvailable(ctx context.Context) (string, bool) {
+func (s *Server) checkMemoryBeliefReadAvailable(ctx context.Context) (string, bool) {
 	if s.vault == nil {
 		return "memory is disabled", true
 	}
-	enabled, err := s.repo.MemoryEnabled(ctx)
+	tierSettings, err := s.repo.MemorySettings(ctx)
 	if err != nil {
 		return "memory is currently unavailable", true
 	}
-	if !enabled {
+	if !tierSettings.Enabled {
 		return "memory is disabled", true
 	}
+	if !tierSettings.BeliefActive() {
+		return "the belief memory tier is disabled", true
+	}
 	return "", false
+}
+
+func (s *Server) checkMemoryProposeAvailable(ctx context.Context, kind string) (string, bool) {
+	if s.vault == nil {
+		return "memory is disabled", true
+	}
+	tierSettings, err := s.repo.MemorySettings(ctx)
+	if err != nil {
+		return "memory is currently unavailable", true
+	}
+	if !tierSettings.Enabled {
+		return "memory is disabled", true
+	}
+	if kind == string(memoryfiles.KindBelief) && !tierSettings.BeliefActive() {
+		return "the belief memory tier is disabled", true
+	}
+	if kind == string(memoryfiles.KindProfileEdit) && !tierSettings.ProfileActive() {
+		return "the profile memory tier is disabled", true
+	}
+	return "", false
+}
+
+func (s *Server) recordSensitivityOverrideUsed(ctx context.Context, clientID, noteID, toolName string) error {
+	if s.audit == nil {
+		return errors.New("memory sensitivity override auditing is not configured")
+	}
+	return s.audit.Record(ctx, "", "mcp", clientID, "memory.sensitivity.override_used", noteID, map[string]any{
+		"targetKind":      repository.MemorySensitivityTargetNote,
+		"destinationKind": backendegress.DestinationMCPExport,
+		"destination":     clientID,
+		"tool":            toolName,
+	})
 }
 
 func buildBoundedSearchResults(notes []repository.MemoryNote, maxBytes int) ([]map[string]any, bool, string) {
