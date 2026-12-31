@@ -36,6 +36,15 @@ func (s *PublicServer) SetAgentProfileEnabled(ctx context.Context, req *turingv1
 func (s *PublicServer) GrantAgentProfile(ctx context.Context, req *turingv1.GrantAgentProfileRequest) (*turingv1.AgentProfile, error) {
 	return s.service.GrantAgentProfile(ctx, req)
 }
+func (s *PublicServer) GetAgentProfileDocument(ctx context.Context, req *turingv1.GetAgentProfileDocumentRequest) (*turingv1.AgentProfileDocument, error) {
+	return s.service.GetAgentProfileDocument(ctx, req)
+}
+func (s *PublicServer) PreviewAgentProfileEdit(ctx context.Context, req *turingv1.PreviewAgentProfileEditRequest) (*turingv1.PreviewAgentProfileEditResponse, error) {
+	return s.service.PreviewAgentProfileEdit(ctx, req)
+}
+func (s *PublicServer) SaveAgentProfileDocument(ctx context.Context, req *turingv1.SaveAgentProfileDocumentRequest) (*turingv1.SaveAgentProfileDocumentResponse, error) {
+	return s.service.SaveAgentProfileDocument(ctx, req)
+}
 func (s *PublicServer) ListDelegations(ctx context.Context, req *turingv1.ListDelegationsRequest) (*turingv1.ListDelegationsResponse, error) {
 	return s.service.ListDelegations(ctx, req)
 }
@@ -69,6 +78,15 @@ func (*InternalServer) SetAgentProfileEnabled(context.Context, *turingv1.SetAgen
 	return nil, teamManagementDenied()
 }
 func (*InternalServer) GrantAgentProfile(context.Context, *turingv1.GrantAgentProfileRequest) (*turingv1.AgentProfile, error) {
+	return nil, teamManagementDenied()
+}
+func (*InternalServer) GetAgentProfileDocument(context.Context, *turingv1.GetAgentProfileDocumentRequest) (*turingv1.AgentProfileDocument, error) {
+	return nil, teamManagementDenied()
+}
+func (*InternalServer) PreviewAgentProfileEdit(context.Context, *turingv1.PreviewAgentProfileEditRequest) (*turingv1.PreviewAgentProfileEditResponse, error) {
+	return nil, teamManagementDenied()
+}
+func (*InternalServer) SaveAgentProfileDocument(context.Context, *turingv1.SaveAgentProfileDocumentRequest) (*turingv1.SaveAgentProfileDocumentResponse, error) {
 	return nil, teamManagementDenied()
 }
 func (*InternalServer) ListDelegations(context.Context, *turingv1.ListDelegationsRequest) (*turingv1.ListDelegationsResponse, error) {

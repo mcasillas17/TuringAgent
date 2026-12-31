@@ -21,6 +21,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type SkillImportFindingSeverity int32
+
+const (
+	SkillImportFindingSeverity_SKILL_IMPORT_FINDING_SEVERITY_UNSPECIFIED SkillImportFindingSeverity = 0
+	SkillImportFindingSeverity_SKILL_IMPORT_FINDING_SEVERITY_INFO        SkillImportFindingSeverity = 1
+	SkillImportFindingSeverity_SKILL_IMPORT_FINDING_SEVERITY_WARNING     SkillImportFindingSeverity = 2
+)
+
+// Enum value maps for SkillImportFindingSeverity.
+var (
+	SkillImportFindingSeverity_name = map[int32]string{
+		0: "SKILL_IMPORT_FINDING_SEVERITY_UNSPECIFIED",
+		1: "SKILL_IMPORT_FINDING_SEVERITY_INFO",
+		2: "SKILL_IMPORT_FINDING_SEVERITY_WARNING",
+	}
+	SkillImportFindingSeverity_value = map[string]int32{
+		"SKILL_IMPORT_FINDING_SEVERITY_UNSPECIFIED": 0,
+		"SKILL_IMPORT_FINDING_SEVERITY_INFO":        1,
+		"SKILL_IMPORT_FINDING_SEVERITY_WARNING":     2,
+	}
+)
+
+func (x SkillImportFindingSeverity) Enum() *SkillImportFindingSeverity {
+	p := new(SkillImportFindingSeverity)
+	*p = x
+	return p
+}
+
+func (x SkillImportFindingSeverity) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SkillImportFindingSeverity) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_skills_proto_enumTypes[0].Descriptor()
+}
+
+func (SkillImportFindingSeverity) Type() protoreflect.EnumType {
+	return &file_turing_v1_skills_proto_enumTypes[0]
+}
+
+func (x SkillImportFindingSeverity) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SkillImportFindingSeverity.Descriptor instead.
+func (SkillImportFindingSeverity) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{0}
+}
+
 // An unsupported executable or script file detected inside a skill bundle.
 // TuringAgent never executes files from a skill bundle; scripts and
 // non-reference files are also excluded from prompts.
@@ -106,8 +155,11 @@ type Skill struct {
 	// Unsupported executable or script files detected inside the skill bundle.
 	// Never executed; scripts and non-reference files are excluded from prompts.
 	UnsupportedContent []*SkillUnsupportedContent `protobuf:"bytes,18,rep,name=unsupported_content,json=unsupportedContent,proto3" json:"unsupported_content,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// SHA-256 hex hash of the raw SKILL.md bytes on disk, used for compare-and-set
+	// edits (OPS-003). Empty when SKILL.md could not be read.
+	ContentHash   string `protobuf:"bytes,19,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Skill) Reset() {
@@ -266,6 +318,13 @@ func (x *Skill) GetUnsupportedContent() []*SkillUnsupportedContent {
 	return nil
 }
 
+func (x *Skill) GetContentHash() string {
+	if x != nil {
+		return x.ContentHash
+	}
+	return ""
+}
+
 type ListSkillsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -303,10 +362,12 @@ func (*ListSkillsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListSkillsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Skills        []*Skill               `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Skills []*Skill               `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
+	// Whether SKILLS_ROOT is writable for in-app skill import and editing.
+	SkillsRootWritable bool `protobuf:"varint,2,opt,name=skills_root_writable,json=skillsRootWritable,proto3" json:"skills_root_writable,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ListSkillsResponse) Reset() {
@@ -344,6 +405,13 @@ func (x *ListSkillsResponse) GetSkills() []*Skill {
 		return x.Skills
 	}
 	return nil
+}
+
+func (x *ListSkillsResponse) GetSkillsRootWritable() bool {
+	if x != nil {
+		return x.SkillsRootWritable
+	}
+	return false
 }
 
 type GetSkillRequest struct {
@@ -502,6 +570,1376 @@ func (x *SetSkillCapabilityGrantRequest) GetGranted() bool {
 	return false
 }
 
+// One file inside an incoming skill bundle staged for quarantine review
+// (SKL-002). Paths are bundle-relative (e.g. "SKILL.md", "references/guide.md").
+type SkillBundleFile struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Path    string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Content []byte                 `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// Informational flag when the incoming source marked this file executable;
+	// Turing always strips execute bits on disk and records a warning finding.
+	Executable    bool `protobuf:"varint,3,opt,name=executable,proto3" json:"executable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SkillBundleFile) Reset() {
+	*x = SkillBundleFile{}
+	mi := &file_turing_v1_skills_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkillBundleFile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkillBundleFile) ProtoMessage() {}
+
+func (x *SkillBundleFile) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkillBundleFile.ProtoReflect.Descriptor instead.
+func (*SkillBundleFile) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SkillBundleFile) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SkillBundleFile) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *SkillBundleFile) GetExecutable() bool {
+	if x != nil {
+		return x.Executable
+	}
+	return false
+}
+
+// A scanner diagnostic attached to a staged skill bundle or edit preview.
+type SkillImportFinding struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Severity      SkillImportFindingSeverity `protobuf:"varint,1,opt,name=severity,proto3,enum=turing.v1.SkillImportFindingSeverity" json:"severity,omitempty"`
+	Code          string                     `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	Path          string                     `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	Message       string                     `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SkillImportFinding) Reset() {
+	*x = SkillImportFinding{}
+	mi := &file_turing_v1_skills_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkillImportFinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkillImportFinding) ProtoMessage() {}
+
+func (x *SkillImportFinding) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkillImportFinding.ProtoReflect.Descriptor instead.
+func (*SkillImportFinding) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SkillImportFinding) GetSeverity() SkillImportFindingSeverity {
+	if x != nil {
+		return x.Severity
+	}
+	return SkillImportFindingSeverity_SKILL_IMPORT_FINDING_SEVERITY_UNSPECIFIED
+}
+
+func (x *SkillImportFinding) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *SkillImportFinding) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SkillImportFinding) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+// Unified diff for one non-SKILL.md UTF-8 text file (such as references/*.md).
+type SkillFileDiff struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Diff          string                 `protobuf:"bytes,2,opt,name=diff,proto3" json:"diff,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SkillFileDiff) Reset() {
+	*x = SkillFileDiff{}
+	mi := &file_turing_v1_skills_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkillFileDiff) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkillFileDiff) ProtoMessage() {}
+
+func (x *SkillFileDiff) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkillFileDiff.ProtoReflect.Descriptor instead.
+func (*SkillFileDiff) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SkillFileDiff) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SkillFileDiff) GetDiff() string {
+	if x != nil {
+		return x.Diff
+	}
+	return ""
+}
+
+// Reviewable diff between an existing installed skill bundle (if any) and a
+// staged bundle or edited SKILL.md.
+type SkillImportDiff struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	IsNewSkill         bool                   `protobuf:"varint,1,opt,name=is_new_skill,json=isNewSkill,proto3" json:"is_new_skill,omitempty"`
+	ExistingBundleHash string                 `protobuf:"bytes,2,opt,name=existing_bundle_hash,json=existingBundleHash,proto3" json:"existing_bundle_hash,omitempty"`
+	StagedBundleHash   string                 `protobuf:"bytes,3,opt,name=staged_bundle_hash,json=stagedBundleHash,proto3" json:"staged_bundle_hash,omitempty"`
+	SkillMdDiff        string                 `protobuf:"bytes,4,opt,name=skill_md_diff,json=skillMdDiff,proto3" json:"skill_md_diff,omitempty"`
+	AddedFiles         []string               `protobuf:"bytes,5,rep,name=added_files,json=addedFiles,proto3" json:"added_files,omitempty"`
+	ModifiedFiles      []string               `protobuf:"bytes,6,rep,name=modified_files,json=modifiedFiles,proto3" json:"modified_files,omitempty"`
+	RemovedFiles       []string               `protobuf:"bytes,7,rep,name=removed_files,json=removedFiles,proto3" json:"removed_files,omitempty"`
+	AddedRequires      []string               `protobuf:"bytes,8,rep,name=added_requires,json=addedRequires,proto3" json:"added_requires,omitempty"`
+	RemovedRequires    []string               `protobuf:"bytes,9,rep,name=removed_requires,json=removedRequires,proto3" json:"removed_requires,omitempty"`
+	// Per-file unified diffs for added, modified, or removed reference files.
+	FileDiffs     []*SkillFileDiff `protobuf:"bytes,10,rep,name=file_diffs,json=fileDiffs,proto3" json:"file_diffs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SkillImportDiff) Reset() {
+	*x = SkillImportDiff{}
+	mi := &file_turing_v1_skills_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkillImportDiff) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkillImportDiff) ProtoMessage() {}
+
+func (x *SkillImportDiff) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkillImportDiff.ProtoReflect.Descriptor instead.
+func (*SkillImportDiff) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SkillImportDiff) GetIsNewSkill() bool {
+	if x != nil {
+		return x.IsNewSkill
+	}
+	return false
+}
+
+func (x *SkillImportDiff) GetExistingBundleHash() string {
+	if x != nil {
+		return x.ExistingBundleHash
+	}
+	return ""
+}
+
+func (x *SkillImportDiff) GetStagedBundleHash() string {
+	if x != nil {
+		return x.StagedBundleHash
+	}
+	return ""
+}
+
+func (x *SkillImportDiff) GetSkillMdDiff() string {
+	if x != nil {
+		return x.SkillMdDiff
+	}
+	return ""
+}
+
+func (x *SkillImportDiff) GetAddedFiles() []string {
+	if x != nil {
+		return x.AddedFiles
+	}
+	return nil
+}
+
+func (x *SkillImportDiff) GetModifiedFiles() []string {
+	if x != nil {
+		return x.ModifiedFiles
+	}
+	return nil
+}
+
+func (x *SkillImportDiff) GetRemovedFiles() []string {
+	if x != nil {
+		return x.RemovedFiles
+	}
+	return nil
+}
+
+func (x *SkillImportDiff) GetAddedRequires() []string {
+	if x != nil {
+		return x.AddedRequires
+	}
+	return nil
+}
+
+func (x *SkillImportDiff) GetRemovedRequires() []string {
+	if x != nil {
+		return x.RemovedRequires
+	}
+	return nil
+}
+
+func (x *SkillImportDiff) GetFileDiffs() []*SkillFileDiff {
+	if x != nil {
+		return x.FileDiffs
+	}
+	return nil
+}
+
+// A validated skill bundle held in quarantine until the owner explicitly
+// installs (disabled, zero grants) or discards it (SKL-002). Staged bundles
+// are never discoverable by runs.
+type StagedSkillImport struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ImportId           string                 `protobuf:"bytes,1,opt,name=import_id,json=importId,proto3" json:"import_id,omitempty"`
+	SkillId            string                 `protobuf:"bytes,2,opt,name=skill_id,json=skillId,proto3" json:"skill_id,omitempty"`
+	BundleHash         string                 `protobuf:"bytes,3,opt,name=bundle_hash,json=bundleHash,proto3" json:"bundle_hash,omitempty"`
+	SourceUrl          string                 `protobuf:"bytes,4,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
+	License            string                 `protobuf:"bytes,5,opt,name=license,proto3" json:"license,omitempty"`
+	Origin             string                 `protobuf:"bytes,6,opt,name=origin,proto3" json:"origin,omitempty"`
+	StagedAt           string                 `protobuf:"bytes,7,opt,name=staged_at,json=stagedAt,proto3" json:"staged_at,omitempty"`
+	IdempotentNoChange bool                   `protobuf:"varint,8,opt,name=idempotent_no_change,json=idempotentNoChange,proto3" json:"idempotent_no_change,omitempty"`
+	Preview            *Skill                 `protobuf:"bytes,9,opt,name=preview,proto3" json:"preview,omitempty"`
+	Findings           []*SkillImportFinding  `protobuf:"bytes,10,rep,name=findings,proto3" json:"findings,omitempty"`
+	Diff               *SkillImportDiff       `protobuf:"bytes,11,opt,name=diff,proto3" json:"diff,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *StagedSkillImport) Reset() {
+	*x = StagedSkillImport{}
+	mi := &file_turing_v1_skills_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StagedSkillImport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StagedSkillImport) ProtoMessage() {}
+
+func (x *StagedSkillImport) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StagedSkillImport.ProtoReflect.Descriptor instead.
+func (*StagedSkillImport) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *StagedSkillImport) GetImportId() string {
+	if x != nil {
+		return x.ImportId
+	}
+	return ""
+}
+
+func (x *StagedSkillImport) GetSkillId() string {
+	if x != nil {
+		return x.SkillId
+	}
+	return ""
+}
+
+func (x *StagedSkillImport) GetBundleHash() string {
+	if x != nil {
+		return x.BundleHash
+	}
+	return ""
+}
+
+func (x *StagedSkillImport) GetSourceUrl() string {
+	if x != nil {
+		return x.SourceUrl
+	}
+	return ""
+}
+
+func (x *StagedSkillImport) GetLicense() string {
+	if x != nil {
+		return x.License
+	}
+	return ""
+}
+
+func (x *StagedSkillImport) GetOrigin() string {
+	if x != nil {
+		return x.Origin
+	}
+	return ""
+}
+
+func (x *StagedSkillImport) GetStagedAt() string {
+	if x != nil {
+		return x.StagedAt
+	}
+	return ""
+}
+
+func (x *StagedSkillImport) GetIdempotentNoChange() bool {
+	if x != nil {
+		return x.IdempotentNoChange
+	}
+	return false
+}
+
+func (x *StagedSkillImport) GetPreview() *Skill {
+	if x != nil {
+		return x.Preview
+	}
+	return nil
+}
+
+func (x *StagedSkillImport) GetFindings() []*SkillImportFinding {
+	if x != nil {
+		return x.Findings
+	}
+	return nil
+}
+
+func (x *StagedSkillImport) GetDiff() *SkillImportDiff {
+	if x != nil {
+		return x.Diff
+	}
+	return nil
+}
+
+// Reversible snapshot captured immediately before installing a staged skill
+// bundle or saving a SKILL.md edit.
+type SkillRollbackRecord struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	RollbackId          string                 `protobuf:"bytes,1,opt,name=rollback_id,json=rollbackId,proto3" json:"rollback_id,omitempty"`
+	SkillId             string                 `protobuf:"bytes,2,opt,name=skill_id,json=skillId,proto3" json:"skill_id,omitempty"`
+	PreviousBundleHash  string                 `protobuf:"bytes,3,opt,name=previous_bundle_hash,json=previousBundleHash,proto3" json:"previous_bundle_hash,omitempty"`
+	InstalledBundleHash string                 `protobuf:"bytes,4,opt,name=installed_bundle_hash,json=installedBundleHash,proto3" json:"installed_bundle_hash,omitempty"`
+	HadPrevious         bool                   `protobuf:"varint,5,opt,name=had_previous,json=hadPrevious,proto3" json:"had_previous,omitempty"`
+	CreatedAt           string                 `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *SkillRollbackRecord) Reset() {
+	*x = SkillRollbackRecord{}
+	mi := &file_turing_v1_skills_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkillRollbackRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkillRollbackRecord) ProtoMessage() {}
+
+func (x *SkillRollbackRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkillRollbackRecord.ProtoReflect.Descriptor instead.
+func (*SkillRollbackRecord) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SkillRollbackRecord) GetRollbackId() string {
+	if x != nil {
+		return x.RollbackId
+	}
+	return ""
+}
+
+func (x *SkillRollbackRecord) GetSkillId() string {
+	if x != nil {
+		return x.SkillId
+	}
+	return ""
+}
+
+func (x *SkillRollbackRecord) GetPreviousBundleHash() string {
+	if x != nil {
+		return x.PreviousBundleHash
+	}
+	return ""
+}
+
+func (x *SkillRollbackRecord) GetInstalledBundleHash() string {
+	if x != nil {
+		return x.InstalledBundleHash
+	}
+	return ""
+}
+
+func (x *SkillRollbackRecord) GetHadPrevious() bool {
+	if x != nil {
+		return x.HadPrevious
+	}
+	return false
+}
+
+func (x *SkillRollbackRecord) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type StageSkillImportRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SkillId   string                 `protobuf:"bytes,1,opt,name=skill_id,json=skillId,proto3" json:"skill_id,omitempty"`
+	Files     []*SkillBundleFile     `protobuf:"bytes,2,rep,name=files,proto3" json:"files,omitempty"`
+	SourceUrl string                 `protobuf:"bytes,3,opt,name=source_url,json=sourceUrl,proto3" json:"source_url,omitempty"`
+	// Optional compare-and-set preimage hash of the currently installed bundle.
+	ExpectedExistingBundleHash string `protobuf:"bytes,4,opt,name=expected_existing_bundle_hash,json=expectedExistingBundleHash,proto3" json:"expected_existing_bundle_hash,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
+}
+
+func (x *StageSkillImportRequest) Reset() {
+	*x = StageSkillImportRequest{}
+	mi := &file_turing_v1_skills_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StageSkillImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StageSkillImportRequest) ProtoMessage() {}
+
+func (x *StageSkillImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StageSkillImportRequest.ProtoReflect.Descriptor instead.
+func (*StageSkillImportRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *StageSkillImportRequest) GetSkillId() string {
+	if x != nil {
+		return x.SkillId
+	}
+	return ""
+}
+
+func (x *StageSkillImportRequest) GetFiles() []*SkillBundleFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *StageSkillImportRequest) GetSourceUrl() string {
+	if x != nil {
+		return x.SourceUrl
+	}
+	return ""
+}
+
+func (x *StageSkillImportRequest) GetExpectedExistingBundleHash() string {
+	if x != nil {
+		return x.ExpectedExistingBundleHash
+	}
+	return ""
+}
+
+type ListStagedSkillImportsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListStagedSkillImportsRequest) Reset() {
+	*x = ListStagedSkillImportsRequest{}
+	mi := &file_turing_v1_skills_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStagedSkillImportsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStagedSkillImportsRequest) ProtoMessage() {}
+
+func (x *ListStagedSkillImportsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStagedSkillImportsRequest.ProtoReflect.Descriptor instead.
+func (*ListStagedSkillImportsRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{14}
+}
+
+type ListStagedSkillImportsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Imports       []*StagedSkillImport   `protobuf:"bytes,1,rep,name=imports,proto3" json:"imports,omitempty"`
+	Rollbacks     []*SkillRollbackRecord `protobuf:"bytes,2,rep,name=rollbacks,proto3" json:"rollbacks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListStagedSkillImportsResponse) Reset() {
+	*x = ListStagedSkillImportsResponse{}
+	mi := &file_turing_v1_skills_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListStagedSkillImportsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListStagedSkillImportsResponse) ProtoMessage() {}
+
+func (x *ListStagedSkillImportsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListStagedSkillImportsResponse.ProtoReflect.Descriptor instead.
+func (*ListStagedSkillImportsResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListStagedSkillImportsResponse) GetImports() []*StagedSkillImport {
+	if x != nil {
+		return x.Imports
+	}
+	return nil
+}
+
+func (x *ListStagedSkillImportsResponse) GetRollbacks() []*SkillRollbackRecord {
+	if x != nil {
+		return x.Rollbacks
+	}
+	return nil
+}
+
+type InstallStagedSkillRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ImportId string                 `protobuf:"bytes,1,opt,name=import_id,json=importId,proto3" json:"import_id,omitempty"`
+	// Must match StagedSkillImport.bundle_hash from review.
+	ExpectedBundleHash string `protobuf:"bytes,2,opt,name=expected_bundle_hash,json=expectedBundleHash,proto3" json:"expected_bundle_hash,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *InstallStagedSkillRequest) Reset() {
+	*x = InstallStagedSkillRequest{}
+	mi := &file_turing_v1_skills_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallStagedSkillRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallStagedSkillRequest) ProtoMessage() {}
+
+func (x *InstallStagedSkillRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallStagedSkillRequest.ProtoReflect.Descriptor instead.
+func (*InstallStagedSkillRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *InstallStagedSkillRequest) GetImportId() string {
+	if x != nil {
+		return x.ImportId
+	}
+	return ""
+}
+
+func (x *InstallStagedSkillRequest) GetExpectedBundleHash() string {
+	if x != nil {
+		return x.ExpectedBundleHash
+	}
+	return ""
+}
+
+type InstallStagedSkillResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Skill              *Skill                 `protobuf:"bytes,1,opt,name=skill,proto3" json:"skill,omitempty"`
+	RollbackId         string                 `protobuf:"bytes,2,opt,name=rollback_id,json=rollbackId,proto3" json:"rollback_id,omitempty"`
+	IdempotentNoChange bool                   `protobuf:"varint,3,opt,name=idempotent_no_change,json=idempotentNoChange,proto3" json:"idempotent_no_change,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *InstallStagedSkillResponse) Reset() {
+	*x = InstallStagedSkillResponse{}
+	mi := &file_turing_v1_skills_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallStagedSkillResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallStagedSkillResponse) ProtoMessage() {}
+
+func (x *InstallStagedSkillResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallStagedSkillResponse.ProtoReflect.Descriptor instead.
+func (*InstallStagedSkillResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *InstallStagedSkillResponse) GetSkill() *Skill {
+	if x != nil {
+		return x.Skill
+	}
+	return nil
+}
+
+func (x *InstallStagedSkillResponse) GetRollbackId() string {
+	if x != nil {
+		return x.RollbackId
+	}
+	return ""
+}
+
+func (x *InstallStagedSkillResponse) GetIdempotentNoChange() bool {
+	if x != nil {
+		return x.IdempotentNoChange
+	}
+	return false
+}
+
+type DiscardStagedSkillImportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ImportId      string                 `protobuf:"bytes,1,opt,name=import_id,json=importId,proto3" json:"import_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscardStagedSkillImportRequest) Reset() {
+	*x = DiscardStagedSkillImportRequest{}
+	mi := &file_turing_v1_skills_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscardStagedSkillImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscardStagedSkillImportRequest) ProtoMessage() {}
+
+func (x *DiscardStagedSkillImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscardStagedSkillImportRequest.ProtoReflect.Descriptor instead.
+func (*DiscardStagedSkillImportRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *DiscardStagedSkillImportRequest) GetImportId() string {
+	if x != nil {
+		return x.ImportId
+	}
+	return ""
+}
+
+type DiscardStagedSkillImportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DiscardStagedSkillImportResponse) Reset() {
+	*x = DiscardStagedSkillImportResponse{}
+	mi := &file_turing_v1_skills_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DiscardStagedSkillImportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DiscardStagedSkillImportResponse) ProtoMessage() {}
+
+func (x *DiscardStagedSkillImportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DiscardStagedSkillImportResponse.ProtoReflect.Descriptor instead.
+func (*DiscardStagedSkillImportResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{19}
+}
+
+type RollbackSkillInstallRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	RollbackId string                 `protobuf:"bytes,1,opt,name=rollback_id,json=rollbackId,proto3" json:"rollback_id,omitempty"`
+	// Must match the current installed bundle hash (compare-and-set).
+	ExpectedCurrentBundleHash string `protobuf:"bytes,2,opt,name=expected_current_bundle_hash,json=expectedCurrentBundleHash,proto3" json:"expected_current_bundle_hash,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
+}
+
+func (x *RollbackSkillInstallRequest) Reset() {
+	*x = RollbackSkillInstallRequest{}
+	mi := &file_turing_v1_skills_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RollbackSkillInstallRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RollbackSkillInstallRequest) ProtoMessage() {}
+
+func (x *RollbackSkillInstallRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RollbackSkillInstallRequest.ProtoReflect.Descriptor instead.
+func (*RollbackSkillInstallRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *RollbackSkillInstallRequest) GetRollbackId() string {
+	if x != nil {
+		return x.RollbackId
+	}
+	return ""
+}
+
+func (x *RollbackSkillInstallRequest) GetExpectedCurrentBundleHash() string {
+	if x != nil {
+		return x.ExpectedCurrentBundleHash
+	}
+	return ""
+}
+
+type RollbackSkillInstallResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Skill *Skill                 `protobuf:"bytes,1,opt,name=skill,proto3" json:"skill,omitempty"`
+	// True when rolling back a brand-new install removed the skill folder.
+	Removed       bool `protobuf:"varint,2,opt,name=removed,proto3" json:"removed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RollbackSkillInstallResponse) Reset() {
+	*x = RollbackSkillInstallResponse{}
+	mi := &file_turing_v1_skills_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RollbackSkillInstallResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RollbackSkillInstallResponse) ProtoMessage() {}
+
+func (x *RollbackSkillInstallResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RollbackSkillInstallResponse.ProtoReflect.Descriptor instead.
+func (*RollbackSkillInstallResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *RollbackSkillInstallResponse) GetSkill() *Skill {
+	if x != nil {
+		return x.Skill
+	}
+	return nil
+}
+
+func (x *RollbackSkillInstallResponse) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
+	}
+	return false
+}
+
+type GetSkillDocumentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SkillId       string                 `protobuf:"bytes,1,opt,name=skill_id,json=skillId,proto3" json:"skill_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSkillDocumentRequest) Reset() {
+	*x = GetSkillDocumentRequest{}
+	mi := &file_turing_v1_skills_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSkillDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSkillDocumentRequest) ProtoMessage() {}
+
+func (x *GetSkillDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSkillDocumentRequest.ProtoReflect.Descriptor instead.
+func (*GetSkillDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GetSkillDocumentRequest) GetSkillId() string {
+	if x != nil {
+		return x.SkillId
+	}
+	return ""
+}
+
+// Raw SKILL.md document for the in-app editor (OPS-003).
+type SkillDocument struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Skill         *Skill                 `protobuf:"bytes,1,opt,name=skill,proto3" json:"skill,omitempty"`
+	RawContent    string                 `protobuf:"bytes,2,opt,name=raw_content,json=rawContent,proto3" json:"raw_content,omitempty"`
+	ContentHash   string                 `protobuf:"bytes,3,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	Writable      bool                   `protobuf:"varint,4,opt,name=writable,proto3" json:"writable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SkillDocument) Reset() {
+	*x = SkillDocument{}
+	mi := &file_turing_v1_skills_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkillDocument) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkillDocument) ProtoMessage() {}
+
+func (x *SkillDocument) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkillDocument.ProtoReflect.Descriptor instead.
+func (*SkillDocument) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *SkillDocument) GetSkill() *Skill {
+	if x != nil {
+		return x.Skill
+	}
+	return nil
+}
+
+func (x *SkillDocument) GetRawContent() string {
+	if x != nil {
+		return x.RawContent
+	}
+	return ""
+}
+
+func (x *SkillDocument) GetContentHash() string {
+	if x != nil {
+		return x.ContentHash
+	}
+	return ""
+}
+
+func (x *SkillDocument) GetWritable() bool {
+	if x != nil {
+		return x.Writable
+	}
+	return false
+}
+
+type PreviewSkillEditRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	SkillId             string                 `protobuf:"bytes,1,opt,name=skill_id,json=skillId,proto3" json:"skill_id,omitempty"`
+	RawContent          string                 `protobuf:"bytes,2,opt,name=raw_content,json=rawContent,proto3" json:"raw_content,omitempty"`
+	ExpectedContentHash string                 `protobuf:"bytes,3,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *PreviewSkillEditRequest) Reset() {
+	*x = PreviewSkillEditRequest{}
+	mi := &file_turing_v1_skills_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewSkillEditRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewSkillEditRequest) ProtoMessage() {}
+
+func (x *PreviewSkillEditRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewSkillEditRequest.ProtoReflect.Descriptor instead.
+func (*PreviewSkillEditRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *PreviewSkillEditRequest) GetSkillId() string {
+	if x != nil {
+		return x.SkillId
+	}
+	return ""
+}
+
+func (x *PreviewSkillEditRequest) GetRawContent() string {
+	if x != nil {
+		return x.RawContent
+	}
+	return ""
+}
+
+func (x *PreviewSkillEditRequest) GetExpectedContentHash() string {
+	if x != nil {
+		return x.ExpectedContentHash
+	}
+	return ""
+}
+
+type PreviewSkillEditResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Preview            *Skill                 `protobuf:"bytes,1,opt,name=preview,proto3" json:"preview,omitempty"`
+	Findings           []*SkillImportFinding  `protobuf:"bytes,2,rep,name=findings,proto3" json:"findings,omitempty"`
+	Diff               *SkillImportDiff       `protobuf:"bytes,3,opt,name=diff,proto3" json:"diff,omitempty"`
+	Stale              bool                   `protobuf:"varint,4,opt,name=stale,proto3" json:"stale,omitempty"`
+	CurrentContentHash string                 `protobuf:"bytes,5,opt,name=current_content_hash,json=currentContentHash,proto3" json:"current_content_hash,omitempty"`
+	Writable           bool                   `protobuf:"varint,6,opt,name=writable,proto3" json:"writable,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *PreviewSkillEditResponse) Reset() {
+	*x = PreviewSkillEditResponse{}
+	mi := &file_turing_v1_skills_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewSkillEditResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewSkillEditResponse) ProtoMessage() {}
+
+func (x *PreviewSkillEditResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewSkillEditResponse.ProtoReflect.Descriptor instead.
+func (*PreviewSkillEditResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *PreviewSkillEditResponse) GetPreview() *Skill {
+	if x != nil {
+		return x.Preview
+	}
+	return nil
+}
+
+func (x *PreviewSkillEditResponse) GetFindings() []*SkillImportFinding {
+	if x != nil {
+		return x.Findings
+	}
+	return nil
+}
+
+func (x *PreviewSkillEditResponse) GetDiff() *SkillImportDiff {
+	if x != nil {
+		return x.Diff
+	}
+	return nil
+}
+
+func (x *PreviewSkillEditResponse) GetStale() bool {
+	if x != nil {
+		return x.Stale
+	}
+	return false
+}
+
+func (x *PreviewSkillEditResponse) GetCurrentContentHash() string {
+	if x != nil {
+		return x.CurrentContentHash
+	}
+	return ""
+}
+
+func (x *PreviewSkillEditResponse) GetWritable() bool {
+	if x != nil {
+		return x.Writable
+	}
+	return false
+}
+
+type SaveSkillDocumentRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	SkillId    string                 `protobuf:"bytes,1,opt,name=skill_id,json=skillId,proto3" json:"skill_id,omitempty"`
+	RawContent string                 `protobuf:"bytes,2,opt,name=raw_content,json=rawContent,proto3" json:"raw_content,omitempty"`
+	// Compare-and-set against SkillDocument.content_hash. Empty when create_new=true.
+	ExpectedContentHash string `protobuf:"bytes,3,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
+	CreateNew           bool   `protobuf:"varint,4,opt,name=create_new,json=createNew,proto3" json:"create_new,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *SaveSkillDocumentRequest) Reset() {
+	*x = SaveSkillDocumentRequest{}
+	mi := &file_turing_v1_skills_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveSkillDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveSkillDocumentRequest) ProtoMessage() {}
+
+func (x *SaveSkillDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveSkillDocumentRequest.ProtoReflect.Descriptor instead.
+func (*SaveSkillDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SaveSkillDocumentRequest) GetSkillId() string {
+	if x != nil {
+		return x.SkillId
+	}
+	return ""
+}
+
+func (x *SaveSkillDocumentRequest) GetRawContent() string {
+	if x != nil {
+		return x.RawContent
+	}
+	return ""
+}
+
+func (x *SaveSkillDocumentRequest) GetExpectedContentHash() string {
+	if x != nil {
+		return x.ExpectedContentHash
+	}
+	return ""
+}
+
+func (x *SaveSkillDocumentRequest) GetCreateNew() bool {
+	if x != nil {
+		return x.CreateNew
+	}
+	return false
+}
+
+type SaveSkillDocumentResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Document *SkillDocument         `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
+	// True when expected_content_hash did not match disk; nothing was written and
+	// document holds the current bytes and hash (F8b).
+	Stale         bool   `protobuf:"varint,2,opt,name=stale,proto3" json:"stale,omitempty"`
+	Changed       bool   `protobuf:"varint,3,opt,name=changed,proto3" json:"changed,omitempty"`
+	RollbackId    string `protobuf:"bytes,4,opt,name=rollback_id,json=rollbackId,proto3" json:"rollback_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveSkillDocumentResponse) Reset() {
+	*x = SaveSkillDocumentResponse{}
+	mi := &file_turing_v1_skills_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveSkillDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveSkillDocumentResponse) ProtoMessage() {}
+
+func (x *SaveSkillDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveSkillDocumentResponse.ProtoReflect.Descriptor instead.
+func (*SaveSkillDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *SaveSkillDocumentResponse) GetDocument() *SkillDocument {
+	if x != nil {
+		return x.Document
+	}
+	return nil
+}
+
+func (x *SaveSkillDocumentResponse) GetStale() bool {
+	if x != nil {
+		return x.Stale
+	}
+	return false
+}
+
+func (x *SaveSkillDocumentResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
+func (x *SaveSkillDocumentResponse) GetRollbackId() string {
+	if x != nil {
+		return x.RollbackId
+	}
+	return ""
+}
+
 var File_turing_v1_skills_proto protoreflect.FileDescriptor
 
 const file_turing_v1_skills_proto_rawDesc = "" +
@@ -509,7 +1947,7 @@ const file_turing_v1_skills_proto_rawDesc = "" +
 	"\x16turing/v1/skills.proto\x12\tturing.v1\"E\n" +
 	"\x17SkillUnsupportedContent\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xcb\x05\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xee\x05\n" +
 	"\x05Skill\x12\x19\n" +
 	"\bskill_id\x18\x01 \x01(\tR\askillId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -531,13 +1969,15 @@ const file_turing_v1_skills_proto_rawDesc = "" +
 	"\rcompatibility\x18\x0f \x01(\tR\rcompatibility\x12:\n" +
 	"\bmetadata\x18\x10 \x03(\v2\x1e.turing.v1.Skill.MetadataEntryR\bmetadata\x12#\n" +
 	"\rallowed_tools\x18\x11 \x03(\tR\fallowedTools\x12S\n" +
-	"\x13unsupported_content\x18\x12 \x03(\v2\".turing.v1.SkillUnsupportedContentR\x12unsupportedContent\x1a;\n" +
+	"\x13unsupported_content\x18\x12 \x03(\v2\".turing.v1.SkillUnsupportedContentR\x12unsupportedContent\x12!\n" +
+	"\fcontent_hash\x18\x13 \x01(\tR\vcontentHash\x1a;\n" +
 	"\rMetadataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x13\n" +
-	"\x11ListSkillsRequest\">\n" +
+	"\x11ListSkillsRequest\"p\n" +
 	"\x12ListSkillsResponse\x12(\n" +
-	"\x06skills\x18\x01 \x03(\v2\x10.turing.v1.SkillR\x06skills\",\n" +
+	"\x06skills\x18\x01 \x03(\v2\x10.turing.v1.SkillR\x06skills\x120\n" +
+	"\x14skills_root_writable\x18\x02 \x01(\bR\x12skillsRootWritable\",\n" +
 	"\x0fGetSkillRequest\x12\x19\n" +
 	"\bskill_id\x18\x01 \x01(\tR\askillId\"M\n" +
 	"\x16SetSkillEnabledRequest\x12\x19\n" +
@@ -548,13 +1988,139 @@ const file_turing_v1_skills_proto_rawDesc = "" +
 	"\n" +
 	"capability\x18\x02 \x01(\tR\n" +
 	"capability\x12\x18\n" +
-	"\agranted\x18\x03 \x01(\bR\agranted2\xb3\x02\n" +
+	"\agranted\x18\x03 \x01(\bR\agranted\"_\n" +
+	"\x0fSkillBundleFile\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x18\n" +
+	"\acontent\x18\x02 \x01(\fR\acontent\x12\x1e\n" +
+	"\n" +
+	"executable\x18\x03 \x01(\bR\n" +
+	"executable\"\x99\x01\n" +
+	"\x12SkillImportFinding\x12A\n" +
+	"\bseverity\x18\x01 \x01(\x0e2%.turing.v1.SkillImportFindingSeverityR\bseverity\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\"7\n" +
+	"\rSkillFileDiff\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04diff\x18\x02 \x01(\tR\x04diff\"\xaf\x03\n" +
+	"\x0fSkillImportDiff\x12 \n" +
+	"\fis_new_skill\x18\x01 \x01(\bR\n" +
+	"isNewSkill\x120\n" +
+	"\x14existing_bundle_hash\x18\x02 \x01(\tR\x12existingBundleHash\x12,\n" +
+	"\x12staged_bundle_hash\x18\x03 \x01(\tR\x10stagedBundleHash\x12\"\n" +
+	"\rskill_md_diff\x18\x04 \x01(\tR\vskillMdDiff\x12\x1f\n" +
+	"\vadded_files\x18\x05 \x03(\tR\n" +
+	"addedFiles\x12%\n" +
+	"\x0emodified_files\x18\x06 \x03(\tR\rmodifiedFiles\x12#\n" +
+	"\rremoved_files\x18\a \x03(\tR\fremovedFiles\x12%\n" +
+	"\x0eadded_requires\x18\b \x03(\tR\raddedRequires\x12)\n" +
+	"\x10removed_requires\x18\t \x03(\tR\x0fremovedRequires\x127\n" +
+	"\n" +
+	"file_diffs\x18\n" +
+	" \x03(\v2\x18.turing.v1.SkillFileDiffR\tfileDiffs\"\xa3\x03\n" +
+	"\x11StagedSkillImport\x12\x1b\n" +
+	"\timport_id\x18\x01 \x01(\tR\bimportId\x12\x19\n" +
+	"\bskill_id\x18\x02 \x01(\tR\askillId\x12\x1f\n" +
+	"\vbundle_hash\x18\x03 \x01(\tR\n" +
+	"bundleHash\x12\x1d\n" +
+	"\n" +
+	"source_url\x18\x04 \x01(\tR\tsourceUrl\x12\x18\n" +
+	"\alicense\x18\x05 \x01(\tR\alicense\x12\x16\n" +
+	"\x06origin\x18\x06 \x01(\tR\x06origin\x12\x1b\n" +
+	"\tstaged_at\x18\a \x01(\tR\bstagedAt\x120\n" +
+	"\x14idempotent_no_change\x18\b \x01(\bR\x12idempotentNoChange\x12*\n" +
+	"\apreview\x18\t \x01(\v2\x10.turing.v1.SkillR\apreview\x129\n" +
+	"\bfindings\x18\n" +
+	" \x03(\v2\x1d.turing.v1.SkillImportFindingR\bfindings\x12.\n" +
+	"\x04diff\x18\v \x01(\v2\x1a.turing.v1.SkillImportDiffR\x04diff\"\xf9\x01\n" +
+	"\x13SkillRollbackRecord\x12\x1f\n" +
+	"\vrollback_id\x18\x01 \x01(\tR\n" +
+	"rollbackId\x12\x19\n" +
+	"\bskill_id\x18\x02 \x01(\tR\askillId\x120\n" +
+	"\x14previous_bundle_hash\x18\x03 \x01(\tR\x12previousBundleHash\x122\n" +
+	"\x15installed_bundle_hash\x18\x04 \x01(\tR\x13installedBundleHash\x12!\n" +
+	"\fhad_previous\x18\x05 \x01(\bR\vhadPrevious\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\tR\tcreatedAt\"\xc8\x01\n" +
+	"\x17StageSkillImportRequest\x12\x19\n" +
+	"\bskill_id\x18\x01 \x01(\tR\askillId\x120\n" +
+	"\x05files\x18\x02 \x03(\v2\x1a.turing.v1.SkillBundleFileR\x05files\x12\x1d\n" +
+	"\n" +
+	"source_url\x18\x03 \x01(\tR\tsourceUrl\x12A\n" +
+	"\x1dexpected_existing_bundle_hash\x18\x04 \x01(\tR\x1aexpectedExistingBundleHash\"\x1f\n" +
+	"\x1dListStagedSkillImportsRequest\"\x96\x01\n" +
+	"\x1eListStagedSkillImportsResponse\x126\n" +
+	"\aimports\x18\x01 \x03(\v2\x1c.turing.v1.StagedSkillImportR\aimports\x12<\n" +
+	"\trollbacks\x18\x02 \x03(\v2\x1e.turing.v1.SkillRollbackRecordR\trollbacks\"j\n" +
+	"\x19InstallStagedSkillRequest\x12\x1b\n" +
+	"\timport_id\x18\x01 \x01(\tR\bimportId\x120\n" +
+	"\x14expected_bundle_hash\x18\x02 \x01(\tR\x12expectedBundleHash\"\x97\x01\n" +
+	"\x1aInstallStagedSkillResponse\x12&\n" +
+	"\x05skill\x18\x01 \x01(\v2\x10.turing.v1.SkillR\x05skill\x12\x1f\n" +
+	"\vrollback_id\x18\x02 \x01(\tR\n" +
+	"rollbackId\x120\n" +
+	"\x14idempotent_no_change\x18\x03 \x01(\bR\x12idempotentNoChange\">\n" +
+	"\x1fDiscardStagedSkillImportRequest\x12\x1b\n" +
+	"\timport_id\x18\x01 \x01(\tR\bimportId\"\"\n" +
+	" DiscardStagedSkillImportResponse\"\x7f\n" +
+	"\x1bRollbackSkillInstallRequest\x12\x1f\n" +
+	"\vrollback_id\x18\x01 \x01(\tR\n" +
+	"rollbackId\x12?\n" +
+	"\x1cexpected_current_bundle_hash\x18\x02 \x01(\tR\x19expectedCurrentBundleHash\"`\n" +
+	"\x1cRollbackSkillInstallResponse\x12&\n" +
+	"\x05skill\x18\x01 \x01(\v2\x10.turing.v1.SkillR\x05skill\x12\x18\n" +
+	"\aremoved\x18\x02 \x01(\bR\aremoved\"4\n" +
+	"\x17GetSkillDocumentRequest\x12\x19\n" +
+	"\bskill_id\x18\x01 \x01(\tR\askillId\"\x97\x01\n" +
+	"\rSkillDocument\x12&\n" +
+	"\x05skill\x18\x01 \x01(\v2\x10.turing.v1.SkillR\x05skill\x12\x1f\n" +
+	"\vraw_content\x18\x02 \x01(\tR\n" +
+	"rawContent\x12!\n" +
+	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\x12\x1a\n" +
+	"\bwritable\x18\x04 \x01(\bR\bwritable\"\x89\x01\n" +
+	"\x17PreviewSkillEditRequest\x12\x19\n" +
+	"\bskill_id\x18\x01 \x01(\tR\askillId\x12\x1f\n" +
+	"\vraw_content\x18\x02 \x01(\tR\n" +
+	"rawContent\x122\n" +
+	"\x15expected_content_hash\x18\x03 \x01(\tR\x13expectedContentHash\"\x95\x02\n" +
+	"\x18PreviewSkillEditResponse\x12*\n" +
+	"\apreview\x18\x01 \x01(\v2\x10.turing.v1.SkillR\apreview\x129\n" +
+	"\bfindings\x18\x02 \x03(\v2\x1d.turing.v1.SkillImportFindingR\bfindings\x12.\n" +
+	"\x04diff\x18\x03 \x01(\v2\x1a.turing.v1.SkillImportDiffR\x04diff\x12\x14\n" +
+	"\x05stale\x18\x04 \x01(\bR\x05stale\x120\n" +
+	"\x14current_content_hash\x18\x05 \x01(\tR\x12currentContentHash\x12\x1a\n" +
+	"\bwritable\x18\x06 \x01(\bR\bwritable\"\xa9\x01\n" +
+	"\x18SaveSkillDocumentRequest\x12\x19\n" +
+	"\bskill_id\x18\x01 \x01(\tR\askillId\x12\x1f\n" +
+	"\vraw_content\x18\x02 \x01(\tR\n" +
+	"rawContent\x122\n" +
+	"\x15expected_content_hash\x18\x03 \x01(\tR\x13expectedContentHash\x12\x1d\n" +
+	"\n" +
+	"create_new\x18\x04 \x01(\bR\tcreateNew\"\xa2\x01\n" +
+	"\x19SaveSkillDocumentResponse\x124\n" +
+	"\bdocument\x18\x01 \x01(\v2\x18.turing.v1.SkillDocumentR\bdocument\x12\x14\n" +
+	"\x05stale\x18\x02 \x01(\bR\x05stale\x12\x18\n" +
+	"\achanged\x18\x03 \x01(\bR\achanged\x12\x1f\n" +
+	"\vrollback_id\x18\x04 \x01(\tR\n" +
+	"rollbackId*\x9e\x01\n" +
+	"\x1aSkillImportFindingSeverity\x12-\n" +
+	")SKILL_IMPORT_FINDING_SEVERITY_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"SKILL_IMPORT_FINDING_SEVERITY_INFO\x10\x01\x12)\n" +
+	"%SKILL_IMPORT_FINDING_SEVERITY_WARNING\x10\x022\xc8\b\n" +
 	"\fSkillService\x12I\n" +
 	"\n" +
 	"ListSkills\x12\x1c.turing.v1.ListSkillsRequest\x1a\x1d.turing.v1.ListSkillsResponse\x128\n" +
 	"\bGetSkill\x12\x1a.turing.v1.GetSkillRequest\x1a\x10.turing.v1.Skill\x12F\n" +
 	"\x0fSetSkillEnabled\x12!.turing.v1.SetSkillEnabledRequest\x1a\x10.turing.v1.Skill\x12V\n" +
-	"\x17SetSkillCapabilityGrant\x12).turing.v1.SetSkillCapabilityGrantRequest\x1a\x10.turing.v1.SkillB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
+	"\x17SetSkillCapabilityGrant\x12).turing.v1.SetSkillCapabilityGrantRequest\x1a\x10.turing.v1.Skill\x12T\n" +
+	"\x10StageSkillImport\x12\".turing.v1.StageSkillImportRequest\x1a\x1c.turing.v1.StagedSkillImport\x12m\n" +
+	"\x16ListStagedSkillImports\x12(.turing.v1.ListStagedSkillImportsRequest\x1a).turing.v1.ListStagedSkillImportsResponse\x12a\n" +
+	"\x12InstallStagedSkill\x12$.turing.v1.InstallStagedSkillRequest\x1a%.turing.v1.InstallStagedSkillResponse\x12s\n" +
+	"\x18DiscardStagedSkillImport\x12*.turing.v1.DiscardStagedSkillImportRequest\x1a+.turing.v1.DiscardStagedSkillImportResponse\x12g\n" +
+	"\x14RollbackSkillInstall\x12&.turing.v1.RollbackSkillInstallRequest\x1a'.turing.v1.RollbackSkillInstallResponse\x12P\n" +
+	"\x10GetSkillDocument\x12\".turing.v1.GetSkillDocumentRequest\x1a\x18.turing.v1.SkillDocument\x12[\n" +
+	"\x10PreviewSkillEdit\x12\".turing.v1.PreviewSkillEditRequest\x1a#.turing.v1.PreviewSkillEditResponse\x12^\n" +
+	"\x11SaveSkillDocument\x12#.turing.v1.SaveSkillDocumentRequest\x1a$.turing.v1.SaveSkillDocumentResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
 var (
 	file_turing_v1_skills_proto_rawDescOnce sync.Once
@@ -568,34 +2134,88 @@ func file_turing_v1_skills_proto_rawDescGZIP() []byte {
 	return file_turing_v1_skills_proto_rawDescData
 }
 
-var file_turing_v1_skills_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_turing_v1_skills_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_turing_v1_skills_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_turing_v1_skills_proto_goTypes = []any{
-	(*SkillUnsupportedContent)(nil),        // 0: turing.v1.SkillUnsupportedContent
-	(*Skill)(nil),                          // 1: turing.v1.Skill
-	(*ListSkillsRequest)(nil),              // 2: turing.v1.ListSkillsRequest
-	(*ListSkillsResponse)(nil),             // 3: turing.v1.ListSkillsResponse
-	(*GetSkillRequest)(nil),                // 4: turing.v1.GetSkillRequest
-	(*SetSkillEnabledRequest)(nil),         // 5: turing.v1.SetSkillEnabledRequest
-	(*SetSkillCapabilityGrantRequest)(nil), // 6: turing.v1.SetSkillCapabilityGrantRequest
-	nil,                                    // 7: turing.v1.Skill.MetadataEntry
+	(SkillImportFindingSeverity)(0),          // 0: turing.v1.SkillImportFindingSeverity
+	(*SkillUnsupportedContent)(nil),          // 1: turing.v1.SkillUnsupportedContent
+	(*Skill)(nil),                            // 2: turing.v1.Skill
+	(*ListSkillsRequest)(nil),                // 3: turing.v1.ListSkillsRequest
+	(*ListSkillsResponse)(nil),               // 4: turing.v1.ListSkillsResponse
+	(*GetSkillRequest)(nil),                  // 5: turing.v1.GetSkillRequest
+	(*SetSkillEnabledRequest)(nil),           // 6: turing.v1.SetSkillEnabledRequest
+	(*SetSkillCapabilityGrantRequest)(nil),   // 7: turing.v1.SetSkillCapabilityGrantRequest
+	(*SkillBundleFile)(nil),                  // 8: turing.v1.SkillBundleFile
+	(*SkillImportFinding)(nil),               // 9: turing.v1.SkillImportFinding
+	(*SkillFileDiff)(nil),                    // 10: turing.v1.SkillFileDiff
+	(*SkillImportDiff)(nil),                  // 11: turing.v1.SkillImportDiff
+	(*StagedSkillImport)(nil),                // 12: turing.v1.StagedSkillImport
+	(*SkillRollbackRecord)(nil),              // 13: turing.v1.SkillRollbackRecord
+	(*StageSkillImportRequest)(nil),          // 14: turing.v1.StageSkillImportRequest
+	(*ListStagedSkillImportsRequest)(nil),    // 15: turing.v1.ListStagedSkillImportsRequest
+	(*ListStagedSkillImportsResponse)(nil),   // 16: turing.v1.ListStagedSkillImportsResponse
+	(*InstallStagedSkillRequest)(nil),        // 17: turing.v1.InstallStagedSkillRequest
+	(*InstallStagedSkillResponse)(nil),       // 18: turing.v1.InstallStagedSkillResponse
+	(*DiscardStagedSkillImportRequest)(nil),  // 19: turing.v1.DiscardStagedSkillImportRequest
+	(*DiscardStagedSkillImportResponse)(nil), // 20: turing.v1.DiscardStagedSkillImportResponse
+	(*RollbackSkillInstallRequest)(nil),      // 21: turing.v1.RollbackSkillInstallRequest
+	(*RollbackSkillInstallResponse)(nil),     // 22: turing.v1.RollbackSkillInstallResponse
+	(*GetSkillDocumentRequest)(nil),          // 23: turing.v1.GetSkillDocumentRequest
+	(*SkillDocument)(nil),                    // 24: turing.v1.SkillDocument
+	(*PreviewSkillEditRequest)(nil),          // 25: turing.v1.PreviewSkillEditRequest
+	(*PreviewSkillEditResponse)(nil),         // 26: turing.v1.PreviewSkillEditResponse
+	(*SaveSkillDocumentRequest)(nil),         // 27: turing.v1.SaveSkillDocumentRequest
+	(*SaveSkillDocumentResponse)(nil),        // 28: turing.v1.SaveSkillDocumentResponse
+	nil,                                      // 29: turing.v1.Skill.MetadataEntry
 }
 var file_turing_v1_skills_proto_depIdxs = []int32{
-	7, // 0: turing.v1.Skill.metadata:type_name -> turing.v1.Skill.MetadataEntry
-	0, // 1: turing.v1.Skill.unsupported_content:type_name -> turing.v1.SkillUnsupportedContent
-	1, // 2: turing.v1.ListSkillsResponse.skills:type_name -> turing.v1.Skill
-	2, // 3: turing.v1.SkillService.ListSkills:input_type -> turing.v1.ListSkillsRequest
-	4, // 4: turing.v1.SkillService.GetSkill:input_type -> turing.v1.GetSkillRequest
-	5, // 5: turing.v1.SkillService.SetSkillEnabled:input_type -> turing.v1.SetSkillEnabledRequest
-	6, // 6: turing.v1.SkillService.SetSkillCapabilityGrant:input_type -> turing.v1.SetSkillCapabilityGrantRequest
-	3, // 7: turing.v1.SkillService.ListSkills:output_type -> turing.v1.ListSkillsResponse
-	1, // 8: turing.v1.SkillService.GetSkill:output_type -> turing.v1.Skill
-	1, // 9: turing.v1.SkillService.SetSkillEnabled:output_type -> turing.v1.Skill
-	1, // 10: turing.v1.SkillService.SetSkillCapabilityGrant:output_type -> turing.v1.Skill
-	7, // [7:11] is the sub-list for method output_type
-	3, // [3:7] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	29, // 0: turing.v1.Skill.metadata:type_name -> turing.v1.Skill.MetadataEntry
+	1,  // 1: turing.v1.Skill.unsupported_content:type_name -> turing.v1.SkillUnsupportedContent
+	2,  // 2: turing.v1.ListSkillsResponse.skills:type_name -> turing.v1.Skill
+	0,  // 3: turing.v1.SkillImportFinding.severity:type_name -> turing.v1.SkillImportFindingSeverity
+	10, // 4: turing.v1.SkillImportDiff.file_diffs:type_name -> turing.v1.SkillFileDiff
+	2,  // 5: turing.v1.StagedSkillImport.preview:type_name -> turing.v1.Skill
+	9,  // 6: turing.v1.StagedSkillImport.findings:type_name -> turing.v1.SkillImportFinding
+	11, // 7: turing.v1.StagedSkillImport.diff:type_name -> turing.v1.SkillImportDiff
+	8,  // 8: turing.v1.StageSkillImportRequest.files:type_name -> turing.v1.SkillBundleFile
+	12, // 9: turing.v1.ListStagedSkillImportsResponse.imports:type_name -> turing.v1.StagedSkillImport
+	13, // 10: turing.v1.ListStagedSkillImportsResponse.rollbacks:type_name -> turing.v1.SkillRollbackRecord
+	2,  // 11: turing.v1.InstallStagedSkillResponse.skill:type_name -> turing.v1.Skill
+	2,  // 12: turing.v1.RollbackSkillInstallResponse.skill:type_name -> turing.v1.Skill
+	2,  // 13: turing.v1.SkillDocument.skill:type_name -> turing.v1.Skill
+	2,  // 14: turing.v1.PreviewSkillEditResponse.preview:type_name -> turing.v1.Skill
+	9,  // 15: turing.v1.PreviewSkillEditResponse.findings:type_name -> turing.v1.SkillImportFinding
+	11, // 16: turing.v1.PreviewSkillEditResponse.diff:type_name -> turing.v1.SkillImportDiff
+	24, // 17: turing.v1.SaveSkillDocumentResponse.document:type_name -> turing.v1.SkillDocument
+	3,  // 18: turing.v1.SkillService.ListSkills:input_type -> turing.v1.ListSkillsRequest
+	5,  // 19: turing.v1.SkillService.GetSkill:input_type -> turing.v1.GetSkillRequest
+	6,  // 20: turing.v1.SkillService.SetSkillEnabled:input_type -> turing.v1.SetSkillEnabledRequest
+	7,  // 21: turing.v1.SkillService.SetSkillCapabilityGrant:input_type -> turing.v1.SetSkillCapabilityGrantRequest
+	14, // 22: turing.v1.SkillService.StageSkillImport:input_type -> turing.v1.StageSkillImportRequest
+	15, // 23: turing.v1.SkillService.ListStagedSkillImports:input_type -> turing.v1.ListStagedSkillImportsRequest
+	17, // 24: turing.v1.SkillService.InstallStagedSkill:input_type -> turing.v1.InstallStagedSkillRequest
+	19, // 25: turing.v1.SkillService.DiscardStagedSkillImport:input_type -> turing.v1.DiscardStagedSkillImportRequest
+	21, // 26: turing.v1.SkillService.RollbackSkillInstall:input_type -> turing.v1.RollbackSkillInstallRequest
+	23, // 27: turing.v1.SkillService.GetSkillDocument:input_type -> turing.v1.GetSkillDocumentRequest
+	25, // 28: turing.v1.SkillService.PreviewSkillEdit:input_type -> turing.v1.PreviewSkillEditRequest
+	27, // 29: turing.v1.SkillService.SaveSkillDocument:input_type -> turing.v1.SaveSkillDocumentRequest
+	4,  // 30: turing.v1.SkillService.ListSkills:output_type -> turing.v1.ListSkillsResponse
+	2,  // 31: turing.v1.SkillService.GetSkill:output_type -> turing.v1.Skill
+	2,  // 32: turing.v1.SkillService.SetSkillEnabled:output_type -> turing.v1.Skill
+	2,  // 33: turing.v1.SkillService.SetSkillCapabilityGrant:output_type -> turing.v1.Skill
+	12, // 34: turing.v1.SkillService.StageSkillImport:output_type -> turing.v1.StagedSkillImport
+	16, // 35: turing.v1.SkillService.ListStagedSkillImports:output_type -> turing.v1.ListStagedSkillImportsResponse
+	18, // 36: turing.v1.SkillService.InstallStagedSkill:output_type -> turing.v1.InstallStagedSkillResponse
+	20, // 37: turing.v1.SkillService.DiscardStagedSkillImport:output_type -> turing.v1.DiscardStagedSkillImportResponse
+	22, // 38: turing.v1.SkillService.RollbackSkillInstall:output_type -> turing.v1.RollbackSkillInstallResponse
+	24, // 39: turing.v1.SkillService.GetSkillDocument:output_type -> turing.v1.SkillDocument
+	26, // 40: turing.v1.SkillService.PreviewSkillEdit:output_type -> turing.v1.PreviewSkillEditResponse
+	28, // 41: turing.v1.SkillService.SaveSkillDocument:output_type -> turing.v1.SaveSkillDocumentResponse
+	30, // [30:42] is the sub-list for method output_type
+	18, // [18:30] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_skills_proto_init() }
@@ -608,13 +2228,14 @@ func file_turing_v1_skills_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_skills_proto_rawDesc), len(file_turing_v1_skills_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   8,
+			NumEnums:      1,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_turing_v1_skills_proto_goTypes,
 		DependencyIndexes: file_turing_v1_skills_proto_depIdxs,
+		EnumInfos:         file_turing_v1_skills_proto_enumTypes,
 		MessageInfos:      file_turing_v1_skills_proto_msgTypes,
 	}.Build()
 	File_turing_v1_skills_proto = out.File

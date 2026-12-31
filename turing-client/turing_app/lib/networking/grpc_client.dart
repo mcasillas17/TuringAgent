@@ -36,6 +36,8 @@ import '../generated/turing/v1/memory.pb.dart' as memorypb;
 import '../generated/turing/v1/memory.pbgrpc.dart' as memorygrpc;
 import '../generated/turing/v1/sessions.pb.dart' as sessionpb;
 import '../generated/turing/v1/sessions.pbgrpc.dart' as sessiongrpc;
+import '../generated/turing/v1/settings.pb.dart' as settingspb;
+import '../generated/turing/v1/settings.pbgrpc.dart' as settingsgrpc;
 import '../generated/turing/v1/skills.pb.dart' as skillpb;
 import '../generated/turing/v1/skills.pbgrpc.dart' as skillgrpc;
 import '../generated/turing/v1/team.pb.dart' as teampb;
@@ -67,6 +69,7 @@ import '../models/run_cancellation.dart';
 import '../models/run_lifecycle.dart';
 import '../models/run_state.dart';
 import '../models/search_hit.dart';
+import '../models/server_settings.dart';
 import '../models/session.dart';
 import '../models/session_page.dart';
 import '../models/session_deletion.dart';
@@ -180,6 +183,7 @@ class TuringGrpcApi
       options: options,
     );
     _webhooks = webhookgrpc.WebhookServiceClient(_channel, options: options);
+    _settings = settingsgrpc.SettingsServiceClient(_channel, options: options);
   }
 
   final String baseUrl;
@@ -205,6 +209,11 @@ class TuringGrpcApi
   late final a2agrpc.A2aServiceClient _a2a;
   late final inboundmcpgrpc.InboundMcpServiceClient _inboundMcp;
   late final webhookgrpc.WebhookServiceClient _webhooks;
+  late final settingsgrpc.SettingsServiceClient _settings;
+  bool _skillsRootWritable = true;
+
+  @override
+  bool get skillsRootWritable => _skillsRootWritable;
 
   GrpcAuthMetadata get _metadata => GrpcAuthMetadata(apiKey: apiKey);
 
@@ -1262,9 +1271,21 @@ class TuringGrpcApi
   }
 
   @override
-  Future<List<Skill>> listSkills() async {
-    final response = await _skills.listSkills(skillpb.ListSkillsRequest());
-    return response.skills.map(GrpcMappers.skillToModel).toList();
+  Future<List<Skill>> listSkills() {
+    return _statusCall('skills', () async {
+      final response = await _skills.listSkills(skillpb.ListSkillsRequest());
+      _skillsRootWritable = response.skillsRootWritable;
+      return response.skills.map(GrpcMappers.skillToModel).toList();
+    });
+  }
+
+  @override
+  Future<SkillLibrarySnapshot> listSkillLibrary() async {
+    final skills = await listSkills();
+    return SkillLibrarySnapshot(
+      skills: skills,
+      skillsRootWritable: _skillsRootWritable,
+    );
   }
 
   // -------------------------------------------------------------------
@@ -1686,12 +1707,314 @@ class TuringGrpcApi
   }
 
   @override
-  Future<List<AgentProfile>> listAgentProfiles() {
+  Future<StagedSkillImport> stageSkillImport({
+    required String skillId,
+    required List<SkillBundleFile> files,
+    String sourceUrl = '',
+    String expectedExistingBundleHash = '',
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.stageSkillImport(
+        skillpb.StageSkillImportRequest(
+          skillId: skillId,
+          sourceUrl: sourceUrl,
+          expectedExistingBundleHash: expectedExistingBundleHash,
+          files: [
+            for (final file in files)
+              skillpb.SkillBundleFile(
+                path: file.path,
+                content: file.content,
+                executable: file.executable,
+              ),
+          ],
+        ),
+      );
+      return GrpcMappers.stagedSkillImportToModel(response);
+    });
+  }
+
+  @override
+  Future<StagedSkillImportsSnapshot> listStagedSkillImports() {
+    return _statusCall('skills', () async {
+      final response = await _skills.listStagedSkillImports(
+        skillpb.ListStagedSkillImportsRequest(),
+      );
+      return StagedSkillImportsSnapshot(
+        imports: response.imports
+            .map(GrpcMappers.stagedSkillImportToModel)
+            .toList(growable: false),
+        rollbacks: response.rollbacks
+            .map(GrpcMappers.skillRollbackRecordToModel)
+            .toList(growable: false),
+      );
+    });
+  }
+
+  @override
+  Future<InstallStagedSkillResult> installStagedSkill({
+    required String importId,
+    required String expectedBundleHash,
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.installStagedSkill(
+        skillpb.InstallStagedSkillRequest(
+          importId: importId,
+          expectedBundleHash: expectedBundleHash,
+        ),
+      );
+      return InstallStagedSkillResult(
+        skill: GrpcMappers.skillToModel(response.skill),
+        rollbackId: response.rollbackId,
+        idempotentNoChange: response.idempotentNoChange,
+      );
+    });
+  }
+
+  @override
+  Future<void> discardStagedSkillImport({required String importId}) {
+    return _statusCall('skills', () async {
+      await _skills.discardStagedSkillImport(
+        skillpb.DiscardStagedSkillImportRequest(importId: importId),
+      );
+    });
+  }
+
+  @override
+  Future<RollbackSkillInstallResult> rollbackSkillInstall({
+    required String rollbackId,
+    String expectedCurrentBundleHash = '',
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.rollbackSkillInstall(
+        skillpb.RollbackSkillInstallRequest(
+          rollbackId: rollbackId,
+          expectedCurrentBundleHash: expectedCurrentBundleHash,
+        ),
+      );
+      return RollbackSkillInstallResult(
+        skill: response.hasSkill()
+            ? GrpcMappers.skillToModel(response.skill)
+            : null,
+        removed: response.removed,
+      );
+    });
+  }
+
+  @override
+  Future<SkillDocument> getSkillDocument({required String skillId}) {
+    return _statusCall('skills', () async {
+      final response = await _skills.getSkillDocument(
+        skillpb.GetSkillDocumentRequest(skillId: skillId),
+      );
+      return GrpcMappers.skillDocumentToModel(response);
+    });
+  }
+
+  @override
+  Future<PreviewSkillEditResult> previewSkillEdit({
+    required String skillId,
+    required String rawContent,
+    required String expectedContentHash,
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.previewSkillEdit(
+        skillpb.PreviewSkillEditRequest(
+          skillId: skillId,
+          rawContent: rawContent,
+          expectedContentHash: expectedContentHash,
+        ),
+      );
+      return PreviewSkillEditResult(
+        preview: GrpcMappers.skillToModel(response.preview),
+        findings: response.findings
+            .map(GrpcMappers.skillImportFindingToModel)
+            .toList(growable: false),
+        diff: GrpcMappers.skillImportDiffToModel(response.diff),
+        stale: response.stale,
+        currentContentHash: response.currentContentHash,
+        writable: response.writable,
+      );
+    });
+  }
+
+  @override
+  Future<SaveSkillDocumentResult> saveSkillDocument({
+    required String skillId,
+    required String rawContent,
+    required String expectedContentHash,
+    bool createNew = false,
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.saveSkillDocument(
+        skillpb.SaveSkillDocumentRequest(
+          skillId: skillId,
+          rawContent: rawContent,
+          expectedContentHash: expectedContentHash,
+          createNew: createNew,
+        ),
+      );
+      return SaveSkillDocumentResult(
+        document: GrpcMappers.skillDocumentToModel(response.document),
+        stale: response.stale,
+        changed: response.changed,
+        rollbackId: response.rollbackId,
+      );
+    });
+  }
+
+  @override
+  Future<List<AgentProfile>> listAgentProfiles() async {
+    final snapshot = await listAgentProfileLibrary();
+    return snapshot.profiles;
+  }
+
+  @override
+  Future<AgentProfileLibrarySnapshot> listAgentProfileLibrary() {
     return _statusCall('team', () async {
       final response = await _team.listAgentProfiles(
         teampb.ListAgentProfilesRequest(),
       );
-      return response.profiles.map(GrpcMappers.agentProfileToModel).toList();
+      return AgentProfileLibrarySnapshot(
+        profiles: response.profiles
+            .map(GrpcMappers.agentProfileToModel)
+            .toList(),
+        teamRootWritable: response.teamRootWritable,
+      );
+    });
+  }
+
+  @override
+  Future<AgentProfileDocument> getAgentProfileDocument({
+    required String profileId,
+  }) {
+    return _statusCall('team', () async {
+      final response = await _team.getAgentProfileDocument(
+        teampb.GetAgentProfileDocumentRequest(profileId: profileId),
+      );
+      return GrpcMappers.agentProfileDocumentToModel(response);
+    });
+  }
+
+  @override
+  Future<PreviewAgentProfileEditResult> previewAgentProfileEdit({
+    required String profileId,
+    required String rawContent,
+    required String expectedContentHash,
+  }) {
+    return _statusCall('team', () async {
+      final response = await _team.previewAgentProfileEdit(
+        teampb.PreviewAgentProfileEditRequest(
+          profileId: profileId,
+          rawContent: rawContent,
+          expectedContentHash: expectedContentHash,
+        ),
+      );
+      return PreviewAgentProfileEditResult(
+        preview: GrpcMappers.agentProfileToModel(response.preview),
+        diff: response.diff,
+        authorityChanged: response.authorityChanged,
+        stale: response.stale,
+        currentContentHash: response.currentContentHash,
+        writable: response.writable,
+      );
+    });
+  }
+
+  @override
+  Future<SaveAgentProfileDocumentResult> saveAgentProfileDocument({
+    required String profileId,
+    required String rawContent,
+    required String expectedContentHash,
+    bool createNew = false,
+  }) {
+    return _statusCall('team', () async {
+      final response = await _team.saveAgentProfileDocument(
+        teampb.SaveAgentProfileDocumentRequest(
+          profileId: profileId,
+          rawContent: rawContent,
+          expectedContentHash: expectedContentHash,
+          createNew: createNew,
+        ),
+      );
+      return SaveAgentProfileDocumentResult(
+        document: GrpcMappers.agentProfileDocumentToModel(response.document),
+        stale: response.stale,
+        changed: response.changed,
+        authorityChanged: response.authorityChanged,
+      );
+    });
+  }
+
+  @override
+  Future<ServerSettingsSnapshot> getServerSettings() {
+    return _statusCall('settings', () async {
+      final response = await _settings.getServerSettings(
+        settingspb.GetServerSettingsRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.serverSettingsSnapshotToModel(response);
+    });
+  }
+
+  @override
+  Future<ServerSettingsUpdateResult> updateServerSettingsGroup({
+    required ServerSettingsGroup group,
+    required int expectedRevision,
+    Map<String, int> dependencyRevisions = const {},
+    DelegationServerSettings? delegation,
+    ApprovalsServerSettings? approvals,
+    StreamingServerSettings? streaming,
+    QueueServerSettings? queue,
+  }) {
+    return _statusCall('settings', () async {
+      final request = settingspb.UpdateServerSettingsGroupRequest(
+        expectedRevision: Int64(expectedRevision),
+      );
+      for (final entry in dependencyRevisions.entries) {
+        request.dependencyRevisions[entry.key] = Int64(entry.value);
+      }
+      switch (group) {
+        case ServerSettingsGroup.delegation:
+          request.group =
+              settingspb.ServerSettingsGroup.SERVER_SETTINGS_GROUP_DELEGATION;
+          if (delegation != null) {
+            request.delegation = settingspb.DelegationServerSettings(
+              agentTeamEnabled: delegation.agentTeamEnabled,
+              maxDelegationsPerRun: delegation.maxDelegationsPerRun,
+              delegationResultMaxBytes: delegation.delegationResultMaxBytes,
+            );
+          }
+        case ServerSettingsGroup.approvals:
+          request.group =
+              settingspb.ServerSettingsGroup.SERVER_SETTINGS_GROUP_APPROVALS;
+          if (approvals != null) {
+            request.approvals = settingspb.ApprovalsServerSettings(
+              approvalTimeoutMs: approvals.approvalTimeoutMs,
+            );
+          }
+        case ServerSettingsGroup.streaming:
+          request.group =
+              settingspb.ServerSettingsGroup.SERVER_SETTINGS_GROUP_STREAMING;
+          if (streaming != null) {
+            request.streaming = settingspb.StreamingServerSettings(
+              deltaFlushIntervalMs: streaming.deltaFlushIntervalMs,
+              deltaFlushMaxBytes: streaming.deltaFlushMaxBytes,
+            );
+          }
+        case ServerSettingsGroup.queue:
+          request.group =
+              settingspb.ServerSettingsGroup.SERVER_SETTINGS_GROUP_QUEUE;
+          if (queue != null) {
+            request.queue = settingspb.QueueServerSettings(
+              queueMaxWaitMs: Int64(queue.queueMaxWaitMs),
+              queueNoWorkerTimeoutMs: Int64(queue.queueNoWorkerTimeoutMs),
+              queueTimeoutPolicy: queue.queueTimeoutPolicy,
+              jobMaxAttempts: queue.jobMaxAttempts,
+            );
+          }
+      }
+      final response = await _settings.updateServerSettingsGroup(request);
+      return GrpcMappers.serverSettingsUpdateResultToModel(response);
     });
   }
 

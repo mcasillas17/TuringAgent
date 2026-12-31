@@ -19,10 +19,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SkillService_ListSkills_FullMethodName              = "/turing.v1.SkillService/ListSkills"
-	SkillService_GetSkill_FullMethodName                = "/turing.v1.SkillService/GetSkill"
-	SkillService_SetSkillEnabled_FullMethodName         = "/turing.v1.SkillService/SetSkillEnabled"
-	SkillService_SetSkillCapabilityGrant_FullMethodName = "/turing.v1.SkillService/SetSkillCapabilityGrant"
+	SkillService_ListSkills_FullMethodName               = "/turing.v1.SkillService/ListSkills"
+	SkillService_GetSkill_FullMethodName                 = "/turing.v1.SkillService/GetSkill"
+	SkillService_SetSkillEnabled_FullMethodName          = "/turing.v1.SkillService/SetSkillEnabled"
+	SkillService_SetSkillCapabilityGrant_FullMethodName  = "/turing.v1.SkillService/SetSkillCapabilityGrant"
+	SkillService_StageSkillImport_FullMethodName         = "/turing.v1.SkillService/StageSkillImport"
+	SkillService_ListStagedSkillImports_FullMethodName   = "/turing.v1.SkillService/ListStagedSkillImports"
+	SkillService_InstallStagedSkill_FullMethodName       = "/turing.v1.SkillService/InstallStagedSkill"
+	SkillService_DiscardStagedSkillImport_FullMethodName = "/turing.v1.SkillService/DiscardStagedSkillImport"
+	SkillService_RollbackSkillInstall_FullMethodName     = "/turing.v1.SkillService/RollbackSkillInstall"
+	SkillService_GetSkillDocument_FullMethodName         = "/turing.v1.SkillService/GetSkillDocument"
+	SkillService_PreviewSkillEdit_FullMethodName         = "/turing.v1.SkillService/PreviewSkillEdit"
+	SkillService_SaveSkillDocument_FullMethodName        = "/turing.v1.SkillService/SaveSkillDocument"
 )
 
 // SkillServiceClient is the client API for SkillService service.
@@ -33,6 +41,14 @@ type SkillServiceClient interface {
 	GetSkill(ctx context.Context, in *GetSkillRequest, opts ...grpc.CallOption) (*Skill, error)
 	SetSkillEnabled(ctx context.Context, in *SetSkillEnabledRequest, opts ...grpc.CallOption) (*Skill, error)
 	SetSkillCapabilityGrant(ctx context.Context, in *SetSkillCapabilityGrantRequest, opts ...grpc.CallOption) (*Skill, error)
+	StageSkillImport(ctx context.Context, in *StageSkillImportRequest, opts ...grpc.CallOption) (*StagedSkillImport, error)
+	ListStagedSkillImports(ctx context.Context, in *ListStagedSkillImportsRequest, opts ...grpc.CallOption) (*ListStagedSkillImportsResponse, error)
+	InstallStagedSkill(ctx context.Context, in *InstallStagedSkillRequest, opts ...grpc.CallOption) (*InstallStagedSkillResponse, error)
+	DiscardStagedSkillImport(ctx context.Context, in *DiscardStagedSkillImportRequest, opts ...grpc.CallOption) (*DiscardStagedSkillImportResponse, error)
+	RollbackSkillInstall(ctx context.Context, in *RollbackSkillInstallRequest, opts ...grpc.CallOption) (*RollbackSkillInstallResponse, error)
+	GetSkillDocument(ctx context.Context, in *GetSkillDocumentRequest, opts ...grpc.CallOption) (*SkillDocument, error)
+	PreviewSkillEdit(ctx context.Context, in *PreviewSkillEditRequest, opts ...grpc.CallOption) (*PreviewSkillEditResponse, error)
+	SaveSkillDocument(ctx context.Context, in *SaveSkillDocumentRequest, opts ...grpc.CallOption) (*SaveSkillDocumentResponse, error)
 }
 
 type skillServiceClient struct {
@@ -83,6 +99,86 @@ func (c *skillServiceClient) SetSkillCapabilityGrant(ctx context.Context, in *Se
 	return out, nil
 }
 
+func (c *skillServiceClient) StageSkillImport(ctx context.Context, in *StageSkillImportRequest, opts ...grpc.CallOption) (*StagedSkillImport, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StagedSkillImport)
+	err := c.cc.Invoke(ctx, SkillService_StageSkillImport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) ListStagedSkillImports(ctx context.Context, in *ListStagedSkillImportsRequest, opts ...grpc.CallOption) (*ListStagedSkillImportsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListStagedSkillImportsResponse)
+	err := c.cc.Invoke(ctx, SkillService_ListStagedSkillImports_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) InstallStagedSkill(ctx context.Context, in *InstallStagedSkillRequest, opts ...grpc.CallOption) (*InstallStagedSkillResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InstallStagedSkillResponse)
+	err := c.cc.Invoke(ctx, SkillService_InstallStagedSkill_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) DiscardStagedSkillImport(ctx context.Context, in *DiscardStagedSkillImportRequest, opts ...grpc.CallOption) (*DiscardStagedSkillImportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DiscardStagedSkillImportResponse)
+	err := c.cc.Invoke(ctx, SkillService_DiscardStagedSkillImport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) RollbackSkillInstall(ctx context.Context, in *RollbackSkillInstallRequest, opts ...grpc.CallOption) (*RollbackSkillInstallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RollbackSkillInstallResponse)
+	err := c.cc.Invoke(ctx, SkillService_RollbackSkillInstall_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) GetSkillDocument(ctx context.Context, in *GetSkillDocumentRequest, opts ...grpc.CallOption) (*SkillDocument, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SkillDocument)
+	err := c.cc.Invoke(ctx, SkillService_GetSkillDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) PreviewSkillEdit(ctx context.Context, in *PreviewSkillEditRequest, opts ...grpc.CallOption) (*PreviewSkillEditResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PreviewSkillEditResponse)
+	err := c.cc.Invoke(ctx, SkillService_PreviewSkillEdit_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) SaveSkillDocument(ctx context.Context, in *SaveSkillDocumentRequest, opts ...grpc.CallOption) (*SaveSkillDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveSkillDocumentResponse)
+	err := c.cc.Invoke(ctx, SkillService_SaveSkillDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SkillServiceServer is the server API for SkillService service.
 // All implementations must embed UnimplementedSkillServiceServer
 // for forward compatibility.
@@ -91,6 +187,14 @@ type SkillServiceServer interface {
 	GetSkill(context.Context, *GetSkillRequest) (*Skill, error)
 	SetSkillEnabled(context.Context, *SetSkillEnabledRequest) (*Skill, error)
 	SetSkillCapabilityGrant(context.Context, *SetSkillCapabilityGrantRequest) (*Skill, error)
+	StageSkillImport(context.Context, *StageSkillImportRequest) (*StagedSkillImport, error)
+	ListStagedSkillImports(context.Context, *ListStagedSkillImportsRequest) (*ListStagedSkillImportsResponse, error)
+	InstallStagedSkill(context.Context, *InstallStagedSkillRequest) (*InstallStagedSkillResponse, error)
+	DiscardStagedSkillImport(context.Context, *DiscardStagedSkillImportRequest) (*DiscardStagedSkillImportResponse, error)
+	RollbackSkillInstall(context.Context, *RollbackSkillInstallRequest) (*RollbackSkillInstallResponse, error)
+	GetSkillDocument(context.Context, *GetSkillDocumentRequest) (*SkillDocument, error)
+	PreviewSkillEdit(context.Context, *PreviewSkillEditRequest) (*PreviewSkillEditResponse, error)
+	SaveSkillDocument(context.Context, *SaveSkillDocumentRequest) (*SaveSkillDocumentResponse, error)
 	mustEmbedUnimplementedSkillServiceServer()
 }
 
@@ -112,6 +216,30 @@ func (UnimplementedSkillServiceServer) SetSkillEnabled(context.Context, *SetSkil
 }
 func (UnimplementedSkillServiceServer) SetSkillCapabilityGrant(context.Context, *SetSkillCapabilityGrantRequest) (*Skill, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetSkillCapabilityGrant not implemented")
+}
+func (UnimplementedSkillServiceServer) StageSkillImport(context.Context, *StageSkillImportRequest) (*StagedSkillImport, error) {
+	return nil, status.Error(codes.Unimplemented, "method StageSkillImport not implemented")
+}
+func (UnimplementedSkillServiceServer) ListStagedSkillImports(context.Context, *ListStagedSkillImportsRequest) (*ListStagedSkillImportsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListStagedSkillImports not implemented")
+}
+func (UnimplementedSkillServiceServer) InstallStagedSkill(context.Context, *InstallStagedSkillRequest) (*InstallStagedSkillResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InstallStagedSkill not implemented")
+}
+func (UnimplementedSkillServiceServer) DiscardStagedSkillImport(context.Context, *DiscardStagedSkillImportRequest) (*DiscardStagedSkillImportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DiscardStagedSkillImport not implemented")
+}
+func (UnimplementedSkillServiceServer) RollbackSkillInstall(context.Context, *RollbackSkillInstallRequest) (*RollbackSkillInstallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RollbackSkillInstall not implemented")
+}
+func (UnimplementedSkillServiceServer) GetSkillDocument(context.Context, *GetSkillDocumentRequest) (*SkillDocument, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSkillDocument not implemented")
+}
+func (UnimplementedSkillServiceServer) PreviewSkillEdit(context.Context, *PreviewSkillEditRequest) (*PreviewSkillEditResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewSkillEdit not implemented")
+}
+func (UnimplementedSkillServiceServer) SaveSkillDocument(context.Context, *SaveSkillDocumentRequest) (*SaveSkillDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveSkillDocument not implemented")
 }
 func (UnimplementedSkillServiceServer) mustEmbedUnimplementedSkillServiceServer() {}
 func (UnimplementedSkillServiceServer) testEmbeddedByValue()                      {}
@@ -206,6 +334,150 @@ func _SkillService_SetSkillCapabilityGrant_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SkillService_StageSkillImport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StageSkillImportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).StageSkillImport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_StageSkillImport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).StageSkillImport(ctx, req.(*StageSkillImportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_ListStagedSkillImports_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListStagedSkillImportsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).ListStagedSkillImports(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_ListStagedSkillImports_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).ListStagedSkillImports(ctx, req.(*ListStagedSkillImportsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_InstallStagedSkill_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InstallStagedSkillRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).InstallStagedSkill(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_InstallStagedSkill_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).InstallStagedSkill(ctx, req.(*InstallStagedSkillRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_DiscardStagedSkillImport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DiscardStagedSkillImportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).DiscardStagedSkillImport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_DiscardStagedSkillImport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).DiscardStagedSkillImport(ctx, req.(*DiscardStagedSkillImportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_RollbackSkillInstall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RollbackSkillInstallRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).RollbackSkillInstall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_RollbackSkillInstall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).RollbackSkillInstall(ctx, req.(*RollbackSkillInstallRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_GetSkillDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSkillDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).GetSkillDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_GetSkillDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).GetSkillDocument(ctx, req.(*GetSkillDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_PreviewSkillEdit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewSkillEditRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).PreviewSkillEdit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_PreviewSkillEdit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).PreviewSkillEdit(ctx, req.(*PreviewSkillEditRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_SaveSkillDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveSkillDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).SaveSkillDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_SaveSkillDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).SaveSkillDocument(ctx, req.(*SaveSkillDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SkillService_ServiceDesc is the grpc.ServiceDesc for SkillService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -228,6 +500,38 @@ var SkillService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetSkillCapabilityGrant",
 			Handler:    _SkillService_SetSkillCapabilityGrant_Handler,
+		},
+		{
+			MethodName: "StageSkillImport",
+			Handler:    _SkillService_StageSkillImport_Handler,
+		},
+		{
+			MethodName: "ListStagedSkillImports",
+			Handler:    _SkillService_ListStagedSkillImports_Handler,
+		},
+		{
+			MethodName: "InstallStagedSkill",
+			Handler:    _SkillService_InstallStagedSkill_Handler,
+		},
+		{
+			MethodName: "DiscardStagedSkillImport",
+			Handler:    _SkillService_DiscardStagedSkillImport_Handler,
+		},
+		{
+			MethodName: "RollbackSkillInstall",
+			Handler:    _SkillService_RollbackSkillInstall_Handler,
+		},
+		{
+			MethodName: "GetSkillDocument",
+			Handler:    _SkillService_GetSkillDocument_Handler,
+		},
+		{
+			MethodName: "PreviewSkillEdit",
+			Handler:    _SkillService_PreviewSkillEdit_Handler,
+		},
+		{
+			MethodName: "SaveSkillDocument",
+			Handler:    _SkillService_SaveSkillDocument_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

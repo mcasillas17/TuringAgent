@@ -39,10 +39,19 @@ func (s *Server) SetDeferredMCPResultsEnabled(enabled bool) {
 // results would have nowhere to go. When MCPP-005 deferred MCP results are
 // enabled, a local attended turn also freezes its continuation even if no
 // specialist profile is active.
+type enabledTeamRosterSource interface {
+	Enabled() bool
+}
+
 func (s *Server) teamRosterFor(ctx context.Context, input repository.EnqueueUserMessageInput) ([]repository.TeamRosterEntry, repository.TeamContinuation, bool, error) {
 	none := repository.TeamContinuation{}
 	if s.team == nil || s.runtime == nil || input.ModelProvider == "openai_compatible" {
 		return nil, none, false, nil
+	}
+	if !s.deferredMCPResultsEnabled {
+		if checker, ok := s.team.(enabledTeamRosterSource); ok && !checker.Enabled() {
+			return nil, none, false, nil
+		}
 	}
 	if _, routed, err := s.repo.GetSessionAgent(ctx, input.SessionID); err != nil {
 		return nil, none, false, mapSessionError(ctx, err)

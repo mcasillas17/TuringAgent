@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import '../../models/skill.dart';
 import '../../networking/api_client.dart';
+import 'skill_editor_dialog.dart';
+import 'skill_import_dialog.dart';
 import 'workspace_pages.dart';
 
-/// A read-only browser for the SKILL.md files mounted into the backend.
-/// TuringAgent owns only enablement and per-capability consent.
+/// File-backed SKILL.md library with SKL-002 quarantine import/rollback and
+/// OPS-003 in-app authoring/editing.
 class SkillsPage extends StatefulWidget {
   const SkillsPage({super.key, required this.apiClient});
 
@@ -17,19 +19,128 @@ class SkillsPage extends StatefulWidget {
 }
 
 class _SkillsPageState extends State<SkillsPage> {
-  late Future<List<Skill>> _skills;
+  late Future<SkillLibrarySnapshot> _library;
+  StagedSkillImportsSnapshot _quarantine = const StagedSkillImportsSnapshot();
   final Set<String> _busy = {};
+
+  Future<SkillLibrarySnapshot> _loadLibrary() async {
+    final skills = await widget.apiClient.listSkills();
+    return SkillLibrarySnapshot(
+      skills: skills,
+      skillsRootWritable: widget.apiClient.skillsRootWritable,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    _skills = widget.apiClient.listSkills();
+    _library = _loadLibrary();
+    _loadQuarantine();
   }
 
   void _reload() {
     setState(() {
-      _skills = widget.apiClient.listSkills();
+      _library = _loadLibrary();
     });
+    _loadQuarantine();
+  }
+
+  Future<void> _loadQuarantine() async {
+    try {
+      final snapshot = await widget.apiClient.listStagedSkillImports();
+      if (!mounted) return;
+      setState(() => _quarantine = snapshot);
+    } on TuringApiException catch (err) {
+      if (err.code == 'skills_quarantine_unsupported' ||
+          err.code == 'unimplemented') {
+        return;
+      }
+    } catch (_) {
+      // Quarantine panel is additive; keep the main skills list usable.
+    }
+  }
+
+  Future<void> _openImportDialog({StagedSkillImport? initialStaged}) async {
+    final changed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => SkillImportDialog(
+        apiClient: widget.apiClient,
+        initialStaged: initialStaged,
+      ),
+    );
+    if (changed == true && mounted) {
+      _reload();
+    } else if (mounted) {
+      _loadQuarantine();
+    }
+  }
+
+  Future<void> _openNewSkillEditor() async {
+    final changed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => SkillEditorDialog(apiClient: widget.apiClient),
+    );
+    if (changed == true && mounted) {
+      _reload();
+    }
+  }
+
+  Future<void> _openEditSkill(Skill skill) async {
+    if (_busy.contains(skill.skillId)) return;
+    setState(() => _busy.add(skill.skillId));
+    try {
+      final doc = await widget.apiClient.getSkillDocument(
+        skillId: skill.skillId,
+      );
+      if (!mounted) return;
+      setState(() => _busy.remove(skill.skillId));
+      final changed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => SkillEditorDialog(
+          apiClient: widget.apiClient,
+          existingDocument: doc,
+        ),
+      );
+      if (changed == true && mounted) {
+        _reload();
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy.remove(skill.skillId));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open ${skill.skillId} for editing: $error'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _rollback(SkillRollbackRecord record) async {
+    try {
+      await widget.apiClient.rollbackSkillInstall(
+        rollbackId: record.rollbackId,
+        expectedCurrentBundleHash: record.installedBundleHash,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            record.hadPrevious
+                ? 'Rolled back ${record.skillId} (installed disabled).'
+                : 'Removed newly installed skill ${record.skillId}.',
+          ),
+        ),
+      );
+      _reload();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not roll back ${record.skillId}: $error')),
+      );
+    }
   }
 
   Future<void> _setEnabled(Skill skill, bool enabled) async {
@@ -68,12 +179,19 @@ class _SkillsPageState extends State<SkillsPage> {
     setState(() => _busy.add(skill.skillId));
     try {
       final updated = await request();
-      final current = await _skills;
-      final next = [...current];
+      final current = await _library;
+      final next = [...current.skills];
       final index = next.indexWhere((item) => item.skillId == skill.skillId);
       if (index >= 0) next[index] = updated;
       if (!mounted) return;
-      setState(() => _skills = Future.value(List.unmodifiable(next)));
+      setState(
+        () => _library = Future.value(
+          SkillLibrarySnapshot(
+            skills: List.unmodifiable(next),
+            skillsRootWritable: current.skillsRootWritable,
+          ),
+        ),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -94,11 +212,11 @@ class _SkillsPageState extends State<SkillsPage> {
       subtitle:
           'Skills are files in turing-backend/skills. Enabled skill metadata '
           'is available on every request; the agent reads a body only when it '
-          'selects that skill or you name its path explicitly. Editing a skill '
-          'can require fresh capability consent so a remove-and-restore cannot '
-          'silently reuse an old grant.',
-      child: FutureBuilder<List<Skill>>(
-        future: _skills,
+          'selects that skill or you name its path explicitly. Imported and '
+          'edited skills always install disabled with zero granted '
+          'capabilities until you review, grant, and enable them.',
+      child: FutureBuilder<SkillLibrarySnapshot>(
+        future: _library,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
             return const WorkspaceLoading();
@@ -112,35 +230,209 @@ class _SkillsPageState extends State<SkillsPage> {
               tone: AppColors.danger,
             );
           }
-          final skills = snapshot.data ?? const <Skill>[];
-          if (skills.isEmpty) {
-            return WorkspaceNotice(
-              icon: Icons.description_outlined,
-              title: 'No skill files found',
-              body:
-                  'Create turing-backend/skills/<category>/<skill>/SKILL.md, '
-                  'then refresh this page. New folders start disabled.',
-              onRetry: _reload,
-            );
-          }
+          final library =
+              snapshot.data ??
+              const SkillLibrarySnapshot(skills: [], skillsRootWritable: false);
+          final skills = library.skills;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final skill in skills)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _SkillCard(
-                    skill: skill,
-                    palette: palette,
-                    busy: _busy.contains(skill.skillId),
-                    onEnabled: (value) => _setEnabled(skill, value),
-                    onCapability: (capability, granted) =>
-                        _setCapability(skill, capability, granted),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilledButton.tonalIcon(
+                    key: const Key('skills-import-button'),
+                    onPressed: library.skillsRootWritable
+                        ? () => _openImportDialog()
+                        : null,
+                    icon: const Icon(Icons.security_outlined, size: 16),
+                    label: const Text('Import skill'),
                   ),
+                  OutlinedButton.icon(
+                    key: const Key('skills-new-button'),
+                    onPressed: library.skillsRootWritable
+                        ? _openNewSkillEditor
+                        : null,
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('New skill'),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh skills',
+                    icon: const Icon(Icons.refresh, size: 18),
+                    onPressed: _reload,
+                  ),
+                ],
+              ),
+              if (!library.skillsRootWritable) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'skills/ is not writable by the orchestrator; import and save actions are disabled.',
+                  style: TextStyle(fontSize: 12, color: palette.warning),
                 ),
+              ],
+              if (_quarantine.imports.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                _QuarantineSection(
+                  palette: palette,
+                  imports: _quarantine.imports,
+                  onReview: (staged) =>
+                      _openImportDialog(initialStaged: staged),
+                ),
+              ],
+              if (_quarantine.rollbacks.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _RollbacksSection(
+                  palette: palette,
+                  rollbacks: _quarantine.rollbacks,
+                  onRollback: _rollback,
+                ),
+              ],
+              const SizedBox(height: 14),
+              if (skills.isEmpty)
+                WorkspaceNotice(
+                  icon: Icons.description_outlined,
+                  title: 'No skill files found',
+                  body:
+                      'Create turing-backend/skills/<category>/<skill>/SKILL.md '
+                      'or use Import skill / New skill above. New skills start disabled.',
+                  onRetry: _reload,
+                )
+              else
+                for (final skill in skills)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _SkillCard(
+                      skill: skill,
+                      palette: palette,
+                      busy: _busy.contains(skill.skillId),
+                      onEnabled: (value) => _setEnabled(skill, value),
+                      onCapability: (capability, granted) =>
+                          _setCapability(skill, capability, granted),
+                      onEdit: () => _openEditSkill(skill),
+                    ),
+                  ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _QuarantineSection extends StatelessWidget {
+  const _QuarantineSection({
+    required this.palette,
+    required this.imports,
+    required this.onReview,
+  });
+
+  final AppPalette palette;
+  final List<StagedSkillImport> imports;
+  final ValueChanged<StagedSkillImport> onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('skills-quarantine-section'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.warning.withValues(alpha: 0.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.shield_outlined, size: 16, color: palette.warning),
+              const SizedBox(width: 8),
+              Text(
+                'Quarantine review (${imports.length})',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: palette.text,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final item in imports)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${item.skillId} · ${item.findings.length} finding(s)',
+                      style: TextStyle(fontSize: 12.5, color: palette.text),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => onReview(item),
+                    child: const Text('Review'),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RollbacksSection extends StatelessWidget {
+  const _RollbacksSection({
+    required this.palette,
+    required this.rollbacks,
+    required this.onRollback,
+  });
+
+  final AppPalette palette;
+  final List<SkillRollbackRecord> rollbacks;
+  final ValueChanged<SkillRollbackRecord> onRollback;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('skills-rollbacks-section'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Recent install rollbacks (${rollbacks.length})',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: palette.text,
+            ),
+          ),
+          const SizedBox(height: 6),
+          for (final record in rollbacks.take(5))
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${record.skillId} (${record.hadPrevious ? "restore previous" : "remove install"})',
+                    style: TextStyle(fontSize: 12, color: palette.textMuted),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => onRollback(record),
+                  child: const Text('Roll back'),
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -153,6 +445,7 @@ class _SkillCard extends StatelessWidget {
     required this.busy,
     required this.onEnabled,
     required this.onCapability,
+    required this.onEdit,
   });
 
   final Skill skill;
@@ -160,6 +453,7 @@ class _SkillCard extends StatelessWidget {
   final bool busy;
   final ValueChanged<bool> onEnabled;
   final void Function(String capability, bool granted) onCapability;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +504,14 @@ class _SkillCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
+                IconButton(
+                  key: ValueKey('skill-edit-${skill.skillId}'),
+                  tooltip: 'Edit SKILL.md',
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  onPressed: busy ? null : onEdit,
+                ),
+                const SizedBox(width: 4),
                 Switch(
                   value: skill.enabled,
                   onChanged: busy ? null : onEnabled,

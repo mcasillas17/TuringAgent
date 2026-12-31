@@ -36,8 +36,16 @@ type EventPublisher interface {
 
 func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer) { s.approvals = enforcer }
 func (s *Server) SetEventPublisher(publisher EventPublisher)    { s.events = publisher }
-func (s *Server) SetMaxDelegationsPerRun(limit int)             { s.maxDelegationsPerRun = limit }
-func (s *Server) SetDelegationResultMaxBytes(limit int)         { s.delegationResultMaxBytes = limit }
+func (s *Server) SetMaxDelegationsPerRun(limit int) {
+	s.settingsMu.Lock()
+	s.maxDelegationsPerRun = limit
+	s.settingsMu.Unlock()
+}
+func (s *Server) SetDelegationResultMaxBytes(limit int) {
+	s.settingsMu.Lock()
+	s.delegationResultMaxBytes = limit
+	s.settingsMu.Unlock()
+}
 
 // CallTeamTool delegates one task for the run executing it.
 //
@@ -262,7 +270,7 @@ func (s *Server) completeParentHandoff(
 // would create: the specialist as the run's roster froze it, its model and
 // tools as they resolve now, and the framed brief.
 func (s *Server) admitDelegation(ctx context.Context, runID string, args map[string]any) (repository.CreateDelegationInput, error) {
-	if !s.enabled {
+	if !s.Enabled() {
 		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, "the team is turned off")
 	}
 	parsed, err := delegationArguments(args)
@@ -307,7 +315,8 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 	if err != nil {
 		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read delegations failed")
 	}
-	if delegated >= s.maxDelegationsPerRun {
+	maxDelegations := s.MaxDelegationsPerRun()
+	if delegated >= maxDelegations {
 		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, repository.ErrDelegationCapReached.Error())
 	}
 	tools := resolved.GetResolvedTools()
@@ -384,7 +393,7 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 	}
 	return repository.CreateDelegationInput{
 		ParentRunID: runID,
-		MaxPerRun:   s.maxDelegationsPerRun,
+		MaxPerRun:   maxDelegations,
 		Profile: repository.AgentProfileSnapshot{
 			ProfileID: profile.ID, Revision: entry.Revision, DisplayName: profile.Name, Emoji: profile.Emoji,
 			Instructions: profile.Instructions, MaxToolCalls: profile.MaxToolCalls,

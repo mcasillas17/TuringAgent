@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
@@ -46,8 +47,9 @@ type Server struct {
 	repo         *repository.Repository
 	routes       Routes
 	defaultModel string
-	// enabled is TURING_AGENT_TEAM_ENABLED. Off, no run is offered the team;
-	// the profiles themselves stay manageable.
+	settingsMu   sync.RWMutex
+	// enabled is TURING_AGENT_TEAM_ENABLED (or live OPS-002 override). Off, no
+	// run is offered the team; the profiles themselves stay manageable.
 	enabled bool
 	// approvals consumes the approval an approval-gated delegation needs.
 	approvals ApprovalEnforcer
@@ -81,6 +83,41 @@ func New(repo *repository.Repository, routes Routes, defaultModel string, enable
 	}
 }
 
+// Enabled reports whether specialist delegation is currently enabled.
+func (s *Server) Enabled() bool {
+	s.settingsMu.RLock()
+	defer s.settingsMu.RUnlock()
+	return s.enabled
+}
+
+// MaxDelegationsPerRun returns the live per-run delegation cap.
+func (s *Server) MaxDelegationsPerRun() int {
+	s.settingsMu.RLock()
+	defer s.settingsMu.RUnlock()
+	return s.maxDelegationsPerRun
+}
+
+// DelegationResultMaxBytes returns the live per-delegation join byte cap.
+func (s *Server) DelegationResultMaxBytes() int {
+	s.settingsMu.RLock()
+	defer s.settingsMu.RUnlock()
+	return s.delegationResultMaxBytes
+}
+
+// ApplyDelegationSettings updates delegation enablement and caps live without
+// restarting the orchestrator (OPS-002).
+func (s *Server) ApplyDelegationSettings(enabled bool, maxDelegations int, resultMaxBytes int) {
+	s.settingsMu.Lock()
+	defer s.settingsMu.Unlock()
+	s.enabled = enabled
+	if maxDelegations > 0 {
+		s.maxDelegationsPerRun = maxDelegations
+	}
+	if resultMaxBytes > 0 {
+		s.delegationResultMaxBytes = resultMaxBytes
+	}
+}
+
 func (s *Server) ListAgentProfiles(ctx context.Context, _ *turingv1.ListAgentProfilesRequest) (*turingv1.ListAgentProfilesResponse, error) {
 	profiles, err := s.repo.ListAgentProfiles(ctx)
 	if err != nil {
@@ -90,11 +127,96 @@ func (s *Server) ListAgentProfiles(ctx context.Context, _ *turingv1.ListAgentPro
 	if err != nil {
 		return nil, statusError(err)
 	}
-	response := &turingv1.ListAgentProfilesResponse{Profiles: make([]*turingv1.AgentProfile, 0, len(profiles))}
+	response := &turingv1.ListAgentProfilesResponse{
+		Profiles:         make([]*turingv1.AgentProfile, 0, len(profiles)),
+		TeamRootWritable: s.repo.TeamRootWritable(),
+	}
 	for _, profile := range profiles {
 		response.Profiles = append(response.Profiles, resolver.resolve(profile))
 	}
 	return response, nil
+}
+
+func (s *Server) GetAgentProfileDocument(ctx context.Context, req *turingv1.GetAgentProfileDocumentRequest) (*turingv1.AgentProfileDocument, error) {
+	id, err := requireField("profile_id", req.GetProfileId())
+	if err != nil {
+		return nil, err
+	}
+	doc, err := s.repo.GetAgentProfileDocument(ctx, id)
+	if err != nil {
+		return nil, statusError(err)
+	}
+	resolved, err := s.resolveOne(ctx, doc.Profile)
+	if err != nil {
+		return nil, err
+	}
+	return &turingv1.AgentProfileDocument{
+		Profile:               resolved,
+		RawContent:            doc.RawContent,
+		ContentHash:           doc.ContentHash,
+		Writable:              doc.Writable,
+		DefaultStatus:         defaultStatusToProto(doc.DefaultStatus),
+		ShippedDefaultContent: doc.ShippedDefaultContent,
+	}, nil
+}
+
+func (s *Server) PreviewAgentProfileEdit(ctx context.Context, req *turingv1.PreviewAgentProfileEditRequest) (*turingv1.PreviewAgentProfileEditResponse, error) {
+	id, err := requireField("profile_id", req.GetProfileId())
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.repo.PreviewAgentProfileEdit(ctx, id, req.GetRawContent(), req.GetExpectedContentHash())
+	if err != nil {
+		return nil, statusError(err)
+	}
+	resolved, err := s.resolveOne(ctx, res.Preview)
+	if err != nil {
+		return nil, err
+	}
+	return &turingv1.PreviewAgentProfileEditResponse{
+		Preview:            resolved,
+		Diff:               res.Diff,
+		AuthorityChanged:   res.AuthorityChanged,
+		Stale:              res.Stale,
+		CurrentContentHash: res.CurrentContentHash,
+		Writable:           res.Writable,
+	}, nil
+}
+
+func (s *Server) SaveAgentProfileDocument(ctx context.Context, req *turingv1.SaveAgentProfileDocumentRequest) (*turingv1.SaveAgentProfileDocumentResponse, error) {
+	id, err := requireField("profile_id", req.GetProfileId())
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.repo.SaveAgentProfileDocument(ctx, id, req.GetRawContent(), req.GetExpectedContentHash(), req.GetCreateNew())
+	if err != nil {
+		return nil, statusError(err)
+	}
+	if res.Changed && res.AuthorityChanged {
+		// Withdraw any queued/consent-held delegated tasks bound to the old
+		// revision right away rather than waiting for the maintenance tick.
+		_ = s.CancelRevokedDelegations(ctx)
+	}
+	docProto := &turingv1.AgentProfileDocument{
+		RawContent:            res.Document.RawContent,
+		ContentHash:           res.Document.ContentHash,
+		Writable:              res.Document.Writable,
+		DefaultStatus:         defaultStatusToProto(res.Document.DefaultStatus),
+		ShippedDefaultContent: res.Document.ShippedDefaultContent,
+	}
+	if res.Document.Profile.ID != "" {
+		resolved, resolveErr := s.resolveOne(ctx, res.Document.Profile)
+		if resolveErr != nil {
+			return nil, resolveErr
+		}
+		docProto.Profile = resolved
+	}
+	return &turingv1.SaveAgentProfileDocumentResponse{
+		Document:         docProto,
+		Stale:            res.Stale,
+		Changed:          res.Changed,
+		AuthorityChanged: res.AuthorityChanged,
+	}, nil
 }
 
 func (s *Server) SetAgentProfileEnabled(ctx context.Context, req *turingv1.SetAgentProfileEnabledRequest) (*turingv1.AgentProfile, error) {
@@ -144,10 +266,31 @@ func statusError(err error) error {
 	switch {
 	case errors.Is(err, repository.ErrAgentProfileNotFound):
 		return status.Error(codes.NotFound, err.Error())
+	case errors.Is(err, teamfiles.ErrProfileInvalid):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, teamfiles.ErrTeamRootReadOnly):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, teamfiles.ErrTeamConfinement):
+		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.Is(err, repository.ErrAgentProfileInvalid), errors.Is(err, repository.ErrAgentProfileRevisionStale):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	default:
 		return status.Error(codes.Internal, "team profiles are unavailable")
+	}
+}
+
+func defaultStatusToProto(s teamfiles.DefaultStatus) turingv1.AgentProfileDefaultStatus {
+	switch s {
+	case teamfiles.DefaultStatusCustom:
+		return turingv1.AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_CUSTOM
+	case teamfiles.DefaultStatusCurrent:
+		return turingv1.AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_CURRENT
+	case teamfiles.DefaultStatusUnchangedOldDefault:
+		return turingv1.AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT
+	case teamfiles.DefaultStatusEdited:
+		return turingv1.AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_EDITED
+	default:
+		return turingv1.AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED
 	}
 }
 
@@ -337,6 +480,8 @@ func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfi
 		MaxToolCalls:      int32(profile.MaxToolCalls), // the loader rejects anything wider
 		MaxToolIterations: int32(profile.MaxToolIterations),
 		Revision:          profile.Revision,
+		ContentHash:       profile.ContentHash,
+		DefaultStatus:     defaultStatusToProto(profile.DefaultStatus),
 		Enabled:           profile.Enabled,
 		GrantedRevision:   profile.GrantedRevision,
 		ParseError:        profile.ParseError,

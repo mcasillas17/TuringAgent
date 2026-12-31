@@ -19,15 +19,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TeamService_ListAgentProfiles_FullMethodName       = "/turing.v1.TeamService/ListAgentProfiles"
-	TeamService_SetAgentProfileEnabled_FullMethodName  = "/turing.v1.TeamService/SetAgentProfileEnabled"
-	TeamService_GrantAgentProfile_FullMethodName       = "/turing.v1.TeamService/GrantAgentProfile"
-	TeamService_ListTeamTools_FullMethodName           = "/turing.v1.TeamService/ListTeamTools"
-	TeamService_CallTeamTool_FullMethodName            = "/turing.v1.TeamService/CallTeamTool"
-	TeamService_ListDelegations_FullMethodName         = "/turing.v1.TeamService/ListDelegations"
-	TeamService_GetDelegation_FullMethodName           = "/turing.v1.TeamService/GetDelegation"
-	TeamService_PrepareDelegationEgress_FullMethodName = "/turing.v1.TeamService/PrepareDelegationEgress"
-	TeamService_DecideDelegationEgress_FullMethodName  = "/turing.v1.TeamService/DecideDelegationEgress"
+	TeamService_ListAgentProfiles_FullMethodName        = "/turing.v1.TeamService/ListAgentProfiles"
+	TeamService_SetAgentProfileEnabled_FullMethodName   = "/turing.v1.TeamService/SetAgentProfileEnabled"
+	TeamService_GrantAgentProfile_FullMethodName        = "/turing.v1.TeamService/GrantAgentProfile"
+	TeamService_GetAgentProfileDocument_FullMethodName  = "/turing.v1.TeamService/GetAgentProfileDocument"
+	TeamService_PreviewAgentProfileEdit_FullMethodName  = "/turing.v1.TeamService/PreviewAgentProfileEdit"
+	TeamService_SaveAgentProfileDocument_FullMethodName = "/turing.v1.TeamService/SaveAgentProfileDocument"
+	TeamService_ListTeamTools_FullMethodName            = "/turing.v1.TeamService/ListTeamTools"
+	TeamService_CallTeamTool_FullMethodName             = "/turing.v1.TeamService/CallTeamTool"
+	TeamService_ListDelegations_FullMethodName          = "/turing.v1.TeamService/ListDelegations"
+	TeamService_GetDelegation_FullMethodName            = "/turing.v1.TeamService/GetDelegation"
+	TeamService_PrepareDelegationEgress_FullMethodName  = "/turing.v1.TeamService/PrepareDelegationEgress"
+	TeamService_DecideDelegationEgress_FullMethodName   = "/turing.v1.TeamService/DecideDelegationEgress"
 )
 
 // TeamServiceClient is the client API for TeamService service.
@@ -41,6 +44,9 @@ type TeamServiceClient interface {
 	ListAgentProfiles(ctx context.Context, in *ListAgentProfilesRequest, opts ...grpc.CallOption) (*ListAgentProfilesResponse, error)
 	SetAgentProfileEnabled(ctx context.Context, in *SetAgentProfileEnabledRequest, opts ...grpc.CallOption) (*AgentProfile, error)
 	GrantAgentProfile(ctx context.Context, in *GrantAgentProfileRequest, opts ...grpc.CallOption) (*AgentProfile, error)
+	GetAgentProfileDocument(ctx context.Context, in *GetAgentProfileDocumentRequest, opts ...grpc.CallOption) (*AgentProfileDocument, error)
+	PreviewAgentProfileEdit(ctx context.Context, in *PreviewAgentProfileEditRequest, opts ...grpc.CallOption) (*PreviewAgentProfileEditResponse, error)
+	SaveAgentProfileDocument(ctx context.Context, in *SaveAgentProfileDocumentRequest, opts ...grpc.CallOption) (*SaveAgentProfileDocumentResponse, error)
 	ListTeamTools(ctx context.Context, in *ListTeamToolsRequest, opts ...grpc.CallOption) (*ListTeamToolsResponse, error)
 	CallTeamTool(ctx context.Context, in *CallTeamToolRequest, opts ...grpc.CallOption) (*CallTeamToolResponse, error)
 	// Every task a conversation delegated. NotFound for a conversation that
@@ -88,6 +94,36 @@ func (c *teamServiceClient) GrantAgentProfile(ctx context.Context, in *GrantAgen
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AgentProfile)
 	err := c.cc.Invoke(ctx, TeamService_GrantAgentProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) GetAgentProfileDocument(ctx context.Context, in *GetAgentProfileDocumentRequest, opts ...grpc.CallOption) (*AgentProfileDocument, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AgentProfileDocument)
+	err := c.cc.Invoke(ctx, TeamService_GetAgentProfileDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) PreviewAgentProfileEdit(ctx context.Context, in *PreviewAgentProfileEditRequest, opts ...grpc.CallOption) (*PreviewAgentProfileEditResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PreviewAgentProfileEditResponse)
+	err := c.cc.Invoke(ctx, TeamService_PreviewAgentProfileEdit_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *teamServiceClient) SaveAgentProfileDocument(ctx context.Context, in *SaveAgentProfileDocumentRequest, opts ...grpc.CallOption) (*SaveAgentProfileDocumentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SaveAgentProfileDocumentResponse)
+	err := c.cc.Invoke(ctx, TeamService_SaveAgentProfileDocument_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -165,6 +201,9 @@ type TeamServiceServer interface {
 	ListAgentProfiles(context.Context, *ListAgentProfilesRequest) (*ListAgentProfilesResponse, error)
 	SetAgentProfileEnabled(context.Context, *SetAgentProfileEnabledRequest) (*AgentProfile, error)
 	GrantAgentProfile(context.Context, *GrantAgentProfileRequest) (*AgentProfile, error)
+	GetAgentProfileDocument(context.Context, *GetAgentProfileDocumentRequest) (*AgentProfileDocument, error)
+	PreviewAgentProfileEdit(context.Context, *PreviewAgentProfileEditRequest) (*PreviewAgentProfileEditResponse, error)
+	SaveAgentProfileDocument(context.Context, *SaveAgentProfileDocumentRequest) (*SaveAgentProfileDocumentResponse, error)
 	ListTeamTools(context.Context, *ListTeamToolsRequest) (*ListTeamToolsResponse, error)
 	CallTeamTool(context.Context, *CallTeamToolRequest) (*CallTeamToolResponse, error)
 	// Every task a conversation delegated. NotFound for a conversation that
@@ -196,6 +235,15 @@ func (UnimplementedTeamServiceServer) SetAgentProfileEnabled(context.Context, *S
 }
 func (UnimplementedTeamServiceServer) GrantAgentProfile(context.Context, *GrantAgentProfileRequest) (*AgentProfile, error) {
 	return nil, status.Error(codes.Unimplemented, "method GrantAgentProfile not implemented")
+}
+func (UnimplementedTeamServiceServer) GetAgentProfileDocument(context.Context, *GetAgentProfileDocumentRequest) (*AgentProfileDocument, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetAgentProfileDocument not implemented")
+}
+func (UnimplementedTeamServiceServer) PreviewAgentProfileEdit(context.Context, *PreviewAgentProfileEditRequest) (*PreviewAgentProfileEditResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewAgentProfileEdit not implemented")
+}
+func (UnimplementedTeamServiceServer) SaveAgentProfileDocument(context.Context, *SaveAgentProfileDocumentRequest) (*SaveAgentProfileDocumentResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveAgentProfileDocument not implemented")
 }
 func (UnimplementedTeamServiceServer) ListTeamTools(context.Context, *ListTeamToolsRequest) (*ListTeamToolsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListTeamTools not implemented")
@@ -286,6 +334,60 @@ func _TeamService_GrantAgentProfile_Handler(srv interface{}, ctx context.Context
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(TeamServiceServer).GrantAgentProfile(ctx, req.(*GrantAgentProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_GetAgentProfileDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAgentProfileDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).GetAgentProfileDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_GetAgentProfileDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).GetAgentProfileDocument(ctx, req.(*GetAgentProfileDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_PreviewAgentProfileEdit_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewAgentProfileEditRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).PreviewAgentProfileEdit(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_PreviewAgentProfileEdit_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).PreviewAgentProfileEdit(ctx, req.(*PreviewAgentProfileEditRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _TeamService_SaveAgentProfileDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveAgentProfileDocumentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TeamServiceServer).SaveAgentProfileDocument(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TeamService_SaveAgentProfileDocument_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TeamServiceServer).SaveAgentProfileDocument(ctx, req.(*SaveAgentProfileDocumentRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -416,6 +518,18 @@ var TeamService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GrantAgentProfile",
 			Handler:    _TeamService_GrantAgentProfile_Handler,
+		},
+		{
+			MethodName: "GetAgentProfileDocument",
+			Handler:    _TeamService_GetAgentProfileDocument_Handler,
+		},
+		{
+			MethodName: "PreviewAgentProfileEdit",
+			Handler:    _TeamService_PreviewAgentProfileEdit_Handler,
+		},
+		{
+			MethodName: "SaveAgentProfileDocument",
+			Handler:    _TeamService_SaveAgentProfileDocument_Handler,
 		},
 		{
 			MethodName: "ListTeamTools",

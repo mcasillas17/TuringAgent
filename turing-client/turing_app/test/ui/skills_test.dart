@@ -18,12 +18,13 @@ import '../support/no_session_lifecycle_api.dart';
 import '../support/no_telemetry_api.dart';
 
 void main() {
-  testWidgets('empty library points to the real editor folder', (tester) async {
+  testWidgets('empty library points to the real editor folder and import actions', (tester) async {
     await _pumpSkills(tester, _SkillApi());
 
     expect(find.text('No skill files found'), findsOneWidget);
     expect(find.textContaining('turing-backend/skills'), findsWidgets);
-    expect(find.text('New skill'), findsNothing);
+    expect(find.text('Import skill'), findsOneWidget);
+    expect(find.text('New skill'), findsOneWidget);
   });
 
   testWidgets('browser shows path metadata body and parse errors', (

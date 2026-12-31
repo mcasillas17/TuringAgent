@@ -1,0 +1,109 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+// Orchestrator-owned live settings groups (OPS-002). Host-owned secrets,
+// ports, API keys, TLS credentials, and local engine selection stay on the
+// host in .env via `./turing config` (OPS-001) and are never exposed here.
+enum ServerSettingsGroup {
+  SERVER_SETTINGS_GROUP_UNSPECIFIED = 0;
+  SERVER_SETTINGS_GROUP_DELEGATION = 1;
+  SERVER_SETTINGS_GROUP_APPROVALS = 2;
+  SERVER_SETTINGS_GROUP_STREAMING = 3;
+  SERVER_SETTINGS_GROUP_QUEUE = 4;
+}
+
+// Specialist delegation runtime limits and toggle.
+message DelegationServerSettings {
+  bool agent_team_enabled = 1;
+  int32 max_delegations_per_run = 2;
+  int32 delegation_result_max_bytes = 3;
+  // Monotonic compare-and-set revision for this group (0 when unset in SQLite).
+  int64 revision = 4;
+  // True when the stored group JSON could not be parsed and fell back to the
+  // startup environment baseline. Saving at `revision` repairs it.
+  bool unavailable = 5;
+}
+
+// Approval TTL settings applied live to newly created approvals.
+message ApprovalsServerSettings {
+  int32 approval_timeout_ms = 1;
+  int64 revision = 2;
+  bool unavailable = 3;
+}
+
+// Model delta coalescing settings (TUR-011) applied live to the runtime
+// delta batcher. Zero on either field disables coalescing.
+message StreamingServerSettings {
+  int32 delta_flush_interval_ms = 1;
+  int32 delta_flush_max_bytes = 2;
+  int64 revision = 3;
+  bool unavailable = 4;
+}
+
+// Queue wait bounds and retry limits applied live to the runtime dispatcher.
+message QueueServerSettings {
+  int64 queue_max_wait_ms = 1;
+  int64 queue_no_worker_timeout_ms = 2;
+  string queue_timeout_policy = 3;
+  int32 job_max_attempts = 4;
+  int64 revision = 5;
+  bool unavailable = 6;
+}
+
+message ServerSettingsSnapshot {
+  DelegationServerSettings delegation = 1;
+  ApprovalsServerSettings approvals = 2;
+  StreamingServerSettings streaming = 3;
+  QueueServerSettings queue = 4;
+  // Informational descriptions of host-owned configuration that stays in .env
+  // and `./turing config` (never secrets or credential values).
+  repeated string host_owned_categories = 5;
+  // Whether TURING_JOB_REAPER_INTERVAL_MS > 0 on the host; enabling specialist
+  // delegation requires both the job reaper and queue_max_wait_ms > 0.
+  bool job_reaper_enabled = 6;
+}
+
+message GetServerSettingsRequest {}
+
+message UpdateServerSettingsGroupRequest {
+  ServerSettingsGroup group = 1;
+  // Compare-and-set base revision read from ServerSettingsSnapshot.
+  int64 expected_revision = 2;
+  // Optional cross-group revision guards (F22). Keys are canonical group names:
+  // "delegation", "approvals", "streaming", "queue". If any named group moved
+  // since validation, the write is refused as stale without mutating state.
+  map<string, int64> dependency_revisions = 3;
+  oneof settings {
+    DelegationServerSettings delegation = 4;
+    ApprovalsServerSettings approvals = 5;
+    StreamingServerSettings streaming = 6;
+    QueueServerSettings queue = 7;
+  }
+}
+
+message UpdateServerSettingsGroupResponse {
+  // Current server settings snapshot (never contains secrets). On stale=true,
+  // carries the latest committed values so the client can keep its draft and
+  // let the owner reload or resolve explicitly.
+  ServerSettingsSnapshot snapshot = 1;
+  // True when expected_revision or a dependency_revisions entry was stale.
+  bool stale = 2;
+  // True when the save wrote a new revision and recorded an audit entry.
+  // False on stale writes and equal-value no-op saves.
+  bool changed = 3;
+  // True when the committed settings are active without a restart.
+  bool applied_live = 4;
+  // Concise human-readable status message.
+  string apply_message = 5;
+}
+
+// Public-only orchestrator settings management (OPS-002 / F22).
+// Never registered on the internal server so no worker or tool server can read
+// or change server settings.
+service SettingsService {
+  rpc GetServerSettings(GetServerSettingsRequest) returns (ServerSettingsSnapshot);
+  rpc UpdateServerSettingsGroup(UpdateServerSettingsGroupRequest) returns (UpdateServerSettingsGroupResponse);
+}

@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"unicode"
 	"unicode/utf8"
@@ -117,10 +118,18 @@ type Skill struct {
 	ParseError         string
 	FolderPath         string
 	Revision           string
+	ContentHash        string
 }
+
+// QuarantineDirName is the reserved top-level hidden directory inside
+// SKILLS_ROOT holding staged skill imports and rollback snapshots (SKL-002).
+// Scan skips it only when it is a real directory so staged drafts are never
+// discoverable by runs while a planted symlink still fails closed.
+const QuarantineDirName = ".turing-quarantine"
 
 type Store struct {
 	root string
+	mu   sync.Mutex
 }
 
 func New(root string) *Store {
@@ -129,6 +138,11 @@ func New(root string) *Store {
 
 func (s *Store) Root() string {
 	return s.root
+}
+
+// Writable reports whether the skills root is a real writable directory.
+func (s *Store) Writable() bool {
+	return rootedfile.DirWritable(s.root)
 }
 
 func (s *Store) Scan() ([]Skill, error) {
@@ -218,6 +232,13 @@ func (s *Store) Scan() ([]Skill, error) {
 				}
 			}
 			return nil
+		}
+
+		// Skip the reserved quarantine directory at depth 0 ONLY when it is a
+		// real directory (symlinks were already refused above) so staged drafts
+		// and rollback backups are never discoverable by runs.
+		if depth == 0 && entry.IsDir() && entry.Name() == QuarantineDirName {
+			return fs.SkipDir
 		}
 
 		// Depth 1 real directories (<category>/<skill>) containing SKILL.md are
@@ -595,6 +616,22 @@ func parseSkillFile(root, filename string, base Skill, info os.FileInfo) (Skill,
 	if err != nil {
 		return Skill{}, fmt.Errorf("read SKILL.md: %w", err)
 	}
+	parsed, err := parseSkillBytes(data, base)
+	if err != nil {
+		return Skill{}, err
+	}
+	contentHash := sha256.Sum256(data)
+	revisionHash := sha256.Sum256([]byte(fmt.Sprintf(
+		"%d:%d:%s:%x", info.ModTime().UnixNano(), info.Size(), statChangeToken(info), contentHash,
+	)))
+	parsed.Revision = fmt.Sprintf("%x", revisionHash)
+	return parsed, nil
+}
+
+func parseSkillBytes(data []byte, base Skill) (Skill, error) {
+	if int64(len(data)) > maxSkillFileBytes {
+		return Skill{}, fmt.Errorf("SKILL.md exceeds %d bytes", maxSkillFileBytes)
+	}
 	if !utf8.Valid(data) {
 		return Skill{}, errors.New("SKILL.md must be UTF-8 text")
 	}
@@ -679,10 +716,7 @@ func parseSkillFile(root, filename string, base Skill, info os.FileInfo) (Skill,
 	base.Requires = requires
 	base.Body = strings.TrimSpace(body)
 	contentHash := sha256.Sum256(data)
-	revisionHash := sha256.Sum256([]byte(fmt.Sprintf(
-		"%d:%d:%s:%x", info.ModTime().UnixNano(), info.Size(), statChangeToken(info), contentHash,
-	)))
-	base.Revision = fmt.Sprintf("%x", revisionHash)
+	base.ContentHash = fmt.Sprintf("%x", contentHash)
 	return base, nil
 }
 

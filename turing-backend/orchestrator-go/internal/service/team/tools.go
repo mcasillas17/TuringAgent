@@ -51,7 +51,7 @@ func (s *Server) ListTeamTools(ctx context.Context, req *turingv1.ListTeamToolsR
 		return nil, status.Error(codes.Internal, "list team tools failed")
 	}
 	response := &turingv1.ListTeamToolsResponse{}
-	if !s.enabled || len(roster) == 0 {
+	if !s.Enabled() || len(roster) == 0 {
 		return response, nil
 	}
 	// A user's server or tool named `team` would otherwise be shadowed by, or

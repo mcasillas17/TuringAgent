@@ -167,7 +167,7 @@ claims.
 | Recall evaluation | MEM-003 provides a deterministic synthetic baseline for search, runtime selection and budgeted request evidence, with independent safety gates; it does not judge model answers. |
 | Context control | Provider context limits, output reserves, explicit omissions, and terminal notices are implemented. |
 | Memory vault | `persona.md`, `profile.md`, `inbox/`, and `beliefs/` are user-owned Markdown; `memory.search`, `memory.read`, and `memory.remember` exist. |
-| Skills | File-backed `SKILL.md` loading with the Agent Skills compatibility profile (`SKL-001`: `compatibility`, `metadata`, untrusted `allowed-tools` inspection, fail-closed bundle/path/size validation, inert executable-content diagnostics), progressive disclosure, enablement, and Turing capability grants exist. |
+| Skills | File-backed `SKILL.md` loading with the Agent Skills compatibility profile (`SKL-001`), confined `.turing-quarantine/` import staging with scanner findings, diffs, install-disabled, and rollback (`SKL-002`), compare-and-set in-app authoring (`OPS-003`), progressive disclosure, enablement, and Turing capability grants exist. |
 | Automations | Interval and daily unattended runs with per-automation tool allowlists exist. |
 | Specialist team (experimental) | File-defined specialist profiles (Dev, Inbox, Research) with revision-bound grants. With `TURING_AGENT_TEAM_ENABLED=true` (default `false`), Turing delegates bounded tasks to them: each runs in a hidden child session with its own frozen tool set and approvals, asks the user before using a tool that leaves the machine, stops with its turn or conversation, and returns its result for Turing to answer from. The app shows each task as a card. Runs execute one at a time, and automations cannot delegate. |
 | Audit and telemetry | Redacted audit read APIs, the Flutter Audit viewer (`AUD-001`), and local-only usage aggregation exist. |
@@ -190,7 +190,7 @@ contract) are shipped on the inspected baseline.
 | Capability | Honest status |
 |---|---|
 | Personal learning | The vault and proposal workflow exist, but normal conversation does not automatically extract candidates, revise beliefs, or measure learning quality. |
-| Skills ecosystem | Standard Agent Skills metadata, fail-closed bundle validation, inert script diagnostics, and untrusted `allowed-tools` display shipped (`SKL-001`), but there is still no import, quarantine, authoring, or marketplace flow (`SKL-002`–`SKL-004`). |
+| Skills ecosystem | Standard Agent Skills metadata, fail-closed bundle validation, inert script diagnostics, untrusted `allowed-tools` display (`SKL-001`), confined quarantine import with diff/rollback/install-disabled (`SKL-002`), and compare-and-set in-app skill editing (`OPS-003`) shipped; self-authored skill candidates, improvement proposals, and marketplace discovery (`SKL-003`–`SKL-004`) remain pending. |
 | Multi-agent | Specialists are file-defined profiles under the one `AgentId` and run on the same general executor. Delegation is experimental and off by default until EVAL-001, tasks run one at a time (concurrency one), and specialists cannot ask each other. |
 
 ### Not implemented
@@ -826,6 +826,15 @@ separate lifecycle, visibility and evaluation gates.
 
 #### OPS-002 - Server settings in the app
 
+- **Status:** Shipped (public-only `SettingsService` with transactional F22
+  compare-and-set groups `delegation`, `approvals`, `streaming`, and `queue`
+  stored in `settings` with monotonic revisions and content-free audit rows,
+  live application or explicit restart-required reporting to `TeamService`,
+  `ApprovalService`, and `RuntimeService`, startup effective-settings merge
+  over `.env` baselines, and the Flutter Settings `ServerSettingsSection`;
+  host-owned secrets, ports, API keys, and local engine selection remain
+  strictly in `.env` via `OPS-001`; sealed provider-key live push to workers
+  and retiring overlapping keys from `./turing config` remain follow-up).
 - **Outcome:** Settings the orchestrator can apply safely while running are
   changed from the app, wherever it runs.
 - **Scope:** An orchestrator-owned settings store with server-side validation,
@@ -840,6 +849,14 @@ separate lifecycle, visibility and evaluation gates.
 
 #### OPS-003 - Profile and skill editors
 
+- **Status:** Shipped (compare-and-set `GetSkillDocument`/`PreviewSkillEdit`/
+  `SaveSkillDocument` reusing `SKL-002` validation, rollback, and
+  install-disabled; compare-and-set `GetAgentProfileDocument`/
+  `PreviewAgentProfileEdit`/`SaveAgentProfileDocument` on `TeamService`'s
+  public facet with authority-revision grant invalidation, F8 shipped-default
+  drift detection, and graceful `FailedPrecondition`/read-only UI handling when
+  Compose mounts `/team:ro`; Flutter `SkillEditorDialog` and
+  `ProfileEditorDialog`).
 - **Outcome:** Specialist profiles and skills are authored in forms, not
   Markdown files.
 - **Scope:** App editors that write `team/` and `skills/` through the
@@ -1326,6 +1343,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### SKL-002 - Skill import quarantine
 
+- **Status:** Shipped (confined `SKILLS_ROOT/.turing-quarantine/` staging and
+  rollback snapshots excluded from `Scan()`, `SKL-001` strict validation,
+  scanner findings for untrusted `allowed-tools` and inert executables,
+  idempotent re-imports, unified diff review, hash-bound install-disabled with
+  zero granted capabilities, and Flutter `SkillImportDialog`).
 - **Outcome:** Skills from files or marketplaces have a reversible review path.
 - **Scope:** Bundle staging, hashes, source URL, license, scanner findings,
   path confinement, diff, install disabled, and rollback.
@@ -2087,7 +2109,7 @@ This is a dependency-aware recommendation, not a second immutable queue:
    MEM-009, then MEM-010/MEM-011 and MEM-012/MEM-015.
 4. Establish concurrency evidence and provider metadata: AGT-000 and PROV-002.
 5. Ship native mobile: MOB-001 and MOB-002.
-6. Complete safe skill import/authoring: SKL-002 through SKL-004.
+6. Complete safe skill import/authoring: SKL-002 shipped; SKL-003 through SKL-004 follow.
 7. Add outbound-only channels: CHN-000 through CHN-002, Telegram, then Slack.
 8. Add local interoperability: CON-REG-001 and MCPX-001.
 9. Add bounded delegation: AGT-001/002 have shipped behind
@@ -2107,8 +2129,7 @@ custody and EVAL-001 gates. MCPP-007 follows with user-input support; MCPP-008
 waits for the separate host bridge. Do not bypass those gates to advertise
 the latest protocol revision.
 
-An operator track also runs alongside: OPS-001, which a new server needs before
-anything else, has shipped; OPS-002 and OPS-003 follow.
+An operator track also runs alongside: OPS-001, OPS-002, and OPS-003 have shipped.
 
 ## Success measures
 

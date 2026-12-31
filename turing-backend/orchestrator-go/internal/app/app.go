@@ -41,6 +41,7 @@ import (
 	memorysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/memory"
 	runtimesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/runtime"
 	sessionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/sessions"
+	settingssvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/settings"
 	skillsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/skills"
 	teamsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/team"
 	telemetrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/telemetry"
@@ -93,6 +94,7 @@ type App struct {
 	DeviceService      *devicesvc.Server
 	MCPRegistryService *mcpregistrysvc.Server
 	MemoryService      *memorysvc.Server
+	SettingsService    *settingssvc.Server
 	WebService         *websvc.Server
 	HealthService      *healthsvc.Server
 	HealthTracker      *health.Tracker
@@ -180,10 +182,19 @@ func New(cfg config.Config) (*App, error) {
 	}
 	var legacyScrubPending atomic.Bool
 	legacyScrubPending.Store(legacyScrubResult.HasMore)
+	// Compute effective orchestrator settings once at startup (combining `.env`
+	// defaults with any persisted OPS-002 settings groups) BEFORE running
+	// startup safety checks, crash recovery, or constructing services (Issue 6).
+	settingsDefaults := settingssvc.DefaultsFromConfig(cfg)
+	effectiveSettings, err := settingssvc.LoadEffectiveSettings(context.Background(), repo, settingsDefaults)
+	if err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("load effective server settings: %w", err)
+	}
 	// A task held for the user's consent outlives a restart, even one that
 	// turns the team off, and only the queue bound the recovery loop applies
 	// ends one nobody answers.
-	if cfg.QueueMaxWaitMS == 0 || cfg.JobReaperIntervalMS == 0 {
+	if effectiveSettings.Queue.QueueMaxWaitMS == 0 || cfg.JobReaperIntervalMS == 0 {
 		waiting, err := repo.DelegationsWaitingForConsent(context.Background())
 		if err != nil {
 			_ = database.Close()
@@ -196,12 +207,12 @@ func New(cfg config.Config) (*App, error) {
 		}
 	}
 	eventBus := eventsvc.NewBus(128)
-	recoveredEvents, err := repo.RecoverAllActiveAssignmentsWithLimit(context.Background(), cfg.JobMaxAttempts)
+	recoveredEvents, err := repo.RecoverAllActiveAssignmentsWithLimit(context.Background(), effectiveSettings.Queue.JobMaxAttempts)
 	if err != nil {
 		_ = database.Close()
 		return nil, err
 	}
-	approvalService := approvalsvc.New(repo, eventBus, cfg.ApprovalJWTSecret, time.Duration(cfg.ApprovalTTLMS)*time.Millisecond)
+	approvalService := approvalsvc.New(repo, eventBus, cfg.ApprovalJWTSecret, time.Duration(effectiveSettings.Approvals.ApprovalTimeoutMS)*time.Millisecond)
 	approvalService.SetPreviewEndpoint(cfg.MCPFilesBaseURL)
 	maxConcurrentRuns := cfg.MaxConcurrentRunsGeneral
 	if maxConcurrentRuns <= 0 {
@@ -230,15 +241,15 @@ func New(cfg config.Config) (*App, error) {
 		MaxConcurrentRuns:    maxConcurrentRuns,
 		AttendedReserveSlots: cfg.AttendedReserveSlots,
 		LeaseDuration:        time.Duration(cfg.JobTimeoutMS) * time.Millisecond,
-		MaxAttempts:          cfg.JobMaxAttempts,
+		MaxAttempts:          effectiveSettings.Queue.JobMaxAttempts,
 		QueueWait: runtimesvc.QueueWaitPolicy{
-			MaxWait:         time.Duration(cfg.QueueMaxWaitMS) * time.Millisecond,
-			NoWorkerTimeout: time.Duration(cfg.QueueNoWorkerTimeoutMS) * time.Millisecond,
-			Policy:          runoutcome.QueueTimeoutPolicy(cfg.QueueTimeoutPolicy),
+			MaxWait:         time.Duration(effectiveSettings.Queue.QueueMaxWaitMS) * time.Millisecond,
+			NoWorkerTimeout: time.Duration(effectiveSettings.Queue.QueueNoWorkerTimeoutMS) * time.Millisecond,
+			Policy:          runoutcome.QueueTimeoutPolicy(effectiveSettings.Queue.QueueTimeoutPolicy),
 		},
 		DeltaBatch: runtimesvc.DeltaBatchConfig{
-			FlushInterval: time.Duration(cfg.DeltaFlushIntervalMS) * time.Millisecond,
-			MaxBytes:      cfg.DeltaFlushMaxBytes,
+			FlushInterval: time.Duration(effectiveSettings.Streaming.DeltaFlushIntervalMS) * time.Millisecond,
+			MaxBytes:      effectiveSettings.Streaming.DeltaFlushMaxBytes,
 		},
 		LegacyCapabilities: &runtimesvc.LegacyCapabilityProfile{
 			Models:                      legacyModels,
@@ -627,11 +638,11 @@ func New(cfg config.Config) (*App, error) {
 	// Split like memory: enabling and granting a specialist are the user's
 	// decisions, while the team tool a run is offered is the runtime's to
 	// read. Neither facet can do the other's half.
-	teamService := teamsvc.New(repo, runtimeService, cfg.LocalModel, cfg.AgentTeamEnabled)
+	teamService := teamsvc.New(repo, runtimeService, cfg.LocalModel, effectiveSettings.Delegation.AgentTeamEnabled)
 	teamService.SetApprovalEnforcer(approvalService)
 	teamService.SetEventPublisher(eventBus)
-	teamService.SetMaxDelegationsPerRun(cfg.MaxDelegationsPerRun)
-	teamService.SetDelegationResultMaxBytes(cfg.DelegationResultMaxBytes)
+	teamService.SetMaxDelegationsPerRun(effectiveSettings.Delegation.MaxDelegationsPerRun)
+	teamService.SetDelegationResultMaxBytes(effectiveSettings.Delegation.DelegationResultMaxBytes)
 	teamService.SetEgressSigningSecret(cfg.EgressSigningSecret)
 	teamService.SetWebEgressResolver(webService.WebDestinationsForTools)
 	if cfg.MCPFilesBaseURL != "" && cfg.MCPFilesCleanupToken != "" {
@@ -644,14 +655,22 @@ func New(cfg config.Config) (*App, error) {
 	if err := teamService.FailStalePendingHandoffs(context.Background()); err != nil {
 		log.Printf("fail stale pending delegation handoffs at startup: %v", err)
 	}
-	// Off, no run is offered the team, and a send pays nothing to find out.
-	// When MCPP-005 deferred results are on, chat still uses teamService to
-	// compute frozen local-model continuations (Roster itself returns nil when
-	// AgentTeamEnabled is false).
 	chatService.SetDeferredMCPResultsEnabled(cfg.MCPDeferredResultsEnabled)
-	if cfg.AgentTeamEnabled || cfg.MCPDeferredResultsEnabled {
-		chatService.SetTeamRoster(teamService)
-	}
+	// Always wire teamService so live OPS-002 updates to agent_team_enabled
+	// take effect on the very next turn without a restart, and MCPP-005 can
+	// freeze local-model continuations whenever deferred results are enabled.
+	chatService.SetTeamRoster(teamService)
+	settingsService := settingssvc.New(
+		repo,
+		settingsDefaults,
+		teamService,
+		approvalService,
+		runtimeService,
+	)
+	settingsService.SeedAppliedRevisions(effectiveSettings)
+	// Public only: orchestrator settings are the owner's to change and must
+	// never be reachable by internal worker or tool-server identities (OPS-002).
+	turingv1.RegisterSettingsServiceServer(publicServer, settingsService)
 	turingv1.RegisterTeamServiceServer(publicServer, teamsvc.NewPublicServer(teamService))
 	// The public facet manages connections; the internal facet can only list
 	// and dispatch tools. Neither facet ever returns a sealed credential.
@@ -725,6 +744,7 @@ func New(cfg config.Config) (*App, error) {
 		DeviceService:         deviceService,
 		MCPRegistryService:    mcpRegistryService,
 		MemoryService:         memoryService,
+		SettingsService:       settingsService,
 		WebService:            webService,
 		HealthService:         healthService,
 		HealthTracker:         healthTracker,

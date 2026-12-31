@@ -2755,7 +2755,10 @@ ButtonStyleButton _reviewOf(WidgetTester tester, String id) =>
     tester.widget<ButtonStyleButton>(
       find.descendant(
         of: _card(id),
-        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        matching: find.ancestor(
+          of: find.text('Review and grant'),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
       ),
     );
 

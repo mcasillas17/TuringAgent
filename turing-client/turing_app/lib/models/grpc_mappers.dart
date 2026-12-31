@@ -23,6 +23,7 @@ import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
 import '../generated/turing/v1/mcp.pb.dart' as mcppb;
 import '../generated/turing/v1/memory.pb.dart' as memorypb;
 import '../generated/turing/v1/sessions.pb.dart' as sessionpb;
+import '../generated/turing/v1/settings.pb.dart' as settingspb;
 import '../generated/turing/v1/skills.pb.dart' as skillpb;
 import '../generated/turing/v1/team.pb.dart' as teampb;
 import '../generated/turing/v1/telemetry.pb.dart' as telemetrypb;
@@ -49,6 +50,7 @@ import 'remote_operation.dart' as model_remote_op;
 import 'run_lifecycle.dart' as model_run_lifecycle;
 import 'run_state.dart' as model_run_state;
 import 'search_hit.dart' as model_search_hit;
+import 'server_settings.dart' as model_server_settings;
 import 'session.dart' as model_session;
 import 'session_page.dart' as model_session_page;
 import 'skill.dart' as model_skill;
@@ -392,6 +394,167 @@ class GrpcMappers {
             reason: item.reason,
           ),
       ]),
+      contentHash: skill.contentHash,
+    );
+  }
+
+  static model_skill.SkillImportFinding skillImportFindingToModel(
+    skillpb.SkillImportFinding finding,
+  ) {
+    final severity = switch (decodeClosedEnum(
+      message: finding,
+      fieldNumber: 1,
+      readValue: () => finding.severity,
+      unknownValue: skillpb
+          .SkillImportFindingSeverity
+          .SKILL_IMPORT_FINDING_SEVERITY_UNSPECIFIED,
+    )) {
+      skillpb.SkillImportFindingSeverity.SKILL_IMPORT_FINDING_SEVERITY_INFO =>
+        model_skill.SkillImportFindingSeverity.info,
+      skillpb
+          .SkillImportFindingSeverity
+          .SKILL_IMPORT_FINDING_SEVERITY_WARNING =>
+        model_skill.SkillImportFindingSeverity.warning,
+      _ => model_skill.SkillImportFindingSeverity.unknown,
+    };
+    return model_skill.SkillImportFinding(
+      severity: severity,
+      code: finding.code,
+      path: finding.path,
+      message: finding.message,
+    );
+  }
+
+  static model_skill.SkillImportDiff skillImportDiffToModel(
+    skillpb.SkillImportDiff diff,
+  ) {
+    return model_skill.SkillImportDiff(
+      isNewSkill: diff.isNewSkill,
+      existingBundleHash: diff.existingBundleHash,
+      stagedBundleHash: diff.stagedBundleHash,
+      skillMdDiff: diff.skillMdDiff,
+      addedFiles: List.unmodifiable(diff.addedFiles),
+      modifiedFiles: List.unmodifiable(diff.modifiedFiles),
+      removedFiles: List.unmodifiable(diff.removedFiles),
+      addedRequires: List.unmodifiable(diff.addedRequires),
+      removedRequires: List.unmodifiable(diff.removedRequires),
+      fileDiffs: List.unmodifiable([
+        for (final fd in diff.fileDiffs)
+          model_skill.SkillFileDiff(path: fd.path, diff: fd.diff),
+      ]),
+    );
+  }
+
+  static model_skill.StagedSkillImport stagedSkillImportToModel(
+    skillpb.StagedSkillImport staged,
+  ) {
+    return model_skill.StagedSkillImport(
+      importId: staged.importId,
+      skillId: staged.skillId,
+      bundleHash: staged.bundleHash,
+      sourceUrl: staged.sourceUrl,
+      license: staged.license,
+      origin: staged.origin,
+      stagedAt: staged.stagedAt,
+      idempotentNoChange: staged.idempotentNoChange,
+      preview: skillToModel(staged.preview),
+      findings: List.unmodifiable(
+        staged.findings.map(skillImportFindingToModel),
+      ),
+      diff: skillImportDiffToModel(staged.diff),
+    );
+  }
+
+  static model_skill.SkillRollbackRecord skillRollbackRecordToModel(
+    skillpb.SkillRollbackRecord record,
+  ) {
+    return model_skill.SkillRollbackRecord(
+      rollbackId: record.rollbackId,
+      skillId: record.skillId,
+      previousBundleHash: record.previousBundleHash,
+      installedBundleHash: record.installedBundleHash,
+      hadPrevious: record.hadPrevious,
+      createdAt: record.createdAt,
+    );
+  }
+
+  static model_skill.SkillDocument skillDocumentToModel(
+    skillpb.SkillDocument doc,
+  ) {
+    return model_skill.SkillDocument(
+      skill: doc.hasSkill() ? skillToModel(doc.skill) : null,
+      rawContent: doc.rawContent,
+      contentHash: doc.contentHash,
+      writable: doc.writable,
+    );
+  }
+
+  static model_server_settings.ServerSettingsSnapshot
+  serverSettingsSnapshotToModel(settingspb.ServerSettingsSnapshot snap) {
+    return model_server_settings.ServerSettingsSnapshot(
+      delegation: model_server_settings.DelegationServerSettings(
+        agentTeamEnabled: snap.delegation.agentTeamEnabled,
+        maxDelegationsPerRun: snap.delegation.maxDelegationsPerRun,
+        delegationResultMaxBytes: snap.delegation.delegationResultMaxBytes,
+        revision: snap.delegation.revision.toInt(),
+        unavailable: snap.delegation.unavailable,
+      ),
+      approvals: model_server_settings.ApprovalsServerSettings(
+        approvalTimeoutMs: snap.approvals.approvalTimeoutMs,
+        revision: snap.approvals.revision.toInt(),
+        unavailable: snap.approvals.unavailable,
+      ),
+      streaming: model_server_settings.StreamingServerSettings(
+        deltaFlushIntervalMs: snap.streaming.deltaFlushIntervalMs,
+        deltaFlushMaxBytes: snap.streaming.deltaFlushMaxBytes,
+        revision: snap.streaming.revision.toInt(),
+        unavailable: snap.streaming.unavailable,
+      ),
+      queue: model_server_settings.QueueServerSettings(
+        queueMaxWaitMs: snap.queue.queueMaxWaitMs.toInt(),
+        queueNoWorkerTimeoutMs: snap.queue.queueNoWorkerTimeoutMs.toInt(),
+        queueTimeoutPolicy: snap.queue.queueTimeoutPolicy,
+        jobMaxAttempts: snap.queue.jobMaxAttempts,
+        revision: snap.queue.revision.toInt(),
+        unavailable: snap.queue.unavailable,
+      ),
+      hostOwnedCategories: List.unmodifiable(snap.hostOwnedCategories),
+      jobReaperEnabled: snap.jobReaperEnabled,
+    );
+  }
+
+  static model_server_settings.ServerSettingsUpdateResult
+  serverSettingsUpdateResultToModel(
+    settingspb.UpdateServerSettingsGroupResponse response,
+  ) {
+    return model_server_settings.ServerSettingsUpdateResult(
+      snapshot: serverSettingsSnapshotToModel(response.snapshot),
+      stale: response.stale,
+      changed: response.changed,
+      appliedLive: response.appliedLive,
+      applyMessage: response.applyMessage,
+    );
+  }
+
+  static model_agent_profile.AgentProfileDocument agentProfileDocumentToModel(
+    teampb.AgentProfileDocument doc,
+  ) {
+    return model_agent_profile.AgentProfileDocument(
+      profile: doc.hasProfile() ? agentProfileToModel(doc.profile) : null,
+      rawContent: doc.rawContent,
+      contentHash: doc.contentHash,
+      writable: doc.writable,
+      defaultStatus: _agentProfileDefaultStatusToModel(
+        decodeClosedEnum(
+          message: doc,
+          fieldNumber: 5,
+          readValue: () => doc.defaultStatus,
+          unknownValue: teampb
+              .AgentProfileDefaultStatus
+              .AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED,
+        ),
+      ),
+      shippedDefaultContent: doc.shippedDefaultContent,
     );
   }
 
@@ -579,6 +742,17 @@ class GrpcMappers {
       resolvedExternalAgentName: profile.resolvedExternalAgentName,
       resolvedExternalAgentEndpointHost:
           profile.resolvedExternalAgentEndpointHost,
+      contentHash: profile.contentHash,
+      defaultStatus: _agentProfileDefaultStatusToModel(
+        decodeClosedEnum(
+          message: profile,
+          fieldNumber: 32,
+          readValue: () => profile.defaultStatus,
+          unknownValue: teampb
+              .AgentProfileDefaultStatus
+              .AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED,
+        ),
+      ),
     );
   }
 
@@ -1015,6 +1189,32 @@ class GrpcMappers {
         return model_agent_profile.AgentProfileMemoryAccess.propose;
       default:
         return model_agent_profile.AgentProfileMemoryAccess.unknown;
+    }
+  }
+
+  static model_agent_profile.AgentProfileDefaultStatus
+  _agentProfileDefaultStatusToModel(teampb.AgentProfileDefaultStatus status) {
+    switch (status) {
+      case teampb
+          .AgentProfileDefaultStatus
+          .AGENT_PROFILE_DEFAULT_STATUS_CUSTOM:
+        return model_agent_profile.AgentProfileDefaultStatus.custom;
+      case teampb
+          .AgentProfileDefaultStatus
+          .AGENT_PROFILE_DEFAULT_STATUS_CURRENT:
+        return model_agent_profile.AgentProfileDefaultStatus.current;
+      case teampb
+          .AgentProfileDefaultStatus
+          .AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT:
+        return model_agent_profile
+            .AgentProfileDefaultStatus
+            .unchangedOldDefault;
+      case teampb
+          .AgentProfileDefaultStatus
+          .AGENT_PROFILE_DEFAULT_STATUS_EDITED:
+        return model_agent_profile.AgentProfileDefaultStatus.edited;
+      default:
+        return model_agent_profile.AgentProfileDefaultStatus.unknown;
     }
   }
 

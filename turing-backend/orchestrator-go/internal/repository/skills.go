@@ -40,6 +40,7 @@ type Skill struct {
 	MissingCapabilities []string
 	ParseError          string
 	FolderPath          string
+	ContentHash         string
 }
 
 type grantScopeState int
@@ -80,6 +81,11 @@ type SkillSnapshot struct {
 }
 
 func (r *Repository) ReconcileSkills(ctx context.Context) error {
+	if r.skillStore != nil {
+		if err := r.skillStore.RecoverInterruptedSwaps(); err != nil {
+			return err
+		}
+	}
 	files, err := r.scanSkills()
 	if err != nil {
 		return err
@@ -423,6 +429,7 @@ func decorateSkillsTx(ctx context.Context, tx *sql.Tx, files []skillfiles.Skill)
 			MissingCapabilities: missing,
 			ParseError:          fileSkill.ParseError,
 			FolderPath:          fileSkill.FolderPath,
+			ContentHash:         fileSkill.ContentHash,
 		})
 	}
 	sort.Slice(skills, func(i, j int) bool { return skills[i].SkillID < skills[j].SkillID })
