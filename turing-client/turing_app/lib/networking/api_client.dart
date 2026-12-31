@@ -65,6 +65,19 @@ abstract class TuringApi implements RemoteEgressApi {
     String? before,
   });
 
+  /// Withdraws a single message from an active chat conversation (MEM-011),
+  /// respecting run-anchor rules and cascading through search, candidates,
+  /// and provenance.
+  Future<MessageDeletionResult> deleteMessage({
+    required String sessionId,
+    required String messageId,
+  }) {
+    throw const TuringApiException(
+      code: 'message_delete_unsupported',
+      message: 'This client cannot delete individual messages',
+    );
+  }
+
   Future<List<SearchHit>> searchMessages({
     required String query,
     int limit = 50,
@@ -515,6 +528,7 @@ abstract class TuringApi implements RemoteEgressApi {
   Future<MemoryCandidate> promoteMemoryCandidate({
     required String candidateId,
     required String expectedCandidateHash,
+    String editedContent = '',
   }) {
     throw const TuringApiException(
       code: 'memory_unsupported',
@@ -680,6 +694,65 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'memory_unsupported',
       message: 'This client cannot delete memory sensitivity overrides',
+    );
+  }
+
+  /// Toggles opt-in strictly local post-run candidate extraction (MEM-009).
+  Future<MemorySettings> setMemoryAutoExtractEnabled({required bool enabled}) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot update local memory extraction settings',
+    );
+  }
+
+  /// Lists immutable revisions for a belief note (MEM-010).
+  Future<MemoryNoteRevisionsPage> listMemoryNoteRevisions({
+    required String noteId,
+    int limit = 50,
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot list memory note revisions',
+    );
+  }
+
+  /// Replaces an active belief with a new immutable revision (MEM-010).
+  Future<MemoryNoteMutationResult> supersedeMemoryNote({
+    required String noteId,
+    required String expectedContentHash,
+    required String newContent,
+    String reason = '',
+    String candidateId = '',
+    String expectedCandidateHash = '',
+    String supersedesNoteId = '',
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot supersede memory notes',
+    );
+  }
+
+  /// Reverts a belief note to an earlier immutable revision (MEM-010).
+  Future<MemoryNoteMutationResult> revertMemoryNoteRevision({
+    required String noteId,
+    required String targetRevisionId,
+    required String expectedContentHash,
+    String reason = '',
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot revert memory note revisions',
+    );
+  }
+
+  /// Forgets a single belief note from the vault and index (MEM-011).
+  Future<bool> deleteMemoryNote({
+    required String noteId,
+    required String expectedContentHash,
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot delete memory notes',
     );
   }
 

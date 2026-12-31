@@ -25,6 +25,13 @@ const (
 	MemoryCandidateKindProfileEdit = string(memoryfiles.KindProfileEdit)
 )
 
+// Candidate origins mirror the CHECK constraint on memory_candidates.origin.
+const (
+	MemoryCandidateOriginTool        = "tool"
+	MemoryCandidateOriginAutoExtract = "auto_extract"
+	MemoryCandidateOriginExternalMCP = "external_mcp"
+)
+
 // Candidate states mirror the CHECK constraint on memory_candidates.state.
 // Only 'pending' is a live state; the other three are decisions, and a decided
 // candidate is never reopened. 'profile_applying' is the fifth and is neither:
@@ -110,6 +117,8 @@ var (
 type MemoryCandidate struct {
 	CandidateID     string
 	SourceSessionID string
+	SourceMessageID string
+	Origin          string
 	Kind            string
 	InboxPath       string
 	ContentHash     string
@@ -133,6 +142,8 @@ type MemoryCandidate struct {
 // mistake it for a Turing-observed claim from their own conversation.
 type CreateMemoryCandidateInput struct {
 	SessionID          string
+	SourceMessageID    string
+	Origin             string
 	Kind               string
 	Title              string
 	Body               string
@@ -265,10 +276,26 @@ func (r *Repository) CreateMemoryCandidate(ctx context.Context, input CreateMemo
 		return MemoryCandidate{}, r.abandonWrittenCandidate(ctx, vault, artifact, note.RelPath, note.ContentHash, ErrMemoryVaultPathMismatch)
 	}
 
+	origin := strings.TrimSpace(input.Origin)
+	if origin == "" {
+		if externalSource != nil {
+			origin = MemoryCandidateOriginExternalMCP
+		} else {
+			origin = MemoryCandidateOriginTool
+		}
+	}
+	switch origin {
+	case MemoryCandidateOriginTool, MemoryCandidateOriginAutoExtract, MemoryCandidateOriginExternalMCP:
+	default:
+		return MemoryCandidate{}, fmt.Errorf("%w: unknown origin %q", ErrMemoryCandidateKind, origin)
+	}
+
 	createdAt := now()
 	candidate := MemoryCandidate{
 		CandidateID:     ids.New("memcand"),
 		SourceSessionID: input.SessionID,
+		SourceMessageID: strings.TrimSpace(input.SourceMessageID),
+		Origin:          origin,
 		Kind:            kind,
 		InboxPath:       note.RelPath,
 		ContentHash:     note.ContentHash,
@@ -299,14 +326,29 @@ func (r *Repository) recordMemoryCandidate(ctx context.Context, candidate Memory
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	var sourceMessageID sql.NullString
+	if candidate.SourceMessageID != "" {
+		var belongs int
+		if err := tx.QueryRowContext(ctx, `
+			SELECT COUNT(*) FROM messages WHERE id = ? AND session_id = ?
+		`, candidate.SourceMessageID, candidate.SourceSessionID).Scan(&belongs); err != nil {
+			return err
+		}
+		if belongs != 1 {
+			return fmt.Errorf("%w: source message does not belong to candidate session", ErrMemoryCandidateEvidence)
+		}
+		sourceMessageID = sql.NullString{String: candidate.SourceMessageID, Valid: true}
+	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO memory_candidates (
-			id, source_session_id, kind, inbox_path, content_hash, body, sensitivity,
+			id, source_session_id, source_message_id, origin, kind, inbox_path, content_hash, body, sensitivity,
 			evidence_refs_json, state, promoted_note_id, decided_at, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
 	`,
 		candidate.CandidateID,
 		candidate.SourceSessionID,
+		sourceMessageID,
+		candidate.Origin,
 		candidate.Kind,
 		candidate.InboxPath,
 		candidate.ContentHash,
@@ -413,7 +455,7 @@ func (r *Repository) ListMemoryCandidates(ctx context.Context, query MemoryCandi
 		return nil, fmt.Errorf("%w: limit is outside 1..%d", ErrMemoryCandidateQuery, maxMemoryCandidateListLimit)
 	}
 	statement := `
-		SELECT id, source_session_id, kind, inbox_path, content_hash, body, sensitivity,
+		SELECT id, source_session_id, COALESCE(source_message_id, ''), origin, kind, inbox_path, content_hash, body, sensitivity,
 			evidence_refs_json, state, COALESCE(promoted_note_id, ''),
 			COALESCE(decided_at, ''), created_at, updated_at
 		FROM memory_candidates
@@ -619,6 +661,8 @@ func scanMemoryCandidate(scanner rowScanner) (MemoryCandidate, error) {
 	if err := scanner.Scan(
 		&candidate.CandidateID,
 		&candidate.SourceSessionID,
+		&candidate.SourceMessageID,
+		&candidate.Origin,
 		&candidate.Kind,
 		&candidate.InboxPath,
 		&candidate.ContentHash,
@@ -643,7 +687,7 @@ func scanMemoryCandidate(scanner rowScanner) (MemoryCandidate, error) {
 
 func memoryCandidateByIDTx(ctx context.Context, q rowQuerier, candidateID string) (MemoryCandidate, error) {
 	candidate, err := scanMemoryCandidate(q.QueryRowContext(ctx, `
-		SELECT id, source_session_id, kind, inbox_path, content_hash, body, sensitivity,
+		SELECT id, source_session_id, COALESCE(source_message_id, ''), origin, kind, inbox_path, content_hash, body, sensitivity,
 			evidence_refs_json, state, COALESCE(promoted_note_id, ''),
 			COALESCE(decided_at, ''), created_at, updated_at
 		FROM memory_candidates

@@ -79,6 +79,21 @@ type Server struct {
 	// continuationArtifacts promotes child-authored sandbox files read-only
 	// into a continuation run's workspace before the continuation is sent.
 	continuationArtifacts ContinuationArtifactPreparer
+	// postRunExtractor schedules asynchronous, strictly local post-run memory
+	// candidate extraction (MEM-009) after completed attended chat turns.
+	postRunExtractor PostRunMemoryExtractor
+}
+
+// PostRunMemoryExtractor schedules bounded asynchronous local candidate
+// extraction after a completed run without delaying or failing the run.
+type PostRunMemoryExtractor interface {
+	SchedulePostRunExtraction(runID string)
+}
+
+// SetPostRunMemoryExtractor wires opt-in asynchronous local candidate
+// extraction after completed attended chat turns.
+func (s *Server) SetPostRunMemoryExtractor(extractor PostRunMemoryExtractor) {
+	s.postRunExtractor = extractor
 }
 
 // DelegationAuthority says whether a delegated task's specialist still
@@ -3110,6 +3125,9 @@ func (s *Server) handleRunCompleted(ctx context.Context, completed *turingv1.Run
 	}
 	for _, event := range result.Events {
 		s.publishEvent(event)
+	}
+	if s.postRunExtractor != nil && !result.Duplicate {
+		s.postRunExtractor.SchedulePostRunExtraction(completed.RunId)
 	}
 	return nil
 }

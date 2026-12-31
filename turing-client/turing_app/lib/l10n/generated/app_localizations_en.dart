@@ -1964,4 +1964,134 @@ class AppLocalizationsEn extends AppLocalizations {
   String webhooksPolicyUpdateError(String error) {
     return 'Could not update webhook tool policy: $error';
   }
+
+  @override
+  String get memoryAutoExtractTitle => 'Local post-run candidate extraction';
+
+  @override
+  String get memoryAutoExtractDetail =>
+      'Extract candidate proposals strictly locally from your own messages after completed chats. Zero network egress; proposals land in Inbox as local-only drafts and never activate automatically.';
+
+  @override
+  String get memoryCandidateOriginAutoExtract => 'Auto-extracted locally';
+
+  @override
+  String get memoryCandidateOriginTool => 'Proposed during chat';
+
+  @override
+  String get memoryCandidateOriginExternalMcp => 'Proposed via external MCP';
+
+  @override
+  String get memoryCandidateOriginUnspecified => 'Proposal';
+
+  @override
+  String get memoryEditBeforePromoteAction => 'Edit before promoting';
+
+  @override
+  String get memoryCancelEditAction => 'Cancel edit';
+
+  @override
+  String get memoryEditedProposalEmpty =>
+      'Enter the belief text you want to promote.';
+
+  @override
+  String get memoryNoteSuperseded =>
+      'Superseded (excluded from current search and recall).';
+
+  @override
+  String memoryNoteSupersededBy(String noteId) {
+    return 'Superseded by belief $noteId (excluded from current search and recall).';
+  }
+
+  @override
+  String memoryNoteRevisionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count revisions',
+      one: '1 revision',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get memoryNoteSupersedeAction => 'Supersede';
+
+  @override
+  String get memoryNoteRevisionsAction => 'Revisions';
+
+  @override
+  String get memoryNoteDeleteAction => 'Delete belief';
+
+  @override
+  String get memorySupersedeDialogTitle => 'Supersede belief';
+
+  @override
+  String get memorySupersedeContentLabel => 'Replacement belief text';
+
+  @override
+  String get memorySupersedeReasonLabel => 'Reason for change (optional)';
+
+  @override
+  String get memorySupersedeOtherLabel =>
+      'Also mark another belief superseded (optional)';
+
+  @override
+  String get memorySupersedeNoneOption => 'None';
+
+  @override
+  String get memoryRevisionsDialogTitle => 'Revision history';
+
+  @override
+  String get memoryRevisionsEmpty => 'No revisions recorded yet.';
+
+  @override
+  String memoryRevisionHeading(int number, String action) {
+    return 'Revision #$number — $action';
+  }
+
+  @override
+  String get memoryRevisionCurrentBadge => 'Current';
+
+  @override
+  String get memoryRevisionRevertAction => 'Revert to this revision';
+
+  @override
+  String get memoryRevisionActionPromoted => 'Promoted';
+
+  @override
+  String get memoryRevisionActionSuperseded => 'Superseded';
+
+  @override
+  String get memoryRevisionActionReverted => 'Reverted';
+
+  @override
+  String get memoryRevisionActionReconciled => 'Reconciled';
+
+  @override
+  String get memoryRevisionActionUnspecified => 'Updated';
+
+  @override
+  String get memoryDeleteNoteDialogTitle => 'Delete belief?';
+
+  @override
+  String get memoryDeleteNoteDialogBody =>
+      'This removes the belief file from your vault along with its search index, provenance, and revision history. Deleted beliefs cannot be recalled after restart.';
+
+  @override
+  String get memoryConfirmDeleteAction => 'Delete';
+
+  @override
+  String get chatDeleteMessageTooltip => 'Delete message';
+
+  @override
+  String get chatDeleteMessageDialogTitle => 'Delete message?';
+
+  @override
+  String get chatDeleteUserMessageDialogBody =>
+      'Deleting this message withdraws the turn, removes it from search, deletes inbox proposals derived from it, and withdraws beliefs whose only evidence came from it.';
+
+  @override
+  String get chatDeleteAssistantMessageDialogBody =>
+      'Deleting this reply removes it from the conversation and search index while keeping your prompt.';
 }

@@ -4,10 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
-	"golang.org/x/sys/unix"
 	"gopkg.in/yaml.v3"
 )
 
@@ -75,87 +73,22 @@ func (v *Vault) RewriteFrontmatterRefs(ctx context.Context, request RewriteFront
 		return RewrittenNote{}, noteParseError(clean, "sensitivity %q is not one of %s", request.Sensitivity, knownNoteSensitivities())
 	}
 
-	unlock, err := v.locks.lockContext(ctx, v.pathLockKey(clean))
-	if err != nil {
-		return RewrittenNote{}, err
-	}
-	defer unlock()
-
-	parent, leaf, err := v.openParent(ctx, clean, false)
-	if err != nil {
-		return RewrittenNote{}, err
-	}
-	defer func() { _ = parent.Close() }()
-
-	fd, err := unix.Openat(int(parent.Fd()), leaf, unix.O_RDWR|unix.O_NONBLOCK|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
-	if err != nil {
-		return RewrittenNote{}, fmt.Errorf("open %q: %w", clean, err)
-	}
-	file := os.NewFile(uintptr(fd), clean)
-	if file == nil {
-		_ = unix.Close(fd)
-		return RewrittenNote{}, fmt.Errorf("open %q: invalid descriptor", clean)
-	}
-	defer func() { _ = file.Close() }()
-
-	var stat unix.Stat_t
-	if err := unix.Fstat(fd, &stat); err != nil {
-		return RewrittenNote{}, fmt.Errorf("inspect %q: %w", clean, err)
-	}
-	if stat.Mode&unix.S_IFMT != unix.S_IFREG {
-		return RewrittenNote{}, confinementError(clean, "entry is not a regular file")
-	}
-	currentBytes, err := readBounded(ctx, file, MaxNoteBytes)
-	if err != nil {
-		return RewrittenNote{}, fmt.Errorf("read %q: %w", clean, err)
-	}
-	if len(currentBytes) > MaxNoteBytes {
-		return RewrittenNote{}, &LimitError{What: fmt.Sprintf("note %q", clean), Limit: MaxNoteBytes, Got: len(currentBytes)}
-	}
-	current := string(currentBytes)
-	if request.ExpectedContentHash != "" && ContentHash(current) != request.ExpectedContentHash {
-		return RewrittenNote{}, &StaleContentError{RelPath: clean}
-	}
-
-	updated, err := spliceNoteFrontmatter(clean, current, request)
-	if err != nil {
-		return RewrittenNote{}, err
-	}
-	if updated == current {
-		return RewrittenNote{RelPath: clean, Content: current, ContentHash: ContentHash(current)}, nil
-	}
-	if len(updated) > MaxNoteBytes {
-		return RewrittenNote{}, &LimitError{What: fmt.Sprintf("note %q after the rewrite", clean), Limit: MaxNoteBytes, Got: len(updated)}
-	}
-	if err := verifyRewrittenNote(clean, current, updated, request); err != nil {
-		return RewrittenNote{}, err
-	}
-	if err := ctx.Err(); err != nil {
-		return RewrittenNote{}, err
-	}
-	// In place through the same descriptor, for the same reason profile.md is:
-	// the user may have this note open in Obsidian right now.
-	if _, err := file.WriteAt([]byte(updated), 0); err != nil {
-		return RewrittenNote{}, fmt.Errorf("write %q: %w", clean, err)
-	}
-	if err := file.Truncate(int64(len(updated))); err != nil {
-		return RewrittenNote{}, fmt.Errorf("truncate %q: %w", clean, err)
-	}
-	if err := v.syncFile(file); err != nil {
-		return RewrittenNote{}, fmt.Errorf("sync %q: %w", clean, err)
-	}
-	if err := v.syncDirectory(parent); err != nil {
-		return RewrittenNote{}, fmt.Errorf("sync the directory holding %q: %w", clean, err)
-	}
-	if err := ctx.Err(); err != nil {
-		return RewrittenNote{}, err
-	}
-	return RewrittenNote{
-		RelPath:     clean,
-		Content:     updated,
-		ContentHash: ContentHash(updated),
-		Changed:     true,
-	}, nil
+	return v.rewriteNoteInPlace(ctx, clean, request.ExpectedContentHash, func(current string) (string, error) {
+		updated, err := spliceNoteFrontmatter(clean, current, request)
+		if err != nil {
+			return "", err
+		}
+		if updated == current {
+			return current, nil
+		}
+		if len(updated) > MaxNoteBytes {
+			return "", &LimitError{What: fmt.Sprintf("note %q after the rewrite", clean), Limit: MaxNoteBytes, Got: len(updated)}
+		}
+		if err := verifyRewrittenNote(clean, current, updated, request); err != nil {
+			return "", err
+		}
+		return updated, nil
+	})
 }
 
 // verifyRewrittenNote is the last thing between a splice and the user's file.

@@ -19,6 +19,21 @@ enum MemoryCandidateKind {
   MEMORY_CANDIDATE_KIND_PROFILE_EDIT = 2;
 }
 
+enum MemoryCandidateOrigin {
+  MEMORY_CANDIDATE_ORIGIN_UNSPECIFIED = 0;
+  MEMORY_CANDIDATE_ORIGIN_TOOL = 1;
+  MEMORY_CANDIDATE_ORIGIN_AUTO_EXTRACT = 2;
+  MEMORY_CANDIDATE_ORIGIN_EXTERNAL_MCP = 3;
+}
+
+enum MemoryNoteRevisionAction {
+  MEMORY_NOTE_REVISION_ACTION_UNSPECIFIED = 0;
+  MEMORY_NOTE_REVISION_ACTION_PROMOTED = 1;
+  MEMORY_NOTE_REVISION_ACTION_SUPERSEDED = 2;
+  MEMORY_NOTE_REVISION_ACTION_REVERTED = 3;
+  MEMORY_NOTE_REVISION_ACTION_RECONCILED = 4;
+}
+
 enum MemoryCandidateState {
   MEMORY_CANDIDATE_STATE_UNSPECIFIED = 0;
   MEMORY_CANDIDATE_STATE_PENDING = 1;
@@ -131,6 +146,7 @@ message MemoryCandidate {
   // read is not something to remove on a guess.
   bool untracked = 15;
   MemorySensitivity sensitivity = 16;
+  MemoryCandidateOrigin origin = 17;
 }
 
 // An accepted memory: a Markdown file in the user's vault.
@@ -148,6 +164,17 @@ message MemoryNote {
   string parse_error = 11;
   MemoryUnavailableReason unavailable_reason = 12;
   MemorySensitivity sensitivity = 13;
+  // Current active revision ID for this belief, when tracked.
+  string current_revision_id = 14;
+  // Total immutable revisions recorded for this belief.
+  int32 revision_count = 15;
+  // Non-empty when this belief was superseded by another belief. A superseded
+  // belief is excluded from current-belief search and recall while remaining
+  // inspectable and reversible in revision history.
+  string superseded_by_note_id = 16;
+  // Set when this belief was superseded; remains set even if the superseding
+  // note is later deleted, until explicitly reverted.
+  google.protobuf.Timestamp superseded_at = 17;
 }
 
 // The single profile document.
@@ -229,6 +256,9 @@ message MemorySettings {
   MemoryUnavailableReason unavailable_reason = 4;
   string parse_error = 5;
   MemoryTierToggles tier_toggles = 6;
+  // Opt-in strictly local post-run candidate extraction from user-authored
+  // chat messages (MEM-009). Off by default.
+  bool auto_extract_enabled = 7;
 }
 
 message ListMemoryStateRequest {}
@@ -496,6 +526,81 @@ message DeleteMemorySensitivityOverrideResponse {
   bool deleted = 1;
 }
 
+message SetMemoryAutoExtractEnabledRequest {
+  bool enabled = 1;
+}
+
+// One immutable snapshot in a belief's revision and supersession history.
+message MemoryNoteRevision {
+  string revision_id = 1;
+  string note_id = 2;
+  int32 revision_number = 3;
+  MemoryNoteRevisionAction action = 4;
+  string actor_type = 5;
+  string preimage_hash = 6;
+  string postimage_hash = 7;
+  string content = 8;
+  string parent_revision_id = 9;
+  string supersedes_note_id = 10;
+  string reason = 11;
+  repeated MemoryProvenance provenance = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message ListMemoryNoteRevisionsRequest {
+  string note_id = 1;
+  int32 limit = 2;
+}
+
+message ListMemoryNoteRevisionsResponse {
+  repeated MemoryNoteRevision revisions = 1;
+  string current_revision_id = 2;
+}
+
+message SupersedeMemoryNoteRequest {
+  string note_id = 1;
+  // Compare-and-set against MemoryNote.content_hash as currently shown.
+  string expected_content_hash = 2;
+  // Replacement belief body prose. Required unless candidate_id is set.
+  string new_content = 3;
+  // Optional explanation recorded on the new immutable revision.
+  string reason = 4;
+  // Optional pending belief candidate whose claim replaces this belief.
+  string candidate_id = 5;
+  string expected_candidate_hash = 6;
+  // Optional ID of another active belief that this note supersedes.
+  string supersedes_note_id = 7;
+}
+
+message SupersedeMemoryNoteResponse {
+  MemoryNote note = 1;
+  MemoryNoteRevision revision = 2;
+}
+
+message RevertMemoryNoteRevisionRequest {
+  string note_id = 1;
+  string target_revision_id = 2;
+  // Compare-and-set against MemoryNote.content_hash as currently shown.
+  string expected_content_hash = 3;
+  string reason = 4;
+}
+
+message RevertMemoryNoteRevisionResponse {
+  MemoryNote note = 1;
+  MemoryNoteRevision revision = 2;
+}
+
+message DeleteMemoryNoteRequest {
+  string note_id = 1;
+  // Compare-and-set against MemoryNote.content_hash as currently shown.
+  string expected_content_hash = 2;
+}
+
+message DeleteMemoryNoteResponse {
+  string note_id = 1;
+  bool deleted = 2;
+}
+
 // The public facet is everything a client needs to read and decide; the
 // internal facet is ListMemoryTools and CallMemoryTool, which the runtime
 // calls over the internal channel to wire and run memory tools dynamically.
@@ -526,6 +631,14 @@ service MemoryService {
   rpc ListMemorySensitivityOverrides(ListMemorySensitivityOverridesRequest) returns (ListMemorySensitivityOverridesResponse);
   rpc SetMemorySensitivityOverride(SetMemorySensitivityOverrideRequest) returns (MemorySensitivityOverride);
   rpc DeleteMemorySensitivityOverride(DeleteMemorySensitivityOverrideRequest) returns (DeleteMemorySensitivityOverrideResponse);
+  // Local candidate extraction toggle (MEM-009), reversible belief revisions &
+  // supersession (MEM-010), and single-fact forgetting (MEM-011). Public facet
+  // only.
+  rpc SetMemoryAutoExtractEnabled(SetMemoryAutoExtractEnabledRequest) returns (MemorySettings);
+  rpc ListMemoryNoteRevisions(ListMemoryNoteRevisionsRequest) returns (ListMemoryNoteRevisionsResponse);
+  rpc SupersedeMemoryNote(SupersedeMemoryNoteRequest) returns (SupersedeMemoryNoteResponse);
+  rpc RevertMemoryNoteRevision(RevertMemoryNoteRevisionRequest) returns (RevertMemoryNoteRevisionResponse);
+  rpc DeleteMemoryNote(DeleteMemoryNoteRequest) returns (DeleteMemoryNoteResponse);
 
   // Internal facet only.
   rpc ListMemoryTools(ListMemoryToolsRequest) returns (ListMemoryToolsResponse);

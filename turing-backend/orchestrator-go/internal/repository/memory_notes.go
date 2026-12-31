@@ -52,6 +52,16 @@ var (
 	// ErrMemorySensitivityBlocked refuses a belief read whose sensitivity class
 	// excludes the destination (and no explicit allow override applies).
 	ErrMemorySensitivityBlocked = errors.New("memory note sensitivity excludes this destination")
+	// ErrMemoryNoteSuperseded refuses a current-belief read of a note that has
+	// been superseded by a newer belief.
+	ErrMemoryNoteSuperseded = errors.New("memory note has been superseded by another belief")
+	// ErrMemoryRevisionNotFound reports a revision id with no matching row on
+	// the requested note.
+	ErrMemoryRevisionNotFound = errors.New("memory note revision not found")
+	// ErrMemoryRevisionInvalid refuses a malformed revision or supersession
+	// request (missing CAS token, empty replacement, over-long reason, or
+	// self-supersession).
+	ErrMemoryRevisionInvalid = errors.New("memory note revision request is not valid")
 )
 
 // MemoryNote is one row of the note index: a copy of what a file said the last
@@ -59,14 +69,21 @@ var (
 // owns. It is deliberately disposable — the file is the memory, and this can
 // be rebuilt from the vault at any time.
 type MemoryNote struct {
-	NoteID      string
-	Path        string
-	Content     string
-	ContentHash string
-	Status      string
-	Sensitivity string
-	CreatedAt   string
-	UpdatedAt   string
+	NoteID             string
+	Path               string
+	Content            string
+	ContentHash        string
+	Status             string
+	Sensitivity        string
+	CurrentRevisionID  string
+	SupersededByNoteID string
+	SupersededAt       string
+	CreatedAt          string
+	UpdatedAt          string
+}
+
+func (n MemoryNote) IsSuperseded() bool {
+	return n.SupersededAt != "" || n.SupersededByNoteID != ""
 }
 
 // MemorySearchScope identifies where search/read results may travel. Empty
@@ -120,11 +137,15 @@ func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, 
 	}
 	if destKind == backendegress.DestinationLocal {
 		rows, err := r.db.QueryContext(ctx, `
-			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity, n.created_at, n.updated_at
+			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
+			       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
+			       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at
 			FROM memory_notes_fts
 			JOIN memory_notes n ON n.rowid = memory_notes_fts.rowid
 			WHERE memory_notes_fts MATCH ?
 			  AND n.status IN (?, ?)
+			  AND n.superseded_at IS NULL
+			  AND n.superseded_by_note_id IS NULL
 			  AND n.path LIKE ? ESCAPE '\'
 			ORDER BY bm25(memory_notes_fts), n.id
 			LIMIT ?
@@ -162,7 +183,9 @@ func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, 
 		sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
 	}
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity, n.created_at, n.updated_at,
+		SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
+		       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
+		       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at,
 		       COALESCE(ov.allowed, -1)
 		FROM memory_notes_fts
 		JOIN memory_notes n ON n.rowid = memory_notes_fts.rowid
@@ -174,6 +197,8 @@ func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, 
 		 AND ? <> ''
 		WHERE memory_notes_fts MATCH ?
 		  AND n.status IN (?, ?)
+		  AND n.superseded_at IS NULL
+		  AND n.superseded_by_note_id IS NULL
 		  AND n.path LIKE ? ESCAPE '\'
 		  AND (ov.allowed = 1 OR (ov.allowed IS NULL AND `+sensitivityPredicate+`))
 		ORDER BY bm25(memory_notes_fts), n.id
@@ -198,7 +223,9 @@ func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, 
 		var overrideAllowed int
 		if err := rows.Scan(
 			&note.NoteID, &note.Path, &note.Content, &note.ContentHash,
-			&note.Status, &note.Sensitivity, &note.CreatedAt, &note.UpdatedAt,
+			&note.Status, &note.Sensitivity,
+			&note.CurrentRevisionID, &note.SupersededByNoteID,
+			&note.SupersededAt, &note.CreatedAt, &note.UpdatedAt,
 			&overrideAllowed,
 		); err != nil {
 			return nil, err
@@ -244,6 +271,9 @@ func (r *Repository) ReadMemoryBelief(ctx context.Context, noteID string) (memor
 	}
 	if !memoryNoteStatusIsReadable(note.Status) {
 		return memoryfiles.BeliefDocument{}, fmt.Errorf("%w: %s", ErrMemoryNoteWithdrawn, note.Status)
+	}
+	if note.IsSuperseded() {
+		return memoryfiles.BeliefDocument{}, fmt.Errorf("%w: %s", ErrMemoryNoteSuperseded, note.SupersededByNoteID)
 	}
 	return vault.ReadBeliefByID(ctx, noteID, func(requested string) (string, bool) {
 		return resolveMemoryBeliefPath(noteID, note.Path, requested)
@@ -451,7 +481,9 @@ func memoryNoteEvidenceSessions(ctx context.Context, q contextQuerier, noteID st
 
 func memoryNoteByID(ctx context.Context, q rowQuerier, noteID string) (MemoryNote, error) {
 	note, err := scanMemoryNote(q.QueryRowContext(ctx, `
-		SELECT id, path, content, content_hash, status, sensitivity, created_at, updated_at
+		SELECT id, path, content, content_hash, status, sensitivity,
+		       COALESCE(current_revision_id, ''), COALESCE(superseded_by_note_id, ''),
+		       COALESCE(superseded_at, ''), created_at, updated_at
 		FROM memory_notes
 		WHERE id = ?
 	`, noteID))
@@ -470,6 +502,9 @@ func scanMemoryNote(scanner rowScanner) (MemoryNote, error) {
 		&note.ContentHash,
 		&note.Status,
 		&note.Sensitivity,
+		&note.CurrentRevisionID,
+		&note.SupersededByNoteID,
+		&note.SupersededAt,
 		&note.CreatedAt,
 		&note.UpdatedAt,
 	); err != nil {
@@ -616,15 +651,52 @@ func liveSessionRefsTx(ctx context.Context, tx *sql.Tx, refs []string) ([]string
 // lean on, so the check is stated in the same statement as the insert rather
 // than in a read the other writer could interleave with.
 func linkMemoryEvidenceTx(ctx context.Context, tx *sql.Tx, noteID string, excerptHash string, liveRefs []string) error {
+	return linkMemoryEvidenceWithMessageTx(ctx, tx, noteID, excerptHash, liveRefs, "")
+}
+
+func linkMemoryEvidenceWithMessageTx(ctx context.Context, tx *sql.Tx, noteID string, excerptHash string, liveRefs []string, sourceMessageID string) error {
+	var msgID sql.NullString
+	if trimmed := strings.TrimSpace(sourceMessageID); trimmed != "" {
+		msgID = sql.NullString{String: trimmed, Valid: true}
+	}
 	for _, ref := range liveRefs {
-		if _, err := tx.ExecContext(ctx, `
-			INSERT INTO memory_evidence (id, note_id, session_id, excerpt_hash, created_at)
-			SELECT ?, ?, ?, ?, ?
-			WHERE NOT EXISTS (
-				SELECT 1 FROM memory_evidence WHERE note_id = ? AND session_id = ?
-			)
-		`, ids.New("memev"), noteID, ref, excerptHash, now(), noteID, ref); err != nil {
-			return err
+		// Only attach source_message_id if that message actually exists in ref.
+		rowMsg := sql.NullString{}
+		if msgID.Valid {
+			var exists int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE id = ? AND session_id = ?`, msgID.String, ref).Scan(&exists); err != nil {
+				return err
+			}
+			if exists == 1 {
+				rowMsg = msgID
+			}
+		}
+		// Deduplicate per (note, session, source_message_id) so a second
+		// message in the same conversation that supersedes a belief records
+		// its own independent message-level evidence link, while keeping at
+		// most one NULL-message legacy link per (note, session).
+		if rowMsg.Valid {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO memory_evidence (id, note_id, session_id, source_message_id, excerpt_hash, created_at)
+				SELECT ?, ?, ?, ?, ?, ?
+				WHERE NOT EXISTS (
+					SELECT 1 FROM memory_evidence
+					WHERE note_id = ? AND session_id = ? AND source_message_id = ?
+				)
+			`, ids.New("memev"), noteID, ref, rowMsg, excerptHash, now(), noteID, ref, rowMsg.String); err != nil {
+				return err
+			}
+		} else {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO memory_evidence (id, note_id, session_id, source_message_id, excerpt_hash, created_at)
+				SELECT ?, ?, ?, NULL, ?, ?
+				WHERE NOT EXISTS (
+					SELECT 1 FROM memory_evidence
+					WHERE note_id = ? AND session_id = ?
+				)
+			`, ids.New("memev"), noteID, ref, excerptHash, now(), noteID, ref); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

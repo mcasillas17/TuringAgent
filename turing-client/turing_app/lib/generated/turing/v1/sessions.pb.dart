@@ -1372,6 +1372,182 @@ class ListMessagesResponse extends $pb.GeneratedMessage {
   $pb.PbList<$2.Message> get messages => $_getList(0);
 }
 
+class DeleteMessageRequest extends $pb.GeneratedMessage {
+  factory DeleteMessageRequest({
+    $core.String? sessionId,
+    $core.String? messageId,
+  }) {
+    final result = DeleteMessageRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (messageId != null) result.messageId = messageId;
+    return result;
+  }
+
+  DeleteMessageRequest._();
+
+  factory DeleteMessageRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMessageRequest()..mergeFromBuffer(data, registry);
+  factory DeleteMessageRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMessageRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteMessageRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: DeleteMessageRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(2, _omitFieldNames ? '' : 'messageId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMessageRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMessageRequest copyWith(void Function(DeleteMessageRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteMessageRequest))
+          as DeleteMessageRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteMessageRequest() / DeleteMessageRequest.new instead')
+  static DeleteMessageRequest create() => DeleteMessageRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteMessageRequest._();
+  @$core.override
+  DeleteMessageRequest createEmptyInstance() => DeleteMessageRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteMessageRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteMessageRequest>(
+          DeleteMessageRequest.$_createMessage);
+  static DeleteMessageRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get messageId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set messageId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMessageId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMessageId() => $_clearField(2);
+}
+
+class DeleteMessageResponse extends $pb.GeneratedMessage {
+  factory DeleteMessageResponse({
+    $core.String? sessionId,
+    $core.String? messageId,
+    $core.Iterable<$core.String>? deletedMessageIds,
+    $core.int? deletedCandidateCount,
+    $core.int? withdrawnNoteCount,
+  }) {
+    final result = DeleteMessageResponse._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (messageId != null) result.messageId = messageId;
+    if (deletedMessageIds != null)
+      result.deletedMessageIds.addAll(deletedMessageIds);
+    if (deletedCandidateCount != null)
+      result.deletedCandidateCount = deletedCandidateCount;
+    if (withdrawnNoteCount != null)
+      result.withdrawnNoteCount = withdrawnNoteCount;
+    return result;
+  }
+
+  DeleteMessageResponse._();
+
+  factory DeleteMessageResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMessageResponse()..mergeFromBuffer(data, registry);
+  factory DeleteMessageResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMessageResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteMessageResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: DeleteMessageResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(2, _omitFieldNames ? '' : 'messageId')
+    ..pPS(3, _omitFieldNames ? '' : 'deletedMessageIds')
+    ..aI(4, _omitFieldNames ? '' : 'deletedCandidateCount')
+    ..aI(5, _omitFieldNames ? '' : 'withdrawnNoteCount')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMessageResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMessageResponse copyWith(
+          void Function(DeleteMessageResponse) updates) =>
+      super.copyWith((message) => updates(message as DeleteMessageResponse))
+          as DeleteMessageResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteMessageResponse() / DeleteMessageResponse.new instead')
+  static DeleteMessageResponse create() => DeleteMessageResponse._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteMessageResponse._();
+  @$core.override
+  DeleteMessageResponse createEmptyInstance() => DeleteMessageResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteMessageResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteMessageResponse>(
+          DeleteMessageResponse.$_createMessage);
+  static DeleteMessageResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get messageId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set messageId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMessageId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMessageId() => $_clearField(2);
+
+  /// Message IDs removed by this withdrawal (for example, deleting a terminal
+  /// user turn anchor withdraws its paired assistant reply as well).
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get deletedMessageIds => $_getList(2);
+
+  @$pb.TagNumber(4)
+  $core.int get deletedCandidateCount => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set deletedCandidateCount($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDeletedCandidateCount() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDeletedCandidateCount() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get withdrawnNoteCount => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set withdrawnNoteCount($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasWithdrawnNoteCount() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearWithdrawnNoteCount() => $_clearField(5);
+}
+
 class SearchHit extends $pb.GeneratedMessage {
   factory SearchHit({
     $2.Message? message,

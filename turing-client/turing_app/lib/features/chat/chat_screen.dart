@@ -7,6 +7,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 
 import '../../constants/app_colors.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../ui/widgets/spiderverse_backdrop.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../../models/approval.dart';
@@ -2241,7 +2242,14 @@ class _ChatScreenState extends State<ChatScreen> {
                                   )
                                   .map(_delegationCard)
                             else
-                              _ChatMessageTile(entry: entry),
+                              _ChatMessageTile(
+                                entry: entry,
+                                onDeleteMessage:
+                                    entry is _MessageEntry &&
+                                        _canDeleteMessage(entry)
+                                    ? () => _confirmDeleteMessage(entry)
+                                    : null,
+                              ),
                             if (helpers.isNotEmpty)
                               ContinuationChip(
                                 delegations: helpers,
@@ -2589,6 +2597,84 @@ class _ChatScreenState extends State<ChatScreen> {
               _delegationEntries.containsKey(delegation.parentRunId),
         )
         .firstOrNull;
+  }
+
+  bool _canDeleteMessage(_MessageEntry message) {
+    if (_sessionDeleted) return false;
+    if (message.messageId.isEmpty || message.messageId.startsWith('local_')) {
+      return false;
+    }
+    if (message.contentType != 'text') return false;
+    final runId = message.runId;
+    if (runId != null && runId.isNotEmpty) {
+      final state = _runStateReconciler.stateFor(runId);
+      if (state != null && !state.isTerminal) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Future<void> _confirmDeleteMessage(_MessageEntry message) async {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final title = l10n?.chatDeleteMessageDialogTitle ?? 'Delete message?';
+    final body = message.isUser
+        ? (l10n?.chatDeleteUserMessageDialogBody ??
+              'Deleting this message withdraws the turn, removes it from search, deletes inbox proposals derived from it, and withdraws beliefs whose only evidence came from it.')
+        : (l10n?.chatDeleteAssistantMessageDialogBody ??
+              'Deleting this reply removes it from the conversation and search index while keeping your prompt.');
+    final cancelLabel = l10n?.memoryCancelEditAction ?? 'Cancel';
+    final confirmLabel = l10n?.memoryConfirmDeleteAction ?? 'Delete';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(cancelLabel),
+          ),
+          FilledButton(
+            key: const Key('chat-delete-message-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final result = await widget.apiClient.deleteMessage(
+        sessionId: widget.sessionId,
+        messageId: message.messageId,
+      );
+      if (!mounted) return;
+      final removedIds = result.deletedMessageIds.isEmpty
+          ? {message.messageId}
+          : result.deletedMessageIds.toSet();
+      final removedEntries = <_MessageEntry>[];
+      setState(() {
+        _messages.removeWhere((entry) {
+          if (entry is _MessageEntry && removedIds.contains(entry.messageId)) {
+            removedEntries.add(entry);
+            return true;
+          }
+          return false;
+        });
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final entry in removedEntries) {
+          entry.dispose();
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
   }
 
   Widget _delegationCard(Delegation delegation) {
@@ -3157,9 +3243,10 @@ class _RetryableSend {
 }
 
 class _ChatMessageTile extends StatelessWidget {
-  const _ChatMessageTile({required this.entry});
+  const _ChatMessageTile({required this.entry, this.onDeleteMessage});
 
   final _ChatEntry entry;
+  final VoidCallback? onDeleteMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -3171,7 +3258,7 @@ class _ChatMessageTile extends StatelessWidget {
           when message.contentType == 'delegation_notice':
         return RunNoticeCard(note: message.content.value);
       case _MessageEntry message:
-        return _MessageBubble(entry: message);
+        return _MessageBubble(entry: message, onDelete: onDeleteMessage);
       case _DelegationsEntry _:
         // Rendered by the screen itself, which owns the cards' actions.
         return const SizedBox.shrink();
@@ -3398,9 +3485,10 @@ class _EmptyConversation extends StatelessWidget {
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.entry});
+  const _MessageBubble({required this.entry, this.onDelete});
 
   final _MessageEntry entry;
+  final VoidCallback? onDelete;
 
   /// A conversation should read as a conversation, not a column of equal-weight
   /// boxes. So the two roles are rendered differently on purpose:
@@ -3413,6 +3501,12 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
+    final deleteTooltip =
+        Localizations.of<AppLocalizations>(
+          context,
+          AppLocalizations,
+        )?.chatDeleteMessageTooltip ??
+        'Delete message';
     // The builder wraps the chrome, not just the text: an entry can legitimately
     // hold no content — an assistant row adopted from a mid-run reopen before
     // its first delta, or one sealed by a tool call that arrived before any text
@@ -3423,50 +3517,82 @@ class _MessageBubble extends StatelessWidget {
       valueListenable: entry.content,
       builder: (context, content, _) {
         if (!hasDisplayableContent(content)) return const SizedBox.shrink();
+        final deleteButton = onDelete == null
+            ? null
+            : Semantics(
+                button: true,
+                label: deleteTooltip,
+                child: InkWell(
+                  key: Key('chat-delete-message-${entry.messageId}'),
+                  borderRadius: BorderRadius.circular(6),
+                  onTap: onDelete,
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Icon(
+                      Icons.delete_outline,
+                      size: 16,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ),
+              );
         if (entry.isUser) {
           return Align(
             alignment: Alignment.centerRight,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Container(
-                margin: const EdgeInsets.only(top: 14, bottom: 6, left: 40),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: palette.userBubbleFill,
-                  border: Border.all(
-                    color: palette.brand.withValues(
-                      alpha: palette.isDark ? 0.58 : 0.38,
-                    ),
-                    width: 1.25,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: palette.violet.withValues(
-                        alpha: palette.isDark ? 0.24 : 0.10,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (deleteButton != null) deleteButton,
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: Container(
+                      margin: const EdgeInsets.only(
+                        top: 14,
+                        bottom: 6,
+                        left: 8,
                       ),
-                      offset: const Offset(0, 2),
-                      blurRadius: 8,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.userBubbleFill,
+                        border: Border.all(
+                          color: palette.brand.withValues(
+                            alpha: palette.isDark ? 0.58 : 0.38,
+                          ),
+                          width: 1.25,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: palette.violet.withValues(
+                              alpha: palette.isDark ? 0.24 : 0.10,
+                            ),
+                            offset: const Offset(0, 2),
+                            blurRadius: 8,
+                          ),
+                        ],
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(10),
+                          topRight: Radius.circular(10),
+                          bottomLeft: Radius.circular(10),
+                          bottomRight: Radius.circular(3),
+                        ),
+                      ),
+                      child: SelectableText(
+                        content,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          height: 1.5,
+                          color: palette.text,
+                        ),
+                      ),
                     ),
-                  ],
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(10),
-                    topRight: Radius.circular(10),
-                    bottomLeft: Radius.circular(10),
-                    bottomRight: Radius.circular(3),
                   ),
                 ),
-                child: SelectableText(
-                  content,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    height: 1.5,
-                    color: palette.text,
-                  ),
-                ),
-              ),
+              ],
             ),
           );
         }
@@ -3474,17 +3600,26 @@ class _MessageBubble extends StatelessWidget {
         // code and tables, and a wall of unformatted characters is the
         // difference between a transcript you can read and one you have to
         // decode. Selectable with a one-click copy action beside the answer.
-        return _AssistantMessageView(content: content, palette: palette);
+        return _AssistantMessageView(
+          content: content,
+          palette: palette,
+          deleteButton: deleteButton,
+        );
       },
     );
   }
 }
 
 class _AssistantMessageView extends StatefulWidget {
-  const _AssistantMessageView({required this.content, required this.palette});
+  const _AssistantMessageView({
+    required this.content,
+    required this.palette,
+    this.deleteButton,
+  });
 
   final String content;
   final AppPalette palette;
+  final Widget? deleteButton;
 
   @override
   State<_AssistantMessageView> createState() => _AssistantMessageViewState();
@@ -3552,6 +3687,10 @@ class _AssistantMessageViewState extends State<_AssistantMessageView> {
                   ),
                 ),
               ),
+              if (widget.deleteButton != null) ...[
+                const SizedBox(width: 2),
+                widget.deleteButton!,
+              ],
             ],
           ),
         ),

@@ -25,6 +25,7 @@ const (
 	memoryTierBeliefEnabledSettingKey  = "memory_tier_belief_enabled"
 	memorySensitivityPersonaSettingKey = "memory_sensitivity_persona"
 	memorySensitivityProfileSettingKey = "memory_sensitivity_profile"
+	memoryAutoExtractEnabledSettingKey = "memory_auto_extract_enabled"
 )
 
 // Supported per-tier names for SetMemoryTierEnabled / SetMemoryTierSensitivity.
@@ -66,18 +67,21 @@ var (
 	ErrMemorySensitivityOverrideNotFound = errors.New("memory sensitivity override not found")
 )
 
-// MemoryTierSettings holds the master memory toggle and each tier's own
-// enablement. Missing rows default to enabled (true).
+// MemoryTierSettings holds the master memory toggle, each tier's own
+// enablement (missing rows default to true), and the opt-in local post-run
+// candidate extraction toggle (missing row defaults to false).
 type MemoryTierSettings struct {
-	Enabled bool
-	Persona bool
-	Profile bool
-	Belief  bool
+	Enabled     bool
+	Persona     bool
+	Profile     bool
+	Belief      bool
+	AutoExtract bool
 }
 
-func (s MemoryTierSettings) PersonaActive() bool { return s.Enabled && s.Persona }
-func (s MemoryTierSettings) ProfileActive() bool { return s.Enabled && s.Profile }
-func (s MemoryTierSettings) BeliefActive() bool  { return s.Enabled && s.Belief }
+func (s MemoryTierSettings) PersonaActive() bool     { return s.Enabled && s.Persona }
+func (s MemoryTierSettings) ProfileActive() bool     { return s.Enabled && s.Profile }
+func (s MemoryTierSettings) BeliefActive() bool      { return s.Enabled && s.Belief }
+func (s MemoryTierSettings) AutoExtractActive() bool { return s.Enabled && s.AutoExtract }
 
 // MemoryPinnedSensitivities holds the user-configured sensitivity classes for
 // persona.md and profile.md. Missing rows default to remote_ok.
@@ -282,12 +286,52 @@ func memoryEnabledTx(ctx context.Context, q rowQuerier) (bool, error) {
 	return memoryBoolSettingTx(ctx, q, memoryEnabledSettingKey)
 }
 
+// SetMemoryAutoExtractEnabled writes the opt-in local post-run candidate
+// extraction setting (MEM-009) and reports whether the stored value changed.
+func (r *Repository) SetMemoryAutoExtractEnabled(ctx context.Context, enabled bool) (bool, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	previous, err := memoryBoolSettingDefaultTx(ctx, tx, memoryAutoExtractEnabledSettingKey, false)
+	changed := true
+	switch {
+	case errors.Is(err, ErrMemorySettingCorrupt):
+	case err != nil:
+		return false, err
+	default:
+		changed = previous != enabled
+	}
+
+	value := memorySettingFalse
+	if enabled {
+		value = memorySettingTrue
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO settings (key, value_json, updated_at)
+		VALUES (?, ?, ?)
+		ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at
+	`, memoryAutoExtractEnabledSettingKey, value, now()); err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return changed, nil
+}
+
 func memoryBoolSettingTx(ctx context.Context, q rowQuerier, key string) (bool, error) {
+	return memoryBoolSettingDefaultTx(ctx, q, key, true)
+}
+
+func memoryBoolSettingDefaultTx(ctx context.Context, q rowQuerier, key string, defaultVal bool) (bool, error) {
 	var value string
 	err := q.QueryRowContext(ctx,
 		`SELECT value_json FROM settings WHERE key = ?`, key).Scan(&value)
 	if errors.Is(err, sql.ErrNoRows) {
-		return true, nil
+		return defaultVal, nil
 	}
 	if err != nil {
 		return false, err
@@ -304,19 +348,21 @@ func memoryBoolSettingTx(ctx context.Context, q rowQuerier, key string) (bool, e
 
 func memorySettingsTx(ctx context.Context, q contextQuerier) (MemoryTierSettings, error) {
 	settings := MemoryTierSettings{
-		Enabled: true,
-		Persona: true,
-		Profile: true,
-		Belief:  true,
+		Enabled:     true,
+		Persona:     true,
+		Profile:     true,
+		Belief:      true,
+		AutoExtract: false,
 	}
 	rows, err := q.QueryContext(ctx, `
 		SELECT key, value_json FROM settings
-		WHERE key IN (?, ?, ?, ?)
+		WHERE key IN (?, ?, ?, ?, ?)
 	`,
 		memoryEnabledSettingKey,
 		memoryTierPersonaEnabledSettingKey,
 		memoryTierProfileEnabledSettingKey,
 		memoryTierBeliefEnabledSettingKey,
+		memoryAutoExtractEnabledSettingKey,
 	)
 	if err != nil {
 		return MemoryTierSettings{}, err
@@ -345,6 +391,8 @@ func memorySettingsTx(ctx context.Context, q contextQuerier) (MemoryTierSettings
 			settings.Profile = parsed
 		case memoryTierBeliefEnabledSettingKey:
 			settings.Belief = parsed
+		case memoryAutoExtractEnabledSettingKey:
+			settings.AutoExtract = parsed
 		}
 	}
 	return settings, rows.Err()

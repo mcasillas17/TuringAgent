@@ -187,6 +187,49 @@ class MemoryServiceClient extends $grpc.Client {
         options: options);
   }
 
+  /// Local candidate extraction toggle (MEM-009), reversible belief revisions &
+  /// supersession (MEM-010), and single-fact forgetting (MEM-011). Public facet
+  /// only.
+  $grpc.ResponseFuture<$0.MemorySettings> setMemoryAutoExtractEnabled(
+    $0.SetMemoryAutoExtractEnabledRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setMemoryAutoExtractEnabled, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ListMemoryNoteRevisionsResponse>
+      listMemoryNoteRevisions(
+    $0.ListMemoryNoteRevisionsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listMemoryNoteRevisions, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SupersedeMemoryNoteResponse> supersedeMemoryNote(
+    $0.SupersedeMemoryNoteRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$supersedeMemoryNote, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.RevertMemoryNoteRevisionResponse>
+      revertMemoryNoteRevision(
+    $0.RevertMemoryNoteRevisionRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$revertMemoryNoteRevision, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.DeleteMemoryNoteResponse> deleteMemoryNote(
+    $0.DeleteMemoryNoteRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteMemoryNote, request, options: options);
+  }
+
   /// Internal facet only.
   $grpc.ResponseFuture<$0.ListMemoryToolsResponse> listMemoryTools(
     $0.ListMemoryToolsRequest request, {
@@ -302,6 +345,33 @@ class MemoryServiceClient extends $grpc.Client {
       ($0.DeleteMemorySensitivityOverrideRequest value) =>
           value.writeToBuffer(),
       $0.DeleteMemorySensitivityOverrideResponse.fromBuffer);
+  static final _$setMemoryAutoExtractEnabled = $grpc.ClientMethod<
+          $0.SetMemoryAutoExtractEnabledRequest, $0.MemorySettings>(
+      '/turing.v1.MemoryService/SetMemoryAutoExtractEnabled',
+      ($0.SetMemoryAutoExtractEnabledRequest value) => value.writeToBuffer(),
+      $0.MemorySettings.fromBuffer);
+  static final _$listMemoryNoteRevisions = $grpc.ClientMethod<
+          $0.ListMemoryNoteRevisionsRequest,
+          $0.ListMemoryNoteRevisionsResponse>(
+      '/turing.v1.MemoryService/ListMemoryNoteRevisions',
+      ($0.ListMemoryNoteRevisionsRequest value) => value.writeToBuffer(),
+      $0.ListMemoryNoteRevisionsResponse.fromBuffer);
+  static final _$supersedeMemoryNote = $grpc.ClientMethod<
+          $0.SupersedeMemoryNoteRequest, $0.SupersedeMemoryNoteResponse>(
+      '/turing.v1.MemoryService/SupersedeMemoryNote',
+      ($0.SupersedeMemoryNoteRequest value) => value.writeToBuffer(),
+      $0.SupersedeMemoryNoteResponse.fromBuffer);
+  static final _$revertMemoryNoteRevision = $grpc.ClientMethod<
+          $0.RevertMemoryNoteRevisionRequest,
+          $0.RevertMemoryNoteRevisionResponse>(
+      '/turing.v1.MemoryService/RevertMemoryNoteRevision',
+      ($0.RevertMemoryNoteRevisionRequest value) => value.writeToBuffer(),
+      $0.RevertMemoryNoteRevisionResponse.fromBuffer);
+  static final _$deleteMemoryNote = $grpc.ClientMethod<
+          $0.DeleteMemoryNoteRequest, $0.DeleteMemoryNoteResponse>(
+      '/turing.v1.MemoryService/DeleteMemoryNote',
+      ($0.DeleteMemoryNoteRequest value) => value.writeToBuffer(),
+      $0.DeleteMemoryNoteResponse.fromBuffer);
   static final _$listMemoryTools =
       $grpc.ClientMethod<$0.ListMemoryToolsRequest, $0.ListMemoryToolsResponse>(
           '/turing.v1.MemoryService/ListMemoryTools',
@@ -492,6 +562,51 @@ abstract class MemoryServiceBase extends $grpc.Service {
             $0.DeleteMemorySensitivityOverrideRequest.fromBuffer(value),
         ($0.DeleteMemorySensitivityOverrideResponse value) =>
             value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetMemoryAutoExtractEnabledRequest,
+            $0.MemorySettings>(
+        'SetMemoryAutoExtractEnabled',
+        setMemoryAutoExtractEnabled_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SetMemoryAutoExtractEnabledRequest.fromBuffer(value),
+        ($0.MemorySettings value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListMemoryNoteRevisionsRequest,
+            $0.ListMemoryNoteRevisionsResponse>(
+        'ListMemoryNoteRevisions',
+        listMemoryNoteRevisions_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListMemoryNoteRevisionsRequest.fromBuffer(value),
+        ($0.ListMemoryNoteRevisionsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SupersedeMemoryNoteRequest,
+            $0.SupersedeMemoryNoteResponse>(
+        'SupersedeMemoryNote',
+        supersedeMemoryNote_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SupersedeMemoryNoteRequest.fromBuffer(value),
+        ($0.SupersedeMemoryNoteResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RevertMemoryNoteRevisionRequest,
+            $0.RevertMemoryNoteRevisionResponse>(
+        'RevertMemoryNoteRevision',
+        revertMemoryNoteRevision_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RevertMemoryNoteRevisionRequest.fromBuffer(value),
+        ($0.RevertMemoryNoteRevisionResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DeleteMemoryNoteRequest,
+            $0.DeleteMemoryNoteResponse>(
+        'DeleteMemoryNote',
+        deleteMemoryNote_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.DeleteMemoryNoteRequest.fromBuffer(value),
+        ($0.DeleteMemoryNoteResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ListMemoryToolsRequest,
             $0.ListMemoryToolsResponse>(
         'ListMemoryTools',
@@ -685,6 +800,51 @@ abstract class MemoryServiceBase extends $grpc.Service {
   $async.Future<$0.DeleteMemorySensitivityOverrideResponse>
       deleteMemorySensitivityOverride($grpc.ServiceCall call,
           $0.DeleteMemorySensitivityOverrideRequest request);
+
+  $async.Future<$0.MemorySettings> setMemoryAutoExtractEnabled_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetMemoryAutoExtractEnabledRequest> $request) async {
+    return setMemoryAutoExtractEnabled($call, await $request);
+  }
+
+  $async.Future<$0.MemorySettings> setMemoryAutoExtractEnabled(
+      $grpc.ServiceCall call, $0.SetMemoryAutoExtractEnabledRequest request);
+
+  $async.Future<$0.ListMemoryNoteRevisionsResponse> listMemoryNoteRevisions_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListMemoryNoteRevisionsRequest> $request) async {
+    return listMemoryNoteRevisions($call, await $request);
+  }
+
+  $async.Future<$0.ListMemoryNoteRevisionsResponse> listMemoryNoteRevisions(
+      $grpc.ServiceCall call, $0.ListMemoryNoteRevisionsRequest request);
+
+  $async.Future<$0.SupersedeMemoryNoteResponse> supersedeMemoryNote_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SupersedeMemoryNoteRequest> $request) async {
+    return supersedeMemoryNote($call, await $request);
+  }
+
+  $async.Future<$0.SupersedeMemoryNoteResponse> supersedeMemoryNote(
+      $grpc.ServiceCall call, $0.SupersedeMemoryNoteRequest request);
+
+  $async.Future<$0.RevertMemoryNoteRevisionResponse>
+      revertMemoryNoteRevision_Pre($grpc.ServiceCall $call,
+          $async.Future<$0.RevertMemoryNoteRevisionRequest> $request) async {
+    return revertMemoryNoteRevision($call, await $request);
+  }
+
+  $async.Future<$0.RevertMemoryNoteRevisionResponse> revertMemoryNoteRevision(
+      $grpc.ServiceCall call, $0.RevertMemoryNoteRevisionRequest request);
+
+  $async.Future<$0.DeleteMemoryNoteResponse> deleteMemoryNote_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DeleteMemoryNoteRequest> $request) async {
+    return deleteMemoryNote($call, await $request);
+  }
+
+  $async.Future<$0.DeleteMemoryNoteResponse> deleteMemoryNote(
+      $grpc.ServiceCall call, $0.DeleteMemoryNoteRequest request);
 
   $async.Future<$0.ListMemoryToolsResponse> listMemoryTools_Pre(
       $grpc.ServiceCall $call,

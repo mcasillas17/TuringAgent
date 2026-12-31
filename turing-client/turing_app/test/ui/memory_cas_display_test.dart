@@ -364,6 +364,7 @@ class _Api extends TuringApi
   Future<MemoryCandidate> promoteMemoryCandidate({
     required String candidateId,
     required String expectedCandidateHash,
+    String editedContent = '',
   }) async => state.candidates.single;
 
   @override

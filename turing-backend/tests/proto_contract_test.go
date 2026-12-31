@@ -909,7 +909,7 @@ func TestMemoryProtoContract(t *testing.T) {
 		"candidate_id": 1, "kind": 2, "inbox_path": 3, "content": 4, "content_hash": 5,
 		"state": 6, "provenance": 7, "promoted_note_id": 8, "created_at": 9, "updated_at": 10,
 		"decided_at": 11, "parse_error": 12, "unavailable_reason": 13, "managed": 14,
-		"untracked": 15, "sensitivity": 16,
+		"untracked": 15, "sensitivity": 16, "origin": 17,
 	})
 	// An inbox file Turing wrote and lost the record of is unmanaged like a
 	// user's own draft and is not the same thing, so it says which it is
@@ -926,7 +926,8 @@ func TestMemoryProtoContract(t *testing.T) {
 	assertProtoFieldMembers(t, note, map[protoreflect.Name]protoreflect.FieldNumber{
 		"note_id": 1, "path": 2, "title": 3, "content": 4, "content_hash": 5, "status": 6,
 		"tier": 7, "provenance": 8, "created_at": 9, "updated_at": 10, "parse_error": 11,
-		"unavailable_reason": 12, "sensitivity": 13,
+		"unavailable_reason": 12, "sensitivity": 13, "current_revision_id": 14,
+		"revision_count": 15, "superseded_by_note_id": 16, "superseded_at": 17,
 	})
 
 	profile := file.Messages().ByName("MemoryProfile")
@@ -1037,20 +1038,25 @@ func TestMemoryProtoContract(t *testing.T) {
 		t.Fatal("MemoryService is missing")
 	}
 	for method, io := range map[protoreflect.Name][2]string{
-		"ListMemoryState":        {"turing.v1.ListMemoryStateRequest", "turing.v1.ListMemoryStateResponse"},
-		"GetMemorySettings":      {"turing.v1.GetMemorySettingsRequest", "turing.v1.MemorySettings"},
-		"SetMemoryEnabled":       {"turing.v1.SetMemoryEnabledRequest", "turing.v1.MemorySettings"},
-		"PromoteMemoryCandidate": {"turing.v1.PromoteMemoryCandidateRequest", "turing.v1.PromoteMemoryCandidateResponse"},
-		"RejectMemoryCandidate":  {"turing.v1.RejectMemoryCandidateRequest", "turing.v1.RejectMemoryCandidateResponse"},
-		"GetMemoryProfile":       {"turing.v1.GetMemoryProfileRequest", "turing.v1.MemoryProfile"},
-		"ApplyMemoryProfile":     {"turing.v1.ApplyMemoryProfileRequest", "turing.v1.ApplyMemoryProfileResponse"},
-		"ListMemoryTools":        {"turing.v1.ListMemoryToolsRequest", "turing.v1.ListMemoryToolsResponse"},
-		"CallMemoryTool":         {"turing.v1.CallMemoryToolRequest", "turing.v1.CallMemoryToolResponse"},
-		"ListMemoryCandidates":   {"turing.v1.ListMemoryCandidatesRequest", "turing.v1.ListMemoryCandidatesResponse"},
-		"GetMemoryCandidate":     {"turing.v1.GetMemoryCandidateRequest", "turing.v1.MemoryCandidate"},
-		"GetMemoryPersona":       {"turing.v1.GetMemoryPersonaRequest", "turing.v1.MemoryPersona"},
-		"SaveMemoryPersona":      {"turing.v1.SaveMemoryPersonaRequest", "turing.v1.SaveMemoryPersonaResponse"},
-		"SaveMemoryProfile":      {"turing.v1.SaveMemoryProfileRequest", "turing.v1.SaveMemoryProfileResponse"},
+		"ListMemoryState":             {"turing.v1.ListMemoryStateRequest", "turing.v1.ListMemoryStateResponse"},
+		"GetMemorySettings":           {"turing.v1.GetMemorySettingsRequest", "turing.v1.MemorySettings"},
+		"SetMemoryEnabled":            {"turing.v1.SetMemoryEnabledRequest", "turing.v1.MemorySettings"},
+		"PromoteMemoryCandidate":      {"turing.v1.PromoteMemoryCandidateRequest", "turing.v1.PromoteMemoryCandidateResponse"},
+		"RejectMemoryCandidate":       {"turing.v1.RejectMemoryCandidateRequest", "turing.v1.RejectMemoryCandidateResponse"},
+		"GetMemoryProfile":            {"turing.v1.GetMemoryProfileRequest", "turing.v1.MemoryProfile"},
+		"ApplyMemoryProfile":          {"turing.v1.ApplyMemoryProfileRequest", "turing.v1.ApplyMemoryProfileResponse"},
+		"ListMemoryTools":             {"turing.v1.ListMemoryToolsRequest", "turing.v1.ListMemoryToolsResponse"},
+		"CallMemoryTool":              {"turing.v1.CallMemoryToolRequest", "turing.v1.CallMemoryToolResponse"},
+		"ListMemoryCandidates":        {"turing.v1.ListMemoryCandidatesRequest", "turing.v1.ListMemoryCandidatesResponse"},
+		"GetMemoryCandidate":          {"turing.v1.GetMemoryCandidateRequest", "turing.v1.MemoryCandidate"},
+		"GetMemoryPersona":            {"turing.v1.GetMemoryPersonaRequest", "turing.v1.MemoryPersona"},
+		"SaveMemoryPersona":           {"turing.v1.SaveMemoryPersonaRequest", "turing.v1.SaveMemoryPersonaResponse"},
+		"SaveMemoryProfile":           {"turing.v1.SaveMemoryProfileRequest", "turing.v1.SaveMemoryProfileResponse"},
+		"SetMemoryAutoExtractEnabled": {"turing.v1.SetMemoryAutoExtractEnabledRequest", "turing.v1.MemorySettings"},
+		"ListMemoryNoteRevisions":     {"turing.v1.ListMemoryNoteRevisionsRequest", "turing.v1.ListMemoryNoteRevisionsResponse"},
+		"SupersedeMemoryNote":         {"turing.v1.SupersedeMemoryNoteRequest", "turing.v1.SupersedeMemoryNoteResponse"},
+		"RevertMemoryNoteRevision":    {"turing.v1.RevertMemoryNoteRevisionRequest", "turing.v1.RevertMemoryNoteRevisionResponse"},
+		"DeleteMemoryNote":            {"turing.v1.DeleteMemoryNoteRequest", "turing.v1.DeleteMemoryNoteResponse"},
 	} {
 		descriptor := service.Methods().ByName(method)
 		if descriptor == nil {

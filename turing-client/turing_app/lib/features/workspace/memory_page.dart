@@ -105,6 +105,160 @@ class _ProfileResult {
   String candidateHash;
 }
 
+class _BeliefDraft {
+  _BeliefDraft({required this.controller, required this.candidateHash});
+
+  final TextEditingController controller;
+  final String candidateHash;
+}
+
+class _SupersedeDialogResult {
+  const _SupersedeDialogResult({
+    required this.content,
+    required this.reason,
+    required this.supersedesNoteId,
+  });
+
+  final String content;
+  final String reason;
+  final String supersedesNoteId;
+}
+
+class _SupersedeNoteDialog extends StatefulWidget {
+  const _SupersedeNoteDialog({
+    required this.initialContent,
+    required this.otherActive,
+    required this.l10n,
+  });
+
+  final String initialContent;
+  final List<MemoryNote> otherActive;
+  final AppLocalizations l10n;
+
+  @override
+  State<_SupersedeNoteDialog> createState() => _SupersedeNoteDialogState();
+}
+
+class _SupersedeNoteDialogState extends State<_SupersedeNoteDialog> {
+  late final TextEditingController _contentController;
+  final TextEditingController _reasonController = TextEditingController();
+  String _selectedSupersedes = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _contentController = TextEditingController(text: widget.initialContent);
+  }
+
+  @override
+  void dispose() {
+    _contentController.dispose();
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    return AlertDialog(
+      title: Text(l10n.memorySupersedeDialogTitle),
+      content: SizedBox(
+        width: 480,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                key: const Key('memory-supersede-content-field'),
+                controller: _contentController,
+                maxLines: 6,
+                minLines: 3,
+                decoration: InputDecoration(
+                  labelText: l10n.memorySupersedeContentLabel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('memory-supersede-reason-field'),
+                controller: _reasonController,
+                decoration: InputDecoration(
+                  labelText: l10n.memorySupersedeReasonLabel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              if (widget.otherActive.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: const Key('memory-supersede-other-picker'),
+                  initialValue: _selectedSupersedes,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: l10n.memorySupersedeOtherLabel,
+                    border: const OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem<String>(
+                      value: '',
+                      child: Text(l10n.memorySupersedeNoneOption),
+                    ),
+                    for (final other in widget.otherActive)
+                      DropdownMenuItem<String>(
+                        value: other.noteId,
+                        child: Text(
+                          other.title.isEmpty ? other.path : other.title,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _selectedSupersedes = value ?? ''),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.memoryCancelEditAction),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _contentController,
+          builder: (context, value, _) => FilledButton(
+            key: const Key('memory-supersede-confirm'),
+            onPressed: value.text.trim().isEmpty
+                ? null
+                : () => Navigator.of(context).pop(
+                    _SupersedeDialogResult(
+                      content: _contentController.text,
+                      reason: _reasonController.text.trim(),
+                      supersedesNoteId: _selectedSupersedes,
+                    ),
+                  ),
+            child: Text(l10n.memoryNoteSupersedeAction),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Strips optional YAML frontmatter from a belief note's raw file text so the
+/// supersede editor starts with clean belief prose.
+String _beliefBodyProse(String raw) {
+  final normalized = raw.replaceAll('\r\n', '\n');
+  if (!normalized.startsWith('---\n')) return raw.trim();
+  final endFence = normalized.indexOf('\n---\n', 4);
+  if (endFence < 0) {
+    if (normalized.endsWith('\n---')) return '';
+    return raw.trim();
+  }
+  return normalized.substring(endFence + 5).trim();
+}
+
 class _MemoryPageState extends State<MemoryPage> {
   late Future<MemoryState> _state;
 
@@ -126,6 +280,7 @@ class _MemoryPageState extends State<MemoryPage> {
   /// a result could be dropped while the numbers it was composed against stayed
   /// behind to be handed to whatever arrives under the same id next.
   final Map<String, _ProfileResult> _profileResults = {};
+  final Map<String, _BeliefDraft> _beliefDrafts = {};
 
   /// The hashes the editors were loaded at. Sent back as the compare-and-set
   /// token, so a save always answers "I am editing *this* version" rather than
@@ -142,6 +297,7 @@ class _MemoryPageState extends State<MemoryPage> {
   String _personaError = '';
   String _profileError = '';
   String _inboxError = '';
+  String _beliefsError = '';
   String _overridesError = '';
   List<MemorySensitivityOverride>? _overrides;
 
@@ -166,6 +322,9 @@ class _MemoryPageState extends State<MemoryPage> {
     _profile.dispose();
     for (final result in _profileResults.values) {
       result.controller.dispose();
+    }
+    for (final draft in _beliefDrafts.values) {
+      draft.controller.dispose();
     }
     super.dispose();
   }
@@ -228,6 +387,227 @@ class _MemoryPageState extends State<MemoryPage> {
       if (live.contains(candidateId)) continue;
       _profileResults.remove(candidateId)?.controller.dispose();
     }
+    for (final candidateId in _beliefDrafts.keys.toList()) {
+      if (live.contains(candidateId)) continue;
+      _beliefDrafts.remove(candidateId)?.controller.dispose();
+    }
+  }
+
+  void _startEditingBeliefCandidate(MemoryCandidate candidate) {
+    setState(() {
+      _beliefDrafts.putIfAbsent(
+        candidate.candidateId,
+        () => _BeliefDraft(
+          controller: TextEditingController(text: candidate.content),
+          candidateHash: candidate.contentHash,
+        ),
+      );
+    });
+  }
+
+  void _cancelEditingBeliefCandidate(MemoryCandidate candidate) {
+    setState(() {
+      _beliefDrafts.remove(candidate.candidateId)?.controller.dispose();
+    });
+  }
+
+  Future<void> _showSupersedeDialog(
+    MemoryNote note,
+    List<MemoryNote> allNotes,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final otherActive = allNotes
+        .where(
+          (other) =>
+              other.noteId.isNotEmpty &&
+              other.noteId != note.noteId &&
+              other.isIndexable,
+        )
+        .toList();
+    final result = await showDialog<_SupersedeDialogResult>(
+      context: context,
+      builder: (_) => _SupersedeNoteDialog(
+        initialContent: _beliefBodyProse(note.content),
+        otherActive: otherActive,
+        l10n: l10n,
+      ),
+    );
+    if (result == null || !mounted) return;
+    await _mutate(
+      () => widget.apiClient.supersedeMemoryNote(
+        noteId: note.noteId,
+        expectedContentHash: note.contentHash,
+        newContent: result.content,
+        reason: result.reason,
+        supersedesNoteId: result.supersedesNoteId,
+      ),
+      (message) => _beliefsError = message,
+    );
+  }
+
+  Future<void> _showRevisionsDialog(MemoryNote note) async {
+    final l10n = AppLocalizations.of(context);
+    final palette = AppColors.of(context);
+    MemoryNoteRevisionsPage page;
+    try {
+      page = await widget.apiClient.listMemoryNoteRevisions(
+        noteId: note.noteId,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _beliefsError = _describe(error));
+      return;
+    }
+    if (!mounted) return;
+    final revertTarget = await showDialog<MemoryNoteRevision>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.memoryRevisionsDialogTitle),
+        content: SizedBox(
+          width: 540,
+          child: page.revisions.isEmpty
+              ? Text(l10n.memoryRevisionsEmpty)
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final rev in page.revisions)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            border: Border.all(color: palette.border),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      l10n.memoryRevisionHeading(
+                                        rev.revisionNumber,
+                                        localizedMemoryRevisionActionCopy(
+                                          l10n,
+                                          rev.action,
+                                        ),
+                                      ),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: palette.text,
+                                      ),
+                                    ),
+                                  ),
+                                  if (rev.revisionId == page.currentRevisionId)
+                                    Text(
+                                      l10n.memoryRevisionCurrentBadge,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: palette.brand,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              if (rev.reason.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  rev.reason,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
+                              if (rev.createdAt case final createdAt?) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  l10n.memoryLastChanged(
+                                    createdAt.toLocal(),
+                                    createdAt.toLocal(),
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 6),
+                              SelectableText(
+                                _beliefBodyProse(rev.content),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: palette.text,
+                                ),
+                              ),
+                              if (rev.revisionId != page.currentRevisionId ||
+                                  note.isSuperseded) ...[
+                                const SizedBox(height: 8),
+                                OutlinedButton(
+                                  key: Key(
+                                    'memory-revision-revert-${rev.revisionId}',
+                                  ),
+                                  onPressed: () =>
+                                      Navigator.of(dialogContext).pop(rev),
+                                  child: Text(l10n.memoryRevisionRevertAction),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(l10n.memoryCancelEditAction),
+          ),
+        ],
+      ),
+    );
+    if (revertTarget == null || !mounted) return;
+    await _mutate(
+      () => widget.apiClient.revertMemoryNoteRevision(
+        noteId: note.noteId,
+        targetRevisionId: revertTarget.revisionId,
+        expectedContentHash: note.contentHash,
+      ),
+      (message) => _beliefsError = message,
+    );
+  }
+
+  Future<void> _confirmDeleteNote(MemoryNote note) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.memoryDeleteNoteDialogTitle),
+        content: Text(l10n.memoryDeleteNoteDialogBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.memoryCancelEditAction),
+          ),
+          FilledButton(
+            key: const Key('memory-note-delete-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.memoryConfirmDeleteAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _mutate(
+      () => widget.apiClient.deleteMemoryNote(
+        noteId: note.noteId,
+        expectedContentHash: note.contentHash,
+      ),
+      (message) => _beliefsError = message,
+    );
   }
 
   /// Re-reads the page, and adopts the server's text into the editors the
@@ -434,10 +814,16 @@ class _MemoryPageState extends State<MemoryPage> {
             profileError: _profileError,
             inboxError: _inboxError,
             inboxNotice: _inboxNotice,
+            beliefsError: _beliefsError,
             overrides: _overrides,
             overridesError: _overridesError,
             onToggle: (enabled) => _mutate(
               () => widget.apiClient.setMemoryEnabled(enabled: enabled),
+              (message) => _settingsError = message,
+            ),
+            onToggleAutoExtract: (enabled) => _mutate(
+              () =>
+                  widget.apiClient.setMemoryAutoExtractEnabled(enabled: enabled),
               (message) => _settingsError = message,
             ),
             onToggleTier: (tier, enabled) => _mutate(
@@ -509,16 +895,23 @@ class _MemoryPageState extends State<MemoryPage> {
             ),
             onRereadPersona: () => _reload(adoptPersona: true),
             onRereadProfile: () => _reload(adoptProfile: true),
-            onPromote: (candidate) => _mutate(
+            onPromote: (candidate, editedContent, expectedHash) => _mutate(
               () => widget.apiClient.promoteMemoryCandidate(
                 candidateId: candidate.candidateId,
                 // The listing serves the proposal as the vault holds it, so
                 // this is the hash of exactly the words on screen — and the
                 // only compare-and-set a decision has.
-                expectedCandidateHash: candidate.contentHash,
+                expectedCandidateHash: expectedHash,
+                editedContent: editedContent,
               ),
               (message) => _inboxError = message,
             ),
+            beliefDraftFor: (candidate) => _beliefDrafts[candidate.candidateId],
+            onStartEditBeliefCandidate: _startEditingBeliefCandidate,
+            onCancelEditBeliefCandidate: _cancelEditingBeliefCandidate,
+            onSupersedeNote: (note) => _showSupersedeDialog(note, state.notes),
+            onViewNoteRevisions: _showRevisionsDialog,
+            onDeleteNote: _confirmDeleteNote,
             onReject: (candidate) => _mutate(
               () => widget.apiClient.rejectMemoryCandidate(
                 candidateId: candidate.candidateId,
@@ -581,9 +974,11 @@ class _MemoryBody extends StatelessWidget {
     required this.profileError,
     required this.inboxError,
     required this.inboxNotice,
+    required this.beliefsError,
     required this.overrides,
     required this.overridesError,
     required this.onToggle,
+    required this.onToggleAutoExtract,
     required this.onToggleTier,
     required this.onChangeTierSensitivity,
     required this.onChangeNoteSensitivity,
@@ -594,6 +989,12 @@ class _MemoryBody extends StatelessWidget {
     required this.onRereadPersona,
     required this.onRereadProfile,
     required this.onPromote,
+    required this.beliefDraftFor,
+    required this.onStartEditBeliefCandidate,
+    required this.onCancelEditBeliefCandidate,
+    required this.onSupersedeNote,
+    required this.onViewNoteRevisions,
+    required this.onDeleteNote,
     required this.onReject,
     required this.onApply,
     required this.profileResultFor,
@@ -618,9 +1019,11 @@ class _MemoryBody extends StatelessWidget {
   final String profileError;
   final String inboxError;
   final String inboxNotice;
+  final String beliefsError;
   final List<MemorySensitivityOverride>? overrides;
   final String overridesError;
   final ValueChanged<bool> onToggle;
+  final ValueChanged<bool> onToggleAutoExtract;
   final void Function(MemoryTier tier, bool enabled) onToggleTier;
   final void Function(MemoryTier tier, MemorySensitivity sensitivity)
   onChangeTierSensitivity;
@@ -639,7 +1042,18 @@ class _MemoryBody extends StatelessWidget {
   final VoidCallback onSaveProfile;
   final VoidCallback onRereadPersona;
   final VoidCallback onRereadProfile;
-  final ValueChanged<MemoryCandidate> onPromote;
+  final void Function(
+    MemoryCandidate candidate,
+    String editedContent,
+    String expectedCandidateHash,
+  )
+  onPromote;
+  final _BeliefDraft? Function(MemoryCandidate candidate) beliefDraftFor;
+  final ValueChanged<MemoryCandidate> onStartEditBeliefCandidate;
+  final ValueChanged<MemoryCandidate> onCancelEditBeliefCandidate;
+  final ValueChanged<MemoryNote> onSupersedeNote;
+  final ValueChanged<MemoryNote> onViewNoteRevisions;
+  final ValueChanged<MemoryNote> onDeleteNote;
   final ValueChanged<MemoryCandidate> onReject;
 
   /// The apply carries the reviewed resulting document, which is the whole of
@@ -798,6 +1212,47 @@ class _MemoryBody extends StatelessWidget {
         ),
         const SizedBox(height: 22),
         _SectionHeading(text: l10n.memoryInboxHeading, palette: palette),
+        const SizedBox(height: 8),
+        _Card(
+          palette: palette,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.memoryAutoExtractTitle,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: palette.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.memoryAutoExtractDetail,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Switch(
+                key: const Key('memory-auto-extract-toggle'),
+                value: state.settings.autoExtractEnabled,
+                onChanged: busy || !state.settings.enabled
+                    ? null
+                    : onToggleAutoExtract,
+              ),
+            ],
+          ),
+        ),
         if (inboxError.isNotEmpty) ...[
           const SizedBox(height: 8),
           _ErrorLine(message: inboxError),
@@ -821,10 +1276,19 @@ class _MemoryBody extends StatelessWidget {
                 profileResult: _needsProfileResult(candidate)
                     ? profileResultFor(candidate)
                     : null,
+                beliefDraft:
+                    candidate.decision ==
+                        MemoryCandidateDecision.promoteToBeliefs
+                    ? beliefDraftFor(candidate)
+                    : null,
                 l10n: l10n,
                 palette: palette,
                 busy: busy,
-                onPromote: () => onPromote(candidate),
+                onPromote: (editedContent, expectedHash) =>
+                    onPromote(candidate, editedContent, expectedHash),
+                onStartEditBelief: () => onStartEditBeliefCandidate(candidate),
+                onCancelEditBelief: () =>
+                    onCancelEditBeliefCandidate(candidate),
                 onReject: () => onReject(candidate),
                 onApply: onApply,
               ),
@@ -848,6 +1312,10 @@ class _MemoryBody extends StatelessWidget {
               ),
           ],
         ),
+        if (beliefsError.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _ErrorLine(message: beliefsError),
+        ],
         if (beliefTier.isNotEmpty) ...[
           const SizedBox(height: 8),
           _TierStatus(tier: beliefTier.first, l10n: l10n, palette: palette),
@@ -869,6 +1337,9 @@ class _MemoryBody extends StatelessWidget {
                 busy: busy,
                 onChangeSensitivity: (sensitivity) =>
                     onChangeNoteSensitivity(note, sensitivity),
+                onSupersede: () => onSupersedeNote(note),
+                onViewRevisions: () => onViewNoteRevisions(note),
+                onDelete: () => onDeleteNote(note),
               ),
             ),
         if (overrides case final currentOverrides?) ...[
@@ -1220,10 +1691,13 @@ class _CandidateCard extends StatelessWidget {
   const _CandidateCard({
     required this.candidate,
     required this.profileResult,
+    required this.beliefDraft,
     required this.l10n,
     required this.palette,
     required this.busy,
     required this.onPromote,
+    required this.onStartEditBelief,
+    required this.onCancelEditBelief,
     required this.onReject,
     required this.onApply,
   });
@@ -1236,10 +1710,14 @@ class _CandidateCard extends StatelessWidget {
   /// rebuilt with it would lose what the user typed. The token arrives with it
   /// so the line under the button and the request name one number.
   final _ProfileResultBinding? profileResult;
+  final _BeliefDraft? beliefDraft;
   final AppLocalizations l10n;
   final AppPalette palette;
   final bool busy;
-  final VoidCallback onPromote;
+  final void Function(String editedContent, String expectedCandidateHash)
+  onPromote;
+  final VoidCallback onStartEditBelief;
+  final VoidCallback onCancelEditBelief;
   final VoidCallback onReject;
   final void Function(
     MemoryCandidate candidate,
@@ -1334,14 +1812,22 @@ class _CandidateCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 10),
-          if (candidate.managed)
+          if (candidate.managed) ...[
             _StatusLine(
               text: localizedMemoryCandidateStateCopy(l10n, candidate.state),
               tone: candidate.state == MemoryCandidateState.pending
                   ? palette.textMuted
                   : AppColors.warning,
-            )
-          else ...[
+            ),
+            if (candidate.origin == MemoryCandidateOrigin.autoExtract)
+              _StatusLine(
+                text: localizedMemoryCandidateOriginCopy(
+                  l10n,
+                  candidate.origin,
+                ),
+                tone: palette.textMuted,
+              ),
+          ] else ...[
             // A file with no row behind it. Turing will not move it and every
             // decision RPC refuses it, so a Promote button here would be an
             // action the server refuses — but which file it is matters: one the
@@ -1466,6 +1952,40 @@ class _CandidateCard extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: palette.textMuted),
             ),
           ],
+          if (decision == MemoryCandidateDecision.promoteToBeliefs &&
+              beliefDraft != null) ...[
+            const SizedBox(height: 12),
+            TextField(
+              key: Key('memory-candidate-edit-field-${candidate.candidateId}'),
+              controller: beliefDraft!.controller,
+              enabled: !busy,
+              maxLines: 6,
+              minLines: 3,
+              keyboardType: TextInputType.multiline,
+              style: const TextStyle(fontSize: 13, height: 1.5),
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: beliefDraft!.controller,
+              builder: (context, value, _) {
+                if (value.text.trim().isNotEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: _ErrorLine(message: l10n.memoryEditedProposalEmpty),
+                );
+              },
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.memoryExpectedProposalHash(beliefDraft!.candidateHash),
+              style: TextStyle(fontSize: 12, color: palette.textMuted),
+            ),
+          ],
           if (decision == MemoryCandidateDecision.applyToProfile ||
               decision == MemoryCandidateDecision.promoteToBeliefs ||
               decision == MemoryCandidateDecision.rejectOnly) ...[
@@ -1511,11 +2031,44 @@ class _CandidateCard extends StatelessWidget {
                         child: Text(l10n.memoryApplyAction),
                       ),
                     )
-                else if (decision == MemoryCandidateDecision.promoteToBeliefs)
-                  FilledButton(
-                    onPressed: busy ? null : onPromote,
-                    child: Text(l10n.memoryPromoteAction),
-                  ),
+                else if (decision ==
+                    MemoryCandidateDecision.promoteToBeliefs) ...[
+                  if (beliefDraft case final draft?) ...[
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: draft.controller,
+                      builder: (context, value, _) => FilledButton(
+                        onPressed: busy || value.text.trim().isEmpty
+                            ? null
+                            : () => onPromote(
+                                draft.controller.text,
+                                draft.candidateHash,
+                              ),
+                        child: Text(l10n.memoryPromoteAction),
+                      ),
+                    ),
+                    OutlinedButton(
+                      key: Key(
+                        'memory-candidate-edit-cancel-${candidate.candidateId}',
+                      ),
+                      onPressed: busy ? null : onCancelEditBelief,
+                      child: Text(l10n.memoryCancelEditAction),
+                    ),
+                  ] else ...[
+                    FilledButton(
+                      onPressed: busy
+                          ? null
+                          : () => onPromote('', candidate.contentHash),
+                      child: Text(l10n.memoryPromoteAction),
+                    ),
+                    OutlinedButton(
+                      key: Key(
+                        'memory-candidate-edit-toggle-${candidate.candidateId}',
+                      ),
+                      onPressed: busy ? null : onStartEditBelief,
+                      child: Text(l10n.memoryEditBeforePromoteAction),
+                    ),
+                  ],
+                ],
                 TextButton(
                   onPressed: busy ? null : onReject,
                   child: Text(l10n.memoryRejectAction),
@@ -1536,6 +2089,9 @@ class _NoteCard extends StatelessWidget {
     required this.palette,
     required this.busy,
     required this.onChangeSensitivity,
+    required this.onSupersede,
+    required this.onViewRevisions,
+    required this.onDelete,
   });
 
   final MemoryNote note;
@@ -1543,6 +2099,9 @@ class _NoteCard extends StatelessWidget {
   final AppPalette palette;
   final bool busy;
   final ValueChanged<MemorySensitivity> onChangeSensitivity;
+  final VoidCallback onSupersede;
+  final VoidCallback onViewRevisions;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -1550,6 +2109,14 @@ class _NoteCard extends StatelessWidget {
         note.noteId.isNotEmpty &&
         note.isIndexable &&
         note.sensitivity != MemorySensitivity.unspecified;
+    final canManageNote =
+        note.noteId.isNotEmpty &&
+        note.unavailableReason == MemoryUnavailableReason.none;
+    final canSupersede =
+        canManageNote &&
+        !note.isSuperseded &&
+        (note.status == MemoryNoteStatus.managed ||
+            note.status == MemoryNoteStatus.unmanaged);
     return _Card(
       palette: palette,
       child: Column(
@@ -1653,6 +2220,47 @@ class _NoteCard extends StatelessWidget {
               l10n: l10n,
               palette: palette,
             ),
+          if (note.isSuperseded) ...[
+            const SizedBox(height: 6),
+            _StatusLine(
+              text: note.supersededByNoteId.isNotEmpty
+                  ? l10n.memoryNoteSupersededBy(note.supersededByNoteId)
+                  : l10n.memoryNoteSuperseded,
+              tone: AppColors.warning,
+            ),
+          ],
+          if (note.revisionCount > 0) ...[
+            const SizedBox(height: 4),
+            _StatusLine(
+              text: l10n.memoryNoteRevisionCount(note.revisionCount),
+              tone: palette.textMuted,
+            ),
+          ],
+          if (canManageNote) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (canSupersede)
+                  OutlinedButton(
+                    key: Key('memory-note-supersede-${note.noteId}'),
+                    onPressed: busy ? null : onSupersede,
+                    child: Text(l10n.memoryNoteSupersedeAction),
+                  ),
+                OutlinedButton(
+                  key: Key('memory-note-revisions-${note.noteId}'),
+                  onPressed: busy ? null : onViewRevisions,
+                  child: Text(l10n.memoryNoteRevisionsAction),
+                ),
+                TextButton(
+                  key: Key('memory-note-delete-${note.noteId}'),
+                  onPressed: busy ? null : onDelete,
+                  child: Text(l10n.memoryNoteDeleteAction),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

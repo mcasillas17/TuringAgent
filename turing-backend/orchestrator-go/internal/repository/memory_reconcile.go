@@ -353,7 +353,9 @@ func (r *Repository) loadMemoryVaultState(ctx context.Context, state *memoryVaul
 
 	state.notesByID = map[string]MemoryNote{}
 	notes, err := tx.QueryContext(ctx, `
-		SELECT id, path, content, content_hash, status, sensitivity, created_at, updated_at
+		SELECT id, path, content, content_hash, status, sensitivity,
+		       COALESCE(current_revision_id, ''), COALESCE(superseded_by_note_id, ''),
+		       COALESCE(superseded_at, ''), created_at, updated_at
 		FROM memory_notes
 	`)
 	if err != nil {
@@ -962,6 +964,11 @@ func indexMemoryNoteTx(ctx context.Context, tx *sql.Tx, note memoryfiles.NoteRow
 	if desired := memoryNoteFromRow(note, status); !sameIndexedNote(existing, desired) {
 		if err := upsertMemoryNoteTx(ctx, tx, desired); err != nil {
 			return false, false, err
+		}
+		if existing.ContentHash != desired.ContentHash {
+			if err := recordReconciledRevisionTx(ctx, tx, existing, desired); err != nil {
+				return false, false, err
+			}
 		}
 	}
 	// Only the transition is recorded, not every pass over an unchanged note:

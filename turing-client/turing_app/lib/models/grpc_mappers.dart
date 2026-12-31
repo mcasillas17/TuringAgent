@@ -2083,6 +2083,7 @@ class GrpcMappers {
   ) {
     return model_memory.MemorySettings(
       enabled: settings.enabled,
+      autoExtractEnabled: settings.autoExtractEnabled,
       vaultRoot: settings.vaultRoot,
       vaultWritable: settings.vaultWritable,
       unavailableReason: _memoryUnavailableReasonToModel(
@@ -2295,6 +2296,12 @@ class GrpcMappers {
               commonpb.MemorySensitivity.MEMORY_SENSITIVITY_UNSPECIFIED,
         ),
       ),
+      currentRevisionId: note.currentRevisionId,
+      revisionCount: note.revisionCount,
+      supersededByNoteId: note.supersededByNoteId,
+      supersededAt: note.hasSupersededAt()
+          ? _timestampToDateTime(note.supersededAt)
+          : null,
     );
   }
 
@@ -2357,7 +2364,113 @@ class GrpcMappers {
               commonpb.MemorySensitivity.MEMORY_SENSITIVITY_UNSPECIFIED,
         ),
       ),
+      origin: _memoryCandidateOriginToModel(
+        decodeClosedEnum(
+          message: candidate,
+          fieldNumber: 17,
+          readValue: () => candidate.origin,
+          unknownValue: memorypb
+              .MemoryCandidateOrigin
+              .MEMORY_CANDIDATE_ORIGIN_UNSPECIFIED,
+        ),
+      ),
     );
+  }
+
+  static model_memory.MemoryNoteRevision memoryNoteRevisionToModel(
+    memorypb.MemoryNoteRevision rev,
+  ) {
+    return model_memory.MemoryNoteRevision(
+      revisionId: rev.revisionId,
+      noteId: rev.noteId,
+      revisionNumber: rev.revisionNumber,
+      action: _memoryNoteRevisionActionToModel(
+        decodeClosedEnum(
+          message: rev,
+          fieldNumber: 4,
+          readValue: () => rev.action,
+          unknownValue: memorypb
+              .MemoryNoteRevisionAction
+              .MEMORY_NOTE_REVISION_ACTION_UNSPECIFIED,
+        ),
+      ),
+      actorType: rev.actorType,
+      preimageHash: rev.preimageHash,
+      postimageHash: rev.postimageHash,
+      content: rev.content,
+      parentRevisionId: rev.parentRevisionId,
+      supersedesNoteId: rev.supersedesNoteId,
+      reason: rev.reason,
+      provenance: rev.provenance.map(memoryProvenanceToModel).toList(),
+      createdAt: rev.hasCreatedAt()
+          ? _timestampToDateTime(rev.createdAt)
+          : null,
+    );
+  }
+
+  static model_memory.MemoryNoteRevisionsPage memoryNoteRevisionsToModel(
+    memorypb.ListMemoryNoteRevisionsResponse response,
+  ) {
+    return model_memory.MemoryNoteRevisionsPage(
+      revisions: response.revisions.map(memoryNoteRevisionToModel).toList(),
+      currentRevisionId: response.currentRevisionId,
+    );
+  }
+
+  static model_memory.MessageDeletionResult messageDeletionResultToModel(
+    sessionpb.DeleteMessageResponse response,
+  ) {
+    return model_memory.MessageDeletionResult(
+      sessionId: response.sessionId,
+      messageId: response.messageId,
+      deletedMessageIds: response.deletedMessageIds,
+      deletedCandidateCount: response.deletedCandidateCount,
+      withdrawnNoteCount: response.withdrawnNoteCount,
+    );
+  }
+
+  static model_memory.MemoryCandidateOrigin _memoryCandidateOriginToModel(
+    memorypb.MemoryCandidateOrigin origin,
+  ) {
+    switch (origin) {
+      case memorypb.MemoryCandidateOrigin.MEMORY_CANDIDATE_ORIGIN_TOOL:
+        return model_memory.MemoryCandidateOrigin.tool;
+      case memorypb.MemoryCandidateOrigin.MEMORY_CANDIDATE_ORIGIN_AUTO_EXTRACT:
+        return model_memory.MemoryCandidateOrigin.autoExtract;
+      case memorypb.MemoryCandidateOrigin.MEMORY_CANDIDATE_ORIGIN_EXTERNAL_MCP:
+        return model_memory.MemoryCandidateOrigin.externalMcp;
+      case memorypb.MemoryCandidateOrigin.MEMORY_CANDIDATE_ORIGIN_UNSPECIFIED:
+        return model_memory.MemoryCandidateOrigin.unspecified;
+    }
+    return model_memory.MemoryCandidateOrigin.unspecified;
+  }
+
+  static model_memory.MemoryNoteRevisionAction _memoryNoteRevisionActionToModel(
+    memorypb.MemoryNoteRevisionAction action,
+  ) {
+    switch (action) {
+      case memorypb
+          .MemoryNoteRevisionAction
+          .MEMORY_NOTE_REVISION_ACTION_PROMOTED:
+        return model_memory.MemoryNoteRevisionAction.promoted;
+      case memorypb
+          .MemoryNoteRevisionAction
+          .MEMORY_NOTE_REVISION_ACTION_SUPERSEDED:
+        return model_memory.MemoryNoteRevisionAction.superseded;
+      case memorypb
+          .MemoryNoteRevisionAction
+          .MEMORY_NOTE_REVISION_ACTION_REVERTED:
+        return model_memory.MemoryNoteRevisionAction.reverted;
+      case memorypb
+          .MemoryNoteRevisionAction
+          .MEMORY_NOTE_REVISION_ACTION_RECONCILED:
+        return model_memory.MemoryNoteRevisionAction.reconciled;
+      case memorypb
+          .MemoryNoteRevisionAction
+          .MEMORY_NOTE_REVISION_ACTION_UNSPECIFIED:
+        return model_memory.MemoryNoteRevisionAction.unspecified;
+    }
+    return model_memory.MemoryNoteRevisionAction.unspecified;
   }
 
   static model_memory.MemoryProvenance memoryProvenanceToModel(

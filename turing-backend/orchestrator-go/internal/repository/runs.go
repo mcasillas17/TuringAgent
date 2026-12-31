@@ -29,6 +29,7 @@ type Run struct {
 	SessionID            string
 	Status               string
 	TraceID              string
+	UserMessageID        string
 	AssistantMessageID   string
 	AssistantContent     string
 	TerminalEventType    string
@@ -139,7 +140,7 @@ func (r *Repository) AcknowledgeExecutionExit(ctx context.Context, runID string)
 func (r *Repository) GetRun(ctx context.Context, runID string) (Run, error) {
 	var run Run
 	err := r.db.QueryRowContext(ctx, `
-		SELECT r.id, r.session_id, r.status, r.trace_id, COALESCE(r.assistant_message_id, ''),
+		SELECT r.id, r.session_id, r.status, r.trace_id, r.user_message_id, COALESCE(r.assistant_message_id, ''),
 			COALESCE(m.content, ''),
 			COALESCE((
 				SELECT e.type
@@ -170,6 +171,7 @@ func (r *Repository) GetRun(ctx context.Context, runID string) (Run, error) {
 		&run.SessionID,
 		&run.Status,
 		&run.TraceID,
+		&run.UserMessageID,
 		&run.AssistantMessageID,
 		&run.AssistantContent,
 		&run.TerminalEventType,

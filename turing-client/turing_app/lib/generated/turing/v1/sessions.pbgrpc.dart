@@ -76,6 +76,13 @@ class SessionServiceClient extends $grpc.Client {
     return $createUnaryCall(_$listMessages, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.DeleteMessageResponse> deleteMessage(
+    $0.DeleteMessageRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteMessage, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.SearchMessagesResponse> searchMessages(
     $0.SearchMessagesRequest request, {
     $grpc.CallOptions? options,
@@ -158,6 +165,11 @@ class SessionServiceClient extends $grpc.Client {
           '/turing.v1.SessionService/ListMessages',
           ($0.ListMessagesRequest value) => value.writeToBuffer(),
           $0.ListMessagesResponse.fromBuffer);
+  static final _$deleteMessage =
+      $grpc.ClientMethod<$0.DeleteMessageRequest, $0.DeleteMessageResponse>(
+          '/turing.v1.SessionService/DeleteMessage',
+          ($0.DeleteMessageRequest value) => value.writeToBuffer(),
+          $0.DeleteMessageResponse.fromBuffer);
   static final _$searchMessages =
       $grpc.ClientMethod<$0.SearchMessagesRequest, $0.SearchMessagesResponse>(
           '/turing.v1.SessionService/SearchMessages',
@@ -253,6 +265,15 @@ abstract class SessionServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.ListMessagesRequest.fromBuffer(value),
             ($0.ListMessagesResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.DeleteMessageRequest, $0.DeleteMessageResponse>(
+            'DeleteMessage',
+            deleteMessage_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.DeleteMessageRequest.fromBuffer(value),
+            ($0.DeleteMessageResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.SearchMessagesRequest,
             $0.SearchMessagesResponse>(
         'SearchMessages',
@@ -365,6 +386,15 @@ abstract class SessionServiceBase extends $grpc.Service {
 
   $async.Future<$0.ListMessagesResponse> listMessages(
       $grpc.ServiceCall call, $0.ListMessagesRequest request);
+
+  $async.Future<$0.DeleteMessageResponse> deleteMessage_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DeleteMessageRequest> $request) async {
+    return deleteMessage($call, await $request);
+  }
+
+  $async.Future<$0.DeleteMessageResponse> deleteMessage(
+      $grpc.ServiceCall call, $0.DeleteMessageRequest request);
 
   $async.Future<$0.SearchMessagesResponse> searchMessages_Pre(
       $grpc.ServiceCall $call,

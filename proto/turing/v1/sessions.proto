@@ -114,6 +114,21 @@ message ListMessagesResponse {
   repeated Message messages = 1;
 }
 
+message DeleteMessageRequest {
+  string session_id = 1;
+  string message_id = 2;
+}
+
+message DeleteMessageResponse {
+  string session_id = 1;
+  string message_id = 2;
+  // Message IDs removed by this withdrawal (for example, deleting a terminal
+  // user turn anchor withdraws its paired assistant reply as well).
+  repeated string deleted_message_ids = 3;
+  int32 deleted_candidate_count = 4;
+  int32 withdrawn_note_count = 5;
+}
+
 // Selects one response representation so hit metadata does not duplicate
 // unbounded message bodies.
 enum SearchMessagesResponseFormat {
@@ -187,6 +202,7 @@ service SessionService {
   rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
   rpc ListSessionDeletionReceipts(ListSessionDeletionReceiptsRequest) returns (ListSessionDeletionReceiptsResponse);
   rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
+  rpc DeleteMessage(DeleteMessageRequest) returns (DeleteMessageResponse);
   rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse);
   rpc GetConfig(GetConfigRequest) returns (GetConfigResponse);
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);

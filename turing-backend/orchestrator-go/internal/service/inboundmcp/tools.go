@@ -665,6 +665,7 @@ func (s *Server) callTasksSubmit(
 			Destination:     client.ClientID,
 		},
 		ValidateRouting: validateRouting,
+		TriggerOrigin:   repository.RunTriggerOriginExternalMCP,
 	}
 	if len(client.AllowedTools) > 0 {
 		enqueueInput.SelectedTools = append([]string(nil), client.AllowedTools...)

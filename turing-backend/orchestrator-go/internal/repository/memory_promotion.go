@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
@@ -42,6 +43,10 @@ type ApplyMemoryProfileInput struct {
 type MemoryCandidateDecision struct {
 	CandidateID           string
 	ExpectedCandidateHash string
+	// EditedContent optionally replaces the candidate's body prose during
+	// promotion. Non-empty requires ExpectedCandidateHash to bind the edit to
+	// the exact candidate file the user reviewed.
+	EditedContent string
 }
 
 // memoryCandidateLocks serialises every decision about one candidate.
@@ -247,6 +252,17 @@ func (r *Repository) PromoteMemoryCandidate(ctx context.Context, decision Memory
 	if err != nil {
 		return MemoryNote{}, err
 	}
+	if decision.EditedContent != "" {
+		if strings.TrimSpace(decision.EditedContent) == "" {
+			return MemoryNote{}, fmt.Errorf("%w: edited content cannot be empty", ErrMemoryCandidateBody)
+		}
+		if decision.ExpectedCandidateHash == "" {
+			return MemoryNote{}, fmt.Errorf("%w: editing a proposal before promotion requires expected_candidate_hash", ErrMemoryRevisionInvalid)
+		}
+		if _, err := validateMemoryCandidateBody(decision.EditedContent); err != nil {
+			return MemoryNote{}, err
+		}
+	}
 	candidate, release, err := r.beginCandidateDecision(ctx, decision.CandidateID, MemoryCandidateStatePromoted)
 	if err != nil {
 		return MemoryNote{}, err
@@ -264,6 +280,7 @@ func (r *Repository) PromoteMemoryCandidate(ctx context.Context, decision Memory
 		Mode:                memoryfiles.PromoteManagedCandidate,
 		Kind:                memoryfiles.KindBelief,
 		ExpectedContentHash: decided.ContentHash,
+		EditedBody:          decision.EditedContent,
 	})
 	if err != nil {
 		r.recordUnremovedVaultFile(ctx, candidate, decided.ContentHash, err)
@@ -304,9 +321,28 @@ func (r *Repository) PromoteMemoryCandidate(ctx context.Context, decision Memory
 	if err := upsertMemoryNoteTx(ctx, tx, note); err != nil {
 		return MemoryNote{}, err
 	}
-	if err := linkMemoryEvidenceTx(ctx, tx, note.NoteID, note.ContentHash, live); err != nil {
+	if err := linkMemoryEvidenceWithMessageTx(ctx, tx, note.NoteID, note.ContentHash, live, candidate.SourceMessageID); err != nil {
 		return MemoryNote{}, err
 	}
+	reason := "promoted from candidate"
+	if decision.EditedContent != "" {
+		reason = "promoted from candidate with user edit"
+	}
+	rev, err := recordNoteRevisionTx(ctx, tx, recordNoteRevisionInput{
+		NoteID:          note.NoteID,
+		Action:          MemoryRevisionActionPromoted,
+		ActorType:       "client",
+		PreimageHash:    "",
+		PostimageHash:   note.ContentHash,
+		Content:         note.Content,
+		Reason:          reason,
+		EvidenceRefs:    live,
+		SourceMessageID: candidate.SourceMessageID,
+	})
+	if err != nil {
+		return MemoryNote{}, err
+	}
+	note.CurrentRevisionID = rev.RevisionID
 	if err := consumeMemoryCandidateTx(ctx, tx, candidate, MemoryCandidateStatePromoted, sourceRemoved, decided.ContentHash, true); err != nil {
 		return MemoryNote{}, err
 	}

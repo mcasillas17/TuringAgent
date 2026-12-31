@@ -945,5 +945,66 @@
         "type": "String"
       }
     }
-  }
+  },
+  "memoryAutoExtractTitle": "Local post-run candidate extraction",
+  "memoryAutoExtractDetail": "Extract candidate proposals strictly locally from your own messages after completed chats. Zero network egress; proposals land in Inbox as local-only drafts and never activate automatically.",
+  "memoryCandidateOriginAutoExtract": "Auto-extracted locally",
+  "memoryCandidateOriginTool": "Proposed during chat",
+  "memoryCandidateOriginExternalMcp": "Proposed via external MCP",
+  "memoryCandidateOriginUnspecified": "Proposal",
+  "memoryEditBeforePromoteAction": "Edit before promoting",
+  "memoryCancelEditAction": "Cancel edit",
+  "memoryEditedProposalEmpty": "Enter the belief text you want to promote.",
+  "memoryNoteSuperseded": "Superseded (excluded from current search and recall).",
+  "memoryNoteSupersededBy": "Superseded by belief {noteId} (excluded from current search and recall).",
+  "@memoryNoteSupersededBy": {
+    "placeholders": {
+      "noteId": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryNoteRevisionCount": "{count, plural, =1{1 revision} other{{count} revisions}}",
+  "@memoryNoteRevisionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryNoteSupersedeAction": "Supersede",
+  "memoryNoteRevisionsAction": "Revisions",
+  "memoryNoteDeleteAction": "Delete belief",
+  "memorySupersedeDialogTitle": "Supersede belief",
+  "memorySupersedeContentLabel": "Replacement belief text",
+  "memorySupersedeReasonLabel": "Reason for change (optional)",
+  "memorySupersedeOtherLabel": "Also mark another belief superseded (optional)",
+  "memorySupersedeNoneOption": "None",
+  "memoryRevisionsDialogTitle": "Revision history",
+  "memoryRevisionsEmpty": "No revisions recorded yet.",
+  "memoryRevisionHeading": "Revision #{number} — {action}",
+  "@memoryRevisionHeading": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "action": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryRevisionCurrentBadge": "Current",
+  "memoryRevisionRevertAction": "Revert to this revision",
+  "memoryRevisionActionPromoted": "Promoted",
+  "memoryRevisionActionSuperseded": "Superseded",
+  "memoryRevisionActionReverted": "Reverted",
+  "memoryRevisionActionReconciled": "Reconciled",
+  "memoryRevisionActionUnspecified": "Updated",
+  "memoryDeleteNoteDialogTitle": "Delete belief?",
+  "memoryDeleteNoteDialogBody": "This removes the belief file from your vault along with its search index, provenance, and revision history. Deleted beliefs cannot be recalled after restart.",
+  "memoryConfirmDeleteAction": "Delete",
+  "chatDeleteMessageTooltip": "Delete message",
+  "chatDeleteMessageDialogTitle": "Delete message?",
+  "chatDeleteUserMessageDialogBody": "Deleting this message withdraws the turn, removes it from search, deletes inbox proposals derived from it, and withdraws beliefs whose only evidence came from it.",
+  "chatDeleteAssistantMessageDialogBody": "Deleting this reply removes it from the conversation and search index while keeping your prompt."
 }

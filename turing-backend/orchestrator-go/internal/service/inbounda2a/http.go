@@ -414,6 +414,7 @@ func (s *Server) handleMessageSend(w http.ResponseWriter, r *http.Request) {
 			Destination:     peer.PeerID,
 		},
 		ValidateRouting: validateRouting,
+		TriggerOrigin:   repository.RunTriggerOriginExternalMCP,
 	})
 	if err != nil {
 		if errors.Is(err, repository.ErrIdempotencyConflict) {

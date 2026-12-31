@@ -25,6 +25,7 @@ mixin NoMemoryApi {
   Future<MemoryCandidate> promoteMemoryCandidate({
     required String candidateId,
     required String expectedCandidateHash,
+    String editedContent = '',
   }) async => throw UnimplementedError('this test does not exercise memory');
 
   Future<MemoryCandidate> rejectMemoryCandidate({

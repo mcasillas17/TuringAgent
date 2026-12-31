@@ -367,6 +367,8 @@ func New(cfg config.Config) (*App, error) {
 	memoryService.SetApprovalEnforcer(approvalService)
 	memoryService.SetUnattendedRefuser(runtimeService)
 	memoryService.SetRegistryChangeNotifier(runtimeService)
+	memoryService.StartPostRunExtractor()
+	runtimeService.SetPostRunMemoryExtractor(memoryService)
 	webSearchProvider, err := websvc.NewSearchProvider(cfg.WebSearchProvider, cfg.WebSearchEndpoint, cfg.WebSearchAPIKey)
 	if err != nil {
 		_ = database.Close()
@@ -720,6 +722,9 @@ func New(cfg config.Config) (*App, error) {
 	})
 	// Bound expired OAuth 2.1 auth requests/codes/tokens and inbound MCP/A2A task handles.
 	maintenanceLoop.Register("purge expired inbound bridge state", inboundMCPService.PurgeExpired)
+	// Enforce the documented 30-day retention ceiling on unreviewed locally
+	// auto-extracted memory inbox proposals (MEM-009).
+	maintenanceLoop.Register("purge expired auto-extracted memory candidates", memoryService.PurgeExpiredAutoExtractedCandidates)
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel
@@ -785,6 +790,9 @@ func (a *App) Stop() {
 		wg.Wait()
 		if a.RuntimeService != nil {
 			a.RuntimeService.WaitForWorkerStreams()
+		}
+		if a.MemoryService != nil {
+			a.MemoryService.StopPostRunExtractor()
 		}
 		if a.authFailures != nil {
 			closeCtx, cancel := context.WithTimeout(context.Background(), gracefulStopTimeout)

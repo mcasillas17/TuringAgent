@@ -1335,6 +1335,7 @@ func TestRunOutcomeMigrationPreservesEveryExistingRunColumnAndForeignKey(t *test
 		"queued_since_ns",
 		"state_updated_at",
 		"state_version",
+		"trigger_origin",
 	}
 	if !reflect.DeepEqual(added, wantAdded) {
 		t.Fatalf("added agent_runs columns = %v, want %v", added, wantAdded)

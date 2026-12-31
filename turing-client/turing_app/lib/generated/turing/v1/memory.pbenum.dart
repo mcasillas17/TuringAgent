@@ -39,6 +39,70 @@ class MemoryCandidateKind extends $pb.ProtobufEnum {
   const MemoryCandidateKind._(super.value, super.name);
 }
 
+class MemoryCandidateOrigin extends $pb.ProtobufEnum {
+  static const MemoryCandidateOrigin MEMORY_CANDIDATE_ORIGIN_UNSPECIFIED =
+      MemoryCandidateOrigin._(
+          0, _omitEnumNames ? '' : 'MEMORY_CANDIDATE_ORIGIN_UNSPECIFIED');
+  static const MemoryCandidateOrigin MEMORY_CANDIDATE_ORIGIN_TOOL =
+      MemoryCandidateOrigin._(
+          1, _omitEnumNames ? '' : 'MEMORY_CANDIDATE_ORIGIN_TOOL');
+  static const MemoryCandidateOrigin MEMORY_CANDIDATE_ORIGIN_AUTO_EXTRACT =
+      MemoryCandidateOrigin._(
+          2, _omitEnumNames ? '' : 'MEMORY_CANDIDATE_ORIGIN_AUTO_EXTRACT');
+  static const MemoryCandidateOrigin MEMORY_CANDIDATE_ORIGIN_EXTERNAL_MCP =
+      MemoryCandidateOrigin._(
+          3, _omitEnumNames ? '' : 'MEMORY_CANDIDATE_ORIGIN_EXTERNAL_MCP');
+
+  static const $core.List<MemoryCandidateOrigin> values =
+      <MemoryCandidateOrigin>[
+    MEMORY_CANDIDATE_ORIGIN_UNSPECIFIED,
+    MEMORY_CANDIDATE_ORIGIN_TOOL,
+    MEMORY_CANDIDATE_ORIGIN_AUTO_EXTRACT,
+    MEMORY_CANDIDATE_ORIGIN_EXTERNAL_MCP,
+  ];
+
+  static final $core.List<MemoryCandidateOrigin?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static MemoryCandidateOrigin? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MemoryCandidateOrigin._(super.value, super.name);
+}
+
+class MemoryNoteRevisionAction extends $pb.ProtobufEnum {
+  static const MemoryNoteRevisionAction
+      MEMORY_NOTE_REVISION_ACTION_UNSPECIFIED = MemoryNoteRevisionAction._(
+          0, _omitEnumNames ? '' : 'MEMORY_NOTE_REVISION_ACTION_UNSPECIFIED');
+  static const MemoryNoteRevisionAction MEMORY_NOTE_REVISION_ACTION_PROMOTED =
+      MemoryNoteRevisionAction._(
+          1, _omitEnumNames ? '' : 'MEMORY_NOTE_REVISION_ACTION_PROMOTED');
+  static const MemoryNoteRevisionAction MEMORY_NOTE_REVISION_ACTION_SUPERSEDED =
+      MemoryNoteRevisionAction._(
+          2, _omitEnumNames ? '' : 'MEMORY_NOTE_REVISION_ACTION_SUPERSEDED');
+  static const MemoryNoteRevisionAction MEMORY_NOTE_REVISION_ACTION_REVERTED =
+      MemoryNoteRevisionAction._(
+          3, _omitEnumNames ? '' : 'MEMORY_NOTE_REVISION_ACTION_REVERTED');
+  static const MemoryNoteRevisionAction MEMORY_NOTE_REVISION_ACTION_RECONCILED =
+      MemoryNoteRevisionAction._(
+          4, _omitEnumNames ? '' : 'MEMORY_NOTE_REVISION_ACTION_RECONCILED');
+
+  static const $core.List<MemoryNoteRevisionAction> values =
+      <MemoryNoteRevisionAction>[
+    MEMORY_NOTE_REVISION_ACTION_UNSPECIFIED,
+    MEMORY_NOTE_REVISION_ACTION_PROMOTED,
+    MEMORY_NOTE_REVISION_ACTION_SUPERSEDED,
+    MEMORY_NOTE_REVISION_ACTION_REVERTED,
+    MEMORY_NOTE_REVISION_ACTION_RECONCILED,
+  ];
+
+  static final $core.List<MemoryNoteRevisionAction?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static MemoryNoteRevisionAction? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MemoryNoteRevisionAction._(super.value, super.name);
+}
+
 class MemoryCandidateState extends $pb.ProtobufEnum {
   static const MemoryCandidateState MEMORY_CANDIDATE_STATE_UNSPECIFIED =
       MemoryCandidateState._(

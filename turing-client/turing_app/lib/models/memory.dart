@@ -117,6 +117,84 @@ class MemoryTierToggles {
 
 enum MemoryCandidateKind { unspecified, belief, profileEdit }
 
+enum MemoryCandidateOrigin { unspecified, tool, autoExtract, externalMcp }
+
+enum MemoryNoteRevisionAction {
+  unspecified,
+  promoted,
+  superseded,
+  reverted,
+  reconciled,
+}
+
+class MemoryNoteRevision {
+  MemoryNoteRevision({
+    required this.revisionId,
+    required this.noteId,
+    required this.revisionNumber,
+    required this.action,
+    required this.actorType,
+    required this.preimageHash,
+    required this.postimageHash,
+    required this.content,
+    this.parentRevisionId = '',
+    this.supersedesNoteId = '',
+    this.reason = '',
+    List<MemoryProvenance> provenance = const [],
+    this.createdAt,
+  }) : provenance = List.unmodifiable(provenance);
+
+  final String revisionId;
+  final String noteId;
+  final int revisionNumber;
+  final MemoryNoteRevisionAction action;
+  final String actorType;
+  final String preimageHash;
+  final String postimageHash;
+  final String content;
+  final String parentRevisionId;
+  final String supersedesNoteId;
+  final String reason;
+  final List<MemoryProvenance> provenance;
+  final DateTime? createdAt;
+}
+
+class MemoryNoteRevisionsPage {
+  MemoryNoteRevisionsPage({
+    required List<MemoryNoteRevision> revisions,
+    required this.currentRevisionId,
+  }) : revisions = List.unmodifiable(revisions);
+
+  final List<MemoryNoteRevision> revisions;
+  final String currentRevisionId;
+}
+
+class MemoryNoteMutationResult {
+  const MemoryNoteMutationResult({
+    required this.note,
+    required this.revision,
+  });
+
+  final MemoryNote note;
+  final MemoryNoteRevision revision;
+}
+
+class MessageDeletionResult {
+  MessageDeletionResult({
+    required this.sessionId,
+    required this.messageId,
+    List<String> deletedMessageIds = const [],
+    this.deletedCandidateCount = 0,
+    this.withdrawnNoteCount = 0,
+  }) : deletedMessageIds = List.unmodifiable(deletedMessageIds);
+
+  final String sessionId;
+  final String messageId;
+  final List<String> deletedMessageIds;
+  final int deletedCandidateCount;
+  final int withdrawnNoteCount;
+}
+
 enum MemoryCandidateState {
   unspecified,
   pending,
@@ -167,6 +245,7 @@ class MemorySettings {
     this.unavailableReason = MemoryUnavailableReason.unspecified,
     this.parseError = '',
     this.tierToggles,
+    this.autoExtractEnabled = false,
   });
 
   final bool enabled;
@@ -183,6 +262,7 @@ class MemorySettings {
   final MemoryUnavailableReason unavailableReason;
   final String parseError;
   final MemoryTierToggles? tierToggles;
+  final bool autoExtractEnabled;
 }
 
 class MemoryTierState {
@@ -333,6 +413,10 @@ class MemoryNote {
     this.parseError = '',
     this.unavailableReason = MemoryUnavailableReason.unspecified,
     this.sensitivity = MemorySensitivity.unspecified,
+    this.currentRevisionId = '',
+    this.revisionCount = 0,
+    this.supersededByNoteId = '',
+    this.supersededAt,
   }) : provenance = List.unmodifiable(provenance);
 
   final String noteId;
@@ -348,6 +432,13 @@ class MemoryNote {
   final String parseError;
   final MemoryUnavailableReason unavailableReason;
   final MemorySensitivity sensitivity;
+  final String currentRevisionId;
+  final int revisionCount;
+  final String supersededByNoteId;
+  final DateTime? supersededAt;
+
+  bool get isSuperseded =>
+      supersededAt != null || supersededByNoteId.isNotEmpty;
 
   /// Whether Turing can actually find this note when it searches memory.
   ///
@@ -366,6 +457,7 @@ class MemoryNote {
   /// is kept because they accepted it, and is never answered with; a status
   /// from a newer build is one this page cannot claim anything about.
   bool get isIndexable =>
+      !isSuperseded &&
       parseError.isEmpty &&
       unavailableReason == MemoryUnavailableReason.none &&
       (status == MemoryNoteStatus.managed ||
@@ -391,6 +483,7 @@ class MemoryCandidate {
     this.parseError = '',
     this.unavailableReason = MemoryUnavailableReason.unspecified,
     this.sensitivity = MemorySensitivity.unspecified,
+    this.origin = MemoryCandidateOrigin.unspecified,
   }) : provenance = List.unmodifiable(provenance);
 
   final String candidateId;
@@ -422,6 +515,7 @@ class MemoryCandidate {
   final String parseError;
   final MemoryUnavailableReason unavailableReason;
   final MemorySensitivity sensitivity;
+  final MemoryCandidateOrigin origin;
 
   /// Whether the user is being shown the whole proposal. A decision about text
   /// the page could not display is not a decision.

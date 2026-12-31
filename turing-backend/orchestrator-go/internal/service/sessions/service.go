@@ -707,6 +707,76 @@ func (s *Server) ListMessages(ctx context.Context, req *turingv1.ListMessagesReq
 	return &turingv1.ListMessagesResponse{Messages: out}, nil
 }
 
+// DeleteMessage withdraws a single message from an active chat conversation
+// (MEM-011), respecting run-anchor rules and cascading through messages_fts,
+// derived candidates, provenance, and derived session titles.
+func (s *Server) DeleteMessage(ctx context.Context, req *turingv1.DeleteMessageRequest) (*turingv1.DeleteMessageResponse, error) {
+	if req == nil || !validSessionID(req.SessionId) {
+		return nil, status.Error(codes.InvalidArgument, "session_id is invalid")
+	}
+	messageID := strings.TrimSpace(req.MessageId)
+	if messageID == "" || len(messageID) > 128 || !utf8.ValidString(messageID) {
+		return nil, status.Error(codes.InvalidArgument, "message_id is invalid")
+	}
+	children, err := s.repo.MessageDeletionDelegationChildren(ctx, req.SessionId, messageID)
+	if err != nil {
+		return nil, deleteMessageError(err)
+	}
+	for _, childID := range children {
+		receipt, childErr := s.withdrawChildSession(ctx, childID)
+		if childErr != nil || receipt.State != "completed" {
+			return nil, status.Error(codes.FailedPrecondition,
+				"cannot delete this message until cleanup of its delegated specialist task finishes")
+		}
+	}
+	result, err := s.repo.DeleteMessage(ctx, req.SessionId, messageID)
+	if err != nil {
+		return nil, deleteMessageError(err)
+	}
+	if result.WithdrawnNoteCount > 0 {
+		if completion := s.deletionCompletion(); completion != nil {
+			if err := completion(ctx); err != nil {
+				log.Printf("reconcile memory vault after deleting message %s: %v", messageID, err)
+			}
+		}
+	}
+	if result.SessionUpdatedEvent != nil && s.bus != nil {
+		s.bus.Publish(eventsvc.FromRepositoryEvent(*result.SessionUpdatedEvent))
+	}
+	return &turingv1.DeleteMessageResponse{
+		SessionId:             result.SessionID,
+		MessageId:             result.MessageID,
+		DeletedMessageIds:     result.DeletedMessageIDs,
+		DeletedCandidateCount: int32(result.DeletedCandidateCount),
+		WithdrawnNoteCount:    int32(result.WithdrawnNoteCount),
+	}, nil
+}
+
+func deleteMessageError(err error) error {
+	switch {
+	case errors.Is(err, repository.ErrSessionNotFound):
+		return status.Error(codes.NotFound, "session not found")
+	case errors.Is(err, repository.ErrMessageNotFound):
+		return status.Error(codes.NotFound, "message not found")
+	case errors.Is(err, repository.ErrSessionDeleting):
+		return status.Error(codes.FailedPrecondition, "session deletion is in progress")
+	case errors.Is(err, repository.ErrDelegationSessionReadOnly):
+		return status.Error(codes.FailedPrecondition, repository.ErrDelegationSessionReadOnly.Error())
+	case errors.Is(err, repository.ErrMessageAnchoredToActiveRun):
+		return status.Error(codes.FailedPrecondition, "cannot delete a message while its run is still active; cancel the run first")
+	case errors.Is(err, repository.ErrMessageDelegationPending):
+		return status.Error(codes.FailedPrecondition, "cannot delete this message until its delegated specialist tasks are withdrawn")
+	case errors.Is(err, repository.ErrMessageHasSandboxArtifacts):
+		return status.Error(codes.FailedPrecondition, "cannot delete this message individually because its run wrote sandbox files; delete the conversation to remove sandbox files cleanly")
+	case errors.Is(err, repository.ErrMessageDerivedVaultFileModified):
+		return status.Error(codes.FailedPrecondition, "a derived inbox proposal was modified in your vault; review or remove it there before deleting this message")
+	case errors.Is(err, repository.ErrMemoryVaultUnavailable):
+		return status.Error(codes.FailedPrecondition, "the memory vault is unavailable, so proposals derived from this message cannot be removed")
+	default:
+		return status.Error(codes.Internal, "delete message failed")
+	}
+}
+
 // SearchMessages answers in exactly one projection. The response carries both
 // a legacy message list and a scored hit list, and filling both would let a
 // client read whichever it happened to know about while paying twice for the

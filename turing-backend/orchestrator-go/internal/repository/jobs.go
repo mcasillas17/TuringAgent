@@ -33,6 +33,14 @@ const emptyAssistantContentSHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649
 
 const maxEgressSkillNamesInNotice = 8
 
+// Run trigger origins mirror the CHECK constraint on agent_runs.trigger_origin.
+const (
+	RunTriggerOriginChat        = "chat"
+	RunTriggerOriginExternalMCP = "external_mcp"
+	RunTriggerOriginAutomation  = "automation"
+	RunTriggerOriginDelegation  = "delegation"
+)
+
 type EnqueueUserMessageInput struct {
 	SessionID      string
 	Content        string
@@ -63,6 +71,10 @@ type EnqueueUserMessageInput struct {
 	// transaction sets it. It is written once, into jobs.unattended, which
 	// the claim reads to take attended work first.
 	Unattended bool
+	// TriggerOrigin names who submitted this run ('chat', 'external_mcp',
+	// 'automation', 'delegation'). Empty defaults to 'chat' (or 'automation'
+	// when Unattended is true).
+	TriggerOrigin string
 	// MemoryControl carries optional per-turn memory channel overrides.
 	MemoryControl *MemoryControl
 	// EnforceSelectedTools makes SelectedTools binding on this run (an empty
@@ -1212,7 +1224,15 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?)`, runID, input.SessionID, userMessageID, assistantMessageID, input.AgentID, traceID, modelProvider, model, resolvedRoute.externalAgentName, resolvedRoute.externalAgentHost, createdAt, createdAt, emptyAssistantContentSHA256, createdAtNanos.UnixNano()); err != nil {
+	triggerOrigin := strings.TrimSpace(input.TriggerOrigin)
+	if triggerOrigin == "" {
+		if input.Unattended {
+			triggerOrigin = RunTriggerOriginAutomation
+		} else {
+			triggerOrigin = RunTriggerOriginChat
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, trigger_origin) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?, ?)`, runID, input.SessionID, userMessageID, assistantMessageID, input.AgentID, traceID, modelProvider, model, resolvedRoute.externalAgentName, resolvedRoute.externalAgentHost, createdAt, createdAt, emptyAssistantContentSHA256, createdAtNanos.UnixNano(), triggerOrigin); err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
 	// Enqueue is the only writer that creates the circular run/message link, so

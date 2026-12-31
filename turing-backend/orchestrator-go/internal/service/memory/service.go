@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"log"
+	"sync"
+	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
@@ -78,6 +80,8 @@ type UnattendedRefuser interface {
 	RefuseUnattendedCall(ctx context.Context, runID string, block repository.UnattendedToolBlock) error
 }
 
+const defaultExtractionTimeout = 5 * time.Second
+
 // Server owns the memory surface: the public facet a person reads and decides
 // through, and the internal facet the runtime discovers and dispatches through.
 // Both share one instance, because the toggle and the vault are one thing.
@@ -88,6 +92,12 @@ type Server struct {
 	notifier          RegistryChangeNotifier
 	approvals         ApprovalEnforcer
 	unattendedRefuser UnattendedRefuser
+	extractor         LocalCandidateExtractor
+	extractionTimeout time.Duration
+	extractMu         sync.Mutex
+	extractCancel     context.CancelFunc
+	extractCh         chan string
+	extractWG         sync.WaitGroup
 	// displayRoot is the vault named the way the person using it would name
 	// it, and it is the only thing MemorySettings.vault_root ever carries.
 	//
@@ -101,7 +111,33 @@ type Server struct {
 }
 
 func New(repo *repository.Repository, vault *memoryfiles.Vault, audit AuditRecorder) *Server {
-	return &Server{repo: repo, vault: vault, audit: audit}
+	return &Server{
+		repo:              repo,
+		vault:             vault,
+		audit:             audit,
+		extractor:         DeterministicLocalExtractor{},
+		extractionTimeout: defaultExtractionTimeout,
+	}
+}
+
+// SetLocalExtractor overrides the strictly local post-run candidate extractor
+// (used by tests to inject deterministic timeout or malformed-output probes).
+func (s *Server) SetLocalExtractor(extractor LocalCandidateExtractor) {
+	if extractor == nil {
+		s.extractor = DeterministicLocalExtractor{}
+		return
+	}
+	s.extractor = extractor
+}
+
+// SetExtractionTimeout bounds each post-run extraction call. Non-positive
+// values restore the default bound.
+func (s *Server) SetExtractionTimeout(timeout time.Duration) {
+	if timeout <= 0 {
+		s.extractionTimeout = defaultExtractionTimeout
+		return
+	}
+	s.extractionTimeout = timeout
 }
 
 // SetMemoryDisplayRoot names the vault for the person using it. It is a
@@ -271,6 +307,14 @@ func memoryError(err error, fallback string) error {
 		return status.Error(codes.NotFound, "memory sensitivity override not found")
 	case errors.Is(err, repository.ErrMemorySensitivityBlocked):
 		return status.Error(codes.PermissionDenied, "this memory's sensitivity class excludes this destination")
+	case errors.Is(err, repository.ErrMemoryNoteSuperseded):
+		return status.Error(codes.FailedPrecondition, "this memory belief has been superseded by a newer belief")
+	case errors.Is(err, repository.ErrMemoryRevisionNotFound):
+		return status.Error(codes.NotFound, "memory note revision not found")
+	case errors.Is(err, repository.ErrMemoryRevisionInvalid):
+		return status.Error(codes.InvalidArgument, "the memory revision request is invalid")
+	case errors.Is(err, memoryfiles.ErrUnboundDecision):
+		return status.Error(codes.InvalidArgument, "an expected content hash is required for this memory mutation")
 	case errors.Is(err, repository.ErrDelegationSessionReadOnly):
 		return status.Error(codes.FailedPrecondition, "memory settings apply to conversations, not delegated tasks")
 	case errors.Is(err, memoryfiles.ErrUnprovableEntry):

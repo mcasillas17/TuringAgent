@@ -1160,6 +1160,136 @@ func (x *ListMessagesResponse) GetMessages() []*Message {
 	return nil
 }
 
+type DeleteMessageRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	MessageId     string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteMessageRequest) Reset() {
+	*x = DeleteMessageRequest{}
+	mi := &file_turing_v1_sessions_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMessageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMessageRequest) ProtoMessage() {}
+
+func (x *DeleteMessageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_sessions_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMessageRequest.ProtoReflect.Descriptor instead.
+func (*DeleteMessageRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *DeleteMessageRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *DeleteMessageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+type DeleteMessageResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	MessageId string                 `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// Message IDs removed by this withdrawal (for example, deleting a terminal
+	// user turn anchor withdraws its paired assistant reply as well).
+	DeletedMessageIds     []string `protobuf:"bytes,3,rep,name=deleted_message_ids,json=deletedMessageIds,proto3" json:"deleted_message_ids,omitempty"`
+	DeletedCandidateCount int32    `protobuf:"varint,4,opt,name=deleted_candidate_count,json=deletedCandidateCount,proto3" json:"deleted_candidate_count,omitempty"`
+	WithdrawnNoteCount    int32    `protobuf:"varint,5,opt,name=withdrawn_note_count,json=withdrawnNoteCount,proto3" json:"withdrawn_note_count,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *DeleteMessageResponse) Reset() {
+	*x = DeleteMessageResponse{}
+	mi := &file_turing_v1_sessions_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteMessageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteMessageResponse) ProtoMessage() {}
+
+func (x *DeleteMessageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_sessions_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteMessageResponse.ProtoReflect.Descriptor instead.
+func (*DeleteMessageResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *DeleteMessageResponse) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *DeleteMessageResponse) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *DeleteMessageResponse) GetDeletedMessageIds() []string {
+	if x != nil {
+		return x.DeletedMessageIds
+	}
+	return nil
+}
+
+func (x *DeleteMessageResponse) GetDeletedCandidateCount() int32 {
+	if x != nil {
+		return x.DeletedCandidateCount
+	}
+	return 0
+}
+
+func (x *DeleteMessageResponse) GetWithdrawnNoteCount() int32 {
+	if x != nil {
+		return x.WithdrawnNoteCount
+	}
+	return 0
+}
+
 type SearchHit struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Message *Message               `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
@@ -1177,7 +1307,7 @@ type SearchHit struct {
 
 func (x *SearchHit) Reset() {
 	*x = SearchHit{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[19]
+	mi := &file_turing_v1_sessions_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1189,7 +1319,7 @@ func (x *SearchHit) String() string {
 func (*SearchHit) ProtoMessage() {}
 
 func (x *SearchHit) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[19]
+	mi := &file_turing_v1_sessions_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1202,7 +1332,7 @@ func (x *SearchHit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchHit.ProtoReflect.Descriptor instead.
 func (*SearchHit) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{19}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SearchHit) GetMessage() *Message {
@@ -1240,7 +1370,7 @@ type SearchMessagesRequest struct {
 
 func (x *SearchMessagesRequest) Reset() {
 	*x = SearchMessagesRequest{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[20]
+	mi := &file_turing_v1_sessions_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1252,7 +1382,7 @@ func (x *SearchMessagesRequest) String() string {
 func (*SearchMessagesRequest) ProtoMessage() {}
 
 func (x *SearchMessagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[20]
+	mi := &file_turing_v1_sessions_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1265,7 +1395,7 @@ func (x *SearchMessagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMessagesRequest.ProtoReflect.Descriptor instead.
 func (*SearchMessagesRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{20}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SearchMessagesRequest) GetQuery() string {
@@ -1314,7 +1444,7 @@ type SearchMessagesResponse struct {
 
 func (x *SearchMessagesResponse) Reset() {
 	*x = SearchMessagesResponse{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[21]
+	mi := &file_turing_v1_sessions_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1326,7 +1456,7 @@ func (x *SearchMessagesResponse) String() string {
 func (*SearchMessagesResponse) ProtoMessage() {}
 
 func (x *SearchMessagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[21]
+	mi := &file_turing_v1_sessions_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1339,7 +1469,7 @@ func (x *SearchMessagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMessagesResponse.ProtoReflect.Descriptor instead.
 func (*SearchMessagesResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{21}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SearchMessagesResponse) GetMessages() []*Message {
@@ -1364,7 +1494,7 @@ type GetConfigRequest struct {
 
 func (x *GetConfigRequest) Reset() {
 	*x = GetConfigRequest{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[22]
+	mi := &file_turing_v1_sessions_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1376,7 +1506,7 @@ func (x *GetConfigRequest) String() string {
 func (*GetConfigRequest) ProtoMessage() {}
 
 func (x *GetConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[22]
+	mi := &file_turing_v1_sessions_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1389,7 +1519,7 @@ func (x *GetConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetConfigRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{22}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{24}
 }
 
 type GetConfigResponse struct {
@@ -1403,7 +1533,7 @@ type GetConfigResponse struct {
 
 func (x *GetConfigResponse) Reset() {
 	*x = GetConfigResponse{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[23]
+	mi := &file_turing_v1_sessions_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1415,7 +1545,7 @@ func (x *GetConfigResponse) String() string {
 func (*GetConfigResponse) ProtoMessage() {}
 
 func (x *GetConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[23]
+	mi := &file_turing_v1_sessions_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1428,7 +1558,7 @@ func (x *GetConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConfigResponse.ProtoReflect.Descriptor instead.
 func (*GetConfigResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{23}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetConfigResponse) GetProviders() []*ProviderConfig {
@@ -1460,7 +1590,7 @@ type ListAgentsRequest struct {
 
 func (x *ListAgentsRequest) Reset() {
 	*x = ListAgentsRequest{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[24]
+	mi := &file_turing_v1_sessions_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1472,7 +1602,7 @@ func (x *ListAgentsRequest) String() string {
 func (*ListAgentsRequest) ProtoMessage() {}
 
 func (x *ListAgentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[24]
+	mi := &file_turing_v1_sessions_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1485,7 +1615,7 @@ func (x *ListAgentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentsRequest.ProtoReflect.Descriptor instead.
 func (*ListAgentsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{24}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{26}
 }
 
 type ListAgentsResponse struct {
@@ -1497,7 +1627,7 @@ type ListAgentsResponse struct {
 
 func (x *ListAgentsResponse) Reset() {
 	*x = ListAgentsResponse{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[25]
+	mi := &file_turing_v1_sessions_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1509,7 +1639,7 @@ func (x *ListAgentsResponse) String() string {
 func (*ListAgentsResponse) ProtoMessage() {}
 
 func (x *ListAgentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[25]
+	mi := &file_turing_v1_sessions_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1522,7 +1652,7 @@ func (x *ListAgentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentsResponse.ProtoReflect.Descriptor instead.
 func (*ListAgentsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{25}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListAgentsResponse) GetAgents() []*AgentDescriptor {
@@ -1543,7 +1673,7 @@ type ToolDescriptor struct {
 
 func (x *ToolDescriptor) Reset() {
 	*x = ToolDescriptor{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[26]
+	mi := &file_turing_v1_sessions_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1555,7 +1685,7 @@ func (x *ToolDescriptor) String() string {
 func (*ToolDescriptor) ProtoMessage() {}
 
 func (x *ToolDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[26]
+	mi := &file_turing_v1_sessions_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1568,7 +1698,7 @@ func (x *ToolDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolDescriptor.ProtoReflect.Descriptor instead.
 func (*ToolDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{26}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ToolDescriptor) GetServerName() string {
@@ -1600,7 +1730,7 @@ type ListToolsRequest struct {
 
 func (x *ListToolsRequest) Reset() {
 	*x = ListToolsRequest{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[27]
+	mi := &file_turing_v1_sessions_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1612,7 +1742,7 @@ func (x *ListToolsRequest) String() string {
 func (*ListToolsRequest) ProtoMessage() {}
 
 func (x *ListToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[27]
+	mi := &file_turing_v1_sessions_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1625,7 +1755,7 @@ func (x *ListToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListToolsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{27}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{29}
 }
 
 type ListToolsResponse struct {
@@ -1637,7 +1767,7 @@ type ListToolsResponse struct {
 
 func (x *ListToolsResponse) Reset() {
 	*x = ListToolsResponse{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[28]
+	mi := &file_turing_v1_sessions_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1649,7 +1779,7 @@ func (x *ListToolsResponse) String() string {
 func (*ListToolsResponse) ProtoMessage() {}
 
 func (x *ListToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[28]
+	mi := &file_turing_v1_sessions_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1662,7 +1792,7 @@ func (x *ListToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListToolsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{28}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListToolsResponse) GetTools() []*ToolDescriptor {
@@ -1746,7 +1876,20 @@ const file_turing_v1_sessions_proto_rawDesc = "" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12*\n" +
 	"\x11before_message_id\x18\x03 \x01(\tR\x0fbeforeMessageId\"F\n" +
 	"\x14ListMessagesResponse\x12.\n" +
-	"\bmessages\x18\x01 \x03(\v2\x12.turing.v1.MessageR\bmessages\"i\n" +
+	"\bmessages\x18\x01 \x03(\v2\x12.turing.v1.MessageR\bmessages\"T\n" +
+	"\x14DeleteMessageRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\"\xef\x01\n" +
+	"\x15DeleteMessageResponse\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\x12.\n" +
+	"\x13deleted_message_ids\x18\x03 \x03(\tR\x11deletedMessageIds\x126\n" +
+	"\x17deleted_candidate_count\x18\x04 \x01(\x05R\x15deletedCandidateCount\x120\n" +
+	"\x14withdrawn_note_count\x18\x05 \x01(\x05R\x12withdrawnNoteCount\"i\n" +
 	"\tSearchHit\x12,\n" +
 	"\amessage\x18\x01 \x01(\v2\x12.turing.v1.MessageR\amessage\x12\x14\n" +
 	"\x05score\x18\x02 \x01(\x01R\x05score\x12\x18\n" +
@@ -1790,7 +1933,7 @@ const file_turing_v1_sessions_proto_rawDesc = "" +
 	"\x1cSearchMessagesResponseFormat\x12/\n" +
 	"+SEARCH_MESSAGES_RESPONSE_FORMAT_UNSPECIFIED\x10\x00\x123\n" +
 	"/SEARCH_MESSAGES_RESPONSE_FORMAT_LEGACY_MESSAGES\x10\x01\x12(\n" +
-	"$SEARCH_MESSAGES_RESPONSE_FORMAT_HITS\x10\x022\xcc\b\n" +
+	"$SEARCH_MESSAGES_RESPONSE_FORMAT_HITS\x10\x022\xa0\t\n" +
 	"\x0eSessionService\x12R\n" +
 	"\rCreateSession\x12\x1f.turing.v1.CreateSessionRequest\x1a .turing.v1.CreateSessionResponse\x12O\n" +
 	"\fListSessions\x12\x1e.turing.v1.ListSessionsRequest\x1a\x1f.turing.v1.ListSessionsResponse\x12>\n" +
@@ -1798,7 +1941,8 @@ const file_turing_v1_sessions_proto_rawDesc = "" +
 	"GetSession\x12\x1c.turing.v1.GetSessionRequest\x1a\x12.turing.v1.Session\x12R\n" +
 	"\rDeleteSession\x12\x1f.turing.v1.DeleteSessionRequest\x1a .turing.v1.DeleteSessionResponse\x12|\n" +
 	"\x1bListSessionDeletionReceipts\x12-.turing.v1.ListSessionDeletionReceiptsRequest\x1a..turing.v1.ListSessionDeletionReceiptsResponse\x12O\n" +
-	"\fListMessages\x12\x1e.turing.v1.ListMessagesRequest\x1a\x1f.turing.v1.ListMessagesResponse\x12U\n" +
+	"\fListMessages\x12\x1e.turing.v1.ListMessagesRequest\x1a\x1f.turing.v1.ListMessagesResponse\x12R\n" +
+	"\rDeleteMessage\x12\x1f.turing.v1.DeleteMessageRequest\x1a .turing.v1.DeleteMessageResponse\x12U\n" +
 	"\x0eSearchMessages\x12 .turing.v1.SearchMessagesRequest\x1a!.turing.v1.SearchMessagesResponse\x12F\n" +
 	"\tGetConfig\x12\x1b.turing.v1.GetConfigRequest\x1a\x1c.turing.v1.GetConfigResponse\x12I\n" +
 	"\n" +
@@ -1821,7 +1965,7 @@ func file_turing_v1_sessions_proto_rawDescGZIP() []byte {
 }
 
 var file_turing_v1_sessions_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_turing_v1_sessions_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_turing_v1_sessions_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_turing_v1_sessions_proto_goTypes = []any{
 	(SessionListFilter)(0),                      // 0: turing.v1.SessionListFilter
 	(SessionDeletionState)(0),                   // 1: turing.v1.SessionDeletionState
@@ -1845,75 +1989,79 @@ var file_turing_v1_sessions_proto_goTypes = []any{
 	(*RestoreSessionResponse)(nil),              // 19: turing.v1.RestoreSessionResponse
 	(*ListMessagesRequest)(nil),                 // 20: turing.v1.ListMessagesRequest
 	(*ListMessagesResponse)(nil),                // 21: turing.v1.ListMessagesResponse
-	(*SearchHit)(nil),                           // 22: turing.v1.SearchHit
-	(*SearchMessagesRequest)(nil),               // 23: turing.v1.SearchMessagesRequest
-	(*SearchMessagesResponse)(nil),              // 24: turing.v1.SearchMessagesResponse
-	(*GetConfigRequest)(nil),                    // 25: turing.v1.GetConfigRequest
-	(*GetConfigResponse)(nil),                   // 26: turing.v1.GetConfigResponse
-	(*ListAgentsRequest)(nil),                   // 27: turing.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),                  // 28: turing.v1.ListAgentsResponse
-	(*ToolDescriptor)(nil),                      // 29: turing.v1.ToolDescriptor
-	(*ListToolsRequest)(nil),                    // 30: turing.v1.ListToolsRequest
-	(*ListToolsResponse)(nil),                   // 31: turing.v1.ListToolsResponse
-	(*timestamppb.Timestamp)(nil),               // 32: google.protobuf.Timestamp
-	(*PageRequest)(nil),                         // 33: turing.v1.PageRequest
-	(*PageResponse)(nil),                        // 34: turing.v1.PageResponse
-	(*Message)(nil),                             // 35: turing.v1.Message
-	(*ProviderConfig)(nil),                      // 36: turing.v1.ProviderConfig
-	(*AgentDescriptor)(nil),                     // 37: turing.v1.AgentDescriptor
-	(ToolPolicy)(0),                             // 38: turing.v1.ToolPolicy
+	(*DeleteMessageRequest)(nil),                // 22: turing.v1.DeleteMessageRequest
+	(*DeleteMessageResponse)(nil),               // 23: turing.v1.DeleteMessageResponse
+	(*SearchHit)(nil),                           // 24: turing.v1.SearchHit
+	(*SearchMessagesRequest)(nil),               // 25: turing.v1.SearchMessagesRequest
+	(*SearchMessagesResponse)(nil),              // 26: turing.v1.SearchMessagesResponse
+	(*GetConfigRequest)(nil),                    // 27: turing.v1.GetConfigRequest
+	(*GetConfigResponse)(nil),                   // 28: turing.v1.GetConfigResponse
+	(*ListAgentsRequest)(nil),                   // 29: turing.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),                  // 30: turing.v1.ListAgentsResponse
+	(*ToolDescriptor)(nil),                      // 31: turing.v1.ToolDescriptor
+	(*ListToolsRequest)(nil),                    // 32: turing.v1.ListToolsRequest
+	(*ListToolsResponse)(nil),                   // 33: turing.v1.ListToolsResponse
+	(*timestamppb.Timestamp)(nil),               // 34: google.protobuf.Timestamp
+	(*PageRequest)(nil),                         // 35: turing.v1.PageRequest
+	(*PageResponse)(nil),                        // 36: turing.v1.PageResponse
+	(*Message)(nil),                             // 37: turing.v1.Message
+	(*ProviderConfig)(nil),                      // 38: turing.v1.ProviderConfig
+	(*AgentDescriptor)(nil),                     // 39: turing.v1.AgentDescriptor
+	(ToolPolicy)(0),                             // 40: turing.v1.ToolPolicy
 }
 var file_turing_v1_sessions_proto_depIdxs = []int32{
-	32, // 0: turing.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	32, // 1: turing.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
-	32, // 2: turing.v1.CreateSessionResponse.created_at:type_name -> google.protobuf.Timestamp
-	33, // 3: turing.v1.ListSessionsRequest.page:type_name -> turing.v1.PageRequest
+	34, // 0: turing.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	34, // 1: turing.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
+	34, // 2: turing.v1.CreateSessionResponse.created_at:type_name -> google.protobuf.Timestamp
+	35, // 3: turing.v1.ListSessionsRequest.page:type_name -> turing.v1.PageRequest
 	0,  // 4: turing.v1.ListSessionsRequest.filter:type_name -> turing.v1.SessionListFilter
 	3,  // 5: turing.v1.ListSessionsResponse.sessions:type_name -> turing.v1.Session
-	34, // 6: turing.v1.ListSessionsResponse.page:type_name -> turing.v1.PageResponse
+	36, // 6: turing.v1.ListSessionsResponse.page:type_name -> turing.v1.PageResponse
 	1,  // 7: turing.v1.SessionDeletionReceipt.state:type_name -> turing.v1.SessionDeletionState
 	10, // 8: turing.v1.ListSessionDeletionReceiptsResponse.deletions:type_name -> turing.v1.SessionDeletionReceipt
 	10, // 9: turing.v1.DeleteSessionResponse.deletion:type_name -> turing.v1.SessionDeletionReceipt
 	3,  // 10: turing.v1.RenameSessionResponse.session:type_name -> turing.v1.Session
 	3,  // 11: turing.v1.ArchiveSessionResponse.session:type_name -> turing.v1.Session
 	3,  // 12: turing.v1.RestoreSessionResponse.session:type_name -> turing.v1.Session
-	35, // 13: turing.v1.ListMessagesResponse.messages:type_name -> turing.v1.Message
-	35, // 14: turing.v1.SearchHit.message:type_name -> turing.v1.Message
+	37, // 13: turing.v1.ListMessagesResponse.messages:type_name -> turing.v1.Message
+	37, // 14: turing.v1.SearchHit.message:type_name -> turing.v1.Message
 	2,  // 15: turing.v1.SearchMessagesRequest.response_format:type_name -> turing.v1.SearchMessagesResponseFormat
-	35, // 16: turing.v1.SearchMessagesResponse.messages:type_name -> turing.v1.Message
-	22, // 17: turing.v1.SearchMessagesResponse.hits:type_name -> turing.v1.SearchHit
-	36, // 18: turing.v1.GetConfigResponse.providers:type_name -> turing.v1.ProviderConfig
-	37, // 19: turing.v1.ListAgentsResponse.agents:type_name -> turing.v1.AgentDescriptor
-	38, // 20: turing.v1.ToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
-	29, // 21: turing.v1.ListToolsResponse.tools:type_name -> turing.v1.ToolDescriptor
+	37, // 16: turing.v1.SearchMessagesResponse.messages:type_name -> turing.v1.Message
+	24, // 17: turing.v1.SearchMessagesResponse.hits:type_name -> turing.v1.SearchHit
+	38, // 18: turing.v1.GetConfigResponse.providers:type_name -> turing.v1.ProviderConfig
+	39, // 19: turing.v1.ListAgentsResponse.agents:type_name -> turing.v1.AgentDescriptor
+	40, // 20: turing.v1.ToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
+	31, // 21: turing.v1.ListToolsResponse.tools:type_name -> turing.v1.ToolDescriptor
 	4,  // 22: turing.v1.SessionService.CreateSession:input_type -> turing.v1.CreateSessionRequest
 	6,  // 23: turing.v1.SessionService.ListSessions:input_type -> turing.v1.ListSessionsRequest
 	8,  // 24: turing.v1.SessionService.GetSession:input_type -> turing.v1.GetSessionRequest
 	9,  // 25: turing.v1.SessionService.DeleteSession:input_type -> turing.v1.DeleteSessionRequest
 	11, // 26: turing.v1.SessionService.ListSessionDeletionReceipts:input_type -> turing.v1.ListSessionDeletionReceiptsRequest
 	20, // 27: turing.v1.SessionService.ListMessages:input_type -> turing.v1.ListMessagesRequest
-	23, // 28: turing.v1.SessionService.SearchMessages:input_type -> turing.v1.SearchMessagesRequest
-	25, // 29: turing.v1.SessionService.GetConfig:input_type -> turing.v1.GetConfigRequest
-	27, // 30: turing.v1.SessionService.ListAgents:input_type -> turing.v1.ListAgentsRequest
-	30, // 31: turing.v1.SessionService.ListTools:input_type -> turing.v1.ListToolsRequest
-	14, // 32: turing.v1.SessionService.RenameSession:input_type -> turing.v1.RenameSessionRequest
-	16, // 33: turing.v1.SessionService.ArchiveSession:input_type -> turing.v1.ArchiveSessionRequest
-	18, // 34: turing.v1.SessionService.RestoreSession:input_type -> turing.v1.RestoreSessionRequest
-	5,  // 35: turing.v1.SessionService.CreateSession:output_type -> turing.v1.CreateSessionResponse
-	7,  // 36: turing.v1.SessionService.ListSessions:output_type -> turing.v1.ListSessionsResponse
-	3,  // 37: turing.v1.SessionService.GetSession:output_type -> turing.v1.Session
-	13, // 38: turing.v1.SessionService.DeleteSession:output_type -> turing.v1.DeleteSessionResponse
-	12, // 39: turing.v1.SessionService.ListSessionDeletionReceipts:output_type -> turing.v1.ListSessionDeletionReceiptsResponse
-	21, // 40: turing.v1.SessionService.ListMessages:output_type -> turing.v1.ListMessagesResponse
-	24, // 41: turing.v1.SessionService.SearchMessages:output_type -> turing.v1.SearchMessagesResponse
-	26, // 42: turing.v1.SessionService.GetConfig:output_type -> turing.v1.GetConfigResponse
-	28, // 43: turing.v1.SessionService.ListAgents:output_type -> turing.v1.ListAgentsResponse
-	31, // 44: turing.v1.SessionService.ListTools:output_type -> turing.v1.ListToolsResponse
-	15, // 45: turing.v1.SessionService.RenameSession:output_type -> turing.v1.RenameSessionResponse
-	17, // 46: turing.v1.SessionService.ArchiveSession:output_type -> turing.v1.ArchiveSessionResponse
-	19, // 47: turing.v1.SessionService.RestoreSession:output_type -> turing.v1.RestoreSessionResponse
-	35, // [35:48] is the sub-list for method output_type
-	22, // [22:35] is the sub-list for method input_type
+	22, // 28: turing.v1.SessionService.DeleteMessage:input_type -> turing.v1.DeleteMessageRequest
+	25, // 29: turing.v1.SessionService.SearchMessages:input_type -> turing.v1.SearchMessagesRequest
+	27, // 30: turing.v1.SessionService.GetConfig:input_type -> turing.v1.GetConfigRequest
+	29, // 31: turing.v1.SessionService.ListAgents:input_type -> turing.v1.ListAgentsRequest
+	32, // 32: turing.v1.SessionService.ListTools:input_type -> turing.v1.ListToolsRequest
+	14, // 33: turing.v1.SessionService.RenameSession:input_type -> turing.v1.RenameSessionRequest
+	16, // 34: turing.v1.SessionService.ArchiveSession:input_type -> turing.v1.ArchiveSessionRequest
+	18, // 35: turing.v1.SessionService.RestoreSession:input_type -> turing.v1.RestoreSessionRequest
+	5,  // 36: turing.v1.SessionService.CreateSession:output_type -> turing.v1.CreateSessionResponse
+	7,  // 37: turing.v1.SessionService.ListSessions:output_type -> turing.v1.ListSessionsResponse
+	3,  // 38: turing.v1.SessionService.GetSession:output_type -> turing.v1.Session
+	13, // 39: turing.v1.SessionService.DeleteSession:output_type -> turing.v1.DeleteSessionResponse
+	12, // 40: turing.v1.SessionService.ListSessionDeletionReceipts:output_type -> turing.v1.ListSessionDeletionReceiptsResponse
+	21, // 41: turing.v1.SessionService.ListMessages:output_type -> turing.v1.ListMessagesResponse
+	23, // 42: turing.v1.SessionService.DeleteMessage:output_type -> turing.v1.DeleteMessageResponse
+	26, // 43: turing.v1.SessionService.SearchMessages:output_type -> turing.v1.SearchMessagesResponse
+	28, // 44: turing.v1.SessionService.GetConfig:output_type -> turing.v1.GetConfigResponse
+	30, // 45: turing.v1.SessionService.ListAgents:output_type -> turing.v1.ListAgentsResponse
+	33, // 46: turing.v1.SessionService.ListTools:output_type -> turing.v1.ListToolsResponse
+	15, // 47: turing.v1.SessionService.RenameSession:output_type -> turing.v1.RenameSessionResponse
+	17, // 48: turing.v1.SessionService.ArchiveSession:output_type -> turing.v1.ArchiveSessionResponse
+	19, // 49: turing.v1.SessionService.RestoreSession:output_type -> turing.v1.RestoreSessionResponse
+	36, // [36:50] is the sub-list for method output_type
+	22, // [22:36] is the sub-list for method input_type
 	22, // [22:22] is the sub-list for extension type_name
 	22, // [22:22] is the sub-list for extension extendee
 	0,  // [0:22] is the sub-list for field type_name
@@ -1931,7 +2079,7 @@ func file_turing_v1_sessions_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_sessions_proto_rawDesc), len(file_turing_v1_sessions_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   29,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
