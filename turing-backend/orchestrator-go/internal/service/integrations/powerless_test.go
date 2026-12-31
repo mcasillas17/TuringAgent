@@ -28,14 +28,28 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-var powerlessProviders = []turingv1.IntegrationProvider{
-	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
-	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK,
+// syntheticUnsupportedProvider exercises the defensive !entry.supported gate
+// now that every built-in IntegrationProvider enum value has implemented tools.
+const syntheticUnsupportedProvider = turingv1.IntegrationProvider(999)
+
+func withSyntheticUnsupportedProvider(t *testing.T) {
+	t.Helper()
+	orig := append([]provider(nil), catalogue...)
+	catalogue = append(catalogue, provider{
+		kind:              syntheticUnsupportedProvider,
+		storageKey:        "future_unsupported",
+		displayName:       "Future Provider",
+		category:          "Other",
+		supported:         false,
+		unsupportedReason: "Future Provider account connections and tools are not implemented in TuringAgent.",
+	})
+	t.Cleanup(func() { catalogue = orig })
 }
 
-// Earlier-release IMAP, CalDAV, and Notion rows saved before their tools
-// existed carry historical grants without tool consent and must stay inert
-// until explicitly reconnected, while remaining revocable and deletable.
+// Earlier-release IMAP, CalDAV, Notion, Microsoft 365, and Slack rows saved
+// before their tools existed carry historical grants without tool consent and
+// must stay inert until explicitly reconnected, while remaining revocable and
+// deletable.
 var legacyConsentGatedProviders = []turingv1.IntegrationProvider{
 	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP,
 	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV,
@@ -65,6 +79,7 @@ func (s *forbiddenCredentialSealer) SealedWithThisKey(header []byte) bool {
 }
 
 func TestPowerlessProvidersRemainNamedWithoutCredentialSolicitation(t *testing.T) {
+	withSyntheticUnsupportedProvider(t)
 	server, _, ctx := newIntegrationServer(t)
 	response, err := server.ListProviders(ctx, &turingv1.ListProvidersRequest{})
 	if err != nil {
@@ -74,25 +89,34 @@ func TestPowerlessProvidersRemainNamedWithoutCredentialSolicitation(t *testing.T
 	for _, descriptor := range response.GetProviders() {
 		byKind[descriptor.GetProvider()] = descriptor
 	}
-	for _, kind := range powerlessProviders {
-		descriptor := byKind[kind]
-		if descriptor == nil || descriptor.GetDisplayName() == "" || descriptor.GetSupported() {
-			t.Errorf("%v must remain named but unsupported: %v", kind, descriptor)
-		}
-		if !strings.Contains(descriptor.GetUnsupportedReason(), "not implemented") {
-			t.Errorf("%v must explain the missing tools: %v", kind, descriptor)
-		}
-		if descriptor.GetSecretLabel() != "" || descriptor.GetSecretHelp() != "" || len(descriptor.GetGrants()) != 0 {
-			t.Errorf("%v still solicits a credential or advertises grants", kind)
-		}
+	descriptor := byKind[syntheticUnsupportedProvider]
+	if descriptor == nil || descriptor.GetDisplayName() == "" || descriptor.GetSupported() {
+		t.Errorf("unsupported provider must remain named but unsupported: %v", descriptor)
 	}
-	if !byKind[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GITHUB].GetSupported() {
-		t.Fatal("GitHub must remain connectable")
+	if !strings.Contains(descriptor.GetUnsupportedReason(), "not implemented") {
+		t.Errorf("unsupported provider must explain the missing tools: %v", descriptor)
+	}
+	if descriptor.GetSecretLabel() != "" || descriptor.GetSecretHelp() != "" || len(descriptor.GetGrants()) != 0 {
+		t.Errorf("unsupported provider still solicits a credential or advertises grants")
+	}
+	for _, shipped := range []turingv1.IntegrationProvider{
+		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GITHUB,
+		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE,
+		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP,
+		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV,
+		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_NOTION,
+		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
+		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK,
+	} {
+		if !byKind[shipped].GetSupported() {
+			t.Fatalf("%v must be connectable", shipped)
+		}
 	}
 }
 
 func TestPowerlessConnectionsRefusedBeforeSideEffectsIncludingDirectRPC(t *testing.T) {
-	for _, kind := range powerlessProviders {
+	withSyntheticUnsupportedProvider(t)
+	for _, kind := range []turingv1.IntegrationProvider{syntheticUnsupportedProvider} {
 		t.Run(kind.String(), func(t *testing.T) {
 			server, database, ctx := newIntegrationServer(t)
 			spy := &forbiddenCredentialSealer{}

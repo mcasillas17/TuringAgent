@@ -179,15 +179,146 @@ var notionTools = []integrationTool{
 	})},
 }
 
+var gcalTools = []integrationTool{
+	{provider: "google_workspace", name: "gcal.list_calendars", description: fmt.Sprintf("List calendars in a connected Google Workspace account (at most %d bounded rows per call; requires Calendar OAuth scope)", gcalRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Google Workspace account id"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": gcalRowsPerFrame, "description": fmt.Sprintf("Calendars per page (1..%d)", gcalRowsPerFrame)},
+		"page_token":    stringSchema("Optional next_page_token returned by a prior gcal.list_calendars call"),
+	})},
+	{provider: "google_workspace", name: "gcal.list_events", description: fmt.Sprintf("List events in a Google Calendar (at most %d bounded summaries per call; private/confidential events respect MEM-017 local_only sensitivity)", gcalRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id", "calendar_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Google Workspace account id"),
+		"calendar_id":   stringSchema("Google Calendar id (for example 'primary' or an id from gcal.list_calendars)"),
+		"time_min":      stringSchema("Optional RFC 3339 lower time bound"),
+		"time_max":      stringSchema("Optional RFC 3339 upper time bound"),
+		"query":         stringSchema("Optional free-text event search query"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": gcalRowsPerFrame, "description": fmt.Sprintf("Events per page (1..%d)", gcalRowsPerFrame)},
+		"page_token":    stringSchema("Optional next_page_token returned by a prior gcal.list_events call"),
+	})},
+	{provider: "google_workspace", name: "gcal.get_event", description: "Read one Google Calendar event by calendar_id and event_id, framed as untrusted data (private/confidential events respect local_only sensitivity)", readOnly: true, schema: objectSchema([]string{"connection_id", "calendar_id", "event_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Google Workspace account id"),
+		"calendar_id":   stringSchema("Google Calendar id (for example 'primary')"),
+		"event_id":      stringSchema("Google Calendar event id returned by gcal.list_events"),
+	})},
+	{provider: "google_workspace", name: "gcal.create_event", description: "Create a Google Calendar event (requires explicit approval with argument-bound preview and calendar.events scope)", readOnly: false, schema: objectSchema([]string{"connection_id", "calendar_id", "summary", "start", "end"}, map[string]any{
+		"connection_id": stringSchema("Connected Google Workspace account id"),
+		"calendar_id":   stringSchema("Google Calendar id (for example 'primary')"),
+		"summary":       stringSchema("Event title/summary"),
+		"start":         stringSchema("Event start timestamp in RFC 3339 format"),
+		"end":           stringSchema("Event end timestamp in RFC 3339 format"),
+		"description":   stringSchema("Optional event description"),
+		"location":      stringSchema("Optional event location"),
+		"visibility":    map[string]any{"type": "string", "enum": []any{"default", "public", "private", "confidential"}, "description": "Optional event visibility"},
+		"attendees":     map[string]any{"type": "array", "maxItems": maxGCalAttendees, "items": map[string]any{"type": "string"}, "description": "Optional attendee email addresses"},
+	})},
+}
+
+var gdriveTools = []integrationTool{
+	{provider: "google_workspace", name: "gdrive.list_files", description: fmt.Sprintf("List non-trashed files in Google Drive (at most %d bounded metadata rows per call; requires Drive OAuth scope)", gdriveRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Google Workspace account id"),
+		"query":         stringSchema("Optional file name substring search"),
+		"folder_id":     stringSchema("Optional parent Google Drive folder id"),
+		"mime_type":     stringSchema("Optional exact MIME type filter"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": gdriveRowsPerFrame, "description": fmt.Sprintf("Files per page (1..%d)", gdriveRowsPerFrame)},
+		"page_token":    stringSchema("Optional next_page_token returned by a prior gdrive.list_files call"),
+	})},
+	{provider: "google_workspace", name: "gdrive.get_file_metadata", description: "Read bounded metadata for one Google Drive file by file_id, framed as untrusted data", readOnly: true, schema: objectSchema([]string{"connection_id", "file_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Google Workspace account id"),
+		"file_id":       stringSchema("Google Drive file id returned by gdrive.list_files"),
+	})},
+	{provider: "google_workspace", name: "gdrive.read_file_text", description: "Read one bounded UTF-8 text slice from a Google Doc/Sheet/Slide (exported as text/csv) or plain-text Drive file, framed as untrusted data (binary files refused)", readOnly: true, schema: objectSchema([]string{"connection_id", "file_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Google Workspace account id"),
+		"file_id":       stringSchema("Google Drive file id returned by gdrive.list_files"),
+		"offset":        map[string]any{"type": "integer", "minimum": 0, "description": "Optional UTF-8 byte offset to continue reading from (default 0)"},
+	})},
+}
+
+var m365Tools = []integrationTool{
+	{provider: "microsoft_365", name: "m365.list_messages", description: fmt.Sprintf("List Outlook mail messages in a connected Microsoft 365 account (at most %d bounded header summaries per call; requires Mail.Read scope)", m365MailRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Microsoft 365 account id"),
+		"folder":        stringSchema("Optional mail folder name or id (default 'inbox')"),
+		"query":         stringSchema("Optional Outlook search query"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": m365MailRowsPerFrame, "description": fmt.Sprintf("Messages per page (1..%d)", m365MailRowsPerFrame)},
+		"skip_token":    stringSchema("Optional next_page_token returned by a prior m365.list_messages call"),
+		"skip":          map[string]any{"type": "integer", "minimum": 0, "maximum": 1000000, "description": "Optional next_skip offset returned by a prior m365.list_messages call"},
+	})},
+	{provider: "microsoft_365", name: "m365.get_message", description: "Read one Microsoft 365 Outlook message by message_id: headers and bounded plain-text body, framed as untrusted data", readOnly: true, schema: objectSchema([]string{"connection_id", "message_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Microsoft 365 account id"),
+		"message_id":    stringSchema("Outlook message id returned by m365.list_messages"),
+	})},
+	{provider: "microsoft_365", name: "m365.create_draft", description: "Create an unsent Microsoft 365 Outlook draft in Drafts without sending (requires explicit approval and Mail.ReadWrite scope; subject to tenant retention)", readOnly: false, schema: objectSchema([]string{"connection_id", "to", "subject", "body"}, map[string]any{
+		"connection_id": stringSchema("Connected Microsoft 365 account id"),
+		"to":            stringSchema("Recipient email address(es) in RFC 5322 format"),
+		"cc":            stringSchema("Optional CC recipient email address(es)"),
+		"subject":       stringSchema("Draft subject line"),
+		"body":          stringSchema("Plain-text draft message body"),
+	})},
+	{provider: "microsoft_365", name: "m365.list_events", description: fmt.Sprintf("List Microsoft 365 Calendar events (at most %d bounded summaries per call; private/confidential events respect MEM-017 local_only sensitivity)", m365CalendarRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Microsoft 365 account id"),
+		"start":         stringSchema("Optional RFC 3339 start bound (must be paired with end)"),
+		"end":           stringSchema("Optional RFC 3339 end bound (must be paired with start)"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": m365CalendarRowsPerFrame, "description": fmt.Sprintf("Events per page (1..%d)", m365CalendarRowsPerFrame)},
+		"skip_token":    stringSchema("Optional next_skip_token returned by a prior m365.list_events call"),
+		"skip":          map[string]any{"type": "integer", "minimum": 0, "maximum": 1000000, "description": "Optional next_skip offset returned by a prior m365.list_events call"},
+	})},
+	{provider: "microsoft_365", name: "m365.get_event", description: "Read one Microsoft 365 Calendar event by event_id, framed as untrusted data (private/confidential events respect local_only sensitivity)", readOnly: true, schema: objectSchema([]string{"connection_id", "event_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Microsoft 365 account id"),
+		"event_id":      stringSchema("Microsoft 365 event id returned by m365.list_events"),
+	})},
+	{provider: "microsoft_365", name: "m365.list_files", description: fmt.Sprintf("List or search OneDrive files in a connected Microsoft 365 account (at most %d bounded metadata rows per call; requires Files.Read scope)", m365DriveRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Microsoft 365 account id"),
+		"folder_path":   stringSchema("Optional OneDrive folder path relative to root"),
+		"query":         stringSchema("Optional OneDrive file search query"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": m365DriveRowsPerFrame, "description": fmt.Sprintf("Files per page (1..%d)", m365DriveRowsPerFrame)},
+		"skip_token":    stringSchema("Optional next_skip_token returned by a prior m365.list_files call"),
+		"skip":          map[string]any{"type": "integer", "minimum": 0, "maximum": 1000000, "description": "Optional next_skip offset returned by a prior m365.list_files call"},
+	})},
+	{provider: "microsoft_365", name: "m365.read_file_text", description: "Read one bounded UTF-8 text slice from a OneDrive text file by item_id, framed as untrusted data (binary files refused)", readOnly: true, schema: objectSchema([]string{"connection_id", "item_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Microsoft 365 account id"),
+		"item_id":       stringSchema("OneDrive item id returned by m365.list_files"),
+		"offset":        map[string]any{"type": "integer", "minimum": 0, "description": "Optional UTF-8 byte offset to continue reading from (default 0)"},
+	})},
+}
+
+var slackTools = []integrationTool{
+	{provider: "slack", name: "slack.list_channels", description: fmt.Sprintf("List channels in a connected Slack workspace account integration (at most %d bounded rows per call; strictly separate from CHN-SL-001 DM Channel Gateway)", slackRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id"}, map[string]any{
+		"connection_id":    stringSchema("Connected Slack workspace account id"),
+		"types":            map[string]any{"type": "string", "enum": []any{"public_channel", "private_channel", "public_channel,private_channel"}, "description": "Channel visibility types to list (default public_channel)"},
+		"exclude_archived": map[string]any{"type": "boolean", "description": "Exclude archived channels (default true)"},
+		"limit":            map[string]any{"type": "integer", "minimum": 1, "maximum": slackRowsPerFrame, "description": fmt.Sprintf("Channels per page (1..%d)", slackRowsPerFrame)},
+		"cursor":           stringSchema("Optional next_cursor returned by a prior slack.list_channels call"),
+	})},
+	{provider: "slack", name: "slack.search_messages", description: fmt.Sprintf("Search messages in a connected Slack workspace account (at most %d bounded matches per call, framed as untrusted data; private channel matches respect local_only sensitivity)", slackRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id", "query"}, map[string]any{
+		"connection_id": stringSchema("Connected Slack workspace account id"),
+		"query":         stringSchema("Slack message search query"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": slackRowsPerFrame, "description": fmt.Sprintf("Matches per page (1..%d)", slackRowsPerFrame)},
+		"page":          map[string]any{"type": "integer", "minimum": 1, "maximum": 100, "description": "Search results page number (default 1)"},
+	})},
+	{provider: "slack", name: "slack.read_thread", description: fmt.Sprintf("Read replies in a Slack thread by channel_id and thread_ts (at most %d bounded messages per call, framed as untrusted data)", slackRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id", "channel_id", "thread_ts"}, map[string]any{
+		"connection_id": stringSchema("Connected Slack workspace account id"),
+		"channel_id":    stringSchema("Slack channel id (for example C01234567)"),
+		"thread_ts":     stringSchema("Slack parent message timestamp (for example 1700000000.000100)"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": slackRowsPerFrame, "description": fmt.Sprintf("Messages per page (1..%d)", slackRowsPerFrame)},
+		"cursor":        stringSchema("Optional next_cursor returned by a prior slack.read_thread call"),
+	})},
+	{provider: "slack", name: "slack.post_message", description: "Post a message or thread reply to a Slack channel using the connected workspace account (requires explicit approval with argument-bound preview)", readOnly: false, schema: objectSchema([]string{"connection_id", "channel_id", "text"}, map[string]any{
+		"connection_id": stringSchema("Connected Slack workspace account id"),
+		"channel_id":    stringSchema("Slack channel id (for example C01234567)"),
+		"text":          stringSchema("Plain-text message body to post"),
+		"thread_ts":     stringSchema("Optional parent thread timestamp to reply inside a thread"),
+	})},
+}
+
 var providerToolSets = []struct {
 	provider string
 	tools    []integrationTool
 }{
 	{provider: "github", tools: githubTools},
-	{provider: "google_workspace", tools: gmailTools},
+	{provider: "google_workspace", tools: append(append(append([]integrationTool(nil), gmailTools...), gcalTools...), gdriveTools...)},
 	{provider: "imap", tools: imapTools},
 	{provider: "caldav", tools: caldavTools},
 	{provider: "notion", tools: notionTools},
+	{provider: "microsoft_365", tools: m365Tools},
+	{provider: "slack", tools: slackTools},
 }
 
 func objectSchema(required []string, properties map[string]any) map[string]any {
@@ -218,6 +349,10 @@ func (s *Server) ListIntegrationTools(ctx context.Context, _ *turingv1.ListInteg
 		return &turingv1.ListIntegrationToolsResponse{Tools: []*turingv1.IntegrationToolDescriptor{}}, nil
 	}
 	connections, err := s.repo.ListConnections(ctx)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "list integration tools failed")
+	}
+	lifecycles, err := s.repo.GetConnectorLifecyclesByConnectionIDs(ctx, connections)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "list integration tools failed")
 	}
@@ -252,6 +387,14 @@ func (s *Server) ListIntegrationTools(ctx context.Context, _ *turingv1.ListInteg
 			if !repository.NotionConnectionHasToolConsent(connection.GrantedScopes) {
 				continue
 			}
+		case "microsoft_365":
+			if !repository.M365ConnectionHasToolConsent(connection.GrantedScopes) {
+				continue
+			}
+		case "slack":
+			if !repository.SlackConnectionHasToolConsent(connection.GrantedScopes) {
+				continue
+			}
 		}
 		liveByProvider[connection.Provider] = append(liveByProvider[connection.Provider], connection)
 	}
@@ -261,12 +404,17 @@ func (s *Server) ListIntegrationTools(ctx context.Context, _ *turingv1.ListInteg
 		if len(live) == 0 {
 			continue
 		}
-		pairs := make([]string, len(live))
-		for index, connection := range live {
-			pairs[index] = fmt.Sprintf("(%s, %s)", connection.ConnectionID, connection.DisplayName)
-		}
-		suffix := ". Available connections: " + strings.Join(pairs, ", ")
 		for _, tool := range set.tools {
+			matching := make([]repository.Connection, 0, len(live))
+			for _, connection := range live {
+				scopeSnapshot := lifecycles[connection.ConnectionID].ScopeSnapshot
+				if connectionAllowsIntegrationTool(connection, scopeSnapshot, tool.name) {
+					matching = append(matching, connection)
+				}
+			}
+			if len(matching) == 0 {
+				continue
+			}
 			available, err := s.repo.PseudoServerToolAvailable(ctx, "integrations", tool.name)
 			if err != nil {
 				return nil, status.Error(codes.Internal, "list integration tools failed")
@@ -274,6 +422,11 @@ func (s *Server) ListIntegrationTools(ctx context.Context, _ *turingv1.ListInteg
 			if !available {
 				continue
 			}
+			pairs := make([]string, len(matching))
+			for index, connection := range matching {
+				pairs[index] = fmt.Sprintf("(%s, %s)", connection.ConnectionID, connection.DisplayName)
+			}
+			suffix := ". Available connections: " + strings.Join(pairs, ", ")
 			schema, err := structpb.NewStruct(tool.schema)
 			if err != nil {
 				return nil, status.Error(codes.Internal, "build integration tool schema failed")
@@ -292,4 +445,17 @@ func (s *Server) ListIntegrationTools(ctx context.Context, _ *turingv1.ListInteg
 		}
 	}
 	return response, nil
+}
+
+func connectionAllowsIntegrationTool(connection repository.Connection, scopeSnapshot []string, toolName string) bool {
+	switch connection.Provider {
+	case "google_workspace":
+		return repository.GoogleConnectionAllowsTool(connection.GrantedScopes, scopeSnapshot, toolName)
+	case "microsoft_365":
+		return repository.M365ConnectionAllowsTool(connection.GrantedScopes, scopeSnapshot, toolName)
+	case "slack":
+		return repository.SlackConnectionAllowsTool(connection.GrantedScopes, scopeSnapshot, toolName)
+	default:
+		return true
+	}
 }

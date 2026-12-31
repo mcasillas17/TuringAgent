@@ -43,8 +43,16 @@ const (
 	GitHubIntegrationEndpointHost    = backendegress.GitHubIntegrationEndpointHost
 	GmailIntegrationEndpoint         = backendegress.GmailIntegrationEndpoint
 	GmailIntegrationEndpointHost     = backendegress.GmailIntegrationEndpointHost
+	GCalIntegrationEndpoint          = backendegress.GCalIntegrationEndpoint
+	GCalIntegrationEndpointHost      = backendegress.GCalIntegrationEndpointHost
+	GDriveIntegrationEndpoint        = backendegress.GDriveIntegrationEndpoint
+	GDriveIntegrationEndpointHost    = backendegress.GDriveIntegrationEndpointHost
 	NotionIntegrationEndpoint        = backendegress.NotionIntegrationEndpoint
 	NotionIntegrationEndpointHost    = backendegress.NotionIntegrationEndpointHost
+	M365IntegrationEndpoint          = backendegress.M365IntegrationEndpoint
+	M365IntegrationEndpointHost      = backendegress.M365IntegrationEndpointHost
+	SlackIntegrationEndpoint         = backendegress.SlackIntegrationEndpoint
+	SlackIntegrationEndpointHost     = backendegress.SlackIntegrationEndpointHost
 	DefaultIMAPTLSPort               = backendegress.DefaultIMAPTLSPort
 	MaxIntegrationEndpoints          = 16
 	MaxIntegrationEndpointEntryBytes = 768
@@ -722,21 +730,136 @@ func CanonicalCalDAVEndpoint(raw string) (canonicalURL string, host string, base
 	return canonicalURL, host, basePath, nil
 }
 
-func integrationProviderForTool(toolName string) string {
-	switch {
-	case strings.HasPrefix(toolName, "github."):
-		return "github"
-	case strings.HasPrefix(toolName, "gmail."):
-		return "google_workspace"
-	case strings.HasPrefix(toolName, "imap."):
-		return "imap"
-	case strings.HasPrefix(toolName, "caldav."):
-		return "caldav"
-	case strings.HasPrefix(toolName, "notion."):
-		return "notion"
-	default:
-		return ""
+var integrationFamilyProviders = map[string]string{
+	"github": "github",
+	"gmail":  "google_workspace",
+	"gcal":   "google_workspace",
+	"gdrive": "google_workspace",
+	"imap":   "imap",
+	"caldav": "caldav",
+	"notion": "notion",
+	"m365":   "microsoft_365",
+	"slack":  "slack",
+}
+
+func integrationToolFamily(toolName string) (family string, provider string) {
+	family = backendegress.IntegrationToolFamily(toolName)
+	return family, integrationFamilyProviders[family]
+}
+
+// isExplicitOAuthScopeSnapshot reports whether scopeSnapshot carries frozen
+// OAuth scope tokens (single whitespace-free strings) rather than fallback
+// human-readable grant prose sentences.
+func isExplicitOAuthScopeSnapshot(scopeSnapshot []string) bool {
+	if len(scopeSnapshot) == 0 {
+		return false
 	}
+	for _, raw := range scopeSnapshot {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" || strings.ContainsAny(trimmed, " \t\r\n") {
+			return false
+		}
+	}
+	return true
+}
+
+var integrationToolRequiredScopes = map[string][]string{
+	// Google Workspace (INT-006): Google's calendarList.list requires
+	// calendar, calendar.readonly, calendar.calendarlist, or
+	// calendar.calendarlist.readonly — calendar.events alone is rejected.
+	"gmail.list_messages":      {"gmail.readonly", "gmail.modify", "https://mail.google.com"},
+	"gmail.get_message":        {"gmail.readonly", "gmail.modify", "https://mail.google.com"},
+	"gmail.create_draft":       {"gmail.compose", "gmail.modify", "https://mail.google.com"},
+	"gcal.list_calendars":      {"calendar.readonly", "calendar.calendarlist", "calendar.calendarlist.readonly", "calendar"},
+	"gcal.list_events":         {"calendar.readonly", "calendar.events.readonly", "calendar.events", "calendar"},
+	"gcal.get_event":           {"calendar.readonly", "calendar.events.readonly", "calendar.events", "calendar"},
+	"gcal.create_event":        {"calendar.events", "calendar"},
+	"gdrive.list_files":        {"drive.readonly", "drive.metadata.readonly", "drive.file", "drive"},
+	"gdrive.get_file_metadata": {"drive.readonly", "drive.metadata.readonly", "drive.file", "drive"},
+	"gdrive.read_file_text":    {"drive.readonly", "drive.file", "drive"},
+	// Microsoft 365 (INT-007)
+	"m365.list_messages":  {"mail.read", "mail.readbasic", "mail.readwrite"},
+	"m365.get_message":    {"mail.read", "mail.readbasic", "mail.readwrite"},
+	"m365.create_draft":   {"mail.readwrite"},
+	"m365.list_events":    {"calendars.read", "calendars.readwrite"},
+	"m365.get_event":      {"calendars.read", "calendars.readwrite"},
+	"m365.list_files":     {"files.read", "files.read.all", "files.readwrite", "files.readwrite.all"},
+	"m365.read_file_text": {"files.read", "files.read.all", "files.readwrite", "files.readwrite.all"},
+	// Slack workspace account (INT-008)
+	"slack.list_channels":   {"channels:read", "groups:read"},
+	"slack.search_messages": {"search:read"},
+	"slack.read_thread":     {"channels:history", "groups:history", "im:history", "mpim:history"},
+	"slack.post_message":    {"chat:write"},
+}
+
+func oauthScopeSnapshotAllows(scopeSnapshot []string, stripPrefix string, toolName string) bool {
+	required := integrationToolRequiredScopes[toolName]
+	if len(required) == 0 {
+		return false
+	}
+	have := make(map[string]struct{}, len(scopeSnapshot))
+	for _, raw := range scopeSnapshot {
+		s := strings.ToLower(strings.TrimRight(strings.TrimSpace(raw), "/"))
+		if stripPrefix != "" {
+			s = strings.TrimPrefix(s, stripPrefix)
+		}
+		have[s] = struct{}{}
+	}
+	for _, candidate := range required {
+		if _, ok := have[candidate]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+// GoogleConnectionHasCalendarConsent reports whether a Google Workspace
+// connection's recorded consent covers Google Calendar tools (INT-006).
+// Earlier-release Gmail-only connections do not automatically gain Calendar
+// access until reconnected or authorized with Calendar scopes.
+func GoogleConnectionHasCalendarConsent(grantedScopes []string) bool {
+	for _, grant := range grantedScopes {
+		if strings.Contains(grant, "gcal.list_calendars") {
+			return true
+		}
+	}
+	return false
+}
+
+// GoogleConnectionHasDriveConsent reports whether a Google Workspace
+// connection's recorded consent covers Google Drive tools (INT-006).
+// Earlier-release Gmail-only connections do not automatically gain Drive
+// access until reconnected or authorized with Drive scopes.
+func GoogleConnectionHasDriveConsent(grantedScopes []string) bool {
+	for _, grant := range grantedScopes {
+		if strings.Contains(grant, "gdrive.list_files") {
+			return true
+		}
+	}
+	return false
+}
+
+// GoogleConnectionAllowsTool enforces both recorded product consent (so older
+// Gmail-only rows never silently gain Calendar/Drive access even if they had
+// extra OAuth scopes recorded) and product-separated OAuth scope snapshots.
+func GoogleConnectionAllowsTool(grantedScopes, scopeSnapshot []string, toolName string) bool {
+	switch {
+	case strings.HasPrefix(toolName, "gmail."):
+	case strings.HasPrefix(toolName, "gcal."):
+		if !GoogleConnectionHasCalendarConsent(grantedScopes) {
+			return false
+		}
+	case strings.HasPrefix(toolName, "gdrive."):
+		if !GoogleConnectionHasDriveConsent(grantedScopes) {
+			return false
+		}
+	default:
+		return false
+	}
+	if isExplicitOAuthScopeSnapshot(scopeSnapshot) {
+		return oauthScopeSnapshotAllows(scopeSnapshot, "https://www.googleapis.com/auth/", toolName)
+	}
+	return true
 }
 
 // IMAPConnectionHasToolConsent reports whether an IMAP connection's recorded
@@ -776,15 +899,67 @@ func NotionConnectionHasToolConsent(grantedScopes []string) bool {
 	return false
 }
 
+// M365ConnectionHasToolConsent reports whether a Microsoft 365 connection's
+// recorded consent covers the shipped Microsoft 365 Graph tools (INT-007).
+// Earlier-release rows saved before tools existed stay inert until reconnected.
+func M365ConnectionHasToolConsent(grantedScopes []string) bool {
+	for _, grant := range grantedScopes {
+		if strings.Contains(grant, "m365.list_messages") {
+			return true
+		}
+	}
+	return false
+}
+
+// M365ConnectionAllowsTool enforces consent and frozen Entra OAuth scopes for
+// Microsoft 365 Outlook, Calendar, and OneDrive tools (INT-007).
+func M365ConnectionAllowsTool(grantedScopes, scopeSnapshot []string, toolName string) bool {
+	if !M365ConnectionHasToolConsent(grantedScopes) {
+		return false
+	}
+	if !isExplicitOAuthScopeSnapshot(scopeSnapshot) {
+		return strings.HasPrefix(toolName, "m365.")
+	}
+	return oauthScopeSnapshotAllows(scopeSnapshot, "https://graph.microsoft.com/", toolName)
+}
+
+// SlackConnectionHasToolConsent reports whether a Slack account connection's
+// recorded consent covers the shipped Slack account tools (INT-008). Earlier-
+// release rows saved before tools existed stay inert until reconnected.
+func SlackConnectionHasToolConsent(grantedScopes []string) bool {
+	for _, grant := range grantedScopes {
+		if strings.Contains(grant, "slack.list_channels") {
+			return true
+		}
+	}
+	return false
+}
+
+// SlackConnectionAllowsTool enforces consent and frozen Slack workspace OAuth
+// scopes for Slack account integration tools (INT-008).
+func SlackConnectionAllowsTool(grantedScopes, scopeSnapshot []string, toolName string) bool {
+	if !SlackConnectionHasToolConsent(grantedScopes) {
+		return false
+	}
+	if !isExplicitOAuthScopeSnapshot(scopeSnapshot) {
+		return strings.HasPrefix(toolName, "slack.")
+	}
+	return oauthScopeSnapshotAllows(scopeSnapshot, "", toolName)
+}
+
 func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedTools []string) ([]IntegrationEndpointEgress, error) {
-	toolsByProvider := map[string][]string{}
+	type familyBucket struct {
+		provider string
+		tools    []string
+	}
+	toolsByFamily := map[string]*familyBucket{}
 	for _, selected := range selectedTools {
 		serverName, toolName, ok := strings.Cut(selected, "/")
 		if !ok || serverName != "integrations" || toolName == "" {
 			continue
 		}
-		provider := integrationProviderForTool(toolName)
-		if provider == "" {
+		family, provider := integrationToolFamily(toolName)
+		if family == "" || provider == "" {
 			continue
 		}
 		available, err := r.PseudoServerToolAvailable(ctx, serverName, toolName)
@@ -792,55 +967,81 @@ func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedT
 			return nil, err
 		}
 		if available {
-			toolsByProvider[provider] = append(toolsByProvider[provider], toolName)
+			bucket := toolsByFamily[family]
+			if bucket == nil {
+				bucket = &familyBucket{provider: provider}
+				toolsByFamily[family] = bucket
+			}
+			bucket.tools = append(bucket.tools, toolName)
 		}
 	}
-	if len(toolsByProvider) == 0 {
+	if len(toolsByFamily) == 0 {
 		return []IntegrationEndpointEgress{}, nil
 	}
-	providers := make([]string, 0, len(toolsByProvider))
-	for p := range toolsByProvider {
-		slices.Sort(toolsByProvider[p])
-		toolsByProvider[p] = slices.Compact(toolsByProvider[p])
-		providers = append(providers, p)
+	families := make([]string, 0, len(toolsByFamily))
+	for f, bucket := range toolsByFamily {
+		slices.Sort(bucket.tools)
+		bucket.tools = slices.Compact(bucket.tools)
+		families = append(families, f)
 	}
-	slices.Sort(providers)
+	slices.Sort(families)
 
 	result := make([]IntegrationEndpointEgress, 0)
-	for _, provider := range providers {
-		toolNames := toolsByProvider[provider]
+	for _, family := range families {
+		bucket := toolsByFamily[family]
 		rows, err := r.db.QueryContext(ctx, `
-			SELECT c.id, c.display_name, c.endpoint, c.granted_scopes_json
+			SELECT c.id, c.display_name, c.endpoint, c.granted_scopes_json,
+			       COALESCE(l.scope_snapshot_json, '[]')
 			FROM integration_connections c
 			LEFT JOIN connector_lifecycles l ON l.connection_id = c.id
 			WHERE c.provider = ? AND c.status = 'connected' AND c.credential_ciphertext IS NOT NULL
 			  AND COALESCE(l.sync_state, 'idle') <> 'revoked'
 			ORDER BY c.id
-		`, provider)
+		`, bucket.provider)
 		if err != nil {
 			return nil, err
 		}
 		for rows.Next() {
-			var connectionID, displayName, storedEndpoint, scopesJSON string
-			if err := rows.Scan(&connectionID, &displayName, &storedEndpoint, &scopesJSON); err != nil {
+			var connectionID, displayName, storedEndpoint, scopesJSON, snapshotJSON string
+			if err := rows.Scan(&connectionID, &displayName, &storedEndpoint, &scopesJSON, &snapshotJSON); err != nil {
 				_ = rows.Close()
 				return nil, err
 			}
+			var grantedScopes, scopeSnapshot []string
+			_ = json.Unmarshal([]byte(scopesJSON), &grantedScopes)
+			_ = json.Unmarshal([]byte(snapshotJSON), &scopeSnapshot)
+
 			var endpoint, endpointHost string
-			switch provider {
+			allowedTools := bucket.tools
+			switch family {
 			case "github":
 				endpoint, endpointHost = GitHubIntegrationEndpoint, GitHubIntegrationEndpointHost
-			case "google_workspace":
-				endpoint, endpointHost = GmailIntegrationEndpoint, GmailIntegrationEndpointHost
+			case "gmail", "gcal", "gdrive":
+				filtered := make([]string, 0, len(bucket.tools))
+				for _, t := range bucket.tools {
+					if GoogleConnectionAllowsTool(grantedScopes, scopeSnapshot, t) {
+						filtered = append(filtered, t)
+					}
+				}
+				if len(filtered) == 0 {
+					continue
+				}
+				allowedTools = filtered
+				switch family {
+				case "gmail":
+					endpoint, endpointHost = GmailIntegrationEndpoint, GmailIntegrationEndpointHost
+				case "gcal":
+					endpoint, endpointHost = GCalIntegrationEndpoint, GCalIntegrationEndpointHost
+				case "gdrive":
+					endpoint, endpointHost = GDriveIntegrationEndpoint, GDriveIntegrationEndpointHost
+				}
 			case "notion":
-				var scopes []string
-				if json.Unmarshal([]byte(scopesJSON), &scopes) != nil || !NotionConnectionHasToolConsent(scopes) {
+				if !NotionConnectionHasToolConsent(grantedScopes) {
 					continue
 				}
 				endpoint, endpointHost = NotionIntegrationEndpoint, NotionIntegrationEndpointHost
 			case "imap":
-				var scopes []string
-				if json.Unmarshal([]byte(scopesJSON), &scopes) != nil || !IMAPConnectionHasToolConsent(scopes) {
+				if !IMAPConnectionHasToolConsent(grantedScopes) {
 					continue
 				}
 				canonical, host, _, epErr := CanonicalIMAPEndpoint(storedEndpoint)
@@ -849,8 +1050,7 @@ func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedT
 				}
 				endpoint, endpointHost = canonical, host
 			case "caldav":
-				var scopes []string
-				if json.Unmarshal([]byte(scopesJSON), &scopes) != nil || !CalDAVConnectionHasToolConsent(scopes) {
+				if !CalDAVConnectionHasToolConsent(grantedScopes) {
 					continue
 				}
 				canonical, host, _, epErr := CanonicalCalDAVEndpoint(storedEndpoint)
@@ -858,6 +1058,30 @@ func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedT
 					continue
 				}
 				endpoint, endpointHost = canonical, host
+			case "m365":
+				filtered := make([]string, 0, len(bucket.tools))
+				for _, t := range bucket.tools {
+					if M365ConnectionAllowsTool(grantedScopes, scopeSnapshot, t) {
+						filtered = append(filtered, t)
+					}
+				}
+				if len(filtered) == 0 {
+					continue
+				}
+				allowedTools = filtered
+				endpoint, endpointHost = M365IntegrationEndpoint, M365IntegrationEndpointHost
+			case "slack":
+				filtered := make([]string, 0, len(bucket.tools))
+				for _, t := range bucket.tools {
+					if SlackConnectionAllowsTool(grantedScopes, scopeSnapshot, t) {
+						filtered = append(filtered, t)
+					}
+				}
+				if len(filtered) == 0 {
+					continue
+				}
+				allowedTools = filtered
+				endpoint, endpointHost = SlackIntegrationEndpoint, SlackIntegrationEndpointHost
 			default:
 				continue
 			}
@@ -866,7 +1090,7 @@ func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedT
 				EndpointHost: endpointHost,
 				ConnectionID: connectionID,
 				DisplayName:  integrationDisplayName(displayName, connectionID),
-				Tools:        append([]string{}, toolNames...),
+				Tools:        append([]string{}, allowedTools...),
 			})
 		}
 		if err := rows.Err(); err != nil {

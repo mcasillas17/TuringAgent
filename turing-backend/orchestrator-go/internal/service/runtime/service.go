@@ -4296,7 +4296,13 @@ func beaconServerName(beacon *turingv1.ToolCallBeacon) string {
 	}
 	if strings.HasPrefix(beacon.ToolName, "github.") ||
 		strings.HasPrefix(beacon.ToolName, "gmail.") ||
-		strings.HasPrefix(beacon.ToolName, "imap.") {
+		strings.HasPrefix(beacon.ToolName, "gcal.") ||
+		strings.HasPrefix(beacon.ToolName, "gdrive.") ||
+		strings.HasPrefix(beacon.ToolName, "imap.") ||
+		strings.HasPrefix(beacon.ToolName, "caldav.") ||
+		strings.HasPrefix(beacon.ToolName, "notion.") ||
+		strings.HasPrefix(beacon.ToolName, "m365.") ||
+		strings.HasPrefix(beacon.ToolName, "slack.") {
 		return "integrations"
 	}
 	for i, r := range beacon.ToolName {

@@ -190,10 +190,9 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     return WorkspacePage(
       title: 'Integrations',
       subtitle:
-          'GitHub, Google (Gmail), Mail (IMAP), Calendar (CalDAV), and Notion '
-          'have functional tools. Other providers remain listed with their '
-          'limitations. A saved connection records a credential and consent; '
-          'its stored status does not mean integration tools are available.',
+          'Connect GitHub, Google Workspace, Microsoft 365, Slack account, '
+          'IMAP, CalDAV, and Notion accounts. Stored status records consent, '
+          'not tool availability.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -225,9 +224,9 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
                     icon: Icons.shield_outlined,
                     title: 'Integration tools use approval and egress policies',
                     body:
-                        'Connected GitHub, Gmail, IMAP, CalDAV, and Notion tools '
-                        'default to “Asks first,” and a local-model send asks for '
-                        'per-run consent while any integration tool is enabled.',
+                        'Connected integration tools default to “Asks first,” '
+                        'and local sends ask for per-run consent while any '
+                        'integration tool is enabled.',
                     tone: AppColors.warning,
                   ),
                   const SizedBox(height: 18),
@@ -358,16 +357,39 @@ List<ToolDescriptor> _toolsForProvider(
   List<ToolDescriptor>? tools,
 ) {
   if (tools == null || tools.isEmpty) return const [];
-  final prefix = switch (kind) {
-    IntegrationProviderKind.github => 'github.',
-    IntegrationProviderKind.googleWorkspace => 'gmail.',
-    IntegrationProviderKind.imap => 'imap.',
-    IntegrationProviderKind.caldav => 'caldav.',
-    IntegrationProviderKind.notion => 'notion.',
-    _ => '',
+  final prefixes = switch (kind) {
+    IntegrationProviderKind.github => const ['github.'],
+    IntegrationProviderKind.googleWorkspace => const [
+      'gmail.',
+      'gcal.',
+      'gdrive.',
+    ],
+    IntegrationProviderKind.imap => const ['imap.'],
+    IntegrationProviderKind.caldav => const ['caldav.'],
+    IntegrationProviderKind.notion => const ['notion.'],
+    IntegrationProviderKind.microsoft365 => const ['m365.'],
+    IntegrationProviderKind.slack => const ['slack.'],
+    IntegrationProviderKind.unknown => const <String>[],
   };
-  if (prefix.isEmpty) return const [];
-  return tools.where((tool) => tool.toolName.startsWith(prefix)).toList();
+  if (prefixes.isEmpty) return const [];
+  return tools
+      .where(
+        (tool) => prefixes.any((prefix) => tool.toolName.startsWith(prefix)),
+      )
+      .toList();
+}
+
+List<String> _explicitOAuthScopes(List<String> scopeSnapshot) {
+  if (scopeSnapshot.isEmpty) return const [];
+  final explicit = <String>[];
+  for (final raw in scopeSnapshot) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || RegExp(r'\s').hasMatch(trimmed)) {
+      return const [];
+    }
+    explicit.add(trimmed);
+  }
+  return explicit;
 }
 
 IconData providerIcon(IntegrationProviderKind kind) {
@@ -510,7 +532,7 @@ class _ConnectionCard extends StatelessWidget {
             _Detail(label: 'Saved on', value: formatDay(connectedAt)),
           if (revokedAt != null)
             _Detail(label: 'Revoked on', value: formatDay(revokedAt)),
-          if (connection.lifecycle != null)
+          if (connection.lifecycle != null) ...[
             _Detail(
               label: 'Lifecycle',
               value:
@@ -518,6 +540,16 @@ class _ConnectionCard extends StatelessWidget {
                   'sync ${connection.lifecycle!.syncState.name} '
                   '(gen ${connection.lifecycle!.syncGeneration})',
             ),
+            if (_explicitOAuthScopes(
+              connection.lifecycle!.scopeSnapshot,
+            ).isNotEmpty)
+              _Detail(
+                label: 'OAuth scopes',
+                value: _explicitOAuthScopes(
+                  connection.lifecycle!.scopeSnapshot,
+                ).join(', '),
+              ),
+          ],
           if (connection.credentialUnreadable && connection.isConnected) ...[
             const SizedBox(height: 8),
             Text(

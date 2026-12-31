@@ -78,11 +78,19 @@ func BundledServerForTool(toolName string) (string, bool) {
 		return "integrations", true
 	case strings.HasPrefix(toolName, "gmail."):
 		return "integrations", true
+	case strings.HasPrefix(toolName, "gcal."):
+		return "integrations", true
+	case strings.HasPrefix(toolName, "gdrive."):
+		return "integrations", true
 	case strings.HasPrefix(toolName, "imap."):
 		return "integrations", true
 	case strings.HasPrefix(toolName, "caldav."):
 		return "integrations", true
 	case strings.HasPrefix(toolName, "notion."):
+		return "integrations", true
+	case strings.HasPrefix(toolName, "m365."):
+		return "integrations", true
+	case strings.HasPrefix(toolName, "slack."):
 		return "integrations", true
 	case strings.HasPrefix(toolName, "webhooks."):
 		return "webhooks", true
@@ -114,23 +122,38 @@ func BundledServerForTool(toolName string) (string, bool) {
 // question from the policy: a user who raises memory.search to
 // approval_required has changed when Turing may look, not what looking does.
 var readOnlyTools = map[policyKey]bool{
-	{serverName: "integrations", toolName: "github.list_issues"}:    true,
-	{serverName: "integrations", toolName: "github.get_issue"}:      true,
-	{serverName: "integrations", toolName: "github.get_file"}:       true,
-	{serverName: "integrations", toolName: "gmail.list_messages"}:   true,
-	{serverName: "integrations", toolName: "gmail.get_message"}:     true,
-	{serverName: "integrations", toolName: "imap.list_messages"}:    true,
-	{serverName: "integrations", toolName: "imap.get_message"}:      true,
-	{serverName: "integrations", toolName: "caldav.list_calendars"}: true,
-	{serverName: "integrations", toolName: "caldav.list_events"}:    true,
-	{serverName: "integrations", toolName: "caldav.get_event"}:      true,
-	{serverName: "integrations", toolName: "notion.search"}:         true,
-	{serverName: "integrations", toolName: "notion.get_page"}:       true,
-	{serverName: "memory", toolName: "memory.search"}:               true,
-	{serverName: "memory", toolName: "memory.read"}:                 true,
-	{serverName: "web", toolName: "web.search"}:                     true,
-	{serverName: "web", toolName: "web.fetch"}:                      true,
-	{serverName: "skills", toolName: "skills.get_revision"}:         true,
+	{serverName: "integrations", toolName: "github.list_issues"}:       true,
+	{serverName: "integrations", toolName: "github.get_issue"}:         true,
+	{serverName: "integrations", toolName: "github.get_file"}:          true,
+	{serverName: "integrations", toolName: "gmail.list_messages"}:      true,
+	{serverName: "integrations", toolName: "gmail.get_message"}:        true,
+	{serverName: "integrations", toolName: "gcal.list_calendars"}:      true,
+	{serverName: "integrations", toolName: "gcal.list_events"}:         true,
+	{serverName: "integrations", toolName: "gcal.get_event"}:           true,
+	{serverName: "integrations", toolName: "gdrive.list_files"}:        true,
+	{serverName: "integrations", toolName: "gdrive.get_file_metadata"}: true,
+	{serverName: "integrations", toolName: "gdrive.read_file_text"}:    true,
+	{serverName: "integrations", toolName: "imap.list_messages"}:       true,
+	{serverName: "integrations", toolName: "imap.get_message"}:         true,
+	{serverName: "integrations", toolName: "caldav.list_calendars"}:    true,
+	{serverName: "integrations", toolName: "caldav.list_events"}:       true,
+	{serverName: "integrations", toolName: "caldav.get_event"}:         true,
+	{serverName: "integrations", toolName: "notion.search"}:            true,
+	{serverName: "integrations", toolName: "notion.get_page"}:          true,
+	{serverName: "integrations", toolName: "m365.list_messages"}:       true,
+	{serverName: "integrations", toolName: "m365.get_message"}:         true,
+	{serverName: "integrations", toolName: "m365.list_events"}:         true,
+	{serverName: "integrations", toolName: "m365.get_event"}:           true,
+	{serverName: "integrations", toolName: "m365.list_files"}:          true,
+	{serverName: "integrations", toolName: "m365.read_file_text"}:      true,
+	{serverName: "integrations", toolName: "slack.list_channels"}:      true,
+	{serverName: "integrations", toolName: "slack.search_messages"}:    true,
+	{serverName: "integrations", toolName: "slack.read_thread"}:        true,
+	{serverName: "memory", toolName: "memory.search"}:                  true,
+	{serverName: "memory", toolName: "memory.read"}:                    true,
+	{serverName: "web", toolName: "web.search"}:                        true,
+	{serverName: "web", toolName: "web.fetch"}:                         true,
+	{serverName: "skills", toolName: "skills.get_revision"}:            true,
 }
 
 func ToolReadOnly(serverName, toolName string) bool {

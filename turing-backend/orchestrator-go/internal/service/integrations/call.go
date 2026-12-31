@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strings"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
@@ -26,7 +27,7 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	expectedEndpoint, err := s.expectedEndpointForTool(ctx, tool.provider, connectionID)
+	expectedEndpoint, err := s.expectedEndpointForTool(ctx, tool.provider, req.GetToolName(), connectionID)
 	if err != nil {
 		return nil, err
 	}
@@ -111,9 +112,10 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 		}
 	}()
 	var dispatchGateErr error
+	expectedCiphertext := sealed.Ciphertext
 	guard := func(dispatchCtx context.Context) error {
 		dispatchGateErr = s.validateImmediatelyBeforeProviderDispatch(
-			dispatchCtx, req.GetRunId(), tool.provider, expectedEndpoint, connectionID, req.GetToolName(), policy, sealed.Ciphertext,
+			dispatchCtx, req.GetRunId(), tool.provider, expectedEndpoint, connectionID, req.GetToolName(), policy, expectedCiphertext,
 		)
 		return dispatchGateErr
 	}
@@ -122,7 +124,24 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	case "github":
 		content, err = s.callGitHubGuarded(ctx, req.GetRunId(), req.GetToolName(), args, credential, guard)
 	case "google_workspace":
-		content, err = s.callGmailGuarded(ctx, req.GetToolName(), args, credential, guard)
+		switch {
+		case strings.HasPrefix(req.GetToolName(), "gmail."):
+			content, err = s.callGmailGuarded(ctx, req.GetToolName(), args, credential, guard)
+		case strings.HasPrefix(req.GetToolName(), "gcal."):
+			dest, destErr := s.repo.RunMemoryDestination(ctx, req.GetRunId())
+			if destErr != nil {
+				return nil, status.Error(codes.Internal, "resolve run memory destination failed")
+			}
+			content, err = s.callGCalGuarded(ctx, req.GetRunId(), req.GetToolName(), args, credential, dest.DestinationKind != "local", guard)
+		case strings.HasPrefix(req.GetToolName(), "gdrive."):
+			dest, destErr := s.repo.RunMemoryDestination(ctx, req.GetRunId())
+			if destErr != nil {
+				return nil, status.Error(codes.Internal, "resolve run memory destination failed")
+			}
+			content, err = s.callGDriveGuarded(ctx, req.GetRunId(), req.GetToolName(), args, credential, dest.DestinationKind != "local", guard)
+		default:
+			return nil, status.Error(codes.FailedPrecondition, "integration tool is unsupported")
+		}
 	case "imap":
 		content, err = s.callIMAPGuarded(ctx, req.GetToolName(), args, sealed.AccountLabel, sealed.Endpoint, credential, guard)
 	case "caldav":
@@ -134,6 +153,18 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 		content, err = s.callCalDAVGuarded(ctx, req.GetRunId(), req.GetToolName(), args, sealed.AccountLabel, sealed.Endpoint, credential, withholdPrivate, guard)
 	case "notion":
 		content, err = s.callNotionGuarded(ctx, req.GetToolName(), args, credential, guard)
+	case "microsoft_365":
+		dest, destErr := s.repo.RunMemoryDestination(ctx, req.GetRunId())
+		if destErr != nil {
+			return nil, status.Error(codes.Internal, "resolve run memory destination failed")
+		}
+		content, err = s.callM365Guarded(ctx, req.GetRunId(), connectionID, req.GetToolName(), args, credential, &expectedCiphertext, dest.DestinationKind != "local", guard)
+	case "slack":
+		dest, destErr := s.repo.RunMemoryDestination(ctx, req.GetRunId())
+		if destErr != nil {
+			return nil, status.Error(codes.Internal, "resolve run memory destination failed")
+		}
+		content, err = s.callSlackGuarded(ctx, req.GetRunId(), connectionID, req.GetToolName(), args, credential, &expectedCiphertext, dest.DestinationKind != "local", guard)
 	default:
 		return nil, status.Error(codes.FailedPrecondition, "integration provider is unsupported")
 	}
@@ -156,12 +187,38 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	return &turingv1.CallIntegrationToolResponse{Result: result}, nil
 }
 
-func (s *Server) expectedEndpointForTool(ctx context.Context, provider, connectionID string) (string, error) {
+func (s *Server) expectedEndpointForTool(ctx context.Context, provider, toolName, connectionID string) (string, error) {
 	switch provider {
 	case "github":
 		return repository.GitHubIntegrationEndpoint, nil
 	case "google_workspace":
-		return repository.GmailIntegrationEndpoint, nil
+		meta, err := s.repo.GetConnection(ctx, connectionID)
+		if err != nil {
+			if errors.Is(err, repository.ErrConnectionNotFound) {
+				return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+			}
+			return "", status.Error(codes.Internal, "read integration connection failed")
+		}
+		if meta.Provider != "google_workspace" || meta.Status != repository.ConnectionStatusConnected {
+			return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+		}
+		lc, lcErr := s.repo.GetConnectorLifecycle(ctx, connectionID)
+		if lcErr != nil {
+			return "", status.Error(codes.Internal, "read connector lifecycle failed")
+		}
+		if !repository.GoogleConnectionAllowsTool(meta.GrantedScopes, lc.ScopeSnapshot, toolName) {
+			return "", status.Error(codes.PermissionDenied, "Google Workspace connection OAuth scopes do not allow "+toolName)
+		}
+		switch {
+		case strings.HasPrefix(toolName, "gmail."):
+			return repository.GmailIntegrationEndpoint, nil
+		case strings.HasPrefix(toolName, "gcal."):
+			return repository.GCalIntegrationEndpoint, nil
+		case strings.HasPrefix(toolName, "gdrive."):
+			return repository.GDriveIntegrationEndpoint, nil
+		default:
+			return "", status.Error(codes.FailedPrecondition, "integration tool is unsupported")
+		}
 	case "notion":
 		meta, err := s.repo.GetConnection(ctx, connectionID)
 		if err != nil {
@@ -208,6 +265,44 @@ func (s *Server) expectedEndpointForTool(ctx context.Context, provider, connecti
 			return "", status.Error(codes.FailedPrecondition, "CalDAV connection endpoint is invalid")
 		}
 		return canonical, nil
+	case "microsoft_365":
+		meta, err := s.repo.GetConnection(ctx, connectionID)
+		if err != nil {
+			if errors.Is(err, repository.ErrConnectionNotFound) {
+				return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+			}
+			return "", status.Error(codes.Internal, "read integration connection failed")
+		}
+		if meta.Provider != "microsoft_365" || meta.Status != repository.ConnectionStatusConnected || !repository.M365ConnectionHasToolConsent(meta.GrantedScopes) {
+			return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+		}
+		lc, lcErr := s.repo.GetConnectorLifecycle(ctx, connectionID)
+		if lcErr != nil {
+			return "", status.Error(codes.Internal, "read connector lifecycle failed")
+		}
+		if !repository.M365ConnectionAllowsTool(meta.GrantedScopes, lc.ScopeSnapshot, toolName) {
+			return "", status.Error(codes.PermissionDenied, "Microsoft 365 connection OAuth scopes do not allow "+toolName)
+		}
+		return repository.M365IntegrationEndpoint, nil
+	case "slack":
+		meta, err := s.repo.GetConnection(ctx, connectionID)
+		if err != nil {
+			if errors.Is(err, repository.ErrConnectionNotFound) {
+				return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+			}
+			return "", status.Error(codes.Internal, "read integration connection failed")
+		}
+		if meta.Provider != "slack" || meta.Status != repository.ConnectionStatusConnected || !repository.SlackConnectionHasToolConsent(meta.GrantedScopes) {
+			return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+		}
+		lc, lcErr := s.repo.GetConnectorLifecycle(ctx, connectionID)
+		if lcErr != nil {
+			return "", status.Error(codes.Internal, "read connector lifecycle failed")
+		}
+		if !repository.SlackConnectionAllowsTool(meta.GrantedScopes, lc.ScopeSnapshot, toolName) {
+			return "", status.Error(codes.PermissionDenied, "Slack account connection OAuth scopes do not allow "+toolName)
+		}
+		return repository.SlackIntegrationEndpoint, nil
 	default:
 		return "", status.Error(codes.FailedPrecondition, "integration provider is unsupported")
 	}
@@ -252,6 +347,18 @@ func (s *Server) validateImmediatelyBeforeProviderDispatch(
 		canonical, _, _, epErr := repository.CanonicalCalDAVEndpoint(current.Endpoint)
 		if epErr != nil || canonical != expectedEndpoint {
 			return status.Error(codes.FailedPrecondition, "integration connection changed before dispatch")
+		}
+	case "google_workspace", "microsoft_365", "slack":
+		meta, metaErr := s.repo.GetConnection(ctx, connectionID)
+		if metaErr != nil {
+			return status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+		}
+		lc, lcErr := s.repo.GetConnectorLifecycle(ctx, connectionID)
+		if lcErr != nil {
+			return status.Error(codes.Internal, "read connector lifecycle failed")
+		}
+		if !connectionAllowsIntegrationTool(meta, lc.ScopeSnapshot, toolName) {
+			return status.Error(codes.PermissionDenied, "integration connection scopes changed before dispatch")
 		}
 	}
 	if !bytes.Equal(current.Ciphertext, expectedCiphertext) {

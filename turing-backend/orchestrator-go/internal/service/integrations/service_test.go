@@ -334,23 +334,19 @@ func TestConnectAccountRefusesWithoutConsentAndStoresNothing(t *testing.T) {
 // Naming a provider we cannot connect is the honest half; refusing to pretend
 // otherwise is the other half.
 func TestConnectAccountRefusesOtherUnimplementedProvidersWithTheReason(t *testing.T) {
+	withSyntheticUnsupportedProvider(t)
 	server, database, ctx := newIntegrationServer(t)
 
-	for _, kind := range []turingv1.IntegrationProvider{
-		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
-		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK,
-	} {
-		request := githubRequestFixture()
-		request.Provider = kind
+	request := githubRequestFixture()
+	request.Provider = syntheticUnsupportedProvider
 
-		_, err := server.ConnectAccount(ctx, request)
+	_, err := server.ConnectAccount(ctx, request)
 
-		if got := status.Code(err); got != codes.FailedPrecondition {
-			t.Fatalf("%v: code = %v, want FailedPrecondition", kind, got)
-		}
-		if message := status.Convert(err).Message(); !strings.Contains(message, "not implemented") {
-			t.Fatalf("%v: message = %q, want it to say why", kind, message)
-		}
+	if got := status.Code(err); got != codes.FailedPrecondition {
+		t.Fatalf("%v: code = %v, want FailedPrecondition", syntheticUnsupportedProvider, got)
+	}
+	if message := status.Convert(err).Message(); !strings.Contains(message, "not implemented") {
+		t.Fatalf("%v: message = %q, want it to say why", syntheticUnsupportedProvider, message)
 	}
 	assertNoConnectionsStored(t, ctx, database)
 }
@@ -614,13 +610,15 @@ func TestListProvidersDescribesEveryEntryHonestly(t *testing.T) {
 		}
 	}
 
-	if len(supported) != 5 ||
+	if len(supported) != 7 ||
 		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GITHUB] ||
 		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE] ||
 		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP] ||
 		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV] ||
-		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_NOTION] {
-		t.Fatalf("connectable providers = %v, want GitHub, Google Workspace, IMAP, CalDAV, and Notion", supported)
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_NOTION] ||
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365] ||
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK] {
+		t.Fatalf("connectable providers = %v, want all 7 shipped integration providers", supported)
 	}
 }
 

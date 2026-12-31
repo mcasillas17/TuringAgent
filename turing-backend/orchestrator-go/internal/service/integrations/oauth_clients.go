@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
@@ -63,6 +64,7 @@ type OAuthStoredCredential struct {
 	RefreshToken   string   `json:"refresh_token,omitempty"`
 	ExpiresAt      int64    `json:"expires_at,omitempty"`
 	TokenURL       string   `json:"token_url,omitempty"`
+	TenantID       string   `json:"tenant_id,omitempty"`
 	Scopes         []string `json:"scopes,omitempty"`
 }
 
@@ -84,13 +86,22 @@ func (s *Server) resolveActiveOAuthClientSecret(ctx context.Context, registratio
 	return reg, secret, nil
 }
 
-type oauthTokenExchangeResponse struct {
+type oauthSlackAuthedUser struct {
 	AccessToken  string `json:"access_token"`
 	RefreshToken string `json:"refresh_token"`
-	TokenType    string `json:"token_type"`
 	ExpiresIn    int64  `json:"expires_in"`
 	Scope        string `json:"scope"`
-	Error        string `json:"error"`
+}
+
+type oauthTokenExchangeResponse struct {
+	OK           *bool                 `json:"ok,omitempty"`
+	AccessToken  string                `json:"access_token"`
+	RefreshToken string                `json:"refresh_token"`
+	TokenType    string                `json:"token_type"`
+	ExpiresIn    int64                 `json:"expires_in"`
+	Scope        string                `json:"scope"`
+	AuthedUser   *oauthSlackAuthedUser `json:"authed_user,omitempty"`
+	Error        string                `json:"error"`
 }
 
 // ValidateOAuthRedirectURI enforces RFC 8252 user-owned client redirect rules:
@@ -179,6 +190,10 @@ func defaultOAuthEndpoints(storageKey string) (authURL, tokenURL, revokeURL stri
 		return googleOAuthAuthURL, googleOAuthTokenURL, googleOAuthRevokeURL, true
 	case "notion":
 		return notionOAuthAuthURL, notionOAuthTokenURL, "", true
+	case "microsoft_365":
+		return m365DefaultAuthURL, m365DefaultTokenURL, "", false
+	case "slack":
+		return slackOAuthAuthURL, slackOAuthTokenURL, slackOAuthRevokeURL, true
 	default:
 		return "", "", "", false
 	}
@@ -229,21 +244,42 @@ func (s *Server) RegisterOAuthClient(ctx context.Context, req *turingv1.Register
 	if rawRevoke == "" {
 		rawRevoke = defRevoke
 	}
-	var reqAuth, reqToken, reqRevoke string
-	if pinned {
-		reqAuth, reqToken, reqRevoke = defAuth, defToken, defRevoke
-	}
-	authURL, err := s.validateOAuthEndpointURL(rawAuth, false, reqAuth)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "auth_url: "+err.Error())
-	}
-	tokenURL, err := s.validateOAuthEndpointURL(rawToken, false, reqToken)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "token_url: "+err.Error())
-	}
-	revokeURL, err := s.validateOAuthEndpointURL(rawRevoke, true, reqRevoke)
-	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "revoke_url: "+err.Error())
+	var authURL, tokenURL, revokeURL string
+	var err error
+	if entry.storageKey == "microsoft_365" {
+		var authTenant, tokenTenant string
+		authURL, authTenant, err = ValidateEntraOAuthEndpoint(rawAuth, "authorize", s.allowCustomOAuthEndpoints)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "auth_url: "+err.Error())
+		}
+		tokenURL, tokenTenant, err = ValidateEntraOAuthEndpoint(rawToken, "token", s.allowCustomOAuthEndpoints)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "token_url: "+err.Error())
+		}
+		if authTenant != tokenTenant {
+			return nil, status.Error(codes.InvalidArgument, "Microsoft Entra auth_url and token_url must target the same tenant")
+		}
+		revokeURL, err = s.validateOAuthEndpointURL(rawRevoke, true, "")
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "revoke_url: "+err.Error())
+		}
+	} else {
+		var reqAuth, reqToken, reqRevoke string
+		if pinned {
+			reqAuth, reqToken, reqRevoke = defAuth, defToken, defRevoke
+		}
+		authURL, err = s.validateOAuthEndpointURL(rawAuth, false, reqAuth)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "auth_url: "+err.Error())
+		}
+		tokenURL, err = s.validateOAuthEndpointURL(rawToken, false, reqToken)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "token_url: "+err.Error())
+		}
+		revokeURL, err = s.validateOAuthEndpointURL(rawRevoke, true, reqRevoke)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "revoke_url: "+err.Error())
+		}
 	}
 
 	registrationID := ids.New("oauthcli")
@@ -405,6 +441,9 @@ func (s *Server) BeginOAuthAuthorization(ctx context.Context, req *turingv1.Begi
 		if displayName == "" {
 			return nil, status.Error(codes.InvalidArgument, "display_name is required for a new OAuth connection")
 		}
+		if entry.storageKey == "microsoft_365" && accountLabel == "" {
+			return nil, status.Error(codes.InvalidArgument, "account_label (Microsoft 365 account UPN/email) is required for explicit account identity")
+		}
 		if entry.storageKey == "caldav" {
 			canonical, _, _, epErr := repository.CanonicalCalDAVEndpoint(endpoint)
 			if epErr != nil {
@@ -533,7 +572,10 @@ func (s *Server) CompleteOAuthAuthorization(ctx context.Context, req *turingv1.C
 
 	grantedScopeSnapshot := sess.RequestedScopes
 	if strings.TrimSpace(tokenResp.Scope) != "" {
-		if parsedScopes := normalizeScopeList(strings.Fields(tokenResp.Scope)); len(parsedScopes) > 0 {
+		rawParts := strings.FieldsFunc(tokenResp.Scope, func(r rune) bool {
+			return r == ',' || unicode.IsSpace(r)
+		})
+		if parsedScopes := normalizeScopeList(rawParts); len(parsedScopes) > 0 {
 			grantedScopeSnapshot = parsedScopes
 		}
 	}
@@ -548,6 +590,12 @@ func (s *Server) CompleteOAuthAuthorization(ctx context.Context, req *turingv1.C
 		// keeping the sealed credential compatible with ParseGoogleCredential.
 		storedTokenURL = ""
 	}
+	var entraTenant string
+	if reg.Provider == "microsoft_365" {
+		if _, extractedTenant, tErr := ValidateEntraOAuthEndpoint(reg.TokenURL, "token", s.allowCustomOAuthEndpoints); tErr == nil {
+			entraTenant = extractedTenant
+		}
+	}
 	storedCred := OAuthStoredCredential{
 		RegistrationID: reg.RegistrationID,
 		ClientID:       reg.ClientID,
@@ -555,6 +603,7 @@ func (s *Server) CompleteOAuthAuthorization(ctx context.Context, req *turingv1.C
 		RefreshToken:   strings.TrimSpace(tokenResp.RefreshToken),
 		ExpiresAt:      expiresAt,
 		TokenURL:       storedTokenURL,
+		TenantID:       entraTenant,
 		Scopes:         grantedScopeSnapshot,
 	}
 	credJSON, err := json.Marshal(storedCred)
@@ -578,6 +627,14 @@ func (s *Server) CompleteOAuthAuthorization(ctx context.Context, req *turingv1.C
 		if _, err := parseNotionCredentialWithOpts(string(credJSON), s.allowCustomOAuthEndpoints); err != nil {
 			return nil, status.Error(codes.FailedPrecondition, "OAuth token response is incompatible with Notion provider: "+err.Error())
 		}
+	case "microsoft_365":
+		if _, err := parseM365CredentialWithOpts(string(credJSON), s.allowCustomOAuthEndpoints); err != nil {
+			return nil, status.Error(codes.FailedPrecondition, "OAuth token response is incompatible with Microsoft 365 provider: "+err.Error())
+		}
+	case "slack":
+		if _, err := parseSlackAccountCredentialWithOpts(string(credJSON), s.allowCustomOAuthEndpoints); err != nil {
+			return nil, status.Error(codes.FailedPrecondition, "OAuth token response is incompatible with Slack account provider: "+err.Error())
+		}
 	}
 
 	// Recheck that the OAuth client registration was not revoked or deleted
@@ -592,6 +649,9 @@ func (s *Server) CompleteOAuthAuthorization(ctx context.Context, req *turingv1.C
 	}
 	hint := redact(hintSource)
 	grantedDescriptions := append([]string(nil), entry.grants...)
+	if entraTenant != "" {
+		grantedDescriptions = append(grantedDescriptions, "Entra tenant: "+entraTenant)
+	}
 	grantedDescriptions = append(grantedDescriptions, "Frozen OAuth scopes: "+strings.Join(grantedScopeSnapshot, ", "))
 
 	var conn repository.Connection
@@ -704,12 +764,24 @@ func (s *Server) RotateConnectionCredential(ctx context.Context, req *turingv1.R
 			if _, err := parseNotionCredential(rawCred); err != nil {
 				return nil, status.Error(codes.InvalidArgument, err.Error())
 			}
+		case "microsoft_365":
+			if _, err := parseM365CredentialWithOpts(rawCred, s.allowCustomOAuthEndpoints); err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
+		case "slack":
+			if _, err := parseSlackAccountCredentialWithOpts(rawCred, s.allowCustomOAuthEndpoints); err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
 		}
 		newPlaintext = []byte(rawCred)
 		newHint = redact(rawCred)
 		if len(widenedScopes) > 0 {
 			newScopeSnapshot = widenedScopes
-			newGrantedScopes = append(append([]string(nil), entry.grants...), "Frozen scopes: "+strings.Join(widenedScopes, ", "))
+			newGrantedScopes = append([]string(nil), entry.grants...)
+			if tenantLine := existingEntraTenantGrant(conn.GrantedScopes); tenantLine != "" {
+				newGrantedScopes = append(newGrantedScopes, tenantLine)
+			}
+			newGrantedScopes = append(newGrantedScopes, "Frozen scopes: "+strings.Join(widenedScopes, ", "))
 		}
 	} else {
 		// Refresh-token rotation for OAuth-backed connections.
@@ -737,8 +809,24 @@ func (s *Server) RotateConnectionCredential(ctx context.Context, req *turingv1.R
 		if tokenURL == "" && conn.Provider == "notion" {
 			tokenURL = notionOAuthTokenURL
 		}
+		if tokenURL == "" && conn.Provider == "microsoft_365" {
+			tenant := oauthCred.TenantID
+			if tenant == "" {
+				tenant = m365DefaultTenant
+			}
+			tokenURL = "https://" + m365OAuthHost + "/" + tenant + "/oauth2/v2.0/token"
+		}
+		if tokenURL == "" && conn.Provider == "slack" {
+			tokenURL = slackOAuthTokenURL
+		}
 		if s.googleTokenURL != "" && conn.Provider == "google_workspace" {
 			tokenURL = s.googleTokenURL
+		}
+		if s.m365TokenURL != "" && conn.Provider == "microsoft_365" {
+			tokenURL = s.m365TokenURL
+		}
+		if s.slackTokenURL != "" && conn.Provider == "slack" {
+			tokenURL = s.slackTokenURL
 		}
 		refreshed, err := s.refreshOAuthToken(ctx, conn.Provider, tokenURL, oauthCred)
 		if err != nil {
@@ -752,6 +840,22 @@ func (s *Server) RotateConnectionCredential(ctx context.Context, req *turingv1.R
 		}
 		if refreshed.ExpiresIn > 0 {
 			oauthCred.ExpiresAt = s.currentTime().Unix() + refreshed.ExpiresIn
+		}
+		if len(widenedScopes) > 0 {
+			// Narrowing scopes during rotation is always permitted and takes
+			// effect immediately on the frozen scope snapshot while preserving
+			// explicit Entra tenant identity when present.
+			oauthCred.Scopes = widenedScopes
+			newScopeSnapshot = widenedScopes
+			newGrantedScopes = append([]string(nil), entry.grants...)
+			if conn.Provider == "microsoft_365" {
+				if oauthCred.TenantID != "" {
+					newGrantedScopes = append(newGrantedScopes, "Entra tenant: "+oauthCred.TenantID)
+				} else if tenantLine := existingEntraTenantGrant(conn.GrantedScopes); tenantLine != "" {
+					newGrantedScopes = append(newGrantedScopes, tenantLine)
+				}
+			}
+			newGrantedScopes = append(newGrantedScopes, "Frozen OAuth scopes: "+strings.Join(widenedScopes, ", "))
 		}
 		encoded, err := json.Marshal(oauthCred)
 		if err != nil {
@@ -837,7 +941,27 @@ func (s *Server) exchangeOAuthCode(
 		return oauthTokenExchangeResponse{}, fmt.Errorf("OAuth token exchange failed with HTTP status %d", resp.StatusCode)
 	}
 	decoded, err := boundedjson.DecodeValue[oauthTokenExchangeResponse](resp.Body, maxOAuthTokenRespBytes)
-	if err != nil || (strings.TrimSpace(decoded.AccessToken) == "" && strings.TrimSpace(decoded.RefreshToken) == "") {
+	if err != nil {
+		return oauthTokenExchangeResponse{}, errors.New("OAuth token exchange returned an invalid response")
+	}
+	if reg.Provider == "slack" {
+		if decoded.OK != nil && !*decoded.OK {
+			return oauthTokenExchangeResponse{}, errors.New("slack OAuth token exchange was rejected by Slack")
+		}
+		if strings.TrimSpace(decoded.AccessToken) == "" && decoded.AuthedUser != nil {
+			decoded.AccessToken = decoded.AuthedUser.AccessToken
+			if strings.TrimSpace(decoded.RefreshToken) == "" {
+				decoded.RefreshToken = decoded.AuthedUser.RefreshToken
+			}
+			if decoded.ExpiresIn == 0 {
+				decoded.ExpiresIn = decoded.AuthedUser.ExpiresIn
+			}
+			if strings.TrimSpace(decoded.Scope) == "" {
+				decoded.Scope = decoded.AuthedUser.Scope
+			}
+		}
+	}
+	if strings.TrimSpace(decoded.AccessToken) == "" && strings.TrimSpace(decoded.RefreshToken) == "" {
 		return oauthTokenExchangeResponse{}, errors.New("OAuth token exchange returned an invalid response")
 	}
 	return decoded, nil
@@ -862,12 +986,18 @@ func (s *Server) refreshOAuthToken(ctx context.Context, provider string, tokenUR
 			effectiveTokenURL = reg.TokenURL
 		}
 	}
-	_, pinnedToken, _, pinned := defaultOAuthEndpoints(provider)
-	requiredCanonical := ""
-	if pinned {
-		requiredCanonical = pinnedToken
+	var validatedURL string
+	var err error
+	if provider == "microsoft_365" {
+		validatedURL, _, err = ValidateEntraOAuthEndpoint(effectiveTokenURL, "token", s.allowCustomOAuthEndpoints)
+	} else {
+		_, pinnedToken, _, pinned := defaultOAuthEndpoints(provider)
+		requiredCanonical := ""
+		if pinned {
+			requiredCanonical = pinnedToken
+		}
+		validatedURL, err = s.validateOAuthEndpointURL(effectiveTokenURL, false, requiredCanonical)
 	}
-	validatedURL, err := s.validateOAuthEndpointURL(effectiveTokenURL, false, requiredCanonical)
 	if err != nil {
 		return oauthTokenExchangeResponse{}, errors.New("OAuth token endpoint is invalid: " + err.Error())
 	}
@@ -913,10 +1043,154 @@ func (s *Server) refreshOAuthToken(ctx context.Context, provider string, tokenUR
 		return oauthTokenExchangeResponse{}, fmt.Errorf("OAuth token refresh failed with HTTP status %d", resp.StatusCode)
 	}
 	decoded, err := boundedjson.DecodeValue[oauthTokenExchangeResponse](resp.Body, maxOAuthTokenRespBytes)
-	if err != nil || strings.TrimSpace(decoded.AccessToken) == "" {
+	if err != nil {
+		return oauthTokenExchangeResponse{}, errors.New("OAuth token refresh returned an invalid response")
+	}
+	if provider == "slack" {
+		if decoded.OK != nil && !*decoded.OK {
+			return oauthTokenExchangeResponse{}, errors.New("slack OAuth token refresh was rejected by Slack")
+		}
+		if strings.TrimSpace(decoded.AccessToken) == "" && decoded.AuthedUser != nil {
+			decoded.AccessToken = decoded.AuthedUser.AccessToken
+			if strings.TrimSpace(decoded.RefreshToken) == "" {
+				decoded.RefreshToken = decoded.AuthedUser.RefreshToken
+			}
+			if decoded.ExpiresIn == 0 {
+				decoded.ExpiresIn = decoded.AuthedUser.ExpiresIn
+			}
+		}
+	}
+	if strings.TrimSpace(decoded.AccessToken) == "" {
 		return oauthTokenExchangeResponse{}, errors.New("OAuth token refresh returned an invalid response")
 	}
 	return decoded, nil
+}
+
+// resolveStoredOAuthAccessToken extracts a live OAuth access token or refreshes
+// an expired one under a per-connection lock, persisting rotated single-use
+// refresh tokens and updated access tokens atomically via CAS so Slack and
+// Microsoft 365 connections with token rotation survive past their first refresh.
+func (s *Server) resolveStoredOAuthAccessToken(
+	ctx context.Context,
+	provider string,
+	connectionID string,
+	defaultTokenURL string,
+	cfg *OAuthStoredCredential,
+	rawCredential []byte,
+	expectedCiphertext *[]byte,
+) (accessToken []byte, secrets [][]byte, err error) {
+	secrets = [][]byte{append([]byte(nil), rawCredential...)}
+	addCredSecrets := func(c *OAuthStoredCredential) {
+		if c.ClientSecret != "" {
+			secrets = append(secrets, []byte(c.ClientSecret))
+		}
+		if c.RefreshToken != "" {
+			secrets = append(secrets, []byte(c.RefreshToken))
+		}
+		if c.AccessToken != "" {
+			secrets = append(secrets, []byte(c.AccessToken))
+		}
+	}
+	addCredSecrets(cfg)
+
+	nowUnix := s.currentTime().Unix()
+	if cfg.AccessToken != "" && (cfg.RefreshToken == "" || (cfg.ExpiresAt > 0 && cfg.ExpiresAt > nowUnix+60)) {
+		return []byte(cfg.AccessToken), secrets, nil
+	}
+
+	unlock := s.lockConnectionRefresh(connectionID)
+	defer unlock()
+
+	// Re-check stored ciphertext under the per-connection lock: if a concurrent
+	// call already refreshed and rotated this connection's token, adopt the
+	// freshly persisted token instead of re-spending a single-use refresh token.
+	activeCfg := *cfg
+	if s.repo != nil && s.sealer != nil && expectedCiphertext != nil && len(*expectedCiphertext) > 0 {
+		if latest, lErr := s.repo.GetSealedIntegrationCredential(ctx, connectionID, provider); lErr == nil && !bytes.Equal(latest.Ciphertext, *expectedCiphertext) {
+			if latestPlain, oErr := s.sealer.Open(latest.Ciphertext, []byte(connectionID)); oErr == nil {
+				defer zeroBytes(latestPlain)
+				var latestCfg OAuthStoredCredential
+				if json.Unmarshal(latestPlain, &latestCfg) == nil && latestCfg.ClientID == cfg.ClientID {
+					addCredSecrets(&latestCfg)
+					if latestCfg.AccessToken != "" && latestCfg.ExpiresAt > s.currentTime().Unix()+60 {
+						*expectedCiphertext = latest.Ciphertext
+						return []byte(latestCfg.AccessToken), secrets, nil
+					}
+					activeCfg = latestCfg
+					*expectedCiphertext = latest.Ciphertext
+				}
+			}
+		}
+	}
+
+	tokenURL := strings.TrimSpace(activeCfg.TokenURL)
+	if tokenURL == "" {
+		tokenURL = defaultTokenURL
+	}
+	if provider == "microsoft_365" && s.m365TokenURL != "" {
+		tokenURL = s.m365TokenURL
+	}
+	if provider == "slack" && s.slackTokenURL != "" {
+		tokenURL = s.slackTokenURL
+	}
+	refreshed, refErr := s.refreshOAuthToken(ctx, provider, tokenURL, activeCfg)
+	if refErr != nil {
+		zeroSecrets(secrets)
+		return nil, nil, refErr
+	}
+	newAccess := strings.TrimSpace(refreshed.AccessToken)
+	tok := []byte(newAccess)
+	secrets = append(secrets, tok)
+	if newRefresh := strings.TrimSpace(refreshed.RefreshToken); newRefresh != "" {
+		secrets = append(secrets, []byte(newRefresh))
+		activeCfg.RefreshToken = newRefresh
+	}
+	activeCfg.AccessToken = newAccess
+	if refreshed.ExpiresIn > 0 {
+		activeCfg.ExpiresAt = s.currentTime().Unix() + refreshed.ExpiresIn
+	}
+
+	// Persist refreshed/rotated OAuth tokens via CAS so single-use refresh
+	// tokens (such as Slack token rotation) are never lost.
+	if s.repo != nil && s.sealer != nil && expectedCiphertext != nil && len(*expectedCiphertext) > 0 {
+		encoded, encErr := json.Marshal(activeCfg)
+		if encErr != nil {
+			zeroSecrets(secrets)
+			return nil, nil, errors.New("encode rotated OAuth credential failed")
+		}
+		defer zeroBytes(encoded)
+		newSealed, sealErr := s.sealer.Seal(encoded, []byte(connectionID))
+		if sealErr != nil {
+			zeroSecrets(secrets)
+			return nil, nil, errors.New("seal rotated OAuth credential failed")
+		}
+		hintSource := activeCfg.RefreshToken
+		if hintSource == "" {
+			hintSource = activeCfg.AccessToken
+		}
+		persisted, casErr := s.repo.PersistRotatedConnectionCredential(
+			ctx, connectionID, provider, *expectedCiphertext, newSealed, redact(hintSource),
+		)
+		if casErr != nil {
+			zeroSecrets(secrets)
+			return nil, nil, errors.New("persist rotated OAuth credential failed")
+		}
+		if !persisted {
+			zeroSecrets(secrets)
+			return nil, nil, errors.New("integration connection changed or was revoked during token refresh")
+		}
+		*expectedCiphertext = newSealed
+	}
+	return tok, secrets, nil
+}
+
+func existingEntraTenantGrant(grantedScopes []string) string {
+	for _, g := range grantedScopes {
+		if strings.HasPrefix(g, "Entra tenant: ") {
+			return g
+		}
+	}
+	return ""
 }
 
 func buildOAuthAuthorizeURL(reg repository.OAuthClientRegistration, state, nonce, challenge string, scopes []string) (string, error) {
@@ -933,7 +1207,13 @@ func buildOAuthAuthorizeURL(reg repository.OAuthClientRegistration, state, nonce
 	q.Set("code_challenge", challenge)
 	q.Set("code_challenge_method", "S256")
 	if len(scopes) > 0 {
-		q.Set("scope", strings.Join(scopes, " "))
+		if reg.Provider == "slack" {
+			// Slack OAuth v2 PKCE desktop redirects only permit user_scope
+			// (and tools such as search:read require user tokens).
+			q.Set("user_scope", strings.Join(scopes, ","))
+		} else {
+			q.Set("scope", strings.Join(scopes, " "))
+		}
 	}
 	switch reg.Provider {
 	case "google_workspace":

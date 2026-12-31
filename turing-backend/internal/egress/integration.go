@@ -14,8 +14,16 @@ const (
 	GitHubIntegrationEndpointHost = "api.github.com"
 	GmailIntegrationEndpoint      = "https://gmail.googleapis.com"
 	GmailIntegrationEndpointHost  = "gmail.googleapis.com"
+	GCalIntegrationEndpoint       = "https://www.googleapis.com/calendar/v3"
+	GCalIntegrationEndpointHost   = "www.googleapis.com"
+	GDriveIntegrationEndpoint     = "https://www.googleapis.com/drive/v3"
+	GDriveIntegrationEndpointHost = "www.googleapis.com"
 	NotionIntegrationEndpoint     = "https://api.notion.com"
 	NotionIntegrationEndpointHost = "api.notion.com"
+	M365IntegrationEndpoint       = "https://graph.microsoft.com"
+	M365IntegrationEndpointHost   = "graph.microsoft.com"
+	SlackIntegrationEndpoint      = "https://slack.com/api"
+	SlackIntegrationEndpointHost  = "slack.com"
 	DefaultIMAPTLSPort            = 993
 )
 
@@ -134,17 +142,25 @@ func CanonicalCalDAVEndpoint(raw string) (canonicalURL string, host string, base
 }
 
 // ValidIntegrationEndpointAddress reports whether (endpoint, endpointHost)
-// names one canonical, supported integration endpoint (GitHub HTTPS, Gmail
-// HTTPS, Notion HTTPS, IMAPS TLS, or canonical CalDAV HTTPS). Shared by both
-// the orchestrator and the runtime worker so their egress-decision validation
-// never drifts.
+// names one canonical, supported integration endpoint (GitHub, Google
+// Workspace Gmail/Calendar/Drive, Microsoft 365 Graph, Slack Web API, Notion,
+// IMAPS TLS, or canonical CalDAV HTTPS). Shared by both the orchestrator and
+// the runtime worker so their egress-decision validation never drifts.
 func ValidIntegrationEndpointAddress(endpoint, endpointHost string) bool {
 	switch {
 	case endpoint == GitHubIntegrationEndpoint && endpointHost == GitHubIntegrationEndpointHost:
 		return true
 	case endpoint == GmailIntegrationEndpoint && endpointHost == GmailIntegrationEndpointHost:
 		return true
+	case endpoint == GCalIntegrationEndpoint && endpointHost == GCalIntegrationEndpointHost:
+		return true
+	case endpoint == GDriveIntegrationEndpoint && endpointHost == GDriveIntegrationEndpointHost:
+		return true
 	case endpoint == NotionIntegrationEndpoint && endpointHost == NotionIntegrationEndpointHost:
+		return true
+	case endpoint == M365IntegrationEndpoint && endpointHost == M365IntegrationEndpointHost:
+		return true
+	case endpoint == SlackIntegrationEndpoint && endpointHost == SlackIntegrationEndpointHost:
 		return true
 	case strings.HasPrefix(endpoint, "imaps://"):
 		raw := strings.TrimPrefix(endpoint, "imaps://")
@@ -158,48 +174,66 @@ func ValidIntegrationEndpointAddress(endpoint, endpointHost string) bool {
 	}
 }
 
-func integrationProviderForTool(toolName string) string {
+// IntegrationToolFamily returns the canonical tool-family key shared by the
+// orchestrator and runtime worker so endpoint-to-tool parity never drifts.
+func IntegrationToolFamily(toolName string) string {
 	switch {
 	case strings.HasPrefix(toolName, "github."):
 		return "github"
 	case strings.HasPrefix(toolName, "gmail."):
-		return "google_workspace"
+		return "gmail"
+	case strings.HasPrefix(toolName, "gcal."):
+		return "gcal"
+	case strings.HasPrefix(toolName, "gdrive."):
+		return "gdrive"
 	case strings.HasPrefix(toolName, "imap."):
 		return "imap"
 	case strings.HasPrefix(toolName, "caldav."):
 		return "caldav"
 	case strings.HasPrefix(toolName, "notion."):
 		return "notion"
+	case strings.HasPrefix(toolName, "m365."):
+		return "m365"
+	case strings.HasPrefix(toolName, "slack."):
+		return "slack"
 	default:
 		return ""
 	}
 }
 
 // ValidIntegrationEndpointForTools checks both canonical address syntax and
-// exact provider parity between the endpoint and every disclosed tool. Shared
-// by both the orchestrator and the runtime worker so egress validation never
-// drifts and a hosted tool (for example gmail.*) can never bind to an
-// arbitrary HTTPS endpoint.
+// exact product/provider parity between the endpoint and every disclosed tool.
+// Shared by both the orchestrator and the runtime worker so egress validation
+// never drifts and a hosted tool (for example gmail.*, gcal.*, gdrive.*,
+// m365.*, slack.*) can never bind to another product or arbitrary HTTPS host.
 func ValidIntegrationEndpointForTools(endpoint, endpointHost string, tools []string) bool {
 	if len(tools) == 0 {
 		return false
 	}
-	provider := integrationProviderForTool(tools[0])
-	if provider == "" {
+	family := IntegrationToolFamily(tools[0])
+	if family == "" {
 		return false
 	}
 	for _, tool := range tools[1:] {
-		if integrationProviderForTool(tool) != provider {
+		if IntegrationToolFamily(tool) != family {
 			return false
 		}
 	}
-	switch provider {
+	switch family {
 	case "github":
 		return endpoint == GitHubIntegrationEndpoint && endpointHost == GitHubIntegrationEndpointHost
-	case "google_workspace":
+	case "gmail":
 		return endpoint == GmailIntegrationEndpoint && endpointHost == GmailIntegrationEndpointHost
+	case "gcal":
+		return endpoint == GCalIntegrationEndpoint && endpointHost == GCalIntegrationEndpointHost
+	case "gdrive":
+		return endpoint == GDriveIntegrationEndpoint && endpointHost == GDriveIntegrationEndpointHost
 	case "notion":
 		return endpoint == NotionIntegrationEndpoint && endpointHost == NotionIntegrationEndpointHost
+	case "m365":
+		return endpoint == M365IntegrationEndpoint && endpointHost == M365IntegrationEndpointHost
+	case "slack":
+		return endpoint == SlackIntegrationEndpoint && endpointHost == SlackIntegrationEndpointHost
 	case "imap":
 		if !strings.HasPrefix(endpoint, "imaps://") {
 			return false

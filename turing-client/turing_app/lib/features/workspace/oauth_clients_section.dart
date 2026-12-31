@@ -238,8 +238,9 @@ class _OAuthClientsSectionState extends State<OAuthClientsSection> {
               icon: Icons.lock_outline,
               title: 'No OAuth clients registered',
               body:
-                  'Register your own Google, Notion, or CalDAV OAuth client '
-                  'before starting PKCE authorization.',
+                  'Register your own Google Workspace (Gmail, Calendar, Drive), '
+                  'Microsoft 365 (Entra ID), Slack account, Notion, or CalDAV '
+                  'OAuth client before starting PKCE authorization.',
             )
           else
             for (final client in _clients)
@@ -412,10 +413,62 @@ class _RegisterOAuthClientDialogState
   final TextEditingController _scopes = TextEditingController(
     text: 'https://www.googleapis.com/auth/gmail.readonly',
   );
+  final TextEditingController _entraTenant = TextEditingController(
+    text: 'common',
+  );
   final TextEditingController _authUrl = TextEditingController();
   final TextEditingController _tokenUrl = TextEditingController();
   bool _saving = false;
   String? _error;
+
+  static const _googleScopePresets = <(String, String)>[
+    ('Gmail read', 'https://www.googleapis.com/auth/gmail.readonly'),
+    ('Gmail draft', 'https://www.googleapis.com/auth/gmail.compose'),
+    ('Calendar read', 'https://www.googleapis.com/auth/calendar.readonly'),
+    ('Calendar write', 'https://www.googleapis.com/auth/calendar.events'),
+    ('Drive read', 'https://www.googleapis.com/auth/drive.readonly'),
+  ];
+
+  static const _m365ScopePresets = <(String, String)>[
+    ('Mail read', 'Mail.Read'),
+    ('Mail draft', 'Mail.ReadWrite'),
+    ('Calendar read', 'Calendars.Read'),
+    ('OneDrive read', 'Files.Read'),
+    ('Offline refresh', 'offline_access'),
+  ];
+
+  static const _slackScopePresets = <(String, String)>[
+    ('Channels', 'channels:read'),
+    ('Private channels', 'groups:read'),
+    ('Search', 'search:read'),
+    ('Threads', 'channels:history'),
+    ('Post message', 'chat:write'),
+  ];
+
+  List<(String, String)> get _activeScopePresets => switch (_provider) {
+    IntegrationProviderKind.googleWorkspace => _googleScopePresets,
+    IntegrationProviderKind.microsoft365 => _m365ScopePresets,
+    IntegrationProviderKind.slack => _slackScopePresets,
+    _ => const [],
+  };
+
+  List<String> _parsedScopes() => _scopes.text
+      .split(RegExp(r'[\s,]+'))
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
+
+  void _toggleScopePreset(String scope) {
+    final current = _parsedScopes();
+    if (current.contains(scope)) {
+      current.remove(scope);
+    } else {
+      current.add(scope);
+    }
+    setState(() {
+      _scopes.text = current.join(' ');
+    });
+  }
 
   @override
   void dispose() {
@@ -424,6 +477,7 @@ class _RegisterOAuthClientDialogState
     _clientSecret.dispose();
     _redirectUri.dispose();
     _scopes.dispose();
+    _entraTenant.dispose();
     _authUrl.dispose();
     _tokenUrl.dispose();
     super.dispose();
@@ -434,11 +488,7 @@ class _RegisterOAuthClientDialogState
     final name = _name.text.trim();
     final clientId = _clientId.text.trim();
     final redirectUri = _redirectUri.text.trim();
-    final scopes = _scopes.text
-        .split(RegExp(r'[\s,]+'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
+    final scopes = _parsedScopes();
     if (name.isEmpty || clientId.isEmpty || redirectUri.isEmpty) {
       setState(
         () => _error = 'Name, Client ID, and Redirect URI are required.',
@@ -448,6 +498,21 @@ class _RegisterOAuthClientDialogState
     if (scopes.isEmpty) {
       setState(() => _error = 'Enter at least one OAuth scope.');
       return;
+    }
+    var authUrl = _authUrl.text.trim();
+    var tokenUrl = _tokenUrl.text.trim();
+    if (_provider == IntegrationProviderKind.microsoft365) {
+      final tenant = _entraTenant.text.trim().isEmpty
+          ? 'common'
+          : _entraTenant.text.trim();
+      if (authUrl.isEmpty) {
+        authUrl =
+            'https://login.microsoftonline.com/$tenant/oauth2/v2.0/authorize';
+      }
+      if (tokenUrl.isEmpty) {
+        tokenUrl =
+            'https://login.microsoftonline.com/$tenant/oauth2/v2.0/token';
+      }
     }
     setState(() {
       _saving = true;
@@ -461,8 +526,8 @@ class _RegisterOAuthClientDialogState
         clientSecret: _clientSecret.text.trim(),
         redirectUri: redirectUri,
         scopes: scopes,
-        authUrl: _authUrl.text.trim(),
-        tokenUrl: _tokenUrl.text.trim(),
+        authUrl: authUrl,
+        tokenUrl: tokenUrl,
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -478,6 +543,8 @@ class _RegisterOAuthClientDialogState
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
+    final selectedScopes = _parsedScopes().toSet();
+    final presets = _activeScopePresets;
     return AlertDialog(
       title: const Text('Register user-owned OAuth client'),
       content: ConstrainedBox(
@@ -492,7 +559,12 @@ class _RegisterOAuthClientDialogState
                 runSpacing: 4,
                 children: [
                   for (final entry in const [
-                    (IntegrationProviderKind.googleWorkspace, 'Google (Gmail)'),
+                    (
+                      IntegrationProviderKind.googleWorkspace,
+                      'Google Workspace',
+                    ),
+                    (IntegrationProviderKind.microsoft365, 'Microsoft 365'),
+                    (IntegrationProviderKind.slack, 'Slack (account)'),
                     (IntegrationProviderKind.notion, 'Notion'),
                     (IntegrationProviderKind.caldav, 'CalDAV'),
                   ])
@@ -501,10 +573,18 @@ class _RegisterOAuthClientDialogState
                       selected: _provider == entry.$1,
                       onSelected: (_) => setState(() {
                         _provider = entry.$1;
+                        _authUrl.clear();
+                        _tokenUrl.clear();
                         if (entry.$1 == IntegrationProviderKind.notion) {
                           _scopes.text = 'read_content';
                         } else if (entry.$1 == IntegrationProviderKind.caldav) {
                           _scopes.text = 'calendar';
+                        } else if (entry.$1 ==
+                            IntegrationProviderKind.microsoft365) {
+                          _scopes.text = 'Mail.Read Calendars.Read offline_access';
+                        } else if (entry.$1 == IntegrationProviderKind.slack) {
+                          _scopes.text =
+                              'channels:read search:read channels:history';
                         } else {
                           _scopes.text =
                               'https://www.googleapis.com/auth/gmail.readonly';
@@ -513,6 +593,15 @@ class _RegisterOAuthClientDialogState
                     ),
                 ],
               ),
+              if (_provider == IntegrationProviderKind.slack) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Slack workspace account tools are strictly separate from '
+                  'the Slack DM Channel Gateway (never reuse xapp- Socket Mode '
+                  'credentials here).',
+                  style: TextStyle(fontSize: 12, color: palette.textMuted),
+                ),
+              ],
               const SizedBox(height: 12),
               TextField(
                 controller: _name,
@@ -533,6 +622,18 @@ class _RegisterOAuthClientDialogState
                   labelText: 'OAuth client secret (optional for PKCE public)',
                 ),
               ),
+              if (_provider == IntegrationProviderKind.microsoft365) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _entraTenant,
+                  decoration: const InputDecoration(
+                    labelText: 'Entra tenant ID or domain',
+                    helperText:
+                        'Use your Entra tenant GUID/domain (for example contoso.onmicrosoft.com) or common.',
+                    helperMaxLines: 2,
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               TextField(
                 controller: _redirectUri,
@@ -543,9 +644,34 @@ class _RegisterOAuthClientDialogState
                   helperMaxLines: 2,
                 ),
               ),
+              if (presets.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Product & scope presets (toggle independently)',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final preset in presets)
+                      FilterChip(
+                        label: Text(preset.$1),
+                        selected: selectedScopes.contains(preset.$2),
+                        onSelected: (_) => _toggleScopePreset(preset.$2),
+                      ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 10),
               TextField(
                 controller: _scopes,
+                onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(
                   labelText: 'Scopes (space or comma separated)',
                 ),
@@ -629,6 +755,18 @@ class _OAuthAuthorizeDialogState extends State<_OAuthAuthorizeDialog> {
       widget.registration.provider == IntegrationProviderKind.caldav &&
       widget.existingConnection == null;
 
+  bool get _needsM365Account =>
+      widget.registration.provider == IntegrationProviderKind.microsoft365 &&
+      widget.existingConnection == null;
+
+  String get _accountFieldLabel => switch (widget.registration.provider) {
+    IntegrationProviderKind.microsoft365 =>
+      'Microsoft 365 account email (UPN, required)',
+    IntegrationProviderKind.slack => 'Slack workspace name or domain',
+    IntegrationProviderKind.googleWorkspace => 'Google account email',
+    _ => 'Account email or workspace',
+  };
+
   @override
   void dispose() {
     _displayName.dispose();
@@ -643,6 +781,13 @@ class _OAuthAuthorizeDialogState extends State<_OAuthAuthorizeDialog> {
     if (_busy) return;
     if (widget.existingConnection == null && _displayName.text.trim().isEmpty) {
       setState(() => _error = 'Enter a connection name first.');
+      return;
+    }
+    if (_needsM365Account && _accountLabel.text.trim().isEmpty) {
+      setState(
+        () => _error =
+            'Enter the Microsoft 365 account email (UPN) for explicit identity.',
+      );
       return;
     }
     if (_needsCaldavEndpoint && _endpoint.text.trim().isEmpty) {
@@ -753,8 +898,8 @@ class _OAuthAuthorizeDialogState extends State<_OAuthAuthorizeDialog> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _accountLabel,
-                    decoration: const InputDecoration(
-                      labelText: 'Account email or workspace',
+                    decoration: InputDecoration(
+                      labelText: _accountFieldLabel,
                     ),
                   ),
                 ],
@@ -794,6 +939,13 @@ class _OAuthAuthorizeDialogState extends State<_OAuthAuthorizeDialog> {
                     'Scope widening detected: completing this flow records fresh '
                     'consent to the widened scope snapshot.',
                     style: TextStyle(fontSize: 12.5, color: palette.warning),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (started.providerRevokeLimit.isNotEmpty) ...[
+                  Text(
+                    started.providerRevokeLimit,
+                    style: TextStyle(fontSize: 12, color: palette.textMuted),
                   ),
                   const SizedBox(height: 8),
                 ],

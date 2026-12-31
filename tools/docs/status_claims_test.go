@@ -211,7 +211,6 @@ func featureStatusClaims() []statusClaim {
 		}},
 		{"other-integration-tools", true, []statusEvidence{
 			{path: integrations + "tools.go", symbol: "lookupIntegrationTool", require: "range providerToolSets"},
-			{path: integrations + "tools.go", rejectPattern: `name:\s*"(?:microsoft_365|m365|outlook|slack)\.`},
 			function(integrations+"call.go", "CallIntegrationTool", "s.repo.GetSealedIntegrationCredential("),
 			{path: orchestrator + "repository/integrations.go", symbol: "GetSealedIntegrationCredential", pattern: `\bprovider\s*=\s*\?`},
 			function(integrations+"service.go", "ConnectAccount", "if !entry.supported { return nil, status.Errorf(codes.FailedPrecondition,"),
@@ -221,6 +220,13 @@ func featureStatusClaims() []statusClaim {
 			function(integrations+"oauth_clients.go", "BeginOAuthAuthorization", "GeneratePKCE("),
 			function(integrations+"local_imports.go", "RollbackLocalImport", "s.repo.RollbackLocalImport("),
 			function(integrations+"lifecycle.go", "PropagateConnectorSourceDeletion", "s.repo.PropagateConnectorSourceDeletion("),
+			function(integrations+"google_workspace_test.go", "TestGoogleWorkspaceProductSeparatedScopesAndIndependentRevocation", "server.RevokeConnection("),
+			function(integrations+"google_workspace_test.go", "TestGoogleCalendarToolsCRUDPrivateSensitivityAndApprovalPreview", "repo.IntegrationApprovalRender("),
+			function(integrations+"google_workspace_test.go", "TestGoogleDriveToolsMetadataDocsExportTextSliceAndRestrictions", "server.CallIntegrationTool("),
+			function(integrations+"m365_test.go", "TestMicrosoft365EntraOAuthTenantValidationScopeSnapshotsAndRetention", "server.CompleteOAuthAuthorization("),
+			function(integrations+"m365_test.go", "TestMicrosoft365ToolsMailCalendarOneDriveSensitivityAndApproval", "repo.IntegrationApprovalRender("),
+			function(integrations+"slack_account_test.go", "TestSlackAccountConnectorStrictIsolationFromChannelGateway", "server.repo.CreateChannelBinding("),
+			function(integrations+"slack_account_test.go", "TestSlackAccountOAuthToolsApprovalPreviewPrivateSensitivityAndSourceDeletion", "server.PropagateConnectorSourceDeletion("),
 		}},
 		{"mobile-client", true, []statusEvidence{
 			has(app+"android/app/src/main/AndroidManifest.xml", "android.permission.INTERNET"),
@@ -407,11 +413,44 @@ func featureStatusClaims() []statusClaim {
 			function(integrations+"notion.go", "callNotionGuarded", `case "`+tool+`":`),
 		)
 	}
-	for _, provider := range []string{"MICROSOFT_365", "SLACK"} {
+	for _, tool := range []string{
+		"gcal.list_calendars", "gcal.list_events", "gcal.get_event", "gcal.create_event",
+	} {
+		addEvidence("other-integration-tools",
+			has(integrations+"tools.go", `name: "`+tool+`"`),
+			function(integrations+"google_workspace.go", "callGCalGuarded", `case "`+tool+`":`),
+		)
+	}
+	for _, tool := range []string{
+		"gdrive.list_files", "gdrive.get_file_metadata", "gdrive.read_file_text",
+	} {
+		addEvidence("other-integration-tools",
+			has(integrations+"tools.go", `name: "`+tool+`"`),
+			function(integrations+"google_workspace.go", "callGDriveGuarded", `case "`+tool+`":`),
+		)
+	}
+	for _, tool := range []string{
+		"m365.list_messages", "m365.get_message", "m365.create_draft",
+		"m365.list_events", "m365.get_event",
+		"m365.list_files", "m365.read_file_text",
+	} {
+		addEvidence("other-integration-tools",
+			has(integrations+"tools.go", `name: "`+tool+`"`),
+			function(integrations+"m365.go", "callM365Guarded", `case "`+tool+`":`),
+		)
+	}
+	for _, tool := range []string{
+		"slack.list_channels", "slack.search_messages", "slack.read_thread", "slack.post_message",
+	} {
+		addEvidence("other-integration-tools",
+			has(integrations+"tools.go", `name: "`+tool+`"`),
+			function(integrations+"slack_account.go", "callSlackGuarded", `case "`+tool+`":`),
+		)
+	}
+	for _, provider := range []string{"GOOGLE_WORKSPACE", "MICROSOFT_365", "SLACK"} {
 		addEvidence("other-integration-tools", statusEvidence{
-			path:       integrations + "providers.go",
-			pattern:    `(?s)kind:\s+turingv1\.IntegrationProvider_INTEGRATION_PROVIDER_` + provider + `,\s+storageKey:[^}]+?supported:\s+false,`,
-			limitation: provider + " account integration tools remain unimplemented",
+			path:    integrations + "providers.go",
+			pattern: `(?s)kind:\s+turingv1\.IntegrationProvider_INTEGRATION_PROVIDER_` + provider + `,\s+storageKey:[^}]+?supported:\s+true,`,
 		})
 	}
 	return claims

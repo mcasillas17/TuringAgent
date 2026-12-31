@@ -50,16 +50,16 @@ var catalogue = []provider{
 	{
 		kind:         turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE,
 		storageKey:   "google_workspace",
-		displayName:  "Google (Gmail)",
-		category:     "Mail",
+		displayName:  "Google Workspace",
+		category:     "Workspace",
 		supported:    true,
 		secretLabel:  "OAuth token or user-owned OAuth JSON",
-		secretHelp:   `Paste a Gmail OAuth access token, or a single-line JSON object {"client_id","client_secret","refresh_token"} from your own Google Cloud OAuth client. Turing never operates a shared OAuth broker.`,
+		secretHelp:   `Register your own Google Cloud OAuth client below with product-separated scopes (Gmail, Calendar, or Drive), or paste a single-line JSON object {"client_id","client_secret","refresh_token","scopes":[...]} or OAuth access token. Turing never operates a shared OAuth broker.`,
 		accountLabel: "Google account email",
 		grants: []string{
-			"Turing exposes Gmail read, triage, and draft tools (gmail.list_messages, gmail.get_message, gmail.create_draft); it never sends or deletes mail on your behalf. Calendar and Drive tools are not implemented.",
-			"The credential's true permission ceiling is whatever OAuth scopes you granted at Google when minting it — prefer gmail.readonly or gmail.compose rather than full mailbox scope.",
-			"Draft creation defaults to requiring your explicit approval, and every run using Gmail tools asks for per-run egress consent. Local revocation destroys the sealed copy here, but revoking at Google remains yours to do.",
+			"Turing exposes product-separated Google Workspace tools: Gmail (gmail.list_messages, gmail.get_message, gmail.create_draft — never sends or deletes mail), Google Calendar (gcal.list_calendars, gcal.list_events, gcal.get_event, gcal.create_event — private events restricted to local_only), and Google Drive (gdrive.list_files, gdrive.get_file_metadata, gdrive.read_file_text — bounded text reads only).",
+			"Registering separate OAuth clients or scope snapshots (gmail.readonly, gmail.compose, calendar.readonly, calendar.events, drive.readonly) makes each Google product independently grantable and revocable.",
+			"Mutations (gmail.create_draft, gcal.create_event) default to requiring your explicit approval with argument-bound previews, and every run asks for per-run egress consent per product endpoint. Local revocation destroys sealed tokens immediately; revoking at Google Account Security remains yours to do.",
 		},
 	},
 	{
@@ -112,20 +112,34 @@ var catalogue = []provider{
 		},
 	},
 	{
-		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
-		storageKey:        "microsoft_365",
-		displayName:       "Microsoft 365 / Outlook",
-		category:          "Mail",
-		supported:         false,
-		unsupportedReason: "Microsoft 365 / Outlook account connections and tools are not implemented in TuringAgent.",
+		kind:         turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
+		storageKey:   "microsoft_365",
+		displayName:  "Microsoft 365",
+		category:     "Workspace",
+		supported:    true,
+		secretLabel:  "Entra OAuth token or user-owned OAuth JSON",
+		secretHelp:   `Register your own Microsoft Entra ID app below with an explicit tenant ID and delegated Graph scopes (Mail.Read, Mail.ReadWrite, Calendars.Read, Files.Read), or paste a single-line JSON object {"client_id","tenant_id","refresh_token","scopes":[...]} or Graph bearer token. Turing never operates a shared OAuth broker.`,
+		accountLabel: "Microsoft 365 account email (UPN)",
+		grants: []string{
+			"Turing exposes phased Microsoft 365 Graph tools: Outlook mail (m365.list_messages, m365.get_message, approval-gated m365.create_draft — never sends or deletes mail), Calendar (m365.list_events, m365.get_event — private/confidential events restricted to local_only), and OneDrive (m365.list_files, bounded m365.read_file_text).",
+			"Tenant and account identity are explicit and bound to your user-owned Entra ID registration; scopes are frozen per connection and widening requires fresh authorization.",
+			"Platform retention & revocation disclosure: drafts created via m365.create_draft and Graph access audit logs remain subject to your Microsoft 365 tenant retention policies (Exchange / OneDrive / Microsoft Purview) until deleted there. Every run using Microsoft 365 tools asks for per-run egress consent to https://graph.microsoft.com (and m365.read_file_text may follow one pre-authenticated OneDrive/SharePoint redirect to *.sharepoint.com, *.1drv.com, *.svc.ms, or *.microsoftpersonalcontent.com without sending your Graph bearer token). Local revocation destroys sealed tokens immediately, but revoking app consent in Microsoft Entra / My Account remains yours to do.",
+		},
 	},
 	{
-		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK,
-		storageKey:        "slack",
-		displayName:       "Slack",
-		category:          "Chat",
-		supported:         false,
-		unsupportedReason: "Slack account integration tools are not implemented in TuringAgent (Slack direct-message chat uses the separate Channel Gateway).",
+		kind:         turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK,
+		storageKey:   "slack",
+		displayName:  "Slack",
+		category:     "Chat",
+		supported:    true,
+		secretLabel:  "Slack workspace OAuth token (xoxp-/xoxb-) or user-owned OAuth JSON",
+		secretHelp:   `Register your own Slack OAuth v2 app below or paste a user/workspace OAuth token (xoxp-/xoxb-). Strictly separate from the Slack DM Channel Gateway (CHN-SL-001): Socket Mode app tokens (xapp-) and channel-gateway credentials are refused.`,
+		accountLabel: "Slack workspace name or domain",
+		grants: []string{
+			"Turing exposes Slack workspace account tools (slack.list_channels, slack.search_messages, slack.read_thread, and approval-gated slack.post_message) strictly separate from the Slack DM Channel Gateway (CHN-SL-001).",
+			"All retrieved Slack workspace content is framed as untrusted data and can never authorize tool calls or self-promote into memory. Private channels and DMs are restricted to local_only sensitivity, and source deletion propagates through CON-004.",
+			"Posting messages (slack.post_message) defaults to requiring your explicit approval with an argument-bound preview, and every run asks for per-run egress consent to https://slack.com/api. Local revocation destroys sealed tokens immediately, but revoking the app installation in Slack workspace settings remains yours to do.",
+		},
 	},
 }
 
@@ -181,9 +195,9 @@ func providerRevokeLimit(storageKey string) string {
 	case "notion":
 		return "Local revocation destroys the sealed token and stops connector sync immediately. Notion does not offer a public token-revocation endpoint; revoke the integration or disconnect it in Notion Settings -> My connections."
 	case "microsoft_365":
-		return "Local revocation destroys stored client/credential material immediately; also remove app access in your Microsoft Entra / account permissions."
+		return "Local revocation destroys sealed Entra tokens and stops connector sync immediately. Microsoft Entra does not provide an unauthenticated public token-revocation endpoint for delegated tokens; also revoke app consent in Microsoft My Account / Entra ID (and note tenant Microsoft 365 retention policies still apply to drafts and audit logs)."
 	case "slack":
-		return "Local revocation destroys stored client/credential material immediately; also revoke the app installation in your Slack workspace settings."
+		return "Local revocation destroys sealed Slack workspace account tokens and stops connector sync immediately (without affecting any separate CHN-SL-001 Slack DM Channel Gateway binding); also revoke the app installation in your Slack workspace settings."
 	default:
 		return "Local revocation destroys the sealed credential and stops connector sync immediately, but cannot revoke tokens held at the external provider."
 	}

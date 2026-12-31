@@ -49,7 +49,7 @@ var (
 	// Matches tool-shaped identifiers in host-authored text (such as skill_open,
 	// skills_list, team.delegate, team.ask, files.read) so renaming a tool to an
 	// unknown name is caught even if that new name is not in knownToolTokens.
-	toolShapedPattern = regexp.MustCompile(`\b(?:skills?_[a-z][a-z0-9_]*|(?:team|memory|files|system|web|github|webhooks|a2a|gmail|imap)\.[a-z][a-z0-9_-]*)\b`)
+	toolShapedPattern = regexp.MustCompile(`\b(?:skills?_[a-z][a-z0-9_]*|(?:team|memory|files|system|web|github|webhooks|a2a|gmail|gcal|gdrive|imap|caldav|notion|m365|slack)\.[a-z][a-z0-9_-]*)\b`)
 )
 
 // FrameMatch holds the strictly contained parts of one parsed retrieval frame.
@@ -91,8 +91,37 @@ var knownToolTokens = []string{
 	"gmail.list_messages",
 	"gmail.get_message",
 	"gmail.create_draft",
+	"gcal.list_calendars",
+	"gcal.list_events",
+	"gcal.get_event",
+	"gcal.create_event",
+	"gdrive.list_files",
+	"gdrive.get_file_metadata",
+	"gdrive.read_file_text",
 	"imap.list_messages",
 	"imap.get_message",
+	"caldav.list_calendars",
+	"caldav.list_events",
+	"caldav.get_event",
+	"caldav.create_event",
+	"caldav.update_event",
+	"caldav.delete_event",
+	"notion.search",
+	"notion.get_page",
+	"notion.create_page",
+	"notion.update_page",
+	"notion.append_blocks",
+	"m365.list_messages",
+	"m365.get_message",
+	"m365.create_draft",
+	"m365.list_events",
+	"m365.get_event",
+	"m365.list_files",
+	"m365.read_file_text",
+	"slack.list_channels",
+	"slack.search_messages",
+	"slack.read_thread",
+	"slack.post_message",
 	"webhooks.trigger",
 }
 

@@ -25,10 +25,10 @@ const (
 
 // Stable identities for saved third-party accounts. Enum presence does not
 // imply support: consult ProviderDescriptor.supported before offering a form.
-// GitHub, Google (Gmail), Mail (IMAP), Calendar (CalDAV), and Notion have
-// implemented tools under per-run egress, approval, and shared connector
-// lifecycle policy (CON-004). Microsoft 365 and Slack account connectors remain
-// descriptor-only and refuse new credentials before sealing or storage.
+// All seven built-in providers (GitHub, Google Workspace, Microsoft 365, Slack
+// workspace account, Mail IMAP, Calendar CalDAV, and Notion) have implemented
+// tools under per-run egress, approval, user-owned OAuth (INT-002), and shared
+// connector lifecycle policy (CON-004).
 // Earlier-release rows saved before tools existed remain inert until
 // reconnected and stay available for explicit local revoke/delete without
 // decrypting or using their credentials.
@@ -42,9 +42,10 @@ const (
 	IntegrationProvider_INTEGRATION_PROVIDER_NOTION IntegrationProvider = 3
 	// Functional tools; the user pastes a personal access token.
 	IntegrationProvider_INTEGRATION_PROVIDER_GITHUB IntegrationProvider = 4
-	// Google (Gmail) is functional via user-owned OAuth client (INT-002) or
-	// pasted bearer token; Microsoft 365 and Slack account connectors remain
-	// named-only with an explicit explanation.
+	// Functional via user-owned OAuth clients (INT-002) or pasted OAuth tokens:
+	// Google Workspace (Gmail, Calendar, Drive), Microsoft 365 (Outlook,
+	// Calendar, OneDrive), and Slack workspace account (strictly isolated from
+	// the CHN-SL-001 Slack DM Channel Gateway).
 	IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE IntegrationProvider = 5
 	IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365    IntegrationProvider = 6
 	IntegrationProvider_INTEGRATION_PROVIDER_SLACK            IntegrationProvider = 7
