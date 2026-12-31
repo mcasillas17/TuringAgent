@@ -206,3 +206,39 @@ func TestRecommendReasonsQuoteTheMemoryClassFloors(t *testing.T) {
 		}
 	}
 }
+
+func TestPreferredModelForSelectsDirectAliasesForAllDS4Families(t *testing.T) {
+	tests := []struct {
+		name      string
+		label     string
+		models    []string
+		wantModel string
+		wantAlias bool
+	}{
+		{"ollama default", "Ollama", []string{"qwen2.5:7b", "llama3:latest"}, "qwen2.5:7b", false},
+		{"ollama without default model listed", "Ollama", []string{"llama3:latest"}, "", false},
+		{"ds4 with deepseek-chat listed", "ds4", []string{"deepseek-chat", "deepseek-reasoner"}, "deepseek-chat", false},
+		{"ds4 deepseek v4 flash listing", "ds4", []string{"deepseek-v4-flash", "deepseek-v4-pro"}, "deepseek-chat", true},
+		{"ds4 deepseek v4.1 flash listing", "ds4", []string{"deepseek-v4.1-flash"}, "deepseek-chat", true},
+		{"ds4 qwen4 35b listing", "ds4", []string{"qwen4-35b-a3b", "qwen4-35b-a3b-chat", "qwen4-35b-a3b-reasoner"}, "qwen4-35b-a3b-chat", false},
+		{"ds4 mistral 5 nano listing", "ds4", []string{"mistral-5-nano", "mistral-5-nano-chat", "mistral-5-nano-reasoner"}, "mistral-5-nano-chat", false},
+		{"ds4 mistral 5 flash listing", "ds4", []string{"mistral-5-flash", "mistral-5-flash-chat", "mistral-5-flash-reasoner"}, "mistral-5-flash-chat", false},
+		{"ds4 glm 5.3 flash listing", "ds4", []string{"glm-5.3-flash", "glm-5.3-flash-chat", "glm-5.3-flash-reasoner"}, "glm-5.3-flash-chat", false},
+		{"ds4 duplicate single chat alias", "ds4", []string{"qwen4-35b-a3b-chat", "qwen4-35b-a3b-chat"}, "qwen4-35b-a3b-chat", false},
+		{"ds4 ambiguous multiple chat aliases", "ds4", []string{"alpha-chat", "beta-chat"}, "", false},
+		{"ds4 bare -chat ignored", "ds4", []string{"-chat"}, "", false},
+		{"ds4 mixed deepseek and custom model does not guess", "ds4", []string{"deepseek-v4-flash", "custom-model"}, "", false},
+		{"ds4 unknown multi-model listing does not guess", "ds4", []string{"glm-5.3-q2", "qwen3-coder"}, "", false},
+		{"ds4 empty listing", "ds4", nil, "", false},
+		{"generic openai-compatible has no preferred alias", "OpenAI-compatible", []string{"qwen4-35b-a3b-chat"}, "", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotModel, gotAlias := PreferredModelFor(tt.label, tt.models)
+			if gotModel != tt.wantModel || gotAlias != tt.wantAlias {
+				t.Fatalf("PreferredModelFor(%q, %q) = (%q, %v), want (%q, %v)",
+					tt.label, tt.models, gotModel, gotAlias, tt.wantModel, tt.wantAlias)
+			}
+		})
+	}
+}

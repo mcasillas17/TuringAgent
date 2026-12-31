@@ -18,9 +18,10 @@ import (
 
 const (
 	// ds4's documented default is 127.0.0.1:8000, which the containers reach as
-	// host.docker.internal.
+	// host.docker.internal. ds4-server reports owned_by: "ds4.c" in /v1/models.
 	ds4EngineURL = "http://" + dockerInternalHost + ":8000/v1"
 	ds4Port      = "8000"
+	ds4Owner     = "ds4.c"
 
 	labelOllama = "Ollama"
 	labelDS4    = "ds4"
@@ -138,7 +139,7 @@ func (e Env) discoverVia(ctx context.Context, current *envfile.File, extraURL st
 
 // listing is one try at an engine's model list.
 type listing struct {
-	models       []string
+	modelListing
 	address      string
 	loopbackOnly bool
 	failure      *engineFailure // nil when the models were listed
@@ -153,14 +154,14 @@ func (e Env) attempt(ctx context.Context, settings engineSettings, base *url.URL
 	if route.err != nil {
 		address = loopback
 	}
-	models, failure := e.listModels(ctx, settings, base, address)
+	listed, failure := e.listModels(ctx, settings, base, address)
 	if failure == nil {
-		return listing{models: models, address: address}
+		return listing{modelListing: listed, address: address}
 	}
 	if route.onBridge && route.err == nil && failure.noAnswer {
-		models, again := e.listModels(ctx, settings, base, loopback)
+		listed, again := e.listModels(ctx, settings, base, loopback)
 		if again == nil {
-			return listing{models: models, address: loopback, loopbackOnly: true}
+			return listing{modelListing: listed, address: loopback, loopbackOnly: true}
 		}
 		if !again.noAnswer {
 			return listing{address: loopback, loopbackOnly: true, failure: again}
@@ -210,7 +211,7 @@ func (e Env) probeCandidate(ctx context.Context, candidate engineCandidate, rout
 func foundFrom(kind, containerURL string, base *url.URL, got listing, route hostRoute) foundEngine {
 	found := foundEngine{
 		Engine:       kind,
-		Label:        engineLabel(kind, base.Port()),
+		Label:        engineLabel(kind, base.Port(), got.owners),
 		ContainerURL: containerURL,
 		HostURL:      hostURL(base, got.address),
 		Models:       cleanNames(got.models),
@@ -225,10 +226,17 @@ func foundFrom(kind, containerURL string, base *url.URL, got listing, route host
 	return found
 }
 
-func engineLabel(kind, port string) string {
+// engineLabel identifies the local engine: Ollama for the ollama protocol, ds4
+// when /v1/models reports owned_by "ds4.c" (on any port) or when no owner is
+// reported on ds4's default port 8000, and OpenAI-compatible otherwise.
+func engineLabel(kind, port string, owners []string) string {
 	switch {
 	case kind == engineOllama:
 		return labelOllama
+	case slices.Contains(owners, ds4Owner):
+		return labelDS4
+	case len(owners) > 0:
+		return labelOpenAI
 	case port == ds4Port:
 		return labelDS4
 	default:
@@ -374,26 +382,31 @@ func exampleUse(recommendation machine.Recommendation, engines []foundEngine) (s
 		if engine.Engine != recommendation.Engine || engine.Label != recommendation.Label || engine.Problem != "" {
 			continue
 		}
-		model, ok := modelToSuggest(engine, recommendation.PreferredModel)
+		model, ok := modelToSuggest(engine)
 		if !ok || !safeModelName.MatchString(model) {
 			model = "<model>"
 		}
-		return fmt.Sprintf("./turing engine use %s --url %s --model %s", engine.Engine, engine.ContainerURL, model), true
+		command := fmt.Sprintf("./turing engine use %s --url %s --model %s", engine.Engine, engine.ContainerURL, model)
+		if engine.Engine == engineOpenAI && engine.Label == labelDS4 && urlPort(engine.ContainerURL) != ds4Port {
+			command += " --label " + labelDS4
+		}
+		return command, true
 	}
 	return "", false
 }
 
 // modelToSuggest is the model to name for an engine without asking: the
-// preferred one when it lists it, or its only model when it lists one.
-func modelToSuggest(engine foundEngine, preferred string) (string, bool) {
-	switch {
-	case preferred != "" && slices.Contains(engine.Models, preferred):
-		return preferred, true
-	case len(engine.Models) == 1:
-		return engine.Models[0], true
-	default:
-		return "", false
+// engine-aware preferred model (including ds4's direct non-thinking aliases
+// such as *-chat or deepseek-chat for DeepSeek V4/V4.1), or the engine's only
+// model when it lists one.
+func modelToSuggest(engine foundEngine) (string, bool) {
+	if resolved, _ := machine.PreferredModelFor(engine.Label, engine.Models); resolved != "" {
+		return resolved, true
 	}
+	if len(engine.Models) == 1 {
+		return engine.Models[0], true
+	}
+	return "", false
 }
 
 // safeModelName is a model name that can be pasted into a shell as it is.

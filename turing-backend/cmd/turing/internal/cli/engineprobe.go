@@ -12,11 +12,13 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/envfile"
 	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/host"
+	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/machine"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 )
 
@@ -49,6 +51,10 @@ type engineResult struct {
 	Model  string   // the model the runtime will ask for
 	Models []string // the names the engine listed
 	Listed bool     // Model is among Models
+	// Alias is true when Model is not listed verbatim but is a known direct
+	// compatibility alias for the discovered engine (such as ds4's
+	// deepseek-chat against its listed DeepSeek V4/V4.1 IDs).
+	Alias bool
 	// Warning is set when the engine answers, but not where the containers
 	// reach it.
 	Warning string
@@ -156,10 +162,16 @@ func (e Env) engineProbe(ctx context.Context, file *envfile.File) engineResult {
 		return result
 	}
 
-	models, failure := e.listModels(ctx, settings, configured, target)
+	listed, failure := e.listModels(ctx, settings, configured, target)
 	if failure == nil {
-		result.Models = models
-		result.Listed = modelListed(settings.engine, settings.model, models)
+		result.Models = listed.models
+		result.Listed = modelListed(settings.engine, settings.model, listed.models)
+		if !result.Listed && settings.engine == engineOpenAI && len(listed.models) > 0 {
+			label := engineLabel(settings.engine, configured.Port(), listed.owners)
+			if label == labelDS4 && machine.IsDS4KnownAlias(settings.model) {
+				result.Alias = true
+			}
+		}
 		return result
 	}
 
@@ -260,8 +272,16 @@ type engineFailure struct {
 	noAnswer bool
 }
 
+// modelListing is what an engine's model-list endpoint returned: the model
+// names and, for OpenAI-compatible servers, any non-empty owned_by values
+// reported alongside them (such as "ds4.c" from ds4-server).
+type modelListing struct {
+	models []string
+	owners []string
+}
+
 // listModels asks the engine at address for its models.
-func (e Env) listModels(ctx context.Context, settings engineSettings, configured *url.URL, address string) ([]string, *engineFailure) {
+func (e Env) listModels(ctx context.Context, settings engineSettings, configured *url.URL, address string) (modelListing, *engineFailure) {
 	probe := *configured
 	probe.Host = joinHostPort(address, configured.Port())
 	base := strings.TrimRight(configured.Path, "/")
@@ -275,7 +295,7 @@ func (e Env) listModels(ctx context.Context, settings engineSettings, configured
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, probe.String(), nil)
 	if err != nil {
-		return nil, &engineFailure{clause: fmt.Sprintf("could not be asked at %s", shown)}
+		return modelListing{}, &engineFailure{clause: fmt.Sprintf("could not be asked at %s", shown)}
 	}
 	request.Header.Set("Accept", "application/json")
 	if settings.engine == engineOpenAI && settings.apiKey != "" {
@@ -286,59 +306,80 @@ func (e Env) listModels(ctx context.Context, settings engineSettings, configured
 	if err != nil {
 		cause, timedOut := requestCause(err)
 		if timedOut {
-			return nil, &engineFailure{clause: fmt.Sprintf("did not answer in time at %s", shown), noAnswer: true}
+			return modelListing{}, &engineFailure{clause: fmt.Sprintf("did not answer in time at %s", shown), noAnswer: true}
 		}
-		return nil, &engineFailure{clause: fmt.Sprintf("did not answer at %s (%s)", shown, cause), noAnswer: true}
+		return modelListing{}, &engineFailure{clause: fmt.Sprintf("did not answer at %s (%s)", shown, cause), noAnswer: true}
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode != http.StatusOK {
-		return nil, &engineFailure{clause: fmt.Sprintf("answered HTTP %d at %s", response.StatusCode, shown)}
+		return modelListing{}, &engineFailure{clause: fmt.Sprintf("answered HTTP %d at %s", response.StatusCode, shown)}
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxModelListBytes))
 	if err != nil {
-		return nil, &engineFailure{clause: fmt.Sprintf("did not finish answering at %s", shown)}
+		return modelListing{}, &engineFailure{clause: fmt.Sprintf("did not finish answering at %s", shown)}
 	}
-	models, ok := parseModelList(settings.engine, body)
+	listed, ok := parseModelList(settings.engine, body)
 	if !ok {
-		return nil, &engineFailure{clause: fmt.Sprintf("did not answer with a model list at %s", shown)}
+		return modelListing{}, &engineFailure{clause: fmt.Sprintf("did not answer with a model list at %s", shown)}
 	}
-	return models, nil
+	return listed, nil
 }
 
-// parseModelList reads the names out of Ollama's /api/tags or an
-// OpenAI-compatible /models answer. ok is false for anything else.
-func parseModelList(engine string, body []byte) (models []string, ok bool) {
+// parseModelList reads the names (and optional owned_by metadata) out of
+// Ollama's /api/tags or an OpenAI-compatible /models answer. ok is false for
+// anything else.
+func parseModelList(engine string, body []byte) (listed modelListing, ok bool) {
 	if engine == engineOllama {
 		var list struct {
 			Models *[]struct{ Name, Model string } `json:"models"`
 		}
 		if json.Unmarshal(body, &list) != nil || list.Models == nil {
-			return nil, false
+			return modelListing{}, false
 		}
 		for _, entry := range *list.Models {
-			models = append(models, cmp.Or(entry.Name, entry.Model))
+			listed.models = append(listed.models, cmp.Or(entry.Name, entry.Model))
 		}
-		return models, true
+		return listed, true
 	}
 	var list struct {
-		Data *[]struct{ ID string } `json:"data"`
+		Data *[]struct {
+			ID      string          `json:"id"`
+			OwnedBy json.RawMessage `json:"owned_by"`
+		} `json:"data"`
 	}
 	if json.Unmarshal(body, &list) != nil || list.Data == nil {
-		return nil, false
+		return modelListing{}, false
 	}
 	for _, entry := range *list.Data {
-		models = append(models, entry.ID)
+		listed.models = append(listed.models, entry.ID)
+		if owner := optionalJSONString(entry.OwnedBy); owner != "" && !slices.Contains(listed.owners, owner) {
+			listed.owners = append(listed.owners, owner)
+		}
 	}
-	return models, true
+	return listed, true
+}
+
+func optionalJSONString(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var value string
+	if json.Unmarshal(raw, &value) != nil {
+		return ""
+	}
+	return strings.TrimSpace(value)
 }
 
 // modelListed reports whether the engine lists want. Ollama also lists an
-// untagged name as its latest tag.
+// untagged name as its latest tag; registry ports before the last slash are
+// not tags.
 func modelListed(engine, want string, models []string) bool {
-	for _, model := range models {
-		if model == want || (engine == engineOllama && !strings.Contains(want, ":") && model == want+":latest") {
-			return true
-		}
+	if slices.Contains(models, want) {
+		return true
+	}
+	if engine == engineOllama {
+		untagged := !strings.Contains(want[strings.LastIndex(want, "/")+1:], ":")
+		return untagged && slices.Contains(models, want+":latest")
 	}
 	return false
 }

@@ -3,6 +3,7 @@ package machine
 import (
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Recommendation is the engine suited to a machine, from the table in
@@ -48,9 +49,9 @@ func ds4(backend, modelHint, reason string) Recommendation {
 	return Recommendation{Engine: engineOpenAI, Label: ds4Label, Backend: backend, ModelHint: modelHint, PreferredModel: PreferredModel(ds4Label), Reason: reason}
 }
 
-// PreferredModel is the model to ask the engine a label names for when it
-// lists it: Ollama's default, or the non-thinking alias ds4 serves. Any other
-// engine has none.
+// PreferredModel is the model to ask the engine a label names for when no
+// model list has been inspected: Ollama's default, or the non-thinking alias
+// ds4 accepts for every loaded model. Any other engine has none.
 func PreferredModel(label string) string {
 	switch label {
 	case ollamaLabel:
@@ -60,6 +61,72 @@ func PreferredModel(label string) string {
 	default:
 		return ""
 	}
+}
+
+// PreferredModelFor picks the served model name Turing prefers for label given
+// the names the engine listed in /api/tags or /v1/models.
+//
+// For ds4 (matching ds4-server's /v1/models output):
+//   - If deepseek-chat is listed directly, choose it.
+//   - If the listing contains a single non-thinking "*-chat" variant (as ds4
+//     advertises for Qwen4 35B, Mistral 5, GLM 5.3/5.2 and Qwen3.8), choose it.
+//   - If every listed ID is a DeepSeek V4/V4.1 model (ds4 lists
+//     deepseek-v4-flash / deepseek-v4-pro or deepseek-v4.1-flash without
+//     listing deepseek-chat), choose deepseek-chat with alias=true.
+//
+// alias is true when the returned name is a compatibility alias not listed
+// verbatim in models.
+func PreferredModelFor(label string, models []string) (model string, alias bool) {
+	switch label {
+	case ollamaLabel:
+		if slices.Contains(models, ollamaModel) {
+			return ollamaModel, false
+		}
+		return "", false
+	case ds4Label:
+		return ds4PreferredModel(models)
+	default:
+		return "", false
+	}
+}
+
+func ds4PreferredModel(models []string) (string, bool) {
+	if slices.Contains(models, ds4ServedModel) {
+		return ds4ServedModel, false
+	}
+	var chatAlias string
+	for _, model := range models {
+		if len(model) > len("-chat") && strings.HasSuffix(model, "-chat") {
+			if chatAlias == "" {
+				chatAlias = model
+			} else if chatAlias != model {
+				return "", false
+			}
+		}
+	}
+	if chatAlias != "" {
+		return chatAlias, false
+	}
+	if len(models) > 0 && isDS4DeepSeekListing(models) {
+		return ds4ServedModel, true
+	}
+	return "", false
+}
+
+func isDS4DeepSeekListing(models []string) bool {
+	for _, model := range models {
+		if !strings.HasPrefix(model, "deepseek-v4") {
+			return false
+		}
+	}
+	return true
+}
+
+// IsDS4KnownAlias reports whether model is one of ds4-server's global
+// compatibility aliases (accepted for any loaded GGUF, even when /v1/models
+// lists only the loaded model's own IDs).
+func IsDS4KnownAlias(model string) bool {
+	return model == ds4ServedModel || model == "deepseek-reasoner"
 }
 
 // Recommend picks the engine for the machine. Memory it could not read is 0,

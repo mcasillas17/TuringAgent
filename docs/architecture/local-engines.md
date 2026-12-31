@@ -56,8 +56,13 @@ more than a wrong guess toward Ollama. Any other OpenAI-compatible server works
 through `openai`, and Turing calls an engine usable only once `engine check`
 passes.
 
-The served model Turing prefers is `qwen2.5:7b` on Ollama and, on ds4,
-`deepseek-chat` (ds4's non-thinking alias) when the engine lists it.
+The served model Turing prefers is `qwen2.5:7b` on Ollama and, on ds4, the
+non-thinking alias for the loaded model: `*-chat` when `/v1/models` lists one
+(such as `qwen4-35b-a3b-chat`, `mistral-5-nano-chat` or `glm-5.3-flash-chat`),
+or `deepseek-chat` for DeepSeek V4 / V4.1 (and as the fallback alias when no
+model list has been read). `detect` and `setup` identify `ds4` on any port
+when `/v1/models` reports `owned_by: "ds4.c"`, falling back to port `8000`
+when `owned_by` is omitted.
 
 ### The memory classes
 
