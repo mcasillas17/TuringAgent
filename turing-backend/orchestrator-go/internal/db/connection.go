@@ -10,7 +10,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const sqliteDriverName = "turing_sqlite3"
+const (
+	sqliteDriverName    = "turing_sqlite3"
+	sqliteBusyTimeoutMS = 5000
+)
 
 type DB struct {
 	*sql.DB
@@ -27,6 +30,12 @@ func configureSQLiteConnection(connection *sqlite3.SQLiteConn) error {
 	// and transient b-tree storage off /tmp on every pooled connection.
 	if _, err := connection.Exec(`PRAGMA temp_store = MEMORY`, nil); err != nil {
 		return fmt.Errorf("configure SQLite temporary storage: %w", err)
+	}
+	// Explicitly pin the 5000 ms busy timeout (matching mattn/go-sqlite3's
+	// current default) so a future driver change cannot silently drop it under
+	// transient WAL checkpoint or external-reader lock overlap.
+	if _, err := connection.Exec(fmt.Sprintf(`PRAGMA busy_timeout = %d`, sqliteBusyTimeoutMS), nil); err != nil {
+		return fmt.Errorf("configure SQLite busy timeout: %w", err)
 	}
 	return nil
 }

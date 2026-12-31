@@ -160,6 +160,78 @@ func TestLoadFromMapValidatesMaxConcurrentRunsWithinRuntimeBound(t *testing.T) {
 	}
 }
 
+func TestLoadFromMapDefaultsAndValidatesAttendedReserveSlots(t *testing.T) {
+	t.Run("defaults by concurrency", func(t *testing.T) {
+		for _, tc := range []struct {
+			maxRuns string
+			want    int
+		}{
+			{maxRuns: "", want: 0},
+			{maxRuns: "1", want: 0},
+			{maxRuns: "2", want: 1},
+			{maxRuns: "4", want: 1},
+			{maxRuns: "8", want: 1},
+		} {
+			env := requiredEnv()
+			if tc.maxRuns != "" {
+				env["TURING_MAX_CONCURRENT_RUNS_GENERAL"] = tc.maxRuns
+			}
+			cfg, err := LoadFromMap(env)
+			if err != nil {
+				t.Fatalf("maxRuns=%q: LoadFromMap = %v", tc.maxRuns, err)
+			}
+			if cfg.AttendedReserveSlots != tc.want {
+				t.Fatalf("maxRuns=%q: AttendedReserveSlots = %d, want %d", tc.maxRuns, cfg.AttendedReserveSlots, tc.want)
+			}
+		}
+	})
+
+	t.Run("explicit valid overrides", func(t *testing.T) {
+		for _, tc := range []struct {
+			maxRuns string
+			reserve string
+			want    int
+		}{
+			{maxRuns: "1", reserve: "0", want: 0},
+			{maxRuns: "2", reserve: "0", want: 0},
+			{maxRuns: "4", reserve: "2", want: 2},
+			{maxRuns: "8", reserve: "7", want: 7},
+		} {
+			env := requiredEnv()
+			env["TURING_MAX_CONCURRENT_RUNS_GENERAL"] = tc.maxRuns
+			env["TURING_ATTENDED_RESERVE_SLOTS"] = tc.reserve
+			cfg, err := LoadFromMap(env)
+			if err != nil {
+				t.Fatalf("maxRuns=%s reserve=%s: LoadFromMap = %v", tc.maxRuns, tc.reserve, err)
+			}
+			if cfg.AttendedReserveSlots != tc.want {
+				t.Fatalf("maxRuns=%s reserve=%s: AttendedReserveSlots = %d, want %d", tc.maxRuns, tc.reserve, cfg.AttendedReserveSlots, tc.want)
+			}
+		}
+	})
+
+	t.Run("rejects out-of-range and malformed values", func(t *testing.T) {
+		for _, tc := range []struct {
+			maxRuns string
+			reserve string
+		}{
+			{maxRuns: "1", reserve: "1"},
+			{maxRuns: "2", reserve: "2"},
+			{maxRuns: "4", reserve: "5"},
+			{maxRuns: "4", reserve: "-1"},
+			{maxRuns: "4", reserve: "abc"},
+		} {
+			env := requiredEnv()
+			env["TURING_MAX_CONCURRENT_RUNS_GENERAL"] = tc.maxRuns
+			env["TURING_ATTENDED_RESERVE_SLOTS"] = tc.reserve
+			_, err := LoadFromMap(env)
+			if err == nil || !strings.Contains(err.Error(), "TURING_ATTENDED_RESERVE_SLOTS") {
+				t.Fatalf("maxRuns=%s reserve=%s: LoadFromMap error = %v, want TURING_ATTENDED_RESERVE_SLOTS validation error", tc.maxRuns, tc.reserve, err)
+			}
+		}
+	})
+}
+
 func TestLoadFromMapValidatesJobMaxAttemptsWithinNoticeBound(t *testing.T) {
 	env := requiredEnv()
 	if _, err := LoadFromMap(env); err != nil {

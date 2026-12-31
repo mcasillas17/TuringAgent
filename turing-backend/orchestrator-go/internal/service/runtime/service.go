@@ -193,10 +193,13 @@ type workerCommand struct {
 }
 
 type DispatchConfig struct {
-	MaxConcurrentRuns  int
-	LeaseDuration      time.Duration
-	MaxAttempts        int
-	LegacyCapabilities *LegacyCapabilityProfile
+	MaxConcurrentRuns int
+	// AttendedReserveSlots holds this many slots exclusively for attended work
+	// (owner turns, delegations, and continuations) when concurrency > 1.
+	AttendedReserveSlots int
+	LeaseDuration        time.Duration
+	MaxAttempts          int
+	LegacyCapabilities   *LegacyCapabilityProfile
 	// QueueWait is TUR-010's bounded-waiting policy. Its zero value leaves both
 	// bounds off, which is the honest default for a caller that has not been
 	// given one: a run then waits exactly as long as it did before, rather than
@@ -398,7 +401,8 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 		return status.Error(codes.Internal, "filter worker tool capabilities")
 	}
 	s.refreshPendingCapabilityStateAdvisory(ctx, "registry seed", "", false, false)
-	commands := make(chan workerCommand, maxWorkerConcurrentRuns)
+	commandBuffer := max(maxWorkerConcurrentRuns, maxConcurrent*4)
+	commands := make(chan workerCommand, commandBuffer)
 	connectedWorker := &worker{
 		commands:       commands,
 		done:           make(chan struct{}),
@@ -502,6 +506,10 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 					recvErr <- err
 					return
 				}
+				if err := s.DispatchPending(ctx); err != nil {
+					recvErr <- err
+					return
+				}
 				continue
 			}
 			if beacon := update.GetToolBeacon(); beacon != nil {
@@ -577,27 +585,27 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 				recvErr <- err
 				return
 			}
-			err = func() error {
+			needDispatch, err := func() (bool, error) {
 				defer release()
 				if terminalRunID(update) != "" {
-					handled, reconcileErr := s.reconcileLateAssignedUpdate(ctx, connectedWorker, ready.WorkerId, update)
+					handled, dispatch, reconcileErr := s.reconcileLateAssignedUpdate(ctx, connectedWorker, ready.WorkerId, update)
 					if reconcileErr != nil {
-						return reconcileErr
+						return false, reconcileErr
 					}
 					if handled {
-						return nil
+						return dispatch, nil
 					}
 				}
 				suppressDispatch, err := s.applyUpdateForWorker(ctx, update, ready.WorkerId, owned)
 				if err != nil {
-					handled, reconcileErr := s.reconcileLateAssignedUpdate(ctx, connectedWorker, ready.WorkerId, update)
+					handled, dispatch, reconcileErr := s.reconcileLateAssignedUpdate(ctx, connectedWorker, ready.WorkerId, update)
 					if reconcileErr != nil {
-						return reconcileErr
+						return false, reconcileErr
 					}
 					if handled {
-						return nil
+						return dispatch, nil
 					}
-					return err
+					return false, err
 				}
 				if runID := terminalRunID(update); runID != "" {
 					connectedWorker.releaseRun(runID)
@@ -607,18 +615,26 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 						// the still-draining worker in a tight loop. Its drain
 						// completion emits a terminal update, and that path
 						// dispatches — see workerBusyFailureCode.
-						return nil
+						return false, nil
 					}
-					if err := s.DispatchPending(ctx); err != nil {
-						return err
-					}
+					return true, nil
 				}
 
-				return nil
+				return false, nil
 			}()
 			if err != nil {
 				recvErr <- err
 				return
+			}
+			// Dispatch runs after release() drops updateMu: queueing a new
+			// assignment on a saturated command buffer waits for the command
+			// loop to drain it, and that loop needs updateMu to deliver an
+			// assignment.
+			if needDispatch {
+				if err := s.DispatchPending(ctx); err != nil {
+					recvErr <- err
+					return
+				}
 			}
 		}
 	}()
@@ -932,10 +948,11 @@ func (s *Server) reconcileHeartbeatState(
 		reconciled = reconciled || result.Requeued || result.Cleared || released
 	}
 	revived := connectedWorker.recordHeartbeat(time.Now().UTC(), s.dispatch.LeaseDuration)
+	continued := false
 	if revived {
-		s.refreshPendingCapabilityStateAdvisory(ctx, "worker heartbeat restored", workerID, false, true)
+		continued = s.refreshPendingCapabilityStateAdvisoryWithoutDispatch(ctx, "worker heartbeat restored", workerID, false, true)
 	}
-	return refreshes, reconciled || revived, nil
+	return refreshes, reconciled || revived || continued, nil
 }
 
 // proveOwnedRecoveringAssignments commits recovering -> running for every
@@ -1319,7 +1336,14 @@ func (s *Server) sendCommand(ctx context.Context, stream turingv1.RuntimeService
 		return connectedWorker.commandSender(stream).send(sendCtx, cmd)
 	}
 	connectedWorker.updateMu.Lock()
-	defer connectedWorker.updateMu.Unlock()
+	updateLocked := true
+	unlockUpdate := func() {
+		if updateLocked {
+			updateLocked = false
+			connectedWorker.updateMu.Unlock()
+		}
+	}
+	defer unlockUpdate()
 	currentAssignment, ok := connectedWorker.assignmentForRun(assigned.RunId)
 	if !ok {
 		// The command was queued while this worker held the run; by the time it
@@ -1360,6 +1384,7 @@ func (s *Server) sendCommand(ctx context.Context, stream turingv1.RuntimeService
 		if err := s.releaseClaimedAssignment(currentAssignment); err != nil {
 			return err
 		}
+		unlockUpdate()
 		s.refreshPendingCapabilityStateAdvisory(
 			ctx, "worker route changed before assignment delivery", workerID, true, false,
 		)
@@ -1374,6 +1399,7 @@ func (s *Server) sendCommand(ctx context.Context, stream turingv1.RuntimeService
 			if err := s.acknowledgeFencedExecutionExit(assigned.RunId); err != nil {
 				return err
 			}
+			unlockUpdate()
 			return s.DispatchPending(ctx)
 		}
 		_ = s.repo.AbortPendingAssignment(context.Background(), repositoryAssignment)
@@ -1388,6 +1414,7 @@ func (s *Server) sendCommand(ctx context.Context, stream turingv1.RuntimeService
 			if abortErr != nil && !errors.Is(abortErr, repository.ErrAssignmentFenced) {
 				return errors.Join(err, abortErr)
 			}
+			unlockUpdate()
 			return errors.Join(err, s.DispatchPending(recoveryCtx))
 		}
 		return errors.Join(err, s.repo.MarkAssignmentDeliveryUncertain(recoveryCtx, repositoryAssignment))
@@ -1712,11 +1739,12 @@ func (s *Server) dispatchToWorker(
 	worker.pendingClaims++
 	passedOver := worker.passedOver
 	worker.mu.Unlock()
-	job, err := s.repo.ClaimNextCompatibleJobWithLimit(
+	job, err := s.repo.ClaimNextCompatibleJobWithReserve(
 		ctx,
 		"general_assistant",
 		workerID,
 		s.dispatch.MaxConcurrentRuns,
+		s.dispatch.AttendedReserveSlots,
 		s.dispatch.LeaseDuration,
 		repositoryRoutingCapabilities(capabilities),
 		func(route repository.RoutingRequirements) bool {
@@ -1775,19 +1803,23 @@ func (s *Server) dispatchToWorker(
 		return false, false, true, nil
 	}
 	worker.assignments[job.RunID] = claimedAssignment
-	select {
-	case worker.commands <- workerCommand{command: &turingv1.RuntimeCommand{Command: &turingv1.RuntimeCommand_RunAssigned{RunAssigned: assignedJob}}}:
-		worker.mu.Unlock()
-		s.publishEvent(job.StartedEvent)
-		for _, event := range job.DelegationEvents {
-			s.publishEvent(event)
+	worker.mu.Unlock()
+	assignedCmd := workerCommand{command: &turingv1.RuntimeCommand{Command: &turingv1.RuntimeCommand_RunAssigned{RunAssigned: assignedJob}}}
+	if err := worker.enqueue(ctx, assignedCmd); err != nil {
+		var relErr error
+		if worker.releaseAssignmentAttempt(job.RunID, claimedAssignment.attemptID) {
+			relErr = s.releaseClaimedAssignment(claimedAssignment)
 		}
-		return true, false, false, nil
-	case <-ctx.Done():
-		delete(worker.assignments, job.RunID)
-		worker.mu.Unlock()
-		return false, false, false, errors.Join(ctx.Err(), s.releaseClaimedAssignment(claimedAssignment))
+		if status.Code(err) == codes.Canceled {
+			return false, false, relErr == nil, relErr
+		}
+		return false, false, false, errors.Join(err, relErr)
 	}
+	s.publishEvent(job.StartedEvent)
+	for _, event := range job.DelegationEvents {
+		s.publishEvent(event)
+	}
+	return true, false, false, nil
 }
 
 // withdrawRevokedTask checks a just-claimed delegated task against its
@@ -2729,20 +2761,20 @@ func matchesReportedTerminalPayload(durablePayload string, reported map[string]a
 	return reflect.DeepEqual(durable, expected)
 }
 
-func (s *Server) reconcileLateAssignedUpdate(ctx context.Context, connectedWorker *worker, workerID string, update *turingv1.RuntimeUpdate) (bool, error) {
+func (s *Server) reconcileLateAssignedUpdate(ctx context.Context, connectedWorker *worker, workerID string, update *turingv1.RuntimeUpdate) (bool, bool, error) {
 	runID := updateRunID(update)
 	if runID == "" {
-		return false, nil
+		return false, false, nil
 	}
 	run, err := s.repo.GetRun(ctx, runID)
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if !isTerminalRunStatus(run.Status) {
-		return false, nil
+		return false, false, nil
 	}
 	if terminalRunID(update) == "" {
-		return true, nil
+		return true, false, nil
 	}
 	// Cancellation wins the outcome independently of a worker's completion or
 	// failure, but not its execution identity. A losing report may prove exit
@@ -2772,7 +2804,7 @@ func (s *Server) reconcileLateAssignedUpdate(ctx context.Context, connectedWorke
 		}
 	}
 	if !matchesExit {
-		return true, nil
+		return true, false, nil
 	}
 	assignment, assigned := connectedWorker.assignmentForRun(runID)
 	if !assigned ||
@@ -2781,19 +2813,16 @@ func (s *Server) reconcileLateAssignedUpdate(ctx context.Context, connectedWorke
 		run.ExecutionAttemptID == "" ||
 		assignment.attemptID != run.ExecutionAttemptID ||
 		!run.ExecutionActive {
-		return true, nil
+		return true, false, nil
 	}
 	// A terminal update from the worker that still owns this exact assignment
 	// proves execution exited even when another request won the persisted run
 	// outcome (for example, cancellation racing completion).
 	if err := s.repo.AcknowledgeExecutionExit(ctx, runID); err != nil {
-		return false, mapRunStateError(err)
+		return false, false, mapRunStateError(err)
 	}
 	connectedWorker.releaseRun(runID)
-	if err := s.DispatchPending(ctx); err != nil {
-		return false, err
-	}
-	return true, nil
+	return true, true, nil
 }
 
 func isTerminalRunStatus(runStatus string) bool {

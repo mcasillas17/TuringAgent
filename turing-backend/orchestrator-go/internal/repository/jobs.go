@@ -1685,11 +1685,71 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 	return job, nil
 }
 
+const (
+	// activeSlotsCountQuery counts executing runs for one agent via the
+	// covering partial index idx_runs_agent_execution_active when no attended
+	// reserve is active (the default concurrency-1 path).
+	activeSlotsCountQuery = `
+		SELECT COUNT(*)
+		FROM agent_runs
+		WHERE agent_id = ?
+			AND execution_active = 1
+	`
+	// activeSlotsReserveQuery counts total, global unattended, and per-worker
+	// unattended executing runs in one pass over idx_runs_agent_execution_active,
+	// evaluating each active run's jobs.unattended flag at most once.
+	activeSlotsReserveQuery = `
+		WITH active AS MATERIALIZED (
+			SELECT
+				r.worker_id,
+				EXISTS (
+					SELECT 1 FROM jobs j
+					WHERE j.run_id = r.id AND j.unattended = 1
+				) AS unattended
+			FROM agent_runs r
+			WHERE r.agent_id = ?
+				AND r.execution_active = 1
+		)
+		SELECT
+			COUNT(*),
+			COALESCE(SUM(unattended), 0),
+			COALESCE(SUM(CASE WHEN worker_id = ? THEN unattended ELSE 0 END), 0)
+		FROM active
+	`
+)
+
 func (r *Repository) ClaimNextCompatibleJobWithLimit(
 	ctx context.Context,
 	agentID string,
 	leaseOwner string,
 	globalLimit int,
+	leaseDuration time.Duration,
+	capabilities *WorkerRoutingCapabilities,
+	compatible func(RoutingRequirements) bool,
+) (Job, error) {
+	return r.ClaimNextCompatibleJobWithReserve(
+		ctx, agentID, leaseOwner, globalLimit, 0, leaseDuration, capabilities, compatible,
+	)
+}
+
+// ClaimNextCompatibleJobWithReserve claims the next compatible job for agentID
+// under globalLimit total active executions while holding attendedReserve slots
+// exclusively for attended work (jobs.unattended = 0: owner turns, delegations,
+// continuations, and inbound MCP task submissions) whenever concurrency > 1.
+//
+// Attended work may use all globalLimit slots and always runs Probe 1 first on
+// idx_jobs_attended_claim. Unattended work (jobs.unattended = 1) is capped at
+// globalLimit - min(attendedReserve, globalLimit-1) globally and, for a
+// multi-slot worker, at workerMax - min(attendedReserve, workerMax-1) on that
+// worker so background automations can never saturate all slots of a multi-slot
+// worker. At concurrency 1 (or attendedReserve <= 0), behavior matches
+// ClaimNextCompatibleJobWithLimit exactly.
+func (r *Repository) ClaimNextCompatibleJobWithReserve(
+	ctx context.Context,
+	agentID string,
+	leaseOwner string,
+	globalLimit int,
+	attendedReserve int,
 	leaseDuration time.Duration,
 	capabilities *WorkerRoutingCapabilities,
 	compatible func(RoutingRequirements) bool,
@@ -1707,14 +1767,32 @@ func (r *Repository) ClaimNextCompatibleJobWithLimit(
 		return Job{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if globalLimit > 0 {
+	unattendedAllowed := true
+	if attendedReserve > 0 {
+		var active, activeUnattended, workerActiveUnattended int
+		if err := tx.QueryRowContext(ctx, activeSlotsReserveQuery, agentID, leaseOwner).Scan(
+			&active, &activeUnattended, &workerActiveUnattended,
+		); err != nil {
+			return Job{}, err
+		}
+		if globalLimit > 0 && active >= globalLimit {
+			return Job{}, nil
+		}
+		if globalLimit > 1 {
+			globalReserve := min(attendedReserve, globalLimit-1)
+			if activeUnattended >= globalLimit-globalReserve {
+				unattendedAllowed = false
+			}
+		}
+		if capabilities != nil && capabilities.MaxConcurrentRuns > 1 {
+			workerReserve := min(attendedReserve, capabilities.MaxConcurrentRuns-1)
+			if workerActiveUnattended >= capabilities.MaxConcurrentRuns-workerReserve {
+				unattendedAllowed = false
+			}
+		}
+	} else if globalLimit > 0 {
 		var active int
-		if err := tx.QueryRowContext(ctx, `
-			SELECT COUNT(*)
-			FROM agent_runs
-			WHERE agent_id = ?
-				AND execution_active = 1
-		`, agentID).Scan(&active); err != nil {
+		if err := tx.QueryRowContext(ctx, activeSlotsCountQuery, agentID).Scan(&active); err != nil {
 			return Job{}, err
 		}
 		if active >= globalLimit {
@@ -1725,11 +1803,14 @@ func (r *Repository) ClaimNextCompatibleJobWithLimit(
 	queryArgs := append([]any{agentID}, routingArgs...)
 	// Attended work first (TUR-027): the attended probe, then the claim as it
 	// was only when that finds nothing claimable. The second probe is the only
-	// one that can claim an unattended job, so the owner's quiet switch
-	// (TUR-028a) skips it, after one read of its two keys.
+	// one that can claim an unattended job, so both the attended reserve slot
+	// (F6/AGT-000) and the owner's quiet switch (TUR-028a) gate it.
 	var job Job
 	for _, attendedOnly := range []bool{true, false} {
 		if !attendedOnly {
+			if !unattendedAllowed {
+				break
+			}
 			fenced, err := unattendedWorkFencedTx(ctx, tx)
 			if err != nil {
 				return Job{}, err

@@ -405,8 +405,9 @@ func (s *Server) replaceWorkerCapabilities(
 	connectedWorker.capabilities = capabilities
 	connectedWorker.maxConcurrent = capabilities.maxConcurrentRuns
 	connectedWorker.mu.Unlock()
-	s.refreshPendingCapabilityStateAdvisory(ctx, "worker capabilities changed", workerID, true, true)
-	return s.DispatchPending(ctx)
+	// Defer dispatch to the caller once updateMu and registryMu are released.
+	_ = s.refreshPendingCapabilityStateAdvisoryWithoutDispatch(ctx, "worker capabilities changed", workerID, true, true)
+	return nil
 }
 
 func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.ModelCapability {
@@ -603,6 +604,23 @@ func modelProviderProto(provider string) turingv1.ModelProvider {
 	default:
 		return turingv1.ModelProvider_MODEL_PROVIDER_UNSPECIFIED
 	}
+}
+
+func (s *Server) refreshPendingCapabilityStateAdvisoryWithoutDispatch(
+	ctx context.Context,
+	cause string,
+	workerID string,
+	publishLosses bool,
+	publishRestorations bool,
+) bool {
+	ctx, cancel := context.WithTimeout(ctx, pendingRoutingRefreshTimeout)
+	defer cancel()
+	followUp, err := s.refreshPendingCapabilityStateLocked(ctx, cause, workerID, publishLosses, publishRestorations)
+	s.stopDelegatedTasks(followUp.stopped)
+	if err != nil {
+		log.Printf("refresh pending routing state after %s: %v", cause, err)
+	}
+	return followUp.continued
 }
 
 func (s *Server) refreshPendingCapabilityState(

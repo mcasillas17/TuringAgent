@@ -126,6 +126,7 @@ var table = []Key{
 	setting("TURING_AUTOMATION_TICK_MS", sectionQueue, Number),
 	setting("TURING_JOB_MAX_ATTEMPTS", sectionQueue, Number),
 	wiring("TURING_MAX_CONCURRENT_RUNS_GENERAL", Number),
+	wiring("TURING_ATTENDED_RESERVE_SLOTS", Number),
 	setting("TURING_MAX_TOOL_CALLS_PER_RUN", sectionQueue, Number),
 	setting("TURING_MAX_TOOL_ITERATIONS", sectionQueue, Number),
 	setting("TURING_AGENT_TEAM_ENABLED", sectionTeam, Boolean),

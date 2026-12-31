@@ -153,7 +153,7 @@ func TestLateTerminalAcknowledgementRequiresTheOwnedAttempt(t *testing.T) {
 		jobID: assigned.GetJobId(), runID: enqueued.RunID, attemptID: "some-other-attempt",
 	}
 	owner.mu.Unlock()
-	if _, err := h.service.reconcileLateAssignedUpdate(context.Background(), owner, "worker-owned-ack", late); err != nil {
+	if _, _, err := h.service.reconcileLateAssignedUpdate(context.Background(), owner, "worker-owned-ack", late); err != nil {
 		t.Fatalf("reconcileLateAssignedUpdate: %v", err)
 	}
 	run, err := h.repo.GetRun(context.Background(), enqueued.RunID)
@@ -169,7 +169,7 @@ func TestLateTerminalAcknowledgementRequiresTheOwnedAttempt(t *testing.T) {
 		jobID: assigned.GetJobId(), runID: enqueued.RunID, attemptID: assigned.GetAssignmentAttemptId(),
 	}
 	owner.mu.Unlock()
-	if _, err := h.service.reconcileLateAssignedUpdate(context.Background(), owner, "worker-owned-ack", late); err != nil {
+	if _, _, err := h.service.reconcileLateAssignedUpdate(context.Background(), owner, "worker-owned-ack", late); err != nil {
 		t.Fatalf("reconcileLateAssignedUpdate: %v", err)
 	}
 	run, err = h.repo.GetRun(context.Background(), enqueued.RunID)
