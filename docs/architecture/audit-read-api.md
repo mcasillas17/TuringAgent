@@ -396,6 +396,9 @@ else in the JSON object is silently ignored, whatever the action:
 | `inbound_a2a.card.read` | status (`ok` when `skillCount` is present) |
 | `inbound_a2a.task.submitted` | status (`submitted` / `replayed`) |
 | `inbound_a2a.task.read`, `inbound_a2a.task.cancelled` | status, reason |
+| `blind_relay.connected`, `blind_relay.outage` | endpoint host (`endpointHost`, rendered as "Relay host" in Flutter), status, reason — never plaintext payloads, ciphertext, or peer credentials |
+| `blind_relay.envelope.rejected` | method (`method`, rendered as "Relay stage or target" in Flutter), status, reason — never ciphertext, headers, or payload bytes |
+| `blind_relay.peer.revoked` | status, reason — never peer keys or bearer credentials |
 | `channel.binding.created`, `channel.binding.tokens_rotated`, `channel.binding.revoked`, `channel.binding.deleted` | provider (`platform`), display name |
 | `channel.inbound.accepted`, `channel.inbound.rejected` | provider (`platform`), status, reason |
 | `channel.delivery.sent`, `channel.delivery.dropped`, `channel.delivery.gone`, `channel.delivery.uncertain` | status, reason |
@@ -408,6 +411,8 @@ else in the JSON object is silently ignored, whatever the action:
 | `memory.note.reverted` | phase (`vN`), status (`reverted`), request id (`targetRevisionId`) — never belief prose |
 | `memory.note.deleted` | status (`deleted`) |
 | `message.deleted` | deleted message count (`deletedMessages`) |
+| `session.summary.saved` | provider (`modelProvider`, rendered as "Summary provider" in Flutter), request id (`summaryId`, rendered as "Summary ID" in Flutter), status (`saved`) — never summary prose or conversation content |
+| `session.summary.invalidated` | reason (`reason`), status (`invalidated`) — never summary prose or deleted message content |
 | `team.ask` | server name, tool name, display name (target specialist profile ID), status, reason — never task or context prose |
 | `team.profile.saved` | display name (`profileId`), status (`created` / `updated`) |
 | `skill.import.staged`, `skill.import.installed`, `skill.import.discarded`, `skill.import.rolled_back`, `skill.document.saved` | display name (`skillId`), request id (`importId` / `rollbackId`), status (`new`/`update`, `removed`/`restored`, `created`/`updated`) |

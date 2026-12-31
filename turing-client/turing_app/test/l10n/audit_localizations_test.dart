@@ -229,6 +229,13 @@ void main() {
       'skill.import.rolled_back',
       'skill.document.saved',
       'server.settings.updated',
+      // Wave 4 MOB-002 blind relay & MEM-014 session summary actions
+      'blind_relay.connected',
+      'blind_relay.outage',
+      'blind_relay.envelope.rejected',
+      'blind_relay.peer.revoked',
+      'session.summary.saved',
+      'session.summary.invalidated',
     ];
     for (final action in wave1Actions) {
       expect(

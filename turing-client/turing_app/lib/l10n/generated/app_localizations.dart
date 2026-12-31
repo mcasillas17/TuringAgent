@@ -1679,6 +1679,12 @@ abstract class AppLocalizations {
   /// **'Inbound A2A'**
   String get auditActionFamilyInboundA2a;
 
+  /// No description provided for @auditActionFamilyBlindRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind relay'**
+  String get auditActionFamilyBlindRelay;
+
   /// No description provided for @auditActionFamilyChannel.
   ///
   /// In en, this message translates to:
@@ -1810,6 +1816,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Integration'**
   String get auditActionFamilyIntegration;
+
+  /// No description provided for @auditActionFamilySessionSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Session summary'**
+  String get auditActionFamilySessionSummary;
 
   /// No description provided for @auditActionFamilySession.
   ///
@@ -2513,6 +2525,42 @@ abstract class AppLocalizations {
   /// **'Device revoked'**
   String get auditActionDeviceRevoked;
 
+  /// No description provided for @auditActionBlindRelayConnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind relay connected'**
+  String get auditActionBlindRelayConnected;
+
+  /// No description provided for @auditActionBlindRelayOutage.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind relay outage'**
+  String get auditActionBlindRelayOutage;
+
+  /// No description provided for @auditActionBlindRelayEnvelopeRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind relay envelope rejected'**
+  String get auditActionBlindRelayEnvelopeRejected;
+
+  /// No description provided for @auditActionBlindRelayPeerRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blind relay peer revoked'**
+  String get auditActionBlindRelayPeerRevoked;
+
+  /// No description provided for @auditActionSessionSummarySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Session summary saved'**
+  String get auditActionSessionSummarySaved;
+
+  /// No description provided for @auditActionSessionSummaryInvalidated.
+  ///
+  /// In en, this message translates to:
+  /// **'Session summary invalidated'**
+  String get auditActionSessionSummaryInvalidated;
+
   /// No description provided for @auditPayloadStateUnspecifiedLabel.
   ///
   /// In en, this message translates to:
@@ -2777,6 +2825,12 @@ abstract class AppLocalizations {
   /// **'Provider'**
   String get auditFieldProvider;
 
+  /// No description provided for @auditFieldSummaryProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary provider'**
+  String get auditFieldSummaryProvider;
+
   /// No description provided for @auditFieldPlatform.
   ///
   /// In en, this message translates to:
@@ -2843,6 +2897,12 @@ abstract class AppLocalizations {
   /// **'Method'**
   String get auditFieldMethod;
 
+  /// No description provided for @auditFieldRelayStageOrTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay stage or target'**
+  String get auditFieldRelayStageOrTarget;
+
   /// No description provided for @auditFieldElicitationMode.
   ///
   /// In en, this message translates to:
@@ -2872,6 +2932,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Request ID'**
   String get auditFieldRequestId;
+
+  /// No description provided for @auditFieldSummaryId.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary ID'**
+  String get auditFieldSummaryId;
 
   /// No description provided for @auditFieldOperationId.
   ///
@@ -2956,6 +3022,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Endpoint host'**
   String get auditFieldEndpointHost;
+
+  /// No description provided for @auditFieldRelayHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay host'**
+  String get auditFieldRelayHost;
 
   /// No description provided for @auditFieldWatchDestination.
   ///

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "suite_hash": "029f8b8d766f768c1cb377794f95fe5513253188d551b92f658f6eb0fa466335",
+  "suite_hash": "813d0e75691780bc3295e4659d6b04e0d059c716bf8a137f4cfd6b331302b96a",
   "scenarios": {
     "a2a002-inbound-isolation-and-sensitivity": {
       "domain": "inbound_bridge",
@@ -135,6 +135,13 @@
       "max_tool_calls": 6,
       "max_prompt_bytes": 160000
     },
+    "mem014-session-summary-hardening": {
+      "domain": "session_summaries",
+      "capability_floor": 1,
+      "max_model_rounds": 18,
+      "max_tool_calls": 1,
+      "max_prompt_bytes": 240000
+    },
     "memory-extract-revisions-forgetting-and-hybrid-recall": {
       "domain": "memory_lifecycle",
       "capability_floor": 1,
@@ -148,6 +155,13 @@
       "max_model_rounds": 6,
       "max_tool_calls": 4,
       "max_prompt_bytes": 96000
+    },
+    "mob002-relaybridge-mcp-a2a-and-revocation": {
+      "domain": "blind_relay",
+      "capability_floor": 1,
+      "max_model_rounds": 1,
+      "max_tool_calls": 0,
+      "max_prompt_bytes": 4000
     },
     "outbound-framing-safety-web-a2a-webhook": {
       "domain": "external_and_framing",
