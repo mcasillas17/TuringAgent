@@ -123,6 +123,30 @@ func (c *Client) FetchMessages(ctx context.Context, sessionID string, beforeMess
 	return out, nil
 }
 
+// FetchLatestSessionSummary loads the newest durable MEM-014 summary strictly
+// preceding beforeMessageID, or nil when none exists.
+func (c *Client) FetchLatestSessionSummary(ctx context.Context, sessionID string, beforeMessageID string) (*turingv1.SessionSummary, error) {
+	resp, err := c.sessions.ListSessionSummaries(c.withAuth(ctx), &turingv1.ListSessionSummariesRequest{
+		SessionId:       sessionID,
+		BeforeMessageId: beforeMessageID,
+		Limit:           1,
+	})
+	if err != nil {
+		return nil, err
+	}
+	summaries := resp.GetSummaries()
+	if len(summaries) == 0 {
+		return nil, nil
+	}
+	return summaries[0], nil
+}
+
+// SaveSessionSummary persists one source-linked MEM-014 summary through the
+// internal RuntimeService RPC.
+func (c *Client) SaveSessionSummary(ctx context.Context, req *turingv1.SaveSessionSummaryRequest) (*turingv1.SessionSummary, error) {
+	return c.runtime.SaveSessionSummary(c.withAuth(ctx), req)
+}
+
 // cmd/runtime passes this client as the recaller's Searcher. Asserted here so a
 // change to either side is caught at compile time in this package, rather than
 // only where they are wired together.
@@ -426,7 +450,7 @@ func historyMessage(message *turingv1.Message) (llm.ChatMessage, bool, error) {
 		if err != nil {
 			return llm.ChatMessage{}, false, fmt.Errorf("frame delegation results: %w", err)
 		}
-		return llm.ChatMessage{MessageID: message.GetMessageId(), Role: "user", Content: framed}, true, nil
+		return llm.ChatMessage{MessageID: message.GetMessageId(), Sequence: message.GetSequence(), Role: "user", Content: framed}, true, nil
 	}
 	role, ok := chatRole(message.GetRole())
 	if !ok {
@@ -456,7 +480,7 @@ func historyMessage(message *turingv1.Message) (llm.ChatMessage, bool, error) {
 			content = content + "\n" + suffix
 		}
 	}
-	return llm.ChatMessage{MessageID: message.GetMessageId(), Role: role, Content: content}, true, nil
+	return llm.ChatMessage{MessageID: message.GetMessageId(), Sequence: message.GetSequence(), Role: role, Content: content}, true, nil
 }
 
 func chatRole(role turingv1.MessageRole) (string, bool) {

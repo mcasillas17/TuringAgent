@@ -324,8 +324,8 @@ func TestFetchMessagesFiltersLegacyResponseAtAssignedAnchor(t *testing.T) {
 		t.Fatalf("FetchMessages returned error: %v", err)
 	}
 	want := []llm.ChatMessage{
-		{MessageID: "msg_older_user", Role: "user", Content: "older"},
-		{MessageID: "msg_older_assistant", Role: "assistant", Content: "answer"},
+		{MessageID: "msg_older_user", Sequence: 1, Role: "user", Content: "older"},
+		{MessageID: "msg_older_assistant", Sequence: 2, Role: "assistant", Content: "answer"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("FetchMessages legacy response = %#v, want only pre-anchor history %#v", got, want)

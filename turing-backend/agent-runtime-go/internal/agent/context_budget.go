@@ -17,6 +17,7 @@ type contextInput struct {
 	// because both are all-or-nothing units the budget can only accept or drop.
 	memory                    []llm.ChatMessage
 	skills                    []llm.ChatMessage
+	summary                   *llm.ChatMessage
 	history                   []llm.ChatMessage
 	recall                    *llm.ChatMessage
 	live                      []llm.ChatMessage
@@ -28,6 +29,8 @@ type contextInput struct {
 	// caller for preflight. Real tool content is never identified by sniffing
 	// untrusted bytes.
 	minimalToolResults map[int]struct{}
+	// reasoningEffort carries an optional validated PROV-002 reasoning effort.
+	reasoningEffort string
 }
 
 type contextOmissions struct {
@@ -107,10 +110,13 @@ func joinNoticeItems(items []string) string {
 }
 
 type budgetedContext struct {
-	Request    llm.ChatRequest
-	Omissions  contextOmissions
-	RecallUsed bool
-	Estimate   int
+	Request             llm.ChatRequest
+	Omissions           contextOmissions
+	RecallUsed          bool
+	SummaryUsed         bool
+	OmittedHistoryUnits [][]llm.ChatMessage
+	KeptHistoryUnits    [][]llm.ChatMessage
+	Estimate            int
 }
 
 func buildBudgetedContext(
@@ -133,12 +139,13 @@ func buildBudgetedContext(
 
 	selectedHistory := make([][]llm.ChatMessage, 0)
 	recallUsed := false
+	summaryUsed := false
 	omissions := contextOmissions{
 		SkillIndexOmitted: input.skillIndexOmitted,
 		MemoryOmitted:     input.memoryOmitted,
 	}
 	buildRequest := func() llm.ChatRequest {
-		messages := make([]llm.ChatMessage, 0, len(input.memory)+len(input.skills)+len(input.history)+len(liveMessages)+1)
+		messages := make([]llm.ChatMessage, 0, len(input.memory)+len(input.skills)+len(input.history)+len(liveMessages)+2)
 		// The persona leads, because it is the user's statement of who is
 		// answering and everything after it is read in that voice.
 		messages = append(messages, input.memory...)
@@ -146,6 +153,9 @@ func buildBudgetedContext(
 			messages = append(messages, *input.recall)
 		}
 		messages = append(messages, input.skills...)
+		if summaryUsed && input.summary != nil {
+			messages = append(messages, *input.summary)
+		}
 		for _, unit := range selectedHistory {
 			messages = append(messages, unit...)
 		}
@@ -158,10 +168,11 @@ func buildBudgetedContext(
 			}
 		}
 		return llm.ChatRequest{
-			Model:     model,
-			Messages:  messages,
-			MaxTokens: provider.MaxOutputTokens(),
-			Tools:     selectedDefinitions,
+			Model:           model,
+			Messages:        messages,
+			MaxTokens:       provider.MaxOutputTokens(),
+			Tools:           selectedDefinitions,
+			ReasoningEffort: input.reasoningEffort,
 		}
 	}
 	estimate := func() (int, error) {
@@ -288,6 +299,17 @@ func buildBudgetedContext(
 		}
 	}
 
+	if input.summary != nil {
+		summaryUsed = true
+		ok, _, err := fits()
+		if err != nil {
+			return budgetedContext{}, fmt.Errorf("estimate model context with summary: %w", err)
+		}
+		if !ok {
+			summaryUsed = false
+		}
+	}
+
 	units := completeHistoryUnits(input.history)
 	bestHistoryUnits := 0
 	for low, high := 0, len(units); low <= high; {
@@ -304,8 +326,10 @@ func buildBudgetedContext(
 			high = middle - 1
 		}
 	}
-	selectedHistory = units[len(units)-bestHistoryUnits:]
-	for omittedIndex := 0; omittedIndex < len(units)-bestHistoryUnits; omittedIndex++ {
+	splitAt := len(units) - bestHistoryUnits
+	selectedHistory = units[splitAt:]
+	omittedUnits := units[:splitAt]
+	for omittedIndex := 0; omittedIndex < splitAt; omittedIndex++ {
 		omissions.HistoryMessages += len(units[omittedIndex])
 	}
 
@@ -315,10 +339,13 @@ func buildBudgetedContext(
 		return budgetedContext{}, fmt.Errorf("estimate final model context: %w", err)
 	}
 	return budgetedContext{
-		Request:    request,
-		Omissions:  omissions,
-		RecallUsed: recallUsed,
-		Estimate:   finalEstimate,
+		Request:             request,
+		Omissions:           omissions,
+		RecallUsed:          recallUsed,
+		SummaryUsed:         summaryUsed,
+		OmittedHistoryUnits: omittedUnits,
+		KeptHistoryUnits:    selectedHistory,
+		Estimate:            finalEstimate,
 	}, nil
 }
 
@@ -351,14 +378,43 @@ func liveToolNames(messages []llm.ChatMessage) map[string]struct{} {
 	return names
 }
 
+// completeHistoryUnits partitions conversation history into atomic protocol
+// units so neither sliding-window truncation nor MEM-014 summary compaction
+// ever splits a user/assistant turn or a tool-call / tool-result protocol
+// group across a boundary.
 func completeHistoryUnits(messages []llm.ChatMessage) [][]llm.ChatMessage {
 	var units [][]llm.ChatMessage
+	openToolCalls := make(map[string]struct{})
+	inToolChain := false
 	for _, message := range messages {
-		if message.Role == "user" || len(units) == 0 {
+		isToolResult := message.Role == "tool"
+		startsNewUnit := len(units) == 0 ||
+			(message.Role == "user" && len(openToolCalls) == 0 && !inToolChain)
+		if startsNewUnit {
 			units = append(units, nil)
 		}
 		last := len(units) - 1
 		units[last] = append(units[last], message)
+		switch {
+		case message.Role == "assistant":
+			if len(message.ToolCalls) > 0 {
+				inToolChain = true
+				for _, call := range message.ToolCalls {
+					if call.ID != "" {
+						openToolCalls[call.ID] = struct{}{}
+					}
+				}
+			} else if len(openToolCalls) == 0 {
+				inToolChain = false
+			}
+		case isToolResult:
+			if message.ToolCallID != "" {
+				delete(openToolCalls, message.ToolCallID)
+			}
+			if len(openToolCalls) == 0 {
+				inToolChain = false
+			}
+		}
 	}
 	return units
 }

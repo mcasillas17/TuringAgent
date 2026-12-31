@@ -127,6 +127,10 @@ const RoutingRequirementKind$json = {
     {'1': 'ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL', '2': 7},
     {'1': 'ROUTING_REQUIREMENT_KIND_VISION', '2': 8},
     {'1': 'ROUTING_REQUIREMENT_KIND_ATTACHMENTS', '2': 9},
+    {'1': 'ROUTING_REQUIREMENT_KIND_MODALITY', '2': 10},
+    {'1': 'ROUTING_REQUIREMENT_KIND_TOOL_CALLING', '2': 11},
+    {'1': 'ROUTING_REQUIREMENT_KIND_REASONING', '2': 12},
+    {'1': 'ROUTING_REQUIREMENT_KIND_MAX_OUTPUT', '2': 13},
   ],
 };
 
@@ -139,7 +143,62 @@ final $typed_data.Uint8List routingRequirementKindDescriptor = $convert.base64De
     'SU5HX1JFUVVJUkVNRU5UX0tJTkRfQUdFTlQQBRIlCiFST1VUSU5HX1JFUVVJUkVNRU5UX0tJTk'
     'RfQ0FQQUNJVFkQBhI2CjJST1VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfRVhURVJOQUxfQUdFTlRf'
     'Q1JFREVOVElBTBAHEiMKH1JPVVRJTkdfUkVRVUlSRU1FTlRfS0lORF9WSVNJT04QCBIoCiRST1'
-    'VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfQVRUQUNITUVOVFMQCQ==');
+    'VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfQVRUQUNITUVOVFMQCRIlCiFST1VUSU5HX1JFUVVJUkVN'
+    'RU5UX0tJTkRfTU9EQUxJVFkQChIpCiVST1VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfVE9PTF9DQU'
+    'xMSU5HEAsSJgoiUk9VVElOR19SRVFVSVJFTUVOVF9LSU5EX1JFQVNPTklORxAMEicKI1JPVVRJ'
+    'TkdfUkVRVUlSRU1FTlRfS0lORF9NQVhfT1VUUFVUEA0=');
+
+@$core.Deprecated('Use modelModalityDescriptor instead')
+const ModelModality$json = {
+  '1': 'ModelModality',
+  '2': [
+    {'1': 'MODEL_MODALITY_UNSPECIFIED', '2': 0},
+    {'1': 'MODEL_MODALITY_TEXT', '2': 1},
+    {'1': 'MODEL_MODALITY_VISION', '2': 2},
+    {'1': 'MODEL_MODALITY_AUDIO', '2': 3},
+  ],
+};
+
+/// Descriptor for `ModelModality`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List modelModalityDescriptor = $convert.base64Decode(
+    'Cg1Nb2RlbE1vZGFsaXR5Eh4KGk1PREVMX01PREFMSVRZX1VOU1BFQ0lGSUVEEAASFwoTTU9ERU'
+    'xfTU9EQUxJVFlfVEVYVBABEhkKFU1PREVMX01PREFMSVRZX1ZJU0lPThACEhgKFE1PREVMX01P'
+    'REFMSVRZX0FVRElPEAM=');
+
+@$core.Deprecated('Use capabilitySourceDescriptor instead')
+const CapabilitySource$json = {
+  '1': 'CapabilitySource',
+  '2': [
+    {'1': 'CAPABILITY_SOURCE_UNSPECIFIED', '2': 0},
+    {'1': 'CAPABILITY_SOURCE_CONFIG', '2': 1},
+    {'1': 'CAPABILITY_SOURCE_DISCOVERED', '2': 2},
+    {'1': 'CAPABILITY_SOURCE_FALLBACK', '2': 3},
+  ],
+};
+
+/// Descriptor for `CapabilitySource`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List capabilitySourceDescriptor = $convert.base64Decode(
+    'ChBDYXBhYmlsaXR5U291cmNlEiEKHUNBUEFCSUxJVFlfU09VUkNFX1VOU1BFQ0lGSUVEEAASHA'
+    'oYQ0FQQUJJTElUWV9TT1VSQ0VfQ09ORklHEAESIAocQ0FQQUJJTElUWV9TT1VSQ0VfRElTQ09W'
+    'RVJFRBACEh4KGkNBUEFCSUxJVFlfU09VUkNFX0ZBTExCQUNLEAM=');
+
+@$core.Deprecated('Use reasoningEffortDescriptor instead')
+const ReasoningEffort$json = {
+  '1': 'ReasoningEffort',
+  '2': [
+    {'1': 'REASONING_EFFORT_UNSPECIFIED', '2': 0},
+    {'1': 'REASONING_EFFORT_NONE', '2': 1},
+    {'1': 'REASONING_EFFORT_LOW', '2': 2},
+    {'1': 'REASONING_EFFORT_MEDIUM', '2': 3},
+    {'1': 'REASONING_EFFORT_HIGH', '2': 4},
+  ],
+};
+
+/// Descriptor for `ReasoningEffort`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List reasoningEffortDescriptor = $convert.base64Decode(
+    'Cg9SZWFzb25pbmdFZmZvcnQSIAocUkVBU09OSU5HX0VGRk9SVF9VTlNQRUNJRklFRBAAEhkKFV'
+    'JFQVNPTklOR19FRkZPUlRfTk9ORRABEhgKFFJFQVNPTklOR19FRkZPUlRfTE9XEAISGwoXUkVB'
+    'U09OSU5HX0VGRk9SVF9NRURJVU0QAxIZChVSRUFTT05JTkdfRUZGT1JUX0hJR0gQBA==');
 
 @$core.Deprecated('Use messageRoleDescriptor instead')
 const MessageRole$json = {
@@ -431,6 +490,145 @@ final $typed_data.Uint8List memoryControlDescriptor = $convert.base64Decode(
     'ZWRCGgoYX2V4dGVybmFsX3JlY2FsbF9lbmFibGVkQh4KHF9leHRlcm5hbF9kZWxlZ2F0aW9uX2'
     'VuYWJsZWQ=');
 
+@$core.Deprecated('Use reasoningCapabilityDescriptor instead')
+const ReasoningCapability$json = {
+  '1': 'ReasoningCapability',
+  '2': [
+    {'1': 'supported', '3': 1, '4': 1, '5': 8, '10': 'supported'},
+    {
+      '1': 'supported_efforts',
+      '3': 2,
+      '4': 3,
+      '5': 14,
+      '6': '.turing.v1.ReasoningEffort',
+      '10': 'supportedEfforts'
+    },
+    {
+      '1': 'supports_budget_tokens',
+      '3': 3,
+      '4': 1,
+      '5': 8,
+      '10': 'supportsBudgetTokens'
+    },
+  ],
+};
+
+/// Descriptor for `ReasoningCapability`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List reasoningCapabilityDescriptor = $convert.base64Decode(
+    'ChNSZWFzb25pbmdDYXBhYmlsaXR5EhwKCXN1cHBvcnRlZBgBIAEoCFIJc3VwcG9ydGVkEkcKEX'
+    'N1cHBvcnRlZF9lZmZvcnRzGAIgAygOMhoudHVyaW5nLnYxLlJlYXNvbmluZ0VmZm9ydFIQc3Vw'
+    'cG9ydGVkRWZmb3J0cxI0ChZzdXBwb3J0c19idWRnZXRfdG9rZW5zGAMgASgIUhRzdXBwb3J0c0'
+    'J1ZGdldFRva2Vucw==');
+
+@$core.Deprecated('Use providerCapabilityRecordDescriptor instead')
+const ProviderCapabilityRecord$json = {
+  '1': 'ProviderCapabilityRecord',
+  '2': [
+    {'1': 'version', '3': 1, '4': 1, '5': 5, '10': 'version'},
+    {
+      '1': 'source',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.CapabilitySource',
+      '10': 'source'
+    },
+    {
+      '1': 'context_window_tokens',
+      '3': 3,
+      '4': 1,
+      '5': 5,
+      '10': 'contextWindowTokens'
+    },
+    {'1': 'max_output_tokens', '3': 4, '4': 1, '5': 5, '10': 'maxOutputTokens'},
+    {
+      '1': 'supported_modalities',
+      '3': 5,
+      '4': 3,
+      '5': 14,
+      '6': '.turing.v1.ModelModality',
+      '10': 'supportedModalities'
+    },
+    {'1': 'supports_tools', '3': 6, '4': 1, '5': 8, '10': 'supportsTools'},
+    {
+      '1': 'supports_native_usage',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '10': 'supportsNativeUsage'
+    },
+    {
+      '1': 'reasoning',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.ReasoningCapability',
+      '10': 'reasoning'
+    },
+    {
+      '1': 'discovered_at',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'discoveredAt'
+    },
+  ],
+};
+
+/// Descriptor for `ProviderCapabilityRecord`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List providerCapabilityRecordDescriptor = $convert.base64Decode(
+    'ChhQcm92aWRlckNhcGFiaWxpdHlSZWNvcmQSGAoHdmVyc2lvbhgBIAEoBVIHdmVyc2lvbhIzCg'
+    'Zzb3VyY2UYAiABKA4yGy50dXJpbmcudjEuQ2FwYWJpbGl0eVNvdXJjZVIGc291cmNlEjIKFWNv'
+    'bnRleHRfd2luZG93X3Rva2VucxgDIAEoBVITY29udGV4dFdpbmRvd1Rva2VucxIqChFtYXhfb3'
+    'V0cHV0X3Rva2VucxgEIAEoBVIPbWF4T3V0cHV0VG9rZW5zEksKFHN1cHBvcnRlZF9tb2RhbGl0'
+    'aWVzGAUgAygOMhgudHVyaW5nLnYxLk1vZGVsTW9kYWxpdHlSE3N1cHBvcnRlZE1vZGFsaXRpZX'
+    'MSJQoOc3VwcG9ydHNfdG9vbHMYBiABKAhSDXN1cHBvcnRzVG9vbHMSMgoVc3VwcG9ydHNfbmF0'
+    'aXZlX3VzYWdlGAcgASgIUhNzdXBwb3J0c05hdGl2ZVVzYWdlEjwKCXJlYXNvbmluZxgIIAEoCz'
+    'IeLnR1cmluZy52MS5SZWFzb25pbmdDYXBhYmlsaXR5UglyZWFzb25pbmcSPwoNZGlzY292ZXJl'
+    'ZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSDGRpc2NvdmVyZWRBdA==');
+
+@$core.Deprecated('Use sessionSummaryDescriptor instead')
+const SessionSummary$json = {
+  '1': 'SessionSummary',
+  '2': [
+    {'1': 'summary_id', '3': 1, '4': 1, '5': 9, '10': 'summaryId'},
+    {'1': 'session_id', '3': 2, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'up_to_sequence', '3': 3, '4': 1, '5': 3, '10': 'upToSequence'},
+    {'1': 'up_to_message_id', '3': 4, '4': 1, '5': 9, '10': 'upToMessageId'},
+    {'1': 'summary_text', '3': 5, '4': 1, '5': 9, '10': 'summaryText'},
+    {
+      '1': 'source_message_ids',
+      '3': 6,
+      '4': 3,
+      '5': 9,
+      '10': 'sourceMessageIds'
+    },
+    {'1': 'estimated_tokens', '3': 7, '4': 1, '5': 5, '10': 'estimatedTokens'},
+    {'1': 'model_provider', '3': 8, '4': 1, '5': 9, '10': 'modelProvider'},
+    {'1': 'model_name', '3': 9, '4': 1, '5': 9, '10': 'modelName'},
+    {
+      '1': 'created_at',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+  ],
+};
+
+/// Descriptor for `SessionSummary`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List sessionSummaryDescriptor = $convert.base64Decode(
+    'Cg5TZXNzaW9uU3VtbWFyeRIdCgpzdW1tYXJ5X2lkGAEgASgJUglzdW1tYXJ5SWQSHQoKc2Vzc2'
+    'lvbl9pZBgCIAEoCVIJc2Vzc2lvbklkEiQKDnVwX3RvX3NlcXVlbmNlGAMgASgDUgx1cFRvU2Vx'
+    'dWVuY2USJwoQdXBfdG9fbWVzc2FnZV9pZBgEIAEoCVINdXBUb01lc3NhZ2VJZBIhCgxzdW1tYX'
+    'J5X3RleHQYBSABKAlSC3N1bW1hcnlUZXh0EiwKEnNvdXJjZV9tZXNzYWdlX2lkcxgGIAMoCVIQ'
+    'c291cmNlTWVzc2FnZUlkcxIpChBlc3RpbWF0ZWRfdG9rZW5zGAcgASgFUg9lc3RpbWF0ZWRUb2'
+    'tlbnMSJQoObW9kZWxfcHJvdmlkZXIYCCABKAlSDW1vZGVsUHJvdmlkZXISHQoKbW9kZWxfbmFt'
+    'ZRgJIAEoCVIJbW9kZWxOYW1lEjkKCmNyZWF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idW'
+    'YuVGltZXN0YW1wUgljcmVhdGVkQXQ=');
+
 @$core.Deprecated('Use runStateDescriptor instead')
 const RunState$json = {
   '1': 'RunState',
@@ -615,6 +813,14 @@ const ModelCapability$json = {
     },
     {'1': 'engine', '3': 4, '4': 1, '5': 9, '10': 'engine'},
     {'1': 'supports_vision', '3': 5, '4': 1, '5': 8, '10': 'supportsVision'},
+    {
+      '1': 'capabilities',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.ProviderCapabilityRecord',
+      '10': 'capabilities'
+    },
   ],
 };
 
@@ -623,7 +829,9 @@ final $typed_data.Uint8List modelCapabilityDescriptor = $convert.base64Decode(
     'Cg9Nb2RlbENhcGFiaWxpdHkSNAoIcHJvdmlkZXIYASABKA4yGC50dXJpbmcudjEuTW9kZWxQcm'
     '92aWRlclIIcHJvdmlkZXISFAoFbW9kZWwYAiABKAlSBW1vZGVsEiwKEm1heF9jb250ZXh0X3Rv'
     'a2VucxgDIAEoBVIQbWF4Q29udGV4dFRva2VucxIWCgZlbmdpbmUYBCABKAlSBmVuZ2luZRInCg'
-    '9zdXBwb3J0c192aXNpb24YBSABKAhSDnN1cHBvcnRzVmlzaW9u');
+    '9zdXBwb3J0c192aXNpb24YBSABKAhSDnN1cHBvcnRzVmlzaW9uEkcKDGNhcGFiaWxpdGllcxgG'
+    'IAEoCzIjLnR1cmluZy52MS5Qcm92aWRlckNhcGFiaWxpdHlSZWNvcmRSDGNhcGFiaWxpdGllcw'
+    '==');
 
 @$core.Deprecated('Use providerConfigDescriptor instead')
 const ProviderConfig$json = {

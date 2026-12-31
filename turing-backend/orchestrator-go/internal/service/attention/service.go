@@ -133,29 +133,37 @@ func mapRow(row repository.AttentionRow) *turingv1.AttentionRow {
 	if stage != projection.SourceStage(row.Kind) {
 		stage = projection.Unavailable
 	}
+	var reminderDueAt *timestamppb.Timestamp
+	if row.ReminderDueNanos > 0 {
+		reminderDueAt = timestamppb.New(time.Unix(0, row.ReminderDueNanos).UTC())
+	}
 	return &turingv1.AttentionRow{
-		Stage:          wireStage(stage),
-		Kind:           turingv1.AttentionSourceKind(row.Kind),
-		Since:          timestamppb.New(time.Unix(0, row.SinceNanos).UTC()),
-		SessionId:      row.SessionID,
-		SessionTitle:   row.SessionTitle,
-		ApprovalId:     row.ApprovalID,
-		RunId:          row.RunID,
-		DelegationId:   row.DelegationID,
-		AutomationId:   row.AutomationID,
-		AutomationName: row.AutomationName,
-		OccurrenceKey:  row.OccurrenceKey,
-		Cause:          closedCode(row.Cause),
-		WatchId:        row.WatchID,
-		WatchName:      row.WatchName,
-		WatchThreadId:  row.WatchThreadID,
-		Repository:     row.Repository,
-		IssueNumber:    row.IssueNumber,
-		EventKind:      closedCode(row.EventKind),
-		ElicitationId:  row.ElicitationID,
-		OperationId:    row.OperationID,
-		ServerName:     row.ServerName,
-		ToolName:       row.ToolName,
+		Stage:                  wireStage(stage),
+		Kind:                   turingv1.AttentionSourceKind(row.Kind),
+		Since:                  timestamppb.New(time.Unix(0, row.SinceNanos).UTC()),
+		SessionId:              row.SessionID,
+		SessionTitle:           row.SessionTitle,
+		ApprovalId:             row.ApprovalID,
+		RunId:                  row.RunID,
+		DelegationId:           row.DelegationID,
+		AutomationId:           row.AutomationID,
+		AutomationName:         row.AutomationName,
+		OccurrenceKey:          row.OccurrenceKey,
+		Cause:                  closedCode(row.Cause),
+		WatchId:                row.WatchID,
+		WatchName:              row.WatchName,
+		WatchThreadId:          row.WatchThreadID,
+		Repository:             row.Repository,
+		IssueNumber:            row.IssueNumber,
+		EventKind:              closedCode(row.EventKind),
+		ElicitationId:          row.ElicitationID,
+		OperationId:            row.OperationID,
+		ServerName:             row.ServerName,
+		ToolName:               row.ToolName,
+		ReminderId:             row.ReminderID,
+		ReminderTitle:          row.ReminderTitle,
+		ReminderDueAt:          reminderDueAt,
+		ReminderDeliveryStatus: closedCode(row.ReminderDeliveryStatus),
 	}
 }
 
@@ -173,6 +181,8 @@ func wireStage(stage projection.StageID) turingv1.AttentionStage {
 		return turingv1.AttentionStage_ATTENTION_STAGE_PERSON_DELETION
 	case projection.PersonProposal:
 		return turingv1.AttentionStage_ATTENTION_STAGE_PERSON_PROPOSAL
+	case projection.PersonReminder:
+		return turingv1.AttentionStage_ATTENTION_STAGE_PERSON_REMINDER
 	default:
 		return turingv1.AttentionStage_ATTENTION_STAGE_UNAVAILABLE
 	}

@@ -57,6 +57,8 @@ class AgentJob extends $pb.GeneratedMessage {
     RunMemoryPolicy? memoryPolicy,
     $core.bool? allowExternalAgentRecall,
     $core.Iterable<JobAttachment>? attachments,
+    $1.ProviderCapabilityRecord? frozenCapabilities,
+    $1.ReasoningEffort? reasoningEffort,
   }) {
     final result = AgentJob._();
     if (jobId != null) result.jobId = jobId;
@@ -97,6 +99,9 @@ class AgentJob extends $pb.GeneratedMessage {
     if (allowExternalAgentRecall != null)
       result.allowExternalAgentRecall = allowExternalAgentRecall;
     if (attachments != null) result.attachments.addAll(attachments);
+    if (frozenCapabilities != null)
+      result.frozenCapabilities = frozenCapabilities;
+    if (reasoningEffort != null) result.reasoningEffort = reasoningEffort;
     return result;
   }
 
@@ -152,6 +157,11 @@ class AgentJob extends $pb.GeneratedMessage {
     ..aOB(28, _omitFieldNames ? '' : 'allowExternalAgentRecall')
     ..pPM<JobAttachment>(29, _omitFieldNames ? '' : 'attachments',
         subBuilder: JobAttachment.$_createMessage)
+    ..aOM<$1.ProviderCapabilityRecord>(
+        30, _omitFieldNames ? '' : 'frozenCapabilities',
+        subBuilder: $1.ProviderCapabilityRecord.$_createMessage)
+    ..aE<$1.ReasoningEffort>(31, _omitFieldNames ? '' : 'reasoningEffort',
+        enumValues: $1.ReasoningEffort.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -457,6 +467,30 @@ class AgentJob extends $pb.GeneratedMessage {
   /// content on demand via AttachmentService.FetchAttachmentForRuntime.
   @$pb.TagNumber(29)
   $pb.PbList<JobAttachment> get attachments => $_getList(28);
+
+  /// Frozen PROV-002 capability snapshot captured at enqueue so later
+  /// capability refreshes cannot rewrite queued-run truth.
+  @$pb.TagNumber(30)
+  $1.ProviderCapabilityRecord get frozenCapabilities => $_getN(29);
+  @$pb.TagNumber(30)
+  set frozenCapabilities($1.ProviderCapabilityRecord value) =>
+      $_setField(30, value);
+  @$pb.TagNumber(30)
+  $core.bool hasFrozenCapabilities() => $_has(29);
+  @$pb.TagNumber(30)
+  void clearFrozenCapabilities() => $_clearField(30);
+  @$pb.TagNumber(30)
+  $1.ProviderCapabilityRecord ensureFrozenCapabilities() => $_ensure(29);
+
+  /// Optional validated reasoning effort requested for this run.
+  @$pb.TagNumber(31)
+  $1.ReasoningEffort get reasoningEffort => $_getN(30);
+  @$pb.TagNumber(31)
+  set reasoningEffort($1.ReasoningEffort value) => $_setField(31, value);
+  @$pb.TagNumber(31)
+  $core.bool hasReasoningEffort() => $_has(30);
+  @$pb.TagNumber(31)
+  void clearReasoningEffort() => $_clearField(31);
 }
 
 class JobAttachment extends $pb.GeneratedMessage {
@@ -1173,6 +1207,7 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
     $core.bool? supportsVision,
+    $1.ProviderCapabilityRecord? capabilities,
   }) {
     final result = ExternalAgentTarget._();
     if (displayName != null) result.displayName = displayName;
@@ -1185,6 +1220,7 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
       result.contextWindowTokens = contextWindowTokens;
     if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
     if (supportsVision != null) result.supportsVision = supportsVision;
+    if (capabilities != null) result.capabilities = capabilities;
     return result;
   }
 
@@ -1212,6 +1248,9 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
     ..aI(7, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(8, _omitFieldNames ? '' : 'maxOutputTokens')
     ..aOB(9, _omitFieldNames ? '' : 'supportsVision')
+    ..aOM<$1.ProviderCapabilityRecord>(
+        10, _omitFieldNames ? '' : 'capabilities',
+        subBuilder: $1.ProviderCapabilityRecord.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1318,6 +1357,17 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
   $core.bool hasSupportsVision() => $_has(8);
   @$pb.TagNumber(9)
   void clearSupportsVision() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $1.ProviderCapabilityRecord get capabilities => $_getN(9);
+  @$pb.TagNumber(10)
+  set capabilities($1.ProviderCapabilityRecord value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCapabilities() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCapabilities() => $_clearField(10);
+  @$pb.TagNumber(10)
+  $1.ProviderCapabilityRecord ensureCapabilities() => $_ensure(9);
 }
 
 /// A frozen skill snapshot as the runtime sees it. instructions retains field 2
@@ -3635,6 +3685,173 @@ class RuntimeCommand extends $pb.GeneratedMessage {
   void clearApprovalResumeAccepted() => $_clearField(8);
   @$pb.TagNumber(8)
   RuntimeApprovalResumeAccepted ensureApprovalResumeAccepted() => $_ensure(7);
+}
+
+/// Internal-only request for persisting a source-linked session summary
+/// produced during MEM-014 token-aware compaction.
+class SaveSessionSummaryRequest extends $pb.GeneratedMessage {
+  factory SaveSessionSummaryRequest({
+    $core.String? sessionId,
+    $core.String? runId,
+    $core.String? assignmentAttemptId,
+    $fixnum.Int64? upToSequence,
+    $core.String? upToMessageId,
+    $core.String? summaryText,
+    $core.Iterable<$core.String>? sourceMessageIds,
+    $core.int? estimatedTokens,
+    $core.String? modelProvider,
+    $core.String? modelName,
+  }) {
+    final result = SaveSessionSummaryRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (runId != null) result.runId = runId;
+    if (assignmentAttemptId != null)
+      result.assignmentAttemptId = assignmentAttemptId;
+    if (upToSequence != null) result.upToSequence = upToSequence;
+    if (upToMessageId != null) result.upToMessageId = upToMessageId;
+    if (summaryText != null) result.summaryText = summaryText;
+    if (sourceMessageIds != null)
+      result.sourceMessageIds.addAll(sourceMessageIds);
+    if (estimatedTokens != null) result.estimatedTokens = estimatedTokens;
+    if (modelProvider != null) result.modelProvider = modelProvider;
+    if (modelName != null) result.modelName = modelName;
+    return result;
+  }
+
+  SaveSessionSummaryRequest._();
+
+  factory SaveSessionSummaryRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveSessionSummaryRequest()..mergeFromBuffer(data, registry);
+  factory SaveSessionSummaryRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveSessionSummaryRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveSessionSummaryRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SaveSessionSummaryRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(2, _omitFieldNames ? '' : 'runId')
+    ..aOS(3, _omitFieldNames ? '' : 'assignmentAttemptId')
+    ..aInt64(4, _omitFieldNames ? '' : 'upToSequence')
+    ..aOS(5, _omitFieldNames ? '' : 'upToMessageId')
+    ..aOS(6, _omitFieldNames ? '' : 'summaryText')
+    ..pPS(7, _omitFieldNames ? '' : 'sourceMessageIds')
+    ..aI(8, _omitFieldNames ? '' : 'estimatedTokens')
+    ..aOS(9, _omitFieldNames ? '' : 'modelProvider')
+    ..aOS(10, _omitFieldNames ? '' : 'modelName')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveSessionSummaryRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveSessionSummaryRequest copyWith(
+          void Function(SaveSessionSummaryRequest) updates) =>
+      super.copyWith((message) => updates(message as SaveSessionSummaryRequest))
+          as SaveSessionSummaryRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SaveSessionSummaryRequest() / SaveSessionSummaryRequest.new instead')
+  static SaveSessionSummaryRequest create() => SaveSessionSummaryRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SaveSessionSummaryRequest._();
+  @$core.override
+  SaveSessionSummaryRequest createEmptyInstance() =>
+      SaveSessionSummaryRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SaveSessionSummaryRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SaveSessionSummaryRequest>(
+          SaveSessionSummaryRequest.$_createMessage);
+  static SaveSessionSummaryRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get runId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set runId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRunId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRunId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get assignmentAttemptId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set assignmentAttemptId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAssignmentAttemptId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAssignmentAttemptId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get upToSequence => $_getI64(3);
+  @$pb.TagNumber(4)
+  set upToSequence($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUpToSequence() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUpToSequence() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get upToMessageId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set upToMessageId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUpToMessageId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUpToMessageId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get summaryText => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set summaryText($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSummaryText() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSummaryText() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $pb.PbList<$core.String> get sourceMessageIds => $_getList(6);
+
+  @$pb.TagNumber(8)
+  $core.int get estimatedTokens => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set estimatedTokens($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasEstimatedTokens() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearEstimatedTokens() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get modelProvider => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set modelProvider($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasModelProvider() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearModelProvider() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get modelName => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set modelName($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasModelName() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearModelName() => $_clearField(10);
 }
 
 const $core.bool _omitFieldNames =

@@ -1390,6 +1390,21 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-014 - Token-aware summaries
 
+- **Status:** Shipped. Migration
+  `0060_provider_capabilities_summaries_and_reminders.sql` adds durable,
+  source-linked `session_summaries` and `session_summary_sources` tables plus
+  the `session_summaries_invalidate_on_message_delete` trigger. When
+  conversation history exceeds the model's `PROV-002` capability budget under
+  calibrated token accounting (`llm.EstimateWireTokens`), the runtime partitions
+  history into atomic protocol units (`completeHistoryUnits`, never splitting
+  user/assistant turns or tool-call/tool-result chains), compacts omitted
+  complete units into a framed `SESSION_SUMMARY` persisted via the internal-only
+  `RuntimeService.SaveSessionSummary` RPC (readable via
+  `SessionService.ListSessionSummaries`), and falls back safely to bounded
+  sliding-window truncation on any summary error, timeout, or budget overrun
+  without failing the run. Deleting a session (`ON DELETE CASCADE`) or
+  forgetting any source message (`MEM-011`, `DeleteMessage`) immediately
+  invalidates and removes every derived summary.
 - **Outcome:** Long sessions fit model limits without losing live protocol or
   provenance.
 - **Scope:** Provider capability metadata, tokenizer-aware budgets, and
@@ -1402,6 +1417,22 @@ separate lifecycle, visibility and evaluation gates.
 
 #### PROV-002 - Provider capability discovery
 
+- **Status:** Shipped. Defines versioned `ProviderCapabilityRecord` metadata
+  (schema version, source `config`/`discovered`/`fallback`, context window,
+  max output tokens, supported modalities, tool-calling support, native usage
+  reporting, and reasoning controls) across `proto/turing/v1/common.proto`,
+  `agents.proto`, `chat.proto`, and `runtime.proto`. The runtime populates
+  local engine capabilities through safe bounded discovery (`Ollama /api/show`
+  and local OpenAI `/models`, clamped conservatively to operator ceilings with
+  conservative fallback on error/timeout) and wires provider reasoning controls
+  across OpenAI Responses, OpenAI Compatible, Anthropic, Gemini, and Ollama.
+  `ExternalAgent` persists explicit `capabilities_json` merged with
+  conservative provider/protocol defaults. `ValidateRouting` and SQL claim
+  filtering reject unsupported modality, tool-calling, reasoning, context, and
+  max-output selections BEFORE enqueue, and `EnqueueUserMessage` freezes
+  `frozenCapabilities` onto `jobs.payload_json` and `agent_runs.frozen_capabilities_json`
+  so later worker capability refreshes or external-agent edits never rewrite
+  already-queued runs.
 - **Outcome:** Routing knows context limits, modalities, tool support, usage,
   and reasoning controls.
 - **Scope:** Versioned capability records from configuration or provider
@@ -2222,6 +2253,23 @@ separate lifecycle, visibility and evaluation gates.
 
 #### PRS-001 - Prospective memory and reminders
 
+- **Status:** Shipped (desktop/channel delivery; mobile push remains tracked by
+  MOB-001). Migration `0060_provider_capabilities_summaries_and_reminders.sql`
+  adds the structured `reminders` domain table (never prose hidden in beliefs)
+  plus `automations.result_push_policy` (default `failures_only`) and
+  `automations.result_channel_binding_id`. `proto/turing/v1/reminders.proto`
+  and the public-only `ReminderService` expose CRUD, snooze, complete, and
+  cancel with deterministic IANA timezone & DST resolution
+  (`LoadReminderLocation` rejecting `Local`; `ResolveReminderWallTime`
+  handling spring-forward gaps and fall-back folds plus `preserve_wall_time`
+  zone switches), monotonic `state_version`, F14 at-most-once outward channel
+  delivery per `state_version` (single explicit channel target, zero fallback,
+  oversize pointer-or-refusal, unsent delivery withdrawal on edit/snooze/
+  complete/cancel), `unattendedWorkFencedTx` quiet gating, explicit missed-
+  delivery visibility in `AttentionService` (`ATTENTION_STAGE_PERSON_REMINDER`
+  with `PublishAttentionChanged`), zero unattended tool permission smuggling,
+  owner-setting-gated automation result pushes in `service/channels/watcher.go`,
+  and the Flutter `RemindersSection` + `NeedsYouPage` reminder actions.
 - **Outcome:** Reminders and intended actions are structured state, not prose
   hidden in beliefs.
 - **Scope:** Task/reminder domain, due times, timezone, completion, snooze,

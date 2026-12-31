@@ -114,6 +114,11 @@ message AgentJob {
   // Bytes are never embedded in the job payload; the runtime fetches verified
   // content on demand via AttachmentService.FetchAttachmentForRuntime.
   repeated JobAttachment attachments = 29;
+  // Frozen PROV-002 capability snapshot captured at enqueue so later
+  // capability refreshes cannot rewrite queued-run truth.
+  ProviderCapabilityRecord frozen_capabilities = 30;
+  // Optional validated reasoning effort requested for this run.
+  ReasoningEffort reasoning_effort = 31;
 }
 
 message JobAttachment {
@@ -202,6 +207,7 @@ message ExternalAgentTarget {
   int32 context_window_tokens = 7;
   int32 max_output_tokens = 8;
   bool supports_vision = 9;
+  ProviderCapabilityRecord capabilities = 10;
 }
 
 // A frozen skill snapshot as the runtime sees it. instructions retains field 2
@@ -447,6 +453,22 @@ message RuntimeCommand {
   }
 }
 
+// Internal-only request for persisting a source-linked session summary
+// produced during MEM-014 token-aware compaction.
+message SaveSessionSummaryRequest {
+  string session_id = 1;
+  string run_id = 2;
+  string assignment_attempt_id = 3;
+  int64 up_to_sequence = 4;
+  string up_to_message_id = 5;
+  string summary_text = 6;
+  repeated string source_message_ids = 7;
+  int32 estimated_tokens = 8;
+  string model_provider = 9;
+  string model_name = 10;
+}
+
 service RuntimeService {
   rpc ConnectWorker(stream RuntimeUpdate) returns (stream RuntimeCommand);
+  rpc SaveSessionSummary(SaveSessionSummaryRequest) returns (SessionSummary);
 }

@@ -285,11 +285,17 @@ func (p *Ollama) marshalRequest(req ChatRequest) ([]byte, error) {
 	contextWindowTokens := p.contextWindowTokens
 	var body []byte
 	var err error
+	var think *bool
+	if normalizedReasoningEffort(req.ReasoningEffort) != "" {
+		enabled := true
+		think = &enabled
+	}
 	for range 10 {
 		body, err = json.Marshal(ollamaChatRequest{
 			Model:     req.Model,
 			Messages:  messages,
 			Stream:    true,
+			Think:     think,
 			Options:   ollamaRequestOptions(req.Temperature, maxTokens, contextWindowTokens),
 			Tools:     tools,
 			KeepAlive: p.keepAlive,
@@ -655,6 +661,7 @@ type ollamaChatRequest struct {
 	Model    string          `json:"model"`
 	Messages []ollamaMessage `json:"messages"`
 	Stream   bool            `json:"stream"`
+	Think    *bool           `json:"think,omitempty"`
 	Options  *ollamaOptions  `json:"options,omitempty"`
 	Tools    []ollamaTool    `json:"tools,omitempty"`
 	// omitempty matters: Ollama rejects an empty keep_alive, so "unset" must

@@ -521,6 +521,13 @@ const DeleteMessageResponse$json = {
       '5': 5,
       '10': 'withdrawnNoteCount'
     },
+    {
+      '1': 'deleted_summary_count',
+      '3': 6,
+      '4': 1,
+      '5': 5,
+      '10': 'deletedSummaryCount'
+    },
   ],
 };
 
@@ -530,7 +537,46 @@ final $typed_data.Uint8List deleteMessageResponseDescriptor = $convert.base64Dec
     '0KCm1lc3NhZ2VfaWQYAiABKAlSCW1lc3NhZ2VJZBIuChNkZWxldGVkX21lc3NhZ2VfaWRzGAMg'
     'AygJUhFkZWxldGVkTWVzc2FnZUlkcxI2ChdkZWxldGVkX2NhbmRpZGF0ZV9jb3VudBgEIAEoBV'
     'IVZGVsZXRlZENhbmRpZGF0ZUNvdW50EjAKFHdpdGhkcmF3bl9ub3RlX2NvdW50GAUgASgFUhJ3'
-    'aXRoZHJhd25Ob3RlQ291bnQ=');
+    'aXRoZHJhd25Ob3RlQ291bnQSMgoVZGVsZXRlZF9zdW1tYXJ5X2NvdW50GAYgASgFUhNkZWxldG'
+    'VkU3VtbWFyeUNvdW50');
+
+@$core.Deprecated('Use listSessionSummariesRequestDescriptor instead')
+const ListSessionSummariesRequest$json = {
+  '1': 'ListSessionSummariesRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'before_message_id', '3': 2, '4': 1, '5': 9, '10': 'beforeMessageId'},
+    {'1': 'limit', '3': 3, '4': 1, '5': 5, '10': 'limit'},
+  ],
+};
+
+/// Descriptor for `ListSessionSummariesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSessionSummariesRequestDescriptor =
+    $convert.base64Decode(
+        'ChtMaXN0U2Vzc2lvblN1bW1hcmllc1JlcXVlc3QSHQoKc2Vzc2lvbl9pZBgBIAEoCVIJc2Vzc2'
+        'lvbklkEioKEWJlZm9yZV9tZXNzYWdlX2lkGAIgASgJUg9iZWZvcmVNZXNzYWdlSWQSFAoFbGlt'
+        'aXQYAyABKAVSBWxpbWl0');
+
+@$core.Deprecated('Use listSessionSummariesResponseDescriptor instead')
+const ListSessionSummariesResponse$json = {
+  '1': 'ListSessionSummariesResponse',
+  '2': [
+    {
+      '1': 'summaries',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.SessionSummary',
+      '10': 'summaries'
+    },
+  ],
+};
+
+/// Descriptor for `ListSessionSummariesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listSessionSummariesResponseDescriptor =
+    $convert.base64Decode(
+        'ChxMaXN0U2Vzc2lvblN1bW1hcmllc1Jlc3BvbnNlEjcKCXN1bW1hcmllcxgBIAMoCzIZLnR1cm'
+        'luZy52MS5TZXNzaW9uU3VtbWFyeVIJc3VtbWFyaWVz');
 
 @$core.Deprecated('Use searchHitDescriptor instead')
 const SearchHit$json = {

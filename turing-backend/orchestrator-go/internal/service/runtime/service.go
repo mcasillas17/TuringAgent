@@ -2267,9 +2267,13 @@ func repositoryRoutingCapabilities(capabilities *registeredWorkerCapabilities) *
 	}
 	models := make([]repository.RoutingModelCapability, 0, len(capabilities.models))
 	for _, model := range capabilities.models {
+		eff := effectiveModelCapabilities(model)
 		models = append(models, repository.RoutingModelCapability{
-			Provider: model.provider, Model: model.model, MaxContextTokens: model.maxContextTokens,
-			SupportsVision: model.supportsVision,
+			Provider:         model.provider,
+			Model:            model.model,
+			MaxContextTokens: model.maxContextTokens,
+			SupportsVision:   model.supportsVision,
+			Capabilities:     eff.Clone(),
 		})
 	}
 	tools := make([]string, 0, len(capabilities.tools))
@@ -2294,9 +2298,11 @@ func repositoryRoutingCapabilities(capabilities *registeredWorkerCapabilities) *
 func routingRequirementsForJob(job repository.Job) repository.RoutingRequirements {
 	externalAgentCredentialRef := ""
 	externalAgentSupportsVision := false
+	var externalAgentCaps *repository.ProviderCapabilityRecord
 	if job.ExternalAgent != nil {
 		externalAgentCredentialRef = job.ExternalAgent.CredentialRef
 		externalAgentSupportsVision = job.ExternalAgent.SupportsVision
+		externalAgentCaps = job.ExternalAgent.Capabilities.Clone()
 	}
 	return repository.RoutingRequirements{
 		AgentID:                        job.AgentID,
@@ -2305,10 +2311,14 @@ func routingRequirementsForJob(job repository.Job) repository.RoutingRequirement
 		RequestedTools:                 job.RequestedTools,
 		SelectedTools:                  job.SelectedTools,
 		RequiredContextTokens:          job.RequiredContextTokens,
+		RequiredMaxOutputTokens:        job.RequiredMaxOutputTokens,
+		RequiredModalities:             job.RequiredModalities,
+		ReasoningEffort:                job.ReasoningEffort,
 		MinimumWorkerMaxConcurrentRuns: job.MinimumWorkerMaxConcurrentRuns,
 		ExternalAgent:                  job.ExternalAgent != nil,
 		ExternalAgentCredentialRef:     externalAgentCredentialRef,
 		ExternalAgentSupportsVision:    externalAgentSupportsVision,
+		ExternalAgentCapabilities:      externalAgentCaps,
 		RemoteEgressDecision:           job.EgressDecision != nil,
 		MinimumTeamProtocolVersion:     job.MinimumTeamProtocolVersion,
 		RequiresAttachments:            len(job.Attachments) > 0,
@@ -4377,6 +4387,8 @@ func mapJob(job repository.Job) *turingv1.AgentJob {
 		MemoryPolicy:                   toProtoRunMemoryPolicy(job.MemoryPolicy),
 		AllowExternalAgentRecall:       job.AllowExternalAgentRecall,
 		Attachments:                    toProtoJobAttachments(job.Attachments),
+		FrozenCapabilities:             agentsvc.CapabilitiesToProto(job.FrozenCapabilities),
+		ReasoningEffort:                agentsvc.ReasoningEffortToProto(job.ReasoningEffort),
 	}
 }
 
@@ -4566,6 +4578,7 @@ func toProtoExternalAgent(target *repository.ExternalAgentTarget) *turingv1.Exte
 		ContextWindowTokens: int32(target.ContextWindowTokens),
 		MaxOutputTokens:     int32(target.MaxOutputTokens),
 		SupportsVision:      target.SupportsVision,
+		Capabilities:        agentsvc.CapabilitiesToProto(target.Capabilities),
 	}
 }
 
@@ -4602,4 +4615,52 @@ func cloneStringMap(source map[string]string) map[string]string {
 		clone[key] = value
 	}
 	return clone
+}
+
+// SaveSessionSummary persists one source-linked MEM-014 session summary on
+// behalf of the authenticated internal runtime identity.
+func (s *Server) SaveSessionSummary(ctx context.Context, req *turingv1.SaveSessionSummaryRequest) (*turingv1.SessionSummary, error) {
+	if req == nil {
+		return nil, status.Error(codes.InvalidArgument, "request is required")
+	}
+	summary, err := s.repo.SaveSessionSummary(ctx, repository.SaveSessionSummaryInput{
+		SessionID:           req.GetSessionId(),
+		RunID:               req.GetRunId(),
+		AssignmentAttemptID: req.GetAssignmentAttemptId(),
+		UpToSequence:        req.GetUpToSequence(),
+		UpToMessageID:       req.GetUpToMessageId(),
+		SummaryText:         req.GetSummaryText(),
+		SourceMessageIDs:    req.GetSourceMessageIds(),
+		EstimatedTokens:     int(req.GetEstimatedTokens()),
+		ModelProvider:       req.GetModelProvider(),
+		ModelName:           req.GetModelName(),
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrSessionSummaryInvalid):
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		case errors.Is(err, repository.ErrSessionNotFound):
+			return nil, status.Error(codes.NotFound, "session not found")
+		case errors.Is(err, repository.ErrSessionDeleting), errors.Is(err, repository.ErrAssignmentFenced):
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		default:
+			return nil, status.Error(codes.Internal, "save session summary failed")
+		}
+	}
+	var createdAt *timestamppb.Timestamp
+	if parsed, parseErr := time.Parse(time.RFC3339Nano, summary.CreatedAt); parseErr == nil {
+		createdAt = timestamppb.New(parsed)
+	}
+	return &turingv1.SessionSummary{
+		SummaryId:        summary.SummaryID,
+		SessionId:        summary.SessionID,
+		UpToSequence:     summary.UpToSequence,
+		UpToMessageId:    summary.UpToMessageID,
+		SummaryText:      summary.SummaryText,
+		SourceMessageIds: append([]string(nil), summary.SourceMessageIDs...),
+		EstimatedTokens:  int32(summary.EstimatedTokens),
+		ModelProvider:    summary.ModelProvider,
+		ModelName:        summary.ModelName,
+		CreatedAt:        createdAt,
+	}, nil
 }

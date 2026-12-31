@@ -229,14 +229,24 @@ type anthropicMessage struct {
 	Content []anthropicContentBlock `json:"content"`
 }
 
+type anthropicThinkingConfig struct {
+	Type string `json:"type"`
+}
+
+type anthropicOutputConfig struct {
+	Effort string `json:"effort"`
+}
+
 type anthropicMessagesRequest struct {
-	Model       string                 `json:"model"`
-	MaxTokens   int                    `json:"max_tokens"`
-	Stream      bool                   `json:"stream"`
-	Temperature *float64               `json:"temperature,omitempty"`
-	System      []anthropicSystemBlock `json:"system,omitempty"`
-	Tools       []anthropicTool        `json:"tools,omitempty"`
-	Messages    []anthropicMessage     `json:"messages"`
+	Model        string                   `json:"model"`
+	MaxTokens    int                      `json:"max_tokens"`
+	Stream       bool                     `json:"stream"`
+	Temperature  *float64                 `json:"temperature,omitempty"`
+	Thinking     *anthropicThinkingConfig `json:"thinking,omitempty"`
+	OutputConfig *anthropicOutputConfig   `json:"output_config,omitempty"`
+	System       []anthropicSystemBlock   `json:"system,omitempty"`
+	Tools        []anthropicTool          `json:"tools,omitempty"`
+	Messages     []anthropicMessage       `json:"messages"`
 }
 
 func (p *Anthropic) marshalRequest(req ChatRequest) ([]byte, openAIToolAliases, error) {
@@ -345,7 +355,10 @@ func (p *Anthropic) marshalRequest(req ChatRequest) ([]byte, openAIToolAliases, 
 		Tools:     tools,
 		Messages:  messages,
 	}
-	if req.Temperature != 0 {
+	if effort := strings.TrimSpace(strings.ToLower(req.ReasoningEffort)); effort != "" {
+		wireReq.Thinking = &anthropicThinkingConfig{Type: "adaptive"}
+		wireReq.OutputConfig = &anthropicOutputConfig{Effort: effort}
+	} else if req.Temperature != 0 {
 		temp := req.Temperature
 		wireReq.Temperature = &temp
 	}

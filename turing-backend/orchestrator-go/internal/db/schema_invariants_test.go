@@ -342,6 +342,15 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	// strictly to their conversation (and message when bound); session
 	// withdrawal deletes their confined files before cascading the rows.
 	{table: "attachments", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	// Durable token-aware session summaries (MEM-014) belong to their session
+	// and invalidate/cascade on session deletion or source-message forgetting.
+	{table: "session_summaries", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{table: "session_summary_sources", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{
+		table:     "reminders",
+		kind:      schemaTableIndependent,
+		rationale: "Structured prospective-memory reminders are owner-managed state with their own due, snooze, completion, and deletion lifecycle.",
+	},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

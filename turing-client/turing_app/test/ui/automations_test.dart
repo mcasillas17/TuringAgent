@@ -1677,6 +1677,9 @@ class _FakeApi
     required AutomationSchedule schedule,
     required bool enabled,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   }) async {
     final error = createError;
     if (error != null) throw error;
@@ -1687,6 +1690,8 @@ class _FakeApi
       schedule: schedule,
       enabled: enabled,
       allowedTools: allowedTools,
+      resultPushPolicy: resultPushPolicy,
+      resultChannelBindingId: resultChannelBindingId,
     );
     automations.add(automation);
     return automation;
@@ -1699,6 +1704,9 @@ class _FakeApi
     required String prompt,
     required AutomationSchedule schedule,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   }) async {
     final index = automations.indexWhere((a) => a.automationId == automationId);
     if (index < 0) throw StateError('automation not found');
@@ -1710,6 +1718,8 @@ class _FakeApi
       schedule: schedule,
       enabled: previous.enabled,
       allowedTools: allowedTools,
+      resultPushPolicy: resultPushPolicy,
+      resultChannelBindingId: resultChannelBindingId,
       lastRunAt: previous.lastRunAt,
       nextRunAt: previous.nextRunAt,
       sessionId: previous.sessionId,

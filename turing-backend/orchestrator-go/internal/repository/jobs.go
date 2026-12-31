@@ -68,6 +68,9 @@ type EnqueueUserMessageInput struct {
 	RequestedTools                 []string
 	SelectedTools                  []string
 	RequiredContextTokens          int
+	RequiredMaxOutputTokens        int
+	RequiredModalities             []string
+	ReasoningEffort                string
 	MinimumWorkerMaxConcurrentRuns int
 	EgressDecision                 *PendingEgressDecision
 	// TeamRoster is the team this run is offered, built by the service for an
@@ -110,8 +113,9 @@ type EnqueueUserMessageInput struct {
 	MemoryDestination *RunMemoryDestination
 	// AttachmentIDs names staged attachments in SessionID to bind to this
 	// user message and freeze onto the queued job (MOD-001/MOD-002/MOD-003).
-	AttachmentIDs   []string
-	ValidateRouting func(context.Context, RoutingRequirements) error
+	AttachmentIDs       []string
+	ValidateRouting     func(context.Context, RoutingRequirements) error
+	ResolveCapabilities func(RoutingRequirements) *ProviderCapabilityRecord
 }
 
 type RoutingRequirements struct {
@@ -121,10 +125,14 @@ type RoutingRequirements struct {
 	RequestedTools                 []string
 	SelectedTools                  []string
 	RequiredContextTokens          int
+	RequiredMaxOutputTokens        int
+	RequiredModalities             []string
+	ReasoningEffort                string
 	MinimumWorkerMaxConcurrentRuns int
 	ExternalAgent                  bool
 	ExternalAgentCredentialRef     string
 	ExternalAgentSupportsVision    bool
+	ExternalAgentCapabilities      *ProviderCapabilityRecord
 	// RemoteEgressDecision is true when the job carries a frozen egress
 	// decision of any shape — a remote model, an external agent, or a local
 	// model whose tools reach a remote MCP server or an integration. The
@@ -149,6 +157,7 @@ type RoutingModelCapability struct {
 	Model            string
 	MaxContextTokens int
 	SupportsVision   bool
+	Capabilities     *ProviderCapabilityRecord
 }
 
 type WorkerRoutingCapabilities struct {
@@ -210,6 +219,10 @@ type Job struct {
 	UserText                       string
 	RequestedTools                 []string
 	RequiredContextTokens          int
+	RequiredMaxOutputTokens        int
+	RequiredModalities             []string
+	ReasoningEffort                string
+	FrozenCapabilities             *ProviderCapabilityRecord
 	MinimumWorkerMaxConcurrentRuns int
 	MinimumTeamProtocolVersion     int
 	Attempt                        int
@@ -301,10 +314,14 @@ type PinnedProfileSnapshot struct {
 }
 
 type queuedJobPayload struct {
-	UserText                       string   `json:"userText"`
-	RequestedTools                 []string `json:"requestedTools"`
-	RequiredContextTokens          int      `json:"requiredContextTokens"`
-	MinimumWorkerMaxConcurrentRuns int      `json:"minimumWorkerMaxConcurrentRuns"`
+	UserText                       string                    `json:"userText"`
+	RequestedTools                 []string                  `json:"requestedTools"`
+	RequiredContextTokens          int                       `json:"requiredContextTokens"`
+	RequiredMaxOutputTokens        int                       `json:"requiredMaxOutputTokens,omitempty"`
+	RequiredModalities             []string                  `json:"requiredModalities,omitempty"`
+	ReasoningEffort                string                    `json:"reasoningEffort,omitempty"`
+	FrozenCapabilities             *ProviderCapabilityRecord `json:"frozenCapabilities,omitempty"`
+	MinimumWorkerMaxConcurrentRuns int                       `json:"minimumWorkerMaxConcurrentRuns"`
 	// Absent on every job that needs no team-protocol worker, which reads as 0.
 	MinimumTeamProtocolVersion int                    `json:"minimumTeamProtocolVersion,omitempty"`
 	Skills                     []SkillSnapshot        `json:"skills"`
@@ -480,6 +497,9 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		RequestedModel                 string                `json:"requested_model,omitempty"`
 		RequestedTools                 []string              `json:"requested_tools"`
 		RequiredContextTokens          int                   `json:"required_context_tokens"`
+		RequiredMaxOutputTokens        int                   `json:"required_max_output_tokens,omitempty"`
+		RequiredModalities             []string              `json:"required_modalities,omitempty"`
+		ReasoningEffort                string                `json:"reasoning_effort,omitempty"`
 		MinimumWorkerMaxConcurrentRuns int                   `json:"minimum_worker_max_concurrent_runs"`
 		EgressDecision                 *egressFingerprint    `json:"egress_decision,omitempty"`
 		MemoryControl                  *MemoryControl        `json:"memory_control,omitempty"`
@@ -499,6 +519,9 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		RequestedModel:                 requestedModel,
 		RequestedTools:                 input.RequestedTools,
 		RequiredContextTokens:          input.RequiredContextTokens,
+		RequiredMaxOutputTokens:        input.RequiredMaxOutputTokens,
+		RequiredModalities:             input.RequiredModalities,
+		ReasoningEffort:                input.ReasoningEffort,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		EgressDecision:                 egressDecision,
 		MemoryControl:                  memCtrl,
@@ -1112,6 +1135,9 @@ func EnqueueRoutingRequirements(input EnqueueUserMessageInput) RoutingRequiremen
 		RequestedTools:                 append([]string(nil), input.RequestedTools...),
 		SelectedTools:                  append([]string(nil), input.SelectedTools...),
 		RequiredContextTokens:          input.RequiredContextTokens,
+		RequiredMaxOutputTokens:        input.RequiredMaxOutputTokens,
+		RequiredModalities:             append([]string(nil), input.RequiredModalities...),
+		ReasoningEffort:                input.ReasoningEffort,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		// Read from the raw input rather than the normalized decision, which
 		// is built later: routing has to be validated against the destination
@@ -1130,11 +1156,13 @@ func resolveEnqueueRouteTx(ctx context.Context, tx *sql.Tx, input EnqueueUserMes
 	if !routed {
 		return resolved, nil
 	}
+	effCaps := EffectiveExternalAgentCapabilities(routedAgent)
 	resolved.requirements.ModelProvider = "openai_compatible"
 	resolved.requirements.Model = routedAgent.Model
 	resolved.requirements.ExternalAgent = true
 	resolved.requirements.ExternalAgentCredentialRef = routedAgent.CredentialRef
 	resolved.requirements.ExternalAgentSupportsVision = routedAgent.SupportsVision
+	resolved.requirements.ExternalAgentCapabilities = effCaps.Clone()
 	resolved.routedAgent = routedAgent
 	canonicalEndpoint, err := backendegress.ParseKeyedEndpoint(routedAgent.BaseURL)
 	if err != nil {
@@ -1150,6 +1178,7 @@ func resolveEnqueueRouteTx(ctx context.Context, tx *sql.Tx, input EnqueueUserMes
 		ContextWindowTokens: routedAgent.ContextWindowTokens,
 		MaxOutputTokens:     routedAgent.MaxOutputTokens,
 		SupportsVision:      routedAgent.SupportsVision,
+		Capabilities:        effCaps.Clone(),
 	}
 	resolved.externalAgentName = sql.NullString{String: routedAgent.DisplayName, Valid: true}
 	resolved.externalAgentHost = sql.NullString{String: canonicalEndpoint.Host, Valid: true}
@@ -1399,7 +1428,17 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		// 'channel' origin is persisted in jobs.payload_json below.
 		storedTriggerOrigin = RunTriggerOriginExternalMCP
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, trigger_origin) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?, ?)`, runID, input.SessionID, userMessageID, assistantMessageID, input.AgentID, traceID, modelProvider, model, resolvedRoute.externalAgentName, resolvedRoute.externalAgentHost, createdAt, createdAt, emptyAssistantContentSHA256, createdAtNanos.UnixNano(), storedTriggerOrigin); err != nil {
+	var frozenCapabilities *ProviderCapabilityRecord
+	if resolvedRoute.requirements.ExternalAgent && resolvedRoute.requirements.ExternalAgentCapabilities != nil {
+		frozenCapabilities = resolvedRoute.requirements.ExternalAgentCapabilities.Clone()
+	} else if input.ResolveCapabilities != nil {
+		frozenCapabilities = input.ResolveCapabilities(resolvedRoute.requirements).Clone()
+	}
+	frozenCapabilitiesJSON, err := marshalProviderCapabilitiesJSON(frozenCapabilities)
+	if err != nil {
+		return EnqueueUserMessageResult{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, trigger_origin, frozen_capabilities_json) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?, ?, ?)`, runID, input.SessionID, userMessageID, assistantMessageID, input.AgentID, traceID, modelProvider, model, resolvedRoute.externalAgentName, resolvedRoute.externalAgentHost, createdAt, createdAt, emptyAssistantContentSHA256, createdAtNanos.UnixNano(), storedTriggerOrigin, frozenCapabilitiesJSON); err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
 	// Enqueue is the only writer that creates the circular run/message link, so
@@ -1637,6 +1676,18 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		"pinnedProfile":             pinnedProfileSnapshot(memoryPreimage),
 		"memorySnapshotFingerprint": memoryFingerprint,
 	}
+	if input.RequiredMaxOutputTokens > 0 {
+		payload["requiredMaxOutputTokens"] = input.RequiredMaxOutputTokens
+	}
+	if len(input.RequiredModalities) > 0 {
+		payload["requiredModalities"] = input.RequiredModalities
+	}
+	if input.ReasoningEffort != "" {
+		payload["reasoningEffort"] = input.ReasoningEffort
+	}
+	if frozenCapabilities != nil {
+		payload["frozenCapabilities"] = frozenCapabilities
+	}
 	if input.EnforceSelectedTools {
 		payload["enforceSelectedTools"] = true
 	}
@@ -1851,6 +1902,18 @@ func normalizeEnqueueUserMessageInput(input EnqueueUserMessageInput) EnqueueUser
 	sort.Strings(input.SelectedTools)
 	input.SelectedTools = slices.Compact(input.SelectedTools)
 	input.AttachmentIDs = normalizeAttachmentIDs(input.AttachmentIDs)
+	if len(input.RequiredModalities) > 0 {
+		mods := make([]string, 0, len(input.RequiredModalities))
+		for _, m := range input.RequiredModalities {
+			cleaned := strings.TrimSpace(strings.ToLower(m))
+			if cleaned != "" {
+				mods = append(mods, cleaned)
+			}
+		}
+		sort.Strings(mods)
+		input.RequiredModalities = slices.Compact(mods)
+	}
+	input.ReasoningEffort = strings.TrimSpace(strings.ToLower(input.ReasoningEffort))
 	input.EgressDecision = clonePendingEgressDecision(input.EgressDecision)
 	return input
 }
@@ -1963,6 +2026,10 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		candidate.UserText = payload.UserText
 		candidate.RequestedTools = payload.RequestedTools
 		candidate.RequiredContextTokens = payload.RequiredContextTokens
+		candidate.RequiredMaxOutputTokens = payload.RequiredMaxOutputTokens
+		candidate.RequiredModalities = payload.RequiredModalities
+		candidate.ReasoningEffort = payload.ReasoningEffort
+		candidate.FrozenCapabilities = payload.FrozenCapabilities.Clone()
 		candidate.MinimumWorkerMaxConcurrentRuns = payload.MinimumWorkerMaxConcurrentRuns
 		candidate.MinimumTeamProtocolVersion = payload.MinimumTeamProtocolVersion
 		// Absent for jobs enqueued before skills existed, which decodes to nil —
@@ -1988,9 +2055,11 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		candidate.Attachments = payload.Attachments
 		externalAgentCredentialRef := ""
 		externalAgentSupportsVision := false
+		var externalAgentCaps *ProviderCapabilityRecord
 		if candidate.ExternalAgent != nil {
 			externalAgentCredentialRef = candidate.ExternalAgent.CredentialRef
 			externalAgentSupportsVision = candidate.ExternalAgent.SupportsVision
+			externalAgentCaps = candidate.ExternalAgent.Capabilities.Clone()
 		}
 		requiresAttachments := payload.RequiresAttachments || len(payload.Attachments) > 0
 		requiresVision := payload.RequiresVision || AttachmentSnapshotsHaveImages(payload.Attachments)
@@ -2001,10 +2070,14 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 			RequestedTools:                 candidate.RequestedTools,
 			SelectedTools:                  candidate.SelectedTools,
 			RequiredContextTokens:          candidate.RequiredContextTokens,
+			RequiredMaxOutputTokens:        candidate.RequiredMaxOutputTokens,
+			RequiredModalities:             candidate.RequiredModalities,
+			ReasoningEffort:                candidate.ReasoningEffort,
 			MinimumWorkerMaxConcurrentRuns: candidate.MinimumWorkerMaxConcurrentRuns,
 			ExternalAgent:                  candidate.ExternalAgent != nil,
 			ExternalAgentCredentialRef:     externalAgentCredentialRef,
 			ExternalAgentSupportsVision:    externalAgentSupportsVision,
+			ExternalAgentCapabilities:      externalAgentCaps,
 			RemoteEgressDecision:           candidate.EgressDecision != nil,
 			MinimumTeamProtocolVersion:     candidate.MinimumTeamProtocolVersion,
 			RequiresAttachments:            requiresAttachments,
@@ -2101,7 +2174,11 @@ func (r *Repository) ClaimNextCompatibleJobWithReserve(
 	leaseExpiresAt := FormatTimestamp(leaseExpires)
 	leaseExpiresAtNanos := leaseExpires.UnixNano()
 	assignmentAttemptID := ids.New("attempt")
-	tx, err := r.db.BeginTx(ctx, nil)
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return Job{}, nil
+	}
+	tx, err := curDB.BeginTx(ctx, nil)
 	if err != nil {
 		return Job{}, err
 	}
@@ -2250,7 +2327,12 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 		destinations = append(destinations, `(
 			`+externalAgentType+` = 'object'
 			AND json_extract(j.payload_json, '$.externalAgent.credentialRef') IN (`+strings.Join(placeholders, ", ")+`)
-			AND COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0) <= 0
+			AND (
+				COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0) <= 0
+				OR COALESCE(CAST(json_extract(j.payload_json, '$.externalAgent.capabilities.contextWindowTokens') AS INTEGER),
+				            CAST(json_extract(j.payload_json, '$.externalAgent.contextWindowTokens') AS INTEGER), 0)
+					>= COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0)
+			)
 			AND (
 				COALESCE(CAST(json_extract(j.payload_json, '$.requiresVision') AS INTEGER), 0) = 0
 				OR COALESCE(CAST(json_extract(j.payload_json, '$.externalAgent.supportsVision') AS INTEGER), 0) = 1
@@ -2261,18 +2343,73 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 		if model.Provider == "openai_compatible" && !egressAware {
 			continue
 		}
-		visionClause := `AND COALESCE(CAST(json_extract(j.payload_json, '$.requiresVision') AS INTEGER), 0) = 0`
+		capRec := ConservativeModelCapabilities(model.Provider, model.MaxContextTokens)
+		if model.Capabilities != nil {
+			capRec = *model.Capabilities
+		}
+		maxCtx := model.MaxContextTokens
+		if capRec.ContextWindowTokens > maxCtx {
+			maxCtx = capRec.ContextWindowTokens
+		}
+		visionClause := `
+			AND COALESCE(CAST(json_extract(j.payload_json, '$.requiresVision') AS INTEGER), 0) = 0`
 		if model.SupportsVision {
 			visionClause = ""
 		}
-		destinations = append(destinations, `(
-			COALESCE(`+externalAgentType+`, 'null') <> 'object'
+		cond := `(
+			COALESCE(` + externalAgentType + `, 'null') <> 'object'
 			AND r.model_provider = ?
 			AND r.model_name = ?
 			AND COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0) <= ?
-			`+visionClause+`
-		)`)
-		args = append(args, model.Provider, model.Model, model.MaxContextTokens)
+			AND (
+				COALESCE(CAST(json_extract(j.payload_json, '$.requiredMaxOutputTokens') AS INTEGER), 0) <= 0
+				OR COALESCE(CAST(json_extract(j.payload_json, '$.requiredMaxOutputTokens') AS INTEGER), 0) <= ?
+			)` + visionClause
+		args = append(args, model.Provider, model.Model, maxCtx, capRec.MaxOutputTokens)
+		if !capRec.SupportsTools {
+			cond += `
+			AND NOT EXISTS (
+				SELECT 1 FROM json_each(COALESCE(json_extract(j.payload_json, '$.requestedTools'), json('[]')))
+			)
+			AND NOT EXISTS (
+				SELECT 1 FROM json_each(COALESCE(json_extract(j.payload_json, '$.selectedTools'), json('[]')))
+			)`
+		}
+		if len(capRec.SupportedModalities) == 0 {
+			cond += `
+			AND NOT EXISTS (
+				SELECT 1 FROM json_each(COALESCE(json_extract(j.payload_json, '$.requiredModalities'), json('[]')))
+			)`
+		} else {
+			modPlaceholders := make([]string, len(capRec.SupportedModalities))
+			for i, mod := range capRec.SupportedModalities {
+				modPlaceholders[i] = "?"
+				args = append(args, mod)
+			}
+			cond += `
+			AND NOT EXISTS (
+				SELECT 1 FROM json_each(COALESCE(json_extract(j.payload_json, '$.requiredModalities'), json('[]'))) req_mod
+				WHERE req_mod.value NOT IN (` + strings.Join(modPlaceholders, ", ") + `)
+			)`
+		}
+		if !capRec.Reasoning.Supported {
+			cond += `
+			AND COALESCE(json_extract(j.payload_json, '$.reasoningEffort'), '') IN ('', 'none')`
+		} else if len(capRec.Reasoning.SupportedEfforts) > 0 {
+			effPlaceholders := make([]string, len(capRec.Reasoning.SupportedEfforts))
+			for i, eff := range capRec.Reasoning.SupportedEfforts {
+				effPlaceholders[i] = "?"
+				args = append(args, eff)
+			}
+			cond += `
+			AND (
+				COALESCE(json_extract(j.payload_json, '$.reasoningEffort'), '') IN ('', 'none')
+				OR json_extract(j.payload_json, '$.reasoningEffort') IN (` + strings.Join(effPlaceholders, ", ") + `)
+			)`
+		}
+		cond += `
+		)`
+		destinations = append(destinations, cond)
 	}
 	if len(destinations) == 0 {
 		destinations = append(destinations, "0")
@@ -2393,11 +2530,15 @@ func (r *Repository) ListPendingRoutingWorkPage(
 		item.Requirements.RequestedTools = append([]string(nil), payload.RequestedTools...)
 		item.Requirements.SelectedTools = append([]string(nil), payload.SelectedTools...)
 		item.Requirements.RequiredContextTokens = payload.RequiredContextTokens
+		item.Requirements.RequiredMaxOutputTokens = payload.RequiredMaxOutputTokens
+		item.Requirements.RequiredModalities = append([]string(nil), payload.RequiredModalities...)
+		item.Requirements.ReasoningEffort = payload.ReasoningEffort
 		item.Requirements.MinimumWorkerMaxConcurrentRuns = payload.MinimumWorkerMaxConcurrentRuns
 		item.Requirements.ExternalAgent = payload.ExternalAgent != nil
 		if payload.ExternalAgent != nil {
 			item.Requirements.ExternalAgentCredentialRef = payload.ExternalAgent.CredentialRef
 			item.Requirements.ExternalAgentSupportsVision = payload.ExternalAgent.SupportsVision
+			item.Requirements.ExternalAgentCapabilities = payload.ExternalAgent.Capabilities.Clone()
 		}
 		item.Requirements.RemoteEgressDecision = payload.EgressDecision != nil
 		item.Requirements.MinimumTeamProtocolVersion = payload.MinimumTeamProtocolVersion

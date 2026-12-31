@@ -56,6 +56,11 @@ class AttentionStage extends $pb.ProtobufEnum {
   static const AttentionStage ATTENTION_STAGE_PERSON_INPUT =
       AttentionStage._(7, _omitEnumNames ? '' : 'ATTENTION_STAGE_PERSON_INPUT');
 
+  /// A due or missed prospective-memory reminder awaiting the owner (PRS-001).
+  static const AttentionStage ATTENTION_STAGE_PERSON_REMINDER =
+      AttentionStage._(
+          8, _omitEnumNames ? '' : 'ATTENTION_STAGE_PERSON_REMINDER');
+
   static const $core.List<AttentionStage> values = <AttentionStage>[
     ATTENTION_STAGE_UNSPECIFIED,
     ATTENTION_STAGE_PERSON_APPROVAL,
@@ -65,10 +70,11 @@ class AttentionStage extends $pb.ProtobufEnum {
     ATTENTION_STAGE_PERSON_PROPOSAL,
     ATTENTION_STAGE_UNAVAILABLE,
     ATTENTION_STAGE_PERSON_INPUT,
+    ATTENTION_STAGE_PERSON_REMINDER,
   ];
 
   static final $core.List<AttentionStage?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static AttentionStage? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -109,6 +115,11 @@ class AttentionSourceKind extends $pb.ProtobufEnum {
       AttentionSourceKind._(
           7, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_MCP_ELICITATION');
 
+  /// A due or missed prospective-memory reminder (PRS-001).
+  static const AttentionSourceKind ATTENTION_SOURCE_KIND_REMINDER =
+      AttentionSourceKind._(
+          8, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_REMINDER');
+
   static const $core.List<AttentionSourceKind> values = <AttentionSourceKind>[
     ATTENTION_SOURCE_KIND_UNSPECIFIED,
     ATTENTION_SOURCE_KIND_APPROVAL,
@@ -118,10 +129,11 @@ class AttentionSourceKind extends $pb.ProtobufEnum {
     ATTENTION_SOURCE_KIND_WATCH,
     ATTENTION_SOURCE_KIND_PROPOSAL,
     ATTENTION_SOURCE_KIND_MCP_ELICITATION,
+    ATTENTION_SOURCE_KIND_REMINDER,
   ];
 
   static final $core.List<AttentionSourceKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static AttentionSourceKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

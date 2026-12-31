@@ -49,6 +49,8 @@ class Automation extends $pb.GeneratedMessage {
     $1.Timestamp? lastOccurrenceFailedAt,
     $core.String? watchId,
     AutomationEventPredicate? eventPredicate,
+    AutomationResultPushPolicy? resultPushPolicy,
+    $core.String? resultChannelBindingId,
   }) {
     final result = Automation._();
     if (automationId != null) result.automationId = automationId;
@@ -71,6 +73,9 @@ class Automation extends $pb.GeneratedMessage {
       result.lastOccurrenceFailedAt = lastOccurrenceFailedAt;
     if (watchId != null) result.watchId = watchId;
     if (eventPredicate != null) result.eventPredicate = eventPredicate;
+    if (resultPushPolicy != null) result.resultPushPolicy = resultPushPolicy;
+    if (resultChannelBindingId != null)
+      result.resultChannelBindingId = resultChannelBindingId;
     return result;
   }
 
@@ -113,6 +118,10 @@ class Automation extends $pb.GeneratedMessage {
     ..aOS(17, _omitFieldNames ? '' : 'watchId')
     ..aOM<AutomationEventPredicate>(18, _omitFieldNames ? '' : 'eventPredicate',
         subBuilder: AutomationEventPredicate.$_createMessage)
+    ..aE<AutomationResultPushPolicy>(
+        19, _omitFieldNames ? '' : 'resultPushPolicy',
+        enumValues: AutomationResultPushPolicy.values)
+    ..aOS(20, _omitFieldNames ? '' : 'resultChannelBindingId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -322,6 +331,30 @@ class Automation extends $pb.GeneratedMessage {
   void clearEventPredicate() => $_clearField(18);
   @$pb.TagNumber(18)
   AutomationEventPredicate ensureEventPredicate() => $_ensure(17);
+
+  /// Owner-controlled outward result push policy (F14.2, PRS-001). Defaults to
+  /// FAILURES_ONLY; never decided by model text.
+  @$pb.TagNumber(19)
+  AutomationResultPushPolicy get resultPushPolicy => $_getN(18);
+  @$pb.TagNumber(19)
+  set resultPushPolicy(AutomationResultPushPolicy value) =>
+      $_setField(19, value);
+  @$pb.TagNumber(19)
+  $core.bool hasResultPushPolicy() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearResultPushPolicy() => $_clearField(19);
+
+  /// Optional single channel binding destination for pushed automation results.
+  /// Empty means results stay local in Turing; there is zero fallback to other
+  /// bindings.
+  @$pb.TagNumber(20)
+  $core.String get resultChannelBindingId => $_getSZ(19);
+  @$pb.TagNumber(20)
+  set resultChannelBindingId($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasResultChannelBindingId() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearResultChannelBindingId() => $_clearField(20);
 }
 
 /// Deterministic metadata predicate for an event automation (PRO-001).
@@ -571,6 +604,8 @@ class CreateAutomationRequest extends $pb.GeneratedMessage {
     $core.Iterable<AutomationTool>? allowedTools,
     $core.String? watchId,
     AutomationEventPredicate? eventPredicate,
+    AutomationResultPushPolicy? resultPushPolicy,
+    $core.String? resultChannelBindingId,
   }) {
     final result = CreateAutomationRequest._();
     if (name != null) result.name = name;
@@ -580,6 +615,9 @@ class CreateAutomationRequest extends $pb.GeneratedMessage {
     if (allowedTools != null) result.allowedTools.addAll(allowedTools);
     if (watchId != null) result.watchId = watchId;
     if (eventPredicate != null) result.eventPredicate = eventPredicate;
+    if (resultPushPolicy != null) result.resultPushPolicy = resultPushPolicy;
+    if (resultChannelBindingId != null)
+      result.resultChannelBindingId = resultChannelBindingId;
     return result;
   }
 
@@ -606,6 +644,10 @@ class CreateAutomationRequest extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'watchId')
     ..aOM<AutomationEventPredicate>(7, _omitFieldNames ? '' : 'eventPredicate',
         subBuilder: AutomationEventPredicate.$_createMessage)
+    ..aE<AutomationResultPushPolicy>(
+        8, _omitFieldNames ? '' : 'resultPushPolicy',
+        enumValues: AutomationResultPushPolicy.values)
+    ..aOS(9, _omitFieldNames ? '' : 'resultChannelBindingId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -693,6 +735,25 @@ class CreateAutomationRequest extends $pb.GeneratedMessage {
   void clearEventPredicate() => $_clearField(7);
   @$pb.TagNumber(7)
   AutomationEventPredicate ensureEventPredicate() => $_ensure(6);
+
+  @$pb.TagNumber(8)
+  AutomationResultPushPolicy get resultPushPolicy => $_getN(7);
+  @$pb.TagNumber(8)
+  set resultPushPolicy(AutomationResultPushPolicy value) =>
+      $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasResultPushPolicy() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearResultPushPolicy() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get resultChannelBindingId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set resultChannelBindingId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasResultChannelBindingId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearResultChannelBindingId() => $_clearField(9);
 }
 
 class UpdateAutomationRequest extends $pb.GeneratedMessage {
@@ -704,6 +765,8 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
     $core.Iterable<AutomationTool>? allowedTools,
     $core.String? watchId,
     AutomationEventPredicate? eventPredicate,
+    AutomationResultPushPolicy? resultPushPolicy,
+    $core.String? resultChannelBindingId,
   }) {
     final result = UpdateAutomationRequest._();
     if (automationId != null) result.automationId = automationId;
@@ -713,6 +776,9 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
     if (allowedTools != null) result.allowedTools.addAll(allowedTools);
     if (watchId != null) result.watchId = watchId;
     if (eventPredicate != null) result.eventPredicate = eventPredicate;
+    if (resultPushPolicy != null) result.resultPushPolicy = resultPushPolicy;
+    if (resultChannelBindingId != null)
+      result.resultChannelBindingId = resultChannelBindingId;
     return result;
   }
 
@@ -739,6 +805,10 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
     ..aOS(6, _omitFieldNames ? '' : 'watchId')
     ..aOM<AutomationEventPredicate>(7, _omitFieldNames ? '' : 'eventPredicate',
         subBuilder: AutomationEventPredicate.$_createMessage)
+    ..aE<AutomationResultPushPolicy>(
+        8, _omitFieldNames ? '' : 'resultPushPolicy',
+        enumValues: AutomationResultPushPolicy.values)
+    ..aOS(9, _omitFieldNames ? '' : 'resultChannelBindingId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -826,6 +896,25 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
   void clearEventPredicate() => $_clearField(7);
   @$pb.TagNumber(7)
   AutomationEventPredicate ensureEventPredicate() => $_ensure(6);
+
+  @$pb.TagNumber(8)
+  AutomationResultPushPolicy get resultPushPolicy => $_getN(7);
+  @$pb.TagNumber(8)
+  set resultPushPolicy(AutomationResultPushPolicy value) =>
+      $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasResultPushPolicy() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearResultPushPolicy() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get resultChannelBindingId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set resultChannelBindingId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasResultChannelBindingId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearResultChannelBindingId() => $_clearField(9);
 }
 
 class SetAutomationEnabledRequest extends $pb.GeneratedMessage {

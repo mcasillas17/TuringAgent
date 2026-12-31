@@ -513,6 +513,7 @@ func (s *Server) resolveChild(
 	modelProvider := childProvider
 	modelName := resolved.GetResolvedModel()
 	var externalTarget *repository.ExternalAgentTarget
+	var frozenCaps *repository.ProviderCapabilityRecord
 	if profile.ExternalAgent != "" {
 		extAgent, err := s.repo.ResolveExternalAgent(ctx, profile.ExternalAgent)
 		if err != nil {
@@ -542,6 +543,8 @@ func (s *Server) resolveChild(
 			ContextWindowTokens: extAgent.ContextWindowTokens,
 			MaxOutputTokens:     extAgent.MaxOutputTokens,
 		}
+		effCaps := repository.EffectiveExternalAgentCapabilities(extAgent)
+		frozenCaps = effCaps.Clone()
 		// Declining consent for a remote-model specialist always cancels the task.
 		required = true
 		allTools := append(slices.Clone(tools), consentTools...)
@@ -550,17 +553,24 @@ func (s *Server) resolveChild(
 		route := remoteChildRoute(extAgent)
 		route.RequestedTools = allTools
 		route.SelectedTools = allTools
+		route.ExternalAgentCapabilities = frozenCaps
 		if err := s.routes.ValidateRouting(ctx, route); err != nil {
 			return repository.CreateDelegationInput{}, err
 		}
 	} else {
 		// A child no worker could claim is never queued just to wait out the
 		// queue bound: its whole route has to be served now.
-		if err := s.routes.ValidateRouting(ctx, repository.RoutingRequirements{
+		childRoute := repository.RoutingRequirements{
 			AgentID: childAgentID, ModelProvider: childProvider, Model: modelName,
 			RequestedTools: tools, SelectedTools: tools, MinimumTeamProtocolVersion: 1,
-		}); err != nil {
+		}
+		if err := s.routes.ValidateRouting(ctx, childRoute); err != nil {
 			return repository.CreateDelegationInput{}, err
+		}
+		if capResolver, ok := s.routes.(interface {
+			ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
+		}); ok {
+			frozenCaps = capResolver.ResolveRouteCapabilities(childRoute)
 		}
 	}
 	return repository.CreateDelegationInput{
@@ -577,6 +587,7 @@ func (s *Server) resolveChild(
 		ModelProvider:         modelProvider,
 		Model:                 modelName,
 		ExternalAgent:         externalTarget,
+		FrozenCapabilities:    frozenCaps,
 		SelectedTools:         tools,
 		ChildTeamRoster:       childRoster,
 		ChildTeamContinuation: childContinuation,

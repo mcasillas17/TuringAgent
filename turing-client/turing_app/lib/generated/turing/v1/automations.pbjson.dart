@@ -15,6 +15,24 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+@$core.Deprecated('Use automationResultPushPolicyDescriptor instead')
+const AutomationResultPushPolicy$json = {
+  '1': 'AutomationResultPushPolicy',
+  '2': [
+    {'1': 'AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED', '2': 0},
+    {'1': 'AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY', '2': 1},
+    {'1': 'AUTOMATION_RESULT_PUSH_POLICY_ALWAYS', '2': 2},
+    {'1': 'AUTOMATION_RESULT_PUSH_POLICY_NEVER', '2': 3},
+  ],
+};
+
+/// Descriptor for `AutomationResultPushPolicy`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List automationResultPushPolicyDescriptor = $convert.base64Decode(
+    'ChpBdXRvbWF0aW9uUmVzdWx0UHVzaFBvbGljeRItCilBVVRPTUFUSU9OX1JFU1VMVF9QVVNIX1'
+    'BPTElDWV9VTlNQRUNJRklFRBAAEi8KK0FVVE9NQVRJT05fUkVTVUxUX1BVU0hfUE9MSUNZX0ZB'
+    'SUxVUkVTX09OTFkQARIoCiRBVVRPTUFUSU9OX1JFU1VMVF9QVVNIX1BPTElDWV9BTFdBWVMQAh'
+    'InCiNBVVRPTUFUSU9OX1JFU1VMVF9QVVNIX1BPTElDWV9ORVZFUhAD');
+
 @$core.Deprecated('Use automationScheduleKindDescriptor instead')
 const AutomationScheduleKind$json = {
   '1': 'AutomationScheduleKind',
@@ -117,6 +135,21 @@ const Automation$json = {
       '6': '.turing.v1.AutomationEventPredicate',
       '10': 'eventPredicate'
     },
+    {
+      '1': 'result_push_policy',
+      '3': 19,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.AutomationResultPushPolicy',
+      '10': 'resultPushPolicy'
+    },
+    {
+      '1': 'result_channel_binding_id',
+      '3': 20,
+      '4': 1,
+      '5': 9,
+      '10': 'resultChannelBindingId'
+    },
   ],
 };
 
@@ -137,7 +170,10 @@ final $typed_data.Uint8List automationDescriptor = $convert.base64Decode(
     'Y2N1cnJlbmNlRmFpbHVyZUNvZGUSVQoZbGFzdF9vY2N1cnJlbmNlX2ZhaWxlZF9hdBgQIAEoCz'
     'IaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSFmxhc3RPY2N1cnJlbmNlRmFpbGVkQXQSGQoI'
     'd2F0Y2hfaWQYESABKAlSB3dhdGNoSWQSTAoPZXZlbnRfcHJlZGljYXRlGBIgASgLMiMudHVyaW'
-    '5nLnYxLkF1dG9tYXRpb25FdmVudFByZWRpY2F0ZVIOZXZlbnRQcmVkaWNhdGU=');
+    '5nLnYxLkF1dG9tYXRpb25FdmVudFByZWRpY2F0ZVIOZXZlbnRQcmVkaWNhdGUSUwoScmVzdWx0'
+    'X3B1c2hfcG9saWN5GBMgASgOMiUudHVyaW5nLnYxLkF1dG9tYXRpb25SZXN1bHRQdXNoUG9saW'
+    'N5UhByZXN1bHRQdXNoUG9saWN5EjkKGXJlc3VsdF9jaGFubmVsX2JpbmRpbmdfaWQYFCABKAlS'
+    'FnJlc3VsdENoYW5uZWxCaW5kaW5nSWQ=');
 
 @$core.Deprecated('Use automationEventPredicateDescriptor instead')
 const AutomationEventPredicate$json = {
@@ -225,6 +261,21 @@ const CreateAutomationRequest$json = {
       '6': '.turing.v1.AutomationEventPredicate',
       '10': 'eventPredicate'
     },
+    {
+      '1': 'result_push_policy',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.AutomationResultPushPolicy',
+      '10': 'resultPushPolicy'
+    },
+    {
+      '1': 'result_channel_binding_id',
+      '3': 9,
+      '4': 1,
+      '5': 9,
+      '10': 'resultChannelBindingId'
+    },
   ],
 };
 
@@ -235,7 +286,10 @@ final $typed_data.Uint8List createAutomationRequestDescriptor = $convert.base64D
     'Y2hlZHVsZVIIc2NoZWR1bGUSGAoHZW5hYmxlZBgEIAEoCFIHZW5hYmxlZBI+Cg1hbGxvd2VkX3'
     'Rvb2xzGAUgAygLMhkudHVyaW5nLnYxLkF1dG9tYXRpb25Ub29sUgxhbGxvd2VkVG9vbHMSGQoI'
     'd2F0Y2hfaWQYBiABKAlSB3dhdGNoSWQSTAoPZXZlbnRfcHJlZGljYXRlGAcgASgLMiMudHVyaW'
-    '5nLnYxLkF1dG9tYXRpb25FdmVudFByZWRpY2F0ZVIOZXZlbnRQcmVkaWNhdGU=');
+    '5nLnYxLkF1dG9tYXRpb25FdmVudFByZWRpY2F0ZVIOZXZlbnRQcmVkaWNhdGUSUwoScmVzdWx0'
+    'X3B1c2hfcG9saWN5GAggASgOMiUudHVyaW5nLnYxLkF1dG9tYXRpb25SZXN1bHRQdXNoUG9saW'
+    'N5UhByZXN1bHRQdXNoUG9saWN5EjkKGXJlc3VsdF9jaGFubmVsX2JpbmRpbmdfaWQYCSABKAlS'
+    'FnJlc3VsdENoYW5uZWxCaW5kaW5nSWQ=');
 
 @$core.Deprecated('Use updateAutomationRequestDescriptor instead')
 const UpdateAutomationRequest$json = {
@@ -269,6 +323,21 @@ const UpdateAutomationRequest$json = {
       '6': '.turing.v1.AutomationEventPredicate',
       '10': 'eventPredicate'
     },
+    {
+      '1': 'result_push_policy',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.AutomationResultPushPolicy',
+      '10': 'resultPushPolicy'
+    },
+    {
+      '1': 'result_channel_binding_id',
+      '3': 9,
+      '4': 1,
+      '5': 9,
+      '10': 'resultChannelBindingId'
+    },
   ],
 };
 
@@ -280,7 +349,9 @@ final $typed_data.Uint8List updateAutomationRequestDescriptor = $convert.base64D
     '4KDWFsbG93ZWRfdG9vbHMYBSADKAsyGS50dXJpbmcudjEuQXV0b21hdGlvblRvb2xSDGFsbG93'
     'ZWRUb29scxIZCgh3YXRjaF9pZBgGIAEoCVIHd2F0Y2hJZBJMCg9ldmVudF9wcmVkaWNhdGUYBy'
     'ABKAsyIy50dXJpbmcudjEuQXV0b21hdGlvbkV2ZW50UHJlZGljYXRlUg5ldmVudFByZWRpY2F0'
-    'ZQ==');
+    'ZRJTChJyZXN1bHRfcHVzaF9wb2xpY3kYCCABKA4yJS50dXJpbmcudjEuQXV0b21hdGlvblJlc3'
+    'VsdFB1c2hQb2xpY3lSEHJlc3VsdFB1c2hQb2xpY3kSOQoZcmVzdWx0X2NoYW5uZWxfYmluZGlu'
+    'Z19pZBgJIAEoCVIWcmVzdWx0Q2hhbm5lbEJpbmRpbmdJZA==');
 
 @$core.Deprecated('Use setAutomationEnabledRequestDescriptor instead')
 const SetAutomationEnabledRequest$json = {

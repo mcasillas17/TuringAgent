@@ -65,14 +65,20 @@ func (s *Server) CreateAutomation(ctx context.Context, req *turingv1.CreateAutom
 	if err != nil {
 		return nil, err
 	}
+	pushPolicy, err := resultPushPolicyFromProto(req.GetResultPushPolicy())
+	if err != nil {
+		return nil, err
+	}
 	automation, err := s.repo.CreateAutomation(ctx, repository.AutomationInput{
-		Name:           req.GetName(),
-		Prompt:         req.GetPrompt(),
-		Schedule:       schedule,
-		Enabled:        req.GetEnabled(),
-		AllowedTools:   toolsFromProto(req.GetAllowedTools()),
-		WatchID:        req.GetWatchId(),
-		EventPredicate: predicateFromProto(req.GetEventPredicate()),
+		Name:                   req.GetName(),
+		Prompt:                 req.GetPrompt(),
+		Schedule:               schedule,
+		Enabled:                req.GetEnabled(),
+		AllowedTools:           toolsFromProto(req.GetAllowedTools()),
+		WatchID:                req.GetWatchId(),
+		EventPredicate:         predicateFromProto(req.GetEventPredicate()),
+		ResultPushPolicy:       pushPolicy,
+		ResultChannelBindingID: req.GetResultChannelBindingId(),
 	})
 	if err != nil {
 		return nil, automationError(err, "create automation failed")
@@ -88,13 +94,19 @@ func (s *Server) UpdateAutomation(ctx context.Context, req *turingv1.UpdateAutom
 	if err != nil {
 		return nil, err
 	}
+	pushPolicy, err := resultPushPolicyFromProto(req.GetResultPushPolicy())
+	if err != nil {
+		return nil, err
+	}
 	automation, err := s.repo.UpdateAutomation(ctx, req.GetAutomationId(), repository.AutomationInput{
-		Name:           req.GetName(),
-		Prompt:         req.GetPrompt(),
-		Schedule:       schedule,
-		AllowedTools:   toolsFromProto(req.GetAllowedTools()),
-		WatchID:        req.GetWatchId(),
-		EventPredicate: predicateFromProto(req.GetEventPredicate()),
+		Name:                   req.GetName(),
+		Prompt:                 req.GetPrompt(),
+		Schedule:               schedule,
+		AllowedTools:           toolsFromProto(req.GetAllowedTools()),
+		WatchID:                req.GetWatchId(),
+		EventPredicate:         predicateFromProto(req.GetEventPredicate()),
+		ResultPushPolicy:       pushPolicy,
+		ResultChannelBindingID: req.GetResultChannelBindingId(),
 	})
 	if err != nil {
 		return nil, automationError(err, "update automation failed")
@@ -183,8 +195,39 @@ func automationError(err error, fallback string) error {
 		return status.Error(codes.FailedPrecondition, "watch already has the maximum number of event automations")
 	case errors.Is(err, repository.ErrWatchPredicateInvalid):
 		return status.Error(codes.InvalidArgument, "event predicate is invalid")
+	case errors.Is(err, repository.ErrAutomationResultPushPolicyInvalid):
+		return status.Error(codes.InvalidArgument, "result push policy is invalid")
+	case errors.Is(err, repository.ErrChannelBindingNotFound):
+		return status.Error(codes.NotFound, "channel binding not found")
+	case errors.Is(err, repository.ErrChannelBindingRevoked):
+		return status.Error(codes.FailedPrecondition, "channel binding is revoked")
 	default:
 		return status.Error(codes.Internal, fallback)
+	}
+}
+
+func resultPushPolicyFromProto(policy turingv1.AutomationResultPushPolicy) (string, error) {
+	switch policy {
+	case turingv1.AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED,
+		turingv1.AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY:
+		return repository.AutomationResultPushFailuresOnly, nil
+	case turingv1.AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_ALWAYS:
+		return repository.AutomationResultPushAlways, nil
+	case turingv1.AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_NEVER:
+		return repository.AutomationResultPushNever, nil
+	default:
+		return "", status.Error(codes.InvalidArgument, "result push policy is invalid")
+	}
+}
+
+func resultPushPolicyToProto(policy string) turingv1.AutomationResultPushPolicy {
+	switch policy {
+	case repository.AutomationResultPushAlways:
+		return turingv1.AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_ALWAYS
+	case repository.AutomationResultPushNever:
+		return turingv1.AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_NEVER
+	default:
+		return turingv1.AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY
 	}
 }
 
@@ -264,6 +307,8 @@ func toProto(automation repository.Automation) *turingv1.Automation {
 		LastOccurrenceFailedAt:    parseTimestamp(automation.LastOccurrenceFailedAt),
 		WatchId:                   automation.WatchID,
 		EventPredicate:            predicateToProto(automation.EventPredicate),
+		ResultPushPolicy:          resultPushPolicyToProto(automation.ResultPushPolicy),
+		ResultChannelBindingId:    automation.ResultChannelBindingID,
 		CreatedAt:                 parseTimestamp(automation.CreatedAt),
 		UpdatedAt:                 parseTimestamp(automation.UpdatedAt),
 	}

@@ -7,6 +7,7 @@ enum AttentionStage {
   blocked,
   deletion,
   proposal,
+  reminder,
 
   /// The orchestrator could not classify the row, or this build cannot act on
   /// what it says. It is still listed, so an empty queue is always a fact.
@@ -22,6 +23,7 @@ enum AttentionSourceKind {
   deletion,
   watch,
   proposal,
+  reminder,
   unknown,
 }
 
@@ -54,6 +56,10 @@ class AttentionRow {
     this.operationId = '',
     this.serverName = '',
     this.toolName = '',
+    this.reminderId = '',
+    this.reminderTitle = '',
+    this.reminderDueAt,
+    this.reminderDeliveryStatus = '',
   });
 
   final AttentionStage stage;
@@ -92,6 +98,12 @@ class AttentionRow {
   final String serverName;
   final String toolName;
 
+  /// Set on due/missed reminder rows (PRS-001). Never carries reminder body.
+  final String reminderId;
+  final String reminderTitle;
+  final DateTime? reminderDueAt;
+  final String reminderDeliveryStatus;
+
   /// The row's subject. One subject is one row, so this identifies a row
   /// across refetches even when its stage or position changes.
   String get key => switch (kind) {
@@ -103,10 +115,13 @@ class AttentionRow {
     AttentionSourceKind.watch when watchId.isNotEmpty => 'watch:$watchId',
     AttentionSourceKind.proposal when watchThreadId.isNotEmpty =>
       'proposal:$watchThreadId',
+    AttentionSourceKind.reminder when reminderId.isNotEmpty =>
+      'reminder:$reminderId',
     AttentionSourceKind.watch ||
     AttentionSourceKind.proposal ||
+    AttentionSourceKind.reminder ||
     AttentionSourceKind.unknown =>
-      '${kind.name}:$sessionId:$runId:$automationId:$occurrenceKey',
+      '${kind.name}:$sessionId:$runId:$automationId:$occurrenceKey:$reminderId',
   };
 }
 

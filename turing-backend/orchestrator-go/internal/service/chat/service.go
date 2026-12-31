@@ -16,6 +16,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/attachmentstore"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
+	agentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/agents"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -56,6 +57,28 @@ type runtimeDispatcher interface {
 	ValidateRouting(context.Context, repository.RoutingRequirements) error
 	RefreshPendingRoutingState(context.Context, string) error
 	RoutableDefaultModel(string, string) string
+}
+
+type capabilityResolver interface {
+	ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
+}
+
+func requestModalities(values []turingv1.ModelModality) ([]string, error) {
+	if len(values) == 0 {
+		return nil, nil
+	}
+	if len(values) > 8 {
+		return nil, status.Error(codes.InvalidArgument, "too many required_modalities entries")
+	}
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		name, err := agentsvc.ModalityFromProto(value)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, nil
 }
 
 func New(repo *repository.Repository, bus *events.Bus, runtimeServer runtimeDispatcher, ollamaModel string, openAIModel string) *Server {
@@ -113,6 +136,17 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 	if req.GetRequiredContextTokens() < 0 {
 		return status.Error(codes.InvalidArgument, "required_context_tokens must be non-negative")
 	}
+	if req.GetRequiredMaxOutputTokens() < 0 {
+		return status.Error(codes.InvalidArgument, "required_max_output_tokens must be non-negative")
+	}
+	requiredModalities, err := requestModalities(req.GetRequiredModalities())
+	if err != nil {
+		return err
+	}
+	reasoningEffort, err := agentsvc.ReasoningEffortFromProto(req.GetReasoningEffort())
+	if err != nil {
+		return err
+	}
 	if req.GetMinimumWorkerMaxConcurrentRuns() < 0 {
 		return status.Error(codes.InvalidArgument, "minimum_worker_max_concurrent_runs must be non-negative")
 	}
@@ -161,12 +195,18 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 		IdempotencyKey:                 req.IdempotencyKey,
 		RequestedTools:                 requestedTools,
 		RequiredContextTokens:          int(req.GetRequiredContextTokens()),
+		RequiredMaxOutputTokens:        int(req.GetRequiredMaxOutputTokens()),
+		RequiredModalities:             requiredModalities,
+		ReasoningEffort:                reasoningEffort,
 		MinimumWorkerMaxConcurrentRuns: int(req.GetMinimumWorkerMaxConcurrentRuns()),
 		MemoryControl:                  memoryControlFromProto(req.GetMemoryControl()),
 		AttachmentIDs:                  attachmentIDs,
 	}
 	if s.runtime != nil {
 		input.ValidateRouting = s.runtime.ValidateRouting
+		if resolver, ok := s.runtime.(capabilityResolver); ok {
+			input.ResolveCapabilities = resolver.ResolveRouteCapabilities
+		}
 	}
 	if input.TeamRoster, input.TeamContinuation, input.DeferredMCPAllowed, err = s.teamRosterFor(ctx, input); err != nil {
 		return err

@@ -30,6 +30,8 @@ enum AttentionStage {
   // A safe MCP tool call or deferred operation waiting for user-answered form
   // input (MCPP-007).
   ATTENTION_STAGE_PERSON_INPUT = 7;
+  // A due or missed prospective-memory reminder awaiting the owner (PRS-001).
+  ATTENTION_STAGE_PERSON_REMINDER = 8;
 }
 
 // The source a row came from. Together with the stage it says which action
@@ -46,6 +48,8 @@ enum AttentionSourceKind {
   ATTENTION_SOURCE_KIND_PROPOSAL = 6;
   // A pending MCP 2026-07-28 user-answered form elicitation (MCPP-007).
   ATTENTION_SOURCE_KIND_MCP_ELICITATION = 7;
+  // A due or missed prospective-memory reminder (PRS-001).
+  ATTENTION_SOURCE_KIND_REMINDER = 8;
 }
 
 // One owner obligation. It never carries tool arguments, message content or
@@ -96,6 +100,12 @@ message AttentionRow {
   string operation_id = 20;
   string server_name = 21;
   string tool_name = 22;
+  // Set on a due/missed reminder row (PRS-001). Carries summary metadata only,
+  // never the reminder's body text.
+  string reminder_id = 23;
+  string reminder_title = 24;
+  google.protobuf.Timestamp reminder_due_at = 25;
+  string reminder_delivery_status = 26;
 }
 
 message ListAttentionRequest {

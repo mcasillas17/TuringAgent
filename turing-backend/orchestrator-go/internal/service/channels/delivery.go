@@ -100,38 +100,6 @@ func (s *Server) EnqueueDeliverable(
 	return res.Delivery, nil
 }
 
-const telegramMaxUTF16Units = 4096
-
 func (s *Server) exceedsPlatformPayloadLimit(platform, text string) bool {
-	switch platform {
-	case repository.ChannelPlatformTelegram:
-		if utf16CodeUnitCount(text) > telegramMaxUTF16Units {
-			return true
-		}
-		if s.explicitMaxPayloadBytes && len(text) > s.maxPayloadBytes {
-			return true
-		}
-		return false
-	default:
-		// Measure against the Slack-escaped length so escaping &, <, > never
-		// pushes a deliverable over the platform ceiling after the check.
-		return len(escapeSlackMrkdwn(text)) > s.maxPayloadBytes
-	}
-}
-
-func utf16CodeUnitCount(text string) int {
-	units := 0
-	for _, r := range text {
-		if r > 0xFFFF {
-			units += 2
-		} else {
-			units++
-		}
-	}
-	return units
-}
-
-func escapeSlackMrkdwn(text string) string {
-	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
-	return r.Replace(text)
+	return repository.ExceedsChannelPlatformPayloadLimit(platform, text, s.maxPayloadBytes, s.explicitMaxPayloadBytes)
 }

@@ -66,7 +66,41 @@ var (
 	ErrChannelDeliveryReasonInvalid  = errors.New("channel delivery reason is not in the closed host-owned set")
 	ErrChannelDeliveryClaimMismatch  = errors.New("channel delivery claim token or state does not match")
 	ErrChannelDeliveryOutcomeInvalid = errors.New("channel delivery outcome is invalid")
+	ErrUnattendedWorkFenced          = errors.New("unattended outward work is paused by the owner quiet switch")
 )
+
+const telegramMaxUTF16Units = 4096
+
+// ExceedsChannelPlatformPayloadLimit checks whether text exceeds the target
+// channel platform's message size ceiling (F14.4). Telegram measures UTF-16
+// code units up to 4096 (applying maxPayloadBytes only when explicitly
+// overridden); Slack measures mrkdwn-escaped byte length against maxPayloadBytes.
+func ExceedsChannelPlatformPayloadLimit(platform, text string, maxPayloadBytes int, explicitLimit bool) bool {
+	if maxPayloadBytes <= 0 {
+		maxPayloadBytes = 3000
+	}
+	switch platform {
+	case ChannelPlatformTelegram:
+		units := 0
+		for _, r := range text {
+			if r > 0xFFFF {
+				units += 2
+			} else {
+				units++
+			}
+		}
+		if units > telegramMaxUTF16Units {
+			return true
+		}
+		if explicitLimit && len(text) > maxPayloadBytes {
+			return true
+		}
+		return false
+	default:
+		escaped := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(text)
+		return len(escaped) > maxPayloadBytes
+	}
+}
 
 func ValidChannelPlatform(platform string) bool {
 	return platform == ChannelPlatformSlack || platform == ChannelPlatformTelegram
@@ -198,18 +232,19 @@ type ClaimedChannelDelivery struct {
 }
 
 type EnqueueChannelDeliveryInput struct {
-	BindingID     string
-	SessionID     string
-	RunID         string
-	DeliveryKey   string
-	SubjectID     string
-	Reason        string
-	StateVersion  int64
-	PayloadText   string
-	IsPointerOnly bool
-	MaxAttempts   int
-	ExpiresAt     time.Time
-	Now           time.Time
+	BindingID            string
+	SessionID            string
+	RunID                string
+	DeliveryKey          string
+	SubjectID            string
+	Reason               string
+	StateVersion         int64
+	PayloadText          string
+	IsPointerOnly        bool
+	MaxAttempts          int
+	CheckUnattendedQuiet bool
+	ExpiresAt            time.Time
+	Now                  time.Time
 }
 
 type EnqueueChannelDeliveryResult struct {
@@ -221,16 +256,17 @@ type EnqueueChannelDeliveryResult struct {
 }
 
 type RecordDroppedChannelDeliveryInput struct {
-	BindingID          string
-	SessionID          string
-	RunID              string
-	DeliveryKey        string
-	SubjectID          string
-	Reason             string
-	StateVersion       int64
-	TerminalReasonCode string
-	ExpiresAt          time.Time
-	Now                time.Time
+	BindingID            string
+	SessionID            string
+	RunID                string
+	DeliveryKey          string
+	SubjectID            string
+	Reason               string
+	StateVersion         int64
+	TerminalReasonCode   string
+	CheckUnattendedQuiet bool
+	ExpiresAt            time.Time
+	Now                  time.Time
 }
 
 type ReportChannelDeliveryOutcomeInput struct {
@@ -245,8 +281,9 @@ type ReportChannelDeliveryOutcomeInput struct {
 }
 
 type ReportChannelDeliveryOutcomeResult struct {
-	Delivery        ChannelDelivery
-	StaleGeneration bool
+	Delivery         ChannelDelivery
+	StaleGeneration  bool
+	AttentionChanged bool
 }
 
 func (r *Repository) CreateChannelBinding(ctx context.Context, input NewChannelBinding) (ChannelBinding, error) {
@@ -579,6 +616,17 @@ func (r *Repository) RevokeChannelBinding(ctx context.Context, bindingID string)
 	`, ChannelDeliveryStatusDropped, ts, bindingID); err != nil {
 		return ChannelBinding{}, err
 	}
+	// PRS-001: surface any active due_reminder whose pending channel send was
+	// just dropped by binding revocation as explicitly missed in Needs-you.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE reminders
+		SET status = ?, delivery_status = ?, delivery_reason_code = 'binding_revoked', updated_at = ?
+		WHERE channel_binding_id = ?
+		  AND status = ?
+		  AND delivery_status = ?
+	`, ReminderStatusDue, ReminderDeliveryMissed, ts, bindingID, ReminderStatusDelivered, ReminderDeliveryQueued); err != nil {
+		return ChannelBinding{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return ChannelBinding{}, err
 	}
@@ -586,7 +634,26 @@ func (r *Repository) RevokeChannelBinding(ctx context.Context, bindingID string)
 }
 
 func (r *Repository) DeleteChannelBinding(ctx context.Context, bindingID string) error {
-	res, err := r.db.ExecContext(ctx, `DELETE FROM channel_bindings WHERE id = ?`, bindingID)
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	ts := now()
+	// PRS-001: surface any queued due_reminder targeting this binding before
+	// deleting the binding cascades channel_deliveries away.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE reminders
+		SET status = ?, delivery_status = ?, delivery_reason_code = 'channel_binding_deleted', updated_at = ?
+		WHERE channel_binding_id = ?
+		  AND status = ?
+		  AND delivery_status IN (?, ?)
+	`, ReminderStatusDue, ReminderDeliveryMissed, ts, bindingID,
+		ReminderStatusDelivered, ReminderDeliveryQueued, ReminderDeliveryNone); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `DELETE FROM channel_bindings WHERE id = ?`, bindingID)
 	if err != nil {
 		return err
 	}
@@ -597,7 +664,7 @@ func (r *Repository) DeleteChannelBinding(ctx context.Context, bindingID string)
 	if affected == 0 {
 		return ErrChannelBindingNotFound
 	}
-	return nil
+	return tx.Commit()
 }
 
 // GetChannelInboundEventByRunID looks up the originating channel inbound event
@@ -700,6 +767,249 @@ func (r *Repository) ListUnreconciledTerminalChannelRuns(ctx context.Context, li
 	return out, nil
 }
 
+// DecideAutomationResultPushInput configures one atomic F14.2 outward result
+// push decision for a terminal automation run.
+type DecideAutomationResultPushInput struct {
+	RunID                   string
+	MaxPayloadBytes         int
+	ExplicitMaxPayloadBytes bool
+	Now                     time.Time
+}
+
+// DecideAutomationResultPushResult reports the durable decision recorded on
+// automation_runs.result_push_state (and any channel delivery written in the
+// same transaction).
+type DecideAutomationResultPushResult struct {
+	State          string
+	Delivery       ChannelDelivery
+	Enqueued       bool
+	Dropped        bool
+	AlreadyDecided bool
+	NotTerminal    bool
+}
+
+// DecideAutomationResultPush atomically evaluates and records the permanent
+// outward push decision for an automation run inside one SQLite transaction:
+//   - Runs not in result_push_state='pending' (legacy, already decided, or
+//     fired without a push binding) are never touched or re-sent, even after
+//     7-day channel_deliveries retention pruning.
+//   - Ineligible runs (policy='never', failures_only on completed, deleted
+//     session, or missing/revoked binding) are permanently marked 'ineligible'.
+//   - Runs fenced by unattendedWorkFencedTx are permanently marked 'suppressed'
+//     so lifting the owner quiet switch never floods old results.
+//   - Eligible runs write their channel_deliveries row (owned by the
+//     automation's own session_id) and mark result_push_state='enqueued' in
+//     the exact same transaction.
+func (r *Repository) DecideAutomationResultPush(ctx context.Context, input DecideAutomationResultPushInput) (DecideAutomationResultPushResult, error) {
+	runID := strings.TrimSpace(input.RunID)
+	if runID == "" {
+		return DecideAutomationResultPushResult{AlreadyDecided: true}, nil
+	}
+	nowTime := input.Now.UTC()
+	if nowTime.IsZero() {
+		nowTime = time.Now().UTC()
+	}
+	ts := FormatTimestamp(nowTime)
+
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return DecideAutomationResultPushResult{AlreadyDecided: true}, nil
+	}
+	tx, err := curDB.BeginTx(ctx, nil)
+	if err != nil {
+		return DecideAutomationResultPushResult{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var pushState, autoName, policy, bindingID, runSessionID, runStatus, deletionState, assistantContent string
+	err = tx.QueryRowContext(ctx, `
+		SELECT ar.result_push_state, a.name, COALESCE(a.result_push_policy, 'failures_only'),
+		       COALESCE(a.result_channel_binding_id, ''), r.session_id, r.status,
+		       s.deletion_state, COALESCE(m.content, '')
+		FROM automation_runs ar
+		JOIN automations a ON a.id = ar.automation_id
+		JOIN agent_runs r ON r.id = ar.run_id
+		JOIN sessions s ON s.id = r.session_id
+		LEFT JOIN messages m ON m.id = r.assistant_message_id
+		WHERE ar.run_id = ?
+	`, runID).Scan(
+		&pushState, &autoName, &policy, &bindingID,
+		&runSessionID, &runStatus, &deletionState, &assistantContent,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return DecideAutomationResultPushResult{AlreadyDecided: true}, tx.Commit()
+	}
+	if err != nil {
+		return DecideAutomationResultPushResult{}, err
+	}
+	if pushState != AutomationRunPushStatePending {
+		return DecideAutomationResultPushResult{State: pushState, AlreadyDecided: true}, tx.Commit()
+	}
+	if runStatus != "completed" && runStatus != "failed" {
+		if runStatus == "cancelled" {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE automation_runs SET result_push_state = ?, result_push_decided_at = ? WHERE run_id = ?
+			`, AutomationRunPushStateIneligible, ts, runID); err != nil {
+				return DecideAutomationResultPushResult{}, err
+			}
+			return DecideAutomationResultPushResult{State: AutomationRunPushStateIneligible}, tx.Commit()
+		}
+		return DecideAutomationResultPushResult{State: pushState, NotTerminal: true}, tx.Commit()
+	}
+
+	markDecision := func(state string) (DecideAutomationResultPushResult, error) {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE automation_runs SET result_push_state = ?, result_push_decided_at = ? WHERE run_id = ?
+		`, state, ts, runID); err != nil {
+			return DecideAutomationResultPushResult{}, err
+		}
+		if err := tx.Commit(); err != nil {
+			return DecideAutomationResultPushResult{}, err
+		}
+		return DecideAutomationResultPushResult{State: state}, nil
+	}
+
+	normPolicy := normalizeAutomationResultPushPolicy(policy)
+	if deletionState != "active" || strings.TrimSpace(bindingID) == "" ||
+		normPolicy == AutomationResultPushNever ||
+		(normPolicy == AutomationResultPushFailuresOnly && runStatus != "failed") {
+		return markDecision(AutomationRunPushStateIneligible)
+	}
+
+	// TUR-028a: check quiet switch inside the decision transaction; a quiet-
+	// suppressed run stays permanently suppressed rather than bursting later.
+	fenced, err := unattendedWorkFencedTx(ctx, tx)
+	if err != nil {
+		return DecideAutomationResultPushResult{}, err
+	}
+	if fenced {
+		return markDecision(AutomationRunPushStateSuppressed)
+	}
+
+	binding, err := getChannelBindingTx(ctx, tx, bindingID)
+	if errors.Is(err, ErrChannelBindingNotFound) || (err == nil && binding.Status != ChannelBindingStatusActive) {
+		return markDecision(AutomationRunPushStateIneligible)
+	}
+	if err != nil {
+		return DecideAutomationResultPushResult{}, err
+	}
+
+	var text string
+	if runStatus == "failed" {
+		text = fmt.Sprintf("Automation %q failed in Turing. Open the Turing app for details.", autoName)
+	} else {
+		reply := strings.TrimSpace(assistantContent)
+		if reply == "" {
+			text = fmt.Sprintf("Automation %q completed in Turing. Open the Turing app to view the conversation.", autoName)
+		} else {
+			text = fmt.Sprintf("Automation %q completed:\n%s", autoName, reply)
+		}
+	}
+
+	deliveryKey := "automation_result:" + runID
+	oversize := ExceedsChannelPlatformPayloadLimit(binding.Platform, text, input.MaxPayloadBytes, input.ExplicitMaxPayloadBytes)
+	if oversize && !binding.AllowPointerFallback {
+		dropped, err := recordDroppedChannelDeliveryTx(ctx, tx, RecordDroppedChannelDeliveryInput{
+			BindingID:          binding.BindingID,
+			SessionID:          runSessionID,
+			RunID:              runID,
+			DeliveryKey:        deliveryKey,
+			SubjectID:          runID,
+			Reason:             ChannelDeliveryReasonUsableResult,
+			StateVersion:       1,
+			TerminalReasonCode: "payload_oversize_refused",
+			Now:                nowTime,
+		})
+		if err != nil {
+			return DecideAutomationResultPushResult{}, err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE automation_runs SET result_push_state = ?, result_push_decided_at = ? WHERE run_id = ?
+		`, AutomationRunPushStateEnqueued, ts, runID); err != nil {
+			return DecideAutomationResultPushResult{}, err
+		}
+		if err := tx.Commit(); err != nil {
+			return DecideAutomationResultPushResult{}, err
+		}
+		return DecideAutomationResultPushResult{
+			State:    AutomationRunPushStateEnqueued,
+			Delivery: dropped,
+			Dropped:  dropped.Status == ChannelDeliveryStatusDropped,
+		}, nil
+	}
+
+	isPointer := false
+	if oversize {
+		text = fmt.Sprintf("Result ready in Turing (%s). The full output exceeds this channel's size limit; open the Turing app to view it.", binding.DisplayName)
+		isPointer = true
+	}
+	res, err := enqueueChannelDeliveryTx(ctx, tx, EnqueueChannelDeliveryInput{
+		BindingID:     binding.BindingID,
+		SessionID:     runSessionID,
+		RunID:         runID,
+		DeliveryKey:   deliveryKey,
+		SubjectID:     runID,
+		Reason:        ChannelDeliveryReasonUsableResult,
+		StateVersion:  1,
+		PayloadText:   text,
+		IsPointerOnly: isPointer,
+		Now:           nowTime,
+	})
+	if err != nil {
+		return DecideAutomationResultPushResult{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE automation_runs SET result_push_state = ?, result_push_decided_at = ? WHERE run_id = ?
+	`, AutomationRunPushStateEnqueued, ts, runID); err != nil {
+		return DecideAutomationResultPushResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return DecideAutomationResultPushResult{}, err
+	}
+	return DecideAutomationResultPushResult{
+		State:    AutomationRunPushStateEnqueued,
+		Delivery: res.Delivery,
+		Enqueued: res.Inserted || res.Replaced,
+	}, nil
+}
+
+// ListUnreconciledTerminalAutomationRuns finds terminal automation runs whose
+// durable result_push_state is still 'pending' (for example after a crash or
+// restart between run completion and watcher handling). Never re-selects runs
+// whose push was already decided, suppressed by quiet, or fired before a
+// channel binding was configured.
+func (r *Repository) ListUnreconciledTerminalAutomationRuns(ctx context.Context, limit int) ([]string, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 50
+	}
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return nil, nil
+	}
+	rows, err := curDB.QueryContext(ctx, `
+		SELECT ar.run_id
+		FROM automation_runs ar
+		JOIN agent_runs r ON r.id = ar.run_id
+		WHERE ar.result_push_state = 'pending'
+		  AND r.status IN ('completed', 'failed', 'cancelled')
+		ORDER BY r.created_at ASC, ar.run_id ASC
+		LIMIT ?
+	`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var runID string
+		if err := rows.Scan(&runID); err != nil {
+			return nil, err
+		}
+		out = append(out, runID)
+	}
+	return out, rows.Err()
+}
+
 // GetChannelInboundEvent checks whether platformEventID was already accepted
 // for bindingID.
 func (r *Repository) GetChannelInboundEvent(ctx context.Context, bindingID, platformEventID string) (ChannelInboundEvent, bool, error) {
@@ -764,6 +1074,23 @@ func (r *Repository) RecordChannelInboundEvent(ctx context.Context, event Channe
 // EnqueueChannelDelivery inserts or monotonically supersedes one row in
 // channel_deliveries (CHN-002, F14, F21).
 func (r *Repository) EnqueueChannelDelivery(ctx context.Context, input EnqueueChannelDeliveryInput) (EnqueueChannelDeliveryResult, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return EnqueueChannelDeliveryResult{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := enqueueChannelDeliveryTx(ctx, tx, input)
+	if err != nil {
+		return EnqueueChannelDeliveryResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return EnqueueChannelDeliveryResult{}, err
+	}
+	return res, nil
+}
+
+func enqueueChannelDeliveryTx(ctx context.Context, tx *sql.Tx, input EnqueueChannelDeliveryInput) (EnqueueChannelDeliveryResult, error) {
 	if !ValidChannelDeliveryReason(input.Reason) {
 		return EnqueueChannelDeliveryResult{}, ErrChannelDeliveryReasonInvalid
 	}
@@ -790,14 +1117,18 @@ func (r *Repository) EnqueueChannelDelivery(ctx context.Context, input EnqueueCh
 	ts := FormatTimestamp(nowTime)
 	expTS := FormatTimestamp(expiresAt)
 
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return EnqueueChannelDeliveryResult{}, err
+	if input.CheckUnattendedQuiet {
+		fenced, err := unattendedWorkFencedTx(ctx, tx)
+		if err != nil {
+			return EnqueueChannelDeliveryResult{}, err
+		}
+		if fenced {
+			return EnqueueChannelDeliveryResult{}, ErrUnattendedWorkFenced
+		}
 	}
-	defer func() { _ = tx.Rollback() }()
 
 	var bindingStatus, bindingSessionID string
-	err = tx.QueryRowContext(ctx, `SELECT status, session_id FROM channel_bindings WHERE id = ?`, input.BindingID).
+	err := tx.QueryRowContext(ctx, `SELECT status, session_id FROM channel_bindings WHERE id = ?`, input.BindingID).
 		Scan(&bindingStatus, &bindingSessionID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return EnqueueChannelDeliveryResult{}, ErrChannelBindingNotFound
@@ -822,16 +1153,10 @@ func (r *Repository) EnqueueChannelDelivery(ctx context.Context, input EnqueueCh
 		case ChannelDeliveryStatusDropped, ChannelDeliveryStatusGone, ChannelDeliveryStatusExpired:
 			// F21: a dropped/gone/expired row keeps its content-free record
 			// and is never queued again.
-			if err := tx.Commit(); err != nil {
-				return EnqueueChannelDeliveryResult{}, err
-			}
 			return EnqueueChannelDeliveryResult{Delivery: existing, AlreadyTerminal: true}, nil
 		case ChannelDeliveryStatusSent, ChannelDeliveryStatusUncertain:
 			// F14/F21: what was sent or became uncertain stays recorded and
 			// is never silently replayed or overwritten.
-			if err := tx.Commit(); err != nil {
-				return EnqueueChannelDeliveryResult{}, err
-			}
 			return EnqueueChannelDeliveryResult{
 				Delivery:        existing,
 				Deduplicated:    input.StateVersion <= existing.StateVersion,
@@ -839,9 +1164,6 @@ func (r *Repository) EnqueueChannelDelivery(ctx context.Context, input EnqueueCh
 			}, nil
 		default:
 			if input.StateVersion <= existing.StateVersion {
-				if err := tx.Commit(); err != nil {
-					return EnqueueChannelDeliveryResult{}, err
-				}
 				return EnqueueChannelDeliveryResult{Delivery: existing, Deduplicated: true}, nil
 			}
 			// Newer state version supersedes the unsent/deferred/in-flight
@@ -867,9 +1189,6 @@ func (r *Repository) EnqueueChannelDelivery(ctx context.Context, input EnqueueCh
 			}
 			updated, err := getChannelDeliveryTx(ctx, tx, existing.DeliveryID)
 			if err != nil {
-				return EnqueueChannelDeliveryResult{}, err
-			}
-			if err := tx.Commit(); err != nil {
 				return EnqueueChannelDeliveryResult{}, err
 			}
 			return EnqueueChannelDeliveryResult{Delivery: updated, Replaced: true}, nil
@@ -902,15 +1221,29 @@ func (r *Repository) EnqueueChannelDelivery(ctx context.Context, input EnqueueCh
 	if err != nil {
 		return EnqueueChannelDeliveryResult{}, err
 	}
-	if err := tx.Commit(); err != nil {
-		return EnqueueChannelDeliveryResult{}, err
-	}
 	return EnqueueChannelDeliveryResult{Delivery: inserted, Inserted: true}, nil
 }
 
 // RecordDroppedChannelDelivery writes a content-free dropped ledger row (for
 // example when an oversize deliverable is refused under F14.4).
 func (r *Repository) RecordDroppedChannelDelivery(ctx context.Context, input RecordDroppedChannelDeliveryInput) (ChannelDelivery, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return ChannelDelivery{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	dropped, err := recordDroppedChannelDeliveryTx(ctx, tx, input)
+	if err != nil {
+		return ChannelDelivery{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return ChannelDelivery{}, err
+	}
+	return dropped, nil
+}
+
+func recordDroppedChannelDeliveryTx(ctx context.Context, tx *sql.Tx, input RecordDroppedChannelDeliveryInput) (ChannelDelivery, error) {
 	if !ValidChannelDeliveryReason(input.Reason) {
 		return ChannelDelivery{}, ErrChannelDeliveryReasonInvalid
 	}
@@ -934,14 +1267,18 @@ func (r *Repository) RecordDroppedChannelDelivery(ctx context.Context, input Rec
 	ts := FormatTimestamp(nowTime)
 	expTS := FormatTimestamp(expiresAt)
 
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return ChannelDelivery{}, err
+	if input.CheckUnattendedQuiet {
+		fenced, err := unattendedWorkFencedTx(ctx, tx)
+		if err != nil {
+			return ChannelDelivery{}, err
+		}
+		if fenced {
+			return ChannelDelivery{}, ErrUnattendedWorkFenced
+		}
 	}
-	defer func() { _ = tx.Rollback() }()
 
 	var bindingSessionID string
-	err = tx.QueryRowContext(ctx, `SELECT session_id FROM channel_bindings WHERE id = ?`, input.BindingID).Scan(&bindingSessionID)
+	err := tx.QueryRowContext(ctx, `SELECT session_id FROM channel_bindings WHERE id = ?`, input.BindingID).Scan(&bindingSessionID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChannelDelivery{}, ErrChannelBindingNotFound
 	}
@@ -977,17 +1314,7 @@ func (r *Repository) RecordDroppedChannelDelivery(ctx context.Context, input Rec
 			); err != nil {
 				return ChannelDelivery{}, err
 			}
-			updated, err := getChannelDeliveryTx(ctx, tx, existing.DeliveryID)
-			if err != nil {
-				return ChannelDelivery{}, err
-			}
-			if err := tx.Commit(); err != nil {
-				return ChannelDelivery{}, err
-			}
-			return updated, nil
-		}
-		if err := tx.Commit(); err != nil {
-			return ChannelDelivery{}, err
+			return getChannelDeliveryTx(ctx, tx, existing.DeliveryID)
 		}
 		return existing, nil
 	}
@@ -1012,14 +1339,7 @@ func (r *Repository) RecordDroppedChannelDelivery(ctx context.Context, input Rec
 	); err != nil {
 		return ChannelDelivery{}, err
 	}
-	dropped, err := getChannelDeliveryTx(ctx, tx, deliveryID)
-	if err != nil {
-		return ChannelDelivery{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return ChannelDelivery{}, err
-	}
-	return dropped, nil
+	return getChannelDeliveryTx(ctx, tx, deliveryID)
 }
 
 // ClaimOutboundChannelDeliveries atomically claims up to limit eligible
@@ -1063,6 +1383,23 @@ func (r *Repository) ClaimOutboundChannelDeliveries(
 		    claim_token = NULL, claim_expires_at = NULL, updated_at = ?
 		WHERE status IN ('queued', 'deferred') AND expires_at <= ?
 	`, ChannelDeliveryStatusExpired, ts, ts); err != nil {
+		return nil, err
+	}
+	// PRS-001: surface any due_reminder whose pending delivery just expired as
+	// explicitly missed in Needs-you.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE reminders
+		SET status = ?, delivery_status = ?, delivery_reason_code = 'expired', updated_at = ?
+		WHERE status = ?
+		  AND EXISTS (
+		    SELECT 1 FROM channel_deliveries d
+		    WHERE d.reason = ?
+		      AND d.subject_id = reminders.id
+		      AND d.state_version = reminders.state_version
+		      AND d.status = ?
+		  )
+	`, ReminderStatusDue, ReminderDeliveryMissed, ts, ReminderStatusDelivered,
+		ChannelDeliveryReasonDueReminder, ChannelDeliveryStatusExpired); err != nil {
 		return nil, err
 	}
 
@@ -1217,6 +1554,9 @@ func (r *Repository) ReportChannelDeliveryOutcome(ctx context.Context, input Rep
 		if err != nil {
 			return ReportChannelDeliveryOutcomeResult{}, err
 		}
+		if _, err := syncReminderDeliveryOutcomeTx(ctx, tx, updated, ts); err != nil {
+			return ReportChannelDeliveryOutcomeResult{}, err
+		}
 		if err := tx.Commit(); err != nil {
 			return ReportChannelDeliveryOutcomeResult{}, err
 		}
@@ -1317,10 +1657,14 @@ func (r *Repository) ReportChannelDeliveryOutcome(ctx context.Context, input Rep
 	if err != nil {
 		return ReportChannelDeliveryOutcomeResult{}, err
 	}
+	attentionChanged, err := syncReminderDeliveryOutcomeTx(ctx, tx, updated, ts)
+	if err != nil {
+		return ReportChannelDeliveryOutcomeResult{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return ReportChannelDeliveryOutcomeResult{}, err
 	}
-	return ReportChannelDeliveryOutcomeResult{Delivery: updated}, nil
+	return ReportChannelDeliveryOutcomeResult{Delivery: updated, AttentionChanged: attentionChanged}, nil
 }
 
 // RecoverExpiredInFlightChannelDeliveries transitions expired in-flight claims
@@ -1330,7 +1674,12 @@ func (r *Repository) RecoverExpiredInFlightChannelDeliveries(ctx context.Context
 		nowTime = time.Now().UTC()
 	}
 	ts := FormatTimestamp(nowTime.UTC())
-	res, err := r.db.ExecContext(ctx, `
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	res, err := tx.ExecContext(ctx, `
 		UPDATE channel_deliveries
 		SET status = ?, terminal_reason_code = 'crash_mid_send_uncertain',
 		    claim_token = NULL, claim_expires_at = NULL, updated_at = ?
@@ -1339,7 +1688,31 @@ func (r *Repository) RecoverExpiredInFlightChannelDeliveries(ctx context.Context
 	if err != nil {
 		return 0, err
 	}
-	return res.RowsAffected()
+	// PRS-001: surface any due_reminder whose delivery became uncertain as
+	// explicitly missed in Needs-you so it never silently vanishes.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE reminders
+		SET status = ?, delivery_status = ?, delivery_reason_code = 'crash_mid_send_uncertain', updated_at = ?
+		WHERE status = ?
+		  AND EXISTS (
+		    SELECT 1 FROM channel_deliveries d
+		    WHERE d.reason = ?
+		      AND d.subject_id = reminders.id
+		      AND d.state_version = reminders.state_version
+		      AND d.status = ?
+		  )
+	`, ReminderStatusDue, ReminderDeliveryMissed, ts, ReminderStatusDelivered,
+		ChannelDeliveryReasonDueReminder, ChannelDeliveryStatusUncertain); err != nil {
+		return 0, err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return affected, nil
 }
 
 // PruneExpiredChannelRecords enforces CHN-000 bounded channel retention.
@@ -1360,6 +1733,23 @@ func (r *Repository) PruneExpiredChannelRecords(ctx context.Context, nowTime tim
 		    claim_token = NULL, claim_expires_at = NULL, updated_at = ?
 		WHERE status IN ('queued', 'deferred') AND expires_at <= ?
 	`, ChannelDeliveryStatusExpired, ts, ts); err != nil {
+		return 0, err
+	}
+	// PRS-001: surface any due_reminder whose pending delivery expired as
+	// explicitly missed in Needs-you.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE reminders
+		SET status = ?, delivery_status = ?, delivery_reason_code = 'expired', updated_at = ?
+		WHERE status = ?
+		  AND EXISTS (
+		    SELECT 1 FROM channel_deliveries d
+		    WHERE d.reason = ?
+		      AND d.subject_id = reminders.id
+		      AND d.state_version = reminders.state_version
+		      AND d.status = ?
+		  )
+	`, ReminderStatusDue, ReminderDeliveryMissed, ts, ReminderStatusDelivered,
+		ChannelDeliveryReasonDueReminder, ChannelDeliveryStatusExpired); err != nil {
 		return 0, err
 	}
 	res1, err := tx.ExecContext(ctx, `DELETE FROM channel_inbound_events WHERE expires_at <= ?`, ts)

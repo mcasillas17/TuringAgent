@@ -790,7 +790,49 @@ func (s *Server) DeleteMessage(ctx context.Context, req *turingv1.DeleteMessageR
 		DeletedMessageIds:     result.DeletedMessageIDs,
 		DeletedCandidateCount: int32(result.DeletedCandidateCount),
 		WithdrawnNoteCount:    int32(result.WithdrawnNoteCount),
+		DeletedSummaryCount:   int32(result.DeletedSummaryCount),
 	}, nil
+}
+
+// ListSessionSummaries returns durable source-linked MEM-014 summaries for a
+// session (ordered newest coverage first).
+func (s *Server) ListSessionSummaries(ctx context.Context, req *turingv1.ListSessionSummariesRequest) (*turingv1.ListSessionSummariesResponse, error) {
+	if req == nil || !validSessionID(req.GetSessionId()) {
+		return nil, status.Error(codes.InvalidArgument, "session_id is invalid")
+	}
+	if req.GetLimit() < 0 || req.GetLimit() > 50 {
+		return nil, status.Error(codes.InvalidArgument, "limit must be between 0 and 50")
+	}
+	summaries, err := s.repo.ListSessionSummaries(ctx, req.GetSessionId(), req.GetBeforeMessageId(), int(req.GetLimit()))
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrSessionNotFound):
+			return nil, status.Error(codes.NotFound, "session not found")
+		case errors.Is(err, repository.ErrMessageNotFound):
+			return nil, status.Error(codes.NotFound, "before_message_id not found in session")
+		case errors.Is(err, repository.ErrSessionDeleting):
+			return nil, status.Error(codes.FailedPrecondition, "session deletion is in progress")
+		default:
+			return nil, status.Error(codes.Internal, "list session summaries failed")
+		}
+	}
+	out := make([]*turingv1.SessionSummary, 0, len(summaries))
+	for _, summary := range summaries {
+		createdAt, _ := parseSessionTimestamp(summary.CreatedAt)
+		out = append(out, &turingv1.SessionSummary{
+			SummaryId:        summary.SummaryID,
+			SessionId:        summary.SessionID,
+			UpToSequence:     summary.UpToSequence,
+			UpToMessageId:    summary.UpToMessageID,
+			SummaryText:      summary.SummaryText,
+			SourceMessageIds: append([]string(nil), summary.SourceMessageIDs...),
+			EstimatedTokens:  int32(summary.EstimatedTokens),
+			ModelProvider:    summary.ModelProvider,
+			ModelName:        summary.ModelName,
+			CreatedAt:        createdAt,
+		})
+	}
+	return &turingv1.ListSessionSummariesResponse{Summaries: out}, nil
 }
 
 func deleteMessageError(err error) error {

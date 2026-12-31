@@ -103,7 +103,9 @@ func run() error {
 		cfg.OpenAIMaxOutputTokens,
 		http.DefaultClient,
 	))
-	runtimeWorker := worker.New(workerOptions(cfg, executor.AdvertisedTools), runtimeClientAdapter{client: client}, executor)
+	opts := workerOptions(cfg, executor.AdvertisedTools)
+	opts.Models = discoverAdvertisedModels(ctx, cfg, local)
+	runtimeWorker := worker.New(opts, runtimeClientAdapter{client: client}, executor)
 	return serve(ctx, runtimeWorker)
 }
 
@@ -246,23 +248,65 @@ func buildProviders(cfg config.Config, localClient, remoteClient *http.Client) (
 	return providers, nil
 }
 
-func advertisedModels(cfg config.Config) []*turingv1.ModelCapability {
+func buildAdvertisedModels(cfg config.Config, localCaps llm.ProviderCapabilities) []*turingv1.ModelCapability {
+	localProto := localCaps.ToProto()
+	if cfg.LocalVisionEnabled {
+		ensureProtoModality(localProto, turingv1.ModelModality_MODEL_MODALITY_VISION)
+	}
 	models := []*turingv1.ModelCapability{{
 		Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
 		Model:            cfg.LocalModel,
-		MaxContextTokens: int32(cfg.LocalContextWindowTokens),
+		MaxContextTokens: int32(localCaps.ContextWindowTokens),
 		Engine:           cfg.LocalEngineLabel,
 		SupportsVision:   cfg.LocalVisionEnabled,
+		Capabilities:     localProto,
 	}}
 	if cfg.OpenAIAPIKey != "" {
+		openAICaps := llm.ConservativeCapabilities("openai_compatible", cfg.OpenAIContextWindowTokens, cfg.OpenAIMaxOutputTokens)
+		openAIProto := openAICaps.ToProto()
+		if cfg.OpenAIVisionEnabled {
+			ensureProtoModality(openAIProto, turingv1.ModelModality_MODEL_MODALITY_VISION)
+		}
 		models = append(models, &turingv1.ModelCapability{
 			Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE,
 			Model:            cfg.OpenAIModel,
-			MaxContextTokens: int32(cfg.OpenAIContextWindowTokens),
+			MaxContextTokens: int32(openAICaps.ContextWindowTokens),
 			SupportsVision:   cfg.OpenAIVisionEnabled,
+			Capabilities:     openAIProto,
 		})
 	}
 	return models
+}
+
+func ensureProtoModality(rec *turingv1.ProviderCapabilityRecord, mod turingv1.ModelModality) {
+	if rec == nil {
+		return
+	}
+	for _, existing := range rec.SupportedModalities {
+		if existing == mod {
+			return
+		}
+	}
+	rec.SupportedModalities = append(rec.SupportedModalities, mod)
+}
+
+func advertisedModels(cfg config.Config) []*turingv1.ModelCapability {
+	localCaps := llm.ConservativeCapabilities(cfg.LocalEngine, cfg.LocalContextWindowTokens, cfg.LocalMaxOutputTokens)
+	return buildAdvertisedModels(cfg, localCaps)
+}
+
+func discoverAdvertisedModels(ctx context.Context, cfg config.Config, localClient *http.Client) []*turingv1.ModelCapability {
+	localCaps := llm.DiscoverLocalCapabilities(
+		ctx,
+		cfg.LocalEngine,
+		cfg.LocalEngineURL,
+		cfg.LocalEngineAPIKey,
+		cfg.LocalModel,
+		cfg.LocalContextWindowTokens,
+		cfg.LocalMaxOutputTokens,
+		localClient,
+	)
+	return buildAdvertisedModels(cfg, localCaps)
 }
 
 const (

@@ -26,6 +26,7 @@ type ImagePart struct {
 
 type ChatMessage struct {
 	MessageID  string      `json:"-"`
+	Sequence   int64       `json:"-"`
 	Role       string      `json:"role"`
 	Content    string      `json:"content"`
 	Name       string      `json:"name,omitempty"`
@@ -74,11 +75,12 @@ type ToolCall struct {
 }
 
 type ChatRequest struct {
-	Model       string
-	Messages    []ChatMessage
-	Temperature float64
-	MaxTokens   int
-	Tools       []ToolDefinition
+	Model           string
+	Messages        []ChatMessage
+	Temperature     float64
+	MaxTokens       int
+	Tools           []ToolDefinition
+	ReasoningEffort string
 }
 
 // TokenUsage carries token counts a provider REPORTED. It is never computed,

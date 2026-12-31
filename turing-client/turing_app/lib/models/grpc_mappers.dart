@@ -27,6 +27,7 @@ import '../generated/turing/v1/inbound_mcp.pb.dart' as inboundmcppb;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
 import '../generated/turing/v1/mcp.pb.dart' as mcppb;
 import '../generated/turing/v1/memory.pb.dart' as memorypb;
+import '../generated/turing/v1/reminders.pb.dart' as reminderpb;
 import '../generated/turing/v1/sessions.pb.dart' as sessionpb;
 import '../generated/turing/v1/settings.pb.dart' as settingspb;
 import '../generated/turing/v1/skills.pb.dart' as skillpb;
@@ -56,6 +57,7 @@ import 'automation.dart' as model_automation;
 import 'mcp_elicitation.dart' as model_mcp_elicitation;
 import 'memory.dart' as model_memory;
 import 'message.dart' as model_message;
+import 'reminder.dart' as model_reminder;
 import 'remote_egress.dart' as model_egress;
 import 'remote_operation.dart' as model_remote_op;
 import 'run_lifecycle.dart' as model_run_lifecycle;
@@ -167,6 +169,37 @@ class GrpcMappers {
       contextWindowTokens: agent.contextWindowTokens,
       maxOutputTokens: agent.maxOutputTokens,
       supportsVision: agent.supportsVision,
+      capabilities: agent.hasCapabilities()
+          ? providerCapabilitiesToModel(agent.capabilities)
+          : null,
+    );
+  }
+
+  static model_external_agent.ProviderCapabilitySummary
+  providerCapabilitiesToModel(commonpb.ProviderCapabilityRecord rec) {
+    final source = switch (rec.source) {
+      commonpb.CapabilitySource.CAPABILITY_SOURCE_CONFIG => 'config',
+      commonpb.CapabilitySource.CAPABILITY_SOURCE_DISCOVERED => 'discovered',
+      _ => 'fallback',
+    };
+    final modalities = rec.supportedModalities
+        .map(
+          (m) => switch (m) {
+            commonpb.ModelModality.MODEL_MODALITY_VISION => 'vision',
+            commonpb.ModelModality.MODEL_MODALITY_AUDIO => 'audio',
+            _ => 'text',
+          },
+        )
+        .toList(growable: false);
+    return model_external_agent.ProviderCapabilitySummary(
+      version: rec.version,
+      source: source,
+      contextWindowTokens: rec.contextWindowTokens,
+      maxOutputTokens: rec.maxOutputTokens,
+      supportedModalities: modalities.isEmpty ? const ['text'] : modalities,
+      supportsTools: rec.supportsTools,
+      supportsNativeUsage: rec.supportsNativeUsage,
+      supportsReasoning: rec.hasReasoning() && rec.reasoning.supported,
     );
   }
 
@@ -311,7 +344,49 @@ class GrpcMappers {
           ? automation.lastOccurrenceFailedAt.toDateTime().toLocal()
           : null,
       watchId: automation.watchId,
+      resultPushPolicy: automationResultPushPolicyToModel(
+        automation.resultPushPolicy,
+      ),
+      resultChannelBindingId: automation.resultChannelBindingId,
     );
+  }
+
+  static model_automation.AutomationResultPushPolicy
+  automationResultPushPolicyToModel(
+    automationpb.AutomationResultPushPolicy policy,
+  ) {
+    switch (policy) {
+      case automationpb
+          .AutomationResultPushPolicy
+          .AUTOMATION_RESULT_PUSH_POLICY_ALWAYS:
+        return model_automation.AutomationResultPushPolicy.always;
+      case automationpb
+          .AutomationResultPushPolicy
+          .AUTOMATION_RESULT_PUSH_POLICY_NEVER:
+        return model_automation.AutomationResultPushPolicy.never;
+      default:
+        return model_automation.AutomationResultPushPolicy.failuresOnly;
+    }
+  }
+
+  static automationpb.AutomationResultPushPolicy
+  automationResultPushPolicyToProto(
+    model_automation.AutomationResultPushPolicy policy,
+  ) {
+    switch (policy) {
+      case model_automation.AutomationResultPushPolicy.always:
+        return automationpb
+            .AutomationResultPushPolicy
+            .AUTOMATION_RESULT_PUSH_POLICY_ALWAYS;
+      case model_automation.AutomationResultPushPolicy.never:
+        return automationpb
+            .AutomationResultPushPolicy
+            .AUTOMATION_RESULT_PUSH_POLICY_NEVER;
+      case model_automation.AutomationResultPushPolicy.failuresOnly:
+        return automationpb
+            .AutomationResultPushPolicy
+            .AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY;
+    }
   }
 
   static model_automation.AutomationSchedule automationScheduleToModel(
@@ -2662,6 +2737,8 @@ class GrpcMappers {
         model_attention.AttentionSourceKind.proposal,
       attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_MCP_ELICITATION =>
         model_attention.AttentionSourceKind.mcpElicitation,
+      attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_REMINDER =>
+        model_attention.AttentionSourceKind.reminder,
       _ => model_attention.AttentionSourceKind.unknown,
     };
     final stage = switch (decodeClosedEnum(
@@ -2682,6 +2759,8 @@ class GrpcMappers {
         model_attention.AttentionStage.deletion,
       attentionpb.AttentionStage.ATTENTION_STAGE_PERSON_PROPOSAL =>
         model_attention.AttentionStage.proposal,
+      attentionpb.AttentionStage.ATTENTION_STAGE_PERSON_REMINDER =>
+        model_attention.AttentionStage.reminder,
       _ => model_attention.AttentionStage.unavailable,
     };
     return model_attention.AttentionRow(
@@ -2709,8 +2788,109 @@ class GrpcMappers {
       operationId: row.operationId,
       serverName: row.serverName,
       toolName: row.toolName,
+      reminderId: row.reminderId,
+      reminderTitle: row.reminderTitle,
+      reminderDueAt: row.hasReminderDueAt()
+          ? _validatedTimestamp(row.reminderDueAt)
+          : null,
+      reminderDeliveryStatus: row.reminderDeliveryStatus,
     );
   }
+
+  static model_reminder.Reminder reminderToModel(reminderpb.Reminder rem) {
+    final status = switch (decodeClosedEnum(
+      message: rem,
+      fieldNumber: 7,
+      readValue: () => rem.status,
+      unknownValue: reminderpb.ReminderStatus.REMINDER_STATUS_UNSPECIFIED,
+    )) {
+      reminderpb.ReminderStatus.REMINDER_STATUS_PENDING =>
+        model_reminder.ReminderStatus.pending,
+      reminderpb.ReminderStatus.REMINDER_STATUS_DUE =>
+        model_reminder.ReminderStatus.due,
+      reminderpb.ReminderStatus.REMINDER_STATUS_DELIVERED =>
+        model_reminder.ReminderStatus.delivered,
+      reminderpb.ReminderStatus.REMINDER_STATUS_SNOOZED =>
+        model_reminder.ReminderStatus.snoozed,
+      reminderpb.ReminderStatus.REMINDER_STATUS_COMPLETED =>
+        model_reminder.ReminderStatus.completed,
+      reminderpb.ReminderStatus.REMINDER_STATUS_CANCELLED =>
+        model_reminder.ReminderStatus.cancelled,
+      _ => model_reminder.ReminderStatus.unknown,
+    };
+    final deliveryStatus = switch (decodeClosedEnum(
+      message: rem,
+      fieldNumber: 11,
+      readValue: () => rem.deliveryStatus,
+      unknownValue:
+          reminderpb.ReminderDeliveryStatus.REMINDER_DELIVERY_STATUS_UNSPECIFIED,
+    )) {
+      reminderpb.ReminderDeliveryStatus.REMINDER_DELIVERY_STATUS_NONE =>
+        model_reminder.ReminderDeliveryStatus.none,
+      reminderpb.ReminderDeliveryStatus.REMINDER_DELIVERY_STATUS_IN_APP_ONLY =>
+        model_reminder.ReminderDeliveryStatus.inAppOnly,
+      reminderpb.ReminderDeliveryStatus.REMINDER_DELIVERY_STATUS_QUEUED =>
+        model_reminder.ReminderDeliveryStatus.queued,
+      reminderpb.ReminderDeliveryStatus.REMINDER_DELIVERY_STATUS_SENT =>
+        model_reminder.ReminderDeliveryStatus.sent,
+      reminderpb.ReminderDeliveryStatus.REMINDER_DELIVERY_STATUS_MISSED =>
+        model_reminder.ReminderDeliveryStatus.missed,
+      reminderpb.ReminderDeliveryStatus.REMINDER_DELIVERY_STATUS_REFUSED =>
+        model_reminder.ReminderDeliveryStatus.refused,
+      reminderpb.ReminderDeliveryStatus.REMINDER_DELIVERY_STATUS_SKIPPED_QUIET =>
+        model_reminder.ReminderDeliveryStatus.skippedQuiet,
+      _ => model_reminder.ReminderDeliveryStatus.unknown,
+    };
+    return model_reminder.Reminder(
+      reminderId: rem.reminderId,
+      title: rem.title,
+      body: rem.body,
+      dueAt: rem.hasDueAt() ? _validatedTimestamp(rem.dueAt) : null,
+      timezone: rem.timezone,
+      localDueWall: rem.localDueWall,
+      status: status,
+      stateVersion: rem.stateVersion.toInt(),
+      lastDeliveredVersion: rem.lastDeliveredVersion.toInt(),
+      lastDeliveredAt: rem.hasLastDeliveredAt()
+          ? _validatedTimestamp(rem.lastDeliveredAt)
+          : null,
+      deliveryStatus: deliveryStatus,
+      deliveryReasonCode: rem.deliveryReasonCode,
+      snoozedUntil: rem.hasSnoozedUntil()
+          ? _validatedTimestamp(rem.snoozedUntil)
+          : null,
+      completedAt: rem.hasCompletedAt()
+          ? _validatedTimestamp(rem.completedAt)
+          : null,
+      cancelledAt: rem.hasCancelledAt()
+          ? _validatedTimestamp(rem.cancelledAt)
+          : null,
+      sessionId: rem.sessionId,
+      automationId: rem.automationId,
+      channelBindingId: rem.channelBindingId,
+      createdAt: rem.hasCreatedAt() ? _validatedTimestamp(rem.createdAt) : null,
+      updatedAt: rem.hasUpdatedAt() ? _validatedTimestamp(rem.updatedAt) : null,
+    );
+  }
+
+  static reminderpb.ReminderStatus reminderStatusToProto(
+    model_reminder.ReminderStatus status,
+  ) => switch (status) {
+    model_reminder.ReminderStatus.pending =>
+      reminderpb.ReminderStatus.REMINDER_STATUS_PENDING,
+    model_reminder.ReminderStatus.due =>
+      reminderpb.ReminderStatus.REMINDER_STATUS_DUE,
+    model_reminder.ReminderStatus.delivered =>
+      reminderpb.ReminderStatus.REMINDER_STATUS_DELIVERED,
+    model_reminder.ReminderStatus.snoozed =>
+      reminderpb.ReminderStatus.REMINDER_STATUS_SNOOZED,
+    model_reminder.ReminderStatus.completed =>
+      reminderpb.ReminderStatus.REMINDER_STATUS_COMPLETED,
+    model_reminder.ReminderStatus.cancelled =>
+      reminderpb.ReminderStatus.REMINDER_STATUS_CANCELLED,
+    model_reminder.ReminderStatus.unknown =>
+      reminderpb.ReminderStatus.REMINDER_STATUS_UNSPECIFIED,
+  };
 
   static model_watch.WatchMode watchModeToModel(watchpb.WatchMode mode) =>
       mode == watchpb.WatchMode.WATCH_MODE_AUTO
@@ -2909,6 +3089,9 @@ class GrpcMappers {
           row.sessionId.isNotEmpty,
     model_attention.AttentionStage.proposal =>
       kind == model_attention.AttentionSourceKind.proposal,
+    model_attention.AttentionStage.reminder =>
+      kind == model_attention.AttentionSourceKind.reminder &&
+          row.reminderId.isNotEmpty,
     model_attention.AttentionStage.unavailable => true,
   };
 

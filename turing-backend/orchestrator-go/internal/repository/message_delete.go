@@ -38,6 +38,7 @@ type DeleteMessageResult struct {
 	DeletedMessageIDs     []string
 	DeletedCandidateCount int
 	WithdrawnNoteCount    int
+	DeletedSummaryCount   int
 	TitleChanged          bool
 	SessionUpdatedEvent   *Event
 }
@@ -306,6 +307,13 @@ func (r *Repository) commitMessageDeletionTx(
 		}
 	}
 
+	// MEM-014: explicitly invalidate and delete every durable session summary
+	// citing any message being forgotten before removing message rows.
+	deletedSummaries, err := deleteDerivedSessionSummariesTx(ctx, tx, sessionID, plan.deleteMessageIDs)
+	if err != nil {
+		return DeleteMessageResult{}, false, err
+	}
+
 	// Delete the messages themselves (triggers messages_fts_ad transactionally
 	// and cascades any remaining source_message_id evidence/candidate rows).
 	msgPlaceholders, msgArgs := sqlInClause(plan.deleteMessageIDs)
@@ -352,6 +360,7 @@ func (r *Repository) commitMessageDeletionTx(
 		"deletedMessages":   len(plan.deleteMessageIDs),
 		"deletedCandidates": deletedCandidates,
 		"withdrawnNotes":    len(withdrawnNotes),
+		"deletedSummaries":  deletedSummaries,
 	})
 	if err != nil {
 		return DeleteMessageResult{}, false, err
@@ -369,6 +378,7 @@ func (r *Repository) commitMessageDeletionTx(
 		DeletedMessageIDs:     plan.deleteMessageIDs,
 		DeletedCandidateCount: deletedCandidates,
 		WithdrawnNoteCount:    len(withdrawnNotes),
+		DeletedSummaryCount:   deletedSummaries,
 		TitleChanged:          titleChanged,
 		SessionUpdatedEvent:   sessionUpdatedEvent,
 	}, false, nil

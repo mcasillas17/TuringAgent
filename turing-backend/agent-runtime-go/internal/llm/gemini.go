@@ -275,9 +275,14 @@ type geminiTool struct {
 	FunctionDeclarations []geminiFunctionDeclaration `json:"functionDeclarations"`
 }
 
+type geminiThinkingConfig struct {
+	ThinkingBudget int `json:"thinkingBudget,omitempty"`
+}
+
 type geminiGenerationConfig struct {
-	MaxOutputTokens int      `json:"maxOutputTokens,omitempty"`
-	Temperature     *float64 `json:"temperature,omitempty"`
+	MaxOutputTokens int                   `json:"maxOutputTokens,omitempty"`
+	Temperature     *float64              `json:"temperature,omitempty"`
+	ThinkingConfig  *geminiThinkingConfig `json:"thinkingConfig,omitempty"`
 }
 
 type geminiRequest struct {
@@ -392,6 +397,9 @@ func (p *Gemini) marshalRequest(req ChatRequest) ([]byte, openAIToolAliases, err
 	if req.Temperature != 0 {
 		temp := req.Temperature
 		wireReq.GenerationConfig.Temperature = &temp
+	}
+	if budget := reasoningBudgetTokens(req.ReasoningEffort, maxTokens); budget > 0 {
+		wireReq.GenerationConfig.ThinkingConfig = &geminiThinkingConfig{ThinkingBudget: budget}
 	}
 	if len(systemParts) > 0 {
 		wireReq.SystemInstruction = &geminiContent{Parts: systemParts}

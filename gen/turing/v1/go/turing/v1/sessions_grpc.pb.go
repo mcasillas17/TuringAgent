@@ -25,6 +25,7 @@ const (
 	SessionService_DeleteSession_FullMethodName               = "/turing.v1.SessionService/DeleteSession"
 	SessionService_ListSessionDeletionReceipts_FullMethodName = "/turing.v1.SessionService/ListSessionDeletionReceipts"
 	SessionService_ListMessages_FullMethodName                = "/turing.v1.SessionService/ListMessages"
+	SessionService_ListSessionSummaries_FullMethodName        = "/turing.v1.SessionService/ListSessionSummaries"
 	SessionService_DeleteMessage_FullMethodName               = "/turing.v1.SessionService/DeleteMessage"
 	SessionService_SearchMessages_FullMethodName              = "/turing.v1.SessionService/SearchMessages"
 	SessionService_RecallMessages_FullMethodName              = "/turing.v1.SessionService/RecallMessages"
@@ -46,6 +47,7 @@ type SessionServiceClient interface {
 	DeleteSession(ctx context.Context, in *DeleteSessionRequest, opts ...grpc.CallOption) (*DeleteSessionResponse, error)
 	ListSessionDeletionReceipts(ctx context.Context, in *ListSessionDeletionReceiptsRequest, opts ...grpc.CallOption) (*ListSessionDeletionReceiptsResponse, error)
 	ListMessages(ctx context.Context, in *ListMessagesRequest, opts ...grpc.CallOption) (*ListMessagesResponse, error)
+	ListSessionSummaries(ctx context.Context, in *ListSessionSummariesRequest, opts ...grpc.CallOption) (*ListSessionSummariesResponse, error)
 	DeleteMessage(ctx context.Context, in *DeleteMessageRequest, opts ...grpc.CallOption) (*DeleteMessageResponse, error)
 	SearchMessages(ctx context.Context, in *SearchMessagesRequest, opts ...grpc.CallOption) (*SearchMessagesResponse, error)
 	RecallMessages(ctx context.Context, in *RecallMessagesRequest, opts ...grpc.CallOption) (*RecallMessagesResponse, error)
@@ -119,6 +121,16 @@ func (c *sessionServiceClient) ListMessages(ctx context.Context, in *ListMessage
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListMessagesResponse)
 	err := c.cc.Invoke(ctx, SessionService_ListMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *sessionServiceClient) ListSessionSummaries(ctx context.Context, in *ListSessionSummariesRequest, opts ...grpc.CallOption) (*ListSessionSummariesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSessionSummariesResponse)
+	err := c.cc.Invoke(ctx, SessionService_ListSessionSummaries_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -225,6 +237,7 @@ type SessionServiceServer interface {
 	DeleteSession(context.Context, *DeleteSessionRequest) (*DeleteSessionResponse, error)
 	ListSessionDeletionReceipts(context.Context, *ListSessionDeletionReceiptsRequest) (*ListSessionDeletionReceiptsResponse, error)
 	ListMessages(context.Context, *ListMessagesRequest) (*ListMessagesResponse, error)
+	ListSessionSummaries(context.Context, *ListSessionSummariesRequest) (*ListSessionSummariesResponse, error)
 	DeleteMessage(context.Context, *DeleteMessageRequest) (*DeleteMessageResponse, error)
 	SearchMessages(context.Context, *SearchMessagesRequest) (*SearchMessagesResponse, error)
 	RecallMessages(context.Context, *RecallMessagesRequest) (*RecallMessagesResponse, error)
@@ -261,6 +274,9 @@ func (UnimplementedSessionServiceServer) ListSessionDeletionReceipts(context.Con
 }
 func (UnimplementedSessionServiceServer) ListMessages(context.Context, *ListMessagesRequest) (*ListMessagesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMessages not implemented")
+}
+func (UnimplementedSessionServiceServer) ListSessionSummaries(context.Context, *ListSessionSummariesRequest) (*ListSessionSummariesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSessionSummaries not implemented")
 }
 func (UnimplementedSessionServiceServer) DeleteMessage(context.Context, *DeleteMessageRequest) (*DeleteMessageResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteMessage not implemented")
@@ -414,6 +430,24 @@ func _SessionService_ListMessages_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SessionServiceServer).ListMessages(ctx, req.(*ListMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SessionService_ListSessionSummaries_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSessionSummariesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SessionServiceServer).ListSessionSummaries(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SessionService_ListSessionSummaries_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SessionServiceServer).ListSessionSummaries(ctx, req.(*ListSessionSummariesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -610,6 +644,10 @@ var SessionService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListMessages",
 			Handler:    _SessionService_ListMessages_Handler,
+		},
+		{
+			MethodName: "ListSessionSummaries",
+			Handler:    _SessionService_ListSessionSummaries_Handler,
 		},
 		{
 			MethodName: "DeleteMessage",

@@ -384,6 +384,8 @@ func (p *OpenAICompatible) marshalRequestWithUsage(
 	}
 	if p.plainMaxTokens {
 		request.MaxTokens, request.MaxCompletionTokens = maxTokens, 0
+	} else if effort := normalizedReasoningEffort(req.ReasoningEffort); effort != "" {
+		request.ReasoningEffort = effort
 	}
 	if includeUsage {
 		request.StreamOptions = &openAIStreamOptions{IncludeUsage: true}
@@ -399,6 +401,7 @@ type openAIChatRequest struct {
 	Temperature         float64              `json:"temperature,omitempty"`
 	MaxTokens           int                  `json:"max_tokens,omitempty"`
 	MaxCompletionTokens int                  `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string               `json:"reasoning_effort,omitempty"`
 	Tools               []openAITool         `json:"tools,omitempty"`
 	StreamOptions       *openAIStreamOptions `json:"stream_options,omitempty"`
 }

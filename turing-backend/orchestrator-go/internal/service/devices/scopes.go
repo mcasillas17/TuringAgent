@@ -35,6 +35,7 @@ var publicMethodScopes = map[string][]string{
 	turingv1.SessionService_GetSession_FullMethodName:                  {repository.DeviceScopeRead},
 	turingv1.SessionService_ListSessionDeletionReceipts_FullMethodName: {repository.DeviceScopeRead},
 	turingv1.SessionService_ListMessages_FullMethodName:                {repository.DeviceScopeRead},
+	turingv1.SessionService_ListSessionSummaries_FullMethodName:        {repository.DeviceScopeRead},
 	turingv1.SessionService_DeleteMessage_FullMethodName:               {repository.DeviceScopeChat},
 	turingv1.SessionService_SearchMessages_FullMethodName:              {repository.DeviceScopeRead},
 	turingv1.SessionService_RecallMessages_FullMethodName:              {repository.DeviceScopeRead},
@@ -286,6 +287,16 @@ var publicMethodScopes = map[string][]string{
 	turingv1.AttachmentService_GetVoiceCapabilities_FullMethodName: {repository.DeviceScopeRead},
 	turingv1.AttachmentService_TranscribeAudio_FullMethodName:      {repository.DeviceScopeChat},
 	turingv1.AttachmentService_SynthesizeSpeech_FullMethodName:     {repository.DeviceScopeChat},
+
+	// ReminderService (public only; PRS-001 prospective memory & reminders)
+	turingv1.ReminderService_ListReminders_FullMethodName:    {repository.DeviceScopeRead},
+	turingv1.ReminderService_GetReminder_FullMethodName:      {repository.DeviceScopeRead},
+	turingv1.ReminderService_CreateReminder_FullMethodName:   {repository.DeviceScopeWorkspace},
+	turingv1.ReminderService_UpdateReminder_FullMethodName:   {repository.DeviceScopeWorkspace},
+	turingv1.ReminderService_SnoozeReminder_FullMethodName:   {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
+	turingv1.ReminderService_CompleteReminder_FullMethodName: {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
+	turingv1.ReminderService_CancelReminder_FullMethodName:   {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
+	turingv1.ReminderService_DeleteReminder_FullMethodName:   {repository.DeviceScopeWorkspace},
 }
 
 // MethodAllowedScopes returns the read-only slice of scopes that permit a

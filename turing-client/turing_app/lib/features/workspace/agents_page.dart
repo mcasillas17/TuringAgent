@@ -366,6 +366,35 @@ class _ExternalAgentCard extends StatelessWidget {
               ),
             ),
           ],
+          if (agent.capabilities != null) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                _CredentialChip(
+                  label: agent.capabilities!.supportedModalities.join(', '),
+                  color: palette.cyan,
+                  icon: Icons.layers_outlined,
+                ),
+                _CredentialChip(
+                  label: agent.capabilities!.supportsTools
+                      ? 'Tools supported'
+                      : 'No tool calling',
+                  color: agent.capabilities!.supportsTools
+                      ? AppColors.success
+                      : AppColors.warning,
+                  icon: Icons.build_outlined,
+                ),
+                if (agent.capabilities!.supportsReasoning)
+                  _CredentialChip(
+                    label: 'Reasoning',
+                    color: palette.violet,
+                    icon: Icons.psychology_outlined,
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           // Said here rather than discovered on the first failed message: an
           // agent whose key the backend cannot find is configuration that

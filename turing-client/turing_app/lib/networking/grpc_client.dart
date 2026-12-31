@@ -43,6 +43,8 @@ import '../generated/turing/v1/mcp.pb.dart' as mcppb;
 import '../generated/turing/v1/mcp.pbgrpc.dart' as mcpgrpc;
 import '../generated/turing/v1/memory.pb.dart' as memorypb;
 import '../generated/turing/v1/memory.pbgrpc.dart' as memorygrpc;
+import '../generated/turing/v1/reminders.pb.dart' as reminderpb;
+import '../generated/turing/v1/reminders.pbgrpc.dart' as remindergrpc;
 import '../generated/turing/v1/sessions.pb.dart' as sessionpb;
 import '../generated/turing/v1/sessions.pbgrpc.dart' as sessiongrpc;
 import '../generated/turing/v1/settings.pb.dart' as settingspb;
@@ -78,6 +80,7 @@ import '../models/inbound_mcp.dart';
 import '../models/integration.dart';
 import '../models/memory.dart';
 import '../models/message.dart';
+import '../models/reminder.dart';
 import '../models/mcp_server.dart';
 import '../models/model_provider.dart';
 import '../models/remote_egress.dart';
@@ -219,6 +222,7 @@ class TuringGrpcApi
       _channel,
       options: options,
     );
+    _reminders = remindergrpc.ReminderServiceClient(_channel, options: options);
   }
 
   final String baseUrl;
@@ -251,6 +255,7 @@ class TuringGrpcApi
   late final dbsecgrpc.DatabaseSecurityServiceClient _dbSecurity;
   late final watchgrpc.WatchServiceClient _watches;
   late final attachmentgrpc.AttachmentServiceClient _attachments;
+  late final remindergrpc.ReminderServiceClient _reminders;
   bool _skillsRootWritable = true;
 
   @override
@@ -3247,6 +3252,9 @@ class TuringGrpcApi
     required AutomationSchedule schedule,
     required bool enabled,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   }) => _statusCall('automations', () async {
     final response = await _automations.createAutomation(
       automationpb.CreateAutomationRequest(
@@ -3255,6 +3263,10 @@ class TuringGrpcApi
         schedule: GrpcMappers.automationScheduleToProto(schedule),
         enabled: enabled,
         allowedTools: allowedTools.map(GrpcMappers.automationToolToProto),
+        resultPushPolicy: GrpcMappers.automationResultPushPolicyToProto(
+          resultPushPolicy,
+        ),
+        resultChannelBindingId: resultChannelBindingId,
       ),
     );
     return GrpcMappers.automationToModel(response);
@@ -3267,6 +3279,9 @@ class TuringGrpcApi
     required String prompt,
     required AutomationSchedule schedule,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   }) => _statusCall('automations', () async {
     final response = await _automations.updateAutomation(
       automationpb.UpdateAutomationRequest(
@@ -3275,6 +3290,10 @@ class TuringGrpcApi
         prompt: prompt,
         schedule: GrpcMappers.automationScheduleToProto(schedule),
         allowedTools: allowedTools.map(GrpcMappers.automationToolToProto),
+        resultPushPolicy: GrpcMappers.automationResultPushPolicyToProto(
+          resultPushPolicy,
+        ),
+        resultChannelBindingId: resultChannelBindingId,
       ),
     );
     return GrpcMappers.automationToModel(response);
@@ -4180,6 +4199,168 @@ class TuringGrpcApi
     return _statusCall('watches', () async {
       await _watches.detachWatchThreadSession(
         watchpb.DetachWatchThreadSessionRequest(sessionId: sessionId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<List<Reminder>> listReminders({
+    List<ReminderStatus> statuses = const [],
+    bool includeTerminal = false,
+    int limit = 100,
+  }) {
+    return _statusCall('reminders', () async {
+      final response = await _reminders.listReminders(
+        reminderpb.ListRemindersRequest(
+          statuses: statuses.map(GrpcMappers.reminderStatusToProto),
+          includeTerminal: includeTerminal,
+          limit: limit,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.reminders
+          .map(GrpcMappers.reminderToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<Reminder> getReminder({required String reminderId}) {
+    return _statusCall('reminders', () async {
+      final response = await _reminders.getReminder(
+        reminderpb.GetReminderRequest(reminderId: reminderId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.reminderToModel(response);
+    });
+  }
+
+  @override
+  Future<Reminder> createReminder({
+    required String title,
+    String body = '',
+    DateTime? dueAt,
+    String timezone = 'UTC',
+    String localDueWall = '',
+    String sessionId = '',
+    String automationId = '',
+    String channelBindingId = '',
+  }) {
+    return _statusCall('reminders', () async {
+      final request = reminderpb.CreateReminderRequest(
+        title: title,
+        body: body,
+        timezone: timezone,
+        localDueWall: localDueWall,
+        sessionId: sessionId,
+        automationId: automationId,
+        channelBindingId: channelBindingId,
+      );
+      if (dueAt != null) {
+        request.dueAt = timestamppb.Timestamp.fromDateTime(dueAt.toUtc());
+      }
+      final response = await _reminders.createReminder(
+        request,
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.reminderToModel(response);
+    });
+  }
+
+  @override
+  Future<Reminder> updateReminder({
+    required String reminderId,
+    String title = '',
+    String body = '',
+    DateTime? dueAt,
+    String timezone = '',
+    String localDueWall = '',
+    bool preserveWallTime = false,
+    String sessionId = '',
+    String automationId = '',
+    String channelBindingId = '',
+    bool clearSessionId = false,
+    bool clearAutomationId = false,
+    bool clearChannelBindingId = false,
+  }) {
+    return _statusCall('reminders', () async {
+      final request = reminderpb.UpdateReminderRequest(
+        reminderId: reminderId,
+        title: title,
+        body: body,
+        timezone: timezone,
+        localDueWall: localDueWall,
+        preserveWallTime: preserveWallTime,
+        sessionId: sessionId,
+        automationId: automationId,
+        channelBindingId: channelBindingId,
+        clearSessionId_11: clearSessionId,
+        clearAutomationId_12: clearAutomationId,
+        clearChannelBindingId_13: clearChannelBindingId,
+      );
+      if (dueAt != null) {
+        request.dueAt = timestamppb.Timestamp.fromDateTime(dueAt.toUtc());
+      }
+      final response = await _reminders.updateReminder(
+        request,
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.reminderToModel(response);
+    });
+  }
+
+  @override
+  Future<Reminder> snoozeReminder({
+    required String reminderId,
+    DateTime? snoozeUntil,
+    int durationMinutes = 0,
+  }) {
+    return _statusCall('reminders', () async {
+      final request = reminderpb.SnoozeReminderRequest(
+        reminderId: reminderId,
+        durationMinutes: durationMinutes,
+      );
+      if (snoozeUntil != null) {
+        request.snoozeUntil = timestamppb.Timestamp.fromDateTime(
+          snoozeUntil.toUtc(),
+        );
+      }
+      final response = await _reminders.snoozeReminder(
+        request,
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.reminderToModel(response);
+    });
+  }
+
+  @override
+  Future<Reminder> completeReminder({required String reminderId}) {
+    return _statusCall('reminders', () async {
+      final response = await _reminders.completeReminder(
+        reminderpb.CompleteReminderRequest(reminderId: reminderId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.reminderToModel(response);
+    });
+  }
+
+  @override
+  Future<Reminder> cancelReminder({required String reminderId}) {
+    return _statusCall('reminders', () async {
+      final response = await _reminders.cancelReminder(
+        reminderpb.CancelReminderRequest(reminderId: reminderId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.reminderToModel(response);
+    });
+  }
+
+  @override
+  Future<void> deleteReminder({required String reminderId}) {
+    return _statusCall('reminders', () async {
+      await _reminders.deleteReminder(
+        reminderpb.DeleteReminderRequest(reminderId: reminderId),
         options: grpc.CallOptions(timeout: _startupUnaryTimeout),
       );
     });

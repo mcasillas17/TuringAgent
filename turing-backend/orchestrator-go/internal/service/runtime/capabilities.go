@@ -16,6 +16,7 @@ import (
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
+	agentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/agents"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -36,6 +37,9 @@ type registeredModelCapability struct {
 	// engine is the display label of the engine serving the model.
 	engine         string
 	supportsVision bool
+	// capabilities holds the normalized versioned PROV-002 capability record
+	// (populated from explicit/discovered metadata or conservative fallbacks).
+	capabilities repository.ProviderCapabilityRecord
 }
 
 type registeredWorkerCapabilities struct {
@@ -127,12 +131,30 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 			return nil, nil, fmt.Errorf("model capability %s/%s is duplicated", provider, model)
 		}
 		seenModels[key] = struct{}{}
+		maxCtx := int(advertised.GetMaxContextTokens())
+		capRec := repository.ConservativeModelCapabilities(provider, maxCtx)
+		if advertised.GetCapabilities() != nil {
+			decodedCaps, capErr := agentsvc.CapabilitiesFromProto(advertised.GetCapabilities())
+			if capErr != nil {
+				return nil, nil, fmt.Errorf("model capability %s/%s capabilities: %w", provider, model, capErr)
+			}
+			if decodedCaps != nil {
+				capRec = *decodedCaps
+				if capRec.ContextWindowTokens <= 0 && maxCtx > 0 {
+					capRec.ContextWindowTokens = maxCtx
+				}
+				if maxCtx <= 0 && capRec.ContextWindowTokens > 0 {
+					maxCtx = capRec.ContextWindowTokens
+				}
+			}
+		}
 		models = append(models, registeredModelCapability{
 			provider:         provider,
 			model:            model,
-			maxContextTokens: int(advertised.GetMaxContextTokens()),
+			maxContextTokens: maxCtx,
 			engine:           advertised.GetEngine(),
 			supportsVision:   advertised.GetSupportsVision(),
+			capabilities:     capRec,
 		})
 	}
 	sort.Slice(models, func(i, j int) bool {
@@ -313,6 +335,35 @@ func routeNeedsEgressAwareWorker(route repository.RoutingRequirements) bool {
 		route.ExternalAgent
 }
 
+func effectiveModelCapabilities(model registeredModelCapability) repository.ProviderCapabilityRecord {
+	if model.capabilities.Version > 0 {
+		return model.capabilities
+	}
+	return repository.ConservativeModelCapabilities(model.provider, model.maxContextTokens)
+}
+
+func modelCapabilitiesMatchRoute(capRec repository.ProviderCapabilityRecord, maxContextTokens int, route repository.RoutingRequirements) bool {
+	ctxLimit := maxContextTokens
+	if capRec.ContextWindowTokens > ctxLimit {
+		ctxLimit = capRec.ContextWindowTokens
+	}
+	if route.RequiredContextTokens > 0 && ctxLimit < route.RequiredContextTokens {
+		return false
+	}
+	if route.RequiredMaxOutputTokens > 0 && capRec.MaxOutputTokens < route.RequiredMaxOutputTokens {
+		return false
+	}
+	if (len(route.RequestedTools) > 0 || len(route.SelectedTools) > 0) && !capRec.SupportsTools {
+		return false
+	}
+	for _, modality := range route.RequiredModalities {
+		if !capRec.SupportsModality(modality) {
+			return false
+		}
+	}
+	return capRec.SupportsReasoningEffort(route.ReasoningEffort)
+}
+
 func workerCapabilitiesSupportRoute(capabilities *registeredWorkerCapabilities, route repository.RoutingRequirements) bool {
 	if capabilities == nil {
 		return false
@@ -332,17 +383,25 @@ func workerCapabilitiesSupportRoute(capabilities *registeredWorkerCapabilities, 
 	}
 	if route.ExternalAgent {
 		if _, ok := capabilities.externalAgentCredentialRefs[route.ExternalAgentCredentialRef]; !ok ||
-			route.RequiredContextTokens > 0 ||
 			(route.RequiresVision && !route.ExternalAgentSupportsVision) {
 			return false
+		}
+		if route.ExternalAgentCapabilities == nil {
+			if route.RequiredContextTokens > 0 {
+				return false
+			}
+		} else {
+			if !modelCapabilitiesMatchRoute(*route.ExternalAgentCapabilities, route.ExternalAgentCapabilities.ContextWindowTokens, route) {
+				return false
+			}
 		}
 	} else {
 		modelSupported := false
 		for _, model := range capabilities.models {
 			if model.provider == route.ModelProvider &&
 				model.model == route.Model &&
-				(route.RequiredContextTokens <= 0 || model.maxContextTokens >= route.RequiredContextTokens) &&
-				(!route.RequiresVision || model.supportsVision) {
+				(!route.RequiresVision || model.supportsVision) &&
+				modelCapabilitiesMatchRoute(effectiveModelCapabilities(model), model.maxContextTokens, route) {
 				modelSupported = true
 				break
 			}
@@ -428,6 +487,7 @@ func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.M
 	advertised := make(map[modelKey]int32)
 	engines := make(map[modelKey][]string)
 	vision := make(map[modelKey]bool)
+	capRecords := make(map[modelKey][]repository.ProviderCapabilityRecord)
 	for _, candidate := range s.liveRoutingCandidates(time.Now().UTC()) {
 		for _, model := range candidate.capabilities.models {
 			provider := modelProviderProto(model.provider)
@@ -449,6 +509,8 @@ func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.M
 			if model.supportsVision {
 				vision[key] = true
 			}
+			eff := effectiveModelCapabilities(model)
+			capRecords[key] = append(capRecords[key], *eff.Clone())
 		}
 	}
 	keys := make([]modelKey, 0, len(advertised))
@@ -464,15 +526,40 @@ func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.M
 	out := make(map[turingv1.ModelProvider][]*turingv1.ModelCapability)
 	for _, key := range keys {
 		slices.Sort(engines[key])
+		mergedCaps := repository.IntersectProviderCapabilities(capRecords[key])
 		out[key.provider] = append(out[key.provider], &turingv1.ModelCapability{
 			Provider:         key.provider,
 			Model:            key.model,
 			MaxContextTokens: advertised[key],
 			Engine:           strings.Join(engines[key], ", "),
 			SupportsVision:   vision[key],
+			Capabilities:     agentsvc.CapabilitiesToProto(mergedCaps),
 		})
 	}
 	return out
+}
+
+// ResolveRouteCapabilities returns the conservative versioned capability
+// snapshot to freeze onto a queued run for route (PROV-002). Later capability
+// refreshes on connected workers or external agents never rewrite an
+// already-frozen snapshot.
+func (s *Server) ResolveRouteCapabilities(route repository.RoutingRequirements) *repository.ProviderCapabilityRecord {
+	if route.ExternalAgent {
+		return route.ExternalAgentCapabilities.Clone()
+	}
+	candidates := s.matchingRoutingCandidates(route)
+	records := make([]repository.ProviderCapabilityRecord, 0, len(candidates))
+	for _, candidate := range candidates {
+		for _, model := range candidate.capabilities.models {
+			eff := effectiveModelCapabilities(model)
+			if model.provider == route.ModelProvider && model.model == route.Model &&
+				modelCapabilitiesMatchRoute(eff, model.maxContextTokens, route) {
+				records = append(records, *eff.Clone())
+				break
+			}
+		}
+	}
+	return repository.IntersectProviderCapabilities(records)
 }
 
 func (s *Server) RoutableDefaultModel(provider string, configured string) string {
@@ -526,12 +613,16 @@ func (s *Server) matchingRoutingCandidates(route repository.RoutingRequirements)
 			if route.RequiresVision && !route.ExternalAgentSupportsVision {
 				return false
 			}
+			if route.ExternalAgentCapabilities != nil &&
+				!modelCapabilitiesMatchRoute(*route.ExternalAgentCapabilities, route.ExternalAgentCapabilities.ContextWindowTokens, route) {
+				return false
+			}
 		} else {
 			matched := false
 			for _, model := range capabilities.models {
 				if model.provider == route.ModelProvider && model.model == route.Model &&
-					(route.RequiredContextTokens <= 0 || model.maxContextTokens >= route.RequiredContextTokens) &&
-					(!route.RequiresVision || model.supportsVision) {
+					(!route.RequiresVision || model.supportsVision) &&
+					modelCapabilitiesMatchRoute(effectiveModelCapabilities(model), model.maxContextTokens, route) {
 					matched = true
 					break
 				}
@@ -554,6 +645,9 @@ func (s *Server) matchingRoutingCandidates(route repository.RoutingRequirements)
 }
 
 func (s *Server) EgressToolNames(route repository.RoutingRequirements) []string {
+	if caps := s.ResolveRouteCapabilities(route); caps != nil && !caps.SupportsTools {
+		return nil
+	}
 	candidates := s.matchingRoutingCandidates(route)
 	if len(candidates) == 0 {
 		return nil
@@ -1009,6 +1103,14 @@ func routingRequirementLabel(kind turingv1.RoutingRequirementKind) string {
 		return "vision"
 	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_ATTACHMENTS:
 		return "attachments"
+	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MODALITY:
+		return "modality"
+	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_TOOL_CALLING:
+		return "tool calling"
+	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_REASONING:
+		return "reasoning"
+	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MAX_OUTPUT:
+		return "max output tokens"
 	default:
 		return "routing capability"
 	}
@@ -1022,6 +1124,9 @@ func routingRequirementsFingerprint(route repository.RoutingRequirements) string
 		strings.Join(route.RequestedTools, "\x1f"),
 		strings.Join(route.SelectedTools, "\x1f"),
 		strconv.Itoa(route.RequiredContextTokens),
+		strconv.Itoa(route.RequiredMaxOutputTokens),
+		strings.Join(route.RequiredModalities, "\x1f"),
+		route.ReasoningEffort,
 		strconv.Itoa(route.MinimumWorkerMaxConcurrentRuns),
 		strconv.FormatBool(route.ExternalAgent),
 		route.ExternalAgentCredentialRef,
@@ -1120,12 +1225,18 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 				nil,
 			)
 		}
-		if route.RequiredContextTokens > 0 {
-			return routingUnavailable(
-				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_CONTEXT,
-				strconv.Itoa(route.RequiredContextTokens),
-				nil,
-			)
+		if route.ExternalAgentCapabilities == nil {
+			if route.RequiredContextTokens > 0 {
+				return routingUnavailable(
+					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_CONTEXT,
+					strconv.Itoa(route.RequiredContextTokens),
+					nil,
+				)
+			}
+		} else {
+			if err := validateCapabilityRecordForRoute(*route.ExternalAgentCapabilities, route); err != nil {
+				return err
+			}
 		}
 	} else {
 		candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
@@ -1180,9 +1291,14 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 		if route.RequiredContextTokens > 0 {
 			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 				for _, model := range capabilities.models {
+					eff := effectiveModelCapabilities(model)
+					ctxLimit := model.maxContextTokens
+					if eff.ContextWindowTokens > ctxLimit {
+						ctxLimit = eff.ContextWindowTokens
+					}
 					if model.provider == route.ModelProvider &&
 						model.model == route.Model &&
-						model.maxContextTokens >= route.RequiredContextTokens {
+						ctxLimit >= route.RequiredContextTokens {
 						return true
 					}
 				}
@@ -1193,6 +1309,82 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_CONTEXT,
 					strconv.Itoa(route.RequiredContextTokens),
 					s.availableContextLimits(route.ModelProvider, route.Model),
+				)
+			}
+		}
+		if route.RequiredMaxOutputTokens > 0 {
+			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+				for _, model := range capabilities.models {
+					if model.provider == route.ModelProvider &&
+						model.model == route.Model &&
+						effectiveModelCapabilities(model).MaxOutputTokens >= route.RequiredMaxOutputTokens {
+						return true
+					}
+				}
+				return false
+			})
+			if len(candidates) == 0 {
+				return routingUnavailable(
+					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MAX_OUTPUT,
+					strconv.Itoa(route.RequiredMaxOutputTokens),
+					s.availableMaxOutputLimits(route.ModelProvider, route.Model),
+				)
+			}
+		}
+		if len(route.RequestedTools) > 0 || len(route.SelectedTools) > 0 {
+			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+				for _, model := range capabilities.models {
+					if model.provider == route.ModelProvider &&
+						model.model == route.Model &&
+						effectiveModelCapabilities(model).SupportsTools {
+						return true
+					}
+				}
+				return false
+			})
+			if len(candidates) == 0 {
+				return routingUnavailable(
+					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_TOOL_CALLING,
+					"tools",
+					nil,
+				)
+			}
+		}
+		for _, modality := range route.RequiredModalities {
+			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+				for _, model := range capabilities.models {
+					if model.provider == route.ModelProvider &&
+						model.model == route.Model &&
+						effectiveModelCapabilities(model).SupportsModality(modality) {
+						return true
+					}
+				}
+				return false
+			})
+			if len(candidates) == 0 {
+				return routingUnavailable(
+					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MODALITY,
+					modality,
+					s.availableModalities(route.ModelProvider, route.Model),
+				)
+			}
+		}
+		if effort := strings.TrimSpace(strings.ToLower(route.ReasoningEffort)); effort != "" && effort != repository.ReasoningEffortNone {
+			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+				for _, model := range capabilities.models {
+					if model.provider == route.ModelProvider &&
+						model.model == route.Model &&
+						effectiveModelCapabilities(model).SupportsReasoningEffort(effort) {
+						return true
+					}
+				}
+				return false
+			})
+			if len(candidates) == 0 {
+				return routingUnavailable(
+					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_REASONING,
+					effort,
+					s.availableReasoningEfforts(route.ModelProvider, route.Model),
 				)
 			}
 		}
@@ -1348,4 +1540,95 @@ func collectAvailable(s *Server, values func(*registeredWorkerCapabilities) []st
 	}
 	sort.Strings(available)
 	return available
+}
+
+func validateCapabilityRecordForRoute(capRec repository.ProviderCapabilityRecord, route repository.RoutingRequirements) error {
+	if route.RequiredContextTokens > 0 && capRec.ContextWindowTokens < route.RequiredContextTokens {
+		var avail []string
+		if capRec.ContextWindowTokens > 0 {
+			avail = []string{strconv.Itoa(capRec.ContextWindowTokens)}
+		}
+		return routingUnavailable(
+			turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_CONTEXT,
+			strconv.Itoa(route.RequiredContextTokens),
+			avail,
+		)
+	}
+	if route.RequiredMaxOutputTokens > 0 && capRec.MaxOutputTokens < route.RequiredMaxOutputTokens {
+		var avail []string
+		if capRec.MaxOutputTokens > 0 {
+			avail = []string{strconv.Itoa(capRec.MaxOutputTokens)}
+		}
+		return routingUnavailable(
+			turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MAX_OUTPUT,
+			strconv.Itoa(route.RequiredMaxOutputTokens),
+			avail,
+		)
+	}
+	if (len(route.RequestedTools) > 0 || len(route.SelectedTools) > 0) && !capRec.SupportsTools {
+		return routingUnavailable(
+			turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_TOOL_CALLING,
+			"tools",
+			nil,
+		)
+	}
+	for _, modality := range route.RequiredModalities {
+		if !capRec.SupportsModality(modality) {
+			return routingUnavailable(
+				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MODALITY,
+				modality,
+				append([]string(nil), capRec.SupportedModalities...),
+			)
+		}
+	}
+	if effort := strings.TrimSpace(strings.ToLower(route.ReasoningEffort)); effort != "" && effort != repository.ReasoningEffortNone {
+		if !capRec.SupportsReasoningEffort(effort) {
+			return routingUnavailable(
+				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_REASONING,
+				effort,
+				append([]string(nil), capRec.Reasoning.SupportedEfforts...),
+			)
+		}
+	}
+	return nil
+}
+
+func (s *Server) availableMaxOutputLimits(provider string, modelName string) []string {
+	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
+		values := make([]string, 0, len(capabilities.models))
+		for _, model := range capabilities.models {
+			if model.provider == provider && model.model == modelName && model.capabilities.MaxOutputTokens > 0 {
+				values = append(values, strconv.Itoa(model.capabilities.MaxOutputTokens))
+			}
+		}
+		return values
+	})
+}
+
+func (s *Server) availableModalities(provider string, modelName string) []string {
+	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
+		var values []string
+		for _, model := range capabilities.models {
+			if model.provider == provider && model.model == modelName {
+				values = append(values, model.capabilities.SupportedModalities...)
+			}
+		}
+		return values
+	})
+}
+
+func (s *Server) availableReasoningEfforts(provider string, modelName string) []string {
+	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
+		var values []string
+		for _, model := range capabilities.models {
+			if model.provider == provider && model.model == modelName && model.capabilities.Reasoning.Supported {
+				if len(model.capabilities.Reasoning.SupportedEfforts) == 0 {
+					values = append(values, repository.ReasoningEffortLow, repository.ReasoningEffortMedium, repository.ReasoningEffortHigh)
+				} else {
+					values = append(values, model.capabilities.Reasoning.SupportedEfforts...)
+				}
+			}
+		}
+		return values
+	})
 }

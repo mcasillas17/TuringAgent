@@ -95,6 +95,13 @@ func (s *Server) handleBusEvent(parent context.Context, ev events.Event) {
 		return
 	}
 	if !originatedFromChannel || inbound.SessionID != ev.SessionID {
+		// F14.2 / PRS-001: check whether this terminal run belongs to an
+		// automation whose owner setting explicitly pushes results to a single
+		// channel binding (default: failures_only, never a model's judgement,
+		// zero fallback to other bindings, fenced by owner quiet switch).
+		if ev.Type == "agent.run.completed" || ev.Type == "agent.run.failed" {
+			s.handleAutomationResultPush(ctx, ev)
+		}
 		return
 	}
 	binding, err := s.repo.GetChannelBinding(ctx, inbound.BindingID)
@@ -156,5 +163,35 @@ func (s *Server) handleBusEvent(parent context.Context, ev events.Event) {
 		); err != nil && !errors.Is(err, repository.ErrChannelBindingRevoked) {
 			log.Printf("channels: enqueue approval obligation for %s: %v", subject, err)
 		}
+	}
+}
+
+// handleAutomationResultPush enforces F14.2 + F14.5 + TUR-028a for automation
+// run completions through a single atomic repository decision so each run is
+// decided at most once and never re-sent after 7-day ledger pruning, never
+// bursts after quiet lifts, and never floods old history.
+func (s *Server) handleAutomationResultPush(ctx context.Context, ev events.Event) {
+	s.decideAndPushAutomationResult(ctx, ev.RunID)
+}
+
+func (s *Server) decideAndPushAutomationResult(ctx context.Context, runID string) {
+	res, err := s.repo.DecideAutomationResultPush(ctx, repository.DecideAutomationResultPushInput{
+		RunID:                   runID,
+		MaxPayloadBytes:         s.maxPayloadBytes,
+		ExplicitMaxPayloadBytes: s.explicitMaxPayloadBytes,
+		Now:                     s.now().UTC(),
+	})
+	if err != nil {
+		log.Printf("channels: decide automation result push for run %s: %v", runID, err)
+		return
+	}
+	if res.Enqueued {
+		s.notifyDeliveryEnqueued()
+	}
+	if res.Dropped {
+		s.recordAudit(ctx, runID, "system", res.Delivery.BindingID, "channel.delivery.dropped", res.Delivery.DeliveryID, map[string]any{
+			"status": "dropped",
+			"reason": "payload_oversize_refused",
+		})
 	}
 }

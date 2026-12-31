@@ -84,6 +84,74 @@ enum RoutingRequirementKind {
   ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL = 7;
   ROUTING_REQUIREMENT_KIND_VISION = 8;
   ROUTING_REQUIREMENT_KIND_ATTACHMENTS = 9;
+  ROUTING_REQUIREMENT_KIND_MODALITY = 10;
+  ROUTING_REQUIREMENT_KIND_TOOL_CALLING = 11;
+  ROUTING_REQUIREMENT_KIND_REASONING = 12;
+  ROUTING_REQUIREMENT_KIND_MAX_OUTPUT = 13;
+}
+
+// Input/output modalities a provider model can accept (PROV-002).
+enum ModelModality {
+  MODEL_MODALITY_UNSPECIFIED = 0;
+  MODEL_MODALITY_TEXT = 1;
+  MODEL_MODALITY_VISION = 2;
+  MODEL_MODALITY_AUDIO = 3;
+}
+
+// Where a versioned provider capability record came from (PROV-002).
+enum CapabilitySource {
+  CAPABILITY_SOURCE_UNSPECIFIED = 0;
+  CAPABILITY_SOURCE_CONFIG = 1;
+  CAPABILITY_SOURCE_DISCOVERED = 2;
+  CAPABILITY_SOURCE_FALLBACK = 3;
+}
+
+// Provider-neutral reasoning effort selector (PROV-002).
+enum ReasoningEffort {
+  REASONING_EFFORT_UNSPECIFIED = 0;
+  REASONING_EFFORT_NONE = 1;
+  REASONING_EFFORT_LOW = 2;
+  REASONING_EFFORT_MEDIUM = 3;
+  REASONING_EFFORT_HIGH = 4;
+}
+
+// Declared reasoning controls for one model capability record (PROV-002).
+message ReasoningCapability {
+  bool supported = 1;
+  repeated ReasoningEffort supported_efforts = 2;
+  bool supports_budget_tokens = 3;
+}
+
+// Versioned provider capability record (PROV-002), populated from explicit
+// configuration or safe provider discovery with conservative fallbacks, and
+// frozen onto each queued run so later capability refreshes never rewrite
+// queued-run truth.
+message ProviderCapabilityRecord {
+  int32 version = 1;
+  CapabilitySource source = 2;
+  int32 context_window_tokens = 3;
+  int32 max_output_tokens = 4;
+  repeated ModelModality supported_modalities = 5;
+  bool supports_tools = 6;
+  bool supports_native_usage = 7;
+  ReasoningCapability reasoning = 8;
+  google.protobuf.Timestamp discovered_at = 9;
+}
+
+// Durable, source-linked token-aware conversation summary (MEM-014).
+// Invalidated and removed whenever the session or any source message is
+// deleted.
+message SessionSummary {
+  string summary_id = 1;
+  string session_id = 2;
+  int64 up_to_sequence = 3;
+  string up_to_message_id = 4;
+  string summary_text = 5;
+  repeated string source_message_ids = 6;
+  int32 estimated_tokens = 7;
+  string model_provider = 8;
+  string model_name = 9;
+  google.protobuf.Timestamp created_at = 10;
 }
 
 enum MessageRole {
@@ -269,6 +337,9 @@ message ModelCapability {
   // Operator-declared vision capability for this model route. Image
   // attachments are refused before enqueue unless this is true.
   bool supports_vision = 5;
+  // Versioned capability metadata (PROV-002): context/output limits,
+  // supported modalities, tool calling, native usage, and reasoning controls.
+  ProviderCapabilityRecord capabilities = 6;
 }
 
 message ProviderConfig {

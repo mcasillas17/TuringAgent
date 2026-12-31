@@ -376,6 +376,7 @@ func TestBuildBudgetedContextWithRecallDoesNotReturnOmittedRecall(t *testing.T) 
 		nil,
 		nil,
 		nil,
+		nil,
 		[]llm.ChatMessage{{Role: "user", Content: "current question"}},
 		nil,
 		func(context.Context, []llm.ChatMessage) (llm.ChatMessage, []memory.Excerpt, bool) {
