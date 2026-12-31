@@ -1132,6 +1132,17 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		"channel.delivery.gone", "channel.delivery.uncertain":
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "blind_relay.connected", "blind_relay.outage":
+		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "blind_relay.envelope.rejected":
+		payload.Method = auditString(object, "method", maxAuditMethodBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "blind_relay.peer.revoked":
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	default:
 		// Unknown / future action: metadata only, no payload fields.
 	}

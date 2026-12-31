@@ -132,21 +132,34 @@ firewall accepts **zero** inbound connections:
    of `/mcp` and `/message:send`, while keeping Turing's own OAuth 2.1 / scoped
    peer authentication enabled (defense in depth).
 
-### Option C: Opaque-Envelope Blind Relay (`turing-relay`, `MOB-002` Foundation)
+### Option C: Opaque-Envelope Blind Relay (`turing-relay` + Native Orchestrator Hub Bridge, `MOB-002` + `MCPX-002`)
 
-> **Shipped scope note:** `turing-backend/internal/blindrelay` and
-> `turing-backend/cmd/turing-relay` ship the standalone opaque-envelope blind
-> relay server, the Go E2E hub/peer client library (`blindrelay.Client`), and
-> hub-signed CLI operator commands (`keygen`, `serve`, `status`,
-> `register-peer`, `revoke-peer`). Native orchestrator auto-tunneling and
-> production mobile app relay transport (`MOB-001`) are follow-up work; until
-> those land, use Tailscale Serve (Option A) or Cloudflare Tunnel (Option B)
-> for live orchestrator traffic, or embed `blindrelay.Client` in custom edge
-> bridges.
+> **Shipped scope note:** `turing-backend/internal/blindrelay`,
+> `turing-backend/cmd/turing-relay` (`keygen`, `serve`, `status`,
+> `register-peer`, `revoke-peer`, and **`edge-proxy`**), and the opt-in
+> **orchestrator blind-relay hub bridge** (`TURING_BLIND_RELAY_ENABLED=true`,
+> `orchestrator-go/internal/service/relaybridge`) are shipped. The home hub
+> opens **zero public ports** and polls the blind relay outbound over HTTPS
+> (`NoRedirectClient`, TLS ≥ 1.2), forwarding strictly allowlisted inner
+> `inboundmcp`, `inbounda2a`, and `SEC-001` paired-device unary gRPC requests
+> through Turing's full auth, `MEM-017`, egress, and native-approval membrane
+> (never accepting `TURING_CLIENT_API_KEY` over the relay). Native Flutter/Dart
+> mobile blind-relay transport remains separate — mobile Flutter clients today
+> connect over direct HTTPS/TLS with certificate pinning via Tailscale Serve
+> (Option A) or a private reverse proxy.
 
-When a paired remote device or edge proxy must exchange encrypted messages
-across untrusted networks without exposing an inbound port or giving a
-third-party tunnel provider plaintext visibility, deploy `turing-relay`:
+When a paired remote client or cloud edge proxy must reach the home hub across
+untrusted networks without opening any inbound port on the home router or host
+firewall, deploy `turing-relay` together with the orchestrator's opt-in hub
+bridge:
+
+#### Trust Custody Boundaries (Be Explicit)
+
+| Component | What It Sees | Custody Model |
+|---|---|---|
+| **Blind relay (`turing-relay serve`)** | **Ciphertext only** (AES-256-GCM), `envelope_id`, `sender_id`, `recipient_id`, timestamps, byte size, and pinned Ed25519 public keys | **Zero plaintext custody.** Never holds X25519 private keys, cannot decrypt, forge, reroute, extend TTLs, or mint credentials. |
+| **Native paired peer (`blindrelay.Client`)** | Plaintext strictly inside the endpoint; E2E encrypted to the home hub's X25519 key | **End-to-end encrypted** from peer to home hub; neither the relay nor any transit network sees plaintext. |
+| **Edge HTTPS adapter (`turing-relay edge-proxy`)** | Decrypts strictly on the operator's cloud edge node to translate standard vendor HTTPS (**OpenAI Dots**, **Claude Duet**, **Grok Bot**, **Gemini Spark**) ↔ E2E blind-relay envelopes | **Same trust plane as any TLS reverse proxy or Cloudflare Tunnel**, while keeping the blind relay itself completely blind and keeping the home orchestrator behind **zero public ports**. Every inner request still carries and must pass Turing's own OAuth 2.1 / scoped bearer / A2A peer auth, `Origin` allowlist, `MEM-017` sensitivity, and native-app approval flow. |
 
 - **End-to-end crypto:** Ephemeral `X25519` ECDH + `HKDF-SHA256` + `AES-256-GCM`
   AEAD with canonical AAD binding (`version`, `envelope_id`, `sender_id`,
@@ -162,13 +175,28 @@ third-party tunnel provider plaintext visibility, deploy `turing-relay`:
   expiry sweeps, explicit `DELETE /v1/envelopes/{id}` after local decrypt +
   fail-closed replay-guard recording, and durable revocation state persisted
   atomically (`0600`) via `--revocation-state`.
+- **Visible health & content-free audit:** When `TURING_BLIND_RELAY_ENABLED=true`,
+  `HealthService.Check` exposes an optional `blind_relay` component (`Required: false`)
+  with last-poll timestamp, envelope counts, active peer count, and degraded/outage
+  remediation — so a relay outage visibly degrades readiness without affecting
+  local chat. State changes and rejections write content-free audit entries
+  (`blind_relay.connected`, `blind_relay.outage`, `blind_relay.envelope.rejected`,
+  `blind_relay.peer.revoked`).
 
 ```bash
-# 1. Generate out-of-band Ed25519 + X25519 identities on each endpoint (0600)
+# 1. Generate out-of-band Ed25519 + X25519 identities on each endpoint (mode 0600 required for private keys)
 go run ./turing-backend/cmd/turing-relay keygen --id hub-home --out ~/.turing/hub-relay.json
-go run ./turing-backend/cmd/turing-relay keygen --id phone-1  --out ~/.turing/phone-relay.json
+go run ./turing-backend/cmd/turing-relay keygen --id edge-1   --out ~/.turing/edge-relay.json
 
-# 2. Run the blind relay with TLS and durable revocation state (public Ed25519 keys ONLY)
+# Export the home hub's public-only bundle (edge-proxy refuses files carrying private keys!)
+go run ./turing-backend/cmd/turing-relay export-pub --in ~/.turing/hub-relay.json --out ~/.turing/hub-pub.json
+go run ./turing-backend/cmd/turing-relay export-pub --in ~/.turing/edge-relay.json --out ~/.turing/edge-pub.json
+# Place edge-pub.json's entry in the hub's peers.json:
+#   {"peers":[{"id":"edge-1","ed25519_public":"...","x25519_public":"...","allowed_targets":["mcp","a2a"]}]}
+
+# 2. Run the blind relay with TLS and durable revocation state (public Ed25519 keys ONLY).
+#    You may pass static --peer flags and/or let the hub bridge auto-register
+#    active non-revoked peers from peers.json on connect/reconnect.
 go run ./turing-backend/cmd/turing-relay serve \
   --listen 0.0.0.0:3004 \
   --tls-cert /etc/turing-relay/fullchain.pem \
@@ -176,26 +204,46 @@ go run ./turing-backend/cmd/turing-relay serve \
   --revocation-state /var/lib/turing-relay/revocations.json \
   --hub-id hub-home \
   --hub-ed25519-pub "<hub_ed25519_public_b64>" \
+  --peer "edge-1=<edge_ed25519_public_b64>" \
   --max-queue-depth 64 \
   --max-payload-bytes 65536 \
   --max-ttl 5m
 
 # 3. Register/inspect/revoke peers dynamically using hub-signed CLI subcommands
-go run ./turing-backend/cmd/turing-relay register-peer \
-  --relay https://relay.yourdomain.example \
-  --hub-key-file ~/.turing/hub-relay.json \
-  --peer-id phone-1 \
-  --peer-ed25519-pub "<phone_ed25519_public_b64>"
-
 go run ./turing-backend/cmd/turing-relay status \
   --relay https://relay.yourdomain.example \
   --hub-key-file ~/.turing/hub-relay.json
+
+# 4. Enable the outbound-only hub bridge in the home orchestrator (turing-backend/.env).
+#    Under Docker Compose, mount hub-relay.json (mode 0600, owned by HOST_UID)
+#    and peers.json read-only via a Compose override.
+# TURING_BLIND_RELAY_ENABLED=true
+# TURING_BLIND_RELAY_URL=https://relay.yourdomain.example
+# TURING_BLIND_RELAY_HUB_KEY_FILE=/run/turing-relay/hub-relay.json
+# TURING_BLIND_RELAY_PEERS_FILE=/run/turing-relay/peers.json
+# TURING_BLIND_RELAY_POLL_INTERVAL_MS=2000
+# TURING_BLIND_RELAY_REQUEST_TIMEOUT_MS=30000
+# TURING_BLIND_RELAY_ENVELOPE_TTL_MS=60000
+# TURING_BLIND_RELAY_MAX_PAYLOAD_BYTES=65536
+
+# 5. Optional: run the paired cloud edge HTTPS adapter for Dots / Duet / Grok / Gemini
+go run ./turing-backend/cmd/turing-relay edge-proxy \
+  --listen 0.0.0.0:443 \
+  --tls-cert /etc/turing-edge/fullchain.pem \
+  --tls-key  /etc/turing-edge/privkey.pem \
+  --relay https://relay.yourdomain.example \
+  --peer-key-file /etc/turing-edge/edge-relay.json \
+  --hub-pub-file  /etc/turing-edge/hub-pub.json \
+  --target both \
+  --request-timeout 30s \
+  --max-payload-bytes 65536
 ```
 
-Refusing plaintext HTTP on non-loopback addresses is enforced by default (pass
-`--allow-insecure-http` only when running behind a local TLS terminator such as
-Caddy or Cloudflare Tunnel). Always configure `--revocation-state` in production
-so revoked peer IDs and keys remain rejected across relay restarts.
+Refusing plaintext HTTP on non-loopback addresses is enforced by default on
+both `serve` and `edge-proxy` (pass `--allow-insecure-http` only when running
+behind a local TLS terminator such as Caddy or Cloudflare Tunnel). Always
+configure `--revocation-state` on `serve` in production so revoked peer IDs and
+keys remain rejected across relay restarts.
 
 ---
 
@@ -466,15 +514,15 @@ a fail-closed, content-free `memory.sensitivity.override_used` audit row.
 
 1. **Revoke the specific bridge credential immediately:**
    - Paired device: `DeviceService.RevokeDevice` (cancels active streams immediately)
-   - Blind relay peer: run `turing-relay revoke-peer --relay <url> --hub-key-file <hub.json> --peer-id <id>` (immediately purges all queued ciphertexts and persists revocation to `--revocation-state`), and remove any static `--peer` startup flag for that device
+   - Blind relay peer: **both** run `turing-relay revoke-peer --relay <url> --hub-key-file <hub.json> --peer-id <id>` (immediately purges all queued ciphertexts on the relay and persists revocation to `--revocation-state`) **and** set `"revoked": true` (or remove the peer) in the hub's `TURING_BLIND_RELAY_PEERS_FILE` (hot-reloaded by the hub on the next poll without restart so even a compromised relay cannot deliver envelopes from that peer), plus remove any static `--peer` startup flag for that device
    - Inbound MCP client: `InboundMcpService.RevokeInboundMcpClient` (halts tool calls, OAuth tokens, and MCP Events deliveries immediately)
    - Inbound A2A peer: `InboundA2aService.RevokeInboundA2aPeer`
    - Outbound webhook / A2A peer: `WebhookService.RevokeWebhook` / `A2aService.SetA2aPeerEnabled(false)`
    - Slack / Telegram binding: `ChannelService.RevokeChannelBinding` (destroys sealed tokens and drops unsent deliveries content-free)
 2. **Audit what left the machine:** Query `AuditService.ListAuditEntries` (or
    the Flutter Audit page) for `memory.sensitivity.override_used`,
-   `egress.consent.recorded`, `inbound_mcp.*`, `inbound_a2a.*`, `webhook.*`, and
-   `channel.*`.
+   `egress.consent.recorded`, `blind_relay.*`, `inbound_mcp.*`,
+   `inbound_a2a.*`, `webhook.*`, and `channel.*`.
 3. **Rotate upstream secrets:** Rotate the vendor's bot token, OAuth secret, or
    webhook signing key at the vendor console, then rotate inside Turing using
    the matching `Rotate*` RPC.

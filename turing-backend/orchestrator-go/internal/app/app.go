@@ -44,6 +44,7 @@ import (
 	integrationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/integrations"
 	mcpregistrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/mcpregistry"
 	memorysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/memory"
+	relaybridgesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/relaybridge"
 	runtimesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/runtime"
 	sessionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/sessions"
 	settingssvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/settings"
@@ -80,6 +81,13 @@ var telegramAdapterOptions = func() telegramadapter.Options {
 	return telegramadapter.Options{}
 }
 
+// blindRelayOptions builds test-overridable Options overrides (HTTPClient,
+// backoff/poll timing, clock) for the blind-relay hub bridge. Production code
+// uses the default empty options (strict HTTPS + NoRedirectClient).
+var blindRelayOptions = func() relaybridgesvc.Options {
+	return relaybridgesvc.Options{}
+}
+
 // legacyEventScrubMaxRows is the per-pass bound for TUR-023's legacy event
 // scrub at startup and on maintenance continuation ticks. Tests may lower it
 // to exercise multi-pass maintenance continuation without seeding thousands
@@ -100,6 +108,7 @@ type App struct {
 	ChannelService     *channelsvc.Server
 	SlackAdapter       *slackadapter.Adapter
 	TelegramAdapter    *telegramadapter.Adapter
+	RelayBridge        *relaybridgesvc.Bridge
 	A2AService         *a2asvc.Server
 	SessionService     *sessionsvc.Server
 	EventService       *eventsvc.Server
@@ -570,6 +579,11 @@ func New(cfg config.Config) (*App, error) {
 		_ = database.Close()
 		return nil, err
 	}
+	blindRelayBundle, err := cfg.ValidateAndLoadBlindRelay()
+	if err != nil {
+		_ = database.Close()
+		return nil, err
+	}
 	healthTracker := health.NewTracker()
 	if err := repo.ClaimDatabaseHealth(healthTracker); err != nil {
 		_ = database.Close()
@@ -795,7 +809,8 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterAuditServiceServer(publicServer, auditService)
 	// Public only, for the same reason: the Needs-you queue is what waits on
 	// the owner, and no internal identity has anything to ask it.
-	turingv1.RegisterAttentionServiceServer(publicServer, attentionsvc.New(repo, eventBus))
+	attentionService := attentionsvc.New(repo, eventBus)
+	turingv1.RegisterAttentionServiceServer(publicServer, attentionService)
 	// Public only: per-device pairing, rotation, and revocation belong to
 	// remote clients and the owner, never to internal workers or tool servers.
 	turingv1.RegisterDeviceServiceServer(publicServer, deviceService)
@@ -844,6 +859,93 @@ func New(cfg config.Config) (*App, error) {
 	})
 	turingv1.RegisterAttachmentServiceServer(publicServer, attachmentsvc.NewPublicServer(attachmentService))
 	turingv1.RegisterWatchServiceServer(publicServer, watchService)
+
+	var relayBridge *relaybridgesvc.Bridge
+	if cfg.BlindRelayEnabled {
+		// Dedicated in-process public gRPC server for SEC-001 paired devices
+		// arriving via the blind relay: requiredToken is empty so
+		// TURING_CLIENT_API_KEY can never authenticate over the relay, and
+		// every connection carries a synthetic non-loopback peer address.
+		relayPublicAuth := auth.InterceptorOptions{
+			ActorType:                   "device",
+			FailureRecorder:             authFailures.Record,
+			DeviceAuthenticator:         deviceService.AuthenticateBearer,
+			RestrictClientKeyToLoopback: true,
+			UnauthenticatedMethods:      devicesvc.UnauthenticatedMethods(),
+		}
+		relayPublicServer := grpc.NewServer(
+			grpc.UnaryInterceptor(auth.UnaryInterceptor("", relayPublicAuth)),
+			grpc.MaxRecvMsgSize(maxGRPCMessageSize),
+			grpc.MaxSendMsgSize(maxGRPCMessageSize),
+		)
+		turingv1.RegisterHealthServiceServer(relayPublicServer, healthService)
+		turingv1.RegisterSessionServiceServer(relayPublicServer, sessionService)
+		turingv1.RegisterSkillServiceServer(relayPublicServer, skillService)
+		turingv1.RegisterExternalAgentServiceServer(relayPublicServer, agentService)
+		turingv1.RegisterSettingsServiceServer(relayPublicServer, settingsService)
+		turingv1.RegisterTeamServiceServer(relayPublicServer, teamsvc.NewPublicServer(teamService))
+		turingv1.RegisterIntegrationServiceServer(relayPublicServer, integrationsvc.NewPublicServer(integrationService))
+		turingv1.RegisterWebhookServiceServer(relayPublicServer, webhooksvc.NewPublicServer(webhookService))
+		turingv1.RegisterInboundMcpServiceServer(relayPublicServer, inboundMCPService)
+		turingv1.RegisterInboundA2AServiceServer(relayPublicServer, inboundA2AService)
+		turingv1.RegisterChannelServiceServer(relayPublicServer, channelsvc.NewPublicServer(channelService))
+		turingv1.RegisterA2AServiceServer(relayPublicServer, a2asvc.NewPublicServer(a2aService))
+		turingv1.RegisterMcpRegistryServiceServer(relayPublicServer, mcpregistrysvc.NewPublicServer(mcpRegistryService))
+		turingv1.RegisterMemoryServiceServer(relayPublicServer, memorysvc.NewPublicServer(memoryService))
+		turingv1.RegisterAutomationServiceServer(relayPublicServer, automationService)
+		turingv1.RegisterTelemetryServiceServer(relayPublicServer, telemetryService)
+		turingv1.RegisterEventServiceServer(relayPublicServer, eventService)
+		turingv1.RegisterChatServiceServer(relayPublicServer, chatService)
+		turingv1.RegisterApprovalServiceServer(relayPublicServer, approvalsvc.NewPublicServer(approvalService))
+		turingv1.RegisterAuditServiceServer(relayPublicServer, auditService)
+		turingv1.RegisterAttentionServiceServer(relayPublicServer, attentionService)
+		turingv1.RegisterDeviceServiceServer(relayPublicServer, deviceService)
+		turingv1.RegisterAttachmentServiceServer(relayPublicServer, attachmentsvc.NewPublicServer(attachmentService))
+		turingv1.RegisterWatchServiceServer(relayPublicServer, watchService)
+
+		grpcDispatcher, err := relaybridgesvc.NewUnaryGRPCDispatcher(relayPublicServer, cfg.BlindRelayMaxPayloadBytes)
+		if err != nil {
+			_ = database.Close()
+			return nil, fmt.Errorf("initialize blind relay gRPC dispatcher: %w", err)
+		}
+		bridgeOpts := blindRelayOptions()
+		bridgeOpts.RelayURL = cfg.BlindRelayURL
+		bridgeOpts.HubIdentity = blindRelayBundle.HubIdentity
+		bridgeOpts.Peers = blindRelayBundle.Peers
+		bridgeOpts.PeersFile = cfg.BlindRelayPeersFile
+		bridgeOpts.GRPCDispatcher = grpcDispatcher
+		bridgeOpts.Audit = auditService
+		bridgeOpts.AllowInsecureLoopback = cfg.BlindRelayAllowInsecureLoopback
+		if cfg.MCPServerEnabled {
+			bridgeOpts.MCPHandler = inboundMCPService.Handler()
+		}
+		if cfg.InboundA2AEnabled {
+			bridgeOpts.A2AHandler = inboundA2AService.Handler()
+		}
+		if bridgeOpts.PollInterval <= 0 && cfg.BlindRelayPollIntervalMS > 0 {
+			bridgeOpts.PollInterval = time.Duration(cfg.BlindRelayPollIntervalMS) * time.Millisecond
+		}
+		if bridgeOpts.RequestTimeout <= 0 && cfg.BlindRelayRequestTimeoutMS > 0 {
+			bridgeOpts.RequestTimeout = time.Duration(cfg.BlindRelayRequestTimeoutMS) * time.Millisecond
+		}
+		if bridgeOpts.EnvelopeTTL <= 0 && cfg.BlindRelayEnvelopeTTLMS > 0 {
+			bridgeOpts.EnvelopeTTL = time.Duration(cfg.BlindRelayEnvelopeTTLMS) * time.Millisecond
+		}
+		if bridgeOpts.MaxPayloadBytes <= 0 && cfg.BlindRelayMaxPayloadBytes > 0 {
+			bridgeOpts.MaxPayloadBytes = cfg.BlindRelayMaxPayloadBytes
+		}
+		relayBridge, err = relaybridgesvc.New(bridgeOpts)
+		if err != nil {
+			grpcDispatcher.Close()
+			_ = database.Close()
+			return nil, fmt.Errorf("initialize blind relay bridge: %w", err)
+		}
+		if err := relayBridge.AttachHealth(healthTracker); err != nil {
+			relayBridge.Stop()
+			_ = database.Close()
+			return nil, fmt.Errorf("claim blind relay health: %w", err)
+		}
+	}
 	turingv1.RegisterSessionServiceServer(internalServer, sessionService)
 	turingv1.RegisterApprovalServiceServer(internalServer, approvalsvc.NewInternalServer(approvalService))
 	turingv1.RegisterRuntimeServiceServer(internalServer, runtimeService)
@@ -868,6 +970,7 @@ func New(cfg config.Config) (*App, error) {
 		InboundMCPService:     inboundMCPService,
 		InboundA2AService:     inboundA2AService,
 		ChannelService:        channelService,
+		RelayBridge:           relayBridge,
 		A2AService:            a2aService,
 		SessionService:        sessionService,
 		EventService:          eventService,
@@ -1038,6 +1141,9 @@ func New(cfg config.Config) (*App, error) {
 	if cfg.MCPServerEnabled {
 		inboundMCPService.StartPublisher(context.Background())
 	}
+	if relayBridge != nil {
+		relayBridge.Start(context.Background())
+	}
 	started = true
 	return application, nil
 }
@@ -1047,6 +1153,9 @@ func (a *App) Stop() {
 		return
 	}
 	a.stopOnce.Do(func() {
+		if a.RelayBridge != nil {
+			a.RelayBridge.Stop()
+		}
 		if a.MCPRegistryService != nil {
 			a.MCPRegistryService.StopDeferredPoller()
 		}

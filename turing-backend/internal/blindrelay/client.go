@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -102,6 +103,48 @@ func (e *RelayHTTPError) Error() string {
 }
 
 func (e *RelayHTTPError) Unwrap() error { return ErrRelayRejected }
+
+// EnvelopeRejectError wraps a fail-closed per-envelope verification, decryption,
+// or replay error returned by Client.Receive while preserving the envelope and
+// claimed sender IDs for content-free auditing.
+type EnvelopeRejectError struct {
+	EnvelopeID string
+	SenderID   string
+	Err        error
+}
+
+func (e *EnvelopeRejectError) Error() string {
+	return fmt.Sprintf("envelope %s: %v", e.EnvelopeID, e.Err)
+}
+
+func (e *EnvelopeRejectError) Unwrap() error { return e.Err }
+
+// NewHardenedHTTPClient constructs the shared outbound HTTP client for polling
+// and sending opaque blind-relay envelopes: TLS >= 1.2, Proxy disabled, and
+// zero HTTP redirect following.
+func NewHardenedHTTPClient(timeout time.Duration) *http.Client {
+	if timeout <= 0 {
+		timeout = 20 * time.Second
+	}
+	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}
+	transport := &http.Transport{
+		Proxy:                 nil,
+		DialContext:           dialer.DialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          4,
+		IdleConnTimeout:       30 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: 15 * time.Second,
+		TLSClientConfig:       &tls.Config{MinVersion: tls.VersionTLS12},
+	}
+	return &http.Client{
+		Transport: transport,
+		Timeout:   timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+}
 
 func NewClient(opts ClientOptions) (*Client, error) {
 	if err := opts.Identity.validate(); err != nil {
@@ -306,6 +349,15 @@ func (c *Client) Receive(ctx context.Context, allowedSenders map[string]PublicId
 	}
 	raw, err := c.doSigned(ctx, http.MethodGet, path, nil)
 	if err != nil {
+		// Poll-level 4xx responses (e.g. 401 unauthorized, 404 mistyped relay
+		// path, 429 rate-limited) mean polling itself cannot succeed and must
+		// enter backoff + degraded/outage state, unlike per-envelope 4xx on
+		// Send/Delete which stay scoped to that single request.
+		var httpErr *RelayHTTPError
+		if errors.As(err, &httpErr) && httpErr.StatusCode >= 400 && httpErr.StatusCode < 500 &&
+			httpErr.Code != "actor_revoked" && httpErr.Code != "actor_expired" {
+			c.recordFailure(httpErr.Code, false)
+		}
 		return nil, err
 	}
 	var resp struct {
@@ -331,18 +383,30 @@ func (c *Client) Receive(ctx context.Context, allowedSenders map[string]PublicId
 	for _, env := range resp.Envelopes {
 		sender, known := allowedSenders[env.SenderID]
 		if !known {
-			verifyErrs = append(verifyErrs, fmt.Errorf("envelope %s: %w", env.ID, ErrEnvelopeSenderMatch))
+			verifyErrs = append(verifyErrs, &EnvelopeRejectError{
+				EnvelopeID: env.ID,
+				SenderID:   env.SenderID,
+				Err:        ErrEnvelopeSenderMatch,
+			})
 			deleteEnv(env.ID)
 			continue
 		}
 		plaintext, err := OpenEnvelope(c.identity, sender, env, nowTime)
 		if err != nil {
-			verifyErrs = append(verifyErrs, fmt.Errorf("envelope %s: %w", env.ID, err))
+			verifyErrs = append(verifyErrs, &EnvelopeRejectError{
+				EnvelopeID: env.ID,
+				SenderID:   env.SenderID,
+				Err:        err,
+			})
 			deleteEnv(env.ID)
 			continue
 		}
 		if err := c.replay.CheckAndRecord(env.SenderID, env.ID, env.ExpiresAtUnix, nowTime); err != nil {
-			verifyErrs = append(verifyErrs, fmt.Errorf("envelope %s: %w", env.ID, err))
+			verifyErrs = append(verifyErrs, &EnvelopeRejectError{
+				EnvelopeID: env.ID,
+				SenderID:   env.SenderID,
+				Err:        err,
+			})
 			if errors.Is(err, ErrEnvelopeReplayed) {
 				// Clean up a previously processed envelope whose earlier delete failed.
 				deleteEnv(env.ID)

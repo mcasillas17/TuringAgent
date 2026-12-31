@@ -36,8 +36,9 @@ func main() {
 
 // checkConfig is the configuration validation half of startup: the same loader
 // run() starts with, and nothing after it. When TURING_PUBLIC_TLS_* paths are
-// unset it touches nothing on disk; when TLS is configured it validates the
-// referenced PEM certificate, key, and optional client CA files fail-closed.
+// unset and TURING_BLIND_RELAY_ENABLED is false it touches nothing on disk;
+// when TLS or blind-relay hub bridging is enabled it validates the referenced
+// PEM certificates/keys or Ed25519+X25519 identity and peers files fail-closed.
 // app.New's other refusals need the database, the files under the mounted
 // roots, or concern generated secrets, so they surface when the change is
 // applied, not here.
@@ -126,6 +127,10 @@ func run() error {
 				errCh <- fmt.Errorf("serve inbound a2a: %w", err)
 			}
 		}()
+	}
+
+	if cfg.BlindRelayEnabled && orchestrator.RelayBridge != nil {
+		log.Printf("blind-relay hub bridge active (hub=%s, outbound-only HTTPS polling)", orchestrator.RelayBridge.HubID())
 	}
 
 	stopHTTP := func() {

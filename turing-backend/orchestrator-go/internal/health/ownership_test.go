@@ -26,6 +26,7 @@ func TestEachHealthComponentHasOneOwningPackage(t *testing.T) {
 		"ComponentMCPSystem":   ComponentMCPSystem,
 		"ComponentScheduler":   ComponentScheduler,
 		"ComponentMaintenance": ComponentMaintenance,
+		"ComponentBlindRelay":  ComponentBlindRelay,
 	}
 
 	fset := token.NewFileSet()

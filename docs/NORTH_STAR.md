@@ -173,7 +173,7 @@ probe are not live end-to-end product proof; see
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
 | other-integration-tools | pending | Google (Gmail) read/triage/draft (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`), read-only Mail (IMAP over TLS) (`imap.list_messages`, `imap.get_message`), Calendar (CalDAV) read/write with ETags and private-event local_only sensitivity (`caldav.list_calendars`, `caldav.list_events`, `caldav.get_event`, `caldav.create_event`, `caldav.update_event`, `caldav.delete_event`), and Notion shared-page search/read/write (`notion.search`, `notion.get_page`, `notion.create_page`, `notion.update_page`, `notion.append_blocks`) are shipped under egress, approval, user-owned OAuth (`INT-002`), reversible local imports (`CON-003`), and shared connector lifecycle (`CON-004`); Microsoft 365 and Slack account connectors remain unimplemented and refuse new credentials while earlier-release rows remain available for explicit local cleanup. |
 | mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
-| mobile-reachability | pending | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active), and MOB-001 shipped production mobile packaging/pairing UX, but Compose still publishes on 127.0.0.1 by default and private mobile reachability / optional blind relay (MOB-002) remains pending. |
+| mobile-reachability | pending | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active); MOB-001 (#247) shipped production mobile packaging/pairing UX; and MOB-002's backend shipped the standalone opaque-envelope blind relay (`cmd/turing-relay` `serve` + `edge-proxy`) plus the opt-in native orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, forwarding allowlisted MCP, A2A, and paired-device unary gRPC without opening any public port). Compose still publishes only `127.0.0.1` by default and native Flutter/Dart mobile blind-relay client transport remains pending. |
 <!-- status-guard:end -->
 
 ### Additional shipped capabilities
@@ -200,7 +200,7 @@ claims.
 | Skills | File-backed `SKILL.md` loading with the Agent Skills compatibility profile (`SKL-001`), confined `.turing-quarantine/` import staging with scanner findings, diffs, install-disabled, and rollback (`SKL-002`), compare-and-set in-app authoring (`OPS-003`), progressive disclosure, enablement, and Turing capability grants exist. |
 | Automations | Interval and daily unattended runs with per-automation tool allowlists, attended-first claims (`TUR-027`), attended reserve slots (`AGT-000`), proactive GitHub watches (`PRO-001`), and owner quiet switch (`TUR-028a/b`) exist. |
 | Specialist team (experimental) | File-defined specialist profiles (Dev, Inbox, Research) with revision-bound grants. With `TURING_AGENT_TEAM_ENABLED=true` (default `false`), Turing delegates bounded tasks (local or remote-model under per-task child egress consent), local specialists may broker peer requests via `team.ask` (`AGT-004`) under fail-closed private-to-egress flow-taint and cycle/depth/tree budgets, each runs in a hidden child session with frozen tools and approvals, stops with its turn or conversation, and joins results into a continuation. The app shows each task as a card; automations cannot delegate. |
-| Channel gateway & bridges | Opt-in loopback inbound MCP server (`MCPX-001`), OAuth 2.1 + PKCE + gated DCR (`MCPX-002` loopback substrate), OpenAI MCP Events, governed outbound webhooks, opt-in loopback inbound A2A v1.0 server (`A2A-002`), service-scoped Channel Gateway (`CHN-000`–`CHN-002`), and opt-in outbound-only Slack Socket Mode (`CHN-SL-001`) and Telegram Bot API long-polling (`CHN-TG-001`, #244) DM adapters exist. |
+| Channel gateway & bridges | Opt-in loopback inbound MCP server (`MCPX-001`), OAuth 2.1 + PKCE + gated DCR (`MCPX-002`), OpenAI MCP Events, governed outbound webhooks, opt-in loopback inbound A2A v1.0 server (`A2A-002`), opt-in outbound-only blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, `service/relaybridge`) + `turing-relay` (`serve` & `edge-proxy`), service-scoped Channel Gateway (`CHN-000`–`CHN-002`), and opt-in outbound-only Slack Socket Mode (`CHN-SL-001`) and Telegram Bot API long-polling (`CHN-TG-001`, #244) DM adapters exist. |
 | Audit, health, and telemetry | Redacted audit read APIs, the Flutter Audit viewer (`AUD-001`), provider-reported cache tokens/timings, live queue pressure, and F19 single-writer actionable health (`TUR-014`) exist. |
 
 The configuration-driven registry scope originally named `CON-002` is treated
@@ -228,9 +228,8 @@ contract) are shipped on the inspected baseline.
 
 - token-aware session summaries (`MEM-014`) — memory observability (`MEM-012`) and attributed tool-result recall evidence (`MEM-015`) shipped in #246;
 - live-model evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a` and `AGT-000` SQLite/lease benchmarks are shipped);
-- full mobile reachability integration (`MOB-002` native hub/mobile blind-relay wiring) — `SEC-001` device identity and opt-in public TLS/mTLS shipped in #210, `MOB-001` mobile client packaging/TLS pinning/Ed25519 pairing/resume resync shipped in #247 (release signing keys, mobile CI builds, and physical-device sign-off remain separate), and the standalone opaque-envelope blind relay (`internal/blindrelay`, `cmd/turing-relay`) plus private reachability runbook (`docs/architecture/always-on-agent-bridges.md`) shipped in #244 while Compose remains loopback-only by default;
+- native Flutter/Dart mobile blind-relay client transport (`MOB-002` mobile client half) — `SEC-001` device identity and opt-in public TLS/mTLS (#210), `MOB-001` mobile client packaging/TLS pinning/Ed25519 pairing/resume resync (#247; release signing keys, mobile CI builds, and physical-device sign-off remain separate), the standalone opaque-envelope blind relay (`internal/blindrelay`, `cmd/turing-relay` `serve` + `edge-proxy`, #244 + #252), the opt-in native orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, forwarding MCP, A2A, and paired-device unary gRPC with zero public port), and the private reachability runbook (`docs/architecture/always-on-agent-bridges.md`) are shipped while Compose remains loopback-only by default;
 - WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter in #244, and service-scoped Channel Gateway are shipped);
-- blind-relay transport for remote MCP hosts (`MCPX-002` loopback OAuth 2.1 + PKCE + gated DCR and per-host egress/response policies shipped in #231 for external reverse-proxy/tunnel sidecars; native orchestrator blind-relay wiring waits on `MOB-002`);
 - ACP editor integration (`ACP-001`) and URL-mode MCP elicitation — opt-in user-answered MCP form elicitation (`MCPP-007`) shipped in #248;
 - agent-authored skills (`SKL-003`–`004`) or sandboxed executable tool generation (`XTOOL-001`–`002`);
 - bounded retention (`TUR-017`) and database encryption (`TUR-022`) — streaming export (`TUR-015`) and WAL-aware backup/restore/rehearsal (`TUR-016`) are shipped;
@@ -252,7 +251,7 @@ inventory; the example wording itself is not machine-checked.
 | "Run this report every morning." | Partial | The automation runs under its exact allowlist, attended-first claims, and quiet switch, but push notification delivery to mobile (`MOB-001`) or proactive automation-to-channel routing (`PRS-001`) remain pending. |
 | "Ask Claude/Gemini/ChatGPT instead." | Partial | Native Anthropic Messages, Google Gemini, OpenAI Responses, and OpenAI-compatible remote model endpoints answer under per-run disclosure with per-agent budgets; this is model inference, not a conversation with another agent product. |
 | "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`), opt-in loopback inbound A2A v1.0 (`A2A-002`), remote-model specialists, and brokered `team.ask` (`AGT-004`) work under explicit grants/consent; vendor product-conversation adapters do not exist. |
-| "Use Turing from my phone." | Partial | `SEC-001` device identity/TLS, `MOB-001` mobile packaging, custom CA/fingerprint validation, Ed25519 pairing/refresh/revocation UX, and resume resync, plus the standalone blind relay (`cmd/turing-relay`) and private reachability runbook are shipped (automated widget/TLS tests), while Compose still publishes loopback `127.0.0.1` by default and native hub/mobile blind-relay wiring (`MOB-002`), release signing keys, mobile CI builds, and manual physical-device sign-off remain separate. |
+| "Use Turing from my phone." | Partial | `SEC-001` device identity/TLS, `MOB-001` mobile packaging, custom CA/fingerprint validation, Ed25519 pairing/refresh/revocation UX, and resume resync, plus the standalone blind relay (`cmd/turing-relay` `serve` + `edge-proxy`), the opt-in native orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, serving paired-device unary gRPC, MCP, and A2A with zero public port), and the private reachability runbook are shipped (automated Go/Flutter tests), while Compose still publishes loopback `127.0.0.1` by default and native Flutter/Dart mobile blind-relay client transport, release signing keys, mobile CI builds, and manual physical-device sign-off remain separate. |
 | "Message Turing in Slack or Telegram." | Works with setup | Opt-in outbound-only Slack Socket Mode (`CHN-SL-001`) and Telegram Bot API long-polling (`CHN-TG-001`) DM adapters work over the service-scoped Channel Gateway (`CHN-000`–`CHN-002`) for an exact paired owner DM with durable F14/F21 delivery ledger, non-extractable minimal-context defaults, and native-app approvals; WhatsApp and Teams remain unimplemented. |
 | "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent (in-app human authoring and quarantine import shipped in `SKL-002`/`OPS-003`; agent-drafted candidates `SKL-003` remain pending). |
 | "Build a new tool for yourself." | Does not work | No generated-code quarantine or executable sandbox exists. |
@@ -1588,6 +1587,16 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MOB-002 - Private reachability and optional blind relay
 
+- **Status:** Backend and edge adapter shipped: standalone opaque-envelope
+  blind relay (`internal/blindrelay`, `cmd/turing-relay` `serve` + `edge-proxy`,
+  #244 + native hub bridge PR), opt-in outbound-only orchestrator hub bridge
+  (`TURING_BLIND_RELAY_ENABLED`, `service/relaybridge`, forwarding strictly
+  allowlisted MCP, A2A, and `SEC-001` paired-device unary gRPC with zero public
+  port, visible `TUR-014` `blind_relay` health, and content-free `blind_relay.*`
+  audit rows), and private reachability runbook
+  (`docs/architecture/always-on-agent-bridges.md`). Native Flutter/Dart mobile
+  blind-relay client transport remains separate (mobile clients today connect
+  over direct HTTPS/TLS+pinning via Tailscale Serve / private reverse proxy).
 - **Outcome:** A paired phone can reach the home hub without a public direct
   port.
 - **Scope:** Serve-class private reverse-proxy guidance plus an optional opaque
@@ -1731,14 +1740,17 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MCPX-002 - Remote MCP host bridge
 
-- **Status:** Partly shipped on `main` in #231: opt-in OAuth 2.1 + PKCE `S256`
-  (`TURING_MCP_OAUTH_ENABLED=true`, `/.well-known/*`, owner-approved
-  `/oauth/authorize`, `/oauth/token` with single-use code replay and rotating
-  refresh-token reuse family revocation, `/oauth/revoke`, and gated DCR
-  `/oauth/register` with explicit redirect-URI allowlist), plus per-host
-  `egress_granted` and `max_response_bytes` ceilings on the loopback listener
-  (designed for an external reverse-proxy/tunnel sidecar). Turing's own blind
-  relay transport remains pending behind `MOB-002`.
+- **Status:** Shipped across #231 and the native blind-relay hub bridge PR:
+  opt-in OAuth 2.1 + PKCE `S256` (`TURING_MCP_OAUTH_ENABLED=true`,
+  `/.well-known/*`, owner-approved `/oauth/authorize`, `/oauth/token` with
+  single-use code replay and rotating refresh-token reuse family revocation,
+  `/oauth/revoke`, and gated DCR `/oauth/register` with explicit redirect-URI
+  allowlist), per-host `egress_granted` and `max_response_bytes` ceilings,
+  opt-in outbound-only orchestrator blind-relay hub bridge
+  (`TURING_BLIND_RELAY_ENABLED=true`, forwarding strictly allowlisted MCP/OAuth
+  and A2A requests with zero public orchestrator port), and paired cloud edge
+  HTTPS adapter (`turing-relay edge-proxy`) documented with explicit trust
+  custody in `docs/architecture/always-on-agent-bridges.md`.
 - **Outcome:** A vendor-cloud MCP host can reach only the surface explicitly
   shared for one destination.
 - **Scope:** Blind relay, host identity, signed egress disclosure for arguments
