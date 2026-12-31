@@ -138,7 +138,7 @@ var (
 		"cause", "agentId", "unavailableCapability", "requested",
 	}
 	governedRunStepBoolKeys = []string{
-		"unattended", "recallOmitted", "skillIndexOmitted", "memoryOmitted",
+		"unattended", "recallOmitted", "skillIndexOmitted", "memoryOmitted", "sessionSummaryOmitted",
 	}
 	governedRunStepIntKeys = []string{
 		"decisionVersion", "maxOutputTokens", "maxToolIterations",

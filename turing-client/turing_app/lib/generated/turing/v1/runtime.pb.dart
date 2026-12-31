@@ -3701,6 +3701,7 @@ class SaveSessionSummaryRequest extends $pb.GeneratedMessage {
     $core.int? estimatedTokens,
     $core.String? modelProvider,
     $core.String? modelName,
+    $core.Iterable<$core.String>? sourceContentHashes,
   }) {
     final result = SaveSessionSummaryRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -3715,6 +3716,8 @@ class SaveSessionSummaryRequest extends $pb.GeneratedMessage {
     if (estimatedTokens != null) result.estimatedTokens = estimatedTokens;
     if (modelProvider != null) result.modelProvider = modelProvider;
     if (modelName != null) result.modelName = modelName;
+    if (sourceContentHashes != null)
+      result.sourceContentHashes.addAll(sourceContentHashes);
     return result;
   }
 
@@ -3741,6 +3744,7 @@ class SaveSessionSummaryRequest extends $pb.GeneratedMessage {
     ..aI(8, _omitFieldNames ? '' : 'estimatedTokens')
     ..aOS(9, _omitFieldNames ? '' : 'modelProvider')
     ..aOS(10, _omitFieldNames ? '' : 'modelName')
+    ..pPS(11, _omitFieldNames ? '' : 'sourceContentHashes')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3852,6 +3856,13 @@ class SaveSessionSummaryRequest extends $pb.GeneratedMessage {
   $core.bool hasModelName() => $_has(9);
   @$pb.TagNumber(10)
   void clearModelName() => $_clearField(10);
+
+  /// Optional lowercase hex SHA-256 digests of the raw stored messages.content
+  /// values parallel to source_message_ids (or keyed in order). When provided,
+  /// SaveSessionSummary refuses the write if any cited message's body changed
+  /// between fetch and save (for example 30-day watch excerpt expiry).
+  @$pb.TagNumber(11)
+  $pb.PbList<$core.String> get sourceContentHashes => $_getList(10);
 }
 
 const $core.bool _omitFieldNames =

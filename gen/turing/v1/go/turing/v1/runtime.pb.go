@@ -2906,6 +2906,11 @@ type SaveSessionSummaryRequest struct {
 	EstimatedTokens     int32                  `protobuf:"varint,8,opt,name=estimated_tokens,json=estimatedTokens,proto3" json:"estimated_tokens,omitempty"`
 	ModelProvider       string                 `protobuf:"bytes,9,opt,name=model_provider,json=modelProvider,proto3" json:"model_provider,omitempty"`
 	ModelName           string                 `protobuf:"bytes,10,opt,name=model_name,json=modelName,proto3" json:"model_name,omitempty"`
+	// Optional lowercase hex SHA-256 digests of the raw stored messages.content
+	// values parallel to source_message_ids (or keyed in order). When provided,
+	// SaveSessionSummary refuses the write if any cited message's body changed
+	// between fetch and save (for example 30-day watch excerpt expiry).
+	SourceContentHashes []string `protobuf:"bytes,11,rep,name=source_content_hashes,json=sourceContentHashes,proto3" json:"source_content_hashes,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -3008,6 +3013,13 @@ func (x *SaveSessionSummaryRequest) GetModelName() string {
 		return x.ModelName
 	}
 	return ""
+}
+
+func (x *SaveSessionSummaryRequest) GetSourceContentHashes() []string {
+	if x != nil {
+		return x.SourceContentHashes
+	}
+	return nil
 }
 
 var File_turing_v1_runtime_proto protoreflect.FileDescriptor
@@ -3247,7 +3259,7 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x14tool_policy_decision\x18\x06 \x01(\v2\x1d.turing.v1.ToolPolicyDecisionH\x00R\x12toolPolicyDecision\x12X\n" +
 	"\x14mcp_registry_changed\x18\a \x01(\v2$.turing.v1.RuntimeMcpRegistryChangedH\x00R\x12mcpRegistryChanged\x12d\n" +
 	"\x18approval_resume_accepted\x18\b \x01(\v2(.turing.v1.RuntimeApprovalResumeAcceptedH\x00R\x16approvalResumeAcceptedB\t\n" +
-	"\acommand\"\x96\x03\n" +
+	"\acommand\"\xca\x03\n" +
 	"\x19SaveSessionSummaryRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x15\n" +
@@ -3261,7 +3273,8 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x0emodel_provider\x18\t \x01(\tR\rmodelProvider\x12\x1d\n" +
 	"\n" +
 	"model_name\x18\n" +
-	" \x01(\tR\tmodelName*\xdf\x05\n" +
+	" \x01(\tR\tmodelName\x122\n" +
+	"\x15source_content_hashes\x18\v \x03(\tR\x13sourceContentHashes*\xdf\x05\n" +
 	"\rFailureOrigin\x12\x1e\n" +
 	"\x1aFAILURE_ORIGIN_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16FAILURE_ORIGIN_UNKNOWN\x10\x01\x12#\n" +

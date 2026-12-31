@@ -118,6 +118,7 @@ var table = []Key{
 	wiring("TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS", Number),
 	wiring("TURING_TOOL_EVIDENCE_ALLOWLIST", Text),
 	wiring("TURING_TOOL_EVIDENCE_MAX_BYTES", Number),
+	wiring("TURING_SESSION_SUMMARIES_ENABLED", Boolean),
 
 	setting("OPENAI_BASE_URL", sectionRemote, URL),
 	setting("OPENAI_API_KEY", sectionRemote, Secret),

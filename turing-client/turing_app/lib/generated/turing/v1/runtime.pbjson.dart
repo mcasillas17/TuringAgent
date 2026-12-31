@@ -1392,6 +1392,13 @@ const SaveSessionSummaryRequest$json = {
     {'1': 'estimated_tokens', '3': 8, '4': 1, '5': 5, '10': 'estimatedTokens'},
     {'1': 'model_provider', '3': 9, '4': 1, '5': 9, '10': 'modelProvider'},
     {'1': 'model_name', '3': 10, '4': 1, '5': 9, '10': 'modelName'},
+    {
+      '1': 'source_content_hashes',
+      '3': 11,
+      '4': 3,
+      '5': 9,
+      '10': 'sourceContentHashes'
+    },
   ],
 };
 
@@ -1404,4 +1411,5 @@ final $typed_data.Uint8List saveSessionSummaryRequestDescriptor = $convert.base6
     'eV90ZXh0GAYgASgJUgtzdW1tYXJ5VGV4dBIsChJzb3VyY2VfbWVzc2FnZV9pZHMYByADKAlSEH'
     'NvdXJjZU1lc3NhZ2VJZHMSKQoQZXN0aW1hdGVkX3Rva2VucxgIIAEoBVIPZXN0aW1hdGVkVG9r'
     'ZW5zEiUKDm1vZGVsX3Byb3ZpZGVyGAkgASgJUg1tb2RlbFByb3ZpZGVyEh0KCm1vZGVsX25hbW'
-    'UYCiABKAlSCW1vZGVsTmFtZQ==');
+    'UYCiABKAlSCW1vZGVsTmFtZRIyChVzb3VyY2VfY29udGVudF9oYXNoZXMYCyADKAlSE3NvdXJj'
+    'ZUNvbnRlbnRIYXNoZXM=');

@@ -102,6 +102,15 @@ type GeneralAssistantTools struct {
 	// Attachments fetches verified bytes for a run's frozen attachment
 	// snapshot (MOD-001 / MOD-002 / MOD-003).
 	Attachments AttachmentClient
+	// SessionSummariesEnabled opts into strictly local token-aware source-linked
+	// session summaries (MEM-014, default false).
+	SessionSummariesEnabled bool
+	// LocalModel names the configured local inference model used for strictly
+	// local session summarization even when the active chat turn runs remotely.
+	LocalModel string
+	// SessionSummaryTimeout optionally overrides the local summarization timeout
+	// (test seam; zero uses default sessionSummaryGenerateTimeout).
+	SessionSummaryTimeout time.Duration
 }
 
 const (
@@ -459,6 +468,9 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 	recallTracesReported := false
 	memoryOmissionTraceReported := false
 	recallOmissionTraceReported := false
+	summaryInjectedTraceReported := false
+	summaryOmissionTraceReported := false
+	var omittedSummary *turingv1.SessionSummary
 	for toolIteration := 0; ; {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -524,6 +536,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 		// model's context budget, restore the full verbatim raw history so the
 		// covered turns are neither silently vanished nor omitted without notice.
 		if activeSummary != nil && !budgeted.SummaryUsed {
+			omittedSummary = activeSummary.stored
 			activeSummary = nil
 			summaryGapMessages = 0
 			historyMessages = rawHistoryMessages
@@ -552,21 +565,24 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 				}
 				return emitRunFailed(emit, job, "context_budget_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(false))
 			}
+			// Preserve the omitted-summary signal on the restored context so
+			// both Notice() and context_budget event payloads report it.
+			budgeted.Omissions.SessionSummaryOmitted = true
 		}
 		if summaryGapMessages > 0 {
 			budgeted.Omissions.HistoryMessages += summaryGapMessages
 		}
 		// MEM-014: when older complete protocol units exceed the model's
-		// PROV-002 budget on the initial turn (and there is no unfetched gap
-		// between a stored summary and the fetched history window), attempt
-		// durable token-aware compaction. Any failure falls back safely to the
-		// bounded sliding-window context already assembled above without failing the run.
-		if toolIteration == 0 && !compactionAttempted && summaryGapMessages == 0 && len(budgeted.OmittedHistoryUnits) > 0 {
+		// PROV-002 budget on the initial turn (and there is neither an
+		// unfetched gap nor an oversized stored summary whose wider coverage
+		// must not be overwritten), attempt strictly local token-aware
+		// compaction. Any failure falls back safely to the bounded
+		// sliding-window context already assembled above without failing the run.
+		if toolIteration == 0 && !compactionAttempted && omittedSummary == nil && summaryGapMessages == 0 && len(budgeted.OmittedHistoryUnits) > 0 {
 			compactionAttempted = true
 			compactionStart := a.currentTime()
 			compacted := a.compactOmittedHistory(
 				ctx,
-				provider,
 				job,
 				activeSummary,
 				budgeted.OmittedHistoryUnits,
@@ -591,7 +607,10 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 					return probeErr == nil && probe.SummaryUsed
 				},
 			)
-			if compacted.usage != nil {
+			// Only attribute local summarizer tokens/timing to the run's model
+			// totals when the run itself is on the local model (never bill local
+			// Ollama summarization tokens onto a remote provider's usage).
+			if compacted.usage != nil && job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA && job.GetExternalAgent() == nil {
 				tokens.add(compacted.usage)
 				timing.recordTurnCompleted(compactionStart, a.currentTime())
 			}
@@ -629,15 +648,23 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 				}
 			}
 		}
+		var activeSummaryStored *turingv1.SessionSummary
+		if activeSummary != nil {
+			activeSummaryStored = activeSummary.stored
+		}
 		a.reportPromptMemoryTraces(
 			ctx,
 			job,
 			budgeted,
 			recallExcerpts,
+			activeSummaryStored,
+			omittedSummary,
 			&pinnedTracesReported,
 			&recallTracesReported,
 			&memoryOmissionTraceReported,
 			&recallOmissionTraceReported,
+			&summaryInjectedTraceReported,
+			&summaryOmissionTraceReported,
 		)
 		if notice := budgeted.Omissions.Notice(); notice != "" &&
 			(!omissionNoticeEmitted || budgeted.Omissions != lastOmissions) {
@@ -1200,10 +1227,14 @@ func (a *GeneralAssistant) reportPromptMemoryTraces(
 	job *turingv1.AgentJob,
 	budgeted budgetedContext,
 	recallExcerpts []memory.Excerpt,
+	activeSummary *turingv1.SessionSummary,
+	omittedSummary *turingv1.SessionSummary,
 	pinnedTracesReported *bool,
 	recallTracesReported *bool,
 	memoryOmissionTraceReported *bool,
 	recallOmissionTraceReported *bool,
+	summaryInjectedTraceReported *bool,
+	summaryOmissionTraceReported *bool,
 ) {
 	if a.tools == nil || a.tools.MemoryTraces == nil || job.GetRunId() == "" {
 		return
@@ -1295,6 +1326,32 @@ func (a *GeneralAssistant) reportPromptMemoryTraces(
 			EventKind:  turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_SUPPRESSED,
 			SourceKind: turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_LEXICAL,
 			Reason:     "context_budget_omitted",
+			TargetTier: "recall",
+		})
+	}
+	if budgeted.SummaryUsed && activeSummary != nil && !*summaryInjectedTraceReported {
+		*summaryInjectedTraceReported = true
+		traces = append(traces, &turingv1.MemoryTraceInput{
+			EventKind:  turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_INJECTED,
+			SourceKind: turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_UNSPECIFIED,
+			Reason:     "session_summary",
+			MessageId:  activeSummary.GetUpToMessageId(),
+			TargetTier: "recall",
+		})
+	}
+	if (budgeted.Omissions.SessionSummaryOmitted || omittedSummary != nil) && !*summaryOmissionTraceReported {
+		*summaryOmissionTraceReported = true
+		msgID := ""
+		if omittedSummary != nil {
+			msgID = omittedSummary.GetUpToMessageId()
+		} else if activeSummary != nil {
+			msgID = activeSummary.GetUpToMessageId()
+		}
+		traces = append(traces, &turingv1.MemoryTraceInput{
+			EventKind:  turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_SUPPRESSED,
+			SourceKind: turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_UNSPECIFIED,
+			Reason:     "session_summary_omitted",
+			MessageId:  msgID,
 			TargetTier: "recall",
 		})
 	}

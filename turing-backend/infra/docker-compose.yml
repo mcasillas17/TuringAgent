@@ -85,6 +85,10 @@ services:
       # defaults and rejects mutating or secret-bearing tool names.
       TURING_TOOL_EVIDENCE_ALLOWLIST: ${TURING_TOOL_EVIDENCE_ALLOWLIST:-}
       TURING_TOOL_EVIDENCE_MAX_BYTES: ${TURING_TOOL_EVIDENCE_MAX_BYTES:-}
+      # Opt-in strictly local token-aware source-linked session summaries
+      # (MEM-014, off by default). Never sends data off-machine for background
+      # summarization; summaries cascade on session or source-message deletion.
+      TURING_SESSION_SUMMARIES_ENABLED: ${TURING_SESSION_SUMMARIES_ENABLED:-false}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       OLLAMA_CONTEXT_WINDOW_TOKENS: ${OLLAMA_CONTEXT_WINDOW_TOKENS:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
@@ -241,6 +245,8 @@ services:
       MCP_SYSTEM_TOKEN_GENERAL: ${MCP_SYSTEM_TOKEN_GENERAL}
       MCP_FILES_TOKEN_GENERAL: ${MCP_FILES_TOKEN_GENERAL}
       TURING_MCP_CLIENT_ERA: ${TURING_MCP_CLIENT_ERA:-legacy}
+      # Opt-in strictly local token-aware session summaries (MEM-014, off by default).
+      TURING_SESSION_SUMMARIES_ENABLED: ${TURING_SESSION_SUMMARIES_ENABLED:-false}
       # The local engine: Ollama, or an OpenAI-compatible server on this
       # machine. Empty when unset, like the orchestrator's: the runtime owns
       # the defaults.

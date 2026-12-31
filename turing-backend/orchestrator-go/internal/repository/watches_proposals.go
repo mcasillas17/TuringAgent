@@ -1370,7 +1370,7 @@ func (r *Repository) SweepExpiredWatchEventCopies(ctx context.Context, at time.T
 	}
 	defer func() { _ = tx.Rollback() }()
 	rows, err := tx.QueryContext(ctx, `
-		SELECT e.message_id, e.job_id, e.expires_at, COALESCE(s.deletion_state, 'deleted')
+		SELECT e.message_id, COALESCE(m.session_id, ''), e.job_id, e.expires_at, COALESCE(s.deletion_state, 'deleted')
 		FROM watch_event_expiries e
 		LEFT JOIN messages m ON m.id = e.message_id
 		LEFT JOIN sessions s ON s.id = m.session_id
@@ -1383,6 +1383,7 @@ func (r *Repository) SweepExpiredWatchEventCopies(ctx context.Context, at time.T
 	}
 	type dueCopy struct {
 		messageID     string
+		sessionID     string
 		jobID         string
 		expiresAt     string
 		deletionState string
@@ -1390,7 +1391,7 @@ func (r *Repository) SweepExpiredWatchEventCopies(ctx context.Context, at time.T
 	var list []dueCopy
 	for rows.Next() {
 		var d dueCopy
-		if err := rows.Scan(&d.messageID, &d.jobID, &d.expiresAt, &d.deletionState); err != nil {
+		if err := rows.Scan(&d.messageID, &d.sessionID, &d.jobID, &d.expiresAt, &d.deletionState); err != nil {
 			return 0, errors.Join(err, rows.Close())
 		}
 		list = append(list, d)
@@ -1405,16 +1406,15 @@ func (r *Repository) SweepExpiredWatchEventCopies(ctx context.Context, at time.T
 				dateStr = dateStr[:10]
 			}
 			placeholder := fmt.Sprintf("[removed: third-party excerpt expired on %s]", dateStr)
-			if _, err := tx.ExecContext(ctx, `UPDATE messages SET content = ? WHERE id = ?`, placeholder, d.messageID); err != nil {
-				return 0, err
+			// MEM-014: invalidate and audit any derived session summary citing
+			// this watch excerpt BEFORE the UPDATE (so rows are observed and
+			// audited cleanly ahead of the AFTER UPDATE trigger).
+			if d.sessionID != "" {
+				if _, err := deleteDerivedSessionSummariesWithAuditTx(ctx, tx, d.sessionID, []string{d.messageID}, "system", "watch_excerpt_expired"); err != nil {
+					return 0, err
+				}
 			}
-			// MEM-014: explicitly invalidate any durable session summary citing
-			// this expired third-party excerpt (backed by the AFTER UPDATE trigger).
-			if _, err := tx.ExecContext(ctx, `
-				DELETE FROM session_summaries
-				WHERE up_to_message_id = ?
-				   OR id IN (SELECT summary_id FROM session_summary_sources WHERE message_id = ?)
-			`, d.messageID, d.messageID); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE messages SET content = ? WHERE id = ?`, placeholder, d.messageID); err != nil {
 				return 0, err
 			}
 			var payloadJSON string

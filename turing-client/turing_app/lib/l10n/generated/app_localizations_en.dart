@@ -3757,6 +3757,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Matched attributed external tool evidence during recall';
 
   @override
+  String get memoryTraceReasonSessionSummary =>
+      'Earlier conversation summary injected for trimmed history';
+
+  @override
+  String get memoryTraceReasonSessionSummaryOmitted =>
+      'Earlier conversation summary omitted because the model context budget was full';
+
+  @override
   String get memoryTraceReasonMemoryDisabled =>
       'Suppressed because memory is turned off globally';
 

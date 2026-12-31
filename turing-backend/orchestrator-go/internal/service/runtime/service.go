@@ -258,6 +258,9 @@ type DispatchConfig struct {
 	// ApprovalRedeliveryInterval controls how long an unconfirmed 'sent'
 	// approved delivery waits before TUR-024 redelivers it. Zero defaults to 2s.
 	ApprovalRedeliveryInterval time.Duration
+	// SessionSummariesEnabled gates opt-in MEM-014 summary persistence
+	// (TURING_SESSION_SUMMARIES_ENABLED, default false).
+	SessionSummariesEnabled bool
 }
 
 // QueueWaitPolicy bounds how long accepted queued work may wait, and says what
@@ -4632,6 +4635,12 @@ func (s *Server) SaveSessionSummary(ctx context.Context, req *turingv1.SaveSessi
 	if req == nil {
 		return nil, status.Error(codes.InvalidArgument, "request is required")
 	}
+	s.dispatchMu.RLock()
+	summariesEnabled := s.dispatch.SessionSummariesEnabled
+	s.dispatchMu.RUnlock()
+	if !summariesEnabled {
+		return nil, status.Error(codes.FailedPrecondition, "session summaries are disabled")
+	}
 	summary, err := s.repo.SaveSessionSummary(ctx, repository.SaveSessionSummaryInput{
 		SessionID:           req.GetSessionId(),
 		RunID:               req.GetRunId(),
@@ -4640,6 +4649,7 @@ func (s *Server) SaveSessionSummary(ctx context.Context, req *turingv1.SaveSessi
 		UpToMessageID:       req.GetUpToMessageId(),
 		SummaryText:         req.GetSummaryText(),
 		SourceMessageIDs:    req.GetSourceMessageIds(),
+		SourceContentHashes: req.GetSourceContentHashes(),
 		EstimatedTokens:     int(req.GetEstimatedTokens()),
 		ModelProvider:       req.GetModelProvider(),
 		ModelName:           req.GetModelName(),
@@ -4650,7 +4660,10 @@ func (s *Server) SaveSessionSummary(ctx context.Context, req *turingv1.SaveSessi
 			return nil, status.Error(codes.InvalidArgument, err.Error())
 		case errors.Is(err, repository.ErrSessionNotFound):
 			return nil, status.Error(codes.NotFound, "session not found")
-		case errors.Is(err, repository.ErrSessionDeleting), errors.Is(err, repository.ErrAssignmentFenced):
+		case errors.Is(err, repository.ErrSessionDeleting),
+			errors.Is(err, repository.ErrAssignmentFenced),
+			errors.Is(err, repository.ErrDelegationSessionReadOnly),
+			errors.Is(err, repository.ErrSessionSummarySourceChanged):
 			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		default:
 			return nil, status.Error(codes.Internal, "save session summary failed")

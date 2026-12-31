@@ -260,6 +260,8 @@ void main() {
       'memory_read',
       'conversation_recall',
       'tool_evidence_recall',
+      'session_summary',
+      'session_summary_omitted',
       'memory_disabled',
       'tier_disabled',
       'session_control_off',

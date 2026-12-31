@@ -314,10 +314,11 @@ func New(cfg config.Config) (*App, error) {
 		})
 	}
 	runtimeService := runtimesvc.NewWithConfig(repo, eventBus, runtimesvc.DispatchConfig{
-		MaxConcurrentRuns:    maxConcurrentRuns,
-		AttendedReserveSlots: cfg.AttendedReserveSlots,
-		LeaseDuration:        time.Duration(cfg.JobTimeoutMS) * time.Millisecond,
-		MaxAttempts:          effectiveSettings.Queue.JobMaxAttempts,
+		MaxConcurrentRuns:       maxConcurrentRuns,
+		AttendedReserveSlots:    cfg.AttendedReserveSlots,
+		LeaseDuration:           time.Duration(cfg.JobTimeoutMS) * time.Millisecond,
+		MaxAttempts:             effectiveSettings.Queue.JobMaxAttempts,
+		SessionSummariesEnabled: cfg.SessionSummariesEnabled,
 		QueueWait: runtimesvc.QueueWaitPolicy{
 			MaxWait:         time.Duration(effectiveSettings.Queue.QueueMaxWaitMS) * time.Millisecond,
 			NoWorkerTimeout: time.Duration(effectiveSettings.Queue.QueueNoWorkerTimeoutMS) * time.Millisecond,

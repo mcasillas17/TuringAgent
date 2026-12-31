@@ -295,8 +295,8 @@ func TestFetchMessagesRequestsCausalHistoryBeforeCurrentUserMessage(t *testing.T
 	// A role-system row that is not a join's results never reaches a model
 	// (team protocol 1), so the stored "instructions" are omitted.
 	want := []llm.ChatMessage{
-		{MessageID: "msg_older_user", Role: "user", Content: "repeat me"},
-		{MessageID: "msg_older_empty_assistant", Role: "assistant", Content: ""},
+		{MessageID: "msg_older_user", RawContentSHA256: "c38ef2d82dbabe4c9c496d72ddeb1e45bb305a33d85e93a7c6272bb75ae7faa9", Role: "user", Content: "repeat me"},
+		{MessageID: "msg_older_empty_assistant", RawContentSHA256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", Role: "assistant", Content: ""},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("FetchMessages = %#v, want %#v", got, want)
@@ -324,8 +324,8 @@ func TestFetchMessagesFiltersLegacyResponseAtAssignedAnchor(t *testing.T) {
 		t.Fatalf("FetchMessages returned error: %v", err)
 	}
 	want := []llm.ChatMessage{
-		{MessageID: "msg_older_user", Sequence: 1, Role: "user", Content: "older"},
-		{MessageID: "msg_older_assistant", Sequence: 2, Role: "assistant", Content: "answer"},
+		{MessageID: "msg_older_user", Sequence: 1, RawContentSHA256: "da925a30e31f7fdaa7044e3e5ba4ae17670de82d677b0e7adf5700428a137a36", Role: "user", Content: "older"},
+		{MessageID: "msg_older_assistant", Sequence: 2, RawContentSHA256: "0db52f4076c082518412afd3dd3576e2cb0c63703fd7fed5e23ade60efef31d9", Role: "assistant", Content: "answer"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("FetchMessages legacy response = %#v, want only pre-anchor history %#v", got, want)

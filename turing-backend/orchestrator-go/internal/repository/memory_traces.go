@@ -45,34 +45,36 @@ const (
 	MemoryTraceTierRecall       = "recall"
 	MemoryTraceTierToolEvidence = "tool_evidence"
 
-	MemoryTraceReasonPinnedPersona        = "pinned_persona"
-	MemoryTraceReasonPinnedProfile        = "pinned_profile"
-	MemoryTraceReasonMemorySearch         = "memory_search"
-	MemoryTraceReasonMemoryRead           = "memory_read"
-	MemoryTraceReasonConversationRecall   = "conversation_recall"
-	MemoryTraceReasonToolEvidenceRecall   = "tool_evidence_recall"
-	MemoryTraceReasonMemoryDisabled       = "memory_disabled"
-	MemoryTraceReasonTierDisabled         = "tier_disabled"
-	MemoryTraceReasonSessionControlOff    = "session_control_off"
-	MemoryTraceReasonTurnControlOff       = "turn_control_off"
-	MemoryTraceReasonSensitivityLocalOnly = "sensitivity_local_only"
-	MemoryTraceReasonSensitivityRemoteOK  = "sensitivity_remote_ok"
-	MemoryTraceReasonSensitivityBlocked   = "sensitivity_blocked"
-	MemoryTraceReasonRemoteEgressExcluded = "remote_egress_excluded"
-	MemoryTraceReasonContextBudgetOmitted = "context_budget_omitted"
-	MemoryTraceReasonWithdrawn            = "withdrawn"
-	MemoryTraceReasonSuperseded           = "superseded"
-	MemoryTraceReasonContentUnreadable    = "content_unreadable"
-	MemoryTraceReasonAutoExtract          = "auto_extract"
-	MemoryTraceReasonMemoryRemember       = "memory_remember"
-	MemoryTraceReasonUserPromoted         = "user_promoted"
-	MemoryTraceReasonProfileApplied       = "profile_applied"
-	MemoryTraceReasonUserRejected         = "user_rejected"
-	MemoryTraceReasonUserSuperseded       = "user_superseded"
-	MemoryTraceReasonSupersededByNewer    = "superseded_by_newer"
-	MemoryTraceReasonUserReverted         = "user_reverted"
-	MemoryTraceReasonUserDeleted          = "user_deleted"
-	MemoryTraceReasonExpiredAutoExtract   = "expired_auto_extract"
+	MemoryTraceReasonPinnedPersona         = "pinned_persona"
+	MemoryTraceReasonPinnedProfile         = "pinned_profile"
+	MemoryTraceReasonMemorySearch          = "memory_search"
+	MemoryTraceReasonMemoryRead            = "memory_read"
+	MemoryTraceReasonConversationRecall    = "conversation_recall"
+	MemoryTraceReasonToolEvidenceRecall    = "tool_evidence_recall"
+	MemoryTraceReasonSessionSummary        = "session_summary"
+	MemoryTraceReasonSessionSummaryOmitted = "session_summary_omitted"
+	MemoryTraceReasonMemoryDisabled        = "memory_disabled"
+	MemoryTraceReasonTierDisabled          = "tier_disabled"
+	MemoryTraceReasonSessionControlOff     = "session_control_off"
+	MemoryTraceReasonTurnControlOff        = "turn_control_off"
+	MemoryTraceReasonSensitivityLocalOnly  = "sensitivity_local_only"
+	MemoryTraceReasonSensitivityRemoteOK   = "sensitivity_remote_ok"
+	MemoryTraceReasonSensitivityBlocked    = "sensitivity_blocked"
+	MemoryTraceReasonRemoteEgressExcluded  = "remote_egress_excluded"
+	MemoryTraceReasonContextBudgetOmitted  = "context_budget_omitted"
+	MemoryTraceReasonWithdrawn             = "withdrawn"
+	MemoryTraceReasonSuperseded            = "superseded"
+	MemoryTraceReasonContentUnreadable     = "content_unreadable"
+	MemoryTraceReasonAutoExtract           = "auto_extract"
+	MemoryTraceReasonMemoryRemember        = "memory_remember"
+	MemoryTraceReasonUserPromoted          = "user_promoted"
+	MemoryTraceReasonProfileApplied        = "profile_applied"
+	MemoryTraceReasonUserRejected          = "user_rejected"
+	MemoryTraceReasonUserSuperseded        = "user_superseded"
+	MemoryTraceReasonSupersededByNewer     = "superseded_by_newer"
+	MemoryTraceReasonUserReverted          = "user_reverted"
+	MemoryTraceReasonUserDeleted           = "user_deleted"
+	MemoryTraceReasonExpiredAutoExtract    = "expired_auto_extract"
 )
 
 const (
@@ -133,35 +135,37 @@ var (
 	}
 
 	validMemoryTraceReasons = map[string]struct{}{
-		"":                                    {},
-		MemoryTraceReasonPinnedPersona:        {},
-		MemoryTraceReasonPinnedProfile:        {},
-		MemoryTraceReasonMemorySearch:         {},
-		MemoryTraceReasonMemoryRead:           {},
-		MemoryTraceReasonConversationRecall:   {},
-		MemoryTraceReasonToolEvidenceRecall:   {},
-		MemoryTraceReasonMemoryDisabled:       {},
-		MemoryTraceReasonTierDisabled:         {},
-		MemoryTraceReasonSessionControlOff:    {},
-		MemoryTraceReasonTurnControlOff:       {},
-		MemoryTraceReasonSensitivityLocalOnly: {},
-		MemoryTraceReasonSensitivityRemoteOK:  {},
-		MemoryTraceReasonSensitivityBlocked:   {},
-		MemoryTraceReasonRemoteEgressExcluded: {},
-		MemoryTraceReasonContextBudgetOmitted: {},
-		MemoryTraceReasonWithdrawn:            {},
-		MemoryTraceReasonSuperseded:           {},
-		MemoryTraceReasonContentUnreadable:    {},
-		MemoryTraceReasonAutoExtract:          {},
-		MemoryTraceReasonMemoryRemember:       {},
-		MemoryTraceReasonUserPromoted:         {},
-		MemoryTraceReasonProfileApplied:       {},
-		MemoryTraceReasonUserRejected:         {},
-		MemoryTraceReasonUserSuperseded:       {},
-		MemoryTraceReasonSupersededByNewer:    {},
-		MemoryTraceReasonUserReverted:         {},
-		MemoryTraceReasonUserDeleted:          {},
-		MemoryTraceReasonExpiredAutoExtract:   {},
+		"":                                     {},
+		MemoryTraceReasonPinnedPersona:         {},
+		MemoryTraceReasonPinnedProfile:         {},
+		MemoryTraceReasonMemorySearch:          {},
+		MemoryTraceReasonMemoryRead:            {},
+		MemoryTraceReasonConversationRecall:    {},
+		MemoryTraceReasonToolEvidenceRecall:    {},
+		MemoryTraceReasonSessionSummary:        {},
+		MemoryTraceReasonSessionSummaryOmitted: {},
+		MemoryTraceReasonMemoryDisabled:        {},
+		MemoryTraceReasonTierDisabled:          {},
+		MemoryTraceReasonSessionControlOff:     {},
+		MemoryTraceReasonTurnControlOff:        {},
+		MemoryTraceReasonSensitivityLocalOnly:  {},
+		MemoryTraceReasonSensitivityRemoteOK:   {},
+		MemoryTraceReasonSensitivityBlocked:    {},
+		MemoryTraceReasonRemoteEgressExcluded:  {},
+		MemoryTraceReasonContextBudgetOmitted:  {},
+		MemoryTraceReasonWithdrawn:             {},
+		MemoryTraceReasonSuperseded:            {},
+		MemoryTraceReasonContentUnreadable:     {},
+		MemoryTraceReasonAutoExtract:           {},
+		MemoryTraceReasonMemoryRemember:        {},
+		MemoryTraceReasonUserPromoted:          {},
+		MemoryTraceReasonProfileApplied:        {},
+		MemoryTraceReasonUserRejected:          {},
+		MemoryTraceReasonUserSuperseded:        {},
+		MemoryTraceReasonSupersededByNewer:     {},
+		MemoryTraceReasonUserReverted:          {},
+		MemoryTraceReasonUserDeleted:           {},
+		MemoryTraceReasonExpiredAutoExtract:    {},
 	}
 )
 

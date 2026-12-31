@@ -164,7 +164,9 @@ func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolR
 		MemoryTraces: client,
 		ToolEvidence: client,
 		// Verified attachment bytes are fetched on demand per run attempt.
-		Attachments: client,
+		Attachments:             client,
+		SessionSummariesEnabled: cfg.SessionSummariesEnabled,
+		LocalModel:              cfg.LocalModel,
 	}
 }
 

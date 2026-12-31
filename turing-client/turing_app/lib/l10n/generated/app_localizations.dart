@@ -6320,6 +6320,18 @@ abstract class AppLocalizations {
   /// **'Matched attributed external tool evidence during recall'**
   String get memoryTraceReasonToolEvidenceRecall;
 
+  /// No description provided for @memoryTraceReasonSessionSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier conversation summary injected for trimmed history'**
+  String get memoryTraceReasonSessionSummary;
+
+  /// No description provided for @memoryTraceReasonSessionSummaryOmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier conversation summary omitted because the model context budget was full'**
+  String get memoryTraceReasonSessionSummaryOmitted;
+
   /// No description provided for @memoryTraceReasonMemoryDisabled.
   ///
   /// In en, this message translates to:

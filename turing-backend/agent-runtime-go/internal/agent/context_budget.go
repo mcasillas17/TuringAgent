@@ -34,12 +34,13 @@ type contextInput struct {
 }
 
 type contextOmissions struct {
-	HistoryMessages   int
-	RecallOmitted     bool
-	SkillIndexOmitted bool
-	MemoryOmitted     bool
-	ToolDefinitions   int
-	ToolResults       int
+	HistoryMessages       int
+	SessionSummaryOmitted bool
+	RecallOmitted         bool
+	SkillIndexOmitted     bool
+	MemoryOmitted         bool
+	ToolDefinitions       int
+	ToolResults           int
 }
 
 func (o contextOmissions) Notice() string {
@@ -50,6 +51,9 @@ func (o contextOmissions) Notice() string {
 			label = "older conversation message"
 		}
 		omitted = append(omitted, fmt.Sprintf("%d %s", o.HistoryMessages, label))
+	}
+	if o.SessionSummaryOmitted {
+		omitted = append(omitted, "earlier conversation summary")
 	}
 	if o.RecallOmitted {
 		omitted = append(omitted, "recalled material")
@@ -88,6 +92,7 @@ func (o contextOmissions) Notice() string {
 func (o contextOmissions) EventPayload() map[string]any {
 	return map[string]any{
 		"historyMessagesOmitted": o.HistoryMessages,
+		"sessionSummaryOmitted":  o.SessionSummaryOmitted,
 		"recallOmitted":          o.RecallOmitted,
 		"skillIndexOmitted":      o.SkillIndexOmitted,
 		"memoryOmitted":          o.MemoryOmitted,
@@ -307,6 +312,7 @@ func buildBudgetedContext(
 		}
 		if !ok {
 			summaryUsed = false
+			omissions.SessionSummaryOmitted = true
 		}
 	}
 

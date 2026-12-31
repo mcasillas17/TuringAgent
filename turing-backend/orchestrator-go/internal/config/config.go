@@ -127,6 +127,9 @@ type Config struct {
 	// tools and per-excerpt byte ceiling (default 8 KiB, max 16 KiB).
 	ToolEvidenceAllowlist []string
 	ToolEvidenceMaxBytes  int
+	// Opt-in strictly local token-aware source-linked session summaries
+	// (MEM-014, default false).
+	SessionSummariesEnabled bool
 	// DeprecatedKeys holds one sentence for each OLLAMA_* setting read because
 	// its TURING_LOCAL_* replacement was unset, for startup to log.
 	DeprecatedKeys []string
@@ -496,6 +499,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	}
 	if toolEvidenceMaxBytes > egress.MaxToolEvidenceBytes {
 		return Config{}, fmt.Errorf("TURING_TOOL_EVIDENCE_MAX_BYTES must be between 1 and %d", egress.MaxToolEvidenceBytes)
+	}
+	sessionSummariesEnabled, err := boolValue("TURING_SESSION_SUMMARIES_ENABLED", false)
+	if err != nil {
+		return Config{}, err
 	}
 	if webTimeoutMS > maxWebTimeoutMS {
 		return Config{}, fmt.Errorf("TURING_WEB_TIMEOUT_MS must be between 1 and %d", maxWebTimeoutMS)
@@ -1000,6 +1007,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		LocalEmbeddingsTimeoutMS:    localEmbeddingsTimeoutMS,
 		ToolEvidenceAllowlist:       toolEvidenceAllowlist,
 		ToolEvidenceMaxBytes:        toolEvidenceMaxBytes,
+		SessionSummariesEnabled:     sessionSummariesEnabled,
 		DeprecatedKeys:              deprecated,
 		OpenAIBaseURL:               openAIBaseURL,
 		FilesMCPEnabled:             filesMCPEnabled,

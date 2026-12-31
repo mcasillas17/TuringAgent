@@ -40,6 +40,22 @@ func TestLoadFromEnvRequiresSecretsAndDefaultsPorts(t *testing.T) {
 		cfg.LocalEmbeddingsModel != "nomic-embed-text" || cfg.LocalEmbeddingsTimeoutMS != 1500 {
 		t.Fatalf("unexpected local embeddings defaults: %+v", cfg)
 	}
+	if cfg.SessionSummariesEnabled {
+		t.Fatal("SessionSummariesEnabled default must be false")
+	}
+}
+
+func TestLoadFromMapValidatesSessionSummariesEnabled(t *testing.T) {
+	env := requiredEnv()
+	env["TURING_SESSION_SUMMARIES_ENABLED"] = "true"
+	cfg, err := LoadFromMap(env)
+	if err != nil || !cfg.SessionSummariesEnabled {
+		t.Fatalf("LoadFromMap(true) = (%v, %v), want true/nil", cfg.SessionSummariesEnabled, err)
+	}
+	env["TURING_SESSION_SUMMARIES_ENABLED"] = "maybe"
+	if _, err := LoadFromMap(env); err == nil {
+		t.Fatal("expected invalid TURING_SESSION_SUMMARIES_ENABLED to fail")
+	}
 }
 
 func TestLoadFromMapValidatesDeltaFlushSettings(t *testing.T) {
