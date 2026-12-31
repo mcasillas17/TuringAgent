@@ -56,6 +56,7 @@ type Server struct {
 	toolsets           map[string]workerToolset
 	registryMu         sync.RWMutex
 	dispatch           DispatchConfig
+	deltas             *deltaBatcher
 	// afterAssignmentSend is a test seam fired between a successful RunAssigned
 	// send and its delivered bookkeeping. The window between the two is where a
 	// concurrent fence lands, and nothing else can hold a test open inside it.
@@ -205,6 +206,10 @@ type DispatchConfig struct {
 	// given one: a run then waits exactly as long as it did before, rather than
 	// being terminalized by a deadline nobody configured.
 	QueueWait QueueWaitPolicy
+	// DeltaBatch is TUR-011's time- and byte-bounded coalescing policy for
+	// streamed message.delta events. Its zero value flushes every delta
+	// synchronously.
+	DeltaBatch DeltaBatchConfig
 }
 
 // QueueWaitPolicy bounds how long accepted queued work may wait, and says what
@@ -335,6 +340,7 @@ func NewWithConfig(repo *repository.Repository, bus *events.Bus, dispatch Dispat
 		toolsets:           map[string]workerToolset{},
 		dispatch:           dispatch,
 	}
+	server.deltas = newDeltaBatcher(dispatch.DeltaBatch, server.persistCoalescedDelta)
 	if setter, ok := approvals.(interface{ SetNotifier(approvalsvc.Notifier) }); ok {
 		setter.SetNotifier(server)
 	}
@@ -538,6 +544,11 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 					recvErr <- approvalResumeGateError(beginErr)
 					return
 				}
+				if err := s.flushRunDeltas(ctx, resumeReady.GetRunId(), false); err != nil && !isIgnorableDeltaFlushError(err) {
+					release()
+					recvErr <- err
+					return
+				}
 				accepted, resumeErr := s.resumeApprovedRun(ctx, resumeReady, ready.WorkerId, connectedWorker)
 				stopCode := ""
 				if status.Code(resumeErr) == codes.FailedPrecondition &&
@@ -587,7 +598,10 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 			}
 			needDispatch, err := func() (bool, error) {
 				defer release()
-				if terminalRunID(update) != "" {
+				if termRunID := terminalRunID(update); termRunID != "" {
+					if flushErr := s.flushRunDeltasForTerminal(ctx, termRunID); flushErr != nil {
+						return false, flushErr
+					}
 					handled, dispatch, reconcileErr := s.reconcileLateAssignedUpdate(ctx, connectedWorker, ready.WorkerId, update)
 					if reconcileErr != nil {
 						return false, reconcileErr
@@ -655,9 +669,193 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 }
 
 // WaitForWorkerStreams waits for every worker stream, and every stop still
-// being sent to a stopped task's worker, to finish.
+// being sent to a stopped task's worker, to finish, then flushes and closes
+// any remaining delta coalescing timers.
 func (s *Server) WaitForWorkerStreams() {
 	s.workerStreams.Wait()
+	flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	s.CloseDeltaBatcher(flushCtx)
+}
+
+// CloseDeltaBatcher flushes pending coalesced deltas and waits for all flush
+// timers to stop so shutdown or test teardown cannot write after DB close.
+func (s *Server) CloseDeltaBatcher(ctx context.Context) {
+	if s.deltas != nil {
+		s.deltas.Close(ctx)
+	}
+}
+
+// FlushRunDeltas synchronously flushes any pending buffered message.delta text
+// for runID on a detached bounded context so a cancelled RPC context cannot
+// drop accepted text.
+func (s *Server) FlushRunDeltas(ctx context.Context, sessionID, runID string) error {
+	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+		return nil
+	}
+	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
+	defer cancel()
+	err := s.deltas.FlushRunForSession(flushCtx, sessionID, runID, false)
+	if isIgnorableDeltaFlushError(err) {
+		return nil
+	}
+	return err
+}
+
+// BeginRunTerminalFlush flushes pending buffered deltas for runID and any
+// active delegated child runs it owns, and holds synchronous-flush barriers on
+// all of them until the returned release function runs. Callers that commit a
+// terminal run transition (such as ChatService.CancelRun, abandonment, or
+// parent run failure) hold this barrier across the commit so in-flight deltas
+// arriving concurrently write synchronously ahead of the terminal event rather
+// than being buffered and dropped.
+func (s *Server) BeginRunTerminalFlush(ctx context.Context, sessionID, runID string) func() {
+	release, err := s.beginRunTerminalFlush(ctx, sessionID, runID)
+	if err != nil {
+		log.Printf("terminal flush deltas for run %s: %v", runID, err)
+	}
+	return release
+}
+
+func (s *Server) beginRunTerminalFlush(ctx context.Context, sessionID, runID string) (func(), error) {
+	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+		return func() {}, nil
+	}
+	barrierCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
+	defer cancel()
+
+	var (
+		releases []func()
+		firstErr error
+	)
+	releaseRun, err := s.deltas.BeginSyncFlush(barrierCtx, sessionID, runID)
+	releases = append(releases, releaseRun)
+	if err != nil && !isIgnorableDeltaFlushError(err) {
+		firstErr = err
+	}
+	if childRunIDs, childErr := s.repo.ActiveDelegationChildRunIDs(barrierCtx, runID); childErr == nil {
+		for _, childRunID := range childRunIDs {
+			releaseChild, flushErr := s.deltas.BeginSyncFlush(barrierCtx, "", childRunID)
+			releases = append(releases, releaseChild)
+			if flushErr != nil && !isIgnorableDeltaFlushError(flushErr) && firstErr == nil {
+				firstErr = flushErr
+			}
+		}
+	}
+	release := func() {
+		for i := len(releases) - 1; i >= 0; i-- {
+			releases[i]()
+		}
+	}
+	return release, firstErr
+}
+
+// BufferedDeltaBytes returns the content-free byte count currently buffered
+// for runID in the delta coalescer.
+func (s *Server) BufferedDeltaBytes(runID string) int {
+	return s.deltas.BufferedBytes(runID)
+}
+
+func (s *Server) persistCoalescedDelta(ctx context.Context, runID, messageID, delta string) error {
+	eventUpdate, err := buildCoalescedDeltaEvent(runID, messageID, delta)
+	if err != nil {
+		return status.Error(codes.Internal, "encode coalesced delta event")
+	}
+	appended, err := s.repo.AppendRuntimeEvent(ctx, eventUpdate)
+	if err != nil {
+		return mapRunStateError(err)
+	}
+	s.publishEvent(appended)
+	return nil
+}
+
+func (s *Server) handleDeltaEvent(ctx context.Context, event *turingv1.TuringEvent) error {
+	if !s.deltas.enabled() {
+		eventUpdate, err := s.normalizeRuntimeEvent(ctx, event)
+		if err != nil {
+			return err
+		}
+		appended, err := s.repo.AppendRuntimeEvent(ctx, eventUpdate)
+		if err != nil {
+			return mapRunStateError(err)
+		}
+		s.publishEvent(appended)
+		return nil
+	}
+	if event == nil || event.RunId == "" {
+		return status.Error(codes.InvalidArgument, "runtime event run_id is required")
+	}
+	messageID, delta, ok := extractCoalesceableDelta(event.GetPayload())
+	if !ok {
+		eventUpdate, err := s.normalizeRuntimeEvent(ctx, event)
+		if err != nil {
+			return err
+		}
+		if err := s.flushRunDeltas(ctx, eventUpdate.RunId, false); err != nil {
+			return err
+		}
+		appended, err := s.repo.AppendRuntimeEvent(ctx, eventUpdate)
+		if err != nil {
+			return mapRunStateError(err)
+		}
+		s.publishEvent(appended)
+		return nil
+	}
+	var sessionID string
+	if !s.deltas.HasBuffered(event.RunId) {
+		run, err := s.repo.GetRun(ctx, event.RunId)
+		if err != nil {
+			return err
+		}
+		if !isActiveRunStatus(run.Status) {
+			return status.Error(codes.FailedPrecondition, "run is not active")
+		}
+		sessionID = run.SessionID
+	}
+	if delta == "" {
+		return nil
+	}
+	return s.deltas.Add(ctx, event.RunId, sessionID, messageID, delta)
+}
+
+func (s *Server) flushRunDeltas(ctx context.Context, runID string, removeAfter bool) error {
+	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+		return nil
+	}
+	return s.deltas.FlushRun(ctx, runID, removeAfter)
+}
+
+func (s *Server) flushRunDeltasForTerminal(ctx context.Context, runID string) error {
+	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+		return nil
+	}
+	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
+	defer cancel()
+	err := s.deltas.FlushRun(flushCtx, runID, true)
+	if isIgnorableDeltaFlushError(err) {
+		return nil
+	}
+	return err
+}
+
+func (s *Server) flushRunDeltasBestEffort(ctx context.Context, runID string, removeAfter bool) {
+	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+		return
+	}
+	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
+	defer cancel()
+	if err := s.deltas.FlushRun(flushCtx, runID, removeAfter); err != nil && !isIgnorableDeltaFlushError(err) {
+		log.Printf("flush pending deltas for run %s: %v", runID, err)
+	}
+}
+
+func isIgnorableDeltaFlushError(err error) bool {
+	if err == nil {
+		return true
+	}
+	return errors.Is(err, repository.ErrRunNotActive) ||
+		errors.Is(err, sql.ErrNoRows) ||
+		status.Code(err) == codes.FailedPrecondition
 }
 
 // isStreamCancellation reports whether err carries nothing but a cancelled
@@ -1540,6 +1738,7 @@ func (s *Server) reconcileAssignments(assignments []assignment, workerID string)
 	var errs []error
 	reconciled := false
 	for _, assignment := range assignments {
+		s.flushRunDeltasBestEffort(ctx, assignment.runID, true)
 		result, err := s.repo.ReconcileAssignmentWithLimit(ctx, repository.Assignment{
 			JobID: assignment.jobID, RunID: assignment.runID, WorkerID: workerID, AttemptID: assignment.attemptID,
 		}, s.dispatch.MaxAttempts)
@@ -1631,6 +1830,7 @@ func (s *Server) RecoverOrphanedAssignments(ctx context.Context) error {
 				}
 			}
 		}
+		s.flushRunDeltasBestEffort(recoveryCtx, candidate.RunID, true)
 		result, err := s.repo.RecoverAssignmentAtCutoffWithLimit(recoveryCtx, candidate, cutoff, s.dispatch.MaxAttempts)
 		if err != nil {
 			return err
@@ -1997,6 +2197,7 @@ func (s *Server) CancelRun(ctx context.Context, runID string, reason string) {
 	if runID == "" {
 		return
 	}
+	s.flushRunDeltasBestEffort(ctx, runID, true)
 	owner := s.workerForRun(runID)
 	if reason == runoutcome.CodeUserCancelled && owner != nil {
 		run, err := s.repo.GetRun(ctx, runID)
@@ -2327,8 +2528,14 @@ func (s *Server) applyUpdate(ctx context.Context, update *turingv1.RuntimeUpdate
 		if isGenericTerminalEvent(value.Event) {
 			return status.Error(codes.InvalidArgument, "terminal run events must use runtime terminal updates")
 		}
+		if value.Event != nil && value.Event.Type == turingv1.TuringEventType_TURING_EVENT_TYPE_MESSAGE_DELTA {
+			return s.handleDeltaEvent(ctx, value.Event)
+		}
 		eventUpdate, err := s.normalizeRuntimeEvent(ctx, value.Event)
 		if err != nil {
+			return err
+		}
+		if err := s.flushRunDeltas(ctx, eventUpdate.RunId, false); err != nil {
 			return err
 		}
 		event, err := s.repo.AppendRuntimeEvent(ctx, eventUpdate)
@@ -2578,6 +2785,9 @@ func isGenericTerminalEvent(event *turingv1.TuringEvent) bool {
 func (s *Server) handleRunCancelledAck(ctx context.Context, ack *turingv1.RuntimeCancelledAck) error {
 	if ack == nil || ack.RunId == "" {
 		return status.Error(codes.InvalidArgument, "run_cancelled_ack is required")
+	}
+	if err := s.flushRunDeltasForTerminal(ctx, ack.RunId); err != nil {
+		return err
 	}
 	run, err := s.repo.GetRun(ctx, ack.RunId)
 	if err != nil {
@@ -2866,6 +3076,9 @@ func (s *Server) handleRunCompleted(ctx context.Context, completed *turingv1.Run
 	if completed == nil || completed.RunId == "" {
 		return status.Error(codes.InvalidArgument, "run_completed is required")
 	}
+	if err := s.flushRunDeltasForTerminal(ctx, completed.RunId); err != nil {
+		return err
+	}
 	// Empty content is not a malformed report. A model that explicitly finished
 	// with nothing to say produced an empty answer, and the run commits
 	// completed/completed_no_content rather than being rejected or rewritten
@@ -2937,6 +3150,14 @@ func terminalExpectation(reported int64, run repository.Run) int64 {
 func (s *Server) handleRunFailed(ctx context.Context, failed *turingv1.RuntimeRunFailed, owner runReleaseOwner) (bool, error) {
 	if failed == nil || failed.RunId == "" {
 		return false, status.Error(codes.InvalidArgument, "run_failed is required")
+	}
+	// Hold synchronous flush barriers across both this run and any active
+	// delegated child runs that a terminal failure/cancellation stops in the
+	// same transaction.
+	releaseBarrier, err := s.beginRunTerminalFlush(ctx, "", failed.RunId)
+	defer releaseBarrier()
+	if err != nil {
+		return false, err
 	}
 	run, err := s.repo.GetRun(ctx, failed.RunId)
 	if err != nil {
@@ -3056,6 +3277,9 @@ func (s *Server) handleToolBeaconForWorker(ctx context.Context, beacon *turingv1
 	}
 	if beacon.ToolName == "" {
 		return nil, status.Error(codes.InvalidArgument, "tool_name is required")
+	}
+	if err := s.flushRunDeltas(ctx, beacon.RunId, false); err != nil && !isIgnorableDeltaFlushError(err) {
+		return nil, err
 	}
 	run, err := s.repo.GetRun(ctx, beacon.RunId)
 	if err != nil {
@@ -3402,6 +3626,7 @@ func (s *Server) failUnattendedRun(ctx context.Context, beacon *turingv1.ToolCal
 // cancelled run's worker is. A repeat refusal on a run already failed writes,
 // publishes and changes nothing.
 func (s *Server) RefuseUnattendedCall(ctx context.Context, runID string, block repository.UnattendedToolBlock) error {
+	s.flushRunDeltasBestEffort(ctx, runID, true)
 	moved, err := s.failAndPublishUnattendedRun(ctx, runID, automationPolicyFailure(block.Code), &block)
 	if moved {
 		s.stopRunWorker(runID, block.Code)

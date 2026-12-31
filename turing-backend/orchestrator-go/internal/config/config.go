@@ -40,6 +40,14 @@ const (
 	// turned into a negative deadline. Thirty days is well past any use this
 	// product has and well inside that range.
 	maxQueueWaitMS = 30 * 24 * 60 * 60 * 1000
+	// TUR-011 model delta coalescing defaults and bounds. Fifty milliseconds
+	// keeps live streaming responsive (~20 flushes/sec) while collapsing fast
+	// provider token bursts into bounded SQLite transactions; 4 KiB bounds
+	// memory per in-flight run. Zero on either setting disables coalescing.
+	defaultDeltaFlushIntervalMS = 50
+	maxDeltaFlushIntervalMS     = 5000
+	defaultDeltaFlushMaxBytes   = 4096
+	maxDeltaFlushMaxBytes       = 256 * 1024
 )
 
 type Config struct {
@@ -155,6 +163,12 @@ type Config struct {
 	// QueueTimeoutPolicy is what happens when either bound is reached: "fail"
 	// (the default) or "cancel". Both are terminal; pausing is not offered.
 	QueueTimeoutPolicy string
+	// DeltaFlushIntervalMS and DeltaFlushMaxBytes control TUR-011's time- and
+	// byte-bounded coalescing of streamed message.delta events before SQLite
+	// persistence. Setting either to 0 disables coalescing so every fragment
+	// flushes immediately.
+	DeltaFlushIntervalMS int
+	DeltaFlushMaxBytes   int
 	// AgentTeamEnabled lets Turing delegate to specialist profiles. Off, no
 	// run is given a roster, so delegation never reaches a model; profile
 	// management stays usable either way.
@@ -553,6 +567,20 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		return Config{}, fmt.Errorf("TURING_QUEUE_TIMEOUT_POLICY must be %q or %q",
 			runoutcome.QueueTimeoutPolicyFail, runoutcome.QueueTimeoutPolicyCancel)
 	}
+	deltaFlushIntervalMS, err := intValue("TURING_DELTA_FLUSH_INTERVAL_MS", defaultDeltaFlushIntervalMS)
+	if err != nil {
+		return Config{}, err
+	}
+	if deltaFlushIntervalMS > maxDeltaFlushIntervalMS {
+		return Config{}, fmt.Errorf("TURING_DELTA_FLUSH_INTERVAL_MS must be between 0 and %d", maxDeltaFlushIntervalMS)
+	}
+	deltaFlushMaxBytes, err := intValue("TURING_DELTA_FLUSH_MAX_BYTES", defaultDeltaFlushMaxBytes)
+	if err != nil {
+		return Config{}, err
+	}
+	if deltaFlushMaxBytes > maxDeltaFlushMaxBytes {
+		return Config{}, fmt.Errorf("TURING_DELTA_FLUSH_MAX_BYTES must be between 0 and %d", maxDeltaFlushMaxBytes)
+	}
 	agentAPIKeys, err := ParseAgentAPIKeys(env[AgentAPIKeysVar])
 	if err != nil {
 		return Config{}, err
@@ -640,6 +668,8 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		QueueMaxWaitMS:            queueMaxWait,
 		QueueNoWorkerTimeoutMS:    queueNoWorkerTimeout,
 		QueueTimeoutPolicy:        queueTimeoutPolicy,
+		DeltaFlushIntervalMS:      deltaFlushIntervalMS,
+		DeltaFlushMaxBytes:        deltaFlushMaxBytes,
 		MaxDelegationsPerRun:      maxDelegations,
 		DelegationResultMaxBytes:  delegationResultMaxBytes,
 		PublicTLSCertFile:         publicTLSCertFile,

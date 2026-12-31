@@ -123,6 +123,8 @@ var table = []Key{
 	setting("TURING_QUEUE_NO_WORKER_TIMEOUT_MS", sectionQueue, Number),
 	setting("TURING_QUEUE_MAX_WAIT_MS", sectionQueue, Number),
 	setting("TURING_QUEUE_TIMEOUT_POLICY", sectionQueue, Choice).withChoices("fail", "cancel"),
+	setting("TURING_DELTA_FLUSH_INTERVAL_MS", sectionQueue, Number),
+	setting("TURING_DELTA_FLUSH_MAX_BYTES", sectionQueue, Number),
 	setting("TURING_AUTOMATION_TICK_MS", sectionQueue, Number),
 	setting("TURING_JOB_MAX_ATTEMPTS", sectionQueue, Number),
 	wiring("TURING_MAX_CONCURRENT_RUNS_GENERAL", Number),

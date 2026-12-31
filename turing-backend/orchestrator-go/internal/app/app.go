@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
@@ -57,6 +58,12 @@ var maintenanceTicks = func(interval time.Duration) (<-chan time.Time, func()) {
 	ticker := time.NewTicker(interval)
 	return ticker.C, ticker.Stop
 }
+
+// legacyEventScrubMaxRows is the per-pass bound for TUR-023's legacy event
+// scrub at startup and on maintenance continuation ticks. Tests may lower it
+// to exercise multi-pass maintenance continuation without seeding thousands
+// of rows.
+var legacyEventScrubMaxRows = repository.DefaultLegacyEventScrubMaxRows
 
 type App struct {
 	PublicServer   *grpc.Server
@@ -148,6 +155,21 @@ func New(cfg config.Config) (*App, error) {
 		_ = database.Close()
 		return nil, fmt.Errorf("backfill session titles: %w", err)
 	}
+	// Bounded, idempotent scrub of legacy system, error, and unknown event
+	// payloads at rest (TUR-023). The public read boundary also enforces strict
+	// per-type allowlists, so even rows still draining across maintenance ticks
+	// can never surface sensitive data.
+	legacyScrubResult, err := repo.ScrubLegacyEventPayloadsWithBounds(
+		context.Background(),
+		repository.DefaultLegacyEventScrubBatchSize,
+		legacyEventScrubMaxRows,
+	)
+	if err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("scrub legacy event payloads: %w", err)
+	}
+	var legacyScrubPending atomic.Bool
+	legacyScrubPending.Store(legacyScrubResult.HasMore)
 	// A task held for the user's consent outlives a restart, even one that
 	// turns the team off, and only the queue bound the recovery loop applies
 	// ends one nobody answers.
@@ -203,6 +225,10 @@ func New(cfg config.Config) (*App, error) {
 			MaxWait:         time.Duration(cfg.QueueMaxWaitMS) * time.Millisecond,
 			NoWorkerTimeout: time.Duration(cfg.QueueNoWorkerTimeoutMS) * time.Millisecond,
 			Policy:          runoutcome.QueueTimeoutPolicy(cfg.QueueTimeoutPolicy),
+		},
+		DeltaBatch: runtimesvc.DeltaBatchConfig{
+			FlushInterval: time.Duration(cfg.DeltaFlushIntervalMS) * time.Millisecond,
+			MaxBytes:      cfg.DeltaFlushMaxBytes,
 		},
 		LegacyCapabilities: &runtimesvc.LegacyCapabilityProfile{
 			Models:                      legacyModels,
@@ -651,6 +677,25 @@ func New(cfg config.Config) (*App, error) {
 	maintenanceLoop.Register("drain unattended work after quiet", automationService.DrainUnattendedQuiet)
 	// Bound expired/consumed pairing challenges and expired/revoked tokens.
 	maintenanceLoop.Register("purge expired device auth state", deviceService.PurgeExpired)
+	// Drain any remaining legacy system/error/unknown event rows if startup hit
+	// its per-pass scrub bound; a single atomic check once clean.
+	maintenanceLoop.Register("scrub legacy event payloads", func(ctx context.Context) error {
+		if !legacyScrubPending.Load() {
+			return nil
+		}
+		res, err := repo.ScrubLegacyEventPayloadsWithBounds(
+			ctx,
+			repository.DefaultLegacyEventScrubBatchSize,
+			legacyEventScrubMaxRows,
+		)
+		if err != nil {
+			return err
+		}
+		if !res.HasMore {
+			legacyScrubPending.Store(false)
+		}
+		return nil
+	})
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel

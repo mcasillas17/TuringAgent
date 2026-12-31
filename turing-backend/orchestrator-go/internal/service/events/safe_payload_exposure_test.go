@@ -109,10 +109,20 @@ func TestRunStepCategoryComesFromTheNoticeShapeNotAStoredWord(t *testing.T) {
 // quietly widening what a client can see. The live claim really does write an
 // assignment attempt into its own start event, so this is not hypothetical.
 func TestPublicReadsDropEveryExecutionOnlyKey(t *testing.T) {
-	passThroughTypes := []string{
-		"agent.run.started", "agent.run.queued", "agent.run.state_changed",
-		"agent.run.completed", "agent.run.step", "message.started",
-		"approval.requested", "tool.call.started", "system",
+	cases := []struct {
+		eventType string
+		keepKey   string
+		keepValue string
+	}{
+		{eventType: "agent.run.started", keepKey: "status", keepValue: "running"},
+		{eventType: "agent.run.queued", keepKey: "status", keepValue: "queued"},
+		{eventType: "agent.run.state_changed", keepKey: "approvalId", keepValue: "appr_1"},
+		{eventType: "agent.run.completed", keepKey: "assistantMessageId", keepValue: "msg_asst_1"},
+		{eventType: "agent.run.step", keepKey: "note", keepValue: "still working"},
+		{eventType: "message.started", keepKey: "role", keepValue: "assistant"},
+		{eventType: "approval.requested", keepKey: "toolName", keepValue: "files.update"},
+		{eventType: "tool.call.started", keepKey: "toolName", keepValue: "system.time"},
+		{eventType: "system"},
 	}
 	secrets := map[string]string{
 		"assignmentAttemptId": "attempt_7",
@@ -120,24 +130,34 @@ func TestPublicReadsDropEveryExecutionOnlyKey(t *testing.T) {
 		"leaseOwner":          "worker-1-lease",
 		"executionState":      "pending_send",
 	}
-	for _, eventType := range passThroughTypes {
+	for _, tc := range cases {
 		for key, value := range secrets {
-			t.Run(eventType+" carrying "+key, func(t *testing.T) {
+			t.Run(tc.eventType+" carrying "+key, func(t *testing.T) {
 				h := newEventHarness(t)
-				run := seedEventRun(t, h, eventType+key)
-				seeded := appendLegacyEvent(t, h, run, eventType,
-					`{"status":"running","`+key+`":"`+value+`"}`)
+				run := seedEventRun(t, h, tc.eventType+key)
+				payload := `{"` + key + `":"` + value + `"}`
+				if tc.keepKey != "" {
+					payload = `{"` + tc.keepKey + `":"` + tc.keepValue + `","` + key + `":"` + value + `"}`
+				}
+				seeded := appendLegacyEvent(t, h, run, tc.eventType, payload)
 				public := listedEvent(t, h, run.sessionID, seeded.EventID)
 				if _, exists := public.GetPayload().GetFields()[key]; exists {
-					t.Fatalf("%s published the execution key %q: %s", eventType, key, public.GetPayload())
+					t.Fatalf("%s published the execution key %q: %s", tc.eventType, key, public.GetPayload())
 				}
 				if strings.Contains(public.String(), value) {
-					t.Fatalf("%s republished the execution identity %q: %s", eventType, value, public.String())
+					t.Fatalf("%s republished the execution identity %q: %s", tc.eventType, value, public.String())
 				}
-				// The rest of the payload is the product's own governed
-				// projection and has to survive the drop.
-				if got := public.GetPayload().GetFields()["status"].GetStringValue(); got != "running" {
-					t.Fatalf("%s lost its own payload alongside the execution key: %s", eventType, public.GetPayload())
+				if tc.keepKey == "" {
+					if len(public.GetPayload().GetFields()) != 0 {
+						t.Fatalf("%s published non-empty payload: %s", tc.eventType, public.GetPayload())
+					}
+					return
+				}
+				// The allowlisted field on a governed event type must survive
+				// the drop of execution-only keys.
+				if got := public.GetPayload().GetFields()[tc.keepKey].GetStringValue(); got != tc.keepValue {
+					t.Fatalf("%s lost its allowlisted field %q alongside the execution key: %s",
+						tc.eventType, tc.keepKey, public.GetPayload())
 				}
 			})
 		}
@@ -145,7 +165,8 @@ func TestPublicReadsDropEveryExecutionOnlyKey(t *testing.T) {
 }
 
 // TestPassThroughLifecycleRowsNeverRepublishTheStoredSnapshot covers the arms
-// that keep their writer's payload while still carrying a canonical snapshot.
+// that keep their writer's allowlisted payload while still carrying a
+// canonical snapshot.
 //
 // The snapshot is read into the typed field and dropped from the payload: the
 // typed field is a closed vocabulary a client can localize, while the stored
@@ -154,11 +175,19 @@ func TestPublicReadsDropEveryExecutionOnlyKey(t *testing.T) {
 // never heard of, and echoing them would hand a client a phase it cannot name
 // dressed up as one it can.
 func TestPassThroughLifecycleRowsNeverRepublishTheStoredSnapshot(t *testing.T) {
-	for _, eventType := range []string{"agent.run.state_changed", "agent.run.started"} {
-		t.Run(eventType, func(t *testing.T) {
+	cases := []struct {
+		eventType string
+		keepKey   string
+		keepValue string
+	}{
+		{eventType: "agent.run.state_changed", keepKey: "approvalId", keepValue: "appr_1"},
+		{eventType: "agent.run.started", keepKey: "jobId", keepValue: "job_1"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.eventType, func(t *testing.T) {
 			h := newEventHarness(t)
-			run := seedEventRun(t, h, eventType)
-			seeded := appendLegacyEvent(t, h, run, eventType, `{"jobId":"job_1","runState":{`+
+			run := seedEventRun(t, h, tc.eventType)
+			seeded := appendLegacyEvent(t, h, run, tc.eventType, `{"`+tc.keepKey+`":"`+tc.keepValue+`","runState":{`+
 				`"runId":"`+run.runID+`",`+
 				`"userMessageId":"msg_user",`+
 				`"assistantMessageId":"`+run.assistantMessageID+`",`+
@@ -184,8 +213,8 @@ func TestPassThroughLifecycleRowsNeverRepublishTheStoredSnapshot(t *testing.T) {
 			if _, republished := public.GetPayload().GetFields()["runState"]; republished {
 				t.Fatalf("the payload republished the stored snapshot: %s", public.GetPayload())
 			}
-			// The writer's own keys survive; only the snapshot is taken out.
-			if got := public.GetPayload().GetFields()["jobId"].GetStringValue(); got != "job_1" {
+			// The writer's own allowlisted keys survive; only the snapshot is taken out.
+			if got := public.GetPayload().GetFields()[tc.keepKey].GetStringValue(); got != tc.keepValue {
 				t.Fatalf("the drop took the writer's payload with it: %s", public.GetPayload())
 			}
 			rendered := public.String()
