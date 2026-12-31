@@ -64,6 +64,16 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
   }
 
   @override
+  void didUpdateWidget(NeedsYouPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.queue != widget.queue) {
+      oldWidget.queue.removeListener(_onQueueChanged);
+      widget.queue.addListener(_onQueueChanged);
+      widget.queue.requestRefresh();
+    }
+  }
+
+  @override
   void dispose() {
     widget.queue.removeListener(_onQueueChanged);
     super.dispose();

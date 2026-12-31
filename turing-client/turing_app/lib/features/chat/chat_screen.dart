@@ -21,6 +21,7 @@ import '../../models/run_lifecycle.dart';
 import '../../models/run_state.dart';
 import '../../models/turing_event.dart';
 import '../../networking/api_client.dart';
+import '../../networking/device_auth_controller.dart';
 import '../../networking/event_source.dart';
 import '../../utils/content_presence.dart';
 import '../approvals/approval_card.dart';
@@ -62,6 +63,8 @@ class ChatScreen extends StatefulWidget {
     this.modelProvider = localModelProvider,
     this.onSessionUpdated,
     this.onSessionDeleted,
+    this.onBeforeReconnect,
+    this.onAuthFailure,
   });
 
   final String sessionId;
@@ -82,14 +85,23 @@ class ChatScreen extends StatefulWidget {
   final ValueChanged<TuringEvent>? onSessionUpdated;
   final ValueChanged<String>? onSessionDeleted;
 
+  /// Invoked before reconnecting or resyncing after background resume so the
+  /// shell can refresh an expiring paired-device token first.
+  final Future<void> Function()? onBeforeReconnect;
+
+  /// Invoked when an RPC or stream rejects with `UNAUTHENTICATED` so the shell
+  /// can rotate the paired device token or surface an explicit revocation notice.
+  final VoidCallback? onAuthFailure;
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
-  /// The event source this screen actually subscribed to, captured once so
-  /// that connect and close always refer to the same instance.
-  late final TuringEventSource _eventSource = widget.eventSource;
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
+  /// The event source this screen is currently subscribed to, captured at mount
+  /// and swapped only when the host rotates credentials (replacing both
+  /// [ChatScreen.apiClient] and [ChatScreen.eventSource]).
+  late TuringEventSource _eventSource = widget.eventSource;
 
   static const _historyPageLimit = 50;
 
@@ -224,6 +236,9 @@ class _ChatScreenState extends State<ChatScreen> {
   /// below this sequence is a REPLAY of business that finished before the
   /// screen existed — see [_applyToolCall]. Null until the boundary is loaded.
   int? _replayWatermarkSequence;
+  int _lastSeenEventSequence = 0;
+  bool _reconnecting = false;
+  bool _pendingReconnectAfterSwap = false;
   StreamSubscription<TuringEvent>? _subscription;
   String get _modelProvider => widget.modelProvider;
 
@@ -329,9 +344,134 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller.addListener(_discardRetryForEditedText);
     _scrollController.addListener(_updateLoadEarlierVisibility);
     unawaited(_start());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    if (!mounted || _initializing || _sessionDeleted) return;
+    unawaited(_handleAppResumed());
+  }
+
+  Future<void> _handleAppResumed() async {
+    if (_reconnecting || !mounted || _sessionDeleted) return;
+    if (_streamEnded || _startupFailed) {
+      await _reconnectAndResync();
+      return;
+    }
+    try {
+      await widget.onBeforeReconnect?.call();
+    } catch (_) {
+      // Offline check failures must never crash resume.
+    }
+    if (!mounted || _sessionDeleted) return;
+    _requireCoalescedResync();
+    unawaited(_loadDelegations());
+    unawaited(_loadRemoteOperations());
+  }
+
+  Future<void> _reconnectAndResync() async {
+    if (_reconnecting || !mounted || _sessionDeleted) return;
+    setState(() => _reconnecting = true);
+    try {
+      try {
+        await widget.onBeforeReconnect?.call();
+      } catch (_) {}
+      if (!mounted || _sessionDeleted) return;
+
+      final priorSub = _subscription;
+      _subscription = null;
+      if (priorSub != null) {
+        unawaited(priorSub.cancel());
+      }
+      if (!mounted || _sessionDeleted) return;
+
+      if (_replayWatermarkSequence == null) {
+        final boundaryLoaded = await _loadReplayWatermark();
+        if (!mounted || !boundaryLoaded) return;
+        try {
+          await _loadInitialMessages();
+          if (mounted && _historyLoadFailed) {
+            setState(() => _historyLoadFailed = false);
+          }
+        } catch (error) {
+          if (DeviceAuthController.isAuthFailure(error)) {
+            widget.onAuthFailure?.call();
+          }
+          if (mounted) setState(() => _historyLoadFailed = true);
+        }
+        await _loadDelegations();
+        await _loadRemoteOperations();
+        if (!mounted || _sessionDeleted) return;
+        if (_openSubscription(lastSequence: 0)) {
+          setState(() {
+            _streamEnded = false;
+            _startupFailed = false;
+          });
+          for (final control in _runCancellations.values) {
+            control.reconnect();
+          }
+        }
+        return;
+      }
+
+      final synced = await _resyncNewestPageForReconnect();
+      if (!mounted || !synced || _sessionDeleted) return;
+      await _loadDelegations();
+      await _loadRemoteOperations();
+      if (!mounted || _sessionDeleted) return;
+      if (_openSubscription(lastSequence: _lastSeenEventSequence)) {
+        setState(() {
+          _streamEnded = false;
+          _startupFailed = false;
+        });
+        for (final control in _runCancellations.values) {
+          control.reconnect();
+        }
+      }
+    } finally {
+      if (mounted) {
+        final followUp = _pendingReconnectAfterSwap;
+        _pendingReconnectAfterSwap = false;
+        setState(() => _reconnecting = false);
+        if (followUp && !_sessionDeleted) {
+          unawaited(_reconnectAndResync());
+        }
+      }
+    }
+  }
+
+  Future<bool> _resyncNewestPageForReconnect() async {
+    final MessagePage page;
+    try {
+      page = await widget.apiClient.listMessagePage(
+        sessionId: widget.sessionId,
+      );
+    } catch (error) {
+      if (DeviceAuthController.isAuthFailure(error)) {
+        widget.onAuthFailure?.call();
+      }
+      return false;
+    }
+    if (!mounted) return false;
+    if (page.latestEventSequence > _snapshotEventSequence) {
+      _snapshotEventSequence = page.latestEventSequence;
+    }
+    if (page.messages.isNotEmpty) {
+      setState(() {
+        _ingestMessagePage(
+          page.messages,
+          isInitialLoad: false,
+          snapshotEventSequence: page.latestEventSequence,
+        );
+        _historyLoadFailed = false;
+      });
+    }
+    return true;
   }
 
   void _updateLoadEarlierVisibility() {
@@ -358,6 +498,32 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       }
     }
+    // Seamless paired-device token rotation: when the host replaces both the
+    // API client and event source for the same session, close the old source
+    // and reconnect with the fresh credentials while preserving transcript and
+    // draft composer text.
+    if (oldWidget.apiClient != widget.apiClient &&
+        oldWidget.eventSource != widget.eventSource &&
+        oldWidget.sessionId == widget.sessionId) {
+      final oldSource = _eventSource;
+      _eventSource = widget.eventSource;
+      unawaited(_swapRotatedEventSource(oldSource));
+    }
+  }
+
+  Future<void> _swapRotatedEventSource(TuringEventSource oldSource) async {
+    final priorSub = _subscription;
+    _subscription = null;
+    if (priorSub != null) {
+      unawaited(priorSub.cancel());
+    }
+    oldSource.close();
+    if (!mounted || _initializing || _sessionDeleted) return;
+    if (_reconnecting) {
+      _pendingReconnectAfterSwap = true;
+      return;
+    }
+    await _reconnectAndResync();
   }
 
   /// History is seeded BEFORE the subscription opens, never concurrently with
@@ -495,7 +661,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// [_applyEvent] clears that notice itself once a further event proves
   /// the stream is still alive, which a genuinely closed subscription never
   /// could.
-  bool _openSubscription() {
+  bool _openSubscription({int lastSequence = 0}) {
     // Local, not a field: only the synchronous window inside this method's
     // own `try` matters here. An `onDone` invoked later, asynchronously,
     // still reaches `_handleStreamEnded` below, but by then this method has
@@ -506,10 +672,10 @@ class _ChatScreenState extends State<ChatScreen> {
       _subscription = _eventSource
           .connect(
             sessionId: widget.sessionId,
-            // Replay approval lifecycle events so an unresolved request is
-            // reconstructed after reopening. Historical tool events remain
-            // suppressed by the independently captured watermark.
-            lastSequence: 0,
+            // Replay approval lifecycle events on initial mount (`0`) so an
+            // unresolved request is reconstructed after reopening; resume
+            // reconnects pass `_lastSeenEventSequence` to avoid duplicate replay.
+            lastSequence: lastSequence,
           )
           .listen(
             _applyEvent,
@@ -696,6 +862,9 @@ class _ChatScreenState extends State<ChatScreen> {
   /// a persistent notice too.
   void _handleStreamEnded([Object? error, StackTrace? stackTrace]) {
     if (!mounted) return;
+    if (error != null && DeviceAuthController.isAuthFailure(error)) {
+      widget.onAuthFailure?.call();
+    }
     for (final entry in _toolEntries.values) {
       final current = entry.state.value;
       if (current.status != ToolCallStatus.running) continue;
@@ -733,12 +902,19 @@ class _ChatScreenState extends State<ChatScreen> {
     final TuringEventPage page;
     try {
       page = await widget.apiClient.listEvents(sessionId: widget.sessionId);
-    } catch (_) {
+    } catch (error) {
+      if (DeviceAuthController.isAuthFailure(error)) {
+        widget.onAuthFailure?.call();
+      }
       return false;
     }
     if (!mounted) return false;
     // `latestSequence` covers persisted rows beyond the 500-event response
     // page. Taking the max also keeps alternate API implementations honest.
+    // Do NOT advance `_lastSeenEventSequence` here: events up to `watermark`
+    // have not yet been delivered by the live stream, and advancing early
+    // would skip undelivered `approval.requested` rows if the initial stream
+    // drops mid-replay.
     var watermark = page.latestSequence;
     for (final event in page.events) {
       if (event.sequence > watermark) watermark = event.sequence;
@@ -1838,6 +2014,9 @@ class _ChatScreenState extends State<ChatScreen> {
     // and mirrors [_handleStreamEnded].
     if (!mounted) return;
     if (_sessionDeleted) return;
+    if (event.sequence > _lastSeenEventSequence) {
+      _lastSeenEventSequence = event.sequence;
+    }
     // Events are arriving, so any earlier drop notice is stale: an error does
     // not cancel the subscription (`cancelOnError` defaults to false), and the
     // stream can keep delivering after one.
@@ -2815,7 +2994,17 @@ class _ChatScreenState extends State<ChatScreen> {
                 ? _historyFailedNoSubscriptionNotice
                 : _historyFailedNotice,
           ),
-        if (_streamEnded) _SessionNotice(message: _streamEndedNotice),
+        if (_streamEnded)
+          _SessionNotice(
+            message: _streamEndedNotice,
+            actionLabel: _initializing
+                ? null
+                : (_reconnecting ? 'Reconnecting...' : 'Reconnect'),
+            actionKey: const Key('chat-reconnect-button'),
+            onAction: _initializing || _reconnecting
+                ? null
+                : () => unawaited(_reconnectAndResync()),
+          ),
         if (_approvalActionFailedApprovalIds.isNotEmpty)
           _SessionNotice(
             message: _approvalActionFailedNotice,
@@ -2865,7 +3054,12 @@ class _ChatScreenState extends State<ChatScreen> {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 6, 28, 10),
+            padding: EdgeInsets.fromLTRB(
+              MediaQuery.sizeOf(context).width < 600 ? 12 : 28,
+              6,
+              MediaQuery.sizeOf(context).width < 600 ? 12 : 28,
+              10,
+            ),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 820),
@@ -3933,6 +4127,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _subscription?.cancel();
     // The instance captured at mount, not widget.eventSource: if the host
     // rebuilt with a different source, widget.eventSource is one this screen
@@ -4192,13 +4387,22 @@ class _WatchEventCard extends StatelessWidget {
 /// approval decision the backend rejected. Presentational only: the parent
 /// owns when it is shown and which [icon] fits its cause.
 class _SessionNotice extends StatelessWidget {
-  const _SessionNotice({required this.message, this.icon = Icons.cloud_off});
+  const _SessionNotice({
+    required this.message,
+    this.icon = Icons.cloud_off,
+    this.actionLabel,
+    this.actionKey,
+    this.onAction,
+  });
 
   final String message;
 
   /// Defaults to the original connection-lost glyph so every pre-existing
   /// caller keeps its exact appearance unchanged.
   final IconData icon;
+  final String? actionLabel;
+  final Key? actionKey;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -4220,6 +4424,22 @@ class _SessionNotice extends StatelessWidget {
                 style: TextStyle(color: colorScheme.onErrorContainer),
               ),
             ),
+            if (actionLabel != null) ...[
+              const SizedBox(width: 8),
+              TextButton(
+                key: actionKey,
+                onPressed: onAction,
+                style: TextButton.styleFrom(
+                  foregroundColor: colorScheme.onErrorContainer,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  minimumSize: const Size(0, 32),
+                ),
+                child: Text(actionLabel!),
+              ),
+            ],
           ],
         ),
       ),

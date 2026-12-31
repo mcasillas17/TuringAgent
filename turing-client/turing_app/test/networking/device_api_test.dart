@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:fixnum/fixnum.dart';
@@ -7,8 +8,13 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart';
 import 'package:turing_flutter_app/generated/turing/v1/devices.pbgrpc.dart'
     as devicegrpc;
 import 'package:turing_flutter_app/models/device.dart';
+import 'package:turing_flutter_app/models/model_provider.dart';
 import 'package:turing_flutter_app/networking/api_client.dart';
+import 'package:turing_flutter_app/networking/auth_storage.dart';
+import 'package:turing_flutter_app/networking/device_auth_controller.dart';
+import 'package:turing_flutter_app/networking/ed25519.dart';
 import 'package:turing_flutter_app/networking/grpc_client.dart';
+import 'package:turing_flutter_app/networking/tls_config.dart';
 
 void main() {
   Future<TuringGrpcApi> connect(grpc.Service service) async {
@@ -91,6 +97,8 @@ void main() {
 
   test('gRPC failures map to TuringApiException status codes', () async {
     final cases = {
+      grpc.StatusCode.unauthenticated: 'unauthenticated',
+      grpc.StatusCode.alreadyExists: 'already_exists',
       grpc.StatusCode.permissionDenied: 'permission_denied',
       grpc.StatusCode.notFound: 'not_found',
       grpc.StatusCode.unimplemented: 'unimplemented',
@@ -111,15 +119,247 @@ void main() {
       );
     }
   });
+
+  test('completePairing and refreshDeviceToken verify Ed25519 signatures over gRPC', () async {
+    final service = _FakeDeviceService();
+    final api = await connect(service);
+    final storage = _MemoryDeviceStorage();
+    final nonce = Uint8List.fromList(List.filled(32, 0x33));
+
+    final credential = await DeviceAuthController.pairThisDevice(
+      backendUrl: 'http://127.0.0.1:3000',
+      challengeId: 'dch_pair_1',
+      pairingCode: 'tpc_secret_1',
+      challengeNonce: nonce,
+      displayName: 'My Phone',
+      authStorage: storage,
+      apiFactory: ({required baseUrl, tlsConfig}) => api,
+    );
+
+    expect(credential.device.deviceId, 'dev_paired');
+    expect(credential.accessToken, 'tdt_initial_token');
+    expect(storage.apiKey, 'tdt_initial_token');
+    expect(storage.pairedDevice, isNotNull);
+    expect(storage.pairedDevice!.deviceId, 'dev_paired');
+    expect(service.completedPairing.single.challengeId, 'dch_pair_1');
+    expect(
+      Ed25519.verify(
+        publicKey: service.completedPairing.single.publicKey,
+        message: Ed25519.devicePairingSignPayload(
+          challengeId: 'dch_pair_1',
+          nonce: nonce,
+          publicKey: service.completedPairing.single.publicKey,
+        ),
+        signature: service.completedPairing.single.signature,
+      ),
+      isTrue,
+    );
+
+    // Token is still valid before lead time -> no network refresh needed.
+    final validOutcome = await DeviceAuthController.refreshIfNeeded(
+      authStorage: storage,
+      apiClient: api,
+      backendUrl: 'http://127.0.0.1:3000',
+      clock: () => credential.tokenExpiresAt.subtract(const Duration(minutes: 5)),
+    );
+    expect(validOutcome.status, DeviceAuthStatus.active);
+    expect(validOutcome.didRefresh, isFalse);
+
+    // Near expiry -> requests refresh challenge, signs, rotates token, saves.
+    final rotated = await DeviceAuthController.refreshIfNeeded(
+      authStorage: storage,
+      apiClient: api,
+      backendUrl: 'http://127.0.0.1:3000',
+      clock: () => credential.tokenExpiresAt.subtract(const Duration(seconds: 30)),
+    );
+    expect(rotated.status, DeviceAuthStatus.active);
+    expect(rotated.didRefresh, isTrue);
+    expect(rotated.accessToken, 'tdt_rotated_token');
+    expect(storage.apiKey, 'tdt_rotated_token');
+    expect(
+      Ed25519.verify(
+        publicKey: storage.pairedDevice!.publicKey,
+        message: Ed25519.deviceRefreshSignPayload(
+          deviceId: 'dev_paired',
+          challengeId: 'rch_1',
+          nonce: List.filled(32, 0x44),
+          publicKey: storage.pairedDevice!.publicKey,
+        ),
+        signature: service.refreshedTokens.single.signature,
+      ),
+      isTrue,
+    );
+
+    // Revoked device returns DeviceAuthStatus.revoked on unauthenticated refresh.
+    service.refreshFailure = grpc.StatusCode.unauthenticated;
+    final revokedOutcome = await DeviceAuthController.refreshIfNeeded(
+      authStorage: storage,
+      apiClient: api,
+      backendUrl: 'http://127.0.0.1:3000',
+      force: true,
+    );
+    expect(revokedOutcome.status, DeviceAuthStatus.revoked);
+
+    // Offline hub returns DeviceAuthStatus.offline without erasing identity.
+    service.refreshFailure = grpc.StatusCode.unavailable;
+    final offlineOutcome = await DeviceAuthController.refreshIfNeeded(
+      authStorage: storage,
+      apiClient: api,
+      backendUrl: 'http://127.0.0.1:3000',
+      force: true,
+    );
+    expect(offlineOutcome.status, DeviceAuthStatus.offline);
+    expect(storage.pairedDevice, isNotNull);
+
+    // Clear pairing wipes local key and token while retaining backend URL.
+    await DeviceAuthController.clearLocalPairing(storage);
+    expect(storage.pairedDevice, isNull);
+    expect(storage.apiKey, isEmpty);
+    expect(storage.backendUrl, 'http://127.0.0.1:3000');
+  });
+
+  test('in-flight refresh never resurrects a device unpaired mid-flight', () async {
+    final service = _FakeDeviceService();
+    final api = await connect(service);
+    final storage = _MemoryDeviceStorage();
+    final nonce = Uint8List.fromList(List.filled(32, 0x33));
+
+    await DeviceAuthController.pairThisDevice(
+      backendUrl: 'http://127.0.0.1:3000',
+      challengeId: 'dch_race',
+      pairingCode: 'tpc_race',
+      challengeNonce: nonce,
+      displayName: 'Phone',
+      authStorage: storage,
+      apiFactory: ({required baseUrl, tlsConfig}) => api,
+    );
+
+    // Clear local pairing right before the refresh RPC finishes.
+    service.onRefresh = () async {
+      await DeviceAuthController.clearLocalPairing(storage);
+    };
+
+    final outcome = await DeviceAuthController.refreshIfNeeded(
+      authStorage: storage,
+      apiClient: api,
+      backendUrl: 'http://127.0.0.1:3000',
+      force: true,
+    );
+    expect(outcome.status, DeviceAuthStatus.notPaired);
+    expect(outcome.didRefresh, isFalse);
+    expect(storage.pairedDevice, isNull);
+    expect(storage.apiKey, isEmpty);
+  });
+
+  test('refreshIfNeeded distinguishes hub mismatch and non-network storage errors', () async {
+    final service = _FakeDeviceService();
+    final api = await connect(service);
+    final storage = _MemoryDeviceStorage();
+    final nonce = Uint8List.fromList(List.filled(32, 0x33));
+
+    await DeviceAuthController.pairThisDevice(
+      backendUrl: 'https://hub-a.example:3000',
+      challengeId: 'dch_hub_a',
+      pairingCode: 'tpc_hub_a',
+      challengeNonce: nonce,
+      displayName: 'Phone',
+      authStorage: storage,
+      apiFactory: ({required baseUrl, tlsConfig}) => api,
+    );
+
+    // Different hub URL returns notPaired without sending hub-a's device ID.
+    final mismatched = await DeviceAuthController.refreshIfNeeded(
+      authStorage: storage,
+      apiClient: api,
+      backendUrl: 'https://hub-b.example:3000',
+      force: true,
+    );
+    expect(mismatched.status, DeviceAuthStatus.notPaired);
+    expect(service.refreshedTokens, isEmpty);
+
+    // Local storage error is reported as DeviceAuthStatus.error, not offline.
+    storage.failReads = true;
+    final storageFailure = await DeviceAuthController.refreshIfNeeded(
+      authStorage: storage,
+      apiClient: api,
+      backendUrl: 'https://hub-a.example:3000',
+      force: true,
+    );
+    expect(storageFailure.status, DeviceAuthStatus.error);
+  });
+}
+
+class _MemoryDeviceStorage
+    implements ClientAuthStorage, TlsTrustStorage, PairedDeviceStorage {
+  String? backendUrl;
+  String? apiKey;
+  String? modelProvider = localModelProvider;
+  TuringTlsConfig? tlsConfig;
+  PairedDeviceIdentity? pairedDevice;
+  bool failReads = false;
+
+  @override
+  Future<void> save({
+    required String backendUrl,
+    required String apiKey,
+  }) async {
+    this.backendUrl = backendUrl;
+    this.apiKey = apiKey;
+  }
+
+  @override
+  Future<String?> readBackendUrl() async => backendUrl;
+
+  @override
+  Future<String?> readApiKey() async => apiKey;
+
+  @override
+  Future<String?> readModelProvider() async => modelProvider;
+
+  @override
+  Future<void> saveModelProvider(String provider) async {
+    modelProvider = provider;
+  }
+
+  @override
+  Future<TuringTlsConfig?> readTlsConfig() async => tlsConfig;
+
+  @override
+  Future<void> saveTlsConfig(TuringTlsConfig? config) async {
+    tlsConfig = config;
+  }
+
+  @override
+  Future<PairedDeviceIdentity?> readPairedDevice() async {
+    if (failReads) throw StateError('keychain locked');
+    return pairedDevice;
+  }
+
+  @override
+  Future<void> savePairedDevice(PairedDeviceIdentity identity) async {
+    final roundTripped = PairedDeviceIdentity.tryParseJson(
+      jsonEncode(identity.toJson()),
+    );
+    pairedDevice = roundTripped;
+  }
+
+  @override
+  Future<void> clearPairedDevice() async {
+    pairedDevice = null;
+  }
 }
 
 class _FakeDeviceService extends devicegrpc.DeviceServiceBase {
   _FakeDeviceService({this.failure});
 
   final int? failure;
+  int? refreshFailure;
+  Future<void> Function()? onRefresh;
   final listed = <devicegrpc.ListDevicesRequest>[];
   final created = <devicegrpc.CreatePairingChallengeRequest>[];
   final revoked = <devicegrpc.RevokeDeviceRequest>[];
+  final completedPairing = <devicegrpc.CompletePairingRequest>[];
+  final refreshedTokens = <devicegrpc.RefreshDeviceTokenRequest>[];
   Map<String, String> metadata = const {};
   DateTime? deadline;
 
@@ -192,18 +432,64 @@ class _FakeDeviceService extends devicegrpc.DeviceServiceBase {
   Future<devicegrpc.CompletePairingResponse> completePairing(
     grpc.ServiceCall call,
     devicegrpc.CompletePairingRequest request,
-  ) => throw UnimplementedError();
+  ) async {
+    completedPairing.add(request);
+    if (failure != null) throw grpc.GrpcError.custom(failure!, 'denied');
+    return devicegrpc.CompletePairingResponse(
+      device: devicegrpc.DeviceRecord(
+        deviceId: 'dev_paired',
+        displayName: request.displayName,
+        publicKeyFingerprint: Ed25519.publicKeyFingerprintHex(
+          request.publicKey,
+        ),
+        publicKey: request.publicKey,
+        scopes: [
+          devicegrpc.DeviceScope.DEVICE_SCOPE_READ,
+          devicegrpc.DeviceScope.DEVICE_SCOPE_CHAT,
+          devicegrpc.DeviceScope.DEVICE_SCOPE_APPROVALS,
+        ],
+        status: devicegrpc.DeviceStatus.DEVICE_STATUS_ACTIVE,
+        createdAt: Timestamp(seconds: Int64(1798700000)),
+      ),
+      accessToken: 'tdt_initial_token',
+      tokenExpiresAt: Timestamp(seconds: Int64(1798700900)),
+      tokenId: 'tok_1',
+    );
+  }
 
   @override
   Future<devicegrpc.RequestTokenRefreshChallengeResponse>
   requestTokenRefreshChallenge(
     grpc.ServiceCall call,
     devicegrpc.RequestTokenRefreshChallengeRequest request,
-  ) => throw UnimplementedError();
+  ) async {
+    final code = refreshFailure ?? failure;
+    if (code != null) throw grpc.GrpcError.custom(code, 'denied');
+    return devicegrpc.RequestTokenRefreshChallengeResponse(
+      challengeId: 'rch_1',
+      challengeNonce: List.filled(32, 0x44),
+      expiresAt: Timestamp(seconds: Int64(1798701000)),
+    );
+  }
 
   @override
   Future<devicegrpc.RefreshDeviceTokenResponse> refreshDeviceToken(
     grpc.ServiceCall call,
     devicegrpc.RefreshDeviceTokenRequest request,
-  ) => throw UnimplementedError();
+  ) async {
+    refreshedTokens.add(request);
+    await onRefresh?.call();
+    final code = refreshFailure ?? failure;
+    if (code != null) throw grpc.GrpcError.custom(code, 'denied');
+    return devicegrpc.RefreshDeviceTokenResponse(
+      accessToken: 'tdt_rotated_token',
+      tokenExpiresAt: Timestamp(seconds: Int64(1798701800)),
+      tokenId: 'tok_2',
+      scopes: [
+        devicegrpc.DeviceScope.DEVICE_SCOPE_READ,
+        devicegrpc.DeviceScope.DEVICE_SCOPE_CHAT,
+        devicegrpc.DeviceScope.DEVICE_SCOPE_APPROVALS,
+      ],
+    );
+  }
 }

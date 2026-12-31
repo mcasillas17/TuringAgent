@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,7 @@ import '../../models/session_title.dart';
 import '../../models/turing_event.dart';
 import '../../networking/api_client.dart';
 import '../../networking/auth_storage.dart';
+import '../../networking/device_auth_controller.dart';
 import '../../networking/event_source.dart';
 import 'shell_destination.dart';
 import '../../models/model_provider.dart';
@@ -56,6 +58,11 @@ class ResponsiveShell extends StatefulWidget {
     this.initialApiKey = '',
     this.onSettingsChanged,
     this.testConnection,
+    this.testConnectionWithTls,
+    this.pairingApiFactory,
+    this.deviceAuthStatus,
+    this.onCheckDeviceAuth,
+    this.onRepairDevice,
   });
 
   final TuringApi apiClient;
@@ -66,12 +73,18 @@ class ResponsiveShell extends StatefulWidget {
   final String initialApiKey;
   final VoidCallback? onSettingsChanged;
   final BackendConnectionTester? testConnection;
+  final BackendTlsConnectionTester? testConnectionWithTls;
+  final PairingApiFactory? pairingApiFactory;
+  final ValueListenable<DeviceAuthStatus>? deviceAuthStatus;
+  final Future<DeviceAuthStatus> Function({bool force})? onCheckDeviceAuth;
+  final Future<void> Function(BuildContext context)? onRepairDevice;
 
   @override
   State<ResponsiveShell> createState() => _ResponsiveShellState();
 }
 
-class _ResponsiveShellState extends State<ResponsiveShell> {
+class _ResponsiveShellState extends State<ResponsiveShell>
+    with WidgetsBindingObserver {
   static const double _sidebarWidth = 268;
 
   /// Below this the sidebar cannot sit beside the conversation without
@@ -135,23 +148,97 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
 
   /// Held here rather than by the Needs-you page because the badge beside its
   /// destination is the queue's first page, read whether or not the page is
-  /// open.
-  late final AttentionQueue _attention = AttentionQueue(api: widget.apiClient);
-  late final AppLifecycleListener _lifecycle;
+  /// open. Replaced cleanly if [ResponsiveShell.apiClient] rotates credentials.
+  late AttentionQueue _attention = AttentionQueue(api: widget.apiClient);
 
   /// The badge the rail and the compact menu button show. The shell rebuilds
   /// only when it changes; the Needs-you page follows the queue itself.
   String? _attentionBadge;
+  DeviceAuthStatus _authStatus = DeviceAuthStatus.notPaired;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _authStatus = widget.deviceAuthStatus?.value ?? DeviceAuthStatus.notPaired;
+    widget.deviceAuthStatus?.addListener(_onDeviceAuthChanged);
     _attention.addListener(_onAttentionChanged);
-    _lifecycle = AppLifecycleListener(onResume: _attention.requestRefresh);
     _openSessionUpdateSubscription();
     unawaited(_refreshSessions());
     unawaited(_loadModelProvider());
     _attention.requestRefresh();
+  }
+
+  @override
+  void didUpdateWidget(ResponsiveShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.deviceAuthStatus != widget.deviceAuthStatus) {
+      oldWidget.deviceAuthStatus?.removeListener(_onDeviceAuthChanged);
+      widget.deviceAuthStatus?.addListener(_onDeviceAuthChanged);
+      _authStatus =
+          widget.deviceAuthStatus?.value ?? DeviceAuthStatus.notPaired;
+    }
+    if (oldWidget.apiClient != widget.apiClient) {
+      _attention
+        ..removeListener(_onAttentionChanged)
+        ..dispose();
+      _attention = AttentionQueue(api: widget.apiClient)
+        ..addListener(_onAttentionChanged)
+        ..requestRefresh();
+      _releaseChatEventSource();
+      _restartSessionUpdateSubscription();
+      unawaited(_refreshSessions());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    _attention.requestRefresh();
+    unawaited(_handleAppResumed());
+  }
+
+  Future<void> _handleAppResumed() async {
+    if (!mounted) return;
+    final checker = widget.onCheckDeviceAuth;
+    if (checker != null) {
+      try {
+        final status = await checker(force: false);
+        if (!mounted || status == DeviceAuthStatus.revoked) return;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    if (_sessionUpdateSubscription == null &&
+        widget.sessionUpdateSourceFactory != null) {
+      _sessionUpdateReconnectTimer?.cancel();
+      _sessionUpdateReconnectTimer = null;
+      _sessionUpdateReconnectAttempts = 0;
+      _openSessionUpdateSubscription();
+    }
+    unawaited(_refreshSessions());
+  }
+
+  void _onDeviceAuthChanged() {
+    final next = widget.deviceAuthStatus?.value ?? DeviceAuthStatus.notPaired;
+    if (!mounted || next == _authStatus) return;
+    setState(() => _authStatus = next);
+    if (next == DeviceAuthStatus.revoked) {
+      _sessionUpdateReconnectTimer?.cancel();
+      _sessionUpdateReconnectTimer = null;
+    }
+  }
+
+  void _restartSessionUpdateSubscription() {
+    _sessionUpdateReconnectTimer?.cancel();
+    _sessionUpdateReconnectTimer = null;
+    _sessionUpdateStabilityTimer?.cancel();
+    _sessionUpdateStabilityTimer = null;
+    unawaited(_sessionUpdateSubscription?.cancel());
+    _sessionUpdateSubscription = null;
+    _sessionUpdateSource?.close();
+    _sessionUpdateSource = null;
+    _sessionUpdateReconnectAttempts = 0;
+    _openSessionUpdateSubscription();
   }
 
   void _onAttentionChanged() {
@@ -168,7 +255,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
       _sessionUpdateSource = source;
       _sessionUpdateSubscription = source.connectSessionUpdates().listen(
         _applyGlobalSessionUpdated,
-        onError: (_, _) => _handleSessionUpdateStreamEnded(),
+        onError: (Object error, StackTrace _) =>
+            _handleSessionUpdateStreamEnded(error),
         onDone: _handleSessionUpdateStreamEnded,
         cancelOnError: true,
       );
@@ -182,14 +270,14 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         if (_sessionUpdateReconnectAttempts > 1) _attention.requestRefresh();
         _sessionUpdateReconnectAttempts = 0;
       });
-    } catch (_) {
+    } catch (error) {
       source?.close();
       _sessionUpdateSource = null;
-      _scheduleSessionUpdateReconnect();
+      _handleSessionUpdateStreamEnded(error);
     }
   }
 
-  void _handleSessionUpdateStreamEnded() {
+  void _handleSessionUpdateStreamEnded([Object? error]) {
     if (!mounted) return;
     _sessionUpdateStabilityTimer?.cancel();
     _sessionUpdateStabilityTimer = null;
@@ -197,17 +285,47 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
     _sessionUpdateSubscription = null;
     _sessionUpdateSource?.close();
     _sessionUpdateSource = null;
+    if (error != null && DeviceAuthController.isAuthFailure(error)) {
+      final checker = widget.onCheckDeviceAuth;
+      if (checker != null) {
+        unawaited(_recoverSessionUpdatesAfterAuthError(checker));
+        return;
+      }
+    }
+    if (_authStatus == DeviceAuthStatus.revoked) return;
     _scheduleSessionUpdateReconnect();
   }
 
+  Future<void> _recoverSessionUpdatesAfterAuthError(
+    Future<DeviceAuthStatus> Function({bool force}) checker,
+  ) async {
+    final DeviceAuthStatus status;
+    try {
+      status = await checker(force: true);
+    } catch (_) {
+      if (mounted && _authStatus != DeviceAuthStatus.revoked) {
+        _scheduleSessionUpdateReconnect();
+      }
+      return;
+    }
+    if (!mounted || status == DeviceAuthStatus.revoked) return;
+    if (_sessionUpdateSubscription == null) {
+      _scheduleSessionUpdateReconnect();
+    }
+  }
+
   void _scheduleSessionUpdateReconnect() {
-    if (!mounted || _sessionUpdateReconnectTimer != null) return;
+    if (!mounted ||
+        _sessionUpdateReconnectTimer != null ||
+        _authStatus == DeviceAuthStatus.revoked) {
+      return;
+    }
     final exponent = _sessionUpdateReconnectAttempts.clamp(0, 5);
     final delay = Duration(seconds: 1 << exponent);
     _sessionUpdateReconnectAttempts++;
     _sessionUpdateReconnectTimer = Timer(delay, () {
       _sessionUpdateReconnectTimer = null;
-      if (!mounted) return;
+      if (!mounted || _authStatus == DeviceAuthStatus.revoked) return;
       _openSessionUpdateSubscription();
       unawaited(_refreshSessions());
       // Hints sent while the stream was down are lost, not replayed, so the
@@ -220,7 +338,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
 
   @override
   void dispose() {
-    _lifecycle.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    widget.deviceAuthStatus?.removeListener(_onDeviceAuthChanged);
     _attention
       ..removeListener(_onAttentionChanged)
       ..dispose();
@@ -296,8 +415,11 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         _sessionsLoading = false;
         _sessionsFailed = false;
       });
-    } on Exception {
+    } on Exception catch (error) {
       if (!mounted || request != _sessionRefreshRequest) return;
+      if (DeviceAuthController.isAuthFailure(error)) {
+        unawaited(widget.onCheckDeviceAuth?.call(force: true));
+      }
       // The list is left as it was: a failed refresh should not blank out
       // conversations that are still perfectly valid on screen.
       setState(() {
@@ -993,12 +1115,214 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           onSaved: widget.onSettingsChanged,
           loadLocalEngine: widget.apiClient.getLocalEngine,
           testConnection: widget.testConnection,
+          testConnectionWithTls: widget.testConnectionWithTls,
+          pairingApiFactory: widget.pairingApiFactory,
+          deviceAuthStatus: _authStatus,
           apiClient: widget.apiClient,
         ),
       ),
     );
     widget.onSettingsChanged?.call();
     unawaited(_loadModelProvider());
+  }
+
+  Future<void> _triggerRepair() async {
+    final handler = widget.onRepairDevice;
+    if (handler != null) {
+      await handler(context);
+      return;
+    }
+    await _openSettings();
+  }
+
+  Future<void> _retryConnection() async {
+    final checker = widget.onCheckDeviceAuth;
+    if (checker != null) {
+      final status = await checker(force: false);
+      if (!mounted || status == DeviceAuthStatus.revoked) return;
+    }
+    if (_sessionUpdateSubscription == null &&
+        widget.sessionUpdateSourceFactory != null) {
+      _restartSessionUpdateSubscription();
+    }
+    unawaited(_refreshSessions());
+    _attention.requestRefresh();
+  }
+
+  Widget? _deviceAuthBanner(AppPalette palette) {
+    switch (_authStatus) {
+      case DeviceAuthStatus.revoked:
+        return Container(
+          key: const Key('shell-device-revoked-banner'),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: palette.errorContainer,
+            border: Border(
+              bottom: BorderSide(
+                color: palette.danger.withValues(alpha: 0.45),
+              ),
+            ),
+          ),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.phonelink_erase_outlined,
+                    size: 18,
+                    color: palette.onErrorContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'This device was revoked. Pair again with a new '
+                      'challenge to reconnect.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: palette.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              FilledButton(
+                key: const Key('shell-pair-again-button'),
+                onPressed: _triggerRepair,
+                child: const Text('Pair again'),
+              ),
+            ],
+          ),
+        );
+      case DeviceAuthStatus.refreshing:
+        return Container(
+          key: const Key('shell-device-refreshing-banner'),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: palette.surface,
+            border: Border(bottom: BorderSide(color: palette.border)),
+          ),
+          child: Row(
+            children: [
+              SizedBox.square(
+                dimension: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: palette.cyan,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Refreshing device credentials…',
+                  style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+                ),
+              ),
+            ],
+          ),
+        );
+      case DeviceAuthStatus.offline:
+        return Container(
+          key: const Key('shell-device-offline-banner'),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: palette.surface,
+            border: Border(
+              bottom: BorderSide(
+                color: palette.warning.withValues(alpha: 0.5),
+              ),
+            ),
+          ),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.cloud_off_outlined,
+                    size: 16,
+                    color: palette.warning,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Hub unreachable — working offline.',
+                      style: TextStyle(fontSize: 12.5, color: palette.text),
+                    ),
+                  ),
+                ],
+              ),
+              TextButton(
+                key: const Key('shell-retry-connection'),
+                onPressed: _retryConnection,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        );
+      case DeviceAuthStatus.error:
+        return Container(
+          key: const Key('shell-device-error-banner'),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: palette.errorContainer,
+            border: Border(
+              bottom: BorderSide(
+                color: palette.danger.withValues(alpha: 0.45),
+              ),
+            ),
+          ),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 16,
+                    color: palette.onErrorContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Could not refresh device credentials.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: palette.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              TextButton(
+                key: const Key('shell-retry-connection'),
+                onPressed: _retryConnection,
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        );
+      case DeviceAuthStatus.notPaired:
+      case DeviceAuthStatus.active:
+        return null;
+    }
   }
 
   @override
@@ -1033,8 +1357,19 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
 
         // Built once and reparented by its GlobalKey, so crossing the
         // breakpoint moves the live conversation between layouts instead of
-        // rebuilding it.
-        final body = KeyedSubtree(key: _bodyKey, child: _body(palette));
+        // rebuilding it. Always wrap `_body` at the exact same Column depth so
+        // showing or hiding an auth banner never unmounts ChatScreen or drops
+        // the user's draft or live stream.
+        final authBanner = _deviceAuthBanner(palette);
+        final body = KeyedSubtree(
+          key: _bodyKey,
+          child: Column(
+            children: [
+              authBanner ?? const SizedBox.shrink(),
+              Expanded(child: _body(palette)),
+            ],
+          ),
+        );
 
         final shortcuts = <ShortcutActivator, VoidCallback>{
           const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
@@ -1206,6 +1541,14 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
             modelProvider: _modelProvider,
             onSessionUpdated: (event) => _applySessionUpdated(event),
             onSessionDeleted: _applySessionDeleted,
+            onBeforeReconnect: widget.onCheckDeviceAuth == null
+                ? null
+                : () async {
+                    await widget.onCheckDeviceAuth!(force: false);
+                  },
+            onAuthFailure: widget.onCheckDeviceAuth == null
+                ? null
+                : () => unawaited(widget.onCheckDeviceAuth!(force: true)),
           ),
         ),
       ],

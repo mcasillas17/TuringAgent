@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
@@ -1215,6 +1216,46 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'devices_unsupported',
       message: 'This client cannot revoke paired devices',
+    );
+  }
+
+  /// Completes pairing by proving possession of the one-time pairing code and
+  /// the Ed25519 private key matching [publicKey].
+  Future<PairedDeviceCredential> completePairing({
+    required String challengeId,
+    required String pairingCode,
+    String displayName = '',
+    required Uint8List publicKey,
+    required Uint8List signature,
+  }) async {
+    throw const TuringApiException(
+      code: 'devices_unsupported',
+      message: 'This client cannot complete device pairing',
+    );
+  }
+
+  /// Requests a single-use nonce for an active paired device to rotate its
+  /// short-lived bearer token.
+  Future<DeviceTokenRefreshChallenge> requestTokenRefreshChallenge({
+    required String deviceId,
+  }) async {
+    throw const TuringApiException(
+      code: 'devices_unsupported',
+      message: 'This client cannot request device token refresh challenges',
+    );
+  }
+
+  /// Exchanges a signed Ed25519 refresh challenge for a rotated short-lived
+  /// scoped bearer token.
+  Future<RefreshedDeviceToken> refreshDeviceToken({
+    required String deviceId,
+    required String challengeId,
+    required Uint8List signature,
+    bool revokePreviousTokens = true,
+  }) async {
+    throw const TuringApiException(
+      code: 'devices_unsupported',
+      message: 'This client cannot refresh device tokens',
     );
   }
 

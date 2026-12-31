@@ -9,14 +9,17 @@ import '../models/grpc_mappers.dart';
 import '../models/turing_event.dart';
 import 'grpc_client.dart';
 import 'event_source.dart';
+import 'tls_config.dart';
 
 class TuringGrpcEventSource
     implements TuringEventSource, TuringSessionUpdateSource {
   TuringGrpcEventSource({
     required this.baseUrl,
     required this.apiKey,
+    this.tlsConfig,
     grpc.ClientChannel? channel,
-  }) : _channel = channel ?? createTuringGrpcChannel(baseUrl),
+  }) : _channel =
+           channel ?? createTuringGrpcChannel(baseUrl, tlsConfig: tlsConfig),
        _ownsChannel = channel == null {
     _events = eventgrpc.EventServiceClient(
       _channel,
@@ -28,6 +31,7 @@ class TuringGrpcEventSource
 
   final String baseUrl;
   final String apiKey;
+  final TuringTlsConfig? tlsConfig;
   final grpc.ClientChannel _channel;
   final bool _ownsChannel;
   late final eventgrpc.EventServiceClient _events;

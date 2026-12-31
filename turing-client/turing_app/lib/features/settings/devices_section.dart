@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import '../../models/device.dart';
 import '../../networking/api_client.dart';
+import '../../networking/tls_config.dart';
 
 // Match orchestrator-go/internal/service/devices UTF-8 byte limits so
 // multibyte/emoji input never passes UI validation only to fail with
@@ -18,9 +19,16 @@ const int _maxDeviceRevokeReasonBytes = 256;
 /// pairing challenges, inspect paired devices (status, scopes, last seen), and
 /// immediately revoke devices.
 class DevicesSection extends StatefulWidget {
-  const DevicesSection({super.key, required this.apiClient});
+  const DevicesSection({
+    super.key,
+    required this.apiClient,
+    this.backendUrl,
+    this.tlsConfig,
+  });
 
   final TuringApi apiClient;
+  final String? backendUrl;
+  final TuringTlsConfig? tlsConfig;
 
   @override
   State<DevicesSection> createState() => _DevicesSectionState();
@@ -52,7 +60,11 @@ class _DevicesSectionState extends State<DevicesSection> {
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _PairingChallengeDialog(apiClient: widget.apiClient),
+      builder: (_) => _PairingChallengeDialog(
+        apiClient: widget.apiClient,
+        backendUrl: widget.backendUrl,
+        tlsConfig: widget.tlsConfig,
+      ),
     );
     _reload();
   }
@@ -406,9 +418,15 @@ class _RevokeDeviceDialogState extends State<_RevokeDeviceDialog> {
 }
 
 class _PairingChallengeDialog extends StatefulWidget {
-  const _PairingChallengeDialog({required this.apiClient});
+  const _PairingChallengeDialog({
+    required this.apiClient,
+    this.backendUrl,
+    this.tlsConfig,
+  });
 
   final TuringApi apiClient;
+  final String? backendUrl;
+  final TuringTlsConfig? tlsConfig;
 
   @override
   State<_PairingChallengeDialog> createState() =>
@@ -500,6 +518,45 @@ class _PairingChallengeDialogState extends State<_PairingChallengeDialog> {
                     challenge.challengeNonceBase64Url,
                   ),
                 ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  key: const Key('copy-pairing-bundle'),
+                  onPressed: () {
+                    final rawUrl = widget.backendUrl?.trim() ?? '';
+                    final parsedUrl = rawUrl.isEmpty
+                        ? null
+                        : Uri.tryParse(rawUrl);
+                    final shareableUrl =
+                        parsedUrl != null &&
+                            parsedUrl.host.isNotEmpty &&
+                            !TuringTlsConfig.isLoopbackHost(parsedUrl.host)
+                        ? rawUrl
+                        : null;
+                    final bundle = DevicePairingBundle(
+                      backendUrl: shareableUrl,
+                      challengeId: challenge.challengeId,
+                      pairingCode: challenge.pairingCode,
+                      challengeNonce: challenge.challengeNonce,
+                      displayName: challenge.displayName.isEmpty
+                          ? null
+                          : challenge.displayName,
+                      tlsCaPem: widget.tlsConfig?.trustedCaPem,
+                      tlsFingerprintSha256:
+                          widget.tlsConfig?.certificateFingerprintSha256,
+                    );
+                    unawaited(_copy('pairing bundle', bundle.toJsonString()));
+                  },
+                  icon: const Icon(Icons.copy_all_outlined, size: 16),
+                  label: const Text('Copy pairing bundle'),
+                ),
+                if (_isLoopbackBackendUrl(widget.backendUrl)) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Loopback URL omitted from bundle — enter your hub\'s '
+                    'reachable HTTPS address on the remote device.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Text(
                   'Expires ${_formatTimestamp(challenge.expiresAt)}',
@@ -701,4 +758,11 @@ String _formatTimestamp(DateTime value) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${utc.year}-${two(utc.month)}-${two(utc.day)} '
       '${two(utc.hour)}:${two(utc.minute)} UTC';
+}
+
+bool _isLoopbackBackendUrl(String? rawUrl) {
+  if (rawUrl == null || rawUrl.trim().isEmpty) return false;
+  final uri = Uri.tryParse(rawUrl.trim());
+  if (uri == null || uri.host.isEmpty) return false;
+  return TuringTlsConfig.isLoopbackHost(uri.host);
 }

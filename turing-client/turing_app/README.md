@@ -34,8 +34,8 @@ or production mobile support.
 | agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with flow-taint and cycle/depth/tree budgets) are implemented; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
 | other-integration-tools | pending | Google (Gmail) read/triage/draft and read-only Mail (IMAP over TLS) tools are implemented; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local revoke/remove. |
-| mobile-client | pending | Responsive layouts and iOS/Android scaffolding are not a production mobile client; the main Android manifest lacks INTERNET permission while debug/profile grant it. |
-| mobile-reachability | pending | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS shipped, but Compose still publishes loopback `127.0.0.1` by default and private mobile reachability/relay (`MOB-002`) and production mobile packaging (`MOB-001`) remain pending. |
+| mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
+| mobile-reachability | pending | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS and `MOB-001` mobile client packaging/pairing shipped, but Compose still publishes loopback `127.0.0.1` by default and private mobile reachability/relay (`MOB-002`) remains pending. |
 <!-- status-guard:end -->
 
 Implemented in the client:
@@ -43,8 +43,23 @@ Implemented in the client:
 - Existing TuringAgent app shell with grouped desktop sidebar, platform-aware
   shortcut badges (`⌘K`/`Ctrl+K`), compact drawer, and persisted dark/light
   appearance (`Beyond Void` / `Earth-1610 Daylight Print`).
-- Backend URL, API key, live `HealthService` connection test, and model
-  provider settings stored through secure client storage.
+- Mobile client packaging & pairing (`MOB-001`): Android and iOS packaging with
+  `dev.turingagent.app` bundle IDs, release Android `INTERNET` permission,
+  TLS-by-default Android `network_security_config.xml` (`allowBackup="false"`)
+  and iOS `NSAppTransportSecurity`, non-loopback `https://` enforcement in the
+  gRPC client (`TuringTlsConfig.buildChannelCredentials` & Settings validation),
+  custom server CA PEM / SHA-256 certificate pinning (never disabling TLS
+  verification), mobile **Pair this device** flow on top of `SEC-001`
+  `DeviceService` (JSON pairing bundle paste or manual entry, on-device RFC
+  8032 Ed25519 keypair in secure storage, automatic short-lived token refresh,
+  and explicit revocation/re-pair recovery), and `WidgetsBindingObserver`
+  background-resume resync for active chats, sessions, and Needs-you attention.
+  Android release builds still use debug signing keys in `build.gradle.kts`
+  until distribution keys are configured, and CI currently builds only Linux
+  desktop alongside Flutter unit/widget tests.
+- Backend URL, API key, live `HealthService` connection test, TLS trust
+  settings, paired device identity, and model provider settings stored through
+  secure client storage.
 - gRPC client for config, health/version checks, sessions, message search,
   event replay, streaming session events, and approval actions.
 - Chats destination wired to backend sessions, streamed message deltas,
@@ -132,15 +147,16 @@ setting a phone's backend URL to the host's LAN or Tailscale address does not
 make that loopback listener reachable. Do not expose it on `0.0.0.0` or put
 the shared desktop bearer behind a public tunnel as a mobile workaround.
 
-iOS/Android scaffolding and phone-sized layouts are present, and `SEC-001`
-provides per-device Ed25519 identity, revocation, and opt-in public TLS/mTLS
-(managed under Settings → Paired devices), but production mobile support is
-still pending: the Android `src/main/AndroidManifest.xml` has no `INTERNET`
-permission (debug/profile manifests do), Compose remains loopback-only by
-default, and private mobile reachability / optional blind relay (`MOB-002`)
-and production mobile packaging (`MOB-001`) are not implemented. See `MOB-001`
-and `MOB-002` in the canonical roadmap. A future private overlay transport is
-a design target, not a setup step that works today.
+Android and iOS client packaging (`dev.turingagent.app`), non-loopback
+`https://` enforcement, custom CA/fingerprint TLS validation, on-device Ed25519
+pairing/token rotation/revocation recovery, and lifecycle resume resync are
+shipped (`MOB-001`, verified in automated platform, TLS, Ed25519, and
+compact-viewport widget tests; Android release distribution signing keys,
+dedicated Android/iOS CI builds, and manual physical-device hardware sign-off
+remain separate). However, Compose remains loopback-only by default and private
+mobile reachability / optional blind relay (`MOB-002`) is still pending. See
+`MOB-001` and `MOB-002` in the canonical roadmap. A future private overlay
+transport is a design target, not a setup step that works today.
 
 Run client verification:
 

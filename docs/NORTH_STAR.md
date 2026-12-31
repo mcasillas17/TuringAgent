@@ -172,8 +172,8 @@ probe are not live end-to-end product proof; see
 | agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with private-to-egress flow-taint and cycle/depth/tree budgets) are shipped; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
 | other-integration-tools | pending | Google (Gmail) read/triage/draft (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`) and read-only Mail (IMAP over TLS) (`imap.list_messages`, `imap.get_message`) tools are shipped under egress and approval policy; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local cleanup. |
-| mobile-client | pending | iOS/Android scaffolding and responsive layouts are not production mobile support; the main Android manifest lacks INTERNET permission, while debug/profile manifests grant it. |
-| mobile-reachability | pending | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active), but Compose still publishes on 127.0.0.1 by default and private mobile reachability / optional blind relay (MOB-002) and production mobile packaging (MOB-001) remain pending. |
+| mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
+| mobile-reachability | pending | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active), and MOB-001 shipped production mobile packaging/pairing UX, but Compose still publishes on 127.0.0.1 by default and private mobile reachability / optional blind relay (MOB-002) remains pending. |
 <!-- status-guard:end -->
 
 ### Additional shipped capabilities
@@ -228,7 +228,7 @@ contract) are shipped on the inspected baseline.
 
 - memory observability (`MEM-012`), token-aware session summaries (`MEM-014`), and attributed tool-result recall evidence (`MEM-015`);
 - live-model evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a` and `AGT-000` SQLite/lease benchmarks are shipped);
-- full mobile reachability integration (`MOB-002` hub/mobile client wiring) and production mobile client packaging (`MOB-001`) — `SEC-001` device identity and opt-in public TLS/mTLS shipped in #210, and the standalone opaque-envelope blind relay (`internal/blindrelay`, `cmd/turing-relay`) plus private reachability runbook (`docs/architecture/always-on-agent-bridges.md`) shipped while Compose remains loopback-only by default;
+- full mobile reachability integration (`MOB-002` native hub/mobile blind-relay wiring) — `SEC-001` device identity and opt-in public TLS/mTLS shipped in #210, `MOB-001` mobile client packaging/TLS pinning/Ed25519 pairing/resume resync shipped (release signing keys, mobile CI builds, and physical-device sign-off remain separate), and the standalone opaque-envelope blind relay (`internal/blindrelay`, `cmd/turing-relay`) plus private reachability runbook (`docs/architecture/always-on-agent-bridges.md`) shipped while Compose remains loopback-only by default;
 - WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter, and service-scoped Channel Gateway are shipped);
 - blind-relay transport for remote MCP hosts (`MCPX-002` loopback OAuth 2.1 + PKCE + gated DCR and per-host egress/response policies shipped in #231 for external reverse-proxy/tunnel sidecars; native orchestrator blind-relay wiring waits on `MOB-002`);
 - MCP user-input elicitation (`MCPP-007`) and ACP editor integration (`ACP-001`);
@@ -252,7 +252,7 @@ inventory; the example wording itself is not machine-checked.
 | "Run this report every morning." | Partial | The automation runs under its exact allowlist, attended-first claims, and quiet switch, but push notification delivery to mobile (`MOB-001`) or proactive automation-to-channel routing (`PRS-001`) remain pending. |
 | "Ask Claude/Gemini/ChatGPT instead." | Partial | Native Anthropic Messages, Google Gemini, OpenAI Responses, and OpenAI-compatible remote model endpoints answer under per-run disclosure with per-agent budgets; this is model inference, not a conversation with another agent product. |
 | "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`), opt-in loopback inbound A2A v1.0 (`A2A-002`), remote-model specialists, and brokered `team.ask` (`AGT-004`) work under explicit grants/consent; vendor product-conversation adapters do not exist. |
-| "Use Turing from my phone." | Does not work safely | `SEC-001` device identity and opt-in TLS/mTLS exist, but Compose publishes loopback `127.0.0.1` by default and production mobile packaging (`MOB-001`) and private reachability/relay (`MOB-002`) are not shipped. |
+| "Use Turing from my phone." | Partial | `SEC-001` device identity/TLS, `MOB-001` mobile packaging, custom CA/fingerprint validation, Ed25519 pairing/refresh/revocation UX, and resume resync, plus the standalone blind relay (`cmd/turing-relay`) and private reachability runbook are shipped (automated widget/TLS tests), while Compose still publishes loopback `127.0.0.1` by default and native hub/mobile blind-relay wiring (`MOB-002`), release signing keys, mobile CI builds, and manual physical-device sign-off remain separate. |
 | "Message Turing in Slack or Telegram." | Works with setup | Opt-in outbound-only Slack Socket Mode (`CHN-SL-001`) and Telegram Bot API long-polling (`CHN-TG-001`) DM adapters work over the service-scoped Channel Gateway (`CHN-000`–`CHN-002`) for an exact paired owner DM with durable F14/F21 delivery ledger, non-extractable minimal-context defaults, and native-app approvals; WhatsApp and Teams remain unimplemented. |
 | "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent (in-app human authoring and quarantine import shipped in `SKL-002`/`OPS-003`; agent-drafted candidates `SKL-003` remain pending). |
 | "Build a new tool for yourself." | Does not work | No generated-code quarantine or executable sandbox exists. |
@@ -1552,11 +1552,20 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MOB-001 - Production mobile client
 
+- **Status:** Shipped in Flutter client code and automated tests; Android
+  release distribution signing keys (debug signing remains configured in
+  `build.gradle.kts` for local release builds), dedicated Android/iOS CI build
+  jobs, and manual physical-device hardware sign-off remain separate.
 - **Outcome:** The Flutter app is a supported paired iOS/Android client.
 - **Scope:** Release network entitlements, secure key storage, pairing UX,
   certificate validation, reconnect, lifecycle parity, and mobile CI.
 - **Acceptance:** Physical-device tests cover chat, replay, cancel, approval,
-  memory review, revocation, and offline recovery through the SEC-001 contract.
+  memory review, revocation, and offline recovery through the SEC-001 contract
+  (automated platform, TLS, Ed25519, pairing, lifecycle, and compact-viewport
+  widget tests verify chat/replay/cancel/approval/memory/pairing across
+  `360×780`, `390×844`, and `740×360`, plus offline resume and revocation
+  recovery flows; physical-device sign-off and mobile CI builds remain
+  separate).
 - **Dependencies:** SEC-001, CXL-001, and EVT-001.
 
 #### MOB-002 - Private reachability and optional blind relay
