@@ -521,7 +521,7 @@ func (s *Server) overlayCandidatesFromVault(ctx context.Context, candidates []*t
 		candidate.Kind = candidateKindProto(string(note.Kind))
 		candidate.Sensitivity = sensitivityProto(string(note.Sensitivity.EffectiveForBelief()))
 		if note.UntrustedExternal {
-			candidate.Provenance = externalMCPProvenance(note.SourceClientID, note.SourceClientName)
+			candidate.Provenance = externalUntrustedProvenance(note.Source, note.SourceClientID, note.SourceClientName)
 		}
 	}
 }
@@ -641,9 +641,36 @@ func unmanagedDraftProto(row memoryfiles.NoteRow) *turingv1.MemoryCandidate {
 	// surface its external MCP provenance explicitly.
 	if row.UntrustedExternal {
 		candidate.Untracked = true
-		candidate.Provenance = externalMCPProvenance(row.SourceClientID, row.SourceClientName)
+		candidate.Provenance = externalUntrustedProvenance(row.Source, row.SourceClientID, row.SourceClientName)
 	}
 	return candidate
+}
+
+func externalUntrustedProvenance(source, sourceID, sourceName string) []*turingv1.MemoryProvenance {
+	switch source {
+	case "local_import":
+		label := "Local import"
+		if sourceName != "" {
+			label = "Local import (" + sourceName + ")"
+		}
+		return []*turingv1.MemoryProvenance{{
+			Kind:               turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_IMPORTED,
+			SourceSessionId:    sourceID,
+			SourceSessionTitle: label,
+		}}
+	case "connector":
+		label := "Connector"
+		if sourceName != "" {
+			label = "Connector (" + sourceName + ")"
+		}
+		return []*turingv1.MemoryProvenance{{
+			Kind:               turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_IMPORTED,
+			SourceSessionId:    sourceID,
+			SourceSessionTitle: label,
+		}}
+	default:
+		return externalMCPProvenance(sourceID, sourceName)
+	}
 }
 
 // ListMemoryCandidates lists the inbox.

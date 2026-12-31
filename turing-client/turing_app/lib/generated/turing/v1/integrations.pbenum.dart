@@ -16,16 +16,19 @@ import 'package:protobuf/protobuf.dart' as $pb;
 
 /// Stable identities for saved third-party accounts. Enum presence does not
 /// imply support: consult ProviderDescriptor.supported before offering a form.
-/// GitHub has implemented tools and accepts a personal access token. IMAP,
-/// CalDAV and Notion are descriptor-only; new credentials are refused before
-/// sealing or storage. Earlier-release rows remain available for explicit
-/// local revoke/delete without decrypting or using their credentials.
+/// GitHub, Google (Gmail), Mail (IMAP), Calendar (CalDAV), and Notion have
+/// implemented tools under per-run egress, approval, and shared connector
+/// lifecycle policy (CON-004). Microsoft 365 and Slack account connectors remain
+/// descriptor-only and refuse new credentials before sealing or storage.
+/// Earlier-release rows saved before tools existed remain inert until
+/// reconnected and stay available for explicit local revoke/delete without
+/// decrypting or using their credentials.
 class IntegrationProvider extends $pb.ProtobufEnum {
   static const IntegrationProvider INTEGRATION_PROVIDER_UNSPECIFIED =
       IntegrationProvider._(
           0, _omitEnumNames ? '' : 'INTEGRATION_PROVIDER_UNSPECIFIED');
 
-  /// Descriptor-only. Keep these values for earlier-release saved rows.
+  /// Functional tools under egress, approval, and shared connector lifecycle.
   static const IntegrationProvider INTEGRATION_PROVIDER_IMAP =
       IntegrationProvider._(
           1, _omitEnumNames ? '' : 'INTEGRATION_PROVIDER_IMAP');
@@ -41,9 +44,9 @@ class IntegrationProvider extends $pb.ProtobufEnum {
       IntegrationProvider._(
           4, _omitEnumNames ? '' : 'INTEGRATION_PROVIDER_GITHUB');
 
-  /// Named but not supported. They exist in this enum so the client can list
-  /// them with a reason instead of leaving the user wondering whether Turing
-  /// has heard of their mail provider.
+  /// Google (Gmail) is functional via user-owned OAuth client (INT-002) or
+  /// pasted bearer token; Microsoft 365 and Slack account connectors remain
+  /// named-only with an explicit explanation.
   static const IntegrationProvider INTEGRATION_PROVIDER_GOOGLE_WORKSPACE =
       IntegrationProvider._(
           5, _omitEnumNames ? '' : 'INTEGRATION_PROVIDER_GOOGLE_WORKSPACE');
@@ -100,6 +103,151 @@ class ConnectionStatus extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ConnectionStatus._(super.value, super.name);
+}
+
+class OAuthClientStatus extends $pb.ProtobufEnum {
+  static const OAuthClientStatus OAUTH_CLIENT_STATUS_UNSPECIFIED =
+      OAuthClientStatus._(
+          0, _omitEnumNames ? '' : 'OAUTH_CLIENT_STATUS_UNSPECIFIED');
+  static const OAuthClientStatus OAUTH_CLIENT_STATUS_ACTIVE =
+      OAuthClientStatus._(
+          1, _omitEnumNames ? '' : 'OAUTH_CLIENT_STATUS_ACTIVE');
+  static const OAuthClientStatus OAUTH_CLIENT_STATUS_REVOKED =
+      OAuthClientStatus._(
+          2, _omitEnumNames ? '' : 'OAUTH_CLIENT_STATUS_REVOKED');
+
+  static const $core.List<OAuthClientStatus> values = <OAuthClientStatus>[
+    OAUTH_CLIENT_STATUS_UNSPECIFIED,
+    OAUTH_CLIENT_STATUS_ACTIVE,
+    OAUTH_CLIENT_STATUS_REVOKED,
+  ];
+
+  static final $core.List<OAuthClientStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static OAuthClientStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const OAuthClientStatus._(super.value, super.name);
+}
+
+class ConnectorSyncState extends $pb.ProtobufEnum {
+  static const ConnectorSyncState CONNECTOR_SYNC_STATE_UNSPECIFIED =
+      ConnectorSyncState._(
+          0, _omitEnumNames ? '' : 'CONNECTOR_SYNC_STATE_UNSPECIFIED');
+  static const ConnectorSyncState CONNECTOR_SYNC_STATE_IDLE =
+      ConnectorSyncState._(
+          1, _omitEnumNames ? '' : 'CONNECTOR_SYNC_STATE_IDLE');
+  static const ConnectorSyncState CONNECTOR_SYNC_STATE_SYNCING =
+      ConnectorSyncState._(
+          2, _omitEnumNames ? '' : 'CONNECTOR_SYNC_STATE_SYNCING');
+  static const ConnectorSyncState CONNECTOR_SYNC_STATE_PAUSED =
+      ConnectorSyncState._(
+          3, _omitEnumNames ? '' : 'CONNECTOR_SYNC_STATE_PAUSED');
+  static const ConnectorSyncState CONNECTOR_SYNC_STATE_REVOKED =
+      ConnectorSyncState._(
+          4, _omitEnumNames ? '' : 'CONNECTOR_SYNC_STATE_REVOKED');
+  static const ConnectorSyncState CONNECTOR_SYNC_STATE_ERROR =
+      ConnectorSyncState._(
+          5, _omitEnumNames ? '' : 'CONNECTOR_SYNC_STATE_ERROR');
+
+  static const $core.List<ConnectorSyncState> values = <ConnectorSyncState>[
+    CONNECTOR_SYNC_STATE_UNSPECIFIED,
+    CONNECTOR_SYNC_STATE_IDLE,
+    CONNECTOR_SYNC_STATE_SYNCING,
+    CONNECTOR_SYNC_STATE_PAUSED,
+    CONNECTOR_SYNC_STATE_REVOKED,
+    CONNECTOR_SYNC_STATE_ERROR,
+  ];
+
+  static final $core.List<ConnectorSyncState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static ConnectorSyncState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ConnectorSyncState._(super.value, super.name);
+}
+
+class LocalImportFormat extends $pb.ProtobufEnum {
+  static const LocalImportFormat LOCAL_IMPORT_FORMAT_UNSPECIFIED =
+      LocalImportFormat._(
+          0, _omitEnumNames ? '' : 'LOCAL_IMPORT_FORMAT_UNSPECIFIED');
+  static const LocalImportFormat LOCAL_IMPORT_FORMAT_MARKDOWN =
+      LocalImportFormat._(
+          1, _omitEnumNames ? '' : 'LOCAL_IMPORT_FORMAT_MARKDOWN');
+  static const LocalImportFormat LOCAL_IMPORT_FORMAT_JSON =
+      LocalImportFormat._(2, _omitEnumNames ? '' : 'LOCAL_IMPORT_FORMAT_JSON');
+
+  static const $core.List<LocalImportFormat> values = <LocalImportFormat>[
+    LOCAL_IMPORT_FORMAT_UNSPECIFIED,
+    LOCAL_IMPORT_FORMAT_MARKDOWN,
+    LOCAL_IMPORT_FORMAT_JSON,
+  ];
+
+  static final $core.List<LocalImportFormat?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static LocalImportFormat? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const LocalImportFormat._(super.value, super.name);
+}
+
+class LocalImportStatus extends $pb.ProtobufEnum {
+  static const LocalImportStatus LOCAL_IMPORT_STATUS_UNSPECIFIED =
+      LocalImportStatus._(
+          0, _omitEnumNames ? '' : 'LOCAL_IMPORT_STATUS_UNSPECIFIED');
+  static const LocalImportStatus LOCAL_IMPORT_STATUS_COMMITTED =
+      LocalImportStatus._(
+          1, _omitEnumNames ? '' : 'LOCAL_IMPORT_STATUS_COMMITTED');
+  static const LocalImportStatus LOCAL_IMPORT_STATUS_ROLLED_BACK =
+      LocalImportStatus._(
+          2, _omitEnumNames ? '' : 'LOCAL_IMPORT_STATUS_ROLLED_BACK');
+
+  static const $core.List<LocalImportStatus> values = <LocalImportStatus>[
+    LOCAL_IMPORT_STATUS_UNSPECIFIED,
+    LOCAL_IMPORT_STATUS_COMMITTED,
+    LOCAL_IMPORT_STATUS_ROLLED_BACK,
+  ];
+
+  static final $core.List<LocalImportStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static LocalImportStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const LocalImportStatus._(super.value, super.name);
+}
+
+class LocalImportItemStatus extends $pb.ProtobufEnum {
+  static const LocalImportItemStatus LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED =
+      LocalImportItemStatus._(
+          0, _omitEnumNames ? '' : 'LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED');
+  static const LocalImportItemStatus LOCAL_IMPORT_ITEM_STATUS_PENDING =
+      LocalImportItemStatus._(
+          1, _omitEnumNames ? '' : 'LOCAL_IMPORT_ITEM_STATUS_PENDING');
+  static const LocalImportItemStatus LOCAL_IMPORT_ITEM_STATUS_PROMOTED =
+      LocalImportItemStatus._(
+          2, _omitEnumNames ? '' : 'LOCAL_IMPORT_ITEM_STATUS_PROMOTED');
+  static const LocalImportItemStatus LOCAL_IMPORT_ITEM_STATUS_REJECTED =
+      LocalImportItemStatus._(
+          3, _omitEnumNames ? '' : 'LOCAL_IMPORT_ITEM_STATUS_REJECTED');
+  static const LocalImportItemStatus LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK =
+      LocalImportItemStatus._(
+          4, _omitEnumNames ? '' : 'LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK');
+
+  static const $core.List<LocalImportItemStatus> values =
+      <LocalImportItemStatus>[
+    LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED,
+    LOCAL_IMPORT_ITEM_STATUS_PENDING,
+    LOCAL_IMPORT_ITEM_STATUS_PROMOTED,
+    LOCAL_IMPORT_ITEM_STATUS_REJECTED,
+    LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK,
+  ];
+
+  static final $core.List<LocalImportItemStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static LocalImportItemStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const LocalImportItemStatus._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

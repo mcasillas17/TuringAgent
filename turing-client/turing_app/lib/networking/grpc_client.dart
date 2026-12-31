@@ -2590,6 +2590,204 @@ class TuringGrpcApi
   }
 
   @override
+  Future<List<OAuthClientInfo>> listOAuthClients() =>
+      _statusCall('integrations', () async {
+        final response = await _integrations.listOAuthClients(
+          integrationpb.ListOAuthClientsRequest(),
+        );
+        return response.registrations
+            .map(GrpcMappers.oauthClientToModel)
+            .toList(growable: false);
+      });
+
+  @override
+  Future<OAuthClientInfo> registerOAuthClient({
+    required IntegrationProviderKind provider,
+    required String displayName,
+    required String clientId,
+    required String redirectUri,
+    required List<String> scopes,
+    String clientSecret = '',
+    String authUrl = '',
+    String tokenUrl = '',
+    String revokeUrl = '',
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.registerOAuthClient(
+      integrationpb.RegisterOAuthClientRequest(
+        provider: GrpcMappers.integrationProviderFromModel(provider),
+        displayName: displayName,
+        clientId: clientId,
+        clientSecret: clientSecret,
+        authUrl: authUrl,
+        tokenUrl: tokenUrl,
+        revokeUrl: revokeUrl,
+        redirectUri: redirectUri,
+        scopes: scopes,
+      ),
+    );
+    return GrpcMappers.oauthClientToModel(response);
+  });
+
+  @override
+  Future<OAuthClientInfo> revokeOAuthClient({
+    required String registrationId,
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.revokeOAuthClient(
+      integrationpb.RevokeOAuthClientRequest(registrationId: registrationId),
+    );
+    return GrpcMappers.oauthClientToModel(response);
+  });
+
+  @override
+  Future<void> deleteOAuthClient({required String registrationId}) =>
+      _statusCall('integrations', () async {
+        await _integrations.deleteOAuthClient(
+          integrationpb.DeleteOAuthClientRequest(
+            registrationId: registrationId,
+          ),
+        );
+      });
+
+  @override
+  Future<OAuthAuthorizationStart> beginOAuthAuthorization({
+    required String registrationId,
+    required bool consentAcknowledged,
+    String connectionId = '',
+    String displayName = '',
+    String accountLabel = '',
+    String endpoint = '',
+    List<String> requestedScopes = const [],
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.beginOAuthAuthorization(
+      integrationpb.BeginOAuthAuthorizationRequest(
+        registrationId: registrationId,
+        connectionId: connectionId,
+        displayName: displayName,
+        accountLabel: accountLabel,
+        endpoint: endpoint,
+        requestedScopes: requestedScopes,
+        consentAcknowledged: consentAcknowledged,
+      ),
+    );
+    return GrpcMappers.oauthAuthStartToModel(response);
+  });
+
+  @override
+  Future<OAuthAuthorizationResult> completeOAuthAuthorization({
+    required String authSessionId,
+    required String code,
+    required String state,
+    required String nonce,
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.completeOAuthAuthorization(
+      integrationpb.CompleteOAuthAuthorizationRequest(
+        authSessionId: authSessionId,
+        code: code,
+        state: state,
+        nonce: nonce,
+      ),
+    );
+    return OAuthAuthorizationResult(
+      connection: GrpcMappers.connectionToModel(response.connection),
+      rotated: response.rotated,
+      providerRevokeLimit: response.providerRevokeLimit,
+    );
+  });
+
+  @override
+  Future<IntegrationConnection> rotateConnectionCredential({
+    required String connectionId,
+    String credential = '',
+    List<String> widenedScopes = const [],
+    bool consentAcknowledged = false,
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.rotateConnectionCredential(
+      integrationpb.RotateConnectionCredentialRequest(
+        connectionId: connectionId,
+        credential: credential,
+        widenedScopes: widenedScopes,
+        consentAcknowledged: consentAcknowledged,
+      ),
+    );
+    return GrpcMappers.connectionToModel(response.connection);
+  });
+
+  @override
+  Future<LocalImportPreview> previewLocalImport({
+    required String sourceIdentity,
+    required LocalImportFormatKind format,
+    required String content,
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.previewLocalImport(
+      integrationpb.PreviewLocalImportRequest(
+        sourceIdentity: sourceIdentity,
+        format: GrpcMappers.localImportFormatToProto(format),
+        content: content,
+      ),
+    );
+    return GrpcMappers.localImportPreviewToModel(response);
+  });
+
+  @override
+  Future<LocalImportBatch> commitLocalImport({
+    required String sourceIdentity,
+    required LocalImportFormatKind format,
+    required String content,
+    required String expectedPayloadSha256,
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.commitLocalImport(
+      integrationpb.CommitLocalImportRequest(
+        sourceIdentity: sourceIdentity,
+        format: GrpcMappers.localImportFormatToProto(format),
+        content: content,
+        expectedPayloadSha256: expectedPayloadSha256,
+      ),
+    );
+    return GrpcMappers.localImportBatchToModel(response);
+  });
+
+  @override
+  Future<List<LocalImportBatch>> listLocalImports() =>
+      _statusCall('integrations', () async {
+        final response = await _integrations.listLocalImports(
+          integrationpb.ListLocalImportsRequest(),
+        );
+        return response.imports
+            .map(GrpcMappers.localImportBatchToModel)
+            .toList(growable: false);
+      });
+
+  @override
+  Future<LocalImportItemInfo> promoteLocalImportItem({
+    required String importId,
+    required String itemId,
+    required String expectedContentHash,
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.promoteLocalImportItem(
+      integrationpb.PromoteLocalImportItemRequest(
+        importId: importId,
+        itemId: itemId,
+        expectedContentHash: expectedContentHash,
+      ),
+    );
+    return GrpcMappers.localImportItemToModel(response.item);
+  });
+
+  @override
+  Future<LocalImportRollbackResult> rollbackLocalImport({
+    required String importId,
+  }) => _statusCall('integrations', () async {
+    final response = await _integrations.rollbackLocalImport(
+      integrationpb.RollbackLocalImportRequest(importId: importId),
+    );
+    return LocalImportRollbackResult(
+      record: GrpcMappers.localImportBatchToModel(response.record),
+      inboxFilesRemoved: response.inboxFilesRemoved,
+      beliefsRemoved: response.beliefsRemoved,
+    );
+  });
+
+  @override
   Future<List<Automation>> listAutomations() =>
       _statusCall('automations', () async {
         final response = await _automations.listAutomations(

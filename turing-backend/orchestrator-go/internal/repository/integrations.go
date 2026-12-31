@@ -153,7 +153,11 @@ func validateConnection(input NewConnection) (NewConnection, error) {
 		return NewConnection{}, ErrConnectionAccountTooLong
 	case len([]rune(input.Endpoint)) > maxConnectionEndpointRunes:
 		return NewConnection{}, ErrConnectionEndpointTooLong
-	case !isPlausibleHost(input.Endpoint):
+	case input.Provider == "caldav" && input.Endpoint != "":
+		if _, _, _, err := CanonicalCalDAVEndpoint(input.Endpoint); err != nil {
+			return NewConnection{}, ErrConnectionEndpointInvalid
+		}
+	case input.Provider != "caldav" && !isPlausibleHost(input.Endpoint):
 		return NewConnection{}, ErrConnectionEndpointInvalid
 	case len(input.CredentialCiphertext) == 0:
 		return NewConnection{}, ErrConnectionSecretRequired
@@ -322,6 +326,150 @@ func (r *Repository) RevokeConnection(ctx context.Context, connectionID string) 
 		// two cases mean different things to whoever pressed the button.
 		return Connection{}, ErrConnectionAlreadyRevoked
 	}
+	// CON-004: Revocation stops connector sync immediately in the same
+	// transaction by advancing sync_generation and marking sync_state='revoked'
+	// plus revoking active source items.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE connector_lifecycles
+		SET sync_state = ?, sync_generation = sync_generation + 1,
+		    revoked_at = ?, updated_at = ?
+		WHERE connection_id = ?
+	`, ConnectorSyncStateRevoked, revokedAt, revokedAt, connectionID); err != nil {
+		return Connection{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE connector_source_items
+		SET status = ?, updated_at = ?
+		WHERE connection_id = ? AND status = ?
+	`, ConnectorSourceItemStatusRevoked, revokedAt, connectionID, ConnectorSourceItemStatusActive); err != nil {
+		return Connection{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Connection{}, err
+	}
+	return connection, nil
+}
+
+// ReplaceConnectionCredential atomically rotates the sealed credential (and
+// optional refreshed consent/scope snapshot) of a live connection while
+// advancing its CON-004 sync generation fence.
+func (r *Repository) ReplaceConnectionCredential(
+	ctx context.Context,
+	connectionID string,
+	sealedCiphertext []byte,
+	hint string,
+	grantedScopes []string,
+	scopeSnapshot []string,
+	oauthRegistrationID string,
+) (Connection, error) {
+	if len(sealedCiphertext) == 0 {
+		return Connection{}, ErrConnectionSecretRequired
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Connection{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	updatedAt := now()
+	var result sql.Result
+	if len(grantedScopes) > 0 {
+		scopesJSON, err := json.Marshal(grantedScopes)
+		if err != nil {
+			return Connection{}, err
+		}
+		result, err = tx.ExecContext(ctx, `
+			UPDATE integration_connections
+			SET credential_ciphertext = ?, credential_hint = ?,
+			    granted_scopes_json = ?, consent_granted_at = ?, updated_at = ?
+			WHERE id = ? AND status = ?
+		`, sealedCiphertext, hint, string(scopesJSON), updatedAt, updatedAt, connectionID, ConnectionStatusConnected)
+		if err != nil {
+			return Connection{}, err
+		}
+	} else {
+		result, err = tx.ExecContext(ctx, `
+			UPDATE integration_connections
+			SET credential_ciphertext = ?, credential_hint = ?, updated_at = ?
+			WHERE id = ? AND status = ?
+		`, sealedCiphertext, hint, updatedAt, connectionID, ConnectionStatusConnected)
+		if err != nil {
+			return Connection{}, err
+		}
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return Connection{}, err
+	}
+	row := tx.QueryRowContext(ctx, `
+		SELECT id, provider, display_name, account_label, endpoint, credential_hint,
+		       substr(credential_ciphertext, 1, ?), status, granted_scopes_json,
+		       consent_granted_at, connected_at, revoked_at, created_at, updated_at
+		FROM integration_connections WHERE id = ?`, credentialHeaderBytes, connectionID)
+	connection, err := scanConnection(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Connection{}, ErrConnectionNotFound
+	}
+	if err != nil {
+		return Connection{}, err
+	}
+	if affected == 0 {
+		return Connection{}, ErrConnectionAlreadyRevoked
+	}
+
+	var regID any
+	if strings.TrimSpace(oauthRegistrationID) != "" {
+		regID = strings.TrimSpace(oauthRegistrationID)
+	}
+	effectiveSnapshot := scopeSnapshot
+	if len(effectiveSnapshot) == 0 {
+		effectiveSnapshot = connection.GrantedScopes
+	}
+	snapJSON, err := json.Marshal(effectiveSnapshot)
+	if err != nil {
+		return Connection{}, err
+	}
+	// Upsert so connections predating migration 0054 also receive atomic
+	// OAuth registration, scope-snapshot, and generation tracking on rotation.
+	if len(scopeSnapshot) > 0 {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO connector_lifecycles (
+				connection_id, provider, oauth_registration_id, trust_class,
+				sync_cursor, sync_generation, sync_state, scope_snapshot_json,
+				provider_revoke_limit, last_error_code, last_synced_at, last_rotated_at,
+				revoked_at, created_at, updated_at
+			) VALUES (?, ?, ?, ?, '', 2, ?, ?, '', '', NULL, ?, NULL, ?, ?)
+			ON CONFLICT(connection_id) DO UPDATE SET
+				oauth_registration_id = COALESCE(excluded.oauth_registration_id, connector_lifecycles.oauth_registration_id),
+				scope_snapshot_json = excluded.scope_snapshot_json,
+				sync_generation = connector_lifecycles.sync_generation + 1,
+				last_rotated_at = excluded.last_rotated_at,
+				updated_at = excluded.updated_at
+			WHERE connector_lifecycles.sync_state <> ?
+		`, connectionID, connection.Provider, regID, ConnectorTrustClassUntrusted,
+			ConnectorSyncStateIdle, string(snapJSON), updatedAt, updatedAt, updatedAt, ConnectorSyncStateRevoked); err != nil {
+			return Connection{}, err
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO connector_lifecycles (
+				connection_id, provider, oauth_registration_id, trust_class,
+				sync_cursor, sync_generation, sync_state, scope_snapshot_json,
+				provider_revoke_limit, last_error_code, last_synced_at, last_rotated_at,
+				revoked_at, created_at, updated_at
+			) VALUES (?, ?, ?, ?, '', 2, ?, ?, '', '', NULL, ?, NULL, ?, ?)
+			ON CONFLICT(connection_id) DO UPDATE SET
+				oauth_registration_id = COALESCE(excluded.oauth_registration_id, connector_lifecycles.oauth_registration_id),
+				sync_generation = connector_lifecycles.sync_generation + 1,
+				last_rotated_at = excluded.last_rotated_at,
+				updated_at = excluded.updated_at
+			WHERE connector_lifecycles.sync_state <> ?
+		`, connectionID, connection.Provider, regID, ConnectorTrustClassUntrusted,
+			ConnectorSyncStateIdle, string(snapJSON), updatedAt, updatedAt, updatedAt, ConnectorSyncStateRevoked); err != nil {
+			return Connection{}, err
+		}
+	}
+
 	if err := tx.Commit(); err != nil {
 		return Connection{}, err
 	}

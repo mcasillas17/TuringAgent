@@ -80,20 +80,36 @@ var catalogue = []provider{
 		},
 	},
 	{
-		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV,
-		storageKey:        "caldav",
-		displayName:       "Calendar (CalDAV)",
-		category:          "Calendar",
-		supported:         false,
-		unsupportedReason: "CalDAV tools are not implemented. New connections are unavailable. Accounts saved by earlier releases remain available for explicit revoke or removal.",
+		kind:             turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV,
+		storageKey:       "caldav",
+		displayName:      "Calendar (CalDAV)",
+		category:         "Calendar",
+		supported:        true,
+		requiresEndpoint: true,
+		endpointLabel:    "CalDAV HTTPS URL or host (for example https://caldav.fastmail.com or caldav.icloud.com)",
+		secretLabel:      "App password or OAuth bearer token",
+		secretHelp:       `Create an app-specific password at your calendar provider, or paste a user-owned OAuth JSON / bearer token. Turing connects strictly over HTTPS with ETag concurrency checks.`,
+		accountLabel:     "CalDAV username or email",
+		grants: []string{
+			"Turing exposes CalDAV calendar and event tools (caldav.list_calendars, caldav.list_events, caldav.get_event, caldav.create_event, caldav.update_event, caldav.delete_event) over HTTPS.",
+			"Calendar writes (create, update, delete) default to requiring your explicit approval with ETag precondition checks and argument-bound previews; ETag conflicts fail safely without overwriting concurrent edits.",
+			"Private events (CLASS:PRIVATE / CLASS:CONFIDENTIAL) are restricted to local_only sensitivity and withheld from remote-model runs. Every run using CalDAV tools requires per-run egress consent to your CalDAV server host. Local revocation destroys the sealed copy and stops sync immediately, but revoking the credential at your calendar provider remains yours to do.",
+		},
 	},
 	{
-		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_NOTION,
-		storageKey:        "notion",
-		displayName:       "Notion",
-		category:          "Notes",
-		supported:         false,
-		unsupportedReason: "Notion tools are not implemented. New connections are unavailable. Accounts saved by earlier releases remain available for explicit revoke or removal.",
+		kind:         turingv1.IntegrationProvider_INTEGRATION_PROVIDER_NOTION,
+		storageKey:   "notion",
+		displayName:  "Notion",
+		category:     "Notes",
+		supported:    true,
+		secretLabel:  "Internal integration token or user-owned OAuth token",
+		secretHelp:   "Create an internal integration at notion.so/profile/integrations (or register your own OAuth client below) and explicitly share only the pages or databases you want reachable.",
+		accountLabel: "Notion workspace name",
+		grants: []string{
+			"Turing exposes Notion tools (notion.search, notion.get_page, notion.create_page, notion.update_page, notion.append_blocks) strictly bounded by the pages and databases you explicitly shared with your Notion integration.",
+			"Notion enforces page sharing server-side so unshared pages remain unreachable. Retrieved Notion text is framed as untrusted data and can never promote itself into memory or authorize tool calls.",
+			"Page mutations (create, update, append) default to requiring your explicit approval with argument-bound previews, and every run using Notion tools asks for per-run egress consent to https://api.notion.com. Local revocation destroys the sealed copy and stops sync immediately, but revoking the integration token at Notion remains yours to do.",
+		},
 	},
 	{
 		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
@@ -147,5 +163,28 @@ func (p provider) descriptor() *turingv1.ProviderDescriptor {
 		RequiresEndpoint:  p.requiresEndpoint,
 		EndpointLabel:     p.endpointLabel,
 		Grants:            append([]string(nil), p.grants...),
+	}
+}
+
+// providerRevokeLimit states honestly what local revocation destroys and what
+// the owner still has to revoke at the external provider (INT-002 / CON-004).
+func providerRevokeLimit(storageKey string) string {
+	switch storageKey {
+	case "github":
+		return "Local revocation destroys the sealed token and stops connector sync immediately, but cannot invalidate the personal access token at GitHub; revoke it in GitHub Settings -> Developer settings."
+	case "google_workspace":
+		return "Local revocation destroys the sealed OAuth tokens and stops connector sync immediately, but cannot guarantee remote invalidation at Google; also remove access in Google Account -> Security -> Third-party access."
+	case "imap":
+		return "Local revocation destroys the sealed app password and stops connector sync immediately, but cannot delete the app password at your mail provider; delete it in your mail provider's security settings."
+	case "caldav":
+		return "Local revocation destroys the sealed credential and stops connector sync immediately, but cannot revoke the app password or OAuth grant at your calendar provider; delete it at your calendar provider too."
+	case "notion":
+		return "Local revocation destroys the sealed token and stops connector sync immediately. Notion does not offer a public token-revocation endpoint; revoke the integration or disconnect it in Notion Settings -> My connections."
+	case "microsoft_365":
+		return "Local revocation destroys stored client/credential material immediately; also remove app access in your Microsoft Entra / account permissions."
+	case "slack":
+		return "Local revocation destroys stored client/credential material immediately; also revoke the app installation in your Slack workspace settings."
+	default:
+		return "Local revocation destroys the sealed credential and stops connector sync immediately, but cannot revoke tokens held at the external provider."
 	}
 }

@@ -1721,6 +1721,202 @@ class GrpcMappers {
       revokedAt: connection.hasRevokedAt()
           ? _timestampToDateTime(connection.revokedAt)
           : null,
+      oauthRegistrationId: connection.oauthRegistrationId,
+      lifecycle: connection.hasLifecycle()
+          ? connectorLifecycleToModel(connection.lifecycle)
+          : null,
+    );
+  }
+
+  static model_integration.ConnectorLifecycleInfo connectorLifecycleToModel(
+    integrationpb.ConnectorLifecycle lc,
+  ) {
+    return model_integration.ConnectorLifecycleInfo(
+      connectionId: lc.connectionId,
+      provider: integrationProviderToModel(lc.provider),
+      trustClass: lc.trustClass,
+      syncCursor: lc.syncCursor,
+      syncGeneration: lc.syncGeneration.toInt(),
+      syncState: switch (lc.syncState) {
+        integrationpb.ConnectorSyncState.CONNECTOR_SYNC_STATE_IDLE =>
+          model_integration.ConnectorSyncStateKind.idle,
+        integrationpb.ConnectorSyncState.CONNECTOR_SYNC_STATE_SYNCING =>
+          model_integration.ConnectorSyncStateKind.syncing,
+        integrationpb.ConnectorSyncState.CONNECTOR_SYNC_STATE_PAUSED =>
+          model_integration.ConnectorSyncStateKind.paused,
+        integrationpb.ConnectorSyncState.CONNECTOR_SYNC_STATE_REVOKED =>
+          model_integration.ConnectorSyncStateKind.revoked,
+        integrationpb.ConnectorSyncState.CONNECTOR_SYNC_STATE_ERROR =>
+          model_integration.ConnectorSyncStateKind.error,
+        _ => model_integration.ConnectorSyncStateKind.unknown,
+      },
+      scopeSnapshot: List.unmodifiable(lc.scopeSnapshot),
+      providerRevokeLimit: lc.providerRevokeLimit,
+      activeSourceItems: lc.activeSourceItems,
+      deletedSourceItems: lc.deletedSourceItems,
+      lastErrorCode: lc.lastErrorCode,
+      lastSyncedAt: lc.hasLastSyncedAt()
+          ? _timestampToDateTime(lc.lastSyncedAt)
+          : null,
+      lastRotatedAt: lc.hasLastRotatedAt()
+          ? _timestampToDateTime(lc.lastRotatedAt)
+          : null,
+      revokedAt: lc.hasRevokedAt() ? _timestampToDateTime(lc.revokedAt) : null,
+    );
+  }
+
+  static model_integration.OAuthClientInfo oauthClientToModel(
+    integrationpb.OAuthClientRegistration reg,
+  ) {
+    return model_integration.OAuthClientInfo(
+      registrationId: reg.registrationId,
+      provider: integrationProviderToModel(reg.provider),
+      displayName: reg.displayName,
+      clientId: reg.clientId,
+      redirectUri: reg.redirectUri,
+      status: switch (reg.status) {
+        integrationpb.OAuthClientStatus.OAUTH_CLIENT_STATUS_ACTIVE =>
+          model_integration.OAuthClientStatusKind.active,
+        integrationpb.OAuthClientStatus.OAUTH_CLIENT_STATUS_REVOKED =>
+          model_integration.OAuthClientStatusKind.revoked,
+        _ => model_integration.OAuthClientStatusKind.unknown,
+      },
+      hasClientSecret: reg.hasClientSecret,
+      clientSecretHint: reg.clientSecretHint,
+      authUrl: reg.authUrl,
+      tokenUrl: reg.tokenUrl,
+      revokeUrl: reg.revokeUrl,
+      scopes: List.unmodifiable(reg.scopes),
+      credentialUnreadable: reg.credentialUnreadable,
+      providerRevokeLimit: reg.providerRevokeLimit,
+      createdAt: reg.hasCreatedAt()
+          ? _timestampToDateTime(reg.createdAt)
+          : null,
+      revokedAt: reg.hasRevokedAt()
+          ? _timestampToDateTime(reg.revokedAt)
+          : null,
+    );
+  }
+
+  static model_integration.OAuthAuthorizationStart oauthAuthStartToModel(
+    integrationpb.BeginOAuthAuthorizationResponse res,
+  ) {
+    return model_integration.OAuthAuthorizationStart(
+      authSessionId: res.authSessionId,
+      authorizationUrl: res.authorizationUrl,
+      state: res.state,
+      nonce: res.nonce,
+      frozenScopes: List.unmodifiable(res.frozenScopes),
+      requiresReconsent: res.requiresReconsent,
+      providerRevokeLimit: res.providerRevokeLimit,
+      expiresAt: res.hasExpiresAt()
+          ? _timestampToDateTime(res.expiresAt)
+          : null,
+    );
+  }
+
+  static integrationpb.LocalImportFormat localImportFormatToProto(
+    model_integration.LocalImportFormatKind format,
+  ) {
+    return switch (format) {
+      model_integration.LocalImportFormatKind.markdown =>
+        integrationpb.LocalImportFormat.LOCAL_IMPORT_FORMAT_MARKDOWN,
+      model_integration.LocalImportFormatKind.json =>
+        integrationpb.LocalImportFormat.LOCAL_IMPORT_FORMAT_JSON,
+    };
+  }
+
+  static model_integration.LocalImportFormatKind localImportFormatToModel(
+    integrationpb.LocalImportFormat format,
+  ) {
+    return switch (format) {
+      integrationpb.LocalImportFormat.LOCAL_IMPORT_FORMAT_JSON =>
+        model_integration.LocalImportFormatKind.json,
+      _ => model_integration.LocalImportFormatKind.markdown,
+    };
+  }
+
+  static model_integration.LocalImportPreview localImportPreviewToModel(
+    integrationpb.PreviewLocalImportResponse res,
+  ) {
+    return model_integration.LocalImportPreview(
+      sourceIdentity: res.sourceIdentity,
+      format: localImportFormatToModel(res.format),
+      payloadSha256: res.payloadSha256,
+      alreadyImported: res.alreadyImported,
+      existingImportId: res.existingImportId,
+      newItemCount: res.newItemCount,
+      duplicateItemCount: res.duplicateItemCount,
+      items: List.unmodifiable(
+        res.items.map(
+          (item) => model_integration.LocalImportPreviewItemInfo(
+            itemKey: item.itemKey,
+            title: item.title,
+            bodyPreview: item.bodyPreview,
+            contentHash: item.contentHash,
+            alreadyImported: item.alreadyImported,
+            targetKind: item.targetKind,
+            ignoredClaimNotice: item.ignoredClaimNotice,
+          ),
+        ),
+      ),
+      warnings: List.unmodifiable(res.warnings),
+    );
+  }
+
+  static model_integration.LocalImportItemInfo localImportItemToModel(
+    integrationpb.LocalImportItem item,
+  ) {
+    return model_integration.LocalImportItemInfo(
+      itemId: item.itemId,
+      itemKey: item.itemKey,
+      title: item.title,
+      contentHash: item.contentHash,
+      inboxPath: item.inboxPath,
+      noteId: item.noteId,
+      promotedNoteId: item.promotedNoteId,
+      status: switch (item.status) {
+        integrationpb.LocalImportItemStatus.LOCAL_IMPORT_ITEM_STATUS_PENDING =>
+          model_integration.LocalImportItemStatusKind.pending,
+        integrationpb.LocalImportItemStatus.LOCAL_IMPORT_ITEM_STATUS_PROMOTED =>
+          model_integration.LocalImportItemStatusKind.promoted,
+        integrationpb.LocalImportItemStatus.LOCAL_IMPORT_ITEM_STATUS_REJECTED =>
+          model_integration.LocalImportItemStatusKind.rejected,
+        integrationpb
+            .LocalImportItemStatus
+            .LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK =>
+          model_integration.LocalImportItemStatusKind.rolledBack,
+        _ => model_integration.LocalImportItemStatusKind.unknown,
+      },
+    );
+  }
+
+  static model_integration.LocalImportBatch localImportBatchToModel(
+    integrationpb.LocalImportRecord rec,
+  ) {
+    return model_integration.LocalImportBatch(
+      importId: rec.importId,
+      sourceIdentity: rec.sourceIdentity,
+      format: localImportFormatToModel(rec.format),
+      payloadSha256: rec.payloadSha256,
+      status: switch (rec.status) {
+        integrationpb.LocalImportStatus.LOCAL_IMPORT_STATUS_COMMITTED =>
+          model_integration.LocalImportStatusKind.committed,
+        integrationpb.LocalImportStatus.LOCAL_IMPORT_STATUS_ROLLED_BACK =>
+          model_integration.LocalImportStatusKind.rolledBack,
+        _ => model_integration.LocalImportStatusKind.unknown,
+      },
+      itemCount: rec.itemCount,
+      pendingCount: rec.pendingCount,
+      promotedCount: rec.promotedCount,
+      idempotentReplay: rec.idempotentReplay,
+      createdAt: rec.hasCreatedAt()
+          ? _timestampToDateTime(rec.createdAt)
+          : null,
+      rolledBackAt: rec.hasRolledBackAt()
+          ? _timestampToDateTime(rec.rolledBackAt)
+          : null,
+      items: List.unmodifiable(rec.items.map(localImportItemToModel)),
     );
   }
 

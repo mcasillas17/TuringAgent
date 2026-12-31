@@ -1176,6 +1176,139 @@ abstract class TuringApi implements RemoteEgressApi {
   /// credential too.
   Future<void> deleteConnection({required String connectionId});
 
+  // --- INT-002 User-Owned OAuth Client Registrations ---
+
+  Future<List<OAuthClientInfo>> listOAuthClients() async {
+    throw const TuringApiException(
+      code: 'oauth_clients_unsupported',
+      message: 'This client cannot read OAuth client registrations',
+    );
+  }
+
+  Future<OAuthClientInfo> registerOAuthClient({
+    required IntegrationProviderKind provider,
+    required String displayName,
+    required String clientId,
+    required String redirectUri,
+    required List<String> scopes,
+    String clientSecret = '',
+    String authUrl = '',
+    String tokenUrl = '',
+    String revokeUrl = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'oauth_clients_unsupported',
+      message: 'This client cannot register OAuth clients',
+    );
+  }
+
+  Future<OAuthClientInfo> revokeOAuthClient({
+    required String registrationId,
+  }) async {
+    throw const TuringApiException(
+      code: 'oauth_clients_unsupported',
+      message: 'This client cannot revoke OAuth clients',
+    );
+  }
+
+  Future<void> deleteOAuthClient({required String registrationId}) async {
+    throw const TuringApiException(
+      code: 'oauth_clients_unsupported',
+      message: 'This client cannot delete OAuth clients',
+    );
+  }
+
+  Future<OAuthAuthorizationStart> beginOAuthAuthorization({
+    required String registrationId,
+    required bool consentAcknowledged,
+    String connectionId = '',
+    String displayName = '',
+    String accountLabel = '',
+    String endpoint = '',
+    List<String> requestedScopes = const [],
+  }) async {
+    throw const TuringApiException(
+      code: 'oauth_clients_unsupported',
+      message: 'This client cannot start OAuth authorization',
+    );
+  }
+
+  Future<OAuthAuthorizationResult> completeOAuthAuthorization({
+    required String authSessionId,
+    required String code,
+    required String state,
+    required String nonce,
+  }) async {
+    throw const TuringApiException(
+      code: 'oauth_clients_unsupported',
+      message: 'This client cannot complete OAuth authorization',
+    );
+  }
+
+  Future<IntegrationConnection> rotateConnectionCredential({
+    required String connectionId,
+    String credential = '',
+    List<String> widenedScopes = const [],
+    bool consentAcknowledged = false,
+  }) async {
+    throw const TuringApiException(
+      code: 'oauth_clients_unsupported',
+      message: 'This client cannot rotate connection credentials',
+    );
+  }
+
+  // --- CON-003 Reversible Local Markdown/JSON Imports ---
+
+  Future<LocalImportPreview> previewLocalImport({
+    required String sourceIdentity,
+    required LocalImportFormatKind format,
+    required String content,
+  }) async {
+    throw const TuringApiException(
+      code: 'local_imports_unsupported',
+      message: 'This client cannot preview local imports',
+    );
+  }
+
+  Future<LocalImportBatch> commitLocalImport({
+    required String sourceIdentity,
+    required LocalImportFormatKind format,
+    required String content,
+    required String expectedPayloadSha256,
+  }) async {
+    throw const TuringApiException(
+      code: 'local_imports_unsupported',
+      message: 'This client cannot commit local imports',
+    );
+  }
+
+  Future<List<LocalImportBatch>> listLocalImports() async {
+    throw const TuringApiException(
+      code: 'local_imports_unsupported',
+      message: 'This client cannot list local imports',
+    );
+  }
+
+  Future<LocalImportItemInfo> promoteLocalImportItem({
+    required String importId,
+    required String itemId,
+    required String expectedContentHash,
+  }) async {
+    throw const TuringApiException(
+      code: 'local_imports_unsupported',
+      message: 'This client cannot promote local import items',
+    );
+  }
+
+  Future<LocalImportRollbackResult> rollbackLocalImport({
+    required String importId,
+  }) async {
+    throw const TuringApiException(
+      code: 'local_imports_unsupported',
+      message: 'This client cannot roll back local imports',
+    );
+  }
+
   /// Every automation, whether enabled or not.
   Future<List<Automation>> listAutomations();
 

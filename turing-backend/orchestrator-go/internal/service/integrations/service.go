@@ -70,18 +70,28 @@ type Server struct {
 	// fails with a reason, rather than quietly writing the credential in the
 	// clear — a feature that silently downgrades its own protection is worse
 	// than one that says it is not configured.
-	sealer          CredentialSealer
-	approvals       ApprovalEnforcer
-	notifier        RegistryChangeNotifier
-	httpClient      *http.Client
-	lookupIP        backendegress.LookupIP
-	gmailAPIBaseURL string
-	googleTokenURL  string
-	imapDial        IMAPDialFunc
+	sealer                    CredentialSealer
+	approvals                 ApprovalEnforcer
+	notifier                  RegistryChangeNotifier
+	httpClient                *http.Client
+	lookupIP                  backendegress.LookupIP
+	gmailAPIBaseURL           string
+	googleTokenURL            string
+	notionAPIBaseURL          string
+	caldavTestEndpoint        string
+	allowCustomOAuthEndpoints bool
+	imapDial                  IMAPDialFunc
+	now                       func() time.Time
 }
 
 func New(repo *repository.Repository, sealer CredentialSealer, audit AuditRecorder) *Server {
-	return &Server{repo: repo, sealer: sealer, audit: audit, lookupIP: net.DefaultResolver.LookupIPAddr}
+	return &Server{
+		repo:     repo,
+		sealer:   sealer,
+		audit:    audit,
+		lookupIP: net.DefaultResolver.LookupIPAddr,
+		now:      time.Now,
+	}
 }
 
 func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer)             { s.approvals = enforcer }
@@ -90,6 +100,17 @@ func (s *Server) SetHTTPClient(client *http.Client)                         { s.
 func (s *Server) SetGmailEndpoints(apiBaseURL, tokenURL string) {
 	s.gmailAPIBaseURL = apiBaseURL
 	s.googleTokenURL = tokenURL
+}
+func (s *Server) SetNotionBaseURL(apiBaseURL string)        { s.notionAPIBaseURL = apiBaseURL }
+func (s *Server) SetCalDAVTestEndpoint(baseURL string)      { s.caldavTestEndpoint = baseURL }
+func (s *Server) SetAllowCustomOAuthEndpoints(allowed bool) { s.allowCustomOAuthEndpoints = allowed }
+func (s *Server) SetClock(fn func() time.Time)              { s.now = fn }
+
+func (s *Server) currentTime() time.Time {
+	if s.now != nil {
+		return s.now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 func (s *Server) notifyRegistryChanged() {
@@ -156,6 +177,7 @@ func (s *Server) ConnectAccount(ctx context.Context, req *turingv1.ConnectAccoun
 	}
 	var storedEndpoint string
 	grantedScopes := append([]string(nil), entry.grants...)
+	scopeSnapshot := append([]string(nil), entry.grants...)
 	switch entry.storageKey {
 	case "google_workspace":
 		parsed, err := ParseGoogleCredential(credential)
@@ -171,6 +193,7 @@ func (s *Server) ConnectAccount(ctx context.Context, req *turingv1.ConnectAccoun
 			}
 			if len(clean) > 0 {
 				grantedScopes = append(grantedScopes, "Declared OAuth scopes: "+strings.Join(clean, ", "))
+				scopeSnapshot = clean
 			}
 		}
 	case "imap":
@@ -182,6 +205,19 @@ func (s *Server) ConnectAccount(ctx context.Context, req *turingv1.ConnectAccoun
 			return nil, status.Error(codes.InvalidArgument, "endpoint must be a valid IMAP host or host:port")
 		}
 		storedEndpoint = hostPort
+	case "caldav":
+		canonical, _, _, err := repository.CanonicalCalDAVEndpoint(req.GetEndpoint())
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "endpoint must be a valid CalDAV HTTPS URL or host")
+		}
+		if _, err := parseCalDAVCredentialWithOpts(credential, req.GetAccountLabel(), s.allowCustomOAuthEndpoints); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		storedEndpoint = canonical
+	case "notion":
+		if _, err := parseNotionCredentialWithOpts(credential, s.allowCustomOAuthEndpoints); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
 	}
 	// The id is chosen here so the credential can be sealed against it: the
 	// sealed value is bound to this row and will not open under another, which
@@ -195,8 +231,9 @@ func (s *Server) ConnectAccount(ctx context.Context, req *turingv1.ConnectAccoun
 		return nil, status.Error(codes.Internal, "could not store the credential")
 	}
 	// Endpoint is stored only for providers that require a user-supplied host
-	// (IMAP). Hosted providers (GitHub, Google Workspace) always drop any stale
-	// endpoint value so a token can never claim to target an arbitrary server.
+	// (IMAP, CalDAV). Hosted providers (GitHub, Google Workspace, Notion) always
+	// drop any stale endpoint value so a token can never claim to target an
+	// arbitrary server.
 	connection, err := s.repo.CreateConnection(ctx, repository.NewConnection{
 		ConnectionID:         connectionID,
 		Provider:             entry.storageKey,
@@ -210,9 +247,19 @@ func (s *Server) ConnectAccount(ctx context.Context, req *turingv1.ConnectAccoun
 	if err != nil {
 		return nil, connectionError(err, "connect account failed")
 	}
+	lc, err := s.repo.UpsertConnectorLifecycle(ctx, repository.UpsertConnectorLifecycleInput{
+		ConnectionID:        connection.ConnectionID,
+		Provider:            entry.storageKey,
+		ScopeSnapshot:       scopeSnapshot,
+		ProviderRevokeLimit: providerRevokeLimit(entry.storageKey),
+	})
+	if err != nil {
+		_ = s.repo.DeleteConnection(ctx, connection.ConnectionID)
+		return nil, status.Error(codes.Internal, "initialize connector lifecycle failed")
+	}
 	s.record(ctx, "integration.connected", connection)
 	s.notifyRegistryChanged()
-	return s.toProto(connection), nil
+	return s.toProtoWithLifecycle(connection, &lc), nil
 }
 
 func (s *Server) ListConnections(ctx context.Context, _ *turingv1.ListConnectionsRequest) (*turingv1.ListConnectionsResponse, error) {
@@ -220,7 +267,11 @@ func (s *Server) ListConnections(ctx context.Context, _ *turingv1.ListConnection
 	if err != nil {
 		return nil, status.Error(codes.Internal, "list connections failed")
 	}
-	return &turingv1.ListConnectionsResponse{Connections: s.toProtoList(connections)}, nil
+	lifecycles, err := s.repo.GetConnectorLifecyclesByConnectionIDs(ctx, connections)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "list connection lifecycles failed")
+	}
+	return &turingv1.ListConnectionsResponse{Connections: s.toProtoListWithLifecycles(connections, lifecycles)}, nil
 }
 
 func (s *Server) GetConnection(ctx context.Context, req *turingv1.GetConnectionRequest) (*turingv1.Connection, error) {
@@ -231,7 +282,11 @@ func (s *Server) GetConnection(ctx context.Context, req *turingv1.GetConnectionR
 	if err != nil {
 		return nil, connectionError(err, "get connection failed")
 	}
-	return s.toProto(connection), nil
+	lc, err := s.repo.GetConnectorLifecycle(ctx, connection.ConnectionID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "get connection lifecycle failed")
+	}
+	return s.toProtoWithLifecycle(connection, &lc), nil
 }
 
 func (s *Server) RevokeConnection(ctx context.Context, req *turingv1.RevokeConnectionRequest) (*turingv1.Connection, error) {
@@ -244,7 +299,11 @@ func (s *Server) RevokeConnection(ctx context.Context, req *turingv1.RevokeConne
 	}
 	s.record(ctx, "integration.revoked", connection)
 	s.notifyRegistryChanged()
-	return s.toProto(connection), nil
+	lc, err := s.repo.GetConnectorLifecycle(ctx, connection.ConnectionID)
+	if err != nil {
+		return s.toProto(connection), nil
+	}
+	return s.toProtoWithLifecycle(connection, &lc), nil
 }
 
 func (s *Server) DeleteConnection(ctx context.Context, req *turingv1.DeleteConnectionRequest) (*turingv1.DeleteConnectionResponse, error) {
@@ -256,6 +315,11 @@ func (s *Server) DeleteConnection(ctx context.Context, req *turingv1.DeleteConne
 	connection, err := s.repo.GetConnection(ctx, req.GetConnectionId())
 	if err != nil {
 		return nil, connectionError(err, "delete connection failed")
+	}
+	// CON-004: propagate deletion to any derived connector inbox candidates or
+	// belief provenance before deleting the connection row.
+	if err := s.repo.CleanupConnectionDerivedProjections(ctx, connection.ConnectionID); err != nil {
+		return nil, status.Error(codes.Internal, "cleanup connector projections failed")
 	}
 	if err := s.repo.DeleteConnection(ctx, req.GetConnectionId()); err != nil {
 		return nil, connectionError(err, "delete connection failed")
@@ -314,10 +378,18 @@ func redact(credential string) string {
 	return "••••••••" + string(runes[len(runes)-revealed:])
 }
 
-func (s *Server) toProtoList(connections []repository.Connection) []*turingv1.Connection {
+func (s *Server) toProtoListWithLifecycles(
+	connections []repository.Connection,
+	lifecycles map[string]repository.ConnectorLifecycle,
+) []*turingv1.Connection {
 	converted := make([]*turingv1.Connection, 0, len(connections))
 	for _, connection := range connections {
-		converted = append(converted, s.toProto(connection))
+		var lcPtr *repository.ConnectorLifecycle
+		if lc, ok := lifecycles[connection.ConnectionID]; ok {
+			lcCopy := lc
+			lcPtr = &lcCopy
+		}
+		converted = append(converted, s.toProtoWithLifecycle(connection, lcPtr))
 	}
 	return converted
 }
@@ -326,11 +398,15 @@ func (s *Server) toProtoList(connections []repository.Connection) []*turingv1.Co
 // purpose: there is no struct copy here that could pick up a credential if one
 // were ever added to the repository type.
 func (s *Server) toProto(connection repository.Connection) *turingv1.Connection {
+	return s.toProtoWithLifecycle(connection, nil)
+}
+
+func (s *Server) toProtoWithLifecycle(connection repository.Connection, lc *repository.ConnectorLifecycle) *turingv1.Connection {
 	kind := turingv1.IntegrationProvider_INTEGRATION_PROVIDER_UNSPECIFIED
 	if entry, known := providerByStorageKey(connection.Provider); known {
 		kind = entry.kind
 	}
-	return &turingv1.Connection{
+	out := &turingv1.Connection{
 		ConnectionId:     connection.ConnectionID,
 		Provider:         kind,
 		DisplayName:      connection.DisplayName,
@@ -349,6 +425,11 @@ func (s *Server) toProto(connection repository.Connection) *turingv1.Connection 
 		CredentialUnreadable: len(connection.CredentialHeader) > 0 &&
 			(s.sealer == nil || !s.sealer.SealedWithThisKey(connection.CredentialHeader)),
 	}
+	if lc != nil && lc.ConnectionID != "" {
+		out.OauthRegistrationId = lc.OAuthRegistrationID
+		out.Lifecycle = lifecycleToProto(*lc)
+	}
+	return out
 }
 
 // record writes the audit row for a change to standing third-party access.

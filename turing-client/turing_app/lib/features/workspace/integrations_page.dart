@@ -5,6 +5,8 @@ import '../../models/integration.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
 import 'channels_section.dart';
+import 'local_imports_section.dart';
+import 'oauth_clients_section.dart';
 import 'webhooks_section.dart';
 import 'workspace_pages.dart';
 
@@ -84,16 +86,19 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
   }
 
   Future<void> _revoke(IntegrationConnection connection) async {
+    final limitText = connection.lifecycle?.providerRevokeLimit ?? '';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Revoke "${connection.displayName}"?'),
-        content: const Text(
-          'This destroys the credential stored for this connection. '
-          'The saved record and its consent history remain.\n\n'
-          'It does not delete the app password or token at the provider — '
-          'only the provider can do that. If the credential could have been '
-          'copied, delete it there too.',
+        content: Text(
+          limitText.isNotEmpty
+              ? '$limitText\n\nThe saved record and its consent history remain.'
+              : 'This destroys the credential stored for this connection. '
+                    'The saved record and its consent history remain.\n\n'
+                    'It does not delete the app password or token at the provider — '
+                    'only the provider can do that. If the credential could have been '
+                    'copied, delete it there too.',
         ),
         actions: [
           TextButton(
@@ -185,10 +190,10 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     return WorkspacePage(
       title: 'Integrations',
       subtitle:
-          'GitHub, Google (Gmail), and Mail (IMAP) have functional tools. '
-          'Other providers remain listed with their limitations. A saved '
-          'connection records a credential and consent; its stored status '
-          'does not mean integration tools are available.',
+          'GitHub, Google (Gmail), Mail (IMAP), Calendar (CalDAV), and Notion '
+          'have functional tools. Other providers remain listed with their '
+          'limitations. A saved connection records a credential and consent; '
+          'its stored status does not mean integration tools are available.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -220,9 +225,9 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
                     icon: Icons.shield_outlined,
                     title: 'Integration tools use approval and egress policies',
                     body:
-                        'Connected GitHub, Gmail, and IMAP tools default to '
-                        '“Asks first,” and a local-model send asks for per-run '
-                        'consent while any integration tool is enabled.',
+                        'Connected GitHub, Gmail, IMAP, CalDAV, and Notion tools '
+                        'default to “Asks first,” and a local-model send asks for '
+                        'per-run consent while any integration tool is enabled.',
                     tone: AppColors.warning,
                   ),
                   const SizedBox(height: 18),
@@ -330,10 +335,16 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
                         ),
                       ),
                   ],
+                  OAuthClientsSection(
+                    apiClient: widget.apiClient,
+                    connections: data.connections,
+                    onConnectionChanged: _reload,
+                  ),
                 ],
               );
             },
           ),
+          LocalImportsSection(apiClient: widget.apiClient),
           WebhooksSection(apiClient: widget.apiClient),
           ChannelsSection(apiClient: widget.apiClient),
         ],
@@ -351,6 +362,8 @@ List<ToolDescriptor> _toolsForProvider(
     IntegrationProviderKind.github => 'github.',
     IntegrationProviderKind.googleWorkspace => 'gmail.',
     IntegrationProviderKind.imap => 'imap.',
+    IntegrationProviderKind.caldav => 'caldav.',
+    IntegrationProviderKind.notion => 'notion.',
     _ => '',
   };
   if (prefix.isEmpty) return const [];
@@ -497,6 +510,14 @@ class _ConnectionCard extends StatelessWidget {
             _Detail(label: 'Saved on', value: formatDay(connectedAt)),
           if (revokedAt != null)
             _Detail(label: 'Revoked on', value: formatDay(revokedAt)),
+          if (connection.lifecycle != null)
+            _Detail(
+              label: 'Lifecycle',
+              value:
+                  '${connection.lifecycle!.trustClass} • '
+                  'sync ${connection.lifecycle!.syncState.name} '
+                  '(gen ${connection.lifecycle!.syncGeneration})',
+            ),
           if (connection.credentialUnreadable && connection.isConnected) ...[
             const SizedBox(height: 8),
             Text(

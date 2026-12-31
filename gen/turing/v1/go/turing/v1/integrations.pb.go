@@ -25,23 +25,26 @@ const (
 
 // Stable identities for saved third-party accounts. Enum presence does not
 // imply support: consult ProviderDescriptor.supported before offering a form.
-// GitHub has implemented tools and accepts a personal access token. IMAP,
-// CalDAV and Notion are descriptor-only; new credentials are refused before
-// sealing or storage. Earlier-release rows remain available for explicit
-// local revoke/delete without decrypting or using their credentials.
+// GitHub, Google (Gmail), Mail (IMAP), Calendar (CalDAV), and Notion have
+// implemented tools under per-run egress, approval, and shared connector
+// lifecycle policy (CON-004). Microsoft 365 and Slack account connectors remain
+// descriptor-only and refuse new credentials before sealing or storage.
+// Earlier-release rows saved before tools existed remain inert until
+// reconnected and stay available for explicit local revoke/delete without
+// decrypting or using their credentials.
 type IntegrationProvider int32
 
 const (
 	IntegrationProvider_INTEGRATION_PROVIDER_UNSPECIFIED IntegrationProvider = 0
-	// Descriptor-only. Keep these values for earlier-release saved rows.
+	// Functional tools under egress, approval, and shared connector lifecycle.
 	IntegrationProvider_INTEGRATION_PROVIDER_IMAP   IntegrationProvider = 1
 	IntegrationProvider_INTEGRATION_PROVIDER_CALDAV IntegrationProvider = 2
 	IntegrationProvider_INTEGRATION_PROVIDER_NOTION IntegrationProvider = 3
 	// Functional tools; the user pastes a personal access token.
 	IntegrationProvider_INTEGRATION_PROVIDER_GITHUB IntegrationProvider = 4
-	// Named but not supported. They exist in this enum so the client can list
-	// them with a reason instead of leaving the user wondering whether Turing
-	// has heard of their mail provider.
+	// Google (Gmail) is functional via user-owned OAuth client (INT-002) or
+	// pasted bearer token; Microsoft 365 and Slack account connectors remain
+	// named-only with an explicit explanation.
 	IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE IntegrationProvider = 5
 	IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365    IntegrationProvider = 6
 	IntegrationProvider_INTEGRATION_PROVIDER_SLACK            IntegrationProvider = 7
@@ -148,6 +151,266 @@ func (x ConnectionStatus) Number() protoreflect.EnumNumber {
 // Deprecated: Use ConnectionStatus.Descriptor instead.
 func (ConnectionStatus) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{1}
+}
+
+type OAuthClientStatus int32
+
+const (
+	OAuthClientStatus_OAUTH_CLIENT_STATUS_UNSPECIFIED OAuthClientStatus = 0
+	OAuthClientStatus_OAUTH_CLIENT_STATUS_ACTIVE      OAuthClientStatus = 1
+	OAuthClientStatus_OAUTH_CLIENT_STATUS_REVOKED     OAuthClientStatus = 2
+)
+
+// Enum value maps for OAuthClientStatus.
+var (
+	OAuthClientStatus_name = map[int32]string{
+		0: "OAUTH_CLIENT_STATUS_UNSPECIFIED",
+		1: "OAUTH_CLIENT_STATUS_ACTIVE",
+		2: "OAUTH_CLIENT_STATUS_REVOKED",
+	}
+	OAuthClientStatus_value = map[string]int32{
+		"OAUTH_CLIENT_STATUS_UNSPECIFIED": 0,
+		"OAUTH_CLIENT_STATUS_ACTIVE":      1,
+		"OAUTH_CLIENT_STATUS_REVOKED":     2,
+	}
+)
+
+func (x OAuthClientStatus) Enum() *OAuthClientStatus {
+	p := new(OAuthClientStatus)
+	*p = x
+	return p
+}
+
+func (x OAuthClientStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OAuthClientStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_integrations_proto_enumTypes[2].Descriptor()
+}
+
+func (OAuthClientStatus) Type() protoreflect.EnumType {
+	return &file_turing_v1_integrations_proto_enumTypes[2]
+}
+
+func (x OAuthClientStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OAuthClientStatus.Descriptor instead.
+func (OAuthClientStatus) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{2}
+}
+
+type ConnectorSyncState int32
+
+const (
+	ConnectorSyncState_CONNECTOR_SYNC_STATE_UNSPECIFIED ConnectorSyncState = 0
+	ConnectorSyncState_CONNECTOR_SYNC_STATE_IDLE        ConnectorSyncState = 1
+	ConnectorSyncState_CONNECTOR_SYNC_STATE_SYNCING     ConnectorSyncState = 2
+	ConnectorSyncState_CONNECTOR_SYNC_STATE_PAUSED      ConnectorSyncState = 3
+	ConnectorSyncState_CONNECTOR_SYNC_STATE_REVOKED     ConnectorSyncState = 4
+	ConnectorSyncState_CONNECTOR_SYNC_STATE_ERROR       ConnectorSyncState = 5
+)
+
+// Enum value maps for ConnectorSyncState.
+var (
+	ConnectorSyncState_name = map[int32]string{
+		0: "CONNECTOR_SYNC_STATE_UNSPECIFIED",
+		1: "CONNECTOR_SYNC_STATE_IDLE",
+		2: "CONNECTOR_SYNC_STATE_SYNCING",
+		3: "CONNECTOR_SYNC_STATE_PAUSED",
+		4: "CONNECTOR_SYNC_STATE_REVOKED",
+		5: "CONNECTOR_SYNC_STATE_ERROR",
+	}
+	ConnectorSyncState_value = map[string]int32{
+		"CONNECTOR_SYNC_STATE_UNSPECIFIED": 0,
+		"CONNECTOR_SYNC_STATE_IDLE":        1,
+		"CONNECTOR_SYNC_STATE_SYNCING":     2,
+		"CONNECTOR_SYNC_STATE_PAUSED":      3,
+		"CONNECTOR_SYNC_STATE_REVOKED":     4,
+		"CONNECTOR_SYNC_STATE_ERROR":       5,
+	}
+)
+
+func (x ConnectorSyncState) Enum() *ConnectorSyncState {
+	p := new(ConnectorSyncState)
+	*p = x
+	return p
+}
+
+func (x ConnectorSyncState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ConnectorSyncState) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_integrations_proto_enumTypes[3].Descriptor()
+}
+
+func (ConnectorSyncState) Type() protoreflect.EnumType {
+	return &file_turing_v1_integrations_proto_enumTypes[3]
+}
+
+func (x ConnectorSyncState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ConnectorSyncState.Descriptor instead.
+func (ConnectorSyncState) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{3}
+}
+
+type LocalImportFormat int32
+
+const (
+	LocalImportFormat_LOCAL_IMPORT_FORMAT_UNSPECIFIED LocalImportFormat = 0
+	LocalImportFormat_LOCAL_IMPORT_FORMAT_MARKDOWN    LocalImportFormat = 1
+	LocalImportFormat_LOCAL_IMPORT_FORMAT_JSON        LocalImportFormat = 2
+)
+
+// Enum value maps for LocalImportFormat.
+var (
+	LocalImportFormat_name = map[int32]string{
+		0: "LOCAL_IMPORT_FORMAT_UNSPECIFIED",
+		1: "LOCAL_IMPORT_FORMAT_MARKDOWN",
+		2: "LOCAL_IMPORT_FORMAT_JSON",
+	}
+	LocalImportFormat_value = map[string]int32{
+		"LOCAL_IMPORT_FORMAT_UNSPECIFIED": 0,
+		"LOCAL_IMPORT_FORMAT_MARKDOWN":    1,
+		"LOCAL_IMPORT_FORMAT_JSON":        2,
+	}
+)
+
+func (x LocalImportFormat) Enum() *LocalImportFormat {
+	p := new(LocalImportFormat)
+	*p = x
+	return p
+}
+
+func (x LocalImportFormat) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LocalImportFormat) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_integrations_proto_enumTypes[4].Descriptor()
+}
+
+func (LocalImportFormat) Type() protoreflect.EnumType {
+	return &file_turing_v1_integrations_proto_enumTypes[4]
+}
+
+func (x LocalImportFormat) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LocalImportFormat.Descriptor instead.
+func (LocalImportFormat) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{4}
+}
+
+type LocalImportStatus int32
+
+const (
+	LocalImportStatus_LOCAL_IMPORT_STATUS_UNSPECIFIED LocalImportStatus = 0
+	LocalImportStatus_LOCAL_IMPORT_STATUS_COMMITTED   LocalImportStatus = 1
+	LocalImportStatus_LOCAL_IMPORT_STATUS_ROLLED_BACK LocalImportStatus = 2
+)
+
+// Enum value maps for LocalImportStatus.
+var (
+	LocalImportStatus_name = map[int32]string{
+		0: "LOCAL_IMPORT_STATUS_UNSPECIFIED",
+		1: "LOCAL_IMPORT_STATUS_COMMITTED",
+		2: "LOCAL_IMPORT_STATUS_ROLLED_BACK",
+	}
+	LocalImportStatus_value = map[string]int32{
+		"LOCAL_IMPORT_STATUS_UNSPECIFIED": 0,
+		"LOCAL_IMPORT_STATUS_COMMITTED":   1,
+		"LOCAL_IMPORT_STATUS_ROLLED_BACK": 2,
+	}
+)
+
+func (x LocalImportStatus) Enum() *LocalImportStatus {
+	p := new(LocalImportStatus)
+	*p = x
+	return p
+}
+
+func (x LocalImportStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LocalImportStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_integrations_proto_enumTypes[5].Descriptor()
+}
+
+func (LocalImportStatus) Type() protoreflect.EnumType {
+	return &file_turing_v1_integrations_proto_enumTypes[5]
+}
+
+func (x LocalImportStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LocalImportStatus.Descriptor instead.
+func (LocalImportStatus) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{5}
+}
+
+type LocalImportItemStatus int32
+
+const (
+	LocalImportItemStatus_LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED LocalImportItemStatus = 0
+	LocalImportItemStatus_LOCAL_IMPORT_ITEM_STATUS_PENDING     LocalImportItemStatus = 1
+	LocalImportItemStatus_LOCAL_IMPORT_ITEM_STATUS_PROMOTED    LocalImportItemStatus = 2
+	LocalImportItemStatus_LOCAL_IMPORT_ITEM_STATUS_REJECTED    LocalImportItemStatus = 3
+	LocalImportItemStatus_LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK LocalImportItemStatus = 4
+)
+
+// Enum value maps for LocalImportItemStatus.
+var (
+	LocalImportItemStatus_name = map[int32]string{
+		0: "LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED",
+		1: "LOCAL_IMPORT_ITEM_STATUS_PENDING",
+		2: "LOCAL_IMPORT_ITEM_STATUS_PROMOTED",
+		3: "LOCAL_IMPORT_ITEM_STATUS_REJECTED",
+		4: "LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK",
+	}
+	LocalImportItemStatus_value = map[string]int32{
+		"LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED": 0,
+		"LOCAL_IMPORT_ITEM_STATUS_PENDING":     1,
+		"LOCAL_IMPORT_ITEM_STATUS_PROMOTED":    2,
+		"LOCAL_IMPORT_ITEM_STATUS_REJECTED":    3,
+		"LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK": 4,
+	}
+)
+
+func (x LocalImportItemStatus) Enum() *LocalImportItemStatus {
+	p := new(LocalImportItemStatus)
+	*p = x
+	return p
+}
+
+func (x LocalImportItemStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LocalImportItemStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_integrations_proto_enumTypes[6].Descriptor()
+}
+
+func (LocalImportItemStatus) Type() protoreflect.EnumType {
+	return &file_turing_v1_integrations_proto_enumTypes[6]
+}
+
+func (x LocalImportItemStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LocalImportItemStatus.Descriptor instead.
+func (LocalImportItemStatus) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{6}
 }
 
 // Whether a provider has implemented tools and accepts new connections, plus
@@ -317,8 +580,13 @@ type Connection struct {
 	// decryption. Cleanup remains available. Reconnecting is only possible for
 	// supported providers with configured storage; it cannot enable missing tools.
 	CredentialUnreadable bool `protobuf:"varint,13,opt,name=credential_unreadable,json=credentialUnreadable,proto3" json:"credential_unreadable,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// User-owned OAuth client registration ID (INT-002), empty for pasted tokens.
+	OauthRegistrationId string `protobuf:"bytes,14,opt,name=oauth_registration_id,json=oauthRegistrationId,proto3" json:"oauth_registration_id,omitempty"`
+	// Unified connector lifecycle metadata (CON-004): trust class, sync cursor,
+	// generation fence, frozen scope snapshot, and provider revoke limits.
+	Lifecycle     *ConnectorLifecycle `protobuf:"bytes,15,opt,name=lifecycle,proto3" json:"lifecycle,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Connection) Reset() {
@@ -442,6 +710,2157 @@ func (x *Connection) GetCredentialUnreadable() bool {
 	return false
 }
 
+func (x *Connection) GetOauthRegistrationId() string {
+	if x != nil {
+		return x.OauthRegistrationId
+	}
+	return ""
+}
+
+func (x *Connection) GetLifecycle() *ConnectorLifecycle {
+	if x != nil {
+		return x.Lifecycle
+	}
+	return nil
+}
+
+type OAuthClientRegistration struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	RegistrationId       string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
+	Provider             IntegrationProvider    `protobuf:"varint,2,opt,name=provider,proto3,enum=turing.v1.IntegrationProvider" json:"provider,omitempty"`
+	DisplayName          string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	ClientId             string                 `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	HasClientSecret      bool                   `protobuf:"varint,5,opt,name=has_client_secret,json=hasClientSecret,proto3" json:"has_client_secret,omitempty"`
+	ClientSecretHint     string                 `protobuf:"bytes,6,opt,name=client_secret_hint,json=clientSecretHint,proto3" json:"client_secret_hint,omitempty"`
+	AuthUrl              string                 `protobuf:"bytes,7,opt,name=auth_url,json=authUrl,proto3" json:"auth_url,omitempty"`
+	TokenUrl             string                 `protobuf:"bytes,8,opt,name=token_url,json=tokenUrl,proto3" json:"token_url,omitempty"`
+	RevokeUrl            string                 `protobuf:"bytes,9,opt,name=revoke_url,json=revokeUrl,proto3" json:"revoke_url,omitempty"`
+	RedirectUri          string                 `protobuf:"bytes,10,opt,name=redirect_uri,json=redirectUri,proto3" json:"redirect_uri,omitempty"`
+	Scopes               []string               `protobuf:"bytes,11,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	Status               OAuthClientStatus      `protobuf:"varint,12,opt,name=status,proto3,enum=turing.v1.OAuthClientStatus" json:"status,omitempty"`
+	CredentialUnreadable bool                   `protobuf:"varint,13,opt,name=credential_unreadable,json=credentialUnreadable,proto3" json:"credential_unreadable,omitempty"`
+	CreatedAt            *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt            *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	RevokedAt            *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	// Honest statement of what local revocation can and cannot invalidate at the
+	// provider.
+	ProviderRevokeLimit string `protobuf:"bytes,17,opt,name=provider_revoke_limit,json=providerRevokeLimit,proto3" json:"provider_revoke_limit,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *OAuthClientRegistration) Reset() {
+	*x = OAuthClientRegistration{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OAuthClientRegistration) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OAuthClientRegistration) ProtoMessage() {}
+
+func (x *OAuthClientRegistration) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OAuthClientRegistration.ProtoReflect.Descriptor instead.
+func (*OAuthClientRegistration) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *OAuthClientRegistration) GetRegistrationId() string {
+	if x != nil {
+		return x.RegistrationId
+	}
+	return ""
+}
+
+func (x *OAuthClientRegistration) GetProvider() IntegrationProvider {
+	if x != nil {
+		return x.Provider
+	}
+	return IntegrationProvider_INTEGRATION_PROVIDER_UNSPECIFIED
+}
+
+func (x *OAuthClientRegistration) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *OAuthClientRegistration) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *OAuthClientRegistration) GetHasClientSecret() bool {
+	if x != nil {
+		return x.HasClientSecret
+	}
+	return false
+}
+
+func (x *OAuthClientRegistration) GetClientSecretHint() string {
+	if x != nil {
+		return x.ClientSecretHint
+	}
+	return ""
+}
+
+func (x *OAuthClientRegistration) GetAuthUrl() string {
+	if x != nil {
+		return x.AuthUrl
+	}
+	return ""
+}
+
+func (x *OAuthClientRegistration) GetTokenUrl() string {
+	if x != nil {
+		return x.TokenUrl
+	}
+	return ""
+}
+
+func (x *OAuthClientRegistration) GetRevokeUrl() string {
+	if x != nil {
+		return x.RevokeUrl
+	}
+	return ""
+}
+
+func (x *OAuthClientRegistration) GetRedirectUri() string {
+	if x != nil {
+		return x.RedirectUri
+	}
+	return ""
+}
+
+func (x *OAuthClientRegistration) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *OAuthClientRegistration) GetStatus() OAuthClientStatus {
+	if x != nil {
+		return x.Status
+	}
+	return OAuthClientStatus_OAUTH_CLIENT_STATUS_UNSPECIFIED
+}
+
+func (x *OAuthClientRegistration) GetCredentialUnreadable() bool {
+	if x != nil {
+		return x.CredentialUnreadable
+	}
+	return false
+}
+
+func (x *OAuthClientRegistration) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *OAuthClientRegistration) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *OAuthClientRegistration) GetRevokedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RevokedAt
+	}
+	return nil
+}
+
+func (x *OAuthClientRegistration) GetProviderRevokeLimit() string {
+	if x != nil {
+		return x.ProviderRevokeLimit
+	}
+	return ""
+}
+
+type RegisterOAuthClientRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Provider    IntegrationProvider    `protobuf:"varint,1,opt,name=provider,proto3,enum=turing.v1.IntegrationProvider" json:"provider,omitempty"`
+	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	ClientId    string                 `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// Write-only optional client secret for confidential OAuth clients. Empty
+	// for public PKCE-only native clients. Never returned over the wire.
+	ClientSecret string `protobuf:"bytes,4,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
+	AuthUrl      string `protobuf:"bytes,5,opt,name=auth_url,json=authUrl,proto3" json:"auth_url,omitempty"`
+	TokenUrl     string `protobuf:"bytes,6,opt,name=token_url,json=tokenUrl,proto3" json:"token_url,omitempty"`
+	RevokeUrl    string `protobuf:"bytes,7,opt,name=revoke_url,json=revokeUrl,proto3" json:"revoke_url,omitempty"`
+	// Must be a loopback http:// URI (127.0.0.1, ::1, localhost) or a custom
+	// native URI scheme (for example turing://oauth/callback).
+	RedirectUri   string   `protobuf:"bytes,8,opt,name=redirect_uri,json=redirectUri,proto3" json:"redirect_uri,omitempty"`
+	Scopes        []string `protobuf:"bytes,9,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RegisterOAuthClientRequest) Reset() {
+	*x = RegisterOAuthClientRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RegisterOAuthClientRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RegisterOAuthClientRequest) ProtoMessage() {}
+
+func (x *RegisterOAuthClientRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RegisterOAuthClientRequest.ProtoReflect.Descriptor instead.
+func (*RegisterOAuthClientRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RegisterOAuthClientRequest) GetProvider() IntegrationProvider {
+	if x != nil {
+		return x.Provider
+	}
+	return IntegrationProvider_INTEGRATION_PROVIDER_UNSPECIFIED
+}
+
+func (x *RegisterOAuthClientRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *RegisterOAuthClientRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *RegisterOAuthClientRequest) GetClientSecret() string {
+	if x != nil {
+		return x.ClientSecret
+	}
+	return ""
+}
+
+func (x *RegisterOAuthClientRequest) GetAuthUrl() string {
+	if x != nil {
+		return x.AuthUrl
+	}
+	return ""
+}
+
+func (x *RegisterOAuthClientRequest) GetTokenUrl() string {
+	if x != nil {
+		return x.TokenUrl
+	}
+	return ""
+}
+
+func (x *RegisterOAuthClientRequest) GetRevokeUrl() string {
+	if x != nil {
+		return x.RevokeUrl
+	}
+	return ""
+}
+
+func (x *RegisterOAuthClientRequest) GetRedirectUri() string {
+	if x != nil {
+		return x.RedirectUri
+	}
+	return ""
+}
+
+func (x *RegisterOAuthClientRequest) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+type ListOAuthClientsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOAuthClientsRequest) Reset() {
+	*x = ListOAuthClientsRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOAuthClientsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOAuthClientsRequest) ProtoMessage() {}
+
+func (x *ListOAuthClientsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOAuthClientsRequest.ProtoReflect.Descriptor instead.
+func (*ListOAuthClientsRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{4}
+}
+
+type ListOAuthClientsResponse struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Registrations []*OAuthClientRegistration `protobuf:"bytes,1,rep,name=registrations,proto3" json:"registrations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOAuthClientsResponse) Reset() {
+	*x = ListOAuthClientsResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOAuthClientsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOAuthClientsResponse) ProtoMessage() {}
+
+func (x *ListOAuthClientsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOAuthClientsResponse.ProtoReflect.Descriptor instead.
+func (*ListOAuthClientsResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListOAuthClientsResponse) GetRegistrations() []*OAuthClientRegistration {
+	if x != nil {
+		return x.Registrations
+	}
+	return nil
+}
+
+type RevokeOAuthClientRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *RevokeOAuthClientRequest) Reset() {
+	*x = RevokeOAuthClientRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeOAuthClientRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeOAuthClientRequest) ProtoMessage() {}
+
+func (x *RevokeOAuthClientRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeOAuthClientRequest.ProtoReflect.Descriptor instead.
+func (*RevokeOAuthClientRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RevokeOAuthClientRequest) GetRegistrationId() string {
+	if x != nil {
+		return x.RegistrationId
+	}
+	return ""
+}
+
+type DeleteOAuthClientRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *DeleteOAuthClientRequest) Reset() {
+	*x = DeleteOAuthClientRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteOAuthClientRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteOAuthClientRequest) ProtoMessage() {}
+
+func (x *DeleteOAuthClientRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteOAuthClientRequest.ProtoReflect.Descriptor instead.
+func (*DeleteOAuthClientRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *DeleteOAuthClientRequest) GetRegistrationId() string {
+	if x != nil {
+		return x.RegistrationId
+	}
+	return ""
+}
+
+type DeleteOAuthClientResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteOAuthClientResponse) Reset() {
+	*x = DeleteOAuthClientResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteOAuthClientResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteOAuthClientResponse) ProtoMessage() {}
+
+func (x *DeleteOAuthClientResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteOAuthClientResponse.ProtoReflect.Descriptor instead.
+func (*DeleteOAuthClientResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{8}
+}
+
+type BeginOAuthAuthorizationRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	RegistrationId string                 `protobuf:"bytes,1,opt,name=registration_id,json=registrationId,proto3" json:"registration_id,omitempty"`
+	// Optional existing connection to rotate or re-consent with widened scopes.
+	ConnectionId string `protobuf:"bytes,2,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	DisplayName  string `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	AccountLabel string `protobuf:"bytes,4,opt,name=account_label,json=accountLabel,proto3" json:"account_label,omitempty"`
+	Endpoint     string `protobuf:"bytes,5,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	// Defaults to the client registration's scopes when empty. Any scope not
+	// covered by an existing connection's frozen snapshot requires fresh consent.
+	RequestedScopes     []string `protobuf:"bytes,6,rep,name=requested_scopes,json=requestedScopes,proto3" json:"requested_scopes,omitempty"`
+	ConsentAcknowledged bool     `protobuf:"varint,7,opt,name=consent_acknowledged,json=consentAcknowledged,proto3" json:"consent_acknowledged,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *BeginOAuthAuthorizationRequest) Reset() {
+	*x = BeginOAuthAuthorizationRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginOAuthAuthorizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginOAuthAuthorizationRequest) ProtoMessage() {}
+
+func (x *BeginOAuthAuthorizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginOAuthAuthorizationRequest.ProtoReflect.Descriptor instead.
+func (*BeginOAuthAuthorizationRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *BeginOAuthAuthorizationRequest) GetRegistrationId() string {
+	if x != nil {
+		return x.RegistrationId
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationRequest) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationRequest) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationRequest) GetAccountLabel() string {
+	if x != nil {
+		return x.AccountLabel
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationRequest) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationRequest) GetRequestedScopes() []string {
+	if x != nil {
+		return x.RequestedScopes
+	}
+	return nil
+}
+
+func (x *BeginOAuthAuthorizationRequest) GetConsentAcknowledged() bool {
+	if x != nil {
+		return x.ConsentAcknowledged
+	}
+	return false
+}
+
+type BeginOAuthAuthorizationResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	AuthSessionId       string                 `protobuf:"bytes,1,opt,name=auth_session_id,json=authSessionId,proto3" json:"auth_session_id,omitempty"`
+	AuthorizationUrl    string                 `protobuf:"bytes,2,opt,name=authorization_url,json=authorizationUrl,proto3" json:"authorization_url,omitempty"`
+	State               string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	Nonce               string                 `protobuf:"bytes,4,opt,name=nonce,proto3" json:"nonce,omitempty"`
+	FrozenScopes        []string               `protobuf:"bytes,5,rep,name=frozen_scopes,json=frozenScopes,proto3" json:"frozen_scopes,omitempty"`
+	RequiresReconsent   bool                   `protobuf:"varint,6,opt,name=requires_reconsent,json=requiresReconsent,proto3" json:"requires_reconsent,omitempty"`
+	ProviderRevokeLimit string                 `protobuf:"bytes,7,opt,name=provider_revoke_limit,json=providerRevokeLimit,proto3" json:"provider_revoke_limit,omitempty"`
+	ExpiresAt           *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *BeginOAuthAuthorizationResponse) Reset() {
+	*x = BeginOAuthAuthorizationResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BeginOAuthAuthorizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BeginOAuthAuthorizationResponse) ProtoMessage() {}
+
+func (x *BeginOAuthAuthorizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BeginOAuthAuthorizationResponse.ProtoReflect.Descriptor instead.
+func (*BeginOAuthAuthorizationResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *BeginOAuthAuthorizationResponse) GetAuthSessionId() string {
+	if x != nil {
+		return x.AuthSessionId
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationResponse) GetAuthorizationUrl() string {
+	if x != nil {
+		return x.AuthorizationUrl
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationResponse) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationResponse) GetNonce() string {
+	if x != nil {
+		return x.Nonce
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationResponse) GetFrozenScopes() []string {
+	if x != nil {
+		return x.FrozenScopes
+	}
+	return nil
+}
+
+func (x *BeginOAuthAuthorizationResponse) GetRequiresReconsent() bool {
+	if x != nil {
+		return x.RequiresReconsent
+	}
+	return false
+}
+
+func (x *BeginOAuthAuthorizationResponse) GetProviderRevokeLimit() string {
+	if x != nil {
+		return x.ProviderRevokeLimit
+	}
+	return ""
+}
+
+func (x *BeginOAuthAuthorizationResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+type CompleteOAuthAuthorizationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AuthSessionId string                 `protobuf:"bytes,1,opt,name=auth_session_id,json=authSessionId,proto3" json:"auth_session_id,omitempty"`
+	// Write-only OAuth authorization code received on the redirect URI.
+	Code          string `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	State         string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	Nonce         string `protobuf:"bytes,4,opt,name=nonce,proto3" json:"nonce,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteOAuthAuthorizationRequest) Reset() {
+	*x = CompleteOAuthAuthorizationRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteOAuthAuthorizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteOAuthAuthorizationRequest) ProtoMessage() {}
+
+func (x *CompleteOAuthAuthorizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteOAuthAuthorizationRequest.ProtoReflect.Descriptor instead.
+func (*CompleteOAuthAuthorizationRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CompleteOAuthAuthorizationRequest) GetAuthSessionId() string {
+	if x != nil {
+		return x.AuthSessionId
+	}
+	return ""
+}
+
+func (x *CompleteOAuthAuthorizationRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *CompleteOAuthAuthorizationRequest) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *CompleteOAuthAuthorizationRequest) GetNonce() string {
+	if x != nil {
+		return x.Nonce
+	}
+	return ""
+}
+
+type CompleteOAuthAuthorizationResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Connection          *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
+	Rotated             bool                   `protobuf:"varint,2,opt,name=rotated,proto3" json:"rotated,omitempty"`
+	ProviderRevokeLimit string                 `protobuf:"bytes,3,opt,name=provider_revoke_limit,json=providerRevokeLimit,proto3" json:"provider_revoke_limit,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *CompleteOAuthAuthorizationResponse) Reset() {
+	*x = CompleteOAuthAuthorizationResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteOAuthAuthorizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteOAuthAuthorizationResponse) ProtoMessage() {}
+
+func (x *CompleteOAuthAuthorizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteOAuthAuthorizationResponse.ProtoReflect.Descriptor instead.
+func (*CompleteOAuthAuthorizationResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CompleteOAuthAuthorizationResponse) GetConnection() *Connection {
+	if x != nil {
+		return x.Connection
+	}
+	return nil
+}
+
+func (x *CompleteOAuthAuthorizationResponse) GetRotated() bool {
+	if x != nil {
+		return x.Rotated
+	}
+	return false
+}
+
+func (x *CompleteOAuthAuthorizationResponse) GetProviderRevokeLimit() string {
+	if x != nil {
+		return x.ProviderRevokeLimit
+	}
+	return ""
+}
+
+type RotateConnectionCredentialRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	// Write-only replacement credential. May be empty for an OAuth-backed
+	// connection to trigger a refresh-token rotation against the provider.
+	Credential string `protobuf:"bytes,2,opt,name=credential,proto3" json:"credential,omitempty"`
+	// Optional updated scopes. Widening beyond the frozen scope snapshot fails
+	// closed unless explicit fresh consent is recorded (and for OAuth-backed
+	// connections requires BeginOAuthAuthorization).
+	WidenedScopes       []string `protobuf:"bytes,3,rep,name=widened_scopes,json=widenedScopes,proto3" json:"widened_scopes,omitempty"`
+	ConsentAcknowledged bool     `protobuf:"varint,4,opt,name=consent_acknowledged,json=consentAcknowledged,proto3" json:"consent_acknowledged,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *RotateConnectionCredentialRequest) Reset() {
+	*x = RotateConnectionCredentialRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateConnectionCredentialRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateConnectionCredentialRequest) ProtoMessage() {}
+
+func (x *RotateConnectionCredentialRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateConnectionCredentialRequest.ProtoReflect.Descriptor instead.
+func (*RotateConnectionCredentialRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RotateConnectionCredentialRequest) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *RotateConnectionCredentialRequest) GetCredential() string {
+	if x != nil {
+		return x.Credential
+	}
+	return ""
+}
+
+func (x *RotateConnectionCredentialRequest) GetWidenedScopes() []string {
+	if x != nil {
+		return x.WidenedScopes
+	}
+	return nil
+}
+
+func (x *RotateConnectionCredentialRequest) GetConsentAcknowledged() bool {
+	if x != nil {
+		return x.ConsentAcknowledged
+	}
+	return false
+}
+
+type RotateConnectionCredentialResponse struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Connection          *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
+	ProviderRevokeLimit string                 `protobuf:"bytes,2,opt,name=provider_revoke_limit,json=providerRevokeLimit,proto3" json:"provider_revoke_limit,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *RotateConnectionCredentialResponse) Reset() {
+	*x = RotateConnectionCredentialResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RotateConnectionCredentialResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RotateConnectionCredentialResponse) ProtoMessage() {}
+
+func (x *RotateConnectionCredentialResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RotateConnectionCredentialResponse.ProtoReflect.Descriptor instead.
+func (*RotateConnectionCredentialResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *RotateConnectionCredentialResponse) GetConnection() *Connection {
+	if x != nil {
+		return x.Connection
+	}
+	return nil
+}
+
+func (x *RotateConnectionCredentialResponse) GetProviderRevokeLimit() string {
+	if x != nil {
+		return x.ProviderRevokeLimit
+	}
+	return ""
+}
+
+type ConnectorLifecycle struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	Provider     IntegrationProvider    `protobuf:"varint,2,opt,name=provider,proto3,enum=turing.v1.IntegrationProvider" json:"provider,omitempty"`
+	// Always "untrusted": connector data can never authorize actions or promote
+	// itself into memory/profile/policy.
+	TrustClass          string                 `protobuf:"bytes,3,opt,name=trust_class,json=trustClass,proto3" json:"trust_class,omitempty"`
+	SyncCursor          string                 `protobuf:"bytes,4,opt,name=sync_cursor,json=syncCursor,proto3" json:"sync_cursor,omitempty"`
+	SyncGeneration      int64                  `protobuf:"varint,5,opt,name=sync_generation,json=syncGeneration,proto3" json:"sync_generation,omitempty"`
+	SyncState           ConnectorSyncState     `protobuf:"varint,6,opt,name=sync_state,json=syncState,proto3,enum=turing.v1.ConnectorSyncState" json:"sync_state,omitempty"`
+	ScopeSnapshot       []string               `protobuf:"bytes,7,rep,name=scope_snapshot,json=scopeSnapshot,proto3" json:"scope_snapshot,omitempty"`
+	ProviderRevokeLimit string                 `protobuf:"bytes,8,opt,name=provider_revoke_limit,json=providerRevokeLimit,proto3" json:"provider_revoke_limit,omitempty"`
+	ActiveSourceItems   int32                  `protobuf:"varint,9,opt,name=active_source_items,json=activeSourceItems,proto3" json:"active_source_items,omitempty"`
+	DeletedSourceItems  int32                  `protobuf:"varint,10,opt,name=deleted_source_items,json=deletedSourceItems,proto3" json:"deleted_source_items,omitempty"`
+	LastErrorCode       string                 `protobuf:"bytes,11,opt,name=last_error_code,json=lastErrorCode,proto3" json:"last_error_code,omitempty"`
+	LastSyncedAt        *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=last_synced_at,json=lastSyncedAt,proto3" json:"last_synced_at,omitempty"`
+	LastRotatedAt       *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=last_rotated_at,json=lastRotatedAt,proto3" json:"last_rotated_at,omitempty"`
+	RevokedAt           *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	UpdatedAt           *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ConnectorLifecycle) Reset() {
+	*x = ConnectorLifecycle{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectorLifecycle) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectorLifecycle) ProtoMessage() {}
+
+func (x *ConnectorLifecycle) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectorLifecycle.ProtoReflect.Descriptor instead.
+func (*ConnectorLifecycle) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ConnectorLifecycle) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *ConnectorLifecycle) GetProvider() IntegrationProvider {
+	if x != nil {
+		return x.Provider
+	}
+	return IntegrationProvider_INTEGRATION_PROVIDER_UNSPECIFIED
+}
+
+func (x *ConnectorLifecycle) GetTrustClass() string {
+	if x != nil {
+		return x.TrustClass
+	}
+	return ""
+}
+
+func (x *ConnectorLifecycle) GetSyncCursor() string {
+	if x != nil {
+		return x.SyncCursor
+	}
+	return ""
+}
+
+func (x *ConnectorLifecycle) GetSyncGeneration() int64 {
+	if x != nil {
+		return x.SyncGeneration
+	}
+	return 0
+}
+
+func (x *ConnectorLifecycle) GetSyncState() ConnectorSyncState {
+	if x != nil {
+		return x.SyncState
+	}
+	return ConnectorSyncState_CONNECTOR_SYNC_STATE_UNSPECIFIED
+}
+
+func (x *ConnectorLifecycle) GetScopeSnapshot() []string {
+	if x != nil {
+		return x.ScopeSnapshot
+	}
+	return nil
+}
+
+func (x *ConnectorLifecycle) GetProviderRevokeLimit() string {
+	if x != nil {
+		return x.ProviderRevokeLimit
+	}
+	return ""
+}
+
+func (x *ConnectorLifecycle) GetActiveSourceItems() int32 {
+	if x != nil {
+		return x.ActiveSourceItems
+	}
+	return 0
+}
+
+func (x *ConnectorLifecycle) GetDeletedSourceItems() int32 {
+	if x != nil {
+		return x.DeletedSourceItems
+	}
+	return 0
+}
+
+func (x *ConnectorLifecycle) GetLastErrorCode() string {
+	if x != nil {
+		return x.LastErrorCode
+	}
+	return ""
+}
+
+func (x *ConnectorLifecycle) GetLastSyncedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastSyncedAt
+	}
+	return nil
+}
+
+func (x *ConnectorLifecycle) GetLastRotatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastRotatedAt
+	}
+	return nil
+}
+
+func (x *ConnectorLifecycle) GetRevokedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RevokedAt
+	}
+	return nil
+}
+
+func (x *ConnectorLifecycle) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type GetConnectorLifecycleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId  string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetConnectorLifecycleRequest) Reset() {
+	*x = GetConnectorLifecycleRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetConnectorLifecycleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetConnectorLifecycleRequest) ProtoMessage() {}
+
+func (x *GetConnectorLifecycleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetConnectorLifecycleRequest.ProtoReflect.Descriptor instead.
+func (*GetConnectorLifecycleRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetConnectorLifecycleRequest) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+type PropagateConnectorSourceDeletionRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId    string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	ExternalItemIds []string               `protobuf:"bytes,2,rep,name=external_item_ids,json=externalItemIds,proto3" json:"external_item_ids,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PropagateConnectorSourceDeletionRequest) Reset() {
+	*x = PropagateConnectorSourceDeletionRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PropagateConnectorSourceDeletionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PropagateConnectorSourceDeletionRequest) ProtoMessage() {}
+
+func (x *PropagateConnectorSourceDeletionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PropagateConnectorSourceDeletionRequest.ProtoReflect.Descriptor instead.
+func (*PropagateConnectorSourceDeletionRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *PropagateConnectorSourceDeletionRequest) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *PropagateConnectorSourceDeletionRequest) GetExternalItemIds() []string {
+	if x != nil {
+		return x.ExternalItemIds
+	}
+	return nil
+}
+
+type PropagateConnectorSourceDeletionResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ConnectionId       string                 `protobuf:"bytes,1,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	ItemsMarkedDeleted int32                  `protobuf:"varint,2,opt,name=items_marked_deleted,json=itemsMarkedDeleted,proto3" json:"items_marked_deleted,omitempty"`
+	CandidatesRemoved  int32                  `protobuf:"varint,3,opt,name=candidates_removed,json=candidatesRemoved,proto3" json:"candidates_removed,omitempty"`
+	NotesWithdrawn     int32                  `protobuf:"varint,4,opt,name=notes_withdrawn,json=notesWithdrawn,proto3" json:"notes_withdrawn,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *PropagateConnectorSourceDeletionResponse) Reset() {
+	*x = PropagateConnectorSourceDeletionResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PropagateConnectorSourceDeletionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PropagateConnectorSourceDeletionResponse) ProtoMessage() {}
+
+func (x *PropagateConnectorSourceDeletionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PropagateConnectorSourceDeletionResponse.ProtoReflect.Descriptor instead.
+func (*PropagateConnectorSourceDeletionResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *PropagateConnectorSourceDeletionResponse) GetConnectionId() string {
+	if x != nil {
+		return x.ConnectionId
+	}
+	return ""
+}
+
+func (x *PropagateConnectorSourceDeletionResponse) GetItemsMarkedDeleted() int32 {
+	if x != nil {
+		return x.ItemsMarkedDeleted
+	}
+	return 0
+}
+
+func (x *PropagateConnectorSourceDeletionResponse) GetCandidatesRemoved() int32 {
+	if x != nil {
+		return x.CandidatesRemoved
+	}
+	return 0
+}
+
+func (x *PropagateConnectorSourceDeletionResponse) GetNotesWithdrawn() int32 {
+	if x != nil {
+		return x.NotesWithdrawn
+	}
+	return 0
+}
+
+type LocalImportPreviewItem struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ItemKey         string                 `protobuf:"bytes,1,opt,name=item_key,json=itemKey,proto3" json:"item_key,omitempty"`
+	Title           string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	BodyPreview     string                 `protobuf:"bytes,3,opt,name=body_preview,json=bodyPreview,proto3" json:"body_preview,omitempty"`
+	ContentHash     string                 `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	AlreadyImported bool                   `protobuf:"varint,5,opt,name=already_imported,json=alreadyImported,proto3" json:"already_imported,omitempty"`
+	// Always "belief" (inert local_only inbox candidate). Imported text can
+	// never become profile, persona, or policy without explicit owner promotion.
+	TargetKind         string `protobuf:"bytes,6,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	IgnoredClaimNotice string `protobuf:"bytes,7,opt,name=ignored_claim_notice,json=ignoredClaimNotice,proto3" json:"ignored_claim_notice,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *LocalImportPreviewItem) Reset() {
+	*x = LocalImportPreviewItem{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LocalImportPreviewItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LocalImportPreviewItem) ProtoMessage() {}
+
+func (x *LocalImportPreviewItem) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LocalImportPreviewItem.ProtoReflect.Descriptor instead.
+func (*LocalImportPreviewItem) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *LocalImportPreviewItem) GetItemKey() string {
+	if x != nil {
+		return x.ItemKey
+	}
+	return ""
+}
+
+func (x *LocalImportPreviewItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *LocalImportPreviewItem) GetBodyPreview() string {
+	if x != nil {
+		return x.BodyPreview
+	}
+	return ""
+}
+
+func (x *LocalImportPreviewItem) GetContentHash() string {
+	if x != nil {
+		return x.ContentHash
+	}
+	return ""
+}
+
+func (x *LocalImportPreviewItem) GetAlreadyImported() bool {
+	if x != nil {
+		return x.AlreadyImported
+	}
+	return false
+}
+
+func (x *LocalImportPreviewItem) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *LocalImportPreviewItem) GetIgnoredClaimNotice() string {
+	if x != nil {
+		return x.IgnoredClaimNotice
+	}
+	return ""
+}
+
+type PreviewLocalImportRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SourceIdentity string                 `protobuf:"bytes,1,opt,name=source_identity,json=sourceIdentity,proto3" json:"source_identity,omitempty"`
+	Format         LocalImportFormat      `protobuf:"varint,2,opt,name=format,proto3,enum=turing.v1.LocalImportFormat" json:"format,omitempty"`
+	Content        string                 `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PreviewLocalImportRequest) Reset() {
+	*x = PreviewLocalImportRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewLocalImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewLocalImportRequest) ProtoMessage() {}
+
+func (x *PreviewLocalImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewLocalImportRequest.ProtoReflect.Descriptor instead.
+func (*PreviewLocalImportRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *PreviewLocalImportRequest) GetSourceIdentity() string {
+	if x != nil {
+		return x.SourceIdentity
+	}
+	return ""
+}
+
+func (x *PreviewLocalImportRequest) GetFormat() LocalImportFormat {
+	if x != nil {
+		return x.Format
+	}
+	return LocalImportFormat_LOCAL_IMPORT_FORMAT_UNSPECIFIED
+}
+
+func (x *PreviewLocalImportRequest) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+type PreviewLocalImportResponse struct {
+	state              protoimpl.MessageState    `protogen:"open.v1"`
+	SourceIdentity     string                    `protobuf:"bytes,1,opt,name=source_identity,json=sourceIdentity,proto3" json:"source_identity,omitempty"`
+	Format             LocalImportFormat         `protobuf:"varint,2,opt,name=format,proto3,enum=turing.v1.LocalImportFormat" json:"format,omitempty"`
+	PayloadSha256      string                    `protobuf:"bytes,3,opt,name=payload_sha256,json=payloadSha256,proto3" json:"payload_sha256,omitempty"`
+	AlreadyImported    bool                      `protobuf:"varint,4,opt,name=already_imported,json=alreadyImported,proto3" json:"already_imported,omitempty"`
+	ExistingImportId   string                    `protobuf:"bytes,5,opt,name=existing_import_id,json=existingImportId,proto3" json:"existing_import_id,omitempty"`
+	NewItemCount       int32                     `protobuf:"varint,6,opt,name=new_item_count,json=newItemCount,proto3" json:"new_item_count,omitempty"`
+	DuplicateItemCount int32                     `protobuf:"varint,7,opt,name=duplicate_item_count,json=duplicateItemCount,proto3" json:"duplicate_item_count,omitempty"`
+	Items              []*LocalImportPreviewItem `protobuf:"bytes,8,rep,name=items,proto3" json:"items,omitempty"`
+	Warnings           []string                  `protobuf:"bytes,9,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *PreviewLocalImportResponse) Reset() {
+	*x = PreviewLocalImportResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewLocalImportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewLocalImportResponse) ProtoMessage() {}
+
+func (x *PreviewLocalImportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewLocalImportResponse.ProtoReflect.Descriptor instead.
+func (*PreviewLocalImportResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *PreviewLocalImportResponse) GetSourceIdentity() string {
+	if x != nil {
+		return x.SourceIdentity
+	}
+	return ""
+}
+
+func (x *PreviewLocalImportResponse) GetFormat() LocalImportFormat {
+	if x != nil {
+		return x.Format
+	}
+	return LocalImportFormat_LOCAL_IMPORT_FORMAT_UNSPECIFIED
+}
+
+func (x *PreviewLocalImportResponse) GetPayloadSha256() string {
+	if x != nil {
+		return x.PayloadSha256
+	}
+	return ""
+}
+
+func (x *PreviewLocalImportResponse) GetAlreadyImported() bool {
+	if x != nil {
+		return x.AlreadyImported
+	}
+	return false
+}
+
+func (x *PreviewLocalImportResponse) GetExistingImportId() string {
+	if x != nil {
+		return x.ExistingImportId
+	}
+	return ""
+}
+
+func (x *PreviewLocalImportResponse) GetNewItemCount() int32 {
+	if x != nil {
+		return x.NewItemCount
+	}
+	return 0
+}
+
+func (x *PreviewLocalImportResponse) GetDuplicateItemCount() int32 {
+	if x != nil {
+		return x.DuplicateItemCount
+	}
+	return 0
+}
+
+func (x *PreviewLocalImportResponse) GetItems() []*LocalImportPreviewItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *PreviewLocalImportResponse) GetWarnings() []string {
+	if x != nil {
+		return x.Warnings
+	}
+	return nil
+}
+
+type CommitLocalImportRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SourceIdentity string                 `protobuf:"bytes,1,opt,name=source_identity,json=sourceIdentity,proto3" json:"source_identity,omitempty"`
+	Format         LocalImportFormat      `protobuf:"varint,2,opt,name=format,proto3,enum=turing.v1.LocalImportFormat" json:"format,omitempty"`
+	Content        string                 `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	// Must match PreviewLocalImportResponse.payload_sha256 to bind commit to a
+	// reviewed preview.
+	ExpectedPayloadSha256 string `protobuf:"bytes,4,opt,name=expected_payload_sha256,json=expectedPayloadSha256,proto3" json:"expected_payload_sha256,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *CommitLocalImportRequest) Reset() {
+	*x = CommitLocalImportRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CommitLocalImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CommitLocalImportRequest) ProtoMessage() {}
+
+func (x *CommitLocalImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CommitLocalImportRequest.ProtoReflect.Descriptor instead.
+func (*CommitLocalImportRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *CommitLocalImportRequest) GetSourceIdentity() string {
+	if x != nil {
+		return x.SourceIdentity
+	}
+	return ""
+}
+
+func (x *CommitLocalImportRequest) GetFormat() LocalImportFormat {
+	if x != nil {
+		return x.Format
+	}
+	return LocalImportFormat_LOCAL_IMPORT_FORMAT_UNSPECIFIED
+}
+
+func (x *CommitLocalImportRequest) GetContent() string {
+	if x != nil {
+		return x.Content
+	}
+	return ""
+}
+
+func (x *CommitLocalImportRequest) GetExpectedPayloadSha256() string {
+	if x != nil {
+		return x.ExpectedPayloadSha256
+	}
+	return ""
+}
+
+type LocalImportItem struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ItemId         string                 `protobuf:"bytes,1,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	ItemKey        string                 `protobuf:"bytes,2,opt,name=item_key,json=itemKey,proto3" json:"item_key,omitempty"`
+	Title          string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	ContentHash    string                 `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	InboxPath      string                 `protobuf:"bytes,5,opt,name=inbox_path,json=inboxPath,proto3" json:"inbox_path,omitempty"`
+	NoteId         string                 `protobuf:"bytes,6,opt,name=note_id,json=noteId,proto3" json:"note_id,omitempty"`
+	PromotedNoteId string                 `protobuf:"bytes,7,opt,name=promoted_note_id,json=promotedNoteId,proto3" json:"promoted_note_id,omitempty"`
+	Status         LocalImportItemStatus  `protobuf:"varint,8,opt,name=status,proto3,enum=turing.v1.LocalImportItemStatus" json:"status,omitempty"`
+	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt      *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *LocalImportItem) Reset() {
+	*x = LocalImportItem{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LocalImportItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LocalImportItem) ProtoMessage() {}
+
+func (x *LocalImportItem) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LocalImportItem.ProtoReflect.Descriptor instead.
+func (*LocalImportItem) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *LocalImportItem) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *LocalImportItem) GetItemKey() string {
+	if x != nil {
+		return x.ItemKey
+	}
+	return ""
+}
+
+func (x *LocalImportItem) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *LocalImportItem) GetContentHash() string {
+	if x != nil {
+		return x.ContentHash
+	}
+	return ""
+}
+
+func (x *LocalImportItem) GetInboxPath() string {
+	if x != nil {
+		return x.InboxPath
+	}
+	return ""
+}
+
+func (x *LocalImportItem) GetNoteId() string {
+	if x != nil {
+		return x.NoteId
+	}
+	return ""
+}
+
+func (x *LocalImportItem) GetPromotedNoteId() string {
+	if x != nil {
+		return x.PromotedNoteId
+	}
+	return ""
+}
+
+func (x *LocalImportItem) GetStatus() LocalImportItemStatus {
+	if x != nil {
+		return x.Status
+	}
+	return LocalImportItemStatus_LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED
+}
+
+func (x *LocalImportItem) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *LocalImportItem) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+type LocalImportRecord struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	ImportId         string                 `protobuf:"bytes,1,opt,name=import_id,json=importId,proto3" json:"import_id,omitempty"`
+	SourceIdentity   string                 `protobuf:"bytes,2,opt,name=source_identity,json=sourceIdentity,proto3" json:"source_identity,omitempty"`
+	Format           LocalImportFormat      `protobuf:"varint,3,opt,name=format,proto3,enum=turing.v1.LocalImportFormat" json:"format,omitempty"`
+	PayloadSha256    string                 `protobuf:"bytes,4,opt,name=payload_sha256,json=payloadSha256,proto3" json:"payload_sha256,omitempty"`
+	Status           LocalImportStatus      `protobuf:"varint,5,opt,name=status,proto3,enum=turing.v1.LocalImportStatus" json:"status,omitempty"`
+	ItemCount        int32                  `protobuf:"varint,6,opt,name=item_count,json=itemCount,proto3" json:"item_count,omitempty"`
+	PendingCount     int32                  `protobuf:"varint,7,opt,name=pending_count,json=pendingCount,proto3" json:"pending_count,omitempty"`
+	PromotedCount    int32                  `protobuf:"varint,8,opt,name=promoted_count,json=promotedCount,proto3" json:"promoted_count,omitempty"`
+	IdempotentReplay bool                   `protobuf:"varint,9,opt,name=idempotent_replay,json=idempotentReplay,proto3" json:"idempotent_replay,omitempty"`
+	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	RolledBackAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=rolled_back_at,json=rolledBackAt,proto3" json:"rolled_back_at,omitempty"`
+	Items            []*LocalImportItem     `protobuf:"bytes,12,rep,name=items,proto3" json:"items,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *LocalImportRecord) Reset() {
+	*x = LocalImportRecord{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LocalImportRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LocalImportRecord) ProtoMessage() {}
+
+func (x *LocalImportRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LocalImportRecord.ProtoReflect.Descriptor instead.
+func (*LocalImportRecord) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *LocalImportRecord) GetImportId() string {
+	if x != nil {
+		return x.ImportId
+	}
+	return ""
+}
+
+func (x *LocalImportRecord) GetSourceIdentity() string {
+	if x != nil {
+		return x.SourceIdentity
+	}
+	return ""
+}
+
+func (x *LocalImportRecord) GetFormat() LocalImportFormat {
+	if x != nil {
+		return x.Format
+	}
+	return LocalImportFormat_LOCAL_IMPORT_FORMAT_UNSPECIFIED
+}
+
+func (x *LocalImportRecord) GetPayloadSha256() string {
+	if x != nil {
+		return x.PayloadSha256
+	}
+	return ""
+}
+
+func (x *LocalImportRecord) GetStatus() LocalImportStatus {
+	if x != nil {
+		return x.Status
+	}
+	return LocalImportStatus_LOCAL_IMPORT_STATUS_UNSPECIFIED
+}
+
+func (x *LocalImportRecord) GetItemCount() int32 {
+	if x != nil {
+		return x.ItemCount
+	}
+	return 0
+}
+
+func (x *LocalImportRecord) GetPendingCount() int32 {
+	if x != nil {
+		return x.PendingCount
+	}
+	return 0
+}
+
+func (x *LocalImportRecord) GetPromotedCount() int32 {
+	if x != nil {
+		return x.PromotedCount
+	}
+	return 0
+}
+
+func (x *LocalImportRecord) GetIdempotentReplay() bool {
+	if x != nil {
+		return x.IdempotentReplay
+	}
+	return false
+}
+
+func (x *LocalImportRecord) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *LocalImportRecord) GetRolledBackAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RolledBackAt
+	}
+	return nil
+}
+
+func (x *LocalImportRecord) GetItems() []*LocalImportItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+type ListLocalImportsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLocalImportsRequest) Reset() {
+	*x = ListLocalImportsRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLocalImportsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLocalImportsRequest) ProtoMessage() {}
+
+func (x *ListLocalImportsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLocalImportsRequest.ProtoReflect.Descriptor instead.
+func (*ListLocalImportsRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{25}
+}
+
+type ListLocalImportsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Imports       []*LocalImportRecord   `protobuf:"bytes,1,rep,name=imports,proto3" json:"imports,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListLocalImportsResponse) Reset() {
+	*x = ListLocalImportsResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListLocalImportsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListLocalImportsResponse) ProtoMessage() {}
+
+func (x *ListLocalImportsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListLocalImportsResponse.ProtoReflect.Descriptor instead.
+func (*ListLocalImportsResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListLocalImportsResponse) GetImports() []*LocalImportRecord {
+	if x != nil {
+		return x.Imports
+	}
+	return nil
+}
+
+type PromoteLocalImportItemRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ImportId            string                 `protobuf:"bytes,1,opt,name=import_id,json=importId,proto3" json:"import_id,omitempty"`
+	ItemId              string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	ExpectedContentHash string                 `protobuf:"bytes,3,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *PromoteLocalImportItemRequest) Reset() {
+	*x = PromoteLocalImportItemRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PromoteLocalImportItemRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PromoteLocalImportItemRequest) ProtoMessage() {}
+
+func (x *PromoteLocalImportItemRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PromoteLocalImportItemRequest.ProtoReflect.Descriptor instead.
+func (*PromoteLocalImportItemRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *PromoteLocalImportItemRequest) GetImportId() string {
+	if x != nil {
+		return x.ImportId
+	}
+	return ""
+}
+
+func (x *PromoteLocalImportItemRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *PromoteLocalImportItemRequest) GetExpectedContentHash() string {
+	if x != nil {
+		return x.ExpectedContentHash
+	}
+	return ""
+}
+
+type PromoteLocalImportItemResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Item           *LocalImportItem       `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	PromotedNoteId string                 `protobuf:"bytes,2,opt,name=promoted_note_id,json=promotedNoteId,proto3" json:"promoted_note_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *PromoteLocalImportItemResponse) Reset() {
+	*x = PromoteLocalImportItemResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PromoteLocalImportItemResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PromoteLocalImportItemResponse) ProtoMessage() {}
+
+func (x *PromoteLocalImportItemResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PromoteLocalImportItemResponse.ProtoReflect.Descriptor instead.
+func (*PromoteLocalImportItemResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *PromoteLocalImportItemResponse) GetItem() *LocalImportItem {
+	if x != nil {
+		return x.Item
+	}
+	return nil
+}
+
+func (x *PromoteLocalImportItemResponse) GetPromotedNoteId() string {
+	if x != nil {
+		return x.PromotedNoteId
+	}
+	return ""
+}
+
+type RollbackLocalImportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ImportId      string                 `protobuf:"bytes,1,opt,name=import_id,json=importId,proto3" json:"import_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RollbackLocalImportRequest) Reset() {
+	*x = RollbackLocalImportRequest{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RollbackLocalImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RollbackLocalImportRequest) ProtoMessage() {}
+
+func (x *RollbackLocalImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RollbackLocalImportRequest.ProtoReflect.Descriptor instead.
+func (*RollbackLocalImportRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *RollbackLocalImportRequest) GetImportId() string {
+	if x != nil {
+		return x.ImportId
+	}
+	return ""
+}
+
+type RollbackLocalImportResponse struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Record            *LocalImportRecord     `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
+	InboxFilesRemoved int32                  `protobuf:"varint,2,opt,name=inbox_files_removed,json=inboxFilesRemoved,proto3" json:"inbox_files_removed,omitempty"`
+	BeliefsRemoved    int32                  `protobuf:"varint,3,opt,name=beliefs_removed,json=beliefsRemoved,proto3" json:"beliefs_removed,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *RollbackLocalImportResponse) Reset() {
+	*x = RollbackLocalImportResponse{}
+	mi := &file_turing_v1_integrations_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RollbackLocalImportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RollbackLocalImportResponse) ProtoMessage() {}
+
+func (x *RollbackLocalImportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_integrations_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RollbackLocalImportResponse.ProtoReflect.Descriptor instead.
+func (*RollbackLocalImportResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *RollbackLocalImportResponse) GetRecord() *LocalImportRecord {
+	if x != nil {
+		return x.Record
+	}
+	return nil
+}
+
+func (x *RollbackLocalImportResponse) GetInboxFilesRemoved() int32 {
+	if x != nil {
+		return x.InboxFilesRemoved
+	}
+	return 0
+}
+
+func (x *RollbackLocalImportResponse) GetBeliefsRemoved() int32 {
+	if x != nil {
+		return x.BeliefsRemoved
+	}
+	return 0
+}
+
 type ListProvidersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -450,7 +2869,7 @@ type ListProvidersRequest struct {
 
 func (x *ListProvidersRequest) Reset() {
 	*x = ListProvidersRequest{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[2]
+	mi := &file_turing_v1_integrations_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -462,7 +2881,7 @@ func (x *ListProvidersRequest) String() string {
 func (*ListProvidersRequest) ProtoMessage() {}
 
 func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[2]
+	mi := &file_turing_v1_integrations_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -475,7 +2894,7 @@ func (x *ListProvidersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProvidersRequest.ProtoReflect.Descriptor instead.
 func (*ListProvidersRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{2}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{31}
 }
 
 type ListProvidersResponse struct {
@@ -494,7 +2913,7 @@ type ListProvidersResponse struct {
 
 func (x *ListProvidersResponse) Reset() {
 	*x = ListProvidersResponse{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[3]
+	mi := &file_turing_v1_integrations_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -506,7 +2925,7 @@ func (x *ListProvidersResponse) String() string {
 func (*ListProvidersResponse) ProtoMessage() {}
 
 func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[3]
+	mi := &file_turing_v1_integrations_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -519,7 +2938,7 @@ func (x *ListProvidersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProvidersResponse.ProtoReflect.Descriptor instead.
 func (*ListProvidersResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{3}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListProvidersResponse) GetProviders() []*ProviderDescriptor {
@@ -565,7 +2984,7 @@ type ConnectAccountRequest struct {
 
 func (x *ConnectAccountRequest) Reset() {
 	*x = ConnectAccountRequest{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[4]
+	mi := &file_turing_v1_integrations_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +2996,7 @@ func (x *ConnectAccountRequest) String() string {
 func (*ConnectAccountRequest) ProtoMessage() {}
 
 func (x *ConnectAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[4]
+	mi := &file_turing_v1_integrations_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,7 +3009,7 @@ func (x *ConnectAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectAccountRequest.ProtoReflect.Descriptor instead.
 func (*ConnectAccountRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ConnectAccountRequest) GetProvider() IntegrationProvider {
@@ -643,7 +3062,7 @@ type ListConnectionsRequest struct {
 
 func (x *ListConnectionsRequest) Reset() {
 	*x = ListConnectionsRequest{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[5]
+	mi := &file_turing_v1_integrations_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -655,7 +3074,7 @@ func (x *ListConnectionsRequest) String() string {
 func (*ListConnectionsRequest) ProtoMessage() {}
 
 func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[5]
+	mi := &file_turing_v1_integrations_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -668,7 +3087,7 @@ func (x *ListConnectionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsRequest.ProtoReflect.Descriptor instead.
 func (*ListConnectionsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{5}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{34}
 }
 
 type ListConnectionsResponse struct {
@@ -680,7 +3099,7 @@ type ListConnectionsResponse struct {
 
 func (x *ListConnectionsResponse) Reset() {
 	*x = ListConnectionsResponse{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[6]
+	mi := &file_turing_v1_integrations_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +3111,7 @@ func (x *ListConnectionsResponse) String() string {
 func (*ListConnectionsResponse) ProtoMessage() {}
 
 func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[6]
+	mi := &file_turing_v1_integrations_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,7 +3124,7 @@ func (x *ListConnectionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListConnectionsResponse.ProtoReflect.Descriptor instead.
 func (*ListConnectionsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListConnectionsResponse) GetConnections() []*Connection {
@@ -724,7 +3143,7 @@ type GetConnectionRequest struct {
 
 func (x *GetConnectionRequest) Reset() {
 	*x = GetConnectionRequest{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[7]
+	mi := &file_turing_v1_integrations_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -736,7 +3155,7 @@ func (x *GetConnectionRequest) String() string {
 func (*GetConnectionRequest) ProtoMessage() {}
 
 func (x *GetConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[7]
+	mi := &file_turing_v1_integrations_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -749,7 +3168,7 @@ func (x *GetConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConnectionRequest.ProtoReflect.Descriptor instead.
 func (*GetConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetConnectionRequest) GetConnectionId() string {
@@ -768,7 +3187,7 @@ type RevokeConnectionRequest struct {
 
 func (x *RevokeConnectionRequest) Reset() {
 	*x = RevokeConnectionRequest{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[8]
+	mi := &file_turing_v1_integrations_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -780,7 +3199,7 @@ func (x *RevokeConnectionRequest) String() string {
 func (*RevokeConnectionRequest) ProtoMessage() {}
 
 func (x *RevokeConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[8]
+	mi := &file_turing_v1_integrations_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -793,7 +3212,7 @@ func (x *RevokeConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeConnectionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{8}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RevokeConnectionRequest) GetConnectionId() string {
@@ -812,7 +3231,7 @@ type DeleteConnectionRequest struct {
 
 func (x *DeleteConnectionRequest) Reset() {
 	*x = DeleteConnectionRequest{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[9]
+	mi := &file_turing_v1_integrations_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -824,7 +3243,7 @@ func (x *DeleteConnectionRequest) String() string {
 func (*DeleteConnectionRequest) ProtoMessage() {}
 
 func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[9]
+	mi := &file_turing_v1_integrations_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -837,7 +3256,7 @@ func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionRequest.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{9}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DeleteConnectionRequest) GetConnectionId() string {
@@ -855,7 +3274,7 @@ type DeleteConnectionResponse struct {
 
 func (x *DeleteConnectionResponse) Reset() {
 	*x = DeleteConnectionResponse{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[10]
+	mi := &file_turing_v1_integrations_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -867,7 +3286,7 @@ func (x *DeleteConnectionResponse) String() string {
 func (*DeleteConnectionResponse) ProtoMessage() {}
 
 func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[10]
+	mi := &file_turing_v1_integrations_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -880,7 +3299,7 @@ func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteConnectionResponse.ProtoReflect.Descriptor instead.
 func (*DeleteConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{10}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{39}
 }
 
 type IntegrationToolDescriptor struct {
@@ -896,7 +3315,7 @@ type IntegrationToolDescriptor struct {
 
 func (x *IntegrationToolDescriptor) Reset() {
 	*x = IntegrationToolDescriptor{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[11]
+	mi := &file_turing_v1_integrations_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -908,7 +3327,7 @@ func (x *IntegrationToolDescriptor) String() string {
 func (*IntegrationToolDescriptor) ProtoMessage() {}
 
 func (x *IntegrationToolDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[11]
+	mi := &file_turing_v1_integrations_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -921,7 +3340,7 @@ func (x *IntegrationToolDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IntegrationToolDescriptor.ProtoReflect.Descriptor instead.
 func (*IntegrationToolDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *IntegrationToolDescriptor) GetToolName() string {
@@ -967,7 +3386,7 @@ type ListIntegrationToolsRequest struct {
 
 func (x *ListIntegrationToolsRequest) Reset() {
 	*x = ListIntegrationToolsRequest{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[12]
+	mi := &file_turing_v1_integrations_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -979,7 +3398,7 @@ func (x *ListIntegrationToolsRequest) String() string {
 func (*ListIntegrationToolsRequest) ProtoMessage() {}
 
 func (x *ListIntegrationToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[12]
+	mi := &file_turing_v1_integrations_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -992,7 +3411,7 @@ func (x *ListIntegrationToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIntegrationToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListIntegrationToolsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{41}
 }
 
 type ListIntegrationToolsResponse struct {
@@ -1004,7 +3423,7 @@ type ListIntegrationToolsResponse struct {
 
 func (x *ListIntegrationToolsResponse) Reset() {
 	*x = ListIntegrationToolsResponse{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[13]
+	mi := &file_turing_v1_integrations_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1016,7 +3435,7 @@ func (x *ListIntegrationToolsResponse) String() string {
 func (*ListIntegrationToolsResponse) ProtoMessage() {}
 
 func (x *ListIntegrationToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[13]
+	mi := &file_turing_v1_integrations_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1029,7 +3448,7 @@ func (x *ListIntegrationToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListIntegrationToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListIntegrationToolsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListIntegrationToolsResponse) GetTools() []*IntegrationToolDescriptor {
@@ -1051,7 +3470,7 @@ type CallIntegrationToolRequest struct {
 
 func (x *CallIntegrationToolRequest) Reset() {
 	*x = CallIntegrationToolRequest{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[14]
+	mi := &file_turing_v1_integrations_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1063,7 +3482,7 @@ func (x *CallIntegrationToolRequest) String() string {
 func (*CallIntegrationToolRequest) ProtoMessage() {}
 
 func (x *CallIntegrationToolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[14]
+	mi := &file_turing_v1_integrations_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1076,7 +3495,7 @@ func (x *CallIntegrationToolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallIntegrationToolRequest.ProtoReflect.Descriptor instead.
 func (*CallIntegrationToolRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CallIntegrationToolRequest) GetRunId() string {
@@ -1116,7 +3535,7 @@ type CallIntegrationToolResponse struct {
 
 func (x *CallIntegrationToolResponse) Reset() {
 	*x = CallIntegrationToolResponse{}
-	mi := &file_turing_v1_integrations_proto_msgTypes[15]
+	mi := &file_turing_v1_integrations_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1128,7 +3547,7 @@ func (x *CallIntegrationToolResponse) String() string {
 func (*CallIntegrationToolResponse) ProtoMessage() {}
 
 func (x *CallIntegrationToolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_integrations_proto_msgTypes[15]
+	mi := &file_turing_v1_integrations_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1141,7 +3560,7 @@ func (x *CallIntegrationToolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallIntegrationToolResponse.ProtoReflect.Descriptor instead.
 func (*CallIntegrationToolResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_integrations_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CallIntegrationToolResponse) GetResult() *structpb.Struct {
@@ -1169,7 +3588,7 @@ const file_turing_v1_integrations_proto_rawDesc = "" +
 	"\x11requires_endpoint\x18\t \x01(\bR\x10requiresEndpoint\x12%\n" +
 	"\x0eendpoint_label\x18\n" +
 	" \x01(\tR\rendpointLabel\x12\x16\n" +
-	"\x06grants\x18\v \x03(\tR\x06grants\"\x8a\x05\n" +
+	"\x06grants\x18\v \x03(\tR\x06grants\"\xfb\x05\n" +
 	"\n" +
 	"Connection\x12#\n" +
 	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12:\n" +
@@ -1187,7 +3606,199 @@ const file_turing_v1_integrations_proto_rawDesc = "" +
 	"revoked_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x123\n" +
-	"\x15credential_unreadable\x18\r \x01(\bR\x14credentialUnreadable\"\x16\n" +
+	"\x15credential_unreadable\x18\r \x01(\bR\x14credentialUnreadable\x122\n" +
+	"\x15oauth_registration_id\x18\x0e \x01(\tR\x13oauthRegistrationId\x12;\n" +
+	"\tlifecycle\x18\x0f \x01(\v2\x1d.turing.v1.ConnectorLifecycleR\tlifecycle\"\xfa\x05\n" +
+	"\x17OAuthClientRegistration\x12'\n" +
+	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x12:\n" +
+	"\bprovider\x18\x02 \x01(\x0e2\x1e.turing.v1.IntegrationProviderR\bprovider\x12!\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12\x1b\n" +
+	"\tclient_id\x18\x04 \x01(\tR\bclientId\x12*\n" +
+	"\x11has_client_secret\x18\x05 \x01(\bR\x0fhasClientSecret\x12,\n" +
+	"\x12client_secret_hint\x18\x06 \x01(\tR\x10clientSecretHint\x12\x19\n" +
+	"\bauth_url\x18\a \x01(\tR\aauthUrl\x12\x1b\n" +
+	"\ttoken_url\x18\b \x01(\tR\btokenUrl\x12\x1d\n" +
+	"\n" +
+	"revoke_url\x18\t \x01(\tR\trevokeUrl\x12!\n" +
+	"\fredirect_uri\x18\n" +
+	" \x01(\tR\vredirectUri\x12\x16\n" +
+	"\x06scopes\x18\v \x03(\tR\x06scopes\x124\n" +
+	"\x06status\x18\f \x01(\x0e2\x1c.turing.v1.OAuthClientStatusR\x06status\x123\n" +
+	"\x15credential_unreadable\x18\r \x01(\bR\x14credentialUnreadable\x129\n" +
+	"\n" +
+	"created_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x129\n" +
+	"\n" +
+	"revoked_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x122\n" +
+	"\x15provider_revoke_limit\x18\x11 \x01(\tR\x13providerRevokeLimit\"\xcf\x02\n" +
+	"\x1aRegisterOAuthClientRequest\x12:\n" +
+	"\bprovider\x18\x01 \x01(\x0e2\x1e.turing.v1.IntegrationProviderR\bprovider\x12!\n" +
+	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1b\n" +
+	"\tclient_id\x18\x03 \x01(\tR\bclientId\x12#\n" +
+	"\rclient_secret\x18\x04 \x01(\tR\fclientSecret\x12\x19\n" +
+	"\bauth_url\x18\x05 \x01(\tR\aauthUrl\x12\x1b\n" +
+	"\ttoken_url\x18\x06 \x01(\tR\btokenUrl\x12\x1d\n" +
+	"\n" +
+	"revoke_url\x18\a \x01(\tR\trevokeUrl\x12!\n" +
+	"\fredirect_uri\x18\b \x01(\tR\vredirectUri\x12\x16\n" +
+	"\x06scopes\x18\t \x03(\tR\x06scopes\"\x19\n" +
+	"\x17ListOAuthClientsRequest\"d\n" +
+	"\x18ListOAuthClientsResponse\x12H\n" +
+	"\rregistrations\x18\x01 \x03(\v2\".turing.v1.OAuthClientRegistrationR\rregistrations\"C\n" +
+	"\x18RevokeOAuthClientRequest\x12'\n" +
+	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\"C\n" +
+	"\x18DeleteOAuthClientRequest\x12'\n" +
+	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\"\x1b\n" +
+	"\x19DeleteOAuthClientResponse\"\xb0\x02\n" +
+	"\x1eBeginOAuthAuthorizationRequest\x12'\n" +
+	"\x0fregistration_id\x18\x01 \x01(\tR\x0eregistrationId\x12#\n" +
+	"\rconnection_id\x18\x02 \x01(\tR\fconnectionId\x12!\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12#\n" +
+	"\raccount_label\x18\x04 \x01(\tR\faccountLabel\x12\x1a\n" +
+	"\bendpoint\x18\x05 \x01(\tR\bendpoint\x12)\n" +
+	"\x10requested_scopes\x18\x06 \x03(\tR\x0frequestedScopes\x121\n" +
+	"\x14consent_acknowledged\x18\a \x01(\bR\x13consentAcknowledged\"\xe5\x02\n" +
+	"\x1fBeginOAuthAuthorizationResponse\x12&\n" +
+	"\x0fauth_session_id\x18\x01 \x01(\tR\rauthSessionId\x12+\n" +
+	"\x11authorization_url\x18\x02 \x01(\tR\x10authorizationUrl\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x14\n" +
+	"\x05nonce\x18\x04 \x01(\tR\x05nonce\x12#\n" +
+	"\rfrozen_scopes\x18\x05 \x03(\tR\ffrozenScopes\x12-\n" +
+	"\x12requires_reconsent\x18\x06 \x01(\bR\x11requiresReconsent\x122\n" +
+	"\x15provider_revoke_limit\x18\a \x01(\tR\x13providerRevokeLimit\x129\n" +
+	"\n" +
+	"expires_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x8b\x01\n" +
+	"!CompleteOAuthAuthorizationRequest\x12&\n" +
+	"\x0fauth_session_id\x18\x01 \x01(\tR\rauthSessionId\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x14\n" +
+	"\x05nonce\x18\x04 \x01(\tR\x05nonce\"\xa9\x01\n" +
+	"\"CompleteOAuthAuthorizationResponse\x125\n" +
+	"\n" +
+	"connection\x18\x01 \x01(\v2\x15.turing.v1.ConnectionR\n" +
+	"connection\x12\x18\n" +
+	"\arotated\x18\x02 \x01(\bR\arotated\x122\n" +
+	"\x15provider_revoke_limit\x18\x03 \x01(\tR\x13providerRevokeLimit\"\xc2\x01\n" +
+	"!RotateConnectionCredentialRequest\x12#\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12\x1e\n" +
+	"\n" +
+	"credential\x18\x02 \x01(\tR\n" +
+	"credential\x12%\n" +
+	"\x0ewidened_scopes\x18\x03 \x03(\tR\rwidenedScopes\x121\n" +
+	"\x14consent_acknowledged\x18\x04 \x01(\bR\x13consentAcknowledged\"\x8f\x01\n" +
+	"\"RotateConnectionCredentialResponse\x125\n" +
+	"\n" +
+	"connection\x18\x01 \x01(\v2\x15.turing.v1.ConnectionR\n" +
+	"connection\x122\n" +
+	"\x15provider_revoke_limit\x18\x02 \x01(\tR\x13providerRevokeLimit\"\xff\x05\n" +
+	"\x12ConnectorLifecycle\x12#\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12:\n" +
+	"\bprovider\x18\x02 \x01(\x0e2\x1e.turing.v1.IntegrationProviderR\bprovider\x12\x1f\n" +
+	"\vtrust_class\x18\x03 \x01(\tR\n" +
+	"trustClass\x12\x1f\n" +
+	"\vsync_cursor\x18\x04 \x01(\tR\n" +
+	"syncCursor\x12'\n" +
+	"\x0fsync_generation\x18\x05 \x01(\x03R\x0esyncGeneration\x12<\n" +
+	"\n" +
+	"sync_state\x18\x06 \x01(\x0e2\x1d.turing.v1.ConnectorSyncStateR\tsyncState\x12%\n" +
+	"\x0escope_snapshot\x18\a \x03(\tR\rscopeSnapshot\x122\n" +
+	"\x15provider_revoke_limit\x18\b \x01(\tR\x13providerRevokeLimit\x12.\n" +
+	"\x13active_source_items\x18\t \x01(\x05R\x11activeSourceItems\x120\n" +
+	"\x14deleted_source_items\x18\n" +
+	" \x01(\x05R\x12deletedSourceItems\x12&\n" +
+	"\x0flast_error_code\x18\v \x01(\tR\rlastErrorCode\x12@\n" +
+	"\x0elast_synced_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\flastSyncedAt\x12B\n" +
+	"\x0flast_rotated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\rlastRotatedAt\x129\n" +
+	"\n" +
+	"revoked_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"C\n" +
+	"\x1cGetConnectorLifecycleRequest\x12#\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\"z\n" +
+	"'PropagateConnectorSourceDeletionRequest\x12#\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x12*\n" +
+	"\x11external_item_ids\x18\x02 \x03(\tR\x0fexternalItemIds\"\xd9\x01\n" +
+	"(PropagateConnectorSourceDeletionResponse\x12#\n" +
+	"\rconnection_id\x18\x01 \x01(\tR\fconnectionId\x120\n" +
+	"\x14items_marked_deleted\x18\x02 \x01(\x05R\x12itemsMarkedDeleted\x12-\n" +
+	"\x12candidates_removed\x18\x03 \x01(\x05R\x11candidatesRemoved\x12'\n" +
+	"\x0fnotes_withdrawn\x18\x04 \x01(\x05R\x0enotesWithdrawn\"\x8d\x02\n" +
+	"\x16LocalImportPreviewItem\x12\x19\n" +
+	"\bitem_key\x18\x01 \x01(\tR\aitemKey\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12!\n" +
+	"\fbody_preview\x18\x03 \x01(\tR\vbodyPreview\x12!\n" +
+	"\fcontent_hash\x18\x04 \x01(\tR\vcontentHash\x12)\n" +
+	"\x10already_imported\x18\x05 \x01(\bR\x0falreadyImported\x12\x1f\n" +
+	"\vtarget_kind\x18\x06 \x01(\tR\n" +
+	"targetKind\x120\n" +
+	"\x14ignored_claim_notice\x18\a \x01(\tR\x12ignoredClaimNotice\"\x94\x01\n" +
+	"\x19PreviewLocalImportRequest\x12'\n" +
+	"\x0fsource_identity\x18\x01 \x01(\tR\x0esourceIdentity\x124\n" +
+	"\x06format\x18\x02 \x01(\x0e2\x1c.turing.v1.LocalImportFormatR\x06format\x12\x18\n" +
+	"\acontent\x18\x03 \x01(\tR\acontent\"\xa8\x03\n" +
+	"\x1aPreviewLocalImportResponse\x12'\n" +
+	"\x0fsource_identity\x18\x01 \x01(\tR\x0esourceIdentity\x124\n" +
+	"\x06format\x18\x02 \x01(\x0e2\x1c.turing.v1.LocalImportFormatR\x06format\x12%\n" +
+	"\x0epayload_sha256\x18\x03 \x01(\tR\rpayloadSha256\x12)\n" +
+	"\x10already_imported\x18\x04 \x01(\bR\x0falreadyImported\x12,\n" +
+	"\x12existing_import_id\x18\x05 \x01(\tR\x10existingImportId\x12$\n" +
+	"\x0enew_item_count\x18\x06 \x01(\x05R\fnewItemCount\x120\n" +
+	"\x14duplicate_item_count\x18\a \x01(\x05R\x12duplicateItemCount\x127\n" +
+	"\x05items\x18\b \x03(\v2!.turing.v1.LocalImportPreviewItemR\x05items\x12\x1a\n" +
+	"\bwarnings\x18\t \x03(\tR\bwarnings\"\xcb\x01\n" +
+	"\x18CommitLocalImportRequest\x12'\n" +
+	"\x0fsource_identity\x18\x01 \x01(\tR\x0esourceIdentity\x124\n" +
+	"\x06format\x18\x02 \x01(\x0e2\x1c.turing.v1.LocalImportFormatR\x06format\x12\x18\n" +
+	"\acontent\x18\x03 \x01(\tR\acontent\x126\n" +
+	"\x17expected_payload_sha256\x18\x04 \x01(\tR\x15expectedPayloadSha256\"\x90\x03\n" +
+	"\x0fLocalImportItem\x12\x17\n" +
+	"\aitem_id\x18\x01 \x01(\tR\x06itemId\x12\x19\n" +
+	"\bitem_key\x18\x02 \x01(\tR\aitemKey\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12!\n" +
+	"\fcontent_hash\x18\x04 \x01(\tR\vcontentHash\x12\x1d\n" +
+	"\n" +
+	"inbox_path\x18\x05 \x01(\tR\tinboxPath\x12\x17\n" +
+	"\anote_id\x18\x06 \x01(\tR\x06noteId\x12(\n" +
+	"\x10promoted_note_id\x18\a \x01(\tR\x0epromotedNoteId\x128\n" +
+	"\x06status\x18\b \x01(\x0e2 .turing.v1.LocalImportItemStatusR\x06status\x129\n" +
+	"\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xb3\x04\n" +
+	"\x11LocalImportRecord\x12\x1b\n" +
+	"\timport_id\x18\x01 \x01(\tR\bimportId\x12'\n" +
+	"\x0fsource_identity\x18\x02 \x01(\tR\x0esourceIdentity\x124\n" +
+	"\x06format\x18\x03 \x01(\x0e2\x1c.turing.v1.LocalImportFormatR\x06format\x12%\n" +
+	"\x0epayload_sha256\x18\x04 \x01(\tR\rpayloadSha256\x124\n" +
+	"\x06status\x18\x05 \x01(\x0e2\x1c.turing.v1.LocalImportStatusR\x06status\x12\x1d\n" +
+	"\n" +
+	"item_count\x18\x06 \x01(\x05R\titemCount\x12#\n" +
+	"\rpending_count\x18\a \x01(\x05R\fpendingCount\x12%\n" +
+	"\x0epromoted_count\x18\b \x01(\x05R\rpromotedCount\x12+\n" +
+	"\x11idempotent_replay\x18\t \x01(\bR\x10idempotentReplay\x129\n" +
+	"\n" +
+	"created_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12@\n" +
+	"\x0erolled_back_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\frolledBackAt\x120\n" +
+	"\x05items\x18\f \x03(\v2\x1a.turing.v1.LocalImportItemR\x05items\"\x19\n" +
+	"\x17ListLocalImportsRequest\"R\n" +
+	"\x18ListLocalImportsResponse\x126\n" +
+	"\aimports\x18\x01 \x03(\v2\x1c.turing.v1.LocalImportRecordR\aimports\"\x89\x01\n" +
+	"\x1dPromoteLocalImportItemRequest\x12\x1b\n" +
+	"\timport_id\x18\x01 \x01(\tR\bimportId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x122\n" +
+	"\x15expected_content_hash\x18\x03 \x01(\tR\x13expectedContentHash\"z\n" +
+	"\x1ePromoteLocalImportItemResponse\x12.\n" +
+	"\x04item\x18\x01 \x01(\v2\x1a.turing.v1.LocalImportItemR\x04item\x12(\n" +
+	"\x10promoted_note_id\x18\x02 \x01(\tR\x0epromotedNoteId\"9\n" +
+	"\x1aRollbackLocalImportRequest\x12\x1b\n" +
+	"\timport_id\x18\x01 \x01(\tR\bimportId\"\xac\x01\n" +
+	"\x1bRollbackLocalImportResponse\x124\n" +
+	"\x06record\x18\x01 \x01(\v2\x1c.turing.v1.LocalImportRecordR\x06record\x12.\n" +
+	"\x13inbox_files_removed\x18\x02 \x01(\x05R\x11inboxFilesRemoved\x12'\n" +
+	"\x0fbeliefs_removed\x18\x03 \x01(\x05R\x0ebeliefsRemoved\"\x16\n" +
 	"\x14ListProvidersRequest\"\xd8\x01\n" +
 	"\x15ListProvidersResponse\x12;\n" +
 	"\tproviders\x18\x01 \x03(\v2\x1d.turing.v1.ProviderDescriptorR\tproviders\x12B\n" +
@@ -1241,14 +3852,53 @@ const file_turing_v1_integrations_proto_rawDesc = "" +
 	"\x10ConnectionStatus\x12!\n" +
 	"\x1dCONNECTION_STATUS_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bCONNECTION_STATUS_CONNECTED\x10\x01\x12\x1d\n" +
-	"\x19CONNECTION_STATUS_REVOKED\x10\x022\xd1\x05\n" +
+	"\x19CONNECTION_STATUS_REVOKED\x10\x02*y\n" +
+	"\x11OAuthClientStatus\x12#\n" +
+	"\x1fOAUTH_CLIENT_STATUS_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aOAUTH_CLIENT_STATUS_ACTIVE\x10\x01\x12\x1f\n" +
+	"\x1bOAUTH_CLIENT_STATUS_REVOKED\x10\x02*\xde\x01\n" +
+	"\x12ConnectorSyncState\x12$\n" +
+	" CONNECTOR_SYNC_STATE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19CONNECTOR_SYNC_STATE_IDLE\x10\x01\x12 \n" +
+	"\x1cCONNECTOR_SYNC_STATE_SYNCING\x10\x02\x12\x1f\n" +
+	"\x1bCONNECTOR_SYNC_STATE_PAUSED\x10\x03\x12 \n" +
+	"\x1cCONNECTOR_SYNC_STATE_REVOKED\x10\x04\x12\x1e\n" +
+	"\x1aCONNECTOR_SYNC_STATE_ERROR\x10\x05*x\n" +
+	"\x11LocalImportFormat\x12#\n" +
+	"\x1fLOCAL_IMPORT_FORMAT_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cLOCAL_IMPORT_FORMAT_MARKDOWN\x10\x01\x12\x1c\n" +
+	"\x18LOCAL_IMPORT_FORMAT_JSON\x10\x02*\x80\x01\n" +
+	"\x11LocalImportStatus\x12#\n" +
+	"\x1fLOCAL_IMPORT_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
+	"\x1dLOCAL_IMPORT_STATUS_COMMITTED\x10\x01\x12#\n" +
+	"\x1fLOCAL_IMPORT_STATUS_ROLLED_BACK\x10\x02*\xdf\x01\n" +
+	"\x15LocalImportItemStatus\x12(\n" +
+	"$LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
+	" LOCAL_IMPORT_ITEM_STATUS_PENDING\x10\x01\x12%\n" +
+	"!LOCAL_IMPORT_ITEM_STATUS_PROMOTED\x10\x02\x12%\n" +
+	"!LOCAL_IMPORT_ITEM_STATUS_REJECTED\x10\x03\x12(\n" +
+	"$LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK\x10\x042\x92\x11\n" +
 	"\x12IntegrationService\x12R\n" +
 	"\rListProviders\x12\x1f.turing.v1.ListProvidersRequest\x1a .turing.v1.ListProvidersResponse\x12I\n" +
 	"\x0eConnectAccount\x12 .turing.v1.ConnectAccountRequest\x1a\x15.turing.v1.Connection\x12X\n" +
 	"\x0fListConnections\x12!.turing.v1.ListConnectionsRequest\x1a\".turing.v1.ListConnectionsResponse\x12G\n" +
 	"\rGetConnection\x12\x1f.turing.v1.GetConnectionRequest\x1a\x15.turing.v1.Connection\x12M\n" +
 	"\x10RevokeConnection\x12\".turing.v1.RevokeConnectionRequest\x1a\x15.turing.v1.Connection\x12[\n" +
-	"\x10DeleteConnection\x12\".turing.v1.DeleteConnectionRequest\x1a#.turing.v1.DeleteConnectionResponse\x12g\n" +
+	"\x10DeleteConnection\x12\".turing.v1.DeleteConnectionRequest\x1a#.turing.v1.DeleteConnectionResponse\x12`\n" +
+	"\x13RegisterOAuthClient\x12%.turing.v1.RegisterOAuthClientRequest\x1a\".turing.v1.OAuthClientRegistration\x12[\n" +
+	"\x10ListOAuthClients\x12\".turing.v1.ListOAuthClientsRequest\x1a#.turing.v1.ListOAuthClientsResponse\x12\\\n" +
+	"\x11RevokeOAuthClient\x12#.turing.v1.RevokeOAuthClientRequest\x1a\".turing.v1.OAuthClientRegistration\x12^\n" +
+	"\x11DeleteOAuthClient\x12#.turing.v1.DeleteOAuthClientRequest\x1a$.turing.v1.DeleteOAuthClientResponse\x12p\n" +
+	"\x17BeginOAuthAuthorization\x12).turing.v1.BeginOAuthAuthorizationRequest\x1a*.turing.v1.BeginOAuthAuthorizationResponse\x12y\n" +
+	"\x1aCompleteOAuthAuthorization\x12,.turing.v1.CompleteOAuthAuthorizationRequest\x1a-.turing.v1.CompleteOAuthAuthorizationResponse\x12y\n" +
+	"\x1aRotateConnectionCredential\x12,.turing.v1.RotateConnectionCredentialRequest\x1a-.turing.v1.RotateConnectionCredentialResponse\x12_\n" +
+	"\x15GetConnectorLifecycle\x12'.turing.v1.GetConnectorLifecycleRequest\x1a\x1d.turing.v1.ConnectorLifecycle\x12\x8b\x01\n" +
+	" PropagateConnectorSourceDeletion\x122.turing.v1.PropagateConnectorSourceDeletionRequest\x1a3.turing.v1.PropagateConnectorSourceDeletionResponse\x12a\n" +
+	"\x12PreviewLocalImport\x12$.turing.v1.PreviewLocalImportRequest\x1a%.turing.v1.PreviewLocalImportResponse\x12V\n" +
+	"\x11CommitLocalImport\x12#.turing.v1.CommitLocalImportRequest\x1a\x1c.turing.v1.LocalImportRecord\x12[\n" +
+	"\x10ListLocalImports\x12\".turing.v1.ListLocalImportsRequest\x1a#.turing.v1.ListLocalImportsResponse\x12m\n" +
+	"\x16PromoteLocalImportItem\x12(.turing.v1.PromoteLocalImportItemRequest\x1a).turing.v1.PromoteLocalImportItemResponse\x12d\n" +
+	"\x13RollbackLocalImport\x12%.turing.v1.RollbackLocalImportRequest\x1a&.turing.v1.RollbackLocalImportResponse\x12g\n" +
 	"\x14ListIntegrationTools\x12&.turing.v1.ListIntegrationToolsRequest\x1a'.turing.v1.ListIntegrationToolsResponse\x12d\n" +
 	"\x13CallIntegrationTool\x12%.turing.v1.CallIntegrationToolRequest\x1a&.turing.v1.CallIntegrationToolResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
@@ -1264,68 +3914,162 @@ func file_turing_v1_integrations_proto_rawDescGZIP() []byte {
 	return file_turing_v1_integrations_proto_rawDescData
 }
 
-var file_turing_v1_integrations_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_turing_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_turing_v1_integrations_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_turing_v1_integrations_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_turing_v1_integrations_proto_goTypes = []any{
-	(IntegrationProvider)(0),             // 0: turing.v1.IntegrationProvider
-	(ConnectionStatus)(0),                // 1: turing.v1.ConnectionStatus
-	(*ProviderDescriptor)(nil),           // 2: turing.v1.ProviderDescriptor
-	(*Connection)(nil),                   // 3: turing.v1.Connection
-	(*ListProvidersRequest)(nil),         // 4: turing.v1.ListProvidersRequest
-	(*ListProvidersResponse)(nil),        // 5: turing.v1.ListProvidersResponse
-	(*ConnectAccountRequest)(nil),        // 6: turing.v1.ConnectAccountRequest
-	(*ListConnectionsRequest)(nil),       // 7: turing.v1.ListConnectionsRequest
-	(*ListConnectionsResponse)(nil),      // 8: turing.v1.ListConnectionsResponse
-	(*GetConnectionRequest)(nil),         // 9: turing.v1.GetConnectionRequest
-	(*RevokeConnectionRequest)(nil),      // 10: turing.v1.RevokeConnectionRequest
-	(*DeleteConnectionRequest)(nil),      // 11: turing.v1.DeleteConnectionRequest
-	(*DeleteConnectionResponse)(nil),     // 12: turing.v1.DeleteConnectionResponse
-	(*IntegrationToolDescriptor)(nil),    // 13: turing.v1.IntegrationToolDescriptor
-	(*ListIntegrationToolsRequest)(nil),  // 14: turing.v1.ListIntegrationToolsRequest
-	(*ListIntegrationToolsResponse)(nil), // 15: turing.v1.ListIntegrationToolsResponse
-	(*CallIntegrationToolRequest)(nil),   // 16: turing.v1.CallIntegrationToolRequest
-	(*CallIntegrationToolResponse)(nil),  // 17: turing.v1.CallIntegrationToolResponse
-	(*timestamppb.Timestamp)(nil),        // 18: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),              // 19: google.protobuf.Struct
-	(ToolPolicy)(0),                      // 20: turing.v1.ToolPolicy
+	(IntegrationProvider)(0),                         // 0: turing.v1.IntegrationProvider
+	(ConnectionStatus)(0),                            // 1: turing.v1.ConnectionStatus
+	(OAuthClientStatus)(0),                           // 2: turing.v1.OAuthClientStatus
+	(ConnectorSyncState)(0),                          // 3: turing.v1.ConnectorSyncState
+	(LocalImportFormat)(0),                           // 4: turing.v1.LocalImportFormat
+	(LocalImportStatus)(0),                           // 5: turing.v1.LocalImportStatus
+	(LocalImportItemStatus)(0),                       // 6: turing.v1.LocalImportItemStatus
+	(*ProviderDescriptor)(nil),                       // 7: turing.v1.ProviderDescriptor
+	(*Connection)(nil),                               // 8: turing.v1.Connection
+	(*OAuthClientRegistration)(nil),                  // 9: turing.v1.OAuthClientRegistration
+	(*RegisterOAuthClientRequest)(nil),               // 10: turing.v1.RegisterOAuthClientRequest
+	(*ListOAuthClientsRequest)(nil),                  // 11: turing.v1.ListOAuthClientsRequest
+	(*ListOAuthClientsResponse)(nil),                 // 12: turing.v1.ListOAuthClientsResponse
+	(*RevokeOAuthClientRequest)(nil),                 // 13: turing.v1.RevokeOAuthClientRequest
+	(*DeleteOAuthClientRequest)(nil),                 // 14: turing.v1.DeleteOAuthClientRequest
+	(*DeleteOAuthClientResponse)(nil),                // 15: turing.v1.DeleteOAuthClientResponse
+	(*BeginOAuthAuthorizationRequest)(nil),           // 16: turing.v1.BeginOAuthAuthorizationRequest
+	(*BeginOAuthAuthorizationResponse)(nil),          // 17: turing.v1.BeginOAuthAuthorizationResponse
+	(*CompleteOAuthAuthorizationRequest)(nil),        // 18: turing.v1.CompleteOAuthAuthorizationRequest
+	(*CompleteOAuthAuthorizationResponse)(nil),       // 19: turing.v1.CompleteOAuthAuthorizationResponse
+	(*RotateConnectionCredentialRequest)(nil),        // 20: turing.v1.RotateConnectionCredentialRequest
+	(*RotateConnectionCredentialResponse)(nil),       // 21: turing.v1.RotateConnectionCredentialResponse
+	(*ConnectorLifecycle)(nil),                       // 22: turing.v1.ConnectorLifecycle
+	(*GetConnectorLifecycleRequest)(nil),             // 23: turing.v1.GetConnectorLifecycleRequest
+	(*PropagateConnectorSourceDeletionRequest)(nil),  // 24: turing.v1.PropagateConnectorSourceDeletionRequest
+	(*PropagateConnectorSourceDeletionResponse)(nil), // 25: turing.v1.PropagateConnectorSourceDeletionResponse
+	(*LocalImportPreviewItem)(nil),                   // 26: turing.v1.LocalImportPreviewItem
+	(*PreviewLocalImportRequest)(nil),                // 27: turing.v1.PreviewLocalImportRequest
+	(*PreviewLocalImportResponse)(nil),               // 28: turing.v1.PreviewLocalImportResponse
+	(*CommitLocalImportRequest)(nil),                 // 29: turing.v1.CommitLocalImportRequest
+	(*LocalImportItem)(nil),                          // 30: turing.v1.LocalImportItem
+	(*LocalImportRecord)(nil),                        // 31: turing.v1.LocalImportRecord
+	(*ListLocalImportsRequest)(nil),                  // 32: turing.v1.ListLocalImportsRequest
+	(*ListLocalImportsResponse)(nil),                 // 33: turing.v1.ListLocalImportsResponse
+	(*PromoteLocalImportItemRequest)(nil),            // 34: turing.v1.PromoteLocalImportItemRequest
+	(*PromoteLocalImportItemResponse)(nil),           // 35: turing.v1.PromoteLocalImportItemResponse
+	(*RollbackLocalImportRequest)(nil),               // 36: turing.v1.RollbackLocalImportRequest
+	(*RollbackLocalImportResponse)(nil),              // 37: turing.v1.RollbackLocalImportResponse
+	(*ListProvidersRequest)(nil),                     // 38: turing.v1.ListProvidersRequest
+	(*ListProvidersResponse)(nil),                    // 39: turing.v1.ListProvidersResponse
+	(*ConnectAccountRequest)(nil),                    // 40: turing.v1.ConnectAccountRequest
+	(*ListConnectionsRequest)(nil),                   // 41: turing.v1.ListConnectionsRequest
+	(*ListConnectionsResponse)(nil),                  // 42: turing.v1.ListConnectionsResponse
+	(*GetConnectionRequest)(nil),                     // 43: turing.v1.GetConnectionRequest
+	(*RevokeConnectionRequest)(nil),                  // 44: turing.v1.RevokeConnectionRequest
+	(*DeleteConnectionRequest)(nil),                  // 45: turing.v1.DeleteConnectionRequest
+	(*DeleteConnectionResponse)(nil),                 // 46: turing.v1.DeleteConnectionResponse
+	(*IntegrationToolDescriptor)(nil),                // 47: turing.v1.IntegrationToolDescriptor
+	(*ListIntegrationToolsRequest)(nil),              // 48: turing.v1.ListIntegrationToolsRequest
+	(*ListIntegrationToolsResponse)(nil),             // 49: turing.v1.ListIntegrationToolsResponse
+	(*CallIntegrationToolRequest)(nil),               // 50: turing.v1.CallIntegrationToolRequest
+	(*CallIntegrationToolResponse)(nil),              // 51: turing.v1.CallIntegrationToolResponse
+	(*timestamppb.Timestamp)(nil),                    // 52: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                          // 53: google.protobuf.Struct
+	(ToolPolicy)(0),                                  // 54: turing.v1.ToolPolicy
 }
 var file_turing_v1_integrations_proto_depIdxs = []int32{
 	0,  // 0: turing.v1.ProviderDescriptor.provider:type_name -> turing.v1.IntegrationProvider
 	0,  // 1: turing.v1.Connection.provider:type_name -> turing.v1.IntegrationProvider
 	1,  // 2: turing.v1.Connection.status:type_name -> turing.v1.ConnectionStatus
-	18, // 3: turing.v1.Connection.consent_granted_at:type_name -> google.protobuf.Timestamp
-	18, // 4: turing.v1.Connection.connected_at:type_name -> google.protobuf.Timestamp
-	18, // 5: turing.v1.Connection.revoked_at:type_name -> google.protobuf.Timestamp
-	18, // 6: turing.v1.Connection.updated_at:type_name -> google.protobuf.Timestamp
-	2,  // 7: turing.v1.ListProvidersResponse.providers:type_name -> turing.v1.ProviderDescriptor
-	0,  // 8: turing.v1.ConnectAccountRequest.provider:type_name -> turing.v1.IntegrationProvider
-	3,  // 9: turing.v1.ListConnectionsResponse.connections:type_name -> turing.v1.Connection
-	19, // 10: turing.v1.IntegrationToolDescriptor.schema:type_name -> google.protobuf.Struct
-	20, // 11: turing.v1.IntegrationToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
-	13, // 12: turing.v1.ListIntegrationToolsResponse.tools:type_name -> turing.v1.IntegrationToolDescriptor
-	19, // 13: turing.v1.CallIntegrationToolRequest.args:type_name -> google.protobuf.Struct
-	19, // 14: turing.v1.CallIntegrationToolResponse.result:type_name -> google.protobuf.Struct
-	4,  // 15: turing.v1.IntegrationService.ListProviders:input_type -> turing.v1.ListProvidersRequest
-	6,  // 16: turing.v1.IntegrationService.ConnectAccount:input_type -> turing.v1.ConnectAccountRequest
-	7,  // 17: turing.v1.IntegrationService.ListConnections:input_type -> turing.v1.ListConnectionsRequest
-	9,  // 18: turing.v1.IntegrationService.GetConnection:input_type -> turing.v1.GetConnectionRequest
-	10, // 19: turing.v1.IntegrationService.RevokeConnection:input_type -> turing.v1.RevokeConnectionRequest
-	11, // 20: turing.v1.IntegrationService.DeleteConnection:input_type -> turing.v1.DeleteConnectionRequest
-	14, // 21: turing.v1.IntegrationService.ListIntegrationTools:input_type -> turing.v1.ListIntegrationToolsRequest
-	16, // 22: turing.v1.IntegrationService.CallIntegrationTool:input_type -> turing.v1.CallIntegrationToolRequest
-	5,  // 23: turing.v1.IntegrationService.ListProviders:output_type -> turing.v1.ListProvidersResponse
-	3,  // 24: turing.v1.IntegrationService.ConnectAccount:output_type -> turing.v1.Connection
-	8,  // 25: turing.v1.IntegrationService.ListConnections:output_type -> turing.v1.ListConnectionsResponse
-	3,  // 26: turing.v1.IntegrationService.GetConnection:output_type -> turing.v1.Connection
-	3,  // 27: turing.v1.IntegrationService.RevokeConnection:output_type -> turing.v1.Connection
-	12, // 28: turing.v1.IntegrationService.DeleteConnection:output_type -> turing.v1.DeleteConnectionResponse
-	15, // 29: turing.v1.IntegrationService.ListIntegrationTools:output_type -> turing.v1.ListIntegrationToolsResponse
-	17, // 30: turing.v1.IntegrationService.CallIntegrationTool:output_type -> turing.v1.CallIntegrationToolResponse
-	23, // [23:31] is the sub-list for method output_type
-	15, // [15:23] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	52, // 3: turing.v1.Connection.consent_granted_at:type_name -> google.protobuf.Timestamp
+	52, // 4: turing.v1.Connection.connected_at:type_name -> google.protobuf.Timestamp
+	52, // 5: turing.v1.Connection.revoked_at:type_name -> google.protobuf.Timestamp
+	52, // 6: turing.v1.Connection.updated_at:type_name -> google.protobuf.Timestamp
+	22, // 7: turing.v1.Connection.lifecycle:type_name -> turing.v1.ConnectorLifecycle
+	0,  // 8: turing.v1.OAuthClientRegistration.provider:type_name -> turing.v1.IntegrationProvider
+	2,  // 9: turing.v1.OAuthClientRegistration.status:type_name -> turing.v1.OAuthClientStatus
+	52, // 10: turing.v1.OAuthClientRegistration.created_at:type_name -> google.protobuf.Timestamp
+	52, // 11: turing.v1.OAuthClientRegistration.updated_at:type_name -> google.protobuf.Timestamp
+	52, // 12: turing.v1.OAuthClientRegistration.revoked_at:type_name -> google.protobuf.Timestamp
+	0,  // 13: turing.v1.RegisterOAuthClientRequest.provider:type_name -> turing.v1.IntegrationProvider
+	9,  // 14: turing.v1.ListOAuthClientsResponse.registrations:type_name -> turing.v1.OAuthClientRegistration
+	52, // 15: turing.v1.BeginOAuthAuthorizationResponse.expires_at:type_name -> google.protobuf.Timestamp
+	8,  // 16: turing.v1.CompleteOAuthAuthorizationResponse.connection:type_name -> turing.v1.Connection
+	8,  // 17: turing.v1.RotateConnectionCredentialResponse.connection:type_name -> turing.v1.Connection
+	0,  // 18: turing.v1.ConnectorLifecycle.provider:type_name -> turing.v1.IntegrationProvider
+	3,  // 19: turing.v1.ConnectorLifecycle.sync_state:type_name -> turing.v1.ConnectorSyncState
+	52, // 20: turing.v1.ConnectorLifecycle.last_synced_at:type_name -> google.protobuf.Timestamp
+	52, // 21: turing.v1.ConnectorLifecycle.last_rotated_at:type_name -> google.protobuf.Timestamp
+	52, // 22: turing.v1.ConnectorLifecycle.revoked_at:type_name -> google.protobuf.Timestamp
+	52, // 23: turing.v1.ConnectorLifecycle.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 24: turing.v1.PreviewLocalImportRequest.format:type_name -> turing.v1.LocalImportFormat
+	4,  // 25: turing.v1.PreviewLocalImportResponse.format:type_name -> turing.v1.LocalImportFormat
+	26, // 26: turing.v1.PreviewLocalImportResponse.items:type_name -> turing.v1.LocalImportPreviewItem
+	4,  // 27: turing.v1.CommitLocalImportRequest.format:type_name -> turing.v1.LocalImportFormat
+	6,  // 28: turing.v1.LocalImportItem.status:type_name -> turing.v1.LocalImportItemStatus
+	52, // 29: turing.v1.LocalImportItem.created_at:type_name -> google.protobuf.Timestamp
+	52, // 30: turing.v1.LocalImportItem.updated_at:type_name -> google.protobuf.Timestamp
+	4,  // 31: turing.v1.LocalImportRecord.format:type_name -> turing.v1.LocalImportFormat
+	5,  // 32: turing.v1.LocalImportRecord.status:type_name -> turing.v1.LocalImportStatus
+	52, // 33: turing.v1.LocalImportRecord.created_at:type_name -> google.protobuf.Timestamp
+	52, // 34: turing.v1.LocalImportRecord.rolled_back_at:type_name -> google.protobuf.Timestamp
+	30, // 35: turing.v1.LocalImportRecord.items:type_name -> turing.v1.LocalImportItem
+	31, // 36: turing.v1.ListLocalImportsResponse.imports:type_name -> turing.v1.LocalImportRecord
+	30, // 37: turing.v1.PromoteLocalImportItemResponse.item:type_name -> turing.v1.LocalImportItem
+	31, // 38: turing.v1.RollbackLocalImportResponse.record:type_name -> turing.v1.LocalImportRecord
+	7,  // 39: turing.v1.ListProvidersResponse.providers:type_name -> turing.v1.ProviderDescriptor
+	0,  // 40: turing.v1.ConnectAccountRequest.provider:type_name -> turing.v1.IntegrationProvider
+	8,  // 41: turing.v1.ListConnectionsResponse.connections:type_name -> turing.v1.Connection
+	53, // 42: turing.v1.IntegrationToolDescriptor.schema:type_name -> google.protobuf.Struct
+	54, // 43: turing.v1.IntegrationToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
+	47, // 44: turing.v1.ListIntegrationToolsResponse.tools:type_name -> turing.v1.IntegrationToolDescriptor
+	53, // 45: turing.v1.CallIntegrationToolRequest.args:type_name -> google.protobuf.Struct
+	53, // 46: turing.v1.CallIntegrationToolResponse.result:type_name -> google.protobuf.Struct
+	38, // 47: turing.v1.IntegrationService.ListProviders:input_type -> turing.v1.ListProvidersRequest
+	40, // 48: turing.v1.IntegrationService.ConnectAccount:input_type -> turing.v1.ConnectAccountRequest
+	41, // 49: turing.v1.IntegrationService.ListConnections:input_type -> turing.v1.ListConnectionsRequest
+	43, // 50: turing.v1.IntegrationService.GetConnection:input_type -> turing.v1.GetConnectionRequest
+	44, // 51: turing.v1.IntegrationService.RevokeConnection:input_type -> turing.v1.RevokeConnectionRequest
+	45, // 52: turing.v1.IntegrationService.DeleteConnection:input_type -> turing.v1.DeleteConnectionRequest
+	10, // 53: turing.v1.IntegrationService.RegisterOAuthClient:input_type -> turing.v1.RegisterOAuthClientRequest
+	11, // 54: turing.v1.IntegrationService.ListOAuthClients:input_type -> turing.v1.ListOAuthClientsRequest
+	13, // 55: turing.v1.IntegrationService.RevokeOAuthClient:input_type -> turing.v1.RevokeOAuthClientRequest
+	14, // 56: turing.v1.IntegrationService.DeleteOAuthClient:input_type -> turing.v1.DeleteOAuthClientRequest
+	16, // 57: turing.v1.IntegrationService.BeginOAuthAuthorization:input_type -> turing.v1.BeginOAuthAuthorizationRequest
+	18, // 58: turing.v1.IntegrationService.CompleteOAuthAuthorization:input_type -> turing.v1.CompleteOAuthAuthorizationRequest
+	20, // 59: turing.v1.IntegrationService.RotateConnectionCredential:input_type -> turing.v1.RotateConnectionCredentialRequest
+	23, // 60: turing.v1.IntegrationService.GetConnectorLifecycle:input_type -> turing.v1.GetConnectorLifecycleRequest
+	24, // 61: turing.v1.IntegrationService.PropagateConnectorSourceDeletion:input_type -> turing.v1.PropagateConnectorSourceDeletionRequest
+	27, // 62: turing.v1.IntegrationService.PreviewLocalImport:input_type -> turing.v1.PreviewLocalImportRequest
+	29, // 63: turing.v1.IntegrationService.CommitLocalImport:input_type -> turing.v1.CommitLocalImportRequest
+	32, // 64: turing.v1.IntegrationService.ListLocalImports:input_type -> turing.v1.ListLocalImportsRequest
+	34, // 65: turing.v1.IntegrationService.PromoteLocalImportItem:input_type -> turing.v1.PromoteLocalImportItemRequest
+	36, // 66: turing.v1.IntegrationService.RollbackLocalImport:input_type -> turing.v1.RollbackLocalImportRequest
+	48, // 67: turing.v1.IntegrationService.ListIntegrationTools:input_type -> turing.v1.ListIntegrationToolsRequest
+	50, // 68: turing.v1.IntegrationService.CallIntegrationTool:input_type -> turing.v1.CallIntegrationToolRequest
+	39, // 69: turing.v1.IntegrationService.ListProviders:output_type -> turing.v1.ListProvidersResponse
+	8,  // 70: turing.v1.IntegrationService.ConnectAccount:output_type -> turing.v1.Connection
+	42, // 71: turing.v1.IntegrationService.ListConnections:output_type -> turing.v1.ListConnectionsResponse
+	8,  // 72: turing.v1.IntegrationService.GetConnection:output_type -> turing.v1.Connection
+	8,  // 73: turing.v1.IntegrationService.RevokeConnection:output_type -> turing.v1.Connection
+	46, // 74: turing.v1.IntegrationService.DeleteConnection:output_type -> turing.v1.DeleteConnectionResponse
+	9,  // 75: turing.v1.IntegrationService.RegisterOAuthClient:output_type -> turing.v1.OAuthClientRegistration
+	12, // 76: turing.v1.IntegrationService.ListOAuthClients:output_type -> turing.v1.ListOAuthClientsResponse
+	9,  // 77: turing.v1.IntegrationService.RevokeOAuthClient:output_type -> turing.v1.OAuthClientRegistration
+	15, // 78: turing.v1.IntegrationService.DeleteOAuthClient:output_type -> turing.v1.DeleteOAuthClientResponse
+	17, // 79: turing.v1.IntegrationService.BeginOAuthAuthorization:output_type -> turing.v1.BeginOAuthAuthorizationResponse
+	19, // 80: turing.v1.IntegrationService.CompleteOAuthAuthorization:output_type -> turing.v1.CompleteOAuthAuthorizationResponse
+	21, // 81: turing.v1.IntegrationService.RotateConnectionCredential:output_type -> turing.v1.RotateConnectionCredentialResponse
+	22, // 82: turing.v1.IntegrationService.GetConnectorLifecycle:output_type -> turing.v1.ConnectorLifecycle
+	25, // 83: turing.v1.IntegrationService.PropagateConnectorSourceDeletion:output_type -> turing.v1.PropagateConnectorSourceDeletionResponse
+	28, // 84: turing.v1.IntegrationService.PreviewLocalImport:output_type -> turing.v1.PreviewLocalImportResponse
+	31, // 85: turing.v1.IntegrationService.CommitLocalImport:output_type -> turing.v1.LocalImportRecord
+	33, // 86: turing.v1.IntegrationService.ListLocalImports:output_type -> turing.v1.ListLocalImportsResponse
+	35, // 87: turing.v1.IntegrationService.PromoteLocalImportItem:output_type -> turing.v1.PromoteLocalImportItemResponse
+	37, // 88: turing.v1.IntegrationService.RollbackLocalImport:output_type -> turing.v1.RollbackLocalImportResponse
+	49, // 89: turing.v1.IntegrationService.ListIntegrationTools:output_type -> turing.v1.ListIntegrationToolsResponse
+	51, // 90: turing.v1.IntegrationService.CallIntegrationTool:output_type -> turing.v1.CallIntegrationToolResponse
+	69, // [69:91] is the sub-list for method output_type
+	47, // [47:69] is the sub-list for method input_type
+	47, // [47:47] is the sub-list for extension type_name
+	47, // [47:47] is the sub-list for extension extendee
+	0,  // [0:47] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_integrations_proto_init() }
@@ -1339,8 +4083,8 @@ func file_turing_v1_integrations_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_integrations_proto_rawDesc), len(file_turing_v1_integrations_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   16,
+			NumEnums:      7,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

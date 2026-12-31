@@ -10,23 +10,26 @@ import "turing/v1/common.proto";
 
 // Stable identities for saved third-party accounts. Enum presence does not
 // imply support: consult ProviderDescriptor.supported before offering a form.
-// GitHub has implemented tools and accepts a personal access token. IMAP,
-// CalDAV and Notion are descriptor-only; new credentials are refused before
-// sealing or storage. Earlier-release rows remain available for explicit
-// local revoke/delete without decrypting or using their credentials.
+// GitHub, Google (Gmail), Mail (IMAP), Calendar (CalDAV), and Notion have
+// implemented tools under per-run egress, approval, and shared connector
+// lifecycle policy (CON-004). Microsoft 365 and Slack account connectors remain
+// descriptor-only and refuse new credentials before sealing or storage.
+// Earlier-release rows saved before tools existed remain inert until
+// reconnected and stay available for explicit local revoke/delete without
+// decrypting or using their credentials.
 enum IntegrationProvider {
   INTEGRATION_PROVIDER_UNSPECIFIED = 0;
 
-  // Descriptor-only. Keep these values for earlier-release saved rows.
+  // Functional tools under egress, approval, and shared connector lifecycle.
   INTEGRATION_PROVIDER_IMAP = 1;
   INTEGRATION_PROVIDER_CALDAV = 2;
   INTEGRATION_PROVIDER_NOTION = 3;
   // Functional tools; the user pastes a personal access token.
   INTEGRATION_PROVIDER_GITHUB = 4;
 
-  // Named but not supported. They exist in this enum so the client can list
-  // them with a reason instead of leaving the user wondering whether Turing
-  // has heard of their mail provider.
+  // Google (Gmail) is functional via user-owned OAuth client (INT-002) or
+  // pasted bearer token; Microsoft 365 and Slack account connectors remain
+  // named-only with an explicit explanation.
   INTEGRATION_PROVIDER_GOOGLE_WORKSPACE = 5;
   INTEGRATION_PROVIDER_MICROSOFT_365 = 6;
   INTEGRATION_PROVIDER_SLACK = 7;
@@ -97,6 +100,297 @@ message Connection {
   // decryption. Cleanup remains available. Reconnecting is only possible for
   // supported providers with configured storage; it cannot enable missing tools.
   bool credential_unreadable = 13;
+  // User-owned OAuth client registration ID (INT-002), empty for pasted tokens.
+  string oauth_registration_id = 14;
+  // Unified connector lifecycle metadata (CON-004): trust class, sync cursor,
+  // generation fence, frozen scope snapshot, and provider revoke limits.
+  ConnectorLifecycle lifecycle = 15;
+}
+
+// ---------------------------------------------------------------------------
+// INT-002: User-owned OAuth client registrations & PKCE authorization
+// ---------------------------------------------------------------------------
+
+enum OAuthClientStatus {
+  OAUTH_CLIENT_STATUS_UNSPECIFIED = 0;
+  OAUTH_CLIENT_STATUS_ACTIVE = 1;
+  OAUTH_CLIENT_STATUS_REVOKED = 2;
+}
+
+message OAuthClientRegistration {
+  string registration_id = 1;
+  IntegrationProvider provider = 2;
+  string display_name = 3;
+  string client_id = 4;
+  bool has_client_secret = 5;
+  string client_secret_hint = 6;
+  string auth_url = 7;
+  string token_url = 8;
+  string revoke_url = 9;
+  string redirect_uri = 10;
+  repeated string scopes = 11;
+  OAuthClientStatus status = 12;
+  bool credential_unreadable = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+  google.protobuf.Timestamp revoked_at = 16;
+  // Honest statement of what local revocation can and cannot invalidate at the
+  // provider.
+  string provider_revoke_limit = 17;
+}
+
+message RegisterOAuthClientRequest {
+  IntegrationProvider provider = 1;
+  string display_name = 2;
+  string client_id = 3;
+  // Write-only optional client secret for confidential OAuth clients. Empty
+  // for public PKCE-only native clients. Never returned over the wire.
+  string client_secret = 4;
+  string auth_url = 5;
+  string token_url = 6;
+  string revoke_url = 7;
+  // Must be a loopback http:// URI (127.0.0.1, ::1, localhost) or a custom
+  // native URI scheme (for example turing://oauth/callback).
+  string redirect_uri = 8;
+  repeated string scopes = 9;
+}
+
+message ListOAuthClientsRequest {}
+
+message ListOAuthClientsResponse {
+  repeated OAuthClientRegistration registrations = 1;
+}
+
+message RevokeOAuthClientRequest {
+  string registration_id = 1;
+}
+
+message DeleteOAuthClientRequest {
+  string registration_id = 1;
+}
+
+message DeleteOAuthClientResponse {}
+
+message BeginOAuthAuthorizationRequest {
+  string registration_id = 1;
+  // Optional existing connection to rotate or re-consent with widened scopes.
+  string connection_id = 2;
+  string display_name = 3;
+  string account_label = 4;
+  string endpoint = 5;
+  // Defaults to the client registration's scopes when empty. Any scope not
+  // covered by an existing connection's frozen snapshot requires fresh consent.
+  repeated string requested_scopes = 6;
+  bool consent_acknowledged = 7;
+}
+
+message BeginOAuthAuthorizationResponse {
+  string auth_session_id = 1;
+  string authorization_url = 2;
+  string state = 3;
+  string nonce = 4;
+  repeated string frozen_scopes = 5;
+  bool requires_reconsent = 6;
+  string provider_revoke_limit = 7;
+  google.protobuf.Timestamp expires_at = 8;
+}
+
+message CompleteOAuthAuthorizationRequest {
+  string auth_session_id = 1;
+  // Write-only OAuth authorization code received on the redirect URI.
+  string code = 2;
+  string state = 3;
+  string nonce = 4;
+}
+
+message CompleteOAuthAuthorizationResponse {
+  Connection connection = 1;
+  bool rotated = 2;
+  string provider_revoke_limit = 3;
+}
+
+message RotateConnectionCredentialRequest {
+  string connection_id = 1;
+  // Write-only replacement credential. May be empty for an OAuth-backed
+  // connection to trigger a refresh-token rotation against the provider.
+  string credential = 2;
+  // Optional updated scopes. Widening beyond the frozen scope snapshot fails
+  // closed unless explicit fresh consent is recorded (and for OAuth-backed
+  // connections requires BeginOAuthAuthorization).
+  repeated string widened_scopes = 3;
+  bool consent_acknowledged = 4;
+}
+
+message RotateConnectionCredentialResponse {
+  Connection connection = 1;
+  string provider_revoke_limit = 2;
+}
+
+// ---------------------------------------------------------------------------
+// CON-004: Shared connector lifecycle
+// ---------------------------------------------------------------------------
+
+enum ConnectorSyncState {
+  CONNECTOR_SYNC_STATE_UNSPECIFIED = 0;
+  CONNECTOR_SYNC_STATE_IDLE = 1;
+  CONNECTOR_SYNC_STATE_SYNCING = 2;
+  CONNECTOR_SYNC_STATE_PAUSED = 3;
+  CONNECTOR_SYNC_STATE_REVOKED = 4;
+  CONNECTOR_SYNC_STATE_ERROR = 5;
+}
+
+message ConnectorLifecycle {
+  string connection_id = 1;
+  IntegrationProvider provider = 2;
+  // Always "untrusted": connector data can never authorize actions or promote
+  // itself into memory/profile/policy.
+  string trust_class = 3;
+  string sync_cursor = 4;
+  int64 sync_generation = 5;
+  ConnectorSyncState sync_state = 6;
+  repeated string scope_snapshot = 7;
+  string provider_revoke_limit = 8;
+  int32 active_source_items = 9;
+  int32 deleted_source_items = 10;
+  string last_error_code = 11;
+  google.protobuf.Timestamp last_synced_at = 12;
+  google.protobuf.Timestamp last_rotated_at = 13;
+  google.protobuf.Timestamp revoked_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message GetConnectorLifecycleRequest {
+  string connection_id = 1;
+}
+
+message PropagateConnectorSourceDeletionRequest {
+  string connection_id = 1;
+  repeated string external_item_ids = 2;
+}
+
+message PropagateConnectorSourceDeletionResponse {
+  string connection_id = 1;
+  int32 items_marked_deleted = 2;
+  int32 candidates_removed = 3;
+  int32 notes_withdrawn = 4;
+}
+
+// ---------------------------------------------------------------------------
+// CON-003: Reversible local imports (Markdown / JSON -> memory candidates)
+// ---------------------------------------------------------------------------
+
+enum LocalImportFormat {
+  LOCAL_IMPORT_FORMAT_UNSPECIFIED = 0;
+  LOCAL_IMPORT_FORMAT_MARKDOWN = 1;
+  LOCAL_IMPORT_FORMAT_JSON = 2;
+}
+
+enum LocalImportStatus {
+  LOCAL_IMPORT_STATUS_UNSPECIFIED = 0;
+  LOCAL_IMPORT_STATUS_COMMITTED = 1;
+  LOCAL_IMPORT_STATUS_ROLLED_BACK = 2;
+}
+
+enum LocalImportItemStatus {
+  LOCAL_IMPORT_ITEM_STATUS_UNSPECIFIED = 0;
+  LOCAL_IMPORT_ITEM_STATUS_PENDING = 1;
+  LOCAL_IMPORT_ITEM_STATUS_PROMOTED = 2;
+  LOCAL_IMPORT_ITEM_STATUS_REJECTED = 3;
+  LOCAL_IMPORT_ITEM_STATUS_ROLLED_BACK = 4;
+}
+
+message LocalImportPreviewItem {
+  string item_key = 1;
+  string title = 2;
+  string body_preview = 3;
+  string content_hash = 4;
+  bool already_imported = 5;
+  // Always "belief" (inert local_only inbox candidate). Imported text can
+  // never become profile, persona, or policy without explicit owner promotion.
+  string target_kind = 6;
+  string ignored_claim_notice = 7;
+}
+
+message PreviewLocalImportRequest {
+  string source_identity = 1;
+  LocalImportFormat format = 2;
+  string content = 3;
+}
+
+message PreviewLocalImportResponse {
+  string source_identity = 1;
+  LocalImportFormat format = 2;
+  string payload_sha256 = 3;
+  bool already_imported = 4;
+  string existing_import_id = 5;
+  int32 new_item_count = 6;
+  int32 duplicate_item_count = 7;
+  repeated LocalImportPreviewItem items = 8;
+  repeated string warnings = 9;
+}
+
+message CommitLocalImportRequest {
+  string source_identity = 1;
+  LocalImportFormat format = 2;
+  string content = 3;
+  // Must match PreviewLocalImportResponse.payload_sha256 to bind commit to a
+  // reviewed preview.
+  string expected_payload_sha256 = 4;
+}
+
+message LocalImportItem {
+  string item_id = 1;
+  string item_key = 2;
+  string title = 3;
+  string content_hash = 4;
+  string inbox_path = 5;
+  string note_id = 6;
+  string promoted_note_id = 7;
+  LocalImportItemStatus status = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message LocalImportRecord {
+  string import_id = 1;
+  string source_identity = 2;
+  LocalImportFormat format = 3;
+  string payload_sha256 = 4;
+  LocalImportStatus status = 5;
+  int32 item_count = 6;
+  int32 pending_count = 7;
+  int32 promoted_count = 8;
+  bool idempotent_replay = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp rolled_back_at = 11;
+  repeated LocalImportItem items = 12;
+}
+
+message ListLocalImportsRequest {}
+
+message ListLocalImportsResponse {
+  repeated LocalImportRecord imports = 1;
+}
+
+message PromoteLocalImportItemRequest {
+  string import_id = 1;
+  string item_id = 2;
+  string expected_content_hash = 3;
+}
+
+message PromoteLocalImportItemResponse {
+  LocalImportItem item = 1;
+  string promoted_note_id = 2;
+}
+
+message RollbackLocalImportRequest {
+  string import_id = 1;
+}
+
+message RollbackLocalImportResponse {
+  LocalImportRecord record = 1;
+  int32 inbox_files_removed = 2;
+  int32 beliefs_removed = 3;
 }
 
 message ListProvidersRequest {}
@@ -196,6 +490,30 @@ service IntegrationService {
   // Removes the saved connection row and its credential. Audit records remain.
   // Revoking first is not required. Neither cleanup RPC revokes vendor copies.
   rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
+
+  // INT-002: User-owned OAuth client registrations, PKCE authorization, and
+  // credential rotation (no Turing-operated multi-tenant OAuth broker).
+  rpc RegisterOAuthClient(RegisterOAuthClientRequest) returns (OAuthClientRegistration);
+  rpc ListOAuthClients(ListOAuthClientsRequest) returns (ListOAuthClientsResponse);
+  rpc RevokeOAuthClient(RevokeOAuthClientRequest) returns (OAuthClientRegistration);
+  rpc DeleteOAuthClient(DeleteOAuthClientRequest) returns (DeleteOAuthClientResponse);
+  rpc BeginOAuthAuthorization(BeginOAuthAuthorizationRequest) returns (BeginOAuthAuthorizationResponse);
+  rpc CompleteOAuthAuthorization(CompleteOAuthAuthorizationRequest) returns (CompleteOAuthAuthorizationResponse);
+  rpc RotateConnectionCredential(RotateConnectionCredentialRequest) returns (RotateConnectionCredentialResponse);
+
+  // CON-004: Unified connector lifecycle inspection and source-deletion
+  // propagation.
+  rpc GetConnectorLifecycle(GetConnectorLifecycleRequest) returns (ConnectorLifecycle);
+  rpc PropagateConnectorSourceDeletion(PropagateConnectorSourceDeletionRequest) returns (PropagateConnectorSourceDeletionResponse);
+
+  // CON-003: Reversible local Markdown/JSON imports into inert memory inbox
+  // candidates with preview, idempotent re-import, explicit promotion, and
+  // complete rollback.
+  rpc PreviewLocalImport(PreviewLocalImportRequest) returns (PreviewLocalImportResponse);
+  rpc CommitLocalImport(CommitLocalImportRequest) returns (LocalImportRecord);
+  rpc ListLocalImports(ListLocalImportsRequest) returns (ListLocalImportsResponse);
+  rpc PromoteLocalImportItem(PromoteLocalImportItemRequest) returns (PromoteLocalImportItemResponse);
+  rpc RollbackLocalImport(RollbackLocalImportRequest) returns (RollbackLocalImportResponse);
 
   rpc ListIntegrationTools(ListIntegrationToolsRequest) returns (ListIntegrationToolsResponse);
   rpc CallIntegrationTool(CallIntegrationToolRequest) returns (CallIntegrationToolResponse);

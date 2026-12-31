@@ -27,13 +27,16 @@ const (
 )
 
 // GoogleOAuthClientConfig is a user-owned OAuth 2.0 client registration +
-// refresh token (INT-002). Turing never operates a multi-tenant OAuth broker.
+// token payload (INT-002). Turing never operates a multi-tenant OAuth broker.
 type GoogleOAuthClientConfig struct {
-	ClientID     string   `json:"client_id"`
-	ClientSecret string   `json:"client_secret"`
-	RefreshToken string   `json:"refresh_token"`
-	TokenURL     string   `json:"token_url,omitempty"`
-	Scopes       []string `json:"scopes,omitempty"`
+	RegistrationID string   `json:"registration_id,omitempty"`
+	ClientID       string   `json:"client_id"`
+	ClientSecret   string   `json:"client_secret,omitempty"`
+	AccessToken    string   `json:"access_token,omitempty"`
+	RefreshToken   string   `json:"refresh_token,omitempty"`
+	ExpiresAt      int64    `json:"expires_at,omitempty"`
+	TokenURL       string   `json:"token_url,omitempty"`
+	Scopes         []string `json:"scopes,omitempty"`
 }
 
 type parsedGoogleCredential struct {
@@ -44,7 +47,8 @@ type parsedGoogleCredential struct {
 // ParseGoogleCredential validates a Google Workspace credential before sealing
 // or dispatch. It accepts either:
 //   - a single-line JSON object representing a user-owned OAuth client
-//     registration (`client_id`, `client_secret`, `refresh_token`), or
+//     registration (`client_id`, optional `client_secret` for PKCE public
+//     clients or `registration_id`, and `refresh_token` and/or `access_token`), or
 //   - a raw OAuth bearer access token.
 //
 // Missing client registration fields fail before consent/storage (INT-002).
@@ -60,11 +64,22 @@ func ParseGoogleCredential(raw string) (parsedGoogleCredential, error) {
 		if err := dec.Decode(&cfg); err != nil || dec.More() {
 			return parsedGoogleCredential{}, errors.New("google OAuth client JSON is malformed")
 		}
+		cfg.RegistrationID = strings.TrimSpace(cfg.RegistrationID)
 		cfg.ClientID = strings.TrimSpace(cfg.ClientID)
 		cfg.ClientSecret = strings.TrimSpace(cfg.ClientSecret)
+		cfg.AccessToken = strings.TrimSpace(cfg.AccessToken)
 		cfg.RefreshToken = strings.TrimSpace(cfg.RefreshToken)
 		cfg.TokenURL = strings.TrimSpace(cfg.TokenURL)
-		if cfg.ClientID == "" || cfg.ClientSecret == "" || cfg.RefreshToken == "" {
+		if cfg.ClientID == "" {
+			return parsedGoogleCredential{}, errors.New("user-owned Google OAuth JSON requires client_id")
+		}
+		if cfg.RefreshToken == "" && cfg.AccessToken == "" {
+			return parsedGoogleCredential{}, errors.New("user-owned Google OAuth JSON requires refresh_token or access_token")
+		}
+		// Pasted manual JSON without a stored registration still requires
+		// client_secret when refreshing; registered PKCE clients hold any
+		// secret on oauth_client_registrations (or none for public PKCE).
+		if cfg.RegistrationID == "" && cfg.RefreshToken != "" && cfg.ClientSecret == "" {
 			return parsedGoogleCredential{}, errors.New("user-owned Google OAuth JSON requires client_id, client_secret, and refresh_token")
 		}
 		if cfg.TokenURL != "" && cfg.TokenURL != googleOAuthTokenURL {
@@ -157,28 +172,57 @@ func (s *Server) resolveGoogleAccessToken(
 		return tok, [][]byte{tok}, nil
 	}
 	cfg := parsed.oauth
+	secrets = [][]byte{
+		append([]byte(nil), rawCredential...),
+	}
+	if cfg.ClientSecret != "" {
+		secrets = append(secrets, []byte(cfg.ClientSecret))
+	}
+	if cfg.RefreshToken != "" {
+		secrets = append(secrets, []byte(cfg.RefreshToken))
+	}
+	if cfg.AccessToken != "" {
+		tok := []byte(cfg.AccessToken)
+		secrets = append(secrets, tok)
+		if cfg.RefreshToken == "" || (cfg.ExpiresAt > 0 && cfg.ExpiresAt > s.currentTime().Unix()+60) {
+			return tok, secrets, nil
+		}
+	}
+	clientSecret := cfg.ClientSecret
 	tokenEndpoint := googleOAuthTokenURL
+	if cfg.RegistrationID != "" {
+		reg, regSecret, regErr := s.resolveActiveOAuthClientSecret(ctx, cfg.RegistrationID)
+		if regErr != nil {
+			zeroSecrets(secrets)
+			return nil, nil, regErr
+		}
+		if len(regSecret) > 0 {
+			secrets = append(secrets, regSecret)
+			clientSecret = string(regSecret)
+		}
+		if reg.TokenURL != "" {
+			tokenEndpoint = reg.TokenURL
+		}
+	}
 	if s.googleTokenURL != "" {
 		tokenEndpoint = s.googleTokenURL
 	}
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
 	form.Set("client_id", cfg.ClientID)
-	form.Set("client_secret", cfg.ClientSecret)
+	if clientSecret != "" {
+		form.Set("client_secret", clientSecret)
+	}
 	form.Set("refresh_token", cfg.RefreshToken)
 
 	req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, tokenEndpoint, bytes.NewBufferString(form.Encode()))
 	if reqErr != nil {
+		zeroSecrets(secrets)
 		return nil, nil, errors.New("build Google OAuth refresh request failed")
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 
-	secrets = [][]byte{
-		append([]byte(nil), rawCredential...),
-		[]byte(cfg.ClientSecret),
-		[]byte(cfg.RefreshToken),
-	}
 	resp, doErr := client.Do(req)
 	if doErr != nil {
 		zeroSecrets(secrets)

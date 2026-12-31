@@ -1199,40 +1199,185 @@ func (r *Repository) IntegrationApprovalRender(ctx context.Context, toolName str
 }
 
 func integrationApprovalRenderSupported(toolName string) bool {
-	return toolName == "github.create_comment" || toolName == "gmail.create_draft"
+	switch toolName {
+	case "github.create_comment",
+		"gmail.create_draft",
+		"caldav.create_event",
+		"caldav.update_event",
+		"caldav.delete_event",
+		"notion.create_page",
+		"notion.update_page",
+		"notion.append_blocks":
+		return true
+	default:
+		return false
+	}
 }
 
 func buildIntegrationApprovalRender(ctx context.Context, queryer approvalRenderQueryer, toolName string, args map[string]any) (string, error) {
+	if toolName == "gmail.create_draft" {
+		return buildGmailDraftApprovalRender(ctx, queryer, args)
+	}
+	connectionID, ok := args["connection_id"].(string)
+	if !ok || connectionID == "" {
+		return "", errors.New("connection_id is required")
+	}
 	switch toolName {
 	case "github.create_comment":
-		return buildGitHubCommentApprovalRender(ctx, queryer, args)
-	case "gmail.create_draft":
-		return buildGmailDraftApprovalRender(ctx, queryer, args)
+		owner, ownerOK := args["owner"].(string)
+		repo, repoOK := args["repo"].(string)
+		body, bodyOK := args["body"].(string)
+		number, numberOK := args["issue_number"].(float64)
+		if !ownerOK || !repoOK || !bodyOK || !numberOK || owner == "" || repo == "" || number < 1 || number != float64(int(number)) {
+			return "", errors.New("GitHub comment approval arguments are invalid")
+		}
+		if owner != strings.TrimSpace(owner) || repo != strings.TrimSpace(repo) {
+			return "", errors.New("GitHub comment approval destination is not normalized")
+		}
+		var displayName string
+		if err := queryer.QueryRowContext(ctx, `SELECT display_name FROM integration_connections WHERE id = ? AND provider = 'github' AND status = 'connected'`, connectionID).Scan(&displayName); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Connection: %s (%s)\nDestination: api.github.com/%s/%s/issues/%d\nAction: create issue comment\n\nFull comment body:\n%s", displayName, connectionID, owner, repo, int(number), body), nil
+
+	case "caldav.create_event":
+		calHref, calOK := args["calendar_href"].(string)
+		summary, sumOK := args["summary"].(string)
+		start, startOK := args["start"].(string)
+		end, endOK := args["end"].(string)
+		if !calOK || !sumOK || !startOK || !endOK || calHref == "" || strings.TrimSpace(summary) == "" || strings.TrimSpace(start) == "" || strings.TrimSpace(end) == "" {
+			return "", errors.New("CalDAV create_event approval arguments are invalid")
+		}
+		if calHref != strings.TrimSpace(calHref) {
+			return "", errors.New("CalDAV calendar_href is not normalized")
+		}
+		var displayName, endpoint string
+		if err := queryer.QueryRowContext(ctx, `SELECT display_name, endpoint FROM integration_connections WHERE id = ? AND provider = 'caldav' AND status = 'connected'`, connectionID).Scan(&displayName, &endpoint); err != nil {
+			return "", err
+		}
+		canonical, _, _, err := CanonicalCalDAVEndpoint(endpoint)
+		if err != nil {
+			return "", err
+		}
+		uid, _ := args["uid"].(string)
+		classVal, _ := args["class"].(string)
+		location, _ := args["location"].(string)
+		description, _ := args["description"].(string)
+		return fmt.Sprintf("Connection: %s (%s)\nDestination: %s (calendar %s)\nAction: create CalDAV event (If-None-Match: *)\nUID: %s\nSummary: %s\nStart: %s\nEnd: %s\nClass: %s\nLocation: %s\n\nDescription:\n%s", displayName, connectionID, canonical, calHref, uid, summary, start, end, classVal, location, description), nil
+
+	case "caldav.update_event":
+		eventHref, hrefOK := args["event_href"].(string)
+		etag, etagOK := args["etag"].(string)
+		summary, sumOK := args["summary"].(string)
+		start, startOK := args["start"].(string)
+		end, endOK := args["end"].(string)
+		if !hrefOK || !etagOK || !sumOK || !startOK || !endOK || eventHref == "" || strings.TrimSpace(etag) == "" || strings.TrimSpace(summary) == "" || strings.TrimSpace(start) == "" || strings.TrimSpace(end) == "" {
+			return "", errors.New("CalDAV update_event approval arguments require event_href, etag, summary, start, and end")
+		}
+		if eventHref != strings.TrimSpace(eventHref) {
+			return "", errors.New("CalDAV event_href is not normalized")
+		}
+		var displayName, endpoint string
+		if err := queryer.QueryRowContext(ctx, `SELECT display_name, endpoint FROM integration_connections WHERE id = ? AND provider = 'caldav' AND status = 'connected'`, connectionID).Scan(&displayName, &endpoint); err != nil {
+			return "", err
+		}
+		canonical, _, _, err := CanonicalCalDAVEndpoint(endpoint)
+		if err != nil {
+			return "", err
+		}
+		uid, _ := args["uid"].(string)
+		classVal, _ := args["class"].(string)
+		location, _ := args["location"].(string)
+		description, _ := args["description"].(string)
+		return fmt.Sprintf("Connection: %s (%s)\nDestination: %s (event %s)\nAction: update CalDAV event (If-Match: %s; omitted properties such as recurrence, attendees, alarms, and class are preserved from the server)\nUID: %s\nSummary: %s\nStart: %s\nEnd: %s\nClass: %s\nLocation: %s\n\nDescription:\n%s", displayName, connectionID, canonical, eventHref, etag, uid, summary, start, end, classVal, location, description), nil
+
+	case "caldav.delete_event":
+		eventHref, hrefOK := args["event_href"].(string)
+		etag, etagOK := args["etag"].(string)
+		if !hrefOK || !etagOK || eventHref == "" || strings.TrimSpace(etag) == "" {
+			return "", errors.New("CalDAV delete_event approval arguments require event_href and etag")
+		}
+		if eventHref != strings.TrimSpace(eventHref) {
+			return "", errors.New("CalDAV event_href is not normalized")
+		}
+		var displayName, endpoint string
+		if err := queryer.QueryRowContext(ctx, `SELECT display_name, endpoint FROM integration_connections WHERE id = ? AND provider = 'caldav' AND status = 'connected'`, connectionID).Scan(&displayName, &endpoint); err != nil {
+			return "", err
+		}
+		canonical, _, _, err := CanonicalCalDAVEndpoint(endpoint)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Connection: %s (%s)\nDestination: %s (event %s)\nAction: delete CalDAV event (If-Match: %s)", displayName, connectionID, canonical, eventHref, etag), nil
+
+	case "notion.create_page":
+		parentID, parentOK := args["parent_page_id"].(string)
+		title, titleOK := args["title"].(string)
+		if !parentOK || !titleOK || parentID == "" || strings.TrimSpace(title) == "" {
+			return "", errors.New("notion create_page approval arguments require parent_page_id and title")
+		}
+		if parentID != strings.TrimSpace(parentID) {
+			return "", errors.New("notion parent_page_id is not normalized")
+		}
+		var displayName string
+		if err := queryer.QueryRowContext(ctx, `SELECT display_name FROM integration_connections WHERE id = ? AND provider = 'notion' AND status = 'connected'`, connectionID).Scan(&displayName); err != nil {
+			return "", err
+		}
+		content, _ := args["content"].(string)
+		if countNotionParagraphBlocks(content) > 25 {
+			return "", errors.New("notion create_page content exceeds the 25-block ceiling")
+		}
+		return fmt.Sprintf("Connection: %s (%s)\nDestination: api.notion.com/v1/pages (parent %s)\nAction: create Notion page\nTitle: %s\n\nContent:\n%s", displayName, connectionID, parentID, title, content), nil
+
+	case "notion.update_page":
+		pageID, pageOK := args["page_id"].(string)
+		if !pageOK || pageID == "" || pageID != strings.TrimSpace(pageID) {
+			return "", errors.New("notion update_page approval arguments require normalized page_id")
+		}
+		title, hasTitle := args["title"].(string)
+		archived, hasArchived := args["archived"].(bool)
+		if (!hasTitle || strings.TrimSpace(title) == "") && !hasArchived {
+			return "", errors.New("notion update_page requires title or archived")
+		}
+		var displayName string
+		if err := queryer.QueryRowContext(ctx, `SELECT display_name FROM integration_connections WHERE id = ? AND provider = 'notion' AND status = 'connected'`, connectionID).Scan(&displayName); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Connection: %s (%s)\nDestination: api.notion.com/v1/pages/%s\nAction: update Notion page\nTitle: %s\nArchived set: %t (%t)", displayName, connectionID, pageID, title, hasArchived, archived), nil
+
+	case "notion.append_blocks":
+		pageID, pageOK := args["page_id"].(string)
+		blocks, blocksOK := args["blocks"].([]any)
+		if !pageOK || !blocksOK || pageID == "" || pageID != strings.TrimSpace(pageID) || len(blocks) == 0 {
+			return "", errors.New("notion append_blocks approval arguments require page_id and non-empty blocks")
+		}
+		var displayName string
+		if err := queryer.QueryRowContext(ctx, `SELECT display_name FROM integration_connections WHERE id = ? AND provider = 'notion' AND status = 'connected'`, connectionID).Scan(&displayName); err != nil {
+			return "", err
+		}
+		encoded, err := json.MarshalIndent(blocks, "", "  ")
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Connection: %s (%s)\nDestination: api.notion.com/v1/blocks/%s/children\nAction: append %d Notion block(s)\n\nBlocks:\n%s", displayName, connectionID, pageID, len(blocks), string(encoded)), nil
+
 	default:
 		return "", errors.New("integration approval render is not defined for this tool")
 	}
 }
 
-func buildGitHubCommentApprovalRender(ctx context.Context, queryer approvalRenderQueryer, args map[string]any) (string, error) {
-	connectionID, ok := args["connection_id"].(string)
-	if !ok || connectionID == "" {
-		return "", errors.New("connection_id is required")
+func countNotionParagraphBlocks(content string) int {
+	normalized := strings.ReplaceAll(content, "\r\n", "\n")
+	total := 0
+	for _, part := range strings.Split(normalized, "\n\n") {
+		trimmed := strings.TrimSpace(part)
+		if trimmed == "" {
+			continue
+		}
+		runes := len([]rune(trimmed))
+		total += (runes + 1999) / 2000
 	}
-	owner, ownerOK := args["owner"].(string)
-	repo, repoOK := args["repo"].(string)
-	body, bodyOK := args["body"].(string)
-	number, numberOK := args["issue_number"].(float64)
-	if !ownerOK || !repoOK || !bodyOK || !numberOK || owner == "" || repo == "" || number < 1 || number != float64(int(number)) {
-		return "", errors.New("GitHub comment approval arguments are invalid")
-	}
-	if owner != strings.TrimSpace(owner) || repo != strings.TrimSpace(repo) {
-		return "", errors.New("GitHub comment approval destination is not normalized")
-	}
-	var displayName string
-	if err := queryer.QueryRowContext(ctx, `SELECT display_name FROM integration_connections WHERE id = ? AND provider = 'github' AND status = 'connected'`, connectionID).Scan(&displayName); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("Connection: %s (%s)\nDestination: api.github.com/%s/%s/issues/%d\nAction: create issue comment\n\nFull comment body:\n%s", displayName, connectionID, owner, repo, int(number), body), nil
+	return total
 }
 
 func hasApprovalHeaderInjection(s string) bool {
