@@ -350,6 +350,19 @@ else in the JSON object is silently ignored, whatever the action:
 | `mcp.server.deleted` | server name, MCP server tier |
 | `mcp.server.tool_policy_changed` | server name, tool name, tool policy (the canonical `safe` / `approval_required` / `disabled` string) |
 | `mcp.operation.started`, `mcp.operation.updated`, `mcp.operation.cancel_requested`, `mcp.operation.finished` | server name, tool name, endpoint host, status, error code — never remote `task_id` handles, sealed handles, results, or peer prose |
+| `mcp.elicitation.requested` | server name (`server_name`), tool name (`tool_name`), endpoint host (`endpoint_host`), method (`mode`), phase (`round N` from `round_number`), request id (optional `operation_id`), scopes (`field_names`, bounded to 32 × 128 bytes) — never `requestState`, sealed state, or peer schema/message prose |
+| `mcp.elicitation.submitted` | server name (`server_name`), tool name (`tool_name`), endpoint host (`endpoint_host`), method (`mode`), phase (`round N`), status (`action`), request id (optional `operation_id`), scopes (`answered_field_names`, schema property names only) — never raw user form answers, `content`, or `requestState` |
+| `mcp.elicitation.declined` | server name (`server_name`), tool name (`tool_name`), endpoint host (`endpoint_host`), method (`mode`), phase (`round N`), status (`action`), request id (optional `operation_id`) — never `requestState` or form answers |
+| `mcp.elicitation.refused` | server name (`server_name`), tool name (`tool_name`), endpoint host (`endpoint_host`), phase (optional `round N`), reason (`reason`), request id (optional `operation_id`) — never `requestState`, raw schemas, or peer prose |
+| `watch.created`, `watch.updated` | phase (`actorScope`) — never repository tokens or issue/PR excerpts |
+| `watch.enabled`, `watch.disabled` | request id (`connectionId`), endpoint host (`destination`), status (`enabled` / `disabled`) |
+| `watch.mode.changed`, `watch.auto.enabled` | status (`mode`), phase (`acknowledged` / `unacknowledged`) |
+| `watch.resumed`, `watch.deleted` | metadata only (`{}` — watch ID is in `target`) |
+| `watch.suspended` | reason (`cause`) |
+| `watch.proposal.accepted` | display name (`watchId`), automation id (`automationId`), request id (`eventId`) — never issue/PR titles or excerpts |
+| `watch.proposal.dismissed`, `watch.thread.rewatched` | display name (`watchId`) — thread ID is in `target` |
+| `watch.thread.detached` | display name (`watchId`), request id (`threadId`) — session ID is in `target` |
+| `watch.thread.session_full` | display name (`watchId`), reason (`reason`) — thread ID is in `target` |
 | `a2a.peer.registered`, `a2a.peer.enabled`, `a2a.peer.disabled`, `a2a.peer.card_refreshed` | server name (`name`), endpoint host |
 | `a2a.peer.credential_rotated`, `a2a.peer.credential_cleared` | server name (`name`), token configured (`credentialConfigured`) |
 | `a2a.peer.deleted` | server name (`name`) |

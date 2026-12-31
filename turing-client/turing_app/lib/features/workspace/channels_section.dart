@@ -14,6 +14,7 @@ const int _maxBindingNameRunes = 120;
 const int _maxChannelTokenBytes = 4096;
 const int _maxSigningSecretBytes = 512;
 const int _maxChannelDeliveriesLimit = 200;
+const String _telegramWorkspaceId = 'telegram';
 
 const List<ChannelDeliveryStatus> _filterableDeliveryStatuses = [
   ChannelDeliveryStatus.queued,
@@ -29,6 +30,9 @@ const List<ChannelDeliveryStatus> _filterableDeliveryStatuses = [
 final RegExp _slackWorkspaceIdPattern = RegExp(r'^[TE][A-Za-z0-9]{1,63}$');
 final RegExp _slackUserIdPattern = RegExp(r'^[UW][A-Za-z0-9]{1,63}$');
 final RegExp _slackDmChannelIdPattern = RegExp(r'^D[A-Za-z0-9]{1,63}$');
+final RegExp _positiveTelegramIdPattern = RegExp(r'^[1-9][0-9]{0,18}$');
+final BigInt _maxSignedInt64 = BigInt.parse('9223372036854775807');
+final RegExp _telegramTokenSecretPattern = RegExp(r'^[A-Za-z0-9_-]{20,256}$');
 
 bool _isValidSlackToken(String value, String prefix) {
   if (value.isEmpty || !value.startsWith(prefix) || value.length <= prefix.length) {
@@ -40,6 +44,28 @@ bool _isValidSlackToken(String value, String prefix) {
   return !hasForbiddenControlOrSpace(value);
 }
 
+bool _isPositiveTelegramId(String value) {
+  if (!_positiveTelegramIdPattern.hasMatch(value)) {
+    return false;
+  }
+  final parsed = BigInt.tryParse(value);
+  return parsed != null && parsed > BigInt.zero && parsed <= _maxSignedInt64;
+}
+
+bool _isValidTelegramBotToken(String value) {
+  if (value.isEmpty ||
+      utf8.encode(value).length > _maxChannelTokenBytes ||
+      hasForbiddenControlOrSpace(value)) {
+    return false;
+  }
+  final colon = value.indexOf(':');
+  if (colon <= 0) return false;
+  final botId = value.substring(0, colon);
+  final secret = value.substring(colon + 1);
+  return _isPositiveTelegramId(botId) &&
+      _telegramTokenSecretPattern.hasMatch(secret);
+}
+
 bool _isValidSigningSecret(String value) {
   if (value.isEmpty) return true;
   if (utf8.encode(value).length > _maxSigningSecretBytes) {
@@ -48,8 +74,8 @@ bool _isValidSigningSecret(String value) {
   return !hasForbiddenControlOrSpace(value);
 }
 
-/// Owner-only Channel Gateway & Slack Socket Mode DM bindings (CHN-000..CHN-002,
-/// CHN-SL-001) and durable outbound delivery ledger, mounted on
+/// Owner-only Channel Gateway DM bindings (CHN-000..CHN-002, CHN-SL-001,
+/// CHN-TG-001) and durable outbound delivery ledger, mounted on
 /// [IntegrationsPage] beside [WebhooksSection].
 ///
 /// Loads independently so a failure or mutation here never disturbs account
@@ -205,11 +231,14 @@ class _ChannelsSectionState extends State<ChannelsSection> {
   Future<void> _confirmAndRevoke(ChannelBinding binding) async {
     if (_locked || !binding.isActive) return;
     final l10n = AppLocalizations.of(context);
+    final confirmBody = binding.platform == ChannelPlatform.telegram
+        ? l10n.channelsRevokeConfirmBodyTelegram
+        : l10n.channelsRevokeConfirmBody;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(l10n.channelsRevokeConfirmTitle(binding.label)),
-        content: Text(l10n.channelsRevokeConfirmBody),
+        content: Text(confirmBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -351,6 +380,10 @@ class _ChannelsSectionState extends State<ChannelsSection> {
 
     final bindingLabels = <String, String>{
       for (final binding in catalog.bindings) binding.bindingId: binding.label,
+    };
+    final bindingPlatforms = <String, ChannelPlatform>{
+      for (final binding in catalog.bindings)
+        binding.bindingId: binding.platform,
     };
     final allDeliveries = _deliveries ?? const <ChannelDelivery>[];
     final visibleDeliveries = _selectedStatusFilter == null
@@ -514,6 +547,7 @@ class _ChannelsSectionState extends State<ChannelsSection> {
               delivery: delivery,
               bindingLabel:
                   bindingLabels[delivery.bindingId] ?? delivery.bindingId,
+              bindingPlatform: bindingPlatforms[delivery.bindingId],
               palette: palette,
               l10n: l10n,
             ),
@@ -564,7 +598,13 @@ class _ChannelBindingCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.forum_outlined, size: 17, color: palette.brand),
+              Icon(
+                binding.platform == ChannelPlatform.telegram
+                    ? Icons.send_outlined
+                    : Icons.forum_outlined,
+                size: 17,
+                color: palette.brand,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -632,16 +672,21 @@ class _ChannelBindingCard extends StatelessWidget {
             spacing: 12,
             runSpacing: 4,
             children: [
-              Text(
-                l10n.channelsWorkspaceLabel(binding.workspaceId),
-                style: workspaceMonoStyle.copyWith(color: palette.textMuted),
-              ),
+              if (binding.platform != ChannelPlatform.telegram ||
+                  (binding.workspaceId.isNotEmpty &&
+                      binding.workspaceId != _telegramWorkspaceId))
+                Text(
+                  l10n.channelsWorkspaceLabel(binding.workspaceId),
+                  style: workspaceMonoStyle.copyWith(color: palette.textMuted),
+                ),
               Text(
                 l10n.channelsOwnerUserLabel(binding.ownerUserId),
                 style: workspaceMonoStyle.copyWith(color: palette.textMuted),
               ),
               Text(
-                l10n.channelsDmChannelLabel(binding.dmChannelId),
+                binding.platform == ChannelPlatform.telegram
+                    ? l10n.channelsTelegramChatLabel(binding.dmChannelId)
+                    : l10n.channelsDmChannelLabel(binding.dmChannelId),
                 style: workspaceMonoStyle.copyWith(color: palette.textMuted),
               ),
             ],
@@ -698,7 +743,12 @@ class _ChannelBindingCard extends StatelessWidget {
               if (binding.isActive) ...[
                 TextButton.icon(
                   key: Key('channelsRotateTokens-${binding.bindingId}'),
-                  onPressed: busy || !storageConfigured ? null : onRotateTokens,
+                  onPressed:
+                      busy ||
+                          !storageConfigured ||
+                          binding.platform == ChannelPlatform.unknown
+                      ? null
+                      : onRotateTokens,
                   icon: const Icon(Icons.key_outlined, size: 16),
                   label: Text(l10n.channelsRotateTokensAction),
                 ),
@@ -727,12 +777,14 @@ class _ChannelDeliveryCard extends StatelessWidget {
   const _ChannelDeliveryCard({
     required this.delivery,
     required this.bindingLabel,
+    this.bindingPlatform,
     required this.palette,
     required this.l10n,
   });
 
   final ChannelDelivery delivery;
   final String bindingLabel;
+  final ChannelPlatform? bindingPlatform;
   final AppPalette palette;
   final AppLocalizations l10n;
 
@@ -863,7 +915,19 @@ class _ChannelDeliveryCard extends StatelessWidget {
           if (delivery.platformMessageId.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              l10n.channelsDeliveryPlatformMsgLabel(delivery.platformMessageId),
+              switch (bindingPlatform) {
+                ChannelPlatform.slack => l10n.channelsDeliveryPlatformMsgLabel(
+                  delivery.platformMessageId,
+                ),
+                ChannelPlatform.telegram =>
+                  l10n.channelsDeliveryTelegramMsgLabel(
+                    delivery.platformMessageId,
+                  ),
+                ChannelPlatform.unknown || null =>
+                  l10n.channelsDeliveryGenericMsgLabel(
+                    delivery.platformMessageId,
+                  ),
+              },
               style: workspaceMonoStyle.copyWith(color: palette.textMuted),
             ),
           ],
@@ -913,8 +977,9 @@ class _ChannelDeliveryCard extends StatelessWidget {
   }
 }
 
-/// Dialog creating an owner-only Slack Socket Mode DM binding with write-only
-/// sealed credentials and explicit platform-custody consent.
+/// Dialog creating an owner-only Slack Socket Mode or Telegram long-polling DM
+/// binding with write-only sealed credentials and explicit platform-custody
+/// consent.
 class CreateChannelBindingDialog extends StatefulWidget {
   const CreateChannelBindingDialog({
     super.key,
@@ -932,6 +997,7 @@ class CreateChannelBindingDialog extends StatefulWidget {
 
 class _CreateChannelBindingDialogState
     extends State<CreateChannelBindingDialog> {
+  ChannelPlatform _platform = ChannelPlatform.slack;
   final TextEditingController _displayName = TextEditingController();
   final TextEditingController _workspaceId = TextEditingController();
   final TextEditingController _ownerUserId = TextEditingController();
@@ -945,10 +1011,25 @@ class _CreateChannelBindingDialogState
   bool _saving = false;
   String? _error;
 
+  bool get _isTelegram => _platform == ChannelPlatform.telegram;
+
   void _clearSecrets() {
     _appToken.clear();
     _botToken.clear();
     _signingSecret.clear();
+  }
+
+  void _selectPlatform(ChannelPlatform next) {
+    if (_saving || next == _platform) return;
+    _workspaceId.clear();
+    _ownerUserId.clear();
+    _dmChannelId.clear();
+    _clearSecrets();
+    setState(() {
+      _platform = next;
+      _consented = false;
+      _error = null;
+    });
   }
 
   @override
@@ -969,42 +1050,64 @@ class _CreateChannelBindingDialogState
     if (_saving || !_consented) return;
     final l10n = AppLocalizations.of(context);
     final displayName = _displayName.text.trim();
-    final workspaceId = _workspaceId.text.trim();
+    final workspaceId = _isTelegram
+        ? _telegramWorkspaceId
+        : _workspaceId.text.trim();
     final ownerUserId = _ownerUserId.text.trim();
     final dmChannelId = _dmChannelId.text.trim();
     final sessionId = _sessionId.text.trim();
-    final appToken = _appToken.text.trim();
+    final appToken = _isTelegram ? '' : _appToken.text.trim();
     final botToken = _botToken.text.trim();
-    final signingSecret = _signingSecret.text.trim();
+    final signingSecret = _isTelegram ? '' : _signingSecret.text.trim();
 
     if (displayName.isEmpty ||
         displayName.runes.length > _maxBindingNameRunes) {
       setState(() => _error = l10n.channelsDisplayNameInvalidError);
       return;
     }
-    if (!_slackWorkspaceIdPattern.hasMatch(workspaceId)) {
-      setState(() => _error = l10n.channelsWorkspaceIdInvalidError);
-      return;
-    }
-    if (!_slackUserIdPattern.hasMatch(ownerUserId)) {
-      setState(() => _error = l10n.channelsOwnerUserIdInvalidError);
-      return;
-    }
-    if (!_slackDmChannelIdPattern.hasMatch(dmChannelId)) {
-      setState(() => _error = l10n.channelsDmChannelIdInvalidError);
-      return;
-    }
-    if (!_isValidSlackToken(appToken, 'xapp-')) {
-      setState(() => _error = l10n.channelsAppTokenInvalidError);
-      return;
-    }
-    if (!_isValidSlackToken(botToken, 'xoxb-')) {
-      setState(() => _error = l10n.channelsBotTokenInvalidError);
-      return;
-    }
-    if (!_isValidSigningSecret(signingSecret)) {
-      setState(() => _error = l10n.channelsSigningSecretInvalidError);
-      return;
+
+    if (_isTelegram) {
+      if (!_isPositiveTelegramId(ownerUserId)) {
+        setState(() => _error = l10n.channelsTelegramOwnerUserIdInvalidError);
+        return;
+      }
+      if (!_isPositiveTelegramId(dmChannelId)) {
+        setState(() => _error = l10n.channelsTelegramDmChannelIdInvalidError);
+        return;
+      }
+      if (ownerUserId != dmChannelId) {
+        setState(() => _error = l10n.channelsTelegramIdMismatchError);
+        return;
+      }
+      if (!_isValidTelegramBotToken(botToken)) {
+        setState(() => _error = l10n.channelsTelegramBotTokenInvalidError);
+        return;
+      }
+    } else {
+      if (!_slackWorkspaceIdPattern.hasMatch(workspaceId)) {
+        setState(() => _error = l10n.channelsWorkspaceIdInvalidError);
+        return;
+      }
+      if (!_slackUserIdPattern.hasMatch(ownerUserId)) {
+        setState(() => _error = l10n.channelsOwnerUserIdInvalidError);
+        return;
+      }
+      if (!_slackDmChannelIdPattern.hasMatch(dmChannelId)) {
+        setState(() => _error = l10n.channelsDmChannelIdInvalidError);
+        return;
+      }
+      if (!_isValidSlackToken(appToken, 'xapp-')) {
+        setState(() => _error = l10n.channelsAppTokenInvalidError);
+        return;
+      }
+      if (!_isValidSlackToken(botToken, 'xoxb-')) {
+        setState(() => _error = l10n.channelsBotTokenInvalidError);
+        return;
+      }
+      if (!_isValidSigningSecret(signingSecret)) {
+        setState(() => _error = l10n.channelsSigningSecretInvalidError);
+        return;
+      }
     }
 
     setState(() {
@@ -1013,7 +1116,7 @@ class _CreateChannelBindingDialogState
     });
     try {
       final created = await widget.apiClient.createChannelBinding(
-        platform: ChannelPlatform.slack,
+        platform: _platform,
         displayName: displayName,
         workspaceId: workspaceId,
         ownerUserId: ownerUserId,
@@ -1054,6 +1157,46 @@ class _CreateChannelBindingDialogState
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(
+                  l10n.channelsCreatePlatformLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    WorkspaceChoicePill(
+                      key: const Key('channelsCreatePlatform-slack'),
+                      label: localizedChannelPlatformLabel(
+                        l10n,
+                        ChannelPlatform.slack,
+                      ),
+                      selected: _platform == ChannelPlatform.slack,
+                      palette: palette,
+                      onTap: _saving
+                          ? null
+                          : () => _selectPlatform(ChannelPlatform.slack),
+                    ),
+                    WorkspaceChoicePill(
+                      key: const Key('channelsCreatePlatform-telegram'),
+                      label: localizedChannelPlatformLabel(
+                        l10n,
+                        ChannelPlatform.telegram,
+                      ),
+                      selected: _platform == ChannelPlatform.telegram,
+                      palette: palette,
+                      onTap: _saving
+                          ? null
+                          : () => _selectPlatform(ChannelPlatform.telegram),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   key: const Key('channelsCreateDisplayName'),
                   controller: _displayName,
@@ -1061,22 +1204,26 @@ class _CreateChannelBindingDialogState
                   enabled: !_saving,
                   decoration: InputDecoration(
                     labelText: l10n.channelsDisplayNameLabel,
-                    helperText: l10n.channelsDisplayNameHelper,
+                    helperText: _isTelegram
+                        ? l10n.channelsTelegramDisplayNameHelper
+                        : l10n.channelsDisplayNameHelper,
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('channelsCreateWorkspaceId'),
-                  controller: _workspaceId,
-                  enabled: !_saving,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  style: workspaceMonoStyle.copyWith(color: palette.text),
-                  decoration: InputDecoration(
-                    labelText: l10n.channelsWorkspaceIdLabel,
-                    helperText: l10n.channelsWorkspaceIdHelper,
+                if (!_isTelegram) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('channelsCreateWorkspaceId'),
+                    controller: _workspaceId,
+                    enabled: !_saving,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    style: workspaceMonoStyle.copyWith(color: palette.text),
+                    decoration: InputDecoration(
+                      labelText: l10n.channelsWorkspaceIdLabel,
+                      helperText: l10n.channelsWorkspaceIdHelper,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('channelsCreateOwnerUserId'),
@@ -1086,8 +1233,13 @@ class _CreateChannelBindingDialogState
                   enableSuggestions: false,
                   style: workspaceMonoStyle.copyWith(color: palette.text),
                   decoration: InputDecoration(
-                    labelText: l10n.channelsOwnerUserIdLabel,
-                    helperText: l10n.channelsOwnerUserIdHelper,
+                    labelText: _isTelegram
+                        ? l10n.channelsTelegramOwnerUserIdLabel
+                        : l10n.channelsOwnerUserIdLabel,
+                    helperText: _isTelegram
+                        ? l10n.channelsTelegramOwnerUserIdHelper
+                        : l10n.channelsOwnerUserIdHelper,
+                    helperMaxLines: 2,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1099,8 +1251,12 @@ class _CreateChannelBindingDialogState
                   enableSuggestions: false,
                   style: workspaceMonoStyle.copyWith(color: palette.text),
                   decoration: InputDecoration(
-                    labelText: l10n.channelsDmChannelIdLabel,
-                    helperText: l10n.channelsDmChannelIdHelper,
+                    labelText: _isTelegram
+                        ? l10n.channelsTelegramDmChannelIdLabel
+                        : l10n.channelsDmChannelIdLabel,
+                    helperText: _isTelegram
+                        ? l10n.channelsTelegramDmChannelIdHelper
+                        : l10n.channelsDmChannelIdHelper,
                     helperMaxLines: 2,
                   ),
                 ),
@@ -1117,20 +1273,22 @@ class _CreateChannelBindingDialogState
                     helperText: l10n.channelsSessionIdHelper,
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('channelsCreateAppToken'),
-                  controller: _appToken,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enabled: !_saving,
-                  decoration: InputDecoration(
-                    labelText: l10n.channelsAppTokenLabel,
-                    helperText: l10n.channelsAppTokenHelper,
-                    helperMaxLines: 2,
+                if (!_isTelegram) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('channelsCreateAppToken'),
+                    controller: _appToken,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    enabled: !_saving,
+                    decoration: InputDecoration(
+                      labelText: l10n.channelsAppTokenLabel,
+                      helperText: l10n.channelsAppTokenHelper,
+                      helperMaxLines: 2,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('channelsCreateBotToken'),
@@ -1140,25 +1298,31 @@ class _CreateChannelBindingDialogState
                   enableSuggestions: false,
                   enabled: !_saving,
                   decoration: InputDecoration(
-                    labelText: l10n.channelsBotTokenLabel,
-                    helperText: l10n.channelsBotTokenHelper,
-                    helperMaxLines: 2,
+                    labelText: _isTelegram
+                        ? l10n.channelsTelegramBotTokenLabel
+                        : l10n.channelsBotTokenLabel,
+                    helperText: _isTelegram
+                        ? l10n.channelsTelegramBotTokenHelper
+                        : l10n.channelsBotTokenHelper,
+                    helperMaxLines: 3,
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('channelsCreateSigningSecret'),
-                  controller: _signingSecret,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enabled: !_saving,
-                  decoration: InputDecoration(
-                    labelText: l10n.channelsSigningSecretLabel,
-                    helperText: l10n.channelsSigningSecretHelper,
-                    helperMaxLines: 2,
+                if (!_isTelegram) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('channelsCreateSigningSecret'),
+                    controller: _signingSecret,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    enabled: !_saving,
+                    decoration: InputDecoration(
+                      labelText: l10n.channelsSigningSecretLabel,
+                      helperText: l10n.channelsSigningSecretHelper,
+                      helperMaxLines: 2,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 12),
                 CheckboxListTile(
                   key: const Key('channelsCreatePointerFallback'),
@@ -1172,7 +1336,9 @@ class _CreateChannelBindingDialogState
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   title: Text(
-                    l10n.channelsPointerFallbackCheckboxTitle,
+                    _isTelegram
+                        ? l10n.channelsTelegramPointerFallbackCheckboxTitle
+                        : l10n.channelsPointerFallbackCheckboxTitle,
                     style: TextStyle(fontSize: 12.5, color: palette.text),
                   ),
                   subtitle: Text(
@@ -1190,7 +1356,9 @@ class _CreateChannelBindingDialogState
                   controlAffinity: ListTileControlAffinity.leading,
                   contentPadding: EdgeInsets.zero,
                   title: Text(
-                    l10n.channelsConsentCheckboxTitle,
+                    _isTelegram
+                        ? l10n.channelsTelegramConsentCheckboxTitle
+                        : l10n.channelsConsentCheckboxTitle,
                     style: TextStyle(fontSize: 12.5, color: palette.text),
                   ),
                 ),
@@ -1259,6 +1427,8 @@ class _RotateChannelBindingTokensDialogState
   bool _saving = false;
   String? _error;
 
+  bool get _isTelegram => widget.binding.platform == ChannelPlatform.telegram;
+
   void _clearSecrets() {
     _appToken.clear();
     _botToken.clear();
@@ -1277,25 +1447,36 @@ class _RotateChannelBindingTokensDialogState
   Future<void> _submit() async {
     if (_saving) return;
     final l10n = AppLocalizations.of(context);
-    final appToken = _appToken.text.trim();
+    final appToken = _isTelegram ? '' : _appToken.text.trim();
     final botToken = _botToken.text.trim();
-    final signingSecret = _signingSecret.text.trim();
+    final signingSecret = _isTelegram ? '' : _signingSecret.text.trim();
 
-    if (appToken.isEmpty && botToken.isEmpty && signingSecret.isEmpty) {
-      setState(() => _error = l10n.channelsRotateRequiresTokenError);
-      return;
-    }
-    if (appToken.isNotEmpty && !_isValidSlackToken(appToken, 'xapp-')) {
-      setState(() => _error = l10n.channelsAppTokenInvalidError);
-      return;
-    }
-    if (botToken.isNotEmpty && !_isValidSlackToken(botToken, 'xoxb-')) {
-      setState(() => _error = l10n.channelsBotTokenInvalidError);
-      return;
-    }
-    if (!_isValidSigningSecret(signingSecret)) {
-      setState(() => _error = l10n.channelsSigningSecretInvalidError);
-      return;
+    if (_isTelegram) {
+      if (botToken.isEmpty) {
+        setState(() => _error = l10n.channelsRotateTelegramRequiresTokenError);
+        return;
+      }
+      if (!_isValidTelegramBotToken(botToken)) {
+        setState(() => _error = l10n.channelsTelegramBotTokenInvalidError);
+        return;
+      }
+    } else {
+      if (appToken.isEmpty && botToken.isEmpty && signingSecret.isEmpty) {
+        setState(() => _error = l10n.channelsRotateRequiresTokenError);
+        return;
+      }
+      if (appToken.isNotEmpty && !_isValidSlackToken(appToken, 'xapp-')) {
+        setState(() => _error = l10n.channelsAppTokenInvalidError);
+        return;
+      }
+      if (botToken.isNotEmpty && !_isValidSlackToken(botToken, 'xoxb-')) {
+        setState(() => _error = l10n.channelsBotTokenInvalidError);
+        return;
+      }
+      if (!_isValidSigningSecret(signingSecret)) {
+        setState(() => _error = l10n.channelsSigningSecretInvalidError);
+        return;
+      }
     }
 
     setState(() {
@@ -1330,7 +1511,11 @@ class _RotateChannelBindingTokensDialogState
     return PopScope(
       canPop: !_saving,
       child: AlertDialog(
-        title: Text(l10n.channelsRotateDialogTitle(widget.binding.label)),
+        title: Text(
+          _isTelegram
+              ? l10n.channelsRotateTelegramDialogTitle(widget.binding.label)
+              : l10n.channelsRotateDialogTitle(widget.binding.label),
+        ),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: SingleChildScrollView(
@@ -1339,25 +1524,29 @@ class _RotateChannelBindingTokensDialogState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l10n.channelsRotateDialogHelper,
+                  _isTelegram
+                      ? l10n.channelsRotateTelegramDialogHelper
+                      : l10n.channelsRotateDialogHelper,
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
                     color: palette.textMuted,
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('channelsRotateAppToken'),
-                  controller: _appToken,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enabled: !_saving,
-                  decoration: InputDecoration(
-                    labelText: l10n.channelsRotateAppTokenLabel,
+                if (!_isTelegram) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('channelsRotateAppToken'),
+                    controller: _appToken,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    enabled: !_saving,
+                    decoration: InputDecoration(
+                      labelText: l10n.channelsRotateAppTokenLabel,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   key: const Key('channelsRotateBotToken'),
@@ -1367,21 +1556,25 @@ class _RotateChannelBindingTokensDialogState
                   enableSuggestions: false,
                   enabled: !_saving,
                   decoration: InputDecoration(
-                    labelText: l10n.channelsRotateBotTokenLabel,
+                    labelText: _isTelegram
+                        ? l10n.channelsRotateTelegramBotTokenLabel
+                        : l10n.channelsRotateBotTokenLabel,
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  key: const Key('channelsRotateSigningSecret'),
-                  controller: _signingSecret,
-                  obscureText: true,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  enabled: !_saving,
-                  decoration: InputDecoration(
-                    labelText: l10n.channelsRotateSigningSecretLabel,
+                if (!_isTelegram) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('channelsRotateSigningSecret'),
+                    controller: _signingSecret,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    enabled: !_saving,
+                    decoration: InputDecoration(
+                      labelText: l10n.channelsRotateSigningSecretLabel,
+                    ),
                   ),
-                ),
+                ],
                 if (_error != null) ...[
                   const SizedBox(height: 10),
                   Semantics(

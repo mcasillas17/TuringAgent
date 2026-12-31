@@ -1,12 +1,12 @@
-/// Owner-only direct-message channel bindings (CHN-000, CHN-001, CHN-SL-001)
-/// and the durable outbound delivery ledger (CHN-002, F14, F21).
+/// Owner-only direct-message channel bindings (CHN-000, CHN-001, CHN-SL-001,
+/// CHN-TG-001) and the durable outbound delivery ledger (CHN-002, F14, F21).
 ///
-/// [ChannelBinding] never carries raw Slack tokens or signing secrets — only
-/// redacted hints and whether stored credentials can be decrypted with the
-/// backend's active key.
+/// [ChannelBinding] never carries raw Slack/Telegram tokens or signing secrets
+/// — only redacted hints and whether stored credentials can be decrypted with
+/// the backend's active key.
 library;
 
-enum ChannelPlatform { slack, unknown }
+enum ChannelPlatform { slack, telegram, unknown }
 
 enum ChannelBindingStatus { active, revoked, unknown }
 

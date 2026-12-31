@@ -359,7 +359,7 @@ void main() {
         );
 
         await _pumpOnIntegrationsPage(tester, _UnsupportedChannelsApi());
-        expect(find.text('Channels & Slack Socket Mode'), findsNothing);
+        expect(find.text('Channels (Slack & Telegram)'), findsNothing);
         expect(find.text('Could not load channel bindings'), findsNothing);
       },
     );
@@ -698,6 +698,308 @@ void main() {
       },
     );
 
+    testWidgets(
+      'creates Telegram DM binding with honest custody consent, strict numeric ID and token validation, and secret clearing',
+      (tester) async {
+        const tgBotSecret = '123456789:AABBccDDeeFFggHHiiJJkkLLmmNN';
+        final api = _ChannelsApi();
+        await _pumpSection(tester, api);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsAddBindingButton')),
+        );
+
+        // Tick Slack consent first, then switch to Telegram — consent must reset!
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateConsent')));
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const Key('channelsCreateSubmit')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsCreatePlatform-telegram')),
+        );
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const Key('channelsCreateSubmit')),
+              )
+              .onPressed,
+          isNull,
+        );
+
+        // Slack-only fields disappear; Telegram-specific fields and custody text show.
+        expect(
+          find.byKey(const Key('channelsCreateWorkspaceId')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('channelsCreateAppToken')), findsNothing);
+        expect(
+          find.byKey(const Key('channelsCreateSigningSecret')),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('Bot API DMs are not end-to-end encrypted'),
+          findsOneWidget,
+        );
+
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateConsent')));
+
+        // Reject negative Telegram group chat ID before any RPC.
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDisplayName')),
+          'Owner Telegram DM',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateOwnerUserId')),
+          '123456789',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDmChannelId')),
+          '-1001234567890',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateBotToken')),
+          tgBotSecret,
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+        expect(
+          find.text(
+            'Only positive numeric Telegram private chat IDs are supported; group chats and channels are refused.',
+          ),
+          findsOneWidget,
+        );
+        expect(api.createCalls, isEmpty);
+
+        // Reject mismatched owner user ID and private DM chat ID.
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDmChannelId')),
+          '987654321',
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+        expect(
+          find.text(
+            'For Telegram private direct messages, owner user ID and private DM chat ID must match.',
+          ),
+          findsOneWidget,
+        );
+        expect(api.createCalls, isEmpty);
+
+        // Reject int64 overflow ID.
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateOwnerUserId')),
+          '9223372036854775808',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDmChannelId')),
+          '9223372036854775808',
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+        expect(
+          find.text('Owner user ID must be a positive numeric Telegram user ID.'),
+          findsOneWidget,
+        );
+        expect(api.createCalls, isEmpty);
+
+        // Reject malformed Telegram Bot API token.
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateOwnerUserId')),
+          '123456789',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDmChannelId')),
+          '123456789',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateBotToken')),
+          '12345:short',
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+        expect(
+          find.textContaining('Telegram Bot API format'),
+          findsOneWidget,
+        );
+        expect(api.createCalls, isEmpty);
+
+        // Backend error clears the write-only bot token field.
+        api.createError = const TuringApiException(
+          code: 'already_exists',
+          message: 'another active Telegram binding already uses this bot token',
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateBotToken')),
+          tgBotSecret,
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+        expect(
+          find.textContaining('already uses this bot token'),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('channelsCreateBotToken')))
+              .controller!
+              .text,
+          isEmpty,
+        );
+
+        // Valid Telegram creation succeeds with empty appToken & signingSecret.
+        api.createError = null;
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateBotToken')),
+          tgBotSecret,
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+
+        expect(api.createCalls, hasLength(1));
+        final call = api.createCalls.single;
+        expect(call.platform, ChannelPlatform.telegram);
+        expect(call.displayName, 'Owner Telegram DM');
+        expect(call.workspaceId, 'telegram');
+        expect(call.ownerUserId, '123456789');
+        expect(call.dmChannelId, '123456789');
+        expect(call.appToken, isEmpty);
+        expect(call.botToken, tgBotSecret);
+        expect(call.signingSecret, isEmpty);
+        expect(call.consentAcknowledged, isTrue);
+
+        // Rendered Telegram card shows Telegram chip, Owner & Private chat IDs,
+        // bot token hint only, and never echoes raw token or Workspace: telegram.
+        expect(find.text('Owner Telegram DM'), findsWidgets);
+        expect(find.text('Telegram long-polling DM'), findsOneWidget);
+        expect(find.text('Owner: 123456789'), findsOneWidget);
+        expect(find.text('Private chat: 123456789'), findsOneWidget);
+        expect(find.text('Workspace: telegram'), findsNothing);
+        expect(find.textContaining('App token:'), findsNothing);
+        expect(find.textContaining('Signing secret:'), findsNothing);
+        expect(find.text(tgBotSecret), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'rotates Telegram bot token only, revokes with Telegram copy, and displays Telegram delivery ledger entries',
+      (tester) async {
+        final api = _ChannelsApi(
+          bindings: [
+            ChannelBinding(
+              bindingId: 'chb_tg',
+              platform: ChannelPlatform.telegram,
+              displayName: 'Personal Telegram DM',
+              workspaceId: 'telegram',
+              ownerUserId: '555123456',
+              dmChannelId: '555123456',
+              sessionId: 'sess_tg_1',
+              botTokenHint: '••••••••tg01',
+              status: ChannelBindingStatus.active,
+              allowPointerFallback: true,
+              consentGrantedAt: DateTime.utc(2026, 12, 30, 10, 0, 0),
+            ),
+          ],
+          deliveries: [
+            ChannelDelivery(
+              deliveryId: 'chd_tg_1',
+              bindingId: 'chb_tg',
+              sessionId: 'sess_tg_1',
+              reason: ChannelDeliveryReason.turnReply,
+              status: ChannelDeliveryStatus.sent,
+              sequence: 1,
+              generation: 1,
+              attemptCount: 1,
+              maxAttempts: 3,
+              payloadText: 'Telegram reply delivered cleanly.',
+              platformMessageId: '4242',
+              lastAttemptAt: DateTime.utc(2026, 12, 30, 11, 0, 0),
+            ),
+            ChannelDelivery(
+              deliveryId: 'chd_orphan',
+              bindingId: 'chb_removed',
+              sessionId: 'sess_old',
+              reason: ChannelDeliveryReason.usableResult,
+              status: ChannelDeliveryStatus.sent,
+              sequence: 2,
+              generation: 1,
+              attemptCount: 1,
+              maxAttempts: 3,
+              payloadText: 'Historical reply.',
+              platformMessageId: '9999',
+            ),
+          ],
+        );
+        await _pumpSection(tester, api);
+
+        // Delivery ledger renders platform-accurate message ID labels.
+        expect(find.text('Telegram message ID: 4242'), findsOneWidget);
+        expect(find.text('Platform message ID: 9999'), findsOneWidget);
+
+        // Open rotate dialog: Slack app token & signing secret must be hidden.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsRotateTokens-chb_tg')),
+        );
+        expect(
+          find.text('Rotate bot token for "Personal Telegram DM"'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('channelsRotateAppToken')), findsNothing);
+        expect(
+          find.byKey(const Key('channelsRotateSigningSecret')),
+          findsNothing,
+        );
+        expect(find.byKey(const Key('channelsRotateBotToken')), findsOneWidget);
+
+        // Empty submission rejected cleanly.
+        await _tapVisible(tester, find.byKey(const Key('channelsRotateSubmit')));
+        expect(
+          find.text('Enter a replacement Telegram bot token to rotate.'),
+          findsOneWidget,
+        );
+        expect(api.rotateCalls, isEmpty);
+
+        // Bad format rejected before RPC.
+        await tester.enterText(
+          find.byKey(const Key('channelsRotateBotToken')),
+          'xoxb-wrong-platform-token',
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsRotateSubmit')));
+        expect(
+          find.textContaining('Telegram Bot API format'),
+          findsOneWidget,
+        );
+        expect(api.rotateCalls, isEmpty);
+
+        // Valid Telegram bot token rotation succeeds without app token.
+        const rotatedTgToken = '555123456:ZZYYxxWWvvUUttSSrrQQppOO7777';
+        await tester.enterText(
+          find.byKey(const Key('channelsRotateBotToken')),
+          rotatedTgToken,
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsRotateSubmit')));
+        expect(api.rotateCalls, hasLength(1));
+        expect(api.rotateCalls.single.bindingId, 'chb_tg');
+        expect(api.rotateCalls.single.appToken, isEmpty);
+        expect(api.rotateCalls.single.botToken, rotatedTgToken);
+        expect(api.rotateCalls.single.signingSecret, isEmpty);
+        expect(find.text(rotatedTgToken), findsNothing);
+        expect(find.text('Bot token: ••••••••7777'), findsOneWidget);
+
+        // Revoke dialog shows Telegram-specific BotFather copy and revokes cleanly.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsRevokeBinding-chb_tg')),
+        );
+        expect(find.textContaining('BotFather'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('channelsConfirmRevoke')));
+        await tester.pumpAndSettle();
+        expect(api.revokedBindingIds, ['chb_tg']);
+      },
+    );
+
     for (final brightness in [Brightness.dark, Brightness.light]) {
       testWidgets('fits narrow 320px viewport cleanly (list + dialog) in $brightness mode', (
         tester,
@@ -750,6 +1052,15 @@ void main() {
           find.byKey(const Key('channelsAddBindingButton')),
         );
         expect(find.byKey(const Key('channelsCreateSubmit')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsCreatePlatform-telegram')),
+        );
+        expect(
+          find.byKey(const Key('channelsCreateWorkspaceId')),
+          findsNothing,
+        );
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
@@ -1012,7 +1323,7 @@ class _ChannelsApi extends _UnsupportedChannelsApi {
       ownerUserId: ownerUserId,
       dmChannelId: dmChannelId,
       sessionId: sessionId.isEmpty ? 'sess_auto_${bindings.length + 1}' : sessionId,
-      appTokenHint: '••••••••appn',
+      appTokenHint: appToken.isEmpty ? '' : '••••••••appn',
       botTokenHint: '••••••••botn',
       signingSecretHint: signingSecret.isEmpty ? '' : '••••••••sign',
       status: ChannelBindingStatus.active,

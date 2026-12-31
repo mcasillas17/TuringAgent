@@ -182,6 +182,11 @@ const (
 	maxAuditFingerprintBytes = 64
 	maxAuditDeviceScopeBytes = 64
 	maxAuditDeviceScopes     = 16
+	// MCP form elicitation audit field bounds (MCPP-007). Match
+	// mcpwire.MaxElicitationTotalFieldsPerRound and
+	// mcpwire.MaxElicitationFieldNameBytes so valid forms are never dropped.
+	maxAuditElicitationFields     = 32
+	maxAuditElicitationFieldBytes = 128
 )
 
 // auditTimestampLayout is repository.FormatTimestamp's fixed-width layout. The
@@ -1025,6 +1030,64 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 		payload.ErrorCode = auditString(object, "errorCode", maxAuditErrorCodeBytes)
+	case "mcp.elicitation.requested":
+		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
+		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
+		payload.EndpointHost = auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
+		payload.Method = auditString(object, "mode", maxAuditMethodBytes)
+		payload.Phase = auditElicitationRound(object)
+		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
+		payload.Scopes = auditStringList(object, "field_names", maxAuditElicitationFields, maxAuditElicitationFieldBytes)
+	case "mcp.elicitation.submitted":
+		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
+		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
+		payload.EndpointHost = auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
+		payload.Method = auditString(object, "mode", maxAuditMethodBytes)
+		payload.Phase = auditElicitationRound(object)
+		payload.Status = auditString(object, "action", maxAuditStatusBytes)
+		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
+		payload.Scopes = auditStringList(object, "answered_field_names", maxAuditElicitationFields, maxAuditElicitationFieldBytes)
+	case "mcp.elicitation.declined":
+		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
+		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
+		payload.EndpointHost = auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
+		payload.Method = auditString(object, "mode", maxAuditMethodBytes)
+		payload.Phase = auditElicitationRound(object)
+		payload.Status = auditString(object, "action", maxAuditStatusBytes)
+		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
+	case "mcp.elicitation.refused":
+		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
+		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
+		payload.EndpointHost = auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
+		payload.Phase = auditElicitationRound(object)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
+	case "watch.created", "watch.updated":
+		payload.Phase = auditString(object, "actorScope", maxAuditPhaseBytes)
+	case "watch.enabled", "watch.disabled":
+		payload.RequestId = auditString(object, "connectionId", maxAuditRequestIDBytes)
+		payload.EndpointHost = auditString(object, "destination", maxAuditTargetMetadataBytes)
+		payload.Status = auditBoolStatus(object, "enabled", "enabled", "disabled")
+	case "watch.mode.changed", "watch.auto.enabled":
+		payload.Status = auditString(object, "mode", maxAuditStatusBytes)
+		payload.Phase = auditBoolStatus(object, "acknowledged", "acknowledged", "unacknowledged")
+	case "watch.resumed", "watch.deleted":
+		// Content-free metadata-only lifecycle rows ({}); listed explicitly
+		// so every PRO-001 watch action has an audited policy entry.
+	case "watch.suspended":
+		payload.Reason = auditString(object, "cause", maxAuditReasonBytes)
+	case "watch.proposal.accepted":
+		payload.DisplayName = auditString(object, "watchId", maxAuditDisplayNameBytes)
+		payload.AutomationId = auditString(object, "automationId", maxAuditAutomationIDBytes)
+		payload.RequestId = auditString(object, "eventId", maxAuditRequestIDBytes)
+	case "watch.proposal.dismissed", "watch.thread.rewatched":
+		payload.DisplayName = auditString(object, "watchId", maxAuditDisplayNameBytes)
+	case "watch.thread.detached":
+		payload.DisplayName = auditString(object, "watchId", maxAuditDisplayNameBytes)
+		payload.RequestId = auditString(object, "threadId", maxAuditRequestIDBytes)
+	case "watch.thread.session_full":
+		payload.DisplayName = auditString(object, "watchId", maxAuditDisplayNameBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	case "team.ask":
 		payload.ServerName = auditString(object, "serverName", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
@@ -1263,6 +1326,15 @@ func auditInt64(object map[string]any, key string) *int64 {
 		return nil
 	}
 	return &value
+}
+
+func auditElicitationRound(object map[string]any) *string {
+	round := auditInt64(object, "round_number")
+	if round == nil || *round <= 0 {
+		return nil
+	}
+	formatted := "round " + strconv.FormatInt(*round, 10)
+	return &formatted
 }
 
 // auditNestedErrorCode reads only error.code, and only when error is itself a

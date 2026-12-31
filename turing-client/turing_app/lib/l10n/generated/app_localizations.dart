@@ -1721,6 +1721,12 @@ abstract class AppLocalizations {
   /// **'Web tools'**
   String get auditActionFamilyWeb;
 
+  /// No description provided for @auditActionFamilyMcpElicitation.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP elicitation'**
+  String get auditActionFamilyMcpElicitation;
+
   /// No description provided for @auditActionFamilyMcpOperation.
   ///
   /// In en, this message translates to:
@@ -1744,6 +1750,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MCP registry'**
   String get auditActionFamilyMcp;
+
+  /// No description provided for @auditActionFamilyWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Proactive watch'**
+  String get auditActionFamilyWatch;
 
   /// No description provided for @auditActionFamilyTeam.
   ///
@@ -2285,6 +2297,114 @@ abstract class AppLocalizations {
   /// **'Remote MCP operation finished'**
   String get auditActionMcpOperationFinished;
 
+  /// No description provided for @auditActionMcpElicitationRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP form input requested'**
+  String get auditActionMcpElicitationRequested;
+
+  /// No description provided for @auditActionMcpElicitationSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP form input submitted'**
+  String get auditActionMcpElicitationSubmitted;
+
+  /// No description provided for @auditActionMcpElicitationDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP form input declined'**
+  String get auditActionMcpElicitationDeclined;
+
+  /// No description provided for @auditActionMcpElicitationRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP form input refused'**
+  String get auditActionMcpElicitationRefused;
+
+  /// No description provided for @auditActionWatchCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch created'**
+  String get auditActionWatchCreated;
+
+  /// No description provided for @auditActionWatchUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch updated'**
+  String get auditActionWatchUpdated;
+
+  /// No description provided for @auditActionWatchEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch enabled'**
+  String get auditActionWatchEnabled;
+
+  /// No description provided for @auditActionWatchDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch disabled'**
+  String get auditActionWatchDisabled;
+
+  /// No description provided for @auditActionWatchModeChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch mode changed'**
+  String get auditActionWatchModeChanged;
+
+  /// No description provided for @auditActionWatchAutoEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch auto mode enabled'**
+  String get auditActionWatchAutoEnabled;
+
+  /// No description provided for @auditActionWatchResumed.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch resumed'**
+  String get auditActionWatchResumed;
+
+  /// No description provided for @auditActionWatchDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch deleted'**
+  String get auditActionWatchDeleted;
+
+  /// No description provided for @auditActionWatchSuspended.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch suspended'**
+  String get auditActionWatchSuspended;
+
+  /// No description provided for @auditActionWatchProposalAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch proposal accepted'**
+  String get auditActionWatchProposalAccepted;
+
+  /// No description provided for @auditActionWatchProposalDismissed.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch proposal dismissed'**
+  String get auditActionWatchProposalDismissed;
+
+  /// No description provided for @auditActionWatchThreadRewatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch thread re-watched'**
+  String get auditActionWatchThreadRewatched;
+
+  /// No description provided for @auditActionWatchThreadDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch thread detached'**
+  String get auditActionWatchThreadDetached;
+
+  /// No description provided for @auditActionWatchThreadSessionFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch thread reached run limit'**
+  String get auditActionWatchThreadSessionFull;
+
   /// No description provided for @auditActionTeamAsk.
   ///
   /// In en, this message translates to:
@@ -2579,6 +2699,24 @@ abstract class AppLocalizations {
   /// **'Settings group'**
   String get auditFieldSettingsGroup;
 
+  /// No description provided for @auditFieldElicitationRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Round'**
+  String get auditFieldElicitationRound;
+
+  /// No description provided for @auditFieldWatchActorScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Actor scope'**
+  String get auditFieldWatchActorScope;
+
+  /// No description provided for @auditFieldWatchConsent.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto consent'**
+  String get auditFieldWatchConsent;
+
   /// No description provided for @auditFieldStatus.
   ///
   /// In en, this message translates to:
@@ -2596,6 +2734,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reason'**
   String get auditFieldDetailReason;
+
+  /// No description provided for @auditFieldSuspensionCause.
+  ///
+  /// In en, this message translates to:
+  /// **'Suspension cause'**
+  String get auditFieldSuspensionCause;
 
   /// No description provided for @auditFieldDuration.
   ///
@@ -2651,6 +2795,12 @@ abstract class AppLocalizations {
   /// **'Skill'**
   String get auditFieldSkillId;
 
+  /// No description provided for @auditFieldWatchId.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch ID'**
+  String get auditFieldWatchId;
+
   /// No description provided for @auditFieldUnattended.
   ///
   /// In en, this message translates to:
@@ -2675,6 +2825,12 @@ abstract class AppLocalizations {
   /// **'Method'**
   String get auditFieldMethod;
 
+  /// No description provided for @auditFieldElicitationMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Elicitation mode'**
+  String get auditFieldElicitationMode;
+
   /// No description provided for @auditFieldEventName.
   ///
   /// In en, this message translates to:
@@ -2698,6 +2854,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Request ID'**
   String get auditFieldRequestId;
+
+  /// No description provided for @auditFieldOperationId.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation ID'**
+  String get auditFieldOperationId;
+
+  /// No description provided for @auditFieldConnectionId.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection ID'**
+  String get auditFieldConnectionId;
+
+  /// No description provided for @auditFieldWatchEventId.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch event ID'**
+  String get auditFieldWatchEventId;
+
+  /// No description provided for @auditFieldWatchThreadId.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch thread ID'**
+  String get auditFieldWatchThreadId;
 
   /// No description provided for @auditFieldRevisionRef.
   ///
@@ -2759,6 +2939,12 @@ abstract class AppLocalizations {
   /// **'Endpoint host'**
   String get auditFieldEndpointHost;
 
+  /// No description provided for @auditFieldWatchDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination'**
+  String get auditFieldWatchDestination;
+
   /// No description provided for @auditFieldRedirectHost.
   ///
   /// In en, this message translates to:
@@ -2782,6 +2968,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Required scope'**
   String get auditFieldRequiredScope;
+
+  /// No description provided for @auditFieldRequestedFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested fields'**
+  String get auditFieldRequestedFields;
+
+  /// No description provided for @auditFieldAnsweredFields.
+  ///
+  /// In en, this message translates to:
+  /// **'Answered fields'**
+  String get auditFieldAnsweredFields;
 
   /// No description provided for @auditFieldEgressCategories.
   ///
@@ -5052,13 +5250,13 @@ abstract class AppLocalizations {
   /// No description provided for @channelsSectionTitle.
   ///
   /// In en, this message translates to:
-  /// **'Channels & Slack Socket Mode'**
+  /// **'Channels (Slack & Telegram)'**
   String get channelsSectionTitle;
 
   /// No description provided for @channelsSectionSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket, no inbound port). Group chats and unbound senders are refused before any model run or message storage.'**
+  /// **'Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket) or Telegram Bot API long-polling (outbound HTTPS) — no inbound port required. Group chats and unbound senders are refused before any model run or message storage.'**
   String get channelsSectionSubtitle;
 
   /// No description provided for @channelsRefreshTooltip.
@@ -5082,7 +5280,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelsCustodyNoticeBody.
   ///
   /// In en, this message translates to:
-  /// **'Slack receives and holds direct-message traffic under Slack\'s platform custody; Turing never claims end-to-end encryption over Slack. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing\'s native app.'**
+  /// **'Slack and Telegram receive and hold direct-message traffic under each platform\'s third-party custody; Turing never claims end-to-end encryption over Slack or Telegram. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing\'s native app.'**
   String get channelsCustodyNoticeBody;
 
   /// No description provided for @channelsStorageUnconfiguredTitle.
@@ -5094,13 +5292,13 @@ abstract class AppLocalizations {
   /// No description provided for @channelsStorageUnconfiguredFallback.
   ///
   /// In en, this message translates to:
-  /// **'Set TURING_INTEGRATION_KEY on the backend so write-only Slack tokens can be stored sealed.'**
+  /// **'Set TURING_INTEGRATION_KEY on the backend so write-only channel tokens can be stored sealed.'**
   String get channelsStorageUnconfiguredFallback;
 
   /// No description provided for @channelsAddBindingAction.
   ///
   /// In en, this message translates to:
-  /// **'Bind Slack DM'**
+  /// **'Bind channel DM'**
   String get channelsAddBindingAction;
 
   /// No description provided for @channelsEmptyTitle.
@@ -5112,7 +5310,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelsEmptyBody.
   ///
   /// In en, this message translates to:
-  /// **'Bind your exact Slack workspace, user ID, and direct-message channel (D…) to talk to Turing from Slack DMs using sealed Socket Mode tokens.'**
+  /// **'Bind your exact Slack DM (workspace, user ID, and D… channel) or Telegram private DM (positive numeric user/chat ID) to talk to Turing using write-only sealed tokens.'**
   String get channelsEmptyBody;
 
   /// No description provided for @channelsPlatformSlack.
@@ -5120,6 +5318,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Slack Socket Mode DM'**
   String get channelsPlatformSlack;
+
+  /// No description provided for @channelsPlatformTelegram.
+  ///
+  /// In en, this message translates to:
+  /// **'Telegram long-polling DM'**
+  String get channelsPlatformTelegram;
 
   /// No description provided for @channelsPlatformUnknown.
   ///
@@ -5162,6 +5366,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'DM channel: {id}'**
   String channelsDmChannelLabel(String id);
+
+  /// No description provided for @channelsTelegramChatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Private chat: {id}'**
+  String channelsTelegramChatLabel(String id);
 
   /// No description provided for @channelsSessionLabel.
   ///
@@ -5244,8 +5454,14 @@ abstract class AppLocalizations {
   /// No description provided for @channelsCreateDialogTitle.
   ///
   /// In en, this message translates to:
-  /// **'Bind Slack Socket Mode DM'**
+  /// **'Bind direct-message channel'**
   String get channelsCreateDialogTitle;
+
+  /// No description provided for @channelsCreatePlatformLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel platform'**
+  String get channelsCreatePlatformLabel;
 
   /// No description provided for @channelsDisplayNameLabel.
   ///
@@ -5258,6 +5474,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Human-friendly label (up to 120 characters), e.g. \"Personal Slack DM\"'**
   String get channelsDisplayNameHelper;
+
+  /// No description provided for @channelsTelegramDisplayNameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Human-friendly label (up to 120 characters), e.g. \"Personal Telegram DM\"'**
+  String get channelsTelegramDisplayNameHelper;
 
   /// No description provided for @channelsWorkspaceIdLabel.
   ///
@@ -5283,6 +5505,18 @@ abstract class AppLocalizations {
   /// **'Exact Slack member ID starting with U or W (e.g. U01234567)'**
   String get channelsOwnerUserIdHelper;
 
+  /// No description provided for @channelsTelegramOwnerUserIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner Telegram user ID'**
+  String get channelsTelegramOwnerUserIdLabel;
+
+  /// No description provided for @channelsTelegramOwnerUserIdHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact positive numeric Telegram user ID (from.id, e.g. 123456789).'**
+  String get channelsTelegramOwnerUserIdHelper;
+
   /// No description provided for @channelsDmChannelIdLabel.
   ///
   /// In en, this message translates to:
@@ -5294,6 +5528,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exact 1:1 DM channel ID starting with D (e.g. D01234567). Group channels are refused.'**
   String get channelsDmChannelIdHelper;
+
+  /// No description provided for @channelsTelegramDmChannelIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Private DM chat ID'**
+  String get channelsTelegramDmChannelIdLabel;
+
+  /// No description provided for @channelsTelegramDmChannelIdHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact positive numeric private chat ID (chat.id) matching your owner Telegram user ID. Group chats and channels are refused.'**
+  String get channelsTelegramDmChannelIdHelper;
 
   /// No description provided for @channelsSessionIdLabel.
   ///
@@ -5331,6 +5577,18 @@ abstract class AppLocalizations {
   /// **'Write-only Slack bot token starting with xoxb-. Sealed on the backend and never shown again.'**
   String get channelsBotTokenHelper;
 
+  /// No description provided for @channelsTelegramBotTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Telegram Bot API token'**
+  String get channelsTelegramBotTokenLabel;
+
+  /// No description provided for @channelsTelegramBotTokenHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed.'**
+  String get channelsTelegramBotTokenHelper;
+
   /// No description provided for @channelsSigningSecretLabel.
   ///
   /// In en, this message translates to:
@@ -5349,6 +5607,12 @@ abstract class AppLocalizations {
   /// **'Send a short pointer to the Turing app when replies exceed Slack size limits'**
   String get channelsPointerFallbackCheckboxTitle;
 
+  /// No description provided for @channelsTelegramPointerFallbackCheckboxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a short pointer to the Turing app when replies exceed Telegram size limits'**
+  String get channelsTelegramPointerFallbackCheckboxTitle;
+
   /// No description provided for @channelsPointerFallbackCheckboxSubtitle.
   ///
   /// In en, this message translates to:
@@ -5360,6 +5624,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'I acknowledge Slack holds DM traffic under third-party platform custody (Turing does not claim end-to-end encryption over Slack), group chats are refused, and all tokens are write-only.'**
   String get channelsConsentCheckboxTitle;
+
+  /// No description provided for @channelsTelegramConsentCheckboxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I acknowledge Telegram Bot API holds DM traffic under Telegram\'s third-party platform custody (Bot API DMs are not end-to-end encrypted; Turing does not claim end-to-end encryption over Telegram), group chats and channels are refused, only one active binding per bot is allowed, and the bot token is write-only.'**
+  String get channelsTelegramConsentCheckboxTitle;
 
   /// No description provided for @channelsCreateSubmit.
   ///
@@ -5379,11 +5649,23 @@ abstract class AppLocalizations {
   /// **'Rotate tokens for \"{name}\"'**
   String channelsRotateDialogTitle(String name);
 
+  /// No description provided for @channelsRotateTelegramDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate bot token for \"{name}\"'**
+  String channelsRotateTelegramDialogTitle(String name);
+
   /// No description provided for @channelsRotateDialogHelper.
   ///
   /// In en, this message translates to:
   /// **'Enter one or more replacement secrets. Leave any field empty to keep its existing sealed token. All values are write-only and never shown again.'**
   String get channelsRotateDialogHelper;
+
+  /// No description provided for @channelsRotateTelegramDialogHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a replacement Telegram Bot API token (<bot_id>:<secret>). The value is write-only, sealed on the backend, and never shown again.'**
+  String get channelsRotateTelegramDialogHelper;
 
   /// No description provided for @channelsRotateAppTokenLabel.
   ///
@@ -5396,6 +5678,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New bot token (xoxb-…, optional)'**
   String get channelsRotateBotTokenLabel;
+
+  /// No description provided for @channelsRotateTelegramBotTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New Telegram bot token (<bot_id>:<secret>)'**
+  String get channelsRotateTelegramBotTokenLabel;
 
   /// No description provided for @channelsRotateSigningSecretLabel.
   ///
@@ -5433,11 +5721,29 @@ abstract class AppLocalizations {
   /// **'Owner user ID must be a Slack ID starting with U or W followed by letters or digits.'**
   String get channelsOwnerUserIdInvalidError;
 
+  /// No description provided for @channelsTelegramOwnerUserIdInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner user ID must be a positive numeric Telegram user ID.'**
+  String get channelsTelegramOwnerUserIdInvalidError;
+
   /// No description provided for @channelsDmChannelIdInvalidError.
   ///
   /// In en, this message translates to:
   /// **'Only direct-message channel IDs starting with D are supported; group chats are refused.'**
   String get channelsDmChannelIdInvalidError;
+
+  /// No description provided for @channelsTelegramDmChannelIdInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Only positive numeric Telegram private chat IDs are supported; group chats and channels are refused.'**
+  String get channelsTelegramDmChannelIdInvalidError;
+
+  /// No description provided for @channelsTelegramIdMismatchError.
+  ///
+  /// In en, this message translates to:
+  /// **'For Telegram private direct messages, owner user ID and private DM chat ID must match.'**
+  String get channelsTelegramIdMismatchError;
 
   /// No description provided for @channelsAppTokenInvalidError.
   ///
@@ -5451,6 +5757,12 @@ abstract class AppLocalizations {
   /// **'Bot token must start with xoxb- and contain no spaces or control characters.'**
   String get channelsBotTokenInvalidError;
 
+  /// No description provided for @channelsTelegramBotTokenInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Bot token must match Telegram Bot API format (<bot_id>:<secret>) with a 20–256 character secret.'**
+  String get channelsTelegramBotTokenInvalidError;
+
   /// No description provided for @channelsSigningSecretInvalidError.
   ///
   /// In en, this message translates to:
@@ -5463,6 +5775,12 @@ abstract class AppLocalizations {
   /// **'Enter at least one token or signing secret to rotate.'**
   String get channelsRotateRequiresTokenError;
 
+  /// No description provided for @channelsRotateTelegramRequiresTokenError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a replacement Telegram bot token to rotate.'**
+  String get channelsRotateTelegramRequiresTokenError;
+
   /// No description provided for @channelsRevokeConfirmTitle.
   ///
   /// In en, this message translates to:
@@ -5474,6 +5792,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Revoking immediately destroys the sealed Slack tokens and stops Socket Mode ingestion and delivery for this binding. Revoking here does not delete the app or tokens inside Slack.'**
   String get channelsRevokeConfirmBody;
+
+  /// No description provided for @channelsRevokeConfirmBodyTelegram.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoking immediately destroys the sealed Telegram bot token and stops long-polling ingestion and delivery for this binding. Revoking here does not revoke the bot token in BotFather.'**
+  String get channelsRevokeConfirmBodyTelegram;
 
   /// No description provided for @channelsDeleteConfirmTitle.
   ///
@@ -5653,6 +5977,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Slack message ID: {id}'**
   String channelsDeliveryPlatformMsgLabel(String id);
+
+  /// No description provided for @channelsDeliveryTelegramMsgLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Telegram message ID: {id}'**
+  String channelsDeliveryTelegramMsgLabel(String id);
+
+  /// No description provided for @channelsDeliveryGenericMsgLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform message ID: {id}'**
+  String channelsDeliveryGenericMsgLabel(String id);
 
   /// No description provided for @channelsDeliveryLastAttemptLabel.
   ///

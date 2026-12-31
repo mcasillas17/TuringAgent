@@ -1343,6 +1343,8 @@ class GrpcMappers {
     switch (platform) {
       case channelpb.ChannelPlatform.CHANNEL_PLATFORM_SLACK:
         return model_channel.ChannelPlatform.slack;
+      case channelpb.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM:
+        return model_channel.ChannelPlatform.telegram;
       case channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED:
       default:
         return model_channel.ChannelPlatform.unknown;
@@ -1355,6 +1357,8 @@ class GrpcMappers {
     switch (platform) {
       case model_channel.ChannelPlatform.slack:
         return channelpb.ChannelPlatform.CHANNEL_PLATFORM_SLACK;
+      case model_channel.ChannelPlatform.telegram:
+        return channelpb.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM;
       case model_channel.ChannelPlatform.unknown:
         return channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED;
     }

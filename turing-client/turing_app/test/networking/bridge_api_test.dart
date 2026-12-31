@@ -429,6 +429,46 @@ void main() {
       expect(service.deleted.single.bindingId, 'chb_1');
     });
 
+    test('round-trips Telegram DM binding creation and bot-token-only rotation', () async {
+      final service = _FakeChannelService();
+      final api = await connect([service]);
+
+      const tgBotToken = '123456789:AABBccDDeeFFggHHiiJJkkLLmmNN';
+      final created = await api.createChannelBinding(
+        platform: ChannelPlatform.telegram,
+        displayName: 'Personal Telegram DM',
+        workspaceId: 'telegram',
+        ownerUserId: '123456789',
+        dmChannelId: '123456789',
+        appToken: '',
+        botToken: tgBotToken,
+        consentAcknowledged: true,
+      );
+      expect(
+        service.created.single.platform,
+        channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM,
+      );
+      expect(service.created.single.workspaceId, 'telegram');
+      expect(service.created.single.ownerUserId, '123456789');
+      expect(service.created.single.dmChannelId, '123456789');
+      expect(service.created.single.appToken, isEmpty);
+      expect(service.created.single.botToken, tgBotToken);
+      expect(service.created.single.signingSecret, isEmpty);
+      expect(created.platform, ChannelPlatform.telegram);
+
+      final rotated = await api.rotateChannelBindingTokens(
+        bindingId: created.bindingId,
+        botToken: '123456789:ZZYYxxWWvvUUttSSrrQQppOOnn99',
+      );
+      expect(service.rotated.single.appToken, isEmpty);
+      expect(service.rotated.single.signingSecret, isEmpty);
+      expect(
+        service.rotated.single.botToken,
+        '123456789:ZZYYxxWWvvUUttSSrrQQppOOnn99',
+      );
+      expect(rotated.botTokenHint, '••••••••nn99');
+    });
+
     test('maps gRPC errors to TuringApiException codes', () async {
       final cases = {
         grpc.StatusCode.unimplemented: 'unimplemented',
@@ -969,19 +1009,32 @@ class _FakeChannelService extends channelgrpc.ChannelServiceBase {
   }
 
   channelgrpc.ChannelBinding _sampleBinding({
+    channelgrpc.ChannelPlatform platform =
+        channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_SLACK,
     channelgrpc.ChannelBindingStatus status =
         channelgrpc.ChannelBindingStatus.CHANNEL_BINDING_STATUS_ACTIVE,
     String appTokenHint = '••••••••app1',
+    String botTokenHint = '••••••••bot1',
   }) => channelgrpc.ChannelBinding(
     bindingId: 'chb_1',
-    platform: channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_SLACK,
-    displayName: 'Personal Slack DM',
-    workspaceId: 'T01234567',
-    ownerUserId: 'U01234567',
-    dmChannelId: 'D01234567',
+    platform: platform,
+    displayName: platform == channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM
+        ? 'Personal Telegram DM'
+        : 'Personal Slack DM',
+    workspaceId: platform == channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM
+        ? 'telegram'
+        : 'T01234567',
+    ownerUserId: platform == channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM
+        ? '123456789'
+        : 'U01234567',
+    dmChannelId: platform == channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM
+        ? '123456789'
+        : 'D01234567',
     sessionId: 'sess_dm',
-    appTokenHint: appTokenHint,
-    botTokenHint: '••••••••bot1',
+    appTokenHint: platform == channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM
+        ? ''
+        : appTokenHint,
+    botTokenHint: botTokenHint,
     status: status,
     allowPointerFallback: false,
     createdAt: Timestamp(seconds: Int64(1795000000)),
@@ -1015,7 +1068,7 @@ class _FakeChannelService extends channelgrpc.ChannelServiceBase {
   ) async {
     _check(call);
     created.add(request);
-    return _sampleBinding();
+    return _sampleBinding(platform: request.platform);
   }
 
   @override
@@ -1025,7 +1078,17 @@ class _FakeChannelService extends channelgrpc.ChannelServiceBase {
   ) async {
     _check(call);
     rotated.add(request);
-    return _sampleBinding(appTokenHint: '••••••••cret');
+    final lastPlatform = created.isNotEmpty
+        ? created.last.platform
+        : channelgrpc.ChannelPlatform.CHANNEL_PLATFORM_SLACK;
+    final botHint = request.botToken.length >= 4
+        ? '••••••••${request.botToken.substring(request.botToken.length - 4)}'
+        : '••••••••bot1';
+    return _sampleBinding(
+      platform: lastPlatform,
+      appTokenHint: '••••••••cret',
+      botTokenHint: botHint,
+    );
   }
 
   @override

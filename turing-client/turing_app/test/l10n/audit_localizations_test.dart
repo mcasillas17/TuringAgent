@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:turing_flutter_app/l10n/audit_localizations.dart';
+import 'package:turing_flutter_app/l10n/bridge_localizations.dart';
 import 'package:turing_flutter_app/l10n/generated/app_localizations.dart';
 import 'package:turing_flutter_app/models/audit.dart';
+import 'package:turing_flutter_app/models/channel.dart';
 
 void main() {
   late AppLocalizations l10n;
@@ -199,6 +201,26 @@ void main() {
       'mcp.operation.updated',
       'mcp.operation.cancel_requested',
       'mcp.operation.finished',
+      // Wave 3 MCPP-007 elicitation actions
+      'mcp.elicitation.requested',
+      'mcp.elicitation.submitted',
+      'mcp.elicitation.declined',
+      'mcp.elicitation.refused',
+      // PRO-001 proactive GitHub watch actions
+      'watch.created',
+      'watch.updated',
+      'watch.enabled',
+      'watch.disabled',
+      'watch.mode.changed',
+      'watch.auto.enabled',
+      'watch.resumed',
+      'watch.deleted',
+      'watch.suspended',
+      'watch.proposal.accepted',
+      'watch.proposal.dismissed',
+      'watch.thread.rewatched',
+      'watch.thread.detached',
+      'watch.thread.session_full',
       'team.ask',
       'team.profile.saved',
       'skill.import.staged',
@@ -237,11 +259,21 @@ void main() {
       l10n.auditActionFamilyTeam,
     );
     expect(localizedAuditActionFamilyLabel(l10n, 'future.unknown'), isNull);
+
+    final platformLabels = {
+      for (final p in ChannelPlatform.values)
+        p: localizedChannelPlatformLabel(l10n, p),
+    };
+    for (final entry in platformLabels.entries) {
+      expect(entry.value, isNotEmpty, reason: '${entry.key} label empty');
+    }
+    expect(platformLabels.values.toSet(), hasLength(ChannelPlatform.values.length));
   });
 
-  test('the audit, inbound MCP, and webhooks views hold no hardcoded English prose', () {
+  test('the audit, channels, inbound MCP, and webhooks views hold no hardcoded English prose', () {
     for (final path in const [
       'lib/features/workspace/audit_page.dart',
+      'lib/features/workspace/channels_section.dart',
       'lib/features/workspace/inbound_mcp_section.dart',
       'lib/features/workspace/webhooks_section.dart',
       'lib/features/workspace/workspace_bridge_widgets.dart',
