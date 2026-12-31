@@ -3,12 +3,14 @@ package testkit
 import (
 	"context"
 	"net/http"
+	"sort"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/agent"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/mcp"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/memory"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/orchestrator"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/tools"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/worker"
@@ -51,6 +53,16 @@ type WorkerConfig struct {
 	// executor opts in only if it honors the contract. RunWorker's own
 	// GeneralAssistant always advertises agent.TeamProtocolVersion.
 	TeamProtocolVersion int32
+	// ExternalAgentAPIKeys configures credential refs -> API keys for external
+	// agent routing (Anthropic, Gemini, OpenAI Responses, OpenAI Chat/xAI).
+	// When non-empty, RunWorker installs NewExternalAgentProviderFunc and
+	// advertises the sorted credential ref names.
+	ExternalAgentAPIKeys map[string]string
+	// ExternalAgentHTTPClient overrides http.DefaultClient for external agents.
+	ExternalAgentHTTPClient *http.Client
+	// EnableRecall wires the real cross-session memory.Recaller into
+	// GeneralAssistant.
+	EnableRecall bool
 }
 
 type WorkerExecutor interface {
@@ -134,7 +146,22 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 	if cfg.MCPFilesBaseURL != "" {
 		toolset.FilesMCP = mcp.NewClient(cfg.MCPFilesBaseURL, cfg.MCPFilesToken, http.DefaultClient)
 	}
+	if cfg.EnableRecall {
+		toolset.Recall = memory.NewRecaller(client)
+	}
 	executor := agent.NewGeneralAssistant(providers, client, toolset)
+	if len(cfg.ExternalAgentAPIKeys) > 0 {
+		extClient := cfg.ExternalAgentHTTPClient
+		if extClient == nil {
+			extClient = http.DefaultClient
+		}
+		executor.SetExternalAgentProvider(agent.NewExternalAgentProviderFunc(
+			cfg.ExternalAgentAPIKeys,
+			cfg.contextWindowTokens(),
+			cfg.maxOutputTokens(),
+			extClient,
+		))
+	}
 	runtimeWorker := worker.New(generalAssistantWorkerOptions(cfg, executor.AdvertisedTools), runtimeClientAdapter{client: client}, executor)
 	return runtimeWorker.Run(ctx)
 }
@@ -151,12 +178,22 @@ func generalAssistantWorkerOptions(cfg WorkerConfig, discoverTools func(context.
 	if maxToolIterations <= 0 {
 		maxToolIterations = agent.DefaultMaxToolIterations
 	}
+	var credRefs []string
+	if len(cfg.ExternalAgentAPIKeys) > 0 {
+		credRefs = make([]string, 0, len(cfg.ExternalAgentAPIKeys))
+		for ref := range cfg.ExternalAgentAPIKeys {
+			credRefs = append(credRefs, ref)
+		}
+		sort.Strings(credRefs)
+	}
 	return worker.Options{
 		WorkerID:                    cfg.WorkerID,
 		AgentID:                     turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT,
 		MaxConcurrentRuns:           cfg.MaxConcurrentRuns,
 		DisconnectCleanupTimeout:    cfg.totalToolTimeout(),
 		Models:                      cfg.models(),
+		ExternalAgentCredentialRefs: credRefs,
+		SupportsExternalAgents:      len(credRefs) > 0,
 		RemoteEgressDecisionVersion: int32(backendegress.DecisionVersion),
 		TeamProtocolVersion:         agent.TeamProtocolVersion,
 		MaxToolCallsPerRun:          int32(maxToolCalls),

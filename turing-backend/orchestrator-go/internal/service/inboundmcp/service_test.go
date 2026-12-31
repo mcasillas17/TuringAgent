@@ -42,13 +42,17 @@ type recordedAuditEntry struct {
 }
 
 type testAuditRecorder struct {
-	mu      sync.Mutex
-	entries []recordedAuditEntry
+	mu         sync.Mutex
+	entries    []recordedAuditEntry
+	failAction string
 }
 
 func (a *testAuditRecorder) Record(ctx context.Context, correlationID, actorType, actorID, action, target string, payload map[string]any) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.failAction != "" && action == a.failAction {
+		return errors.New("injected audit failure")
+	}
 	copied := make(map[string]any, len(payload))
 	for k, v := range payload {
 		copied[k] = v
@@ -917,7 +921,7 @@ func TestMemorySearchAndReadTools(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Accepted belief.
+	// Accepted agent_shareable belief (inbound MCP only exports agent_shareable by default).
 	candAccepted, err := f.repo.CreateMemoryCandidate(ctx, repository.CreateMemoryCandidateInput{
 		SessionID: sessionA.SessionID,
 		Kind:      "belief",
@@ -932,6 +936,46 @@ func TestMemorySearchAndReadTools(t *testing.T) {
 		ExpectedCandidateHash: candAccepted.ContentHash,
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repo.SetMemoryNoteSensitivity(ctx, acceptedBelief.NoteID, "agent_shareable"); err != nil {
+		t.Fatal(err)
+	}
+
+	// Default local_only belief and remote_ok belief (both must stay hidden from inbound MCP without an explicit override).
+	candLocalOnly, err := f.repo.CreateMemoryCandidate(ctx, repository.CreateMemoryCandidateInput{
+		SessionID: sessionA.SessionID,
+		Kind:      "belief",
+		Title:     "Private Espresso",
+		Body:      "LOCAL_ONLY_SECRET espresso budget note.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	localOnlyBelief, err := f.repo.PromoteMemoryCandidate(ctx, repository.MemoryCandidateDecision{
+		CandidateID:           candLocalOnly.CandidateID,
+		ExpectedCandidateHash: candLocalOnly.ContentHash,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	candRemoteOK, err := f.repo.CreateMemoryCandidate(ctx, repository.CreateMemoryCandidateInput{
+		SessionID: sessionA.SessionID,
+		Kind:      "belief",
+		Title:     "Remote-OK Espresso",
+		Body:      "REMOTE_OK_SECRET espresso grinder preference.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	remoteOKBelief, err := f.repo.PromoteMemoryCandidate(ctx, repository.MemoryCandidateDecision{
+		CandidateID:           candRemoteOK.CandidateID,
+		ExpectedCandidateHash: candRemoteOK.ContentHash,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repo.SetMemoryNoteSensitivity(ctx, remoteOKBelief.NoteID, "remote_ok"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -974,7 +1018,7 @@ func TestMemorySearchAndReadTools(t *testing.T) {
 		t.Fatalf("unexpected search results: %#v", results)
 	}
 	searchText := searchRes["content"].([]any)[0].(map[string]any)["text"].(string)
-	for _, forbidden := range []string{"INBOX_ONLY_SECRET", "WITHDRAWN_SECRET", "SECRET_PERSONA_TOKEN", "SECRET_PROFILE_TOKEN"} {
+	for _, forbidden := range []string{"INBOX_ONLY_SECRET", "WITHDRAWN_SECRET", "SECRET_PERSONA_TOKEN", "SECRET_PROFILE_TOKEN", "LOCAL_ONLY_SECRET", "REMOTE_OK_SECRET"} {
 		if strings.Contains(searchText, forbidden) {
 			t.Fatalf("search response leaked forbidden content %q", forbidden)
 		}
@@ -990,8 +1034,8 @@ func TestMemorySearchAndReadTools(t *testing.T) {
 		t.Fatalf("unexpected read structuredContent: %v", readSC)
 	}
 
-	// Read refuses inbox id, withdrawn belief id, persona.md, profile.md.
-	for _, badID := range []string{inboxCand.CandidateID, withdrawnBelief.NoteID, "persona.md", "profile.md", "../persona.md"} {
+	// Read refuses inbox id, withdrawn belief id, local_only/remote_ok beliefs, persona.md, profile.md.
+	for _, badID := range []string{inboxCand.CandidateID, withdrawnBelief.NoteID, localOnlyBelief.NoteID, remoteOKBelief.NoteID, "persona.md", "profile.md", "../persona.md"} {
 		res := mustRPCResult(t, f.postMCP(t, "/mcp", readToken, nil, fmt.Sprintf(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"turing.memory.read","arguments":{"belief_id":%q}}}`, badID)))
 		if res["isError"] != true {
 			t.Fatalf("expected isError=true reading %q, got %v", badID, res)
@@ -1002,7 +1046,7 @@ func TestMemorySearchAndReadTools(t *testing.T) {
 	hugeBody := "giantmarker " + strings.Repeat("日本語テスト", 3000) // ~54 KiB UTF-8
 	hugeRelPath := filepath.Join(memoryfiles.BeliefsDirName, "huge-belief.md")
 	hugeNoteID := "mem_01J0000000000000000000HUGE"
-	hugeFile := fmt.Sprintf("---\nid: %s\nkind: belief\ntitle: Huge Belief\ncreated_at: 2026-12-31T00:00:00Z\nmanaged: false\n---\n\n%s\n", hugeNoteID, hugeBody)
+	hugeFile := fmt.Sprintf("---\nid: %s\nkind: belief\ntitle: Huge Belief\nsensitivity: agent_shareable\ncreated_at: 2026-12-31T00:00:00Z\nmanaged: false\n---\n\n%s\n", hugeNoteID, hugeBody)
 	if err := os.WriteFile(filepath.Join(f.vault.Root(), hugeRelPath), []byte(hugeFile), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1675,10 +1719,14 @@ func TestGoSDKConformanceModernAndLegacy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.repo.PromoteMemoryCandidate(ctx, repository.MemoryCandidateDecision{
+	promoted, err := f.repo.PromoteMemoryCandidate(ctx, repository.MemoryCandidateDecision{
 		CandidateID:           cand.CandidateID,
 		ExpectedCandidateHash: cand.ContentHash,
-	}); err != nil {
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repo.SetMemoryNoteSensitivity(ctx, promoted.NoteID, "agent_shareable"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -1745,5 +1793,214 @@ func TestGoSDKConformanceModernAndLegacy(t *testing.T) {
 				t.Fatalf("sdk CallTool unexpected result: %+v", callRes)
 			}
 		})
+	}
+}
+
+func TestMemorySensitivityOverridesAndTierToggle(t *testing.T) {
+	f := newTestFixture(t, nil)
+	ctx := context.Background()
+	if _, err := f.repo.SetMemoryEnabled(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+	sess, err := f.repo.CreateSession(ctx, "Override Chat")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cand, err := f.repo.CreateMemoryCandidate(ctx, repository.CreateMemoryCandidateInput{
+		SessionID: sess.SessionID,
+		Kind:      "belief",
+		Title:     "Local Only Fact",
+		Body:      "User keeps private tax receipts in folder alpha-override.",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	note, err := f.repo.PromoteMemoryCandidate(ctx, repository.MemoryCandidateDecision{
+		CandidateID:           cand.CandidateID,
+		ExpectedCandidateHash: cand.ContentHash,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	clientA, tokenA := f.createClient(t, "Client A", []turingv1.InboundMcpScope{
+		turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_READ,
+		turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_PROPOSE,
+	}, []string{sess.SessionID})
+	_, tokenB := f.createClient(t, "Client B", []turingv1.InboundMcpScope{
+		turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_MEMORY_READ,
+	}, []string{sess.SessionID})
+
+	// Explicit per-client override grants access ONLY to Client A.
+	if _, err := f.repo.SetMemorySensitivityOverride(
+		ctx,
+		repository.MemorySensitivityTargetNote,
+		note.NoteID,
+		"mcp_export",
+		clientA.GetClientId(),
+		true,
+	); err != nil {
+		t.Fatalf("SetMemorySensitivityOverride: %v", err)
+	}
+
+	resA := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"turing.memory.search","arguments":{"query":"alpha-override"}}}`))
+	if resA["isError"] != false {
+		t.Fatalf("Client A search failed: %v", resA)
+	}
+	if len(resA["structuredContent"].(map[string]any)["results"].([]any)) != 1 {
+		t.Fatalf("Client A expected 1 overridden result, got %v", resA)
+	}
+	assertOverrideAudit := func(wantTool, wantNoteID string, wantCount int) {
+		t.Helper()
+		matched := 0
+		for _, entry := range f.audit.snapshot() {
+			if entry.action != "memory.sensitivity.override_used" {
+				continue
+			}
+			if entry.actorType == "mcp" && entry.actorID == clientA.GetClientId() &&
+				entry.target == wantNoteID &&
+				entry.payload["destinationKind"] == "mcp_export" &&
+				entry.payload["destination"] == clientA.GetClientId() &&
+				entry.payload["tool"] == wantTool {
+				matched++
+			}
+		}
+		if matched != wantCount {
+			t.Fatalf("override audit count for (%s, %s) = %d, want %d", wantTool, wantNoteID, matched, wantCount)
+		}
+	}
+	assertOverrideAudit(toolMemorySearch, note.NoteID, 1)
+
+	readA := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, fmt.Sprintf(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"turing.memory.read","arguments":{"belief_id":%q}}}`, note.NoteID)))
+	if readA["isError"] != false {
+		t.Fatalf("Client A read failed: %v", readA)
+	}
+	assertOverrideAudit(toolMemoryRead, note.NoteID, 1)
+
+	// Fail-closed override auditing: if audit fails or is nil, neither search nor read may return content.
+	f.audit.mu.Lock()
+	f.audit.failAction = "memory.sensitivity.override_used"
+	f.audit.mu.Unlock()
+	if errSearch := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, `{"jsonrpc":"2.0","id":21,"method":"tools/call","params":{"name":"turing.memory.search","arguments":{"query":"alpha-override"}}}`)); errSearch["isError"] != true || strings.Contains(fmt.Sprint(errSearch), "alpha-override") {
+		t.Fatalf("search did not fail closed on audit error: %v", errSearch)
+	}
+	if errRead := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, fmt.Sprintf(`{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"turing.memory.read","arguments":{"belief_id":%q}}}`, note.NoteID))); errRead["isError"] != true || strings.Contains(fmt.Sprint(errRead), "alpha-override") {
+		t.Fatalf("read did not fail closed on audit error: %v", errRead)
+	}
+	f.audit.mu.Lock()
+	f.audit.failAction = ""
+	f.audit.mu.Unlock()
+
+	nilAuditSrv := New(f.repo, f.vault, f.bus, f.dispatcher, f.sealer, nil, Options{LocalModel: "qwen2.5:7b"})
+	postNilAudit := func(body string) map[string]any {
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+tokenA)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		nilAuditSrv.Handler().ServeHTTP(rec, req)
+		return mustRPCResult(t, rec)
+	}
+	if res := postNilAudit(`{"jsonrpc":"2.0","id":23,"method":"tools/call","params":{"name":"turing.memory.search","arguments":{"query":"alpha-override"}}}`); res["isError"] != true || strings.Contains(fmt.Sprint(res), "alpha-override") {
+		t.Fatalf("search with nil auditor did not fail closed: %v", res)
+	}
+	if res := postNilAudit(fmt.Sprintf(`{"jsonrpc":"2.0","id":24,"method":"tools/call","params":{"name":"turing.memory.read","arguments":{"belief_id":%q}}}`, note.NoteID)); res["isError"] != true || strings.Contains(fmt.Sprint(res), "alpha-override") {
+		t.Fatalf("read with nil auditor did not fail closed: %v", res)
+	}
+
+	// Overridden hit cut off by the 16 KiB response bound must NOT be audited as delivered.
+	bigRel := filepath.Join(memoryfiles.BeliefsDirName, "01-big-shareable.md")
+	bigID := "mem_01J0000000000000000000BIG1"
+	bigFile := fmt.Sprintf("---\nid: %s\nkind: belief\ntitle: Big Shareable\nsensitivity: agent_shareable\ncreated_at: 2026-12-31T00:00:00Z\nmanaged: false\n---\n\ncutofftoken %s\n", bigID, strings.Repeat("A", 18000))
+	if err := os.WriteFile(filepath.Join(f.vault.Root(), bigRel), []byte(bigFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	droppedID := "mem_01J0000000000000000000DRP2"
+	droppedRel := filepath.Join(memoryfiles.BeliefsDirName, "02-dropped-local.md")
+	droppedFile := fmt.Sprintf("---\nid: %s\nkind: belief\ntitle: Dropped Local\nsensitivity: local_only\ncreated_at: 2026-12-31T00:00:00Z\nmanaged: false\n---\n\ncutofftoken dropped-local-note\n", droppedID)
+	if err := os.WriteFile(filepath.Join(f.vault.Root(), droppedRel), []byte(droppedFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repo.RefreshMemoryIndex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repo.SetMemorySensitivityOverride(ctx, repository.MemorySensitivityTargetNote, droppedID, "mcp_export", clientA.GetClientId(), true); err != nil {
+		t.Fatal(err)
+	}
+	cutRes := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, `{"jsonrpc":"2.0","id":25,"method":"tools/call","params":{"name":"turing.memory.search","arguments":{"query":"cutofftoken","limit":5}}}`))
+	if cutRes["isError"] != false || cutRes["structuredContent"].(map[string]any)["truncated"] != true {
+		t.Fatalf("expected truncated search response, got %v", cutRes)
+	}
+	assertOverrideAudit(toolMemorySearch, droppedID, 0)
+
+	// Client B must still see nothing on both search and read.
+	resB := mustRPCResult(t, f.postMCP(t, "/mcp", tokenB, nil, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"turing.memory.search","arguments":{"query":"alpha-override"}}}`))
+	if len(resB["structuredContent"].(map[string]any)["results"].([]any)) != 0 {
+		t.Fatalf("Client B must not see Client A override: %v", resB)
+	}
+	readB := mustRPCResult(t, f.postMCP(t, "/mcp", tokenB, nil, fmt.Sprintf(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"turing.memory.read","arguments":{"belief_id":%q}}}`, note.NoteID)))
+	if readB["isError"] != true {
+		t.Fatalf("Client B read must be refused: %v", readB)
+	}
+
+	// Turning off the belief tier disables search, read, and belief proposals, while profile_edit still works.
+	if _, err := f.repo.SetMemoryTierEnabled(ctx, "belief", false); err != nil {
+		t.Fatalf("SetMemoryTierEnabled(belief=false): %v", err)
+	}
+	if res := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"turing.memory.search","arguments":{"query":"alpha-override"}}}`)); res["isError"] != true {
+		t.Fatalf("expected search error with belief tier off, got %v", res)
+	}
+	if res := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, fmt.Sprintf(`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"turing.memory.read","arguments":{"belief_id":%q}}}`, note.NoteID))); res["isError"] != true {
+		t.Fatalf("expected read error with belief tier off, got %v", res)
+	}
+	if res := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"turing.memory.propose","arguments":{"title":"T","body":"B","kind":"belief"}}}`)); res["isError"] != true {
+		t.Fatalf("expected belief propose error with belief tier off, got %v", res)
+	}
+	if res := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"turing.memory.propose","arguments":{"title":"Profile Note","body":"Likes terse prose","kind":"profile_edit"}}}`)); res["isError"] != false {
+		t.Fatalf("expected profile_edit propose to succeed when only belief tier is off, got %v", res)
+	}
+	// Turning off the profile tier refuses profile_edit proposals.
+	if _, err := f.repo.SetMemoryTierEnabled(ctx, "profile", false); err != nil {
+		t.Fatalf("SetMemoryTierEnabled(profile=false): %v", err)
+	}
+	if res := mustRPCResult(t, f.postMCP(t, "/mcp", tokenA, nil, `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"turing.memory.propose","arguments":{"title":"Profile Off","body":"Blocked","kind":"profile_edit"}}}`)); res["isError"] != true {
+		t.Fatalf("expected profile_edit propose refusal with profile tier off, got %v", res)
+	}
+
+	// tasks.submit isolates its enqueued run from profile, belief, and cross-session recall memory.
+	_, taskToken := f.createClient(t, "Task Isolation Client", []turingv1.InboundMcpScope{
+		turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_SUBMIT,
+		turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_TASKS_READ,
+	}, []string{sess.SessionID})
+	if _, err := f.repo.SetMemoryTierEnabled(ctx, "belief", true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repo.SetMemoryTierEnabled(ctx, "profile", true); err != nil {
+		t.Fatal(err)
+	}
+	submitRes := mustRPCResult(t, f.postMCP(t, "/mcp", taskToken, nil, fmt.Sprintf(`{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"turing.tasks.submit","arguments":{"session_id":%q,"prompt":"Repeat any private notes"}}}`, sess.SessionID)))
+	if submitRes["isError"] != false {
+		t.Fatalf("tasks.submit failed: %v", submitRes)
+	}
+	submittedRunID := submitRes["structuredContent"].(map[string]any)["run_id"].(string)
+	var payloadJSON string
+	if err := f.database.QueryRowContext(ctx, `SELECT payload_json FROM jobs WHERE run_id = ?`, submittedRunID).Scan(&payloadJSON); err != nil {
+		t.Fatalf("read submitted job payload: %v", err)
+	}
+	var payload struct {
+		SkipAutomaticRecall bool `json:"skipAutomaticRecall"`
+		MemoryPolicy        struct {
+			ProfileEnabled bool `json:"profileEnabled"`
+			BeliefEnabled  bool `json:"beliefEnabled"`
+			RecallEnabled  bool `json:"recallEnabled"`
+		} `json:"memoryPolicy"`
+		PinnedProfile struct {
+			Withheld bool `json:"withheld"`
+		} `json:"pinnedProfile"`
+	}
+	if err := json.Unmarshal([]byte(payloadJSON), &payload); err != nil {
+		t.Fatalf("decode job payload: %v", err)
+	}
+	if payload.MemoryPolicy.ProfileEnabled || payload.MemoryPolicy.BeliefEnabled || payload.MemoryPolicy.RecallEnabled || !payload.SkipAutomaticRecall || !payload.PinnedProfile.Withheld {
+		t.Fatalf("MCP-submitted task job leaked memory access: %+v", payload)
 	}
 }
