@@ -6,10 +6,11 @@ option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv
 
 import "google/protobuf/timestamp.proto";
 
-// Supported direct-message channel platforms (CHN-000, CHN-SL-001).
+// Supported direct-message channel platforms (CHN-000, CHN-SL-001, CHN-TG-001).
 enum ChannelPlatform {
   CHANNEL_PLATFORM_UNSPECIFIED = 0;
   CHANNEL_PLATFORM_SLACK = 1;
+  CHANNEL_PLATFORM_TELEGRAM = 2;
 }
 
 enum ChannelBindingStatus {
@@ -112,23 +113,30 @@ message ChannelDelivery {
 message CreateChannelBindingRequest {
   ChannelPlatform platform = 1;
   string display_name = 2;
-  // Exact Slack workspace/team ID (e.g. T...).
+  // Exact workspace/scope ID: Slack workspace ID (T.../E...), or "telegram"
+  // (optional; defaults to "telegram") for Telegram Bot API bindings.
   string workspace_id = 3;
-  // Exact bound owner Slack user ID (e.g. U...).
+  // Exact bound owner user ID: Slack user ID (U.../W...), or positive numeric
+  // Telegram user ID (from.id).
   string owner_user_id = 4;
-  // Exact direct-message channel ID (e.g. D...). Group channels are refused.
+  // Exact direct-message channel/chat ID: Slack DM ID (D...), or positive
+  // numeric Telegram private chat ID (chat.id). Group chats are refused.
   string dm_channel_id = 5;
   // Optional existing active chat session ID to bind. When empty, a new chat
   // session is created with minimal-context defaults.
   string session_id = 6;
   // Write-only Slack Socket Mode app-level token (xapp-...), sealed at rest.
+  // Must be empty for Telegram bindings.
   string app_token = 7;
-  // Write-only Slack bot token (xoxb-...), sealed at rest.
+  // Write-only bot token (Slack `xoxb-...` or Telegram `<digits>:<secret>`),
+  // sealed at rest.
   string bot_token = 8;
   // Optional write-only Slack signing secret for signature/envelope checks.
+  // Must be empty for Telegram bindings.
   string signing_secret = 9;
-  // Explicit owner consent acknowledging platform custody (Slack sees traffic;
-  // Turing never claims end-to-end encryption over third-party platforms).
+  // Explicit owner consent acknowledging third-party platform custody (the
+  // messaging platform sees DM traffic; Turing never claims end-to-end
+  // encryption over third-party platforms).
   bool consent_acknowledged = 10;
   // When true (default when unset via pointer_fallback_mode or explicit true),
   // oversize deliverables send a short pointer to the native Turing app; when

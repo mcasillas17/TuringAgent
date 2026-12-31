@@ -22,12 +22,13 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Supported direct-message channel platforms (CHN-000, CHN-SL-001).
+// Supported direct-message channel platforms (CHN-000, CHN-SL-001, CHN-TG-001).
 type ChannelPlatform int32
 
 const (
 	ChannelPlatform_CHANNEL_PLATFORM_UNSPECIFIED ChannelPlatform = 0
 	ChannelPlatform_CHANNEL_PLATFORM_SLACK       ChannelPlatform = 1
+	ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM    ChannelPlatform = 2
 )
 
 // Enum value maps for ChannelPlatform.
@@ -35,10 +36,12 @@ var (
 	ChannelPlatform_name = map[int32]string{
 		0: "CHANNEL_PLATFORM_UNSPECIFIED",
 		1: "CHANNEL_PLATFORM_SLACK",
+		2: "CHANNEL_PLATFORM_TELEGRAM",
 	}
 	ChannelPlatform_value = map[string]int32{
 		"CHANNEL_PLATFORM_UNSPECIFIED": 0,
 		"CHANNEL_PLATFORM_SLACK":       1,
+		"CHANNEL_PLATFORM_TELEGRAM":    2,
 	}
 )
 
@@ -750,23 +753,30 @@ type CreateChannelBindingRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Platform    ChannelPlatform        `protobuf:"varint,1,opt,name=platform,proto3,enum=turing.v1.ChannelPlatform" json:"platform,omitempty"`
 	DisplayName string                 `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	// Exact Slack workspace/team ID (e.g. T...).
+	// Exact workspace/scope ID: Slack workspace ID (T.../E...), or "telegram"
+	// (optional; defaults to "telegram") for Telegram Bot API bindings.
 	WorkspaceId string `protobuf:"bytes,3,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	// Exact bound owner Slack user ID (e.g. U...).
+	// Exact bound owner user ID: Slack user ID (U.../W...), or positive numeric
+	// Telegram user ID (from.id).
 	OwnerUserId string `protobuf:"bytes,4,opt,name=owner_user_id,json=ownerUserId,proto3" json:"owner_user_id,omitempty"`
-	// Exact direct-message channel ID (e.g. D...). Group channels are refused.
+	// Exact direct-message channel/chat ID: Slack DM ID (D...), or positive
+	// numeric Telegram private chat ID (chat.id). Group chats are refused.
 	DmChannelId string `protobuf:"bytes,5,opt,name=dm_channel_id,json=dmChannelId,proto3" json:"dm_channel_id,omitempty"`
 	// Optional existing active chat session ID to bind. When empty, a new chat
 	// session is created with minimal-context defaults.
 	SessionId string `protobuf:"bytes,6,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// Write-only Slack Socket Mode app-level token (xapp-...), sealed at rest.
+	// Must be empty for Telegram bindings.
 	AppToken string `protobuf:"bytes,7,opt,name=app_token,json=appToken,proto3" json:"app_token,omitempty"`
-	// Write-only Slack bot token (xoxb-...), sealed at rest.
+	// Write-only bot token (Slack `xoxb-...` or Telegram `<digits>:<secret>`),
+	// sealed at rest.
 	BotToken string `protobuf:"bytes,8,opt,name=bot_token,json=botToken,proto3" json:"bot_token,omitempty"`
 	// Optional write-only Slack signing secret for signature/envelope checks.
+	// Must be empty for Telegram bindings.
 	SigningSecret string `protobuf:"bytes,9,opt,name=signing_secret,json=signingSecret,proto3" json:"signing_secret,omitempty"`
-	// Explicit owner consent acknowledging platform custody (Slack sees traffic;
-	// Turing never claims end-to-end encryption over third-party platforms).
+	// Explicit owner consent acknowledging third-party platform custody (the
+	// messaging platform sees DM traffic; Turing never claims end-to-end
+	// encryption over third-party platforms).
 	ConsentAcknowledged bool `protobuf:"varint,10,opt,name=consent_acknowledged,json=consentAcknowledged,proto3" json:"consent_acknowledged,omitempty"`
 	// When true (default when unset via pointer_fallback_mode or explicit true),
 	// oversize deliverables send a short pointer to the native Turing app; when
@@ -1983,10 +1993,11 @@ const file_turing_v1_channels_proto_rawDesc = "" +
 	"\x0eretry_after_ms\x18\a \x01(\x03R\fretryAfterMs\"\x82\x01\n" +
 	"\x1dReportDeliveryOutcomeResponse\x126\n" +
 	"\bdelivery\x18\x01 \x01(\v2\x1a.turing.v1.ChannelDeliveryR\bdelivery\x12)\n" +
-	"\x10stale_generation\x18\x02 \x01(\bR\x0fstaleGeneration*O\n" +
+	"\x10stale_generation\x18\x02 \x01(\bR\x0fstaleGeneration*n\n" +
 	"\x0fChannelPlatform\x12 \n" +
 	"\x1cCHANNEL_PLATFORM_UNSPECIFIED\x10\x00\x12\x1a\n" +
-	"\x16CHANNEL_PLATFORM_SLACK\x10\x01*\x85\x01\n" +
+	"\x16CHANNEL_PLATFORM_SLACK\x10\x01\x12\x1d\n" +
+	"\x19CHANNEL_PLATFORM_TELEGRAM\x10\x02*\x85\x01\n" +
 	"\x14ChannelBindingStatus\x12&\n" +
 	"\"CHANNEL_BINDING_STATUS_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dCHANNEL_BINDING_STATUS_ACTIVE\x10\x01\x12\"\n" +

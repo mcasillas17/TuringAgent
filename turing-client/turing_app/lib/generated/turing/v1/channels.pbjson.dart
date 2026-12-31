@@ -21,13 +21,14 @@ const ChannelPlatform$json = {
   '2': [
     {'1': 'CHANNEL_PLATFORM_UNSPECIFIED', '2': 0},
     {'1': 'CHANNEL_PLATFORM_SLACK', '2': 1},
+    {'1': 'CHANNEL_PLATFORM_TELEGRAM', '2': 2},
   ],
 };
 
 /// Descriptor for `ChannelPlatform`. Decode as a `google.protobuf.EnumDescriptorProto`.
 final $typed_data.Uint8List channelPlatformDescriptor = $convert.base64Decode(
     'Cg9DaGFubmVsUGxhdGZvcm0SIAocQ0hBTk5FTF9QTEFURk9STV9VTlNQRUNJRklFRBAAEhoKFk'
-    'NIQU5ORUxfUExBVEZPUk1fU0xBQ0sQAQ==');
+    'NIQU5ORUxfUExBVEZPUk1fU0xBQ0sQARIdChlDSEFOTkVMX1BMQVRGT1JNX1RFTEVHUkFNEAI=');
 
 @$core.Deprecated('Use channelBindingStatusDescriptor instead')
 const ChannelBindingStatus$json = {

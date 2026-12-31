@@ -722,7 +722,8 @@ class CreateChannelBindingRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(2)
   void clearDisplayName() => $_clearField(2);
 
-  /// Exact Slack workspace/team ID (e.g. T...).
+  /// Exact workspace/scope ID: Slack workspace ID (T.../E...), or "telegram"
+  /// (optional; defaults to "telegram") for Telegram Bot API bindings.
   @$pb.TagNumber(3)
   $core.String get workspaceId => $_getSZ(2);
   @$pb.TagNumber(3)
@@ -732,7 +733,8 @@ class CreateChannelBindingRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearWorkspaceId() => $_clearField(3);
 
-  /// Exact bound owner Slack user ID (e.g. U...).
+  /// Exact bound owner user ID: Slack user ID (U.../W...), or positive numeric
+  /// Telegram user ID (from.id).
   @$pb.TagNumber(4)
   $core.String get ownerUserId => $_getSZ(3);
   @$pb.TagNumber(4)
@@ -742,7 +744,8 @@ class CreateChannelBindingRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(4)
   void clearOwnerUserId() => $_clearField(4);
 
-  /// Exact direct-message channel ID (e.g. D...). Group channels are refused.
+  /// Exact direct-message channel/chat ID: Slack DM ID (D...), or positive
+  /// numeric Telegram private chat ID (chat.id). Group chats are refused.
   @$pb.TagNumber(5)
   $core.String get dmChannelId => $_getSZ(4);
   @$pb.TagNumber(5)
@@ -764,6 +767,7 @@ class CreateChannelBindingRequest extends $pb.GeneratedMessage {
   void clearSessionId() => $_clearField(6);
 
   /// Write-only Slack Socket Mode app-level token (xapp-...), sealed at rest.
+  /// Must be empty for Telegram bindings.
   @$pb.TagNumber(7)
   $core.String get appToken => $_getSZ(6);
   @$pb.TagNumber(7)
@@ -773,7 +777,8 @@ class CreateChannelBindingRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(7)
   void clearAppToken() => $_clearField(7);
 
-  /// Write-only Slack bot token (xoxb-...), sealed at rest.
+  /// Write-only bot token (Slack `xoxb-...` or Telegram `<digits>:<secret>`),
+  /// sealed at rest.
   @$pb.TagNumber(8)
   $core.String get botToken => $_getSZ(7);
   @$pb.TagNumber(8)
@@ -784,6 +789,7 @@ class CreateChannelBindingRequest extends $pb.GeneratedMessage {
   void clearBotToken() => $_clearField(8);
 
   /// Optional write-only Slack signing secret for signature/envelope checks.
+  /// Must be empty for Telegram bindings.
   @$pb.TagNumber(9)
   $core.String get signingSecret => $_getSZ(8);
   @$pb.TagNumber(9)
@@ -793,8 +799,9 @@ class CreateChannelBindingRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(9)
   void clearSigningSecret() => $_clearField(9);
 
-  /// Explicit owner consent acknowledging platform custody (Slack sees traffic;
-  /// Turing never claims end-to-end encryption over third-party platforms).
+  /// Explicit owner consent acknowledging third-party platform custody (the
+  /// messaging platform sees DM traffic; Turing never claims end-to-end
+  /// encryption over third-party platforms).
   @$pb.TagNumber(10)
   $core.bool get consentAcknowledged => $_getBF(9);
   @$pb.TagNumber(10)

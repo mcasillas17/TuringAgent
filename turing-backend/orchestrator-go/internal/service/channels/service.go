@@ -18,8 +18,10 @@ package channels
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -76,20 +78,21 @@ type Options struct {
 type Server struct {
 	turingv1.UnimplementedChannelServiceServer
 
-	repo              *repository.Repository
-	sealer            CredentialSealer
-	bus               *events.Bus
-	dispatcher        RunDispatcher
-	audit             AuditRecorder
-	localModel        string
-	maxPayloadBytes   int
-	inboundRateLimit  int
-	inboundRateWindow time.Duration
-	now               func() time.Time
+	repo                    *repository.Repository
+	sealer                  CredentialSealer
+	bus                     *events.Bus
+	dispatcher              RunDispatcher
+	audit                   AuditRecorder
+	localModel              string
+	maxPayloadBytes         int
+	explicitMaxPayloadBytes bool
+	inboundRateLimit        int
+	inboundRateWindow       time.Duration
+	now                     func() time.Time
 
 	changeMu           sync.RWMutex
-	onBindingChanged   func()
-	onDeliveryEnqueued func()
+	onBindingChanged   []func()
+	onDeliveryEnqueued []func()
 
 	rateMu           sync.Mutex
 	rateBuckets      map[string][]time.Time
@@ -119,6 +122,7 @@ func New(
 		localModel = defaultLocalModel
 	}
 	maxPayload := opts.MaxPayloadBytes
+	explicitMaxPayload := maxPayload > 0
 	if maxPayload <= 0 {
 		maxPayload = defaultMaxPayloadBytes
 	}
@@ -130,50 +134,85 @@ func New(
 	if rateWindow <= 0 {
 		rateWindow = defaultInboundRateWindow
 	}
+	var initialBindingListeners []func()
+	if opts.OnBindingChanged != nil {
+		initialBindingListeners = []func(){opts.OnBindingChanged}
+	}
 	return &Server{
-		repo:              repo,
-		sealer:            sealer,
-		bus:               bus,
-		dispatcher:        dispatcher,
-		audit:             audit,
-		localModel:        localModel,
-		maxPayloadBytes:   maxPayload,
-		inboundRateLimit:  rateLimit,
-		inboundRateWindow: rateWindow,
-		now:               nowFn,
-		onBindingChanged:  opts.OnBindingChanged,
-		rateBuckets:       make(map[string][]time.Time),
-		rejectAuditTimes:  make(map[string][]time.Time),
+		repo:                    repo,
+		sealer:                  sealer,
+		bus:                     bus,
+		dispatcher:              dispatcher,
+		audit:                   audit,
+		localModel:              localModel,
+		maxPayloadBytes:         maxPayload,
+		explicitMaxPayloadBytes: explicitMaxPayload,
+		inboundRateLimit:        rateLimit,
+		inboundRateWindow:       rateWindow,
+		now:                     nowFn,
+		onBindingChanged:        initialBindingListeners,
+		rateBuckets:             make(map[string][]time.Time),
+		rejectAuditTimes:        make(map[string][]time.Time),
 	}
 }
 
 func (s *Server) SetOnBindingChanged(fn func()) {
 	s.changeMu.Lock()
-	s.onBindingChanged = fn
+	if fn == nil {
+		s.onBindingChanged = nil
+	} else {
+		s.onBindingChanged = []func(){fn}
+	}
+	s.changeMu.Unlock()
+}
+
+func (s *Server) AddOnBindingChanged(fn func()) {
+	if fn == nil {
+		return
+	}
+	s.changeMu.Lock()
+	s.onBindingChanged = append(s.onBindingChanged, fn)
 	s.changeMu.Unlock()
 }
 
 func (s *Server) SetOnDeliveryEnqueued(fn func()) {
 	s.changeMu.Lock()
-	s.onDeliveryEnqueued = fn
+	if fn == nil {
+		s.onDeliveryEnqueued = nil
+	} else {
+		s.onDeliveryEnqueued = []func(){fn}
+	}
+	s.changeMu.Unlock()
+}
+
+func (s *Server) AddOnDeliveryEnqueued(fn func()) {
+	if fn == nil {
+		return
+	}
+	s.changeMu.Lock()
+	s.onDeliveryEnqueued = append(s.onDeliveryEnqueued, fn)
 	s.changeMu.Unlock()
 }
 
 func (s *Server) notifyBindingChanged() {
 	s.changeMu.RLock()
-	fn := s.onBindingChanged
+	listeners := append([]func(){}, s.onBindingChanged...)
 	s.changeMu.RUnlock()
-	if fn != nil {
-		fn()
+	for _, fn := range listeners {
+		if fn != nil {
+			fn()
+		}
 	}
 }
 
 func (s *Server) notifyDeliveryEnqueued() {
 	s.changeMu.RLock()
-	fn := s.onDeliveryEnqueued
+	listeners := append([]func(){}, s.onDeliveryEnqueued...)
 	s.changeMu.RUnlock()
-	if fn != nil {
-		fn()
+	for _, fn := range listeners {
+		if fn != nil {
+			fn()
+		}
 	}
 }
 
@@ -218,7 +257,7 @@ func (s *Server) CreateChannelBinding(ctx context.Context, req *turingv1.CreateC
 	}
 	if !req.GetConsentAcknowledged() {
 		return nil, status.Error(codes.PermissionDenied,
-			"binding a channel requires explicit consent acknowledging third-party platform custody (Slack sees DM traffic; Turing does not claim end-to-end encryption over Slack)")
+			"binding a channel requires explicit consent acknowledging third-party platform custody (the messaging platform sees DM traffic; Turing does not claim end-to-end encryption over third-party platforms)")
 	}
 	if s.sealer == nil {
 		return nil, status.Error(codes.FailedPrecondition, unconfiguredReason)
@@ -230,29 +269,59 @@ func (s *Server) CreateChannelBinding(ctx context.Context, req *turingv1.CreateC
 	workspaceID := strings.TrimSpace(req.GetWorkspaceId())
 	ownerUserID := strings.TrimSpace(req.GetOwnerUserId())
 	dmChannelID := strings.TrimSpace(req.GetDmChannelId())
-	if err := validateSlackBindingIDs(workspaceID, ownerUserID, dmChannelID); err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
 	appToken := strings.TrimSpace(req.GetAppToken())
 	botToken := strings.TrimSpace(req.GetBotToken())
 	signingSecret := strings.TrimSpace(req.GetSigningSecret())
-	if err := validateSlackToken(appToken, "xapp-", "app_token"); err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
-	if err := validateSlackToken(botToken, "xoxb-", "bot_token"); err != nil {
-		return nil, status.Error(codes.InvalidArgument, err.Error())
-	}
-	if signingSecret != "" {
-		if len(signingSecret) > maxSigningSecretBytes || strings.IndexFunc(signingSecret, isForbiddenTokenRune) >= 0 {
-			return nil, status.Error(codes.InvalidArgument, "signing_secret is invalid")
+
+	switch platform {
+	case repository.ChannelPlatformSlack:
+		if err := validateSlackBindingIDs(workspaceID, ownerUserID, dmChannelID); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
+		if err := validateSlackToken(appToken, "xapp-", "app_token"); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if err := validateSlackToken(botToken, "xoxb-", "bot_token"); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if signingSecret != "" {
+			if len(signingSecret) > maxSigningSecretBytes || strings.IndexFunc(signingSecret, isForbiddenTokenRune) >= 0 {
+				return nil, status.Error(codes.InvalidArgument, "signing_secret is invalid")
+			}
+		}
+	case repository.ChannelPlatformTelegram:
+		if workspaceID == "" {
+			workspaceID = repository.ChannelWorkspaceTelegram
+		}
+		if err := validateTelegramBindingIDs(workspaceID, ownerUserID, dmChannelID); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if appToken != "" {
+			return nil, status.Error(codes.InvalidArgument, "app_token is not used for Telegram bindings")
+		}
+		if signingSecret != "" {
+			return nil, status.Error(codes.InvalidArgument, "signing_secret is not used for Telegram long-polling bindings")
+		}
+		if err := validateTelegramBotToken(botToken); err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if err := s.ensureTelegramBotIDAvailable(ctx, telegramBotIDFromToken(botToken), ""); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, status.Error(codes.InvalidArgument, "unsupported channel platform")
 	}
 
 	sessionID := strings.TrimSpace(req.GetSessionId())
 	bindingID := ids.New("chb")
-	appCipher, err := s.sealer.Seal([]byte(appToken), []byte(bindingID+":app"))
-	if err != nil {
-		return nil, status.Error(codes.Internal, "could not seal app token")
+	var appCipher []byte
+	var appHint string
+	if appToken != "" {
+		appCipher, err = s.sealer.Seal([]byte(appToken), []byte(bindingID+":app"))
+		if err != nil {
+			return nil, status.Error(codes.Internal, "could not seal app token")
+		}
+		appHint = redactToken(appToken)
 	}
 	botCipher, err := s.sealer.Seal([]byte(botToken), []byte(bindingID+":bot"))
 	if err != nil {
@@ -268,6 +337,11 @@ func (s *Server) CreateChannelBinding(ctx context.Context, req *turingv1.CreateC
 		signHint = redactToken(signingSecret)
 	}
 
+	scopeSnapshot := repository.MarshalChannelScopeSnapshot(platform, workspaceID, ownerUserID, dmChannelID)
+	if platform == repository.ChannelPlatformTelegram {
+		scopeSnapshot = marshalTelegramScopeSnapshot(scopeSnapshot, telegramBotIDFromToken(botToken))
+	}
+
 	binding, err := s.repo.CreateChannelBinding(ctx, repository.NewChannelBinding{
 		BindingID:               bindingID,
 		Platform:                platform,
@@ -277,13 +351,13 @@ func (s *Server) CreateChannelBinding(ctx context.Context, req *turingv1.CreateC
 		DMChannelID:             dmChannelID,
 		SessionID:               sessionID,
 		AppTokenCiphertext:      appCipher,
-		AppTokenHint:            redactToken(appToken),
+		AppTokenHint:            appHint,
 		BotTokenCiphertext:      botCipher,
 		BotTokenHint:            redactToken(botToken),
 		SigningSecretCiphertext: signCipher,
 		SigningSecretHint:       signHint,
 		AllowPointerFallback:    !req.GetDisablePointerFallback(),
-		ScopeSnapshotJSON:       repository.MarshalChannelScopeSnapshot(platform, workspaceID, ownerUserID, dmChannelID),
+		ScopeSnapshotJSON:       scopeSnapshot,
 	})
 	if err != nil {
 		return nil, channelError(err, "create channel binding failed")
@@ -306,6 +380,10 @@ func (s *Server) RotateChannelBindingTokens(ctx context.Context, req *turingv1.R
 		return nil, status.Error(codes.FailedPrecondition, unconfiguredReason)
 	}
 	bindingID := strings.TrimSpace(req.GetBindingId())
+	existing, err := s.repo.GetChannelBinding(ctx, bindingID)
+	if err != nil {
+		return nil, channelError(err, "rotate channel binding tokens failed")
+	}
 	appToken := strings.TrimSpace(req.GetAppToken())
 	botToken := strings.TrimSpace(req.GetBotToken())
 	signingSecret := strings.TrimSpace(req.GetSigningSecret())
@@ -314,38 +392,57 @@ func (s *Server) RotateChannelBindingTokens(ctx context.Context, req *turingv1.R
 	}
 	var appCipher, botCipher, signCipher []byte
 	var appHint, botHint, signHint string
-	var err error
-	if appToken != "" {
-		if err := validateSlackToken(appToken, "xapp-", "app_token"); err != nil {
+	updateSigning := false
+	switch existing.Platform {
+	case repository.ChannelPlatformSlack:
+		if appToken != "" {
+			if err := validateSlackToken(appToken, "xapp-", "app_token"); err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
+			appCipher, err = s.sealer.Seal([]byte(appToken), []byte(bindingID+":app"))
+			if err != nil {
+				return nil, status.Error(codes.Internal, "could not seal app token")
+			}
+			appHint = redactToken(appToken)
+		}
+		if botToken != "" {
+			if err := validateSlackToken(botToken, "xoxb-", "bot_token"); err != nil {
+				return nil, status.Error(codes.InvalidArgument, err.Error())
+			}
+			botCipher, err = s.sealer.Seal([]byte(botToken), []byte(bindingID+":bot"))
+			if err != nil {
+				return nil, status.Error(codes.Internal, "could not seal bot token")
+			}
+			botHint = redactToken(botToken)
+		}
+		if signingSecret != "" {
+			if len(signingSecret) > maxSigningSecretBytes || strings.IndexFunc(signingSecret, isForbiddenTokenRune) >= 0 {
+				return nil, status.Error(codes.InvalidArgument, "signing_secret is invalid")
+			}
+			signCipher, err = s.sealer.Seal([]byte(signingSecret), []byte(bindingID+":signing"))
+			if err != nil {
+				return nil, status.Error(codes.Internal, "could not seal signing secret")
+			}
+			signHint = redactToken(signingSecret)
+			updateSigning = true
+		}
+	case repository.ChannelPlatformTelegram:
+		if appToken != "" || signingSecret != "" {
+			return nil, status.Error(codes.InvalidArgument, "only bot_token may be rotated for Telegram bindings")
+		}
+		if err := validateTelegramBotToken(botToken); err != nil {
 			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
-		appCipher, err = s.sealer.Seal([]byte(appToken), []byte(bindingID+":app"))
-		if err != nil {
-			return nil, status.Error(codes.Internal, "could not seal app token")
-		}
-		appHint = redactToken(appToken)
-	}
-	if botToken != "" {
-		if err := validateSlackToken(botToken, "xoxb-", "bot_token"); err != nil {
-			return nil, status.Error(codes.InvalidArgument, err.Error())
+		if err := s.ensureTelegramBotIDAvailable(ctx, telegramBotIDFromToken(botToken), bindingID); err != nil {
+			return nil, err
 		}
 		botCipher, err = s.sealer.Seal([]byte(botToken), []byte(bindingID+":bot"))
 		if err != nil {
 			return nil, status.Error(codes.Internal, "could not seal bot token")
 		}
 		botHint = redactToken(botToken)
-	}
-	updateSigning := false
-	if signingSecret != "" {
-		if len(signingSecret) > maxSigningSecretBytes || strings.IndexFunc(signingSecret, isForbiddenTokenRune) >= 0 {
-			return nil, status.Error(codes.InvalidArgument, "signing_secret is invalid")
-		}
-		signCipher, err = s.sealer.Seal([]byte(signingSecret), []byte(bindingID+":signing"))
-		if err != nil {
-			return nil, status.Error(codes.Internal, "could not seal signing secret")
-		}
-		signHint = redactToken(signingSecret)
-		updateSigning = true
+	default:
+		return nil, status.Error(codes.InvalidArgument, "unsupported channel platform")
 	}
 	updated, err := s.repo.RotateChannelBindingTokens(
 		ctx, bindingID, appCipher, appHint, botCipher, botHint, signCipher, signHint, updateSigning,
@@ -442,9 +539,9 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 	channelID := strings.TrimSpace(req.GetChannelId())
 	channelType := strings.ToLower(strings.TrimSpace(req.GetChannelType()))
 
-	// CHN-000: group chats are strictly out of scope. Drop before any storage
-	// or model execution.
-	if channelType != "im" || !strings.HasPrefix(channelID, "D") {
+	// CHN-000: group chats, supergroups, and broadcast channels are strictly
+	// out of scope. Drop before any storage or model execution.
+	if !isDirectMessageEvent(platform, workspaceID, senderUserID, channelID, channelType) {
 		s.rejectInboundAudit(ctx, platform, "group_chat_not_allowed")
 		return &turingv1.IngestChannelEventResponse{
 			Status:          turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_REJECTED,
@@ -944,10 +1041,117 @@ func redactToken(secret string) string {
 	return "••••••••" + string(runes[len(runes)-revealed:])
 }
 
+func isDirectMessageEvent(platform, workspaceID, senderUserID, channelID, channelType string) bool {
+	switch platform {
+	case repository.ChannelPlatformSlack:
+		return channelType == "im" && strings.HasPrefix(channelID, "D")
+	case repository.ChannelPlatformTelegram:
+		return channelType == "private" &&
+			workspaceID == repository.ChannelWorkspaceTelegram &&
+			isPositiveTelegramID(senderUserID) &&
+			isPositiveTelegramID(channelID)
+	default:
+		return false
+	}
+}
+
+func validateTelegramBindingIDs(workspaceID, ownerUserID, dmChannelID string) error {
+	if workspaceID != repository.ChannelWorkspaceTelegram {
+		return errors.New(`workspace_id must be "telegram" (or omitted) for Telegram bindings`)
+	}
+	if !isPositiveTelegramID(ownerUserID) {
+		return errors.New("owner_user_id must be a positive numeric Telegram user ID")
+	}
+	if !isPositiveTelegramID(dmChannelID) {
+		return errors.New("only Telegram private direct-message chats (positive numeric chat_id) are supported; group chats and channels are out of scope")
+	}
+	if ownerUserID != dmChannelID {
+		return errors.New("for Telegram private direct messages, owner_user_id and dm_channel_id must match")
+	}
+	return nil
+}
+
+func telegramBotIDFromToken(token string) string {
+	botID, _, _ := strings.Cut(token, ":")
+	return botID
+}
+
+func marshalTelegramScopeSnapshot(baseJSON, botID string) string {
+	m := map[string]any{}
+	_ = json.Unmarshal([]byte(baseJSON), &m)
+	m["telegram_bot_id"] = botID
+	encoded, err := json.Marshal(m)
+	if err != nil {
+		return baseJSON
+	}
+	return string(encoded)
+}
+
+func (s *Server) ensureTelegramBotIDAvailable(ctx context.Context, botID, excludeBindingID string) error {
+	if botID == "" {
+		return nil
+	}
+	active, err := s.repo.ListActiveChannelBindingsByPlatform(ctx, repository.ChannelPlatformTelegram)
+	if err != nil {
+		return status.Error(codes.Internal, "check active telegram bindings failed")
+	}
+	for _, b := range active {
+		if b.BindingID == excludeBindingID {
+			continue
+		}
+		var snap struct {
+			TelegramBotID string `json:"telegram_bot_id"`
+		}
+		if json.Unmarshal([]byte(b.ScopeSnapshotJSON), &snap) == nil && snap.TelegramBotID == botID {
+			return status.Error(codes.AlreadyExists, "another active Telegram binding already uses this bot token; Telegram allows only one long-polling consumer per bot")
+		}
+	}
+	return nil
+}
+
+func isPositiveTelegramID(value string) bool {
+	if len(value) == 0 || len(value) > 19 || value[0] < '1' || value[0] > '9' {
+		return false
+	}
+	for i := 1; i < len(value); i++ {
+		if value[i] < '0' || value[i] > '9' {
+			return false
+		}
+	}
+	n, err := strconv.ParseInt(value, 10, 64)
+	return err == nil && n > 0
+}
+
+func validateTelegramBotToken(token string) error {
+	if token == "" {
+		return errors.New("bot_token is required")
+	}
+	if len(token) > maxChannelTokenBytes {
+		return errors.New("bot_token is too long")
+	}
+	if strings.IndexFunc(token, isForbiddenTokenRune) >= 0 {
+		return errors.New("bot_token contains forbidden characters")
+	}
+	botID, secret, ok := strings.Cut(token, ":")
+	if !ok || !isPositiveTelegramID(botID) || len(secret) < 20 || len(secret) > 256 {
+		return errors.New("bot_token must match Telegram Bot API format (<bot_id>:<secret>)")
+	}
+	for i := range len(secret) {
+		c := secret[i]
+		isValid := (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-'
+		if !isValid {
+			return errors.New("bot_token secret contains invalid characters")
+		}
+	}
+	return nil
+}
+
 func platformFromProto(p turingv1.ChannelPlatform) (string, error) {
 	switch p {
 	case turingv1.ChannelPlatform_CHANNEL_PLATFORM_SLACK:
 		return repository.ChannelPlatformSlack, nil
+	case turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM:
+		return repository.ChannelPlatformTelegram, nil
 	default:
 		return "", status.Error(codes.InvalidArgument, "unsupported channel platform")
 	}
@@ -957,6 +1161,8 @@ func platformToProto(p string) turingv1.ChannelPlatform {
 	switch p {
 	case repository.ChannelPlatformSlack:
 		return turingv1.ChannelPlatform_CHANNEL_PLATFORM_SLACK
+	case repository.ChannelPlatformTelegram:
+		return turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM
 	default:
 		return turingv1.ChannelPlatform_CHANNEL_PLATFORM_UNSPECIFIED
 	}

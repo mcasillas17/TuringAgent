@@ -97,7 +97,8 @@ CalDAV and Notion remain visible as unsupported because their tools are not
 implemented. New connection requests for those providers, including requests
 from older clients, are rejected before credential sealing or storage.
 Microsoft 365 and Slack account integration connectors are also unavailable
-(Slack direct-message chat uses the separate Channel Gateway).
+(Slack and Telegram direct-message chat use the separate outbound-only Channel
+Gateway; see [Always-On Agent Bridges](docs/architecture/always-on-agent-bridges.md)).
 
 Accounts saved by earlier releases (including earlier-release IMAP rows whose
 recorded consent predates the shipped IMAP tools, plus CalDAV and Notion rows)

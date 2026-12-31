@@ -268,6 +268,11 @@ type Config struct {
 	// DM adapter inside the orchestrator (CHN-SL-001; default false; no inbound
 	// HTTP listener). Requires TURING_INTEGRATION_KEY to unseal binding tokens.
 	SlackSocketModeEnabled bool
+	// TelegramPollingEnabled starts the opt-in outbound-only Telegram Bot API
+	// long-polling DM adapter inside the orchestrator (CHN-TG-001; default
+	// false; no inbound webhook listener). Requires TURING_INTEGRATION_KEY to
+	// unseal binding tokens.
+	TelegramPollingEnabled bool
 }
 
 func Load() (Config, error) {
@@ -474,6 +479,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	telegramPollingEnabled, err := boolValue("TURING_TELEGRAM_POLLING_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
 	approvalSecret, err := required("TURING_APPROVAL_JWT_SECRET")
 	if err != nil {
 		return Config{}, err
@@ -496,6 +505,9 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	integrationKey := env["TURING_INTEGRATION_KEY"]
 	if slackSocketModeEnabled && integrationKey == "" {
 		return Config{}, errors.New("TURING_SLACK_SOCKET_MODE_ENABLED requires TURING_INTEGRATION_KEY")
+	}
+	if telegramPollingEnabled && integrationKey == "" {
+		return Config{}, errors.New("TURING_TELEGRAM_POLLING_ENABLED requires TURING_INTEGRATION_KEY")
 	}
 	if integrationKey != "" {
 		if _, err := secretbox.ParseKey(integrationKey); err != nil {
@@ -876,6 +888,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		InboundA2APublicURL:         inboundA2APublicURL,
 		InboundA2AAllowedOrigins:    inboundA2AAllowedOrigins,
 		SlackSocketModeEnabled:      slackSocketModeEnabled,
+		TelegramPollingEnabled:      telegramPollingEnabled,
 	}, nil
 }
 

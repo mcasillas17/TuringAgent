@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/hex"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
+	telegramadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/telegram"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
@@ -288,4 +291,101 @@ func TestChannelTurnExcludesLocalOnlyMemoryUnderMEM017(t *testing.T) {
 		t.Fatalf("channel memory search hits = %+v, want only bel_share (excluding local_only bel_local)", hits)
 	}
 	_ = binding
+}
+
+func TestTelegramChannelWiringStartsAdapterAndEnforcesNonExtractableMemoryBoundary(t *testing.T) {
+	ctx := context.Background()
+	fakeTG := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true,"result":[]}`))
+	}))
+	t.Cleanup(fakeTG.Close)
+	prevOpts := telegramAdapterOptions
+	telegramAdapterOptions = func() telegramadapter.Options {
+		return telegramadapter.Options{
+			APIBaseURL:      fakeTG.URL,
+			HTTPClient:      fakeTG.Client(),
+			LongPollTimeout: 1,
+			PollInterval:    50 * time.Millisecond,
+		}
+	}
+	t.Cleanup(func() { telegramAdapterOptions = prevOpts })
+
+	tempDir := t.TempDir()
+	memRoot := filepath.Join(tempDir, "memory")
+	if err := os.MkdirAll(filepath.Join(memRoot, "beliefs"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(memRoot, "inbox"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	keyHex := hex.EncodeToString(make([]byte, 32))
+
+	application, err := New(config.Config{
+		ClientAPIKey:             "client-key",
+		RuntimeToken:             "runtime-token",
+		ApprovalConsumerToken:    "approval-consumer-token",
+		ChannelGatewayToken:      "channel-gateway-token",
+		ApprovalJWTSecret:        "approval-secret",
+		EgressSigningSecret:      "egress-secret",
+		IntegrationKey:           keyHex,
+		DatabasePath:             filepath.Join(tempDir, "tg-wiring.db"),
+		SkillsRoot:               filepath.Join(tempDir, "skills"),
+		TeamRoot:                 filepath.Join(tempDir, "team"),
+		MemoryRoot:               memRoot,
+		LocalModel:               "qwen2.5:7b",
+		LocalContextWindowTokens: 32768,
+		JobTimeoutMS:             30000,
+		JobMaxAttempts:           3,
+		ApprovalTTLMS:            30000,
+		MaxConcurrentRunsGeneral: 1,
+		TelegramPollingEnabled:   true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(application.Stop)
+	if application.TelegramAdapter == nil {
+		t.Fatal("expected TelegramAdapter to be initialized when TelegramPollingEnabled=true")
+	}
+
+	// Turn MEM-009 post-run memory extraction ON to prove channel runs stay non-extractable.
+	if _, err := application.MemoryService.SetMemoryAutoExtractEnabled(ctx, &turingv1.SetMemoryAutoExtractEnabledRequest{Enabled: true}); err != nil {
+		t.Fatalf("SetMemoryAutoExtractEnabled: %v", err)
+	}
+
+	binding, err := application.ChannelService.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Owner Telegram",
+		OwnerUserId:         "888123",
+		DmChannelId:         "888123",
+		BotToken:            "888123000:AABBCCDDEEFFGGHHIIJJKKLLMMNNOOPPQQR",
+		ConsentAcknowledged: true,
+	})
+	if err != nil {
+		t.Fatalf("CreateChannelBinding: %v", err)
+	}
+	ingested, err := application.ChannelService.IngestChannelEvent(ctx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		WorkspaceId:     repository.ChannelWorkspaceTelegram,
+		SenderUserId:    "888123",
+		ChannelId:       "888123",
+		ChannelType:     "private",
+		PlatformEventId: "tg:77001",
+		MessageText:     "Remember that I prefer concise replies in dark mode.",
+	})
+	if err != nil || ingested.GetStatus() != turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_ENQUEUED {
+		t.Fatalf("IngestChannelEvent = (%+v, %v)", ingested, err)
+	}
+	if _, err := application.database.ExecContext(ctx, `UPDATE agent_runs SET status = 'completed' WHERE id = ?`, ingested.GetRunId()); err != nil {
+		t.Fatal(err)
+	}
+	// Even after pruning channel_inbound_events, the frozen job memoryDestination='channel' still blocks extraction!
+	if _, err := application.database.ExecContext(ctx, `DELETE FROM channel_inbound_events WHERE binding_id = ?`, binding.GetBindingId()); err != nil {
+		t.Fatal(err)
+	}
+	extracted, err := application.MemoryService.ExtractRunSync(ctx, ingested.GetRunId())
+	if err != nil || extracted != 0 {
+		t.Fatalf("ExtractRunSync on Telegram channel run = (%d, %v), want (0, nil)", extracted, err)
+	}
 }
