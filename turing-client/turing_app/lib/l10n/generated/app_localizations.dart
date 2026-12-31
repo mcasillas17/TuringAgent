@@ -1151,6 +1151,12 @@ abstract class AppLocalizations {
   /// **'Outbound webhook destinations:'**
   String get egressDialogWebhookHeading;
 
+  /// No description provided for @egressDialogA2aHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer destinations:'**
+  String get egressDialogA2aHeading;
+
   /// No description provided for @egressDialogSkillsHeading.
   ///
   /// In en, this message translates to:
@@ -1210,6 +1216,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{requester} asks to use these tools for this one task.'**
   String egressDialogRequester(String requester);
+
+  /// No description provided for @egressDialogRequesterRemoteHost.
+  ///
+  /// In en, this message translates to:
+  /// **'{requester} asks to run this task on {host}.'**
+  String egressDialogRequesterRemoteHost(String requester, String host);
+
+  /// No description provided for @egressDialogRequesterRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'{requester} asks to run this task off this machine.'**
+  String egressDialogRequesterRemote(String requester);
 
   /// No description provided for @egressCategoryCurrentMessage.
   ///

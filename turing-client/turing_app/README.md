@@ -31,7 +31,7 @@ or production mobile support.
 | mcp-registry | shipped | The MCPs page manages registrations, imports, enablement, tokens and tool policies. |
 | mcp-lifecycle | shipped | Turing speaks MCP 2025-11-25 over Streamable HTTP in both directions: a stock MCP client can use the bundled servers, and registered servers are initialized and negotiated before any tool call. |
 | remote-model-routing | shipped | Agents manages endpoint records; the conversation's destination bar selects the route through ExternalAgentService, and the runtime calls the model under per-run disclosure. |
-| agent-delegation | pending | ExternalAgentService is model routing, not A2A or access to an existing vendor-product conversation. |
+| agent-delegation | shipped | Outbound A2A v1.0 client (A2A-001) manages HTTPS peers with Agent Card validation, sealed credentials, per-run egress disclosure, approval policy, and framed untrusted results; specialist profiles may target a configured ExternalAgent under per-task child egress consent. |
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
 | other-integration-tools | pending | IMAP, CalDAV and Notion have no functional tools and refuse new credentials. Earlier-release accounts remain available for explicit local revoke/remove. |
 | mobile-client | pending | Responsive layouts and iOS/Android scaffolding are not a production mobile client; the main Android manifest lacks INTERNET permission while debug/profile grant it. |

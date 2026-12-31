@@ -1323,6 +1323,7 @@ type RemoteEgressDisclosure struct {
 	MemoryProfileMayBeSent bool                        `protobuf:"varint,14,opt,name=memory_profile_may_be_sent,json=memoryProfileMayBeSent,proto3" json:"memory_profile_may_be_sent,omitempty"`
 	WebDestinations        []*WebEgressDestination     `protobuf:"bytes,15,rep,name=web_destinations,json=webDestinations,proto3" json:"web_destinations,omitempty"`
 	WebhookEndpoints       []*WebhookEgressDestination `protobuf:"bytes,16,rep,name=webhook_endpoints,json=webhookEndpoints,proto3" json:"webhook_endpoints,omitempty"`
+	A2APeers               []*A2APeerEgressDestination `protobuf:"bytes,17,rep,name=a2a_peers,json=a2aPeers,proto3" json:"a2a_peers,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
 }
@@ -1465,6 +1466,13 @@ func (x *RemoteEgressDisclosure) GetWebDestinations() []*WebEgressDestination {
 func (x *RemoteEgressDisclosure) GetWebhookEndpoints() []*WebhookEgressDestination {
 	if x != nil {
 		return x.WebhookEndpoints
+	}
+	return nil
+}
+
+func (x *RemoteEgressDisclosure) GetA2APeers() []*A2APeerEgressDestination {
+	if x != nil {
+		return x.A2APeers
 	}
 	return nil
 }
@@ -1922,6 +1930,90 @@ func (x *WebhookEgressDestination) GetTools() []string {
 	return nil
 }
 
+type A2APeerEgressDestination struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PeerId        string                 `protobuf:"bytes,1,opt,name=peer_id,json=peerId,proto3" json:"peer_id,omitempty"`
+	PeerName      string                 `protobuf:"bytes,2,opt,name=peer_name,json=peerName,proto3" json:"peer_name,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Endpoint      string                 `protobuf:"bytes,4,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	EndpointHost  string                 `protobuf:"bytes,5,opt,name=endpoint_host,json=endpointHost,proto3" json:"endpoint_host,omitempty"`
+	ToolName      string                 `protobuf:"bytes,6,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *A2APeerEgressDestination) Reset() {
+	*x = A2APeerEgressDestination{}
+	mi := &file_turing_v1_common_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *A2APeerEgressDestination) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*A2APeerEgressDestination) ProtoMessage() {}
+
+func (x *A2APeerEgressDestination) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_common_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use A2APeerEgressDestination.ProtoReflect.Descriptor instead.
+func (*A2APeerEgressDestination) Descriptor() ([]byte, []int) {
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *A2APeerEgressDestination) GetPeerId() string {
+	if x != nil {
+		return x.PeerId
+	}
+	return ""
+}
+
+func (x *A2APeerEgressDestination) GetPeerName() string {
+	if x != nil {
+		return x.PeerName
+	}
+	return ""
+}
+
+func (x *A2APeerEgressDestination) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *A2APeerEgressDestination) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *A2APeerEgressDestination) GetEndpointHost() string {
+	if x != nil {
+		return x.EndpointHost
+	}
+	return ""
+}
+
+func (x *A2APeerEgressDestination) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
 type RemoteEgressConsent struct {
 	state                      protoimpl.MessageState `protogen:"open.v1"`
 	Challenge                  string                 `protobuf:"bytes,1,opt,name=challenge,proto3" json:"challenge,omitempty"`
@@ -1933,7 +2025,7 @@ type RemoteEgressConsent struct {
 
 func (x *RemoteEgressConsent) Reset() {
 	*x = RemoteEgressConsent{}
-	mi := &file_turing_v1_common_proto_msgTypes[15]
+	mi := &file_turing_v1_common_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1945,7 +2037,7 @@ func (x *RemoteEgressConsent) String() string {
 func (*RemoteEgressConsent) ProtoMessage() {}
 
 func (x *RemoteEgressConsent) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[15]
+	mi := &file_turing_v1_common_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1958,7 +2050,7 @@ func (x *RemoteEgressConsent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteEgressConsent.ProtoReflect.Descriptor instead.
 func (*RemoteEgressConsent) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RemoteEgressConsent) GetChallenge() string {
@@ -2010,13 +2102,14 @@ type RunEgressDecision struct {
 	MemorySnapshotFingerprint string                      `protobuf:"bytes,19,opt,name=memory_snapshot_fingerprint,json=memorySnapshotFingerprint,proto3" json:"memory_snapshot_fingerprint,omitempty"`
 	WebDestinations           []*WebEgressDestination     `protobuf:"bytes,20,rep,name=web_destinations,json=webDestinations,proto3" json:"web_destinations,omitempty"`
 	WebhookEndpoints          []*WebhookEgressDestination `protobuf:"bytes,21,rep,name=webhook_endpoints,json=webhookEndpoints,proto3" json:"webhook_endpoints,omitempty"`
+	A2APeers                  []*A2APeerEgressDestination `protobuf:"bytes,22,rep,name=a2a_peers,json=a2aPeers,proto3" json:"a2a_peers,omitempty"`
 	unknownFields             protoimpl.UnknownFields
 	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *RunEgressDecision) Reset() {
 	*x = RunEgressDecision{}
-	mi := &file_turing_v1_common_proto_msgTypes[16]
+	mi := &file_turing_v1_common_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2028,7 +2121,7 @@ func (x *RunEgressDecision) String() string {
 func (*RunEgressDecision) ProtoMessage() {}
 
 func (x *RunEgressDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[16]
+	mi := &file_turing_v1_common_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2041,7 +2134,7 @@ func (x *RunEgressDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunEgressDecision.ProtoReflect.Descriptor instead.
 func (*RunEgressDecision) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RunEgressDecision) GetDecisionId() string {
@@ -2191,6 +2284,13 @@ func (x *RunEgressDecision) GetWebhookEndpoints() []*WebhookEgressDestination {
 	return nil
 }
 
+func (x *RunEgressDecision) GetA2APeers() []*A2APeerEgressDestination {
+	if x != nil {
+		return x.A2APeers
+	}
+	return nil
+}
+
 type AgentDescriptor struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            AgentId                `protobuf:"varint,1,opt,name=id,proto3,enum=turing.v1.AgentId" json:"id,omitempty"`
@@ -2202,7 +2302,7 @@ type AgentDescriptor struct {
 
 func (x *AgentDescriptor) Reset() {
 	*x = AgentDescriptor{}
-	mi := &file_turing_v1_common_proto_msgTypes[17]
+	mi := &file_turing_v1_common_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2214,7 +2314,7 @@ func (x *AgentDescriptor) String() string {
 func (*AgentDescriptor) ProtoMessage() {}
 
 func (x *AgentDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[17]
+	mi := &file_turing_v1_common_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2227,7 +2327,7 @@ func (x *AgentDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentDescriptor.ProtoReflect.Descriptor instead.
 func (*AgentDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{17}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AgentDescriptor) GetId() AgentId {
@@ -2271,7 +2371,7 @@ type Message struct {
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_turing_v1_common_proto_msgTypes[18]
+	mi := &file_turing_v1_common_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2283,7 +2383,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[18]
+	mi := &file_turing_v1_common_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2296,7 +2396,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{18}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Message) GetMessageId() string {
@@ -2410,7 +2510,7 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\rdefault_model\x18\x03 \x01(\tR\fdefaultModel\x122\n" +
 	"\x06models\x18\x04 \x03(\v2\x1a.turing.v1.ModelCapabilityR\x06models\x12'\n" +
 	"\x0fremote_endpoint\x18\x05 \x01(\tR\x0eremoteEndpoint\x127\n" +
-	"\x18requires_per_run_consent\x18\x06 \x01(\bR\x15requiresPerRunConsent\"\xa6\a\n" +
+	"\x18requires_per_run_consent\x18\x06 \x01(\bR\x15requiresPerRunConsent\"\xe8\a\n" +
 	"\x16RemoteEgressDisclosure\x12\x1c\n" +
 	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x124\n" +
 	"\bprovider\x18\x02 \x01(\x0e2\x18.turing.v1.ModelProviderR\bprovider\x12\x14\n" +
@@ -2429,7 +2529,8 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\fmemory_notes\x18\r \x03(\v2!.turing.v1.MemoryEgressDisclosureR\vmemoryNotes\x12:\n" +
 	"\x1amemory_profile_may_be_sent\x18\x0e \x01(\bR\x16memoryProfileMayBeSent\x12J\n" +
 	"\x10web_destinations\x18\x0f \x03(\v2\x1f.turing.v1.WebEgressDestinationR\x0fwebDestinations\x12P\n" +
-	"\x11webhook_endpoints\x18\x10 \x03(\v2#.turing.v1.WebhookEgressDestinationR\x10webhookEndpoints\"\xf4\x01\n" +
+	"\x11webhook_endpoints\x18\x10 \x03(\v2#.turing.v1.WebhookEgressDestinationR\x10webhookEndpoints\x12@\n" +
+	"\ta2a_peers\x18\x11 \x03(\v2#.turing.v1.A2aPeerEgressDestinationR\ba2aPeers\"\xf4\x01\n" +
 	"\x14WebEgressDestination\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1a\n" +
@@ -2467,11 +2568,18 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12\x1a\n" +
 	"\bendpoint\x18\x04 \x01(\tR\bendpoint\x12#\n" +
 	"\rendpoint_host\x18\x05 \x01(\tR\fendpointHost\x12\x14\n" +
-	"\x05tools\x18\x06 \x03(\tR\x05tools\"\xb8\x01\n" +
+	"\x05tools\x18\x06 \x03(\tR\x05tools\"\xd1\x01\n" +
+	"\x18A2aPeerEgressDestination\x12\x17\n" +
+	"\apeer_id\x18\x01 \x01(\tR\x06peerId\x12\x1b\n" +
+	"\tpeer_name\x18\x02 \x01(\tR\bpeerName\x12!\n" +
+	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12\x1a\n" +
+	"\bendpoint\x18\x04 \x01(\tR\bendpoint\x12#\n" +
+	"\rendpoint_host\x18\x05 \x01(\tR\fendpointHost\x12\x1b\n" +
+	"\ttool_name\x18\x06 \x01(\tR\btoolName\"\xb8\x01\n" +
 	"\x13RemoteEgressConsent\x12\x1c\n" +
 	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12_\n" +
 	"\x1cacknowledged_data_categories\x18\x02 \x03(\x0e2\x1d.turing.v1.EgressDataCategoryR\x1aacknowledgedDataCategories\x12\"\n" +
-	"\facknowledged\x18\x03 \x01(\bR\facknowledged\"\x95\t\n" +
+	"\facknowledged\x18\x03 \x01(\bR\facknowledged\"\xd7\t\n" +
 	"\x11RunEgressDecision\x12\x1f\n" +
 	"\vdecision_id\x18\x01 \x01(\tR\n" +
 	"decisionId\x12\x18\n" +
@@ -2495,7 +2603,8 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x15integration_endpoints\x18\x12 \x03(\v2'.turing.v1.IntegrationEgressDestinationR\x14integrationEndpoints\x12>\n" +
 	"\x1bmemory_snapshot_fingerprint\x18\x13 \x01(\tR\x19memorySnapshotFingerprint\x12J\n" +
 	"\x10web_destinations\x18\x14 \x03(\v2\x1f.turing.v1.WebEgressDestinationR\x0fwebDestinations\x12P\n" +
-	"\x11webhook_endpoints\x18\x15 \x03(\v2#.turing.v1.WebhookEgressDestinationR\x10webhookEndpoints\"v\n" +
+	"\x11webhook_endpoints\x18\x15 \x03(\v2#.turing.v1.WebhookEgressDestinationR\x10webhookEndpoints\x12@\n" +
+	"\ta2a_peers\x18\x16 \x03(\v2#.turing.v1.A2aPeerEgressDestinationR\ba2aPeers\"v\n" +
 	"\x0fAgentDescriptor\x12\"\n" +
 	"\x02id\x18\x01 \x01(\x0e2\x12.turing.v1.AgentIdR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1c\n" +
@@ -2616,7 +2725,7 @@ func file_turing_v1_common_proto_rawDescGZIP() []byte {
 }
 
 var file_turing_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 11)
-var file_turing_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_turing_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_turing_v1_common_proto_goTypes = []any{
 	(AgentId)(0),                         // 0: turing.v1.AgentId
 	(ModelProvider)(0),                   // 1: turing.v1.ModelProvider
@@ -2644,51 +2753,54 @@ var file_turing_v1_common_proto_goTypes = []any{
 	(*RemoteMcpEgressDestination)(nil),   // 23: turing.v1.RemoteMcpEgressDestination
 	(*IntegrationEgressDestination)(nil), // 24: turing.v1.IntegrationEgressDestination
 	(*WebhookEgressDestination)(nil),     // 25: turing.v1.WebhookEgressDestination
-	(*RemoteEgressConsent)(nil),          // 26: turing.v1.RemoteEgressConsent
-	(*RunEgressDecision)(nil),            // 27: turing.v1.RunEgressDecision
-	(*AgentDescriptor)(nil),              // 28: turing.v1.AgentDescriptor
-	(*Message)(nil),                      // 29: turing.v1.Message
-	(*timestamppb.Timestamp)(nil),        // 30: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),              // 31: google.protobuf.Struct
+	(*A2APeerEgressDestination)(nil),     // 26: turing.v1.A2aPeerEgressDestination
+	(*RemoteEgressConsent)(nil),          // 27: turing.v1.RemoteEgressConsent
+	(*RunEgressDecision)(nil),            // 28: turing.v1.RunEgressDecision
+	(*AgentDescriptor)(nil),              // 29: turing.v1.AgentDescriptor
+	(*Message)(nil),                      // 30: turing.v1.Message
+	(*timestamppb.Timestamp)(nil),        // 31: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),              // 32: google.protobuf.Struct
 }
 var file_turing_v1_common_proto_depIdxs = []int32{
 	8,  // 0: turing.v1.RunState.lifecycle:type_name -> turing.v1.RunLifecycle
 	9,  // 1: turing.v1.RunState.outcome_reason:type_name -> turing.v1.RunOutcomeReason
-	30, // 2: turing.v1.RunState.state_updated_at:type_name -> google.protobuf.Timestamp
-	30, // 3: turing.v1.RunState.finished_at:type_name -> google.protobuf.Timestamp
+	31, // 2: turing.v1.RunState.state_updated_at:type_name -> google.protobuf.Timestamp
+	31, // 3: turing.v1.RunState.finished_at:type_name -> google.protobuf.Timestamp
 	10, // 4: turing.v1.RunState.queue_wait_reason:type_name -> turing.v1.QueueWaitReason
-	31, // 5: turing.v1.ErrorDetail.details:type_name -> google.protobuf.Struct
+	32, // 5: turing.v1.ErrorDetail.details:type_name -> google.protobuf.Struct
 	4,  // 6: turing.v1.RoutingUnavailableDetail.kind:type_name -> turing.v1.RoutingRequirementKind
 	1,  // 7: turing.v1.ModelCapability.provider:type_name -> turing.v1.ModelProvider
 	1,  // 8: turing.v1.ProviderConfig.provider:type_name -> turing.v1.ModelProvider
 	17, // 9: turing.v1.ProviderConfig.models:type_name -> turing.v1.ModelCapability
 	1,  // 10: turing.v1.RemoteEgressDisclosure.provider:type_name -> turing.v1.ModelProvider
 	2,  // 11: turing.v1.RemoteEgressDisclosure.data_categories:type_name -> turing.v1.EgressDataCategory
-	30, // 12: turing.v1.RemoteEgressDisclosure.expires_at:type_name -> google.protobuf.Timestamp
+	31, // 12: turing.v1.RemoteEgressDisclosure.expires_at:type_name -> google.protobuf.Timestamp
 	23, // 13: turing.v1.RemoteEgressDisclosure.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
 	24, // 14: turing.v1.RemoteEgressDisclosure.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
 	22, // 15: turing.v1.RemoteEgressDisclosure.skills:type_name -> turing.v1.SkillEgressDisclosure
 	21, // 16: turing.v1.RemoteEgressDisclosure.memory_notes:type_name -> turing.v1.MemoryEgressDisclosure
 	20, // 17: turing.v1.RemoteEgressDisclosure.web_destinations:type_name -> turing.v1.WebEgressDestination
 	25, // 18: turing.v1.RemoteEgressDisclosure.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
-	3,  // 19: turing.v1.MemoryEgressDisclosure.tier:type_name -> turing.v1.MemoryTier
-	2,  // 20: turing.v1.RemoteEgressConsent.acknowledged_data_categories:type_name -> turing.v1.EgressDataCategory
-	1,  // 21: turing.v1.RunEgressDecision.provider:type_name -> turing.v1.ModelProvider
-	2,  // 22: turing.v1.RunEgressDecision.data_categories:type_name -> turing.v1.EgressDataCategory
-	30, // 23: turing.v1.RunEgressDecision.consent_granted_at:type_name -> google.protobuf.Timestamp
-	23, // 24: turing.v1.RunEgressDecision.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
-	24, // 25: turing.v1.RunEgressDecision.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
-	20, // 26: turing.v1.RunEgressDecision.web_destinations:type_name -> turing.v1.WebEgressDestination
-	25, // 27: turing.v1.RunEgressDecision.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
-	0,  // 28: turing.v1.AgentDescriptor.id:type_name -> turing.v1.AgentId
-	5,  // 29: turing.v1.Message.role:type_name -> turing.v1.MessageRole
-	30, // 30: turing.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	11, // 31: turing.v1.Message.run_state:type_name -> turing.v1.RunState
-	32, // [32:32] is the sub-list for method output_type
-	32, // [32:32] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	26, // 19: turing.v1.RemoteEgressDisclosure.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
+	3,  // 20: turing.v1.MemoryEgressDisclosure.tier:type_name -> turing.v1.MemoryTier
+	2,  // 21: turing.v1.RemoteEgressConsent.acknowledged_data_categories:type_name -> turing.v1.EgressDataCategory
+	1,  // 22: turing.v1.RunEgressDecision.provider:type_name -> turing.v1.ModelProvider
+	2,  // 23: turing.v1.RunEgressDecision.data_categories:type_name -> turing.v1.EgressDataCategory
+	31, // 24: turing.v1.RunEgressDecision.consent_granted_at:type_name -> google.protobuf.Timestamp
+	23, // 25: turing.v1.RunEgressDecision.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
+	24, // 26: turing.v1.RunEgressDecision.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
+	20, // 27: turing.v1.RunEgressDecision.web_destinations:type_name -> turing.v1.WebEgressDestination
+	25, // 28: turing.v1.RunEgressDecision.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
+	26, // 29: turing.v1.RunEgressDecision.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
+	0,  // 30: turing.v1.AgentDescriptor.id:type_name -> turing.v1.AgentId
+	5,  // 31: turing.v1.Message.role:type_name -> turing.v1.MessageRole
+	31, // 32: turing.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	11, // 33: turing.v1.Message.run_state:type_name -> turing.v1.RunState
+	34, // [34:34] is the sub-list for method output_type
+	34, // [34:34] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_common_proto_init() }
@@ -2702,7 +2814,7 @@ func file_turing_v1_common_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_common_proto_rawDesc), len(file_turing_v1_common_proto_rawDesc)),
 			NumEnums:      11,
-			NumMessages:   19,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

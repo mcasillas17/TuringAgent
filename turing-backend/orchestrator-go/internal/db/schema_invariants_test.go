@@ -142,6 +142,11 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		rationale: "Integration connections are user-managed consent records with explicit revocation.",
 	},
 	{
+		table:     "a2a_peers",
+		kind:      schemaTableIndependent,
+		rationale: "A2A peers are user-managed outbound agent destinations with explicit enablement and sealed credentials, not conversation-derived state.",
+	},
+	{
 		table:     "automations",
 		kind:      schemaTableIndependent,
 		rationale: "Automations are user-authored schedules that intentionally survive session deletion.",

@@ -29,6 +29,7 @@ type Client struct {
 	memory       turingv1.MemoryServiceClient
 	team         turingv1.TeamServiceClient
 	web          turingv1.WebServiceClient
+	a2a          turingv1.A2AServiceClient
 }
 
 const defaultApprovalWaitTimeout = 71 * time.Second
@@ -65,6 +66,7 @@ func New(conn *grpc.ClientConn, token string) *Client {
 		memory:       turingv1.NewMemoryServiceClient(conn),
 		team:         turingv1.NewTeamServiceClient(conn),
 		web:          turingv1.NewWebServiceClient(conn),
+		a2a:          turingv1.NewA2AServiceClient(conn),
 	}
 }
 
@@ -285,6 +287,16 @@ func (c *Client) ListWebTools(ctx context.Context) (*turingv1.ListWebToolsRespon
 
 func (c *Client) CallWebTool(ctx context.Context, request *turingv1.CallWebToolRequest) (*turingv1.CallWebToolResponse, error) {
 	return c.web.CallWebTool(c.withAuth(ctx), request)
+}
+
+// ListA2ATools and CallA2ATool are the outbound A2A service's internal facet:
+// registered, enabled peer tools and orchestrator-governed dispatch.
+func (c *Client) ListA2ATools(ctx context.Context) (*turingv1.ListA2AToolsResponse, error) {
+	return c.a2a.ListA2ATools(c.withAuth(ctx), &turingv1.ListA2AToolsRequest{})
+}
+
+func (c *Client) CallA2ATool(ctx context.Context, request *turingv1.CallA2AToolRequest) (*turingv1.CallA2AToolResponse, error) {
+	return c.a2a.CallA2ATool(c.withAuth(ctx), request)
 }
 
 func (c *Client) withAuth(ctx context.Context) context.Context {

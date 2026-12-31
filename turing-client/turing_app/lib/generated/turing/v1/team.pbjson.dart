@@ -156,6 +156,28 @@ const AgentProfile$json = {
       '5': 5,
       '10': 'workerMaxToolIterations'
     },
+    {'1': 'external_agent', '3': 27, '4': 1, '5': 9, '10': 'externalAgent'},
+    {
+      '1': 'resolved_external_agent_id',
+      '3': 28,
+      '4': 1,
+      '5': 9,
+      '10': 'resolvedExternalAgentId'
+    },
+    {
+      '1': 'resolved_external_agent_name',
+      '3': 29,
+      '4': 1,
+      '5': 9,
+      '10': 'resolvedExternalAgentName'
+    },
+    {
+      '1': 'resolved_external_agent_endpoint_host',
+      '3': 30,
+      '4': 1,
+      '5': 9,
+      '10': 'resolvedExternalAgentEndpointHost'
+    },
   ],
 };
 
@@ -179,7 +201,12 @@ final $typed_data.Uint8List agentProfileDescriptor = $convert.base64Decode(
     '9tYXhfdG9vbF9jYWxscxgXIAEoBVISd29ya2VyTWF4VG9vbENhbGxzEi4KE21heF90b29sX2l0'
     'ZXJhdGlvbnMYGCABKAVSEW1heFRvb2xJdGVyYXRpb25zEkEKHWVmZmVjdGl2ZV9tYXhfdG9vbF'
     '9pdGVyYXRpb25zGBkgASgFUhplZmZlY3RpdmVNYXhUb29sSXRlcmF0aW9ucxI7Chp3b3JrZXJf'
-    'bWF4X3Rvb2xfaXRlcmF0aW9ucxgaIAEoBVIXd29ya2VyTWF4VG9vbEl0ZXJhdGlvbnM=');
+    'bWF4X3Rvb2xfaXRlcmF0aW9ucxgaIAEoBVIXd29ya2VyTWF4VG9vbEl0ZXJhdGlvbnMSJQoOZX'
+    'h0ZXJuYWxfYWdlbnQYGyABKAlSDWV4dGVybmFsQWdlbnQSOwoacmVzb2x2ZWRfZXh0ZXJuYWxf'
+    'YWdlbnRfaWQYHCABKAlSF3Jlc29sdmVkRXh0ZXJuYWxBZ2VudElkEj8KHHJlc29sdmVkX2V4dG'
+    'VybmFsX2FnZW50X25hbWUYHSABKAlSGXJlc29sdmVkRXh0ZXJuYWxBZ2VudE5hbWUSUAolcmVz'
+    'b2x2ZWRfZXh0ZXJuYWxfYWdlbnRfZW5kcG9pbnRfaG9zdBgeIAEoCVIhcmVzb2x2ZWRFeHRlcm'
+    '5hbEFnZW50RW5kcG9pbnRIb3N0');
 
 @$core.Deprecated('Use listAgentProfilesRequestDescriptor instead')
 const ListAgentProfilesRequest$json = {
@@ -405,6 +432,28 @@ const Delegation$json = {
     {'1': 'egress_tools', '3': 18, '4': 3, '5': 9, '10': 'egressTools'},
     {'1': 'egress_consent', '3': 19, '4': 1, '5': 9, '10': 'egressConsent'},
     {'1': 'egress_required', '3': 20, '4': 1, '5': 8, '10': 'egressRequired'},
+    {
+      '1': 'external_agent_id',
+      '3': 21,
+      '4': 1,
+      '5': 9,
+      '10': 'externalAgentId'
+    },
+    {
+      '1': 'external_agent_name',
+      '3': 22,
+      '4': 1,
+      '5': 9,
+      '10': 'externalAgentName'
+    },
+    {
+      '1': 'external_agent_endpoint_host',
+      '3': 23,
+      '4': 1,
+      '5': 9,
+      '10': 'externalAgentEndpointHost'
+    },
+    {'1': 'model', '3': 24, '4': 1, '5': 9, '10': 'model'},
   ],
 };
 
@@ -423,7 +472,10 @@ final $typed_data.Uint8List delegationDescriptor = $convert.base64Decode(
     'b29nbGUucHJvdG9idWYuVGltZXN0YW1wUgpmaW5pc2hlZEF0EhgKB3N1bW1hcnkYESABKAlSB3'
     'N1bW1hcnkSIQoMZWdyZXNzX3Rvb2xzGBIgAygJUgtlZ3Jlc3NUb29scxIlCg5lZ3Jlc3NfY29u'
     'c2VudBgTIAEoCVINZWdyZXNzQ29uc2VudBInCg9lZ3Jlc3NfcmVxdWlyZWQYFCABKAhSDmVncm'
-    'Vzc1JlcXVpcmVk');
+    'Vzc1JlcXVpcmVkEioKEWV4dGVybmFsX2FnZW50X2lkGBUgASgJUg9leHRlcm5hbEFnZW50SWQS'
+    'LgoTZXh0ZXJuYWxfYWdlbnRfbmFtZRgWIAEoCVIRZXh0ZXJuYWxBZ2VudE5hbWUSPwocZXh0ZX'
+    'JuYWxfYWdlbnRfZW5kcG9pbnRfaG9zdBgXIAEoCVIZZXh0ZXJuYWxBZ2VudEVuZHBvaW50SG9z'
+    'dBIUCgVtb2RlbBgYIAEoCVIFbW9kZWw=');
 
 @$core.Deprecated('Use listDelegationsRequestDescriptor instead')
 const ListDelegationsRequest$json = {

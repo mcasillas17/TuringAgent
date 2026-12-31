@@ -27,12 +27,12 @@ type DiscoveredTool struct {
 // The list lives here because three different layers ask the same question —
 // the upsert that writes the rows, the capability filter that decides what a
 // worker may see, and the trigger last restated in
-// schema/0039_inbound_mcp_and_webhooks.sql that refuses everything else with a
+// schema/0041_a2a_peers.sql that refuses everything else with a
 // NULL server. A name added to one and not the
 // others is a tool that registers and then vanishes.
 func IsPseudoServerName(serverName string) bool {
 	switch serverName {
-	case "skills", "integrations", "memory", "team", "web", "webhooks":
+	case "skills", "integrations", "memory", "team", "web", "webhooks", "a2a":
 		return true
 	default:
 		return false

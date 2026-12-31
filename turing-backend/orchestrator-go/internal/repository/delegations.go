@@ -144,9 +144,12 @@ type CreateDelegationInput struct {
 	Profile       AgentProfileSnapshot
 	SkillPatterns []string
 	// ModelProvider and Model are the child's route, as the service
-	// validated it.
+	// validated it. ExternalAgent is set when the specialist targets a
+	// configured remote ExternalAgent; such a task always starts waiting for
+	// explicit per-task egress consent and cannot run without it.
 	ModelProvider string
 	Model         string
+	ExternalAgent *ExternalAgentTarget
 	SelectedTools []string
 	// Brief is the framed task: the child's first message and its live turn.
 	Brief string
@@ -155,7 +158,8 @@ type CreateDelegationInput struct {
 	// EgressTools are tools that leave the machine which the child may use
 	// only once the user consents for this task. Until they decide, its run
 	// waits and no worker can claim it. EgressRequired says the specialist's
-	// requires is met only by them, so declining ends the task.
+	// requires is met only by them (or the specialist uses a remote model),
+	// so declining ends the task.
 	EgressTools    []string
 	EgressRequired bool
 	// IncludeUserMessage, when true, appends the parent run's own owner-authored
@@ -299,8 +303,18 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 	if err != nil {
 		return CreateDelegationResult{}, err
 	}
+	var externalTarget *ExternalAgentTarget
+	var externalAgentName, externalAgentHost string
+	if input.ExternalAgent != nil {
+		copied := *input.ExternalAgent
+		externalTarget = &copied
+		externalAgentName = copied.DisplayName
+		externalAgentHost = ExternalAgentEndpointHost(copied.BaseURL)
+	}
+	needsConsent := len(egressTools) > 0 || externalTarget != nil
+	egressRequired := externalTarget != nil || (len(egressTools) > 0 && input.EgressRequired)
 	consent, state := "", lifecycleQueued
-	if len(egressTools) > 0 {
+	if needsConsent {
 		consent, state = egressConsentPending, DelegationWaitingConsent
 	}
 	delegation := Delegation{
@@ -340,13 +354,14 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 	queuedEvent, err := insertQueuedRunTx(ctx, tx, queuedRun{
 		runID: delegation.ChildRunID, sessionID: delegation.ChildSessionID, anchor: anchor,
 		modelProvider: input.ModelProvider, model: input.Model,
+		externalAgentName: externalAgentName, externalAgentHost: externalAgentHost,
 		payload: map[string]any{
 			"userText":                       brief,
 			"requestedTools":                 input.SelectedTools,
 			"requiredContextTokens":          0,
 			"minimumWorkerMaxConcurrentRuns": 0,
 			"skills":                         childSkills,
-			"externalAgent":                  nil,
+			"externalAgent":                  externalTarget,
 			"egressDecision":                 nil,
 			"selectedTools":                  input.SelectedTools,
 			"pinnedPersona":                  pinnedPersonaSnapshot(memoryPreimage),
@@ -372,7 +387,7 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		delegation.ID, parentSessionID, input.ParentRunID, input.ToolCallID, delegation.ChildSessionID,
 		delegation.ChildRunID, profile.ProfileID, profile.Revision, input.ArgsHash, anchor.CreatedAt, input.Task,
-		string(egressToolsJSON), consent, len(egressTools) > 0 && input.EgressRequired,
+		string(egressToolsJSON), consent, egressRequired,
 		string(handoffFilesJSON), handoffState); err != nil {
 		return CreateDelegationResult{}, err
 	}
@@ -398,7 +413,7 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 			TargetPhysicalPath: targetPhysical,
 		})
 	}
-	startedPayload, err := json.Marshal(map[string]any{
+	startedMap := map[string]any{
 		"delegationId":   delegation.ID,
 		"parentRunId":    input.ParentRunID,
 		"childRunId":     delegation.ChildRunID,
@@ -411,8 +426,15 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		"task":           input.Task,
 		"egressTools":    append([]string{}, egressTools...),
 		"egressConsent":  consent,
-		"egressRequired": len(egressTools) > 0 && input.EgressRequired,
-	})
+		"egressRequired": egressRequired,
+		"model":          input.Model,
+	}
+	if externalTarget != nil {
+		startedMap["externalAgentId"] = externalTarget.AgentID
+		startedMap["externalAgentName"] = externalTarget.DisplayName
+		startedMap["externalAgentEndpointHost"] = externalAgentHost
+	}
+	startedPayload, err := json.Marshal(startedMap)
 	if err != nil {
 		return CreateDelegationResult{}, err
 	}
@@ -703,9 +725,10 @@ func insertSessionAnchorTx(ctx context.Context, tx *sql.Tx, sessionID, runID, ro
 // queuedRun is a run the orchestrator queues on its own anchor rather than a
 // user turn's.
 type queuedRun struct {
-	runID, sessionID     string
-	anchor               sessionAnchor
-	modelProvider, model string
+	runID, sessionID                     string
+	anchor                               sessionAnchor
+	modelProvider, model                 string
+	externalAgentName, externalAgentHost string
 	// continuesRunID names the run a continuation answers for; empty for
 	// every other run.
 	continuesRunID string
@@ -722,11 +745,12 @@ func insertQueuedRunTx(ctx context.Context, tx *sql.Tx, run queuedRun) (Event, e
 	traceID := ids.New("trace")
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status,
-			model_provider, model_name, created_at, state_version, state_updated_at, outcome_reason,
-			assistant_content_sha256, queued_since_ns, continues_run_id)
-		VALUES (?, ?, ?, ?, 'general_assistant', ?, 'queued', ?, ?, ?, 1, ?, 'none', ?, ?, ?)`,
+			model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version,
+			state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, continues_run_id)
+		VALUES (?, ?, ?, ?, 'general_assistant', ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?, ?)`,
 		run.runID, run.sessionID, run.anchor.MessageID, run.anchor.PlaceholderID, traceID,
-		run.modelProvider, run.model, run.anchor.CreatedAt, run.anchor.CreatedAt,
+		run.modelProvider, run.model, run.externalAgentName, run.externalAgentHost,
+		run.anchor.CreatedAt, run.anchor.CreatedAt,
 		emptyAssistantContentSHA256, createdAtNanos.UnixNano(), nullableText(run.continuesRunID)); err != nil {
 		return Event{}, err
 	}

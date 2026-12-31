@@ -36,13 +36,20 @@ type DelegationEgress struct {
 	// for, so consent is offered only while its profile is still that one.
 	ProfileID       string
 	ProfileRevision string
+	ModelProvider   string
 	Model           string
+	// ExternalAgent is set when the specialist runs on a configured remote
+	// ExternalAgent rather than a local model.
+	ExternalAgent *ExternalAgentTarget
 	// EgressTools are the tools waiting on consent, and SelectedTools those
 	// with the job's frozen set, sorted: the set a decision freezes.
 	EgressTools   []string
 	SelectedTools []string
+	// Skills are the child job's frozen skills, disclosed when a remote model
+	// would see them.
+	Skills []SkillEgressInfo
 	// Required says declining ends the task instead of running it without
-	// EgressTools.
+	// EgressTools. Always true when ExternalAgent is non-nil.
 	Required                  bool
 	SkillSnapshotFingerprint  string
 	MemorySnapshotFingerprint string
@@ -88,14 +95,16 @@ func pendingDelegationEgressTx(ctx context.Context, tx *sql.Tx, delegationID str
 	var egress DelegationEgress
 	var toolsJSON, consent, status, payloadJSON string
 	err := tx.QueryRowContext(ctx, `
-		SELECT d.id, d.child_session_id, d.child_run_id, d.profile_id, d.profile_revision, child.model_name,
+		SELECT d.id, d.child_session_id, d.child_run_id, d.profile_id, d.profile_revision,
+			child.model_provider, child.model_name,
 			d.egress_tools_json, d.egress_consent, d.egress_required, child.status, job.payload_json
 		FROM delegations d
 		JOIN sessions parent ON parent.id = d.parent_session_id AND parent.deletion_state = 'active'
 		JOIN agent_runs child ON child.id = d.child_run_id
 		JOIN jobs job ON job.run_id = child.id
 		WHERE d.id = ?`, delegationID).Scan(&egress.DelegationID, &egress.ChildSessionID,
-		&egress.ChildRunID, &egress.ProfileID, &egress.ProfileRevision, &egress.Model, &toolsJSON, &consent,
+		&egress.ChildRunID, &egress.ProfileID, &egress.ProfileRevision,
+		&egress.ModelProvider, &egress.Model, &toolsJSON, &consent,
 		&egress.Required, &status, &payloadJSON)
 	if errors.Is(err, sql.ErrNoRows) {
 		return DelegationEgress{}, nil, ErrDelegationNotFound
@@ -117,11 +126,24 @@ func pendingDelegationEgressTx(ctx context.Context, tx *sql.Tx, delegationID str
 	if err := json.Unmarshal([]byte(payloadJSON), &payload); err != nil {
 		return DelegationEgress{}, nil, err
 	}
+	if payload.ExternalAgent != nil {
+		copied := *payload.ExternalAgent
+		egress.ExternalAgent = &copied
+		egress.Required = true
+	}
 	egress.SelectedTools = append(slices.Clone(payload.SelectedTools), egress.EgressTools...)
 	slices.Sort(egress.SelectedTools)
 	egress.SelectedTools = slices.Compact(egress.SelectedTools)
 	if egress.SkillSnapshotFingerprint, err = skillSnapshotFingerprint(payload.Skills); err != nil {
 		return DelegationEgress{}, nil, err
+	}
+	egress.Skills = make([]SkillEgressInfo, len(payload.Skills))
+	for index, snapshot := range payload.Skills {
+		egress.Skills[index] = SkillEgressInfo{
+			SkillID:       snapshot.SkillID,
+			DisplayName:   backendegress.SanitizeSkillDisplayName(snapshot.Name, snapshot.SkillID),
+			BodyMayBeSent: !snapshot.Withheld,
+		}
 	}
 	// A specialist's pinned persona and profile are withheld, so the only
 	// thing the selected set changes is whether a memory tool is in it.
@@ -152,12 +174,24 @@ func (r *Repository) GrantDelegationEgress(ctx context.Context, delegationID str
 	if err != nil {
 		return DelegationEgressResult{}, err
 	}
-	// A specialist runs on a local model, so only its tools may leave the
-	// machine, and only through the destinations the decision names.
-	if decision.Provider != backendegress.LocalProvider || decision.Model != egress.Model ||
-		decision.RecallApplicable || decision.MemoryProfileApplicable ||
-		!slices.Equal(decision.SelectedTools, egress.SelectedTools) {
-		return DelegationEgressResult{}, ErrEgressDecisionInvalid
+	if egress.ExternalAgent != nil {
+		expectedMemoryApplicable := backendegress.SelectedToolsIncludeMemory(egress.SelectedTools)
+		if decision.Provider != "openai_compatible" || decision.Model != egress.Model ||
+			decision.ExternalAgentID != egress.ExternalAgent.AgentID ||
+			decision.Endpoint != egress.ExternalAgent.BaseURL ||
+			decision.ExternalCredentialRefHash != backendegress.HashCredentialReference(egress.ExternalAgent.CredentialRef) ||
+			decision.RecallApplicable || decision.MemoryProfileApplicable != expectedMemoryApplicable ||
+			!slices.Equal(decision.SelectedTools, egress.SelectedTools) {
+			return DelegationEgressResult{}, ErrEgressDecisionInvalid
+		}
+	} else {
+		// A local specialist runs on a local model, so only its tools may leave the
+		// machine, and only through the destinations the decision names.
+		if decision.Provider != backendegress.LocalProvider || decision.Model != egress.Model ||
+			decision.RecallApplicable || decision.MemoryProfileApplicable ||
+			!slices.Equal(decision.SelectedTools, egress.SelectedTools) {
+			return DelegationEgressResult{}, ErrEgressDecisionInvalid
+		}
 	}
 	if decision.SkillSnapshotFingerprint != egress.SkillSnapshotFingerprint {
 		return DelegationEgressResult{}, ErrEgressSkillSnapshotChanged
@@ -200,9 +234,15 @@ func (r *Repository) GrantDelegationEgress(ctx context.Context, delegationID str
 		return DelegationEgressResult{}, err
 	}
 	// Worded prospectively, like a consented send's: nothing has left the
-	// machine yet, and a task that never calls the tool sends nothing.
+	// machine yet.
+	lead := "Tool calls may go to "
+	outcome := "Data leaves your machine if this task calls one of those tools"
+	if egress.ExternalAgent != nil {
+		lead = "This specialist task may send data to "
+		outcome = "Data leaves your machine when this specialist runs on the remote model"
+	}
 	notice, err := recordEgressConsentTx(ctx, tx, egress.ChildSessionID, egress.ChildRunID, childTraceID, stored,
-		"Tool calls may go to ", "", "Data leaves your machine if this task calls one of those tools", at)
+		lead, "", outcome, at)
 	if err != nil {
 		return DelegationEgressResult{}, err
 	}

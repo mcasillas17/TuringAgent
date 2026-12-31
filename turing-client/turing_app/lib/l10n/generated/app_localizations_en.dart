@@ -671,6 +671,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get egressDialogWebhookHeading => 'Outbound webhook destinations:';
 
   @override
+  String get egressDialogA2aHeading => 'A2A peer destinations:';
+
+  @override
   String get egressDialogSkillsHeading => 'Skills that may be sent:';
 
   @override
@@ -708,6 +711,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String egressDialogRequester(String requester) {
     return '$requester asks to use these tools for this one task.';
+  }
+
+  @override
+  String egressDialogRequesterRemoteHost(String requester, String host) {
+    return '$requester asks to run this task on $host.';
+  }
+
+  @override
+  String egressDialogRequesterRemote(String requester) {
+    return '$requester asks to run this task off this machine.';
   }
 
   @override

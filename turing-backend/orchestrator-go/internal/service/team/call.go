@@ -316,6 +316,7 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 			return repository.CreateDelegationInput{}, err
 		}
 	}
+	consentTools := resolved.GetConsentTools()
 	// The profile is active, so each requires pattern is met; one met only by
 	// a tool behind consent is one declining leaves the task without.
 	required := false
@@ -324,13 +325,58 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 			required = true
 		}
 	}
-	// A child no worker could claim is never queued just to wait out the
-	// queue bound: its whole route has to be served now.
-	if err := s.routes.ValidateRouting(ctx, repository.RoutingRequirements{
-		AgentID: childAgentID, ModelProvider: childProvider, Model: resolved.GetResolvedModel(),
-		RequestedTools: tools, SelectedTools: tools, MinimumTeamProtocolVersion: 1,
-	}); err != nil {
-		return repository.CreateDelegationInput{}, err
+	modelProvider := childProvider
+	modelName := resolved.GetResolvedModel()
+	var externalTarget *repository.ExternalAgentTarget
+	if profile.ExternalAgent != "" {
+		extAgent, err := s.repo.ResolveExternalAgent(ctx, profile.ExternalAgent)
+		if err != nil {
+			if errors.Is(err, repository.ErrExternalAgentNotFound) {
+				return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition,
+					fmt.Sprintf("%s targets external agent %q which is no longer configured", entry.Name, profile.ExternalAgent))
+			}
+			return repository.CreateDelegationInput{}, status.Error(codes.Internal, "resolve external agent failed")
+		}
+		if extAgent.AgentID != resolved.GetResolvedExternalAgentId() || extAgent.Model != resolved.GetResolvedModel() {
+			return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition,
+				fmt.Sprintf("%s's external agent changed while resolving the task", entry.Name))
+		}
+		if _, parseErr := backendegress.ParseKeyedEndpoint(extAgent.BaseURL); parseErr != nil {
+			return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition,
+				fmt.Sprintf("%s's external agent endpoint is insecure", entry.Name))
+		}
+		modelProvider = childRemoteProvider
+		modelName = extAgent.Model
+		externalTarget = &repository.ExternalAgentTarget{
+			AgentID:             extAgent.AgentID,
+			DisplayName:         extAgent.DisplayName,
+			BaseURL:             extAgent.BaseURL,
+			CredentialRef:       extAgent.CredentialRef,
+			Provider:            extAgent.Provider,
+			WireProtocol:        extAgent.WireProtocol,
+			ContextWindowTokens: extAgent.ContextWindowTokens,
+			MaxOutputTokens:     extAgent.MaxOutputTokens,
+		}
+		// Declining consent for a remote-model specialist always cancels the task.
+		required = true
+		allTools := append(slices.Clone(tools), consentTools...)
+		slices.Sort(allTools)
+		allTools = slices.Compact(allTools)
+		route := remoteChildRoute(extAgent)
+		route.RequestedTools = allTools
+		route.SelectedTools = allTools
+		if err := s.routes.ValidateRouting(ctx, route); err != nil {
+			return repository.CreateDelegationInput{}, err
+		}
+	} else {
+		// A child no worker could claim is never queued just to wait out the
+		// queue bound: its whole route has to be served now.
+		if err := s.routes.ValidateRouting(ctx, repository.RoutingRequirements{
+			AgentID: childAgentID, ModelProvider: childProvider, Model: modelName,
+			RequestedTools: tools, SelectedTools: tools, MinimumTeamProtocolVersion: 1,
+		}); err != nil {
+			return repository.CreateDelegationInput{}, err
+		}
 	}
 	brief, err := backendegress.FrameDelegationBriefWithFiles(task, briefContext, parsed.files)
 	if err != nil {
@@ -345,12 +391,13 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 			MaxToolIterations: profile.MaxToolIterations,
 		},
 		SkillPatterns:      profile.Skills,
-		ModelProvider:      childProvider,
-		Model:              resolved.GetResolvedModel(),
+		ModelProvider:      modelProvider,
+		Model:              modelName,
+		ExternalAgent:      externalTarget,
 		SelectedTools:      tools,
 		Brief:              brief,
 		Task:               task,
-		EgressTools:        resolved.GetConsentTools(),
+		EgressTools:        consentTools,
 		EgressRequired:     required,
 		IncludeUserMessage: parsed.includeUserMessage,
 		HandoffFiles:       parsed.files,

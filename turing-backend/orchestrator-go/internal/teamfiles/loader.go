@@ -27,14 +27,15 @@ import (
 )
 
 const (
-	agentFileName       = "AGENT.md"
-	maxAgentFileBytes   = 64 * 1024
-	maxNameRunes        = 120
-	maxDescriptionRunes = 500
-	maxEmojiRunes       = 16
-	maxPatternRunes     = 128
-	maxModelRunes       = 128
-	revisionFormat      = "turing.agent-profile.v1"
+	agentFileName         = "AGENT.md"
+	maxAgentFileBytes     = 64 * 1024
+	maxNameRunes          = 120
+	maxDescriptionRunes   = 500
+	maxEmojiRunes         = 16
+	maxPatternRunes       = 128
+	maxModelRunes         = 128
+	maxExternalAgentRunes = 120
+	revisionFormat        = "turing.agent-profile.v1"
 
 	// ReservedID is the orchestrator's own name; no file may claim it.
 	ReservedID = "turing"
@@ -55,6 +56,7 @@ type Profile struct {
 	Description       string
 	Version           string
 	Model             string
+	ExternalAgent     string
 	Tools             []string
 	Skills            []string
 	Requires          []string
@@ -179,6 +181,7 @@ type frontmatter struct {
 	Description       string             `yaml:"description"`
 	Version           string             `yaml:"version"`
 	Model             string             `yaml:"model"`
+	ExternalAgent     string             `yaml:"external_agent"`
 	Tools             []string           `yaml:"tools"`
 	Skills            []string           `yaml:"skills"`
 	Memory            string             `yaml:"memory"`
@@ -247,7 +250,7 @@ func parse(id string, data []byte) (Profile, error) {
 	// The file is UTF-8, but a YAML !!binary scalar decodes to arbitrary
 	// bytes, which no protobuf string field can carry.
 	for _, value := range slices.Concat(
-		[]string{metadata.Name, metadata.Emoji, metadata.Description, metadata.Version, metadata.Model, metadata.Memory},
+		[]string{metadata.Name, metadata.Emoji, metadata.Description, metadata.Version, metadata.Model, metadata.ExternalAgent, metadata.Memory},
 		metadata.Tools, metadata.Skills, metadata.Requires,
 	) {
 		if !utf8.ValidString(value) {
@@ -262,6 +265,7 @@ func parse(id string, data []byte) (Profile, error) {
 		Description:       strings.TrimSpace(metadata.Description),
 		Version:           strings.TrimSpace(metadata.Version),
 		Model:             strings.TrimSpace(metadata.Model),
+		ExternalAgent:     strings.TrimSpace(metadata.ExternalAgent),
 		Memory:            strings.TrimSpace(metadata.Memory),
 		MaxToolCalls:      int(metadata.MaxToolCalls),
 		MaxToolIterations: int(metadata.MaxToolIterations),
@@ -287,8 +291,14 @@ func parse(id string, data []byte) (Profile, error) {
 	case profile.MaxToolIterations > math.MaxInt32:
 		return Profile{}, fmt.Errorf("frontmatter max_tool_iterations must be at most %d", math.MaxInt32)
 	}
+	if profile.Model != "" && profile.ExternalAgent != "" {
+		return Profile{}, errors.New("frontmatter cannot declare both model and external_agent")
+	}
 	if profile.Model != "" && (utf8.RuneCountInString(profile.Model) > maxModelRunes || strings.IndexFunc(profile.Model, invalidPatternRune) >= 0) {
 		return Profile{}, fmt.Errorf("frontmatter model %q is invalid", profile.Model)
+	}
+	if profile.ExternalAgent != "" && (utf8.RuneCountInString(profile.ExternalAgent) > maxExternalAgentRunes || strings.IndexFunc(profile.ExternalAgent, unicode.IsControl) >= 0) {
+		return Profile{}, fmt.Errorf("frontmatter external_agent %q is invalid", profile.ExternalAgent)
 	}
 	switch profile.Memory {
 	case "":
@@ -368,10 +378,11 @@ func revision(profile Profile) (string, error) {
 		Skills            []string `json:"skills"`
 		Memory            string   `json:"memory"`
 		Model             string   `json:"model"`
+		ExternalAgent     string   `json:"external_agent,omitempty"`
 		Requires          []string `json:"requires"`
 		MaxToolCalls      int      `json:"max_tool_calls"`
 		MaxToolIterations int      `json:"max_tool_iterations,omitempty"`
-	}{revisionFormat, profile.Tools, profile.Skills, profile.Memory, profile.Model, profile.Requires, profile.MaxToolCalls, profile.MaxToolIterations})
+	}{revisionFormat, profile.Tools, profile.Skills, profile.Memory, profile.Model, profile.ExternalAgent, profile.Requires, profile.MaxToolCalls, profile.MaxToolIterations})
 	if err != nil {
 		return "", fmt.Errorf("hash profile declaration: %w", err)
 	}

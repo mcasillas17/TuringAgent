@@ -3968,6 +3968,7 @@ func toProtoEgressDecision(decision *repository.RunEgressDecision) *turingv1.Run
 		RemoteMcpServers:          remoteMCPServers,
 		IntegrationEndpoints:      integrationEndpoints,
 		WebDestinations:           repository.WebDestinationsProto(decision.WebDestinations),
+		A2APeers:                  repository.A2APeersProto(decision.A2APeers),
 		MemorySnapshotFingerprint: decision.MemorySnapshotFingerprint,
 		WebhookEndpoints:          webhookEndpoints,
 	}

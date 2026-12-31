@@ -66,6 +66,10 @@ class AgentProfile {
     required this.unavailableReasons,
     required this.excludedTools,
     required this.parseError,
+    this.externalAgent = '',
+    this.resolvedExternalAgentId = '',
+    this.resolvedExternalAgentName = '',
+    this.resolvedExternalAgentEndpointHost = '',
   });
 
   final String profileId;
@@ -129,6 +133,18 @@ class AgentProfile {
   final List<String> unavailableReasons;
   final List<AgentProfileToolExclusion> excludedTools;
   final String parseError;
+
+  /// Optional ExternalAgent ID or display name for a remote-model specialist.
+  /// Empty means the specialist runs on a local model.
+  final String externalAgent;
+
+  /// Resolved ExternalAgent identity when [externalAgent] matches a configured
+  /// ExternalAgent; empty otherwise.
+  final String resolvedExternalAgentId;
+  final String resolvedExternalAgentName;
+  final String resolvedExternalAgentEndpointHost;
+
+  bool get usesExternalAgent => externalAgent.isNotEmpty;
 
   bool get grantsCurrentRevision =>
       revision.isNotEmpty && grantedRevision == revision;

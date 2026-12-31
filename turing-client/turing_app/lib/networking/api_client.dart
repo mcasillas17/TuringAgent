@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
 import '../models/agent_profile.dart';
 import '../models/delegation.dart';
@@ -407,6 +408,72 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'team_unsupported',
       message: 'This client cannot change the team',
+    );
+  }
+
+  /// Every registered outbound A2A v1.0 peer together with whether credential
+  /// storage is configured on the backend.
+  Future<A2aPeersCatalog> listA2aPeers() async {
+    throw const TuringApiException(
+      code: 'a2a_unsupported',
+      message: 'This client cannot read A2A peers',
+    );
+  }
+
+  /// Registers an outbound A2A v1.0 peer by fetching and validating its Agent
+  /// Card over HTTPS. [credential] is write-only and never returned.
+  Future<A2aPeer> registerA2aPeer({
+    required String name,
+    required String baseUrl,
+    A2aAuthScheme authScheme = A2aAuthScheme.none,
+    String authHeader = '',
+    String credential = '',
+    required bool consentAcknowledged,
+  }) async {
+    throw const TuringApiException(
+      code: 'a2a_unsupported',
+      message: 'This client cannot register A2A peers',
+    );
+  }
+
+  /// Enables or disables a registered A2A peer.
+  Future<A2aPeer> setA2aPeerEnabled({
+    required String peerId,
+    required bool enabled,
+  }) async {
+    throw const TuringApiException(
+      code: 'a2a_unsupported',
+      message: 'This client cannot update A2A peers',
+    );
+  }
+
+  /// Re-fetches and validates the peer's Agent Card over HTTPS.
+  Future<A2aPeer> refreshA2aPeerCard({required String peerId}) async {
+    throw const TuringApiException(
+      code: 'a2a_unsupported',
+      message: 'This client cannot refresh A2A peer cards',
+    );
+  }
+
+  /// Replaces the authentication scheme and/or write-only credential stored
+  /// for an existing A2A peer.
+  Future<A2aPeer> rotateA2aPeerCredential({
+    required String peerId,
+    required A2aAuthScheme authScheme,
+    String authHeader = '',
+    String credential = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'a2a_unsupported',
+      message: 'This client cannot rotate A2A peer credentials',
+    );
+  }
+
+  /// Removes a registered A2A peer and destroys any credential stored for it.
+  Future<void> deleteA2aPeer({required String peerId}) async {
+    throw const TuringApiException(
+      code: 'a2a_unsupported',
+      message: 'This client cannot delete A2A peers',
     );
   }
 

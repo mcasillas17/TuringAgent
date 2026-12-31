@@ -849,6 +849,14 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
 		payload.ToolPolicy = auditString(object, "toolPolicy", maxAuditToolPolicyBytes)
+	case "a2a.peer.registered", "a2a.peer.enabled", "a2a.peer.disabled", "a2a.peer.card_refreshed":
+		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
+		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
+	case "a2a.peer.credential_rotated", "a2a.peer.credential_cleared":
+		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
+		payload.TokenConfigured = auditBool(object, "credentialConfigured")
+	case "a2a.peer.deleted":
+		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 	case "unattended.quiet.changed":
 		// Which way the owner set the quiet switch, as a closed word.
 		if quiet := auditBool(object, "quiet"); quiet != nil {

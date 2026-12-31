@@ -126,7 +126,7 @@ probe are not live end-to-end product proof; see
 | mcp-registry | shipped | Registration, import, enablement, token rotation and tool-policy management. Protocol conformance is the separate `mcp-lifecycle` row. |
 | mcp-lifecycle | shipped | CON-001: MCP 2025-11-25 over Streamable HTTP — initialization, version negotiation, advertised capabilities, tools/list and tools/call on both client paths and both bundled servers, with cursor pagination on the client side and ping on the runtime client and both bundled servers — the client's ping is protocol surface exercised by the conformance fixtures, not the mechanism container liveness uses. The bundled servers are sessionless, answer tools/list in one page and refuse a cursor, and only mcp-files cancels an in-flight request. No resources, prompts, sampling, elicitation or stdio. |
 | remote-model-routing | shipped | The conversation's destination bar selects a route through ExternalAgentService; the runtime calls its OpenAI-compatible model endpoint under per-run disclosure. |
-| agent-delegation | pending | No A2A delegation or connection to an existing Claude, Copilot, Gemini or ChatGPT product conversation. |
+| agent-delegation | shipped | Outbound A2A v1.0 client (A2A-001) registers HTTPS peers with Agent Card validation, sealed credentials, per-run egress disclosure, approval policy, and framed untrusted results; remote-model specialists run under per-task child egress consent. Inbound A2A (A2A-002) and vendor product-conversation access remain separate. |
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
 | other-integration-tools | pending | IMAP, CalDAV and Notion have no tool consumers and refuse new credentials; earlier-release rows remain for explicit local cleanup. INT-001 shipped this boundary. Google, Microsoft and Slack account connections are not implemented. |
 | mobile-client | pending | iOS/Android scaffolding and responsive layouts are not production mobile support; the main Android manifest lacks INTERNET permission, while debug/profile manifests grant it. |
@@ -190,7 +190,7 @@ contract) are shipped on the inspected baseline.
 - secure mobile reachability and per-device identity;
 - Telegram, Slack, WhatsApp, or Teams channels;
 - a conformant public or private Turing MCP server;
-- A2A client/server behavior or ACP editor integration;
+- inbound A2A server (A2A-002) or ACP editor integration;
 - agent-authored skills or tools;
 - sandboxed executable tool generation;
 - default-on delegation, parallel specialists, and specialist-to-specialist
@@ -213,7 +213,7 @@ inventory; the example wording itself is not machine-checked.
 | "Comment on this GitHub issue." | Works with setup | Requires a connected GitHub credential, per-run egress coverage, and tool approval. |
 | "Run this report every morning." | Partial | The automation can run, but there is no mobile/channel delivery and unattended tools are limited to its explicit allowlist. |
 | "Ask Claude/Gemini/ChatGPT instead." | Partial | A compatible remote model endpoint can answer under disclosure; this is model inference, not a conversation with another agent product. |
-| "Delegate this coding task to Copilot." | Does not work | No vendor delegation adapter or A2A peer exists. Turing's own specialists (experimental) are local profiles, not other agent products. |
+| "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`) and remote-model specialists work under per-run/per-task egress consent, while vendor product-conversation adapters and inbound A2A (`A2A-002`) do not exist. |
 | "Use Turing from my phone." | Does not work safely | UI scaffolding exists; secure remote identity and reachability do not. |
 | "Message Turing in Slack or Telegram." | Does not work | No channel gateway exists. |
 | "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent. |
@@ -2014,8 +2014,10 @@ This is a dependency-aware recommendation, not a second immutable queue:
 8. Add local interoperability: CON-REG-001 and MCPX-001.
 9. Add bounded delegation: AGT-001/002 have shipped behind
    `TURING_AGENT_TEAM_ENABLED`, whose default waits only for EVAL-001
-   (item 2). Next: A2A-001, then optional A2A-002 and AGT-004. AGT-000
-   (item 4) gates only raising `TURING_MAX_CONCURRENT_RUNS_GENERAL` above 1.
+   (item 2), and outbound A2A v1.0 (`A2A-001`) plus remote-model specialists
+   have shipped under per-run/per-task egress consent. Next: optional A2A-002
+   and AGT-004. AGT-000 (item 4) gates only raising
+   `TURING_MAX_CONCURRENT_RUNS_GENERAL` above 1.
 10. Add executable extensibility: XTOOL-001 before XTOOL-002.
 11. Add webhook channels, account connectors, longevity, and modalities only
     when their gates pass.

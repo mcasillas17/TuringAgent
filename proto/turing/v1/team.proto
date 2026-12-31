@@ -74,9 +74,9 @@ message AgentProfile {
   repeated string unavailable_reasons = 18;
   repeated AgentProfileToolExclusion excluded_tools = 19;
   string parse_error = 20;
-  // Declared tools that leave the machine (connected-account integrations
-  // and remote MCP servers), qualified as server/tool. A delegated run
-  // receives them only after the user consents for that one task.
+  // Declared tools that leave the machine (connected-account integrations,
+  // remote MCP servers, and A2A peers), qualified as server/tool. A delegated
+  // run receives them only after the user consents for that one task.
   repeated string consent_tools = 21;
   // The per-run tool-call limit a delegated run would actually receive now,
   // after applying live workers' TURING_MAX_TOOL_CALLS_PER_RUN ceiling.
@@ -94,6 +94,14 @@ message AgentProfile {
   // The tightest per-run tool-iteration ceiling advertised by live workers on
   // the profile's route. Zero when none advertise one.
   int32 worker_max_tool_iterations = 26;
+  // Optional ExternalAgent ID or display name for a remote-model specialist.
+  // Empty means the specialist runs on a local model.
+  string external_agent = 27;
+  // Resolved ExternalAgent identity when external_agent matches a configured
+  // ExternalAgent, empty otherwise.
+  string resolved_external_agent_id = 28;
+  string resolved_external_agent_name = 29;
+  string resolved_external_agent_endpoint_host = 30;
 }
 
 message ListAgentProfilesRequest {}
@@ -199,8 +207,14 @@ message Delegation {
   repeated string egress_tools = 18;
   string egress_consent = 19;
   // Declining ends the task instead of running it without egress_tools,
-  // because the specialist requires them.
+  // because the specialist requires them (or targets a remote ExternalAgent).
   bool egress_required = 20;
+  // Set when this task runs on a remote ExternalAgent rather than a local
+  // model. Empty for local-model specialists.
+  string external_agent_id = 21;
+  string external_agent_name = 22;
+  string external_agent_endpoint_host = 23;
+  string model = 24;
 }
 
 message ListDelegationsRequest {

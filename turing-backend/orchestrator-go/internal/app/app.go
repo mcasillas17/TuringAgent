@@ -19,6 +19,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/secretbox"
+	a2asvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/a2a"
 	agentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/agents"
 	approvalsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/approvals"
 	attentionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/attention"
@@ -67,6 +68,7 @@ type App struct {
 	IntegrationService *integrationsvc.Server
 	WebhookService     *webhooksvc.Server
 	InboundMCPService  *inboundmcpsvc.Server
+	A2AService         *a2asvc.Server
 	SessionService     *sessionsvc.Server
 	EventService       *eventsvc.Server
 	ChatService        *chatsvc.Server
@@ -304,6 +306,9 @@ func New(cfg config.Config) (*App, error) {
 		LocalModel:     cfg.LocalModel,
 		AllowedOrigins: cfg.MCPServerAllowedOrigins,
 	})
+	a2aService := a2asvc.New(repo, integrationSealer, auditService)
+	a2aService.SetApprovalEnforcer(approvalService)
+	a2aService.SetRegistryChangeNotifier(runtimeService)
 	memoryService := memorysvc.New(repo, memoryVault, auditService)
 	memoryService.SetMemoryDisplayRoot(cfg.MemoryDisplayRoot)
 	memoryService.SetApprovalEnforcer(approvalService)
@@ -428,6 +433,8 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.TeamService_CallTeamTool_FullMethodName,
 			turingv1.WebService_ListWebTools_FullMethodName,
 			turingv1.WebService_CallWebTool_FullMethodName,
+			turingv1.A2AService_ListA2ATools_FullMethodName,
+			turingv1.A2AService_CallA2ATool_FullMethodName,
 		),
 		auth.NewServiceIdentity("approval-consumer", cfg.ApprovalConsumerToken,
 			turingv1.ApprovalService_ConsumeApproval_FullMethodName,
@@ -507,6 +514,7 @@ func New(cfg config.Config) (*App, error) {
 	// Public only: pairing, scoping, rotating, and revoking external inbound
 	// MCP clients and inspecting their event subscriptions are owner actions.
 	turingv1.RegisterInboundMcpServiceServer(publicServer, inboundMCPService)
+	turingv1.RegisterA2AServiceServer(publicServer, a2asvc.NewPublicServer(a2aService))
 	turingv1.RegisterMcpRegistryServiceServer(publicServer, mcpregistrysvc.NewPublicServer(mcpRegistryService))
 	// Split the same way, and for the same reason: reading the vault and
 	// deciding a proposal are the user's, while discovering and running a
@@ -539,6 +547,7 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterMcpRegistryServiceServer(internalServer, mcpregistrysvc.NewInternalServer(mcpRegistryService))
 	turingv1.RegisterIntegrationServiceServer(internalServer, integrationsvc.NewInternalServer(integrationService))
 	turingv1.RegisterWebhookServiceServer(internalServer, webhooksvc.NewInternalServer(webhookService))
+	turingv1.RegisterA2AServiceServer(internalServer, a2asvc.NewInternalServer(a2aService))
 	turingv1.RegisterMemoryServiceServer(internalServer, memorysvc.NewInternalServer(memoryService))
 	turingv1.RegisterTeamServiceServer(internalServer, teamsvc.NewInternalServer(teamService))
 	turingv1.RegisterWebServiceServer(internalServer, webService)
@@ -552,6 +561,7 @@ func New(cfg config.Config) (*App, error) {
 		IntegrationService:    integrationService,
 		WebhookService:        webhookService,
 		InboundMCPService:     inboundMCPService,
+		A2AService:            a2aService,
 		SessionService:        sessionService,
 		EventService:          eventService,
 		ChatService:           chatService,

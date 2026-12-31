@@ -155,4 +155,58 @@ void main() {
       );
     }
   });
+
+  test('remote-model delegation maps from proto and preserves event fields', () {
+    final fromProto = GrpcMappers.delegationToModel(
+      teampb.Delegation(
+        delegationId: 'dlg_remote',
+        parentRunId: 'run_parent',
+        childSessionId: 'sess_child',
+        childRunId: 'run_child',
+        displayName: 'Architect',
+        emoji: '🏛️',
+        task: 'Review the design',
+        state: 'waiting_consent',
+        egressConsent: 'pending',
+        egressRequired: true,
+        externalAgentId: 'agent_1',
+        externalAgentName: 'Claude',
+        externalAgentEndpointHost: 'api.anthropic.com',
+        model: 'claude-sonnet-4-5',
+      ),
+    );
+    expect(fromProto.usesExternalAgent, isTrue);
+    expect(fromProto.externalAgentId, 'agent_1');
+    expect(fromProto.externalAgentName, 'Claude');
+    expect(fromProto.externalAgentEndpointHost, 'api.anthropic.com');
+    expect(fromProto.model, 'claude-sonnet-4-5');
+
+    final started = Delegation.fromEvent(
+      null,
+      _payload({
+        'state': 'waiting_consent',
+        'egressConsent': 'pending',
+        'egressRequired': true,
+        'externalAgentId': 'agent_1',
+        'externalAgentName': 'Claude',
+        'externalAgentEndpointHost': 'api.anthropic.com',
+        'model': 'claude-sonnet-4-5',
+      }),
+    )!;
+    expect(started.usesExternalAgent, isTrue);
+    expect(started.externalAgentName, 'Claude');
+    expect(started.externalAgentEndpointHost, 'api.anthropic.com');
+    expect(started.model, 'claude-sonnet-4-5');
+
+    // Subsequent updates omitting remote-model metadata keep what started set.
+    final updated = Delegation.fromEvent(
+      started,
+      _payload({'state': 'running', 'egressConsent': 'granted'}),
+    )!;
+    expect(updated.usesExternalAgent, isTrue);
+    expect(updated.externalAgentId, 'agent_1');
+    expect(updated.externalAgentName, 'Claude');
+    expect(updated.externalAgentEndpointHost, 'api.anthropic.com');
+    expect(updated.model, 'claude-sonnet-4-5');
+  });
 }

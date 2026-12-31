@@ -100,8 +100,24 @@ class DelegationCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (delegation.usesExternalAgent) ...[
+              const SizedBox(height: 6),
+              _RemoteModelBadge(
+                label: _remoteDestination(delegation),
+                palette: palette,
+              ),
+            ],
             ?approval,
-            if (delegation.waitingForConsent) ...[
+            if (delegation.waitingForConsent &&
+                delegation.usesExternalAgent) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Wants to send this task to ${_remoteDestination(delegation)}',
+                style: theme.textTheme.bodySmall?.copyWith(color: palette.text),
+              ),
+            ],
+            if (delegation.waitingForConsent &&
+                delegation.egressTools.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(
                 'Wants to use: ${delegation.egressTools.join(', ')}',
@@ -147,6 +163,17 @@ class DelegationCard extends StatelessWidget {
     );
   }
 
+  static String _remoteDestination(Delegation delegation) {
+    final name = delegation.externalAgentName.isNotEmpty
+        ? delegation.externalAgentName
+        : delegation.externalAgentId;
+    final host = delegation.externalAgentEndpointHost.isEmpty
+        ? ''
+        : ' (${delegation.externalAgentEndpointHost})';
+    final model = delegation.model.isEmpty ? '' : ' · ${delegation.model}';
+    return '$name$host$model';
+  }
+
   static IconData _stateIcon(String state) => switch (state) {
     'queued' => Icons.schedule,
     'running' => Icons.autorenew,
@@ -165,6 +192,44 @@ class DelegationCard extends StatelessWidget {
     'failed' => palette.danger,
     _ => palette.textMuted,
   };
+}
+
+class _RemoteModelBadge extends StatelessWidget {
+  const _RemoteModelBadge({required this.label, required this.palette});
+
+  final String label;
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = palette.warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.cloud_outlined, size: 13, color: color),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              'Remote · $label',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Under an answer Turing wrote from its team's results: who helped. Tapping

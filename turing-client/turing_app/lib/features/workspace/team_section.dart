@@ -136,9 +136,8 @@ class _TeamSectionState extends State<TeamSection> {
       _replace(updated);
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(_failureText(profile, error))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_failureText(profile, error))));
       // Whatever the backend now holds is the truth, including a grant that
       // landed before the enable failed.
       await _load();
@@ -368,6 +367,33 @@ class _ProfileCard extends StatelessWidget {
             ),
           ] else ...[
             const SizedBox(height: 8),
+            if (profile.usesExternalAgent) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.cloud_upload_outlined,
+                      size: 14,
+                      color: palette.warning,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _remoteModelCardText(profile),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: palette.warning,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+            ],
             Text(
               profile.resolvedTools.isEmpty
                   ? 'No tools resolve for it right now.'
@@ -499,6 +525,22 @@ class _ProfileCard extends StatelessWidget {
   static String _count(int value, String singular, String plural) =>
       '$value ${value == 1 ? singular : plural}';
 
+  static String _remoteModelCardText(AgentProfile profile) {
+    final destination = _remoteDestinationLabel(profile);
+    return 'Remote model: $destination · asks for consent before each task';
+  }
+
+  static String _remoteDestinationLabel(AgentProfile profile) {
+    if (profile.resolvedExternalAgentName.isNotEmpty) {
+      if (profile.resolvedExternalAgentEndpointHost.isNotEmpty) {
+        return '${profile.resolvedExternalAgentName} '
+            '(${profile.resolvedExternalAgentEndpointHost})';
+      }
+      return profile.resolvedExternalAgentName;
+    }
+    return '${profile.externalAgent} (not resolved)';
+  }
+
   static (String, Color?) _stateLabel(AgentProfile profile) {
     switch (profile.state) {
       case AgentProfileState.active:
@@ -586,6 +628,11 @@ class AgentProfileGrantSheet extends StatelessWidget {
               ),
             ),
             _GrantRow(label: 'Model', value: _modelText(profile)),
+            if (profile.usesExternalAgent)
+              _GrantRow(
+                label: 'Remote destination',
+                value: _remoteDisclosureText(profile),
+              ),
             _GrantRow(label: 'Memory', value: _memoryText(profile)),
             _GrantRow(
               label: 'Tools it asks for',
@@ -689,6 +736,21 @@ class AgentProfileGrantSheet extends StatelessWidget {
   }
 
   static String _modelText(AgentProfile profile) {
+    if (profile.usesExternalAgent) {
+      final modelName = profile.resolvedModel.isNotEmpty
+          ? profile.resolvedModel
+          : profile.model;
+      final modelPart = modelName.isEmpty ? '' : ' · $modelName';
+      if (profile.resolvedExternalAgentName.isNotEmpty) {
+        final hostPart = profile.resolvedExternalAgentEndpointHost.isEmpty
+            ? ''
+            : ' (${profile.resolvedExternalAgentEndpointHost})';
+        return 'Remote model via ${profile.resolvedExternalAgentName}'
+            '$hostPart$modelPart';
+      }
+      return 'Remote model via ${profile.externalAgent} '
+          '(not configured right now)$modelPart';
+    }
     if (profile.model.isEmpty) {
       return profile.resolvedModel.isEmpty
           ? 'Turing\'s default (no worker serves one right now)'
@@ -697,6 +759,18 @@ class AgentProfileGrantSheet extends StatelessWidget {
     return profile.resolvedModel.isEmpty
         ? '${profile.model} (no worker serves it right now)'
         : profile.model;
+  }
+
+  static String _remoteDisclosureText(AgentProfile profile) {
+    final destination = profile.resolvedExternalAgentName.isNotEmpty
+        ? profile.resolvedExternalAgentEndpointHost.isEmpty
+              ? profile.resolvedExternalAgentName
+              : '${profile.resolvedExternalAgentName} '
+                    '(${profile.resolvedExternalAgentEndpointHost})'
+        : profile.externalAgent;
+    return 'Tasks delegated to this specialist leave this machine for '
+        '$destination. Turing still asks for per-task egress consent before '
+        'each delegated run sends data off-machine.';
   }
 
   /// The level only caps the memory tools the profile lists and grants none

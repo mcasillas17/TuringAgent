@@ -32,7 +32,16 @@ Future<bool> showRemoteEgressDialog(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (requester != null) ...[
-                      Text(l10n.egressDialogRequester(requester)),
+                      Text(
+                        disclosure.provider == localModelProvider
+                            ? l10n.egressDialogRequester(requester)
+                            : disclosure.endpointHost.isNotEmpty
+                            ? l10n.egressDialogRequesterRemoteHost(
+                                requester,
+                                disclosure.endpointHost,
+                              )
+                            : l10n.egressDialogRequesterRemote(requester),
+                      ),
                       const SizedBox(height: 8),
                     ],
                     Text(
@@ -145,6 +154,45 @@ Future<bool> showRemoteEgressDialog(
                             '${destination.displayName} · '
                             '${destination.endpointHost}\n'
                             '${destination.name}',
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (disclosure.a2aPeers.isNotEmpty) ...[
+                      _Heading(l10n.egressDialogA2aHeading),
+                      const SizedBox(height: 8),
+                      for (final peer in disclosure.a2aPeers)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${peer.displayName.isEmpty ? peer.peerName : peer.displayName} · '
+                                '${peer.endpointHost.isEmpty ? peer.endpoint : peer.endpointHost}',
+                              ),
+                              if (peer.endpoint.isNotEmpty &&
+                                  peer.endpoint != peer.endpointHost)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 12,
+                                    top: 2,
+                                  ),
+                                  child: Text(peer.endpoint, style: small),
+                                ),
+                              if (peer.toolName.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 12,
+                                    top: 2,
+                                  ),
+                                  child: Text(
+                                    peer.toolName.startsWith('a2a/')
+                                        ? peer.toolName
+                                        : 'a2a/${peer.toolName}',
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                       const SizedBox(height: 8),

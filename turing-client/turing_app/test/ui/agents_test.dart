@@ -1818,6 +1818,101 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'a remote-model specialist discloses its destination on the card and grant sheet',
+      (tester) async {
+        final api = _TeamAgentApi([
+          _profile(
+            'architect',
+            name: 'Architect',
+            emoji: '🏛️',
+            model: 'claude-sonnet-4-5',
+            resolvedModel: 'claude-sonnet-4-5',
+            externalAgent: 'Claude',
+            resolvedExternalAgentId: 'agent_1',
+            resolvedExternalAgentName: 'Claude',
+            resolvedExternalAgentEndpointHost: 'api.anthropic.com',
+          ),
+        ]);
+        await _pumpAgents(tester, api);
+
+        expect(
+          find.descendant(
+            of: _card('architect'),
+            matching: find.text(
+              'Remote model: Claude (api.anthropic.com) · '
+              'asks for consent before each task',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        await _toggle(tester, 'architect');
+        final sheet = find.byType(AgentProfileGrantSheet);
+        expect(sheet, findsOneWidget);
+        final body = tester
+            .widgetList<SelectableText>(
+              find.descendant(of: sheet, matching: find.byType(SelectableText)),
+            )
+            .map((text) => text.data)
+            .join('\n');
+        expect(
+          body,
+          contains(
+            'Remote model via Claude (api.anthropic.com) · claude-sonnet-4-5',
+          ),
+        );
+        expect(
+          find.descendant(of: sheet, matching: find.text('Remote destination')),
+          findsOneWidget,
+        );
+        expect(
+          body,
+          contains('per-task egress consent before each delegated run'),
+        );
+      },
+    );
+
+    testWidgets(
+      'an unresolved remote-model specialist names the declared agent on card and grant sheet',
+      (tester) async {
+        final api = _TeamAgentApi([
+          _profile(
+            'architect',
+            name: 'Architect',
+            externalAgent: 'missing-agent',
+            resolvedModel: '',
+            unavailable: const ['external agent "missing-agent" is not found'],
+          ),
+        ]);
+        await _pumpAgents(tester, api);
+
+        expect(
+          find.descendant(
+            of: _card('architect'),
+            matching: find.text(
+              'Remote model: missing-agent (not resolved) · '
+              'asks for consent before each task',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        await _toggle(tester, 'architect');
+        final sheet = find.byType(AgentProfileGrantSheet);
+        final body = tester
+            .widgetList<SelectableText>(
+              find.descendant(of: sheet, matching: find.byType(SelectableText)),
+            )
+            .map((text) => text.data)
+            .join('\n');
+        expect(
+          body,
+          contains('Remote model via missing-agent (not configured right now)'),
+        );
+      },
+    );
   });
 }
 
@@ -2127,6 +2222,10 @@ AgentProfile _profile(
   String revision = _revision,
   List<String> requires = const [],
   List<String> unavailable = const [],
+  String externalAgent = '',
+  String resolvedExternalAgentId = '',
+  String resolvedExternalAgentName = '',
+  String resolvedExternalAgentEndpointHost = '',
 }) => _TeamAgentApi.withState(
   AgentProfile(
     profileId: id,
@@ -2155,6 +2254,10 @@ AgentProfile _profile(
     unavailableReasons: unavailable,
     excludedTools: excluded,
     parseError: parseError,
+    externalAgent: externalAgent,
+    resolvedExternalAgentId: resolvedExternalAgentId,
+    resolvedExternalAgentName: resolvedExternalAgentName,
+    resolvedExternalAgentEndpointHost: resolvedExternalAgentEndpointHost,
   ),
 );
 
@@ -2253,6 +2356,10 @@ class _TeamAgentApi extends _AgentApi {
       unavailableReasons: p.unavailableReasons,
       excludedTools: p.excludedTools,
       parseError: p.parseError,
+      externalAgent: p.externalAgent,
+      resolvedExternalAgentId: p.resolvedExternalAgentId,
+      resolvedExternalAgentName: p.resolvedExternalAgentName,
+      resolvedExternalAgentEndpointHost: p.resolvedExternalAgentEndpointHost,
     );
   }
 

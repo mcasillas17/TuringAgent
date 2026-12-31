@@ -19,10 +19,12 @@ import (
 	"google.golang.org/grpc/status"
 )
 
-// A delegated run is a general-assistant child on a local Ollama model.
+// A delegated run is a general-assistant child, local on Ollama by default or
+// on a configured remote ExternalAgent under per-task child egress consent.
 const (
-	childAgentID  = "general_assistant"
-	childProvider = backendegress.LocalProvider
+	childAgentID        = "general_assistant"
+	childProvider       = backendegress.LocalProvider
+	childRemoteProvider = "openai_compatible"
 )
 
 // Routes is the slice of the runtime the team needs: which workers are live,
@@ -163,6 +165,13 @@ type resolver struct {
 	// decisionTools is routeTools for a run that carries an egress decision,
 	// which only workers that can validate one may claim.
 	decisionTools map[string]map[string]bool
+	// externalAgentsByID and externalAgentsByName resolve a profile's
+	// optional external_agent reference; externalAgentRoutable records whether
+	// a team-protocol, egress-aware worker holds its credential ref.
+	externalAgentsByID    map[string]repository.ExternalAgent
+	externalAgentsByName  map[string]repository.ExternalAgent
+	externalAgentRoutable map[string]bool
+	remoteRouteTools      map[string]map[string]bool
 }
 
 func (s *Server) newResolver(ctx context.Context) (*resolver, error) {
@@ -174,14 +183,31 @@ func (s *Server) newResolver(ctx context.Context) (*resolver, error) {
 	if err != nil {
 		return nil, err
 	}
+	externalAgents, err := s.repo.ListExternalAgents(ctx)
+	if err != nil {
+		return nil, err
+	}
 	r := &resolver{
-		routes:     s.routes,
-		collision:  collision,
-		catalog:    catalog,
-		models:     map[string]bool{},
-		routeTools: map[string]map[string]bool{},
-
-		decisionTools: map[string]map[string]bool{},
+		routes:                s.routes,
+		collision:             collision,
+		catalog:               catalog,
+		models:                map[string]bool{},
+		routeTools:            map[string]map[string]bool{},
+		decisionTools:         map[string]map[string]bool{},
+		externalAgentsByID:    make(map[string]repository.ExternalAgent, len(externalAgents)),
+		externalAgentsByName:  make(map[string]repository.ExternalAgent, len(externalAgents)),
+		externalAgentRoutable: make(map[string]bool, len(externalAgents)),
+		remoteRouteTools:      map[string]map[string]bool{},
+	}
+	for _, agent := range externalAgents {
+		r.externalAgentsByID[agent.AgentID] = agent
+		r.externalAgentsByName[strings.ToLower(agent.DisplayName)] = agent
+		if s.routes != nil {
+			if _, parseErr := backendegress.ParseKeyedEndpoint(agent.BaseURL); parseErr == nil &&
+				s.routes.ValidateRouting(ctx, remoteChildRoute(agent)) == nil {
+				r.externalAgentRoutable[agent.AgentID] = true
+			}
+		}
 	}
 	if s.routes != nil {
 		// A child runs only on a team-protocol worker, so a model only older
@@ -204,13 +230,51 @@ func (s *Server) newResolver(ctx context.Context) (*resolver, error) {
 	return r, nil
 }
 
-// childRoute is the route a delegated run on model takes: only workers that
-// honor the specialist-job contract can claim it.
+// childRoute is the route a local delegated run on model takes: only workers
+// that honor the specialist-job contract can claim it.
 func childRoute(model string) repository.RoutingRequirements {
 	return repository.RoutingRequirements{
 		AgentID: childAgentID, ModelProvider: childProvider, Model: model,
 		MinimumTeamProtocolVersion: 1,
 	}
+}
+
+// remoteChildRoute is the route a remote-model delegated run takes: it always
+// carries an egress decision, needs the exact external credential ref, and
+// honors the specialist-job contract.
+func remoteChildRoute(agent repository.ExternalAgent) repository.RoutingRequirements {
+	return repository.RoutingRequirements{
+		AgentID:                    childAgentID,
+		ModelProvider:              childRemoteProvider,
+		Model:                      agent.Model,
+		ExternalAgent:              true,
+		ExternalAgentCredentialRef: agent.CredentialRef,
+		RemoteEgressDecision:       true,
+		MinimumTeamProtocolVersion: 1,
+	}
+}
+
+func (r *resolver) lookupExternalAgent(ref string) (repository.ExternalAgent, bool) {
+	if agent, ok := r.externalAgentsByID[ref]; ok {
+		return agent, true
+	}
+	agent, ok := r.externalAgentsByName[strings.ToLower(ref)]
+	return agent, ok
+}
+
+func (r *resolver) toolsOnRemote(agent repository.ExternalAgent) map[string]bool {
+	if r.routes == nil {
+		return nil
+	}
+	if tools, ok := r.remoteRouteTools[agent.AgentID]; ok {
+		return tools
+	}
+	tools := map[string]bool{}
+	for _, name := range r.routes.EgressToolNames(remoteChildRoute(agent)) {
+		tools[name] = true
+	}
+	r.remoteRouteTools[agent.AgentID] = tools
+	return tools
 }
 
 // model returns the model a delegated run would use now, or a reason why
@@ -265,6 +329,7 @@ func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfi
 		Description:       profile.Description,
 		Version:           profile.Version,
 		Model:             profile.Model,
+		ExternalAgent:     profile.ExternalAgent,
 		Tools:             slices.Clone(profile.Tools),
 		Skills:            slices.Clone(profile.Skills),
 		Memory:            memoryAccess(profile.Memory),
@@ -286,12 +351,40 @@ func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfi
 	if r.collision != "" {
 		reasons = append(reasons, r.collision)
 	}
-	model, modelReason := r.model(profile.Model)
+	var model, modelReason string
+	var routeTools, decisionTools map[string]bool
+	var resolvedExtAgent repository.ExternalAgent
+	hasResolvedExtAgent := false
+	if profile.ExternalAgent != "" {
+		extAgent, found := r.lookupExternalAgent(profile.ExternalAgent)
+		switch {
+		case !found:
+			modelReason = fmt.Sprintf("external agent `%s` is not configured", profile.ExternalAgent)
+		default:
+			out.ResolvedExternalAgentId = extAgent.AgentID
+			out.ResolvedExternalAgentName = extAgent.DisplayName
+			out.ResolvedExternalAgentEndpointHost = repository.ExternalAgentEndpointHost(extAgent.BaseURL)
+			if _, parseErr := backendegress.ParseKeyedEndpoint(extAgent.BaseURL); parseErr != nil {
+				modelReason = fmt.Sprintf("external agent `%s` endpoint is insecure", extAgent.DisplayName)
+			} else if !r.externalAgentRoutable[extAgent.AgentID] {
+				modelReason = fmt.Sprintf("no team-protocol worker serves external agent `%s` (credential `%s`)", extAgent.DisplayName, extAgent.CredentialRef)
+			} else {
+				resolvedExtAgent = extAgent
+				hasResolvedExtAgent = true
+				model = extAgent.Model
+				routeTools = r.toolsOnRemote(extAgent)
+				decisionTools = routeTools
+			}
+		}
+	} else {
+		model, modelReason = r.model(profile.Model)
+		routeTools = r.toolsOn(model)
+		decisionTools = r.decisionToolsOn(model)
+	}
 	out.ResolvedModel = model
 	if modelReason != "" {
 		reasons = append(reasons, modelReason)
 	}
-	routeTools := r.toolsOn(model)
 
 	// excluded maps each declared-but-withheld qualified tool to its reason.
 	// With no model there is no route to compare against: a tool that passes
@@ -314,7 +407,7 @@ func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfi
 			case noRoute:
 				waiting = append(waiting, qualified)
 				continue
-			case r.decisionToolsOn(model)[qualified]:
+			case decisionTools[qualified]:
 				consent = append(consent, qualified)
 				continue
 			}
@@ -340,6 +433,9 @@ func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfi
 	out.ResolvedTools = resolved
 	if !noRoute && r.routes != nil {
 		route := childRoute(model)
+		if hasResolvedExtAgent {
+			route = remoteChildRoute(resolvedExtAgent)
+		}
 		route.RequestedTools = resolved
 		if workerCalls := r.routes.RouteMaxToolCalls(route); workerCalls > 0 {
 			out.WorkerMaxToolCalls = int32(workerCalls)
@@ -386,6 +482,7 @@ func exclusionReason(entry repository.ToolCatalogEntry, memory string, onRoute b
 	case entry.ServerName == "integrations" ||
 		(entry.ServerName == "web" && entry.ServerTier == "") ||
 		(entry.ServerName == "webhooks" && entry.ServerTier == "") ||
+		(entry.ServerName == repository.A2AServerName && entry.ServerTier == "") ||
 		entry.ServerTier == string(repository.MCPServerTierRemoteURL):
 		return consentReason
 	case !onRoute:
