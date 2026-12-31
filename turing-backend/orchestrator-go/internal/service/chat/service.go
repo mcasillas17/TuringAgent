@@ -46,6 +46,7 @@ type Server struct {
 	webDestinationResolver      func(context.Context, []string) ([]repository.WebEgressDestination, error)
 	webhookEndpointResolver     func(context.Context, []string) ([]repository.WebhookEndpointEgress, error)
 	team                        teamRosterSource
+	deferredMCPResultsEnabled   bool
 }
 
 type runtimeDispatcher interface {
@@ -161,7 +162,7 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 	if s.runtime != nil {
 		input.ValidateRouting = s.runtime.ValidateRouting
 	}
-	if input.TeamRoster, input.TeamContinuation, err = s.teamRosterFor(ctx, input); err != nil {
+	if input.TeamRoster, input.TeamContinuation, input.DeferredMCPAllowed, err = s.teamRosterFor(ctx, input); err != nil {
 		return err
 	}
 	replayed, foundReplay, err := s.applyRemoteEgress(ctx, req, &input)

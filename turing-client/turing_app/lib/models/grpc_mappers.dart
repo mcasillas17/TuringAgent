@@ -19,6 +19,7 @@ import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/inbound_mcp.pb.dart' as inboundmcppb;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
+import '../generated/turing/v1/mcp.pb.dart' as mcppb;
 import '../generated/turing/v1/memory.pb.dart' as memorypb;
 import '../generated/turing/v1/sessions.pb.dart' as sessionpb;
 import '../generated/turing/v1/skills.pb.dart' as skillpb;
@@ -42,6 +43,7 @@ import 'automation.dart' as model_automation;
 import 'memory.dart' as model_memory;
 import 'message.dart' as model_message;
 import 'remote_egress.dart' as model_egress;
+import 'remote_operation.dart' as model_remote_op;
 import 'run_lifecycle.dart' as model_run_lifecycle;
 import 'run_state.dart' as model_run_state;
 import 'search_hit.dart' as model_search_hit;
@@ -389,6 +391,106 @@ class GrpcMappers {
           ),
       ]),
     );
+  }
+
+  static model_remote_op.RemoteOperation remoteOperationToModel(
+    mcppb.McpRemoteOperation operation,
+  ) {
+    return model_remote_op.RemoteOperation(
+      operationId: operation.operationId,
+      sessionId: operation.sessionId,
+      parentRunId: operation.parentRunId,
+      serverId: operation.serverId,
+      serverName: operation.serverName,
+      toolName: operation.toolName,
+      endpointHost: operation.endpointHost,
+      state: decodeClosedEnum(
+        message: operation,
+        fieldNumber: 8,
+        unknownValue: 'unknown_outcome',
+        readValue: () => remoteOperationStateToString(operation.state),
+      ),
+      cancelState: decodeClosedEnum(
+        message: operation,
+        fieldNumber: 9,
+        unknownValue: 'uncertain',
+        readValue: () =>
+            remoteOperationCancelStateToString(operation.cancelState),
+      ),
+      cancelReceiptSummary: operation.cancelReceiptSummary,
+      summary: operation.summary,
+      statusMessage: operation.statusMessage,
+      resultIsError: operation.resultIsError,
+      errorCode: operation.errorCode,
+      joined: operation.joined,
+      continuationRunId: operation.continuationRunId,
+      createdAt: operation.createdAt,
+      updatedAt: operation.updatedAt,
+      deadlineAt: operation.deadlineAt,
+      finishedAt: operation.finishedAt,
+    );
+  }
+
+  static String remoteOperationStateToString(
+    mcppb.McpRemoteOperationState state,
+  ) {
+    switch (state) {
+      case mcppb.McpRemoteOperationState.MCP_REMOTE_OPERATION_STATE_PENDING:
+        return 'pending';
+      case mcppb.McpRemoteOperationState.MCP_REMOTE_OPERATION_STATE_WORKING:
+        return 'working';
+      case mcppb
+          .McpRemoteOperationState
+          .MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED:
+        return 'cancel_requested';
+      case mcppb.McpRemoteOperationState.MCP_REMOTE_OPERATION_STATE_COMPLETED:
+        return 'completed';
+      case mcppb.McpRemoteOperationState.MCP_REMOTE_OPERATION_STATE_FAILED:
+        return 'failed';
+      case mcppb.McpRemoteOperationState.MCP_REMOTE_OPERATION_STATE_CANCELLED:
+        return 'cancelled';
+      case mcppb
+          .McpRemoteOperationState
+          .MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME:
+      case mcppb.McpRemoteOperationState.MCP_REMOTE_OPERATION_STATE_UNSPECIFIED:
+      default:
+        return 'unknown_outcome';
+    }
+  }
+
+  static String remoteOperationCancelStateToString(
+    mcppb.McpRemoteOperationCancelState state,
+  ) {
+    switch (state) {
+      case mcppb
+          .McpRemoteOperationCancelState
+          .MCP_REMOTE_OPERATION_CANCEL_STATE_NONE:
+      case mcppb
+          .McpRemoteOperationCancelState
+          .MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED:
+        return 'none';
+      case mcppb
+          .McpRemoteOperationCancelState
+          .MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED:
+        return 'requested';
+      case mcppb
+          .McpRemoteOperationCancelState
+          .MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED:
+        return 'acknowledged';
+      case mcppb
+          .McpRemoteOperationCancelState
+          .MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED:
+        return 'confirmed';
+      case mcppb
+          .McpRemoteOperationCancelState
+          .MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED:
+        return 'revoked';
+      case mcppb
+          .McpRemoteOperationCancelState
+          .MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN:
+      default:
+        return 'uncertain';
+    }
   }
 
   static model_delegation.Delegation delegationToModel(
@@ -1578,6 +1680,12 @@ class GrpcMappers {
         return 'delegation.finished';
       case eventpb.TuringEventType.TURING_EVENT_TYPE_ATTENTION_CHANGED:
         return 'attention.changed';
+      case eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_OPERATION_STARTED:
+        return 'mcp.operation.started';
+      case eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_OPERATION_UPDATED:
+        return 'mcp.operation.updated';
+      case eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_OPERATION_FINISHED:
+        return 'mcp.operation.finished';
       case eventpb.TuringEventType.TURING_EVENT_TYPE_UNSPECIFIED:
       default:
         return 'system';

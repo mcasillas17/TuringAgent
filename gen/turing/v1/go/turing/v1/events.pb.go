@@ -71,6 +71,17 @@ const (
 	// something the Needs-you queue lists may have changed, so read
 	// AttentionService.ListAttention again. A hint, never the change itself.
 	TuringEventType_TURING_EVENT_TYPE_ATTENTION_CHANGED TuringEventType = 27
+	// On the parent's stream, once, when a registered MCP tools/call returns a
+	// durable remote task that releases the worker slot (MCPP-005). Carries only
+	// Turing's operation_id, never the remote peer's opaque taskId.
+	TuringEventType_TURING_EVENT_TYPE_MCP_OPERATION_STARTED TuringEventType = 28
+	// On the parent's stream, whenever a deferred remote MCP operation's card
+	// state, cancellation receipt, or summary changes.
+	TuringEventType_TURING_EVENT_TYPE_MCP_OPERATION_UPDATED TuringEventType = 29
+	// On the parent's stream, once per deferred remote MCP operation, when it is
+	// joined into a continuation (naming continuationRunId) or abandoned because
+	// the parent turn ended.
+	TuringEventType_TURING_EVENT_TYPE_MCP_OPERATION_FINISHED TuringEventType = 30
 )
 
 // Enum value maps for TuringEventType.
@@ -104,6 +115,9 @@ var (
 		25: "TURING_EVENT_TYPE_DELEGATION_UPDATED",
 		26: "TURING_EVENT_TYPE_DELEGATION_FINISHED",
 		27: "TURING_EVENT_TYPE_ATTENTION_CHANGED",
+		28: "TURING_EVENT_TYPE_MCP_OPERATION_STARTED",
+		29: "TURING_EVENT_TYPE_MCP_OPERATION_UPDATED",
+		30: "TURING_EVENT_TYPE_MCP_OPERATION_FINISHED",
 	}
 	TuringEventType_value = map[string]int32{
 		"TURING_EVENT_TYPE_UNSPECIFIED":             0,
@@ -134,6 +148,9 @@ var (
 		"TURING_EVENT_TYPE_DELEGATION_UPDATED":      25,
 		"TURING_EVENT_TYPE_DELEGATION_FINISHED":     26,
 		"TURING_EVENT_TYPE_ATTENTION_CHANGED":       27,
+		"TURING_EVENT_TYPE_MCP_OPERATION_STARTED":   28,
+		"TURING_EVENT_TYPE_MCP_OPERATION_UPDATED":   29,
+		"TURING_EVENT_TYPE_MCP_OPERATION_FINISHED":  30,
 	}
 )
 
@@ -519,7 +536,7 @@ const file_turing_v1_events_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12%\n" +
 	"\x0eafter_sequence\x18\x02 \x01(\x03R\rafterSequence\" \n" +
-	"\x1eSubscribeSessionUpdatesRequest*\xed\b\n" +
+	"\x1eSubscribeSessionUpdatesRequest*\xf5\t\n" +
 	"\x0fTuringEventType\x12!\n" +
 	"\x1dTURING_EVENT_TYPE_UNSPECIFIED\x10\x00\x12%\n" +
 	"!TURING_EVENT_TYPE_MESSAGE_STARTED\x10\x01\x12#\n" +
@@ -549,7 +566,10 @@ const file_turing_v1_events_proto_rawDesc = "" +
 	"$TURING_EVENT_TYPE_DELEGATION_STARTED\x10\x18\x12(\n" +
 	"$TURING_EVENT_TYPE_DELEGATION_UPDATED\x10\x19\x12)\n" +
 	"%TURING_EVENT_TYPE_DELEGATION_FINISHED\x10\x1a\x12'\n" +
-	"#TURING_EVENT_TYPE_ATTENTION_CHANGED\x10\x1b2\x97\x02\n" +
+	"#TURING_EVENT_TYPE_ATTENTION_CHANGED\x10\x1b\x12+\n" +
+	"'TURING_EVENT_TYPE_MCP_OPERATION_STARTED\x10\x1c\x12+\n" +
+	"'TURING_EVENT_TYPE_MCP_OPERATION_UPDATED\x10\x1d\x12,\n" +
+	"(TURING_EVENT_TYPE_MCP_OPERATION_FINISHED\x10\x1e2\x97\x02\n" +
 	"\fEventService\x12I\n" +
 	"\n" +
 	"ListEvents\x12\x1c.turing.v1.ListEventsRequest\x1a\x1d.turing.v1.ListEventsResponse\x12\\\n" +

@@ -796,6 +796,11 @@ func applyRunTransitionTx(
 		}
 		transitioned.StoppedTasks = stopped
 		transitioned.Delegation = append(transitioned.Delegation, stopping...)
+		abandoned, err := abandonMCPDeferredOperationsTx(ctx, tx, transition.runID, transitionAt)
+		if err != nil {
+			return RunTransitionResult{}, err
+		}
+		transitioned.Delegation = append(transitioned.Delegation, abandoned...)
 	}
 	if isTerminalLifecycle(transition.to) {
 		continuation, joined, err := maybeJoinTx(ctx, tx, transition.runID)

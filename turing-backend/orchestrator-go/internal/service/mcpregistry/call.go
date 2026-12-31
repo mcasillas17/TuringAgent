@@ -10,6 +10,7 @@ import (
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
+	approvalsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/approvals"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -27,11 +28,13 @@ type ApprovalEnforcer interface {
 }
 
 type CallInput struct {
-	ServerID   string
-	RunID      string
-	ApprovalID string
-	ToolName   string
-	Args       map[string]any
+	ServerID            string
+	RunID               string
+	ApprovalID          string
+	ToolName            string
+	Args                map[string]any
+	AssignmentAttemptID string
+	ToolCallID          string
 }
 
 func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer) {
@@ -89,6 +92,28 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 	}
 	if !selection.Allows(server.Name + "/" + input.ToolName) {
 		return nil, errors.New("MCP tool is not selected for this run")
+	}
+	// Replay check for MCPP-005 deferred operations BEFORE spending any
+	// approval or touching the network: a retried call for the exact same
+	// (run_id, tool_call_id) returns the persisted deferred receipt without
+	// replaying tools/call.
+	if input.ToolCallID != "" && input.AssignmentAttemptID != "" {
+		if existing, found, lookupErr := s.repo.MCPDeferredOperationForToolCall(ctx, input.RunID, input.ToolCallID); lookupErr != nil {
+			return nil, errors.New("read existing deferred MCP operation")
+		} else if found {
+			currentAttempt, attemptErr := s.repo.DelegationAssignmentCurrent(ctx, input.RunID, input.AssignmentAttemptID)
+			if attemptErr != nil || !currentAttempt {
+				return nil, repository.ErrAssignmentFenced
+			}
+			argsHash, hashErr := approvalsvc.ArgumentsHash(input.Args)
+			if hashErr != nil {
+				return nil, errors.New("hash tool arguments failed")
+			}
+			if existing.ArgsHash != argsHash {
+				return nil, repository.ErrMCPDeferredOperationArgumentsChanged
+			}
+			return deferredReceipt(existing), nil
+		}
 	}
 	if server.Tier == repository.MCPServerTierBundled {
 		return nil, errors.New("bundled MCP calls stay on their cooperating server path")
@@ -257,12 +282,31 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 		return nil, err
 	}
 	if outcome.task != nil {
-		// Release the credential read lock before multi-second inline task
-		// polling so a concurrent rotation/deletion is never blocked and
-		// immediately fences the next tasks/get poll. Pass the same lock
-		// pointer so a deleted server's map entry is never recreated.
+		// Release the credential read lock before deferred persistence or
+		// multi-second inline task polling so a concurrent rotation/deletion
+		// is never blocked and immediately fences any subsequent tasks/get.
 		lockHeld = false
 		lock.RUnlock()
+		if receipt, handled, deferErr := s.tryDeferTask(
+			ctx,
+			lock,
+			current,
+			input,
+			policy,
+			unattended.Unattended,
+			initialCredGen,
+			current.URL,
+			peer,
+			*outcome.task,
+		); handled {
+			if deferErr != nil {
+				return nil, deferErr
+			}
+			if err := s.repo.SetMCPServerStatus(ctx, server.ID, "up", ""); err != nil {
+				log.Printf("record successful MCP deferred task liveness for %s: %v", server.Name, err)
+			}
+			return receipt, nil
+		}
 		result, taskErr := s.executeInlineTask(
 			ctx,
 			lock,

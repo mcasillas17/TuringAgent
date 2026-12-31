@@ -65,6 +65,55 @@ final $typed_data.Uint8List mcpOAuthGrantTypeDescriptor = $convert.base64Decode(
     'AAEisKJ01DUF9PQVVUSF9HUkFOVF9UWVBFX0NMSUVOVF9DUkVERU5USUFMUxABEiYKIk1DUF9P'
     'QVVUSF9HUkFOVF9UWVBFX1JFRlJFU0hfVE9LRU4QAg==');
 
+@$core.Deprecated('Use mcpRemoteOperationStateDescriptor instead')
+const McpRemoteOperationState$json = {
+  '1': 'McpRemoteOperationState',
+  '2': [
+    {'1': 'MCP_REMOTE_OPERATION_STATE_UNSPECIFIED', '2': 0},
+    {'1': 'MCP_REMOTE_OPERATION_STATE_PENDING', '2': 1},
+    {'1': 'MCP_REMOTE_OPERATION_STATE_WORKING', '2': 2},
+    {'1': 'MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED', '2': 3},
+    {'1': 'MCP_REMOTE_OPERATION_STATE_COMPLETED', '2': 4},
+    {'1': 'MCP_REMOTE_OPERATION_STATE_FAILED', '2': 5},
+    {'1': 'MCP_REMOTE_OPERATION_STATE_CANCELLED', '2': 6},
+    {'1': 'MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME', '2': 7},
+  ],
+};
+
+/// Descriptor for `McpRemoteOperationState`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List mcpRemoteOperationStateDescriptor = $convert.base64Decode(
+    'ChdNY3BSZW1vdGVPcGVyYXRpb25TdGF0ZRIqCiZNQ1BfUkVNT1RFX09QRVJBVElPTl9TVEFURV'
+    '9VTlNQRUNJRklFRBAAEiYKIk1DUF9SRU1PVEVfT1BFUkFUSU9OX1NUQVRFX1BFTkRJTkcQARIm'
+    'CiJNQ1BfUkVNT1RFX09QRVJBVElPTl9TVEFURV9XT1JLSU5HEAISLworTUNQX1JFTU9URV9PUE'
+    'VSQVRJT05fU1RBVEVfQ0FOQ0VMX1JFUVVFU1RFRBADEigKJE1DUF9SRU1PVEVfT1BFUkFUSU9O'
+    'X1NUQVRFX0NPTVBMRVRFRBAEEiUKIU1DUF9SRU1PVEVfT1BFUkFUSU9OX1NUQVRFX0ZBSUxFRB'
+    'AFEigKJE1DUF9SRU1PVEVfT1BFUkFUSU9OX1NUQVRFX0NBTkNFTExFRBAGEi4KKk1DUF9SRU1P'
+    'VEVfT1BFUkFUSU9OX1NUQVRFX1VOS05PV05fT1VUQ09NRRAH');
+
+@$core.Deprecated('Use mcpRemoteOperationCancelStateDescriptor instead')
+const McpRemoteOperationCancelState$json = {
+  '1': 'McpRemoteOperationCancelState',
+  '2': [
+    {'1': 'MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED', '2': 0},
+    {'1': 'MCP_REMOTE_OPERATION_CANCEL_STATE_NONE', '2': 1},
+    {'1': 'MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED', '2': 2},
+    {'1': 'MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED', '2': 3},
+    {'1': 'MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED', '2': 4},
+    {'1': 'MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN', '2': 5},
+    {'1': 'MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED', '2': 6},
+  ],
+};
+
+/// Descriptor for `McpRemoteOperationCancelState`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List mcpRemoteOperationCancelStateDescriptor = $convert.base64Decode(
+    'Ch1NY3BSZW1vdGVPcGVyYXRpb25DYW5jZWxTdGF0ZRIxCi1NQ1BfUkVNT1RFX09QRVJBVElPTl'
+    '9DQU5DRUxfU1RBVEVfVU5TUEVDSUZJRUQQABIqCiZNQ1BfUkVNT1RFX09QRVJBVElPTl9DQU5D'
+    'RUxfU1RBVEVfTk9ORRABEi8KK01DUF9SRU1PVEVfT1BFUkFUSU9OX0NBTkNFTF9TVEFURV9SRV'
+    'FVRVNURUQQAhIyCi5NQ1BfUkVNT1RFX09QRVJBVElPTl9DQU5DRUxfU1RBVEVfQUNLTk9XTEVE'
+    'R0VEEAMSLworTUNQX1JFTU9URV9PUEVSQVRJT05fQ0FOQ0VMX1NUQVRFX0NPTkZJUk1FRBAEEi'
+    '8KK01DUF9SRU1PVEVfT1BFUkFUSU9OX0NBTkNFTF9TVEFURV9VTkNFUlRBSU4QBRItCilNQ1Bf'
+    'UkVNT1RFX09QRVJBVElPTl9DQU5DRUxfU1RBVEVfUkVWT0tFRBAG');
+
 @$core.Deprecated('Use mcpOAuthConfigInputDescriptor instead')
 const McpOAuthConfigInput$json = {
   '1': 'McpOAuthConfigInput',
@@ -593,6 +642,14 @@ const CallRegisteredMcpToolRequest$json = {
       '6': '.google.protobuf.Struct',
       '10': 'args'
     },
+    {
+      '1': 'assignment_attempt_id',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '10': 'assignmentAttemptId'
+    },
+    {'1': 'tool_call_id', '3': 7, '4': 1, '5': 9, '10': 'toolCallId'},
   ],
 };
 
@@ -601,7 +658,8 @@ final $typed_data.Uint8List callRegisteredMcpToolRequestDescriptor = $convert.ba
     'ChxDYWxsUmVnaXN0ZXJlZE1jcFRvb2xSZXF1ZXN0EhsKCXNlcnZlcl9pZBgBIAEoCVIIc2Vydm'
     'VySWQSFQoGcnVuX2lkGAIgASgJUgVydW5JZBIfCgthcHByb3ZhbF9pZBgDIAEoCVIKYXBwcm92'
     'YWxJZBIbCgl0b29sX25hbWUYBCABKAlSCHRvb2xOYW1lEisKBGFyZ3MYBSABKAsyFy5nb29nbG'
-    'UucHJvdG9idWYuU3RydWN0UgRhcmdz');
+    'UucHJvdG9idWYuU3RydWN0UgRhcmdzEjIKFWFzc2lnbm1lbnRfYXR0ZW1wdF9pZBgGIAEoCVIT'
+    'YXNzaWdubWVudEF0dGVtcHRJZBIgCgx0b29sX2NhbGxfaWQYByABKAlSCnRvb2xDYWxsSWQ=');
 
 @$core.Deprecated('Use callRegisteredMcpToolResponseDescriptor instead')
 const CallRegisteredMcpToolResponse$json = {
@@ -623,6 +681,162 @@ final $typed_data.Uint8List callRegisteredMcpToolResponseDescriptor =
     $convert.base64Decode(
         'Ch1DYWxsUmVnaXN0ZXJlZE1jcFRvb2xSZXNwb25zZRIvCgZyZXN1bHQYASABKAsyFy5nb29nbG'
         'UucHJvdG9idWYuU3RydWN0UgZyZXN1bHQ=');
+
+@$core.Deprecated('Use mcpRemoteOperationDescriptor instead')
+const McpRemoteOperation$json = {
+  '1': 'McpRemoteOperation',
+  '2': [
+    {'1': 'operation_id', '3': 1, '4': 1, '5': 9, '10': 'operationId'},
+    {'1': 'session_id', '3': 2, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'parent_run_id', '3': 3, '4': 1, '5': 9, '10': 'parentRunId'},
+    {'1': 'server_id', '3': 4, '4': 1, '5': 9, '10': 'serverId'},
+    {'1': 'server_name', '3': 5, '4': 1, '5': 9, '10': 'serverName'},
+    {'1': 'tool_name', '3': 6, '4': 1, '5': 9, '10': 'toolName'},
+    {'1': 'endpoint_host', '3': 7, '4': 1, '5': 9, '10': 'endpointHost'},
+    {
+      '1': 'state',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.McpRemoteOperationState',
+      '10': 'state'
+    },
+    {
+      '1': 'cancel_state',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.McpRemoteOperationCancelState',
+      '10': 'cancelState'
+    },
+    {
+      '1': 'cancel_receipt_summary',
+      '3': 10,
+      '4': 1,
+      '5': 9,
+      '10': 'cancelReceiptSummary'
+    },
+    {'1': 'summary', '3': 11, '4': 1, '5': 9, '10': 'summary'},
+    {'1': 'status_message', '3': 12, '4': 1, '5': 9, '10': 'statusMessage'},
+    {'1': 'result_is_error', '3': 13, '4': 1, '5': 8, '10': 'resultIsError'},
+    {'1': 'error_code', '3': 14, '4': 1, '5': 9, '10': 'errorCode'},
+    {'1': 'joined', '3': 15, '4': 1, '5': 8, '10': 'joined'},
+    {
+      '1': 'continuation_run_id',
+      '3': 16,
+      '4': 1,
+      '5': 9,
+      '10': 'continuationRunId'
+    },
+    {'1': 'created_at', '3': 17, '4': 1, '5': 9, '10': 'createdAt'},
+    {'1': 'updated_at', '3': 18, '4': 1, '5': 9, '10': 'updatedAt'},
+    {'1': 'deadline_at', '3': 19, '4': 1, '5': 9, '10': 'deadlineAt'},
+    {'1': 'finished_at', '3': 20, '4': 1, '5': 9, '10': 'finishedAt'},
+  ],
+};
+
+/// Descriptor for `McpRemoteOperation`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mcpRemoteOperationDescriptor = $convert.base64Decode(
+    'ChJNY3BSZW1vdGVPcGVyYXRpb24SIQoMb3BlcmF0aW9uX2lkGAEgASgJUgtvcGVyYXRpb25JZB'
+    'IdCgpzZXNzaW9uX2lkGAIgASgJUglzZXNzaW9uSWQSIgoNcGFyZW50X3J1bl9pZBgDIAEoCVIL'
+    'cGFyZW50UnVuSWQSGwoJc2VydmVyX2lkGAQgASgJUghzZXJ2ZXJJZBIfCgtzZXJ2ZXJfbmFtZR'
+    'gFIAEoCVIKc2VydmVyTmFtZRIbCgl0b29sX25hbWUYBiABKAlSCHRvb2xOYW1lEiMKDWVuZHBv'
+    'aW50X2hvc3QYByABKAlSDGVuZHBvaW50SG9zdBI4CgVzdGF0ZRgIIAEoDjIiLnR1cmluZy52MS'
+    '5NY3BSZW1vdGVPcGVyYXRpb25TdGF0ZVIFc3RhdGUSSwoMY2FuY2VsX3N0YXRlGAkgASgOMigu'
+    'dHVyaW5nLnYxLk1jcFJlbW90ZU9wZXJhdGlvbkNhbmNlbFN0YXRlUgtjYW5jZWxTdGF0ZRI0Ch'
+    'ZjYW5jZWxfcmVjZWlwdF9zdW1tYXJ5GAogASgJUhRjYW5jZWxSZWNlaXB0U3VtbWFyeRIYCgdz'
+    'dW1tYXJ5GAsgASgJUgdzdW1tYXJ5EiUKDnN0YXR1c19tZXNzYWdlGAwgASgJUg1zdGF0dXNNZX'
+    'NzYWdlEiYKD3Jlc3VsdF9pc19lcnJvchgNIAEoCFINcmVzdWx0SXNFcnJvchIdCgplcnJvcl9j'
+    'b2RlGA4gASgJUgllcnJvckNvZGUSFgoGam9pbmVkGA8gASgIUgZqb2luZWQSLgoTY29udGludW'
+    'F0aW9uX3J1bl9pZBgQIAEoCVIRY29udGludWF0aW9uUnVuSWQSHQoKY3JlYXRlZF9hdBgRIAEo'
+    'CVIJY3JlYXRlZEF0Eh0KCnVwZGF0ZWRfYXQYEiABKAlSCXVwZGF0ZWRBdBIfCgtkZWFkbGluZV'
+    '9hdBgTIAEoCVIKZGVhZGxpbmVBdBIfCgtmaW5pc2hlZF9hdBgUIAEoCVIKZmluaXNoZWRBdA==');
+
+@$core.Deprecated('Use listRemoteOperationsRequestDescriptor instead')
+const ListRemoteOperationsRequest$json = {
+  '1': 'ListRemoteOperationsRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+  ],
+};
+
+/// Descriptor for `ListRemoteOperationsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listRemoteOperationsRequestDescriptor =
+    $convert.base64Decode(
+        'ChtMaXN0UmVtb3RlT3BlcmF0aW9uc1JlcXVlc3QSHQoKc2Vzc2lvbl9pZBgBIAEoCVIJc2Vzc2'
+        'lvbklk');
+
+@$core.Deprecated('Use listRemoteOperationsResponseDescriptor instead')
+const ListRemoteOperationsResponse$json = {
+  '1': 'ListRemoteOperationsResponse',
+  '2': [
+    {
+      '1': 'operations',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.McpRemoteOperation',
+      '10': 'operations'
+    },
+  ],
+};
+
+/// Descriptor for `ListRemoteOperationsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listRemoteOperationsResponseDescriptor =
+    $convert.base64Decode(
+        'ChxMaXN0UmVtb3RlT3BlcmF0aW9uc1Jlc3BvbnNlEj0KCm9wZXJhdGlvbnMYASADKAsyHS50dX'
+        'JpbmcudjEuTWNwUmVtb3RlT3BlcmF0aW9uUgpvcGVyYXRpb25z');
+
+@$core.Deprecated('Use getRemoteOperationRequestDescriptor instead')
+const GetRemoteOperationRequest$json = {
+  '1': 'GetRemoteOperationRequest',
+  '2': [
+    {'1': 'operation_id', '3': 1, '4': 1, '5': 9, '10': 'operationId'},
+  ],
+};
+
+/// Descriptor for `GetRemoteOperationRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getRemoteOperationRequestDescriptor =
+    $convert.base64Decode(
+        'ChlHZXRSZW1vdGVPcGVyYXRpb25SZXF1ZXN0EiEKDG9wZXJhdGlvbl9pZBgBIAEoCVILb3Blcm'
+        'F0aW9uSWQ=');
+
+@$core.Deprecated('Use cancelRemoteOperationRequestDescriptor instead')
+const CancelRemoteOperationRequest$json = {
+  '1': 'CancelRemoteOperationRequest',
+  '2': [
+    {'1': 'operation_id', '3': 1, '4': 1, '5': 9, '10': 'operationId'},
+  ],
+};
+
+/// Descriptor for `CancelRemoteOperationRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cancelRemoteOperationRequestDescriptor =
+    $convert.base64Decode(
+        'ChxDYW5jZWxSZW1vdGVPcGVyYXRpb25SZXF1ZXN0EiEKDG9wZXJhdGlvbl9pZBgBIAEoCVILb3'
+        'BlcmF0aW9uSWQ=');
+
+@$core.Deprecated('Use cancelRemoteOperationResponseDescriptor instead')
+const CancelRemoteOperationResponse$json = {
+  '1': 'CancelRemoteOperationResponse',
+  '2': [
+    {
+      '1': 'operation',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.McpRemoteOperation',
+      '10': 'operation'
+    },
+    {'1': 'receipt_summary', '3': 2, '4': 1, '5': 9, '10': 'receiptSummary'},
+  ],
+};
+
+/// Descriptor for `CancelRemoteOperationResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List cancelRemoteOperationResponseDescriptor =
+    $convert.base64Decode(
+        'Ch1DYW5jZWxSZW1vdGVPcGVyYXRpb25SZXNwb25zZRI7CglvcGVyYXRpb24YASABKAsyHS50dX'
+        'JpbmcudjEuTWNwUmVtb3RlT3BlcmF0aW9uUglvcGVyYXRpb24SJwoPcmVjZWlwdF9zdW1tYXJ5'
+        'GAIgASgJUg5yZWNlaXB0U3VtbWFyeQ==');
 
 @$core.Deprecated('Use mcpRequestDescriptor instead')
 const McpRequest$json = {

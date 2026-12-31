@@ -9,6 +9,7 @@ import 'package:turing_flutter_app/generated/turing/v1/common.pb.dart'
     as commonpb;
 import 'package:turing_flutter_app/generated/turing/v1/events.pb.dart'
     as eventpb;
+import 'package:turing_flutter_app/generated/turing/v1/mcp.pb.dart' as mcppb;
 import 'package:turing_flutter_app/generated/turing/v1/sessions.pb.dart'
     as sessionpb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
@@ -89,6 +90,55 @@ void main() {
         eventpb.TuringEventType.TURING_EVENT_TYPE_DELEGATION_FINISHED,
       ),
       'delegation.finished',
+    );
+  });
+
+  test('maps MCP_OPERATION_* event types and McpRemoteOperation proto', () {
+    expect(
+      GrpcMappers.eventTypeToString(
+        eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_OPERATION_STARTED,
+      ),
+      'mcp.operation.started',
+    );
+    expect(
+      GrpcMappers.eventTypeToString(
+        eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_OPERATION_UPDATED,
+      ),
+      'mcp.operation.updated',
+    );
+    expect(
+      GrpcMappers.eventTypeToString(
+        eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_OPERATION_FINISHED,
+      ),
+      'mcp.operation.finished',
+    );
+
+    final mapped = GrpcMappers.remoteOperationToModel(
+      mcppb.McpRemoteOperation(
+        operationId: 'mcpop_42',
+        sessionId: 'sess_1',
+        parentRunId: 'run_1',
+        serverId: 'srv_1',
+        serverName: 'vendor',
+        toolName: 'vendor.build',
+        endpointHost: 'vendor.example',
+        state: mcppb
+            .McpRemoteOperationState
+            .MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED,
+        cancelState: mcppb
+            .McpRemoteOperationCancelState
+            .MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED,
+        cancelReceiptSummary: 'Remote server acknowledged cancellation.',
+        summary: 'vendor/vendor.build cancellation requested',
+        resultIsError: false,
+      ),
+    );
+    expect(mapped.operationId, 'mcpop_42');
+    expect(mapped.state, 'cancel_requested');
+    expect(mapped.cancelState, 'acknowledged');
+    expect(
+      mapped.cancelReceiptSummary,
+      'Remote server acknowledged cancellation.',
     );
   });
 

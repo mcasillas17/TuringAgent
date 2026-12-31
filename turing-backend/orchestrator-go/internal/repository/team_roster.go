@@ -78,8 +78,10 @@ func (r *Repository) SessionHasDelegations(ctx context.Context, sessionID string
 
 func sessionHasDelegationsTx(ctx context.Context, q rowQuerier, sessionID string) (bool, error) {
 	var delegated bool
-	err := q.QueryRowContext(ctx,
-		`SELECT EXISTS(SELECT 1 FROM delegations WHERE parent_session_id = ?)`, sessionID).Scan(&delegated)
+	err := q.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM delegations WHERE parent_session_id = ?)
+			OR EXISTS(SELECT 1 FROM mcp_deferred_operations WHERE session_id = ?)`,
+		sessionID, sessionID).Scan(&delegated)
 	return delegated, err
 }
 

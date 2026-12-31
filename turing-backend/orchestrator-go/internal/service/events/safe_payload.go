@@ -115,6 +115,14 @@ var (
 		"egressConsent", "model",
 		"externalAgentId", "externalAgentName", "externalAgentEndpointHost",
 	}
+	mcpOperationStringKeys = []string{
+		"operationId", "parentRunId", "serverId", "serverName", "toolName",
+		"endpointHost", "state", "cancelState", "cancelReceiptSummary",
+		"summary", "statusMessage", "errorCode",
+		"createdAt", "updatedAt", "deadlineAt", "finishedAt",
+		"continuationRunId",
+	}
+	mcpOperationBoolKeys      = []string{"resultIsError", "joined"}
 	governedRunStepStringKeys = []string{
 		"note", "provider", "endpoint", "model", "setting",
 		"automationId", "automationName", "toolName",
@@ -288,11 +296,24 @@ func publicPayload(canonicalType string, payload map[string]any) map[string]any 
 		public := projectDelegationBase(payload)
 		copyNonEmptyString(public, payload, "continuationRunId")
 		return public
+	case "mcp.operation.started", "mcp.operation.updated", "mcp.operation.finished":
+		return projectMCPOperation(payload)
 	case "system", "error", AttentionChangedType:
 		return map[string]any{}
 	default:
 		return map[string]any{}
 	}
+}
+
+func projectMCPOperation(payload map[string]any) map[string]any {
+	public := make(map[string]any, len(mcpOperationStringKeys)+len(mcpOperationBoolKeys))
+	for _, key := range mcpOperationStringKeys {
+		copyNonEmptyString(public, payload, key)
+	}
+	for _, key := range mcpOperationBoolKeys {
+		copyBool(public, payload, key)
+	}
+	return public
 }
 
 func projectNonEmptyStrings(payload map[string]any, keys ...string) map[string]any {

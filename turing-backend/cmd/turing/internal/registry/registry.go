@@ -162,6 +162,8 @@ var table = []Key{
 	wiring("TURING_WORKER_ID", Text),
 	wiring("TURING_MCP_CLIENT_ERA", Choice).withChoices("legacy", "dual"),
 	wiring("TURING_MCP_TASKS_ENABLED", Boolean),
+	wiring("TURING_MCP_DEFERRED_RESULTS_ENABLED", Boolean),
+	wiring("TURING_MCP_DEFERRED_TIMEOUT_MS", Number),
 }
 
 func (k Key) clone() Key {

@@ -410,6 +410,18 @@ func (r *Repository) MCPServerCredentialGeneration(ctx context.Context, serverID
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	sum, url, enabled, err := mcpServerCredentialGenerationTx(ctx, tx, serverID)
+	if err != nil {
+		return zero, "", false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return zero, "", false, err
+	}
+	return sum, url, enabled, nil
+}
+
+func mcpServerCredentialGenerationTx(ctx context.Context, tx *sql.Tx, serverID string) ([32]byte, string, bool, error) {
+	var zero [32]byte
 	server, err := mcpServerByID(ctx, tx, serverID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return zero, "", false, ErrMCPServerNotFound
@@ -423,9 +435,6 @@ func (r *Repository) MCPServerCredentialGeneration(ctx context.Context, serverID
 	}
 	oauth, err := getMCPServerOAuthRow(ctx, tx, serverID)
 	if err != nil {
-		return zero, "", false, err
-	}
-	if err := tx.Commit(); err != nil {
 		return zero, "", false, err
 	}
 

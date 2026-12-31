@@ -671,6 +671,13 @@ const RemoteEgressDisclosure$json = {
       '6': '.turing.v1.A2aPeerEgressDestination',
       '10': 'a2aPeers'
     },
+    {
+      '1': 'remote_mcp_deferred_polling',
+      '3': 18,
+      '4': 1,
+      '5': 8,
+      '10': 'remoteMcpDeferredPolling'
+    },
   ],
 };
 
@@ -694,7 +701,8 @@ final $typed_data.Uint8List remoteEgressDisclosureDescriptor = $convert.base64De
     'lvblIPd2ViRGVzdGluYXRpb25zElAKEXdlYmhvb2tfZW5kcG9pbnRzGBAgAygLMiMudHVyaW5n'
     'LnYxLldlYmhvb2tFZ3Jlc3NEZXN0aW5hdGlvblIQd2ViaG9va0VuZHBvaW50cxJACglhMmFfcG'
     'VlcnMYESADKAsyIy50dXJpbmcudjEuQTJhUGVlckVncmVzc0Rlc3RpbmF0aW9uUghhMmFQZWVy'
-    'cw==');
+    'cxI9ChtyZW1vdGVfbWNwX2RlZmVycmVkX3BvbGxpbmcYEiABKAhSGHJlbW90ZU1jcERlZmVycm'
+    'VkUG9sbGluZw==');
 
 @$core.Deprecated('Use webEgressDestinationDescriptor instead')
 const WebEgressDestination$json = {

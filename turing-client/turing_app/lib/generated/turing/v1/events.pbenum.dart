@@ -119,6 +119,26 @@ class TuringEventType extends $pb.ProtobufEnum {
       TuringEventType._(
           27, _omitEnumNames ? '' : 'TURING_EVENT_TYPE_ATTENTION_CHANGED');
 
+  /// On the parent's stream, once, when a registered MCP tools/call returns a
+  /// durable remote task that releases the worker slot (MCPP-005). Carries only
+  /// Turing's operation_id, never the remote peer's opaque taskId.
+  static const TuringEventType TURING_EVENT_TYPE_MCP_OPERATION_STARTED =
+      TuringEventType._(
+          28, _omitEnumNames ? '' : 'TURING_EVENT_TYPE_MCP_OPERATION_STARTED');
+
+  /// On the parent's stream, whenever a deferred remote MCP operation's card
+  /// state, cancellation receipt, or summary changes.
+  static const TuringEventType TURING_EVENT_TYPE_MCP_OPERATION_UPDATED =
+      TuringEventType._(
+          29, _omitEnumNames ? '' : 'TURING_EVENT_TYPE_MCP_OPERATION_UPDATED');
+
+  /// On the parent's stream, once per deferred remote MCP operation, when it is
+  /// joined into a continuation (naming continuationRunId) or abandoned because
+  /// the parent turn ended.
+  static const TuringEventType TURING_EVENT_TYPE_MCP_OPERATION_FINISHED =
+      TuringEventType._(
+          30, _omitEnumNames ? '' : 'TURING_EVENT_TYPE_MCP_OPERATION_FINISHED');
+
   static const $core.List<TuringEventType> values = <TuringEventType>[
     TURING_EVENT_TYPE_UNSPECIFIED,
     TURING_EVENT_TYPE_MESSAGE_STARTED,
@@ -148,10 +168,13 @@ class TuringEventType extends $pb.ProtobufEnum {
     TURING_EVENT_TYPE_DELEGATION_UPDATED,
     TURING_EVENT_TYPE_DELEGATION_FINISHED,
     TURING_EVENT_TYPE_ATTENTION_CHANGED,
+    TURING_EVENT_TYPE_MCP_OPERATION_STARTED,
+    TURING_EVENT_TYPE_MCP_OPERATION_UPDATED,
+    TURING_EVENT_TYPE_MCP_OPERATION_FINISHED,
   ];
 
   static final $core.List<TuringEventType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 27);
+      $pb.ProtobufEnum.$_initByValueList(values, 30);
   static TuringEventType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

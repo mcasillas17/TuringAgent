@@ -209,6 +209,14 @@ type Config struct {
 	// MCPTasksEnabled opts in to inline io.modelcontextprotocol/tasks support
 	// on registered third-party MCP servers (default false; requires dual era).
 	MCPTasksEnabled bool
+	// MCPDeferredResultsEnabled opts in to MCPP-005 durable deferred remote MCP
+	// tasks that release worker slots and join via local-model continuations
+	// (default false; requires TURING_MCP_TASKS_ENABLED=true).
+	MCPDeferredResultsEnabled bool
+	// MCPDeferredTimeoutMS bounds the default operation deadline for deferred
+	// remote MCP tasks (default 30m, absolute max 24h; independently capped by
+	// task TTL).
+	MCPDeferredTimeoutMS int
 	// MCPServerEnabled turns on the opt-in loopback-only inbound Turing MCP
 	// server (MCPX-001/MCPX-002) and OpenAI MCP Events publisher. Off by default.
 	MCPServerEnabled bool
@@ -410,6 +418,20 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	}
 	if mcpTasksEnabled && mcpClientEra != mcpwire.ClientEraDual {
 		return Config{}, errors.New("TURING_MCP_TASKS_ENABLED requires TURING_MCP_CLIENT_ERA=dual")
+	}
+	mcpDeferredResultsEnabled, err := boolValue("TURING_MCP_DEFERRED_RESULTS_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	if mcpDeferredResultsEnabled && !mcpTasksEnabled {
+		return Config{}, errors.New("TURING_MCP_DEFERRED_RESULTS_ENABLED requires TURING_MCP_TASKS_ENABLED=true")
+	}
+	mcpDeferredTimeoutMS, err := positiveIntValue("TURING_MCP_DEFERRED_TIMEOUT_MS", defaultMCPDeferredTimeoutMS)
+	if err != nil {
+		return Config{}, err
+	}
+	if mcpDeferredTimeoutMS > maxMCPDeferredTimeoutMS {
+		return Config{}, fmt.Errorf("TURING_MCP_DEFERRED_TIMEOUT_MS must be between 1 and %d", maxMCPDeferredTimeoutMS)
 	}
 	mcpServerEnabled, err := boolValue("TURING_MCP_SERVER_ENABLED", false)
 	if err != nil {
@@ -758,6 +780,8 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		WebTimeoutMS:                webTimeoutMS,
 		MCPClientEra:                mcpClientEra,
 		MCPTasksEnabled:             mcpTasksEnabled,
+		MCPDeferredResultsEnabled:   mcpDeferredResultsEnabled,
+		MCPDeferredTimeoutMS:        mcpDeferredTimeoutMS,
 		MCPServerEnabled:            mcpServerEnabled,
 		MCPServerPort:               mcpServerPort,
 		MCPServerAllowedOrigins:     mcpServerAllowedOrigins,
@@ -773,10 +797,12 @@ func LoadFromMap(env map[string]string) (Config, error) {
 }
 
 const (
-	defaultWebMaxResponseBytes = 1 << 20
-	maxWebResponseBytes        = 10 << 20
-	defaultWebTimeoutMS        = 15000
-	maxWebTimeoutMS            = 120000
+	defaultWebMaxResponseBytes  = 1 << 20
+	maxWebResponseBytes         = 10 << 20
+	defaultWebTimeoutMS         = 15000
+	defaultMCPDeferredTimeoutMS = 30 * 60 * 1000
+	maxMCPDeferredTimeoutMS     = 24 * 60 * 60 * 1000
+	maxWebTimeoutMS             = 120000
 )
 
 func parseAllowedOrigins(envName, raw string) ([]string, error) {

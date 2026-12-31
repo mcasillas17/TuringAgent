@@ -36,9 +36,20 @@ are now implemented alongside write-only sealed custom HTTP headers and OAuth
   `tasks/get` pacing with 2s floor / 5s default / no downward cap, bounded
   retry on transient status-read faults, authorized `tasks/cancel`, and
   restart purge as `side_effect_uncertain`).
-- `MCPP-005` (deferred results releasing worker slots), `MCPP-006` (reopenable
-  operation UI), `MCPP-007` (MRTR form input), `MCPP-008` and `MCPP-009`
-  remain pending.
+- `TURING_MCP_DEFERRED_RESULTS_ENABLED=true` (orchestrator-only, default `false`,
+  requires `TURING_MCP_TASKS_ENABLED=true`; deadline controlled by
+  `TURING_MCP_DEFERRED_TIMEOUT_MS`, default 30m, max 24h, capped by peer TTL)
+  implements `MCPP-005` and `MCPP-006`: durable `mcp_deferred_operations`
+  custody (migration `0046`, cascade-owned by `sessions`) with sealed `taskId`
+  (purged on terminalization), slot-releasing deferred receipts, explicit
+  `remote_mcp_deferred_polling` egress disclosure/consent, bounded lease-fenced
+  background polling with custody re-verification before every send and commit,
+  generalized exactly-once local-model continuation joins across delegations
+  and deferred remote MCP operations, cooperative `tasks/cancel` with honest
+  `unknown_outcome` receipts, public `ListRemoteOperations`/`GetRemoteOperation`/
+  `CancelRemoteOperation` RPCs, `mcp.operation.started|updated|finished` stream
+  events, and reopenable Flutter `RemoteOperationCard`s.
+- `MCPP-007` (MRTR form input), `MCPP-008`, and `MCPP-009` remain pending.
 
 ## Findings in brief
 

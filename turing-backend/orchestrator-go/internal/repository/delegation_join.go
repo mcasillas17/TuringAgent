@@ -62,10 +62,13 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	case !errors.Is(err, sql.ErrNoRows):
 		return "", nil, err
 	}
-	// A run that never delegated, the common case, stops at one indexed read.
+	// A run that neither delegated nor started deferred MCP operations stops
+	// at one indexed check.
 	var unjoined bool
-	if err := tx.QueryRowContext(ctx,
-		`SELECT EXISTS(SELECT 1 FROM delegations WHERE parent_run_id = ? AND joined = 0)`, parentRunID).Scan(&unjoined); err != nil {
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM delegations WHERE parent_run_id = ? AND joined = 0)
+			OR EXISTS(SELECT 1 FROM mcp_deferred_operations WHERE parent_run_id = ? AND joined = 0)`,
+		parentRunID, parentRunID).Scan(&unjoined); err != nil {
 		return "", nil, err
 	}
 	if !unjoined {
@@ -75,8 +78,10 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	var outstanding bool
 	err = tx.QueryRowContext(ctx, `
 		SELECT run.status, run.session_id, run.trace_id, run.model_provider, run.model_name, session.deletion_state,
-			EXISTS(SELECT 1 FROM delegations d JOIN agent_runs child ON child.id = d.child_run_id
+			(EXISTS(SELECT 1 FROM delegations d JOIN agent_runs child ON child.id = d.child_run_id
 				WHERE d.parent_run_id = run.id AND child.status NOT IN ('completed', 'failed', 'cancelled'))
+			OR EXISTS(SELECT 1 FROM mcp_deferred_operations op
+				WHERE op.parent_run_id = run.id AND op.status IN ('pending', 'working', 'cancel_requested')))
 		FROM agent_runs run JOIN sessions session ON session.id = run.session_id
 		WHERE run.id = ?`, parentRunID).Scan(&status, &sessionID, &traceID, &provider, &model, &deletionState, &outstanding)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -88,10 +93,23 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	if deletionState != "active" || status != lifecycleCompleted || outstanding {
 		return "", nil, nil
 	}
+	// MCPP-005 and agent-team continuations are local-model only: neither
+	// original consent nor child consent authorizes a new remote-provider run.
+	if provider != backendegress.LocalProvider {
+		return "", nil, nil
+	}
 
 	delegations, err := joinedDelegationsTx(ctx, tx, parentRunID)
 	if err != nil {
 		return "", nil, err
+	}
+	deferredOps, err := joinedMCPDeferredOperationsTx(ctx, tx, parentRunID)
+	if err != nil {
+		return "", nil, err
+	}
+	totalItems := len(delegations) + len(deferredOps)
+	if totalItems == 0 {
+		return "", nil, nil
 	}
 	continuation, err := runTeamContinuation(ctx, tx, parentRunID)
 	if err != nil {
@@ -102,10 +120,11 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 		resultMaxBytes = backendegress.DefaultDelegationResultMaxBytes
 	}
 	// The frozen cap was validated against the delegation limit configured
-	// when the parent was enqueued, and a restart can raise that limit. Cutting
-	// each result to what this many tasks leave room for keeps the per-result
-	// cut the only one; the frame's own bound is the backstop.
-	resultMaxBytes = max(min(resultMaxBytes, backendegress.DelegationResultBudget(len(delegations))), 1)
+	// when the parent was enqueued, and a restart can raise that limit or the
+	// turn may mix delegations with deferred MCP operations. Cutting each
+	// result to what totalItems leave room for keeps the per-result cut the
+	// only one; the frame's own 64 KiB bound is the backstop.
+	resultMaxBytes = max(min(resultMaxBytes, backendegress.DelegationResultBudget(totalItems)), 1)
 	tools := continuation.Tools
 	if tools == nil {
 		tools = []string{}
@@ -137,7 +156,7 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 			remainingReturn--
 		}
 	}
-	content := delegationResultsContent(delegations, resultMaxBytes)
+	content := joinedResultsContent(delegations, deferredOps, resultMaxBytes)
 	userText, err := backendegress.FrameRetrievedContent(backendegress.DelegationResultsFraming(), []byte(content))
 	if err != nil {
 		return "", nil, err
@@ -172,6 +191,26 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 		}
 		finished, err := appendRunEventTx(ctx, tx, sessionID, parentRunID, traceID,
 			"delegation.finished", string(payload), anchor.CreatedAt)
+		if err != nil {
+			return "", nil, err
+		}
+		events = append(events, finished)
+	}
+	for _, op := range deferredOps {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE mcp_deferred_operations SET joined = 1, updated_at = ? WHERE id = ?`,
+			anchor.CreatedAt, op.ID); err != nil {
+			return "", nil, err
+		}
+		op.Joined = true
+		op.ContinuationRunID = continuationRunID
+		op.UpdatedAt = anchor.CreatedAt
+		payload, err := json.Marshal(mcpOperationEventPayload(op))
+		if err != nil {
+			return "", nil, err
+		}
+		finished, err := appendRunEventTx(ctx, tx, sessionID, parentRunID, traceID,
+			"mcp.operation.finished", string(payload), anchor.CreatedAt)
 		if err != nil {
 			return "", nil, err
 		}
@@ -276,6 +315,79 @@ func (d joinedDelegation) outcome() string {
 	return outcome
 }
 
+// joinedResultsContent formats the unframed join body across specialist
+// delegations, deferred remote MCP operations, or a mix of both. When only
+// delegations exist it preserves delegationResultsContent byte-for-byte.
+func joinedResultsContent(delegations []joinedDelegation, deferredOps []MCPDeferredOperation, resultMaxBytes int) string {
+	if len(deferredOps) == 0 {
+		return delegationResultsContent(delegations, resultMaxBytes)
+	}
+	var content strings.Builder
+	switch {
+	case len(delegations) == 0:
+		fmt.Fprintf(&content, "Results of the %d remote MCP operation(s) Turing started, in the order they were requested.", len(deferredOps))
+	default:
+		fmt.Fprintf(&content, "Results of the %d delegated task(s) and %d remote MCP operation(s), in the order they were requested.", len(delegations), len(deferredOps))
+	}
+	for _, d := range delegations {
+		appendDelegationResultSection(&content, d, resultMaxBytes)
+	}
+	for _, op := range deferredOps {
+		appendDeferredOperationResultSection(&content, op, resultMaxBytes)
+	}
+	return content.String()
+}
+
+func appendDeferredOperationResultSection(content *strings.Builder, op MCPDeferredOperation, resultMaxBytes int) {
+	toolLabel := utf8Prefix(op.ServerName, 128) + "/" + utf8Prefix(op.ToolName, 128)
+	outcome := deferredOperationOutcomePhrase(op)
+	fmt.Fprintf(content, "\n\n## Remote MCP %s (operation %s): %s\n", toolLabel, utf8Prefix(op.ID, 64), utf8Prefix(outcome, 256))
+	body := strings.TrimSpace(op.ResultJSON)
+	if body == "" {
+		if op.CancelReceiptSummary != "" {
+			body = op.CancelReceiptSummary
+		} else if op.StatusMessage != "" {
+			body = op.StatusMessage
+		}
+	}
+	switch result := utf8Prefix(body, resultMaxBytes); {
+	case strings.TrimSpace(body) == "":
+		content.WriteString("(no result)")
+	case len(result) < len(body):
+		content.WriteString(result)
+		fmt.Fprintf(content, "\n[Result cut: %d of %d bytes kept.]", len(result), len(body))
+	default:
+		content.WriteString(result)
+	}
+}
+
+func deferredOperationOutcomePhrase(op MCPDeferredOperation) string {
+	switch op.Status {
+	case MCPDeferredStatusCompleted:
+		if op.ResultIsError {
+			return "completed (tool returned an error)"
+		}
+		return "completed"
+	case MCPDeferredStatusFailed:
+		if op.ErrorCode == "unsupported_input_required" {
+			return "failed (remote server requested unsupported interactive input)"
+		}
+		if op.ErrorCode != "" {
+			return "failed (" + op.ErrorCode + ")"
+		}
+		return "failed"
+	case MCPDeferredStatusCancelled:
+		return "cancelled"
+	case MCPDeferredStatusUnknownOutcome:
+		if op.ErrorCode != "" {
+			return "unknown outcome (" + op.ErrorCode + ")"
+		}
+		return "unknown outcome"
+	default:
+		return op.Status
+	}
+}
+
 // delegationResultsContent is a join's stored, unframed content: each task in
 // the order it was asked for, who did it, how it ended, and its result, cut
 // to resultMaxBytes on a character boundary with the cut said out loud. The
@@ -285,42 +397,46 @@ func delegationResultsContent(delegations []joinedDelegation, resultMaxBytes int
 	var content strings.Builder
 	fmt.Fprintf(&content, "Results of the %d task(s) Turing delegated, in the order they were asked for.", len(delegations))
 	for _, d := range delegations {
-		who := strings.TrimSpace(utf8Prefix(d.emoji, 32) + " " + utf8Prefix(d.displayName, 256))
-		fmt.Fprintf(&content, "\n\n## %s (%s): %s\n", who, utf8Prefix(d.profileID, 128), utf8Prefix(d.outcome(), 256))
-		filesNote := ""
-		textBudget := resultMaxBytes
-		if len(d.returnFiles) > 0 || d.omittedReturnFiles > 0 {
-			switch {
-			case len(d.returnFiles) > 0 && d.omittedReturnFiles > 0:
-				filesNote = fmt.Sprintf(
-					"\n\nFiles created (read-only copies): %s (+ %d additional file(s) not promoted)",
-					strings.Join(d.returnFiles, ", "), d.omittedReturnFiles,
-				)
-			case len(d.returnFiles) > 0:
-				filesNote = "\n\nFiles created (read-only copies): " + strings.Join(d.returnFiles, ", ")
-			default:
-				filesNote = fmt.Sprintf(
-					"\n\nFiles created: %d file(s) not promoted (join return limit reached or path ineligible)",
-					d.omittedReturnFiles,
-				)
-			}
-			if maxNote := resultMaxBytes / 2; maxNote > 0 && len(filesNote) > maxNote {
-				filesNote = utf8Prefix(filesNote, maxNote)
-			}
-			textBudget = max(resultMaxBytes-len(filesNote), 1)
-		}
-		switch result := utf8Prefix(d.result, textBudget); {
-		case strings.TrimSpace(d.result) == "":
-			content.WriteString("(no result)")
-		case len(result) < len(d.result):
-			content.WriteString(result)
-			fmt.Fprintf(&content, "\n[Result cut: %d of %d bytes kept.]", len(result), len(d.result))
-		default:
-			content.WriteString(result)
-		}
-		content.WriteString(filesNote)
+		appendDelegationResultSection(&content, d, resultMaxBytes)
 	}
 	return content.String()
+}
+
+func appendDelegationResultSection(content *strings.Builder, d joinedDelegation, resultMaxBytes int) {
+	who := strings.TrimSpace(utf8Prefix(d.emoji, 32) + " " + utf8Prefix(d.displayName, 256))
+	fmt.Fprintf(content, "\n\n## %s (%s): %s\n", who, utf8Prefix(d.profileID, 128), utf8Prefix(d.outcome(), 256))
+	filesNote := ""
+	textBudget := resultMaxBytes
+	if len(d.returnFiles) > 0 || d.omittedReturnFiles > 0 {
+		switch {
+		case len(d.returnFiles) > 0 && d.omittedReturnFiles > 0:
+			filesNote = fmt.Sprintf(
+				"\n\nFiles created (read-only copies): %s (+ %d additional file(s) not promoted)",
+				strings.Join(d.returnFiles, ", "), d.omittedReturnFiles,
+			)
+		case len(d.returnFiles) > 0:
+			filesNote = "\n\nFiles created (read-only copies): " + strings.Join(d.returnFiles, ", ")
+		default:
+			filesNote = fmt.Sprintf(
+				"\n\nFiles created: %d file(s) not promoted (join return limit reached or path ineligible)",
+				d.omittedReturnFiles,
+			)
+		}
+		if maxNote := resultMaxBytes / 2; maxNote > 0 && len(filesNote) > maxNote {
+			filesNote = utf8Prefix(filesNote, maxNote)
+		}
+		textBudget = max(resultMaxBytes-len(filesNote), 1)
+	}
+	switch result := utf8Prefix(d.result, textBudget); {
+	case strings.TrimSpace(d.result) == "":
+		content.WriteString("(no result)")
+	case len(result) < len(d.result):
+		content.WriteString(result)
+		fmt.Fprintf(content, "\n[Result cut: %d of %d bytes kept.]", len(result), len(d.result))
+	default:
+		content.WriteString(result)
+	}
+	content.WriteString(filesNote)
 }
 
 func handoffPathSet(filesJSON string) map[string]struct{} {

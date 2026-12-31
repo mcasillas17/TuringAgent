@@ -119,6 +119,27 @@ class McpRegistryServiceClient extends $grpc.Client {
     return $createUnaryCall(_$callRegisteredMcpTool, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.ListRemoteOperationsResponse> listRemoteOperations(
+    $0.ListRemoteOperationsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listRemoteOperations, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.McpRemoteOperation> getRemoteOperation(
+    $0.GetRemoteOperationRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getRemoteOperation, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.CancelRemoteOperationResponse> cancelRemoteOperation(
+    $0.CancelRemoteOperationRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$cancelRemoteOperation, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listMcpServers =
@@ -181,6 +202,21 @@ class McpRegistryServiceClient extends $grpc.Client {
       '/turing.v1.McpRegistryService/CallRegisteredMcpTool',
       ($0.CallRegisteredMcpToolRequest value) => value.writeToBuffer(),
       $0.CallRegisteredMcpToolResponse.fromBuffer);
+  static final _$listRemoteOperations = $grpc.ClientMethod<
+          $0.ListRemoteOperationsRequest, $0.ListRemoteOperationsResponse>(
+      '/turing.v1.McpRegistryService/ListRemoteOperations',
+      ($0.ListRemoteOperationsRequest value) => value.writeToBuffer(),
+      $0.ListRemoteOperationsResponse.fromBuffer);
+  static final _$getRemoteOperation =
+      $grpc.ClientMethod<$0.GetRemoteOperationRequest, $0.McpRemoteOperation>(
+          '/turing.v1.McpRegistryService/GetRemoteOperation',
+          ($0.GetRemoteOperationRequest value) => value.writeToBuffer(),
+          $0.McpRemoteOperation.fromBuffer);
+  static final _$cancelRemoteOperation = $grpc.ClientMethod<
+          $0.CancelRemoteOperationRequest, $0.CancelRemoteOperationResponse>(
+      '/turing.v1.McpRegistryService/CancelRemoteOperation',
+      ($0.CancelRemoteOperationRequest value) => value.writeToBuffer(),
+      $0.CancelRemoteOperationResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('turing.v1.McpRegistryService')
@@ -296,6 +332,33 @@ abstract class McpRegistryServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.CallRegisteredMcpToolRequest.fromBuffer(value),
         ($0.CallRegisteredMcpToolResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListRemoteOperationsRequest,
+            $0.ListRemoteOperationsResponse>(
+        'ListRemoteOperations',
+        listRemoteOperations_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListRemoteOperationsRequest.fromBuffer(value),
+        ($0.ListRemoteOperationsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetRemoteOperationRequest,
+            $0.McpRemoteOperation>(
+        'GetRemoteOperation',
+        getRemoteOperation_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetRemoteOperationRequest.fromBuffer(value),
+        ($0.McpRemoteOperation value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.CancelRemoteOperationRequest,
+            $0.CancelRemoteOperationResponse>(
+        'CancelRemoteOperation',
+        cancelRemoteOperation_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.CancelRemoteOperationRequest.fromBuffer(value),
+        ($0.CancelRemoteOperationResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListMcpServersResponse> listMcpServers_Pre(
@@ -405,4 +468,31 @@ abstract class McpRegistryServiceBase extends $grpc.Service {
 
   $async.Future<$0.CallRegisteredMcpToolResponse> callRegisteredMcpTool(
       $grpc.ServiceCall call, $0.CallRegisteredMcpToolRequest request);
+
+  $async.Future<$0.ListRemoteOperationsResponse> listRemoteOperations_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListRemoteOperationsRequest> $request) async {
+    return listRemoteOperations($call, await $request);
+  }
+
+  $async.Future<$0.ListRemoteOperationsResponse> listRemoteOperations(
+      $grpc.ServiceCall call, $0.ListRemoteOperationsRequest request);
+
+  $async.Future<$0.McpRemoteOperation> getRemoteOperation_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.GetRemoteOperationRequest> $request) async {
+    return getRemoteOperation($call, await $request);
+  }
+
+  $async.Future<$0.McpRemoteOperation> getRemoteOperation(
+      $grpc.ServiceCall call, $0.GetRemoteOperationRequest request);
+
+  $async.Future<$0.CancelRemoteOperationResponse> cancelRemoteOperation_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.CancelRemoteOperationRequest> $request) async {
+    return cancelRemoteOperation($call, await $request);
+  }
+
+  $async.Future<$0.CancelRemoteOperationResponse> cancelRemoteOperation(
+      $grpc.ServiceCall call, $0.CancelRemoteOperationRequest request);
 }

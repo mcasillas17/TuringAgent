@@ -289,6 +289,10 @@ message RemoteEgressDisclosure {
   repeated WebEgressDestination web_destinations = 15;
   repeated WebhookEgressDestination webhook_endpoints = 16;
   repeated A2aPeerEgressDestination a2a_peers = 17;
+  // True when deferred remote MCP task polling (tasks/get) and cooperative
+  // cancellation (tasks/cancel) may continue to the disclosed remote MCP
+  // endpoint(s) after the initial turn completes, up to the operation deadline.
+  bool remote_mcp_deferred_polling = 18;
 }
 
 message WebEgressDestination {

@@ -1181,6 +1181,10 @@ func (a *GeneralAssistant) executeToolCall(
 		if a2aClient, ok := entry.Client.(*mcp.A2AClient); ok {
 			client = mcp.NewA2ACallClient(a2aClient.RPC(), job.GetAssignmentAttemptId(), call.ID)
 		}
+	default:
+		if regClient, ok := entry.Client.(*mcp.RegistryClient); ok {
+			client = regClient.WithCallContext(job.GetAssignmentAttemptId(), call.ID)
+		}
 	}
 	runOutcome, err := a.tools.Runner.RunWithOutcome(ctx, tools.RunInput{
 		AgentID:         turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT,

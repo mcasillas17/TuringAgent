@@ -72,6 +72,20 @@ func TestRegistryClientsExposeEnabledThirdPartyServersAndProxyCalls(t *testing.T
 		rpc.call.GetApprovalId() != "appr_1" {
 		t.Fatalf("proxied call = %+v", rpc.call)
 	}
+
+	scoped := clients["vendor"].WithCallContext("attempt_7", "call_9")
+	if _, err := scoped.CallToolWithCallerApproval(
+		context.Background(),
+		"run_1",
+		"appr_1",
+		"vendor.lookup",
+		map[string]any{"id": "42"},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if rpc.call.GetAssignmentAttemptId() != "attempt_7" || rpc.call.GetToolCallId() != "call_9" {
+		t.Fatalf("scoped call = %+v, want attempt_7 and call_9", rpc.call)
+	}
 }
 
 type registryRPCTestDouble struct {

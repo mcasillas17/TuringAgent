@@ -17,9 +17,24 @@ type RegistryRPC interface {
 }
 
 type RegistryClient struct {
-	rpc      RegistryRPC
-	serverID string
-	tools    []*turingv1.McpToolDescriptor
+	rpc        RegistryRPC
+	serverID   string
+	tools      []*turingv1.McpToolDescriptor
+	attemptID  string
+	toolCallID string
+}
+
+// WithCallContext returns a per-call view of c bound to the active assignment
+// attempt and model tool call ID so orchestrator-owned MCPP-005 deferred task
+// custody can fence stale attempts and deduplicate replays.
+func (c *RegistryClient) WithCallContext(attemptID, toolCallID string) *RegistryClient {
+	if c == nil {
+		return nil
+	}
+	clone := *c
+	clone.attemptID = attemptID
+	clone.toolCallID = toolCallID
+	return &clone
 }
 
 func NewRegistryClients(ctx context.Context, rpc RegistryRPC) (map[string]*RegistryClient, error) {
@@ -78,11 +93,13 @@ func (c *RegistryClient) CallToolWithCallerApproval(
 		return nil, err
 	}
 	response, err := c.rpc.CallRegisteredMCPTool(ctx, &turingv1.CallRegisteredMcpToolRequest{
-		ServerId:   c.serverID,
-		RunId:      runID,
-		ApprovalId: approvalID,
-		ToolName:   name,
-		Args:       value,
+		ServerId:            c.serverID,
+		RunId:               runID,
+		ApprovalId:          approvalID,
+		ToolName:            name,
+		Args:                value,
+		AssignmentAttemptId: c.attemptID,
+		ToolCallId:          c.toolCallID,
 	})
 	if err != nil {
 		return nil, err

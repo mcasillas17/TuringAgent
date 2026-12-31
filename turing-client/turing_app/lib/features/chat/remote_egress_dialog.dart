@@ -77,6 +77,14 @@ Future<bool> showRemoteEgressDialog(
                             ],
                           ),
                         ),
+                      if (disclosure.remoteMcpDeferredPolling)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, bottom: 4),
+                          child: Text(
+                            l10n.egressDialogMcpDeferredPollingNotice,
+                            style: small,
+                          ),
+                        ),
                       const SizedBox(height: 8),
                     ],
                     if (disclosure.integrationEndpoints.isNotEmpty) ...[

@@ -618,6 +618,9 @@ func TestRunStateChangedReservesEventTypeTwentyThree(t *testing.T) {
 		"TURING_EVENT_TYPE_DELEGATION_UPDATED":      25,
 		"TURING_EVENT_TYPE_DELEGATION_FINISHED":     26,
 		"TURING_EVENT_TYPE_ATTENTION_CHANGED":       27,
+		"TURING_EVENT_TYPE_MCP_OPERATION_STARTED":   28,
+		"TURING_EVENT_TYPE_MCP_OPERATION_UPDATED":   29,
+		"TURING_EVENT_TYPE_MCP_OPERATION_FINISHED":  30,
 	}
 	for name, number := range required {
 		value := enum.Values().ByName(name)
@@ -699,6 +702,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, disclosure, "web_destinations", 15, protoreflect.MessageKind, true, "turing.v1.WebEgressDestination")
 	assertProtoField(t, disclosure, "webhook_endpoints", 16, protoreflect.MessageKind, true, "turing.v1.WebhookEgressDestination")
 	assertProtoField(t, disclosure, "a2a_peers", 17, protoreflect.MessageKind, true, "turing.v1.A2aPeerEgressDestination")
+	assertProtoField(t, disclosure, "remote_mcp_deferred_polling", 18, protoreflect.BoolKind, false, "")
 	// Membership is exact, not merely inclusive: this is the message the user
 	// reads before consenting, so a field appended without being pinned here
 	// is an undisclosed egress channel, the change class that churned field 15
@@ -710,6 +714,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"integration_endpoints": 11, "skills": 12, "memory_notes": 13,
 		"memory_profile_may_be_sent": 14, "web_destinations": 15,
 		"webhook_endpoints": 16, "a2a_peers": 17,
+		"remote_mcp_deferred_polling": 18,
 	})
 
 	webDest := common.Messages().ByName("WebEgressDestination")

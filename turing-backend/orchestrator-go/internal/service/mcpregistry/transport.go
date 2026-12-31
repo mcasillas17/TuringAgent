@@ -17,9 +17,21 @@ type mcpLookupIP func(context.Context, string) ([]net.IPAddr, error)
 
 var localMCPNetwork = netip.MustParsePrefix("172.31.254.0/24")
 
+// SetHTTPClient overrides the outbound HTTP client used by MCP server calls
+// (intended for deterministic integration tests routing synthetic hosts to a
+// local httptest peer).
+func (s *Server) SetHTTPClient(client *http.Client) {
+	s.clientMu.Lock()
+	s.httpClient = client
+	s.clientMu.Unlock()
+}
+
 func (s *Server) clientFor(server repository.MCPServerRecord) *http.Client {
-	if s.httpClient != nil {
-		client := *s.httpClient
+	s.clientMu.Lock()
+	override := s.httpClient
+	s.clientMu.Unlock()
+	if override != nil {
+		client := *override
 		if client.Timeout <= 0 {
 			client.Timeout = 30 * time.Second
 		}

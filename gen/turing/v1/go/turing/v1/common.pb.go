@@ -1457,8 +1457,12 @@ type RemoteEgressDisclosure struct {
 	WebDestinations        []*WebEgressDestination     `protobuf:"bytes,15,rep,name=web_destinations,json=webDestinations,proto3" json:"web_destinations,omitempty"`
 	WebhookEndpoints       []*WebhookEgressDestination `protobuf:"bytes,16,rep,name=webhook_endpoints,json=webhookEndpoints,proto3" json:"webhook_endpoints,omitempty"`
 	A2APeers               []*A2APeerEgressDestination `protobuf:"bytes,17,rep,name=a2a_peers,json=a2aPeers,proto3" json:"a2a_peers,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// True when deferred remote MCP task polling (tasks/get) and cooperative
+	// cancellation (tasks/cancel) may continue to the disclosed remote MCP
+	// endpoint(s) after the initial turn completes, up to the operation deadline.
+	RemoteMcpDeferredPolling bool `protobuf:"varint,18,opt,name=remote_mcp_deferred_polling,json=remoteMcpDeferredPolling,proto3" json:"remote_mcp_deferred_polling,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *RemoteEgressDisclosure) Reset() {
@@ -1608,6 +1612,13 @@ func (x *RemoteEgressDisclosure) GetA2APeers() []*A2APeerEgressDestination {
 		return x.A2APeers
 	}
 	return nil
+}
+
+func (x *RemoteEgressDisclosure) GetRemoteMcpDeferredPolling() bool {
+	if x != nil {
+		return x.RemoteMcpDeferredPolling
+	}
+	return false
 }
 
 type WebEgressDestination struct {
@@ -2663,7 +2674,7 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\rdefault_model\x18\x03 \x01(\tR\fdefaultModel\x122\n" +
 	"\x06models\x18\x04 \x03(\v2\x1a.turing.v1.ModelCapabilityR\x06models\x12'\n" +
 	"\x0fremote_endpoint\x18\x05 \x01(\tR\x0eremoteEndpoint\x127\n" +
-	"\x18requires_per_run_consent\x18\x06 \x01(\bR\x15requiresPerRunConsent\"\xe8\a\n" +
+	"\x18requires_per_run_consent\x18\x06 \x01(\bR\x15requiresPerRunConsent\"\xa7\b\n" +
 	"\x16RemoteEgressDisclosure\x12\x1c\n" +
 	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x124\n" +
 	"\bprovider\x18\x02 \x01(\x0e2\x18.turing.v1.ModelProviderR\bprovider\x12\x14\n" +
@@ -2683,7 +2694,8 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x1amemory_profile_may_be_sent\x18\x0e \x01(\bR\x16memoryProfileMayBeSent\x12J\n" +
 	"\x10web_destinations\x18\x0f \x03(\v2\x1f.turing.v1.WebEgressDestinationR\x0fwebDestinations\x12P\n" +
 	"\x11webhook_endpoints\x18\x10 \x03(\v2#.turing.v1.WebhookEgressDestinationR\x10webhookEndpoints\x12@\n" +
-	"\ta2a_peers\x18\x11 \x03(\v2#.turing.v1.A2aPeerEgressDestinationR\ba2aPeers\"\xf4\x01\n" +
+	"\ta2a_peers\x18\x11 \x03(\v2#.turing.v1.A2aPeerEgressDestinationR\ba2aPeers\x12=\n" +
+	"\x1bremote_mcp_deferred_polling\x18\x12 \x01(\bR\x18remoteMcpDeferredPolling\"\xf4\x01\n" +
 	"\x14WebEgressDestination\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1a\n" +

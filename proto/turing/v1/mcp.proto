@@ -208,10 +208,87 @@ message CallRegisteredMcpToolRequest {
   string approval_id = 3;
   string tool_name = 4;
   google.protobuf.Struct args = 5;
+  // Optional active assignment attempt ID and model tool call ID, used to
+  // fence durable MCPP-005 deferred task custody and prevent duplicate replay.
+  string assignment_attempt_id = 6;
+  string tool_call_id = 7;
 }
 
 message CallRegisteredMcpToolResponse {
   google.protobuf.Struct result = 1;
+}
+
+enum McpRemoteOperationState {
+  MCP_REMOTE_OPERATION_STATE_UNSPECIFIED = 0;
+  MCP_REMOTE_OPERATION_STATE_PENDING = 1;
+  MCP_REMOTE_OPERATION_STATE_WORKING = 2;
+  MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED = 3;
+  MCP_REMOTE_OPERATION_STATE_COMPLETED = 4;
+  MCP_REMOTE_OPERATION_STATE_FAILED = 5;
+  MCP_REMOTE_OPERATION_STATE_CANCELLED = 6;
+  MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME = 7;
+}
+
+enum McpRemoteOperationCancelState {
+  MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED = 0;
+  MCP_REMOTE_OPERATION_CANCEL_STATE_NONE = 1;
+  MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED = 2;
+  MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED = 3;
+  MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED = 4;
+  MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN = 5;
+  MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED = 6;
+}
+
+// Public, reopenable projection of one deferred remote MCP operation.
+// Carries ONLY Turing's operation_id — never the remote server's opaque taskId,
+// credentials, or raw headers.
+message McpRemoteOperation {
+  string operation_id = 1;
+  string session_id = 2;
+  string parent_run_id = 3;
+  string server_id = 4;
+  string server_name = 5;
+  string tool_name = 6;
+  string endpoint_host = 7;
+  McpRemoteOperationState state = 8;
+  McpRemoteOperationCancelState cancel_state = 9;
+  string cancel_receipt_summary = 10;
+  string summary = 11;
+  // Bounded, redacted, sanitized peer status message (never trusted prose).
+  string status_message = 12;
+  // True when state is COMPLETED and the remote tool returned isError: true.
+  bool result_is_error = 13;
+  string error_code = 14;
+  bool joined = 15;
+  string continuation_run_id = 16;
+  string created_at = 17;
+  string updated_at = 18;
+  string deadline_at = 19;
+  string finished_at = 20;
+}
+
+message ListRemoteOperationsRequest {
+  string session_id = 1;
+}
+
+message ListRemoteOperationsResponse {
+  repeated McpRemoteOperation operations = 1;
+}
+
+message GetRemoteOperationRequest {
+  string operation_id = 1;
+}
+
+message CancelRemoteOperationRequest {
+  string operation_id = 1;
+}
+
+message CancelRemoteOperationResponse {
+  McpRemoteOperation operation = 1;
+  // Explicit orchestrator-authored receipt describing the cancellation outcome:
+  // confirmed, acknowledged (remote work may still complete), already terminal,
+  // uncertain, or suppressed due to authorization/credential revocation.
+  string receipt_summary = 2;
 }
 
 message McpRequest {
@@ -237,4 +314,7 @@ service McpRegistryService {
   rpc SetMcpServerCustomHeaders(SetMcpServerCustomHeadersRequest) returns (McpServerDescriptor);
   rpc SetMcpServerOAuthConfig(SetMcpServerOAuthConfigRequest) returns (McpServerDescriptor);
   rpc CallRegisteredMcpTool(CallRegisteredMcpToolRequest) returns (CallRegisteredMcpToolResponse);
+  rpc ListRemoteOperations(ListRemoteOperationsRequest) returns (ListRemoteOperationsResponse);
+  rpc GetRemoteOperation(GetRemoteOperationRequest) returns (McpRemoteOperation);
+  rpc CancelRemoteOperation(CancelRemoteOperationRequest) returns (CancelRemoteOperationResponse);
 }

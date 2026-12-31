@@ -63,9 +63,15 @@ type EnqueueUserMessageInput struct {
 	// TeamRoster is the team this run is offered, built by the service for an
 	// attended local Turing run. Empty for every other run.
 	TeamRoster []TeamRosterEntry
-	// TeamContinuation is what the run's continuation may use if it delegates.
-	// It is frozen only beside a roster that is kept.
+	// TeamContinuation is what the run's continuation may use if it delegates
+	// or launches deferred remote MCP operations. Frozen when TeamRoster is
+	// kept or DeferredMCPAllowed is true.
 	TeamContinuation TeamContinuation
+	// DeferredMCPAllowed signals that this attended local-model chat run may
+	// create durable deferred remote MCP tasks (MCPP-005), freezing
+	// TeamContinuation and requiring a protocol-v1 worker (falling back to
+	// plain routing if no v1 worker is connected).
+	DeferredMCPAllowed bool
 	// Unattended marks work nobody asked for when it runs (RunUnattended).
 	// Only a caller that writes the run's automation_runs row in the same
 	// transaction sets it. It is written once, into jobs.unattended, which
@@ -367,6 +373,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		MemoryProfileApplicable   bool                        `json:"memory_profile_applicable"`
 		MemorySnapshotFingerprint string                      `json:"memory_snapshot_fingerprint"`
 		RemoteMCPServers          []RemoteMCPServerEgress     `json:"remote_mcp_servers"`
+		RemoteMCPDeferredPolling  bool                        `json:"remote_mcp_deferred_polling,omitempty"`
 		IntegrationEndpoints      []IntegrationEndpointEgress `json:"integration_endpoints"`
 		WebDestinations           []WebEgressDestination      `json:"web_destinations,omitempty"`
 		WebhookEndpoints          []WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
@@ -390,6 +397,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 			MemoryProfileApplicable:   input.EgressDecision.MemoryProfileApplicable,
 			MemorySnapshotFingerprint: input.EgressDecision.MemorySnapshotFingerprint,
 			RemoteMCPServers:          append([]RemoteMCPServerEgress(nil), input.EgressDecision.RemoteMCPServers...),
+			RemoteMCPDeferredPolling:  input.EgressDecision.RemoteMCPDeferredPolling,
 			IntegrationEndpoints:      cloneIntegrationEndpoints(input.EgressDecision.IntegrationEndpoints),
 			WebDestinations:           CloneWebDestinations(input.EgressDecision.WebDestinations),
 			WebhookEndpoints:          cloneWebhookEndpoints(input.EgressDecision.WebhookEndpoints),
@@ -1134,23 +1142,27 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		// Only a protocol-v1 worker honors skip_automatic_recall and enforce_selected_tools.
 		resolvedRoute.requirements.MinimumTeamProtocolVersion = 1
 	}
-	// A roster binds the job to a team-protocol worker: an older one would run
-	// the parent without the team, so enqueue checks the route the claim will
-	// enforce.
+	// A roster or deferred MCP support binds the job to a team-protocol worker:
+	// an older one would run the parent without framing join replays safely, so
+	// enqueue checks the route the claim will enforce.
 	teamRoster := teamRosterForRoute(input, resolvedRoute.requirements)
-	if len(teamRoster) > 0 {
+	deferredMCPAllowed := input.DeferredMCPAllowed &&
+		!input.Unattended &&
+		resolvedRoute.requirements.ModelProvider == backendegress.LocalProvider &&
+		!resolvedRoute.requirements.ExternalAgent
+	if len(teamRoster) > 0 || deferredMCPAllowed {
 		resolvedRoute.requirements.MinimumTeamProtocolVersion = 1
 	}
 	if input.ValidateRouting != nil {
 		err := input.ValidateRouting(ctx, resolvedRoute.requirements)
-		if err != nil && len(teamRoster) > 0 && !delegated && memoryPolicy.Recall && !input.EnforceSelectedTools {
-			// The team is optional. If the last team-protocol worker left
-			// after the roster check, the turn runs as it would have
-			// without the team rather than being refused for its minimum.
+		if err != nil && (len(teamRoster) > 0 || deferredMCPAllowed) && !delegated && memoryPolicy.Recall && !input.EnforceSelectedTools {
+			// Both the team and deferred MCP continuations are optional. If the
+			// last protocol-v1 worker left after the pre-check, the turn runs
+			// as it would have without them rather than being refused.
 			plain := resolvedRoute.requirements
 			plain.MinimumTeamProtocolVersion = 0
 			if err = input.ValidateRouting(ctx, plain); err == nil {
-				teamRoster, resolvedRoute.requirements = nil, plain
+				teamRoster, deferredMCPAllowed, resolvedRoute.requirements = nil, false, plain
 			}
 		}
 		if err != nil {
@@ -1452,6 +1464,8 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if len(teamRoster) > 0 {
 		payload["teamRoster"] = teamRoster
+		payload["teamContinuation"] = frozenTeamContinuation(input.TeamContinuation, egressDecision != nil, selectedTools)
+	} else if deferredMCPAllowed {
 		payload["teamContinuation"] = frozenTeamContinuation(input.TeamContinuation, egressDecision != nil, selectedTools)
 	}
 	jobPayload, err := json.Marshal(payload)

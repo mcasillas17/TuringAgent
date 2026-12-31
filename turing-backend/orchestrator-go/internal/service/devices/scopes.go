@@ -97,6 +97,9 @@ var publicMethodScopes = map[string][]string{
 	// McpRegistryService (public facet only)
 	turingv1.McpRegistryService_ListMcpServers_FullMethodName:            {repository.DeviceScopeRead},
 	turingv1.McpRegistryService_ListPseudoServerTools_FullMethodName:     {repository.DeviceScopeRead},
+	turingv1.McpRegistryService_ListRemoteOperations_FullMethodName:      {repository.DeviceScopeRead},
+	turingv1.McpRegistryService_GetRemoteOperation_FullMethodName:        {repository.DeviceScopeRead},
+	turingv1.McpRegistryService_CancelRemoteOperation_FullMethodName:     {repository.DeviceScopeChat},
 	turingv1.McpRegistryService_SetMcpServerEnabled_FullMethodName:       {repository.DeviceScopeWorkspace},
 	turingv1.McpRegistryService_UpdateMcpToolPolicy_FullMethodName:       {repository.DeviceScopeWorkspace},
 	turingv1.McpRegistryService_UpdateToolPolicyByName_FullMethodName:    {repository.DeviceScopeWorkspace},

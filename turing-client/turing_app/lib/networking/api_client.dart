@@ -17,6 +17,7 @@ import '../models/message.dart';
 import '../models/mcp_server.dart';
 import '../models/model_provider.dart';
 import '../models/remote_egress.dart';
+import '../models/remote_operation.dart';
 import '../models/run_cancellation.dart';
 import '../models/search_hit.dart';
 import '../models/session.dart';
@@ -293,6 +294,36 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'mcp_registry_unsupported',
       message: 'This client cannot update MCP server OAuth configuration',
+    );
+  }
+
+  /// Every deferred remote MCP operation belonging to [sessionId], in creation
+  /// order, carrying only Turing's `operationId` (never raw peer task handles).
+  Future<List<RemoteOperation>> listRemoteOperations({
+    required String sessionId,
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_operations_unsupported',
+      message: 'This client cannot read remote MCP operations',
+    );
+  }
+
+  /// Current durable state of one deferred remote MCP operation.
+  Future<RemoteOperation> getRemoteOperation({required String operationId}) {
+    throw const TuringApiException(
+      code: 'mcp_operations_unsupported',
+      message: 'This client cannot read remote MCP operations',
+    );
+  }
+
+  /// Requests cooperative cancellation of a deferred remote MCP operation and
+  /// returns an explicit orchestrator-authored cancellation receipt.
+  Future<CancelRemoteOperationReceipt> cancelRemoteOperation({
+    required String operationId,
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_operations_unsupported',
+      message: 'This client cannot cancel remote MCP operations',
     );
   }
 
