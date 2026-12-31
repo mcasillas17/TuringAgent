@@ -2224,6 +2224,7 @@ void main() {
       Size(300, 400),
       Size(1000, 545),
       Size(1000, 585),
+      Size(1000, 610),
     ]) {
       testWidgets(
         'no overflow at ${size.width}x${size.height} with Needs you shown',

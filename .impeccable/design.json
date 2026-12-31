@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T01:40:00Z",
+  "title": "Design System: Turing Multiverse Workbench",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Prowler Magenta Fill",
+        "canonical": "#C91282",
+        "tonalRamp": ["#2D031D", "#4F0733", "#730A4A", "#9A0C63", "#C91282", "#E6289C", "#FF48C4", "#FF9BE0"]
+      },
+      "violet": {
+        "role": "tertiary",
+        "displayName": "Electric Ultraviolet",
+        "canonical": "#A678FF",
+        "tonalRamp": ["#170B33", "#2A1459", "#421D8F", "#6628D6", "#844EFF", "#A678FF", "#C6A8FF", "#EAE1FF"]
+      },
+      "cyan": {
+        "role": "secondary",
+        "displayName": "Dimensional Rift Cyan",
+        "canonical": "#24E5FF",
+        "tonalRamp": ["#041E26", "#063747", "#00536E", "#006A8C", "#00A2CC", "#24E5FF", "#80F1FF", "#D9FAFF"]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Beyond Void Ink",
+        "canonical": "#06070F",
+        "tonalRamp": ["#06070F", "#0D1021", "#161A33", "#283054", "#53526E", "#9EA9CC", "#CFCBE8", "#F4F3FC"]
+      },
+      "success": {
+        "role": "semantic",
+        "displayName": "Portal Emerald",
+        "canonical": "#22E3A6",
+        "tonalRamp": ["#042118", "#073E2C", "#0A704E", "#109B6D", "#19C48D", "#22E3A6", "#7AF0C9", "#D7FAEE"]
+      },
+      "warning": {
+        "role": "semantic",
+        "displayName": "Solar Gold",
+        "canonical": "#FFC42E",
+        "tonalRamp": ["#2B1800", "#543200", "#915600", "#BD7400", "#E39B08", "#FFC42E", "#FFD978", "#FFF2CC"]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Miles Spider-Crimson",
+        "canonical": "#FF4D6A",
+        "tonalRamp": ["#340F1D", "#661128", "#941331", "#BE1534", "#E02648", "#FF4D6A", "#FF8EA1", "#FFD2DC"]
+      }
+    },
+    "typographyMeta": {
+      "page-title": { "displayName": "Page Title", "purpose": "Workspace page headers." },
+      "body-reading": { "displayName": "Reading Body", "purpose": "Long-form assistant Markdown replies." },
+      "code-inline": { "displayName": "Monospace Data", "purpose": "Tool names, diffs, hashes, shortcut keys, and code blocks." },
+      "metric-value": { "displayName": "Tabular Metric", "purpose": "Telemetry counts and durations with tabular numerals." }
+    },
+    "shadows": [
+      { "name": "user-bubble-lift", "value": "0 2px 8px rgba(166, 120, 255, 0.24)", "purpose": "Restrained ultraviolet depth under opaque user prompt bubbles." },
+      { "name": "overlay-pill", "value": "0 2px 6px rgba(0, 0, 0, 0.28)", "purpose": "Floating Load earlier messages overlay pill." }
+    ],
+    "motion": [
+      { "name": "scroll-settle", "duration": "160ms", "easing": "ease-out", "purpose": "Transcript scroll to newest turn." },
+      { "name": "copy-confirm", "duration": "1500ms", "easing": "linear", "purpose": "Copied checkmark confirmation before reverting." }
+    ],
+    "breakpoints": [
+      { "name": "compact", "width": "840px", "behavior": "Sidebar collapses into navigation drawer with adaptive AppBar and Needs-you menu badge." },
+      { "name": "reading-pad", "width": "876px", "behavior": "Chat transcript and composer transition from 28px edge padding to centered 820px measure." }
+    ],
+    "narrative": {
+      "northStar": "Anaglyph Chromatic Portal Ledger",
+      "overview": "TuringAgent fuses the discipline of a local-first AI orchestration workbench with the graphic print-craft of Spider-Man: Beyond the Spider-Verse: deep Beyond Void cobalt-indigo ink panels, electric Prowler Magenta conviction, Electric Ultraviolet dimensional structure, Dimensional Rift Cyan execution energy, Miles Spider-Crimson failure and anaglyph registration accents, Portal Emerald local trust, and Solar Gold approval gates.",
+      "rules": [
+        { "section": "Colors", "name": "The Single-Fill Action Rule", "body": "Reserve solid Prowler Magenta fills exclusively for the single primary action per view; secondary controls stay outlined or text-only." },
+        { "section": "Elevation & Depth", "name": "The Zero-Nesting Rule", "body": "Never place bordered stat tiles or sub-cards inside an outer bordered card; Telemetry's Tokens section sits directly on the canvas matching Conversations and Automations." }
+      ],
+      "dos": [
+        "Resolve every brand, violet, cyan, and semantic ink through AppPalette (AppColors.of(context)) so both Beyond Void Dark and Earth-1610 Daylight Print exceed WCAG AA 4.5:1.",
+        "Clip custom backdrop painters to Offset.zero & size and shade radial rays along their own vector (ui.Gradient.linear(start, end, ...)).",
+        "Keep chromatic registration splits, warp rays, and Ben-Day halftones strictly on TuringMark, empty canvases, hairlines, and telemetry bars — keeping transcript prose, diffs, and forms razor-clean.",
+        "Use opaque Color.alphaBlend fills behind elevated surfaces so shadows never muddy bubble hue."
+      ],
+      "donts": [
+        "Don't apply chromatic glitch text effects to body prose, diffs, hashes, or error messages.",
+        "Don't use one-sided accent bars inside rounded boxes, hard zero-blur block shadows, nested cards, uppercase eyebrow kickers, decorative glass blur, or fake telemetry.",
+        "Don't obscure or soften local-first trust and remote egress disclosures."
+      ]
+    }
+  }
+}

@@ -246,14 +246,24 @@ class ContinuationChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
     return Align(
       alignment: Alignment.centerLeft,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: ActionChip(
-          avatar: const Icon(Icons.groups_outlined, size: 16),
+          avatar: Icon(Icons.groups_outlined, size: 16, color: palette.violet),
+          backgroundColor: palette.violet.withValues(
+            alpha: palette.isDark ? 0.14 : 0.09,
+          ),
+          side: BorderSide(
+            color: palette.violet.withValues(
+              alpha: palette.isDark ? 0.40 : 0.30,
+            ),
+          ),
           label: Text(
             'with ${delegations.map((delegation) => delegation.specialist).join(', ')}',
+            style: TextStyle(color: palette.text, fontWeight: FontWeight.w500),
           ),
           onPressed: onPressed,
         ),

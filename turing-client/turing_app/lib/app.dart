@@ -44,7 +44,16 @@ class _TuringAppState extends State<TuringApp> {
   @override
   void initState() {
     super.initState();
+    unawaited(ThemeLogic().attachStorage(widget.authStorage));
     _configFuture = _loadConfig();
+  }
+
+  @override
+  void didUpdateWidget(TuringApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.authStorage != widget.authStorage) {
+      unawaited(ThemeLogic().attachStorage(widget.authStorage));
+    }
   }
 
   void _reloadConfig() {
@@ -84,6 +93,7 @@ class _TuringAppState extends State<TuringApp> {
                 return SettingsScreen(
                   authStorage: widget.authStorage,
                   onSaved: _reloadConfig,
+                  testConnection: _probeBackendHealth,
                 );
               }
 
@@ -93,12 +103,33 @@ class _TuringAppState extends State<TuringApp> {
                 onSettingsChanged: _reloadConfig,
                 apiFactory: widget.apiFactory,
                 eventSourceFactory: widget.eventSourceFactory,
+                testConnection: _probeBackendHealth,
               );
             },
           ),
         );
       },
     );
+  }
+
+  Future<BackendHealth> _probeBackendHealth({
+    required String backendUrl,
+    required String apiKey,
+  }) async {
+    final client = widget.apiFactory(baseUrl: backendUrl, apiKey: apiKey);
+    try {
+      if (client is BackendHealthApi) {
+        return await (client as BackendHealthApi).checkHealth();
+      }
+      throw const TuringApiException(
+        code: 'health_unsupported',
+        message: 'This client cannot check backend health',
+      );
+    } finally {
+      if (client is ClosableTuringApi) {
+        await client.close();
+      }
+    }
   }
 
   Future<_ClientConfig?> _loadConfig() async {
@@ -125,7 +156,8 @@ class _TuringAppState extends State<TuringApp> {
           onPrimary: palette.onBrand,
           secondary: palette.cyan,
           onSecondary: isDark ? const Color(0xFF041A20) : Colors.white,
-          tertiary: palette.brand,
+          tertiary: palette.violet,
+          onTertiary: isDark ? const Color(0xFF12062A) : Colors.white,
           surface: palette.surface,
           onSurface: palette.text,
           onSurfaceVariant: palette.textMuted,
@@ -143,49 +175,59 @@ class _TuringAppState extends State<TuringApp> {
         );
 
     // A conversation is long-form reading, so the body text is sized and
-    // spaced for that rather than for dense UI chrome.
+    // spaced for that rather than for dense UI chrome. Every role derives from
+    // `base.textTheme` via `copyWith` so platform font families stay intact.
     final base = isDark ? ThemeData.dark() : ThemeData.light();
-    final text = base.textTheme.copyWith(
-      headlineSmall: TextStyle(
+    final bt = base.textTheme;
+    final text = bt.copyWith(
+      headlineSmall: bt.headlineSmall?.copyWith(
         fontSize: 20,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.25,
         color: palette.text,
       ),
-      titleLarge: TextStyle(
+      titleLarge: bt.titleLarge?.copyWith(
         fontSize: 17,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.15,
         color: palette.text,
       ),
-      bodyLarge: TextStyle(fontSize: 15, height: 1.55, color: palette.text),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.5, color: palette.text),
-      bodySmall: TextStyle(
+      bodyLarge: bt.bodyLarge?.copyWith(
+        fontSize: 15,
+        height: 1.55,
+        color: palette.text,
+      ),
+      bodyMedium: bt.bodyMedium?.copyWith(
+        fontSize: 14,
+        height: 1.5,
+        color: palette.text,
+      ),
+      bodySmall: bt.bodySmall?.copyWith(
         fontSize: 12.5,
         height: 1.45,
         color: palette.textMuted,
       ),
-      titleMedium: TextStyle(
+      titleMedium: bt.titleMedium?.copyWith(
         fontSize: 14.5,
         fontWeight: FontWeight.w600,
         color: palette.text,
       ),
-      titleSmall: TextStyle(
+      titleSmall: bt.titleSmall?.copyWith(
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
         color: palette.text,
       ),
-      labelLarge: TextStyle(
+      labelLarge: bt.labelLarge?.copyWith(
         fontSize: 13.5,
         fontWeight: FontWeight.w600,
         color: palette.text,
       ),
-      labelMedium: TextStyle(
+      labelMedium: bt.labelMedium?.copyWith(
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: palette.textMuted,
       ),
-      labelSmall: TextStyle(
+      labelSmall: bt.labelSmall?.copyWith(
         fontSize: 11.5,
         fontWeight: FontWeight.w600,
         color: palette.textMuted,
@@ -211,7 +253,7 @@ class _TuringAppState extends State<TuringApp> {
         elevation: 0,
         centerTitle: false,
         shape: Border(bottom: BorderSide(color: palette.border)),
-        titleTextStyle: TextStyle(
+        titleTextStyle: text.titleMedium?.copyWith(
           fontSize: 15,
           fontWeight: FontWeight.w600,
           color: palette.text,
@@ -235,13 +277,13 @@ class _TuringAppState extends State<TuringApp> {
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: palette.border, width: 1.25),
         ),
-        titleTextStyle: TextStyle(
+        titleTextStyle: text.titleLarge?.copyWith(
           fontSize: 17,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
           color: palette.text,
         ),
-        contentTextStyle: TextStyle(
+        contentTextStyle: text.bodyMedium?.copyWith(
           fontSize: 13.5,
           height: 1.55,
           color: palette.textMuted,
@@ -266,7 +308,10 @@ class _TuringAppState extends State<TuringApp> {
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(color: palette.border, width: 1.25),
         ),
-        textStyle: TextStyle(fontSize: 13.5, color: palette.text),
+        textStyle: text.bodyMedium?.copyWith(
+          fontSize: 13.5,
+          color: palette.text,
+        ),
       ),
       tooltipTheme: TooltipThemeData(
         waitDuration: const Duration(milliseconds: 450),
@@ -277,7 +322,7 @@ class _TuringAppState extends State<TuringApp> {
             color: palette.cyan.withValues(alpha: 0.4),
           ),
         ),
-        textStyle: const TextStyle(fontSize: 12, color: Colors.white),
+        textStyle: text.bodySmall?.copyWith(fontSize: 12, color: Colors.white),
       ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: palette.cyan,
@@ -369,7 +414,10 @@ class _TuringAppState extends State<TuringApp> {
         selectedColor: palette.brand.withValues(alpha: 0.16),
         side: BorderSide(color: palette.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        labelStyle: TextStyle(fontSize: 12.5, color: palette.text),
+        labelStyle: text.bodySmall?.copyWith(
+          fontSize: 12.5,
+          color: palette.text,
+        ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -456,7 +504,10 @@ class _TuringAppState extends State<TuringApp> {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: palette.raised,
-        contentTextStyle: TextStyle(fontSize: 13.5, color: palette.text),
+        contentTextStyle: text.bodyMedium?.copyWith(
+          fontSize: 13.5,
+          color: palette.text,
+        ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
@@ -481,6 +532,7 @@ class _ConfiguredTuringShell extends StatefulWidget {
     required this.onSettingsChanged,
     required this.apiFactory,
     required this.eventSourceFactory,
+    required this.testConnection,
   });
 
   final _ClientConfig config;
@@ -488,6 +540,7 @@ class _ConfiguredTuringShell extends StatefulWidget {
   final VoidCallback onSettingsChanged;
   final TuringApiFactory apiFactory;
   final TuringEventSourceFactory eventSourceFactory;
+  final BackendConnectionTester testConnection;
 
   @override
   State<_ConfiguredTuringShell> createState() => _ConfiguredTuringShellState();
@@ -521,6 +574,7 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
       initialBackendUrl: widget.config.backendUrl,
       initialApiKey: widget.config.apiKey,
       onSettingsChanged: widget.onSettingsChanged,
+      testConnection: widget.testConnection,
       eventSourceFactory: () => widget.eventSourceFactory(
         baseUrl: widget.config.backendUrl,
         apiKey: widget.config.apiKey,

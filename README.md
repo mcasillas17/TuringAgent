@@ -6,7 +6,7 @@ The project is designed for local development first: secrets stay in your local 
 
 ## Client preview
 
-The Flutter desktop client ships with **Earth-42 Dark** (primary) and **Earth-65 Light** appearances defined in [`DESIGN.md`](DESIGN.md).
+The Flutter desktop client ships with **Beyond Void** (dark, primary) and **Earth-1610 Daylight Print** (light) appearances defined in [`DESIGN.md`](DESIGN.md) *(illustrative sample data shown below)*.
 
 | Home workbench (dark) | Conversation, tool call & approval preview (dark) |
 | --- | --- |
@@ -38,7 +38,7 @@ The Flutter desktop client ships with **Earth-42 Dark** (primary) and **Earth-65
   (`AttentionService.ListAttention`): pending approvals, delegated tasks
   waiting for consent, blocked automations and retryable deletions, paged in
   one order with a content-free refresh hint, and a Dismiss bound to one
-  automation failure. The app's destination for it is not built yet. See
+  automation failure, surfaced in the app's **Needs you** destination. See
   [Needs-you queue](docs/architecture/needs-you-queue.md).
 - Lets the owner stop all unattended work with one switch on the
   Automations page (`AutomationService.SetUnattendedQuiet`, compare-and-set

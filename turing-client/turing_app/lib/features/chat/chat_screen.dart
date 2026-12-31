@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
@@ -86,9 +87,18 @@ class _ChatScreenState extends State<ChatScreen> {
   /// that connect and close always refer to the same instance.
   late final TuringEventSource _eventSource = widget.eventSource;
 
+  static const _historyPageLimit = 50;
+
   final _controller = TextEditingController();
+  late final FocusNode _composerFocusNode = FocusNode(
+    onKeyEvent: _handleComposerKey,
+  );
   final _scrollController = ScrollController();
   final List<_ChatEntry> _messages = [];
+  bool _hasMoreHistory = false;
+  bool _loadingEarlierMessages = false;
+  bool _showLoadEarlierBar = false;
+  String? _oldestHistoryMessageId;
   final Map<String, _MessageEntry> _assistantEntries = {};
   final Map<String, _ToolCallEntry> _toolEntries = {};
   final List<_PendingApproval> _approvals = [];
@@ -296,7 +306,16 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _controller.addListener(_discardRetryForEditedText);
+    _scrollController.addListener(_updateLoadEarlierVisibility);
     unawaited(_start());
+  }
+
+  void _updateLoadEarlierVisibility() {
+    if (!mounted || !_hasMoreHistory || !_scrollController.hasClients) return;
+    final atTop = _scrollController.position.pixels <= 12;
+    if (atTop != _showLoadEarlierBar) {
+      setState(() => _showLoadEarlierBar = atTop);
+    }
   }
 
   @override
@@ -708,8 +727,148 @@ class _ChatScreenState extends State<ChatScreen> {
       sessionId: widget.sessionId,
     );
     if (!mounted || messages.isEmpty) return;
-    setState(() => _ingestMessagePage(messages, isInitialLoad: true));
+    setState(() {
+      _ingestMessagePage(messages, isInitialLoad: true);
+      _oldestHistoryMessageId = messages.first.messageId;
+      _hasMoreHistory = messages.length >= _historyPageLimit;
+    });
     _scrollToBottom();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_hasMoreHistory || !_scrollController.hasClients) return;
+      if (_scrollController.position.maxScrollExtent <= 12 &&
+          !_showLoadEarlierBar) {
+        setState(() => _showLoadEarlierBar = true);
+      }
+    });
+  }
+
+  Future<void> _loadEarlierMessages() async {
+    final beforeId = _oldestHistoryMessageId;
+    if (!_hasMoreHistory || _loadingEarlierMessages || beforeId == null) return;
+    final anchorEntry = _messages.firstOrNull;
+    final hasScroll = _scrollController.hasClients;
+    setState(() => _loadingEarlierMessages = true);
+    try {
+      final older = await widget.apiClient.listMessages(
+        sessionId: widget.sessionId,
+        limit: _historyPageLimit,
+        before: beforeId,
+      );
+      if (!mounted) return;
+      final stillAtTop =
+          hasScroll &&
+          _scrollController.hasClients &&
+          _scrollController.position.pixels <= 48;
+      final prepended = older.isNotEmpty;
+      setState(() {
+        if (!prepended) {
+          _hasMoreHistory = false;
+          _showLoadEarlierBar = false;
+        } else {
+          _ingestMessagePage(
+            older,
+            isInitialLoad: true,
+            adoptPendingSends: false,
+          );
+          final nextOldest = older.first.messageId;
+          _hasMoreHistory =
+              older.length >= _historyPageLimit && nextOldest != beforeId;
+          _oldestHistoryMessageId = nextOldest;
+          _showLoadEarlierBar = false;
+        }
+      });
+      if (prepended && stillAtTop && anchorEntry != null) {
+        _anchorToEntryAfterPrepend(anchorEntry);
+      }
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(content: Text('Could not load earlier messages.')),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingEarlierMessages = false);
+    }
+  }
+
+  /// Keeps [anchorEntry] pinned at the top of the viewport after prepending an
+  /// older page whose rows may have uneven heights, when the reader stayed at
+  /// the top while loading. Steps forward until [anchorEntry] mounts or the
+  /// scroll extent ends, then snaps its RenderBox to `alignment: 0.0`.
+  void _anchorToEntryAfterPrepend(
+    _ChatEntry anchorEntry, {
+    int remainingSteps = 500,
+  }) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final ctx = GlobalObjectKey(anchorEntry).currentContext;
+      if (ctx != null && ctx.mounted) {
+        unawaited(
+          Scrollable.ensureVisible(
+            ctx,
+            alignment: 0.0,
+            duration: Duration.zero,
+          ),
+        );
+        return;
+      }
+      if (remainingSteps <= 0) return;
+      final pos = _scrollController.position;
+      final step = pos.viewportDimension > 0
+          ? pos.viewportDimension * 0.85
+          : 300.0;
+      final next = (pos.pixels + step).clamp(0.0, pos.maxScrollExtent);
+      if (next <= pos.pixels) return;
+      _scrollController.jumpTo(next);
+      _anchorToEntryAfterPrepend(
+        anchorEntry,
+        remainingSteps: remainingSteps - 1,
+      );
+    });
+  }
+
+  KeyEventResult _handleComposerKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final isEnter =
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    if (!isEnter) return KeyEventResult.ignored;
+    // Never steal Enter while an IME composition (e.g. CJK/accented input)
+    // is active.
+    final composing = _controller.value.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isShiftPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) {
+      unawaited(_sendMessage());
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _applyStarterPrompt(String prompt) {
+    if (_composerDisabled || _controller.text.trim().isNotEmpty) return;
+    _controller
+      ..text = prompt
+      ..selection = TextSelection.collapsed(offset: prompt.length);
+    _composerFocusNode.requestFocus();
+  }
+
+  void _refocusComposerIfCurrent() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _composerDisabled) return;
+      final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+      if (isCurrent) {
+        _composerFocusNode.requestFocus();
+      }
+    });
   }
 
   /// Applies one page of message rows — either the very first history load
@@ -723,9 +882,12 @@ class _ChatScreenState extends State<ChatScreen> {
   void _ingestMessagePage(
     List<Message> messages, {
     required bool isInitialLoad,
+    bool adoptPendingSends = true,
   }) {
     if (messages.isEmpty) return;
-    _adoptPersistedUserMessageIdentities(messages);
+    if (adoptPendingSends) {
+      _adoptPersistedUserMessageIdentities(messages);
+    }
     final alreadyLoadedMessageIds = _messages
         .whereType<_MessageEntry>()
         .map((entry) => entry.messageId)
@@ -1032,6 +1194,10 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() {
       _ingestMessagePage(messages, isInitialLoad: false);
       _historyLoadFailed = false;
+      if (_oldestHistoryMessageId == null) {
+        _oldestHistoryMessageId = messages.first.messageId;
+        _hasMoreHistory = messages.length >= _historyPageLimit;
+      }
     });
     _scrollToBottom();
   }
@@ -1691,6 +1857,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
     });
+    _scrollToBottomIfNearBottom();
   }
 
   void _clearApproval(TuringEvent event) {
@@ -1764,6 +1931,7 @@ class _ChatScreenState extends State<ChatScreen> {
           if (!mounted) return;
           if (!confirmed) {
             setState(() => _sending = false);
+            _refocusComposerIfCurrent();
             return;
           }
           remoteEgressConsent = RemoteEgressConsent(
@@ -1778,6 +1946,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Could not prepare remote send')),
           );
+          _refocusComposerIfCurrent();
           return;
         }
         // A local Ollama send must not depend on the disclosure preflight.
@@ -1848,6 +2017,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _sending = false;
         _turnMemoryDisabled = false;
       });
+      _refocusComposerIfCurrent();
     } on Exception catch (error) {
       if (!mounted) return;
       // Only actually inserting a warning/failure card below (or otherwise
@@ -1915,6 +2085,7 @@ class _ChatScreenState extends State<ChatScreen> {
         shouldScroll = true;
       });
       if (shouldScroll) _scrollToBottom();
+      _refocusComposerIfCurrent();
     }
   }
 
@@ -1961,6 +2132,14 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
+  /// Keeps the newest row visible when a docked approval arrives or expands,
+  /// without yanking a reader who has scrolled up into older history.
+  void _scrollToBottomIfNearBottom() {
+    if (!_scrollController.hasClients) return;
+    if (_scrollController.position.extentAfter > 120) return;
+    _scrollToBottom();
+  }
+
   /// Truthful copy for the composer's hint text and send-button tooltip in
   /// every state `build()` can be in. Checked in this order because a
   /// still-loading composer must say so specifically, never "Send" — even
@@ -1997,12 +2176,18 @@ class _ChatScreenState extends State<ChatScreen> {
         .toList();
     final body = Column(
       children: [
+        if (_hasMoreHistory && (_showLoadEarlierBar || _loadingEarlierMessages))
+          _buildLoadEarlierBar(palette),
         Expanded(
+          key: const ValueKey('chat-transcript-pane'),
           // A selected-but-empty conversation rendered as a tall black void
           // with the composer stranded at the bottom. An empty room should say
           // what to do in it.
           child: _messages.isEmpty && !_initializing && _approvals.isEmpty
-              ? const _EmptyConversation()
+              ? _EmptyConversation(
+                  enabled: !_composerDisabled,
+                  onPickPrompt: _applyStarterPrompt,
+                )
               : LayoutBuilder(
                   builder: (context, constraints) {
                     final horizontalPadding = constraints.maxWidth > 876
@@ -2010,6 +2195,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         : 28.0;
                     return ListView.builder(
                       controller: _scrollController,
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(500),
                       padding: EdgeInsets.symmetric(
                         horizontal: horizontalPadding,
                         vertical: 16,
@@ -2017,9 +2203,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       itemCount: _messages.length,
                       // Key on the entry itself: `_loadInitialMessages` prepends
                       // history with `insertAll(0, ...)`, shifting every live entry's
-                      // index. Without a key Flutter re-associates Elements by
-                      // position, tearing down and re-subscribing each
-                      // ValueListenableBuilder and resetting a running card's spinner.
+                      // index. GlobalObjectKey preserves Element identity and lets
+                      // `_anchorToEntryAfterPrepend` lock directly onto the anchor row.
                       itemBuilder: (context, index) {
                         final entry = _messages[index];
                         final runId =
@@ -2044,7 +2229,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   )
                                   .toList();
                         return Column(
-                          key: ObjectKey(entry),
+                          key: GlobalObjectKey(entry),
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (entry is _DelegationsEntry)
@@ -2125,7 +2310,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (final approval in docked) _approvalCard(approval),
+                        for (final approval in docked)
+                          _approvalCard(approval, scrollToBottomOnLoad: true),
                         for (final delegation in dockedFailures)
                           Card(
                             margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -2152,12 +2338,17 @@ class _ChatScreenState extends State<ChatScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 820),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
                       child: TextField(
                         controller: _controller,
+                        focusNode: _composerFocusNode,
                         enabled: !_composerDisabled,
+                        minLines: 1,
+                        maxLines: 6,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
                         onSubmitted: (_) => _sendMessage(),
                         decoration: InputDecoration(
                           hintText: _composerCopy('Ask Turing...'),
@@ -2214,6 +2405,7 @@ class _ChatScreenState extends State<ChatScreen> {
                             color: _turnMemoryDisabled
                                 ? palette.warning
                                 : palette.border,
+                            width: 1.25,
                           ),
                         ),
                         child: InkWell(
@@ -2264,28 +2456,41 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: _composerCopy('Send'),
-                      style: IconButton.styleFrom(
-                        backgroundColor: palette.brandFill,
-                        foregroundColor: palette.onBrand,
-                        disabledBackgroundColor: palette.raised,
-                        disabledForegroundColor: palette.textMuted,
-                        minimumSize: const Size(44, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      icon: (_initializing || _sending)
-                          ? SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: palette.textMuted,
-                              ),
-                            )
-                          : const Icon(Icons.send, size: 18),
-                      onPressed: _composerDisabled ? null : _sendMessage,
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _controller,
+                      builder: (context, value, _) {
+                        final hasDraft = value.text.trim().isNotEmpty;
+                        return IconButton(
+                          tooltip: _composerCopy('Send'),
+                          style: IconButton.styleFrom(
+                            backgroundColor: hasDraft
+                                ? palette.brandFill
+                                : palette.raised,
+                            foregroundColor: hasDraft
+                                ? palette.onBrand
+                                : palette.textMuted,
+                            disabledBackgroundColor: palette.raised,
+                            disabledForegroundColor: palette.textMuted,
+                            minimumSize: const Size(44, 44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: hasDraft
+                                  ? BorderSide.none
+                                  : BorderSide(color: palette.border),
+                            ),
+                          ),
+                          icon: (_initializing || _sending)
+                              ? SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: palette.textMuted,
+                                  ),
+                                )
+                              : const Icon(Icons.send, size: 18),
+                          onPressed: _composerDisabled ? null : _sendMessage,
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -2304,7 +2509,63 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _approvalCard(_PendingApproval approval) => ApprovalCard(
+  Widget _buildLoadEarlierBar(AppPalette palette) => Container(
+    key: const ValueKey('chat-load-earlier-bar'),
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 6),
+    decoration: BoxDecoration(
+      color: palette.surface,
+      border: Border(bottom: BorderSide(color: palette.border)),
+    ),
+    child: Center(
+      child: Material(
+        color: palette.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: palette.border, width: 1.25),
+        ),
+        child: InkWell(
+          key: const Key('chat-load-earlier'),
+          borderRadius: BorderRadius.circular(20),
+          onTap: _loadingEarlierMessages ? null : _loadEarlierMessages,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_loadingEarlierMessages)
+                  SizedBox.square(
+                    dimension: 13,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: palette.cyan,
+                    ),
+                  )
+                else
+                  Icon(Icons.history, size: 14, color: palette.cyan),
+                const SizedBox(width: 7),
+                Text(
+                  _loadingEarlierMessages
+                      ? 'Loading earlier messages...'
+                      : 'Load earlier messages',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.text,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _approvalCard(
+    _PendingApproval approval, {
+    bool scrollToBottomOnLoad = false,
+  }) => ApprovalCard(
     key: ValueKey(
       '${approval.approvalId}:${_approvalReviewVersions[approval.approvalId] ?? 0}',
     ),
@@ -2312,6 +2573,7 @@ class _ChatScreenState extends State<ChatScreen> {
     toolName: approval.toolName,
     requester: approval.requester,
     loadDetails: (refresh) => _loadApprovalDetails(approval, refresh),
+    onDetailsLoaded: scrollToBottomOnLoad ? _scrollToBottomIfNearBottom : null,
     onApprove: (details) => _approve(approval, details),
     onDeny: () => _deny(approval),
     busy: _approvalsInFlight.contains(approval.approvalId),
@@ -2869,6 +3131,8 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     _controller.removeListener(_discardRetryForEditedText);
     _controller.dispose();
+    _composerFocusNode.dispose();
+    _scrollController.removeListener(_updateLoadEarlierVisibility);
     _scrollController.dispose();
     super.dispose();
   }
@@ -3052,7 +3316,16 @@ class _TeamResultsRow extends StatelessWidget {
 }
 
 class _EmptyConversation extends StatelessWidget {
-  const _EmptyConversation();
+  const _EmptyConversation({this.enabled = true, this.onPickPrompt});
+
+  final bool enabled;
+  final ValueChanged<String>? onPickPrompt;
+
+  static const _starterPrompts = [
+    'List sandbox files',
+    'Check memory vault',
+    'Show enabled skills',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -3062,18 +3335,18 @@ class _EmptyConversation extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
+            constraints: const BoxConstraints(maxWidth: 520),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const TuringMark(size: 44),
+                const TuringMark(size: 48),
                 const SizedBox(height: 18),
                 Text(
                   'What can I help with?',
                   style: TextStyle(
-                    fontSize: 19,
+                    fontSize: 20,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.25,
+                    letterSpacing: -0.3,
                     color: palette.text,
                   ),
                 ),
@@ -3088,6 +3361,33 @@ class _EmptyConversation extends StatelessWidget {
                     color: palette.textMuted,
                   ),
                 ),
+                if (onPickPrompt != null) ...[
+                  const SizedBox(height: 20),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final prompt in _starterPrompts)
+                        ActionChip(
+                          avatar: Icon(
+                            Icons.bolt_outlined,
+                            size: 15,
+                            color: enabled ? palette.cyan : palette.textMuted,
+                          ),
+                          label: Text(prompt),
+                          backgroundColor: palette.surface,
+                          side: BorderSide(
+                            color: palette.border,
+                            width: 1.25,
+                          ),
+                          onPressed: enabled
+                              ? () => onPickPrompt!(prompt)
+                              : null,
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -3135,21 +3435,20 @@ class _MessageBubble extends StatelessWidget {
                   vertical: 9,
                 ),
                 decoration: BoxDecoration(
-                  color: palette.brand.withValues(
-                    alpha: palette.isDark ? 0.14 : 0.09,
-                  ),
+                  color: palette.userBubbleFill,
                   border: Border.all(
                     color: palette.brand.withValues(
-                      alpha: palette.isDark ? 0.48 : 0.35,
+                      alpha: palette.isDark ? 0.58 : 0.38,
                     ),
+                    width: 1.25,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: palette.cyan.withValues(
-                        alpha: palette.isDark ? 0.24 : 0.18,
+                      color: palette.violet.withValues(
+                        alpha: palette.isDark ? 0.24 : 0.10,
                       ),
-                      offset: const Offset(2, 2),
-                      blurRadius: 0,
+                      offset: const Offset(0, 2),
+                      blurRadius: 8,
                     ),
                   ],
                   borderRadius: const BorderRadius.only(
@@ -3174,22 +3473,89 @@ class _MessageBubble extends StatelessWidget {
         // Rendered as markdown, not plain text: the assistant writes lists,
         // code and tables, and a wall of unformatted characters is the
         // difference between a transcript you can read and one you have to
-        // decode. Selectable so answers can be copied out.
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 14, right: 40),
-              child: MarkdownBody(
-                data: content,
-                selectable: true,
-                styleSheet: _assistantMarkdown(context, palette),
-              ),
-            ),
-          ),
-        );
+        // decode. Selectable with a one-click copy action beside the answer.
+        return _AssistantMessageView(content: content, palette: palette);
       },
+    );
+  }
+}
+
+class _AssistantMessageView extends StatefulWidget {
+  const _AssistantMessageView({required this.content, required this.palette});
+
+  final String content;
+  final AppPalette palette;
+
+  @override
+  State<_AssistantMessageView> createState() => _AssistantMessageViewState();
+}
+
+class _AssistantMessageViewState extends State<_AssistantMessageView> {
+  bool _copied = false;
+  Timer? _resetTimer;
+
+  @override
+  void dispose() {
+    _resetTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.content));
+    if (!mounted) return;
+    _resetTimer?.cancel();
+    setState(() => _copied = true);
+    _resetTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _copied = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = widget.palette;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 792),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 14, right: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: MarkdownBody(
+                  data: widget.content,
+                  selectable: true,
+                  styleSheet: _assistantMarkdown(context, palette),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Semantics(
+                button: true,
+                label: _copied ? 'Copied' : 'Copy reply',
+                child: InkWell(
+                  key: const ValueKey('assistant-copy-button'),
+                  onTap: _copy,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    child: Icon(
+                      _copied
+                          ? Icons.check_rounded
+                          : Icons.content_copy_outlined,
+                      size: 14,
+                      color: _copied ? palette.success : palette.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

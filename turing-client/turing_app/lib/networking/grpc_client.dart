@@ -24,6 +24,8 @@ import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/devices.pbgrpc.dart' as devicegrpc;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/events.pbgrpc.dart' as eventgrpc;
+import '../generated/turing/v1/health.pb.dart' as healthpb;
+import '../generated/turing/v1/health.pbgrpc.dart' as healthgrpc;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
 import '../generated/turing/v1/integrations.pbgrpc.dart' as integrationgrpc;
 import '../generated/turing/v1/mcp.pb.dart' as mcppb;
@@ -117,7 +119,11 @@ abstract class ClosableTuringApi extends TuringApi {
 }
 
 class TuringGrpcApi
-    implements ClosableTuringApi, RemoteEgressApi, PseudoServerPolicyApi {
+    implements
+        ClosableTuringApi,
+        RemoteEgressApi,
+        PseudoServerPolicyApi,
+        BackendHealthApi {
   TuringGrpcApi({
     required this.baseUrl,
     required this.apiKey,
@@ -125,6 +131,7 @@ class TuringGrpcApi
   }) : _channel = channel ?? createTuringGrpcChannel(baseUrl),
        _ownsChannel = channel == null {
     final options = grpc.CallOptions(metadata: _metadata.headers());
+    _health = healthgrpc.HealthServiceClient(_channel, options: options);
     _sessions = sessiongrpc.SessionServiceClient(_channel, options: options);
     _events = eventgrpc.EventServiceClient(_channel, options: options);
     _chat = chatgrpc.ChatServiceClient(_channel, options: options);
@@ -167,6 +174,7 @@ class TuringGrpcApi
   final String apiKey;
   final grpc.ClientChannel _channel;
   final bool _ownsChannel;
+  late final healthgrpc.HealthServiceClient _health;
   late final sessiongrpc.SessionServiceClient _sessions;
   late final eventgrpc.EventServiceClient _events;
   late final chatgrpc.ChatServiceClient _chat;
@@ -2054,6 +2062,34 @@ class TuringGrpcApi
       telemetrypb.GetTelemetrySummaryRequest(windowDays: windowDays),
     );
     return GrpcMappers.telemetrySummaryToModel(response);
+  }
+
+  @override
+  Future<BackendHealth> checkHealth() {
+    return _statusCall('health', () async {
+      final opts = grpc.CallOptions(timeout: _startupUnaryTimeout);
+      final check = await _health.check(
+        healthpb.HealthCheckRequest(),
+        options: opts,
+      );
+      var version = '';
+      var schemaVersion = '';
+      try {
+        final ver = await _health.version(
+          healthpb.VersionRequest(),
+          options: opts,
+        );
+        version = ver.version;
+        schemaVersion = ver.schemaVersion;
+      } on grpc.GrpcError {
+        // Older backends or partial proxies may expose Check without Version.
+      }
+      return BackendHealth(
+        ok: check.ok,
+        version: version,
+        schemaVersion: schemaVersion,
+      );
+    });
   }
 
   @override

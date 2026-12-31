@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:turing_flutter_app/features/settings/settings_screen.dart';
+import 'package:turing_flutter_app/logic/theme_logic.dart';
 import 'package:turing_flutter_app/models/model_provider.dart';
+import 'package:turing_flutter_app/networking/api_client.dart';
 import 'package:turing_flutter_app/networking/auth_storage.dart';
 
 class _AuthStorage implements ClientAuthStorage {
@@ -129,6 +133,151 @@ void main() {
     await tester.tap(find.byTooltip('Hide API key'));
     await tester.pump();
     expect(apiKeyField().obscureText, isTrue);
+  });
+
+  testWidgets('Test connection shows backend version on success and errors cleanly', (
+    tester,
+  ) async {
+    var shouldFail = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(
+          authStorage: _AuthStorage(),
+          initialBackendUrl: 'http://localhost:3000',
+          initialApiKey: 'valid-key',
+          testConnection: ({required backendUrl, required apiKey}) async {
+            if (shouldFail) {
+              throw const TuringApiException(
+                code: 'unavailable',
+                message: 'backend offline',
+              );
+            }
+            return const BackendHealth(
+              ok: true,
+              version: '1.0.0-go',
+              schemaVersion: '0033',
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('settings-test-connection')));
+    await tester.pumpAndSettle();
+    expect(find.text('Connected · 1.0.0-go · schema 0033'), findsOneWidget);
+
+    shouldFail = true;
+    await tester.tap(find.byKey(const Key('settings-test-connection')));
+    await tester.pumpAndSettle();
+    expect(find.text('Connection failed: backend offline'), findsOneWidget);
+  });
+
+  testWidgets(
+    'editing URL or API key clears stale health badge and ignores in-flight result',
+    (tester) async {
+      final probeGate = Completer<BackendHealth>();
+      var callCount = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsScreen(
+            authStorage: _AuthStorage(),
+            initialBackendUrl: 'http://localhost:3000',
+            initialApiKey: 'valid-key',
+            testConnection: ({required backendUrl, required apiKey}) {
+              callCount++;
+              if (callCount == 1) {
+                return Future.value(
+                  const BackendHealth(ok: true, version: '1.0.0-go'),
+                );
+              }
+              return probeGate.future;
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('settings-test-connection')));
+      await tester.pumpAndSettle();
+      expect(find.text('Connected · 1.0.0-go'), findsOneWidget);
+
+      // Moving focus/selection without changing text must keep the badge.
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Backend URL'),
+          matching: find.byType(TextField),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Connected · 1.0.0-go'), findsOneWidget);
+
+      // Editing URL clears the stale Connected badge immediately.
+      await tester.enterText(
+        find.ancestor(
+          of: find.text('Backend URL'),
+          matching: find.byType(TextField),
+        ),
+        'http://localhost:3999',
+      );
+      await tester.pump();
+      expect(find.text('Connected · 1.0.0-go'), findsNothing);
+
+      // Start a second probe and edit API key before it resolves: the late
+      // completion must be ignored.
+      await tester.tap(find.byKey(const Key('settings-test-connection')));
+      await tester.pump();
+      await tester.enterText(
+        find.ancestor(
+          of: find.text('API key'),
+          matching: find.byType(TextField),
+        ),
+        'newer-key',
+      );
+      await tester.pump();
+      probeGate.complete(const BackendHealth(ok: true, version: 'stale-v1'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('stale-v1'), findsNothing);
+
+      // Empty key reports validation without calling probe.
+      await tester.enterText(
+        find.ancestor(
+          of: find.text('API key'),
+          matching: find.byType(TextField),
+        ),
+        '',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('settings-test-connection')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Enter both a backend URL and API key first.'),
+        findsOneWidget,
+      );
+      expect(callCount, 2);
+    },
+  );
+
+  testWidgets('Appearance toggle switches ThemeLogic between Dark and Light', (
+    tester,
+  ) async {
+    final originalMode = ThemeLogic().mode.value;
+    addTearDown(() => ThemeLogic().mode.value = originalMode);
+    ThemeLogic().mode.value = ThemeMode.dark;
+
+    await tester.pumpWidget(
+      MaterialApp(home: SettingsScreen(authStorage: _AuthStorage())),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('settings-theme-light')));
+    await tester.tap(find.byKey(const Key('settings-theme-light')));
+    await tester.pumpAndSettle();
+    expect(ThemeLogic().mode.value, ThemeMode.light);
+
+    await tester.tap(find.byKey(const Key('settings-theme-dark')));
+    await tester.pumpAndSettle();
+    expect(ThemeLogic().mode.value, ThemeMode.dark);
   });
 }
 

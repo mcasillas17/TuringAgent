@@ -55,6 +55,7 @@ class ResponsiveShell extends StatefulWidget {
     this.initialBackendUrl = 'http://localhost:3000',
     this.initialApiKey = '',
     this.onSettingsChanged,
+    this.testConnection,
   });
 
   final TuringApi apiClient;
@@ -64,6 +65,7 @@ class ResponsiveShell extends StatefulWidget {
   final String initialBackendUrl;
   final String initialApiKey;
   final VoidCallback? onSettingsChanged;
+  final BackendConnectionTester? testConnection;
 
   @override
   State<ResponsiveShell> createState() => _ResponsiveShellState();
@@ -990,6 +992,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           initialApiKey: widget.initialApiKey,
           onSaved: widget.onSettingsChanged,
           loadLocalEngine: widget.apiClient.getLocalEngine,
+          testConnection: widget.testConnection,
           apiClient: widget.apiClient,
         ),
       ),
@@ -1268,11 +1271,19 @@ class _Sidebar extends StatelessWidget {
   /// Raised with each destination added: every nav row is about 37 logical
   /// pixels of FIXED height, and the thing that overflows first when there is
   /// not enough room is the footer, where Settings lives.
-  static const double _pinnedNavMinHeight = 580;
+  static const double _pinnedNavMinHeight = 600;
+
+  static const Set<ShellDestination> _workbenchDestinations = {
+    ShellDestination.needsYou,
+    ShellDestination.skills,
+    ShellDestination.memory,
+    ShellDestination.automations,
+  };
 
   @override
   Widget build(BuildContext context) {
     final showingChats = destination == ShellDestination.chats;
+    final isMac = Theme.of(context).platform == TargetPlatform.macOS;
     return Container(
       width: width,
       color: palette.surface,
@@ -1281,21 +1292,34 @@ class _Sidebar extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final pinNav = constraints.maxHeight >= _pinnedNavMinHeight;
-            return _content(pinNav: pinNav, showingChats: showingChats);
+            return _content(
+              pinNav: pinNav,
+              showingChats: showingChats,
+              searchShortcut: isMac ? '⌘K' : 'Ctrl+K',
+            );
           },
         ),
       ),
     );
   }
 
-  Widget _content({required bool pinNav, required bool showingChats}) {
-    final navItems = [
+  Widget _content({
+    required bool pinNav,
+    required bool showingChats,
+    required String searchShortcut,
+  }) {
+    final visibleDestinations = [
       for (final item in ShellDestination.navigation)
         // An empty queue takes no space; it stays while it is open, so the
         // page in view never loses its place in the rail.
         if (item != ShellDestination.needsYou ||
             attentionBadge != null ||
             destination == item)
+          item,
+    ];
+    final workbenchNav = [
+      for (final item in visibleDestinations)
+        if (_workbenchDestinations.contains(item))
           _NavItem(
             destination: item,
             palette: palette,
@@ -1304,32 +1328,73 @@ class _Sidebar extends StatelessWidget {
             onTap: () => onSelectDestination(item),
           ),
     ];
+    final engineNav = [
+      for (final item in visibleDestinations)
+        if (!_workbenchDestinations.contains(item))
+          _NavItem(
+            destination: item,
+            palette: palette,
+            selected: destination == item,
+            onTap: () => onSelectDestination(item),
+          ),
+    ];
+    final navItems = <Widget>[
+      ...workbenchNav,
+      if (workbenchNav.isNotEmpty && engineNav.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+          child: Divider(
+            height: 1,
+            color: palette.border.withValues(alpha: 0.75),
+          ),
+        ),
+      ...engineNav,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const ChromaticHairline(height: 2),
+        const ChromaticHairline(height: 2.5),
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
           child: Row(
             children: [
-              const TuringMark(size: 24),
-              const SizedBox(width: 11),
+              const TuringMark(size: 26),
+              const SizedBox(width: 10),
               Text(
                 'Turing',
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
+                  letterSpacing: -0.35,
                   color: palette.text,
                 ),
+              ),
+              const Spacer(),
+              _KeyBadge(
+                label: searchShortcut,
+                palette: palette,
+                onTap: onSearch,
               ),
             ],
           ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          child: FilledButton.icon(
+          // Keep the sidebar utility action outlined so each active stage owns
+          // the single solid Prowler Magenta primary button per view.
+          child: OutlinedButton.icon(
             onPressed: creating ? null : onNewConversation,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: palette.violet.withValues(
+                alpha: palette.isDark ? 0.12 : 0.06,
+              ),
+              side: BorderSide(
+                color: palette.brand.withValues(
+                  alpha: palette.isDark ? 0.55 : 0.42,
+                ),
+                width: 1.25,
+              ),
+            ),
             icon: creating
                 ? SizedBox.square(
                     dimension: 15,
@@ -1338,7 +1403,7 @@ class _Sidebar extends StatelessWidget {
                       color: palette.textMuted,
                     ),
                   )
-                : const Icon(Icons.add, size: 18),
+                : Icon(Icons.add, size: 18, color: palette.brand),
             label: Text(creating ? 'Starting...' : 'New chat'),
           ),
         ),
@@ -1512,35 +1577,28 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
       child: Material(
         color: selected
-            ? palette.brand.withValues(alpha: palette.isDark ? 0.14 : 0.10)
+            ? palette.violet.withValues(alpha: palette.isDark ? 0.16 : 0.10)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: selected
+                ? palette.brand.withValues(alpha: palette.isDark ? 0.50 : 0.36)
+                : Colors.transparent,
+            width: 1.25,
+          ),
+        ),
         child: InkWell(
           onTap: onTap,
           hoverColor: palette.raised,
           borderRadius: BorderRadius.circular(8),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: Row(
               children: [
-                Container(
-                  width: 3,
-                  height: 16,
-                  margin: const EdgeInsets.only(right: 8),
-                  decoration: BoxDecoration(
-                    gradient: selected
-                        ? LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [palette.brand, palette.cyan],
-                          )
-                        : null,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
                 Icon(
                   selected ? destination.selectedIcon : destination.icon,
                   size: 17,
@@ -1628,9 +1686,19 @@ class _SessionTileState extends State<_SessionTile> {
         onExit: (_) => setState(() => _hovered = false),
         child: Material(
           color: widget.selected
-              ? palette.brand.withValues(alpha: palette.isDark ? 0.14 : 0.10)
+              ? palette.violet.withValues(alpha: palette.isDark ? 0.16 : 0.10)
               : (_hovered ? palette.raised : Colors.transparent),
-          borderRadius: BorderRadius.circular(8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: BorderSide(
+              color: widget.selected
+                  ? palette.brand.withValues(
+                      alpha: palette.isDark ? 0.48 : 0.34,
+                    )
+                  : Colors.transparent,
+              width: 1.25,
+            ),
+          ),
           child: InkWell(
             onTap: widget.onTap,
             hoverColor: Colors.transparent,
@@ -2057,9 +2125,9 @@ class _SidebarFooter extends StatelessWidget {
                     : Icons.dark_mode_outlined,
                 tooltip: isDark ? 'Light theme' : 'Dark theme',
                 palette: palette,
-                onPressed: () => ThemeLogic().mode.value = isDark
-                    ? ThemeMode.light
-                    : ThemeMode.dark,
+                onPressed: () => ThemeLogic().setThemeMode(
+                  isDark ? ThemeMode.light : ThemeMode.dark,
+                ),
               );
             },
           ),
@@ -2100,9 +2168,13 @@ class _IconAction extends StatelessWidget {
       onPressed: onPressed,
       color: palette.textMuted,
       hoverColor: palette.raised,
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        minimumSize: const Size(28, 28),
+        padding: EdgeInsets.zero,
+      ),
+      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
       padding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -2125,18 +2197,18 @@ class _EmptyState extends StatelessWidget {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(28),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
+            constraints: const BoxConstraints(maxWidth: 480),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const TuringMark(size: 52),
+                const TuringMark(size: 56),
                 const SizedBox(height: 20),
                 Text(
                   'Ask Turing anything',
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 23,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
+                    letterSpacing: -0.45,
                     color: palette.text,
                   ),
                 ),
@@ -2160,25 +2232,41 @@ class _EmptyState extends StatelessWidget {
                 const SizedBox(height: 22),
                 Wrap(
                   alignment: WrapAlignment.center,
-                  spacing: 16,
+                  spacing: 10,
                   runSpacing: 8,
                   children: [
                     _CapabilityCue(
                       icon: Icons.computer_outlined,
                       label: 'Local-first',
+                      accent: palette.success,
                       palette: palette,
                     ),
                     _CapabilityCue(
                       icon: Icons.verified_user_outlined,
                       label: 'Gated tools',
+                      accent: palette.warning,
                       palette: palette,
                     ),
                     _CapabilityCue(
                       icon: Icons.psychology_outlined,
                       label: 'Memory vault',
+                      accent: palette.violet,
                       palette: palette,
                     ),
                   ],
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  Theme.of(context).platform == TargetPlatform.macOS
+                      ? '⌘N New chat  ·  ⌘K Search  ·  ⌘, Settings'
+                      : 'Ctrl+N New chat  ·  Ctrl+K Search  ·  Ctrl+, Settings',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontFamily: 'Menlo',
+                    fontFamilyFallback: const ['monospace'],
+                    color: palette.textMuted.withValues(alpha: 0.85),
+                  ),
                 ),
               ],
             ),
@@ -2193,22 +2281,84 @@ class _CapabilityCue extends StatelessWidget {
   const _CapabilityCue({
     required this.icon,
     required this.label,
+    required this.accent,
     required this.palette,
   });
 
   final IconData icon;
   final String label;
+  final Color accent;
   final AppPalette palette;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: palette.textMuted),
-        const SizedBox(width: 5),
-        Text(label, style: TextStyle(fontSize: 12, color: palette.textMuted)),
-      ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: palette.surface.withValues(alpha: palette.isDark ? 0.85 : 0.92),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: accent.withValues(alpha: palette.isDark ? 0.36 : 0.32),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13.5, color: accent),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: palette.text,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KeyBadge extends StatelessWidget {
+  const _KeyBadge({
+    required this.label,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Search conversations ($label)',
+      child: Material(
+        color: palette.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(color: palette.border),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                fontFamily: 'Menlo',
+                fontFamilyFallback: const ['monospace'],
+                color: palette.textMuted,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

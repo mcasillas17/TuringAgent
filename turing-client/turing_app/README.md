@@ -40,10 +40,17 @@ or production mobile support.
 
 Implemented in the client:
 
-- Existing TuringAgent app shell with desktop sidebar and compact drawer.
-- Backend URL and API key settings stored through secure client storage.
-- gRPC client for config, sessions, message search, event replay, streaming session events, and approval actions.
-- Chats destination wired to backend sessions and streamed message deltas.
+- Existing TuringAgent app shell with grouped desktop sidebar, platform-aware
+  shortcut badges (`⌘K`/`Ctrl+K`), compact drawer, and persisted dark/light
+  appearance (`Beyond Void` / `Earth-1610 Daylight Print`).
+- Backend URL, API key, live `HealthService` connection test, and model
+  provider settings stored through secure client storage.
+- gRPC client for config, health/version checks, sessions, message search,
+  event replay, streaming session events, and approval actions.
+- Chats destination wired to backend sessions, streamed message deltas,
+  multiline auto-growing composer (`Enter` to send, `Shift+Enter` for newline),
+  clickable empty-chat starter prompts, one-click reply copy, and
+  scroll-anchored **Load earlier messages** history pagination.
 - Active conversations are cursor-paginated and expose rename, archive, and
   permanent delete actions; an archived-conversations dialog paginates,
   renames, restores, or permanently deletes archived rows.
