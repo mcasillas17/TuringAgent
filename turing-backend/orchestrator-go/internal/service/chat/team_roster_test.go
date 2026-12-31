@@ -220,7 +220,7 @@ func TestTheTeamIsOfferedOnlyWhereARunCanDelegate(t *testing.T) {
 			h.service.SetTeamRoster(test.source)
 			input := base
 			test.mutate(&input)
-			roster, _, err := h.service.teamRosterFor(context.Background(), input)
+			roster, _, _, err := h.service.teamRosterFor(context.Background(), input)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -49,6 +49,7 @@ import '../models/agent_descriptor.dart';
 import '../models/agent_profile.dart';
 import '../models/delegation.dart';
 import '../models/device.dart';
+import '../models/remote_operation.dart';
 import '../models/approval.dart';
 import '../models/attention.dart';
 import '../models/audit.dart';
@@ -610,6 +611,7 @@ class TuringGrpcApi
             ),
           )
           .toList(growable: false),
+      remoteMcpDeferredPolling: disclosure.remoteMcpDeferredPolling,
       integrationEndpoints: disclosure.integrationEndpoints
           .map(
             (entry) => IntegrationEgressDestination(
@@ -1690,6 +1692,46 @@ class TuringGrpcApi
         teampb.ListAgentProfilesRequest(),
       );
       return response.profiles.map(GrpcMappers.agentProfileToModel).toList();
+    });
+  }
+
+  @override
+  Future<List<RemoteOperation>> listRemoteOperations({
+    required String sessionId,
+  }) {
+    return _statusCall('mcp_operations', () async {
+      final response = await _mcpRegistry.listRemoteOperations(
+        mcppb.ListRemoteOperationsRequest(sessionId: sessionId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.operations
+          .map(GrpcMappers.remoteOperationToModel)
+          .toList();
+    });
+  }
+
+  @override
+  Future<RemoteOperation> getRemoteOperation({required String operationId}) {
+    return _statusCall('mcp_operations', () async {
+      final response = await _mcpRegistry.getRemoteOperation(
+        mcppb.GetRemoteOperationRequest(operationId: operationId),
+      );
+      return GrpcMappers.remoteOperationToModel(response);
+    });
+  }
+
+  @override
+  Future<CancelRemoteOperationReceipt> cancelRemoteOperation({
+    required String operationId,
+  }) {
+    return _statusCall('mcp_operations', () async {
+      final response = await _mcpRegistry.cancelRemoteOperation(
+        mcppb.CancelRemoteOperationRequest(operationId: operationId),
+      );
+      return CancelRemoteOperationReceipt(
+        operation: GrpcMappers.remoteOperationToModel(response.operation),
+        receiptSummary: response.receiptSummary,
+      );
     });
   }
 

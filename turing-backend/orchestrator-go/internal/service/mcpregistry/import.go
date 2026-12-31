@@ -282,10 +282,22 @@ type Server struct {
 	// deleted-id-recreation interleaving proof, via SetMcpServerEnabled's
 	// enable-time discovery instead of CallTool.
 	discoverCredentialLockBarrier func()
-	// Protocol era and opt-in inline Tasks flags (configured in app.New from
-	// TURING_MCP_CLIENT_ERA and TURING_MCP_TASKS_ENABLED).
-	clientEra    mcpwire.ClientEra
-	tasksEnabled bool
+	// Protocol era and opt-in Tasks / Deferred Results flags (configured in
+	// app.New from TURING_MCP_CLIENT_ERA, TURING_MCP_TASKS_ENABLED,
+	// TURING_MCP_DEFERRED_RESULTS_ENABLED, and TURING_MCP_DEFERRED_TIMEOUT_MS).
+	clientEra              mcpwire.ClientEra
+	tasksEnabled           bool
+	deferredResultsEnabled bool
+	deferredTimeout        time.Duration
+	events                 EventPublisher
+	dispatcher             RunDispatcher
+	pollerMu               sync.Mutex
+	pollerCancel           context.CancelFunc
+	pollerDone             chan struct{}
+	pollerKick             chan struct{}
+	deferredMaxGlobal      int
+	deferredMaxPerServer   int
+	deferredPollerID       string
 	// Per-server context-cancellable OAuth refresh serialization gates.
 	oauthLocksMu sync.Mutex
 	oauthGates   map[string]chan struct{}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/approvalpreview"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/app"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
@@ -18,49 +19,53 @@ import (
 )
 
 type Config struct {
-	ClientAPIKey             string
-	RuntimeToken             string
-	ApprovalConsumerToken    string
-	ApprovalJWTSecret        string
-	EgressSigningSecret      string
-	IntegrationKey           string
-	DatabasePath             string
-	SkillsRoot               string
-	MemoryRoot               string
-	MemoryDisplayRoot        string
-	LocalModel               string
-	OpenAIBaseURL            string
-	OpenAIModel              string
-	OpenAIEnabled            bool
-	AgentCredentialNames     []string
-	FilesMCPEnabled          bool
-	MCPFilesBaseURL          string
-	MCPFilesCleanupToken     string
-	TeamRoot                 string
-	AgentTeamEnabled         bool
-	MaxDelegationsPerRun     int
-	DelegationResultMaxBytes int
-	QueueMaxWaitMS           int
-	JobTimeoutMS             int
-	JobMaxAttempts           int
-	JobReaperIntervalMS      int
-	AutomationTickMS         int
-	MaxConcurrentRunsGeneral int
-	AttendedReserveSlots     int
-	MaxToolCallsPerRun       int
-	ApprovalTTLMS            int
-	WebEnabled               bool
-	WebSearchProvider        string
-	WebSearchEndpoint        string
-	WebSearchAPIKey          string
-	WebAllowedDomains        []string
-	WebDeniedDomains         []string
-	WebMaxResponseBytes      int
-	WebTimeoutMS             int
-	MCPServerAllowedOrigins  []string
-	PublicTLSCertFile        string
-	PublicTLSKeyFile         string
-	PublicTLSClientCAFile    string
+	ClientAPIKey              string
+	RuntimeToken              string
+	ApprovalConsumerToken     string
+	ApprovalJWTSecret         string
+	EgressSigningSecret       string
+	IntegrationKey            string
+	DatabasePath              string
+	SkillsRoot                string
+	MemoryRoot                string
+	MemoryDisplayRoot         string
+	LocalModel                string
+	OpenAIBaseURL             string
+	OpenAIModel               string
+	OpenAIEnabled             bool
+	AgentCredentialNames      []string
+	FilesMCPEnabled           bool
+	MCPFilesBaseURL           string
+	MCPFilesCleanupToken      string
+	MCPClientEra              mcpwire.ClientEra
+	MCPTasksEnabled           bool
+	MCPDeferredResultsEnabled bool
+	MCPDeferredTimeoutMS      int
+	TeamRoot                  string
+	AgentTeamEnabled          bool
+	MaxDelegationsPerRun      int
+	DelegationResultMaxBytes  int
+	QueueMaxWaitMS            int
+	JobTimeoutMS              int
+	JobMaxAttempts            int
+	JobReaperIntervalMS       int
+	AutomationTickMS          int
+	MaxConcurrentRunsGeneral  int
+	AttendedReserveSlots      int
+	MaxToolCallsPerRun        int
+	ApprovalTTLMS             int
+	WebEnabled                bool
+	WebSearchProvider         string
+	WebSearchEndpoint         string
+	WebSearchAPIKey           string
+	WebAllowedDomains         []string
+	WebDeniedDomains          []string
+	WebMaxResponseBytes       int
+	WebTimeoutMS              int
+	MCPServerAllowedOrigins   []string
+	PublicTLSCertFile         string
+	PublicTLSKeyFile          string
+	PublicTLSClientCAFile     string
 }
 
 type App struct {
@@ -109,49 +114,53 @@ func (r *Repository) RegisterLocalMCPServer(ctx context.Context, name string) er
 
 func NewApp(cfg Config) (*App, error) {
 	inner, err := app.New(config.Config{
-		ClientAPIKey:             cfg.ClientAPIKey,
-		RuntimeToken:             cfg.RuntimeToken,
-		ApprovalConsumerToken:    cfg.ApprovalConsumerToken,
-		ApprovalJWTSecret:        cfg.ApprovalJWTSecret,
-		EgressSigningSecret:      cfg.EgressSigningSecret,
-		IntegrationKey:           cfg.IntegrationKey,
-		DatabasePath:             cfg.DatabasePath,
-		SkillsRoot:               cfg.SkillsRoot,
-		MemoryRoot:               cfg.MemoryRoot,
-		MemoryDisplayRoot:        cfg.MemoryDisplayRoot,
-		LocalModel:               cfg.LocalModel,
-		OpenAIBaseURL:            cfg.OpenAIBaseURL,
-		OpenAIModel:              cfg.OpenAIModel,
-		OpenAIEnabled:            cfg.OpenAIEnabled,
-		AgentCredentialNames:     cfg.AgentCredentialNames,
-		FilesMCPEnabled:          cfg.FilesMCPEnabled,
-		MCPFilesBaseURL:          cfg.MCPFilesBaseURL,
-		MCPFilesCleanupToken:     cfg.MCPFilesCleanupToken,
-		TeamRoot:                 cfg.TeamRoot,
-		AgentTeamEnabled:         cfg.AgentTeamEnabled,
-		MaxDelegationsPerRun:     cfg.MaxDelegationsPerRun,
-		DelegationResultMaxBytes: cfg.DelegationResultMaxBytes,
-		QueueMaxWaitMS:           cfg.QueueMaxWaitMS,
-		JobTimeoutMS:             cfg.JobTimeoutMS,
-		JobMaxAttempts:           cfg.JobMaxAttempts,
-		JobReaperIntervalMS:      cfg.JobReaperIntervalMS,
-		AutomationTickMS:         cfg.AutomationTickMS,
-		MaxConcurrentRunsGeneral: cfg.MaxConcurrentRunsGeneral,
-		AttendedReserveSlots:     cfg.AttendedReserveSlots,
-		MaxToolCallsPerRun:       cfg.MaxToolCallsPerRun,
-		ApprovalTTLMS:            cfg.ApprovalTTLMS,
-		WebEnabled:               cfg.WebEnabled,
-		WebSearchProvider:        cfg.WebSearchProvider,
-		WebSearchEndpoint:        cfg.WebSearchEndpoint,
-		WebSearchAPIKey:          cfg.WebSearchAPIKey,
-		WebAllowedDomains:        cfg.WebAllowedDomains,
-		WebDeniedDomains:         cfg.WebDeniedDomains,
-		WebMaxResponseBytes:      cfg.WebMaxResponseBytes,
-		WebTimeoutMS:             cfg.WebTimeoutMS,
-		MCPServerAllowedOrigins:  cfg.MCPServerAllowedOrigins,
-		PublicTLSCertFile:        cfg.PublicTLSCertFile,
-		PublicTLSKeyFile:         cfg.PublicTLSKeyFile,
-		PublicTLSClientCAFile:    cfg.PublicTLSClientCAFile,
+		ClientAPIKey:              cfg.ClientAPIKey,
+		RuntimeToken:              cfg.RuntimeToken,
+		ApprovalConsumerToken:     cfg.ApprovalConsumerToken,
+		ApprovalJWTSecret:         cfg.ApprovalJWTSecret,
+		EgressSigningSecret:       cfg.EgressSigningSecret,
+		IntegrationKey:            cfg.IntegrationKey,
+		DatabasePath:              cfg.DatabasePath,
+		SkillsRoot:                cfg.SkillsRoot,
+		MemoryRoot:                cfg.MemoryRoot,
+		MemoryDisplayRoot:         cfg.MemoryDisplayRoot,
+		LocalModel:                cfg.LocalModel,
+		OpenAIBaseURL:             cfg.OpenAIBaseURL,
+		OpenAIModel:               cfg.OpenAIModel,
+		OpenAIEnabled:             cfg.OpenAIEnabled,
+		AgentCredentialNames:      cfg.AgentCredentialNames,
+		FilesMCPEnabled:           cfg.FilesMCPEnabled,
+		MCPFilesBaseURL:           cfg.MCPFilesBaseURL,
+		MCPFilesCleanupToken:      cfg.MCPFilesCleanupToken,
+		MCPClientEra:              cfg.MCPClientEra,
+		MCPTasksEnabled:           cfg.MCPTasksEnabled,
+		MCPDeferredResultsEnabled: cfg.MCPDeferredResultsEnabled,
+		MCPDeferredTimeoutMS:      cfg.MCPDeferredTimeoutMS,
+		TeamRoot:                  cfg.TeamRoot,
+		AgentTeamEnabled:          cfg.AgentTeamEnabled,
+		MaxDelegationsPerRun:      cfg.MaxDelegationsPerRun,
+		DelegationResultMaxBytes:  cfg.DelegationResultMaxBytes,
+		QueueMaxWaitMS:            cfg.QueueMaxWaitMS,
+		JobTimeoutMS:              cfg.JobTimeoutMS,
+		JobMaxAttempts:            cfg.JobMaxAttempts,
+		JobReaperIntervalMS:       cfg.JobReaperIntervalMS,
+		AutomationTickMS:          cfg.AutomationTickMS,
+		MaxConcurrentRunsGeneral:  cfg.MaxConcurrentRunsGeneral,
+		AttendedReserveSlots:      cfg.AttendedReserveSlots,
+		MaxToolCallsPerRun:        cfg.MaxToolCallsPerRun,
+		ApprovalTTLMS:             cfg.ApprovalTTLMS,
+		WebEnabled:                cfg.WebEnabled,
+		WebSearchProvider:         cfg.WebSearchProvider,
+		WebSearchEndpoint:         cfg.WebSearchEndpoint,
+		WebSearchAPIKey:           cfg.WebSearchAPIKey,
+		WebAllowedDomains:         cfg.WebAllowedDomains,
+		WebDeniedDomains:          cfg.WebDeniedDomains,
+		WebMaxResponseBytes:       cfg.WebMaxResponseBytes,
+		WebTimeoutMS:              cfg.WebTimeoutMS,
+		MCPServerAllowedOrigins:   cfg.MCPServerAllowedOrigins,
+		PublicTLSCertFile:         cfg.PublicTLSCertFile,
+		PublicTLSKeyFile:          cfg.PublicTLSKeyFile,
+		PublicTLSClientCAFile:     cfg.PublicTLSClientCAFile,
 	})
 	if err != nil {
 		return nil, err
@@ -169,7 +178,12 @@ func (a *App) Stop() {
 	if a != nil && a.inner != nil {
 		a.inner.Stop()
 	}
+}
 
+func (a *App) SetMCPHTTPClient(client *http.Client) {
+	if a != nil && a.inner != nil && a.inner.MCPRegistryService != nil {
+		a.inner.MCPRegistryService.SetHTTPClient(client)
+	}
 }
 
 func (a *App) SetPreviewEndpoint(endpoint string) {

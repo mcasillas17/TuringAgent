@@ -327,6 +327,54 @@ func (c *mcpClient) getTask(ctx context.Context, taskID string) (state mcpwire.T
 	return mcpwire.ParseTaskGetResultRedacted(raw, c.redactString)
 }
 
+// getTaskModern sends a stateless 2026-07-28 tasks/get request without
+// requiring a prior server/discover round trip on this fresh client instance.
+func (c *mcpClient) getTaskModern(ctx context.Context, taskID string) (state mcpwire.TaskState, err error) {
+	defer func() {
+		err = c.redactErr(err)
+	}()
+	params := mcpwire.ModernRequestParams(
+		map[string]any{"taskId": taskID},
+		mcpwire.ModernProtocolVersion,
+		"turing-orchestrator",
+		mcpClientImplementationVersion,
+		true,
+	)
+	raw, err := c.roundTripWithVersion(ctx, mcpwire.ModernProtocolVersion, mcpwire.MethodTasksGet, params, taskID, true, nil)
+	if err != nil {
+		return mcpwire.TaskState{}, err
+	}
+	return mcpwire.ParseTaskGetResultRedacted(raw, c.redactString)
+}
+
+// cancelTaskModern sends a stateless 2026-07-28 tasks/cancel request and
+// decodes any task state included in the peer's response. When the peer returns
+// an acknowledgement without a task status field, hasState is false.
+func (c *mcpClient) cancelTaskModern(ctx context.Context, taskID string) (state mcpwire.TaskState, hasState bool, err error) {
+	defer func() {
+		err = c.redactErr(err)
+	}()
+	params := mcpwire.ModernRequestParams(
+		map[string]any{"taskId": taskID},
+		mcpwire.ModernProtocolVersion,
+		"turing-orchestrator",
+		mcpClientImplementationVersion,
+		true,
+	)
+	raw, err := c.roundTripWithVersion(ctx, mcpwire.ModernProtocolVersion, mcpwire.MethodTasksCancel, params, taskID, true, nil)
+	if err != nil {
+		return mcpwire.TaskState{}, false, err
+	}
+	if _, hasStatus := raw["status"]; hasStatus {
+		parsed, parseErr := mcpwire.ParseTaskGetResultRedacted(raw, c.redactString)
+		if parseErr != nil {
+			return mcpwire.TaskState{}, false, parseErr
+		}
+		return parsed, true, nil
+	}
+	return mcpwire.TaskState{}, false, nil
+}
+
 func (c *mcpClient) cancelTask(taskID string) {
 	if c.connection.Era() != mcpwire.EraModern || taskID == "" {
 		return

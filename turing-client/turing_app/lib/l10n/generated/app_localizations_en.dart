@@ -651,6 +651,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get egressDialogMcpHeading => 'Remote MCP destinations:';
 
   @override
+  String get egressDialogMcpDeferredPollingNotice =>
+      'If a remote MCP tool returns a long-running task, Turing may continue sending status checks (tasks/get) and cancellation requests (tasks/cancel) to the exact disclosed endpoint after this turn completes, up to the operation deadline.';
+
+  @override
   String get egressDialogIntegrationHeading =>
       'Connected-account destinations:';
 

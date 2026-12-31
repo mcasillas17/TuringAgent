@@ -37,6 +37,9 @@ var canonicalNames = []string{
 	"delegation.started",
 	"delegation.updated",
 	"delegation.finished",
+	"mcp.operation.started",
+	"mcp.operation.updated",
+	"mcp.operation.finished",
 	AttentionChanged,
 }
 

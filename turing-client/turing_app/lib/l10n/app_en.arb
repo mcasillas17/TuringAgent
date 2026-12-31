@@ -289,6 +289,7 @@
   },
   "egressDialogMaySendHeading": "This run may send:",
   "egressDialogMcpHeading": "Remote MCP destinations:",
+  "egressDialogMcpDeferredPollingNotice": "If a remote MCP tool returns a long-running task, Turing may continue sending status checks (tasks/get) and cancellation requests (tasks/cancel) to the exact disclosed endpoint after this turn completes, up to the operation deadline.",
   "egressDialogIntegrationHeading": "Connected-account destinations:",
   "egressDialogWebHeading": "Web destinations:",
   "egressDialogWebAllowedDomains": "Allowed domains: {domains}",

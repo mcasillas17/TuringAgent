@@ -1083,4 +1083,32 @@ func TestLoadFromMapParsesMCPClientEraAndTasksFlag(t *testing.T) {
 	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_MCP_CLIENT_ERA") {
 		t.Fatalf("invalid era error = %v, want refusal", err)
 	}
+
+	// TURING_MCP_DEFERRED_RESULTS_ENABLED defaults false with 30m timeout.
+	if cfg.MCPDeferredResultsEnabled || cfg.MCPDeferredTimeoutMS != 30*60*1000 {
+		t.Fatalf("deferred defaults = (%v, %d), want (false, %d)", cfg.MCPDeferredResultsEnabled, cfg.MCPDeferredTimeoutMS, 30*60*1000)
+	}
+
+	// Deferred results require TURING_MCP_TASKS_ENABLED=true.
+	env = requiredEnv()
+	env["TURING_MCP_CLIENT_ERA"] = "dual"
+	env["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
+	env["TURING_MCP_DEFERRED_RESULTS_ENABLED"] = "true"
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_MCP_DEFERRED_RESULTS_ENABLED") {
+		t.Fatalf("deferred without tasks error = %v, want refusal", err)
+	}
+
+	// Deferred results + tasks + dual + key succeeds, and respects bounds up to 24h.
+	env["TURING_MCP_TASKS_ENABLED"] = "true"
+	env["TURING_MCP_DEFERRED_TIMEOUT_MS"] = "86400000"
+	cfg, err = LoadFromMap(env)
+	if err != nil || !cfg.MCPDeferredResultsEnabled || cfg.MCPDeferredTimeoutMS != 86400000 {
+		t.Fatalf("deferred valid config = (%v, %d, %v)", cfg.MCPDeferredResultsEnabled, cfg.MCPDeferredTimeoutMS, err)
+	}
+
+	// Above 24h refused.
+	env["TURING_MCP_DEFERRED_TIMEOUT_MS"] = "86400001"
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_MCP_DEFERRED_TIMEOUT_MS") {
+		t.Fatalf("deferred timeout >24h error = %v, want refusal", err)
+	}
 }

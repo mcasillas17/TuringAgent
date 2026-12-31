@@ -91,5 +91,105 @@ class McpOAuthGrantType extends $pb.ProtobufEnum {
   const McpOAuthGrantType._(super.value, super.name);
 }
 
+class McpRemoteOperationState extends $pb.ProtobufEnum {
+  static const McpRemoteOperationState MCP_REMOTE_OPERATION_STATE_UNSPECIFIED =
+      McpRemoteOperationState._(
+          0, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_UNSPECIFIED');
+  static const McpRemoteOperationState MCP_REMOTE_OPERATION_STATE_PENDING =
+      McpRemoteOperationState._(
+          1, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_PENDING');
+  static const McpRemoteOperationState MCP_REMOTE_OPERATION_STATE_WORKING =
+      McpRemoteOperationState._(
+          2, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_WORKING');
+  static const McpRemoteOperationState
+      MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED = McpRemoteOperationState._(3,
+          _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED');
+  static const McpRemoteOperationState MCP_REMOTE_OPERATION_STATE_COMPLETED =
+      McpRemoteOperationState._(
+          4, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_COMPLETED');
+  static const McpRemoteOperationState MCP_REMOTE_OPERATION_STATE_FAILED =
+      McpRemoteOperationState._(
+          5, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_FAILED');
+  static const McpRemoteOperationState MCP_REMOTE_OPERATION_STATE_CANCELLED =
+      McpRemoteOperationState._(
+          6, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_CANCELLED');
+  static const McpRemoteOperationState
+      MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME = McpRemoteOperationState._(7,
+          _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME');
+
+  static const $core.List<McpRemoteOperationState> values =
+      <McpRemoteOperationState>[
+    MCP_REMOTE_OPERATION_STATE_UNSPECIFIED,
+    MCP_REMOTE_OPERATION_STATE_PENDING,
+    MCP_REMOTE_OPERATION_STATE_WORKING,
+    MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED,
+    MCP_REMOTE_OPERATION_STATE_COMPLETED,
+    MCP_REMOTE_OPERATION_STATE_FAILED,
+    MCP_REMOTE_OPERATION_STATE_CANCELLED,
+    MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME,
+  ];
+
+  static final $core.List<McpRemoteOperationState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
+  static McpRemoteOperationState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const McpRemoteOperationState._(super.value, super.name);
+}
+
+class McpRemoteOperationCancelState extends $pb.ProtobufEnum {
+  static const McpRemoteOperationCancelState
+      MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED =
+      McpRemoteOperationCancelState._(
+          0,
+          _omitEnumNames
+              ? ''
+              : 'MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED');
+  static const McpRemoteOperationCancelState
+      MCP_REMOTE_OPERATION_CANCEL_STATE_NONE = McpRemoteOperationCancelState._(
+          1, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_CANCEL_STATE_NONE');
+  static const McpRemoteOperationCancelState
+      MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED =
+      McpRemoteOperationCancelState._(2,
+          _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED');
+  static const McpRemoteOperationCancelState
+      MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED =
+      McpRemoteOperationCancelState._(
+          3,
+          _omitEnumNames
+              ? ''
+              : 'MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED');
+  static const McpRemoteOperationCancelState
+      MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED =
+      McpRemoteOperationCancelState._(4,
+          _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED');
+  static const McpRemoteOperationCancelState
+      MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN =
+      McpRemoteOperationCancelState._(5,
+          _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN');
+  static const McpRemoteOperationCancelState
+      MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED =
+      McpRemoteOperationCancelState._(
+          6, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED');
+
+  static const $core.List<McpRemoteOperationCancelState> values =
+      <McpRemoteOperationCancelState>[
+    MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED,
+    MCP_REMOTE_OPERATION_CANCEL_STATE_NONE,
+    MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED,
+    MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED,
+    MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED,
+    MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN,
+    MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED,
+  ];
+
+  static final $core.List<McpRemoteOperationCancelState?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static McpRemoteOperationCancelState? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const McpRemoteOperationCancelState._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

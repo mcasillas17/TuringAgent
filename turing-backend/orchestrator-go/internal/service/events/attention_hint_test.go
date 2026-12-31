@@ -181,6 +181,7 @@ var (
 		"message.started", "message.delta", "message.completed",
 		"agent.run.queued", "agent.run.started", "agent.run.step", "agent.run.state_changed",
 		"tool.call.started", "tool.call.completed", "tool.call.failed", "tool.call.denied",
+		"mcp.operation.started", "mcp.operation.updated", "mcp.operation.finished",
 		"error", "system", "session.updated", AttentionChangedType,
 	}
 )

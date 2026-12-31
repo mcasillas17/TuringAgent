@@ -124,6 +124,7 @@ type PendingEgressDecision struct {
 	MemorySnapshotFingerprint string
 	ConsentGrantedAt          string
 	RemoteMCPServers          []RemoteMCPServerEgress
+	RemoteMCPDeferredPolling  bool
 	IntegrationEndpoints      []IntegrationEndpointEgress
 	WebDestinations           []WebEgressDestination
 	WebhookEndpoints          []WebhookEndpointEgress
@@ -151,6 +152,7 @@ type RunEgressDecision struct {
 	MemorySnapshotFingerprint string                      `json:"memorySnapshotFingerprint"`
 	ConsentGrantedAt          string                      `json:"consentGrantedAt"`
 	RemoteMCPServers          []RemoteMCPServerEgress     `json:"remoteMcpServers"`
+	RemoteMCPDeferredPolling  bool                        `json:"remoteMcpDeferredPolling,omitempty"`
 	IntegrationEndpoints      []IntegrationEndpointEgress `json:"integrationEndpoints"`
 	WebDestinations           []WebEgressDestination      `json:"webDestinations,omitempty"`
 	WebhookEndpoints          []WebhookEndpointEgress     `json:"webhookEndpoints,omitempty"`
@@ -432,6 +434,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		MemorySnapshotFingerprint: pending.MemorySnapshotFingerprint,
 		ConsentGrantedAt:          pending.ConsentGrantedAt,
 		RemoteMCPServers:          append([]RemoteMCPServerEgress{}, pending.RemoteMCPServers...),
+		RemoteMCPDeferredPolling:  pending.RemoteMCPDeferredPolling,
 		IntegrationEndpoints:      cloneIntegrationEndpoints(pending.IntegrationEndpoints),
 		WebDestinations:           webDestinations,
 		WebhookEndpoints:          webhookEndpoints,
@@ -446,8 +449,8 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
 			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
-			webhook_endpoints_json, a2a_peers_json
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			webhook_endpoints_json, a2a_peers_json, remote_mcp_deferred_polling
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		decision.DecisionID,
 		decision.Version,
@@ -473,6 +476,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		string(webDestinationsJSON),
 		string(webhookEndpointsJSON),
 		string(a2aPeersJSON),
+		decision.RemoteMCPDeferredPolling,
 	)
 	if err != nil {
 		if isUniqueViolation(err) &&
@@ -485,10 +489,14 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 }
 
 func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (RunEgressDecision, error) {
+	return getRunEgressDecision(ctx, r.db, runID)
+}
+
+func getRunEgressDecision(ctx context.Context, q rowQuerier, runID string) (RunEgressDecision, error) {
 	var decision RunEgressDecision
 	var externalAgentID sql.NullString
 	var categoriesJSON, toolsJSON, remoteMCPServersJSON, integrationEndpointsJSON, webDestinationsJSON, webhookEndpointsJSON, a2aPeersJSON string
-	err := r.db.QueryRowContext(ctx, `
+	err := q.QueryRowContext(ctx, `
 		SELECT decision_id, run_id, decision_version, challenge_nonce,
 			challenge_fingerprint, request_digest, provider, model_name, external_agent_id,
 			external_credential_ref_hash,
@@ -496,7 +504,7 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
 			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
-			webhook_endpoints_json, a2a_peers_json
+			webhook_endpoints_json, a2a_peers_json, remote_mcp_deferred_polling
 		FROM run_egress_decisions
 		WHERE run_id = ?
 	`, runID).Scan(
@@ -524,6 +532,7 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 		&webDestinationsJSON,
 		&webhookEndpointsJSON,
 		&a2aPeersJSON,
+		&decision.RemoteMCPDeferredPolling,
 	)
 	if err != nil {
 		return RunEgressDecision{}, err
@@ -851,12 +860,40 @@ func (r *Repository) RunAllowsRemoteMCP(
 	endpoint string,
 	toolName string,
 ) (bool, error) {
-	decision, err := r.GetRunEgressDecision(ctx, runID)
+	return runAllowsRemoteMCPTx(ctx, r.db, runID, serverName, endpoint, toolName, false)
+}
+
+// RunAllowsDeferredRemoteMCP verifies that the run's persisted egress decision
+// covers the remote MCP tool, its exact endpoint, argument/result categories,
+// AND explicit consent to post-turn deferred polling/cancellation traffic.
+func (r *Repository) RunAllowsDeferredRemoteMCP(
+	ctx context.Context,
+	runID string,
+	serverName string,
+	endpoint string,
+	toolName string,
+) (bool, error) {
+	return runAllowsRemoteMCPTx(ctx, r.db, runID, serverName, endpoint, toolName, true)
+}
+
+func runAllowsRemoteMCPTx(
+	ctx context.Context,
+	q rowQuerier,
+	runID string,
+	serverName string,
+	endpoint string,
+	toolName string,
+	requireDeferredPolling bool,
+) (bool, error) {
+	decision, err := getRunEgressDecision(ctx, q, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
+	}
+	if requireDeferredPolling && !decision.RemoteMCPDeferredPolling {
+		return false, nil
 	}
 	if !slices.Contains(decision.SelectedTools, serverName+"/"+toolName) ||
 		!slices.Contains(decision.DataCategories, "EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS") ||

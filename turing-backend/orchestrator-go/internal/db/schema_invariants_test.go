@@ -80,6 +80,9 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	{table: "mcp_server_headers", kind: schemaTableCascadeOwned, sourceTable: "mcp_servers"},
 	{table: "mcp_server_oauth", kind: schemaTableCascadeOwned, sourceTable: "mcp_servers"},
 	{table: "mcp_inline_tasks", kind: schemaTableCascadeOwned, sourceTable: "agent_runs"},
+	// Deferred remote MCP task handles and results belong to the conversation
+	// that started them and cascade with its session.
+	{table: "mcp_deferred_operations", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 	{
 		table:     "mcp_import_issues",
 		kind:      schemaTableIndependent,

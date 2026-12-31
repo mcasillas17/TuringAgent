@@ -54,6 +54,17 @@ enum TuringEventType {
   // something the Needs-you queue lists may have changed, so read
   // AttentionService.ListAttention again. A hint, never the change itself.
   TURING_EVENT_TYPE_ATTENTION_CHANGED = 27;
+  // On the parent's stream, once, when a registered MCP tools/call returns a
+  // durable remote task that releases the worker slot (MCPP-005). Carries only
+  // Turing's operation_id, never the remote peer's opaque taskId.
+  TURING_EVENT_TYPE_MCP_OPERATION_STARTED = 28;
+  // On the parent's stream, whenever a deferred remote MCP operation's card
+  // state, cancellation receipt, or summary changes.
+  TURING_EVENT_TYPE_MCP_OPERATION_UPDATED = 29;
+  // On the parent's stream, once per deferred remote MCP operation, when it is
+  // joined into a continuation (naming continuationRunId) or abandoned because
+  // the parent turn ended.
+  TURING_EVENT_TYPE_MCP_OPERATION_FINISHED = 30;
 }
 
 message TuringEvent {

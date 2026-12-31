@@ -187,6 +187,18 @@ func (s *PublicServer) ReimportMcpJson(ctx context.Context, req *turingv1.Reimpo
 	return s.service.ReimportMcpJson(ctx, req)
 }
 
+func (s *PublicServer) ListRemoteOperations(ctx context.Context, req *turingv1.ListRemoteOperationsRequest) (*turingv1.ListRemoteOperationsResponse, error) {
+	return s.service.ListRemoteOperations(ctx, req)
+}
+
+func (s *PublicServer) GetRemoteOperation(ctx context.Context, req *turingv1.GetRemoteOperationRequest) (*turingv1.McpRemoteOperation, error) {
+	return s.service.GetRemoteOperation(ctx, req)
+}
+
+func (s *PublicServer) CancelRemoteOperation(ctx context.Context, req *turingv1.CancelRemoteOperationRequest) (*turingv1.CancelRemoteOperationResponse, error) {
+	return s.service.CancelRemoteOperation(ctx, req)
+}
+
 func (*PublicServer) CallRegisteredMcpTool(context.Context, *turingv1.CallRegisteredMcpToolRequest) (*turingv1.CallRegisteredMcpToolResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "MCP tool dispatch is internal")
 }
@@ -233,6 +245,18 @@ func (*InternalServer) SetMcpServerOAuthConfig(context.Context, *turingv1.SetMcp
 
 func (*InternalServer) ReimportMcpJson(context.Context, *turingv1.ReimportMcpJsonRequest) (*turingv1.ReimportMcpJsonResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "MCP server management is public")
+}
+
+func (*InternalServer) ListRemoteOperations(context.Context, *turingv1.ListRemoteOperationsRequest) (*turingv1.ListRemoteOperationsResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "remote MCP operation management is public")
+}
+
+func (*InternalServer) GetRemoteOperation(context.Context, *turingv1.GetRemoteOperationRequest) (*turingv1.McpRemoteOperation, error) {
+	return nil, status.Error(codes.PermissionDenied, "remote MCP operation management is public")
+}
+
+func (*InternalServer) CancelRemoteOperation(context.Context, *turingv1.CancelRemoteOperationRequest) (*turingv1.CancelRemoteOperationResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "remote MCP operation management is public")
 }
 
 func (s *InternalServer) CallRegisteredMcpTool(ctx context.Context, req *turingv1.CallRegisteredMcpToolRequest) (*turingv1.CallRegisteredMcpToolResponse, error) {
@@ -662,6 +686,10 @@ func (s *Server) DeleteMcpServer(ctx context.Context, req *turingv1.DeleteMcpSer
 }
 
 func (s *Server) notifyRegistryChanged() {
+	// Promptly wake the deferred poller so any operation whose server, tool
+	// policy, endpoint, or credential changed transitions to unknown_outcome
+	// immediately without waiting for the next scheduled poll interval.
+	s.kickDeferredPoller()
 	if s.notifier == nil {
 		return
 	}
@@ -1352,11 +1380,13 @@ func (s *Server) CallRegisteredMcpTool(ctx context.Context, req *turingv1.CallRe
 		args = req.GetArgs().AsMap()
 	}
 	result, err := s.CallTool(ctx, CallInput{
-		ServerID:   req.GetServerId(),
-		RunID:      req.GetRunId(),
-		ApprovalID: req.GetApprovalId(),
-		ToolName:   req.GetToolName(),
-		Args:       args,
+		ServerID:            req.GetServerId(),
+		RunID:               req.GetRunId(),
+		ApprovalID:          req.GetApprovalId(),
+		ToolName:            req.GetToolName(),
+		Args:                args,
+		AssignmentAttemptID: req.GetAssignmentAttemptId(),
+		ToolCallID:          req.GetToolCallId(),
 	})
 	if err != nil {
 		return nil, err

@@ -1770,6 +1770,8 @@ class CallRegisteredMcpToolRequest extends $pb.GeneratedMessage {
     $core.String? approvalId,
     $core.String? toolName,
     $1.Struct? args,
+    $core.String? assignmentAttemptId,
+    $core.String? toolCallId,
   }) {
     final result = CallRegisteredMcpToolRequest._();
     if (serverId != null) result.serverId = serverId;
@@ -1777,6 +1779,9 @@ class CallRegisteredMcpToolRequest extends $pb.GeneratedMessage {
     if (approvalId != null) result.approvalId = approvalId;
     if (toolName != null) result.toolName = toolName;
     if (args != null) result.args = args;
+    if (assignmentAttemptId != null)
+      result.assignmentAttemptId = assignmentAttemptId;
+    if (toolCallId != null) result.toolCallId = toolCallId;
     return result;
   }
 
@@ -1799,6 +1804,8 @@ class CallRegisteredMcpToolRequest extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'toolName')
     ..aOM<$1.Struct>(5, _omitFieldNames ? '' : 'args',
         subBuilder: $1.Struct.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'assignmentAttemptId')
+    ..aOS(7, _omitFieldNames ? '' : 'toolCallId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1875,6 +1882,26 @@ class CallRegisteredMcpToolRequest extends $pb.GeneratedMessage {
   void clearArgs() => $_clearField(5);
   @$pb.TagNumber(5)
   $1.Struct ensureArgs() => $_ensure(4);
+
+  /// Optional active assignment attempt ID and model tool call ID, used to
+  /// fence durable MCPP-005 deferred task custody and prevent duplicate replay.
+  @$pb.TagNumber(6)
+  $core.String get assignmentAttemptId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set assignmentAttemptId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAssignmentAttemptId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAssignmentAttemptId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get toolCallId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set toolCallId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasToolCallId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearToolCallId() => $_clearField(7);
 }
 
 class CallRegisteredMcpToolResponse extends $pb.GeneratedMessage {
@@ -1941,6 +1968,625 @@ class CallRegisteredMcpToolResponse extends $pb.GeneratedMessage {
   void clearResult() => $_clearField(1);
   @$pb.TagNumber(1)
   $1.Struct ensureResult() => $_ensure(0);
+}
+
+/// Public, reopenable projection of one deferred remote MCP operation.
+/// Carries ONLY Turing's operation_id — never the remote server's opaque taskId,
+/// credentials, or raw headers.
+class McpRemoteOperation extends $pb.GeneratedMessage {
+  factory McpRemoteOperation({
+    $core.String? operationId,
+    $core.String? sessionId,
+    $core.String? parentRunId,
+    $core.String? serverId,
+    $core.String? serverName,
+    $core.String? toolName,
+    $core.String? endpointHost,
+    McpRemoteOperationState? state,
+    McpRemoteOperationCancelState? cancelState,
+    $core.String? cancelReceiptSummary,
+    $core.String? summary,
+    $core.String? statusMessage,
+    $core.bool? resultIsError,
+    $core.String? errorCode,
+    $core.bool? joined,
+    $core.String? continuationRunId,
+    $core.String? createdAt,
+    $core.String? updatedAt,
+    $core.String? deadlineAt,
+    $core.String? finishedAt,
+  }) {
+    final result = McpRemoteOperation._();
+    if (operationId != null) result.operationId = operationId;
+    if (sessionId != null) result.sessionId = sessionId;
+    if (parentRunId != null) result.parentRunId = parentRunId;
+    if (serverId != null) result.serverId = serverId;
+    if (serverName != null) result.serverName = serverName;
+    if (toolName != null) result.toolName = toolName;
+    if (endpointHost != null) result.endpointHost = endpointHost;
+    if (state != null) result.state = state;
+    if (cancelState != null) result.cancelState = cancelState;
+    if (cancelReceiptSummary != null)
+      result.cancelReceiptSummary = cancelReceiptSummary;
+    if (summary != null) result.summary = summary;
+    if (statusMessage != null) result.statusMessage = statusMessage;
+    if (resultIsError != null) result.resultIsError = resultIsError;
+    if (errorCode != null) result.errorCode = errorCode;
+    if (joined != null) result.joined = joined;
+    if (continuationRunId != null) result.continuationRunId = continuationRunId;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    if (deadlineAt != null) result.deadlineAt = deadlineAt;
+    if (finishedAt != null) result.finishedAt = finishedAt;
+    return result;
+  }
+
+  McpRemoteOperation._();
+
+  factory McpRemoteOperation.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpRemoteOperation()..mergeFromBuffer(data, registry);
+  factory McpRemoteOperation.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpRemoteOperation()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'McpRemoteOperation',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: McpRemoteOperation.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'operationId')
+    ..aOS(2, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(3, _omitFieldNames ? '' : 'parentRunId')
+    ..aOS(4, _omitFieldNames ? '' : 'serverId')
+    ..aOS(5, _omitFieldNames ? '' : 'serverName')
+    ..aOS(6, _omitFieldNames ? '' : 'toolName')
+    ..aOS(7, _omitFieldNames ? '' : 'endpointHost')
+    ..aE<McpRemoteOperationState>(8, _omitFieldNames ? '' : 'state',
+        enumValues: McpRemoteOperationState.values)
+    ..aE<McpRemoteOperationCancelState>(9, _omitFieldNames ? '' : 'cancelState',
+        enumValues: McpRemoteOperationCancelState.values)
+    ..aOS(10, _omitFieldNames ? '' : 'cancelReceiptSummary')
+    ..aOS(11, _omitFieldNames ? '' : 'summary')
+    ..aOS(12, _omitFieldNames ? '' : 'statusMessage')
+    ..aOB(13, _omitFieldNames ? '' : 'resultIsError')
+    ..aOS(14, _omitFieldNames ? '' : 'errorCode')
+    ..aOB(15, _omitFieldNames ? '' : 'joined')
+    ..aOS(16, _omitFieldNames ? '' : 'continuationRunId')
+    ..aOS(17, _omitFieldNames ? '' : 'createdAt')
+    ..aOS(18, _omitFieldNames ? '' : 'updatedAt')
+    ..aOS(19, _omitFieldNames ? '' : 'deadlineAt')
+    ..aOS(20, _omitFieldNames ? '' : 'finishedAt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpRemoteOperation clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpRemoteOperation copyWith(void Function(McpRemoteOperation) updates) =>
+      super.copyWith((message) => updates(message as McpRemoteOperation))
+          as McpRemoteOperation;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use McpRemoteOperation() / McpRemoteOperation.new instead')
+  static McpRemoteOperation create() => McpRemoteOperation._();
+  static $pb.GeneratedMessage $_createMessage() => McpRemoteOperation._();
+  @$core.override
+  McpRemoteOperation createEmptyInstance() => McpRemoteOperation._();
+  @$core.pragma('dart2js:noInline')
+  static McpRemoteOperation getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<McpRemoteOperation>(
+          McpRemoteOperation.$_createMessage);
+  static McpRemoteOperation? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get operationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set operationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOperationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOperationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get sessionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set sessionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSessionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSessionId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get parentRunId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set parentRunId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasParentRunId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearParentRunId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get serverId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set serverId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasServerId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearServerId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get serverName => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set serverName($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasServerName() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearServerName() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get toolName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set toolName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasToolName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearToolName() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get endpointHost => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set endpointHost($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasEndpointHost() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearEndpointHost() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  McpRemoteOperationState get state => $_getN(7);
+  @$pb.TagNumber(8)
+  set state(McpRemoteOperationState value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasState() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearState() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  McpRemoteOperationCancelState get cancelState => $_getN(8);
+  @$pb.TagNumber(9)
+  set cancelState(McpRemoteOperationCancelState value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCancelState() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCancelState() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get cancelReceiptSummary => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set cancelReceiptSummary($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCancelReceiptSummary() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCancelReceiptSummary() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get summary => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set summary($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasSummary() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearSummary() => $_clearField(11);
+
+  /// Bounded, redacted, sanitized peer status message (never trusted prose).
+  @$pb.TagNumber(12)
+  $core.String get statusMessage => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set statusMessage($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasStatusMessage() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearStatusMessage() => $_clearField(12);
+
+  /// True when state is COMPLETED and the remote tool returned isError: true.
+  @$pb.TagNumber(13)
+  $core.bool get resultIsError => $_getBF(12);
+  @$pb.TagNumber(13)
+  set resultIsError($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasResultIsError() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearResultIsError() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get errorCode => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set errorCode($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasErrorCode() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearErrorCode() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.bool get joined => $_getBF(14);
+  @$pb.TagNumber(15)
+  set joined($core.bool value) => $_setBool(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasJoined() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearJoined() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.String get continuationRunId => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set continuationRunId($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasContinuationRunId() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearContinuationRunId() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $core.String get createdAt => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set createdAt($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasCreatedAt() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearCreatedAt() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  $core.String get updatedAt => $_getSZ(17);
+  @$pb.TagNumber(18)
+  set updatedAt($core.String value) => $_setString(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasUpdatedAt() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearUpdatedAt() => $_clearField(18);
+
+  @$pb.TagNumber(19)
+  $core.String get deadlineAt => $_getSZ(18);
+  @$pb.TagNumber(19)
+  set deadlineAt($core.String value) => $_setString(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasDeadlineAt() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearDeadlineAt() => $_clearField(19);
+
+  @$pb.TagNumber(20)
+  $core.String get finishedAt => $_getSZ(19);
+  @$pb.TagNumber(20)
+  set finishedAt($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasFinishedAt() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearFinishedAt() => $_clearField(20);
+}
+
+class ListRemoteOperationsRequest extends $pb.GeneratedMessage {
+  factory ListRemoteOperationsRequest({
+    $core.String? sessionId,
+  }) {
+    final result = ListRemoteOperationsRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    return result;
+  }
+
+  ListRemoteOperationsRequest._();
+
+  factory ListRemoteOperationsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRemoteOperationsRequest()..mergeFromBuffer(data, registry);
+  factory ListRemoteOperationsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRemoteOperationsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListRemoteOperationsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListRemoteOperationsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRemoteOperationsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRemoteOperationsRequest copyWith(
+          void Function(ListRemoteOperationsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListRemoteOperationsRequest))
+          as ListRemoteOperationsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListRemoteOperationsRequest() / ListRemoteOperationsRequest.new instead')
+  static ListRemoteOperationsRequest create() =>
+      ListRemoteOperationsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListRemoteOperationsRequest._();
+  @$core.override
+  ListRemoteOperationsRequest createEmptyInstance() =>
+      ListRemoteOperationsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListRemoteOperationsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListRemoteOperationsRequest>(
+          ListRemoteOperationsRequest.$_createMessage);
+  static ListRemoteOperationsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+}
+
+class ListRemoteOperationsResponse extends $pb.GeneratedMessage {
+  factory ListRemoteOperationsResponse({
+    $core.Iterable<McpRemoteOperation>? operations,
+  }) {
+    final result = ListRemoteOperationsResponse._();
+    if (operations != null) result.operations.addAll(operations);
+    return result;
+  }
+
+  ListRemoteOperationsResponse._();
+
+  factory ListRemoteOperationsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRemoteOperationsResponse()..mergeFromBuffer(data, registry);
+  factory ListRemoteOperationsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRemoteOperationsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListRemoteOperationsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListRemoteOperationsResponse.$_createMessage)
+    ..pPM<McpRemoteOperation>(1, _omitFieldNames ? '' : 'operations',
+        subBuilder: McpRemoteOperation.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRemoteOperationsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRemoteOperationsResponse copyWith(
+          void Function(ListRemoteOperationsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListRemoteOperationsResponse))
+          as ListRemoteOperationsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListRemoteOperationsResponse() / ListRemoteOperationsResponse.new instead')
+  static ListRemoteOperationsResponse create() =>
+      ListRemoteOperationsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListRemoteOperationsResponse._();
+  @$core.override
+  ListRemoteOperationsResponse createEmptyInstance() =>
+      ListRemoteOperationsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListRemoteOperationsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListRemoteOperationsResponse>(
+          ListRemoteOperationsResponse.$_createMessage);
+  static ListRemoteOperationsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<McpRemoteOperation> get operations => $_getList(0);
+}
+
+class GetRemoteOperationRequest extends $pb.GeneratedMessage {
+  factory GetRemoteOperationRequest({
+    $core.String? operationId,
+  }) {
+    final result = GetRemoteOperationRequest._();
+    if (operationId != null) result.operationId = operationId;
+    return result;
+  }
+
+  GetRemoteOperationRequest._();
+
+  factory GetRemoteOperationRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteOperationRequest()..mergeFromBuffer(data, registry);
+  factory GetRemoteOperationRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRemoteOperationRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetRemoteOperationRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: GetRemoteOperationRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'operationId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteOperationRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRemoteOperationRequest copyWith(
+          void Function(GetRemoteOperationRequest) updates) =>
+      super.copyWith((message) => updates(message as GetRemoteOperationRequest))
+          as GetRemoteOperationRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetRemoteOperationRequest() / GetRemoteOperationRequest.new instead')
+  static GetRemoteOperationRequest create() => GetRemoteOperationRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetRemoteOperationRequest._();
+  @$core.override
+  GetRemoteOperationRequest createEmptyInstance() =>
+      GetRemoteOperationRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetRemoteOperationRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetRemoteOperationRequest>(
+          GetRemoteOperationRequest.$_createMessage);
+  static GetRemoteOperationRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get operationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set operationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOperationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOperationId() => $_clearField(1);
+}
+
+class CancelRemoteOperationRequest extends $pb.GeneratedMessage {
+  factory CancelRemoteOperationRequest({
+    $core.String? operationId,
+  }) {
+    final result = CancelRemoteOperationRequest._();
+    if (operationId != null) result.operationId = operationId;
+    return result;
+  }
+
+  CancelRemoteOperationRequest._();
+
+  factory CancelRemoteOperationRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CancelRemoteOperationRequest()..mergeFromBuffer(data, registry);
+  factory CancelRemoteOperationRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CancelRemoteOperationRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CancelRemoteOperationRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: CancelRemoteOperationRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'operationId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CancelRemoteOperationRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CancelRemoteOperationRequest copyWith(
+          void Function(CancelRemoteOperationRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as CancelRemoteOperationRequest))
+          as CancelRemoteOperationRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CancelRemoteOperationRequest() / CancelRemoteOperationRequest.new instead')
+  static CancelRemoteOperationRequest create() =>
+      CancelRemoteOperationRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CancelRemoteOperationRequest._();
+  @$core.override
+  CancelRemoteOperationRequest createEmptyInstance() =>
+      CancelRemoteOperationRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CancelRemoteOperationRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CancelRemoteOperationRequest>(
+          CancelRemoteOperationRequest.$_createMessage);
+  static CancelRemoteOperationRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get operationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set operationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOperationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOperationId() => $_clearField(1);
+}
+
+class CancelRemoteOperationResponse extends $pb.GeneratedMessage {
+  factory CancelRemoteOperationResponse({
+    McpRemoteOperation? operation,
+    $core.String? receiptSummary,
+  }) {
+    final result = CancelRemoteOperationResponse._();
+    if (operation != null) result.operation = operation;
+    if (receiptSummary != null) result.receiptSummary = receiptSummary;
+    return result;
+  }
+
+  CancelRemoteOperationResponse._();
+
+  factory CancelRemoteOperationResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CancelRemoteOperationResponse()..mergeFromBuffer(data, registry);
+  factory CancelRemoteOperationResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CancelRemoteOperationResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CancelRemoteOperationResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: CancelRemoteOperationResponse.$_createMessage)
+    ..aOM<McpRemoteOperation>(1, _omitFieldNames ? '' : 'operation',
+        subBuilder: McpRemoteOperation.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'receiptSummary')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CancelRemoteOperationResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CancelRemoteOperationResponse copyWith(
+          void Function(CancelRemoteOperationResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as CancelRemoteOperationResponse))
+          as CancelRemoteOperationResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CancelRemoteOperationResponse() / CancelRemoteOperationResponse.new instead')
+  static CancelRemoteOperationResponse create() =>
+      CancelRemoteOperationResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      CancelRemoteOperationResponse._();
+  @$core.override
+  CancelRemoteOperationResponse createEmptyInstance() =>
+      CancelRemoteOperationResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CancelRemoteOperationResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CancelRemoteOperationResponse>(
+          CancelRemoteOperationResponse.$_createMessage);
+  static CancelRemoteOperationResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  McpRemoteOperation get operation => $_getN(0);
+  @$pb.TagNumber(1)
+  set operation(McpRemoteOperation value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOperation() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOperation() => $_clearField(1);
+  @$pb.TagNumber(1)
+  McpRemoteOperation ensureOperation() => $_ensure(0);
+
+  /// Explicit orchestrator-authored receipt describing the cancellation outcome:
+  /// confirmed, acknowledged (remote work may still complete), already terminal,
+  /// uncertain, or suppressed due to authorization/credential revocation.
+  @$pb.TagNumber(2)
+  $core.String get receiptSummary => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set receiptSummary($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReceiptSummary() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReceiptSummary() => $_clearField(2);
 }
 
 class McpRequest extends $pb.GeneratedMessage {

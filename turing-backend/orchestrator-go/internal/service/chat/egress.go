@@ -84,6 +84,7 @@ type egressContext struct {
 	MemorySnapshot            repository.MemoryEgressSnapshot
 	HasRemoteNoteOverride     bool
 	RemoteMCPServers          []repository.RemoteMCPServerEgress
+	RemoteMCPDeferredPolling  bool
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress
 	WebDestinations           []repository.WebEgressDestination
 	WebhookEndpoints          []repository.WebhookEndpointEgress
@@ -118,6 +119,7 @@ type egressChallengePayload struct {
 	MemorySnapshotFingerprint string                                 `json:"memory_snapshot_fingerprint"`
 	HasRemoteNoteOverride     bool                                   `json:"has_remote_note_override,omitempty"`
 	RemoteMCPServers          []remoteMCPChallengeDestination        `json:"remote_mcp_servers,omitempty"`
+	RemoteMCPDeferredPolling  bool                                   `json:"remote_mcp_deferred_polling,omitempty"`
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints,omitempty"`
 	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
 	WebhookEndpoints          []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
@@ -141,7 +143,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 	}
 	// The same team the send will be offered, so the set disclosed here is the
 	// set the send re-derives.
-	if input.TeamRoster, input.TeamContinuation, err = s.teamRosterFor(ctx, input); err != nil {
+	if input.TeamRoster, input.TeamContinuation, input.DeferredMCPAllowed, err = s.teamRosterFor(ctx, input); err != nil {
 		return nil, err
 	}
 	resolved, err := s.resolveEgressContext(ctx, input)
@@ -185,6 +187,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 		MemorySnapshotFingerprint: resolved.MemorySnapshotFingerprint,
 		HasRemoteNoteOverride:     resolved.HasRemoteNoteOverride,
 		RemoteMCPServers:          toChallengeRemoteMCPServers(resolved.RemoteMCPServers),
+		RemoteMCPDeferredPolling:  resolved.RemoteMCPDeferredPolling,
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(resolved.IntegrationEndpoints),
 		WebDestinations:           repository.CloneWebDestinations(resolved.WebDestinations),
 		WebhookEndpoints:          cloneChallengeWebhookEndpoints(resolved.WebhookEndpoints),
@@ -200,22 +203,23 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 	}
 	return &turingv1.PrepareRemoteEgressResponse{
 		Disclosure: &turingv1.RemoteEgressDisclosure{
-			Challenge:            challenge,
-			Provider:             providerToProto(resolved.Provider),
-			Model:                resolved.Model,
-			Endpoint:             resolved.Endpoint,
-			EndpointHost:         resolved.EndpointHost,
-			ExternalAgentId:      resolved.ExternalAgentID,
-			DataCategories:       append([]turingv1.EgressDataCategory(nil), resolved.DataCategories...),
-			ExpiresAt:            timestamppb.New(time.Unix(0, payload.ExpiresAtUnixNano).UTC()),
-			RemoteMcpServers:     repository.RemoteMCPServersProto(resolved.RemoteMCPServers),
-			IntegrationEndpoints: repository.IntegrationEndpointsProto(resolved.IntegrationEndpoints),
-			WebDestinations:      repository.WebDestinationsProto(resolved.WebDestinations),
-			WebhookEndpoints:     repository.WebhookEndpointsProto(resolved.WebhookEndpoints),
-			A2APeers:             repository.A2APeersProto(resolved.A2APeers),
-			SelectedTools:        append([]string(nil), resolved.SelectedTools...),
-			Skills:               disclosedSkills,
-			MemoryNotes:          toProtoMemoryEgressDisclosures(*resolved),
+			Challenge:                challenge,
+			Provider:                 providerToProto(resolved.Provider),
+			Model:                    resolved.Model,
+			Endpoint:                 resolved.Endpoint,
+			EndpointHost:             resolved.EndpointHost,
+			ExternalAgentId:          resolved.ExternalAgentID,
+			DataCategories:           append([]turingv1.EgressDataCategory(nil), resolved.DataCategories...),
+			ExpiresAt:                timestamppb.New(time.Unix(0, payload.ExpiresAtUnixNano).UTC()),
+			RemoteMcpServers:         repository.RemoteMCPServersProto(resolved.RemoteMCPServers),
+			RemoteMcpDeferredPolling: resolved.RemoteMCPDeferredPolling,
+			IntegrationEndpoints:     repository.IntegrationEndpointsProto(resolved.IntegrationEndpoints),
+			WebDestinations:          repository.WebDestinationsProto(resolved.WebDestinations),
+			WebhookEndpoints:         repository.WebhookEndpointsProto(resolved.WebhookEndpoints),
+			A2APeers:                 repository.A2APeersProto(resolved.A2APeers),
+			SelectedTools:            append([]string(nil), resolved.SelectedTools...),
+			Skills:                   disclosedSkills,
+			MemoryNotes:              toProtoMemoryEgressDisclosures(*resolved),
 			// The flag and the rows agree by construction: both are gated on the
 			// category actually being claimed, so a disclosure can never say
 			// "memory may be sent" while naming nothing, or name a tier on a run
@@ -396,6 +400,7 @@ func (s *Server) applyRemoteEgress(
 		MemoryProfileApplicable:   payload.MemoryProfileApplicable,
 		MemorySnapshotFingerprint: payload.MemorySnapshotFingerprint,
 		RemoteMCPServers:          fromChallengeRemoteMCPServers(payload.RemoteMCPServers),
+		RemoteMCPDeferredPolling:  payload.RemoteMCPDeferredPolling,
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(payload.IntegrationEndpoints),
 		WebDestinations:           repository.CloneWebDestinations(payload.WebDestinations),
 		WebhookEndpoints:          cloneChallengeWebhookEndpoints(payload.WebhookEndpoints),
@@ -834,6 +839,9 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 		resolved.DataCategories = append(resolved.DataCategories,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
+		if s.deferredMCPResultsEnabled && !providerEgress {
+			resolved.RemoteMCPDeferredPolling = true
+		}
 	}
 	if len(resolved.IntegrationEndpoints) > 0 || len(resolved.WebhookEndpoints) > 0 {
 		resolved.DataCategories = append(resolved.DataCategories,
@@ -959,11 +967,12 @@ func validChallengePayload(payload egressChallengePayload) bool {
 		return false
 	}
 	if payload.Provider == "openai_compatible" {
-		if payload.Endpoint == "" || payload.EndpointHost == "" {
+		if payload.Endpoint == "" || payload.EndpointHost == "" || payload.RemoteMCPDeferredPolling {
 			return false
 		}
 	} else if payload.Endpoint != "" || payload.EndpointHost != "" ||
 		payload.ExternalAgentID != "" || payload.ExternalCredentialRefHash != "" ||
+		(payload.RemoteMCPDeferredPolling && len(payload.RemoteMCPServers) == 0) ||
 		(len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 &&
 			len(payload.WebDestinations) == 0 && len(payload.WebhookEndpoints) == 0 &&
 			len(payload.A2APeers) == 0) {
@@ -1104,6 +1113,7 @@ func payloadMatchesEgressContext(payload egressChallengePayload, resolved egress
 		payload.HasRemoteNoteOverride == resolved.HasRemoteNoteOverride &&
 		slices.Equal(payload.SelectedTools, resolved.SelectedTools) &&
 		slices.Equal(payload.RemoteMCPServers, toChallengeRemoteMCPServers(resolved.RemoteMCPServers)) &&
+		payload.RemoteMCPDeferredPolling == resolved.RemoteMCPDeferredPolling &&
 		slices.EqualFunc(payload.IntegrationEndpoints, resolved.IntegrationEndpoints, func(left, right repository.IntegrationEndpointEgress) bool {
 			return left.Endpoint == right.Endpoint && left.EndpointHost == right.EndpointHost &&
 				left.ConnectionID == right.ConnectionID && left.DisplayName == right.DisplayName && slices.Equal(left.Tools, right.Tools)

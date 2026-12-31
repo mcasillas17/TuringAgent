@@ -69,6 +69,7 @@ class RemoteEgressDisclosure {
     List<SkillEgressDisclosure> skills = const [],
     List<MemoryEgressDisclosure> memoryNotes = const [],
     this.memoryProfileMayBeSent = false,
+    this.remoteMcpDeferredPolling = false,
   }) : dataCategories = List.unmodifiable(dataCategories),
        remoteMcpServers = List.unmodifiable(remoteMcpServers),
        selectedTools = List.unmodifiable(selectedTools),
@@ -102,6 +103,11 @@ class RemoteEgressDisclosure {
   /// memory section on the disclosed category, and uses this to tell a run with
   /// pinned content apart from one that only has the tools available.
   final bool memoryProfileMayBeSent;
+
+  /// True when deferred remote MCP task polling (`tasks/get`) and cooperative
+  /// cancellation (`tasks/cancel`) may continue to the disclosed remote MCP
+  /// endpoint(s) after the initial turn completes, up to the operation deadline.
+  final bool remoteMcpDeferredPolling;
   final DateTime expiresAt;
 
   /// The memory tools frozen into this run, if any. Derived from the selected

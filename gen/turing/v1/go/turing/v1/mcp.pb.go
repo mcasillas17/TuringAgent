@@ -175,6 +175,131 @@ func (McpOAuthGrantType) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{2}
 }
 
+type McpRemoteOperationState int32
+
+const (
+	McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_UNSPECIFIED      McpRemoteOperationState = 0
+	McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_PENDING          McpRemoteOperationState = 1
+	McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_WORKING          McpRemoteOperationState = 2
+	McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED McpRemoteOperationState = 3
+	McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_COMPLETED        McpRemoteOperationState = 4
+	McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_FAILED           McpRemoteOperationState = 5
+	McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_CANCELLED        McpRemoteOperationState = 6
+	McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME  McpRemoteOperationState = 7
+)
+
+// Enum value maps for McpRemoteOperationState.
+var (
+	McpRemoteOperationState_name = map[int32]string{
+		0: "MCP_REMOTE_OPERATION_STATE_UNSPECIFIED",
+		1: "MCP_REMOTE_OPERATION_STATE_PENDING",
+		2: "MCP_REMOTE_OPERATION_STATE_WORKING",
+		3: "MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED",
+		4: "MCP_REMOTE_OPERATION_STATE_COMPLETED",
+		5: "MCP_REMOTE_OPERATION_STATE_FAILED",
+		6: "MCP_REMOTE_OPERATION_STATE_CANCELLED",
+		7: "MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME",
+	}
+	McpRemoteOperationState_value = map[string]int32{
+		"MCP_REMOTE_OPERATION_STATE_UNSPECIFIED":      0,
+		"MCP_REMOTE_OPERATION_STATE_PENDING":          1,
+		"MCP_REMOTE_OPERATION_STATE_WORKING":          2,
+		"MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED": 3,
+		"MCP_REMOTE_OPERATION_STATE_COMPLETED":        4,
+		"MCP_REMOTE_OPERATION_STATE_FAILED":           5,
+		"MCP_REMOTE_OPERATION_STATE_CANCELLED":        6,
+		"MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME":  7,
+	}
+)
+
+func (x McpRemoteOperationState) Enum() *McpRemoteOperationState {
+	p := new(McpRemoteOperationState)
+	*p = x
+	return p
+}
+
+func (x McpRemoteOperationState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (McpRemoteOperationState) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_mcp_proto_enumTypes[3].Descriptor()
+}
+
+func (McpRemoteOperationState) Type() protoreflect.EnumType {
+	return &file_turing_v1_mcp_proto_enumTypes[3]
+}
+
+func (x McpRemoteOperationState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use McpRemoteOperationState.Descriptor instead.
+func (McpRemoteOperationState) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{3}
+}
+
+type McpRemoteOperationCancelState int32
+
+const (
+	McpRemoteOperationCancelState_MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED  McpRemoteOperationCancelState = 0
+	McpRemoteOperationCancelState_MCP_REMOTE_OPERATION_CANCEL_STATE_NONE         McpRemoteOperationCancelState = 1
+	McpRemoteOperationCancelState_MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED    McpRemoteOperationCancelState = 2
+	McpRemoteOperationCancelState_MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED McpRemoteOperationCancelState = 3
+	McpRemoteOperationCancelState_MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED    McpRemoteOperationCancelState = 4
+	McpRemoteOperationCancelState_MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN    McpRemoteOperationCancelState = 5
+	McpRemoteOperationCancelState_MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED      McpRemoteOperationCancelState = 6
+)
+
+// Enum value maps for McpRemoteOperationCancelState.
+var (
+	McpRemoteOperationCancelState_name = map[int32]string{
+		0: "MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED",
+		1: "MCP_REMOTE_OPERATION_CANCEL_STATE_NONE",
+		2: "MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED",
+		3: "MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED",
+		4: "MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED",
+		5: "MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN",
+		6: "MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED",
+	}
+	McpRemoteOperationCancelState_value = map[string]int32{
+		"MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED":  0,
+		"MCP_REMOTE_OPERATION_CANCEL_STATE_NONE":         1,
+		"MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED":    2,
+		"MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED": 3,
+		"MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED":    4,
+		"MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN":    5,
+		"MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED":      6,
+	}
+)
+
+func (x McpRemoteOperationCancelState) Enum() *McpRemoteOperationCancelState {
+	p := new(McpRemoteOperationCancelState)
+	*p = x
+	return p
+}
+
+func (x McpRemoteOperationCancelState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (McpRemoteOperationCancelState) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_mcp_proto_enumTypes[4].Descriptor()
+}
+
+func (McpRemoteOperationCancelState) Type() protoreflect.EnumType {
+	return &file_turing_v1_mcp_proto_enumTypes[4]
+}
+
+func (x McpRemoteOperationCancelState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use McpRemoteOperationCancelState.Descriptor instead.
+func (McpRemoteOperationCancelState) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{4}
+}
+
 // Write-only OAuth 2.0/2.1 client configuration for a registered remote MCP
 // server. Secrets (client_secret, refresh_token) are sealed at rest with
 // TURING_INTEGRATION_KEY and never echoed by any response.
@@ -1462,14 +1587,18 @@ func (x *RotateMcpServerTokenRequest) GetBearerToken() string {
 }
 
 type CallRegisteredMcpToolRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ServerId      string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
-	RunId         string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	ApprovalId    string                 `protobuf:"bytes,3,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
-	ToolName      string                 `protobuf:"bytes,4,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
-	Args          *structpb.Struct       `protobuf:"bytes,5,opt,name=args,proto3" json:"args,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ServerId   string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	RunId      string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	ApprovalId string                 `protobuf:"bytes,3,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	ToolName   string                 `protobuf:"bytes,4,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	Args       *structpb.Struct       `protobuf:"bytes,5,opt,name=args,proto3" json:"args,omitempty"`
+	// Optional active assignment attempt ID and model tool call ID, used to
+	// fence durable MCPP-005 deferred task custody and prevent duplicate replay.
+	AssignmentAttemptId string `protobuf:"bytes,6,opt,name=assignment_attempt_id,json=assignmentAttemptId,proto3" json:"assignment_attempt_id,omitempty"`
+	ToolCallId          string `protobuf:"bytes,7,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CallRegisteredMcpToolRequest) Reset() {
@@ -1537,6 +1666,20 @@ func (x *CallRegisteredMcpToolRequest) GetArgs() *structpb.Struct {
 	return nil
 }
 
+func (x *CallRegisteredMcpToolRequest) GetAssignmentAttemptId() string {
+	if x != nil {
+		return x.AssignmentAttemptId
+	}
+	return ""
+}
+
+func (x *CallRegisteredMcpToolRequest) GetToolCallId() string {
+	if x != nil {
+		return x.ToolCallId
+	}
+	return ""
+}
+
 type CallRegisteredMcpToolResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Result        *structpb.Struct       `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
@@ -1581,6 +1724,438 @@ func (x *CallRegisteredMcpToolResponse) GetResult() *structpb.Struct {
 	return nil
 }
 
+// Public, reopenable projection of one deferred remote MCP operation.
+// Carries ONLY Turing's operation_id — never the remote server's opaque taskId,
+// credentials, or raw headers.
+type McpRemoteOperation struct {
+	state                protoimpl.MessageState        `protogen:"open.v1"`
+	OperationId          string                        `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	SessionId            string                        `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	ParentRunId          string                        `protobuf:"bytes,3,opt,name=parent_run_id,json=parentRunId,proto3" json:"parent_run_id,omitempty"`
+	ServerId             string                        `protobuf:"bytes,4,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	ServerName           string                        `protobuf:"bytes,5,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
+	ToolName             string                        `protobuf:"bytes,6,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	EndpointHost         string                        `protobuf:"bytes,7,opt,name=endpoint_host,json=endpointHost,proto3" json:"endpoint_host,omitempty"`
+	State                McpRemoteOperationState       `protobuf:"varint,8,opt,name=state,proto3,enum=turing.v1.McpRemoteOperationState" json:"state,omitempty"`
+	CancelState          McpRemoteOperationCancelState `protobuf:"varint,9,opt,name=cancel_state,json=cancelState,proto3,enum=turing.v1.McpRemoteOperationCancelState" json:"cancel_state,omitempty"`
+	CancelReceiptSummary string                        `protobuf:"bytes,10,opt,name=cancel_receipt_summary,json=cancelReceiptSummary,proto3" json:"cancel_receipt_summary,omitempty"`
+	Summary              string                        `protobuf:"bytes,11,opt,name=summary,proto3" json:"summary,omitempty"`
+	// Bounded, redacted, sanitized peer status message (never trusted prose).
+	StatusMessage string `protobuf:"bytes,12,opt,name=status_message,json=statusMessage,proto3" json:"status_message,omitempty"`
+	// True when state is COMPLETED and the remote tool returned isError: true.
+	ResultIsError     bool   `protobuf:"varint,13,opt,name=result_is_error,json=resultIsError,proto3" json:"result_is_error,omitempty"`
+	ErrorCode         string `protobuf:"bytes,14,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	Joined            bool   `protobuf:"varint,15,opt,name=joined,proto3" json:"joined,omitempty"`
+	ContinuationRunId string `protobuf:"bytes,16,opt,name=continuation_run_id,json=continuationRunId,proto3" json:"continuation_run_id,omitempty"`
+	CreatedAt         string `protobuf:"bytes,17,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt         string `protobuf:"bytes,18,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	DeadlineAt        string `protobuf:"bytes,19,opt,name=deadline_at,json=deadlineAt,proto3" json:"deadline_at,omitempty"`
+	FinishedAt        string `protobuf:"bytes,20,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *McpRemoteOperation) Reset() {
+	*x = McpRemoteOperation{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *McpRemoteOperation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*McpRemoteOperation) ProtoMessage() {}
+
+func (x *McpRemoteOperation) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use McpRemoteOperation.ProtoReflect.Descriptor instead.
+func (*McpRemoteOperation) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *McpRemoteOperation) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetParentRunId() string {
+	if x != nil {
+		return x.ParentRunId
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetServerName() string {
+	if x != nil {
+		return x.ServerName
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetEndpointHost() string {
+	if x != nil {
+		return x.EndpointHost
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetState() McpRemoteOperationState {
+	if x != nil {
+		return x.State
+	}
+	return McpRemoteOperationState_MCP_REMOTE_OPERATION_STATE_UNSPECIFIED
+}
+
+func (x *McpRemoteOperation) GetCancelState() McpRemoteOperationCancelState {
+	if x != nil {
+		return x.CancelState
+	}
+	return McpRemoteOperationCancelState_MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED
+}
+
+func (x *McpRemoteOperation) GetCancelReceiptSummary() string {
+	if x != nil {
+		return x.CancelReceiptSummary
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetStatusMessage() string {
+	if x != nil {
+		return x.StatusMessage
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetResultIsError() bool {
+	if x != nil {
+		return x.ResultIsError
+	}
+	return false
+}
+
+func (x *McpRemoteOperation) GetErrorCode() string {
+	if x != nil {
+		return x.ErrorCode
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetJoined() bool {
+	if x != nil {
+		return x.Joined
+	}
+	return false
+}
+
+func (x *McpRemoteOperation) GetContinuationRunId() string {
+	if x != nil {
+		return x.ContinuationRunId
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetDeadlineAt() string {
+	if x != nil {
+		return x.DeadlineAt
+	}
+	return ""
+}
+
+func (x *McpRemoteOperation) GetFinishedAt() string {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return ""
+}
+
+type ListRemoteOperationsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRemoteOperationsRequest) Reset() {
+	*x = ListRemoteOperationsRequest{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRemoteOperationsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRemoteOperationsRequest) ProtoMessage() {}
+
+func (x *ListRemoteOperationsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRemoteOperationsRequest.ProtoReflect.Descriptor instead.
+func (*ListRemoteOperationsRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListRemoteOperationsRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type ListRemoteOperationsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Operations    []*McpRemoteOperation  `protobuf:"bytes,1,rep,name=operations,proto3" json:"operations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRemoteOperationsResponse) Reset() {
+	*x = ListRemoteOperationsResponse{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRemoteOperationsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRemoteOperationsResponse) ProtoMessage() {}
+
+func (x *ListRemoteOperationsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRemoteOperationsResponse.ProtoReflect.Descriptor instead.
+func (*ListRemoteOperationsResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListRemoteOperationsResponse) GetOperations() []*McpRemoteOperation {
+	if x != nil {
+		return x.Operations
+	}
+	return nil
+}
+
+type GetRemoteOperationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRemoteOperationRequest) Reset() {
+	*x = GetRemoteOperationRequest{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRemoteOperationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRemoteOperationRequest) ProtoMessage() {}
+
+func (x *GetRemoteOperationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRemoteOperationRequest.ProtoReflect.Descriptor instead.
+func (*GetRemoteOperationRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GetRemoteOperationRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+type CancelRemoteOperationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OperationId   string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelRemoteOperationRequest) Reset() {
+	*x = CancelRemoteOperationRequest{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelRemoteOperationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelRemoteOperationRequest) ProtoMessage() {}
+
+func (x *CancelRemoteOperationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelRemoteOperationRequest.ProtoReflect.Descriptor instead.
+func (*CancelRemoteOperationRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *CancelRemoteOperationRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+type CancelRemoteOperationResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Operation *McpRemoteOperation    `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	// Explicit orchestrator-authored receipt describing the cancellation outcome:
+	// confirmed, acknowledged (remote work may still complete), already terminal,
+	// uncertain, or suppressed due to authorization/credential revocation.
+	ReceiptSummary string `protobuf:"bytes,2,opt,name=receipt_summary,json=receiptSummary,proto3" json:"receipt_summary,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CancelRemoteOperationResponse) Reset() {
+	*x = CancelRemoteOperationResponse{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelRemoteOperationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelRemoteOperationResponse) ProtoMessage() {}
+
+func (x *CancelRemoteOperationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelRemoteOperationResponse.ProtoReflect.Descriptor instead.
+func (*CancelRemoteOperationResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CancelRemoteOperationResponse) GetOperation() *McpRemoteOperation {
+	if x != nil {
+		return x.Operation
+	}
+	return nil
+}
+
+func (x *CancelRemoteOperationResponse) GetReceiptSummary() string {
+	if x != nil {
+		return x.ReceiptSummary
+	}
+	return ""
+}
+
 type McpRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ServerName    string                 `protobuf:"bytes,1,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
@@ -1592,7 +2167,7 @@ type McpRequest struct {
 
 func (x *McpRequest) Reset() {
 	*x = McpRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[22]
+	mi := &file_turing_v1_mcp_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1604,7 +2179,7 @@ func (x *McpRequest) String() string {
 func (*McpRequest) ProtoMessage() {}
 
 func (x *McpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[22]
+	mi := &file_turing_v1_mcp_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1617,7 +2192,7 @@ func (x *McpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpRequest.ProtoReflect.Descriptor instead.
 func (*McpRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{22}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *McpRequest) GetServerName() string {
@@ -1650,7 +2225,7 @@ type McpResult struct {
 
 func (x *McpResult) Reset() {
 	*x = McpResult{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[23]
+	mi := &file_turing_v1_mcp_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1662,7 +2237,7 @@ func (x *McpResult) String() string {
 func (*McpResult) ProtoMessage() {}
 
 func (x *McpResult) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[23]
+	mi := &file_turing_v1_mcp_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1675,7 +2250,7 @@ func (x *McpResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpResult.ProtoReflect.Descriptor instead.
 func (*McpResult) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{23}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *McpResult) GetResult() *structpb.Struct {
@@ -1786,16 +2361,62 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\askipped\x18\x03 \x03(\tR\askipped\"]\n" +
 	"\x1bRotateMcpServerTokenRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12!\n" +
-	"\fbearer_token\x18\x02 \x01(\tR\vbearerToken\"\xbd\x01\n" +
+	"\fbearer_token\x18\x02 \x01(\tR\vbearerToken\"\x93\x02\n" +
 	"\x1cCallRegisteredMcpToolRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1f\n" +
 	"\vapproval_id\x18\x03 \x01(\tR\n" +
 	"approvalId\x12\x1b\n" +
 	"\ttool_name\x18\x04 \x01(\tR\btoolName\x12+\n" +
-	"\x04args\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x04args\"P\n" +
+	"\x04args\x18\x05 \x01(\v2\x17.google.protobuf.StructR\x04args\x122\n" +
+	"\x15assignment_attempt_id\x18\x06 \x01(\tR\x13assignmentAttemptId\x12 \n" +
+	"\ftool_call_id\x18\a \x01(\tR\n" +
+	"toolCallId\"P\n" +
 	"\x1dCallRegisteredMcpToolResponse\x12/\n" +
-	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"v\n" +
+	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\x87\x06\n" +
+	"\x12McpRemoteOperation\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x02 \x01(\tR\tsessionId\x12\"\n" +
+	"\rparent_run_id\x18\x03 \x01(\tR\vparentRunId\x12\x1b\n" +
+	"\tserver_id\x18\x04 \x01(\tR\bserverId\x12\x1f\n" +
+	"\vserver_name\x18\x05 \x01(\tR\n" +
+	"serverName\x12\x1b\n" +
+	"\ttool_name\x18\x06 \x01(\tR\btoolName\x12#\n" +
+	"\rendpoint_host\x18\a \x01(\tR\fendpointHost\x128\n" +
+	"\x05state\x18\b \x01(\x0e2\".turing.v1.McpRemoteOperationStateR\x05state\x12K\n" +
+	"\fcancel_state\x18\t \x01(\x0e2(.turing.v1.McpRemoteOperationCancelStateR\vcancelState\x124\n" +
+	"\x16cancel_receipt_summary\x18\n" +
+	" \x01(\tR\x14cancelReceiptSummary\x12\x18\n" +
+	"\asummary\x18\v \x01(\tR\asummary\x12%\n" +
+	"\x0estatus_message\x18\f \x01(\tR\rstatusMessage\x12&\n" +
+	"\x0fresult_is_error\x18\r \x01(\bR\rresultIsError\x12\x1d\n" +
+	"\n" +
+	"error_code\x18\x0e \x01(\tR\terrorCode\x12\x16\n" +
+	"\x06joined\x18\x0f \x01(\bR\x06joined\x12.\n" +
+	"\x13continuation_run_id\x18\x10 \x01(\tR\x11continuationRunId\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x11 \x01(\tR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\x12 \x01(\tR\tupdatedAt\x12\x1f\n" +
+	"\vdeadline_at\x18\x13 \x01(\tR\n" +
+	"deadlineAt\x12\x1f\n" +
+	"\vfinished_at\x18\x14 \x01(\tR\n" +
+	"finishedAt\"<\n" +
+	"\x1bListRemoteOperationsRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"]\n" +
+	"\x1cListRemoteOperationsResponse\x12=\n" +
+	"\n" +
+	"operations\x18\x01 \x03(\v2\x1d.turing.v1.McpRemoteOperationR\n" +
+	"operations\">\n" +
+	"\x19GetRemoteOperationRequest\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"A\n" +
+	"\x1cCancelRemoteOperationRequest\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\"\x85\x01\n" +
+	"\x1dCancelRemoteOperationResponse\x12;\n" +
+	"\toperation\x18\x01 \x01(\v2\x1d.turing.v1.McpRemoteOperationR\toperation\x12'\n" +
+	"\x0freceipt_summary\x18\x02 \x01(\tR\x0ereceiptSummary\"v\n" +
 	"\n" +
 	"McpRequest\x12\x1f\n" +
 	"\vserver_name\x18\x01 \x01(\tR\n" +
@@ -1817,7 +2438,24 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\x11McpOAuthGrantType\x12$\n" +
 	" MCP_OAUTH_GRANT_TYPE_UNSPECIFIED\x10\x00\x12+\n" +
 	"'MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS\x10\x01\x12&\n" +
-	"\"MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN\x10\x022\x9d\t\n" +
+	"\"MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN\x10\x02*\xf1\x02\n" +
+	"\x17McpRemoteOperationState\x12*\n" +
+	"&MCP_REMOTE_OPERATION_STATE_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"MCP_REMOTE_OPERATION_STATE_PENDING\x10\x01\x12&\n" +
+	"\"MCP_REMOTE_OPERATION_STATE_WORKING\x10\x02\x12/\n" +
+	"+MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED\x10\x03\x12(\n" +
+	"$MCP_REMOTE_OPERATION_STATE_COMPLETED\x10\x04\x12%\n" +
+	"!MCP_REMOTE_OPERATION_STATE_FAILED\x10\x05\x12(\n" +
+	"$MCP_REMOTE_OPERATION_STATE_CANCELLED\x10\x06\x12.\n" +
+	"*MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME\x10\a*\xf4\x02\n" +
+	"\x1dMcpRemoteOperationCancelState\x121\n" +
+	"-MCP_REMOTE_OPERATION_CANCEL_STATE_UNSPECIFIED\x10\x00\x12*\n" +
+	"&MCP_REMOTE_OPERATION_CANCEL_STATE_NONE\x10\x01\x12/\n" +
+	"+MCP_REMOTE_OPERATION_CANCEL_STATE_REQUESTED\x10\x02\x122\n" +
+	".MCP_REMOTE_OPERATION_CANCEL_STATE_ACKNOWLEDGED\x10\x03\x12/\n" +
+	"+MCP_REMOTE_OPERATION_CANCEL_STATE_CONFIRMED\x10\x04\x12/\n" +
+	"+MCP_REMOTE_OPERATION_CANCEL_STATE_UNCERTAIN\x10\x05\x12-\n" +
+	")MCP_REMOTE_OPERATION_CANCEL_STATE_REVOKED\x10\x062\xcd\v\n" +
 	"\x12McpRegistryService\x12U\n" +
 	"\x0eListMcpServers\x12 .turing.v1.ListMcpServersRequest\x1a!.turing.v1.ListMcpServersResponse\x12\\\n" +
 	"\x13SetMcpServerEnabled\x12%.turing.v1.SetMcpServerEnabledRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12Z\n" +
@@ -1830,7 +2468,10 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\x14RotateMcpServerToken\x12&.turing.v1.RotateMcpServerTokenRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12h\n" +
 	"\x19SetMcpServerCustomHeaders\x12+.turing.v1.SetMcpServerCustomHeadersRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12d\n" +
 	"\x17SetMcpServerOAuthConfig\x12).turing.v1.SetMcpServerOAuthConfigRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12j\n" +
-	"\x15CallRegisteredMcpTool\x12'.turing.v1.CallRegisteredMcpToolRequest\x1a(.turing.v1.CallRegisteredMcpToolResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
+	"\x15CallRegisteredMcpTool\x12'.turing.v1.CallRegisteredMcpToolRequest\x1a(.turing.v1.CallRegisteredMcpToolResponse\x12g\n" +
+	"\x14ListRemoteOperations\x12&.turing.v1.ListRemoteOperationsRequest\x1a'.turing.v1.ListRemoteOperationsResponse\x12Y\n" +
+	"\x12GetRemoteOperation\x12$.turing.v1.GetRemoteOperationRequest\x1a\x1d.turing.v1.McpRemoteOperation\x12j\n" +
+	"\x15CancelRemoteOperation\x12'.turing.v1.CancelRemoteOperationRequest\x1a(.turing.v1.CancelRemoteOperationResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
 var (
 	file_turing_v1_mcp_proto_rawDescOnce sync.Once
@@ -1844,94 +2485,112 @@ func file_turing_v1_mcp_proto_rawDescGZIP() []byte {
 	return file_turing_v1_mcp_proto_rawDescData
 }
 
-var file_turing_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_turing_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_turing_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_turing_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_turing_v1_mcp_proto_goTypes = []any{
 	(McpServerTier)(0),                       // 0: turing.v1.McpServerTier
 	(McpServerLiveness)(0),                   // 1: turing.v1.McpServerLiveness
 	(McpOAuthGrantType)(0),                   // 2: turing.v1.McpOAuthGrantType
-	(*McpOAuthConfigInput)(nil),              // 3: turing.v1.McpOAuthConfigInput
-	(*McpOAuthConfigSummary)(nil),            // 4: turing.v1.McpOAuthConfigSummary
-	(*McpToolDescriptor)(nil),                // 5: turing.v1.McpToolDescriptor
-	(*McpServerDescriptor)(nil),              // 6: turing.v1.McpServerDescriptor
-	(*UnsupportedMcpServer)(nil),             // 7: turing.v1.UnsupportedMcpServer
-	(*ListMcpServersRequest)(nil),            // 8: turing.v1.ListMcpServersRequest
-	(*ListMcpServersResponse)(nil),           // 9: turing.v1.ListMcpServersResponse
-	(*SetMcpServerEnabledRequest)(nil),       // 10: turing.v1.SetMcpServerEnabledRequest
-	(*UpdateMcpToolPolicyRequest)(nil),       // 11: turing.v1.UpdateMcpToolPolicyRequest
-	(*UpdateToolPolicyByNameRequest)(nil),    // 12: turing.v1.UpdateToolPolicyByNameRequest
-	(*ListPseudoServerToolsRequest)(nil),     // 13: turing.v1.ListPseudoServerToolsRequest
-	(*ListPseudoServerToolsResponse)(nil),    // 14: turing.v1.ListPseudoServerToolsResponse
-	(*DeleteMcpServerRequest)(nil),           // 15: turing.v1.DeleteMcpServerRequest
-	(*DeleteMcpServerResponse)(nil),          // 16: turing.v1.DeleteMcpServerResponse
-	(*RegisterMcpServerRequest)(nil),         // 17: turing.v1.RegisterMcpServerRequest
-	(*SetMcpServerCustomHeadersRequest)(nil), // 18: turing.v1.SetMcpServerCustomHeadersRequest
-	(*SetMcpServerOAuthConfigRequest)(nil),   // 19: turing.v1.SetMcpServerOAuthConfigRequest
-	(*ReimportMcpJsonRequest)(nil),           // 20: turing.v1.ReimportMcpJsonRequest
-	(*ReimportMcpJsonResponse)(nil),          // 21: turing.v1.ReimportMcpJsonResponse
-	(*RotateMcpServerTokenRequest)(nil),      // 22: turing.v1.RotateMcpServerTokenRequest
-	(*CallRegisteredMcpToolRequest)(nil),     // 23: turing.v1.CallRegisteredMcpToolRequest
-	(*CallRegisteredMcpToolResponse)(nil),    // 24: turing.v1.CallRegisteredMcpToolResponse
-	(*McpRequest)(nil),                       // 25: turing.v1.McpRequest
-	(*McpResult)(nil),                        // 26: turing.v1.McpResult
-	nil,                                      // 27: turing.v1.RegisterMcpServerRequest.CustomHeadersEntry
-	nil,                                      // 28: turing.v1.SetMcpServerCustomHeadersRequest.CustomHeadersEntry
-	(ToolPolicy)(0),                          // 29: turing.v1.ToolPolicy
-	(*structpb.Struct)(nil),                  // 30: google.protobuf.Struct
+	(McpRemoteOperationState)(0),             // 3: turing.v1.McpRemoteOperationState
+	(McpRemoteOperationCancelState)(0),       // 4: turing.v1.McpRemoteOperationCancelState
+	(*McpOAuthConfigInput)(nil),              // 5: turing.v1.McpOAuthConfigInput
+	(*McpOAuthConfigSummary)(nil),            // 6: turing.v1.McpOAuthConfigSummary
+	(*McpToolDescriptor)(nil),                // 7: turing.v1.McpToolDescriptor
+	(*McpServerDescriptor)(nil),              // 8: turing.v1.McpServerDescriptor
+	(*UnsupportedMcpServer)(nil),             // 9: turing.v1.UnsupportedMcpServer
+	(*ListMcpServersRequest)(nil),            // 10: turing.v1.ListMcpServersRequest
+	(*ListMcpServersResponse)(nil),           // 11: turing.v1.ListMcpServersResponse
+	(*SetMcpServerEnabledRequest)(nil),       // 12: turing.v1.SetMcpServerEnabledRequest
+	(*UpdateMcpToolPolicyRequest)(nil),       // 13: turing.v1.UpdateMcpToolPolicyRequest
+	(*UpdateToolPolicyByNameRequest)(nil),    // 14: turing.v1.UpdateToolPolicyByNameRequest
+	(*ListPseudoServerToolsRequest)(nil),     // 15: turing.v1.ListPseudoServerToolsRequest
+	(*ListPseudoServerToolsResponse)(nil),    // 16: turing.v1.ListPseudoServerToolsResponse
+	(*DeleteMcpServerRequest)(nil),           // 17: turing.v1.DeleteMcpServerRequest
+	(*DeleteMcpServerResponse)(nil),          // 18: turing.v1.DeleteMcpServerResponse
+	(*RegisterMcpServerRequest)(nil),         // 19: turing.v1.RegisterMcpServerRequest
+	(*SetMcpServerCustomHeadersRequest)(nil), // 20: turing.v1.SetMcpServerCustomHeadersRequest
+	(*SetMcpServerOAuthConfigRequest)(nil),   // 21: turing.v1.SetMcpServerOAuthConfigRequest
+	(*ReimportMcpJsonRequest)(nil),           // 22: turing.v1.ReimportMcpJsonRequest
+	(*ReimportMcpJsonResponse)(nil),          // 23: turing.v1.ReimportMcpJsonResponse
+	(*RotateMcpServerTokenRequest)(nil),      // 24: turing.v1.RotateMcpServerTokenRequest
+	(*CallRegisteredMcpToolRequest)(nil),     // 25: turing.v1.CallRegisteredMcpToolRequest
+	(*CallRegisteredMcpToolResponse)(nil),    // 26: turing.v1.CallRegisteredMcpToolResponse
+	(*McpRemoteOperation)(nil),               // 27: turing.v1.McpRemoteOperation
+	(*ListRemoteOperationsRequest)(nil),      // 28: turing.v1.ListRemoteOperationsRequest
+	(*ListRemoteOperationsResponse)(nil),     // 29: turing.v1.ListRemoteOperationsResponse
+	(*GetRemoteOperationRequest)(nil),        // 30: turing.v1.GetRemoteOperationRequest
+	(*CancelRemoteOperationRequest)(nil),     // 31: turing.v1.CancelRemoteOperationRequest
+	(*CancelRemoteOperationResponse)(nil),    // 32: turing.v1.CancelRemoteOperationResponse
+	(*McpRequest)(nil),                       // 33: turing.v1.McpRequest
+	(*McpResult)(nil),                        // 34: turing.v1.McpResult
+	nil,                                      // 35: turing.v1.RegisterMcpServerRequest.CustomHeadersEntry
+	nil,                                      // 36: turing.v1.SetMcpServerCustomHeadersRequest.CustomHeadersEntry
+	(ToolPolicy)(0),                          // 37: turing.v1.ToolPolicy
+	(*structpb.Struct)(nil),                  // 38: google.protobuf.Struct
 }
 var file_turing_v1_mcp_proto_depIdxs = []int32{
 	2,  // 0: turing.v1.McpOAuthConfigInput.grant_type:type_name -> turing.v1.McpOAuthGrantType
 	2,  // 1: turing.v1.McpOAuthConfigSummary.grant_type:type_name -> turing.v1.McpOAuthGrantType
-	29, // 2: turing.v1.McpToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
-	30, // 3: turing.v1.McpToolDescriptor.schema:type_name -> google.protobuf.Struct
+	37, // 2: turing.v1.McpToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
+	38, // 3: turing.v1.McpToolDescriptor.schema:type_name -> google.protobuf.Struct
 	0,  // 4: turing.v1.McpServerDescriptor.tier:type_name -> turing.v1.McpServerTier
 	1,  // 5: turing.v1.McpServerDescriptor.liveness:type_name -> turing.v1.McpServerLiveness
-	5,  // 6: turing.v1.McpServerDescriptor.tools:type_name -> turing.v1.McpToolDescriptor
-	4,  // 7: turing.v1.McpServerDescriptor.oauth:type_name -> turing.v1.McpOAuthConfigSummary
-	6,  // 8: turing.v1.ListMcpServersResponse.servers:type_name -> turing.v1.McpServerDescriptor
-	7,  // 9: turing.v1.ListMcpServersResponse.unsupported:type_name -> turing.v1.UnsupportedMcpServer
-	29, // 10: turing.v1.UpdateMcpToolPolicyRequest.policy:type_name -> turing.v1.ToolPolicy
-	29, // 11: turing.v1.UpdateToolPolicyByNameRequest.policy:type_name -> turing.v1.ToolPolicy
-	5,  // 12: turing.v1.ListPseudoServerToolsResponse.tools:type_name -> turing.v1.McpToolDescriptor
+	7,  // 6: turing.v1.McpServerDescriptor.tools:type_name -> turing.v1.McpToolDescriptor
+	6,  // 7: turing.v1.McpServerDescriptor.oauth:type_name -> turing.v1.McpOAuthConfigSummary
+	8,  // 8: turing.v1.ListMcpServersResponse.servers:type_name -> turing.v1.McpServerDescriptor
+	9,  // 9: turing.v1.ListMcpServersResponse.unsupported:type_name -> turing.v1.UnsupportedMcpServer
+	37, // 10: turing.v1.UpdateMcpToolPolicyRequest.policy:type_name -> turing.v1.ToolPolicy
+	37, // 11: turing.v1.UpdateToolPolicyByNameRequest.policy:type_name -> turing.v1.ToolPolicy
+	7,  // 12: turing.v1.ListPseudoServerToolsResponse.tools:type_name -> turing.v1.McpToolDescriptor
 	0,  // 13: turing.v1.RegisterMcpServerRequest.tier:type_name -> turing.v1.McpServerTier
-	27, // 14: turing.v1.RegisterMcpServerRequest.custom_headers:type_name -> turing.v1.RegisterMcpServerRequest.CustomHeadersEntry
-	3,  // 15: turing.v1.RegisterMcpServerRequest.oauth:type_name -> turing.v1.McpOAuthConfigInput
-	28, // 16: turing.v1.SetMcpServerCustomHeadersRequest.custom_headers:type_name -> turing.v1.SetMcpServerCustomHeadersRequest.CustomHeadersEntry
-	3,  // 17: turing.v1.SetMcpServerOAuthConfigRequest.oauth:type_name -> turing.v1.McpOAuthConfigInput
-	7,  // 18: turing.v1.ReimportMcpJsonResponse.unsupported:type_name -> turing.v1.UnsupportedMcpServer
-	30, // 19: turing.v1.CallRegisteredMcpToolRequest.args:type_name -> google.protobuf.Struct
-	30, // 20: turing.v1.CallRegisteredMcpToolResponse.result:type_name -> google.protobuf.Struct
-	30, // 21: turing.v1.McpRequest.params:type_name -> google.protobuf.Struct
-	30, // 22: turing.v1.McpResult.result:type_name -> google.protobuf.Struct
-	8,  // 23: turing.v1.McpRegistryService.ListMcpServers:input_type -> turing.v1.ListMcpServersRequest
-	10, // 24: turing.v1.McpRegistryService.SetMcpServerEnabled:input_type -> turing.v1.SetMcpServerEnabledRequest
-	11, // 25: turing.v1.McpRegistryService.UpdateMcpToolPolicy:input_type -> turing.v1.UpdateMcpToolPolicyRequest
-	12, // 26: turing.v1.McpRegistryService.UpdateToolPolicyByName:input_type -> turing.v1.UpdateToolPolicyByNameRequest
-	13, // 27: turing.v1.McpRegistryService.ListPseudoServerTools:input_type -> turing.v1.ListPseudoServerToolsRequest
-	15, // 28: turing.v1.McpRegistryService.DeleteMcpServer:input_type -> turing.v1.DeleteMcpServerRequest
-	17, // 29: turing.v1.McpRegistryService.RegisterMcpServer:input_type -> turing.v1.RegisterMcpServerRequest
-	20, // 30: turing.v1.McpRegistryService.ReimportMcpJson:input_type -> turing.v1.ReimportMcpJsonRequest
-	22, // 31: turing.v1.McpRegistryService.RotateMcpServerToken:input_type -> turing.v1.RotateMcpServerTokenRequest
-	18, // 32: turing.v1.McpRegistryService.SetMcpServerCustomHeaders:input_type -> turing.v1.SetMcpServerCustomHeadersRequest
-	19, // 33: turing.v1.McpRegistryService.SetMcpServerOAuthConfig:input_type -> turing.v1.SetMcpServerOAuthConfigRequest
-	23, // 34: turing.v1.McpRegistryService.CallRegisteredMcpTool:input_type -> turing.v1.CallRegisteredMcpToolRequest
-	9,  // 35: turing.v1.McpRegistryService.ListMcpServers:output_type -> turing.v1.ListMcpServersResponse
-	6,  // 36: turing.v1.McpRegistryService.SetMcpServerEnabled:output_type -> turing.v1.McpServerDescriptor
-	5,  // 37: turing.v1.McpRegistryService.UpdateMcpToolPolicy:output_type -> turing.v1.McpToolDescriptor
-	5,  // 38: turing.v1.McpRegistryService.UpdateToolPolicyByName:output_type -> turing.v1.McpToolDescriptor
-	14, // 39: turing.v1.McpRegistryService.ListPseudoServerTools:output_type -> turing.v1.ListPseudoServerToolsResponse
-	16, // 40: turing.v1.McpRegistryService.DeleteMcpServer:output_type -> turing.v1.DeleteMcpServerResponse
-	6,  // 41: turing.v1.McpRegistryService.RegisterMcpServer:output_type -> turing.v1.McpServerDescriptor
-	21, // 42: turing.v1.McpRegistryService.ReimportMcpJson:output_type -> turing.v1.ReimportMcpJsonResponse
-	6,  // 43: turing.v1.McpRegistryService.RotateMcpServerToken:output_type -> turing.v1.McpServerDescriptor
-	6,  // 44: turing.v1.McpRegistryService.SetMcpServerCustomHeaders:output_type -> turing.v1.McpServerDescriptor
-	6,  // 45: turing.v1.McpRegistryService.SetMcpServerOAuthConfig:output_type -> turing.v1.McpServerDescriptor
-	24, // 46: turing.v1.McpRegistryService.CallRegisteredMcpTool:output_type -> turing.v1.CallRegisteredMcpToolResponse
-	35, // [35:47] is the sub-list for method output_type
-	23, // [23:35] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	35, // 14: turing.v1.RegisterMcpServerRequest.custom_headers:type_name -> turing.v1.RegisterMcpServerRequest.CustomHeadersEntry
+	5,  // 15: turing.v1.RegisterMcpServerRequest.oauth:type_name -> turing.v1.McpOAuthConfigInput
+	36, // 16: turing.v1.SetMcpServerCustomHeadersRequest.custom_headers:type_name -> turing.v1.SetMcpServerCustomHeadersRequest.CustomHeadersEntry
+	5,  // 17: turing.v1.SetMcpServerOAuthConfigRequest.oauth:type_name -> turing.v1.McpOAuthConfigInput
+	9,  // 18: turing.v1.ReimportMcpJsonResponse.unsupported:type_name -> turing.v1.UnsupportedMcpServer
+	38, // 19: turing.v1.CallRegisteredMcpToolRequest.args:type_name -> google.protobuf.Struct
+	38, // 20: turing.v1.CallRegisteredMcpToolResponse.result:type_name -> google.protobuf.Struct
+	3,  // 21: turing.v1.McpRemoteOperation.state:type_name -> turing.v1.McpRemoteOperationState
+	4,  // 22: turing.v1.McpRemoteOperation.cancel_state:type_name -> turing.v1.McpRemoteOperationCancelState
+	27, // 23: turing.v1.ListRemoteOperationsResponse.operations:type_name -> turing.v1.McpRemoteOperation
+	27, // 24: turing.v1.CancelRemoteOperationResponse.operation:type_name -> turing.v1.McpRemoteOperation
+	38, // 25: turing.v1.McpRequest.params:type_name -> google.protobuf.Struct
+	38, // 26: turing.v1.McpResult.result:type_name -> google.protobuf.Struct
+	10, // 27: turing.v1.McpRegistryService.ListMcpServers:input_type -> turing.v1.ListMcpServersRequest
+	12, // 28: turing.v1.McpRegistryService.SetMcpServerEnabled:input_type -> turing.v1.SetMcpServerEnabledRequest
+	13, // 29: turing.v1.McpRegistryService.UpdateMcpToolPolicy:input_type -> turing.v1.UpdateMcpToolPolicyRequest
+	14, // 30: turing.v1.McpRegistryService.UpdateToolPolicyByName:input_type -> turing.v1.UpdateToolPolicyByNameRequest
+	15, // 31: turing.v1.McpRegistryService.ListPseudoServerTools:input_type -> turing.v1.ListPseudoServerToolsRequest
+	17, // 32: turing.v1.McpRegistryService.DeleteMcpServer:input_type -> turing.v1.DeleteMcpServerRequest
+	19, // 33: turing.v1.McpRegistryService.RegisterMcpServer:input_type -> turing.v1.RegisterMcpServerRequest
+	22, // 34: turing.v1.McpRegistryService.ReimportMcpJson:input_type -> turing.v1.ReimportMcpJsonRequest
+	24, // 35: turing.v1.McpRegistryService.RotateMcpServerToken:input_type -> turing.v1.RotateMcpServerTokenRequest
+	20, // 36: turing.v1.McpRegistryService.SetMcpServerCustomHeaders:input_type -> turing.v1.SetMcpServerCustomHeadersRequest
+	21, // 37: turing.v1.McpRegistryService.SetMcpServerOAuthConfig:input_type -> turing.v1.SetMcpServerOAuthConfigRequest
+	25, // 38: turing.v1.McpRegistryService.CallRegisteredMcpTool:input_type -> turing.v1.CallRegisteredMcpToolRequest
+	28, // 39: turing.v1.McpRegistryService.ListRemoteOperations:input_type -> turing.v1.ListRemoteOperationsRequest
+	30, // 40: turing.v1.McpRegistryService.GetRemoteOperation:input_type -> turing.v1.GetRemoteOperationRequest
+	31, // 41: turing.v1.McpRegistryService.CancelRemoteOperation:input_type -> turing.v1.CancelRemoteOperationRequest
+	11, // 42: turing.v1.McpRegistryService.ListMcpServers:output_type -> turing.v1.ListMcpServersResponse
+	8,  // 43: turing.v1.McpRegistryService.SetMcpServerEnabled:output_type -> turing.v1.McpServerDescriptor
+	7,  // 44: turing.v1.McpRegistryService.UpdateMcpToolPolicy:output_type -> turing.v1.McpToolDescriptor
+	7,  // 45: turing.v1.McpRegistryService.UpdateToolPolicyByName:output_type -> turing.v1.McpToolDescriptor
+	16, // 46: turing.v1.McpRegistryService.ListPseudoServerTools:output_type -> turing.v1.ListPseudoServerToolsResponse
+	18, // 47: turing.v1.McpRegistryService.DeleteMcpServer:output_type -> turing.v1.DeleteMcpServerResponse
+	8,  // 48: turing.v1.McpRegistryService.RegisterMcpServer:output_type -> turing.v1.McpServerDescriptor
+	23, // 49: turing.v1.McpRegistryService.ReimportMcpJson:output_type -> turing.v1.ReimportMcpJsonResponse
+	8,  // 50: turing.v1.McpRegistryService.RotateMcpServerToken:output_type -> turing.v1.McpServerDescriptor
+	8,  // 51: turing.v1.McpRegistryService.SetMcpServerCustomHeaders:output_type -> turing.v1.McpServerDescriptor
+	8,  // 52: turing.v1.McpRegistryService.SetMcpServerOAuthConfig:output_type -> turing.v1.McpServerDescriptor
+	26, // 53: turing.v1.McpRegistryService.CallRegisteredMcpTool:output_type -> turing.v1.CallRegisteredMcpToolResponse
+	29, // 54: turing.v1.McpRegistryService.ListRemoteOperations:output_type -> turing.v1.ListRemoteOperationsResponse
+	27, // 55: turing.v1.McpRegistryService.GetRemoteOperation:output_type -> turing.v1.McpRemoteOperation
+	32, // 56: turing.v1.McpRegistryService.CancelRemoteOperation:output_type -> turing.v1.CancelRemoteOperationResponse
+	42, // [42:57] is the sub-list for method output_type
+	27, // [27:42] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_mcp_proto_init() }
@@ -1945,8 +2604,8 @@ func file_turing_v1_mcp_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_mcp_proto_rawDesc), len(file_turing_v1_mcp_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   26,
+			NumEnums:      5,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

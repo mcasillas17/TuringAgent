@@ -15,9 +15,16 @@ type teamRosterSource interface {
 	Continuation(context.Context, repository.RoutingRequirements) (repository.TeamContinuation, error)
 }
 
-// SetTeamRoster gives attended Turing runs the team to delegate to.
+// SetTeamRoster gives attended Turing runs the team to delegate to (and
+// computes frozen continuations for MCPP-005 deferred remote MCP operations).
 func (s *Server) SetTeamRoster(source teamRosterSource) {
 	s.team = source
+}
+
+// SetDeferredMCPResultsEnabled enables MCPP-005 deferred remote MCP disclosure
+// and frozen local-model continuation preparation on attended chat turns.
+func (s *Server) SetDeferredMCPResultsEnabled(enabled bool) {
+	s.deferredMCPResultsEnabled = enabled
 }
 
 // teamRosterFor is the team an attended run is offered: only a run on a local
@@ -29,34 +36,36 @@ func (s *Server) SetTeamRoster(source teamRosterSource) {
 // team is optional, so failing to read it leaves the run without it rather
 // than refusing the message. The run's continuation is frozen with it, and a
 // team whose continuation cannot be worked out is not offered either: its
-// results would have nowhere to go.
-func (s *Server) teamRosterFor(ctx context.Context, input repository.EnqueueUserMessageInput) ([]repository.TeamRosterEntry, repository.TeamContinuation, error) {
+// results would have nowhere to go. When MCPP-005 deferred MCP results are
+// enabled, a local attended turn also freezes its continuation even if no
+// specialist profile is active.
+func (s *Server) teamRosterFor(ctx context.Context, input repository.EnqueueUserMessageInput) ([]repository.TeamRosterEntry, repository.TeamContinuation, bool, error) {
 	none := repository.TeamContinuation{}
 	if s.team == nil || s.runtime == nil || input.ModelProvider == "openai_compatible" {
-		return nil, none, nil
+		return nil, none, false, nil
 	}
 	if _, routed, err := s.repo.GetSessionAgent(ctx, input.SessionID); err != nil {
-		return nil, none, mapSessionError(ctx, err)
+		return nil, none, false, mapSessionError(ctx, err)
 	} else if routed {
-		return nil, none, nil
+		return nil, none, false, nil
 	}
 	route := repository.EnqueueRoutingRequirements(input)
 	route.MinimumTeamProtocolVersion = 1
 	if s.runtime.ValidateRouting(ctx, route) != nil {
-		return nil, none, nil
+		return nil, none, false, nil
 	}
 	roster, err := s.team.Roster(ctx)
 	if err != nil {
 		log.Printf("chat: reading the team failed; the run is not offered it: %v", err)
-		return nil, none, nil
+		roster = nil
 	}
-	if len(roster) == 0 {
-		return nil, none, nil
+	if len(roster) == 0 && !s.deferredMCPResultsEnabled {
+		return nil, none, false, nil
 	}
 	continuation, err := s.team.Continuation(ctx, route)
 	if err != nil {
-		log.Printf("chat: working out the team's continuation failed; the run is not offered the team: %v", err)
-		return nil, none, nil
+		log.Printf("chat: working out the run's continuation failed; team/deferred continuation omitted: %v", err)
+		return nil, none, false, nil
 	}
-	return roster, continuation, nil
+	return roster, continuation, s.deferredMCPResultsEnabled, nil
 }

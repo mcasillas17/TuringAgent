@@ -389,6 +389,10 @@ func New(cfg config.Config) (*App, error) {
 	mcpRegistryService.SetMCPConfigRoot(cfg.MCPConfigRoot)
 	mcpRegistryService.SetClientEra(cfg.MCPClientEra)
 	mcpRegistryService.SetTasksEnabled(cfg.MCPTasksEnabled)
+	mcpRegistryService.SetDeferredResultsEnabled(cfg.MCPDeferredResultsEnabled)
+	mcpRegistryService.SetDeferredTimeout(time.Duration(cfg.MCPDeferredTimeoutMS) * time.Millisecond)
+	mcpRegistryService.SetEventPublisher(eventBus)
+	mcpRegistryService.SetDispatcher(runtimeService)
 	mcpRegistryService.SetApprovalEnforcer(approvalService)
 	// A registered-MCP call an unattended run may not make is failed and
 	// published by the runtime, which owns the event bus.
@@ -559,7 +563,11 @@ func New(cfg config.Config) (*App, error) {
 		log.Printf("fail stale pending delegation handoffs at startup: %v", err)
 	}
 	// Off, no run is offered the team, and a send pays nothing to find out.
-	if cfg.AgentTeamEnabled {
+	// When MCPP-005 deferred results are on, chat still uses teamService to
+	// compute frozen local-model continuations (Roster itself returns nil when
+	// AgentTeamEnabled is false).
+	chatService.SetDeferredMCPResultsEnabled(cfg.MCPDeferredResultsEnabled)
+	if cfg.AgentTeamEnabled || cfg.MCPDeferredResultsEnabled {
 		chatService.SetTeamRoster(teamService)
 	}
 	turingv1.RegisterTeamServiceServer(publicServer, teamsvc.NewPublicServer(teamService))
@@ -725,6 +733,9 @@ func New(cfg config.Config) (*App, error) {
 	// Enforce the documented 30-day retention ceiling on unreviewed locally
 	// auto-extracted memory inbox proposals (MEM-009).
 	maintenanceLoop.Register("purge expired auto-extracted memory candidates", memoryService.PurgeExpiredAutoExtractedCandidates)
+	// Safety-net tick for durable MCPP-005 deferred remote MCP operations
+	// (non-blocking kick when the dedicated poller loop is running).
+	maintenanceLoop.Register("poll deferred MCP operations", mcpRegistryService.KickOrPollDeferredOperations)
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel
@@ -734,6 +745,15 @@ func New(cfg config.Config) (*App, error) {
 		defer stopTicks()
 		maintenanceLoop.Run(maintenanceCtx, ticks)
 	}()
+	startDeferredPoller := cfg.MCPDeferredResultsEnabled
+	if !startDeferredPoller {
+		if activeOps, countErr := repo.CountActiveMCPDeferredOperations(context.Background()); countErr == nil && activeOps > 0 {
+			startDeferredPoller = true
+		}
+	}
+	if startDeferredPoller {
+		mcpRegistryService.StartDeferredPoller(context.Background())
+	}
 	if cfg.MCPServerEnabled {
 		inboundMCPService.StartPublisher(context.Background())
 	}
@@ -745,6 +765,9 @@ func (a *App) Stop() {
 		return
 	}
 	a.stopOnce.Do(func() {
+		if a.MCPRegistryService != nil {
+			a.MCPRegistryService.StopDeferredPoller()
+		}
 		if a.InboundMCPService != nil {
 			a.InboundMCPService.StopPublisher()
 		}

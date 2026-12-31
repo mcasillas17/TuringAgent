@@ -485,7 +485,11 @@ func terminalizeStaleApprovedAuthorizationTx(
 	if err != nil {
 		return AssignmentReconciliation{}, false, err
 	}
-	if len(approvals) == 0 && !hasOrphanedInlineTask {
+	hasDeferredOps, err := hasMCPDeferredOperationsTx(ctx, tx, runID)
+	if err != nil {
+		return AssignmentReconciliation{}, false, err
+	}
+	if len(approvals) == 0 && !hasOrphanedInlineTask && !hasDeferredOps {
 		return AssignmentReconciliation{}, false, nil
 	}
 	if hasOrphanedInlineTask {
@@ -496,6 +500,10 @@ func terminalizeStaleApprovedAuthorizationTx(
 			return AssignmentReconciliation{}, false, err
 		}
 	}
+	// If hasDeferredOps is true, failing the run below via failRunTx invokes
+	// abandonMCPDeferredOperationsTx in this same transaction, preserving
+	// dispatch-attempt fencing and preventing replacement execution from
+	// replaying tools/call.
 
 	type openToolCall struct {
 		id, serverName, toolName string

@@ -1121,6 +1121,12 @@ abstract class AppLocalizations {
   /// **'Remote MCP destinations:'**
   String get egressDialogMcpHeading;
 
+  /// No description provided for @egressDialogMcpDeferredPollingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'If a remote MCP tool returns a long-running task, Turing may continue sending status checks (tasks/get) and cancellation requests (tasks/cancel) to the exact disclosed endpoint after this turn completes, up to the operation deadline.'**
+  String get egressDialogMcpDeferredPollingNotice;
+
   /// No description provided for @egressDialogIntegrationHeading.
   ///
   /// In en, this message translates to:

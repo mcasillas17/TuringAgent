@@ -15,6 +15,7 @@ import '../../models/delegation.dart';
 import '../../models/memory.dart';
 import '../../models/message.dart';
 import '../../models/remote_egress.dart';
+import '../../models/remote_operation.dart';
 import '../../models/run_cancellation.dart';
 import '../../models/run_lifecycle.dart';
 import '../../models/run_state.dart';
@@ -32,6 +33,7 @@ import 'run_cancelled_card.dart';
 import 'run_failure_card.dart';
 import 'run_notice_card.dart';
 import 'remote_egress_dialog.dart';
+import 'remote_operation_card.dart';
 import 'run_state_card.dart';
 import 'run_state_reconciler.dart';
 import 'run_cancellation_controller.dart';
@@ -122,6 +124,20 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Delegation IDs with a consent decision open — see
   /// [_allowDelegationEgress] and [_declineDelegationEgress].
   final Set<String> _decidingDelegations = {};
+
+  /// Deferred remote MCP operations belonging to this conversation, by
+  /// Turing's operation ID (never carrying raw peer task handles).
+  final Map<String, RemoteOperation> _remoteOperations = {};
+
+  /// The one [_RemoteOperationsEntry] holding each asking turn's remote
+  /// operation cards, by parent run ID — see [_placeRemoteOperations].
+  final Map<String, _RemoteOperationsEntry> _remoteOperationEntries = {};
+
+  /// True once [_loadRemoteOperations] succeeded at startup so older replayed
+  /// `mcp.operation.*` events at or below [_replayWatermarkSequence] are
+  /// skipped.
+  bool _remoteOperationsLoaded = false;
+  final Set<String> _cancellingRemoteOperations = {};
 
   /// Approval IDs whose details are being read to relay them onto a card,
   /// and those whose read failed, which the card then offers to read again.
@@ -385,6 +401,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // Before the subscription opens, so a replayed event cannot race the
     // durable cards it is older than.
     await _loadDelegations();
+    await _loadRemoteOperations();
     if (!mounted || !replayBoundaryLoaded) return;
     if (!_openSubscription()) {
       setState(() {
@@ -1035,6 +1052,7 @@ class _ChatScreenState extends State<ChatScreen> {
       _upsertRunStateCard(state, _messages[assistantIndex] as _MessageEntry);
     }
     _placeDelegations();
+    _placeRemoteOperations();
   }
 
   /// Inserts one newly recovered row according to the durable page order
@@ -1509,6 +1527,11 @@ class _ChatScreenState extends State<ChatScreen> {
       case 'delegation.finished':
         _applyDelegationEvent(event);
         break;
+      case 'mcp.operation.started':
+      case 'mcp.operation.updated':
+      case 'mcp.operation.finished':
+        _applyRemoteOperationEvent(event);
+        break;
       // Everything below has no case above and so is deliberately left
       // unhandled — it falls out of this switch untouched, not implicitly
       // grouped with any handled case above (in particular, not with the
@@ -1812,6 +1835,7 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() {
         _messages.add(entry!);
         _placeDelegations();
+        _placeRemoteOperations();
       });
     }
     entry.content.value = '${entry.content.value}$delta';
@@ -2229,6 +2253,11 @@ class _ChatScreenState extends State<ChatScreen> {
                                         delegation.continuationRunId == runId,
                                   )
                                   .toList();
+                        final remoteHelpers = runId == null
+                            ? const <RemoteOperation>[]
+                            : _remoteOperations.values
+                                  .where((op) => op.continuationRunId == runId)
+                                  .toList();
                         return Column(
                           key: GlobalObjectKey(entry),
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2241,6 +2270,12 @@ class _ChatScreenState extends State<ChatScreen> {
                                         entry.parentRunId,
                                   )
                                   .map(_delegationCard)
+                            else if (entry is _RemoteOperationsEntry)
+                              ..._remoteOperations.values
+                                  .where(
+                                    (op) => op.parentRunId == entry.parentRunId,
+                                  )
+                                  .map(_remoteOperationCard)
                             else
                               _ChatMessageTile(
                                 entry: entry,
@@ -2254,6 +2289,12 @@ class _ChatScreenState extends State<ChatScreen> {
                               ContinuationChip(
                                 delegations: helpers,
                                 onPressed: () => _showDelegations(helpers),
+                              ),
+                            if (remoteHelpers.isNotEmpty)
+                              RemoteOperationContinuationChip(
+                                operations: remoteHelpers,
+                                onPressed: () =>
+                                    _showRemoteOperations(remoteHelpers),
                               ),
                             if (state != null && !_sessionDeleted)
                               if (_runCancellations[state.runId]
@@ -3042,6 +3083,137 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Widget _remoteOperationCard(RemoteOperation operation) {
+    return RemoteOperationCard(
+      key: ValueKey('remote-op-${operation.operationId}'),
+      operation: operation,
+      cancelling: _cancellingRemoteOperations.contains(operation.operationId),
+      onCancel: !operation.canCancel || _sessionDeleted
+          ? null
+          : () => _cancelRemoteOperation(operation),
+    );
+  }
+
+  /// Reads the durable remote MCP operations once at startup. Servers or test
+  /// fakes without the RPC refuse it; replayed events then build any cards.
+  Future<void> _loadRemoteOperations() async {
+    final List<RemoteOperation> operations;
+    try {
+      operations = await widget.apiClient.listRemoteOperations(
+        sessionId: widget.sessionId,
+      );
+    } on Exception {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _remoteOperationsLoaded = true;
+      for (final operation in operations) {
+        _remoteOperations[operation.operationId] = RemoteOperation.merge(
+          _remoteOperations[operation.operationId],
+          operation,
+        );
+      }
+      _placeRemoteOperations();
+    });
+  }
+
+  void _applyRemoteOperationEvent(TuringEvent event) {
+    final watermark = _replayWatermarkSequence;
+    final replayed = watermark != null && event.sequence <= watermark;
+    if (replayed && _remoteOperationsLoaded) return;
+    final id = _asString(event.payload['operationId']);
+    if (id == null || id.isEmpty) return;
+    final current = _remoteOperations[id];
+    final next = RemoteOperation.fromEvent(current, event.payload);
+    if (next == null || identical(next, current)) return;
+    setState(() {
+      _remoteOperations[id] = next;
+      _placeRemoteOperations();
+    });
+    if (!replayed && next.isTerminal) _requireCoalescedResync();
+  }
+
+  /// Places one [_RemoteOperationsEntry] per asking turn whose answer row is
+  /// on screen, right after any [_DelegationsEntry] for that same turn.
+  /// Must be called inside `setState`.
+  void _placeRemoteOperations() {
+    final runIds = {
+      for (final op in _remoteOperations.values) op.parentRunId,
+    };
+    for (final runId in runIds) {
+      final assistantIndex = _assistantEntryIndexForRun(runId);
+      if (assistantIndex == null) continue;
+      final anchor = _messages[assistantIndex] as _MessageEntry;
+      final existing = _remoteOperationEntries[runId];
+      if (existing != null) _messages.remove(existing);
+      final entry = existing ?? _RemoteOperationsEntry(runId);
+      _remoteOperationEntries[runId] = entry;
+      var insertAt = _runStateCardInsertionIndex(runId, anchor);
+      final delegationsEntry = _delegationEntries[runId];
+      if (delegationsEntry != null) {
+        final delegationIndex = _messages.indexOf(delegationsEntry);
+        if (delegationIndex >= 0 && delegationIndex + 1 > insertAt) {
+          insertAt = delegationIndex + 1;
+        }
+      }
+      _messages.insert(insertAt, entry);
+    }
+  }
+
+  Future<void> _cancelRemoteOperation(RemoteOperation operation) async {
+    if (_cancellingRemoteOperations.contains(operation.operationId)) return;
+    setState(() => _cancellingRemoteOperations.add(operation.operationId));
+    String? notice;
+    try {
+      final receipt = await widget.apiClient.cancelRemoteOperation(
+        operationId: operation.operationId,
+      );
+      if (!mounted) return;
+      final merged = RemoteOperation.merge(
+        _remoteOperations[operation.operationId],
+        receipt.operation,
+      );
+      setState(() {
+        _remoteOperations[operation.operationId] = merged;
+        _placeRemoteOperations();
+      });
+      if (merged.isTerminal) _requireCoalescedResync();
+      if (receipt.receiptSummary.isNotEmpty) {
+        notice = receipt.receiptSummary;
+      }
+    } on Exception {
+      notice =
+          'Could not cancel ${operation.toolLabel}. Check the card and try again.';
+    } finally {
+      if (mounted) {
+        setState(
+          () => _cancellingRemoteOperations.remove(operation.operationId),
+        );
+      }
+    }
+    if (notice != null && mounted) {
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(content: Text(notice)));
+    }
+  }
+
+  void _showRemoteOperations(List<RemoteOperation> operations) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          for (final operation in operations)
+            RemoteOperationCard(operation: operation),
+        ],
+      ),
+    );
+  }
+
   /// Whether [approvalId] is still present in [_approvals] — i.e. still
   /// pending a decision, as opposed to already resolved by ANY means (an
   /// approve, a deny, an expiry, or a consumption) via the event stream.
@@ -3260,6 +3432,7 @@ class _ChatMessageTile extends StatelessWidget {
       case _MessageEntry message:
         return _MessageBubble(entry: message, onDelete: onDeleteMessage);
       case _DelegationsEntry _:
+      case _RemoteOperationsEntry _:
         // Rendered by the screen itself, which owns the cards' actions.
         return const SizedBox.shrink();
       case _ToolCallEntry tool:
@@ -3375,19 +3548,35 @@ MarkdownStyleSheet _assistantMarkdown(
   );
 }
 
-/// A team's results, which Turing answered from: collapsed, because the
-/// answer below it is what the user came for.
+/// A team's or remote MCP operation's results, which Turing answered from:
+/// collapsed, because the answer below it is what the user came for.
 class _TeamResultsRow extends StatelessWidget {
   const _TeamResultsRow({required this.content});
 
   final String content;
 
+  String get _heading {
+    final firstLine = content.split('\n').first;
+    final hasRemoteOps = firstLine.contains('remote MCP operation');
+    final hasDelegated = firstLine.contains('delegated task');
+    if (hasRemoteOps && hasDelegated) {
+      return 'Results from the team & remote operations';
+    }
+    if (hasRemoteOps) {
+      return 'Results from remote operations';
+    }
+    return 'Results from the team';
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
+    final isRemoteOnly = _heading == 'Results from remote operations';
     return ExpansionTile(
-      leading: const Icon(Icons.groups_outlined),
-      title: const Text('Results from the team'),
+      leading: Icon(
+        isRemoteOnly ? Icons.cloud_done_outlined : Icons.groups_outlined,
+      ),
+      title: Text(_heading),
       tilePadding: EdgeInsets.zero,
       childrenPadding: const EdgeInsets.only(bottom: 12),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -3898,6 +4087,17 @@ class _NoResponseCardEntry extends _ChatEntry {
 /// [_ChatScreenState._placeDelegations].
 class _DelegationsEntry extends _ChatEntry {
   _DelegationsEntry(this.parentRunId);
+
+  final String parentRunId;
+
+  @override
+  void dispose() {}
+}
+
+/// Where the cards of deferred remote MCP operations one turn launched sit:
+/// under that turn's answer, right after any [_DelegationsEntry].
+class _RemoteOperationsEntry extends _ChatEntry {
+  _RemoteOperationsEntry(this.parentRunId);
 
   final String parentRunId;
 

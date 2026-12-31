@@ -920,6 +920,7 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     $core.Iterable<WebEgressDestination>? webDestinations,
     $core.Iterable<WebhookEgressDestination>? webhookEndpoints,
     $core.Iterable<A2aPeerEgressDestination>? a2aPeers,
+    $core.bool? remoteMcpDeferredPolling,
   }) {
     final result = RemoteEgressDisclosure._();
     if (challenge != null) result.challenge = challenge;
@@ -943,6 +944,8 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     if (webhookEndpoints != null)
       result.webhookEndpoints.addAll(webhookEndpoints);
     if (a2aPeers != null) result.a2aPeers.addAll(a2aPeers);
+    if (remoteMcpDeferredPolling != null)
+      result.remoteMcpDeferredPolling = remoteMcpDeferredPolling;
     return result;
   }
 
@@ -992,6 +995,7 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
         subBuilder: WebhookEgressDestination.$_createMessage)
     ..pPM<A2aPeerEgressDestination>(17, _omitFieldNames ? '' : 'a2aPeers',
         subBuilder: A2aPeerEgressDestination.$_createMessage)
+    ..aOB(18, _omitFieldNames ? '' : 'remoteMcpDeferredPolling')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1123,6 +1127,18 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(17)
   $pb.PbList<A2aPeerEgressDestination> get a2aPeers => $_getList(16);
+
+  /// True when deferred remote MCP task polling (tasks/get) and cooperative
+  /// cancellation (tasks/cancel) may continue to the disclosed remote MCP
+  /// endpoint(s) after the initial turn completes, up to the operation deadline.
+  @$pb.TagNumber(18)
+  $core.bool get remoteMcpDeferredPolling => $_getBF(17);
+  @$pb.TagNumber(18)
+  set remoteMcpDeferredPolling($core.bool value) => $_setBool(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasRemoteMcpDeferredPolling() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearRemoteMcpDeferredPolling() => $_clearField(18);
 }
 
 class WebEgressDestination extends $pb.GeneratedMessage {

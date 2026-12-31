@@ -31,6 +31,9 @@ const (
 	McpRegistryService_SetMcpServerCustomHeaders_FullMethodName = "/turing.v1.McpRegistryService/SetMcpServerCustomHeaders"
 	McpRegistryService_SetMcpServerOAuthConfig_FullMethodName   = "/turing.v1.McpRegistryService/SetMcpServerOAuthConfig"
 	McpRegistryService_CallRegisteredMcpTool_FullMethodName     = "/turing.v1.McpRegistryService/CallRegisteredMcpTool"
+	McpRegistryService_ListRemoteOperations_FullMethodName      = "/turing.v1.McpRegistryService/ListRemoteOperations"
+	McpRegistryService_GetRemoteOperation_FullMethodName        = "/turing.v1.McpRegistryService/GetRemoteOperation"
+	McpRegistryService_CancelRemoteOperation_FullMethodName     = "/turing.v1.McpRegistryService/CancelRemoteOperation"
 )
 
 // McpRegistryServiceClient is the client API for McpRegistryService service.
@@ -49,6 +52,9 @@ type McpRegistryServiceClient interface {
 	SetMcpServerCustomHeaders(ctx context.Context, in *SetMcpServerCustomHeadersRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error)
 	SetMcpServerOAuthConfig(ctx context.Context, in *SetMcpServerOAuthConfigRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error)
 	CallRegisteredMcpTool(ctx context.Context, in *CallRegisteredMcpToolRequest, opts ...grpc.CallOption) (*CallRegisteredMcpToolResponse, error)
+	ListRemoteOperations(ctx context.Context, in *ListRemoteOperationsRequest, opts ...grpc.CallOption) (*ListRemoteOperationsResponse, error)
+	GetRemoteOperation(ctx context.Context, in *GetRemoteOperationRequest, opts ...grpc.CallOption) (*McpRemoteOperation, error)
+	CancelRemoteOperation(ctx context.Context, in *CancelRemoteOperationRequest, opts ...grpc.CallOption) (*CancelRemoteOperationResponse, error)
 }
 
 type mcpRegistryServiceClient struct {
@@ -179,6 +185,36 @@ func (c *mcpRegistryServiceClient) CallRegisteredMcpTool(ctx context.Context, in
 	return out, nil
 }
 
+func (c *mcpRegistryServiceClient) ListRemoteOperations(ctx context.Context, in *ListRemoteOperationsRequest, opts ...grpc.CallOption) (*ListRemoteOperationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRemoteOperationsResponse)
+	err := c.cc.Invoke(ctx, McpRegistryService_ListRemoteOperations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mcpRegistryServiceClient) GetRemoteOperation(ctx context.Context, in *GetRemoteOperationRequest, opts ...grpc.CallOption) (*McpRemoteOperation, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(McpRemoteOperation)
+	err := c.cc.Invoke(ctx, McpRegistryService_GetRemoteOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mcpRegistryServiceClient) CancelRemoteOperation(ctx context.Context, in *CancelRemoteOperationRequest, opts ...grpc.CallOption) (*CancelRemoteOperationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelRemoteOperationResponse)
+	err := c.cc.Invoke(ctx, McpRegistryService_CancelRemoteOperation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // McpRegistryServiceServer is the server API for McpRegistryService service.
 // All implementations must embed UnimplementedMcpRegistryServiceServer
 // for forward compatibility.
@@ -195,6 +231,9 @@ type McpRegistryServiceServer interface {
 	SetMcpServerCustomHeaders(context.Context, *SetMcpServerCustomHeadersRequest) (*McpServerDescriptor, error)
 	SetMcpServerOAuthConfig(context.Context, *SetMcpServerOAuthConfigRequest) (*McpServerDescriptor, error)
 	CallRegisteredMcpTool(context.Context, *CallRegisteredMcpToolRequest) (*CallRegisteredMcpToolResponse, error)
+	ListRemoteOperations(context.Context, *ListRemoteOperationsRequest) (*ListRemoteOperationsResponse, error)
+	GetRemoteOperation(context.Context, *GetRemoteOperationRequest) (*McpRemoteOperation, error)
+	CancelRemoteOperation(context.Context, *CancelRemoteOperationRequest) (*CancelRemoteOperationResponse, error)
 	mustEmbedUnimplementedMcpRegistryServiceServer()
 }
 
@@ -240,6 +279,15 @@ func (UnimplementedMcpRegistryServiceServer) SetMcpServerOAuthConfig(context.Con
 }
 func (UnimplementedMcpRegistryServiceServer) CallRegisteredMcpTool(context.Context, *CallRegisteredMcpToolRequest) (*CallRegisteredMcpToolResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CallRegisteredMcpTool not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) ListRemoteOperations(context.Context, *ListRemoteOperationsRequest) (*ListRemoteOperationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRemoteOperations not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) GetRemoteOperation(context.Context, *GetRemoteOperationRequest) (*McpRemoteOperation, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRemoteOperation not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) CancelRemoteOperation(context.Context, *CancelRemoteOperationRequest) (*CancelRemoteOperationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelRemoteOperation not implemented")
 }
 func (UnimplementedMcpRegistryServiceServer) mustEmbedUnimplementedMcpRegistryServiceServer() {}
 func (UnimplementedMcpRegistryServiceServer) testEmbeddedByValue()                            {}
@@ -478,6 +526,60 @@ func _McpRegistryService_CallRegisteredMcpTool_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _McpRegistryService_ListRemoteOperations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRemoteOperationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).ListRemoteOperations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_ListRemoteOperations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).ListRemoteOperations(ctx, req.(*ListRemoteOperationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _McpRegistryService_GetRemoteOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRemoteOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).GetRemoteOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_GetRemoteOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).GetRemoteOperation(ctx, req.(*GetRemoteOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _McpRegistryService_CancelRemoteOperation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelRemoteOperationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).CancelRemoteOperation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_CancelRemoteOperation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).CancelRemoteOperation(ctx, req.(*CancelRemoteOperationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // McpRegistryService_ServiceDesc is the grpc.ServiceDesc for McpRegistryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -532,6 +634,18 @@ var McpRegistryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CallRegisteredMcpTool",
 			Handler:    _McpRegistryService_CallRegisteredMcpTool_Handler,
+		},
+		{
+			MethodName: "ListRemoteOperations",
+			Handler:    _McpRegistryService_ListRemoteOperations_Handler,
+		},
+		{
+			MethodName: "GetRemoteOperation",
+			Handler:    _McpRegistryService_GetRemoteOperation_Handler,
+		},
+		{
+			MethodName: "CancelRemoteOperation",
+			Handler:    _McpRegistryService_CancelRemoteOperation_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
