@@ -29,8 +29,19 @@ import (
 )
 
 var powerlessProviders = []turingv1.IntegrationProvider{
+	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
+	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK,
+}
+
+// Earlier-release IMAP, CalDAV, and Notion rows saved before their tools
+// existed carry historical grants without tool consent and must stay inert
+// until explicitly reconnected, while remaining revocable and deletable.
+var legacyConsentGatedProviders = []turingv1.IntegrationProvider{
+	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP,
 	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV,
 	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_NOTION,
+	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
+	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK,
 }
 
 // Only header inspection is allowed. Even failed attempts to seal or decrypt
@@ -68,7 +79,7 @@ func TestPowerlessProvidersRemainNamedWithoutCredentialSolicitation(t *testing.T
 		if descriptor == nil || descriptor.GetDisplayName() == "" || descriptor.GetSupported() {
 			t.Errorf("%v must remain named but unsupported: %v", kind, descriptor)
 		}
-		if !strings.Contains(descriptor.GetUnsupportedReason(), "tools are not implemented") {
+		if !strings.Contains(descriptor.GetUnsupportedReason(), "not implemented") {
 			t.Errorf("%v must explain the missing tools: %v", kind, descriptor)
 		}
 		if descriptor.GetSecretLabel() != "" || descriptor.GetSecretHelp() != "" || len(descriptor.GetGrants()) != 0 {
@@ -122,7 +133,7 @@ func TestPowerlessConnectionsRefusedBeforeSideEffectsIncludingDirectRPC(t *testi
 					if status.Code(err) != codes.FailedPrecondition || response != nil {
 						t.Errorf("direct RPC=%v: response=%v error=%v", directRPC, response, err)
 					}
-					if !strings.Contains(status.Convert(err).Message(), "tools are not implemented") || strings.Contains(err.Error(), testCredential) {
+					if !strings.Contains(status.Convert(err).Message(), "not implemented") || strings.Contains(err.Error(), testCredential) {
 						t.Errorf("refusal must give a fixed tools explanation: %v", err)
 					}
 				}
@@ -131,7 +142,7 @@ func TestPowerlessConnectionsRefusedBeforeSideEffectsIncludingDirectRPC(t *testi
 			server.sealer = nil
 			request.ConsentAcknowledged = false
 			_, err = server.ConnectAccount(ctx, request)
-			if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "tools are not implemented") {
+			if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "not implemented") {
 				t.Errorf("keyless refusal: %v", err)
 			}
 			if spy.seals.Load() != 0 || spy.opens.Load() != 0 || notifier.calls.Load() != 0 || network.Load() != 0 {
@@ -151,7 +162,7 @@ func TestPowerlessConnectionsRefusedBeforeSideEffectsIncludingDirectRPC(t *testi
 
 func TestLegacyPowerlessConnectionsSurviveReopenAndExplicitCleanup(t *testing.T) {
 	for _, keyMode := range []string{"original", "missing", "wrong"} {
-		for _, kind := range powerlessProviders {
+		for _, kind := range legacyConsentGatedProviders {
 			t.Run(keyMode+"/"+kind.String(), func(t *testing.T) {
 				ctx := context.Background()
 				path := filepath.Join(t.TempDir(), "integrations.db")
@@ -312,7 +323,7 @@ func TestGitHubSealingFailureIsReachedAndRedacted(t *testing.T) {
 }
 
 func TestLegacyPowerlessRowsCannotDispatchTools(t *testing.T) {
-	for _, kind := range powerlessProviders {
+	for _, kind := range legacyConsentGatedProviders {
 		t.Run(kind.String(), func(t *testing.T) {
 			server, repo, database, runID, _ := integrationCallHarness(t, "synthetic-github-token")
 			ctx := context.Background()

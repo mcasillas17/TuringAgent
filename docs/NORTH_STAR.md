@@ -171,7 +171,7 @@ probe are not live end-to-end product proof; see
 | remote-model-routing | shipped | PROV-001 (#211): the conversation's destination bar selects a route through ExternalAgentService; the runtime dispatches native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible endpoints with per-agent context/output token budgets under per-run disclosure. |
 | agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with private-to-egress flow-taint and cycle/depth/tree budgets) are shipped; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
-| other-integration-tools | pending | Google (Gmail) read/triage/draft (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`) and read-only Mail (IMAP over TLS) (`imap.list_messages`, `imap.get_message`) tools are shipped under egress and approval policy; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local cleanup. |
+| other-integration-tools | pending | Google (Gmail) read/triage/draft (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`), read-only Mail (IMAP over TLS) (`imap.list_messages`, `imap.get_message`), Calendar (CalDAV) read/write with ETags and private-event local_only sensitivity (`caldav.list_calendars`, `caldav.list_events`, `caldav.get_event`, `caldav.create_event`, `caldav.update_event`, `caldav.delete_event`), and Notion shared-page search/read/write (`notion.search`, `notion.get_page`, `notion.create_page`, `notion.update_page`, `notion.append_blocks`) are shipped under egress, approval, user-owned OAuth (`INT-002`), reversible local imports (`CON-003`), and shared connector lifecycle (`CON-004`); Microsoft 365 and Slack account connectors remain unimplemented and refuse new credentials while earlier-release rows remain available for explicit local cleanup. |
 | mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
 | mobile-reachability | pending | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active), and MOB-001 shipped production mobile packaging/pairing UX, but Compose still publishes on 127.0.0.1 by default and private mobile reachability / optional blind relay (MOB-002) remains pending. |
 <!-- status-guard:end -->
@@ -1809,11 +1809,7 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-002 - User-owned OAuth client architecture
 
-- **Status:** Partly shipped on `main` in #234: user-owned Google OAuth client
-  credential / refresh-token JSON sealing, automatic refresh-token exchange,
-  scope snapshots, PKCE `S256` / loopback authorization URL helpers, and
-  explicit revocation shipped for Gmail; an interactive loopback OAuth callback
-  listener and additional OAuth providers remain follow-up work.
+- **Status:** Shipped. User-owned OAuth client registrations (`oauth_client_registrations`, migration `0057`) enforce PKCE (`S256`), loopback (`127.0.0.1`/`::1`/`localhost`) or custom native redirect URIs, constant-time SHA-256 `state`/`nonce` verification (`oauth_auth_sessions`), sealed refresh tokens and client secrets, frozen scope snapshots on `connector_lifecycles`, refresh/credential rotation (`RotateConnectionCredential` blocking silent scope widening), and explicit revocation stating provider revoke limits. Missing or revoked client registrations fail before consent.
 - **Outcome:** OAuth-only providers can be connected without a Turing-operated
   multi-tenant credential broker.
 - **Scope:** User-provided client registration, PKCE, loopback/native redirect,
@@ -1825,6 +1821,7 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CON-003 - Reversible local imports
 
+- **Status:** Shipped. `PreviewLocalImport`, `CommitLocalImport`, `ListLocalImports`, `PromoteLocalImportItem`, and `RollbackLocalImport` (`local_memory_imports` / `local_memory_import_items`, migration `0057`) stage user-owned Markdown and JSON strictly as inert `local_only`, `untrusted_external` inbox belief candidates (ignoring profile/persona/policy target claims), bind commits to previewed SHA-256 payload hashes, deduplicate idempotently per `(source_identity, content_hash)`, require explicit owner promotion, and remove every derived inbox file, promoted belief, FTS5 row, revision, and stored prose on rollback.
 - **Outcome:** User-owned Markdown/JSON can enter memory through preview and
   rollback.
 - **Scope:** Source identity, hashes, idempotency, candidate isolation, preview,
@@ -1835,6 +1832,7 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CON-004 - Shared connector lifecycle
 
+- **Status:** Shipped. `connector_lifecycles` and `connector_source_items` (migration `0057`) unify account connectors under DB-enforced `trust_class = 'untrusted'`, frozen scope snapshots, explicit provider revoke limits, monotonic `sync_generation`-fenced sync cursors (`BeginConnectorSync`/`CommitConnectorSyncCursor`, immediately stopped on `RevokeConnection`), per-call egress re-verification, and source-deletion propagation (`PropagateConnectorSourceDeletion` + `DeleteConnection` cleanup) removing staged candidates and withdrawing derived belief provenance.
 - **Outcome:** Account connectors use one consent, provenance, sync, and revoke
   model.
 - **Scope:** Connector registry, scopes, credential boundary, cursors, source
@@ -1860,6 +1858,7 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-004 - Functional CalDAV tools
 
+- **Status:** Shipped. `caldav.list_calendars`, `caldav.list_events`, and `caldav.get_event` (read-only) plus `caldav.create_event`, `caldav.update_event`, and `caldav.delete_event` (approval-required with argument-bound previews, `If-None-Match: *` / `If-Match` ETag fencing returning `FailedPrecondition` on 412/409 conflicts) run over HTTPS with SSRF pinning, strict same-origin href confinement, `CALDAV_EVENT` untrusted framing, secret redaction, legacy-row consent gating, and `CLASS:PRIVATE`/`CLASS:CONFIDENTIAL` `local_only` sensitivity withholding on remote-model runs.
 - **Outcome:** A connected calendar supports inspected reads and approved
   changes.
 - **Scope:** Calendar/event list/read, create/update/delete with ETags and
@@ -1870,6 +1869,7 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-005 - Functional Notion tools
 
+- **Status:** Shipped. `notion.search` and `notion.get_page` (read-only) plus `notion.create_page`, `notion.update_page`, and `notion.append_blocks` (approval-required with argument-bound previews) run over `https://api.notion.com` with strict UUID validation, bounded JSON decoding, provider-enforced shared-page boundaries, decoded-string credential redaction, `NOTION_CONTENT` untrusted framing, and legacy-row consent gating.
 - **Outcome:** Shared Notion pages can be read and changed within provider
   scope.
 - **Scope:** Search/read first, then page mutations with previews and

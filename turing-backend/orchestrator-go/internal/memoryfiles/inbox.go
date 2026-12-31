@@ -208,7 +208,80 @@ func (v *Vault) CreateExternalInboxNote(ctx context.Context, request CreateExter
 	}, nil
 }
 
+// CreateImportInboxNoteRequest describes one inert candidate staged strictly
+// under inbox/ from a user-owned local Markdown/JSON import (CON-003) or an
+// untrusted connector projection (CON-004). It is always sensitivity=local_only,
+// kind=belief, managed=false, untrusted_external=true — it can never write to
+// beliefs/, profile.md, or persona.md without explicit owner promotion.
+type CreateImportInboxNoteRequest struct {
+	NoteID         string
+	Source         string // e.g. "local_import" or "connector"
+	SourceID       string // import_id or connection_id
+	SourceIdentity string // filename or connector display label
+	Title          string
+	Body           string
+}
+
+// CreateImportInboxNote writes an inert imported candidate strictly under inbox/.
+func (v *Vault) CreateImportInboxNote(ctx context.Context, request CreateImportInboxNoteRequest) (InboxNote, error) {
+	if err := ctx.Err(); err != nil {
+		return InboxNote{}, err
+	}
+	if strings.TrimSpace(request.Body) == "" {
+		return InboxNote{}, fmt.Errorf("candidate body is empty: a candidate must state a claim")
+	}
+	if len(request.Body) > MaxCandidateBodyBytes {
+		return InboxNote{}, &LimitError{What: "candidate body", Limit: MaxCandidateBodyBytes, Got: len(request.Body)}
+	}
+	source := strings.TrimSpace(request.Source)
+	if source == "" {
+		source = "local_import"
+	}
+	if strings.TrimSpace(request.SourceID) == "" {
+		return InboxNote{}, errors.New("import source id is required")
+	}
+	noteID := strings.TrimSpace(request.NoteID)
+	if noteID == "" {
+		minted, err := NewNoteID()
+		if err != nil {
+			return InboxNote{}, err
+		}
+		noteID = minted
+	} else if err := validateNoteID(noteID); err != nil {
+		return InboxNote{}, err
+	}
+	title := sanitizeTitle(request.Title)
+	relPath := InboxNoteRelPath(noteID, request.Title)
+	content := renderAttributedExternalNote(noteFrontmatter{
+		ID:          noteID,
+		Kind:        KindBelief,
+		Title:       title,
+		CreatedAt:   time.Now().UTC(),
+		Managed:     false,
+		Sensitivity: SensitivityLocalOnly,
+		Refs:        nil,
+	}, source, strings.TrimSpace(request.SourceID), sanitizeTitle(request.SourceIdentity), request.Body)
+
+	clean, err := v.createInboxNoteAt(ctx, relPath, content)
+	if err != nil {
+		return InboxNote{}, err
+	}
+	return InboxNote{
+		NoteID:      noteID,
+		RelPath:     clean,
+		Kind:        KindBelief,
+		Title:       title,
+		Content:     content,
+		ContentHash: ContentHash(content),
+		Sensitivity: SensitivityLocalOnly,
+	}, nil
+}
+
 func renderExternalNote(front noteFrontmatter, clientID, clientName, body string) string {
+	return renderAttributedExternalNote(front, "external_mcp", clientID, clientName, body)
+}
+
+func renderAttributedExternalNote(front noteFrontmatter, source, clientID, clientName, body string) string {
 	var builder strings.Builder
 	builder.WriteString(frontmatterFence + "\n")
 	builder.WriteString(FrontmatterKeyID + ": " + yamlQuote(front.ID) + "\n")
@@ -219,12 +292,12 @@ func renderExternalNote(front noteFrontmatter, clientID, clientName, body string
 	if front.Sensitivity != "" {
 		builder.WriteString(FrontmatterKeySensitivity + ": " + yamlQuote(string(front.Sensitivity)) + "\n")
 	}
-	builder.WriteString("source: \"external_mcp\"\n")
-	builder.WriteString("source_client_id: " + yamlQuote(clientID) + "\n")
+	builder.WriteString(FrontmatterKeySource + ": " + yamlQuote(source) + "\n")
+	builder.WriteString(FrontmatterKeySourceClientID + ": " + yamlQuote(clientID) + "\n")
 	if clientName != "" {
-		builder.WriteString("source_client_name: " + yamlQuote(clientName) + "\n")
+		builder.WriteString(FrontmatterKeySourceClientName + ": " + yamlQuote(clientName) + "\n")
 	}
-	builder.WriteString("untrusted_external: true\n")
+	builder.WriteString(FrontmatterKeyUntrustedExternal + ": true\n")
 	if len(front.Refs) == 0 {
 		builder.WriteString(FrontmatterKeyRefs + ": []\n")
 	} else {

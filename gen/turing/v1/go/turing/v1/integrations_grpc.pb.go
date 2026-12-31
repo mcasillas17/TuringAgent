@@ -19,14 +19,28 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	IntegrationService_ListProviders_FullMethodName        = "/turing.v1.IntegrationService/ListProviders"
-	IntegrationService_ConnectAccount_FullMethodName       = "/turing.v1.IntegrationService/ConnectAccount"
-	IntegrationService_ListConnections_FullMethodName      = "/turing.v1.IntegrationService/ListConnections"
-	IntegrationService_GetConnection_FullMethodName        = "/turing.v1.IntegrationService/GetConnection"
-	IntegrationService_RevokeConnection_FullMethodName     = "/turing.v1.IntegrationService/RevokeConnection"
-	IntegrationService_DeleteConnection_FullMethodName     = "/turing.v1.IntegrationService/DeleteConnection"
-	IntegrationService_ListIntegrationTools_FullMethodName = "/turing.v1.IntegrationService/ListIntegrationTools"
-	IntegrationService_CallIntegrationTool_FullMethodName  = "/turing.v1.IntegrationService/CallIntegrationTool"
+	IntegrationService_ListProviders_FullMethodName                    = "/turing.v1.IntegrationService/ListProviders"
+	IntegrationService_ConnectAccount_FullMethodName                   = "/turing.v1.IntegrationService/ConnectAccount"
+	IntegrationService_ListConnections_FullMethodName                  = "/turing.v1.IntegrationService/ListConnections"
+	IntegrationService_GetConnection_FullMethodName                    = "/turing.v1.IntegrationService/GetConnection"
+	IntegrationService_RevokeConnection_FullMethodName                 = "/turing.v1.IntegrationService/RevokeConnection"
+	IntegrationService_DeleteConnection_FullMethodName                 = "/turing.v1.IntegrationService/DeleteConnection"
+	IntegrationService_RegisterOAuthClient_FullMethodName              = "/turing.v1.IntegrationService/RegisterOAuthClient"
+	IntegrationService_ListOAuthClients_FullMethodName                 = "/turing.v1.IntegrationService/ListOAuthClients"
+	IntegrationService_RevokeOAuthClient_FullMethodName                = "/turing.v1.IntegrationService/RevokeOAuthClient"
+	IntegrationService_DeleteOAuthClient_FullMethodName                = "/turing.v1.IntegrationService/DeleteOAuthClient"
+	IntegrationService_BeginOAuthAuthorization_FullMethodName          = "/turing.v1.IntegrationService/BeginOAuthAuthorization"
+	IntegrationService_CompleteOAuthAuthorization_FullMethodName       = "/turing.v1.IntegrationService/CompleteOAuthAuthorization"
+	IntegrationService_RotateConnectionCredential_FullMethodName       = "/turing.v1.IntegrationService/RotateConnectionCredential"
+	IntegrationService_GetConnectorLifecycle_FullMethodName            = "/turing.v1.IntegrationService/GetConnectorLifecycle"
+	IntegrationService_PropagateConnectorSourceDeletion_FullMethodName = "/turing.v1.IntegrationService/PropagateConnectorSourceDeletion"
+	IntegrationService_PreviewLocalImport_FullMethodName               = "/turing.v1.IntegrationService/PreviewLocalImport"
+	IntegrationService_CommitLocalImport_FullMethodName                = "/turing.v1.IntegrationService/CommitLocalImport"
+	IntegrationService_ListLocalImports_FullMethodName                 = "/turing.v1.IntegrationService/ListLocalImports"
+	IntegrationService_PromoteLocalImportItem_FullMethodName           = "/turing.v1.IntegrationService/PromoteLocalImportItem"
+	IntegrationService_RollbackLocalImport_FullMethodName              = "/turing.v1.IntegrationService/RollbackLocalImport"
+	IntegrationService_ListIntegrationTools_FullMethodName             = "/turing.v1.IntegrationService/ListIntegrationTools"
+	IntegrationService_CallIntegrationTool_FullMethodName              = "/turing.v1.IntegrationService/CallIntegrationTool"
 )
 
 // IntegrationServiceClient is the client API for IntegrationService service.
@@ -50,6 +64,27 @@ type IntegrationServiceClient interface {
 	// Removes the saved connection row and its credential. Audit records remain.
 	// Revoking first is not required. Neither cleanup RPC revokes vendor copies.
 	DeleteConnection(ctx context.Context, in *DeleteConnectionRequest, opts ...grpc.CallOption) (*DeleteConnectionResponse, error)
+	// INT-002: User-owned OAuth client registrations, PKCE authorization, and
+	// credential rotation (no Turing-operated multi-tenant OAuth broker).
+	RegisterOAuthClient(ctx context.Context, in *RegisterOAuthClientRequest, opts ...grpc.CallOption) (*OAuthClientRegistration, error)
+	ListOAuthClients(ctx context.Context, in *ListOAuthClientsRequest, opts ...grpc.CallOption) (*ListOAuthClientsResponse, error)
+	RevokeOAuthClient(ctx context.Context, in *RevokeOAuthClientRequest, opts ...grpc.CallOption) (*OAuthClientRegistration, error)
+	DeleteOAuthClient(ctx context.Context, in *DeleteOAuthClientRequest, opts ...grpc.CallOption) (*DeleteOAuthClientResponse, error)
+	BeginOAuthAuthorization(ctx context.Context, in *BeginOAuthAuthorizationRequest, opts ...grpc.CallOption) (*BeginOAuthAuthorizationResponse, error)
+	CompleteOAuthAuthorization(ctx context.Context, in *CompleteOAuthAuthorizationRequest, opts ...grpc.CallOption) (*CompleteOAuthAuthorizationResponse, error)
+	RotateConnectionCredential(ctx context.Context, in *RotateConnectionCredentialRequest, opts ...grpc.CallOption) (*RotateConnectionCredentialResponse, error)
+	// CON-004: Unified connector lifecycle inspection and source-deletion
+	// propagation.
+	GetConnectorLifecycle(ctx context.Context, in *GetConnectorLifecycleRequest, opts ...grpc.CallOption) (*ConnectorLifecycle, error)
+	PropagateConnectorSourceDeletion(ctx context.Context, in *PropagateConnectorSourceDeletionRequest, opts ...grpc.CallOption) (*PropagateConnectorSourceDeletionResponse, error)
+	// CON-003: Reversible local Markdown/JSON imports into inert memory inbox
+	// candidates with preview, idempotent re-import, explicit promotion, and
+	// complete rollback.
+	PreviewLocalImport(ctx context.Context, in *PreviewLocalImportRequest, opts ...grpc.CallOption) (*PreviewLocalImportResponse, error)
+	CommitLocalImport(ctx context.Context, in *CommitLocalImportRequest, opts ...grpc.CallOption) (*LocalImportRecord, error)
+	ListLocalImports(ctx context.Context, in *ListLocalImportsRequest, opts ...grpc.CallOption) (*ListLocalImportsResponse, error)
+	PromoteLocalImportItem(ctx context.Context, in *PromoteLocalImportItemRequest, opts ...grpc.CallOption) (*PromoteLocalImportItemResponse, error)
+	RollbackLocalImport(ctx context.Context, in *RollbackLocalImportRequest, opts ...grpc.CallOption) (*RollbackLocalImportResponse, error)
 	ListIntegrationTools(ctx context.Context, in *ListIntegrationToolsRequest, opts ...grpc.CallOption) (*ListIntegrationToolsResponse, error)
 	CallIntegrationTool(ctx context.Context, in *CallIntegrationToolRequest, opts ...grpc.CallOption) (*CallIntegrationToolResponse, error)
 }
@@ -122,6 +157,146 @@ func (c *integrationServiceClient) DeleteConnection(ctx context.Context, in *Del
 	return out, nil
 }
 
+func (c *integrationServiceClient) RegisterOAuthClient(ctx context.Context, in *RegisterOAuthClientRequest, opts ...grpc.CallOption) (*OAuthClientRegistration, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OAuthClientRegistration)
+	err := c.cc.Invoke(ctx, IntegrationService_RegisterOAuthClient_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) ListOAuthClients(ctx context.Context, in *ListOAuthClientsRequest, opts ...grpc.CallOption) (*ListOAuthClientsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOAuthClientsResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_ListOAuthClients_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) RevokeOAuthClient(ctx context.Context, in *RevokeOAuthClientRequest, opts ...grpc.CallOption) (*OAuthClientRegistration, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(OAuthClientRegistration)
+	err := c.cc.Invoke(ctx, IntegrationService_RevokeOAuthClient_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) DeleteOAuthClient(ctx context.Context, in *DeleteOAuthClientRequest, opts ...grpc.CallOption) (*DeleteOAuthClientResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteOAuthClientResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_DeleteOAuthClient_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) BeginOAuthAuthorization(ctx context.Context, in *BeginOAuthAuthorizationRequest, opts ...grpc.CallOption) (*BeginOAuthAuthorizationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BeginOAuthAuthorizationResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_BeginOAuthAuthorization_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) CompleteOAuthAuthorization(ctx context.Context, in *CompleteOAuthAuthorizationRequest, opts ...grpc.CallOption) (*CompleteOAuthAuthorizationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompleteOAuthAuthorizationResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_CompleteOAuthAuthorization_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) RotateConnectionCredential(ctx context.Context, in *RotateConnectionCredentialRequest, opts ...grpc.CallOption) (*RotateConnectionCredentialResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RotateConnectionCredentialResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_RotateConnectionCredential_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) GetConnectorLifecycle(ctx context.Context, in *GetConnectorLifecycleRequest, opts ...grpc.CallOption) (*ConnectorLifecycle, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConnectorLifecycle)
+	err := c.cc.Invoke(ctx, IntegrationService_GetConnectorLifecycle_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) PropagateConnectorSourceDeletion(ctx context.Context, in *PropagateConnectorSourceDeletionRequest, opts ...grpc.CallOption) (*PropagateConnectorSourceDeletionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PropagateConnectorSourceDeletionResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_PropagateConnectorSourceDeletion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) PreviewLocalImport(ctx context.Context, in *PreviewLocalImportRequest, opts ...grpc.CallOption) (*PreviewLocalImportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PreviewLocalImportResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_PreviewLocalImport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) CommitLocalImport(ctx context.Context, in *CommitLocalImportRequest, opts ...grpc.CallOption) (*LocalImportRecord, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LocalImportRecord)
+	err := c.cc.Invoke(ctx, IntegrationService_CommitLocalImport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) ListLocalImports(ctx context.Context, in *ListLocalImportsRequest, opts ...grpc.CallOption) (*ListLocalImportsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLocalImportsResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_ListLocalImports_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) PromoteLocalImportItem(ctx context.Context, in *PromoteLocalImportItemRequest, opts ...grpc.CallOption) (*PromoteLocalImportItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PromoteLocalImportItemResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_PromoteLocalImportItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *integrationServiceClient) RollbackLocalImport(ctx context.Context, in *RollbackLocalImportRequest, opts ...grpc.CallOption) (*RollbackLocalImportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RollbackLocalImportResponse)
+	err := c.cc.Invoke(ctx, IntegrationService_RollbackLocalImport_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *integrationServiceClient) ListIntegrationTools(ctx context.Context, in *ListIntegrationToolsRequest, opts ...grpc.CallOption) (*ListIntegrationToolsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListIntegrationToolsResponse)
@@ -163,6 +338,27 @@ type IntegrationServiceServer interface {
 	// Removes the saved connection row and its credential. Audit records remain.
 	// Revoking first is not required. Neither cleanup RPC revokes vendor copies.
 	DeleteConnection(context.Context, *DeleteConnectionRequest) (*DeleteConnectionResponse, error)
+	// INT-002: User-owned OAuth client registrations, PKCE authorization, and
+	// credential rotation (no Turing-operated multi-tenant OAuth broker).
+	RegisterOAuthClient(context.Context, *RegisterOAuthClientRequest) (*OAuthClientRegistration, error)
+	ListOAuthClients(context.Context, *ListOAuthClientsRequest) (*ListOAuthClientsResponse, error)
+	RevokeOAuthClient(context.Context, *RevokeOAuthClientRequest) (*OAuthClientRegistration, error)
+	DeleteOAuthClient(context.Context, *DeleteOAuthClientRequest) (*DeleteOAuthClientResponse, error)
+	BeginOAuthAuthorization(context.Context, *BeginOAuthAuthorizationRequest) (*BeginOAuthAuthorizationResponse, error)
+	CompleteOAuthAuthorization(context.Context, *CompleteOAuthAuthorizationRequest) (*CompleteOAuthAuthorizationResponse, error)
+	RotateConnectionCredential(context.Context, *RotateConnectionCredentialRequest) (*RotateConnectionCredentialResponse, error)
+	// CON-004: Unified connector lifecycle inspection and source-deletion
+	// propagation.
+	GetConnectorLifecycle(context.Context, *GetConnectorLifecycleRequest) (*ConnectorLifecycle, error)
+	PropagateConnectorSourceDeletion(context.Context, *PropagateConnectorSourceDeletionRequest) (*PropagateConnectorSourceDeletionResponse, error)
+	// CON-003: Reversible local Markdown/JSON imports into inert memory inbox
+	// candidates with preview, idempotent re-import, explicit promotion, and
+	// complete rollback.
+	PreviewLocalImport(context.Context, *PreviewLocalImportRequest) (*PreviewLocalImportResponse, error)
+	CommitLocalImport(context.Context, *CommitLocalImportRequest) (*LocalImportRecord, error)
+	ListLocalImports(context.Context, *ListLocalImportsRequest) (*ListLocalImportsResponse, error)
+	PromoteLocalImportItem(context.Context, *PromoteLocalImportItemRequest) (*PromoteLocalImportItemResponse, error)
+	RollbackLocalImport(context.Context, *RollbackLocalImportRequest) (*RollbackLocalImportResponse, error)
 	ListIntegrationTools(context.Context, *ListIntegrationToolsRequest) (*ListIntegrationToolsResponse, error)
 	CallIntegrationTool(context.Context, *CallIntegrationToolRequest) (*CallIntegrationToolResponse, error)
 	mustEmbedUnimplementedIntegrationServiceServer()
@@ -192,6 +388,48 @@ func (UnimplementedIntegrationServiceServer) RevokeConnection(context.Context, *
 }
 func (UnimplementedIntegrationServiceServer) DeleteConnection(context.Context, *DeleteConnectionRequest) (*DeleteConnectionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteConnection not implemented")
+}
+func (UnimplementedIntegrationServiceServer) RegisterOAuthClient(context.Context, *RegisterOAuthClientRequest) (*OAuthClientRegistration, error) {
+	return nil, status.Error(codes.Unimplemented, "method RegisterOAuthClient not implemented")
+}
+func (UnimplementedIntegrationServiceServer) ListOAuthClients(context.Context, *ListOAuthClientsRequest) (*ListOAuthClientsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListOAuthClients not implemented")
+}
+func (UnimplementedIntegrationServiceServer) RevokeOAuthClient(context.Context, *RevokeOAuthClientRequest) (*OAuthClientRegistration, error) {
+	return nil, status.Error(codes.Unimplemented, "method RevokeOAuthClient not implemented")
+}
+func (UnimplementedIntegrationServiceServer) DeleteOAuthClient(context.Context, *DeleteOAuthClientRequest) (*DeleteOAuthClientResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteOAuthClient not implemented")
+}
+func (UnimplementedIntegrationServiceServer) BeginOAuthAuthorization(context.Context, *BeginOAuthAuthorizationRequest) (*BeginOAuthAuthorizationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BeginOAuthAuthorization not implemented")
+}
+func (UnimplementedIntegrationServiceServer) CompleteOAuthAuthorization(context.Context, *CompleteOAuthAuthorizationRequest) (*CompleteOAuthAuthorizationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompleteOAuthAuthorization not implemented")
+}
+func (UnimplementedIntegrationServiceServer) RotateConnectionCredential(context.Context, *RotateConnectionCredentialRequest) (*RotateConnectionCredentialResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RotateConnectionCredential not implemented")
+}
+func (UnimplementedIntegrationServiceServer) GetConnectorLifecycle(context.Context, *GetConnectorLifecycleRequest) (*ConnectorLifecycle, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetConnectorLifecycle not implemented")
+}
+func (UnimplementedIntegrationServiceServer) PropagateConnectorSourceDeletion(context.Context, *PropagateConnectorSourceDeletionRequest) (*PropagateConnectorSourceDeletionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PropagateConnectorSourceDeletion not implemented")
+}
+func (UnimplementedIntegrationServiceServer) PreviewLocalImport(context.Context, *PreviewLocalImportRequest) (*PreviewLocalImportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PreviewLocalImport not implemented")
+}
+func (UnimplementedIntegrationServiceServer) CommitLocalImport(context.Context, *CommitLocalImportRequest) (*LocalImportRecord, error) {
+	return nil, status.Error(codes.Unimplemented, "method CommitLocalImport not implemented")
+}
+func (UnimplementedIntegrationServiceServer) ListLocalImports(context.Context, *ListLocalImportsRequest) (*ListLocalImportsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListLocalImports not implemented")
+}
+func (UnimplementedIntegrationServiceServer) PromoteLocalImportItem(context.Context, *PromoteLocalImportItemRequest) (*PromoteLocalImportItemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PromoteLocalImportItem not implemented")
+}
+func (UnimplementedIntegrationServiceServer) RollbackLocalImport(context.Context, *RollbackLocalImportRequest) (*RollbackLocalImportResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RollbackLocalImport not implemented")
 }
 func (UnimplementedIntegrationServiceServer) ListIntegrationTools(context.Context, *ListIntegrationToolsRequest) (*ListIntegrationToolsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListIntegrationTools not implemented")
@@ -328,6 +566,258 @@ func _IntegrationService_DeleteConnection_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IntegrationService_RegisterOAuthClient_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegisterOAuthClientRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).RegisterOAuthClient(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_RegisterOAuthClient_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).RegisterOAuthClient(ctx, req.(*RegisterOAuthClientRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_ListOAuthClients_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOAuthClientsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).ListOAuthClients(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_ListOAuthClients_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).ListOAuthClients(ctx, req.(*ListOAuthClientsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_RevokeOAuthClient_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeOAuthClientRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).RevokeOAuthClient(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_RevokeOAuthClient_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).RevokeOAuthClient(ctx, req.(*RevokeOAuthClientRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_DeleteOAuthClient_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteOAuthClientRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).DeleteOAuthClient(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_DeleteOAuthClient_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).DeleteOAuthClient(ctx, req.(*DeleteOAuthClientRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_BeginOAuthAuthorization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BeginOAuthAuthorizationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).BeginOAuthAuthorization(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_BeginOAuthAuthorization_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).BeginOAuthAuthorization(ctx, req.(*BeginOAuthAuthorizationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_CompleteOAuthAuthorization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompleteOAuthAuthorizationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).CompleteOAuthAuthorization(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_CompleteOAuthAuthorization_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).CompleteOAuthAuthorization(ctx, req.(*CompleteOAuthAuthorizationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_RotateConnectionCredential_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RotateConnectionCredentialRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).RotateConnectionCredential(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_RotateConnectionCredential_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).RotateConnectionCredential(ctx, req.(*RotateConnectionCredentialRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_GetConnectorLifecycle_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetConnectorLifecycleRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).GetConnectorLifecycle(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_GetConnectorLifecycle_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).GetConnectorLifecycle(ctx, req.(*GetConnectorLifecycleRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_PropagateConnectorSourceDeletion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PropagateConnectorSourceDeletionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).PropagateConnectorSourceDeletion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_PropagateConnectorSourceDeletion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).PropagateConnectorSourceDeletion(ctx, req.(*PropagateConnectorSourceDeletionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_PreviewLocalImport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PreviewLocalImportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).PreviewLocalImport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_PreviewLocalImport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).PreviewLocalImport(ctx, req.(*PreviewLocalImportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_CommitLocalImport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CommitLocalImportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).CommitLocalImport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_CommitLocalImport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).CommitLocalImport(ctx, req.(*CommitLocalImportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_ListLocalImports_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLocalImportsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).ListLocalImports(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_ListLocalImports_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).ListLocalImports(ctx, req.(*ListLocalImportsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_PromoteLocalImportItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PromoteLocalImportItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).PromoteLocalImportItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_PromoteLocalImportItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).PromoteLocalImportItem(ctx, req.(*PromoteLocalImportItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IntegrationService_RollbackLocalImport_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RollbackLocalImportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IntegrationServiceServer).RollbackLocalImport(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IntegrationService_RollbackLocalImport_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IntegrationServiceServer).RollbackLocalImport(ctx, req.(*RollbackLocalImportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _IntegrationService_ListIntegrationTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListIntegrationToolsRequest)
 	if err := dec(in); err != nil {
@@ -394,6 +884,62 @@ var IntegrationService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteConnection",
 			Handler:    _IntegrationService_DeleteConnection_Handler,
+		},
+		{
+			MethodName: "RegisterOAuthClient",
+			Handler:    _IntegrationService_RegisterOAuthClient_Handler,
+		},
+		{
+			MethodName: "ListOAuthClients",
+			Handler:    _IntegrationService_ListOAuthClients_Handler,
+		},
+		{
+			MethodName: "RevokeOAuthClient",
+			Handler:    _IntegrationService_RevokeOAuthClient_Handler,
+		},
+		{
+			MethodName: "DeleteOAuthClient",
+			Handler:    _IntegrationService_DeleteOAuthClient_Handler,
+		},
+		{
+			MethodName: "BeginOAuthAuthorization",
+			Handler:    _IntegrationService_BeginOAuthAuthorization_Handler,
+		},
+		{
+			MethodName: "CompleteOAuthAuthorization",
+			Handler:    _IntegrationService_CompleteOAuthAuthorization_Handler,
+		},
+		{
+			MethodName: "RotateConnectionCredential",
+			Handler:    _IntegrationService_RotateConnectionCredential_Handler,
+		},
+		{
+			MethodName: "GetConnectorLifecycle",
+			Handler:    _IntegrationService_GetConnectorLifecycle_Handler,
+		},
+		{
+			MethodName: "PropagateConnectorSourceDeletion",
+			Handler:    _IntegrationService_PropagateConnectorSourceDeletion_Handler,
+		},
+		{
+			MethodName: "PreviewLocalImport",
+			Handler:    _IntegrationService_PreviewLocalImport_Handler,
+		},
+		{
+			MethodName: "CommitLocalImport",
+			Handler:    _IntegrationService_CommitLocalImport_Handler,
+		},
+		{
+			MethodName: "ListLocalImports",
+			Handler:    _IntegrationService_ListLocalImports_Handler,
+		},
+		{
+			MethodName: "PromoteLocalImportItem",
+			Handler:    _IntegrationService_PromoteLocalImportItem_Handler,
+		},
+		{
+			MethodName: "RollbackLocalImport",
+			Handler:    _IntegrationService_RollbackLocalImport_Handler,
 		},
 		{
 			MethodName: "ListIntegrationTools",

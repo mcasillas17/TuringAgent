@@ -95,6 +95,62 @@ func TestIntegrationFacetsRefuseInBothDirections(t *testing.T) {
 			_, err := internal.DeleteConnection(ctx, &turingv1.DeleteConnectionRequest{})
 			return err
 		}},
+		{"register oauth client", func() error {
+			_, err := internal.RegisterOAuthClient(ctx, &turingv1.RegisterOAuthClientRequest{})
+			return err
+		}},
+		{"list oauth clients", func() error {
+			_, err := internal.ListOAuthClients(ctx, &turingv1.ListOAuthClientsRequest{})
+			return err
+		}},
+		{"revoke oauth client", func() error {
+			_, err := internal.RevokeOAuthClient(ctx, &turingv1.RevokeOAuthClientRequest{})
+			return err
+		}},
+		{"delete oauth client", func() error {
+			_, err := internal.DeleteOAuthClient(ctx, &turingv1.DeleteOAuthClientRequest{})
+			return err
+		}},
+		{"begin oauth auth", func() error {
+			_, err := internal.BeginOAuthAuthorization(ctx, &turingv1.BeginOAuthAuthorizationRequest{})
+			return err
+		}},
+		{"complete oauth auth", func() error {
+			_, err := internal.CompleteOAuthAuthorization(ctx, &turingv1.CompleteOAuthAuthorizationRequest{})
+			return err
+		}},
+		{"rotate credential", func() error {
+			_, err := internal.RotateConnectionCredential(ctx, &turingv1.RotateConnectionCredentialRequest{})
+			return err
+		}},
+		{"get connector lifecycle", func() error {
+			_, err := internal.GetConnectorLifecycle(ctx, &turingv1.GetConnectorLifecycleRequest{})
+			return err
+		}},
+		{"propagate source deletion", func() error {
+			_, err := internal.PropagateConnectorSourceDeletion(ctx, &turingv1.PropagateConnectorSourceDeletionRequest{})
+			return err
+		}},
+		{"preview local import", func() error {
+			_, err := internal.PreviewLocalImport(ctx, &turingv1.PreviewLocalImportRequest{})
+			return err
+		}},
+		{"commit local import", func() error {
+			_, err := internal.CommitLocalImport(ctx, &turingv1.CommitLocalImportRequest{})
+			return err
+		}},
+		{"list local imports", func() error {
+			_, err := internal.ListLocalImports(ctx, &turingv1.ListLocalImportsRequest{})
+			return err
+		}},
+		{"promote local import item", func() error {
+			_, err := internal.PromoteLocalImportItem(ctx, &turingv1.PromoteLocalImportItemRequest{})
+			return err
+		}},
+		{"rollback local import", func() error {
+			_, err := internal.RollbackLocalImport(ctx, &turingv1.RollbackLocalImportRequest{})
+			return err
+		}},
 	}
 	for _, test := range management {
 		t.Run("internal "+test.name, func(t *testing.T) {
@@ -558,11 +614,13 @@ func TestListProvidersDescribesEveryEntryHonestly(t *testing.T) {
 		}
 	}
 
-	if len(supported) != 3 ||
+	if len(supported) != 5 ||
 		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GITHUB] ||
 		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE] ||
-		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP] {
-		t.Fatalf("connectable providers = %v, want GitHub, Google Workspace, and IMAP", supported)
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP] ||
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV] ||
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_NOTION] {
+		t.Fatalf("connectable providers = %v, want GitHub, Google Workspace, IMAP, CalDAV, and Notion", supported)
 	}
 }
 

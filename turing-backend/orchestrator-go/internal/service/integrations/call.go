@@ -125,6 +125,15 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 		content, err = s.callGmailGuarded(ctx, req.GetToolName(), args, credential, guard)
 	case "imap":
 		content, err = s.callIMAPGuarded(ctx, req.GetToolName(), args, sealed.AccountLabel, sealed.Endpoint, credential, guard)
+	case "caldav":
+		dest, destErr := s.repo.RunMemoryDestination(ctx, req.GetRunId())
+		if destErr != nil {
+			return nil, status.Error(codes.Internal, "resolve run memory destination failed")
+		}
+		withholdPrivate := dest.DestinationKind != "local"
+		content, err = s.callCalDAVGuarded(ctx, req.GetRunId(), req.GetToolName(), args, sealed.AccountLabel, sealed.Endpoint, credential, withholdPrivate, guard)
+	case "notion":
+		content, err = s.callNotionGuarded(ctx, req.GetToolName(), args, credential, guard)
 	default:
 		return nil, status.Error(codes.FailedPrecondition, "integration provider is unsupported")
 	}
@@ -132,7 +141,7 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 		return nil, dispatchGateErr
 	}
 	if err != nil {
-		if errors.Is(err, ErrBodyChanged) {
+		if errors.Is(err, ErrBodyChanged) || errors.Is(err, ErrETagConflict) {
 			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		}
 		return nil, status.Error(codes.Unavailable, err.Error())
@@ -153,6 +162,18 @@ func (s *Server) expectedEndpointForTool(ctx context.Context, provider, connecti
 		return repository.GitHubIntegrationEndpoint, nil
 	case "google_workspace":
 		return repository.GmailIntegrationEndpoint, nil
+	case "notion":
+		meta, err := s.repo.GetConnection(ctx, connectionID)
+		if err != nil {
+			if errors.Is(err, repository.ErrConnectionNotFound) {
+				return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+			}
+			return "", status.Error(codes.Internal, "read integration connection failed")
+		}
+		if meta.Provider != "notion" || meta.Status != repository.ConnectionStatusConnected || !repository.NotionConnectionHasToolConsent(meta.GrantedScopes) {
+			return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+		}
+		return repository.NotionIntegrationEndpoint, nil
 	case "imap":
 		// Read metadata only (never touches full credential_ciphertext before
 		// egress consent and approval gates run).
@@ -169,6 +190,22 @@ func (s *Server) expectedEndpointForTool(ctx context.Context, provider, connecti
 		canonical, _, _, epErr := repository.CanonicalIMAPEndpoint(meta.Endpoint)
 		if epErr != nil {
 			return "", status.Error(codes.FailedPrecondition, "IMAP connection endpoint is invalid")
+		}
+		return canonical, nil
+	case "caldav":
+		meta, err := s.repo.GetConnection(ctx, connectionID)
+		if err != nil {
+			if errors.Is(err, repository.ErrConnectionNotFound) {
+				return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+			}
+			return "", status.Error(codes.Internal, "read integration connection failed")
+		}
+		if meta.Provider != "caldav" || meta.Status != repository.ConnectionStatusConnected || !repository.CalDAVConnectionHasToolConsent(meta.GrantedScopes) {
+			return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+		}
+		canonical, _, _, epErr := repository.CanonicalCalDAVEndpoint(meta.Endpoint)
+		if epErr != nil {
+			return "", status.Error(codes.FailedPrecondition, "CalDAV connection endpoint is invalid")
 		}
 		return canonical, nil
 	default:
@@ -191,6 +228,13 @@ func (s *Server) validateImmediatelyBeforeProviderDispatch(
 	if !active {
 		return status.Error(codes.FailedPrecondition, "integration call was revoked before dispatch")
 	}
+	allowed, err := s.repo.ConnectorAllowsDispatch(ctx, connectionID)
+	if err != nil {
+		return status.Error(codes.Internal, "validate connector lifecycle failed")
+	}
+	if !allowed {
+		return status.Error(codes.FailedPrecondition, "integration connection was revoked before dispatch")
+	}
 	current, err := s.repo.GetSealedIntegrationCredential(ctx, connectionID, provider)
 	if err != nil {
 		if errors.Is(err, repository.ErrConnectionNotFound) || errors.Is(err, repository.ErrConnectionNotUsable) {
@@ -198,8 +242,14 @@ func (s *Server) validateImmediatelyBeforeProviderDispatch(
 		}
 		return status.Error(codes.Internal, "read integration connection failed")
 	}
-	if provider == "imap" {
+	switch provider {
+	case "imap":
 		canonical, _, _, epErr := repository.CanonicalIMAPEndpoint(current.Endpoint)
+		if epErr != nil || canonical != expectedEndpoint {
+			return status.Error(codes.FailedPrecondition, "integration connection changed before dispatch")
+		}
+	case "caldav":
+		canonical, _, _, epErr := repository.CanonicalCalDAVEndpoint(current.Endpoint)
 		if epErr != nil || canonical != expectedEndpoint {
 			return status.Error(codes.FailedPrecondition, "integration connection changed before dispatch")
 		}

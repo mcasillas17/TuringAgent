@@ -321,6 +321,23 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	// their session via NOT NULL ON DELETE CASCADE and containing only opaque
 	// IDs and closed enum metadata (never private memory prose).
 	{table: "memory_traces", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	// INT-002: User-owned OAuth client registrations and ephemeral PKCE auth sessions.
+	{
+		table:     "oauth_client_registrations",
+		kind:      schemaTableIndependent,
+		rationale: "User-owned OAuth client registrations are explicit configuration and consent records with immediate revocation.",
+	},
+	{table: "oauth_auth_sessions", kind: schemaTableCascadeOwned, sourceTable: "oauth_client_registrations"},
+	// CON-004: Unified connector lifecycle and external source-item tracking.
+	{table: "connector_lifecycles", kind: schemaTableCascadeOwned, sourceTable: "integration_connections"},
+	{table: "connector_source_items", kind: schemaTableCascadeOwned, sourceTable: "integration_connections"},
+	// CON-003: Reversible local Markdown/JSON imports into inert memory candidates.
+	{
+		table:     "local_memory_imports",
+		kind:      schemaTableIndependent,
+		rationale: "User-initiated local Markdown/JSON import batches are user-owned provenance roots with explicit rollback removing every derived projection.",
+	},
+	{table: "local_memory_import_items", kind: schemaTableCascadeOwned, sourceTable: "local_memory_imports"},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

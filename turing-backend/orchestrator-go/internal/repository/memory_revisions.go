@@ -957,6 +957,15 @@ func (r *Repository) DeleteMemoryNote(ctx context.Context, noteID string, expect
 	`, MemorySensitivityTargetNote, noteID); err != nil {
 		return false, err
 	}
+	// CON-003: Deleting a promoted imported belief retires its import item so
+	// no promoted state lingers and the owner can cleanly re-import later.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE local_memory_import_items
+		SET status = ?, promoted_note_id = NULL, updated_at = ?
+		WHERE (promoted_note_id = ? OR note_id = ?) AND status <> ?
+	`, LocalImportItemStatusRejected, now(), noteID, noteID, LocalImportItemStatusRolledBack); err != nil {
+		return false, err
+	}
 	result, err := tx.ExecContext(ctx, `DELETE FROM memory_notes WHERE id = ?`, noteID)
 	if err != nil {
 		return false, err

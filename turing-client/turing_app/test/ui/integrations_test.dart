@@ -799,6 +799,250 @@ void main() {
       expect(_connectButton(tester).onPressed, isNull);
     });
   });
+
+  group('Wave 3: CalDAV, Notion, OAuth clients, and reversible local imports', () {
+    testWidgets('CalDAV and Notion cards render only their own provider tools', (
+      tester,
+    ) async {
+      final api = _IntegrationsApi()
+        ..additionalProviders.addAll(const [
+          IntegrationProviderInfo(
+            kind: IntegrationProviderKind.caldav,
+            displayName: 'Calendar (CalDAV)',
+            category: 'Calendar',
+            supported: true,
+            requiresEndpoint: true,
+            endpointLabel: 'CalDAV URL',
+            secretLabel: 'App password',
+            accountLabel: 'Username',
+            grants: ['CalDAV tools.'],
+          ),
+          IntegrationProviderInfo(
+            kind: IntegrationProviderKind.notion,
+            displayName: 'Notion',
+            category: 'Notes',
+            supported: true,
+            secretLabel: 'Integration token',
+            accountLabel: 'Workspace',
+            grants: ['Notion tools.'],
+          ),
+        ])
+        ..connections.addAll(const [
+          IntegrationConnection(
+            connectionId: 'conn_cal',
+            provider: IntegrationProviderKind.caldav,
+            displayName: 'Fastmail Calendar',
+            state: IntegrationConnectionState.connected,
+            endpoint: 'https://caldav.example.com/dav',
+            grantedScopes: ['CalDAV tools.'],
+            lifecycle: ConnectorLifecycleInfo(
+              connectionId: 'conn_cal',
+              provider: IntegrationProviderKind.caldav,
+              trustClass: 'untrusted',
+              syncCursor: '',
+              syncGeneration: 2,
+              syncState: ConnectorSyncStateKind.idle,
+            ),
+          ),
+          IntegrationConnection(
+            connectionId: 'conn_notion',
+            provider: IntegrationProviderKind.notion,
+            displayName: 'Team Notion',
+            state: IntegrationConnectionState.connected,
+            grantedScopes: ['Notion tools.'],
+          ),
+        ])
+        ..tools.addAll(const [
+          ToolDescriptor(
+            serverName: 'integrations',
+            toolName: 'caldav.list_events',
+            policy: ToolPolicy.approvalRequired,
+          ),
+          ToolDescriptor(
+            serverName: 'integrations',
+            toolName: 'notion.get_page',
+            policy: ToolPolicy.approvalRequired,
+          ),
+          ToolDescriptor(
+            serverName: 'integrations',
+            toolName: 'github.list_issues',
+            policy: ToolPolicy.approvalRequired,
+          ),
+        ]);
+      await _pumpPage(tester, api);
+
+      expect(find.text('caldav.list_events'), findsOneWidget);
+      expect(find.text('notion.get_page'), findsOneWidget);
+      expect(find.text('github.list_issues'), findsNothing);
+      expect(find.textContaining('untrusted • sync idle (gen 2)'), findsOneWidget);
+    });
+
+    testWidgets('user-owned OAuth client registration hides secret and revokes', (
+      tester,
+    ) async {
+      final api = _IntegrationsApi()..enableWave3Sections = true;
+      await _pumpPage(tester, api);
+
+      expect(find.text('User-owned OAuth clients'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const Key('registerOAuthClientButton')),
+      );
+      await tester.tap(find.byKey(const Key('registerOAuthClientButton')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        _fieldFor(tester, 'Registration name'),
+        'My Google App',
+      );
+      await tester.enterText(
+        _fieldFor(tester, 'OAuth client ID'),
+        'my-client-id.apps.googleusercontent.com',
+      );
+      await tester.enterText(
+        _fieldFor(tester, 'OAuth client secret (optional for PKCE public)'),
+        'GOCSPX-ultra-secret-value',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Register client'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Google App'), findsOneWidget);
+      expect(
+        find.textContaining('my-client-id.apps.googleusercontent.com'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('GOCSPX-ultra-secret-value'), findsNothing);
+
+      await tester.ensureVisible(find.widgetWithText(TextButton, 'Revoke'));
+      await tester.tap(find.widgetWithText(TextButton, 'Revoke'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextButton, 'Revoke'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(api.revokedOAuthClients, ['oauthcli_1']);
+    });
+
+    testWidgets('local Markdown/JSON import supports preview, commit, promote, and rollback', (
+      tester,
+    ) async {
+      final api = _IntegrationsApi()..enableWave3Sections = true;
+      await _pumpPage(tester, api);
+
+      expect(find.text('Local Markdown & JSON imports'), findsOneWidget);
+      await tester.ensureVisible(
+        find.byKey(const Key('openLocalImportButton')),
+      );
+      await tester.tap(find.byKey(const Key('openLocalImportButton')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        _fieldFor(tester, 'Source identity'),
+        'notes/prefs.md',
+      );
+      await tester.enterText(
+        _fieldFor(tester, 'Markdown content'),
+        '# Editor\nI prefer vim.',
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Preview'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Preview (1 new, 0 duplicate)'), findsOneWidget);
+      expect(find.textContaining('SHA-256: deadbeef'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Commit to inbox'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('notes/prefs.md'), findsOneWidget);
+      expect(find.text('Promote to beliefs'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Promote to beliefs'));
+      await tester.tap(find.text('Promote to beliefs'));
+      await tester.pumpAndSettle();
+      expect(api.promotedImportItems, ['imp_1:item_1']);
+
+      await tester.ensureVisible(find.text('Roll back import'));
+      await tester.tap(find.text('Roll back import'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextButton, 'Roll back'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(api.rolledBackImports, ['imp_1']);
+      expect(find.text('Rolled back'), findsOneWidget);
+    });
+
+    testWidgets('OAuth PKCE authorize dialog validates CalDAV endpoint and parses code + state from redirect URL', (
+      tester,
+    ) async {
+      final api = _IntegrationsApi()
+        ..enableWave3Sections = true
+        ..oauthClients.add(
+          const OAuthClientInfo(
+            registrationId: 'oauthcli_cal',
+            provider: IntegrationProviderKind.caldav,
+            displayName: 'CalDAV OAuth Client',
+            clientId: 'cal-client-id',
+            redirectUri: 'http://127.0.0.1:41234/cb',
+            status: OAuthClientStatusKind.active,
+            scopes: ['calendar'],
+            providerRevokeLimit: 'Revoke at calendar provider too.',
+          ),
+        );
+      await _pumpPage(tester, api);
+
+      await tester.ensureVisible(find.text('Authorize with PKCE'));
+      await tester.tap(find.text('Authorize with PKCE'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('CalDAV HTTPS server URL or host'), findsOneWidget);
+      await tester.enterText(
+        _fieldFor(tester, 'Connection name'),
+        'OAuth CalDAV',
+      );
+      await tester.enterText(
+        _fieldFor(tester, 'CalDAV HTTPS server URL or host'),
+        'https://caldav.example.com/dav',
+      );
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Generate PKCE URL'));
+      await tester.pumpAndSettle();
+
+      expect(api.lastBeginOAuthEndpoint, 'https://caldav.example.com/dav');
+      // Missing state parameter in callback URL must be rejected before RPC.
+      await tester.enterText(
+        _fieldFor(tester, 'Full redirect callback URL (with code & state)'),
+        'http://127.0.0.1:41234/cb?code=only_code',
+      );
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Complete authorization'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('must include both code and state query parameters'),
+        findsOneWidget,
+      );
+      expect(api.lastCompleteOAuthState, isNull);
+
+      // Pasting full redirect URL sends the redirect's exact code & state!
+      await tester.enterText(
+        _fieldFor(tester, 'Full redirect callback URL (with code & state)'),
+        'http://127.0.0.1:41234/cb?code=auth_code_99&state=returned_state_xyz',
+      );
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Complete authorization'),
+      );
+      await tester.pumpAndSettle();
+      expect(api.lastCompleteOAuthCode, 'auth_code_99');
+      expect(api.lastCompleteOAuthState, 'returned_state_xyz');
+    });
+  });
 }
 
 Future<void> _pumpPage(
@@ -941,6 +1185,15 @@ class _IntegrationsApi extends TuringApi
   final List<String> deleted = [];
   final List<String> policyUpdates = [];
   final List<IntegrationProviderInfo> additionalProviders = [];
+  final List<OAuthClientInfo> oauthClients = [];
+  final List<String> revokedOAuthClients = [];
+  final List<LocalImportBatch> localImports = [];
+  final List<String> promotedImportItems = [];
+  final List<String> rolledBackImports = [];
+  String? lastBeginOAuthEndpoint;
+  String? lastCompleteOAuthCode;
+  String? lastCompleteOAuthState;
+  bool enableWave3Sections = false;
   Object? listError;
   Object? catalogueError;
   Object? toolsError;
@@ -1094,6 +1347,216 @@ class _IntegrationsApi extends TuringApi
     deleted.add(connectionId);
     connections.removeWhere(
       (connection) => connection.connectionId == connectionId,
+    );
+  }
+
+  @override
+  Future<List<OAuthClientInfo>> listOAuthClients() async {
+    if (!enableWave3Sections) return super.listOAuthClients();
+    return List.unmodifiable(oauthClients);
+  }
+
+  @override
+  Future<OAuthClientInfo> registerOAuthClient({
+    required IntegrationProviderKind provider,
+    required String displayName,
+    required String clientId,
+    required String redirectUri,
+    required List<String> scopes,
+    String clientSecret = '',
+    String authUrl = '',
+    String tokenUrl = '',
+    String revokeUrl = '',
+  }) async {
+    final created = OAuthClientInfo(
+      registrationId: 'oauthcli_${oauthClients.length + 1}',
+      provider: provider,
+      displayName: displayName,
+      clientId: clientId,
+      redirectUri: redirectUri,
+      status: OAuthClientStatusKind.active,
+      hasClientSecret: clientSecret.isNotEmpty,
+      clientSecretHint: clientSecret.isNotEmpty ? '••••••••alue' : '',
+      scopes: scopes,
+      providerRevokeLimit: 'Also revoke access at the external provider.',
+    );
+    oauthClients.add(created);
+    return created;
+  }
+
+  @override
+  Future<OAuthClientInfo> revokeOAuthClient({
+    required String registrationId,
+  }) async {
+    revokedOAuthClients.add(registrationId);
+    final idx = oauthClients.indexWhere(
+      (c) => c.registrationId == registrationId,
+    );
+    final old = oauthClients[idx];
+    final updated = OAuthClientInfo(
+      registrationId: old.registrationId,
+      provider: old.provider,
+      displayName: old.displayName,
+      clientId: old.clientId,
+      redirectUri: old.redirectUri,
+      status: OAuthClientStatusKind.revoked,
+      scopes: old.scopes,
+      providerRevokeLimit: old.providerRevokeLimit,
+    );
+    oauthClients[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<OAuthAuthorizationStart> beginOAuthAuthorization({
+    required String registrationId,
+    required bool consentAcknowledged,
+    String connectionId = '',
+    String displayName = '',
+    String accountLabel = '',
+    String endpoint = '',
+    List<String> requestedScopes = const [],
+  }) async {
+    lastBeginOAuthEndpoint = endpoint;
+    return OAuthAuthorizationStart(
+      authSessionId: 'oauthsess_1',
+      authorizationUrl:
+          'https://auth.example.com/authorize?code_challenge_method=S256&state=server_state_1',
+      state: 'server_state_1',
+      nonce: 'server_nonce_1',
+      frozenScopes: requestedScopes,
+    );
+  }
+
+  @override
+  Future<OAuthAuthorizationResult> completeOAuthAuthorization({
+    required String authSessionId,
+    required String code,
+    required String state,
+    required String nonce,
+  }) async {
+    lastCompleteOAuthCode = code;
+    lastCompleteOAuthState = state;
+    final conn = IntegrationConnection(
+      connectionId: 'conn_oauth_1',
+      provider: IntegrationProviderKind.caldav,
+      displayName: 'OAuth CalDAV',
+      state: IntegrationConnectionState.connected,
+      endpoint: lastBeginOAuthEndpoint ?? '',
+      oauthRegistrationId: 'oauthcli_cal',
+    );
+    connections.add(conn);
+    return OAuthAuthorizationResult(connection: conn);
+  }
+
+  @override
+  Future<List<LocalImportBatch>> listLocalImports() async {
+    if (!enableWave3Sections) return super.listLocalImports();
+    return List.unmodifiable(localImports);
+  }
+
+  @override
+  Future<LocalImportPreview> previewLocalImport({
+    required String sourceIdentity,
+    required LocalImportFormatKind format,
+    required String content,
+  }) async {
+    return LocalImportPreview(
+      sourceIdentity: sourceIdentity,
+      format: format,
+      payloadSha256: 'deadbeef0123456789abcdef',
+      newItemCount: 1,
+      items: const [
+        LocalImportPreviewItemInfo(
+          itemKey: 'md:1',
+          title: 'Editor',
+          bodyPreview: 'I prefer vim.',
+          contentHash: 'hash_item_1',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<LocalImportBatch> commitLocalImport({
+    required String sourceIdentity,
+    required LocalImportFormatKind format,
+    required String content,
+    required String expectedPayloadSha256,
+  }) async {
+    final batch = LocalImportBatch(
+      importId: 'imp_${localImports.length + 1}',
+      sourceIdentity: sourceIdentity,
+      format: format,
+      payloadSha256: expectedPayloadSha256,
+      status: LocalImportStatusKind.committed,
+      itemCount: 1,
+      pendingCount: 1,
+      items: const [
+        LocalImportItemInfo(
+          itemId: 'item_1',
+          itemKey: 'md:1',
+          title: 'Editor',
+          contentHash: 'hash_item_1',
+          status: LocalImportItemStatusKind.pending,
+        ),
+      ],
+    );
+    localImports.add(batch);
+    return batch;
+  }
+
+  @override
+  Future<LocalImportItemInfo> promoteLocalImportItem({
+    required String importId,
+    required String itemId,
+    required String expectedContentHash,
+  }) async {
+    promotedImportItems.add('$importId:$itemId');
+    final idx = localImports.indexWhere((b) => b.importId == importId);
+    final b = localImports[idx];
+    const promoted = LocalImportItemInfo(
+      itemId: 'item_1',
+      itemKey: 'md:1',
+      title: 'Editor',
+      contentHash: 'hash_item_1',
+      status: LocalImportItemStatusKind.promoted,
+      promotedNoteId: 'note_1',
+    );
+    localImports[idx] = LocalImportBatch(
+      importId: b.importId,
+      sourceIdentity: b.sourceIdentity,
+      format: b.format,
+      payloadSha256: b.payloadSha256,
+      status: LocalImportStatusKind.committed,
+      itemCount: 1,
+      pendingCount: 0,
+      promotedCount: 1,
+      items: const [promoted],
+    );
+    return promoted;
+  }
+
+  @override
+  Future<LocalImportRollbackResult> rollbackLocalImport({
+    required String importId,
+  }) async {
+    rolledBackImports.add(importId);
+    final idx = localImports.indexWhere((b) => b.importId == importId);
+    final b = localImports[idx];
+    final rolled = LocalImportBatch(
+      importId: b.importId,
+      sourceIdentity: b.sourceIdentity,
+      format: b.format,
+      payloadSha256: b.payloadSha256,
+      status: LocalImportStatusKind.rolledBack,
+      itemCount: 1,
+    );
+    localImports[idx] = rolled;
+    return LocalImportRollbackResult(
+      record: rolled,
+      inboxFilesRemoved: 0,
+      beliefsRemoved: 1,
     );
   }
 

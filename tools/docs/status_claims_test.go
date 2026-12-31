@@ -215,13 +215,16 @@ func featureStatusClaims() []statusClaim {
 		}},
 		{"other-integration-tools", true, []statusEvidence{
 			{path: integrations + "tools.go", symbol: "lookupIntegrationTool", require: "range providerToolSets"},
-			{path: integrations + "tools.go", rejectPattern: `name:\s*"(?:caldav|notion)\.`},
+			{path: integrations + "tools.go", rejectPattern: `name:\s*"(?:microsoft_365|m365|outlook|slack)\.`},
 			function(integrations+"call.go", "CallIntegrationTool", "s.repo.GetSealedIntegrationCredential("),
 			{path: orchestrator + "repository/integrations.go", symbol: "GetSealedIntegrationCredential", pattern: `\bprovider\s*=\s*\?`},
 			function(integrations+"service.go", "ConnectAccount", "if !entry.supported { return nil, status.Errorf(codes.FailedPrecondition,"),
 			function(integrations+"powerless_test.go", "TestPowerlessConnectionsRefusedBeforeSideEffectsIncludingDirectRPC", "client.ConnectAccount("),
 			function(integrations+"powerless_test.go", "TestLegacyPowerlessConnectionsSurviveReopenAndExplicitCleanup", "server.RevokeConnection("),
 			function(integrations+"powerless_test.go", "TestLegacyPowerlessRowsCannotDispatchTools", "server.CallIntegrationTool("),
+			function(integrations+"oauth_clients.go", "BeginOAuthAuthorization", "GeneratePKCE("),
+			function(integrations+"local_imports.go", "RollbackLocalImport", "s.repo.RollbackLocalImport("),
+			function(integrations+"lifecycle.go", "PropagateConnectorSourceDeletion", "s.repo.PropagateConnectorSourceDeletion("),
 		}},
 		{"mobile-client", true, []statusEvidence{
 			has(app+"android/app/src/main/AndroidManifest.xml", "android.permission.INTERNET"),
@@ -375,7 +378,25 @@ func featureStatusClaims() []statusClaim {
 			function(integrations+"imap.go", "callIMAPGuarded", `case "`+tool+`":`),
 		)
 	}
-	for _, provider := range []string{"CALDAV", "NOTION", "MICROSOFT_365", "SLACK"} {
+	for _, tool := range []string{
+		"caldav.list_calendars", "caldav.list_events", "caldav.get_event",
+		"caldav.create_event", "caldav.update_event", "caldav.delete_event",
+	} {
+		addEvidence("other-integration-tools",
+			has(integrations+"tools.go", `name: "`+tool+`"`),
+			function(integrations+"caldav.go", "callCalDAVGuarded", `case "`+tool+`":`),
+		)
+	}
+	for _, tool := range []string{
+		"notion.search", "notion.get_page", "notion.create_page",
+		"notion.update_page", "notion.append_blocks",
+	} {
+		addEvidence("other-integration-tools",
+			has(integrations+"tools.go", `name: "`+tool+`"`),
+			function(integrations+"notion.go", "callNotionGuarded", `case "`+tool+`":`),
+		)
+	}
+	for _, provider := range []string{"MICROSOFT_365", "SLACK"} {
 		addEvidence("other-integration-tools", statusEvidence{
 			path:       integrations + "providers.go",
 			pattern:    `(?s)kind:\s+turingv1\.IntegrationProvider_INTEGRATION_PROVIDER_` + provider + `,\s+storageKey:[^}]+?supported:\s+false,`,

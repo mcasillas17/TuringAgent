@@ -87,25 +87,35 @@ GitHub, Google (Gmail), and Mail (IMAP) have functional tools:
   (`{"client_id","client_secret","refresh_token"}`).
 - **Mail (IMAP):** read-only mailbox listing and message reading over implicit
   TLS (`EXAMINE` and `BODY.PEEK[]`).
+- **Calendar (CalDAV):** calendar discovery, event listing/reading, and
+  approval-gated event creation, update, and deletion over HTTPS with ETag
+  concurrency checks and `local_only` private-event sensitivity protection.
+- **Notion:** search, page reading, and approval-gated page creation,
+  updates, and block appends strictly bounded to pages shared with your Notion
+  integration.
 
 In **Integrations → Connect an account**, select a supported provider, paste
-your credential, and acknowledge its grants. Credentials are sealed at rest
-with `TURING_INTEGRATION_KEY`; tool calls retain the existing approval and
-per-run egress requirements.
+your credential (or register your own OAuth 2.0/2.1 client with PKCE under
+**User-owned OAuth clients**), and acknowledge its grants. Credentials are
+sealed at rest with `TURING_INTEGRATION_KEY`; tool calls retain the existing
+approval, shared connector lifecycle (`CON-004`), and per-run egress
+requirements. You can also preview, import, promote, and roll back local
+Markdown or JSON files into inert memory inbox candidates under **Local
+Markdown & JSON imports** (`CON-003`).
 
-CalDAV and Notion remain visible as unsupported because their tools are not
-implemented. New connection requests for those providers, including requests
-from older clients, are rejected before credential sealing or storage.
-Microsoft 365 and Slack account integration connectors are also unavailable
-(Slack and Telegram direct-message chat use the separate outbound-only Channel
-Gateway; see [Always-On Agent Bridges](docs/architecture/always-on-agent-bridges.md)).
+Microsoft 365 and Slack account integration connectors remain visible as
+unsupported because their account tools are not implemented (Slack and Telegram
+direct-message chat use the separate outbound-only Channel Gateway; see
+[Always-On Agent Bridges](docs/architecture/always-on-agent-bridges.md)). New
+connection requests for unsupported providers, including requests from older
+clients, are rejected before credential sealing or storage.
 
-Accounts saved by earlier releases (including earlier-release IMAP rows whose
-recorded consent predates the shipped IMAP tools, plus CalDAV and Notion rows)
-remain visible with their original stored status and recorded consent. Turing
-does not automatically revoke, delete, decrypt, or use those legacy
-credentials; reconnect an IMAP account with the new grants to enable IMAP
-tools, or choose **Revoke access** / **Remove** for explicit local cleanup.
+Accounts saved by earlier releases (including earlier-release IMAP, CalDAV, and
+Notion rows whose recorded consent predates the shipped tools) remain visible
+with their original stored status and recorded consent. Turing does not
+automatically revoke, delete, decrypt, or use those legacy credentials;
+reconnect the account with the current grants to enable its tools, or choose
+**Revoke access** / **Remove** for explicit local cleanup.
 Cleanup remains available without the sealing key or when the provider catalog
 fails to load. Audit records remain. Local cleanup does not revoke a token or
 app password at its vendor or destroy copies elsewhere; revoke it at the

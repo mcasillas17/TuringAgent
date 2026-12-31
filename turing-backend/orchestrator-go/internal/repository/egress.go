@@ -43,6 +43,9 @@ const (
 	GitHubIntegrationEndpointHost    = backendegress.GitHubIntegrationEndpointHost
 	GmailIntegrationEndpoint         = backendegress.GmailIntegrationEndpoint
 	GmailIntegrationEndpointHost     = backendegress.GmailIntegrationEndpointHost
+	NotionIntegrationEndpoint        = backendegress.NotionIntegrationEndpoint
+	NotionIntegrationEndpointHost    = backendegress.NotionIntegrationEndpointHost
+	DefaultIMAPTLSPort               = backendegress.DefaultIMAPTLSPort
 	MaxIntegrationEndpoints          = 16
 	MaxIntegrationEndpointEntryBytes = 768
 	maxIntegrationDisplayNameRunes   = 64
@@ -676,6 +679,21 @@ func CanonicalIMAPEndpoint(raw string) (canonicalURL string, host string, hostPo
 	return canonicalURL, host, hostPort, nil
 }
 
+// CanonicalCalDAVEndpoint normalizes a user-supplied CalDAV server host,
+// host:port, or HTTPS base URL to canonical form ("https://<host>[:<port>][<path>]",
+// "<host>", "<path>"). Plaintext http://, userinfo, query strings, fragments,
+// control characters, and ".." path segments are refused. Email addresses and
+// percent-encoded characters inside the URL path (for example
+// /dav/calendars/user/me@example.com) are preserved safely while userinfo in
+// the authority remains refused.
+func CanonicalCalDAVEndpoint(raw string) (canonicalURL string, host string, basePath string, err error) {
+	canonicalURL, host, basePath, err = backendegress.CanonicalCalDAVEndpoint(raw)
+	if err != nil {
+		return "", "", "", ErrConnectionEndpointInvalid
+	}
+	return canonicalURL, host, basePath, nil
+}
+
 func integrationProviderForTool(toolName string) string {
 	switch {
 	case strings.HasPrefix(toolName, "github."):
@@ -684,6 +702,10 @@ func integrationProviderForTool(toolName string) string {
 		return "google_workspace"
 	case strings.HasPrefix(toolName, "imap."):
 		return "imap"
+	case strings.HasPrefix(toolName, "caldav."):
+		return "caldav"
+	case strings.HasPrefix(toolName, "notion."):
+		return "notion"
 	default:
 		return ""
 	}
@@ -696,6 +718,30 @@ func integrationProviderForTool(toolName string) string {
 func IMAPConnectionHasToolConsent(grantedScopes []string) bool {
 	for _, grant := range grantedScopes {
 		if strings.Contains(grant, "imap.list_messages") {
+			return true
+		}
+	}
+	return false
+}
+
+// CalDAVConnectionHasToolConsent reports whether a CalDAV connection's recorded
+// consent snapshot explicitly covers the shipped CalDAV tools. Earlier-release
+// CalDAV rows saved before CalDAV tools existed stay inert until reconnected.
+func CalDAVConnectionHasToolConsent(grantedScopes []string) bool {
+	for _, grant := range grantedScopes {
+		if strings.Contains(grant, "caldav.list_calendars") {
+			return true
+		}
+	}
+	return false
+}
+
+// NotionConnectionHasToolConsent reports whether a Notion connection's recorded
+// consent snapshot explicitly covers the shipped Notion tools. Earlier-release
+// Notion rows saved before Notion tools existed stay inert until reconnected.
+func NotionConnectionHasToolConsent(grantedScopes []string) bool {
+	for _, grant := range grantedScopes {
+		if strings.Contains(grant, "notion.search") {
 			return true
 		}
 	}
@@ -736,9 +782,12 @@ func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedT
 	for _, provider := range providers {
 		toolNames := toolsByProvider[provider]
 		rows, err := r.db.QueryContext(ctx, `
-			SELECT id, display_name, endpoint, granted_scopes_json FROM integration_connections
-			WHERE provider = ? AND status = 'connected' AND credential_ciphertext IS NOT NULL
-			ORDER BY id
+			SELECT c.id, c.display_name, c.endpoint, c.granted_scopes_json
+			FROM integration_connections c
+			LEFT JOIN connector_lifecycles l ON l.connection_id = c.id
+			WHERE c.provider = ? AND c.status = 'connected' AND c.credential_ciphertext IS NOT NULL
+			  AND COALESCE(l.sync_state, 'idle') <> 'revoked'
+			ORDER BY c.id
 		`, provider)
 		if err != nil {
 			return nil, err
@@ -755,12 +804,28 @@ func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedT
 				endpoint, endpointHost = GitHubIntegrationEndpoint, GitHubIntegrationEndpointHost
 			case "google_workspace":
 				endpoint, endpointHost = GmailIntegrationEndpoint, GmailIntegrationEndpointHost
+			case "notion":
+				var scopes []string
+				if json.Unmarshal([]byte(scopesJSON), &scopes) != nil || !NotionConnectionHasToolConsent(scopes) {
+					continue
+				}
+				endpoint, endpointHost = NotionIntegrationEndpoint, NotionIntegrationEndpointHost
 			case "imap":
 				var scopes []string
 				if json.Unmarshal([]byte(scopesJSON), &scopes) != nil || !IMAPConnectionHasToolConsent(scopes) {
 					continue
 				}
 				canonical, host, _, epErr := CanonicalIMAPEndpoint(storedEndpoint)
+				if epErr != nil {
+					continue
+				}
+				endpoint, endpointHost = canonical, host
+			case "caldav":
+				var scopes []string
+				if json.Unmarshal([]byte(scopesJSON), &scopes) != nil || !CalDAVConnectionHasToolConsent(scopes) {
+					continue
+				}
+				canonical, host, _, epErr := CanonicalCalDAVEndpoint(storedEndpoint)
 				if epErr != nil {
 					continue
 				}
@@ -926,9 +991,15 @@ func compareIntegrationEndpoint(left, right IntegrationEndpointEgress) int {
 
 // ValidIntegrationEndpointAddress reports whether (endpoint, endpointHost)
 // names one canonical, supported integration endpoint (GitHub HTTPS, Gmail
-// HTTPS, or IMAPS TLS).
+// HTTPS, Notion HTTPS, IMAPS TLS, or canonical CalDAV HTTPS).
 func ValidIntegrationEndpointAddress(endpoint, endpointHost string) bool {
 	return backendegress.ValidIntegrationEndpointAddress(endpoint, endpointHost)
+}
+
+// ValidIntegrationEndpointForTools checks both canonical address syntax and
+// exact provider parity between the endpoint and every disclosed tool.
+func ValidIntegrationEndpointForTools(endpoint, endpointHost string, tools []string) bool {
+	return backendegress.ValidIntegrationEndpointForTools(endpoint, endpointHost, tools)
 }
 
 func validIntegrationEndpoint(destination IntegrationEndpointEgress) bool {
@@ -939,7 +1010,7 @@ func validIntegrationEndpoint(destination IntegrationEndpointEgress) bool {
 	if utf8.RuneCountInString(destination.DisplayName) > maxIntegrationDisplayNameRunes {
 		return false
 	}
-	return ValidIntegrationEndpointAddress(destination.Endpoint, destination.EndpointHost)
+	return ValidIntegrationEndpointForTools(destination.Endpoint, destination.EndpointHost, destination.Tools)
 }
 
 func integrationDisplayName(displayName, connectionID string) string {

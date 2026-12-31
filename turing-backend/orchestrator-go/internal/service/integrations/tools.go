@@ -86,6 +86,99 @@ var imapTools = []integrationTool{
 	})},
 }
 
+var caldavTools = []integrationTool{
+	{provider: "caldav", name: "caldav.list_calendars", description: "List calendars in a connected CalDAV account over HTTPS (href, display_name, ctag, read_only)", readOnly: true, schema: objectSchema([]string{"connection_id"}, map[string]any{
+		"connection_id":  stringSchema("Connected Calendar (CalDAV) account id"),
+		"principal_path": stringSchema("Optional same-origin CalDAV home-set path (starts with '/')"),
+	})},
+	{provider: "caldav", name: "caldav.list_events", description: fmt.Sprintf("List calendar events in a connected CalDAV calendar over HTTPS (at most %d bounded summaries per call without full descriptions; read full details with caldav.get_event)", caldavRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id", "calendar_href"}, map[string]any{
+		"connection_id": stringSchema("Connected Calendar (CalDAV) account id"),
+		"calendar_href": stringSchema("Same-origin calendar href returned by caldav.list_calendars"),
+		"start":         stringSchema("Optional RFC 3339 start bound (UTC, for example 2026-12-31T00:00:00Z)"),
+		"end":           stringSchema("Optional RFC 3339 end bound (UTC, for example 2027-01-07T00:00:00Z)"),
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": caldavRowsPerFrame, "description": fmt.Sprintf("Events to return (1..%d)", caldavRowsPerFrame)},
+	})},
+	{provider: "caldav", name: "caldav.get_event", description: "Read one CalDAV event by event_href with its ETag and full details, framed as untrusted data (private CLASS:PRIVATE/CONFIDENTIAL events respect local_only sensitivity)", readOnly: true, schema: objectSchema([]string{"connection_id", "event_href"}, map[string]any{
+		"connection_id": stringSchema("Connected Calendar (CalDAV) account id"),
+		"event_href":    stringSchema("Same-origin event href returned by caldav.list_events"),
+	})},
+	{provider: "caldav", name: "caldav.create_event", description: "Create a new CalDAV event with If-None-Match: * precondition (requires explicit approval with argument-bound preview)", readOnly: false, schema: objectSchema([]string{"connection_id", "calendar_href", "summary", "start", "end"}, map[string]any{
+		"connection_id": stringSchema("Connected Calendar (CalDAV) account id"),
+		"calendar_href": stringSchema("Same-origin calendar href returned by caldav.list_calendars"),
+		"uid":           stringSchema("Optional stable event UID (server generates one when omitted)"),
+		"summary":       stringSchema("Event title/summary"),
+		"start":         stringSchema("Event start timestamp in RFC 3339 format"),
+		"end":           stringSchema("Event end timestamp in RFC 3339 format"),
+		"description":   stringSchema("Optional event description"),
+		"location":      stringSchema("Optional event location"),
+		"class":         map[string]any{"type": "string", "enum": []any{"PUBLIC", "PRIVATE", "CONFIDENTIAL"}, "description": "Optional RFC 5545 event visibility class"},
+	})},
+	{provider: "caldav", name: "caldav.update_event", description: "Update an existing CalDAV event guarded by If-Match ETag precondition (requires approval; ETag conflict fails safely without overwriting)", readOnly: false, schema: objectSchema([]string{"connection_id", "event_href", "etag", "summary", "start", "end"}, map[string]any{
+		"connection_id": stringSchema("Connected Calendar (CalDAV) account id"),
+		"event_href":    stringSchema("Same-origin event href returned by caldav.list_events or caldav.get_event"),
+		"etag":          stringSchema("Exact ETag returned by caldav.get_event / caldav.list_events; sent as If-Match"),
+		"uid":           stringSchema("Optional event UID (derived from existing/href when omitted)"),
+		"summary":       stringSchema("Updated event title/summary"),
+		"start":         stringSchema("Updated start timestamp in RFC 3339 format"),
+		"end":           stringSchema("Updated end timestamp in RFC 3339 format"),
+		"description":   stringSchema("Optional updated event description"),
+		"location":      stringSchema("Optional updated event location"),
+		"class":         map[string]any{"type": "string", "enum": []any{"PUBLIC", "PRIVATE", "CONFIDENTIAL"}, "description": "Optional RFC 5545 event visibility class"},
+	})},
+	{provider: "caldav", name: "caldav.delete_event", description: "Delete an existing CalDAV event guarded by If-Match ETag precondition (requires approval; ETag conflict fails safely)", readOnly: false, schema: objectSchema([]string{"connection_id", "event_href", "etag"}, map[string]any{
+		"connection_id": stringSchema("Connected Calendar (CalDAV) account id"),
+		"event_href":    stringSchema("Same-origin event href returned by caldav.list_events or caldav.get_event"),
+		"etag":          stringSchema("Exact ETag returned by caldav.get_event / caldav.list_events; sent as If-Match"),
+	})},
+}
+
+var notionTools = []integrationTool{
+	{provider: "notion", name: "notion.search", description: fmt.Sprintf("Search Notion pages and databases explicitly shared with your integration (at most %d bounded rows per call; unshared content is unreachable)", notionRowsPerFrame), readOnly: true, schema: objectSchema([]string{"connection_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Notion account id"),
+		"query":         stringSchema("Optional search text"),
+		"filter":        map[string]any{"type": "string", "enum": []any{"page", "database"}, "description": "Optional object type filter"},
+		"limit":         map[string]any{"type": "integer", "minimum": 1, "maximum": notionRowsPerFrame, "description": fmt.Sprintf("Rows per page (1..%d)", notionRowsPerFrame)},
+		"start_cursor":  stringSchema("Optional pagination cursor returned by a prior notion.search call"),
+	})},
+	{provider: "notion", name: "notion.get_page", description: "Read one shared Notion page and a bounded slice of its blocks by page_id, framed as untrusted data (unshared pages fail closed)", readOnly: true, schema: objectSchema([]string{"connection_id", "page_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Notion account id"),
+		"page_id":       stringSchema("Shared Notion page UUID returned by notion.search"),
+		"start_cursor":  stringSchema("Optional block pagination cursor"),
+		"max_blocks":    map[string]any{"type": "integer", "minimum": 1, "maximum": maxNotionBlocksPerCall, "description": fmt.Sprintf("Blocks to read (1..%d)", maxNotionBlocksPerCall)},
+	})},
+	{provider: "notion", name: "notion.create_page", description: "Create a new child Notion page under an explicitly shared parent_page_id (requires approval with argument-bound preview)", readOnly: false, schema: objectSchema([]string{"connection_id", "parent_page_id", "title"}, map[string]any{
+		"connection_id":  stringSchema("Connected Notion account id"),
+		"parent_page_id": stringSchema("Shared parent Notion page UUID"),
+		"title":          stringSchema("Title for the new Notion page"),
+		"content":        stringSchema("Optional plain-text body paragraphs for the new page"),
+	})},
+	{provider: "notion", name: "notion.update_page", description: "Update a shared Notion page's title or archived state (requires approval with argument-bound preview)", readOnly: false, schema: objectSchema([]string{"connection_id", "page_id"}, map[string]any{
+		"connection_id": stringSchema("Connected Notion account id"),
+		"page_id":       stringSchema("Shared Notion page UUID"),
+		"title":         stringSchema("Optional replacement page title"),
+		"archived":      map[string]any{"type": "boolean", "description": "Optional archive toggle"},
+	})},
+	{provider: "notion", name: "notion.append_blocks", description: "Append bounded content blocks to a shared Notion page (requires approval with argument-bound preview)", readOnly: false, schema: objectSchema([]string{"connection_id", "page_id", "blocks"}, map[string]any{
+		"connection_id": stringSchema("Connected Notion account id"),
+		"page_id":       stringSchema("Shared Notion page UUID"),
+		"blocks": map[string]any{
+			"type":     "array",
+			"minItems": 1,
+			"maxItems": maxNotionAppendBlocks,
+			"items": map[string]any{
+				"type":                 "object",
+				"additionalProperties": false,
+				"required":             []any{"type", "text"},
+				"properties": map[string]any{
+					"type": map[string]any{"type": "string", "enum": []any{"paragraph", "heading_1", "heading_2", "heading_3", "bulleted_list_item", "numbered_list_item", "to_do", "quote"}},
+					"text": stringSchema("Plain-text block content"),
+				},
+			},
+			"description": fmt.Sprintf("1..%d blocks to append", maxNotionAppendBlocks),
+		},
+	})},
+}
+
 var providerToolSets = []struct {
 	provider string
 	tools    []integrationTool
@@ -93,6 +186,8 @@ var providerToolSets = []struct {
 	{provider: "github", tools: githubTools},
 	{provider: "google_workspace", tools: gmailTools},
 	{provider: "imap", tools: imapTools},
+	{provider: "caldav", tools: caldavTools},
+	{provider: "notion", tools: notionTools},
 }
 
 func objectSchema(required []string, properties map[string]any) map[string]any {
@@ -131,11 +226,30 @@ func (s *Server) ListIntegrationTools(ctx context.Context, _ *turingv1.ListInteg
 		if connection.Status != repository.ConnectionStatusConnected || !s.sealer.SealedWithThisKey(connection.CredentialHeader) {
 			continue
 		}
-		if connection.Provider == "imap" {
+		allowed, err := s.repo.ConnectorAllowsDispatch(ctx, connection.ConnectionID)
+		if err != nil {
+			return nil, status.Error(codes.Internal, "list integration tools failed")
+		}
+		if !allowed {
+			continue
+		}
+		switch connection.Provider {
+		case "imap":
 			if !repository.IMAPConnectionHasToolConsent(connection.GrantedScopes) {
 				continue
 			}
 			if _, _, _, epErr := repository.CanonicalIMAPEndpoint(connection.Endpoint); epErr != nil {
+				continue
+			}
+		case "caldav":
+			if !repository.CalDAVConnectionHasToolConsent(connection.GrantedScopes) {
+				continue
+			}
+			if _, _, _, epErr := repository.CanonicalCalDAVEndpoint(connection.Endpoint); epErr != nil {
+				continue
+			}
+		case "notion":
+			if !repository.NotionConnectionHasToolConsent(connection.GrantedScopes) {
 				continue
 			}
 		}
