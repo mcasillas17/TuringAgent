@@ -271,12 +271,24 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 	outcome, err := peer.callToolOutcome(callCtx, input.ToolName, input.Args)
 	cancelCall()
 	if err != nil {
-		if errors.Is(err, mcpwire.ErrUnexpectedInputRequired) && s.elicitationEnabled && policy != "safe" {
-			s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", current.ID, current.Name, input.ToolName, endpointHostFor(current.URL), 0, "mutating_tool_refused")
-			return nil, mcpwire.ErrElicitationMutatingToolRefused
+		var refusalReason string
+		mutatingRefused := false
+		switch {
+		case errors.Is(err, mcpwire.ErrUnexpectedInputRequired) && s.elicitationEnabled && policy != "safe":
+			refusalReason = "mutating_tool_refused"
+			mutatingRefused = true
+		case errors.Is(err, mcpwire.ErrUnexpectedInputRequired) && s.elicitationEnabled && unattended.Unattended:
+			refusalReason = "unattended_run_refused"
+		case errors.Is(err, mcpwire.ErrUnexpectedInputRequired) && s.elicitationEnabled && dispatch.SessionKind != "chat":
+			refusalReason = "delegation_session_refused"
+		case isTypedElicitationRefusal(err):
+			refusalReason = elicitationRefusalReason(err)
 		}
-		if isTypedElicitationRefusal(err) {
-			s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", current.ID, current.Name, input.ToolName, endpointHostFor(current.URL), 0, elicitationRefusalReason(err))
+		if refusalReason != "" {
+			s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", current.ID, current.Name, input.ToolName, endpointHostFor(current.URL), 0, refusalReason)
+		}
+		if mutatingRefused {
+			return nil, mcpwire.ErrElicitationMutatingToolRefused
 		}
 		if resolvedAuth.oauthUsed {
 			var httpErr *mcpwire.PeerHTTPError

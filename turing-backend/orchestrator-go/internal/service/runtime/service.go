@@ -588,7 +588,9 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 		log.Printf("deliver pending approval decisions after worker %s connect: %v", ready.WorkerId, err)
 	}
 	recvErr := make(chan error, 1)
+	s.workerStreams.Add(1)
 	go func() {
+		defer s.workerStreams.Done()
 		for {
 			update, err := stream.Recv()
 			if err != nil {

@@ -727,3 +727,51 @@ func TestPollerNullAuthorReceiptCapMidPollQuietCancelAndRetentionWithdraw(t *tes
 		_ = withdrawn
 	})
 }
+
+func TestWatchSettersRaceSafeUnderConcurrentPoll(t *testing.T) {
+	ctx := context.Background()
+	transport := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		switch req.URL.Path {
+		case "/repos/octo/race":
+			return httpResp(200, `{"id":904,"full_name":"octo/race"}`, nil), nil
+		case "/repositories/904":
+			return httpResp(200, `{"id":904,"full_name":"octo/race"}`, nil), nil
+		default:
+			return httpResp(200, `[]`, nil), nil
+		}
+	})
+	fix, srv := newWatchFixture(t, transport, false)
+	w, err := srv.CreateWatch(ctx, &turingv1.CreateWatchRequest{
+		Name: "Race Watch", ConnectionId: fix.connID,
+		Repositories: []string{"octo/race"}, EventKinds: []string{"issue"},
+		ActorScope: turingv1.WatchActorScope_WATCH_ACTOR_SCOPE_ANYONE,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.SetWatchEnabled(ctx, &turingv1.SetWatchEnabledRequest{WatchId: w.GetWatchId(), Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		client := &http.Client{Transport: transport}
+		for i := 0; i < 20; i++ {
+			srv.SetHTTPClient(client)
+			srv.DisablePacer()
+			ts := time.Now().UTC().Add(time.Duration(i) * time.Second)
+			srv.SetClock(func() time.Time { return ts })
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 10; i++ {
+			_ = srv.PollWatch(ctx, w.GetWatchId())
+			_ = srv.PollDueWatchesDuty(ctx)
+		}
+	}()
+	wg.Wait()
+	srv.Stop()
+}

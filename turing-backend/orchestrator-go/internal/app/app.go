@@ -159,6 +159,14 @@ type App struct {
 	maintenanceDone   chan struct{}
 	authFailures      *auth.AsyncFailureRecorder
 	localEmbedder     embeddings.Embedder
+	integrationSealer *secretbox.Sealer
+}
+
+// NewTelegramAdapter constructs a Telegram long-polling adapter bound to this
+// application's repository, credential sealer, and internal channel gateway
+// without starting a background worker (used by deterministic offline tests).
+func (a *App) NewTelegramAdapter(opts telegramadapter.Options) *telegramadapter.Adapter {
+	return telegramadapter.NewAdapter(a.Repository, a.integrationSealer, channelsvc.NewInternalServer(a.ChannelService), opts)
 }
 
 // SyncLocalEmbeddings runs one bounded local semantic embedding sync pass.
@@ -1320,6 +1328,7 @@ func New(cfg config.Config) (*App, error) {
 		stopDBLoops:             stopDBLoops,
 		authFailures:            authFailures,
 		localEmbedder:           localEmbedder,
+		integrationSealer:       integrationSealer,
 		schedulerDone:           make(chan struct{}),
 	}
 

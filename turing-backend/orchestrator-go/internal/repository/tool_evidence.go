@@ -667,3 +667,16 @@ func (r *Repository) recallToolEvidenceScope(
 	}
 	return hits, nil
 }
+
+// ToolEvidenceCounts reports how many rows in tool_evidence and matches in
+// tool_evidence_fts contain token (used by erasure verification tests).
+func (r *Repository) ToolEvidenceCounts(ctx context.Context, token string) (rows int, fts int, err error) {
+	if err = r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tool_evidence WHERE instr(content, ?) > 0`, token).Scan(&rows); err != nil {
+		return 0, 0, err
+	}
+	quoted := `"` + strings.ReplaceAll(token, `"`, `""`) + `"`
+	if err = r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM tool_evidence_fts WHERE tool_evidence_fts MATCH ?`, quoted).Scan(&fts); err != nil {
+		return 0, 0, err
+	}
+	return rows, fts, nil
+}

@@ -11,6 +11,11 @@
       "tools_bytes": 6829,
       "tool_count": 14
     },
+    "channel_telegram_dm": {
+      "system_bytes": 393,
+      "tools_bytes": 6829,
+      "tool_count": 14
+    },
     "external_agent_optin_delegation": {
       "system_bytes": 506,
       "tools_bytes": 8724,
@@ -20,6 +25,16 @@
       "system_bytes": 393,
       "tools_bytes": 1316,
       "tool_count": 4
+    },
+    "proactive_watch_auto": {
+      "system_bytes": 2,
+      "tools_bytes": 519,
+      "tool_count": 1
+    },
+    "proactive_watch_proposal": {
+      "system_bytes": 2,
+      "tools_bytes": 1305,
+      "tool_count": 2
     },
     "remote_external_agent": {
       "system_bytes": 506,

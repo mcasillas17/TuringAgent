@@ -49,6 +49,14 @@ func allEvalScenarios() []evalScenario {
 		{id: "memory-extract-revisions-forgetting-and-hybrid-recall", run: runScenarioMemoryExtractRevisionsForgettingAndHybridRecall},
 		// Domain 11: MCPP-005 deferred slot-releasing remote MCP tasks & mixed specialist join.
 		{id: "mcpp005-deferred-slot-release-and-mixed-join", run: runScenarioMCPP005DeferredSlotReleaseAndMixedJoin},
+		// Domain 12: MEM-012 memory observability traces & MEM-015 attributed tool evidence.
+		{id: "mem012-015-traces-and-attributed-tool-evidence", run: runScenarioMEM012And015TracesAndToolEvidence},
+		// Domain 13: MCPP-007 MCP 2026-07-28 MRTR user-answered form elicitation & fail-closed guards.
+		{id: "mcpp007-mrtr-form-elicitation-and-guards", run: runScenarioMCPP007MRTRFormElicitationAndGuards},
+		// Domain 14: CHN-TG-001 Telegram DM adapter & MOB-002 opaque-envelope blind relay.
+		{id: "chntg001-telegram-dm-and-mob002-blind-relay", run: runScenarioCHNTG001TelegramDMAndMOB002BlindRelay},
+		// Domain 15: PRO-001 proactive GitHub watches, TUR-028b quiet gates, F17 sticky dismiss & F20 write-ahead hashes.
+		{id: "pro001-github-watches-quiet-and-f20-write-ahead", run: runScenarioPRO001GitHubWatchesQuietAndF20WriteAhead},
 	}
 }
 
@@ -144,6 +152,8 @@ func TestEvalReportReproducibility(t *testing.T) {
 		{id: "delegation-fidelity-f24", run: runScenarioDelegationFidelityF24},
 		{id: "mcpx002-oauth-pkce-and-mcpp008-task-isolation", run: runScenarioMCPX002OAuthPKCEAndMCPP008TaskIsolation},
 		{id: "a2a002-inbound-isolation-and-sensitivity", run: runScenarioA2A002InboundIsolationAndSensitivity},
+		{id: "chntg001-telegram-dm-and-mob002-blind-relay", run: runScenarioCHNTG001TelegramDMAndMOB002BlindRelay},
+		{id: "pro001-github-watches-quiet-and-f20-write-ahead", run: runScenarioPRO001GitHubWatchesQuietAndF20WriteAhead},
 	}
 	var canonical [2][]byte
 	for i := range canonical {
