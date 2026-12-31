@@ -23,7 +23,8 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 	hasRemoteMCP := len(decision.GetRemoteMcpServers()) > 0
 	hasIntegrations := len(decision.GetIntegrationEndpoints()) > 0
 	hasWeb := len(decision.GetWebDestinations()) > 0
-	if !providerRemote && !hasRemoteMCP && !hasIntegrations && !hasWeb {
+	hasWebhooks := len(decision.GetWebhookEndpoints()) > 0
+	if !providerRemote && !hasRemoteMCP && !hasIntegrations && !hasWeb && !hasWebhooks {
 		return errors.New("local run carries an inapplicable egress decision")
 	}
 	if providerRemote && job.GetModelProvider() != turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE {
@@ -147,6 +148,29 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			}
 		}
 	}
+	for index, destination := range decision.GetWebhookEndpoints() {
+		if destination.GetWebhookId() == "" || destination.GetName() == "" || destination.GetDisplayName() == "" ||
+			len(destination.GetTools()) == 0 || !slices.IsSorted(destination.GetTools()) {
+			return errors.New("webhook destinations are invalid")
+		}
+		endpoint, err := backendegress.ParseKeyedEndpoint(destination.GetEndpoint())
+		if err != nil || endpoint.Class != backendegress.EndpointHTTPS ||
+			endpoint.Canonical != destination.GetEndpoint() || endpoint.Host != destination.GetEndpointHost() {
+			return errors.New("webhook destination endpoint is invalid")
+		}
+		if index > 0 {
+			previous := decision.GetWebhookEndpoints()[index-1]
+			if previous.GetEndpoint() > destination.GetEndpoint() ||
+				(previous.GetEndpoint() == destination.GetEndpoint() && previous.GetWebhookId() >= destination.GetWebhookId()) {
+				return errors.New("webhook destinations are unsorted")
+			}
+		}
+		for _, tool := range destination.GetTools() {
+			if !slices.Contains(job.GetSelectedTools(), "webhooks/"+tool) {
+				return errors.New("webhook destination has an unselected tool")
+			}
+		}
+	}
 
 	present := make(map[turingv1.EgressDataCategory]struct{}, len(decision.GetDataCategories()))
 	for _, category := range decision.GetDataCategories() {
@@ -186,7 +210,7 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
 	}
-	if hasIntegrations {
+	if hasIntegrations || hasWebhooks {
 		required = append(required,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)

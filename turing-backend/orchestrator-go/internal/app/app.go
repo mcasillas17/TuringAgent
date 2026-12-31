@@ -27,6 +27,7 @@ import (
 	chatsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/chat"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
+	inboundmcpsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/inboundmcp"
 	integrationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/integrations"
 	mcpregistrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/mcpregistry"
 	memorysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/memory"
@@ -36,6 +37,7 @@ import (
 	teamsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/team"
 	telemetrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/telemetry"
 	websvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/web"
+	webhooksvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/webhooks"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/skillfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/teamfiles"
 	"golang.org/x/sys/unix"
@@ -63,6 +65,8 @@ type App struct {
 	EventBus           *eventsvc.Bus
 	RuntimeService     *runtimesvc.Server
 	IntegrationService *integrationsvc.Server
+	WebhookService     *webhooksvc.Server
+	InboundMCPService  *inboundmcpsvc.Server
 	SessionService     *sessionsvc.Server
 	EventService       *eventsvc.Server
 	ChatService        *chatsvc.Server
@@ -293,6 +297,13 @@ func New(cfg config.Config) (*App, error) {
 	integrationService := integrationsvc.New(repo, integrationSealer, auditService)
 	integrationService.SetApprovalEnforcer(approvalService)
 	integrationService.SetRegistryChangeNotifier(runtimeService)
+	webhookService := webhooksvc.New(repo, integrationSealer, auditService)
+	webhookService.SetApprovalEnforcer(approvalService)
+	webhookService.SetRegistryChangeNotifier(runtimeService)
+	inboundMCPService := inboundmcpsvc.New(repo, memoryVault, eventBus, runtimeService, integrationSealer, auditService, inboundmcpsvc.Options{
+		LocalModel:     cfg.LocalModel,
+		AllowedOrigins: cfg.MCPServerAllowedOrigins,
+	})
 	memoryService := memorysvc.New(repo, memoryVault, auditService)
 	memoryService.SetMemoryDisplayRoot(cfg.MemoryDisplayRoot)
 	memoryService.SetApprovalEnforcer(approvalService)
@@ -409,6 +420,8 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.McpRegistryService_CallRegisteredMcpTool_FullMethodName,
 			turingv1.IntegrationService_ListIntegrationTools_FullMethodName,
 			turingv1.IntegrationService_CallIntegrationTool_FullMethodName,
+			turingv1.WebhookService_ListWebhookTools_FullMethodName,
+			turingv1.WebhookService_CallWebhookTool_FullMethodName,
 			turingv1.MemoryService_ListMemoryTools_FullMethodName,
 			turingv1.MemoryService_CallMemoryTool_FullMethodName,
 			turingv1.TeamService_ListTeamTools_FullMethodName,
@@ -483,6 +496,10 @@ func New(cfg config.Config) (*App, error) {
 	// The public facet manages connections; the internal facet can only list
 	// and dispatch tools. Neither facet ever returns a sealed credential.
 	turingv1.RegisterIntegrationServiceServer(publicServer, integrationsvc.NewPublicServer(integrationService))
+	turingv1.RegisterWebhookServiceServer(publicServer, webhooksvc.NewPublicServer(webhookService))
+	// Public only: pairing, scoping, rotating, and revoking external inbound
+	// MCP clients and inspecting their event subscriptions are owner actions.
+	turingv1.RegisterInboundMcpServiceServer(publicServer, inboundMCPService)
 	turingv1.RegisterMcpRegistryServiceServer(publicServer, mcpregistrysvc.NewPublicServer(mcpRegistryService))
 	// Split the same way, and for the same reason: reading the vault and
 	// deciding a proposal are the user's, while discovering and running a
@@ -514,6 +531,7 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterRuntimeServiceServer(internalServer, runtimeService)
 	turingv1.RegisterMcpRegistryServiceServer(internalServer, mcpregistrysvc.NewInternalServer(mcpRegistryService))
 	turingv1.RegisterIntegrationServiceServer(internalServer, integrationsvc.NewInternalServer(integrationService))
+	turingv1.RegisterWebhookServiceServer(internalServer, webhooksvc.NewInternalServer(webhookService))
 	turingv1.RegisterMemoryServiceServer(internalServer, memorysvc.NewInternalServer(memoryService))
 	turingv1.RegisterTeamServiceServer(internalServer, teamsvc.NewInternalServer(teamService))
 	turingv1.RegisterWebServiceServer(internalServer, webService)
@@ -525,6 +543,8 @@ func New(cfg config.Config) (*App, error) {
 		EventBus:              eventBus,
 		RuntimeService:        runtimeService,
 		IntegrationService:    integrationService,
+		WebhookService:        webhookService,
+		InboundMCPService:     inboundMCPService,
 		SessionService:        sessionService,
 		EventService:          eventService,
 		ChatService:           chatService,
@@ -613,6 +633,9 @@ func New(cfg config.Config) (*App, error) {
 		defer stopTicks()
 		maintenanceLoop.Run(maintenanceCtx, ticks)
 	}()
+	if cfg.MCPServerEnabled {
+		inboundMCPService.StartPublisher(context.Background())
+	}
 	return application, nil
 }
 
@@ -621,6 +644,9 @@ func (a *App) Stop() {
 		return
 	}
 	a.stopOnce.Do(func() {
+		if a.InboundMCPService != nil {
+			a.InboundMCPService.StopPublisher()
+		}
 		if a.reaperCancel != nil {
 			a.reaperCancel()
 		}

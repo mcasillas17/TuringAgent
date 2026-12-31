@@ -135,6 +135,20 @@ Future<bool> showRemoteEgressDialog(
                         ),
                       const SizedBox(height: 8),
                     ],
+                    if (disclosure.webhookEndpoints.isNotEmpty) ...[
+                      _Heading(l10n.egressDialogWebhookHeading),
+                      const SizedBox(height: 8),
+                      for (final destination in disclosure.webhookEndpoints)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            '${destination.displayName} · '
+                            '${destination.endpointHost}\n'
+                            '${destination.name}',
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                    ],
                     for (final category in disclosure.dataCategories)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),

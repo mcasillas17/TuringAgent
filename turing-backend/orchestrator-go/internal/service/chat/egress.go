@@ -14,6 +14,7 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/webhooksign"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"google.golang.org/grpc/codes"
@@ -84,6 +85,7 @@ type egressContext struct {
 	RemoteMCPServers          []repository.RemoteMCPServerEgress
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress
 	WebDestinations           []repository.WebEgressDestination
+	WebhookEndpoints          []repository.WebhookEndpointEgress
 }
 
 type remoteMCPChallengeDestination struct {
@@ -115,6 +117,7 @@ type egressChallengePayload struct {
 	RemoteMCPServers          []remoteMCPChallengeDestination        `json:"remote_mcp_servers,omitempty"`
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints,omitempty"`
 	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
+	WebhookEndpoints          []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
 }
 
 func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareRemoteEgressRequest) (*turingv1.PrepareRemoteEgressResponse, error) {
@@ -179,6 +182,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 		RemoteMCPServers:          toChallengeRemoteMCPServers(resolved.RemoteMCPServers),
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(resolved.IntegrationEndpoints),
 		WebDestinations:           repository.CloneWebDestinations(resolved.WebDestinations),
+		WebhookEndpoints:          cloneChallengeWebhookEndpoints(resolved.WebhookEndpoints),
 	}
 	challenge, err := s.signEgressChallenge(payload)
 	if err != nil {
@@ -201,6 +205,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 			RemoteMcpServers:     repository.RemoteMCPServersProto(resolved.RemoteMCPServers),
 			IntegrationEndpoints: repository.IntegrationEndpointsProto(resolved.IntegrationEndpoints),
 			WebDestinations:      repository.WebDestinationsProto(resolved.WebDestinations),
+			WebhookEndpoints:     repository.WebhookEndpointsProto(resolved.WebhookEndpoints),
 			SelectedTools:        append([]string(nil), resolved.SelectedTools...),
 			Skills:               disclosedSkills,
 			MemoryNotes:          toProtoMemoryEgressDisclosures(*resolved),
@@ -334,6 +339,7 @@ func (s *Server) applyRemoteEgress(
 		RemoteMCPServers:          fromChallengeRemoteMCPServers(payload.RemoteMCPServers),
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(payload.IntegrationEndpoints),
 		WebDestinations:           repository.CloneWebDestinations(payload.WebDestinations),
+		WebhookEndpoints:          cloneChallengeWebhookEndpoints(payload.WebhookEndpoints),
 		ConsentGrantedAt:          repository.FormatTimestamp(s.now().UTC()),
 	}
 	currentModel := input.Model
@@ -611,7 +617,23 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			return nil, status.Error(codes.FailedPrecondition, "web egress entry is too large; reduce domain rules or disable web tools")
 		}
 	}
-	if !providerEgress && len(resolved.RemoteMCPServers) == 0 && len(resolved.IntegrationEndpoints) == 0 && len(resolved.WebDestinations) == 0 {
+	if s.webhookEndpointResolver != nil {
+		resolved.WebhookEndpoints, err = s.webhookEndpointResolver(ctx, resolved.SelectedTools)
+		if err != nil {
+			return nil, status.Error(codes.FailedPrecondition, "resolve webhook egress failed")
+		}
+	}
+	if len(resolved.WebhookEndpoints) > repository.MaxWebhookEndpoints {
+		return nil, status.Error(codes.FailedPrecondition, "too many outbound webhooks; revoke webhooks or disable webhook tools")
+	}
+	for _, destination := range resolved.WebhookEndpoints {
+		size, sizeErr := repository.WebhookEndpointEntrySize(destination)
+		if sizeErr != nil || size > repository.MaxWebhookEndpointEntryBytes {
+			return nil, status.Error(codes.FailedPrecondition, "webhook egress entry is too large; shorten the webhook name or disable webhook tools")
+		}
+	}
+	if !providerEgress && len(resolved.RemoteMCPServers) == 0 && len(resolved.IntegrationEndpoints) == 0 &&
+		len(resolved.WebDestinations) == 0 && len(resolved.WebhookEndpoints) == 0 {
 		return nil, nil
 	}
 	// Everything the enqueue will freeze is now known, so the route is rebuilt
@@ -708,7 +730,7 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
 	}
-	if len(resolved.IntegrationEndpoints) > 0 {
+	if len(resolved.IntegrationEndpoints) > 0 || len(resolved.WebhookEndpoints) > 0 {
 		resolved.DataCategories = append(resolved.DataCategories,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
@@ -830,7 +852,8 @@ func validChallengePayload(payload egressChallengePayload) bool {
 		}
 	} else if payload.Endpoint != "" || payload.EndpointHost != "" ||
 		payload.ExternalAgentID != "" || payload.ExternalCredentialRefHash != "" ||
-		len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 && len(payload.WebDestinations) == 0 {
+		(len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 &&
+			len(payload.WebDestinations) == 0 && len(payload.WebhookEndpoints) == 0) {
 		return false
 	}
 	for index, category := range payload.DataCategories {
@@ -909,6 +932,33 @@ func validChallengePayload(payload egressChallengePayload) bool {
 			return false
 		}
 	}
+	if len(payload.WebhookEndpoints) > repository.MaxWebhookEndpoints {
+		return false
+	}
+	for index, destination := range payload.WebhookEndpoints {
+		parsed, err := webhooksign.ParseWebhookURL(destination.Endpoint, false)
+		if err != nil || parsed.Canonical != destination.Endpoint || parsed.Host != destination.EndpointHost ||
+			destination.WebhookID == "" || destination.Name == "" || destination.DisplayName == "" ||
+			len(destination.Tools) == 0 || !slices.IsSorted(destination.Tools) {
+			return false
+		}
+		if index > 0 {
+			previous := payload.WebhookEndpoints[index-1]
+			if previous.Endpoint > destination.Endpoint ||
+				(previous.Endpoint == destination.Endpoint && previous.WebhookID >= destination.WebhookID) {
+				return false
+			}
+		}
+		for toolIndex, tool := range destination.Tools {
+			if tool == "" || (toolIndex > 0 && destination.Tools[toolIndex-1] == tool) {
+				return false
+			}
+		}
+		size, err := repository.WebhookEndpointEntrySize(destination)
+		if err != nil || size > repository.MaxWebhookEndpointEntryBytes {
+			return false
+		}
+	}
 	return true
 }
 
@@ -936,11 +986,24 @@ func payloadMatchesEgressContext(payload egressChallengePayload, resolved egress
 				slices.Equal(left.AllowedDomains, right.AllowedDomains) &&
 				slices.Equal(left.DeniedDomains, right.DeniedDomains)
 		}) &&
+		slices.EqualFunc(payload.WebhookEndpoints, resolved.WebhookEndpoints, func(left, right repository.WebhookEndpointEgress) bool {
+			return left.WebhookID == right.WebhookID && left.Name == right.Name && left.DisplayName == right.DisplayName &&
+				left.Endpoint == right.Endpoint && left.EndpointHost == right.EndpointHost && slices.Equal(left.Tools, right.Tools)
+		}) &&
 		slices.Equal(payload.DataCategories, categoryNumbers(resolved.DataCategories))
 }
 
 func cloneChallengeIntegrationEndpoints(destinations []repository.IntegrationEndpointEgress) []repository.IntegrationEndpointEgress {
 	result := make([]repository.IntegrationEndpointEgress, len(destinations))
+	for index := range destinations {
+		result[index] = destinations[index]
+		result[index].Tools = append([]string{}, destinations[index].Tools...)
+	}
+	return result
+}
+
+func cloneChallengeWebhookEndpoints(destinations []repository.WebhookEndpointEgress) []repository.WebhookEndpointEgress {
+	result := make([]repository.WebhookEndpointEgress, len(destinations))
 	for index := range destinations {
 		result[index] = destinations[index]
 		result[index].Tools = append([]string{}, destinations[index].Tools...)

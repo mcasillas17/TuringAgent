@@ -151,6 +151,8 @@ func automationError(err error, fallback string) error {
 		return status.Error(codes.InvalidArgument, "too many allowed tools")
 	case errors.Is(err, repository.ErrAutomationIntegrationToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "integration tools are not available to automations")
+	case errors.Is(err, repository.ErrAutomationWebhookToolUnsupported):
+		return status.Error(codes.FailedPrecondition, "webhook tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationMemoryToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "memory tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationTeamToolUnsupported):

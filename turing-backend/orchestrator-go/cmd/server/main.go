@@ -1,14 +1,17 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/servicecmd"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/app"
@@ -60,10 +63,43 @@ func run() error {
 		return fmt.Errorf("listen internal: %w", err)
 	}
 
-	errCh := make(chan error, 2)
+	errCh := make(chan error, 3)
 	log.Printf("public gRPC listening on :%d (%s)", cfg.PublicPort, publicTransportMode(cfg))
 	go serve(errCh, "public", orchestrator.PublicServer, publicLis)
 	go serve(errCh, "internal", orchestrator.InternalServer, internalLis)
+
+	var mcpHTTPServer *http.Server
+	if cfg.MCPServerEnabled {
+		mcpAddr := inboundMCPListenAddr(cfg.MCPServerPort)
+		mcpLis, err := net.Listen("tcp", mcpAddr)
+		if err != nil {
+			_ = publicLis.Close()
+			_ = internalLis.Close()
+			return fmt.Errorf("listen inbound mcp: %w", err)
+		}
+		mcpHTTPServer = &http.Server{
+			Handler:           orchestrator.InboundMCPService.Handler(),
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       30 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       60 * time.Second,
+			MaxHeaderBytes:    64 * 1024,
+		}
+		log.Printf("inbound Turing MCP server listening strictly on %s", mcpAddr)
+		go func() {
+			if err := mcpHTTPServer.Serve(mcpLis); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- fmt.Errorf("serve inbound mcp: %w", err)
+			}
+		}()
+	}
+	stopMCP := func() {
+		if mcpHTTPServer == nil {
+			return
+		}
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = mcpHTTPServer.Shutdown(shutdownCtx)
+	}
 
 	signalCh := make(chan os.Signal, 1)
 	signal.Notify(signalCh, syscall.SIGINT, syscall.SIGTERM)
@@ -72,9 +108,11 @@ func run() error {
 	select {
 	case sig := <-signalCh:
 		log.Printf("received %s, shutting down", sig)
+		stopMCP()
 		orchestrator.Stop()
 		return nil
 	case err := <-errCh:
+		stopMCP()
 		orchestrator.Stop()
 		return err
 	}
@@ -88,6 +126,12 @@ func publicTransportMode(cfg config.Config) string {
 		return "mTLS"
 	}
 	return "TLS"
+}
+
+// inboundMCPListenAddr binds the opt-in inbound MCP server strictly to IPv4
+// loopback so it is never exposed directly on 0.0.0.0.
+func inboundMCPListenAddr(port int) string {
+	return fmt.Sprintf("127.0.0.1:%d", port)
 }
 
 func serve(errCh chan<- error, name string, server *grpc.Server, lis net.Listener) {

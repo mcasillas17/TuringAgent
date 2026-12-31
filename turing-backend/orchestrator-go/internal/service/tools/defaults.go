@@ -74,6 +74,8 @@ func BundledServerForTool(toolName string) (string, bool) {
 		return "skills", true
 	case strings.HasPrefix(toolName, "github."):
 		return "integrations", true
+	case strings.HasPrefix(toolName, "webhooks."):
+		return "webhooks", true
 	case strings.HasPrefix(toolName, "memory."):
 		return "memory", true
 	// Case-insensitive, like the orchestrator's team-name collision check: a

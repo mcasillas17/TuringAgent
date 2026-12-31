@@ -13,6 +13,7 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/webhooksign"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 )
 
@@ -22,9 +23,10 @@ const (
 	MaxIntegrationEndpoints          = 16
 	MaxIntegrationEndpointEntryBytes = 768
 	maxIntegrationDisplayNameRunes   = 64
-
-	MaxWebDestinations          = backendegress.MaxWebDestinations
-	MaxWebDestinationEntryBytes = backendegress.MaxWebDestinationEntryBytes
+	MaxWebDestinations               = backendegress.MaxWebDestinations
+	MaxWebDestinationEntryBytes      = backendegress.MaxWebDestinationEntryBytes
+	MaxWebhookEndpoints              = 16
+	MaxWebhookEndpointEntryBytes     = 1024
 )
 
 type IntegrationEndpointEgress struct {
@@ -46,6 +48,20 @@ type WebEgressDestination struct {
 }
 
 func WebDestinationEntrySize(entry WebEgressDestination) (int, error) {
+	encoded, err := json.Marshal(entry)
+	return len(encoded), err
+}
+
+type WebhookEndpointEgress struct {
+	WebhookID    string   `json:"webhook_id"`
+	Name         string   `json:"name"`
+	DisplayName  string   `json:"display_name"`
+	Endpoint     string   `json:"endpoint"`
+	EndpointHost string   `json:"endpoint_host"`
+	Tools        []string `json:"tools"`
+}
+
+func WebhookEndpointEntrySize(entry WebhookEndpointEgress) (int, error) {
 	encoded, err := json.Marshal(entry)
 	return len(encoded), err
 }
@@ -110,6 +126,7 @@ type PendingEgressDecision struct {
 	RemoteMCPServers          []RemoteMCPServerEgress
 	IntegrationEndpoints      []IntegrationEndpointEgress
 	WebDestinations           []WebEgressDestination
+	WebhookEndpoints          []WebhookEndpointEgress
 }
 
 type RunEgressDecision struct {
@@ -135,6 +152,7 @@ type RunEgressDecision struct {
 	RemoteMCPServers          []RemoteMCPServerEgress     `json:"remoteMcpServers"`
 	IntegrationEndpoints      []IntegrationEndpointEgress `json:"integrationEndpoints"`
 	WebDestinations           []WebEgressDestination      `json:"webDestinations,omitempty"`
+	WebhookEndpoints          []WebhookEndpointEgress     `json:"webhookEndpoints,omitempty"`
 }
 
 func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgressDecision, error) {
@@ -147,12 +165,14 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 	normalized.RemoteMCPServers = append([]RemoteMCPServerEgress{}, input.RemoteMCPServers...)
 	normalized.IntegrationEndpoints = cloneIntegrationEndpoints(input.IntegrationEndpoints)
 	normalized.WebDestinations = CloneWebDestinations(input.WebDestinations)
+	normalized.WebhookEndpoints = cloneWebhookEndpoints(input.WebhookEndpoints)
 	slices.Sort(normalized.SelectedTools)
 	slices.SortFunc(normalized.RemoteMCPServers, func(left, right RemoteMCPServerEgress) int {
 		return strings.Compare(left.ServerName, right.ServerName)
 	})
 	sortIntegrationEndpoints(normalized.IntegrationEndpoints)
 	SortWebDestinations(normalized.WebDestinations)
+	sortWebhookEndpoints(normalized.WebhookEndpoints)
 	if normalized.Version != RunEgressDecisionVersion ||
 		normalized.ChallengeNonce == "" ||
 		normalized.ChallengeFingerprint == "" ||
@@ -173,7 +193,8 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 		}
 	} else if normalized.Endpoint != "" || normalized.EndpointHost != "" ||
 		normalized.ExternalAgentID != "" || normalized.ExternalCredentialRefHash != "" ||
-		len(normalized.RemoteMCPServers) == 0 && len(normalized.IntegrationEndpoints) == 0 && len(normalized.WebDestinations) == 0 {
+		(len(normalized.RemoteMCPServers) == 0 && len(normalized.IntegrationEndpoints) == 0 &&
+			len(normalized.WebDestinations) == 0 && len(normalized.WebhookEndpoints) == 0) {
 		return nil, ErrEgressDecisionInvalid
 	}
 	if len(normalized.DataCategories) == 0 {
@@ -233,6 +254,19 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 			return nil, ErrEgressDecisionInvalid
 		}
 	}
+	if len(normalized.WebhookEndpoints) > MaxWebhookEndpoints {
+		return nil, ErrEgressDecisionInvalid
+	}
+	for index, destination := range normalized.WebhookEndpoints {
+		if !validWebhookEndpoint(destination) ||
+			(index > 0 && compareWebhookEndpoint(normalized.WebhookEndpoints[index-1], destination) >= 0) {
+			return nil, ErrEgressDecisionInvalid
+		}
+		size, err := WebhookEndpointEntrySize(destination)
+		if err != nil || size > MaxWebhookEndpointEntryBytes {
+			return nil, ErrEgressDecisionInvalid
+		}
+	}
 	if _, err := time.Parse(time.RFC3339Nano, normalized.ConsentGrantedAt); err != nil {
 		return nil, ErrEgressDecisionInvalid
 	}
@@ -258,12 +292,14 @@ func clonePendingEgressDecision(input *PendingEgressDecision) *PendingEgressDeci
 	cloned.RemoteMCPServers = append([]RemoteMCPServerEgress{}, input.RemoteMCPServers...)
 	cloned.IntegrationEndpoints = cloneIntegrationEndpoints(input.IntegrationEndpoints)
 	cloned.WebDestinations = CloneWebDestinations(input.WebDestinations)
+	cloned.WebhookEndpoints = cloneWebhookEndpoints(input.WebhookEndpoints)
 	slices.Sort(cloned.SelectedTools)
 	slices.SortFunc(cloned.RemoteMCPServers, func(left, right RemoteMCPServerEgress) int {
 		return strings.Compare(left.ServerName, right.ServerName)
 	})
 	sortIntegrationEndpoints(cloned.IntegrationEndpoints)
 	SortWebDestinations(cloned.WebDestinations)
+	sortWebhookEndpoints(cloned.WebhookEndpoints)
 	return &cloned
 }
 
@@ -349,6 +385,11 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 	if err != nil {
 		return RunEgressDecision{}, err
 	}
+	webhookEndpoints := cloneWebhookEndpoints(pending.WebhookEndpoints)
+	webhookEndpointsJSON, err := json.Marshal(webhookEndpoints)
+	if err != nil {
+		return RunEgressDecision{}, err
+	}
 	decision := RunEgressDecision{
 		DecisionID:                ids.New("egress"),
 		RunID:                     runID,
@@ -372,6 +413,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		RemoteMCPServers:          append([]RemoteMCPServerEgress{}, pending.RemoteMCPServers...),
 		IntegrationEndpoints:      cloneIntegrationEndpoints(pending.IntegrationEndpoints),
 		WebDestinations:           webDestinations,
+		WebhookEndpoints:          webhookEndpoints,
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO run_egress_decisions (
@@ -381,8 +423,9 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 			endpoint, endpoint_host, data_categories_json, selected_tools_json,
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
-			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
+			webhook_endpoints_json
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		decision.DecisionID,
 		decision.Version,
@@ -406,6 +449,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		string(integrationEndpointsJSON),
 		decision.MemorySnapshotFingerprint,
 		string(webDestinationsJSON),
+		string(webhookEndpointsJSON),
 	)
 	if err != nil {
 		if isUniqueViolation(err) &&
@@ -420,7 +464,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (RunEgressDecision, error) {
 	var decision RunEgressDecision
 	var externalAgentID sql.NullString
-	var categoriesJSON, toolsJSON, remoteMCPServersJSON, integrationEndpointsJSON, webDestinationsJSON string
+	var categoriesJSON, toolsJSON, remoteMCPServersJSON, integrationEndpointsJSON, webDestinationsJSON, webhookEndpointsJSON string
 	err := r.db.QueryRowContext(ctx, `
 		SELECT decision_id, run_id, decision_version, challenge_nonce,
 			challenge_fingerprint, request_digest, provider, model_name, external_agent_id,
@@ -428,7 +472,8 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 			endpoint, endpoint_host, data_categories_json, selected_tools_json,
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
-			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json
+			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
+			webhook_endpoints_json
 		FROM run_egress_decisions
 		WHERE run_id = ?
 	`, runID).Scan(
@@ -454,6 +499,7 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 		&integrationEndpointsJSON,
 		&decision.MemorySnapshotFingerprint,
 		&webDestinationsJSON,
+		&webhookEndpointsJSON,
 	)
 	if err != nil {
 		return RunEgressDecision{}, err
@@ -475,6 +521,9 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 		return RunEgressDecision{}, err
 	}
 	if err := json.Unmarshal([]byte(webDestinationsJSON), &decision.WebDestinations); err != nil {
+		return RunEgressDecision{}, err
+	}
+	if err := json.Unmarshal([]byte(webhookEndpointsJSON), &decision.WebhookEndpoints); err != nil {
 		return RunEgressDecision{}, err
 	}
 	return decision, nil
@@ -606,6 +655,119 @@ func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedT
 
 func (r *Repository) IntegrationDispatchActive(ctx context.Context, runID, toolName, expectedPolicy string) (bool, error) {
 	return pseudoServerDispatchActive(ctx, r.db, "integrations", runID, toolName, expectedPolicy)
+}
+
+func (r *Repository) RunAllowsWebhook(ctx context.Context, runID, webhookID, endpoint, toolName string) (bool, error) {
+	decision, err := r.GetRunEgressDecision(ctx, runID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !slices.Contains(decision.SelectedTools, "webhooks/"+toolName) ||
+		!slices.Contains(decision.DataCategories, "EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS") ||
+		!slices.Contains(decision.DataCategories, "EGRESS_DATA_CATEGORY_TOOL_RESULTS") {
+		return false, nil
+	}
+	for _, destination := range decision.WebhookEndpoints {
+		if destination.WebhookID == webhookID && destination.Endpoint == endpoint && slices.Contains(destination.Tools, toolName) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (r *Repository) WebhookEndpointsForTools(ctx context.Context, selectedTools []string) ([]WebhookEndpointEgress, error) {
+	toolNames := make([]string, 0)
+	for _, selected := range selectedTools {
+		serverName, toolName, ok := strings.Cut(selected, "/")
+		if !ok || serverName != "webhooks" || toolName == "" {
+			continue
+		}
+		available, err := r.PseudoServerToolAvailable(ctx, serverName, toolName)
+		if err != nil {
+			return nil, err
+		}
+		if available {
+			toolNames = append(toolNames, toolName)
+		}
+	}
+	slices.Sort(toolNames)
+	toolNames = slices.Compact(toolNames)
+	if len(toolNames) == 0 {
+		return []WebhookEndpointEgress{}, nil
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT id, name, display_name, endpoint, endpoint_host
+		FROM outbound_webhooks
+		WHERE status = 'active' AND credential_ciphertext IS NOT NULL
+		ORDER BY endpoint, id
+	`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	result := make([]WebhookEndpointEgress, 0)
+	for rows.Next() {
+		var webhookID, name, displayName, endpoint, endpointHost string
+		if err := rows.Scan(&webhookID, &name, &displayName, &endpoint, &endpointHost); err != nil {
+			return nil, err
+		}
+		result = append(result, WebhookEndpointEgress{
+			WebhookID:    webhookID,
+			Name:         name,
+			DisplayName:  integrationDisplayName(displayName, webhookID),
+			Endpoint:     endpoint,
+			EndpointHost: endpointHost,
+			Tools:        append([]string{}, toolNames...),
+		})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	sortWebhookEndpoints(result)
+	return result, nil
+}
+
+func (r *Repository) WebhookDispatchActive(ctx context.Context, runID, toolName, expectedPolicy string) (bool, error) {
+	return pseudoServerDispatchActive(ctx, r.db, "webhooks", runID, toolName, expectedPolicy)
+}
+
+func cloneWebhookEndpoints(input []WebhookEndpointEgress) []WebhookEndpointEgress {
+	result := make([]WebhookEndpointEgress, len(input))
+	for index := range input {
+		result[index] = input[index]
+		result[index].Tools = append([]string{}, input[index].Tools...)
+		slices.Sort(result[index].Tools)
+	}
+	return result
+}
+
+func sortWebhookEndpoints(input []WebhookEndpointEgress) {
+	slices.SortFunc(input, compareWebhookEndpoint)
+}
+
+func compareWebhookEndpoint(left, right WebhookEndpointEgress) int {
+	if compared := strings.Compare(left.Endpoint, right.Endpoint); compared != 0 {
+		return compared
+	}
+	return strings.Compare(left.WebhookID, right.WebhookID)
+}
+
+func validWebhookEndpoint(destination WebhookEndpointEgress) bool {
+	if destination.WebhookID == "" || destination.Name == "" || destination.DisplayName == "" ||
+		len(destination.Tools) == 0 || hasEmptyOrDuplicate(destination.Tools) || !slices.IsSorted(destination.Tools) {
+		return false
+	}
+	if utf8.RuneCountInString(destination.DisplayName) > maxWebhookDisplayNameRunes {
+		return false
+	}
+	parsed, err := webhooksign.ParseWebhookURL(destination.Endpoint, false)
+	if err != nil || parsed.Canonical != destination.Endpoint || parsed.Host != destination.EndpointHost {
+		return false
+	}
+	return true
 }
 
 func cloneIntegrationEndpoints(input []IntegrationEndpointEgress) []IntegrationEndpointEgress {
@@ -768,6 +930,21 @@ func WebDestinationsProto(destinations []WebEgressDestination) []*turingv1.WebEg
 			Tools:          append([]string(nil), destination.Tools...),
 			AllowedDomains: append([]string(nil), destination.AllowedDomains...),
 			DeniedDomains:  append([]string(nil), destination.DeniedDomains...),
+		}
+	}
+	return result
+}
+
+func WebhookEndpointsProto(destinations []WebhookEndpointEgress) []*turingv1.WebhookEgressDestination {
+	result := make([]*turingv1.WebhookEgressDestination, len(destinations))
+	for index, destination := range destinations {
+		result[index] = &turingv1.WebhookEgressDestination{
+			WebhookId:    destination.WebhookID,
+			Name:         destination.Name,
+			DisplayName:  destination.DisplayName,
+			Endpoint:     destination.Endpoint,
+			EndpointHost: destination.EndpointHost,
+			Tools:        append([]string(nil), destination.Tools...),
 		}
 	}
 	return result

@@ -5,21 +5,23 @@
 Turing's default model route is local, served by Ollama or a configured
 same-machine OpenAI-compatible engine. Local inference alone does not require
 remote-egress consent; the API protocol does not determine locality.
-A run using a remote model, a registered remote MCP server, a
-connected-account integration, or an orchestrator-owned web tool (`web.search`
-/ `web.fetch`) requires a disclosure from the orchestrator and the user's
-confirmation of that exact prepared send. A local-model turn may still need
-that decision for its remote tools. A specialist's task obtains its own
-decision, as described in [A specialist's task](#a-specialists-task).
+A run using a remote model, a registered remote MCP server, a connected-account
+integration, an orchestrator-owned web tool (`web.search` / `web.fetch`), or a
+registered outbound webhook target (`webhooks/webhooks.trigger`) requires a
+disclosure from the orchestrator and the user's confirmation of that exact
+prepared send. A local-model turn may still need that decision for its remote
+tools. A specialist's task obtains its own decision, as described in
+[A specialist's task](#a-specialists-task).
 
 ## One run, one decision
 
 `ChatService.PrepareRemoteEgress` is read-only. It resolves the effective
 provider, model, external-agent identity, canonical model endpoint, every
-remote MCP server and endpoint, integration endpoint and connection, selected tool
-names, eligible skill snapshot, recall/memory flags, and conservative maximum
-data categories for the request. It returns a short-lived challenge signed by
-the orchestrator-only `TURING_EGRESS_SIGNING_SECRET`.
+remote MCP server and endpoint, integration endpoint and connection, outbound
+webhook destination (`WebhookEgressDestination`), selected tool names, eligible
+skill snapshot, recall/memory flags, and conservative maximum data categories
+for the request. It returns a short-lived challenge signed by the
+orchestrator-only `TURING_EGRESS_SIGNING_SECRET`.
 
 The challenge binds the session, idempotency key, request payload digest,
 effective route, all endpoints, a non-secret credential-reference digest, tools,

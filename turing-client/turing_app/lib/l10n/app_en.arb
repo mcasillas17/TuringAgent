@@ -307,6 +307,7 @@
       }
     }
   },
+  "egressDialogWebhookHeading": "Outbound webhook destinations:",
   "egressDialogSkillsHeading": "Skills that may be sent:",
   "egressSkillBodyMayBeSent": "full content may be sent",
   "egressSkillNameOnly": "name and description only",

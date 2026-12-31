@@ -1145,6 +1145,12 @@ abstract class AppLocalizations {
   /// **'Blocked domains: {domains}'**
   String egressDialogWebDeniedDomains(String domains);
 
+  /// No description provided for @egressDialogWebhookHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound webhook destinations:'**
+  String get egressDialogWebhookHeading;
+
   /// No description provided for @egressDialogSkillsHeading.
   ///
   /// In en, this message translates to:

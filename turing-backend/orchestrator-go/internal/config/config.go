@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
@@ -187,6 +189,14 @@ type Config struct {
 	// MCPTasksEnabled opts in to inline io.modelcontextprotocol/tasks support
 	// on registered third-party MCP servers (default false; requires dual era).
 	MCPTasksEnabled bool
+	// MCPServerEnabled turns on the opt-in loopback-only inbound Turing MCP
+	// server (MCPX-001) and OpenAI MCP Events publisher. Off by default.
+	MCPServerEnabled bool
+	// MCPServerPort is the TCP port on 127.0.0.1 for the inbound MCP server.
+	MCPServerPort int
+	// MCPServerAllowedOrigins is the explicit allowlist of HTTP Origin headers
+	// accepted by the inbound MCP server. Empty refuses every Origin header.
+	MCPServerAllowedOrigins []string
 }
 
 func Load() (Config, error) {
@@ -358,6 +368,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if mcpTasksEnabled && mcpClientEra != mcpwire.ClientEraDual {
 		return Config{}, errors.New("TURING_MCP_TASKS_ENABLED requires TURING_MCP_CLIENT_ERA=dual")
 	}
+	mcpServerEnabled, err := boolValue("TURING_MCP_SERVER_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
 	approvalSecret, err := required("TURING_APPROVAL_JWT_SECRET")
 	if err != nil {
 		return Config{}, err
@@ -391,6 +405,20 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		return Config{}, err
 	}
 	internalPort, err := intValue("ORCHESTRATOR_INTERNAL_PORT", 3001)
+	if err != nil {
+		return Config{}, err
+	}
+	mcpServerPort, err := positiveIntValue("TURING_MCP_SERVER_PORT", 3002)
+	if err != nil {
+		return Config{}, err
+	}
+	if mcpServerPort > 65535 {
+		return Config{}, fmt.Errorf("TURING_MCP_SERVER_PORT must be between 1 and 65535")
+	}
+	if mcpServerEnabled && (mcpServerPort == publicPort || mcpServerPort == internalPort) {
+		return Config{}, errors.New("TURING_MCP_SERVER_PORT must differ from ORCHESTRATOR_PUBLIC_PORT and ORCHESTRATOR_INTERNAL_PORT")
+	}
+	mcpServerAllowedOrigins, err := parseAllowedOrigins(env["TURING_MCP_SERVER_ALLOWED_ORIGINS"])
 	if err != nil {
 		return Config{}, err
 	}
@@ -610,6 +638,9 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		WebTimeoutMS:              webTimeoutMS,
 		MCPClientEra:              mcpClientEra,
 		MCPTasksEnabled:           mcpTasksEnabled,
+		MCPServerEnabled:          mcpServerEnabled,
+		MCPServerPort:             mcpServerPort,
+		MCPServerAllowedOrigins:   mcpServerAllowedOrigins,
 	}, nil
 }
 
@@ -619,6 +650,34 @@ const (
 	defaultWebTimeoutMS        = 15000
 	maxWebTimeoutMS            = 120000
 )
+
+func parseAllowedOrigins(raw string) ([]string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	parts := strings.Split(raw, ",")
+	origins := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		origin := strings.TrimSpace(part)
+		if origin == "" || origin == "*" || strings.Contains(origin, "*") {
+			return nil, errors.New("TURING_MCP_SERVER_ALLOWED_ORIGINS entries must be explicit origins without wildcards")
+		}
+		parsed, err := url.Parse(origin)
+		if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil ||
+			parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" ||
+			(parsed.Scheme != "http" && parsed.Scheme != "https") {
+			return nil, fmt.Errorf("invalid origin in TURING_MCP_SERVER_ALLOWED_ORIGINS: %q", origin)
+		}
+		canonical := strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host)
+		if _, dup := seen[canonical]; dup {
+			continue
+		}
+		seen[canonical] = struct{}{}
+		origins = append(origins, canonical)
+	}
+	return origins, nil
+}
 
 func parseCursorHMACKey(value string) ([32]byte, error) {
 	var key [32]byte

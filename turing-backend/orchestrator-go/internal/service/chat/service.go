@@ -44,6 +44,7 @@ type Server struct {
 	nonce                       func() (string, error)
 	integrationEndpointResolver func(context.Context, []string) ([]repository.IntegrationEndpointEgress, error)
 	webDestinationResolver      func(context.Context, []string) ([]repository.WebEgressDestination, error)
+	webhookEndpointResolver     func(context.Context, []string) ([]repository.WebhookEndpointEgress, error)
 	team                        teamRosterSource
 }
 
@@ -65,6 +66,7 @@ func NewWithEgressConfig(repo *repository.Repository, bus *events.Bus, runtimeSe
 		ollamaModel: ollamaModel, openAIModel: openAIModel,
 		egress: egressConfig, now: time.Now, nonce: backendegress.NewChallengeNonce,
 		integrationEndpointResolver: repo.IntegrationEndpointsForTools,
+		webhookEndpointResolver:     repo.WebhookEndpointsForTools,
 	}
 }
 

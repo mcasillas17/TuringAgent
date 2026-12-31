@@ -126,8 +126,10 @@ type auditMetadataDisclosure struct {
 
 func auditDisclosureFor(record *repository.AuditRecord) auditMetadataDisclosure {
 	return auditMetadataDisclosure{
-		omitActorID: record.Action == auditPeerActorAction,
-		omitTarget:  record.ActionHasApprovalPrefix || strings.HasPrefix(record.Action, auditApprovalActionPrefix),
+		omitActorID: record.Action == auditPeerActorAction ||
+			record.Action == "inbound_mcp.auth.failed" ||
+			record.Action == "inbound_mcp.origin.rejected",
+		omitTarget: record.ActionHasApprovalPrefix || strings.HasPrefix(record.Action, auditApprovalActionPrefix),
 	}
 }
 
@@ -856,6 +858,29 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 			}
 			payload.Status = &status
 		}
+	case "webhook.created", "webhook.revoked", "webhook.deleted":
+		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
+		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
+		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
+	case "webhook.triggered":
+		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
+		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+	case "inbound_mcp.client.created", "inbound_mcp.client.scopes_updated",
+		"inbound_mcp.client.token_rotated", "inbound_mcp.client.revoked", "inbound_mcp.client.deleted":
+		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
+	case "inbound_mcp.auth.failed", "inbound_mcp.origin.rejected":
+		payload.Method = auditString(object, "method", maxAuditMethodBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_mcp.tool.called", "inbound_mcp.tool.denied":
+		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_mcp.subscription.created", "inbound_mcp.subscription.revoked",
+		"inbound_mcp.event.delivered", "inbound_mcp.event.delivery_failed":
+		payload.EndpointHost = auditString(object, "callbackHost", maxAuditTargetMetadataBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	default:
 		// Unknown / future action: metadata only, no payload fields.
 	}

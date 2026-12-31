@@ -51,6 +51,7 @@ var reservedMCPServerNames = map[string]struct{}{
 	"memory":       {},
 	"team":         {},
 	"web":          {},
+	"webhooks":     {},
 }
 
 // isReservedMCPServerName compares case-insensitively: mcpServerNamePattern

@@ -48,6 +48,14 @@ func TestProtoContractsDefineRequiredServices(t *testing.T) {
 			"message MemoryCandidate", "message MemoryNote", "message MemoryProvenance",
 			"message MemoryPersona",
 		},
+		"inbound_mcp.proto": {
+			"service InboundMcpService", "rpc CreateInboundMcpClient", "rpc RevokeInboundMcpClient",
+			"rpc ListInboundMcpEventSubscriptions", "message InboundMcpClient",
+		},
+		"webhooks.proto": {
+			"service WebhookService", "rpc CreateWebhook", "rpc RevokeWebhook",
+			"rpc ListWebhookTools", "rpc CallWebhookTool", "message OutboundWebhook",
+		},
 	}
 	for file, snippets := range required {
 		data, err := os.ReadFile(filepath.Join(root, file))
@@ -681,6 +689,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, disclosure, "memory_notes", 13, protoreflect.MessageKind, true, "turing.v1.MemoryEgressDisclosure")
 	assertProtoField(t, disclosure, "memory_profile_may_be_sent", 14, protoreflect.BoolKind, false, "")
 	assertProtoField(t, disclosure, "web_destinations", 15, protoreflect.MessageKind, true, "turing.v1.WebEgressDestination")
+	assertProtoField(t, disclosure, "webhook_endpoints", 16, protoreflect.MessageKind, true, "turing.v1.WebhookEgressDestination")
 	// Membership is exact, not merely inclusive: this is the message the user
 	// reads before consenting, so a field appended without being pinned here
 	// is an undisclosed egress channel, the change class that churned field 15
@@ -691,6 +700,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"expires_at": 8, "remote_mcp_servers": 9, "selected_tools": 10,
 		"integration_endpoints": 11, "skills": 12, "memory_notes": 13,
 		"memory_profile_may_be_sent": 14, "web_destinations": 15,
+		"webhook_endpoints": 16,
 	})
 
 	webDest := common.Messages().ByName("WebEgressDestination")
@@ -741,6 +751,14 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, remoteMCP, "endpoint", 2, protoreflect.StringKind, false, "")
 	assertProtoField(t, remoteMCP, "endpoint_host", 3, protoreflect.StringKind, false, "")
 
+	webhookDest := common.Messages().ByName("WebhookEgressDestination")
+	assertProtoField(t, webhookDest, "webhook_id", 1, protoreflect.StringKind, false, "")
+	assertProtoField(t, webhookDest, "name", 2, protoreflect.StringKind, false, "")
+	assertProtoField(t, webhookDest, "display_name", 3, protoreflect.StringKind, false, "")
+	assertProtoField(t, webhookDest, "endpoint", 4, protoreflect.StringKind, false, "")
+	assertProtoField(t, webhookDest, "endpoint_host", 5, protoreflect.StringKind, false, "")
+	assertProtoField(t, webhookDest, "tools", 6, protoreflect.StringKind, true, "")
+
 	consent := common.Messages().ByName("RemoteEgressConsent")
 	assertProtoField(t, consent, "challenge", 1, protoreflect.StringKind, false, "")
 	assertProtoField(t, consent, "acknowledged_data_categories", 2, protoreflect.EnumKind, true, "")
@@ -767,6 +785,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, decision, "integration_endpoints", 18, protoreflect.MessageKind, true, "turing.v1.IntegrationEgressDestination")
 	assertProtoField(t, decision, "memory_snapshot_fingerprint", 19, protoreflect.StringKind, false, "")
 	assertProtoField(t, decision, "web_destinations", 20, protoreflect.MessageKind, true, "turing.v1.WebEgressDestination")
+	assertProtoField(t, decision, "webhook_endpoints", 21, protoreflect.MessageKind, true, "turing.v1.WebhookEgressDestination")
 	// The decision is the frozen record of what the disclosure's consent
 	// covered; the same exactness applies — an unpinned field here is consent
 	// scope nobody reviewed.
@@ -779,7 +798,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"memory_profile_applicable": 14, "external_credential_ref_hash": 15,
 		"request_digest": 16, "remote_mcp_servers": 17,
 		"integration_endpoints": 18, "memory_snapshot_fingerprint": 19,
-		"web_destinations": 20,
+		"web_destinations": 20, "webhook_endpoints": 21,
 	})
 
 	provider := common.Messages().ByName("ProviderConfig")

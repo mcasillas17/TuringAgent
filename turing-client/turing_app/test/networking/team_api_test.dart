@@ -166,6 +166,11 @@ void main() {
       'api.github.com',
     );
     expect(disclosure.integrationEndpoints.single.tools, ['github.get_issue']);
+    expect(disclosure.webhookEndpoints.single.webhookId, 'wh_1');
+    expect(disclosure.webhookEndpoints.single.name, 'grok_routine');
+    expect(disclosure.webhookEndpoints.single.displayName, 'Grok Routine');
+    expect(disclosure.webhookEndpoints.single.endpointHost, 'api.x.ai');
+    expect(disclosure.webhookEndpoints.single.tools, ['webhooks.trigger']);
   });
 
   test(
@@ -395,6 +400,16 @@ class _TeamService extends teamgrpc.TeamServiceBase {
             connectionId: 'conn_1',
             displayName: 'Work GitHub',
             tools: ['github.get_issue'],
+          ),
+        ],
+        webhookEndpoints: [
+          commonpb.WebhookEgressDestination(
+            webhookId: 'wh_1',
+            name: 'grok_routine',
+            displayName: 'Grok Routine',
+            endpoint: 'https://api.x.ai/v1/routines/rt_1/trigger',
+            endpointHost: 'api.x.ai',
+            tools: ['webhooks.trigger'],
           ),
         ],
         expiresAt: Timestamp.fromDateTime(DateTime.utc(2026, 10, 1)),

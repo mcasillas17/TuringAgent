@@ -22,6 +22,58 @@ func TestLoadFromEnvRequiresSecretsAndDefaultsPorts(t *testing.T) {
 	if cfg.LocalModel != "qwen2.5:7b" {
 		t.Fatalf("LocalModel = %q", cfg.LocalModel)
 	}
+	if cfg.MCPServerEnabled || cfg.MCPServerPort != 3002 || len(cfg.MCPServerAllowedOrigins) != 0 {
+		t.Fatalf("MCP server defaults = enabled:%v port:%d origins:%v", cfg.MCPServerEnabled, cfg.MCPServerPort, cfg.MCPServerAllowedOrigins)
+	}
+}
+
+func TestLoadFromMapValidatesInboundMCPServerSettings(t *testing.T) {
+	t.Run("valid enabled config with explicit origins", func(t *testing.T) {
+		env := requiredEnv()
+		env["TURING_MCP_SERVER_ENABLED"] = "true"
+		env["TURING_MCP_SERVER_PORT"] = "3099"
+		env["TURING_MCP_SERVER_ALLOWED_ORIGINS"] = "https://Relay.Example.com, http://127.0.0.1:8080, https://relay.example.com"
+		cfg, err := LoadFromMap(env)
+		if err != nil {
+			t.Fatalf("LoadFromMap: %v", err)
+		}
+		if !cfg.MCPServerEnabled || cfg.MCPServerPort != 3099 || len(cfg.MCPServerAllowedOrigins) != 2 ||
+			cfg.MCPServerAllowedOrigins[0] != "https://relay.example.com" ||
+			cfg.MCPServerAllowedOrigins[1] != "http://127.0.0.1:8080" {
+			t.Fatalf("unexpected MCP server config: %+v", cfg)
+		}
+	})
+
+	for name, mutate := range map[string]func(map[string]string){
+		"port collision with public": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ENABLED"] = "true"
+			env["TURING_MCP_SERVER_PORT"] = "3000"
+		},
+		"port collision with internal": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ENABLED"] = "true"
+			env["TURING_MCP_SERVER_PORT"] = "3001"
+		},
+		"port out of range": func(env map[string]string) {
+			env["TURING_MCP_SERVER_PORT"] = "70000"
+		},
+		"wildcard origin": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ALLOWED_ORIGINS"] = "*"
+		},
+		"origin with path": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ALLOWED_ORIGINS"] = "https://example.com/mcp"
+		},
+		"invalid enabled boolean": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ENABLED"] = "yes"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := requiredEnv()
+			mutate(env)
+			if _, err := LoadFromMap(env); err == nil {
+				t.Fatalf("%s: expected error", name)
+			}
+		})
+	}
 }
 
 func TestLoadFromEnvRejectsInvalidInteger(t *testing.T) {

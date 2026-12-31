@@ -109,6 +109,11 @@ services:
       TURING_WEB_DENIED_DOMAINS: ${TURING_WEB_DENIED_DOMAINS:-}
       TURING_WEB_MAX_RESPONSE_BYTES: ${TURING_WEB_MAX_RESPONSE_BYTES:-1048576}
       TURING_WEB_TIMEOUT_MS: ${TURING_WEB_TIMEOUT_MS:-15000}
+      # Opt-in loopback-only inbound Turing MCP server (MCPX-001) and MCP Events
+      # publisher; disabled by default and binds strictly to 127.0.0.1.
+      TURING_MCP_SERVER_ENABLED: ${TURING_MCP_SERVER_ENABLED:-false}
+      TURING_MCP_SERVER_PORT: ${TURING_MCP_SERVER_PORT:-3002}
+      TURING_MCP_SERVER_ALLOWED_ORIGINS: ${TURING_MCP_SERVER_ALLOWED_ORIGINS:-}
       TURING_APPROVAL_TIMEOUT_MS: ${TURING_APPROVAL_TIMEOUT_MS:-65000}
       # MCP client protocol era (legacy|dual) and opt-in inline Tasks extension.
       TURING_MCP_CLIENT_ERA: ${TURING_MCP_CLIENT_ERA:-legacy}

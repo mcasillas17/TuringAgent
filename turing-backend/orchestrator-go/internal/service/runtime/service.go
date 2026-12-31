@@ -3877,6 +3877,7 @@ func toProtoEgressDecision(decision *repository.RunEgressDecision) *turingv1.Run
 			Tools: append([]string(nil), destination.Tools...),
 		}
 	}
+	webhookEndpoints := repository.WebhookEndpointsProto(decision.WebhookEndpoints)
 	return &turingv1.RunEgressDecision{
 		DecisionId:                decision.DecisionID,
 		Version:                   int32(decision.Version),
@@ -3898,6 +3899,7 @@ func toProtoEgressDecision(decision *repository.RunEgressDecision) *turingv1.Run
 		IntegrationEndpoints:      integrationEndpoints,
 		WebDestinations:           repository.WebDestinationsProto(decision.WebDestinations),
 		MemorySnapshotFingerprint: decision.MemorySnapshotFingerprint,
+		WebhookEndpoints:          webhookEndpoints,
 	}
 }
 

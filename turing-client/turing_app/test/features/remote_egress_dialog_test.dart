@@ -97,6 +97,39 @@ void main() {
     expect(find.text('Skills that may be sent:'), findsNothing);
   });
 
+  testWidgets('outbound webhook consent names display name, host, and target name', (
+    tester,
+  ) async {
+    final disclosure = RemoteEgressDisclosure(
+      challenge: 'challenge',
+      provider: 'ollama',
+      model: 'local',
+      endpoint: '',
+      endpointHost: '',
+      dataCategories: const [
+        EgressDataCategory.toolArguments,
+        EgressDataCategory.toolResults,
+      ],
+      selectedTools: const ['webhooks/webhooks.trigger'],
+      webhookEndpoints: const [
+        WebhookEgressDestination(
+          webhookId: 'wh_1',
+          name: 'grok_daily',
+          displayName: 'Grok Daily Routine',
+          endpoint: 'https://api.x.ai/v1/routines/rt_1/trigger',
+          endpointHost: 'api.x.ai',
+          tools: ['webhooks.trigger'],
+        ),
+      ],
+      expiresAt: DateTime.utc(2026, 10, 1),
+    );
+    await _open(tester, disclosure);
+
+    expect(find.text('Outbound webhook destinations:'), findsOneWidget);
+    expect(find.textContaining('Grok Daily Routine · api.x.ai'), findsOneWidget);
+    expect(find.textContaining('grok_daily'), findsOneWidget);
+  });
+
   testWidgets('remote MCP consent names exact endpoint and frozen tool', (
     tester,
   ) async {

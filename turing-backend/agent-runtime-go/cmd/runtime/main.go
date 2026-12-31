@@ -138,6 +138,9 @@ func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolR
 		IntegrationTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewIntegrationClient(client), nil
 		},
+		WebhookTools: func(context.Context) (agent.ToolLister, error) {
+			return mcp.NewWebhookClient(client), nil
+		},
 		// Rebuilt with the registry rather than held, so flipping the memory
 		// toggle takes the tools away from this worker without a restart.
 		MemoryTools: func(context.Context) (agent.ToolLister, error) {

@@ -34,6 +34,7 @@ var (
 	ErrAutomationToolInvalid                = errors.New("an allowed tool needs both a server and a tool name")
 	ErrAutomationTooManyTools               = errors.New("too many allowed tools")
 	ErrAutomationIntegrationToolUnsupported = errors.New("integration tools are not available to automations")
+	ErrAutomationWebhookToolUnsupported     = errors.New("webhook tools are not available to automations")
 	// ErrAutomationMemoryToolUnsupported refuses an allowlist entry for a
 	// memory tool. Memory is what Turing believes about the person, and an
 	// unattended run is the one context where nobody is present to see a
@@ -221,6 +222,9 @@ func normalizeAllowedTools(tools []AutomationTool) ([]AutomationTool, error) {
 		}
 		if tool.ServerName == "integrations" {
 			return nil, ErrAutomationIntegrationToolUnsupported
+		}
+		if tool.ServerName == "webhooks" {
+			return nil, ErrAutomationWebhookToolUnsupported
 		}
 		if tool.ServerName == "memory" {
 			return nil, ErrAutomationMemoryToolUnsupported

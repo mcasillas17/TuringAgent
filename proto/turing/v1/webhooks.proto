@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "turing/v1/common.proto";
+
+enum WebhookAuthMode {
+  WEBHOOK_AUTH_MODE_UNSPECIFIED = 0;
+  // Sends `Authorization: Bearer <credential>` (for example Grok Bot routine triggers).
+  WEBHOOK_AUTH_MODE_BEARER = 1;
+  // Signs body with Standard Webhooks HMAC-SHA256 using a whsec_ secret
+  // (`webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<base64>`).
+  WEBHOOK_AUTH_MODE_STANDARD_WEBHOOKS_HMAC = 2;
+}
+
+enum WebhookStatus {
+  WEBHOOK_STATUS_UNSPECIFIED = 0;
+  WEBHOOK_STATUS_ACTIVE = 1;
+  WEBHOOK_STATUS_REVOKED = 2;
+}
+
+// Metadata for a registered remote outbound webhook target. Never carries the
+// stored credential.
+message OutboundWebhook {
+  string webhook_id = 1;
+  string name = 2;
+  string display_name = 3;
+  string endpoint = 4;
+  string endpoint_host = 5;
+  WebhookAuthMode auth_mode = 6;
+  string credential_hint = 7;
+  WebhookStatus status = 8;
+  repeated string granted_scopes = 9;
+  google.protobuf.Timestamp consent_granted_at = 10;
+  google.protobuf.Timestamp revoked_at = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+  bool credential_unreadable = 14;
+}
+
+message CreateWebhookRequest {
+  string name = 1;
+  string display_name = 2;
+  string endpoint = 3;
+  WebhookAuthMode auth_mode = 4;
+  // Write-only credential sealed with TURING_INTEGRATION_KEY before storage.
+  string credential = 5;
+  // Explicit user consent acknowledging remote HTTPS egress to endpoint.
+  bool consent_acknowledged = 6;
+}
+
+message ListWebhooksRequest {}
+
+message ListWebhooksResponse {
+  repeated OutboundWebhook webhooks = 1;
+  bool credential_storage_configured = 2;
+  string storage_unconfigured_reason = 3;
+}
+
+message GetWebhookRequest {
+  string webhook_id = 1;
+}
+
+message RevokeWebhookRequest {
+  string webhook_id = 1;
+}
+
+message DeleteWebhookRequest {
+  string webhook_id = 1;
+}
+
+message DeleteWebhookResponse {}
+
+message WebhookToolDescriptor {
+  string tool_name = 1;
+  string description = 2;
+  google.protobuf.Struct schema = 3;
+  bool read_only = 4;
+  ToolPolicy policy = 5;
+}
+
+message ListWebhookToolsRequest {}
+
+message ListWebhookToolsResponse {
+  repeated WebhookToolDescriptor tools = 1;
+}
+
+message CallWebhookToolRequest {
+  string run_id = 1;
+  string approval_id = 2;
+  string tool_name = 3;
+  google.protobuf.Struct args = 4;
+}
+
+message CallWebhookToolResponse {
+  google.protobuf.Struct result = 1;
+}
+
+// Governed outbound webhook trigger registry (public management facet) and
+// caller-enforced tool dispatch (internal runtime facet).
+service WebhookService {
+  rpc CreateWebhook(CreateWebhookRequest) returns (OutboundWebhook);
+  rpc ListWebhooks(ListWebhooksRequest) returns (ListWebhooksResponse);
+  rpc GetWebhook(GetWebhookRequest) returns (OutboundWebhook);
+  rpc RevokeWebhook(RevokeWebhookRequest) returns (OutboundWebhook);
+  rpc DeleteWebhook(DeleteWebhookRequest) returns (DeleteWebhookResponse);
+
+  rpc ListWebhookTools(ListWebhookToolsRequest) returns (ListWebhookToolsResponse);
+  rpc CallWebhookTool(CallWebhookToolRequest) returns (CallWebhookToolResponse);
+}

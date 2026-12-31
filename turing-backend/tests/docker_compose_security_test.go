@@ -316,6 +316,11 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_WEB_TIMEOUT_MS",
 			"TURING_MCP_CLIENT_ERA",
 			"TURING_MCP_TASKS_ENABLED",
+			// Opt-in loopback-only inbound MCP server (MCPX-001) lives in the
+			// orchestrator only; workers and MCP servers never expose it.
+			"TURING_MCP_SERVER_ENABLED",
+			"TURING_MCP_SERVER_PORT",
+			"TURING_MCP_SERVER_ALLOWED_ORIGINS",
 		},
 		"turing-agent-runtime-general": {
 			"TURING_RUNTIME_TOKEN",
