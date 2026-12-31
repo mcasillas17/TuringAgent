@@ -15,6 +15,20 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+@$core.Deprecated('Use usageProvenanceDescriptor instead')
+const UsageProvenance$json = {
+  '1': 'UsageProvenance',
+  '2': [
+    {'1': 'USAGE_PROVENANCE_UNSPECIFIED', '2': 0},
+    {'1': 'USAGE_PROVENANCE_PROVIDER_REPORTED', '2': 1},
+  ],
+};
+
+/// Descriptor for `UsageProvenance`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List usageProvenanceDescriptor = $convert.base64Decode(
+    'Cg9Vc2FnZVByb3ZlbmFuY2USIAocVVNBR0VfUFJPVkVOQU5DRV9VTlNQRUNJRklFRBAAEiYKIl'
+    'VTQUdFX1BST1ZFTkFOQ0VfUFJPVklERVJfUkVQT1JURUQQAQ==');
+
 @$core.Deprecated('Use telemetryWindowDescriptor instead')
 const TelemetryWindow$json = {
   '1': 'TelemetryWindow',
@@ -63,9 +77,39 @@ const RunTotals$json = {
       '10': 'averageDurationMs',
       '17': true
     },
+    {
+      '1': 'average_queue_wait_ms',
+      '3': 7,
+      '4': 1,
+      '5': 3,
+      '9': 1,
+      '10': 'averageQueueWaitMs',
+      '17': true
+    },
+    {
+      '1': 'average_provider_duration_ms',
+      '3': 8,
+      '4': 1,
+      '5': 3,
+      '9': 2,
+      '10': 'averageProviderDurationMs',
+      '17': true
+    },
+    {
+      '1': 'average_first_token_ms',
+      '3': 9,
+      '4': 1,
+      '5': 3,
+      '9': 3,
+      '10': 'averageFirstTokenMs',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_average_duration_ms'},
+    {'1': '_average_queue_wait_ms'},
+    {'1': '_average_provider_duration_ms'},
+    {'1': '_average_first_token_ms'},
   ],
 };
 
@@ -74,8 +118,12 @@ final $typed_data.Uint8List runTotalsDescriptor = $convert.base64Decode(
     'CglSdW5Ub3RhbHMSFAoFdG90YWwYASABKANSBXRvdGFsEhwKCWNvbXBsZXRlZBgCIAEoA1IJY2'
     '9tcGxldGVkEhYKBmZhaWxlZBgDIAEoA1IGZmFpbGVkEhwKCWNhbmNlbGxlZBgEIAEoA1IJY2Fu'
     'Y2VsbGVkEhsKCWluX2ZsaWdodBgFIAEoA1IIaW5GbGlnaHQSMwoTYXZlcmFnZV9kdXJhdGlvbl'
-    '9tcxgGIAEoA0gAUhFhdmVyYWdlRHVyYXRpb25Nc4gBAUIWChRfYXZlcmFnZV9kdXJhdGlvbl9t'
-    'cw==');
+    '9tcxgGIAEoA0gAUhFhdmVyYWdlRHVyYXRpb25Nc4gBARI2ChVhdmVyYWdlX3F1ZXVlX3dhaXRf'
+    'bXMYByABKANIAVISYXZlcmFnZVF1ZXVlV2FpdE1ziAEBEkQKHGF2ZXJhZ2VfcHJvdmlkZXJfZH'
+    'VyYXRpb25fbXMYCCABKANIAlIZYXZlcmFnZVByb3ZpZGVyRHVyYXRpb25Nc4gBARI4ChZhdmVy'
+    'YWdlX2ZpcnN0X3Rva2VuX21zGAkgASgDSANSE2F2ZXJhZ2VGaXJzdFRva2VuTXOIAQFCFgoUX2'
+    'F2ZXJhZ2VfZHVyYXRpb25fbXNCGAoWX2F2ZXJhZ2VfcXVldWVfd2FpdF9tc0IfCh1fYXZlcmFn'
+    'ZV9wcm92aWRlcl9kdXJhdGlvbl9tc0IZChdfYXZlcmFnZV9maXJzdF90b2tlbl9tcw==');
 
 @$core.Deprecated('Use tokenTotalsDescriptor instead')
 const TokenTotals$json = {
@@ -107,10 +155,38 @@ const TokenTotals$json = {
       '5': 3,
       '10': 'runsWithoutUsage'
     },
+    {
+      '1': 'cache_read_tokens',
+      '3': 5,
+      '4': 1,
+      '5': 3,
+      '9': 2,
+      '10': 'cacheReadTokens',
+      '17': true
+    },
+    {
+      '1': 'cache_creation_tokens',
+      '3': 6,
+      '4': 1,
+      '5': 3,
+      '9': 3,
+      '10': 'cacheCreationTokens',
+      '17': true
+    },
+    {
+      '1': 'provenance',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.UsageProvenance',
+      '10': 'provenance'
+    },
   ],
   '8': [
     {'1': '_input_tokens'},
     {'1': '_output_tokens'},
+    {'1': '_cache_read_tokens'},
+    {'1': '_cache_creation_tokens'},
   ],
 };
 
@@ -119,7 +195,11 @@ final $typed_data.Uint8List tokenTotalsDescriptor = $convert.base64Decode(
     'CgtUb2tlblRvdGFscxImCgxpbnB1dF90b2tlbnMYASABKANIAFILaW5wdXRUb2tlbnOIAQESKA'
     'oNb3V0cHV0X3Rva2VucxgCIAEoA0gBUgxvdXRwdXRUb2tlbnOIAQESJgoPcnVuc193aXRoX3Vz'
     'YWdlGAMgASgDUg1ydW5zV2l0aFVzYWdlEiwKEnJ1bnNfd2l0aG91dF91c2FnZRgEIAEoA1IQcn'
-    'Vuc1dpdGhvdXRVc2FnZUIPCg1faW5wdXRfdG9rZW5zQhAKDl9vdXRwdXRfdG9rZW5z');
+    'Vuc1dpdGhvdXRVc2FnZRIvChFjYWNoZV9yZWFkX3Rva2VucxgFIAEoA0gCUg9jYWNoZVJlYWRU'
+    'b2tlbnOIAQESNwoVY2FjaGVfY3JlYXRpb25fdG9rZW5zGAYgASgDSANSE2NhY2hlQ3JlYXRpb2'
+    '5Ub2tlbnOIAQESOgoKcHJvdmVuYW5jZRgHIAEoDjIaLnR1cmluZy52MS5Vc2FnZVByb3ZlbmFu'
+    'Y2VSCnByb3ZlbmFuY2VCDwoNX2lucHV0X3Rva2Vuc0IQCg5fb3V0cHV0X3Rva2Vuc0IUChJfY2'
+    'FjaGVfcmVhZF90b2tlbnNCGAoWX2NhY2hlX2NyZWF0aW9uX3Rva2Vucw==');
 
 @$core.Deprecated('Use toolUsageDescriptor instead')
 const ToolUsage$json = {
@@ -184,10 +264,50 @@ const ModelUsage$json = {
       '5': 3,
       '10': 'runsWithoutUsage'
     },
+    {
+      '1': 'cache_read_tokens',
+      '3': 7,
+      '4': 1,
+      '5': 3,
+      '9': 2,
+      '10': 'cacheReadTokens',
+      '17': true
+    },
+    {
+      '1': 'cache_creation_tokens',
+      '3': 8,
+      '4': 1,
+      '5': 3,
+      '9': 3,
+      '10': 'cacheCreationTokens',
+      '17': true
+    },
+    {
+      '1': 'average_provider_duration_ms',
+      '3': 9,
+      '4': 1,
+      '5': 3,
+      '9': 4,
+      '10': 'averageProviderDurationMs',
+      '17': true
+    },
+    {
+      '1': 'average_first_token_ms',
+      '3': 10,
+      '4': 1,
+      '5': 3,
+      '9': 5,
+      '10': 'averageFirstTokenMs',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_input_tokens'},
     {'1': '_output_tokens'},
+    {'1': '_cache_read_tokens'},
+    {'1': '_cache_creation_tokens'},
+    {'1': '_average_provider_duration_ms'},
+    {'1': '_average_first_token_ms'},
   ],
 };
 
@@ -196,8 +316,14 @@ final $typed_data.Uint8List modelUsageDescriptor = $convert.base64Decode(
     'CgpNb2RlbFVzYWdlEhoKCHByb3ZpZGVyGAEgASgJUghwcm92aWRlchIUCgVtb2RlbBgCIAEoCV'
     'IFbW9kZWwSEgoEcnVucxgDIAEoA1IEcnVucxImCgxpbnB1dF90b2tlbnMYBCABKANIAFILaW5w'
     'dXRUb2tlbnOIAQESKAoNb3V0cHV0X3Rva2VucxgFIAEoA0gBUgxvdXRwdXRUb2tlbnOIAQESLA'
-    'oScnVuc193aXRob3V0X3VzYWdlGAYgASgDUhBydW5zV2l0aG91dFVzYWdlQg8KDV9pbnB1dF90'
-    'b2tlbnNCEAoOX291dHB1dF90b2tlbnM=');
+    'oScnVuc193aXRob3V0X3VzYWdlGAYgASgDUhBydW5zV2l0aG91dFVzYWdlEi8KEWNhY2hlX3Jl'
+    'YWRfdG9rZW5zGAcgASgDSAJSD2NhY2hlUmVhZFRva2Vuc4gBARI3ChVjYWNoZV9jcmVhdGlvbl'
+    '90b2tlbnMYCCABKANIA1ITY2FjaGVDcmVhdGlvblRva2Vuc4gBARJEChxhdmVyYWdlX3Byb3Zp'
+    'ZGVyX2R1cmF0aW9uX21zGAkgASgDSARSGWF2ZXJhZ2VQcm92aWRlckR1cmF0aW9uTXOIAQESOA'
+    'oWYXZlcmFnZV9maXJzdF90b2tlbl9tcxgKIAEoA0gFUhNhdmVyYWdlRmlyc3RUb2tlbk1ziAEB'
+    'Qg8KDV9pbnB1dF90b2tlbnNCEAoOX291dHB1dF90b2tlbnNCFAoSX2NhY2hlX3JlYWRfdG9rZW'
+    '5zQhgKFl9jYWNoZV9jcmVhdGlvbl90b2tlbnNCHwodX2F2ZXJhZ2VfcHJvdmlkZXJfZHVyYXRp'
+    'b25fbXNCGQoXX2F2ZXJhZ2VfZmlyc3RfdG9rZW5fbXM=');
 
 @$core.Deprecated('Use externalAgentUsageDescriptor instead')
 const ExternalAgentUsage$json = {
@@ -231,10 +357,50 @@ const ExternalAgentUsage$json = {
       '5': 3,
       '10': 'runsWithoutUsage'
     },
+    {
+      '1': 'cache_read_tokens',
+      '3': 7,
+      '4': 1,
+      '5': 3,
+      '9': 2,
+      '10': 'cacheReadTokens',
+      '17': true
+    },
+    {
+      '1': 'cache_creation_tokens',
+      '3': 8,
+      '4': 1,
+      '5': 3,
+      '9': 3,
+      '10': 'cacheCreationTokens',
+      '17': true
+    },
+    {
+      '1': 'average_provider_duration_ms',
+      '3': 9,
+      '4': 1,
+      '5': 3,
+      '9': 4,
+      '10': 'averageProviderDurationMs',
+      '17': true
+    },
+    {
+      '1': 'average_first_token_ms',
+      '3': 10,
+      '4': 1,
+      '5': 3,
+      '9': 5,
+      '10': 'averageFirstTokenMs',
+      '17': true
+    },
   ],
   '8': [
     {'1': '_input_tokens'},
     {'1': '_output_tokens'},
+    {'1': '_cache_read_tokens'},
+    {'1': '_cache_creation_tokens'},
+    {'1': '_average_provider_duration_ms'},
+    {'1': '_average_first_token_ms'},
   ],
 };
 
@@ -244,7 +410,14 @@ final $typed_data.Uint8List externalAgentUsageDescriptor = $convert.base64Decode
     'IjCg1lbmRwb2ludF9ob3N0GAIgASgJUgxlbmRwb2ludEhvc3QSEgoEcnVucxgDIAEoA1IEcnVu'
     'cxImCgxpbnB1dF90b2tlbnMYBCABKANIAFILaW5wdXRUb2tlbnOIAQESKAoNb3V0cHV0X3Rva2'
     'VucxgFIAEoA0gBUgxvdXRwdXRUb2tlbnOIAQESLAoScnVuc193aXRob3V0X3VzYWdlGAYgASgD'
-    'UhBydW5zV2l0aG91dFVzYWdlQg8KDV9pbnB1dF90b2tlbnNCEAoOX291dHB1dF90b2tlbnM=');
+    'UhBydW5zV2l0aG91dFVzYWdlEi8KEWNhY2hlX3JlYWRfdG9rZW5zGAcgASgDSAJSD2NhY2hlUm'
+    'VhZFRva2Vuc4gBARI3ChVjYWNoZV9jcmVhdGlvbl90b2tlbnMYCCABKANIA1ITY2FjaGVDcmVh'
+    'dGlvblRva2Vuc4gBARJEChxhdmVyYWdlX3Byb3ZpZGVyX2R1cmF0aW9uX21zGAkgASgDSARSGW'
+    'F2ZXJhZ2VQcm92aWRlckR1cmF0aW9uTXOIAQESOAoWYXZlcmFnZV9maXJzdF90b2tlbl9tcxgK'
+    'IAEoA0gFUhNhdmVyYWdlRmlyc3RUb2tlbk1ziAEBQg8KDV9pbnB1dF90b2tlbnNCEAoOX291dH'
+    'B1dF90b2tlbnNCFAoSX2NhY2hlX3JlYWRfdG9rZW5zQhgKFl9jYWNoZV9jcmVhdGlvbl90b2tl'
+    'bnNCHwodX2F2ZXJhZ2VfcHJvdmlkZXJfZHVyYXRpb25fbXNCGQoXX2F2ZXJhZ2VfZmlyc3RfdG'
+    '9rZW5fbXM=');
 
 @$core.Deprecated('Use automationTotalsDescriptor instead')
 const AutomationTotals$json = {
@@ -412,6 +585,14 @@ const GetTelemetrySummaryResponse$json = {
       '6': '.turing.v1.DailyActivity',
       '10': 'daily'
     },
+    {
+      '1': 'queue_pressure',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.QueuePressure',
+      '10': 'queuePressure'
+    },
   ],
 };
 
@@ -426,4 +607,5 @@ final $typed_data.Uint8List getTelemetrySummaryResponseDescriptor = $convert.bas
     'cxI9CgthdXRvbWF0aW9ucxgHIAEoCzIbLnR1cmluZy52MS5BdXRvbWF0aW9uVG90YWxzUgthdX'
     'RvbWF0aW9ucxJACgxpbnRlZ3JhdGlvbnMYCCABKAsyHC50dXJpbmcudjEuSW50ZWdyYXRpb25U'
     'b3RhbHNSDGludGVncmF0aW9ucxIuCgVkYWlseRgJIAMoCzIYLnR1cmluZy52MS5EYWlseUFjdG'
-    'l2aXR5UgVkYWlseQ==');
+    'l2aXR5UgVkYWlseRI/Cg5xdWV1ZV9wcmVzc3VyZRgKIAEoCzIYLnR1cmluZy52MS5RdWV1ZVBy'
+    'ZXNzdXJlUg1xdWV1ZVByZXNzdXJl');

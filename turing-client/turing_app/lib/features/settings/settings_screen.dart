@@ -10,6 +10,7 @@ import '../../networking/auth_storage.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../chat/model_provider_selector.dart';
 import 'devices_section.dart';
+import 'readiness_panel.dart';
 
 typedef BackendConnectionTester =
     Future<BackendHealth> Function({
@@ -64,6 +65,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _lastApiKeyText = '';
   BackendHealth? _healthResult;
   String? _healthError;
+  BackendHealth? _liveHealth;
+  String? _liveHealthError;
+  bool _loadingLiveHealth = false;
 
   @override
   void initState() {
@@ -76,6 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _apiKey.addListener(_invalidateHealthBadge);
     unawaited(_loadModelProvider());
     unawaited(_loadLocalEngine());
+    unawaited(_loadLiveHealth());
   }
 
   void _invalidateHealthBadge() {
@@ -243,6 +248,64 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
+              if (_displayedReadiness != null) ...[
+                const SizedBox(height: 14),
+                ReadinessPanel(
+                  health: _displayedReadiness!,
+                  onRefresh: widget.apiClient is BackendHealthApi
+                      ? _refreshLiveHealth
+                      : null,
+                  refreshing: _loadingLiveHealth,
+                ),
+              ] else if (_liveHealthError != null) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: palette.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: palette.danger.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.error_outline,
+                            size: 16,
+                            color: palette.onErrorContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _liveHealthError!,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: palette.onErrorContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      TextButton.icon(
+                        key: const Key('readiness-retry'),
+                        onPressed: _loadingLiveHealth
+                            ? null
+                            : _refreshLiveHealth,
+                        icon: const Icon(Icons.refresh, size: 15),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(16),
@@ -367,6 +430,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: const Text('Project Turing Settings')),
       body: body,
     );
+  }
+
+  BackendHealth? get _displayedReadiness {
+    final probed = _healthResult;
+    if (probed != null && probed.components.isNotEmpty) {
+      return probed;
+    }
+    final live = _liveHealth;
+    if (live != null && live.components.isNotEmpty) {
+      return live;
+    }
+    return null;
+  }
+
+  Future<void> _refreshLiveHealth() => _loadLiveHealth(clearProbed: true);
+
+  Future<void> _loadLiveHealth({bool clearProbed = false}) async {
+    final api = widget.apiClient;
+    if (api is! BackendHealthApi || _loadingLiveHealth) return;
+    setState(() {
+      _loadingLiveHealth = true;
+      _liveHealthError = null;
+      if (clearProbed) {
+        _healthResult = null;
+        _healthError = null;
+      }
+    });
+    try {
+      final result = await (api as BackendHealthApi).checkHealth();
+      if (!mounted) return;
+      setState(() {
+        _liveHealth = result;
+        _liveHealthError = null;
+        _loadingLiveHealth = false;
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _liveHealth = null;
+        _liveHealthError = 'Could not reach the backend to read readiness.';
+        _loadingLiveHealth = false;
+      });
+    }
   }
 
   static String _describeHealth(BackendHealth health) {

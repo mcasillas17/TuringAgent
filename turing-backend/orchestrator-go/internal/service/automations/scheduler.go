@@ -3,8 +3,10 @@ package automations
 import (
 	"context"
 	"log"
+	"sync"
 	"time"
 
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
 )
@@ -31,17 +33,85 @@ type Dispatcher interface {
 // transaction that queues the run, so the second tick's read no longer sees it
 // as due.
 type Scheduler struct {
-	repo       *repository.Repository
-	bus        *events.Bus
-	dispatcher Dispatcher
-	defaults   repository.AutomationRunDefaults
+	repo         *repository.Repository
+	bus          *events.Bus
+	dispatcher   Dispatcher
+	defaults     repository.AutomationRunDefaults
+	healthMu     sync.Mutex
+	healthWriter *health.Writer
+	quietCorrupt bool
+	enabled      bool
 	// now is injectable so a test can put the clock where it needs it instead
 	// of sleeping through a real interval.
 	now func() time.Time
 }
 
 func NewScheduler(repo *repository.Repository, bus *events.Bus, dispatcher Dispatcher, defaults repository.AutomationRunDefaults) *Scheduler {
-	return &Scheduler{repo: repo, bus: bus, dispatcher: dispatcher, defaults: defaults, now: time.Now}
+	return &Scheduler{repo: repo, bus: bus, dispatcher: dispatcher, defaults: defaults, enabled: true, now: time.Now}
+}
+
+// AttachHealth claims health.ComponentScheduler for the automations package.
+// An owner-disabled scheduler or one held by the quiet switch reports paused
+// (never masking an active error). A corrupt quiet setting is an incident that
+// needs an operator to repair — never reported as paused.
+func (s *Scheduler) AttachHealth(ctx context.Context, tracker *health.Tracker, enabled bool) error {
+	if tracker == nil {
+		return nil
+	}
+	writer, err := tracker.Claim(health.ComponentScheduler, health.OwnerAutomations, health.ComponentOptions{Required: false})
+	if err != nil {
+		return err
+	}
+	s.healthMu.Lock()
+	s.healthWriter = writer
+	s.enabled = enabled
+	s.healthMu.Unlock()
+	if !enabled {
+		writer.SetPaused(true, health.ReasonOwnerDisabled)
+		return nil
+	}
+	if quiet, err := s.repo.GetUnattendedQuiet(ctx); err == nil {
+		s.applyQuietHealth(quiet)
+		if !quiet.Unavailable {
+			writer.MarkReadyIfStarting()
+		}
+	} else {
+		writer.RecordFailure(health.FailureTransient, health.ReasonSchedulerTickFailed)
+	}
+	return nil
+}
+
+func (s *Scheduler) applyQuietHealth(quiet repository.UnattendedQuiet) {
+	s.healthMu.Lock()
+	writer := s.healthWriter
+	enabled := s.enabled
+	wasCorrupt := s.quietCorrupt
+	if quiet.Unavailable {
+		s.quietCorrupt = true
+	} else {
+		s.quietCorrupt = false
+	}
+	s.healthMu.Unlock()
+	if writer == nil || !enabled {
+		return
+	}
+	if quiet.Unavailable {
+		// A corrupt quiet row is an incident, never an owner pause (F19).
+		writer.SetPaused(false, "")
+		writer.RecordFailure(health.FailureDefinitiveNeedsPerson, health.ReasonQuietSettingCorrupt)
+		return
+	}
+	writer.SetPaused(quiet.Quiet, health.ReasonOwnerQuiet)
+	if wasCorrupt {
+		// Repairing the corrupt setting clears only the corrupt-setting error.
+		writer.RecordSuccess()
+	}
+}
+
+// RefreshQuietHealth immediately updates the scheduler's owner-pause state
+// when the owner toggles or repairs the quiet switch.
+func (s *Scheduler) RefreshQuietHealth(quiet bool) {
+	s.applyQuietHealth(repository.UnattendedQuiet{Quiet: quiet})
 }
 
 // SetClock overrides the wall clock used by Tick, for deterministic testing.
@@ -84,6 +154,18 @@ func (s *Scheduler) Run(ctx context.Context, interval time.Duration) {
 // going passes the occurrence by. That still counts against the per-tick
 // bound, because the work of claiming it is what the bound is protecting.
 func (s *Scheduler) Tick(ctx context.Context) error {
+	quietUnavailable := false
+	if s.healthWriter != nil && s.enabled {
+		quiet, err := s.repo.GetUnattendedQuiet(ctx)
+		if err != nil {
+			if ctx.Err() == nil {
+				s.healthWriter.RecordFailure(health.FailureTransient, health.ReasonSchedulerTickFailed)
+			}
+			return err
+		}
+		quietUnavailable = quiet.Unavailable
+		s.applyQuietHealth(quiet)
+	}
 	for fired := 0; fired < maxFiresPerTick; fired++ {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -94,9 +176,15 @@ func (s *Scheduler) Tick(ctx context.Context) error {
 		}
 		fire, found, err := s.repo.ClaimDueAutomation(ctx, s.now(), defaults)
 		if err != nil {
+			if s.healthWriter != nil && ctx.Err() == nil {
+				s.healthWriter.RecordFailure(health.FailureTransient, health.ReasonSchedulerTickFailed)
+			}
 			return err
 		}
 		if !found {
+			if s.healthWriter != nil && !quietUnavailable {
+				s.healthWriter.RecordSuccess()
+			}
 			return nil
 		}
 		// What the Needs-you queue lists for this automation changed: a block
@@ -141,6 +229,9 @@ func (s *Scheduler) Tick(ctx context.Context) error {
 				log.Printf("refresh automation routing state for run %s: %v", fire.RunID, err)
 			}
 		}
+	}
+	if s.healthWriter != nil && !quietUnavailable && ctx.Err() == nil {
+		s.healthWriter.RecordSuccess()
 	}
 	return nil
 }

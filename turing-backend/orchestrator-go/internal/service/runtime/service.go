@@ -18,6 +18,7 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	agentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/agents"
@@ -82,6 +83,17 @@ type Server struct {
 	// postRunExtractor schedules asynchronous, strictly local post-run memory
 	// candidate extraction (MEM-009) after completed attended chat turns.
 	postRunExtractor PostRunMemoryExtractor
+	// Single-writer health handles for ComponentWorker and ComponentLocalEngine,
+	// plus an observer for mcpregistry-owned bundled MCP server components.
+	healthMu           sync.Mutex
+	healthRefreshMu    sync.Mutex
+	workerHealth       *health.Writer
+	localEngineHealth  *health.Writer
+	bundledMCPHealth   BundledMCPHealthObserver
+	healthStartedAt    time.Time
+	healthStartupGrace time.Duration
+	seenLiveWorker     bool
+	healthNow          func() time.Time
 }
 
 // PostRunMemoryExtractor schedules bounded asynchronous local candidate
@@ -385,6 +397,7 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 		case turingv1.ToolDiscoveryStatus_TOOL_DISCOVERY_STATUS_UNSPECIFIED,
 			turingv1.ToolDiscoveryStatus_TOOL_DISCOVERY_STATUS_COMPLETE:
 		case turingv1.ToolDiscoveryStatus_TOOL_DISCOVERY_STATUS_FAILED:
+			s.recordWorkerDiscoveryFailed()
 			return status.Error(codes.FailedPrecondition, "worker capabilities are unavailable: worker tool discovery failed")
 		default:
 			return status.Error(codes.InvalidArgument, "worker tool discovery status is invalid")
@@ -402,6 +415,7 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 			return status.Error(codes.FailedPrecondition, "legacy worker capabilities are unavailable: legacy capability profile is not configured")
 		}
 		if ready.GetToolDiscoveryStatus() == turingv1.ToolDiscoveryStatus_TOOL_DISCOVERY_STATUS_FAILED {
+			s.recordWorkerDiscoveryFailed()
 			return status.Error(codes.FailedPrecondition, "legacy worker capabilities are unavailable: worker tool discovery failed")
 		}
 		capabilities, discovered, err = decodeLegacyWorkerCapabilities(s.dispatch.LegacyCapabilities, ready)
@@ -476,6 +490,7 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 		}
 		availabilityCtx, cancelAvailability := context.WithTimeout(context.Background(), 5*time.Second)
 		s.refreshPendingCapabilityStateAdvisory(availabilityCtx, "worker disconnected", ready.GetWorkerId(), true, false)
+		s.refreshWorkerHealth(availabilityCtx, true)
 		cancelAvailability()
 		if reconciled {
 			recoveryCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -491,6 +506,7 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 	s.registryMu.RUnlock()
 	registryLocked = false
 	s.refreshPendingCapabilityStateAdvisory(ctx, "worker connected", ready.GetWorkerId(), true, true)
+	s.refreshWorkerHealth(ctx, false)
 	acceptedCtx, cancelAccepted := withDefaultTimeout(ctx, commandSendTimeout)
 	err = connectedWorker.commandSender(stream).send(acceptedCtx, &turingv1.RuntimeCommand{
 		Command: &turingv1.RuntimeCommand_WorkerAccepted{WorkerAccepted: &turingv1.RuntimeWorkerAccepted{
@@ -527,6 +543,7 @@ func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServe
 					recvErr <- err
 					return
 				}
+				s.refreshWorkerHealth(ctx, false)
 				if err := s.DispatchPending(ctx); err != nil {
 					recvErr <- err
 					return
@@ -1108,6 +1125,7 @@ func (s *Server) renewWorkerLeases(ctx context.Context, workerID string, connect
 		}
 	}
 	if reconciled {
+		s.RefreshHealth(ctx)
 		return s.DispatchPending(ctx)
 	}
 	return nil
@@ -1811,6 +1829,7 @@ func (s *Server) RecoverOrphanedAssignments(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	recoveredAny := false
 	for _, candidate := range assignments {
 		if s.hasLiveAssignment(candidate) {
 			run, err := s.repo.GetRun(recoveryCtx, candidate.RunID)
@@ -1850,10 +1869,15 @@ func (s *Server) RecoverOrphanedAssignments(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		recoveredAny = true
 		for _, event := range result.Events {
 			s.publishEvent(event)
 		}
 	}
+	if recoveredAny {
+		s.recordWorkerLeaseExpired()
+	}
+	s.RefreshHealth(recoveryCtx)
 	s.refreshPendingCapabilityStateAdvisory(recoveryCtx, "worker heartbeat expired", "", true, false)
 	return s.DispatchPending(recoveryCtx)
 }
@@ -3070,7 +3094,8 @@ func runTokenUsage(reported *turingv1.RunTokenUsage) *repository.RunTokenUsage {
 	}
 	// An empty message carries no numbers, so it is silence with an envelope
 	// around it.
-	if reported.InputTokens == nil && reported.OutputTokens == nil {
+	if reported.InputTokens == nil && reported.OutputTokens == nil &&
+		reported.CacheReadTokens == nil && reported.CacheCreationTokens == nil {
 		return nil
 	}
 	// Copied rather than aliased: the proto message belongs to the stream and
@@ -3083,6 +3108,14 @@ func runTokenUsage(reported *turingv1.RunTokenUsage) *repository.RunTokenUsage {
 	if reported.OutputTokens != nil {
 		output := *reported.OutputTokens
 		usage.OutputTokens = &output
+	}
+	if reported.CacheReadTokens != nil {
+		cacheRead := *reported.CacheReadTokens
+		usage.CacheReadTokens = &cacheRead
+	}
+	if reported.CacheCreationTokens != nil {
+		cacheCreation := *reported.CacheCreationTokens
+		usage.CacheCreationTokens = &cacheCreation
 	}
 	return usage
 }
@@ -3119,9 +3152,13 @@ func (s *Server) handleRunCompleted(ctx context.Context, completed *turingv1.Run
 		Content:              completed.Content,
 		ExpectedStateVersion: terminalExpectation(completed.GetExpectedStateVersion(), run),
 		Usage:                runTokenUsage(completed.GetTokenUsage()),
+		Timing:               runProviderTiming(completed.GetProviderTiming()),
 	})
 	if err != nil {
 		return mapRunStateError(err)
+	}
+	if !result.Duplicate {
+		s.recordLocalProviderCompleted(run, completed)
 	}
 	for _, event := range result.Events {
 		s.publishEvent(event)
@@ -3198,6 +3235,7 @@ func (s *Server) handleRunFailed(ctx context.Context, failed *turingv1.RuntimeRu
 		if err != nil {
 			return false, mapRunStateError(err)
 		}
+		s.recordLocalProviderFailed(run, failure.Code())
 		for _, event := range decision.Events {
 			s.publishEvent(event)
 		}
@@ -3226,6 +3264,9 @@ func (s *Server) handleRunFailed(ctx context.Context, failed *turingv1.RuntimeRu
 	}
 	if err != nil {
 		return false, mapRunStateError(err)
+	}
+	if failure.Reason() != runoutcome.ReasonAbandoned {
+		s.recordLocalProviderFailed(run, failure.Code())
 	}
 	for _, event := range result.Events {
 		s.publishEvent(event)
@@ -3862,6 +3903,7 @@ func (s *Server) handleToolAfter(ctx context.Context, beacon *turingv1.ToolCallB
 	if !changed {
 		return &turingv1.ToolPolicyDecision{Decision: turingv1.ToolPolicyDecision_DECISION_ALLOW, ToolCallId: beacon.ToolCallId}, nil
 	}
+	s.recordBundledToolOutcome(beaconServerName(beacon), statusValue, toolAfterErrorCode(eventType, beacon))
 	s.publishEvent(event)
 	if _, err := s.audit.RecordForExistingRun(ctx, beacon.RunId, "runtime", "", "tool.call.after", beacon.ToolCallId, toolAuditPayload(beacon)); err != nil {
 		log.Printf("record tool after audit for %s: %v", beacon.ToolCallId, err)
@@ -4014,6 +4056,8 @@ func toolAfterFailureOrigin(eventType string, code string) runoutcome.Origin {
 	switch code {
 	case "tool_policy_decision_failed", "tool_policy_decision_invalid":
 		return runoutcome.OriginToolPolicy
+	case "mcp_transport_failed":
+		return runoutcome.OriginToolInfrastructure
 	case "approval_wait_failed":
 		return runoutcome.OriginApprovalTransport
 	case "cancelled":

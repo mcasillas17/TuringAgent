@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/persisttime"
@@ -58,6 +59,10 @@ type Repository struct {
 	// that would record it, so a test can prove what a failure in that window
 	// leaves behind and that reconcile can finish it.
 	memoryPromotionBarrier func() error
+	// dbHealth is the single writer for ComponentDatabase (owned by repository).
+	dbHealth *health.Writer
+	// dbPing overrides db.PingContext in unit tests.
+	dbPing func(context.Context) error
 	// memoryDecisionFileBarrier, when set (test-only; always nil in
 	// production), runs after a decision's own pre-check has read the candidate
 	// file and given the vault's path lock back, and before the primitive that

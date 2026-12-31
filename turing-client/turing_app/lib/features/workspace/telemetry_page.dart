@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../models/telemetry.dart';
 import '../../networking/api_client.dart';
 import '../../models/model_provider.dart';
+import '../settings/readiness_panel.dart';
 import 'workspace_pages.dart';
 
 /// The windows this page offers. Kept short on purpose: the question is
@@ -103,17 +106,47 @@ class TelemetryPage extends StatefulWidget {
 class _TelemetryPageState extends State<TelemetryPage> {
   late Future<TelemetrySummary> _summary;
   int _windowDays = telemetryWindowChoices.first;
+  BackendHealth? _health;
+  String? _healthError;
+  bool _loadingHealth = false;
 
   @override
   void initState() {
     super.initState();
     _summary = widget.apiClient.getTelemetrySummary(windowDays: _windowDays);
+    unawaited(_loadHealth());
+  }
+
+  Future<void> _loadHealth() async {
+    final api = widget.apiClient;
+    if (api is! BackendHealthApi || _loadingHealth) return;
+    setState(() {
+      _loadingHealth = true;
+      _healthError = null;
+    });
+    try {
+      final result = await (api as BackendHealthApi).checkHealth();
+      if (!mounted) return;
+      setState(() {
+        _health = result;
+        _healthError = null;
+        _loadingHealth = false;
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _health = null;
+        _healthError = 'Could not reach the backend to read system readiness.';
+        _loadingHealth = false;
+      });
+    }
   }
 
   void _reload() {
     setState(() {
       _summary = widget.apiClient.getTelemetrySummary(windowDays: _windowDays);
     });
+    unawaited(_loadHealth());
   }
 
   void _selectWindow(int days) {
@@ -136,6 +169,23 @@ class _TelemetryPageState extends State<TelemetryPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_health != null && _health!.components.isNotEmpty) ...[
+            ReadinessPanel(
+              health: _health!,
+              onRefresh: _loadHealth,
+              refreshing: _loadingHealth,
+            ),
+            const SizedBox(height: 18),
+          ] else if (_healthError != null) ...[
+            WorkspaceNotice(
+              icon: Icons.error_outline,
+              title: 'System readiness unavailable',
+              body: _healthError!,
+              onRetry: _loadHealth,
+              tone: AppColors.danger,
+            ),
+            const SizedBox(height: 18),
+          ],
           Align(
             alignment: Alignment.centerLeft,
             child: _WindowPicker(
@@ -240,6 +290,13 @@ class _Summary extends StatelessWidget {
           ),
           const SizedBox(height: 18),
         ],
+        if (summary.queuePressure != null) ...[
+          _QueuePressureSection(
+            pressure: summary.queuePressure!,
+            palette: palette,
+          ),
+          const SizedBox(height: 18),
+        ],
         _TokenSection(tokens: summary.tokens, palette: palette),
         const SizedBox(height: 22),
         _Section(
@@ -281,6 +338,31 @@ class _Summary extends StatelessWidget {
                 palette: palette,
                 derived: true,
                 unknown: summary.runs.averageDurationMs == null,
+              ),
+              _Stat(
+                label: 'Average queue wait',
+                value: formatTelemetryDuration(
+                  summary.runs.averageQueueWaitMs,
+                ),
+                palette: palette,
+                derived: true,
+                unknown: summary.runs.averageQueueWaitMs == null,
+              ),
+              _Stat(
+                label: 'Average provider time',
+                value: formatTelemetryDuration(
+                  summary.runs.averageProviderDurationMs,
+                ),
+                palette: palette,
+                unknown: summary.runs.averageProviderDurationMs == null,
+              ),
+              _Stat(
+                label: 'Average first token',
+                value: formatTelemetryDuration(
+                  summary.runs.averageFirstTokenMs,
+                ),
+                palette: palette,
+                unknown: summary.runs.averageFirstTokenMs == null,
               ),
             ],
           ),
@@ -448,6 +530,91 @@ class _Summary extends StatelessWidget {
   }
 }
 
+/// Current live queue depth and worker concurrency snapshot (NOT windowed).
+class _QueuePressureSection extends StatelessWidget {
+  const _QueuePressureSection({required this.pressure, required this.palette});
+
+  final QueuePressure pressure;
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final limitLabel = pressure.maxConcurrentRuns > 0
+        ? '${formatTelemetryCount(pressure.inFlightRuns)} / '
+              '${formatTelemetryCount(pressure.maxConcurrentRuns)}'
+        : formatTelemetryCount(pressure.inFlightRuns);
+    return _Section(
+      title: 'Live queue pressure',
+      palette: palette,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _Stat(
+                label: 'Queued',
+                value: formatTelemetryCount(pressure.queuedTotal),
+                palette: palette,
+                tone: pressure.queuedTotal > 0 ? AppColors.warning : null,
+              ),
+              _Stat(
+                label: 'Attended queued',
+                value: formatTelemetryCount(pressure.queuedAttended),
+                palette: palette,
+              ),
+              _Stat(
+                label: 'Unattended queued',
+                value: formatTelemetryCount(pressure.queuedUnattended),
+                palette: palette,
+              ),
+              _Stat(
+                label: 'Running / limit',
+                value: limitLabel,
+                palette: palette,
+              ),
+              _Stat(
+                label: 'Waiting approval',
+                value: formatTelemetryCount(pressure.waitingApprovalRuns),
+                palette: palette,
+                tone: pressure.waitingApprovalRuns > 0
+                    ? AppColors.warning
+                    : null,
+              ),
+              _Stat(
+                label: 'Connected workers',
+                value: formatTelemetryCount(pressure.connectedWorkers),
+                palette: palette,
+                tone: pressure.connectedWorkers == 0
+                    ? AppColors.danger
+                    : AppColors.success,
+              ),
+              if (pressure.oldestQueuedAgeMs != null)
+                _Stat(
+                  label: 'Oldest queued',
+                  value: formatTelemetryDuration(pressure.oldestQueuedAgeMs),
+                  palette: palette,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _Note(
+            text: pressure.unroutableQueued > 0
+                ? 'Current live queue state, not activity in this window. '
+                      '${formatTelemetryCount(pressure.unroutableQueued)} queued '
+                      '${pressure.unroutableQueued == 1 ? 'run has' : 'runs have'} '
+                      'no compatible worker connected right now.'
+                : 'Current live queue and worker capacity — not activity in '
+                      'this window.',
+            palette: palette,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Tokens, given a dedicated flat section without nested card borders so
 /// figures sit cleanly on the stepped ink canvas with their provenance line.
 class _TokenSection extends StatelessWidget {
@@ -480,10 +647,29 @@ class _TokenSection extends StatelessWidget {
                 palette: palette,
                 unknown: tokens.outputTokens == null,
               ),
+              if (tokens.cacheReadTokens != null)
+                _Stat(
+                  label: 'Cache read',
+                  value: formatTelemetryTokens(tokens.cacheReadTokens),
+                  palette: palette,
+                ),
+              if (tokens.cacheCreationTokens != null)
+                _Stat(
+                  label: 'Cache write',
+                  value: formatTelemetryTokens(tokens.cacheCreationTokens),
+                  palette: palette,
+                ),
             ],
           ),
           const SizedBox(height: 10),
           _Note(text: describeTokenProvenance(tokens), palette: palette),
+          const SizedBox(height: 4),
+          _Note(
+            text:
+                'Provider-reported counts only — local context estimates and '
+                'inferred dollar costs are excluded.',
+            palette: palette,
+          ),
         ],
       ),
     );
@@ -678,6 +864,10 @@ class _ModelRow extends StatelessWidget {
           palette: palette,
           inputTokens: model.inputTokens,
           outputTokens: model.outputTokens,
+          cacheReadTokens: model.cacheReadTokens,
+          cacheCreationTokens: model.cacheCreationTokens,
+          averageProviderDurationMs: model.averageProviderDurationMs,
+          averageFirstTokenMs: model.averageFirstTokenMs,
           runsWithoutUsage: model.runsWithoutUsage,
         ),
       ],
@@ -685,7 +875,8 @@ class _ModelRow extends StatelessWidget {
   }
 }
 
-/// The in/out pair and the caveat that has to travel with them.
+/// The in/out pair, optional provider-reported cache and timing facts, and the
+/// caveat that has to travel with them.
 ///
 /// Shared so the two places that show a token total cannot drift apart: a
 /// panel that prints a total without saying how many runs it left out is
@@ -695,6 +886,10 @@ List<Widget> _tokenFacts({
   required AppPalette palette,
   required int? inputTokens,
   required int? outputTokens,
+  int? cacheReadTokens,
+  int? cacheCreationTokens,
+  int? averageProviderDurationMs,
+  int? averageFirstTokenMs,
   required int runsWithoutUsage,
 }) {
   return [
@@ -710,6 +905,30 @@ List<Widget> _tokenFacts({
       palette: palette,
       unknown: outputTokens == null,
     ),
+    if (cacheReadTokens != null)
+      _Fact(
+        icon: Icons.bolt_outlined,
+        text: 'cache read ${formatTelemetryTokens(cacheReadTokens)}',
+        palette: palette,
+      ),
+    if (cacheCreationTokens != null)
+      _Fact(
+        icon: Icons.save_alt_outlined,
+        text: 'cache write ${formatTelemetryTokens(cacheCreationTokens)}',
+        palette: palette,
+      ),
+    if (averageProviderDurationMs != null)
+      _Fact(
+        icon: Icons.timer_outlined,
+        text: 'provider ${formatTelemetryDuration(averageProviderDurationMs)}',
+        palette: palette,
+      ),
+    if (averageFirstTokenMs != null)
+      _Fact(
+        icon: Icons.flash_on_outlined,
+        text: 'first token ${formatTelemetryDuration(averageFirstTokenMs)}',
+        palette: palette,
+      ),
     if (runsWithoutUsage > 0)
       _Fact(
         icon: Icons.help_outline,
@@ -745,6 +964,10 @@ class _ExternalAgentRow extends StatelessWidget {
           palette: palette,
           inputTokens: agent.inputTokens,
           outputTokens: agent.outputTokens,
+          cacheReadTokens: agent.cacheReadTokens,
+          cacheCreationTokens: agent.cacheCreationTokens,
+          averageProviderDurationMs: agent.averageProviderDurationMs,
+          averageFirstTokenMs: agent.averageFirstTokenMs,
           runsWithoutUsage: agent.runsWithoutUsage,
         ),
       ],

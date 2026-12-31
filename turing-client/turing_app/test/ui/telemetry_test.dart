@@ -405,6 +405,97 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'surfaces readiness panel, live queue pressure, cache tokens, and provider timings',
+      (tester) async {
+        final api = _FakeHealthApi()
+          ..health = const BackendHealth(
+            ok: false,
+            readiness: BackendReadinessStatus.degraded,
+            components: [
+              ComponentHealth(
+                id: 'database',
+                required: true,
+                state: ComponentHealthState.ready,
+                remediation: HealthRemediation.none,
+                reasonCode: 'ok',
+                summary: 'Component is ready.',
+              ),
+              ComponentHealth(
+                id: 'worker',
+                required: true,
+                state: ComponentHealthState.degraded,
+                remediation: HealthRemediation.restartMayFix,
+                reasonCode: 'no_connected_worker',
+                summary: 'No runtime worker is currently connected.',
+              ),
+            ],
+          )
+          ..summary = _summary(
+            runs: const TelemetryRunTotals(
+              total: 3,
+              completed: 3,
+              failed: 0,
+              cancelled: 0,
+              inFlight: 0,
+              averageDurationMs: 1400,
+              averageQueueWaitMs: 220,
+              averageProviderDurationMs: 850,
+              averageFirstTokenMs: 110,
+            ),
+            tokens: const TelemetryTokenTotals(
+              inputTokens: 1200,
+              outputTokens: 300,
+              cacheReadTokens: 600,
+              cacheCreationTokens: 120,
+              runsWithUsage: 3,
+              runsWithoutUsage: 0,
+            ),
+            queuePressure: const QueuePressure(
+              queuedTotal: 2,
+              queuedAttended: 1,
+              queuedUnattended: 1,
+              inFlightRuns: 1,
+              waitingApprovalRuns: 0,
+              unroutableQueued: 1,
+              oldestQueuedAgeMs: 4000,
+              maxConcurrentRuns: 2,
+              attendedReserveSlots: 1,
+              connectedWorkers: 1,
+            ),
+          );
+        await _pumpTelemetry(tester, api);
+
+        expect(find.text('System readiness'), findsOneWidget);
+        expect(find.text('Restart may fix'), findsOneWidget);
+        expect(find.text('Live queue pressure'), findsOneWidget);
+        expect(find.textContaining('no compatible worker connected'), findsOneWidget);
+        expect(find.text('Cache read'), findsOneWidget);
+        expect(find.text('600'), findsOneWidget);
+        expect(find.text('Cache write'), findsOneWidget);
+        expect(find.text('120'), findsOneWidget);
+        expect(
+          find.textContaining('local context estimates and inferred dollar costs are excluded'),
+          findsOneWidget,
+        );
+        expect(_statValue(tester, 'Average queue wait (derived)'), '220 ms');
+        expect(_statValue(tester, 'Average provider time'), '850 ms');
+        expect(_statValue(tester, 'Average first token'), '110 ms');
+
+        // A failed readiness refresh must clear stale readiness and show an
+        // unreachable notice with Retry rather than keeping old state on screen.
+        api.healthError = const TuringApiException(
+          code: 'unavailable',
+          message: 'offline',
+        );
+        await tester.tap(find.byKey(const Key('readiness-refresh')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('System readiness'), findsNothing);
+        expect(find.text('System readiness unavailable'), findsOneWidget);
+      },
+    );
   });
 
   // The client has a compact layout below 840 logical px, so every number on
@@ -512,6 +603,7 @@ TelemetrySummary _summary({
   TelemetryAutomationTotals? automations,
   TelemetryIntegrationTotals? integrations,
   List<TelemetryDailyActivity> daily = const [],
+  QueuePressure? queuePressure,
 }) {
   return TelemetrySummary(
     window: TelemetryWindow(
@@ -546,6 +638,7 @@ TelemetrySummary _summary({
         integrations ??
         const TelemetryIntegrationTotals(connected: 0, revoked: 0),
     daily: daily,
+    queuePressure: queuePressure,
   );
 }
 
@@ -650,4 +743,15 @@ class _FakeApi
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('${invocation.memberName} is not used here');
+}
+
+class _FakeHealthApi extends _FakeApi implements BackendHealthApi {
+  BackendHealth health = const BackendHealth(ok: true);
+  Exception? healthError;
+
+  @override
+  Future<BackendHealth> checkHealth() async {
+    if (healthError != null) throw healthError!;
+    return health;
+  }
 }

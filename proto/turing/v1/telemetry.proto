@@ -5,6 +5,7 @@ package turing.v1;
 option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
 
 import "google/protobuf/timestamp.proto";
+import "turing/v1/health.proto";
 
 // Telemetry: what this installation has been doing, computed on this machine
 // from this machine's own database and served only to this machine's client.
@@ -53,6 +54,21 @@ message RunTotals {
   // recorded both. Absent when no run in the window did, which is not the same
   // as a mean of zero.
   optional int64 average_duration_ms = 6;
+  // DERIVED: mean queue wait time over runs in the window that left the queue.
+  optional int64 average_queue_wait_ms = 7;
+  // MEASURED: mean provider wall-clock duration over runs in the window that
+  // recorded provider timing (excludes queue, tool, and approval time).
+  optional int64 average_provider_duration_ms = 8;
+  // MEASURED: mean time to first token over runs in the window that recorded it.
+  optional int64 average_first_token_ms = 9;
+}
+
+// Where reported token counts come from. Turing records only counts the
+// provider itself returned; local context-budget estimates and inferred dollar
+// costs are strictly excluded.
+enum UsageProvenance {
+  USAGE_PROVENANCE_UNSPECIFIED = 0;
+  USAGE_PROVENANCE_PROVIDER_REPORTED = 1;
 }
 
 // Token usage, and how much of the work it actually describes.
@@ -71,6 +87,13 @@ message TokenTotals {
   // Finished runs in the window whose provider reported none. Their token
   // count is unknown; it is never estimated.
   int64 runs_without_usage = 4;
+  // MEASURED, provider-reported cached prompt tokens summed over completed
+  // runs in the window. Absent when no run reported cache tokens.
+  optional int64 cache_read_tokens = 5;
+  optional int64 cache_creation_tokens = 6;
+  // Always USAGE_PROVENANCE_PROVIDER_REPORTED: strictly provider-reported
+  // counts, never local estimates and never inferred cost.
+  UsageProvenance provenance = 7;
 }
 
 // One tool, and how it was used. Keyed by (server, tool) to match the
@@ -102,6 +125,10 @@ message ModelUsage {
   // group of 40 runs where 12 failed report a token total covering 28 and
   // nothing without usage, which reads as a complete measurement of all 40.
   int64 runs_without_usage = 6;
+  optional int64 cache_read_tokens = 7;
+  optional int64 cache_creation_tokens = 8;
+  optional int64 average_provider_duration_ms = 9;
+  optional int64 average_first_token_ms = 10;
 }
 
 // What left the machine, and where it went.
@@ -121,6 +148,10 @@ message ExternalAgentUsage {
   // group of 40 runs where 12 failed report a token total covering 28 and
   // nothing without usage, which reads as a complete measurement of all 40.
   int64 runs_without_usage = 6;
+  optional int64 cache_read_tokens = 7;
+  optional int64 cache_creation_tokens = 8;
+  optional int64 average_provider_duration_ms = 9;
+  optional int64 average_first_token_ms = 10;
 }
 
 // Runs nobody was present for, and the approvals they granted themselves.
@@ -181,6 +212,8 @@ message GetTelemetrySummaryResponse {
   AutomationTotals automations = 7;
   IntegrationTotals integrations = 8;
   repeated DailyActivity daily = 9;
+  // Current live queue and concurrency pressure (NOT windowed).
+  QueuePressure queue_pressure = 10;
 }
 
 service TelemetryService {

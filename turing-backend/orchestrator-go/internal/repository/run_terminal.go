@@ -25,6 +25,7 @@ type CompleteRunInput struct {
 	Content              string
 	ExpectedStateVersion int64
 	Usage                *RunTokenUsage
+	Timing               *RunProviderTiming
 
 	resolveVersionInTx bool
 }
@@ -161,10 +162,18 @@ func completeRunTx(ctx context.Context, tx *sql.Tx, input CompleteRunInput) (Run
 	if !content.hasDisplayable {
 		reason = runoutcome.ReasonCompletedNoContent
 	}
-	var inputTokens, outputTokens sql.NullInt64
+	var inputTokens, outputTokens, cacheReadTokens, cacheCreationTokens sql.NullInt64
 	if input.Usage != nil {
 		inputTokens = nonNegativeNullInt64(input.Usage.InputTokens)
 		outputTokens = nonNegativeNullInt64(input.Usage.OutputTokens)
+		cacheReadTokens = nonNegativeNullInt64(input.Usage.CacheReadTokens)
+		cacheCreationTokens = nonNegativeNullInt64(input.Usage.CacheCreationTokens)
+	}
+	var providerDurationMs, firstTokenMs, modelTurns sql.NullInt64
+	if input.Timing != nil {
+		providerDurationMs = nonNegativeNullInt64(input.Timing.ProviderDurationMs)
+		firstTokenMs = nonNegativeNullInt64(input.Timing.FirstTokenMs)
+		modelTurns = positiveNullInt32(input.Timing.ModelTurns)
 	}
 	payload := map[string]any{"runId": input.RunID}
 	if input.AssistantMessageID != "" {
@@ -181,6 +190,11 @@ func completeRunTx(ctx context.Context, tx *sql.Tx, input CompleteRunInput) (Run
 		rejection:        ErrRunNotCompletable,
 		extraSet: `input_tokens = ?,
 			output_tokens = ?,
+			cache_read_tokens = ?,
+			cache_creation_tokens = ?,
+			provider_duration_ms = ?,
+			first_token_ms = ?,
+			model_turns = ?,
 			execution_active = 0,
 			execution_exit_acknowledged_at = COALESCE(execution_exit_acknowledged_at, ?),
 			execution_state = 'exited',
@@ -189,7 +203,16 @@ func completeRunTx(ctx context.Context, tx *sql.Tx, input CompleteRunInput) (Run
 		eventType:    "agent.run.completed",
 		eventPayload: payload,
 	}
-	transition.extraArgs = []any{inputTokens, outputTokens, transitionTime}
+	transition.extraArgs = []any{
+		inputTokens,
+		outputTokens,
+		cacheReadTokens,
+		cacheCreationTokens,
+		providerDurationMs,
+		firstTokenMs,
+		modelTurns,
+		transitionTime,
+	}
 	result, err := applyRunTransitionTx(ctx, tx, transition, func(ctx context.Context, state RunState, at string) ([]Event, error) {
 		if _, err := tx.ExecContext(ctx, `UPDATE jobs SET status = 'completed', finished_at = ?, lease_owner = NULL, lease_expires_at = NULL, lease_expires_at_ns = NULL WHERE run_id = ? AND status IN ('pending','in_progress')`, at, input.RunID); err != nil {
 			return nil, err

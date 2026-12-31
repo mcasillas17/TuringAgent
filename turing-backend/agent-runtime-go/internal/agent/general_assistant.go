@@ -111,6 +111,7 @@ type GeneralAssistant struct {
 	recall             ContextRecaller
 	maxToolCallsPerRun int
 	maxToolIterations  int
+	now                func() time.Time
 
 	registryMu         sync.Mutex
 	registry           *ToolRegistry
@@ -146,7 +147,15 @@ func NewGeneralAssistant(providers map[turingv1.ModelProvider]llm.Provider, mess
 		recall:             recall,
 		maxToolCallsPerRun: maxToolCallsPerRun,
 		maxToolIterations:  maxIterations,
+		now:                time.Now,
 	}
+}
+
+func (a *GeneralAssistant) currentTime() time.Time {
+	if a != nil && a.now != nil {
+		return a.now()
+	}
+	return time.Now()
 }
 
 // MaxToolCallsPerRun returns the worker's configured per-run tool-call ceiling.
@@ -375,6 +384,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 	mandatoryToolNames := withEnforcedToolNames(job, toolDefinitions, nil)
 	var content strings.Builder
 	var tokens runTokenAccumulator
+	var timing runTimingAccumulator
 	toolCallCount := 0
 	successfulToolSideEffect := false
 	usedModelToolCallIDs := make(map[string]struct{})
@@ -461,6 +471,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			recallNoticeEmitted = true
 		}
 		modelCtx, cancelModel := boundedContext(ctx, a.modelTimeout())
+		turnStart := a.currentTime()
 		events, err := provider.StreamChat(modelCtx, budgeted.Request)
 		if err != nil {
 			modelErr := modelCtx.Err()
@@ -504,6 +515,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			}
 			switch event.Type {
 			case "delta":
+				timing.recordFirstToken(turnStart, a.currentTime())
 				if len(event.Text) > maxModelOutputBytes-content.Len() {
 					cancelModel()
 					return emitRunFailed(emit, job, "model_output_limit_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_OUTPUT_GUARD, retryClass(false))
@@ -515,8 +527,12 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 					return err
 				}
 			case "tool_call":
+				timing.recordFirstToken(turnStart, a.currentTime())
 				calls = append(calls, event.ToolCalls...)
 			case "completed":
+				completedAt := a.currentTime()
+				timing.recordFirstToken(turnStart, completedAt)
+				timing.recordTurnCompleted(turnStart, completedAt)
 				explicitlyFinished = true
 				finishReason = event.FinishReason
 				// A run can make several model turns — one per tool round — and
@@ -577,7 +593,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			// apologetic filler used to make a completion that produced nothing
 			// indistinguishable from one that produced a sentence, and the
 			// filler was then persisted as the assistant's own words.
-			return completeRun(emit, job, content.String(), tokens.reported())
+			return completeRun(emit, job, content.String(), tokens.reported(), timing.reported())
 		}
 		if job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE &&
 			len(job.GetSelectedTools()) == 0 {
@@ -690,7 +706,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			// the answer; if it produced none, the completion says so honestly
 			// rather than putting the limit's explanation in the assistant's
 			// mouth.
-			return completeRun(emit, job, content.String(), tokens.reported())
+			return completeRun(emit, job, content.String(), tokens.reported(), timing.reported())
 		}
 	}
 }
@@ -1478,7 +1494,7 @@ func (a *runTokenAccumulator) add(usage *llm.TokenUsage) {
 // anyone will hit — it exists because the alternative to discarding a
 // nonsensical total is publishing one.
 func (a *runTokenAccumulator) reported() *turingv1.RunTokenUsage {
-	if a.overflowed || (!a.hasInput && !a.hasOutput) {
+	if a.overflowed || (!a.hasInput && !a.hasOutput && !a.hasCacheRead && !a.hasCacheCreation) {
 		return nil
 	}
 	// Copied, not aliased: nothing handed to the emitted message may still be
@@ -1503,11 +1519,73 @@ func (a *runTokenAccumulator) reported() *turingv1.RunTokenUsage {
 	return usage
 }
 
-func completeRun(emit func(*turingv1.RuntimeUpdate) error, job *turingv1.AgentJob, content string, usage *turingv1.RunTokenUsage) error {
+// runTimingAccumulator measures provider wall-clock duration and time-to-first-
+// token across all completed model turns of a run, excluding tool execution,
+// approval waits, and queue wait.
+type runTimingAccumulator struct {
+	providerDurationMs int64
+	firstTokenMs       int64
+	hasFirstToken      bool
+	modelTurns         int32
+	overflowed         bool
+}
+
+func (a *runTimingAccumulator) recordFirstToken(turnStart, observedAt time.Time) {
+	if a.hasFirstToken {
+		return
+	}
+	elapsed := observedAt.Sub(turnStart).Milliseconds()
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	a.firstTokenMs = elapsed
+	a.hasFirstToken = true
+}
+
+func (a *runTimingAccumulator) recordTurnCompleted(turnStart, completedAt time.Time) {
+	if a.overflowed {
+		return
+	}
+	elapsed := completedAt.Sub(turnStart).Milliseconds()
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	if a.providerDurationMs > math.MaxInt64-elapsed || a.modelTurns == math.MaxInt32 {
+		a.overflowed = true
+		return
+	}
+	a.providerDurationMs += elapsed
+	a.modelTurns++
+}
+
+func (a *runTimingAccumulator) reported() *turingv1.RunProviderTiming {
+	if a.overflowed || a.modelTurns == 0 {
+		return nil
+	}
+	duration := a.providerDurationMs
+	turns := a.modelTurns
+	timing := &turingv1.RunProviderTiming{
+		ProviderDurationMs: &duration,
+		ModelTurns:         &turns,
+	}
+	if a.hasFirstToken {
+		first := a.firstTokenMs
+		timing.FirstTokenMs = &first
+	}
+	return timing
+}
+
+func completeRun(emit func(*turingv1.RuntimeUpdate) error, job *turingv1.AgentJob, content string, usage *turingv1.RunTokenUsage, timing *turingv1.RunProviderTiming) error {
 	if err := emit(messageEvent(job, turingv1.TuringEventType_TURING_EVENT_TYPE_MESSAGE_COMPLETED, map[string]any{"messageId": job.GetAssistantMessageId(), "content": content})); err != nil {
 		return err
 	}
-	return emit(&turingv1.RuntimeUpdate{Update: &turingv1.RuntimeUpdate_RunCompleted{RunCompleted: &turingv1.RuntimeRunCompleted{RunId: job.GetRunId(), AssistantMessageId: job.GetAssistantMessageId(), Content: content, TokenUsage: usage}}})
+	return emit(&turingv1.RuntimeUpdate{Update: &turingv1.RuntimeUpdate_RunCompleted{RunCompleted: &turingv1.RuntimeRunCompleted{
+		RunId:              job.GetRunId(),
+		AssistantMessageId: job.GetAssistantMessageId(),
+		Content:            content,
+		TokenUsage:         usage,
+		ProviderTiming:     timing,
+	}}})
 }
 
 func (a *GeneralAssistant) tryDebugTool(ctx context.Context, job *turingv1.AgentJob, trimmed string, emit func(*turingv1.RuntimeUpdate) error) (bool, error) {

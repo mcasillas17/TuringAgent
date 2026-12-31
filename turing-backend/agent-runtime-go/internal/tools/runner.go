@@ -5,10 +5,13 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/oklog/ulid/v2"
 	"golang.org/x/sync/errgroup"
 )
@@ -219,7 +222,11 @@ func (r *Runner) RunWithOutcome(ctx context.Context, input RunInput) (RunOutcome
 		if sideEffecting {
 			operationErr = SideEffectUnknownError{err: err}
 		}
-		if reportErr := r.postAfter(ctx, input, toolCallID, turingv1.ToolCallStatus_TOOL_CALL_STATUS_FAILED, "", &turingv1.ToolCallError{Code: "mcp_call_failed"}, started); reportErr != nil {
+		errCode := "mcp_call_failed"
+		if isMCPTransportError(err) {
+			errCode = "mcp_transport_failed"
+		}
+		if reportErr := r.postAfter(ctx, input, toolCallID, turingv1.ToolCallStatus_TOOL_CALL_STATUS_FAILED, "", &turingv1.ToolCallError{Code: errCode}, started); reportErr != nil {
 			return RunOutcome{}, ReportingFailureError{operationErr: operationErr, reportErr: reportErr}
 		}
 		return RunOutcome{}, operationErr
@@ -232,6 +239,33 @@ func (r *Runner) RunWithOutcome(ctx context.Context, input RunInput) (RunOutcome
 		return outcome, ReportingFailureError{operationErr: errors.New("tool call completed under a non-side-effecting decision"), reportErr: err}
 	}
 	return outcome, nil
+}
+
+// isMCPTransportError distinguishes genuine MCP server/transport outages
+// (connection refused, timeout, EOF, HTTP 5xx, invalidated stream) from
+// ordinary tool errors where the MCP server answered a well-formed JSON-RPC
+// error or isError:true payload.
+func isMCPTransportError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var peerHTTP *mcpwire.PeerHTTPError
+	if errors.As(err, &peerHTTP) {
+		return peerHTTP.StatusCode >= 500
+	}
+	var rpcErr mcpwire.JSONRPCError
+	if errors.As(err, &rpcErr) {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, mcpwire.ErrPrematureStreamClosure) ||
+		errors.Is(err, mcpwire.ErrConnectionInvalidated) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr)
 }
 
 // resumeApproved completes the lifecycle handshake between an approved decision

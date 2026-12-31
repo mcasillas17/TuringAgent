@@ -24,6 +24,9 @@ type Server struct {
 	dispatcher PendingDispatcher
 	// quietDrainTrigger starts the quiet drain after turning quiet on commits.
 	quietDrainTrigger func()
+	// quietHealthNotifier reflects a committed quiet toggle onto the scheduler
+	// health writer immediately without waiting for the next scheduler tick.
+	quietHealthNotifier func(bool)
 	// quietDrainBatchDone, when set by a test, is told how many runs each
 	// drain batch cancelled.
 	quietDrainBatchDone func(cancelled int)

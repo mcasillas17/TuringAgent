@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:turing_flutter_app/features/settings/settings_screen.dart';
 import 'package:turing_flutter_app/logic/theme_logic.dart';
+import 'package:turing_flutter_app/models/device.dart';
 import 'package:turing_flutter_app/models/model_provider.dart';
 import 'package:turing_flutter_app/networking/api_client.dart';
 import 'package:turing_flutter_app/networking/auth_storage.dart';
@@ -279,6 +280,187 @@ void main() {
     await tester.pumpAndSettle();
     expect(ThemeLogic().mode.value, ThemeMode.dark);
   });
+
+  testWidgets(
+    'Test connection displays structured component readiness and remediation',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsScreen(
+            authStorage: _AuthStorage(),
+            initialBackendUrl: 'http://localhost:3000',
+            initialApiKey: 'valid-key',
+            testConnection: ({required backendUrl, required apiKey}) async {
+              return const BackendHealth(
+                ok: false,
+                version: '1.0.0-go',
+                schemaVersion: '0045',
+                readiness: BackendReadinessStatus.unhealthy,
+                components: [
+                  ComponentHealth(
+                    id: 'database',
+                    required: true,
+                    state: ComponentHealthState.ready,
+                    remediation: HealthRemediation.none,
+                    reasonCode: 'ok',
+                    summary: 'Component is ready.',
+                  ),
+                  ComponentHealth(
+                    id: 'worker',
+                    required: true,
+                    state: ComponentHealthState.degraded,
+                    remediation: HealthRemediation.restartMayFix,
+                    reasonCode: 'no_connected_worker',
+                    summary: 'No runtime worker is currently connected.',
+                  ),
+                  ComponentHealth(
+                    id: 'local_engine',
+                    required: true,
+                    state: ComponentHealthState.error,
+                    remediation: HealthRemediation.needsPerson,
+                    reasonCode: 'auth_failed',
+                    summary:
+                        'Authentication with the provider or source failed.',
+                  ),
+                  ComponentHealth(
+                    id: 'scheduler',
+                    required: false,
+                    state: ComponentHealthState.paused,
+                    remediation: HealthRemediation.none,
+                    reasonCode: 'owner_quiet',
+                    summary: 'Paused while the owner quiet switch is on.',
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('settings-test-connection')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('System readiness'), findsOneWidget);
+      expect(find.text('Unhealthy'), findsOneWidget);
+      expect(find.text('Runtime worker'), findsOneWidget);
+      expect(find.text('Restart may fix'), findsOneWidget);
+      expect(find.text('Local engine'), findsOneWidget);
+      expect(find.text('Action required'), findsOneWidget);
+      expect(find.text('Automation scheduler'), findsOneWidget);
+      expect(find.text('Paused'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'refreshing readiness replaces stale probed health and shows error when unreachable',
+    (tester) async {
+      final api = _HealthSettingsFakeApi();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SettingsScreen(
+            authStorage: _AuthStorage(),
+            initialBackendUrl: 'http://localhost:3000',
+            initialApiKey: 'valid-key',
+            apiClient: api,
+            testConnection: ({required backendUrl, required apiKey}) async {
+              return const BackendHealth(
+                ok: true,
+                readiness: BackendReadinessStatus.ready,
+                components: [
+                  ComponentHealth(
+                    id: 'database',
+                    required: true,
+                    state: ComponentHealthState.ready,
+                    remediation: HealthRemediation.none,
+                    reasonCode: 'ok',
+                    summary: 'Component is ready.',
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Run Test connection (probed result shows Ready).
+      await tester.tap(find.byKey(const Key('settings-test-connection')));
+      await tester.pumpAndSettle();
+      expect(find.text('Ready'), findsWidgets);
+
+      // Now backend becomes degraded on live refresh: tapping Refresh must
+      // clear the stale probed Ready and display the new Degraded state.
+      api.health = const BackendHealth(
+        ok: false,
+        readiness: BackendReadinessStatus.degraded,
+        components: [
+          ComponentHealth(
+            id: 'worker',
+            required: true,
+            state: ComponentHealthState.degraded,
+            remediation: HealthRemediation.restartMayFix,
+            reasonCode: 'no_connected_worker',
+            summary: 'No runtime worker is currently connected.',
+          ),
+        ],
+      );
+      await tester.tap(find.byKey(const Key('readiness-refresh')));
+      await tester.pumpAndSettle();
+      expect(find.text('Degraded'), findsWidgets);
+      expect(find.text('Restart may fix'), findsOneWidget);
+
+      // Backend goes offline: tapping Refresh must clear stale readiness and
+      // display an explicit error notice with Retry.
+      api.shouldThrow = true;
+      await tester.tap(find.byKey(const Key('readiness-refresh')));
+      await tester.pumpAndSettle();
+      expect(find.text('System readiness'), findsNothing);
+      expect(
+        find.text('Could not reach the backend to read readiness.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('readiness-retry')), findsOneWidget);
+    },
+  );
+}
+
+class _HealthSettingsFakeApi extends TuringApi implements BackendHealthApi {
+  BackendHealth health = const BackendHealth(
+    ok: true,
+    readiness: BackendReadinessStatus.ready,
+    components: [
+      ComponentHealth(
+        id: 'database',
+        required: true,
+        state: ComponentHealthState.ready,
+        remediation: HealthRemediation.none,
+        reasonCode: 'ok',
+        summary: 'Component is ready.',
+      ),
+    ],
+  );
+  bool shouldThrow = false;
+
+  @override
+  Future<BackendHealth> checkHealth() async {
+    if (shouldThrow) {
+      throw const TuringApiException(
+        code: 'unavailable',
+        message: 'backend offline',
+      );
+    }
+    return health;
+  }
+
+  @override
+  Future<List<PairedDevice>> listDevices({bool includeRevoked = true}) async =>
+      const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName} is not used here');
 }
 
 class _RecordingAuthStorage extends _AuthStorage {

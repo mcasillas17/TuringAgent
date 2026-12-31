@@ -2,9 +2,13 @@ import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as timestamppb;
+import 'package:turing_flutter_app/generated/turing/v1/health.pb.dart'
+    as healthpb;
 import 'package:turing_flutter_app/generated/turing/v1/telemetry.pb.dart'
     as telemetrypb;
+import 'package:turing_flutter_app/models/backend_health.dart';
 import 'package:turing_flutter_app/models/grpc_mappers.dart';
+import 'package:turing_flutter_app/models/telemetry.dart';
 
 void main() {
   // The mapper's whole job on this message is to preserve a distinction
@@ -123,5 +127,105 @@ void main() {
     expect(summary.automations.unattendedApprovals, 5);
     expect(summary.integrations.revoked, 2);
     expect(summary.hasActivity, isTrue);
+  });
+
+  test('maps cache tokens, provider timings, provenance, and queue pressure', () {
+    final summary = GrpcMappers.telemetrySummaryToModel(
+      telemetrypb.GetTelemetrySummaryResponse(
+        window: telemetrypb.TelemetryWindow(days: 7),
+        runs: telemetrypb.RunTotals(
+          total: Int64(2),
+          completed: Int64(2),
+          averageQueueWaitMs: Int64(180),
+          averageProviderDurationMs: Int64(640),
+          averageFirstTokenMs: Int64(95),
+        ),
+        tokens: telemetrypb.TokenTotals(
+          inputTokens: Int64(1000),
+          outputTokens: Int64(200),
+          cacheReadTokens: Int64(450),
+          cacheCreationTokens: Int64(50),
+          runsWithUsage: Int64(2),
+          provenance:
+              telemetrypb.UsageProvenance.USAGE_PROVENANCE_PROVIDER_REPORTED,
+        ),
+        models: [
+          telemetrypb.ModelUsage(
+            provider: 'ollama',
+            model: 'qwen2.5:7b',
+            runs: Int64(2),
+            cacheReadTokens: Int64(450),
+            averageProviderDurationMs: Int64(640),
+            averageFirstTokenMs: Int64(95),
+          ),
+        ],
+        queuePressure: healthpb.QueuePressure(
+          queuedTotal: Int64(3),
+          queuedAttended: Int64(1),
+          queuedUnattended: Int64(2),
+          inFlightRuns: Int64(1),
+          unroutableQueued: Int64(1),
+          oldestQueuedAgeMs: Int64(5000),
+          maxConcurrentRuns: 2,
+          attendedReserveSlots: 1,
+          connectedWorkers: 1,
+        ),
+      ),
+    );
+
+    expect(summary.runs.averageQueueWaitMs, 180);
+    expect(summary.runs.averageProviderDurationMs, 640);
+    expect(summary.runs.averageFirstTokenMs, 95);
+    expect(summary.tokens.cacheReadTokens, 450);
+    expect(summary.tokens.cacheCreationTokens, 50);
+    expect(summary.tokens.provenance, UsageProvenance.providerReported);
+    expect(summary.models.single.cacheReadTokens, 450);
+    expect(summary.models.single.cacheCreationTokens, isNull);
+    expect(summary.queuePressure?.queuedTotal, 3);
+    expect(summary.queuePressure?.oldestQueuedAgeMs, 5000);
+  });
+
+  test('maps structured BackendHealth components and remediation cleanly', () {
+    final health = GrpcMappers.backendHealthToModel(
+      healthpb.HealthCheckResponse(
+        ok: false,
+        readiness: healthpb.ReadinessStatus.READINESS_STATUS_UNHEALTHY,
+        components: [
+          healthpb.ComponentHealth(
+            id: 'local_engine',
+            required: true,
+            state: healthpb.ComponentHealthState.COMPONENT_HEALTH_STATE_ERROR,
+            remediation:
+                healthpb.HealthRemediation.HEALTH_REMEDIATION_NEEDS_PERSON,
+            reasonCode: 'auth_failed',
+            summary: 'Authentication with the provider or source failed.',
+            consecutiveFailures: 1,
+            metrics: [
+              healthpb.ComponentMetric(key: 'http_status', value: Int64(401)),
+            ],
+          ),
+          healthpb.ComponentHealth(
+            id: 'scheduler',
+            required: false,
+            state: healthpb.ComponentHealthState.COMPONENT_HEALTH_STATE_PAUSED,
+            remediation: healthpb.HealthRemediation.HEALTH_REMEDIATION_NONE,
+            reasonCode: 'owner_quiet',
+            summary: 'Paused while the owner quiet switch is on.',
+          ),
+        ],
+        queuePressure: healthpb.QueuePressure(connectedWorkers: 1),
+      ),
+      version: '1.0.0-go',
+      schemaVersion: '0045',
+    );
+
+    expect(health.ok, isFalse);
+    expect(health.readiness, BackendReadinessStatus.unhealthy);
+    expect(health.components, hasLength(2));
+    expect(health.components.first.state, ComponentHealthState.error);
+    expect(health.components.first.remediation, HealthRemediation.needsPerson);
+    expect(health.components.first.metrics['http_status'], 401);
+    expect(health.components.last.state, ComponentHealthState.paused);
+    expect(health.queuePressure?.oldestQueuedAgeMs, isNull);
   });
 }

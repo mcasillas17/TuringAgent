@@ -497,6 +497,7 @@ var failureReasons = map[failureKey]Reason{
 	{OriginToolPolicy, "tool_policy_decision_invalid"}:    ReasonPolicyDenied,
 	{OriginApprovalTransport, "approval_wait_failed"}:     ReasonApprovalDeliveryFailed,
 	{OriginToolExecution, "mcp_call_failed"}:              ReasonToolFailure,
+	{OriginToolInfrastructure, "mcp_transport_failed"}:    ReasonToolFailure,
 	{OriginToolInfrastructure, "unknown_tool"}:            ReasonToolFailure,
 	{OriginToolPolicy, "unknown_tool"}:                    ReasonPolicyDenied,
 	{OriginToolInfrastructure, "tool_runner_unavailable"}: ReasonToolFailure,

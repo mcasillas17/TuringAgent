@@ -14,6 +14,7 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
+	healthsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/health"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -26,7 +27,8 @@ const DefaultWindowDays = 7
 
 type Server struct {
 	turingv1.UnimplementedTelemetryServiceServer
-	repo *repository.Repository
+	repo     *repository.Repository
+	capacity healthsvc.QueueCapacitySource
 	// now is a seam. Every window is measured back from one instant, and a
 	// test that cannot pin that instant cannot assert anything about a
 	// "last 7 days" figure without depending on when it runs.
@@ -35,6 +37,12 @@ type Server struct {
 
 func New(repo *repository.Repository) *Server {
 	return &Server{repo: repo, now: func() time.Time { return time.Now().UTC() }}
+}
+
+// SetQueueCapacity attaches live worker capacity metadata for the response's
+// QueuePressure snapshot.
+func (s *Server) SetQueueCapacity(capacity healthsvc.QueueCapacitySource) {
+	s.capacity = capacity
 }
 
 // NewWithClock builds a server whose windows are measured from a fixed
@@ -51,7 +59,8 @@ func (s *Server) GetTelemetrySummary(ctx context.Context, req *turingv1.GetTelem
 	if days == 0 {
 		days = DefaultWindowDays
 	}
-	summary, err := s.repo.TelemetrySummary(ctx, s.now(), days)
+	asOf := s.now()
+	summary, err := s.repo.TelemetrySummary(ctx, asOf, days)
 	if err != nil {
 		// Out of range is the caller's mistake and is named as such, so a
 		// client can correct it. Nothing else is: a storage failure collapses
@@ -63,7 +72,15 @@ func (s *Server) GetTelemetrySummary(ctx context.Context, req *turingv1.GetTelem
 		}
 		return nil, status.Error(codes.Internal, "telemetry summary failed")
 	}
-	return toProto(summary), nil
+	resp := toProto(summary)
+	if pressure, err := s.repo.QueuePressure(ctx, asOf); err == nil {
+		var capSnapshot healthsvc.QueueCapacity
+		if s.capacity != nil {
+			capSnapshot = s.capacity.QueueCapacity()
+		}
+		resp.QueuePressure = healthsvc.QueuePressureToProto(pressure, capSnapshot)
+	}
+	return resp, nil
 }
 
 func toProto(summary repository.TelemetrySummary) *turingv1.GetTelemetrySummaryResponse {
@@ -74,18 +91,24 @@ func toProto(summary repository.TelemetrySummary) *turingv1.GetTelemetrySummaryR
 			End:   timestamppb.New(summary.Window.End),
 		},
 		Runs: &turingv1.RunTotals{
-			Total:             summary.Runs.Total,
-			Completed:         summary.Runs.Completed,
-			Failed:            summary.Runs.Failed,
-			Cancelled:         summary.Runs.Cancelled,
-			InFlight:          summary.Runs.InFlight,
-			AverageDurationMs: summary.Runs.AverageDurationMs,
+			Total:                     summary.Runs.Total,
+			Completed:                 summary.Runs.Completed,
+			Failed:                    summary.Runs.Failed,
+			Cancelled:                 summary.Runs.Cancelled,
+			InFlight:                  summary.Runs.InFlight,
+			AverageDurationMs:         summary.Runs.AverageDurationMs,
+			AverageQueueWaitMs:        summary.Runs.AverageQueueWaitMs,
+			AverageProviderDurationMs: summary.Runs.AverageProviderDurationMs,
+			AverageFirstTokenMs:       summary.Runs.AverageFirstTokenMs,
 		},
 		Tokens: &turingv1.TokenTotals{
-			InputTokens:      summary.Tokens.InputTokens,
-			OutputTokens:     summary.Tokens.OutputTokens,
-			RunsWithUsage:    summary.Tokens.RunsWithUsage,
-			RunsWithoutUsage: summary.Tokens.RunsWithoutUsage,
+			InputTokens:         summary.Tokens.InputTokens,
+			OutputTokens:        summary.Tokens.OutputTokens,
+			CacheReadTokens:     summary.Tokens.CacheReadTokens,
+			CacheCreationTokens: summary.Tokens.CacheCreationTokens,
+			RunsWithUsage:       summary.Tokens.RunsWithUsage,
+			RunsWithoutUsage:    summary.Tokens.RunsWithoutUsage,
+			Provenance:          turingv1.UsageProvenance_USAGE_PROVENANCE_PROVIDER_REPORTED,
 		},
 		Tools:          toolsToProto(summary.Tools),
 		Models:         modelsToProto(summary.Models),
@@ -123,12 +146,16 @@ func modelsToProto(models []repository.TelemetryModelUsage) []*turingv1.ModelUsa
 	converted := make([]*turingv1.ModelUsage, 0, len(models))
 	for _, model := range models {
 		converted = append(converted, &turingv1.ModelUsage{
-			Provider:         model.Provider,
-			Model:            model.Model,
-			Runs:             model.Runs,
-			InputTokens:      model.InputTokens,
-			OutputTokens:     model.OutputTokens,
-			RunsWithoutUsage: model.RunsWithoutUsage,
+			Provider:                  model.Provider,
+			Model:                     model.Model,
+			Runs:                      model.Runs,
+			InputTokens:               model.InputTokens,
+			OutputTokens:              model.OutputTokens,
+			CacheReadTokens:           model.CacheReadTokens,
+			CacheCreationTokens:       model.CacheCreationTokens,
+			AverageProviderDurationMs: model.AverageProviderDurationMs,
+			AverageFirstTokenMs:       model.AverageFirstTokenMs,
+			RunsWithoutUsage:          model.RunsWithoutUsage,
 		})
 	}
 	return converted
@@ -138,12 +165,16 @@ func externalAgentsToProto(agents []repository.TelemetryExternalAgentUsage) []*t
 	converted := make([]*turingv1.ExternalAgentUsage, 0, len(agents))
 	for _, agent := range agents {
 		converted = append(converted, &turingv1.ExternalAgentUsage{
-			DisplayName:      agent.DisplayName,
-			EndpointHost:     agent.EndpointHost,
-			Runs:             agent.Runs,
-			InputTokens:      agent.InputTokens,
-			OutputTokens:     agent.OutputTokens,
-			RunsWithoutUsage: agent.RunsWithoutUsage,
+			DisplayName:               agent.DisplayName,
+			EndpointHost:              agent.EndpointHost,
+			Runs:                      agent.Runs,
+			InputTokens:               agent.InputTokens,
+			OutputTokens:              agent.OutputTokens,
+			CacheReadTokens:           agent.CacheReadTokens,
+			CacheCreationTokens:       agent.CacheCreationTokens,
+			AverageProviderDurationMs: agent.AverageProviderDurationMs,
+			AverageFirstTokenMs:       agent.AverageFirstTokenMs,
+			RunsWithoutUsage:          agent.RunsWithoutUsage,
 		})
 	}
 	return converted

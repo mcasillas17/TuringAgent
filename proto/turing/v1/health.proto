@@ -4,10 +4,82 @@ package turing.v1;
 
 option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
 
+import "google/protobuf/timestamp.proto";
+
+// Overall readiness derived from component health states (TUR-014 / F19).
+enum ReadinessStatus {
+  READINESS_STATUS_UNSPECIFIED = 0;
+  READINESS_STATUS_READY = 1;
+  READINESS_STATUS_STARTING = 2;
+  READINESS_STATUS_DEGRADED = 3;
+  READINESS_STATUS_UNHEALTHY = 4;
+}
+
+// Per-component health state (F19: five closed states).
+// PAUSED is reserved strictly for the owner's own acts (quiet switch or
+// disabling a component), never for a dependency or source failure.
+enum ComponentHealthState {
+  COMPONENT_HEALTH_STATE_UNSPECIFIED = 0;
+  COMPONENT_HEALTH_STATE_STARTING = 1;
+  COMPONENT_HEALTH_STATE_READY = 2;
+  COMPONENT_HEALTH_STATE_PAUSED = 3;
+  COMPONENT_HEALTH_STATE_DEGRADED = 4;
+  COMPONENT_HEALTH_STATE_ERROR = 5;
+}
+
+// Who can resolve a degraded or failing component (F19).
+enum HealthRemediation {
+  HEALTH_REMEDIATION_UNSPECIFIED = 0;
+  HEALTH_REMEDIATION_NONE = 1;
+  HEALTH_REMEDIATION_RESTART_MAY_FIX = 2;
+  HEALTH_REMEDIATION_NEEDS_PERSON = 3;
+}
+
+// One bounded numeric detail on a component health entry. Never carries freeform
+// text, error messages, or peer/provider content.
+message ComponentMetric {
+  string key = 1;
+  int64 value = 2;
+}
+
+// Structured health state of one named dependency or subsystem.
+message ComponentHealth {
+  string id = 1;
+  bool required = 2;
+  ComponentHealthState state = 3;
+  HealthRemediation remediation = 4;
+  // Fixed closed-vocabulary reason code (never peer or provider text).
+  string reason_code = 5;
+  // Static human-readable summary looked up strictly from reason_code.
+  string summary = 6;
+  int32 consecutive_failures = 7;
+  repeated ComponentMetric metrics = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// Live local queue and concurrency pressure snapshot (no sensitive content).
+message QueuePressure {
+  int64 queued_total = 1;
+  int64 queued_attended = 2;
+  int64 queued_unattended = 3;
+  int64 in_flight_runs = 4;
+  int64 waiting_approval_runs = 5;
+  int64 unroutable_queued = 6;
+  optional int64 oldest_queued_age_ms = 7;
+  int32 max_concurrent_runs = 8;
+  int32 attended_reserve_slots = 9;
+  int32 connected_workers = 10;
+}
+
 message HealthCheckRequest {}
 
 message HealthCheckResponse {
+  // True when no required dependency is degraded or in error.
   bool ok = 1;
+  ReadinessStatus readiness = 2;
+  repeated ComponentHealth components = 3;
+  QueuePressure queue_pressure = 4;
+  google.protobuf.Timestamp checked_at = 5;
 }
 
 message VersionRequest {}

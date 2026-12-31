@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -787,5 +788,80 @@ func TestStatusPrintsOneLinePerCheckThenWarnings(t *testing.T) {
 		if !strings.HasPrefix(line, "  - ") {
 			t.Errorf("warning line %q does not start with a bullet", line)
 		}
+	}
+}
+
+func TestStatusPrintsStructuredReadinessRemediationAndQueuePressure(t *testing.T) {
+	s := newStatusHarness(t)
+	oldest := int64(12000)
+	s.HealthReport = func(context.Context, int, string) (host.HealthReport, error) {
+		return host.HealthReport{
+			OK:        false,
+			Readiness: "unhealthy",
+			Components: []host.ComponentHealth{
+				{ID: "database", Required: true, State: "ready", Remediation: "none", ReasonCode: "ok", Summary: "Component is ready."},
+				{ID: "worker", Required: true, State: "degraded", Remediation: "restart_may_fix", ReasonCode: "no_connected_worker", Summary: "No runtime worker is currently connected."},
+				{ID: "local_engine", Required: true, State: "error", Remediation: "needs_person", ReasonCode: "auth_failed", Summary: "Authentication with the provider or source failed."},
+				{ID: "scheduler", Required: false, State: "paused", Remediation: "none", ReasonCode: "owner_quiet", Summary: "Paused while the owner quiet switch is on."},
+			},
+			Queue: &host.QueuePressure{
+				QueuedTotal:          4,
+				QueuedAttended:       1,
+				QueuedUnattended:     3,
+				InFlightRuns:         1,
+				WaitingApprovalRuns:  1,
+				UnroutableQueued:     2,
+				OldestQueuedAgeMs:    &oldest,
+				MaxConcurrentRuns:    2,
+				AttendedReserveSlots: 1,
+				ConnectedWorkers:     1,
+			},
+		}, nil
+	}
+
+	if code := s.status(); code != 1 {
+		t.Fatalf("exit = %d, want 1; out:\n%s", code, s.out)
+	}
+	s.wantFailed("App port", "unhealthy")
+	s.wantFailed("Readiness", "unhealthy")
+	out := s.out.String()
+	for _, want := range []string{
+		"scheduler paused (owner_quiet)",
+		"worker [degraded]: No runtime worker is currently connected. (restart may fix: try ./turing restart)",
+		"local_engine [error]: Authentication with the provider or source failed. (person must fix: check configuration or credentials)",
+		"4 queued (1 attended, 3 unattended, oldest 12 s), 1 running/2 limit (1 attended reserve), 1 waiting approval, 1 worker connected",
+		"2 queued run(s) have no compatible connected worker right now",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("status output missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestStatusExitsZeroWhenStructuredReadinessIsReadyWithOwnerPausedComponent(t *testing.T) {
+	s := newStatusHarness(t)
+	s.HealthReport = func(context.Context, int, string) (host.HealthReport, error) {
+		return host.HealthReport{
+			OK:        true,
+			Readiness: "ready",
+			Components: []host.ComponentHealth{
+				{ID: "database", Required: true, State: "ready", Remediation: "none", ReasonCode: "ok"},
+				{ID: "worker", Required: true, State: "ready", Remediation: "none", ReasonCode: "ok"},
+				{ID: "scheduler", Required: false, State: "paused", Remediation: "none", ReasonCode: "owner_quiet"},
+			},
+			Queue: &host.QueuePressure{
+				MaxConcurrentRuns: 1,
+				ConnectedWorkers:  1,
+			},
+		}, nil
+	}
+
+	if code := s.status(); code != 0 {
+		t.Fatalf("exit = %d, want 0; out:\n%s", code, s.out)
+	}
+	s.wantOK("App port")
+	s.wantOK("Readiness")
+	if line := s.line("Queue"); !strings.Contains(line, "0 queued, 0 running/1 limit, 1 worker connected") {
+		t.Errorf("Queue line = %q", line)
 	}
 }
