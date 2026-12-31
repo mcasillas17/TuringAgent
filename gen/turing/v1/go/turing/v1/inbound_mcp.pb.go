@@ -180,8 +180,115 @@ func (InboundMcpSubscriptionStatus) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{2}
 }
 
+type InboundMcpAuthMode int32
+
+const (
+	InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_UNSPECIFIED        InboundMcpAuthMode = 0
+	InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_BEARER             InboundMcpAuthMode = 1
+	InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC       InboundMcpAuthMode = 2
+	InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL InboundMcpAuthMode = 3
+)
+
+// Enum value maps for InboundMcpAuthMode.
+var (
+	InboundMcpAuthMode_name = map[int32]string{
+		0: "INBOUND_MCP_AUTH_MODE_UNSPECIFIED",
+		1: "INBOUND_MCP_AUTH_MODE_BEARER",
+		2: "INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC",
+		3: "INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL",
+	}
+	InboundMcpAuthMode_value = map[string]int32{
+		"INBOUND_MCP_AUTH_MODE_UNSPECIFIED":        0,
+		"INBOUND_MCP_AUTH_MODE_BEARER":             1,
+		"INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC":       2,
+		"INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL": 3,
+	}
+)
+
+func (x InboundMcpAuthMode) Enum() *InboundMcpAuthMode {
+	p := new(InboundMcpAuthMode)
+	*p = x
+	return p
+}
+
+func (x InboundMcpAuthMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (InboundMcpAuthMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_inbound_mcp_proto_enumTypes[3].Descriptor()
+}
+
+func (InboundMcpAuthMode) Type() protoreflect.EnumType {
+	return &file_turing_v1_inbound_mcp_proto_enumTypes[3]
+}
+
+func (x InboundMcpAuthMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use InboundMcpAuthMode.Descriptor instead.
+func (InboundMcpAuthMode) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{3}
+}
+
+type InboundMcpOAuthRequestStatus int32
+
+const (
+	InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED InboundMcpOAuthRequestStatus = 0
+	InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING     InboundMcpOAuthRequestStatus = 1
+	InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED    InboundMcpOAuthRequestStatus = 2
+	InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED      InboundMcpOAuthRequestStatus = 3
+	InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED     InboundMcpOAuthRequestStatus = 4
+)
+
+// Enum value maps for InboundMcpOAuthRequestStatus.
+var (
+	InboundMcpOAuthRequestStatus_name = map[int32]string{
+		0: "INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED",
+		1: "INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING",
+		2: "INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED",
+		3: "INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED",
+		4: "INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED",
+	}
+	InboundMcpOAuthRequestStatus_value = map[string]int32{
+		"INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED": 0,
+		"INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING":     1,
+		"INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED":    2,
+		"INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED":      3,
+		"INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED":     4,
+	}
+)
+
+func (x InboundMcpOAuthRequestStatus) Enum() *InboundMcpOAuthRequestStatus {
+	p := new(InboundMcpOAuthRequestStatus)
+	*p = x
+	return p
+}
+
+func (x InboundMcpOAuthRequestStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (InboundMcpOAuthRequestStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_inbound_mcp_proto_enumTypes[4].Descriptor()
+}
+
+func (InboundMcpOAuthRequestStatus) Type() protoreflect.EnumType {
+	return &file_turing_v1_inbound_mcp_proto_enumTypes[4]
+}
+
+func (x InboundMcpOAuthRequestStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use InboundMcpOAuthRequestStatus.Descriptor instead.
+func (InboundMcpOAuthRequestStatus) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{4}
+}
+
 // Metadata for a paired inbound MCP client. Never contains the raw bearer
-// token or its stored SHA-256 digest.
+// token, OAuth client secret, or their stored SHA-256 digests.
 type InboundMcpClient struct {
 	state                   protoimpl.MessageState `protogen:"open.v1"`
 	ClientId                string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
@@ -195,6 +302,12 @@ type InboundMcpClient struct {
 	RevokedAt               *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
 	LastUsedAt              *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=last_used_at,json=lastUsedAt,proto3" json:"last_used_at,omitempty"`
 	ActiveSubscriptionCount int32                  `protobuf:"varint,11,opt,name=active_subscription_count,json=activeSubscriptionCount,proto3" json:"active_subscription_count,omitempty"`
+	AuthMode                InboundMcpAuthMode     `protobuf:"varint,12,opt,name=auth_mode,json=authMode,proto3,enum=turing.v1.InboundMcpAuthMode" json:"auth_mode,omitempty"`
+	RedirectUris            []string               `protobuf:"bytes,13,rep,name=redirect_uris,json=redirectUris,proto3" json:"redirect_uris,omitempty"`
+	EgressGranted           bool                   `protobuf:"varint,14,opt,name=egress_granted,json=egressGranted,proto3" json:"egress_granted,omitempty"`
+	MaxResponseBytes        int32                  `protobuf:"varint,15,opt,name=max_response_bytes,json=maxResponseBytes,proto3" json:"max_response_bytes,omitempty"`
+	AllowedTools            []string               `protobuf:"bytes,16,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"`
+	HostProfile             string                 `protobuf:"bytes,17,opt,name=host_profile,json=hostProfile,proto3" json:"host_profile,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -306,6 +419,173 @@ func (x *InboundMcpClient) GetActiveSubscriptionCount() int32 {
 	return 0
 }
 
+func (x *InboundMcpClient) GetAuthMode() InboundMcpAuthMode {
+	if x != nil {
+		return x.AuthMode
+	}
+	return InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_UNSPECIFIED
+}
+
+func (x *InboundMcpClient) GetRedirectUris() []string {
+	if x != nil {
+		return x.RedirectUris
+	}
+	return nil
+}
+
+func (x *InboundMcpClient) GetEgressGranted() bool {
+	if x != nil {
+		return x.EgressGranted
+	}
+	return false
+}
+
+func (x *InboundMcpClient) GetMaxResponseBytes() int32 {
+	if x != nil {
+		return x.MaxResponseBytes
+	}
+	return 0
+}
+
+func (x *InboundMcpClient) GetAllowedTools() []string {
+	if x != nil {
+		return x.AllowedTools
+	}
+	return nil
+}
+
+func (x *InboundMcpClient) GetHostProfile() string {
+	if x != nil {
+		return x.HostProfile
+	}
+	return ""
+}
+
+// Metadata for a pending or decided OAuth 2.1 + PKCE authorization request.
+type InboundMcpOAuthRequest struct {
+	state           protoimpl.MessageState       `protogen:"open.v1"`
+	RequestId       string                       `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ClientId        string                       `protobuf:"bytes,2,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientName      string                       `protobuf:"bytes,3,opt,name=client_name,json=clientName,proto3" json:"client_name,omitempty"`
+	RedirectUri     string                       `protobuf:"bytes,4,opt,name=redirect_uri,json=redirectUri,proto3" json:"redirect_uri,omitempty"`
+	RequestedScopes []InboundMcpScope            `protobuf:"varint,5,rep,packed,name=requested_scopes,json=requestedScopes,proto3,enum=turing.v1.InboundMcpScope" json:"requested_scopes,omitempty"`
+	ApprovedScopes  []InboundMcpScope            `protobuf:"varint,6,rep,packed,name=approved_scopes,json=approvedScopes,proto3,enum=turing.v1.InboundMcpScope" json:"approved_scopes,omitempty"`
+	Resource        string                       `protobuf:"bytes,7,opt,name=resource,proto3" json:"resource,omitempty"`
+	Status          InboundMcpOAuthRequestStatus `protobuf:"varint,8,opt,name=status,proto3,enum=turing.v1.InboundMcpOAuthRequestStatus" json:"status,omitempty"`
+	ExpiresAt       *timestamppb.Timestamp       `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	DecidedAt       *timestamppb.Timestamp       `protobuf:"bytes,10,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
+	CreatedAt       *timestamppb.Timestamp       `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *InboundMcpOAuthRequest) Reset() {
+	*x = InboundMcpOAuthRequest{}
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InboundMcpOAuthRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InboundMcpOAuthRequest) ProtoMessage() {}
+
+func (x *InboundMcpOAuthRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InboundMcpOAuthRequest.ProtoReflect.Descriptor instead.
+func (*InboundMcpOAuthRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *InboundMcpOAuthRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *InboundMcpOAuthRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *InboundMcpOAuthRequest) GetClientName() string {
+	if x != nil {
+		return x.ClientName
+	}
+	return ""
+}
+
+func (x *InboundMcpOAuthRequest) GetRedirectUri() string {
+	if x != nil {
+		return x.RedirectUri
+	}
+	return ""
+}
+
+func (x *InboundMcpOAuthRequest) GetRequestedScopes() []InboundMcpScope {
+	if x != nil {
+		return x.RequestedScopes
+	}
+	return nil
+}
+
+func (x *InboundMcpOAuthRequest) GetApprovedScopes() []InboundMcpScope {
+	if x != nil {
+		return x.ApprovedScopes
+	}
+	return nil
+}
+
+func (x *InboundMcpOAuthRequest) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+func (x *InboundMcpOAuthRequest) GetStatus() InboundMcpOAuthRequestStatus {
+	if x != nil {
+		return x.Status
+	}
+	return InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED
+}
+
+func (x *InboundMcpOAuthRequest) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *InboundMcpOAuthRequest) GetDecidedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DecidedAt
+	}
+	return nil
+}
+
+func (x *InboundMcpOAuthRequest) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
 // Metadata for a persisted MCP Events webhook subscription. Never contains the
 // signing secret.
 type InboundMcpEventSubscription struct {
@@ -324,7 +604,7 @@ type InboundMcpEventSubscription struct {
 
 func (x *InboundMcpEventSubscription) Reset() {
 	*x = InboundMcpEventSubscription{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[1]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -336,7 +616,7 @@ func (x *InboundMcpEventSubscription) String() string {
 func (*InboundMcpEventSubscription) ProtoMessage() {}
 
 func (x *InboundMcpEventSubscription) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[1]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -349,7 +629,7 @@ func (x *InboundMcpEventSubscription) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboundMcpEventSubscription.ProtoReflect.Descriptor instead.
 func (*InboundMcpEventSubscription) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{1}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *InboundMcpEventSubscription) GetSubscriptionId() string {
@@ -413,13 +693,18 @@ type CreateInboundMcpClientRequest struct {
 	Name              string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Scopes            []InboundMcpScope      `protobuf:"varint,2,rep,packed,name=scopes,proto3,enum=turing.v1.InboundMcpScope" json:"scopes,omitempty"`
 	AllowedSessionIds []string               `protobuf:"bytes,3,rep,name=allowed_session_ids,json=allowedSessionIds,proto3" json:"allowed_session_ids,omitempty"`
+	RedirectUris      []string               `protobuf:"bytes,4,rep,name=redirect_uris,json=redirectUris,proto3" json:"redirect_uris,omitempty"`
+	EgressGranted     *bool                  `protobuf:"varint,5,opt,name=egress_granted,json=egressGranted,proto3,oneof" json:"egress_granted,omitempty"`
+	MaxResponseBytes  int32                  `protobuf:"varint,6,opt,name=max_response_bytes,json=maxResponseBytes,proto3" json:"max_response_bytes,omitempty"`
+	AllowedTools      []string               `protobuf:"bytes,7,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"`
+	HostProfile       string                 `protobuf:"bytes,8,opt,name=host_profile,json=hostProfile,proto3" json:"host_profile,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
 
 func (x *CreateInboundMcpClientRequest) Reset() {
 	*x = CreateInboundMcpClientRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[2]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -431,7 +716,7 @@ func (x *CreateInboundMcpClientRequest) String() string {
 func (*CreateInboundMcpClientRequest) ProtoMessage() {}
 
 func (x *CreateInboundMcpClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[2]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -444,7 +729,7 @@ func (x *CreateInboundMcpClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInboundMcpClientRequest.ProtoReflect.Descriptor instead.
 func (*CreateInboundMcpClientRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{2}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CreateInboundMcpClientRequest) GetName() string {
@@ -468,6 +753,41 @@ func (x *CreateInboundMcpClientRequest) GetAllowedSessionIds() []string {
 	return nil
 }
 
+func (x *CreateInboundMcpClientRequest) GetRedirectUris() []string {
+	if x != nil {
+		return x.RedirectUris
+	}
+	return nil
+}
+
+func (x *CreateInboundMcpClientRequest) GetEgressGranted() bool {
+	if x != nil && x.EgressGranted != nil {
+		return *x.EgressGranted
+	}
+	return false
+}
+
+func (x *CreateInboundMcpClientRequest) GetMaxResponseBytes() int32 {
+	if x != nil {
+		return x.MaxResponseBytes
+	}
+	return 0
+}
+
+func (x *CreateInboundMcpClientRequest) GetAllowedTools() []string {
+	if x != nil {
+		return x.AllowedTools
+	}
+	return nil
+}
+
+func (x *CreateInboundMcpClientRequest) GetHostProfile() string {
+	if x != nil {
+		return x.HostProfile
+	}
+	return ""
+}
+
 type CreateInboundMcpClientResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Client *InboundMcpClient      `protobuf:"bytes,1,opt,name=client,proto3" json:"client,omitempty"`
@@ -479,7 +799,7 @@ type CreateInboundMcpClientResponse struct {
 
 func (x *CreateInboundMcpClientResponse) Reset() {
 	*x = CreateInboundMcpClientResponse{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[3]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -491,7 +811,7 @@ func (x *CreateInboundMcpClientResponse) String() string {
 func (*CreateInboundMcpClientResponse) ProtoMessage() {}
 
 func (x *CreateInboundMcpClientResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[3]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -504,7 +824,7 @@ func (x *CreateInboundMcpClientResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateInboundMcpClientResponse.ProtoReflect.Descriptor instead.
 func (*CreateInboundMcpClientResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{3}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CreateInboundMcpClientResponse) GetClient() *InboundMcpClient {
@@ -529,7 +849,7 @@ type ListInboundMcpClientsRequest struct {
 
 func (x *ListInboundMcpClientsRequest) Reset() {
 	*x = ListInboundMcpClientsRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[4]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -541,7 +861,7 @@ func (x *ListInboundMcpClientsRequest) String() string {
 func (*ListInboundMcpClientsRequest) ProtoMessage() {}
 
 func (x *ListInboundMcpClientsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[4]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -554,7 +874,7 @@ func (x *ListInboundMcpClientsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInboundMcpClientsRequest.ProtoReflect.Descriptor instead.
 func (*ListInboundMcpClientsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{5}
 }
 
 type ListInboundMcpClientsResponse struct {
@@ -566,7 +886,7 @@ type ListInboundMcpClientsResponse struct {
 
 func (x *ListInboundMcpClientsResponse) Reset() {
 	*x = ListInboundMcpClientsResponse{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[5]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -578,7 +898,7 @@ func (x *ListInboundMcpClientsResponse) String() string {
 func (*ListInboundMcpClientsResponse) ProtoMessage() {}
 
 func (x *ListInboundMcpClientsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[5]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -591,7 +911,7 @@ func (x *ListInboundMcpClientsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInboundMcpClientsResponse.ProtoReflect.Descriptor instead.
 func (*ListInboundMcpClientsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{5}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListInboundMcpClientsResponse) GetClients() []*InboundMcpClient {
@@ -610,7 +930,7 @@ type GetInboundMcpClientRequest struct {
 
 func (x *GetInboundMcpClientRequest) Reset() {
 	*x = GetInboundMcpClientRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[6]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -622,7 +942,7 @@ func (x *GetInboundMcpClientRequest) String() string {
 func (*GetInboundMcpClientRequest) ProtoMessage() {}
 
 func (x *GetInboundMcpClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[6]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -635,7 +955,7 @@ func (x *GetInboundMcpClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetInboundMcpClientRequest.ProtoReflect.Descriptor instead.
 func (*GetInboundMcpClientRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetInboundMcpClientRequest) GetClientId() string {
@@ -656,7 +976,7 @@ type UpdateInboundMcpClientScopesRequest struct {
 
 func (x *UpdateInboundMcpClientScopesRequest) Reset() {
 	*x = UpdateInboundMcpClientScopesRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[7]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -668,7 +988,7 @@ func (x *UpdateInboundMcpClientScopesRequest) String() string {
 func (*UpdateInboundMcpClientScopesRequest) ProtoMessage() {}
 
 func (x *UpdateInboundMcpClientScopesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[7]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -681,7 +1001,7 @@ func (x *UpdateInboundMcpClientScopesRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use UpdateInboundMcpClientScopesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateInboundMcpClientScopesRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateInboundMcpClientScopesRequest) GetClientId() string {
@@ -705,6 +1025,98 @@ func (x *UpdateInboundMcpClientScopesRequest) GetAllowedSessionIds() []string {
 	return nil
 }
 
+type UpdateInboundMcpClientEgressPolicyRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ClientId            string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	EgressGranted       bool                   `protobuf:"varint,2,opt,name=egress_granted,json=egressGranted,proto3" json:"egress_granted,omitempty"`
+	MaxResponseBytes    int32                  `protobuf:"varint,3,opt,name=max_response_bytes,json=maxResponseBytes,proto3" json:"max_response_bytes,omitempty"`
+	AllowedTools        []string               `protobuf:"bytes,4,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"`
+	RedirectUris        []string               `protobuf:"bytes,5,rep,name=redirect_uris,json=redirectUris,proto3" json:"redirect_uris,omitempty"`
+	ReplaceAllowedTools bool                   `protobuf:"varint,6,opt,name=replace_allowed_tools,json=replaceAllowedTools,proto3" json:"replace_allowed_tools,omitempty"`
+	ReplaceRedirectUris bool                   `protobuf:"varint,7,opt,name=replace_redirect_uris,json=replaceRedirectUris,proto3" json:"replace_redirect_uris,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) Reset() {
+	*x = UpdateInboundMcpClientEgressPolicyRequest{}
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateInboundMcpClientEgressPolicyRequest) ProtoMessage() {}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateInboundMcpClientEgressPolicyRequest.ProtoReflect.Descriptor instead.
+func (*UpdateInboundMcpClientEgressPolicyRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) GetEgressGranted() bool {
+	if x != nil {
+		return x.EgressGranted
+	}
+	return false
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) GetMaxResponseBytes() int32 {
+	if x != nil {
+		return x.MaxResponseBytes
+	}
+	return 0
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) GetAllowedTools() []string {
+	if x != nil {
+		return x.AllowedTools
+	}
+	return nil
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) GetRedirectUris() []string {
+	if x != nil {
+		return x.RedirectUris
+	}
+	return nil
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) GetReplaceAllowedTools() bool {
+	if x != nil {
+		return x.ReplaceAllowedTools
+	}
+	return false
+}
+
+func (x *UpdateInboundMcpClientEgressPolicyRequest) GetReplaceRedirectUris() bool {
+	if x != nil {
+		return x.ReplaceRedirectUris
+	}
+	return false
+}
+
 type RotateInboundMcpClientTokenRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
@@ -714,7 +1126,7 @@ type RotateInboundMcpClientTokenRequest struct {
 
 func (x *RotateInboundMcpClientTokenRequest) Reset() {
 	*x = RotateInboundMcpClientTokenRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[8]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -726,7 +1138,7 @@ func (x *RotateInboundMcpClientTokenRequest) String() string {
 func (*RotateInboundMcpClientTokenRequest) ProtoMessage() {}
 
 func (x *RotateInboundMcpClientTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[8]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -739,7 +1151,7 @@ func (x *RotateInboundMcpClientTokenRequest) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use RotateInboundMcpClientTokenRequest.ProtoReflect.Descriptor instead.
 func (*RotateInboundMcpClientTokenRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{8}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RotateInboundMcpClientTokenRequest) GetClientId() string {
@@ -760,7 +1172,7 @@ type RotateInboundMcpClientTokenResponse struct {
 
 func (x *RotateInboundMcpClientTokenResponse) Reset() {
 	*x = RotateInboundMcpClientTokenResponse{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[9]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -772,7 +1184,7 @@ func (x *RotateInboundMcpClientTokenResponse) String() string {
 func (*RotateInboundMcpClientTokenResponse) ProtoMessage() {}
 
 func (x *RotateInboundMcpClientTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[9]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -785,7 +1197,7 @@ func (x *RotateInboundMcpClientTokenResponse) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use RotateInboundMcpClientTokenResponse.ProtoReflect.Descriptor instead.
 func (*RotateInboundMcpClientTokenResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{9}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RotateInboundMcpClientTokenResponse) GetClient() *InboundMcpClient {
@@ -811,7 +1223,7 @@ type RevokeInboundMcpClientRequest struct {
 
 func (x *RevokeInboundMcpClientRequest) Reset() {
 	*x = RevokeInboundMcpClientRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[10]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -823,7 +1235,7 @@ func (x *RevokeInboundMcpClientRequest) String() string {
 func (*RevokeInboundMcpClientRequest) ProtoMessage() {}
 
 func (x *RevokeInboundMcpClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[10]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -836,7 +1248,7 @@ func (x *RevokeInboundMcpClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeInboundMcpClientRequest.ProtoReflect.Descriptor instead.
 func (*RevokeInboundMcpClientRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{10}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RevokeInboundMcpClientRequest) GetClientId() string {
@@ -855,7 +1267,7 @@ type DeleteInboundMcpClientRequest struct {
 
 func (x *DeleteInboundMcpClientRequest) Reset() {
 	*x = DeleteInboundMcpClientRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[11]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -867,7 +1279,7 @@ func (x *DeleteInboundMcpClientRequest) String() string {
 func (*DeleteInboundMcpClientRequest) ProtoMessage() {}
 
 func (x *DeleteInboundMcpClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[11]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -880,7 +1292,7 @@ func (x *DeleteInboundMcpClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteInboundMcpClientRequest.ProtoReflect.Descriptor instead.
 func (*DeleteInboundMcpClientRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DeleteInboundMcpClientRequest) GetClientId() string {
@@ -898,7 +1310,7 @@ type DeleteInboundMcpClientResponse struct {
 
 func (x *DeleteInboundMcpClientResponse) Reset() {
 	*x = DeleteInboundMcpClientResponse{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[12]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -910,7 +1322,7 @@ func (x *DeleteInboundMcpClientResponse) String() string {
 func (*DeleteInboundMcpClientResponse) ProtoMessage() {}
 
 func (x *DeleteInboundMcpClientResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[12]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -923,7 +1335,7 @@ func (x *DeleteInboundMcpClientResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteInboundMcpClientResponse.ProtoReflect.Descriptor instead.
 func (*DeleteInboundMcpClientResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{14}
 }
 
 type ListInboundMcpEventSubscriptionsRequest struct {
@@ -935,7 +1347,7 @@ type ListInboundMcpEventSubscriptionsRequest struct {
 
 func (x *ListInboundMcpEventSubscriptionsRequest) Reset() {
 	*x = ListInboundMcpEventSubscriptionsRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[13]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -947,7 +1359,7 @@ func (x *ListInboundMcpEventSubscriptionsRequest) String() string {
 func (*ListInboundMcpEventSubscriptionsRequest) ProtoMessage() {}
 
 func (x *ListInboundMcpEventSubscriptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[13]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -960,7 +1372,7 @@ func (x *ListInboundMcpEventSubscriptionsRequest) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use ListInboundMcpEventSubscriptionsRequest.ProtoReflect.Descriptor instead.
 func (*ListInboundMcpEventSubscriptionsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListInboundMcpEventSubscriptionsRequest) GetClientId() string {
@@ -979,7 +1391,7 @@ type ListInboundMcpEventSubscriptionsResponse struct {
 
 func (x *ListInboundMcpEventSubscriptionsResponse) Reset() {
 	*x = ListInboundMcpEventSubscriptionsResponse{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[14]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -991,7 +1403,7 @@ func (x *ListInboundMcpEventSubscriptionsResponse) String() string {
 func (*ListInboundMcpEventSubscriptionsResponse) ProtoMessage() {}
 
 func (x *ListInboundMcpEventSubscriptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[14]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1004,7 +1416,7 @@ func (x *ListInboundMcpEventSubscriptionsResponse) ProtoReflect() protoreflect.M
 
 // Deprecated: Use ListInboundMcpEventSubscriptionsResponse.ProtoReflect.Descriptor instead.
 func (*ListInboundMcpEventSubscriptionsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListInboundMcpEventSubscriptionsResponse) GetSubscriptions() []*InboundMcpEventSubscription {
@@ -1023,7 +1435,7 @@ type RevokeInboundMcpEventSubscriptionRequest struct {
 
 func (x *RevokeInboundMcpEventSubscriptionRequest) Reset() {
 	*x = RevokeInboundMcpEventSubscriptionRequest{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[15]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1447,7 @@ func (x *RevokeInboundMcpEventSubscriptionRequest) String() string {
 func (*RevokeInboundMcpEventSubscriptionRequest) ProtoMessage() {}
 
 func (x *RevokeInboundMcpEventSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[15]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1460,7 @@ func (x *RevokeInboundMcpEventSubscriptionRequest) ProtoReflect() protoreflect.M
 
 // Deprecated: Use RevokeInboundMcpEventSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeInboundMcpEventSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RevokeInboundMcpEventSubscriptionRequest) GetSubscriptionId() string {
@@ -1066,7 +1478,7 @@ type RevokeInboundMcpEventSubscriptionResponse struct {
 
 func (x *RevokeInboundMcpEventSubscriptionResponse) Reset() {
 	*x = RevokeInboundMcpEventSubscriptionResponse{}
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[16]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1078,7 +1490,7 @@ func (x *RevokeInboundMcpEventSubscriptionResponse) String() string {
 func (*RevokeInboundMcpEventSubscriptionResponse) ProtoMessage() {}
 
 func (x *RevokeInboundMcpEventSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[16]
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1091,14 +1503,300 @@ func (x *RevokeInboundMcpEventSubscriptionResponse) ProtoReflect() protoreflect.
 
 // Deprecated: Use RevokeInboundMcpEventSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeInboundMcpEventSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{18}
+}
+
+type ListInboundMcpOAuthRequestsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInboundMcpOAuthRequestsRequest) Reset() {
+	*x = ListInboundMcpOAuthRequestsRequest{}
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInboundMcpOAuthRequestsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInboundMcpOAuthRequestsRequest) ProtoMessage() {}
+
+func (x *ListInboundMcpOAuthRequestsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInboundMcpOAuthRequestsRequest.ProtoReflect.Descriptor instead.
+func (*ListInboundMcpOAuthRequestsRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListInboundMcpOAuthRequestsRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+type ListInboundMcpOAuthRequestsResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Requests      []*InboundMcpOAuthRequest `protobuf:"bytes,1,rep,name=requests,proto3" json:"requests,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListInboundMcpOAuthRequestsResponse) Reset() {
+	*x = ListInboundMcpOAuthRequestsResponse{}
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListInboundMcpOAuthRequestsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListInboundMcpOAuthRequestsResponse) ProtoMessage() {}
+
+func (x *ListInboundMcpOAuthRequestsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListInboundMcpOAuthRequestsResponse.ProtoReflect.Descriptor instead.
+func (*ListInboundMcpOAuthRequestsResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListInboundMcpOAuthRequestsResponse) GetRequests() []*InboundMcpOAuthRequest {
+	if x != nil {
+		return x.Requests
+	}
+	return nil
+}
+
+type ApproveInboundMcpOAuthRequestRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	RequestId           string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ApprovedScopes      []InboundMcpScope      `protobuf:"varint,2,rep,packed,name=approved_scopes,json=approvedScopes,proto3,enum=turing.v1.InboundMcpScope" json:"approved_scopes,omitempty"`
+	AllowedSessionIds   []string               `protobuf:"bytes,3,rep,name=allowed_session_ids,json=allowedSessionIds,proto3" json:"allowed_session_ids,omitempty"`
+	EgressGranted       bool                   `protobuf:"varint,4,opt,name=egress_granted,json=egressGranted,proto3" json:"egress_granted,omitempty"`
+	MaxResponseBytes    int32                  `protobuf:"varint,5,opt,name=max_response_bytes,json=maxResponseBytes,proto3" json:"max_response_bytes,omitempty"`
+	AllowedTools        []string               `protobuf:"bytes,6,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"`
+	ReplaceAllowedTools bool                   `protobuf:"varint,7,opt,name=replace_allowed_tools,json=replaceAllowedTools,proto3" json:"replace_allowed_tools,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) Reset() {
+	*x = ApproveInboundMcpOAuthRequestRequest{}
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApproveInboundMcpOAuthRequestRequest) ProtoMessage() {}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApproveInboundMcpOAuthRequestRequest.ProtoReflect.Descriptor instead.
+func (*ApproveInboundMcpOAuthRequestRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) GetApprovedScopes() []InboundMcpScope {
+	if x != nil {
+		return x.ApprovedScopes
+	}
+	return nil
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) GetAllowedSessionIds() []string {
+	if x != nil {
+		return x.AllowedSessionIds
+	}
+	return nil
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) GetEgressGranted() bool {
+	if x != nil {
+		return x.EgressGranted
+	}
+	return false
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) GetMaxResponseBytes() int32 {
+	if x != nil {
+		return x.MaxResponseBytes
+	}
+	return 0
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) GetAllowedTools() []string {
+	if x != nil {
+		return x.AllowedTools
+	}
+	return nil
+}
+
+func (x *ApproveInboundMcpOAuthRequestRequest) GetReplaceAllowedTools() bool {
+	if x != nil {
+		return x.ReplaceAllowedTools
+	}
+	return false
+}
+
+type ApproveInboundMcpOAuthRequestResponse struct {
+	state   protoimpl.MessageState  `protogen:"open.v1"`
+	Request *InboundMcpOAuthRequest `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	// Returned once at approval and never stored in plaintext.
+	AuthorizationCode string `protobuf:"bytes,2,opt,name=authorization_code,json=authorizationCode,proto3" json:"authorization_code,omitempty"`
+	// Redirect URL with code and state bound to the request's redirect_uri.
+	CallbackUrl   string `protobuf:"bytes,3,opt,name=callback_url,json=callbackUrl,proto3" json:"callback_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApproveInboundMcpOAuthRequestResponse) Reset() {
+	*x = ApproveInboundMcpOAuthRequestResponse{}
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApproveInboundMcpOAuthRequestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApproveInboundMcpOAuthRequestResponse) ProtoMessage() {}
+
+func (x *ApproveInboundMcpOAuthRequestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApproveInboundMcpOAuthRequestResponse.ProtoReflect.Descriptor instead.
+func (*ApproveInboundMcpOAuthRequestResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ApproveInboundMcpOAuthRequestResponse) GetRequest() *InboundMcpOAuthRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+func (x *ApproveInboundMcpOAuthRequestResponse) GetAuthorizationCode() string {
+	if x != nil {
+		return x.AuthorizationCode
+	}
+	return ""
+}
+
+func (x *ApproveInboundMcpOAuthRequestResponse) GetCallbackUrl() string {
+	if x != nil {
+		return x.CallbackUrl
+	}
+	return ""
+}
+
+type DenyInboundMcpOAuthRequestRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DenyInboundMcpOAuthRequestRequest) Reset() {
+	*x = DenyInboundMcpOAuthRequestRequest{}
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DenyInboundMcpOAuthRequestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DenyInboundMcpOAuthRequestRequest) ProtoMessage() {}
+
+func (x *DenyInboundMcpOAuthRequestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_inbound_mcp_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DenyInboundMcpOAuthRequestRequest.ProtoReflect.Descriptor instead.
+func (*DenyInboundMcpOAuthRequestRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_inbound_mcp_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *DenyInboundMcpOAuthRequestRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
 }
 
 var File_turing_v1_inbound_mcp_proto protoreflect.FileDescriptor
 
 const file_turing_v1_inbound_mcp_proto_rawDesc = "" +
 	"\n" +
-	"\x1bturing/v1/inbound_mcp.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xac\x04\n" +
+	"\x1bturing/v1/inbound_mcp.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xaa\x06\n" +
 	"\x10InboundMcpClient\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -1116,7 +1814,31 @@ const file_turing_v1_inbound_mcp_proto_rawDesc = "" +
 	"\flast_used_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastUsedAt\x12:\n" +
-	"\x19active_subscription_count\x18\v \x01(\x05R\x17activeSubscriptionCount\"\x97\x03\n" +
+	"\x19active_subscription_count\x18\v \x01(\x05R\x17activeSubscriptionCount\x12:\n" +
+	"\tauth_mode\x18\f \x01(\x0e2\x1d.turing.v1.InboundMcpAuthModeR\bauthMode\x12#\n" +
+	"\rredirect_uris\x18\r \x03(\tR\fredirectUris\x12%\n" +
+	"\x0eegress_granted\x18\x0e \x01(\bR\regressGranted\x12,\n" +
+	"\x12max_response_bytes\x18\x0f \x01(\x05R\x10maxResponseBytes\x12#\n" +
+	"\rallowed_tools\x18\x10 \x03(\tR\fallowedTools\x12!\n" +
+	"\fhost_profile\x18\x11 \x01(\tR\vhostProfile\"\xb2\x04\n" +
+	"\x16InboundMcpOAuthRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1b\n" +
+	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\x1f\n" +
+	"\vclient_name\x18\x03 \x01(\tR\n" +
+	"clientName\x12!\n" +
+	"\fredirect_uri\x18\x04 \x01(\tR\vredirectUri\x12E\n" +
+	"\x10requested_scopes\x18\x05 \x03(\x0e2\x1a.turing.v1.InboundMcpScopeR\x0frequestedScopes\x12C\n" +
+	"\x0fapproved_scopes\x18\x06 \x03(\x0e2\x1a.turing.v1.InboundMcpScopeR\x0eapprovedScopes\x12\x1a\n" +
+	"\bresource\x18\a \x01(\tR\bresource\x12?\n" +
+	"\x06status\x18\b \x01(\x0e2'.turing.v1.InboundMcpOAuthRequestStatusR\x06status\x129\n" +
+	"\n" +
+	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x129\n" +
+	"\n" +
+	"decided_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x129\n" +
+	"\n" +
+	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x97\x03\n" +
 	"\x1bInboundMcpEventSubscription\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x12\x1b\n" +
 	"\tclient_id\x18\x02 \x01(\tR\bclientId\x12\x1d\n" +
@@ -1129,11 +1851,17 @@ const file_turing_v1_inbound_mcp_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x97\x01\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xf1\x02\n" +
 	"\x1dCreateInboundMcpClientRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
 	"\x06scopes\x18\x02 \x03(\x0e2\x1a.turing.v1.InboundMcpScopeR\x06scopes\x12.\n" +
-	"\x13allowed_session_ids\x18\x03 \x03(\tR\x11allowedSessionIds\"x\n" +
+	"\x13allowed_session_ids\x18\x03 \x03(\tR\x11allowedSessionIds\x12#\n" +
+	"\rredirect_uris\x18\x04 \x03(\tR\fredirectUris\x12*\n" +
+	"\x0eegress_granted\x18\x05 \x01(\bH\x00R\regressGranted\x88\x01\x01\x12,\n" +
+	"\x12max_response_bytes\x18\x06 \x01(\x05R\x10maxResponseBytes\x12#\n" +
+	"\rallowed_tools\x18\a \x03(\tR\fallowedTools\x12!\n" +
+	"\fhost_profile\x18\b \x01(\tR\vhostProfileB\x11\n" +
+	"\x0f_egress_granted\"x\n" +
 	"\x1eCreateInboundMcpClientResponse\x123\n" +
 	"\x06client\x18\x01 \x01(\v2\x1b.turing.v1.InboundMcpClientR\x06client\x12!\n" +
 	"\fbearer_token\x18\x02 \x01(\tR\vbearerToken\"\x1e\n" +
@@ -1145,7 +1873,15 @@ const file_turing_v1_inbound_mcp_proto_rawDesc = "" +
 	"#UpdateInboundMcpClientScopesRequest\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x122\n" +
 	"\x06scopes\x18\x02 \x03(\x0e2\x1a.turing.v1.InboundMcpScopeR\x06scopes\x12.\n" +
-	"\x13allowed_session_ids\x18\x03 \x03(\tR\x11allowedSessionIds\"A\n" +
+	"\x13allowed_session_ids\x18\x03 \x03(\tR\x11allowedSessionIds\"\xcf\x02\n" +
+	")UpdateInboundMcpClientEgressPolicyRequest\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12%\n" +
+	"\x0eegress_granted\x18\x02 \x01(\bR\regressGranted\x12,\n" +
+	"\x12max_response_bytes\x18\x03 \x01(\x05R\x10maxResponseBytes\x12#\n" +
+	"\rallowed_tools\x18\x04 \x03(\tR\fallowedTools\x12#\n" +
+	"\rredirect_uris\x18\x05 \x03(\tR\fredirectUris\x122\n" +
+	"\x15replace_allowed_tools\x18\x06 \x01(\bR\x13replaceAllowedTools\x122\n" +
+	"\x15replace_redirect_uris\x18\a \x01(\bR\x13replaceRedirectUris\"A\n" +
 	"\"RotateInboundMcpClientTokenRequest\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\"}\n" +
 	"#RotateInboundMcpClientTokenResponse\x123\n" +
@@ -1162,7 +1898,27 @@ const file_turing_v1_inbound_mcp_proto_rawDesc = "" +
 	"\rsubscriptions\x18\x01 \x03(\v2&.turing.v1.InboundMcpEventSubscriptionR\rsubscriptions\"S\n" +
 	"(RevokeInboundMcpEventSubscriptionRequest\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\"+\n" +
-	")RevokeInboundMcpEventSubscriptionResponse*\xeb\x01\n" +
+	")RevokeInboundMcpEventSubscriptionResponse\"A\n" +
+	"\"ListInboundMcpOAuthRequestsRequest\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\tR\bclientId\"d\n" +
+	"#ListInboundMcpOAuthRequestsResponse\x12=\n" +
+	"\brequests\x18\x01 \x03(\v2!.turing.v1.InboundMcpOAuthRequestR\brequests\"\xe8\x02\n" +
+	"$ApproveInboundMcpOAuthRequestRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12C\n" +
+	"\x0fapproved_scopes\x18\x02 \x03(\x0e2\x1a.turing.v1.InboundMcpScopeR\x0eapprovedScopes\x12.\n" +
+	"\x13allowed_session_ids\x18\x03 \x03(\tR\x11allowedSessionIds\x12%\n" +
+	"\x0eegress_granted\x18\x04 \x01(\bR\regressGranted\x12,\n" +
+	"\x12max_response_bytes\x18\x05 \x01(\x05R\x10maxResponseBytes\x12#\n" +
+	"\rallowed_tools\x18\x06 \x03(\tR\fallowedTools\x122\n" +
+	"\x15replace_allowed_tools\x18\a \x01(\bR\x13replaceAllowedTools\"\xb6\x01\n" +
+	"%ApproveInboundMcpOAuthRequestResponse\x12;\n" +
+	"\arequest\x18\x01 \x01(\v2!.turing.v1.InboundMcpOAuthRequestR\arequest\x12-\n" +
+	"\x12authorization_code\x18\x02 \x01(\tR\x11authorizationCode\x12!\n" +
+	"\fcallback_url\x18\x03 \x01(\tR\vcallbackUrl\"B\n" +
+	"!DenyInboundMcpOAuthRequestRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId*\xeb\x01\n" +
 	"\x0fInboundMcpScope\x12!\n" +
 	"\x1dINBOUND_MCP_SCOPE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dINBOUND_MCP_SCOPE_MEMORY_READ\x10\x01\x12$\n" +
@@ -1177,17 +1933,32 @@ const file_turing_v1_inbound_mcp_proto_rawDesc = "" +
 	"\x1cInboundMcpSubscriptionStatus\x12/\n" +
 	"+INBOUND_MCP_SUBSCRIPTION_STATUS_UNSPECIFIED\x10\x00\x12*\n" +
 	"&INBOUND_MCP_SUBSCRIPTION_STATUS_ACTIVE\x10\x01\x12+\n" +
-	"'INBOUND_MCP_SUBSCRIPTION_STATUS_REVOKED\x10\x022\xa3\b\n" +
+	"'INBOUND_MCP_SUBSCRIPTION_STATUS_REVOKED\x10\x02*\xb3\x01\n" +
+	"\x12InboundMcpAuthMode\x12%\n" +
+	"!INBOUND_MCP_AUTH_MODE_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cINBOUND_MCP_AUTH_MODE_BEARER\x10\x01\x12&\n" +
+	"\"INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC\x10\x02\x12,\n" +
+	"(INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL\x10\x03*\x88\x02\n" +
+	"\x1cInboundMcpOAuthRequestStatus\x120\n" +
+	",INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED\x10\x00\x12,\n" +
+	"(INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING\x10\x01\x12-\n" +
+	")INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED\x10\x02\x12+\n" +
+	"'INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED\x10\x03\x12,\n" +
+	"(INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED\x10\x042\x8e\f\n" +
 	"\x11InboundMcpService\x12m\n" +
 	"\x16CreateInboundMcpClient\x12(.turing.v1.CreateInboundMcpClientRequest\x1a).turing.v1.CreateInboundMcpClientResponse\x12j\n" +
 	"\x15ListInboundMcpClients\x12'.turing.v1.ListInboundMcpClientsRequest\x1a(.turing.v1.ListInboundMcpClientsResponse\x12Y\n" +
 	"\x13GetInboundMcpClient\x12%.turing.v1.GetInboundMcpClientRequest\x1a\x1b.turing.v1.InboundMcpClient\x12k\n" +
-	"\x1cUpdateInboundMcpClientScopes\x12..turing.v1.UpdateInboundMcpClientScopesRequest\x1a\x1b.turing.v1.InboundMcpClient\x12|\n" +
+	"\x1cUpdateInboundMcpClientScopes\x12..turing.v1.UpdateInboundMcpClientScopesRequest\x1a\x1b.turing.v1.InboundMcpClient\x12w\n" +
+	"\"UpdateInboundMcpClientEgressPolicy\x124.turing.v1.UpdateInboundMcpClientEgressPolicyRequest\x1a\x1b.turing.v1.InboundMcpClient\x12|\n" +
 	"\x1bRotateInboundMcpClientToken\x12-.turing.v1.RotateInboundMcpClientTokenRequest\x1a..turing.v1.RotateInboundMcpClientTokenResponse\x12_\n" +
 	"\x16RevokeInboundMcpClient\x12(.turing.v1.RevokeInboundMcpClientRequest\x1a\x1b.turing.v1.InboundMcpClient\x12m\n" +
 	"\x16DeleteInboundMcpClient\x12(.turing.v1.DeleteInboundMcpClientRequest\x1a).turing.v1.DeleteInboundMcpClientResponse\x12\x8b\x01\n" +
 	" ListInboundMcpEventSubscriptions\x122.turing.v1.ListInboundMcpEventSubscriptionsRequest\x1a3.turing.v1.ListInboundMcpEventSubscriptionsResponse\x12\x8e\x01\n" +
-	"!RevokeInboundMcpEventSubscription\x123.turing.v1.RevokeInboundMcpEventSubscriptionRequest\x1a4.turing.v1.RevokeInboundMcpEventSubscriptionResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
+	"!RevokeInboundMcpEventSubscription\x123.turing.v1.RevokeInboundMcpEventSubscriptionRequest\x1a4.turing.v1.RevokeInboundMcpEventSubscriptionResponse\x12|\n" +
+	"\x1bListInboundMcpOAuthRequests\x12-.turing.v1.ListInboundMcpOAuthRequestsRequest\x1a..turing.v1.ListInboundMcpOAuthRequestsResponse\x12\x82\x01\n" +
+	"\x1dApproveInboundMcpOAuthRequest\x12/.turing.v1.ApproveInboundMcpOAuthRequestRequest\x1a0.turing.v1.ApproveInboundMcpOAuthRequestResponse\x12m\n" +
+	"\x1aDenyInboundMcpOAuthRequest\x12,.turing.v1.DenyInboundMcpOAuthRequestRequest\x1a!.turing.v1.InboundMcpOAuthRequestB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
 var (
 	file_turing_v1_inbound_mcp_proto_rawDescOnce sync.Once
@@ -1201,71 +1972,98 @@ func file_turing_v1_inbound_mcp_proto_rawDescGZIP() []byte {
 	return file_turing_v1_inbound_mcp_proto_rawDescData
 }
 
-var file_turing_v1_inbound_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_turing_v1_inbound_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_turing_v1_inbound_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_turing_v1_inbound_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_turing_v1_inbound_mcp_proto_goTypes = []any{
 	(InboundMcpScope)(0),                              // 0: turing.v1.InboundMcpScope
 	(InboundMcpClientStatus)(0),                       // 1: turing.v1.InboundMcpClientStatus
 	(InboundMcpSubscriptionStatus)(0),                 // 2: turing.v1.InboundMcpSubscriptionStatus
-	(*InboundMcpClient)(nil),                          // 3: turing.v1.InboundMcpClient
-	(*InboundMcpEventSubscription)(nil),               // 4: turing.v1.InboundMcpEventSubscription
-	(*CreateInboundMcpClientRequest)(nil),             // 5: turing.v1.CreateInboundMcpClientRequest
-	(*CreateInboundMcpClientResponse)(nil),            // 6: turing.v1.CreateInboundMcpClientResponse
-	(*ListInboundMcpClientsRequest)(nil),              // 7: turing.v1.ListInboundMcpClientsRequest
-	(*ListInboundMcpClientsResponse)(nil),             // 8: turing.v1.ListInboundMcpClientsResponse
-	(*GetInboundMcpClientRequest)(nil),                // 9: turing.v1.GetInboundMcpClientRequest
-	(*UpdateInboundMcpClientScopesRequest)(nil),       // 10: turing.v1.UpdateInboundMcpClientScopesRequest
-	(*RotateInboundMcpClientTokenRequest)(nil),        // 11: turing.v1.RotateInboundMcpClientTokenRequest
-	(*RotateInboundMcpClientTokenResponse)(nil),       // 12: turing.v1.RotateInboundMcpClientTokenResponse
-	(*RevokeInboundMcpClientRequest)(nil),             // 13: turing.v1.RevokeInboundMcpClientRequest
-	(*DeleteInboundMcpClientRequest)(nil),             // 14: turing.v1.DeleteInboundMcpClientRequest
-	(*DeleteInboundMcpClientResponse)(nil),            // 15: turing.v1.DeleteInboundMcpClientResponse
-	(*ListInboundMcpEventSubscriptionsRequest)(nil),   // 16: turing.v1.ListInboundMcpEventSubscriptionsRequest
-	(*ListInboundMcpEventSubscriptionsResponse)(nil),  // 17: turing.v1.ListInboundMcpEventSubscriptionsResponse
-	(*RevokeInboundMcpEventSubscriptionRequest)(nil),  // 18: turing.v1.RevokeInboundMcpEventSubscriptionRequest
-	(*RevokeInboundMcpEventSubscriptionResponse)(nil), // 19: turing.v1.RevokeInboundMcpEventSubscriptionResponse
-	(*timestamppb.Timestamp)(nil),                     // 20: google.protobuf.Timestamp
+	(InboundMcpAuthMode)(0),                           // 3: turing.v1.InboundMcpAuthMode
+	(InboundMcpOAuthRequestStatus)(0),                 // 4: turing.v1.InboundMcpOAuthRequestStatus
+	(*InboundMcpClient)(nil),                          // 5: turing.v1.InboundMcpClient
+	(*InboundMcpOAuthRequest)(nil),                    // 6: turing.v1.InboundMcpOAuthRequest
+	(*InboundMcpEventSubscription)(nil),               // 7: turing.v1.InboundMcpEventSubscription
+	(*CreateInboundMcpClientRequest)(nil),             // 8: turing.v1.CreateInboundMcpClientRequest
+	(*CreateInboundMcpClientResponse)(nil),            // 9: turing.v1.CreateInboundMcpClientResponse
+	(*ListInboundMcpClientsRequest)(nil),              // 10: turing.v1.ListInboundMcpClientsRequest
+	(*ListInboundMcpClientsResponse)(nil),             // 11: turing.v1.ListInboundMcpClientsResponse
+	(*GetInboundMcpClientRequest)(nil),                // 12: turing.v1.GetInboundMcpClientRequest
+	(*UpdateInboundMcpClientScopesRequest)(nil),       // 13: turing.v1.UpdateInboundMcpClientScopesRequest
+	(*UpdateInboundMcpClientEgressPolicyRequest)(nil), // 14: turing.v1.UpdateInboundMcpClientEgressPolicyRequest
+	(*RotateInboundMcpClientTokenRequest)(nil),        // 15: turing.v1.RotateInboundMcpClientTokenRequest
+	(*RotateInboundMcpClientTokenResponse)(nil),       // 16: turing.v1.RotateInboundMcpClientTokenResponse
+	(*RevokeInboundMcpClientRequest)(nil),             // 17: turing.v1.RevokeInboundMcpClientRequest
+	(*DeleteInboundMcpClientRequest)(nil),             // 18: turing.v1.DeleteInboundMcpClientRequest
+	(*DeleteInboundMcpClientResponse)(nil),            // 19: turing.v1.DeleteInboundMcpClientResponse
+	(*ListInboundMcpEventSubscriptionsRequest)(nil),   // 20: turing.v1.ListInboundMcpEventSubscriptionsRequest
+	(*ListInboundMcpEventSubscriptionsResponse)(nil),  // 21: turing.v1.ListInboundMcpEventSubscriptionsResponse
+	(*RevokeInboundMcpEventSubscriptionRequest)(nil),  // 22: turing.v1.RevokeInboundMcpEventSubscriptionRequest
+	(*RevokeInboundMcpEventSubscriptionResponse)(nil), // 23: turing.v1.RevokeInboundMcpEventSubscriptionResponse
+	(*ListInboundMcpOAuthRequestsRequest)(nil),        // 24: turing.v1.ListInboundMcpOAuthRequestsRequest
+	(*ListInboundMcpOAuthRequestsResponse)(nil),       // 25: turing.v1.ListInboundMcpOAuthRequestsResponse
+	(*ApproveInboundMcpOAuthRequestRequest)(nil),      // 26: turing.v1.ApproveInboundMcpOAuthRequestRequest
+	(*ApproveInboundMcpOAuthRequestResponse)(nil),     // 27: turing.v1.ApproveInboundMcpOAuthRequestResponse
+	(*DenyInboundMcpOAuthRequestRequest)(nil),         // 28: turing.v1.DenyInboundMcpOAuthRequestRequest
+	(*timestamppb.Timestamp)(nil),                     // 29: google.protobuf.Timestamp
 }
 var file_turing_v1_inbound_mcp_proto_depIdxs = []int32{
 	0,  // 0: turing.v1.InboundMcpClient.scopes:type_name -> turing.v1.InboundMcpScope
 	1,  // 1: turing.v1.InboundMcpClient.status:type_name -> turing.v1.InboundMcpClientStatus
-	20, // 2: turing.v1.InboundMcpClient.created_at:type_name -> google.protobuf.Timestamp
-	20, // 3: turing.v1.InboundMcpClient.updated_at:type_name -> google.protobuf.Timestamp
-	20, // 4: turing.v1.InboundMcpClient.revoked_at:type_name -> google.protobuf.Timestamp
-	20, // 5: turing.v1.InboundMcpClient.last_used_at:type_name -> google.protobuf.Timestamp
-	2,  // 6: turing.v1.InboundMcpEventSubscription.status:type_name -> turing.v1.InboundMcpSubscriptionStatus
-	20, // 7: turing.v1.InboundMcpEventSubscription.expires_at:type_name -> google.protobuf.Timestamp
-	20, // 8: turing.v1.InboundMcpEventSubscription.created_at:type_name -> google.protobuf.Timestamp
-	20, // 9: turing.v1.InboundMcpEventSubscription.updated_at:type_name -> google.protobuf.Timestamp
-	0,  // 10: turing.v1.CreateInboundMcpClientRequest.scopes:type_name -> turing.v1.InboundMcpScope
-	3,  // 11: turing.v1.CreateInboundMcpClientResponse.client:type_name -> turing.v1.InboundMcpClient
-	3,  // 12: turing.v1.ListInboundMcpClientsResponse.clients:type_name -> turing.v1.InboundMcpClient
-	0,  // 13: turing.v1.UpdateInboundMcpClientScopesRequest.scopes:type_name -> turing.v1.InboundMcpScope
-	3,  // 14: turing.v1.RotateInboundMcpClientTokenResponse.client:type_name -> turing.v1.InboundMcpClient
-	4,  // 15: turing.v1.ListInboundMcpEventSubscriptionsResponse.subscriptions:type_name -> turing.v1.InboundMcpEventSubscription
-	5,  // 16: turing.v1.InboundMcpService.CreateInboundMcpClient:input_type -> turing.v1.CreateInboundMcpClientRequest
-	7,  // 17: turing.v1.InboundMcpService.ListInboundMcpClients:input_type -> turing.v1.ListInboundMcpClientsRequest
-	9,  // 18: turing.v1.InboundMcpService.GetInboundMcpClient:input_type -> turing.v1.GetInboundMcpClientRequest
-	10, // 19: turing.v1.InboundMcpService.UpdateInboundMcpClientScopes:input_type -> turing.v1.UpdateInboundMcpClientScopesRequest
-	11, // 20: turing.v1.InboundMcpService.RotateInboundMcpClientToken:input_type -> turing.v1.RotateInboundMcpClientTokenRequest
-	13, // 21: turing.v1.InboundMcpService.RevokeInboundMcpClient:input_type -> turing.v1.RevokeInboundMcpClientRequest
-	14, // 22: turing.v1.InboundMcpService.DeleteInboundMcpClient:input_type -> turing.v1.DeleteInboundMcpClientRequest
-	16, // 23: turing.v1.InboundMcpService.ListInboundMcpEventSubscriptions:input_type -> turing.v1.ListInboundMcpEventSubscriptionsRequest
-	18, // 24: turing.v1.InboundMcpService.RevokeInboundMcpEventSubscription:input_type -> turing.v1.RevokeInboundMcpEventSubscriptionRequest
-	6,  // 25: turing.v1.InboundMcpService.CreateInboundMcpClient:output_type -> turing.v1.CreateInboundMcpClientResponse
-	8,  // 26: turing.v1.InboundMcpService.ListInboundMcpClients:output_type -> turing.v1.ListInboundMcpClientsResponse
-	3,  // 27: turing.v1.InboundMcpService.GetInboundMcpClient:output_type -> turing.v1.InboundMcpClient
-	3,  // 28: turing.v1.InboundMcpService.UpdateInboundMcpClientScopes:output_type -> turing.v1.InboundMcpClient
-	12, // 29: turing.v1.InboundMcpService.RotateInboundMcpClientToken:output_type -> turing.v1.RotateInboundMcpClientTokenResponse
-	3,  // 30: turing.v1.InboundMcpService.RevokeInboundMcpClient:output_type -> turing.v1.InboundMcpClient
-	15, // 31: turing.v1.InboundMcpService.DeleteInboundMcpClient:output_type -> turing.v1.DeleteInboundMcpClientResponse
-	17, // 32: turing.v1.InboundMcpService.ListInboundMcpEventSubscriptions:output_type -> turing.v1.ListInboundMcpEventSubscriptionsResponse
-	19, // 33: turing.v1.InboundMcpService.RevokeInboundMcpEventSubscription:output_type -> turing.v1.RevokeInboundMcpEventSubscriptionResponse
-	25, // [25:34] is the sub-list for method output_type
-	16, // [16:25] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	29, // 2: turing.v1.InboundMcpClient.created_at:type_name -> google.protobuf.Timestamp
+	29, // 3: turing.v1.InboundMcpClient.updated_at:type_name -> google.protobuf.Timestamp
+	29, // 4: turing.v1.InboundMcpClient.revoked_at:type_name -> google.protobuf.Timestamp
+	29, // 5: turing.v1.InboundMcpClient.last_used_at:type_name -> google.protobuf.Timestamp
+	3,  // 6: turing.v1.InboundMcpClient.auth_mode:type_name -> turing.v1.InboundMcpAuthMode
+	0,  // 7: turing.v1.InboundMcpOAuthRequest.requested_scopes:type_name -> turing.v1.InboundMcpScope
+	0,  // 8: turing.v1.InboundMcpOAuthRequest.approved_scopes:type_name -> turing.v1.InboundMcpScope
+	4,  // 9: turing.v1.InboundMcpOAuthRequest.status:type_name -> turing.v1.InboundMcpOAuthRequestStatus
+	29, // 10: turing.v1.InboundMcpOAuthRequest.expires_at:type_name -> google.protobuf.Timestamp
+	29, // 11: turing.v1.InboundMcpOAuthRequest.decided_at:type_name -> google.protobuf.Timestamp
+	29, // 12: turing.v1.InboundMcpOAuthRequest.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 13: turing.v1.InboundMcpEventSubscription.status:type_name -> turing.v1.InboundMcpSubscriptionStatus
+	29, // 14: turing.v1.InboundMcpEventSubscription.expires_at:type_name -> google.protobuf.Timestamp
+	29, // 15: turing.v1.InboundMcpEventSubscription.created_at:type_name -> google.protobuf.Timestamp
+	29, // 16: turing.v1.InboundMcpEventSubscription.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 17: turing.v1.CreateInboundMcpClientRequest.scopes:type_name -> turing.v1.InboundMcpScope
+	5,  // 18: turing.v1.CreateInboundMcpClientResponse.client:type_name -> turing.v1.InboundMcpClient
+	5,  // 19: turing.v1.ListInboundMcpClientsResponse.clients:type_name -> turing.v1.InboundMcpClient
+	0,  // 20: turing.v1.UpdateInboundMcpClientScopesRequest.scopes:type_name -> turing.v1.InboundMcpScope
+	5,  // 21: turing.v1.RotateInboundMcpClientTokenResponse.client:type_name -> turing.v1.InboundMcpClient
+	7,  // 22: turing.v1.ListInboundMcpEventSubscriptionsResponse.subscriptions:type_name -> turing.v1.InboundMcpEventSubscription
+	6,  // 23: turing.v1.ListInboundMcpOAuthRequestsResponse.requests:type_name -> turing.v1.InboundMcpOAuthRequest
+	0,  // 24: turing.v1.ApproveInboundMcpOAuthRequestRequest.approved_scopes:type_name -> turing.v1.InboundMcpScope
+	6,  // 25: turing.v1.ApproveInboundMcpOAuthRequestResponse.request:type_name -> turing.v1.InboundMcpOAuthRequest
+	8,  // 26: turing.v1.InboundMcpService.CreateInboundMcpClient:input_type -> turing.v1.CreateInboundMcpClientRequest
+	10, // 27: turing.v1.InboundMcpService.ListInboundMcpClients:input_type -> turing.v1.ListInboundMcpClientsRequest
+	12, // 28: turing.v1.InboundMcpService.GetInboundMcpClient:input_type -> turing.v1.GetInboundMcpClientRequest
+	13, // 29: turing.v1.InboundMcpService.UpdateInboundMcpClientScopes:input_type -> turing.v1.UpdateInboundMcpClientScopesRequest
+	14, // 30: turing.v1.InboundMcpService.UpdateInboundMcpClientEgressPolicy:input_type -> turing.v1.UpdateInboundMcpClientEgressPolicyRequest
+	15, // 31: turing.v1.InboundMcpService.RotateInboundMcpClientToken:input_type -> turing.v1.RotateInboundMcpClientTokenRequest
+	17, // 32: turing.v1.InboundMcpService.RevokeInboundMcpClient:input_type -> turing.v1.RevokeInboundMcpClientRequest
+	18, // 33: turing.v1.InboundMcpService.DeleteInboundMcpClient:input_type -> turing.v1.DeleteInboundMcpClientRequest
+	20, // 34: turing.v1.InboundMcpService.ListInboundMcpEventSubscriptions:input_type -> turing.v1.ListInboundMcpEventSubscriptionsRequest
+	22, // 35: turing.v1.InboundMcpService.RevokeInboundMcpEventSubscription:input_type -> turing.v1.RevokeInboundMcpEventSubscriptionRequest
+	24, // 36: turing.v1.InboundMcpService.ListInboundMcpOAuthRequests:input_type -> turing.v1.ListInboundMcpOAuthRequestsRequest
+	26, // 37: turing.v1.InboundMcpService.ApproveInboundMcpOAuthRequest:input_type -> turing.v1.ApproveInboundMcpOAuthRequestRequest
+	28, // 38: turing.v1.InboundMcpService.DenyInboundMcpOAuthRequest:input_type -> turing.v1.DenyInboundMcpOAuthRequestRequest
+	9,  // 39: turing.v1.InboundMcpService.CreateInboundMcpClient:output_type -> turing.v1.CreateInboundMcpClientResponse
+	11, // 40: turing.v1.InboundMcpService.ListInboundMcpClients:output_type -> turing.v1.ListInboundMcpClientsResponse
+	5,  // 41: turing.v1.InboundMcpService.GetInboundMcpClient:output_type -> turing.v1.InboundMcpClient
+	5,  // 42: turing.v1.InboundMcpService.UpdateInboundMcpClientScopes:output_type -> turing.v1.InboundMcpClient
+	5,  // 43: turing.v1.InboundMcpService.UpdateInboundMcpClientEgressPolicy:output_type -> turing.v1.InboundMcpClient
+	16, // 44: turing.v1.InboundMcpService.RotateInboundMcpClientToken:output_type -> turing.v1.RotateInboundMcpClientTokenResponse
+	5,  // 45: turing.v1.InboundMcpService.RevokeInboundMcpClient:output_type -> turing.v1.InboundMcpClient
+	19, // 46: turing.v1.InboundMcpService.DeleteInboundMcpClient:output_type -> turing.v1.DeleteInboundMcpClientResponse
+	21, // 47: turing.v1.InboundMcpService.ListInboundMcpEventSubscriptions:output_type -> turing.v1.ListInboundMcpEventSubscriptionsResponse
+	23, // 48: turing.v1.InboundMcpService.RevokeInboundMcpEventSubscription:output_type -> turing.v1.RevokeInboundMcpEventSubscriptionResponse
+	25, // 49: turing.v1.InboundMcpService.ListInboundMcpOAuthRequests:output_type -> turing.v1.ListInboundMcpOAuthRequestsResponse
+	27, // 50: turing.v1.InboundMcpService.ApproveInboundMcpOAuthRequest:output_type -> turing.v1.ApproveInboundMcpOAuthRequestResponse
+	6,  // 51: turing.v1.InboundMcpService.DenyInboundMcpOAuthRequest:output_type -> turing.v1.InboundMcpOAuthRequest
+	39, // [39:52] is the sub-list for method output_type
+	26, // [26:39] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_inbound_mcp_proto_init() }
@@ -1273,13 +2071,14 @@ func file_turing_v1_inbound_mcp_proto_init() {
 	if File_turing_v1_inbound_mcp_proto != nil {
 		return
 	}
+	file_turing_v1_inbound_mcp_proto_msgTypes[3].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_inbound_mcp_proto_rawDesc), len(file_turing_v1_inbound_mcp_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   17,
+			NumEnums:      5,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

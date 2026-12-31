@@ -33,7 +33,24 @@ const (
 	maxVerificationCacheEntries = 256
 	defaultOutboundTimeout      = 15 * time.Second
 	bearerTokenPrefix           = "tmcp_"
+	oauthAccessTokenPrefix      = "tmcpa_"
+	oauthRefreshTokenPrefix     = "tmcpr_"
+	oauthAuthCodePrefix         = "mcpcode_"
+	oauthClientSecretPrefix     = "tmcps_"
+	mcpTaskIDPrefix             = "mcptask_"
 	bearerTokenEntropyBytes     = 32
+	taskIDEntropyBytes          = 24
+
+	defaultOAuthAccessTokenTTL    = 1 * time.Hour
+	defaultOAuthRefreshTokenTTL   = 30 * 24 * time.Hour
+	defaultOAuthAuthRequestTTL    = 10 * time.Minute
+	defaultOAuthAuthCodeTTL       = 5 * time.Minute
+	defaultTaskHandleTTL          = 24 * time.Hour
+	minTaskHandleTTL              = 1 * time.Minute
+	maxTaskHandleTTL              = 24 * time.Hour
+	defaultDCRRateLimitPerMin     = 20
+	defaultAuthReqRateLimitPerMin = 30
+	maxOAuthHandoffEntries        = 256
 )
 
 var defaultRetryBackoffs = []time.Duration{
@@ -57,14 +74,29 @@ type RunDispatcher interface {
 	RoutableDefaultModel(string, string) string
 }
 
+type RunCanceller interface {
+	CancelRun(ctx context.Context, runID string, reason string)
+}
+
 type Options struct {
-	LocalModel           string
-	AllowedOrigins       []string
-	Now                  func() time.Time
-	LookupIP             backendegress.LookupIP
-	HTTPClient           *http.Client
-	RetryBackoffs        []time.Duration
-	VerificationCacheTTL time.Duration
+	LocalModel                  string
+	AllowedOrigins              []string
+	PublicURL                   string
+	OAuthEnabled                bool
+	OAuthDCREnabled             bool
+	OAuthAllowedRedirectURIs    []string
+	OAuthAccessTokenTTL         time.Duration
+	OAuthRefreshTokenTTL        time.Duration
+	OAuthAuthRequestTTL         time.Duration
+	OAuthAuthCodeTTL            time.Duration
+	TaskHandleTTL               time.Duration
+	DCRRateLimitPerMinute       int
+	AuthorizeRateLimitPerMinute int
+	Now                         func() time.Time
+	LookupIP                    backendegress.LookupIP
+	HTTPClient                  *http.Client
+	RetryBackoffs               []time.Duration
+	VerificationCacheTTL        time.Duration
 }
 
 type verifyCacheKey struct {
@@ -73,25 +105,53 @@ type verifyCacheKey struct {
 	secretHash   string
 }
 
+type oauthBrowserHandoff struct {
+	code             string
+	browserTokenHash string
+	redirectURI      string
+	state            string
+	expiresAt        time.Time
+}
+
 type Server struct {
 	turingv1.UnimplementedInboundMcpServiceServer
 
-	repo                 *repository.Repository
-	vault                *memoryfiles.Vault
-	bus                  *events.Bus
-	dispatcher           RunDispatcher
-	sealer               CredentialSealer
-	audit                AuditRecorder
-	localModel           string
-	allowedOrigins       map[string]struct{}
-	now                  func() time.Time
-	httpClientMu         sync.RWMutex
-	httpClient           *http.Client
-	retryBackoffs        []time.Duration
-	verificationCacheTTL time.Duration
+	repo                        *repository.Repository
+	vault                       *memoryfiles.Vault
+	bus                         *events.Bus
+	dispatcher                  RunDispatcher
+	sealer                      CredentialSealer
+	audit                       AuditRecorder
+	localModel                  string
+	allowedOrigins              map[string]struct{}
+	publicURL                   string
+	oauthEnabled                bool
+	oauthDCREnabled             bool
+	oauthAllowedRedirectURIs    map[string]struct{}
+	oauthAccessTokenTTL         time.Duration
+	oauthRefreshTokenTTL        time.Duration
+	oauthAuthRequestTTL         time.Duration
+	oauthAuthCodeTTL            time.Duration
+	taskHandleTTL               time.Duration
+	dcrRateLimitPerMinute       int
+	authorizeRateLimitPerMinute int
+	now                         func() time.Time
+	httpClientMu                sync.RWMutex
+	httpClient                  *http.Client
+	retryBackoffs               []time.Duration
+	verificationCacheTTL        time.Duration
 
 	verifyMu    sync.Mutex
 	verifyCache map[verifyCacheKey]time.Time
+
+	oauthHandoffMu sync.Mutex
+	oauthHandoffs  map[string]oauthBrowserHandoff
+
+	dcrRateMu    sync.Mutex
+	dcrRateTimes []time.Time
+
+	authRateMu    sync.Mutex
+	authRateTimes []time.Time
 
 	pubMu         sync.Mutex
 	pubRunning    bool
@@ -147,20 +207,70 @@ func New(
 		httpClient = webhooksign.NewSafeHTTPClient(lookupIP, defaultOutboundTimeout)
 	}
 
+	allowedRedirectURIs := make(map[string]struct{}, len(opts.OAuthAllowedRedirectURIs))
+	for _, raw := range opts.OAuthAllowedRedirectURIs {
+		if normalized, err := repository.NormalizeOAuthRedirectURI(raw); err == nil {
+			allowedRedirectURIs[normalized] = struct{}{}
+		}
+	}
+	publicURL := strings.TrimRight(strings.TrimSpace(opts.PublicURL), "/")
+	oauthAccessTTL := opts.OAuthAccessTokenTTL
+	if oauthAccessTTL <= 0 {
+		oauthAccessTTL = defaultOAuthAccessTokenTTL
+	}
+	oauthRefreshTTL := opts.OAuthRefreshTokenTTL
+	if oauthRefreshTTL <= 0 {
+		oauthRefreshTTL = defaultOAuthRefreshTokenTTL
+	}
+	oauthAuthReqTTL := opts.OAuthAuthRequestTTL
+	if oauthAuthReqTTL <= 0 {
+		oauthAuthReqTTL = defaultOAuthAuthRequestTTL
+	}
+	oauthAuthCodeTTL := opts.OAuthAuthCodeTTL
+	if oauthAuthCodeTTL <= 0 {
+		oauthAuthCodeTTL = defaultOAuthAuthCodeTTL
+	}
+	taskHandleTTL := opts.TaskHandleTTL
+	if taskHandleTTL <= 0 {
+		taskHandleTTL = defaultTaskHandleTTL
+	}
+	dcrLimit := opts.DCRRateLimitPerMinute
+	if dcrLimit <= 0 {
+		dcrLimit = defaultDCRRateLimitPerMin
+	}
+	authLimit := opts.AuthorizeRateLimitPerMinute
+	if authLimit <= 0 {
+		authLimit = defaultAuthReqRateLimitPerMin
+	}
+	oauthEnabled := opts.OAuthEnabled && publicURL != ""
+	oauthDCREnabled := oauthEnabled && opts.OAuthDCREnabled && len(allowedRedirectURIs) > 0
+
 	return &Server{
-		repo:                 repo,
-		vault:                vault,
-		bus:                  bus,
-		dispatcher:           dispatcher,
-		sealer:               sealer,
-		audit:                audit,
-		localModel:           localModel,
-		allowedOrigins:       allowedOrigins,
-		now:                  nowFn,
-		httpClient:           httpClient,
-		retryBackoffs:        backoffs,
-		verificationCacheTTL: cacheTTL,
-		verifyCache:          make(map[verifyCacheKey]time.Time),
+		repo:                        repo,
+		vault:                       vault,
+		bus:                         bus,
+		dispatcher:                  dispatcher,
+		sealer:                      sealer,
+		audit:                       audit,
+		localModel:                  localModel,
+		allowedOrigins:              allowedOrigins,
+		publicURL:                   publicURL,
+		oauthEnabled:                oauthEnabled,
+		oauthDCREnabled:             oauthDCREnabled,
+		oauthAllowedRedirectURIs:    allowedRedirectURIs,
+		oauthAccessTokenTTL:         oauthAccessTTL,
+		oauthRefreshTokenTTL:        oauthRefreshTTL,
+		oauthAuthRequestTTL:         oauthAuthReqTTL,
+		oauthAuthCodeTTL:            oauthAuthCodeTTL,
+		taskHandleTTL:               taskHandleTTL,
+		dcrRateLimitPerMinute:       dcrLimit,
+		authorizeRateLimitPerMinute: authLimit,
+		now:                         nowFn,
+		httpClient:                  httpClient,
+		retryBackoffs:               backoffs,
+		verificationCacheTTL:        cacheTTL,
+		verifyCache:                 make(map[verifyCacheKey]time.Time),
+		oauthHandoffs:               make(map[string]oauthBrowserHandoff),
 	}
 }
 
@@ -182,14 +292,23 @@ func (s *Server) CreateInboundMcpClient(ctx context.Context, req *turingv1.Creat
 		TokenHint:         tokenHint(token),
 		Scopes:            scopes,
 		AllowedSessionIDs: req.GetAllowedSessionIds(),
+		RedirectURIs:      req.GetRedirectUris(),
+		EgressGranted:     req.EgressGranted,
+		MaxResponseBytes:  int(req.GetMaxResponseBytes()),
+		AllowedTools:      req.GetAllowedTools(),
+		HostProfile:       req.GetHostProfile(),
 	})
 	if err != nil {
 		return nil, mapInboundMCPError(err, "create inbound MCP client failed")
 	}
 	s.record(ctx, "", "client", "", "inbound_mcp.client.created", client.ClientID, map[string]any{
 		"name":                client.Name,
+		"authMode":            client.AuthMode,
+		"egressGranted":       client.EgressGranted,
+		"maxResponseBytes":    client.MaxResponseBytes,
 		"scopes":              stringSliceToAny(client.Scopes),
 		"allowedSessionCount": len(client.AllowedSessionIDs),
+		"allowedToolCount":    len(client.AllowedTools),
 	})
 	return &turingv1.CreateInboundMcpClientResponse{
 		Client:      clientToProto(client),
@@ -346,6 +465,140 @@ func (s *Server) RevokeInboundMcpEventSubscription(ctx context.Context, req *tur
 	return &turingv1.RevokeInboundMcpEventSubscriptionResponse{}, nil
 }
 
+func (s *Server) UpdateInboundMcpClientEgressPolicy(
+	ctx context.Context,
+	req *turingv1.UpdateInboundMcpClientEgressPolicyRequest,
+) (*turingv1.InboundMcpClient, error) {
+	if req == nil || strings.TrimSpace(req.GetClientId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "client_id is required")
+	}
+	clientID := strings.TrimSpace(req.GetClientId())
+	client, err := s.repo.UpdateInboundMCPClientEgressPolicy(ctx, clientID, repository.UpdateInboundMCPClientEgressPolicyInput{
+		EgressGranted:       req.GetEgressGranted(),
+		MaxResponseBytes:    int(req.GetMaxResponseBytes()),
+		AllowedTools:        req.GetAllowedTools(),
+		ReplaceAllowedTools: req.GetReplaceAllowedTools(),
+		RedirectURIs:        req.GetRedirectUris(),
+		ReplaceRedirectURIs: req.GetReplaceRedirectUris(),
+	})
+	if err != nil {
+		return nil, mapInboundMCPError(err, "update inbound MCP client egress policy failed")
+	}
+	if !client.EgressGranted {
+		s.invalidateVerificationCacheForClient(client.ClientID)
+	}
+	s.record(ctx, "", "client", "", "inbound_mcp.client.egress_policy_updated", client.ClientID, map[string]any{
+		"name":             client.Name,
+		"egressGranted":    client.EgressGranted,
+		"maxResponseBytes": client.MaxResponseBytes,
+		"allowedToolCount": len(client.AllowedTools),
+		"redirectUriCount": len(client.RedirectURIs),
+	})
+	return clientToProto(client), nil
+}
+
+func (s *Server) ListInboundMcpOAuthRequests(
+	ctx context.Context,
+	req *turingv1.ListInboundMcpOAuthRequestsRequest,
+) (*turingv1.ListInboundMcpOAuthRequestsResponse, error) {
+	clientID := ""
+	if req != nil {
+		clientID = strings.TrimSpace(req.GetClientId())
+	}
+	items, err := s.repo.ListInboundMCPOAuthAuthRequests(ctx, clientID, s.now().UTC())
+	if err != nil {
+		return nil, status.Error(codes.Internal, "list inbound MCP OAuth requests failed")
+	}
+	resp := &turingv1.ListInboundMcpOAuthRequestsResponse{
+		Requests: make([]*turingv1.InboundMcpOAuthRequest, 0, len(items)),
+	}
+	for _, item := range items {
+		resp.Requests = append(resp.Requests, oauthRequestToProto(item))
+	}
+	return resp, nil
+}
+
+func (s *Server) ApproveInboundMcpOAuthRequest(
+	ctx context.Context,
+	req *turingv1.ApproveInboundMcpOAuthRequestRequest,
+) (*turingv1.ApproveInboundMcpOAuthRequestResponse, error) {
+	if req == nil || strings.TrimSpace(req.GetRequestId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "request_id is required")
+	}
+	approvedScopes, err := scopesFromProto(req.GetApprovedScopes())
+	if err != nil {
+		return nil, err
+	}
+	code, err := mintPrefixedToken(oauthAuthCodePrefix, bearerTokenEntropyBytes)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "mint authorization code failed")
+	}
+	now := s.now().UTC()
+	codeExpiresAt := now.Add(s.oauthAuthCodeTTL)
+	approved, err := s.repo.ApproveInboundMCPOAuthAuthRequest(ctx, repository.ApproveInboundMCPOAuthInput{
+		RequestID:           strings.TrimSpace(req.GetRequestId()),
+		ApprovedScopes:      approvedScopes,
+		AllowedSessionIDs:   req.GetAllowedSessionIds(),
+		EgressGranted:       req.GetEgressGranted(),
+		MaxResponseBytes:    int(req.GetMaxResponseBytes()),
+		AllowedTools:        req.GetAllowedTools(),
+		ReplaceAllowedTools: req.GetReplaceAllowedTools(),
+		CodeHash:            repository.HashInboundMCPToken(code),
+		CodeExpiresAt:       repository.FormatTimestamp(codeExpiresAt),
+		Now:                 now,
+	})
+	if err != nil {
+		return nil, mapInboundMCPError(err, "approve inbound MCP OAuth request failed")
+	}
+	callbackURL := buildOAuthCallbackURL(approved.RedirectURI, code, approved.State)
+	if approved.BrowserTokenHash != "" {
+		s.storeOAuthHandoff(approved.RequestID, oauthBrowserHandoff{
+			code:             code,
+			browserTokenHash: approved.BrowserTokenHash,
+			redirectURI:      approved.RedirectURI,
+			state:            approved.State,
+			expiresAt:        codeExpiresAt,
+		}, now)
+	}
+	s.record(ctx, "", "client", "", "inbound_mcp.oauth.authorize_approved", approved.RequestID, map[string]any{
+		"clientId":            approved.ClientID,
+		"approvedScopes":      stringSliceToAny(approved.ApprovedScopes),
+		"allowedSessionCount": len(req.GetAllowedSessionIds()),
+		"egressGranted":       req.GetEgressGranted(),
+		"redirectHost":        callbackHost(approved.RedirectURI),
+	})
+	return &turingv1.ApproveInboundMcpOAuthRequestResponse{
+		Request:           oauthRequestToProto(approved),
+		AuthorizationCode: code,
+		CallbackUrl:       callbackURL,
+	}, nil
+}
+
+func (s *Server) DenyInboundMcpOAuthRequest(
+	ctx context.Context,
+	req *turingv1.DenyInboundMcpOAuthRequestRequest,
+) (*turingv1.InboundMcpOAuthRequest, error) {
+	if req == nil || strings.TrimSpace(req.GetRequestId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "request_id is required")
+	}
+	denied, err := s.repo.DenyInboundMCPOAuthAuthRequest(ctx, strings.TrimSpace(req.GetRequestId()), s.now().UTC())
+	if err != nil {
+		return nil, mapInboundMCPError(err, "deny inbound MCP OAuth request failed")
+	}
+	s.deleteOAuthHandoff(denied.RequestID)
+	s.record(ctx, "", "client", "", "inbound_mcp.oauth.authorize_denied", denied.RequestID, map[string]any{
+		"clientId":     denied.ClientID,
+		"redirectHost": callbackHost(denied.RedirectURI),
+	})
+	return oauthRequestToProto(denied), nil
+}
+
+func (s *Server) PurgeExpired(ctx context.Context) error {
+	now := s.now().UTC()
+	s.purgeExpiredOAuthHandoffs(now)
+	return s.repo.PurgeExpiredInboundBridgeState(ctx, now)
+}
+
 func (s *Server) SetHTTPClient(client *http.Client) {
 	s.httpClientMu.Lock()
 	defer s.httpClientMu.Unlock()
@@ -446,6 +699,19 @@ func (s *Server) record(ctx context.Context, correlationID, actorType, actorID, 
 	}
 }
 
+func (s *Server) recordStrict(ctx context.Context, correlationID, actorType, actorID, action, target string, payload map[string]any) error {
+	if s.audit == nil {
+		return errors.New("audit recorder is not configured")
+	}
+	baseCtx := ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(baseCtx), 5*time.Second)
+	defer cancel()
+	return s.audit.Record(auditCtx, correlationID, actorType, actorID, action, target, payload)
+}
+
 func stringSliceToAny(items []string) []any {
 	out := make([]any, len(items))
 	for i, item := range items {
@@ -455,11 +721,15 @@ func stringSliceToAny(items []string) []any {
 }
 
 func mintBearerToken() (string, error) {
-	raw := make([]byte, bearerTokenEntropyBytes)
+	return mintPrefixedToken(bearerTokenPrefix, bearerTokenEntropyBytes)
+}
+
+func mintPrefixedToken(prefix string, entropyBytes int) (string, error) {
+	raw := make([]byte, entropyBytes)
 	if _, err := rand.Read(raw); err != nil {
 		return "", err
 	}
-	return bearerTokenPrefix + base64.RawURLEncoding.EncodeToString(raw), nil
+	return prefix + base64.RawURLEncoding.EncodeToString(raw), nil
 }
 
 func tokenHint(token string) string {
@@ -534,6 +804,62 @@ func subscriptionStatusToProto(value string) turingv1.InboundMcpSubscriptionStat
 	}
 }
 
+func authModeToProto(value string) turingv1.InboundMcpAuthMode {
+	switch value {
+	case repository.InboundMCPAuthModeBearer:
+		return turingv1.InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_BEARER
+	case repository.InboundMCPAuthModeOAuthPublic:
+		return turingv1.InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC
+	case repository.InboundMCPAuthModeOAuthConfidential:
+		return turingv1.InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL
+	default:
+		return turingv1.InboundMcpAuthMode_INBOUND_MCP_AUTH_MODE_UNSPECIFIED
+	}
+}
+
+func oauthRequestStatusToProto(value string) turingv1.InboundMcpOAuthRequestStatus {
+	switch value {
+	case repository.InboundMCPOAuthRequestPending:
+		return turingv1.InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING
+	case repository.InboundMCPOAuthRequestApproved:
+		return turingv1.InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED
+	case repository.InboundMCPOAuthRequestDenied:
+		return turingv1.InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED
+	case repository.InboundMCPOAuthRequestExpired:
+		return turingv1.InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED
+	default:
+		return turingv1.InboundMcpOAuthRequestStatus_INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED
+	}
+}
+
+func oauthRequestToProto(req repository.InboundMCPOAuthAuthRequest) *turingv1.InboundMcpOAuthRequest {
+	reqScopes := make([]turingv1.InboundMcpScope, 0, len(req.RequestedScopes))
+	for _, s := range req.RequestedScopes {
+		if ps := scopeToProto(s); ps != turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_UNSPECIFIED {
+			reqScopes = append(reqScopes, ps)
+		}
+	}
+	appScopes := make([]turingv1.InboundMcpScope, 0, len(req.ApprovedScopes))
+	for _, s := range req.ApprovedScopes {
+		if ps := scopeToProto(s); ps != turingv1.InboundMcpScope_INBOUND_MCP_SCOPE_UNSPECIFIED {
+			appScopes = append(appScopes, ps)
+		}
+	}
+	return &turingv1.InboundMcpOAuthRequest{
+		RequestId:       req.RequestID,
+		ClientId:        req.ClientID,
+		ClientName:      req.ClientName,
+		RedirectUri:     req.RedirectURI,
+		RequestedScopes: reqScopes,
+		ApprovedScopes:  appScopes,
+		Resource:        req.Resource,
+		Status:          oauthRequestStatusToProto(req.Status),
+		ExpiresAt:       parseTimestamp(req.ExpiresAt),
+		DecidedAt:       parseTimestamp(req.DecidedAt),
+		CreatedAt:       parseTimestamp(req.CreatedAt),
+	}
+}
+
 func clientToProto(client repository.InboundMCPClient) *turingv1.InboundMcpClient {
 	scopes := make([]turingv1.InboundMcpScope, 0, len(client.Scopes))
 	for _, scope := range client.Scopes {
@@ -553,6 +879,12 @@ func clientToProto(client repository.InboundMCPClient) *turingv1.InboundMcpClien
 		RevokedAt:               parseTimestamp(client.RevokedAt),
 		LastUsedAt:              parseTimestamp(client.LastUsedAt),
 		ActiveSubscriptionCount: int32(client.ActiveSubscriptionCount),
+		AuthMode:                authModeToProto(client.AuthMode),
+		RedirectUris:            append([]string(nil), client.RedirectURIs...),
+		EgressGranted:           client.EgressGranted,
+		MaxResponseBytes:        int32(client.MaxResponseBytes),
+		AllowedTools:            append([]string(nil), client.AllowedTools...),
+		HostProfile:             client.HostProfile,
 	}
 }
 
@@ -599,17 +931,26 @@ func parseTimestamp(value string) *timestamppb.Timestamp {
 
 func mapInboundMCPError(err error, fallback string) error {
 	switch {
-	case errors.Is(err, repository.ErrInboundMCPClientNotFound):
-		return status.Error(codes.NotFound, "inbound MCP client not found")
+	case errors.Is(err, repository.ErrInboundMCPClientNotFound),
+		errors.Is(err, repository.ErrInboundMCPOAuthRequestNotFound):
+		return status.Error(codes.NotFound, err.Error())
 	case errors.Is(err, repository.ErrInboundMCPClientNameTaken):
 		return status.Error(codes.AlreadyExists, "an inbound MCP client with that name already exists")
 	case errors.Is(err, repository.ErrInboundMCPClientNameInvalid),
 		errors.Is(err, repository.ErrInboundMCPScopeInvalid),
 		errors.Is(err, repository.ErrInboundMCPAllowedSessionsInvalid),
+		errors.Is(err, repository.ErrInboundMCPAllowedToolsInvalid),
+		errors.Is(err, repository.ErrInboundMCPRedirectURIInvalid),
+		errors.Is(err, repository.ErrInboundMCPMaxRespBytesInvalid),
 		errors.Is(err, repository.ErrInboundMCPEventNameInvalid):
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, repository.ErrInboundMCPClientRevoked),
-		errors.Is(err, repository.ErrInboundMCPSubscriptionCapReached):
+		errors.Is(err, repository.ErrInboundMCPOAuthClientNoStaticBearer),
+		errors.Is(err, repository.ErrInboundMCPSubscriptionCapReached),
+		errors.Is(err, repository.ErrInboundMCPOAuthRequestNotPending),
+		errors.Is(err, repository.ErrInboundMCPOAuthRequestExpired),
+		errors.Is(err, repository.ErrInboundMCPOAuthPendingCapReached),
+		errors.Is(err, repository.ErrInboundMCPOAuthClientCapReached):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case errors.Is(err, repository.ErrInboundMCPSubscriptionNotFound):
 		return status.Error(codes.NotFound, "inbound MCP event subscription not found")

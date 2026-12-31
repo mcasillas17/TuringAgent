@@ -69,6 +69,44 @@ final $typed_data.Uint8List inboundMcpSubscriptionStatusDescriptor = $convert.ba
     'VFVTX0FDVElWRRABEisKJ0lOQk9VTkRfTUNQX1NVQlNDUklQVElPTl9TVEFUVVNfUkVWT0tFRB'
     'AC');
 
+@$core.Deprecated('Use inboundMcpAuthModeDescriptor instead')
+const InboundMcpAuthMode$json = {
+  '1': 'InboundMcpAuthMode',
+  '2': [
+    {'1': 'INBOUND_MCP_AUTH_MODE_UNSPECIFIED', '2': 0},
+    {'1': 'INBOUND_MCP_AUTH_MODE_BEARER', '2': 1},
+    {'1': 'INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC', '2': 2},
+    {'1': 'INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL', '2': 3},
+  ],
+};
+
+/// Descriptor for `InboundMcpAuthMode`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List inboundMcpAuthModeDescriptor = $convert.base64Decode(
+    'ChJJbmJvdW5kTWNwQXV0aE1vZGUSJQohSU5CT1VORF9NQ1BfQVVUSF9NT0RFX1VOU1BFQ0lGSU'
+    'VEEAASIAocSU5CT1VORF9NQ1BfQVVUSF9NT0RFX0JFQVJFUhABEiYKIklOQk9VTkRfTUNQX0FV'
+    'VEhfTU9ERV9PQVVUSF9QVUJMSUMQAhIsCihJTkJPVU5EX01DUF9BVVRIX01PREVfT0FVVEhfQ0'
+    '9ORklERU5USUFMEAM=');
+
+@$core.Deprecated('Use inboundMcpOAuthRequestStatusDescriptor instead')
+const InboundMcpOAuthRequestStatus$json = {
+  '1': 'InboundMcpOAuthRequestStatus',
+  '2': [
+    {'1': 'INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED', '2': 0},
+    {'1': 'INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING', '2': 1},
+    {'1': 'INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED', '2': 2},
+    {'1': 'INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED', '2': 3},
+    {'1': 'INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED', '2': 4},
+  ],
+};
+
+/// Descriptor for `InboundMcpOAuthRequestStatus`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List inboundMcpOAuthRequestStatusDescriptor = $convert.base64Decode(
+    'ChxJbmJvdW5kTWNwT0F1dGhSZXF1ZXN0U3RhdHVzEjAKLElOQk9VTkRfTUNQX09BVVRIX1JFUV'
+    'VFU1RfU1RBVFVTX1VOU1BFQ0lGSUVEEAASLAooSU5CT1VORF9NQ1BfT0FVVEhfUkVRVUVTVF9T'
+    'VEFUVVNfUEVORElORxABEi0KKUlOQk9VTkRfTUNQX09BVVRIX1JFUVVFU1RfU1RBVFVTX0FQUF'
+    'JPVkVEEAISKwonSU5CT1VORF9NQ1BfT0FVVEhfUkVRVUVTVF9TVEFUVVNfREVOSUVEEAMSLAoo'
+    'SU5CT1VORF9NQ1BfT0FVVEhfUkVRVUVTVF9TVEFUVVNfRVhQSVJFRBAE');
+
 @$core.Deprecated('Use inboundMcpClientDescriptor instead')
 const InboundMcpClient$json = {
   '1': 'InboundMcpClient',
@@ -138,6 +176,25 @@ const InboundMcpClient$json = {
       '5': 5,
       '10': 'activeSubscriptionCount'
     },
+    {
+      '1': 'auth_mode',
+      '3': 12,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.InboundMcpAuthMode',
+      '10': 'authMode'
+    },
+    {'1': 'redirect_uris', '3': 13, '4': 3, '5': 9, '10': 'redirectUris'},
+    {'1': 'egress_granted', '3': 14, '4': 1, '5': 8, '10': 'egressGranted'},
+    {
+      '1': 'max_response_bytes',
+      '3': 15,
+      '4': 1,
+      '5': 5,
+      '10': 'maxResponseBytes'
+    },
+    {'1': 'allowed_tools', '3': 16, '4': 3, '5': 9, '10': 'allowedTools'},
+    {'1': 'host_profile', '3': 17, '4': 1, '5': 9, '10': 'hostProfile'},
   ],
 };
 
@@ -153,7 +210,85 @@ final $typed_data.Uint8List inboundMcpClientDescriptor = $convert.base64Decode(
     'QYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUglyZXZva2VkQXQSPAoMbGFzdF91'
     'c2VkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIKbGFzdFVzZWRBdBI6Ch'
     'lhY3RpdmVfc3Vic2NyaXB0aW9uX2NvdW50GAsgASgFUhdhY3RpdmVTdWJzY3JpcHRpb25Db3Vu'
-    'dA==');
+    'dBI6CglhdXRoX21vZGUYDCABKA4yHS50dXJpbmcudjEuSW5ib3VuZE1jcEF1dGhNb2RlUghhdX'
+    'RoTW9kZRIjCg1yZWRpcmVjdF91cmlzGA0gAygJUgxyZWRpcmVjdFVyaXMSJQoOZWdyZXNzX2dy'
+    'YW50ZWQYDiABKAhSDWVncmVzc0dyYW50ZWQSLAoSbWF4X3Jlc3BvbnNlX2J5dGVzGA8gASgFUh'
+    'BtYXhSZXNwb25zZUJ5dGVzEiMKDWFsbG93ZWRfdG9vbHMYECADKAlSDGFsbG93ZWRUb29scxIh'
+    'Cgxob3N0X3Byb2ZpbGUYESABKAlSC2hvc3RQcm9maWxl');
+
+@$core.Deprecated('Use inboundMcpOAuthRequestDescriptor instead')
+const InboundMcpOAuthRequest$json = {
+  '1': 'InboundMcpOAuthRequest',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {'1': 'client_id', '3': 2, '4': 1, '5': 9, '10': 'clientId'},
+    {'1': 'client_name', '3': 3, '4': 1, '5': 9, '10': 'clientName'},
+    {'1': 'redirect_uri', '3': 4, '4': 1, '5': 9, '10': 'redirectUri'},
+    {
+      '1': 'requested_scopes',
+      '3': 5,
+      '4': 3,
+      '5': 14,
+      '6': '.turing.v1.InboundMcpScope',
+      '10': 'requestedScopes'
+    },
+    {
+      '1': 'approved_scopes',
+      '3': 6,
+      '4': 3,
+      '5': 14,
+      '6': '.turing.v1.InboundMcpScope',
+      '10': 'approvedScopes'
+    },
+    {'1': 'resource', '3': 7, '4': 1, '5': 9, '10': 'resource'},
+    {
+      '1': 'status',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.InboundMcpOAuthRequestStatus',
+      '10': 'status'
+    },
+    {
+      '1': 'expires_at',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'expiresAt'
+    },
+    {
+      '1': 'decided_at',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'decidedAt'
+    },
+    {
+      '1': 'created_at',
+      '3': 11,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+  ],
+};
+
+/// Descriptor for `InboundMcpOAuthRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List inboundMcpOAuthRequestDescriptor = $convert.base64Decode(
+    'ChZJbmJvdW5kTWNwT0F1dGhSZXF1ZXN0Eh0KCnJlcXVlc3RfaWQYASABKAlSCXJlcXVlc3RJZB'
+    'IbCgljbGllbnRfaWQYAiABKAlSCGNsaWVudElkEh8KC2NsaWVudF9uYW1lGAMgASgJUgpjbGll'
+    'bnROYW1lEiEKDHJlZGlyZWN0X3VyaRgEIAEoCVILcmVkaXJlY3RVcmkSRQoQcmVxdWVzdGVkX3'
+    'Njb3BlcxgFIAMoDjIaLnR1cmluZy52MS5JbmJvdW5kTWNwU2NvcGVSD3JlcXVlc3RlZFNjb3Bl'
+    'cxJDCg9hcHByb3ZlZF9zY29wZXMYBiADKA4yGi50dXJpbmcudjEuSW5ib3VuZE1jcFNjb3BlUg'
+    '5hcHByb3ZlZFNjb3BlcxIaCghyZXNvdXJjZRgHIAEoCVIIcmVzb3VyY2USPwoGc3RhdHVzGAgg'
+    'ASgOMicudHVyaW5nLnYxLkluYm91bmRNY3BPQXV0aFJlcXVlc3RTdGF0dXNSBnN0YXR1cxI5Cg'
+    'pleHBpcmVzX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJZXhwaXJlc0F0'
+    'EjkKCmRlY2lkZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUglkZWNpZG'
+    'VkQXQSOQoKY3JlYXRlZF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWNy'
+    'ZWF0ZWRBdA==');
 
 @$core.Deprecated('Use inboundMcpEventSubscriptionDescriptor instead')
 const InboundMcpEventSubscription$json = {
@@ -229,15 +364,40 @@ const CreateInboundMcpClientRequest$json = {
       '5': 9,
       '10': 'allowedSessionIds'
     },
+    {'1': 'redirect_uris', '3': 4, '4': 3, '5': 9, '10': 'redirectUris'},
+    {
+      '1': 'egress_granted',
+      '3': 5,
+      '4': 1,
+      '5': 8,
+      '9': 0,
+      '10': 'egressGranted',
+      '17': true
+    },
+    {
+      '1': 'max_response_bytes',
+      '3': 6,
+      '4': 1,
+      '5': 5,
+      '10': 'maxResponseBytes'
+    },
+    {'1': 'allowed_tools', '3': 7, '4': 3, '5': 9, '10': 'allowedTools'},
+    {'1': 'host_profile', '3': 8, '4': 1, '5': 9, '10': 'hostProfile'},
+  ],
+  '8': [
+    {'1': '_egress_granted'},
   ],
 };
 
 /// Descriptor for `CreateInboundMcpClientRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List createInboundMcpClientRequestDescriptor =
-    $convert.base64Decode(
-        'Ch1DcmVhdGVJbmJvdW5kTWNwQ2xpZW50UmVxdWVzdBISCgRuYW1lGAEgASgJUgRuYW1lEjIKBn'
-        'Njb3BlcxgCIAMoDjIaLnR1cmluZy52MS5JbmJvdW5kTWNwU2NvcGVSBnNjb3BlcxIuChNhbGxv'
-        'd2VkX3Nlc3Npb25faWRzGAMgAygJUhFhbGxvd2VkU2Vzc2lvbklkcw==');
+final $typed_data.Uint8List createInboundMcpClientRequestDescriptor = $convert.base64Decode(
+    'Ch1DcmVhdGVJbmJvdW5kTWNwQ2xpZW50UmVxdWVzdBISCgRuYW1lGAEgASgJUgRuYW1lEjIKBn'
+    'Njb3BlcxgCIAMoDjIaLnR1cmluZy52MS5JbmJvdW5kTWNwU2NvcGVSBnNjb3BlcxIuChNhbGxv'
+    'd2VkX3Nlc3Npb25faWRzGAMgAygJUhFhbGxvd2VkU2Vzc2lvbklkcxIjCg1yZWRpcmVjdF91cm'
+    'lzGAQgAygJUgxyZWRpcmVjdFVyaXMSKgoOZWdyZXNzX2dyYW50ZWQYBSABKAhIAFINZWdyZXNz'
+    'R3JhbnRlZIgBARIsChJtYXhfcmVzcG9uc2VfYnl0ZXMYBiABKAVSEG1heFJlc3BvbnNlQnl0ZX'
+    'MSIwoNYWxsb3dlZF90b29scxgHIAMoCVIMYWxsb3dlZFRvb2xzEiEKDGhvc3RfcHJvZmlsZRgI'
+    'IAEoCVILaG9zdFByb2ZpbGVCEQoPX2VncmVzc19ncmFudGVk');
 
 @$core.Deprecated('Use createInboundMcpClientResponseDescriptor instead')
 const CreateInboundMcpClientResponse$json = {
@@ -336,6 +496,49 @@ final $typed_data.Uint8List updateInboundMcpClientScopesRequestDescriptor =
         'lSCGNsaWVudElkEjIKBnNjb3BlcxgCIAMoDjIaLnR1cmluZy52MS5JbmJvdW5kTWNwU2NvcGVS'
         'BnNjb3BlcxIuChNhbGxvd2VkX3Nlc3Npb25faWRzGAMgAygJUhFhbGxvd2VkU2Vzc2lvbklkcw'
         '==');
+
+@$core.Deprecated(
+    'Use updateInboundMcpClientEgressPolicyRequestDescriptor instead')
+const UpdateInboundMcpClientEgressPolicyRequest$json = {
+  '1': 'UpdateInboundMcpClientEgressPolicyRequest',
+  '2': [
+    {'1': 'client_id', '3': 1, '4': 1, '5': 9, '10': 'clientId'},
+    {'1': 'egress_granted', '3': 2, '4': 1, '5': 8, '10': 'egressGranted'},
+    {
+      '1': 'max_response_bytes',
+      '3': 3,
+      '4': 1,
+      '5': 5,
+      '10': 'maxResponseBytes'
+    },
+    {'1': 'allowed_tools', '3': 4, '4': 3, '5': 9, '10': 'allowedTools'},
+    {'1': 'redirect_uris', '3': 5, '4': 3, '5': 9, '10': 'redirectUris'},
+    {
+      '1': 'replace_allowed_tools',
+      '3': 6,
+      '4': 1,
+      '5': 8,
+      '10': 'replaceAllowedTools'
+    },
+    {
+      '1': 'replace_redirect_uris',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '10': 'replaceRedirectUris'
+    },
+  ],
+};
+
+/// Descriptor for `UpdateInboundMcpClientEgressPolicyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List updateInboundMcpClientEgressPolicyRequestDescriptor = $convert.base64Decode(
+    'CilVcGRhdGVJbmJvdW5kTWNwQ2xpZW50RWdyZXNzUG9saWN5UmVxdWVzdBIbCgljbGllbnRfaW'
+    'QYASABKAlSCGNsaWVudElkEiUKDmVncmVzc19ncmFudGVkGAIgASgIUg1lZ3Jlc3NHcmFudGVk'
+    'EiwKEm1heF9yZXNwb25zZV9ieXRlcxgDIAEoBVIQbWF4UmVzcG9uc2VCeXRlcxIjCg1hbGxvd2'
+    'VkX3Rvb2xzGAQgAygJUgxhbGxvd2VkVG9vbHMSIwoNcmVkaXJlY3RfdXJpcxgFIAMoCVIMcmVk'
+    'aXJlY3RVcmlzEjIKFXJlcGxhY2VfYWxsb3dlZF90b29scxgGIAEoCFITcmVwbGFjZUFsbG93ZW'
+    'RUb29scxIyChVyZXBsYWNlX3JlZGlyZWN0X3VyaXMYByABKAhSE3JlcGxhY2VSZWRpcmVjdFVy'
+    'aXM=');
 
 @$core.Deprecated('Use rotateInboundMcpClientTokenRequestDescriptor instead')
 const RotateInboundMcpClientTokenRequest$json = {
@@ -474,3 +677,132 @@ const RevokeInboundMcpEventSubscriptionResponse$json = {
 final $typed_data.Uint8List
     revokeInboundMcpEventSubscriptionResponseDescriptor = $convert.base64Decode(
         'CilSZXZva2VJbmJvdW5kTWNwRXZlbnRTdWJzY3JpcHRpb25SZXNwb25zZQ==');
+
+@$core.Deprecated('Use listInboundMcpOAuthRequestsRequestDescriptor instead')
+const ListInboundMcpOAuthRequestsRequest$json = {
+  '1': 'ListInboundMcpOAuthRequestsRequest',
+  '2': [
+    {'1': 'client_id', '3': 1, '4': 1, '5': 9, '10': 'clientId'},
+  ],
+};
+
+/// Descriptor for `ListInboundMcpOAuthRequestsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listInboundMcpOAuthRequestsRequestDescriptor =
+    $convert.base64Decode(
+        'CiJMaXN0SW5ib3VuZE1jcE9BdXRoUmVxdWVzdHNSZXF1ZXN0EhsKCWNsaWVudF9pZBgBIAEoCV'
+        'IIY2xpZW50SWQ=');
+
+@$core.Deprecated('Use listInboundMcpOAuthRequestsResponseDescriptor instead')
+const ListInboundMcpOAuthRequestsResponse$json = {
+  '1': 'ListInboundMcpOAuthRequestsResponse',
+  '2': [
+    {
+      '1': 'requests',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.InboundMcpOAuthRequest',
+      '10': 'requests'
+    },
+  ],
+};
+
+/// Descriptor for `ListInboundMcpOAuthRequestsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listInboundMcpOAuthRequestsResponseDescriptor =
+    $convert.base64Decode(
+        'CiNMaXN0SW5ib3VuZE1jcE9BdXRoUmVxdWVzdHNSZXNwb25zZRI9CghyZXF1ZXN0cxgBIAMoCz'
+        'IhLnR1cmluZy52MS5JbmJvdW5kTWNwT0F1dGhSZXF1ZXN0UghyZXF1ZXN0cw==');
+
+@$core.Deprecated('Use approveInboundMcpOAuthRequestRequestDescriptor instead')
+const ApproveInboundMcpOAuthRequestRequest$json = {
+  '1': 'ApproveInboundMcpOAuthRequestRequest',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+    {
+      '1': 'approved_scopes',
+      '3': 2,
+      '4': 3,
+      '5': 14,
+      '6': '.turing.v1.InboundMcpScope',
+      '10': 'approvedScopes'
+    },
+    {
+      '1': 'allowed_session_ids',
+      '3': 3,
+      '4': 3,
+      '5': 9,
+      '10': 'allowedSessionIds'
+    },
+    {'1': 'egress_granted', '3': 4, '4': 1, '5': 8, '10': 'egressGranted'},
+    {
+      '1': 'max_response_bytes',
+      '3': 5,
+      '4': 1,
+      '5': 5,
+      '10': 'maxResponseBytes'
+    },
+    {'1': 'allowed_tools', '3': 6, '4': 3, '5': 9, '10': 'allowedTools'},
+    {
+      '1': 'replace_allowed_tools',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '10': 'replaceAllowedTools'
+    },
+  ],
+};
+
+/// Descriptor for `ApproveInboundMcpOAuthRequestRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List approveInboundMcpOAuthRequestRequestDescriptor = $convert.base64Decode(
+    'CiRBcHByb3ZlSW5ib3VuZE1jcE9BdXRoUmVxdWVzdFJlcXVlc3QSHQoKcmVxdWVzdF9pZBgBIA'
+    'EoCVIJcmVxdWVzdElkEkMKD2FwcHJvdmVkX3Njb3BlcxgCIAMoDjIaLnR1cmluZy52MS5JbmJv'
+    'dW5kTWNwU2NvcGVSDmFwcHJvdmVkU2NvcGVzEi4KE2FsbG93ZWRfc2Vzc2lvbl9pZHMYAyADKA'
+    'lSEWFsbG93ZWRTZXNzaW9uSWRzEiUKDmVncmVzc19ncmFudGVkGAQgASgIUg1lZ3Jlc3NHcmFu'
+    'dGVkEiwKEm1heF9yZXNwb25zZV9ieXRlcxgFIAEoBVIQbWF4UmVzcG9uc2VCeXRlcxIjCg1hbG'
+    'xvd2VkX3Rvb2xzGAYgAygJUgxhbGxvd2VkVG9vbHMSMgoVcmVwbGFjZV9hbGxvd2VkX3Rvb2xz'
+    'GAcgASgIUhNyZXBsYWNlQWxsb3dlZFRvb2xz');
+
+@$core.Deprecated('Use approveInboundMcpOAuthRequestResponseDescriptor instead')
+const ApproveInboundMcpOAuthRequestResponse$json = {
+  '1': 'ApproveInboundMcpOAuthRequestResponse',
+  '2': [
+    {
+      '1': 'request',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.InboundMcpOAuthRequest',
+      '10': 'request'
+    },
+    {
+      '1': 'authorization_code',
+      '3': 2,
+      '4': 1,
+      '5': 9,
+      '10': 'authorizationCode'
+    },
+    {'1': 'callback_url', '3': 3, '4': 1, '5': 9, '10': 'callbackUrl'},
+  ],
+};
+
+/// Descriptor for `ApproveInboundMcpOAuthRequestResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List approveInboundMcpOAuthRequestResponseDescriptor =
+    $convert.base64Decode(
+        'CiVBcHByb3ZlSW5ib3VuZE1jcE9BdXRoUmVxdWVzdFJlc3BvbnNlEjsKB3JlcXVlc3QYASABKA'
+        'syIS50dXJpbmcudjEuSW5ib3VuZE1jcE9BdXRoUmVxdWVzdFIHcmVxdWVzdBItChJhdXRob3Jp'
+        'emF0aW9uX2NvZGUYAiABKAlSEWF1dGhvcml6YXRpb25Db2RlEiEKDGNhbGxiYWNrX3VybBgDIA'
+        'EoCVILY2FsbGJhY2tVcmw=');
+
+@$core.Deprecated('Use denyInboundMcpOAuthRequestRequestDescriptor instead')
+const DenyInboundMcpOAuthRequestRequest$json = {
+  '1': 'DenyInboundMcpOAuthRequestRequest',
+  '2': [
+    {'1': 'request_id', '3': 1, '4': 1, '5': 9, '10': 'requestId'},
+  ],
+};
+
+/// Descriptor for `DenyInboundMcpOAuthRequestRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List denyInboundMcpOAuthRequestRequestDescriptor =
+    $convert.base64Decode(
+        'CiFEZW55SW5ib3VuZE1jcE9BdXRoUmVxdWVzdFJlcXVlc3QSHQoKcmVxdWVzdF9pZBgBIAEoCV'
+        'IJcmVxdWVzdElk');

@@ -34,15 +34,19 @@ const emptyAssistantContentSHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649
 const maxEgressSkillNamesInNotice = 8
 
 type EnqueueUserMessageInput struct {
-	SessionID                      string
-	Content                        string
-	ContentType                    string
-	AgentID                        string
-	ModelProvider                  string
-	Model                          string
-	RequestedModel                 string
-	ExecutionModel                 string
-	IdempotencyKey                 string
+	SessionID      string
+	Content        string
+	ContentType    string
+	AgentID        string
+	ModelProvider  string
+	Model          string
+	RequestedModel string
+	ExecutionModel string
+	IdempotencyKey string
+	// IdempotencyContent overrides Content when hashing the idempotency
+	// fingerprint (for example when Content wraps raw text in a random-nonce
+	// retrieval frame so identical retries must match the unframed payload).
+	IdempotencyContent             string
 	RequestedTools                 []string
 	SelectedTools                  []string
 	RequiredContextTokens          int
@@ -60,8 +64,19 @@ type EnqueueUserMessageInput struct {
 	// the claim reads to take attended work first.
 	Unattended bool
 	// MemoryControl carries optional per-turn memory channel overrides.
-	MemoryControl   *MemoryControl
-	ValidateRouting func(context.Context, RoutingRequirements) error
+	MemoryControl *MemoryControl
+	// EnforceSelectedTools makes SelectedTools binding on this run (an empty
+	// set means no tools may run). Requires a team-protocol v1 worker.
+	EnforceSelectedTools bool
+	// EnforceAllowedSkills restricts frozen skill snapshots to AllowedSkillFolders
+	// (an empty slice means zero skills are attached to this run).
+	EnforceAllowedSkills bool
+	AllowedSkillFolders  []string
+	// MemoryDestination overrides the run's MEM-017 sensitivity destination
+	// (for example mcp_export:<client_id> or a2a:<peer_id> when a local run's
+	// response leaves Turing over an inbound bridge).
+	MemoryDestination *RunMemoryDestination
+	ValidateRouting   func(context.Context, RoutingRequirements) error
 }
 
 type RoutingRequirements struct {
@@ -380,24 +395,37 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		copyCtrl := *input.MemoryControl
 		memCtrl = &copyCtrl
 	}
+	var memDest *RunMemoryDestination
+	if input.MemoryDestination != nil && input.MemoryDestination.DestinationKind != "" && input.MemoryDestination.DestinationKind != backendegress.DestinationLocal {
+		copyDest := *input.MemoryDestination
+		memDest = &copyDest
+	}
+	fingerprintContent := input.Content
+	if input.IdempotencyContent != "" {
+		fingerprintContent = input.IdempotencyContent
+	}
 	canonical, err := json.Marshal(struct {
-		Version                        int                `json:"version"`
-		SessionID                      string             `json:"session_id"`
-		Content                        string             `json:"content"`
-		ContentType                    string             `json:"content_type"`
-		AgentID                        string             `json:"agent_id"`
-		ModelProvider                  string             `json:"model_provider"`
-		Model                          string             `json:"model"`
-		RequestedModel                 string             `json:"requested_model,omitempty"`
-		RequestedTools                 []string           `json:"requested_tools"`
-		RequiredContextTokens          int                `json:"required_context_tokens"`
-		MinimumWorkerMaxConcurrentRuns int                `json:"minimum_worker_max_concurrent_runs"`
-		EgressDecision                 *egressFingerprint `json:"egress_decision,omitempty"`
-		MemoryControl                  *MemoryControl     `json:"memory_control,omitempty"`
+		Version                        int                   `json:"version"`
+		SessionID                      string                `json:"session_id"`
+		Content                        string                `json:"content"`
+		ContentType                    string                `json:"content_type"`
+		AgentID                        string                `json:"agent_id"`
+		ModelProvider                  string                `json:"model_provider"`
+		Model                          string                `json:"model"`
+		RequestedModel                 string                `json:"requested_model,omitempty"`
+		RequestedTools                 []string              `json:"requested_tools"`
+		RequiredContextTokens          int                   `json:"required_context_tokens"`
+		MinimumWorkerMaxConcurrentRuns int                   `json:"minimum_worker_max_concurrent_runs"`
+		EgressDecision                 *egressFingerprint    `json:"egress_decision,omitempty"`
+		MemoryControl                  *MemoryControl        `json:"memory_control,omitempty"`
+		EnforceSelectedTools           bool                  `json:"enforce_selected_tools,omitempty"`
+		EnforceAllowedSkills           bool                  `json:"enforce_allowed_skills,omitempty"`
+		AllowedSkillFolders            []string              `json:"allowed_skill_folders,omitempty"`
+		MemoryDestination              *RunMemoryDestination `json:"memory_destination,omitempty"`
 	}{
 		Version:                        version,
 		SessionID:                      input.SessionID,
-		Content:                        input.Content,
+		Content:                        fingerprintContent,
 		ContentType:                    input.ContentType,
 		AgentID:                        input.AgentID,
 		ModelProvider:                  input.ModelProvider,
@@ -408,6 +436,10 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		EgressDecision:                 egressDecision,
 		MemoryControl:                  memCtrl,
+		EnforceSelectedTools:           input.EnforceSelectedTools,
+		EnforceAllowedSkills:           input.EnforceAllowedSkills,
+		AllowedSkillFolders:            input.AllowedSkillFolders,
+		MemoryDestination:              memDest,
 	})
 	if err != nil {
 		return "", err
@@ -1086,8 +1118,8 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
-	if !memoryPolicy.Recall {
-		// Only a protocol-v1 worker honors skip_automatic_recall.
+	if !memoryPolicy.Recall || input.EnforceSelectedTools {
+		// Only a protocol-v1 worker honors skip_automatic_recall and enforce_selected_tools.
 		resolvedRoute.requirements.MinimumTeamProtocolVersion = 1
 	}
 	// A roster binds the job to a team-protocol worker: an older one would run
@@ -1099,7 +1131,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if input.ValidateRouting != nil {
 		err := input.ValidateRouting(ctx, resolvedRoute.requirements)
-		if err != nil && len(teamRoster) > 0 && !delegated && memoryPolicy.Recall {
+		if err != nil && len(teamRoster) > 0 && !delegated && memoryPolicy.Recall && !input.EnforceSelectedTools {
 			// The team is optional. If the last team-protocol worker left
 			// after the roster check, the turn runs as it would have
 			// without the team rather than being refused for its minimum.
@@ -1256,6 +1288,21 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
+	if input.EnforceAllowedSkills {
+		allowedSet := make(map[string]struct{}, len(input.AllowedSkillFolders))
+		for _, folder := range input.AllowedSkillFolders {
+			if trimmed := strings.TrimSpace(folder); trimmed != "" {
+				allowedSet[trimmed] = struct{}{}
+			}
+		}
+		filteredSkills := make([]SkillSnapshot, 0, len(allowedSet))
+		for _, snap := range skillSnapshots {
+			if _, ok := allowedSet[snap.SkillID]; ok {
+				filteredSkills = append(filteredSkills, snap)
+			}
+		}
+		skillSnapshots = filteredSkills
+	}
 	if egressDecision != nil {
 		actualSkillFingerprint, fingerprintErr := skillSnapshotFingerprint(skillSnapshots)
 		if fingerprintErr != nil {
@@ -1275,6 +1322,9 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	// would hold this write transaction open for as long as the user's vault is
 	// large, on the path a person is waiting on.
 	selectedTools := egressDecisionSelectedTools(egressDecision, input.SelectedTools)
+	if input.EnforceSelectedTools && selectedTools == nil {
+		selectedTools = []string{}
+	}
 	remoteModel := modelProvider == "openai_compatible" || resolvedRoute.requirements.ExternalAgent
 	remoteDestination := ""
 	if egressDecision != nil && egressDecision.EndpointHost != "" {
@@ -1282,10 +1332,23 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	} else if resolvedRoute.externalAgentHost.Valid {
 		remoteDestination = resolvedRoute.externalAgentHost.String
 	}
+	memDestKind := ""
+	memDest := ""
+	if input.MemoryDestination != nil && input.MemoryDestination.DestinationKind != "" && input.MemoryDestination.DestinationKind != backendegress.DestinationLocal {
+		memDestKind = input.MemoryDestination.DestinationKind
+		memDest = strings.TrimSpace(input.MemoryDestination.Destination)
+		if memDestKind == backendegress.DestinationRemoteModel {
+			memDest = strings.ToLower(memDest)
+		}
+	} else if remoteModel {
+		memDestKind = backendegress.DestinationRemoteModel
+		memDest = strings.ToLower(strings.TrimSpace(remoteDestination))
+	}
 	memorySnapshot, err := r.egressMemorySnapshotForRunTx(ctx, tx, MemoryEgressOptions{
-		Policy:      memoryPolicy,
-		Remote:      remoteModel,
-		Destination: remoteDestination,
+		Policy:          memoryPolicy,
+		Remote:          remoteModel,
+		DestinationKind: memDestKind,
+		Destination:     memDest,
 	})
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
@@ -1298,7 +1361,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if egressDecision != nil && memoryFingerprint != egressDecision.MemorySnapshotFingerprint {
 		return EnqueueUserMessageResult{}, ErrEgressMemorySnapshotChanged
 	}
-	if remoteModel {
+	if memDestKind != "" && memDestKind != backendegress.DestinationLocal {
 		for _, pinned := range []struct {
 			kind string
 			doc  MemoryPinnedDocument
@@ -1312,8 +1375,8 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 			overridePayload, marshalErr := json.Marshal(map[string]any{
 				"targetKind":      pinned.kind,
 				"targetId":        pinned.doc.RelPath,
-				"destinationKind": backendegress.DestinationRemoteModel,
-				"destination":     strings.ToLower(strings.TrimSpace(remoteDestination)),
+				"destinationKind": memDestKind,
+				"destination":     memDest,
 			})
 			if marshalErr != nil {
 				return EnqueueUserMessageResult{}, marshalErr
@@ -1346,6 +1409,15 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		"pinnedPersona":             pinnedPersonaSnapshot(memoryPreimage),
 		"pinnedProfile":             pinnedProfileSnapshot(memoryPreimage),
 		"memorySnapshotFingerprint": memoryFingerprint,
+	}
+	if input.EnforceSelectedTools {
+		payload["enforceSelectedTools"] = true
+	}
+	if input.MemoryDestination != nil && input.MemoryDestination.DestinationKind != "" && input.MemoryDestination.DestinationKind != backendegress.DestinationLocal {
+		payload["memoryDestination"] = RunMemoryDestination{
+			DestinationKind: memDestKind,
+			Destination:     memDest,
+		}
 	}
 	if !memoryPolicy.IsAllEnabled() {
 		payload["memoryPolicy"] = memoryPolicy

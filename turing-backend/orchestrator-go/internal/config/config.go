@@ -210,13 +210,36 @@ type Config struct {
 	// on registered third-party MCP servers (default false; requires dual era).
 	MCPTasksEnabled bool
 	// MCPServerEnabled turns on the opt-in loopback-only inbound Turing MCP
-	// server (MCPX-001) and OpenAI MCP Events publisher. Off by default.
+	// server (MCPX-001/MCPX-002) and OpenAI MCP Events publisher. Off by default.
 	MCPServerEnabled bool
 	// MCPServerPort is the TCP port on 127.0.0.1 for the inbound MCP server.
 	MCPServerPort int
 	// MCPServerAllowedOrigins is the explicit allowlist of HTTP Origin headers
 	// accepted by the inbound MCP server. Empty refuses every Origin header.
 	MCPServerAllowedOrigins []string
+	// MCPServerPublicURL is the canonical HTTPS external base URL of the
+	// operator's private tunnel or TLS reverse proxy (required for OAuth 2.1).
+	MCPServerPublicURL string
+	// MCPOAuthEnabled enables OAuth 2.1 + PKCE authorization server endpoints on
+	// the loopback inbound MCP handler (requires MCPServerEnabled + HTTPS public URL).
+	MCPOAuthEnabled bool
+	// MCPOAuthDCREnabled enables gated RFC 7591 Dynamic Client Registration
+	// restricted strictly to MCPOAuthAllowedRedirectURIs.
+	MCPOAuthDCREnabled bool
+	// MCPOAuthAllowedRedirectURIs is the explicit allowlist of exact HTTPS
+	// redirect URIs accepted for DCR and OAuth clients (no wildcards).
+	MCPOAuthAllowedRedirectURIs []string
+	// InboundA2AEnabled turns on the opt-in loopback-only inbound A2A v1.0
+	// server (A2A-002). Disabled by default; zero anonymous capability.
+	InboundA2AEnabled bool
+	// InboundA2APort is the TCP port on 127.0.0.1 for the inbound A2A server.
+	InboundA2APort int
+	// InboundA2APublicURL is the optional canonical HTTPS base URL advertised
+	// in the inbound A2A Agent Card when exposed behind a TLS tunnel/proxy.
+	InboundA2APublicURL string
+	// InboundA2AAllowedOrigins is the explicit allowlist of HTTP Origin headers
+	// accepted by the inbound A2A server. Empty refuses every Origin header.
+	InboundA2AAllowedOrigins []string
 }
 
 func Load() (Config, error) {
@@ -438,7 +461,57 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if mcpServerEnabled && (mcpServerPort == publicPort || mcpServerPort == internalPort) {
 		return Config{}, errors.New("TURING_MCP_SERVER_PORT must differ from ORCHESTRATOR_PUBLIC_PORT and ORCHESTRATOR_INTERNAL_PORT")
 	}
-	mcpServerAllowedOrigins, err := parseAllowedOrigins(env["TURING_MCP_SERVER_ALLOWED_ORIGINS"])
+	mcpServerAllowedOrigins, err := parseAllowedOrigins("TURING_MCP_SERVER_ALLOWED_ORIGINS", env["TURING_MCP_SERVER_ALLOWED_ORIGINS"])
+	if err != nil {
+		return Config{}, err
+	}
+	mcpServerPublicURL, err := parseOptionalHTTPSPublicURL("TURING_MCP_SERVER_PUBLIC_URL", env["TURING_MCP_SERVER_PUBLIC_URL"], true)
+	if err != nil {
+		return Config{}, err
+	}
+	mcpOAuthEnabled, err := boolValue("TURING_MCP_OAUTH_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	mcpOAuthDCREnabled, err := boolValue("TURING_MCP_OAUTH_DCR_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	mcpOAuthAllowedRedirectURIs, err := parseAllowedRedirectURIs(env["TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS"])
+	if err != nil {
+		return Config{}, err
+	}
+	if mcpOAuthEnabled && !mcpServerEnabled {
+		return Config{}, errors.New("TURING_MCP_OAUTH_ENABLED requires TURING_MCP_SERVER_ENABLED=true")
+	}
+	if mcpOAuthEnabled && mcpServerPublicURL == "" {
+		return Config{}, errors.New("TURING_MCP_OAUTH_ENABLED requires TURING_MCP_SERVER_PUBLIC_URL to be a canonical HTTPS URL")
+	}
+	if mcpOAuthDCREnabled && !mcpOAuthEnabled {
+		return Config{}, errors.New("TURING_MCP_OAUTH_DCR_ENABLED requires TURING_MCP_OAUTH_ENABLED=true")
+	}
+	if mcpOAuthDCREnabled && len(mcpOAuthAllowedRedirectURIs) == 0 {
+		return Config{}, errors.New("TURING_MCP_OAUTH_DCR_ENABLED requires a non-empty TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS allowlist")
+	}
+	inboundA2AEnabled, err := boolValue("TURING_INBOUND_A2A_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	inboundA2APort, err := positiveIntValue("TURING_INBOUND_A2A_PORT", 3003)
+	if err != nil {
+		return Config{}, err
+	}
+	if inboundA2APort > 65535 {
+		return Config{}, fmt.Errorf("TURING_INBOUND_A2A_PORT must be between 1 and 65535")
+	}
+	if inboundA2AEnabled && (inboundA2APort == publicPort || inboundA2APort == internalPort || (mcpServerEnabled && inboundA2APort == mcpServerPort)) {
+		return Config{}, errors.New("TURING_INBOUND_A2A_PORT must differ from ORCHESTRATOR_PUBLIC_PORT, ORCHESTRATOR_INTERNAL_PORT, and TURING_MCP_SERVER_PORT")
+	}
+	inboundA2APublicURL, err := parseOptionalHTTPSPublicURL("TURING_INBOUND_A2A_PUBLIC_URL", env["TURING_INBOUND_A2A_PUBLIC_URL"], false)
+	if err != nil {
+		return Config{}, err
+	}
+	inboundA2AAllowedOrigins, err := parseAllowedOrigins("TURING_INBOUND_A2A_ALLOWED_ORIGINS", env["TURING_INBOUND_A2A_ALLOWED_ORIGINS"])
 	if err != nil {
 		return Config{}, err
 	}
@@ -630,64 +703,72 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		return Config{}, err
 	}
 	return Config{
-		ClientAPIKey:              clientKey,
-		RuntimeToken:              runtimeToken,
-		ApprovalConsumerToken:     approvalConsumerToken,
-		MCPFilesCleanupToken:      mcpFilesCleanupToken,
-		MCPFilesBaseURL:           stringValue("MCP_FILES_BASE_URL", "http://turing-mcp-files:7110/mcp"),
-		ApprovalJWTSecret:         approvalSecret,
-		EgressSigningSecret:       egressSigningSecret,
-		CursorHMACKey:             cursorHMACKey,
-		IntegrationKey:            integrationKey,
-		PublicPort:                publicPort,
-		InternalPort:              internalPort,
-		DatabasePath:              stringValue("DATABASE_PATH", "/app/data/turing.db"),
-		SkillsRoot:                skillsRoot,
-		TeamRoot:                  teamRoot,
-		MemoryRoot:                memoryRoot,
-		MemoryDisplayRoot:         memoryDisplayRoot,
-		MCPConfigRoot:             mcpConfigRoot,
-		LocalModel:                localModel,
-		LocalContextWindowTokens:  localContextWindowTokens,
-		DeprecatedKeys:            deprecated,
-		OpenAIBaseURL:             openAIBaseURL,
-		FilesMCPEnabled:           filesMCPEnabled,
-		OpenAIEnabled:             openAIEnabled,
-		AgentTeamEnabled:          agentTeamEnabled,
-		OpenAIModel:               stringValue("OPENAI_MODEL", "gpt-4o-mini"),
-		OpenAIContextWindowTokens: openAIContextWindowTokens,
-		AgentCredentialNames:      AgentCredentialNames(agentAPIKeys),
-		JobTimeoutMS:              jobTimeout,
-		JobReaperIntervalMS:       reaperInterval,
-		AutomationTickMS:          automationTick,
-		JobMaxAttempts:            maxAttempts,
-		MaxConcurrentRunsGeneral:  maxRuns,
-		AttendedReserveSlots:      attendedReserveSlots,
-		MaxToolCallsPerRun:        maxTools,
-		ApprovalTTLMS:             approvalTTL,
-		QueueMaxWaitMS:            queueMaxWait,
-		QueueNoWorkerTimeoutMS:    queueNoWorkerTimeout,
-		QueueTimeoutPolicy:        queueTimeoutPolicy,
-		DeltaFlushIntervalMS:      deltaFlushIntervalMS,
-		DeltaFlushMaxBytes:        deltaFlushMaxBytes,
-		MaxDelegationsPerRun:      maxDelegations,
-		DelegationResultMaxBytes:  delegationResultMaxBytes,
-		PublicTLSCertFile:         publicTLSCertFile,
-		PublicTLSKeyFile:          publicTLSKeyFile,
-		PublicTLSClientCAFile:     publicTLSClientCAFile,
-		WebEnabled:                webEnabled,
-		WebSearchProvider:         webSearchProvider,
-		WebSearchEndpoint:         webSearchEndpoint,
-		WebSearchAPIKey:           webSearchAPIKey,
-		WebAllowedDomains:         webAllowedDomains,
-		WebDeniedDomains:          webDeniedDomains,
-		WebMaxResponseBytes:       webMaxResponseBytes,
-		WebTimeoutMS:              webTimeoutMS,
-		MCPClientEra:              mcpClientEra,
-		MCPTasksEnabled:           mcpTasksEnabled,
-		MCPServerEnabled:          mcpServerEnabled,
-		MCPServerPort:             mcpServerPort,
-		MCPServerAllowedOrigins:   mcpServerAllowedOrigins,
+		ClientAPIKey:                clientKey,
+		RuntimeToken:                runtimeToken,
+		ApprovalConsumerToken:       approvalConsumerToken,
+		MCPFilesCleanupToken:        mcpFilesCleanupToken,
+		MCPFilesBaseURL:             stringValue("MCP_FILES_BASE_URL", "http://turing-mcp-files:7110/mcp"),
+		ApprovalJWTSecret:           approvalSecret,
+		EgressSigningSecret:         egressSigningSecret,
+		CursorHMACKey:               cursorHMACKey,
+		IntegrationKey:              integrationKey,
+		PublicPort:                  publicPort,
+		InternalPort:                internalPort,
+		DatabasePath:                stringValue("DATABASE_PATH", "/app/data/turing.db"),
+		SkillsRoot:                  skillsRoot,
+		TeamRoot:                    teamRoot,
+		MemoryRoot:                  memoryRoot,
+		MemoryDisplayRoot:           memoryDisplayRoot,
+		MCPConfigRoot:               mcpConfigRoot,
+		LocalModel:                  localModel,
+		LocalContextWindowTokens:    localContextWindowTokens,
+		DeprecatedKeys:              deprecated,
+		OpenAIBaseURL:               openAIBaseURL,
+		FilesMCPEnabled:             filesMCPEnabled,
+		OpenAIEnabled:               openAIEnabled,
+		AgentTeamEnabled:            agentTeamEnabled,
+		OpenAIModel:                 stringValue("OPENAI_MODEL", "gpt-4o-mini"),
+		OpenAIContextWindowTokens:   openAIContextWindowTokens,
+		AgentCredentialNames:        AgentCredentialNames(agentAPIKeys),
+		JobTimeoutMS:                jobTimeout,
+		JobReaperIntervalMS:         reaperInterval,
+		AutomationTickMS:            automationTick,
+		JobMaxAttempts:              maxAttempts,
+		MaxConcurrentRunsGeneral:    maxRuns,
+		AttendedReserveSlots:        attendedReserveSlots,
+		MaxToolCallsPerRun:          maxTools,
+		ApprovalTTLMS:               approvalTTL,
+		QueueMaxWaitMS:              queueMaxWait,
+		QueueNoWorkerTimeoutMS:      queueNoWorkerTimeout,
+		QueueTimeoutPolicy:          queueTimeoutPolicy,
+		DeltaFlushIntervalMS:        deltaFlushIntervalMS,
+		DeltaFlushMaxBytes:          deltaFlushMaxBytes,
+		MaxDelegationsPerRun:        maxDelegations,
+		DelegationResultMaxBytes:    delegationResultMaxBytes,
+		PublicTLSCertFile:           publicTLSCertFile,
+		PublicTLSKeyFile:            publicTLSKeyFile,
+		PublicTLSClientCAFile:       publicTLSClientCAFile,
+		WebEnabled:                  webEnabled,
+		WebSearchProvider:           webSearchProvider,
+		WebSearchEndpoint:           webSearchEndpoint,
+		WebSearchAPIKey:             webSearchAPIKey,
+		WebAllowedDomains:           webAllowedDomains,
+		WebDeniedDomains:            webDeniedDomains,
+		WebMaxResponseBytes:         webMaxResponseBytes,
+		WebTimeoutMS:                webTimeoutMS,
+		MCPClientEra:                mcpClientEra,
+		MCPTasksEnabled:             mcpTasksEnabled,
+		MCPServerEnabled:            mcpServerEnabled,
+		MCPServerPort:               mcpServerPort,
+		MCPServerAllowedOrigins:     mcpServerAllowedOrigins,
+		MCPServerPublicURL:          mcpServerPublicURL,
+		MCPOAuthEnabled:             mcpOAuthEnabled,
+		MCPOAuthDCREnabled:          mcpOAuthDCREnabled,
+		MCPOAuthAllowedRedirectURIs: mcpOAuthAllowedRedirectURIs,
+		InboundA2AEnabled:           inboundA2AEnabled,
+		InboundA2APort:              inboundA2APort,
+		InboundA2APublicURL:         inboundA2APublicURL,
+		InboundA2AAllowedOrigins:    inboundA2AAllowedOrigins,
 	}, nil
 }
 
@@ -698,7 +779,7 @@ const (
 	maxWebTimeoutMS            = 120000
 )
 
-func parseAllowedOrigins(raw string) ([]string, error) {
+func parseAllowedOrigins(envName, raw string) ([]string, error) {
 	if strings.TrimSpace(raw) == "" {
 		return nil, nil
 	}
@@ -708,13 +789,13 @@ func parseAllowedOrigins(raw string) ([]string, error) {
 	for _, part := range parts {
 		origin := strings.TrimSpace(part)
 		if origin == "" || origin == "*" || strings.Contains(origin, "*") {
-			return nil, errors.New("TURING_MCP_SERVER_ALLOWED_ORIGINS entries must be explicit origins without wildcards")
+			return nil, fmt.Errorf("%s entries must be explicit origins without wildcards", envName)
 		}
 		parsed, err := url.Parse(origin)
 		if err != nil || !parsed.IsAbs() || parsed.Host == "" || parsed.User != nil ||
 			parsed.Path != "" || parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" ||
 			(parsed.Scheme != "http" && parsed.Scheme != "https") {
-			return nil, fmt.Errorf("invalid origin in TURING_MCP_SERVER_ALLOWED_ORIGINS: %q", origin)
+			return nil, fmt.Errorf("invalid origin in %s: %q", envName, origin)
 		}
 		canonical := strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host)
 		if _, dup := seen[canonical]; dup {
@@ -724,6 +805,60 @@ func parseAllowedOrigins(raw string) ([]string, error) {
 		origins = append(origins, canonical)
 	}
 	return origins, nil
+}
+
+func parseOptionalHTTPSPublicURL(envName, raw string, originOnly bool) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", nil
+	}
+	if strings.Contains(trimmed, "*") {
+		return "", fmt.Errorf("%s must not contain wildcards", envName)
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || !parsed.IsAbs() || !strings.EqualFold(parsed.Scheme, "https") ||
+		parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" ||
+		parsed.ForceQuery || parsed.Fragment != "" {
+		return "", fmt.Errorf("%s must be a canonical HTTPS URL without query, fragment, or userinfo", envName)
+	}
+	cleanPath := strings.TrimRight(parsed.Path, "/")
+	if originOnly && cleanPath != "" {
+		return "", fmt.Errorf("%s must be an origin-only HTTPS URL without a path prefix", envName)
+	}
+	parsed.Scheme = "https"
+	parsed.Host = strings.ToLower(parsed.Host)
+	parsed.Path = cleanPath
+	return parsed.String(), nil
+}
+
+func parseAllowedRedirectURIs(raw string) ([]string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	parts := strings.Split(raw, ",")
+	uris := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		item := strings.TrimSpace(part)
+		if item == "" || strings.Contains(item, "*") {
+			return nil, errors.New("TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS entries must be exact HTTPS URIs without wildcards")
+		}
+		parsed, err := url.Parse(item)
+		if err != nil || !parsed.IsAbs() || !strings.EqualFold(parsed.Scheme, "https") ||
+			parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" ||
+			parsed.ForceQuery || parsed.Fragment != "" {
+			return nil, fmt.Errorf("invalid redirect URI in TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS: %q", item)
+		}
+		parsed.Scheme = "https"
+		parsed.Host = strings.ToLower(parsed.Host)
+		canonical := parsed.String()
+		if _, dup := seen[canonical]; dup {
+			continue
+		}
+		seen[canonical] = struct{}{}
+		uris = append(uris, canonical)
+	}
+	return uris, nil
 }
 
 func parseCursorHMACKey(value string) ([32]byte, error) {

@@ -19,10 +19,19 @@ const (
 )
 
 // Handler returns the Streamable HTTP MCP handler mounted at /mcp (and at /
-// when mounted directly under a prefix or dedicated server).
+// when mounted directly under a prefix or dedicated server), plus opt-in
+// OAuth 2.1 + PKCE discovery and token endpoints when enabled.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/mcp", s.handleMCP)
+	mux.HandleFunc("/.well-known/oauth-protected-resource", s.handleOAuthProtectedResource)
+	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", s.handleOAuthProtectedResource)
+	mux.HandleFunc("/.well-known/oauth-authorization-server", s.handleOAuthAuthorizationServer)
+	mux.HandleFunc("/oauth/authorize", s.handleOAuthAuthorize)
+	mux.HandleFunc("/oauth/authorize/resume", s.handleOAuthAuthorizeResume)
+	mux.HandleFunc("/oauth/token", s.handleOAuthToken)
+	mux.HandleFunc("/oauth/revoke", s.handleOAuthRevoke)
+	mux.HandleFunc("/oauth/register", s.handleOAuthRegister)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)
@@ -31,6 +40,13 @@ func (s *Server) Handler() http.Handler {
 		s.handleMCP(w, r)
 	})
 	return mux
+}
+
+func (s *Server) wwwAuthenticateHeader() string {
+	if s.oauthEnabled && s.publicURL != "" {
+		return bearerRealmHeaderVal + `, resource_metadata="` + s.publicURL + `/.well-known/oauth-protected-resource"`
+	}
+	return bearerRealmHeaderVal
 }
 
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
@@ -95,18 +111,27 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	// Re-authenticate after reading the request body so a client revoked,
 	// rotated, or stripped of scopes while holding the body open cannot execute
 	// with stale credentials or authorization.
-	client, err := s.repo.AuthenticateInboundMCPClient(r.Context(), tokenHash)
-	if err != nil {
-		w.Header().Set("WWW-Authenticate", bearerRealmHeaderVal)
+	client, oauthTokenID, err := s.repo.AuthenticateInboundMCPToken(r.Context(), tokenHash, s.now().UTC())
+	if err != nil || (oauthTokenID != "" && !s.oauthEnabled) {
+		w.Header().Set("WWW-Authenticate", s.wwwAuthenticateHeader())
+		reason := "revoked_or_rotated_mid_request"
+		if err == nil && oauthTokenID != "" && !s.oauthEnabled {
+			reason = "oauth_disabled"
+		}
 		s.record(r.Context(), "", "mcp", "", "inbound_mcp.auth.failed", r.URL.Path, map[string]any{
 			"method": r.Method,
-			"reason": "revoked_or_rotated_mid_request",
+			"reason": reason,
 		})
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
 	if touchErr := s.repo.TouchInboundMCPClientLastUsed(r.Context(), client.ClientID); touchErr != nil {
 		log.Printf("touch inbound MCP client %s last_used_at: %v", client.ClientID, touchErr)
+	}
+	if oauthTokenID != "" {
+		if touchErr := s.repo.TouchInboundMCPOAuthTokenLastUsed(r.Context(), oauthTokenID); touchErr != nil {
+			log.Printf("touch inbound MCP OAuth token %s last_used_at: %v", oauthTokenID, touchErr)
+		}
 	}
 
 	s.dispatchMCPRequest(w, r, client, body)
@@ -115,7 +140,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 func (s *Server) authenticateHTTP(w http.ResponseWriter, r *http.Request) (string, repository.InboundMCPClient, bool) {
 	token, reason := extractBearerToken(r.Header.Values("Authorization"))
 	if token == "" {
-		w.Header().Set("WWW-Authenticate", bearerRealmHeaderVal)
+		w.Header().Set("WWW-Authenticate", s.wwwAuthenticateHeader())
 		s.record(r.Context(), "", "mcp", "", "inbound_mcp.auth.failed", r.URL.Path, map[string]any{
 			"method": r.Method,
 			"reason": reason,
@@ -124,12 +149,16 @@ func (s *Server) authenticateHTTP(w http.ResponseWriter, r *http.Request) (strin
 		return "", repository.InboundMCPClient{}, false
 	}
 	hash := repository.HashInboundMCPToken(token)
-	client, err := s.repo.AuthenticateInboundMCPClient(r.Context(), hash)
-	if err != nil {
-		w.Header().Set("WWW-Authenticate", bearerRealmHeaderVal)
+	client, oauthTokenID, err := s.repo.AuthenticateInboundMCPToken(r.Context(), hash, s.now().UTC())
+	if err != nil || (oauthTokenID != "" && !s.oauthEnabled) {
+		w.Header().Set("WWW-Authenticate", s.wwwAuthenticateHeader())
+		failReason := "invalid_or_revoked_token"
+		if err == nil && oauthTokenID != "" && !s.oauthEnabled {
+			failReason = "oauth_disabled"
+		}
 		s.record(r.Context(), "", "mcp", "", "inbound_mcp.auth.failed", r.URL.Path, map[string]any{
 			"method": r.Method,
-			"reason": "invalid_or_revoked_token",
+			"reason": failReason,
 		})
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return "", repository.InboundMCPClient{}, false

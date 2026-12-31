@@ -22,6 +22,15 @@ const (
 	InboundMCPSubscriptionStatusActive  = "active"
 	InboundMCPSubscriptionStatusRevoked = "revoked"
 
+	InboundMCPAuthModeBearer            = "bearer"
+	InboundMCPAuthModeOAuthPublic       = "oauth_public"
+	InboundMCPAuthModeOAuthConfidential = "oauth_confidential"
+
+	InboundMCPOAuthRequestPending  = "pending"
+	InboundMCPOAuthRequestApproved = "approved"
+	InboundMCPOAuthRequestDenied   = "denied"
+	InboundMCPOAuthRequestExpired  = "expired"
+
 	InboundMCPScopeMemoryRead      = "memory:read"
 	InboundMCPScopeMemoryPropose   = "memory:propose"
 	InboundMCPScopeTasksSubmit     = "tasks:submit"
@@ -33,21 +42,46 @@ const (
 	MCPEventAutomationCompleted = "automation.completed"
 	MCPEventAttentionChanged    = "attention.changed"
 
-	MaxInboundMCPClientNameRunes   = 120
-	MaxInboundMCPAllowedSessions   = 64
-	MaxEventSubscriptionsPerClient = 16
+	MaxInboundMCPClientNameRunes         = 120
+	MaxInboundMCPAllowedSessions         = 64
+	MaxInboundMCPRedirectURIs            = 8
+	MaxInboundMCPAllowedTools            = 64
+	MaxInboundMCPHostProfileRunes        = 64
+	DefaultInboundMCPMaxRespBytes        = 16 * 1024
+	MinInboundMCPMaxRespBytes            = 1024
+	MaxInboundMCPMaxRespBytes            = 16 * 1024
+	MaxEventSubscriptionsPerClient       = 16
+	MaxInboundMCPOAuthDCRClients         = 64
+	MaxPendingOAuthAuthRequestsPerClient = 8
+	MaxPendingOAuthAuthRequestsGlobal    = 64
+	UnapprovedOAuthClientTTL             = time.Hour
 )
 
 var (
-	ErrInboundMCPClientNotFound         = errors.New("inbound MCP client not found")
-	ErrInboundMCPClientNameTaken        = errors.New("an inbound MCP client with that name already exists")
-	ErrInboundMCPClientNameInvalid      = errors.New("inbound MCP client name is invalid")
-	ErrInboundMCPClientRevoked          = errors.New("inbound MCP client is revoked")
-	ErrInboundMCPScopeInvalid           = errors.New("inbound MCP scope is invalid")
-	ErrInboundMCPAllowedSessionsInvalid = errors.New("allowed session ids are invalid")
-	ErrInboundMCPSubscriptionNotFound   = errors.New("inbound MCP event subscription not found")
-	ErrInboundMCPSubscriptionCapReached = errors.New("maximum event subscriptions per client reached")
-	ErrInboundMCPEventNameInvalid       = errors.New("unsupported MCP event name")
+	ErrInboundMCPClientNotFound            = errors.New("inbound MCP client not found")
+	ErrInboundMCPClientNameTaken           = errors.New("an inbound MCP client with that name already exists")
+	ErrInboundMCPClientNameInvalid         = errors.New("inbound MCP client name is invalid")
+	ErrInboundMCPClientRevoked             = errors.New("inbound MCP client is revoked")
+	ErrInboundMCPOAuthClientNoStaticBearer = errors.New("OAuth-only inbound MCP clients do not support static bearer token rotation")
+	ErrInboundMCPScopeInvalid              = errors.New("inbound MCP scope is invalid")
+	ErrInboundMCPAllowedSessionsInvalid    = errors.New("allowed session ids are invalid")
+	ErrInboundMCPAllowedToolsInvalid       = errors.New("allowed tools are invalid")
+	ErrInboundMCPRedirectURIInvalid        = errors.New("redirect URI is invalid")
+	ErrInboundMCPMaxRespBytesInvalid       = errors.New("max_response_bytes is out of range")
+	ErrInboundMCPSubscriptionNotFound      = errors.New("inbound MCP event subscription not found")
+	ErrInboundMCPSubscriptionCapReached    = errors.New("maximum event subscriptions per client reached")
+	ErrInboundMCPEventNameInvalid          = errors.New("unsupported MCP event name")
+	ErrInboundMCPOAuthRequestNotFound      = errors.New("inbound MCP OAuth authorization request not found")
+	ErrInboundMCPOAuthRequestNotPending    = errors.New("inbound MCP OAuth authorization request is no longer pending")
+	ErrInboundMCPOAuthRequestExpired       = errors.New("inbound MCP OAuth authorization request has expired")
+	ErrInboundMCPOAuthPendingCapReached    = errors.New("maximum pending OAuth authorization requests reached")
+	ErrInboundMCPOAuthCodeInvalid          = errors.New("invalid or expired authorization code")
+	ErrInboundMCPOAuthCodeReplayed         = errors.New("authorization code was already used")
+	ErrInboundMCPOAuthTokenInvalid         = errors.New("invalid or expired OAuth token")
+	ErrInboundMCPOAuthTokenReused          = errors.New("refresh token reuse detected")
+	ErrInboundMCPOAuthPKCEFailed           = errors.New("PKCE code_verifier verification failed")
+	ErrInboundMCPOAuthClientCapReached     = errors.New("maximum dynamically registered OAuth clients reached")
+	ErrInboundMCPTaskNotFound              = errors.New("inbound MCP task not found")
 )
 
 func ValidInboundMCPScope(scope string) bool {
@@ -95,6 +129,13 @@ type InboundMCPClient struct {
 	CreatedAt               string
 	UpdatedAt               string
 	ActiveSubscriptionCount int
+	AuthMode                string
+	RedirectURIs            []string
+	OAuthClientSecretHash   string
+	EgressGranted           bool
+	MaxResponseBytes        int
+	AllowedTools            []string
+	HostProfile             string
 }
 
 func (c InboundMCPClient) HasScope(scope string) bool {
@@ -105,13 +146,33 @@ func (c InboundMCPClient) AllowsSession(sessionID string) bool {
 	return sessionID != "" && slices.Contains(c.AllowedSessionIDs, sessionID)
 }
 
+func (c InboundMCPClient) AllowsRedirectURI(uri string) bool {
+	return uri != "" && slices.Contains(c.RedirectURIs, uri)
+}
+
 type NewInboundMCPClient struct {
-	ClientID          string
-	Name              string
-	TokenHash         string
-	TokenHint         string
-	Scopes            []string
-	AllowedSessionIDs []string
+	ClientID              string
+	Name                  string
+	TokenHash             string
+	TokenHint             string
+	Scopes                []string
+	AllowedSessionIDs     []string
+	AuthMode              string
+	RedirectURIs          []string
+	OAuthClientSecretHash string
+	EgressGranted         *bool
+	MaxResponseBytes      int
+	AllowedTools          []string
+	HostProfile           string
+}
+
+type UpdateInboundMCPClientEgressPolicyInput struct {
+	EgressGranted       bool
+	MaxResponseBytes    int
+	AllowedTools        []string
+	ReplaceAllowedTools bool
+	RedirectURIs        []string
+	ReplaceRedirectURIs bool
 }
 
 type InboundMCPEventSubscription struct {
@@ -187,11 +248,59 @@ func (r *Repository) CreateInboundMCPClient(ctx context.Context, input NewInboun
 	if err != nil {
 		return InboundMCPClient{}, err
 	}
+	redirectURIs, err := NormalizeOAuthRedirectURIs(input.RedirectURIs)
+	if err != nil {
+		return InboundMCPClient{}, err
+	}
+	allowedTools, err := NormalizeInboundAllowedTools(input.AllowedTools)
+	if err != nil {
+		return InboundMCPClient{}, err
+	}
+	maxRespBytes := input.MaxResponseBytes
+	if maxRespBytes == 0 {
+		maxRespBytes = DefaultInboundMCPMaxRespBytes
+	}
+	if maxRespBytes < MinInboundMCPMaxRespBytes || maxRespBytes > MaxInboundMCPMaxRespBytes {
+		return InboundMCPClient{}, ErrInboundMCPMaxRespBytesInvalid
+	}
+	authMode := strings.TrimSpace(input.AuthMode)
+	if authMode == "" {
+		if len(redirectURIs) > 0 {
+			authMode = InboundMCPAuthModeOAuthPublic
+		} else {
+			authMode = InboundMCPAuthModeBearer
+		}
+	}
+	switch authMode {
+	case InboundMCPAuthModeBearer, InboundMCPAuthModeOAuthPublic, InboundMCPAuthModeOAuthConfidential:
+	default:
+		return InboundMCPClient{}, errors.New("invalid inbound MCP auth mode")
+	}
+	// Remote OAuth hosts fail closed on egress until explicitly granted by the
+	// owner; legacy local loopback bearer clients created explicitly by the
+	// owner keep egress_granted=true unless explicitly set to false.
+	egressGranted := len(redirectURIs) == 0 && authMode == InboundMCPAuthModeBearer
+	if input.EgressGranted != nil {
+		egressGranted = *input.EgressGranted
+	}
+	hostProfile := strings.TrimSpace(input.HostProfile)
+	if utf8.RuneCountInString(hostProfile) > MaxInboundMCPHostProfileRunes {
+		return InboundMCPClient{}, ErrInboundMCPClientNameInvalid
+	}
+
 	scopesJSON, err := json.Marshal(scopes)
 	if err != nil {
 		return InboundMCPClient{}, err
 	}
 	sessionsJSON, err := json.Marshal(allowedSessions)
+	if err != nil {
+		return InboundMCPClient{}, err
+	}
+	redirectsJSON, err := json.Marshal(redirectURIs)
+	if err != nil {
+		return InboundMCPClient{}, err
+	}
+	toolsJSON, err := json.Marshal(allowedTools)
 	if err != nil {
 		return InboundMCPClient{}, err
 	}
@@ -201,25 +310,36 @@ func (r *Repository) CreateInboundMCPClient(ctx context.Context, input NewInboun
 	}
 	createdAt := now()
 	client := InboundMCPClient{
-		ClientID:          clientID,
-		Name:              name,
-		TokenHash:         input.TokenHash,
-		TokenHint:         input.TokenHint,
-		Scopes:            scopes,
-		AllowedSessionIDs: allowedSessions,
-		Status:            InboundMCPClientStatusActive,
-		CreatedAt:         createdAt,
-		UpdatedAt:         createdAt,
+		ClientID:              clientID,
+		Name:                  name,
+		TokenHash:             input.TokenHash,
+		TokenHint:             input.TokenHint,
+		Scopes:                scopes,
+		AllowedSessionIDs:     allowedSessions,
+		Status:                InboundMCPClientStatusActive,
+		CreatedAt:             createdAt,
+		UpdatedAt:             createdAt,
+		AuthMode:              authMode,
+		RedirectURIs:          redirectURIs,
+		OAuthClientSecretHash: strings.TrimSpace(input.OAuthClientSecretHash),
+		EgressGranted:         egressGranted,
+		MaxResponseBytes:      maxRespBytes,
+		AllowedTools:          allowedTools,
+		HostProfile:           hostProfile,
 	}
 	_, err = r.db.ExecContext(ctx, `
 		INSERT INTO inbound_mcp_clients (
 			id, name, token_hash, token_hint, scopes_json, allowed_session_ids_json,
-			status, revoked_at, last_used_at, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+			status, revoked_at, last_used_at, created_at, updated_at,
+			auth_mode, redirect_uris_json, oauth_client_secret_hash,
+			egress_granted, max_response_bytes, allowed_tools_json, host_profile
+		) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		client.ClientID, client.Name, client.TokenHash, client.TokenHint,
 		string(scopesJSON), string(sessionsJSON),
 		client.Status, createdAt, createdAt,
+		client.AuthMode, string(redirectsJSON), client.OAuthClientSecretHash,
+		boolToInt(client.EgressGranted), client.MaxResponseBytes, string(toolsJSON), client.HostProfile,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -230,16 +350,20 @@ func (r *Repository) CreateInboundMCPClient(ctx context.Context, input NewInboun
 	return client, nil
 }
 
-func (r *Repository) ListInboundMCPClients(ctx context.Context) ([]InboundMCPClient, error) {
-	current := now()
-	rows, err := r.db.QueryContext(ctx, `
+const inboundMCPClientSelectCols = `
 		SELECT c.id, c.name, c.token_hash, c.token_hint, c.scopes_json, c.allowed_session_ids_json,
 		       c.status, COALESCE(c.revoked_at, ''), COALESCE(c.last_used_at, ''),
 		       c.created_at, c.updated_at,
 		       (SELECT COUNT(*) FROM inbound_mcp_event_subscriptions s
 		        WHERE s.client_id = c.id AND s.status = 'active'
-		          AND (s.expires_at IS NULL OR s.expires_at = '' OR s.expires_at > ?))
-		FROM inbound_mcp_clients c
+		          AND (s.expires_at IS NULL OR s.expires_at = '' OR s.expires_at > ?)),
+		       c.auth_mode, c.redirect_uris_json, c.oauth_client_secret_hash,
+		       c.egress_granted, c.max_response_bytes, c.allowed_tools_json, c.host_profile
+		FROM inbound_mcp_clients c`
+
+func (r *Repository) ListInboundMCPClients(ctx context.Context) ([]InboundMCPClient, error) {
+	current := now()
+	rows, err := r.db.QueryContext(ctx, inboundMCPClientSelectCols+`
 		ORDER BY CASE c.status WHEN 'active' THEN 0 ELSE 1 END, c.name COLLATE NOCASE, c.id
 	`, current)
 	if err != nil {
@@ -259,14 +383,7 @@ func (r *Repository) ListInboundMCPClients(ctx context.Context) ([]InboundMCPCli
 
 func (r *Repository) GetInboundMCPClient(ctx context.Context, clientID string) (InboundMCPClient, error) {
 	current := now()
-	row := r.db.QueryRowContext(ctx, `
-		SELECT c.id, c.name, c.token_hash, c.token_hint, c.scopes_json, c.allowed_session_ids_json,
-		       c.status, COALESCE(c.revoked_at, ''), COALESCE(c.last_used_at, ''),
-		       c.created_at, c.updated_at,
-		       (SELECT COUNT(*) FROM inbound_mcp_event_subscriptions s
-		        WHERE s.client_id = c.id AND s.status = 'active'
-		          AND (s.expires_at IS NULL OR s.expires_at = '' OR s.expires_at > ?))
-		FROM inbound_mcp_clients c
+	row := r.db.QueryRowContext(ctx, inboundMCPClientSelectCols+`
 		WHERE c.id = ?
 	`, current, clientID)
 	client, err := scanInboundMCPClient(row)
@@ -277,18 +394,11 @@ func (r *Repository) GetInboundMCPClient(ctx context.Context, clientID string) (
 }
 
 func (r *Repository) AuthenticateInboundMCPClient(ctx context.Context, tokenHash string) (InboundMCPClient, error) {
-	if tokenHash == "" {
+	if tokenHash == "" || !strings.HasPrefix(tokenHash, "sha256:") {
 		return InboundMCPClient{}, ErrInboundMCPClientNotFound
 	}
 	current := now()
-	row := r.db.QueryRowContext(ctx, `
-		SELECT c.id, c.name, c.token_hash, c.token_hint, c.scopes_json, c.allowed_session_ids_json,
-		       c.status, COALESCE(c.revoked_at, ''), COALESCE(c.last_used_at, ''),
-		       c.created_at, c.updated_at,
-		       (SELECT COUNT(*) FROM inbound_mcp_event_subscriptions s
-		        WHERE s.client_id = c.id AND s.status = 'active'
-		          AND (s.expires_at IS NULL OR s.expires_at = '' OR s.expires_at > ?))
-		FROM inbound_mcp_clients c
+	row := r.db.QueryRowContext(ctx, inboundMCPClientSelectCols+`
 		WHERE c.token_hash = ? AND c.status = 'active'
 	`, current, tokenHash)
 	client, err := scanInboundMCPClient(row)
@@ -376,8 +486,8 @@ func (r *Repository) RotateInboundMCPClientToken(ctx context.Context, clientID, 
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var status string
-	if err := tx.QueryRowContext(ctx, `SELECT status FROM inbound_mcp_clients WHERE id = ?`, clientID).Scan(&status); err != nil {
+	var status, authMode string
+	if err := tx.QueryRowContext(ctx, `SELECT status, auth_mode FROM inbound_mcp_clients WHERE id = ?`, clientID).Scan(&status, &authMode); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return InboundMCPClient{}, ErrInboundMCPClientNotFound
 		}
@@ -386,11 +496,31 @@ func (r *Repository) RotateInboundMCPClientToken(ctx context.Context, clientID, 
 	if status != InboundMCPClientStatusActive {
 		return InboundMCPClient{}, ErrInboundMCPClientRevoked
 	}
+	if authMode != InboundMCPAuthModeBearer {
+		return InboundMCPClient{}, ErrInboundMCPOAuthClientNoStaticBearer
+	}
+	rotatedAt := now()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE inbound_mcp_clients
 		SET token_hash = ?, token_hint = ?, updated_at = ?
 		WHERE id = ?
-	`, tokenHash, tokenHint, now(), clientID); err != nil {
+	`, tokenHash, tokenHint, rotatedAt, clientID); err != nil {
+		return InboundMCPClient{}, err
+	}
+	// Also revoke any OAuth tokens or unconsumed auth codes bound to this
+	// client so rotating credentials takes effect across every token type.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE inbound_mcp_oauth_tokens
+		SET revoked_at = ?
+		WHERE client_id = ? AND revoked_at IS NULL
+	`, rotatedAt, clientID); err != nil {
+		return InboundMCPClient{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE inbound_mcp_oauth_auth_codes
+		SET consumed_at = ?
+		WHERE client_id = ? AND consumed_at IS NULL
+	`, rotatedAt, clientID); err != nil {
 		return InboundMCPClient{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -432,6 +562,110 @@ func (r *Repository) RevokeInboundMCPClient(ctx context.Context, clientID string
 		SET status = 'revoked', updated_at = ?
 		WHERE client_id = ? AND status = 'active'
 	`, revokedAt, clientID); err != nil {
+		return InboundMCPClient{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE inbound_mcp_oauth_tokens
+		SET revoked_at = ?
+		WHERE client_id = ? AND revoked_at IS NULL
+	`, revokedAt, clientID); err != nil {
+		return InboundMCPClient{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE inbound_mcp_oauth_auth_codes
+		SET consumed_at = ?
+		WHERE client_id = ? AND consumed_at IS NULL
+	`, revokedAt, clientID); err != nil {
+		return InboundMCPClient{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE inbound_mcp_oauth_auth_requests
+		SET status = 'denied', decided_at = ?, updated_at = ?
+		WHERE client_id = ? AND status = 'pending'
+	`, revokedAt, revokedAt, clientID); err != nil {
+		return InboundMCPClient{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return InboundMCPClient{}, err
+	}
+	return r.GetInboundMCPClient(ctx, clientID)
+}
+
+func (r *Repository) UpdateInboundMCPClientEgressPolicy(
+	ctx context.Context,
+	clientID string,
+	input UpdateInboundMCPClientEgressPolicyInput,
+) (InboundMCPClient, error) {
+	if input.MaxResponseBytes != 0 &&
+		(input.MaxResponseBytes < MinInboundMCPMaxRespBytes || input.MaxResponseBytes > MaxInboundMCPMaxRespBytes) {
+		return InboundMCPClient{}, ErrInboundMCPMaxRespBytesInvalid
+	}
+	var allowedTools []string
+	var err error
+	replaceTools := len(input.AllowedTools) > 0 || input.ReplaceAllowedTools
+	if replaceTools {
+		allowedTools, err = NormalizeInboundAllowedTools(input.AllowedTools)
+		if err != nil {
+			return InboundMCPClient{}, err
+		}
+	}
+	var redirectURIs []string
+	replaceRedirects := len(input.RedirectURIs) > 0 || input.ReplaceRedirectURIs
+	if replaceRedirects {
+		redirectURIs, err = NormalizeOAuthRedirectURIs(input.RedirectURIs)
+		if err != nil {
+			return InboundMCPClient{}, err
+		}
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return InboundMCPClient{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var status, existingToolsJSON, existingRedirectsJSON string
+	var existingMaxResp int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT status, max_response_bytes, allowed_tools_json, redirect_uris_json
+		FROM inbound_mcp_clients WHERE id = ?
+	`, clientID).Scan(&status, &existingMaxResp, &existingToolsJSON, &existingRedirectsJSON); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return InboundMCPClient{}, ErrInboundMCPClientNotFound
+		}
+		return InboundMCPClient{}, err
+	}
+	if status != InboundMCPClientStatusActive {
+		return InboundMCPClient{}, ErrInboundMCPClientRevoked
+	}
+
+	maxRespBytes := existingMaxResp
+	if input.MaxResponseBytes != 0 {
+		maxRespBytes = input.MaxResponseBytes
+	}
+	toolsJSONStr := existingToolsJSON
+	if replaceTools {
+		toolsJSON, marshalErr := json.Marshal(allowedTools)
+		if marshalErr != nil {
+			return InboundMCPClient{}, marshalErr
+		}
+		toolsJSONStr = string(toolsJSON)
+	}
+	redirectsJSONStr := existingRedirectsJSON
+	if replaceRedirects {
+		redirectsJSON, marshalErr := json.Marshal(redirectURIs)
+		if marshalErr != nil {
+			return InboundMCPClient{}, marshalErr
+		}
+		redirectsJSONStr = string(redirectsJSON)
+	}
+
+	updatedAt := now()
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE inbound_mcp_clients
+		SET egress_granted = ?, max_response_bytes = ?, allowed_tools_json = ?, redirect_uris_json = ?, updated_at = ?
+		WHERE id = ?
+	`, boolToInt(input.EgressGranted), maxRespBytes, toolsJSONStr, redirectsJSONStr, updatedAt, clientID); err != nil {
 		return InboundMCPClient{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -641,6 +875,7 @@ func (r *Repository) ListActiveEventSubscriptionsForEvent(ctx context.Context, e
 		WHERE s.status = 'active'
 		  AND s.event_name = ?
 		  AND c.status = 'active'
+		  AND c.egress_granted = 1
 		ORDER BY s.created_at, s.id
 	`, eventName)
 	if err != nil {
@@ -692,19 +927,20 @@ func (r *Repository) ListActiveEventSubscriptionsForEvent(ctx context.Context, e
 // authorized for events:subscribe, and unexpired.
 func (r *Repository) InboundMCPEventSubscriptionDeliverable(ctx context.Context, subscriptionID string, at time.Time) (bool, error) {
 	var subStatus, expiresAt, clientStatus, scopesJSON string
+	var egressGranted int
 	err := r.db.QueryRowContext(ctx, `
-		SELECT s.status, COALESCE(s.expires_at, ''), c.status, c.scopes_json
+		SELECT s.status, COALESCE(s.expires_at, ''), c.status, c.scopes_json, c.egress_granted
 		FROM inbound_mcp_event_subscriptions s
 		JOIN inbound_mcp_clients c ON c.id = s.client_id
 		WHERE s.id = ?
-	`, subscriptionID).Scan(&subStatus, &expiresAt, &clientStatus, &scopesJSON)
+	`, subscriptionID).Scan(&subStatus, &expiresAt, &clientStatus, &scopesJSON, &egressGranted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, err
 	}
-	if subStatus != InboundMCPSubscriptionStatusActive || clientStatus != InboundMCPClientStatusActive {
+	if subStatus != InboundMCPSubscriptionStatusActive || clientStatus != InboundMCPClientStatusActive || egressGranted != 1 {
 		return false, nil
 	}
 	if expiresAt != "" {
@@ -767,13 +1003,16 @@ func (r *Repository) CountPendingApprovalsForRun(ctx context.Context, runID stri
 
 func scanInboundMCPClient(scanner interface{ Scan(...any) error }) (InboundMCPClient, error) {
 	var client InboundMCPClient
-	var scopesJSON, sessionsJSON string
+	var scopesJSON, sessionsJSON, redirectsJSON, toolsJSON string
+	var egressGranted int
 	if err := scanner.Scan(
 		&client.ClientID, &client.Name, &client.TokenHash, &client.TokenHint,
 		&scopesJSON, &sessionsJSON, &client.Status,
 		&client.RevokedAt, &client.LastUsedAt,
 		&client.CreatedAt, &client.UpdatedAt,
 		&client.ActiveSubscriptionCount,
+		&client.AuthMode, &redirectsJSON, &client.OAuthClientSecretHash,
+		&egressGranted, &client.MaxResponseBytes, &toolsJSON, &client.HostProfile,
 	); err != nil {
 		return InboundMCPClient{}, err
 	}
@@ -783,6 +1022,13 @@ func scanInboundMCPClient(scanner interface{ Scan(...any) error }) (InboundMCPCl
 	if err := json.Unmarshal([]byte(sessionsJSON), &client.AllowedSessionIDs); err != nil {
 		return InboundMCPClient{}, err
 	}
+	if err := json.Unmarshal([]byte(redirectsJSON), &client.RedirectURIs); err != nil {
+		return InboundMCPClient{}, err
+	}
+	if err := json.Unmarshal([]byte(toolsJSON), &client.AllowedTools); err != nil {
+		return InboundMCPClient{}, err
+	}
+	client.EgressGranted = egressGranted == 1
 	return client, nil
 }
 

@@ -29,8 +29,23 @@ enum InboundMcpSubscriptionStatus {
   INBOUND_MCP_SUBSCRIPTION_STATUS_REVOKED = 2;
 }
 
+enum InboundMcpAuthMode {
+  INBOUND_MCP_AUTH_MODE_UNSPECIFIED = 0;
+  INBOUND_MCP_AUTH_MODE_BEARER = 1;
+  INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC = 2;
+  INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL = 3;
+}
+
+enum InboundMcpOAuthRequestStatus {
+  INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED = 0;
+  INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING = 1;
+  INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED = 2;
+  INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED = 3;
+  INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED = 4;
+}
+
 // Metadata for a paired inbound MCP client. Never contains the raw bearer
-// token or its stored SHA-256 digest.
+// token, OAuth client secret, or their stored SHA-256 digests.
 message InboundMcpClient {
   string client_id = 1;
   string name = 2;
@@ -43,6 +58,27 @@ message InboundMcpClient {
   google.protobuf.Timestamp revoked_at = 9;
   google.protobuf.Timestamp last_used_at = 10;
   int32 active_subscription_count = 11;
+  InboundMcpAuthMode auth_mode = 12;
+  repeated string redirect_uris = 13;
+  bool egress_granted = 14;
+  int32 max_response_bytes = 15;
+  repeated string allowed_tools = 16;
+  string host_profile = 17;
+}
+
+// Metadata for a pending or decided OAuth 2.1 + PKCE authorization request.
+message InboundMcpOAuthRequest {
+  string request_id = 1;
+  string client_id = 2;
+  string client_name = 3;
+  string redirect_uri = 4;
+  repeated InboundMcpScope requested_scopes = 5;
+  repeated InboundMcpScope approved_scopes = 6;
+  string resource = 7;
+  InboundMcpOAuthRequestStatus status = 8;
+  google.protobuf.Timestamp expires_at = 9;
+  google.protobuf.Timestamp decided_at = 10;
+  google.protobuf.Timestamp created_at = 11;
 }
 
 // Metadata for a persisted MCP Events webhook subscription. Never contains the
@@ -62,6 +98,11 @@ message CreateInboundMcpClientRequest {
   string name = 1;
   repeated InboundMcpScope scopes = 2;
   repeated string allowed_session_ids = 3;
+  repeated string redirect_uris = 4;
+  optional bool egress_granted = 5;
+  int32 max_response_bytes = 6;
+  repeated string allowed_tools = 7;
+  string host_profile = 8;
 }
 
 message CreateInboundMcpClientResponse {
@@ -84,6 +125,16 @@ message UpdateInboundMcpClientScopesRequest {
   string client_id = 1;
   repeated InboundMcpScope scopes = 2;
   repeated string allowed_session_ids = 3;
+}
+
+message UpdateInboundMcpClientEgressPolicyRequest {
+  string client_id = 1;
+  bool egress_granted = 2;
+  int32 max_response_bytes = 3;
+  repeated string allowed_tools = 4;
+  repeated string redirect_uris = 5;
+  bool replace_allowed_tools = 6;
+  bool replace_redirect_uris = 7;
 }
 
 message RotateInboundMcpClientTokenRequest {
@@ -120,16 +171,51 @@ message RevokeInboundMcpEventSubscriptionRequest {
 
 message RevokeInboundMcpEventSubscriptionResponse {}
 
+message ListInboundMcpOAuthRequestsRequest {
+  string client_id = 1;
+}
+
+message ListInboundMcpOAuthRequestsResponse {
+  repeated InboundMcpOAuthRequest requests = 1;
+}
+
+message ApproveInboundMcpOAuthRequestRequest {
+  string request_id = 1;
+  repeated InboundMcpScope approved_scopes = 2;
+  repeated string allowed_session_ids = 3;
+  bool egress_granted = 4;
+  int32 max_response_bytes = 5;
+  repeated string allowed_tools = 6;
+  bool replace_allowed_tools = 7;
+}
+
+message ApproveInboundMcpOAuthRequestResponse {
+  InboundMcpOAuthRequest request = 1;
+  // Returned once at approval and never stored in plaintext.
+  string authorization_code = 2;
+  // Redirect URL with code and state bound to the request's redirect_uri.
+  string callback_url = 3;
+}
+
+message DenyInboundMcpOAuthRequestRequest {
+  string request_id = 1;
+}
+
 // Public-only management surface for the opt-in loopback inbound Turing MCP
-// server (MCPX-001) and its OpenAI MCP Events subscriptions.
+// server (MCPX-001/MCPX-002), its OAuth 2.1 approvals, and its OpenAI MCP
+// Events subscriptions.
 service InboundMcpService {
   rpc CreateInboundMcpClient(CreateInboundMcpClientRequest) returns (CreateInboundMcpClientResponse);
   rpc ListInboundMcpClients(ListInboundMcpClientsRequest) returns (ListInboundMcpClientsResponse);
   rpc GetInboundMcpClient(GetInboundMcpClientRequest) returns (InboundMcpClient);
   rpc UpdateInboundMcpClientScopes(UpdateInboundMcpClientScopesRequest) returns (InboundMcpClient);
+  rpc UpdateInboundMcpClientEgressPolicy(UpdateInboundMcpClientEgressPolicyRequest) returns (InboundMcpClient);
   rpc RotateInboundMcpClientToken(RotateInboundMcpClientTokenRequest) returns (RotateInboundMcpClientTokenResponse);
   rpc RevokeInboundMcpClient(RevokeInboundMcpClientRequest) returns (InboundMcpClient);
   rpc DeleteInboundMcpClient(DeleteInboundMcpClientRequest) returns (DeleteInboundMcpClientResponse);
   rpc ListInboundMcpEventSubscriptions(ListInboundMcpEventSubscriptionsRequest) returns (ListInboundMcpEventSubscriptionsResponse);
   rpc RevokeInboundMcpEventSubscription(RevokeInboundMcpEventSubscriptionRequest) returns (RevokeInboundMcpEventSubscriptionResponse);
+  rpc ListInboundMcpOAuthRequests(ListInboundMcpOAuthRequestsRequest) returns (ListInboundMcpOAuthRequestsResponse);
+  rpc ApproveInboundMcpOAuthRequest(ApproveInboundMcpOAuthRequestRequest) returns (ApproveInboundMcpOAuthRequestResponse);
+  rpc DenyInboundMcpOAuthRequest(DenyInboundMcpOAuthRequestRequest) returns (InboundMcpOAuthRequest);
 }

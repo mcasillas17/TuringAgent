@@ -105,5 +105,70 @@ class InboundMcpSubscriptionStatus extends $pb.ProtobufEnum {
   const InboundMcpSubscriptionStatus._(super.value, super.name);
 }
 
+class InboundMcpAuthMode extends $pb.ProtobufEnum {
+  static const InboundMcpAuthMode INBOUND_MCP_AUTH_MODE_UNSPECIFIED =
+      InboundMcpAuthMode._(
+          0, _omitEnumNames ? '' : 'INBOUND_MCP_AUTH_MODE_UNSPECIFIED');
+  static const InboundMcpAuthMode INBOUND_MCP_AUTH_MODE_BEARER =
+      InboundMcpAuthMode._(
+          1, _omitEnumNames ? '' : 'INBOUND_MCP_AUTH_MODE_BEARER');
+  static const InboundMcpAuthMode INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC =
+      InboundMcpAuthMode._(
+          2, _omitEnumNames ? '' : 'INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC');
+  static const InboundMcpAuthMode INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL =
+      InboundMcpAuthMode._(
+          3, _omitEnumNames ? '' : 'INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL');
+
+  static const $core.List<InboundMcpAuthMode> values = <InboundMcpAuthMode>[
+    INBOUND_MCP_AUTH_MODE_UNSPECIFIED,
+    INBOUND_MCP_AUTH_MODE_BEARER,
+    INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC,
+    INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL,
+  ];
+
+  static final $core.List<InboundMcpAuthMode?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static InboundMcpAuthMode? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const InboundMcpAuthMode._(super.value, super.name);
+}
+
+class InboundMcpOAuthRequestStatus extends $pb.ProtobufEnum {
+  static const InboundMcpOAuthRequestStatus
+      INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED =
+      InboundMcpOAuthRequestStatus._(0,
+          _omitEnumNames ? '' : 'INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED');
+  static const InboundMcpOAuthRequestStatus
+      INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING = InboundMcpOAuthRequestStatus._(
+          1, _omitEnumNames ? '' : 'INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING');
+  static const InboundMcpOAuthRequestStatus
+      INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED =
+      InboundMcpOAuthRequestStatus._(
+          2, _omitEnumNames ? '' : 'INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED');
+  static const InboundMcpOAuthRequestStatus
+      INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED = InboundMcpOAuthRequestStatus._(
+          3, _omitEnumNames ? '' : 'INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED');
+  static const InboundMcpOAuthRequestStatus
+      INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED = InboundMcpOAuthRequestStatus._(
+          4, _omitEnumNames ? '' : 'INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED');
+
+  static const $core.List<InboundMcpOAuthRequestStatus> values =
+      <InboundMcpOAuthRequestStatus>[
+    INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED,
+    INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING,
+    INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED,
+    INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED,
+    INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED,
+  ];
+
+  static final $core.List<InboundMcpOAuthRequestStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static InboundMcpOAuthRequestStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const InboundMcpOAuthRequestStatus._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/timestamp.proto";
+
+// Explicit closed-vocabulary capabilities granted to a registered inbound
+// A2A v1.0 peer (A2A-002). Anonymous callers receive zero capability.
+enum InboundA2aScope {
+  INBOUND_A2A_SCOPE_UNSPECIFIED = 0;
+  INBOUND_A2A_SCOPE_CARD_READ = 1;
+  INBOUND_A2A_SCOPE_TASKS_SUBMIT = 2;
+  INBOUND_A2A_SCOPE_TASKS_READ = 3;
+  INBOUND_A2A_SCOPE_TASKS_CANCEL = 4;
+}
+
+enum InboundA2aPeerStatus {
+  INBOUND_A2A_PEER_STATUS_UNSPECIFIED = 0;
+  INBOUND_A2A_PEER_STATUS_ACTIVE = 1;
+  INBOUND_A2A_PEER_STATUS_REVOKED = 2;
+}
+
+// Metadata for a registered inbound A2A v1.0 peer credential. Never contains
+// the raw bearer token or its stored SHA-256 digest.
+message InboundA2aPeer {
+  string peer_id = 1;
+  string name = 2;
+  string token_hint = 3;
+  repeated InboundA2aScope scopes = 4;
+  repeated string allowed_session_ids = 5;
+  repeated string allowed_tools = 6;
+  repeated string allowed_skills = 7;
+  int32 max_requests_per_minute = 8;
+  int32 max_response_bytes = 9;
+  InboundA2aPeerStatus status = 10;
+  google.protobuf.Timestamp created_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  google.protobuf.Timestamp revoked_at = 13;
+  google.protobuf.Timestamp last_used_at = 14;
+}
+
+message CreateInboundA2aPeerRequest {
+  string name = 1;
+  repeated InboundA2aScope scopes = 2;
+  repeated string allowed_session_ids = 3;
+  repeated string allowed_tools = 4;
+  repeated string allowed_skills = 5;
+  int32 max_requests_per_minute = 6;
+  int32 max_response_bytes = 7;
+}
+
+message CreateInboundA2aPeerResponse {
+  InboundA2aPeer peer = 1;
+  // Returned once at creation and never stored or retrievable again.
+  string bearer_token = 2;
+}
+
+message ListInboundA2aPeersRequest {}
+
+message ListInboundA2aPeersResponse {
+  repeated InboundA2aPeer peers = 1;
+}
+
+message GetInboundA2aPeerRequest {
+  string peer_id = 1;
+}
+
+message UpdateInboundA2aPeerPolicyRequest {
+  string peer_id = 1;
+  repeated InboundA2aScope scopes = 2;
+  repeated string allowed_session_ids = 3;
+  repeated string allowed_tools = 4;
+  repeated string allowed_skills = 5;
+  int32 max_requests_per_minute = 6;
+  int32 max_response_bytes = 7;
+}
+
+message RotateInboundA2aPeerTokenRequest {
+  string peer_id = 1;
+}
+
+message RotateInboundA2aPeerTokenResponse {
+  InboundA2aPeer peer = 1;
+  // Returned once at rotation; the previous bearer token is invalidated immediately.
+  string bearer_token = 2;
+}
+
+message RevokeInboundA2aPeerRequest {
+  string peer_id = 1;
+}
+
+message DeleteInboundA2aPeerRequest {
+  string peer_id = 1;
+}
+
+message DeleteInboundA2aPeerResponse {}
+
+// Public-only management surface for the opt-in loopback inbound A2A v1.0
+// server (A2A-002).
+service InboundA2aService {
+  rpc CreateInboundA2aPeer(CreateInboundA2aPeerRequest) returns (CreateInboundA2aPeerResponse);
+  rpc ListInboundA2aPeers(ListInboundA2aPeersRequest) returns (ListInboundA2aPeersResponse);
+  rpc GetInboundA2aPeer(GetInboundA2aPeerRequest) returns (InboundA2aPeer);
+  rpc UpdateInboundA2aPeerPolicy(UpdateInboundA2aPeerPolicyRequest) returns (InboundA2aPeer);
+  rpc RotateInboundA2aPeerToken(RotateInboundA2aPeerTokenRequest) returns (RotateInboundA2aPeerTokenResponse);
+  rpc RevokeInboundA2aPeer(RevokeInboundA2aPeerRequest) returns (InboundA2aPeer);
+  rpc DeleteInboundA2aPeer(DeleteInboundA2aPeerRequest) returns (DeleteInboundA2aPeerResponse);
+}

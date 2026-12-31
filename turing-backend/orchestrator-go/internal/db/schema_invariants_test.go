@@ -236,6 +236,36 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		kind:      schemaTableIndependent,
 		rationale: "Destination-specific memory sensitivity overrides are user-managed consent records with explicit revocation and contain no conversation content.",
 	},
+	{
+		table:       "inbound_mcp_oauth_auth_requests",
+		kind:        schemaTableCascadeOwned,
+		sourceTable: "inbound_mcp_clients",
+	},
+	{
+		table:       "inbound_mcp_oauth_auth_codes",
+		kind:        schemaTableCascadeOwned,
+		sourceTable: "inbound_mcp_clients",
+	},
+	{
+		table:       "inbound_mcp_oauth_tokens",
+		kind:        schemaTableCascadeOwned,
+		sourceTable: "inbound_mcp_clients",
+	},
+	{
+		table:       "inbound_mcp_tasks",
+		kind:        schemaTableCascadeOwned,
+		sourceTable: "sessions",
+	},
+	{
+		table:     "inbound_a2a_peers",
+		kind:      schemaTableIndependent,
+		rationale: "Inbound A2A peer credentials are user-managed access grants with explicit scopes, tool/skill ceilings, and immediate revocation.",
+	},
+	{
+		table:       "inbound_a2a_tasks",
+		kind:        schemaTableCascadeOwned,
+		sourceTable: "sessions",
+	},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

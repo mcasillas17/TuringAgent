@@ -190,3 +190,9 @@ func TestInboundMCPListenAddrIsStrictlyLoopback(t *testing.T) {
 		t.Fatalf("inboundMCPListenAddr(3002) = %q, want 127.0.0.1:3002", got)
 	}
 }
+
+func TestInboundA2AListenAddrIsStrictlyLoopback(t *testing.T) {
+	if got := inboundA2AListenAddr(3003); got != "127.0.0.1:3003" {
+		t.Fatalf("inboundA2AListenAddr(3003) = %q, want 127.0.0.1:3003", got)
+	}
+}

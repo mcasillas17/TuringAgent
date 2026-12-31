@@ -19,6 +19,13 @@ func TestAppRegistersDeviceServicePublicOnlyAndAcceptsDeviceAuditActor(t *testin
 	if _, ok := app.InternalServer.GetServiceInfo()["turing.v1.DeviceService"]; ok {
 		t.Fatal("internal server must not register turing.v1.DeviceService")
 	}
+	// ApproveInboundMcpOAuthRequest mutates client scopes, allowed sessions,
+	// egress grant, and tool policy — an approvals-only device must not be
+	// able to invoke it.
+	if allowed, ok := devicesvc.MethodAllowedScopes(turingv1.InboundMcpService_ApproveInboundMcpOAuthRequest_FullMethodName); !ok ||
+		devicesvc.HasAnyScope([]string{"approvals"}, allowed) || !devicesvc.HasAnyScope([]string{"workspace"}, allowed) {
+		t.Fatalf("ApproveInboundMcpOAuthRequest scopes = %v (ok=%v); want workspace only", allowed, ok)
+	}
 	if err := app.AuditService.Record(context.Background(), "", "device", "dev_probe", "schema.probe", "dev_probe", nil); err != nil {
 		t.Fatalf("actor_type 'device' rejected by audit_logs schema: %v", err)
 	}

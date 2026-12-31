@@ -117,34 +117,57 @@ func (r *Repository) ResolveMemoryProvenanceSessions(ctx context.Context, sessio
 	return resolved, nil
 }
 
-// RunMemoryDestination reports whether a run targets a remote model and, when
-// it does, its canonical destination host for sensitivity evaluation.
+// RunMemoryDestination reports where a run's memory reads and pinned context
+// may travel (local, remote_model, mcp_export, or a2a) together with its
+// destination identity for MEM-017 sensitivity evaluation.
 type RunMemoryDestination struct {
-	DestinationKind string
-	Destination     string
+	DestinationKind string `json:"destinationKind"`
+	Destination     string `json:"destination"`
 }
 
 // RunMemoryDestination reads a run's execution destination from the
-// orchestrator's own tables. Local runs return DestinationLocal; remote-model
-// runs (openai_compatible or external agent) return DestinationRemoteModel
-// together with the canonical endpoint host.
+// orchestrator's own tables. Runs with an explicit persisted memoryDestination
+// (such as inbound MCP tasks -> mcp_export or inbound A2A tasks -> a2a) honor
+// that boundary; remote-model runs return DestinationRemoteModel with their
+// canonical endpoint host; ordinary local runs return DestinationLocal.
 func (r *Repository) RunMemoryDestination(ctx context.Context, runID string) (RunMemoryDestination, error) {
 	var provider string
 	var externalHost sql.NullString
 	var decisionProvider sql.NullString
 	var decisionHost sql.NullString
+	var jobDestKind sql.NullString
+	var jobDest sql.NullString
 	err := r.db.QueryRowContext(ctx, `
 		SELECT
 			run.model_provider,
 			run.external_agent_host,
 			decision.provider,
-			decision.endpoint_host
+			decision.endpoint_host,
+			json_extract(job.payload_json, '$.memoryDestination.destinationKind'),
+			json_extract(job.payload_json, '$.memoryDestination.destination')
 		FROM agent_runs run
 		LEFT JOIN run_egress_decisions decision ON decision.run_id = run.id
+		LEFT JOIN jobs job ON job.run_id = run.id
 		WHERE run.id = ?
-	`, runID).Scan(&provider, &externalHost, &decisionProvider, &decisionHost)
+	`, runID).Scan(&provider, &externalHost, &decisionProvider, &decisionHost, &jobDestKind, &jobDest)
 	if err != nil {
 		return RunMemoryDestination{}, err
+	}
+	if jobDestKind.Valid {
+		kind := strings.TrimSpace(jobDestKind.String)
+		if kind != "" && kind != "local" {
+			dest := ""
+			if jobDest.Valid {
+				dest = strings.TrimSpace(jobDest.String)
+				if kind == "remote_model" {
+					dest = strings.ToLower(dest)
+				}
+			}
+			return RunMemoryDestination{
+				DestinationKind: kind,
+				Destination:     dest,
+			}, nil
+		}
 	}
 	remote := provider == "openai_compatible" ||
 		(externalHost.Valid && strings.TrimSpace(externalHost.String) != "") ||

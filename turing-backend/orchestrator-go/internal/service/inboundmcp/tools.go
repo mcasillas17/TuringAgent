@@ -44,6 +44,7 @@ type inboundToolDef struct {
 	scope       string
 	description string
 	inputSchema map[string]any
+	execution   map[string]any
 }
 
 var inboundTools = []inboundToolDef{
@@ -130,6 +131,9 @@ var inboundTools = []inboundToolDef{
 		name:        toolTasksSubmit,
 		scope:       repository.InboundMCPScopeTasksSubmit,
 		description: "Submit a local Turing task prompt into an explicitly permitted chat session. All tool calls remain subject to Turing's native approval policy.",
+		execution: map[string]any{
+			"taskSupport": "optional",
+		},
 		inputSchema: map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,
@@ -196,11 +200,15 @@ func (s *Server) handleToolsList(client repository.InboundMCPClient, params map[
 		if !client.HasScope(tool.scope) {
 			continue
 		}
-		tools = append(tools, map[string]any{
+		entry := map[string]any{
 			"name":        tool.name,
 			"description": tool.description,
 			"inputSchema": tool.inputSchema,
-		})
+		}
+		if len(tool.execution) > 0 {
+			entry["execution"] = tool.execution
+		}
+		tools = append(tools, entry)
 	}
 	return map[string]any{"tools": tools}, nil
 }
@@ -212,7 +220,7 @@ func (s *Server) handleToolsCall(
 	params map[string]json.RawMessage,
 ) (map[string]any, *rpcError) {
 	for key := range params {
-		if key != "name" && key != "arguments" && key != "_meta" {
+		if key != "name" && key != "arguments" && key != "_meta" && key != "task" {
 			s.record(ctx, "", "mcp", client.ClientID, "inbound_mcp.tool.called", "tools/call", map[string]any{
 				"clientId":        client.ClientID,
 				"toolName":        "tools/call",
@@ -268,6 +276,26 @@ func (s *Server) handleToolsCall(
 		})
 		return nil, &rpcError{Code: rpcErrForbidden, Message: "client lacks required scope for tool"}
 	}
+	if !client.EgressGranted {
+		s.record(ctx, "", "mcp", client.ClientID, "inbound_mcp.tool.denied", tool.name, map[string]any{
+			"clientId":        client.ClientID,
+			"toolName":        tool.name,
+			"status":          "denied",
+			"reason":          "egress_not_granted",
+			"protocolVersion": protocolVersion,
+		})
+		return nil, &rpcError{Code: rpcErrForbidden, Message: "client lacks explicit egress grant"}
+	}
+	if _, hasTask := params["task"]; hasTask && (tool.name != toolTasksSubmit || protocolVersion != ProtocolVersionModern) {
+		s.record(ctx, "", "mcp", client.ClientID, "inbound_mcp.tool.called", tool.name, map[string]any{
+			"clientId":        client.ClientID,
+			"toolName":        tool.name,
+			"status":          "invalid_params",
+			"reason":          "task_param_unsupported",
+			"protocolVersion": protocolVersion,
+		})
+		return nil, &rpcError{Code: rpcErrInvalidParams, Message: "task execution parameter is only supported for turing.tasks.submit in 2026-07-28 mode"}
+	}
 
 	args := map[string]json.RawMessage{}
 	if rawArgs, hasArgs := params["arguments"]; hasArgs {
@@ -306,14 +334,17 @@ func (s *Server) handleToolsCall(
 	case toolMemoryPropose:
 		result, callErr = s.callMemoryPropose(ctx, client, args)
 	case toolTasksSubmit:
-		var runID, sessionID string
-		result, callErr, runID, sessionID = s.callTasksSubmit(ctx, client, args)
+		var runID, sessionID, taskID string
+		result, callErr, runID, sessionID, taskID = s.callTasksSubmit(ctx, client, protocolVersion, params, args)
 		if runID != "" {
 			correlationID = runID
 			extraAudit["runId"] = runID
 		}
 		if sessionID != "" {
 			extraAudit["sessionId"] = sessionID
+		}
+		if taskID != "" {
+			extraAudit["taskId"] = taskID
 		}
 	case toolTasksStatus:
 		result, callErr = s.callTasksStatus(ctx, client, args)
@@ -338,6 +369,17 @@ func (s *Server) handleToolsCall(
 	}
 	s.record(ctx, correlationID, "mcp", client.ClientID, "inbound_mcp.tool.called", tool.name, auditPayload)
 	return result, callErr
+}
+
+func effectiveResponseBudget(client repository.InboundMCPClient) int {
+	budget := maxToolResponseBytes
+	if client.MaxResponseBytes > 0 && client.MaxResponseBytes < budget {
+		budget = client.MaxResponseBytes
+	}
+	if budget < repository.MinInboundMCPMaxRespBytes {
+		budget = repository.MinInboundMCPMaxRespBytes
+	}
+	return budget
 }
 
 func (s *Server) callMemorySearch(ctx context.Context, client repository.InboundMCPClient, args map[string]json.RawMessage) (map[string]any, *rpcError) {
@@ -373,7 +415,7 @@ func (s *Server) callMemorySearch(ctx context.Context, client repository.Inbound
 	}
 
 	notes := make([]repository.MemoryNote, len(hits))
-	overriddenIDs := make(map[string]bool)
+	overriddenIDs := make(map[string]bool, len(hits))
 	for i, hit := range hits {
 		notes[i] = hit.Note
 		if hit.OverrideUsed {
@@ -381,8 +423,8 @@ func (s *Server) callMemorySearch(ctx context.Context, client repository.Inbound
 		}
 	}
 
-	results, truncated, summaryText := buildBoundedSearchResults(notes, maxToolResponseBytes)
-	// Audit only overridden beliefs that actually survived the 16 KiB response
+	results, truncated, summaryText := buildBoundedSearchResults(notes, effectiveResponseBudget(client))
+	// Audit only overridden beliefs that actually survived the response budget
 	// bound, and fail closed if recording any audit row fails.
 	for _, item := range results {
 		if id, _ := item["belief_id"].(string); overriddenIDs[id] {
@@ -420,6 +462,9 @@ func (s *Server) callMemoryRead(ctx context.Context, client repository.InboundMC
 			!errors.Is(err, repository.ErrMemorySensitivityBlocked) {
 			log.Printf("inboundmcp: read memory belief failed unexpectedly: %v", err)
 		}
+		// Return the same opaque refusal for missing, withdrawn, and
+		// sensitivity-blocked beliefs so external clients cannot probe whether
+		// a local_only or remote_ok belief exists.
 		return toolErrorResult("belief not found"), nil
 	}
 	if overrideUsed {
@@ -428,7 +473,7 @@ func (s *Server) callMemoryRead(ctx context.Context, client repository.InboundMC
 		}
 	}
 
-	content, truncated, summaryText := buildBoundedReadResult(doc.NoteID, doc.Title, doc.Content, maxToolResponseBytes)
+	content, truncated, summaryText := buildBoundedReadResult(doc.NoteID, doc.Title, doc.Content, effectiveResponseBudget(client))
 	return toolSuccessResult(summaryText, map[string]any{
 		"belief_id": doc.NoteID,
 		"title":     doc.Title,
@@ -482,11 +527,22 @@ func (s *Server) callMemoryPropose(ctx context.Context, client repository.Inboun
 		if err != nil || !state.Active || state.Kind != "chat" {
 			return toolErrorResult("session is not an active chat session"), nil
 		}
+		sessionPolicy, err := s.repo.ResolveSessionMemoryPolicy(ctx, sessionID, nil)
+		if err != nil {
+			return toolErrorResult("memory is currently unavailable"), nil
+		}
+		if kind == string(memoryfiles.KindBelief) && !sessionPolicy.Belief {
+			return toolErrorResult("belief memory tier is disabled for this session"), nil
+		}
+		if kind == string(memoryfiles.KindProfileEdit) && !sessionPolicy.Profile {
+			return toolErrorResult("profile memory tier is disabled for this session"), nil
+		}
 		candidate, err := s.repo.CreateMemoryCandidate(ctx, repository.CreateMemoryCandidateInput{
 			SessionID:          sessionID,
 			Kind:               kind,
 			Title:              title,
 			Body:               body,
+			Sensitivity:        backendegress.SensitivityLocalOnly,
 			ExternalClientID:   client.ClientID,
 			ExternalClientName: client.Name,
 		})
@@ -521,40 +577,59 @@ func (s *Server) callMemoryPropose(ctx context.Context, client repository.Inboun
 	return toolSuccessResult(marshalCompactJSON(structured), structured), nil
 }
 
-func (s *Server) callTasksSubmit(ctx context.Context, client repository.InboundMCPClient, args map[string]json.RawMessage) (map[string]any, *rpcError, string, string) {
+func (s *Server) callTasksSubmit(
+	ctx context.Context,
+	client repository.InboundMCPClient,
+	protocolVersion string,
+	params map[string]json.RawMessage,
+	args map[string]json.RawMessage,
+) (map[string]any, *rpcError, string, string, string) {
 	if err := rejectUnknownKeys(args, "session_id", "prompt", "idempotency_key"); err != nil {
-		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}, "", ""
+		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}, "", "", ""
 	}
 	sessionID, err := parseRequiredStringArg(args, "session_id", maxSessionIDBytes)
 	if err != nil {
-		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}, "", ""
+		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}, "", "", ""
 	}
 	prompt, err := parseRequiredStringArg(args, "prompt", maxTaskPromptBytes)
 	if err != nil {
-		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}, "", ""
+		return nil, &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}, "", "", ""
 	}
 	var namespacedIdempotencyKey string
 	if _, hasKey := args["idempotency_key"]; hasKey {
 		parsed, parseErr := parseRequiredStringArg(args, "idempotency_key", maxIdempotencyBytes)
 		if parseErr != nil {
-			return nil, &rpcError{Code: rpcErrInvalidParams, Message: parseErr.Error()}, "", ""
+			return nil, &rpcError{Code: rpcErrInvalidParams, Message: parseErr.Error()}, "", "", ""
 		}
 		namespacedIdempotencyKey = "mcp:" + client.ClientID + ":" + parsed
 	}
+	taskMode, taskTTL, taskErr := s.parseTaskModeRequest(protocolVersion, params)
+	if taskErr != nil {
+		return nil, taskErr, "", "", ""
+	}
 
 	if !client.AllowsSession(sessionID) {
-		return toolErrorResult("session is not permitted for this client"), nil, "", ""
+		return toolErrorResult("session is not permitted for this client"), nil, "", "", ""
 	}
 	state, err := s.repo.SessionWithdrawalState(ctx, sessionID)
 	if err != nil || !state.Active || state.Kind != "chat" {
-		return toolErrorResult("session is not an active chat session"), nil, "", sessionID
+		return toolErrorResult("session is not an active chat session"), nil, "", sessionID, ""
 	}
 	_, routed, err := s.repo.GetSessionAgent(ctx, sessionID)
 	if err != nil {
-		return toolErrorResult("could not verify session routing"), nil, "", sessionID
+		return toolErrorResult("could not verify session routing"), nil, "", sessionID, ""
 	}
 	if routed {
-		return toolErrorResult("external MCP clients cannot submit tasks to sessions routed to remote agents"), nil, "", sessionID
+		return toolErrorResult("external MCP clients cannot submit tasks to sessions routed to remote agents"), nil, "", sessionID, ""
+	}
+	if len(client.AllowedTools) > 0 {
+		hasRemote, err := s.repo.HasRemoteMCPServerInTools(ctx, client.AllowedTools)
+		if err != nil {
+			return toolErrorResult("could not verify allowed tool routing"), nil, "", sessionID, ""
+		}
+		if hasRemote {
+			return toolErrorResult("external MCP client allowed_tools may not include remote MCP servers"), nil, "", sessionID, ""
+		}
 	}
 
 	executionModel := s.localModel
@@ -571,7 +646,7 @@ func (s *Server) callTasksSubmit(ctx context.Context, client repository.InboundM
 	// turing.tasks.status output_preview (MEM-017). Clients read explicitly
 	// shared beliefs via turing.memory.search / turing.memory.read instead.
 	memoryOff := false
-	enqueued, err := s.repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
+	enqueueInput := repository.EnqueueUserMessageInput{
 		SessionID:      sessionID,
 		Content:        prompt,
 		ContentType:    "text",
@@ -585,13 +660,23 @@ func (s *Server) callTasksSubmit(ctx context.Context, client repository.InboundM
 			BeliefEnabled:  &memoryOff,
 			RecallEnabled:  &memoryOff,
 		},
+		MemoryDestination: &repository.RunMemoryDestination{
+			DestinationKind: backendegress.DestinationMCPExport,
+			Destination:     client.ClientID,
+		},
 		ValidateRouting: validateRouting,
-	})
+	}
+	if len(client.AllowedTools) > 0 {
+		enqueueInput.SelectedTools = append([]string(nil), client.AllowedTools...)
+		enqueueInput.EnforceSelectedTools = true
+	}
+
+	enqueued, err := s.repo.EnqueueUserMessage(ctx, enqueueInput)
 	if err != nil {
 		if errors.Is(err, repository.ErrIdempotencyConflict) {
-			return toolErrorResult("idempotency_key was already used with a different request"), nil, "", sessionID
+			return toolErrorResult("idempotency_key was already used with a different request"), nil, "", sessionID, ""
 		}
-		return toolErrorResult("could not enqueue task"), nil, "", sessionID
+		return toolErrorResult("could not enqueue task"), nil, "", sessionID, ""
 	}
 
 	if !enqueued.Replayed && s.bus != nil {
@@ -612,13 +697,30 @@ func (s *Server) callTasksSubmit(ctx context.Context, client repository.InboundM
 		}
 	}
 
+	if taskMode {
+		taskID, mintErr := mintPrefixedToken(mcpTaskIDPrefix, taskIDEntropyBytes)
+		if mintErr != nil {
+			return toolErrorResult("could not mint task handle"), nil, enqueued.RunID, enqueued.SessionID, ""
+		}
+		now := s.now().UTC()
+		expiresAt := now.Add(taskTTL)
+		taskRec, taskCreateErr := s.repo.CreateOrGetInboundMCPTask(
+			ctx, taskID, client.ClientID, enqueued.RunID, enqueued.SessionID,
+			repository.FormatTimestamp(expiresAt),
+		)
+		if taskCreateErr != nil {
+			return toolErrorResult("could not register task handle"), nil, enqueued.RunID, enqueued.SessionID, ""
+		}
+		return s.buildTaskCreateResult(taskRec, now), nil, enqueued.RunID, enqueued.SessionID, taskRec.TaskID
+	}
+
 	structured := map[string]any{
 		"run_id":     enqueued.RunID,
 		"session_id": enqueued.SessionID,
 		"status":     "queued",
 		"replayed":   enqueued.Replayed,
 	}
-	return toolSuccessResult(marshalCompactJSON(structured), structured), nil, enqueued.RunID, enqueued.SessionID
+	return toolSuccessResult(marshalCompactJSON(structured), structured), nil, enqueued.RunID, enqueued.SessionID, ""
 }
 
 func (s *Server) callTasksStatus(ctx context.Context, client repository.InboundMCPClient, args map[string]json.RawMessage) (map[string]any, *rpcError) {
@@ -638,19 +740,55 @@ func (s *Server) callTasksStatus(ctx context.Context, client repository.InboundM
 	if err != nil {
 		return toolErrorResult("could not read pending approvals"), nil
 	}
-	preview, truncated := truncateUTF8Bytes(run.AssistantContent, maxTaskStatusOutputPreviewBytes)
-	structured := map[string]any{
-		"run_id":                 run.RunID,
-		"session_id":             run.SessionID,
-		"status":                 run.Status,
-		"outcome_reason":         run.OutcomeReason,
-		"error_code":             run.CancellationReason,
-		"has_output":             run.HasDisplayableContent(),
-		"output_preview":         preview,
-		"truncated":              truncated,
-		"pending_approval_count": pendingApprovals,
+	structured, text := buildBoundedTaskStatusPayload(run, pendingApprovals, effectiveResponseBudget(client))
+	return toolSuccessResult(text, structured), nil
+}
+
+func encodedToolResultBytes(structured map[string]any) (string, int) {
+	summary := marshalCompactJSON(structured)
+	return summary, len(marshalCompactJSON(toolSuccessResult(summary, structured)))
+}
+
+func buildBoundedTaskStatusPayload(run repository.Run, pendingApprovals int, maxResponseBytes int) (map[string]any, string) {
+	previewBudget := maxTaskStatusOutputPreviewBytes
+	if maxResponseBytes < previewBudget {
+		previewBudget = maxResponseBytes
 	}
-	return toolSuccessResult(marshalCompactJSON(structured), structured), nil
+	makePayload := func(preview string, truncated bool) (map[string]any, string, int) {
+		structured := map[string]any{
+			"run_id":                 run.RunID,
+			"session_id":             run.SessionID,
+			"status":                 run.Status,
+			"outcome_reason":         run.OutcomeReason,
+			"error_code":             run.CancellationReason,
+			"has_output":             run.HasDisplayableContent(),
+			"output_preview":         preview,
+			"truncated":              truncated,
+			"pending_approval_count": pendingApprovals,
+		}
+		summary, total := encodedToolResultBytes(structured)
+		return structured, summary, total
+	}
+	preview, truncated := truncateUTF8Bytes(run.AssistantContent, previewBudget)
+	structured, summary, total := makePayload(preview, truncated)
+	if total <= maxResponseBytes {
+		return structured, summary
+	}
+	lo, hi := 0, len(preview)
+	best := ""
+	for lo <= hi {
+		mid := lo + (hi-lo)/2
+		candidate, _ := truncateUTF8Bytes(preview, mid)
+		_, _, probeTotal := makePayload(candidate, true)
+		if probeTotal <= maxResponseBytes {
+			best = candidate
+			lo = mid + 1
+		} else {
+			hi = mid - 1
+		}
+	}
+	structured, summary, _ = makePayload(best, true)
+	return structured, summary
 }
 
 func (s *Server) checkMemoryBeliefReadAvailable(ctx context.Context) (string, bool) {
@@ -691,11 +829,10 @@ func (s *Server) checkMemoryProposeAvailable(ctx context.Context, kind string) (
 }
 
 func (s *Server) recordSensitivityOverrideUsed(ctx context.Context, clientID, noteID, toolName string) error {
-	if s.audit == nil {
-		return errors.New("memory sensitivity override auditing is not configured")
-	}
-	return s.audit.Record(ctx, "", "mcp", clientID, "memory.sensitivity.override_used", noteID, map[string]any{
+	return s.recordStrict(ctx, "", "mcp", clientID, "memory.sensitivity.override_used", noteID, map[string]any{
+		"clientId":        clientID,
 		"targetKind":      repository.MemorySensitivityTargetNote,
+		"targetId":        noteID,
 		"destinationKind": backendegress.DestinationMCPExport,
 		"destination":     clientID,
 		"tool":            toolName,
@@ -711,28 +848,29 @@ func buildBoundedSearchResults(notes []repository.MemoryNote, maxBytes int) ([]m
 			"content":   note.Content,
 		}
 		trial := append(append([]map[string]any(nil), results...), candidate)
-		encoded := marshalCompactJSON(map[string]any{
+		_, total := encodedToolResultBytes(map[string]any{
 			"results":   trial,
 			"truncated": truncated || i < len(notes)-1,
 		})
-		if len(encoded) <= maxBytes {
+		if total <= maxBytes {
 			results = trial
 			continue
 		}
 
-		// Fit as much of this belief's content as stays strictly within maxBytes.
+		// Fit as much of this belief's content as keeps the entire serialized
+		// tool result (both content[].text and structuredContent) strictly
+		// within maxBytes.
 		truncated = true
 		emptyCandidate := map[string]any{
 			"belief_id": note.NoteID,
 			"content":   "",
 		}
-		overhead := len(marshalCompactJSON(map[string]any{
+		_, overhead := encodedToolResultBytes(map[string]any{
 			"results":   append(append([]map[string]any(nil), results...), emptyCandidate),
 			"truncated": true,
-		}))
+		})
 		if overhead < maxBytes {
-			budget := maxBytes - overhead
-			lo, hi := 0, min(len(note.Content), budget)
+			lo, hi := 0, min(len(note.Content), maxBytes-overhead)
 			best := ""
 			for lo <= hi {
 				mid := lo + (hi-lo)/2
@@ -741,11 +879,11 @@ func buildBoundedSearchResults(notes []repository.MemoryNote, maxBytes int) ([]m
 					"belief_id": note.NoteID,
 					"content":   prefix,
 				}
-				probeJSON := marshalCompactJSON(map[string]any{
+				_, probeTotal := encodedToolResultBytes(map[string]any{
 					"results":   append(append([]map[string]any(nil), results...), probe),
 					"truncated": true,
 				})
-				if len(probeJSON) <= maxBytes {
+				if probeTotal <= maxBytes {
 					best = prefix
 					lo = mid + 1
 				} else {
@@ -769,27 +907,27 @@ func buildBoundedSearchResults(notes []repository.MemoryNote, maxBytes int) ([]m
 }
 
 func buildBoundedReadResult(beliefID, title, content string, maxBytes int) (string, bool, string) {
-	full := marshalCompactJSON(map[string]any{
+	fullSummary, fullTotal := encodedToolResultBytes(map[string]any{
 		"belief_id": beliefID,
 		"title":     title,
 		"content":   content,
 		"truncated": false,
 	})
-	if len(full) <= maxBytes {
-		return content, false, full
+	if fullTotal <= maxBytes {
+		return content, false, fullSummary
 	}
 	lo, hi := 0, min(len(content), maxBytes)
 	best := ""
 	for lo <= hi {
 		mid := lo + (hi-lo)/2
 		prefix, _ := truncateUTF8Bytes(content, mid)
-		probe := marshalCompactJSON(map[string]any{
+		_, probeTotal := encodedToolResultBytes(map[string]any{
 			"belief_id": beliefID,
 			"title":     title,
 			"content":   prefix,
 			"truncated": true,
 		})
-		if len(probe) <= maxBytes {
+		if probeTotal <= maxBytes {
 			best = prefix
 			lo = mid + 1
 		} else {

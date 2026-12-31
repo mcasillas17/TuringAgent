@@ -70,7 +70,7 @@ func run() error {
 		return fmt.Errorf("listen internal: %w", err)
 	}
 
-	errCh := make(chan error, 3)
+	errCh := make(chan error, 4)
 	log.Printf("public gRPC listening on :%d (%s)", cfg.PublicPort, publicTransportMode(cfg))
 	go serve(errCh, "public", orchestrator.PublicServer, publicLis)
 	go serve(errCh, "internal", orchestrator.InternalServer, internalLis)
@@ -99,13 +99,44 @@ func run() error {
 			}
 		}()
 	}
-	stopMCP := func() {
-		if mcpHTTPServer == nil {
-			return
+
+	var a2aHTTPServer *http.Server
+	if cfg.InboundA2AEnabled {
+		a2aAddr := inboundA2AListenAddr(cfg.InboundA2APort)
+		a2aLis, err := net.Listen("tcp", a2aAddr)
+		if err != nil {
+			if mcpHTTPServer != nil {
+				_ = mcpHTTPServer.Close()
+			}
+			_ = publicLis.Close()
+			_ = internalLis.Close()
+			return fmt.Errorf("listen inbound a2a: %w", err)
 		}
+		a2aHTTPServer = &http.Server{
+			Handler:           orchestrator.InboundA2AService.Handler(),
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       30 * time.Second,
+			WriteTimeout:      30 * time.Second,
+			IdleTimeout:       60 * time.Second,
+			MaxHeaderBytes:    64 * 1024,
+		}
+		log.Printf("inbound Turing A2A v1.0 server listening strictly on %s", a2aAddr)
+		go func() {
+			if err := a2aHTTPServer.Serve(a2aLis); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				errCh <- fmt.Errorf("serve inbound a2a: %w", err)
+			}
+		}()
+	}
+
+	stopHTTP := func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_ = mcpHTTPServer.Shutdown(shutdownCtx)
+		if mcpHTTPServer != nil {
+			_ = mcpHTTPServer.Shutdown(shutdownCtx)
+		}
+		if a2aHTTPServer != nil {
+			_ = a2aHTTPServer.Shutdown(shutdownCtx)
+		}
 	}
 
 	signalCh := make(chan os.Signal, 1)
@@ -115,11 +146,11 @@ func run() error {
 	select {
 	case sig := <-signalCh:
 		log.Printf("received %s, shutting down", sig)
-		stopMCP()
+		stopHTTP()
 		orchestrator.Stop()
 		return nil
 	case err := <-errCh:
-		stopMCP()
+		stopHTTP()
 		orchestrator.Stop()
 		return err
 	}
@@ -138,6 +169,12 @@ func publicTransportMode(cfg config.Config) string {
 // inboundMCPListenAddr binds the opt-in inbound MCP server strictly to IPv4
 // loopback so it is never exposed directly on 0.0.0.0.
 func inboundMCPListenAddr(port int) string {
+	return fmt.Sprintf("127.0.0.1:%d", port)
+}
+
+// inboundA2AListenAddr binds the opt-in inbound A2A v1.0 server strictly to
+// IPv4 loopback so it is never exposed directly on 0.0.0.0.
+func inboundA2AListenAddr(port int) string {
 	return fmt.Sprintf("127.0.0.1:%d", port)
 }
 
