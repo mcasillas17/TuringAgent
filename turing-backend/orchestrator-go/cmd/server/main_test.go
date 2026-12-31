@@ -86,6 +86,16 @@ func TestCheckConfigNamesTheRefusedKey(t *testing.T) {
 			validEnviron("TURING_AGENT_TEAM_ENABLED=true", "TURING_QUEUE_MAX_WAIT_MS=0"),
 			"TURING_QUEUE_MAX_WAIT_MS",
 		},
+		{
+			"partial public TLS config refuses missing key",
+			validEnviron("TURING_PUBLIC_TLS_CERT_FILE=/tmp/cert.pem"),
+			"TURING_PUBLIC_TLS_KEY_FILE",
+		},
+		{
+			"public TLS client CA without server cert",
+			validEnviron("TURING_PUBLIC_TLS_CLIENT_CA_FILE=/tmp/ca.pem"),
+			"TURING_PUBLIC_TLS_CERT_FILE",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			code, stdout, stderr := checkConfigWith(t, tc.environ)

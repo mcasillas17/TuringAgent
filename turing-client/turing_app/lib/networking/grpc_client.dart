@@ -14,6 +14,8 @@ import '../generated/turing/v1/automations.pbgrpc.dart' as automationgrpc;
 import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/chat.pbgrpc.dart' as chatgrpc;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
+import '../generated/turing/v1/devices.pb.dart' as devicepb;
+import '../generated/turing/v1/devices.pbgrpc.dart' as devicegrpc;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/events.pbgrpc.dart' as eventgrpc;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
@@ -33,6 +35,7 @@ import '../generated/turing/v1/telemetry.pbgrpc.dart' as telemetrygrpc;
 import '../models/agent_descriptor.dart';
 import '../models/agent_profile.dart';
 import '../models/delegation.dart';
+import '../models/device.dart';
 import '../models/approval.dart';
 import '../models/attention.dart';
 import '../models/automation.dart';
@@ -147,6 +150,7 @@ class TuringGrpcApi
     );
     _mcpRegistry = mcpgrpc.McpRegistryServiceClient(_channel, options: options);
     _memory = memorygrpc.MemoryServiceClient(_channel, options: options);
+    _devices = devicegrpc.DeviceServiceClient(_channel, options: options);
   }
 
   final String baseUrl;
@@ -166,6 +170,7 @@ class TuringGrpcApi
   late final telemetrygrpc.TelemetryServiceClient _telemetry;
   late final mcpgrpc.McpRegistryServiceClient _mcpRegistry;
   late final memorygrpc.MemoryServiceClient _memory;
+  late final devicegrpc.DeviceServiceClient _devices;
 
   GrpcAuthMetadata get _metadata => GrpcAuthMetadata(apiKey: apiKey);
 
@@ -1626,6 +1631,52 @@ class TuringGrpcApi
       telemetrypb.GetTelemetrySummaryRequest(windowDays: windowDays),
     );
     return GrpcMappers.telemetrySummaryToModel(response);
+  }
+
+  @override
+  Future<List<PairedDevice>> listDevices({bool includeRevoked = true}) {
+    return _statusCall('devices', () async {
+      final response = await _devices.listDevices(
+        devicepb.ListDevicesRequest(includeRevoked: includeRevoked),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.devices
+          .map(GrpcMappers.deviceToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<DevicePairingChallenge> createPairingChallenge({
+    String displayName = '',
+    List<DeviceScope> scopes = DeviceScope.defaults,
+    int ttlSeconds = 300,
+  }) {
+    return _statusCall('devices', () async {
+      final response = await _devices.createPairingChallenge(
+        devicepb.CreatePairingChallengeRequest(
+          displayName: displayName,
+          scopes: scopes.map(GrpcMappers.deviceScopeToProto),
+          ttlSeconds: ttlSeconds,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.pairingChallengeToModel(response);
+    });
+  }
+
+  @override
+  Future<PairedDevice> revokeDevice({
+    required String deviceId,
+    String reason = '',
+  }) {
+    return _statusCall('devices', () async {
+      final response = await _devices.revokeDevice(
+        devicepb.RevokeDeviceRequest(deviceId: deviceId, reason: reason),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.deviceToModel(response.device);
+    });
   }
 
   @override

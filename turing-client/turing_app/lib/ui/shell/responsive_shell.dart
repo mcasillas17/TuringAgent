@@ -989,6 +989,7 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
           initialApiKey: widget.initialApiKey,
           onSaved: widget.onSettingsChanged,
           loadLocalEngine: widget.apiClient.getLocalEngine,
+          apiClient: widget.apiClient,
         ),
       ),
     );

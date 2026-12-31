@@ -61,6 +61,10 @@ class AuditPayload extends $pb.GeneratedMessage {
     $fixnum.Int64? skippedServers,
     $fixnum.Int64? refusedServers,
     $core.String? toolPolicy,
+    $core.String? deviceId,
+    $core.String? publicKeyFingerprint,
+    $core.String? tokenId,
+    $core.Iterable<$core.String>? scopes,
   }) {
     final result = AuditPayload._();
     if (state != null) result.state = state;
@@ -105,6 +109,11 @@ class AuditPayload extends $pb.GeneratedMessage {
     if (skippedServers != null) result.skippedServers = skippedServers;
     if (refusedServers != null) result.refusedServers = refusedServers;
     if (toolPolicy != null) result.toolPolicy = toolPolicy;
+    if (deviceId != null) result.deviceId = deviceId;
+    if (publicKeyFingerprint != null)
+      result.publicKeyFingerprint = publicKeyFingerprint;
+    if (tokenId != null) result.tokenId = tokenId;
+    if (scopes != null) result.scopes.addAll(scopes);
     return result;
   }
 
@@ -163,6 +172,10 @@ class AuditPayload extends $pb.GeneratedMessage {
     ..aInt64(33, _omitFieldNames ? '' : 'skippedServers')
     ..aInt64(34, _omitFieldNames ? '' : 'refusedServers')
     ..aOS(35, _omitFieldNames ? '' : 'toolPolicy')
+    ..aOS(36, _omitFieldNames ? '' : 'deviceId')
+    ..aOS(37, _omitFieldNames ? '' : 'publicKeyFingerprint')
+    ..aOS(38, _omitFieldNames ? '' : 'tokenId')
+    ..pPS(39, _omitFieldNames ? '' : 'scopes')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -516,6 +529,38 @@ class AuditPayload extends $pb.GeneratedMessage {
   $core.bool hasToolPolicy() => $_has(34);
   @$pb.TagNumber(35)
   void clearToolPolicy() => $_clearField(35);
+
+  /// Device identity and pairing fields (SEC-001). Content-free metadata only:
+  /// never carries raw tokens, token hashes, pairing codes, or signatures.
+  @$pb.TagNumber(36)
+  $core.String get deviceId => $_getSZ(35);
+  @$pb.TagNumber(36)
+  set deviceId($core.String value) => $_setString(35, value);
+  @$pb.TagNumber(36)
+  $core.bool hasDeviceId() => $_has(35);
+  @$pb.TagNumber(36)
+  void clearDeviceId() => $_clearField(36);
+
+  @$pb.TagNumber(37)
+  $core.String get publicKeyFingerprint => $_getSZ(36);
+  @$pb.TagNumber(37)
+  set publicKeyFingerprint($core.String value) => $_setString(36, value);
+  @$pb.TagNumber(37)
+  $core.bool hasPublicKeyFingerprint() => $_has(36);
+  @$pb.TagNumber(37)
+  void clearPublicKeyFingerprint() => $_clearField(37);
+
+  @$pb.TagNumber(38)
+  $core.String get tokenId => $_getSZ(37);
+  @$pb.TagNumber(38)
+  set tokenId($core.String value) => $_setString(37, value);
+  @$pb.TagNumber(38)
+  $core.bool hasTokenId() => $_has(37);
+  @$pb.TagNumber(38)
+  void clearTokenId() => $_clearField(38);
+
+  @$pb.TagNumber(39)
+  $pb.PbList<$core.String> get scopes => $_getList(38);
 }
 
 class AuditEntry extends $pb.GeneratedMessage {

@@ -1,0 +1,167 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/timestamp.proto";
+
+// Lifecycle state of a paired remote device. Revocation is permanent: a
+// revoked keypair cannot be re-paired or refreshed.
+enum DeviceStatus {
+  DEVICE_STATUS_UNSPECIFIED = 0;
+  DEVICE_STATUS_ACTIVE = 1;
+  DEVICE_STATUS_REVOKED = 2;
+}
+
+// Least-privilege capability scopes granted to a paired device credential.
+// Every public RPC maps to an explicit scope; unmapped methods are denied
+// by default for device tokens.
+enum DeviceScope {
+  DEVICE_SCOPE_UNSPECIFIED = 0;
+  // Read-only access to health, sessions, messages, events, config, skills,
+  // memory, team, automations, integrations, MCP servers, attention,
+  // telemetry, audit, and device listings.
+  DEVICE_SCOPE_READ = 1;
+  // Send messages, create/rename/archive/restore/delete sessions, cancel runs,
+  // prepare remote egress consent, and choose per-session external agents.
+  DEVICE_SCOPE_CHAT = 2;
+  // Approve or deny tool approvals, decide delegated egress consent, and
+  // dismiss Needs-you automation rows.
+  DEVICE_SCOPE_APPROVALS = 3;
+  // Mutate workspace configuration: skills, memory vault, integrations, MCP
+  // servers, automations, quiet switch, external agents, and team profiles.
+  DEVICE_SCOPE_WORKSPACE = 4;
+  // Create pairing challenges, list devices, and revoke paired devices.
+  DEVICE_SCOPE_DEVICES_MANAGE = 5;
+}
+
+// One paired device's public identity and lifecycle metadata. Never carries
+// bearer tokens, token hashes, or pairing secrets.
+message DeviceRecord {
+  string device_id = 1;
+  string display_name = 2;
+  // Lowercase hex SHA-256 digest of the device's 32-byte Ed25519 public key.
+  string public_key_fingerprint = 3;
+  // Raw 32-byte Ed25519 public key.
+  bytes public_key = 4;
+  repeated DeviceScope scopes = 5;
+  DeviceStatus status = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp last_seen_at = 8;
+  google.protobuf.Timestamp revoked_at = 9;
+  string revoked_reason = 10;
+}
+
+message CreatePairingChallengeRequest {
+  // Optional suggested display name for the device being paired.
+  string display_name = 1;
+  // Scopes granted upon pairing completion. When empty, defaults to
+  // READ, CHAT, and APPROVALS (omitting WORKSPACE and DEVICES_MANAGE).
+  repeated DeviceScope scopes = 2;
+  // Optional challenge lifetime in seconds (bounded to 30..900, default 300).
+  int32 ttl_seconds = 3;
+}
+
+message CreatePairingChallengeResponse {
+  string challenge_id = 1;
+  // High-entropy one-time pairing secret shown once for out-of-band transfer.
+  // Stored server-side only as its SHA-256 digest.
+  string pairing_code = 2;
+  // Random 32-byte nonce signed by the device's Ed25519 private key in
+  // CompletePairing.
+  bytes challenge_nonce = 3;
+  string display_name = 4;
+  repeated DeviceScope scopes = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message CompletePairingRequest {
+  string challenge_id = 1;
+  string pairing_code = 2;
+  // Device-proposed display name, used only when the owner left the pairing
+  // challenge's display_name blank. Required if the challenge had no name.
+  string display_name = 3;
+  // Raw 32-byte Ed25519 public key.
+  bytes public_key = 4;
+  // Raw 64-byte Ed25519 signature over the domain-separated pairing transcript.
+  bytes signature = 5;
+}
+
+message CompletePairingResponse {
+  DeviceRecord device = 1;
+  // Short-lived scoped bearer credential ("tdt_..."). Returned once; stored
+  // server-side only as its SHA-256 digest.
+  string access_token = 2;
+  google.protobuf.Timestamp token_expires_at = 3;
+  string token_id = 4;
+}
+
+message RequestTokenRefreshChallengeRequest {
+  string device_id = 1;
+}
+
+message RequestTokenRefreshChallengeResponse {
+  string challenge_id = 1;
+  // Random 32-byte nonce signed by the device's registered Ed25519 private key
+  // in RefreshDeviceToken.
+  bytes challenge_nonce = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message RefreshDeviceTokenRequest {
+  string device_id = 1;
+  string challenge_id = 2;
+  // Raw 64-byte Ed25519 signature over the domain-separated refresh transcript.
+  bytes signature = 3;
+  // When true, revokes every previously active token issued to this device
+  // atomically with minting the new token.
+  bool revoke_previous_tokens = 4;
+}
+
+message RefreshDeviceTokenResponse {
+  string access_token = 1;
+  google.protobuf.Timestamp token_expires_at = 2;
+  string token_id = 3;
+  repeated DeviceScope scopes = 4;
+}
+
+message ListDevicesRequest {
+  // When true, includes revoked devices alongside active ones.
+  bool include_revoked = 1;
+}
+
+message ListDevicesResponse {
+  repeated DeviceRecord devices = 1;
+}
+
+message RevokeDeviceRequest {
+  string device_id = 1;
+  // Optional operator-authored revocation reason (bounded to 256 bytes).
+  string reason = 2;
+}
+
+message RevokeDeviceResponse {
+  DeviceRecord device = 1;
+}
+
+// Public-only per-device identity, pairing, credential rotation, and
+// revocation service. Never registered on the internal server.
+service DeviceService {
+  // Creates a short-lived, single-use pairing challenge. Requires loopback
+  // client auth or a paired device holding DEVICE_SCOPE_DEVICES_MANAGE.
+  rpc CreatePairingChallenge(CreatePairingChallengeRequest) returns (CreatePairingChallengeResponse);
+  // Completes pairing by proving possession of the one-time pairing_code and
+  // the Ed25519 private key matching public_key.
+  rpc CompletePairing(CompletePairingRequest) returns (CompletePairingResponse);
+  // Issues a short-lived, single-use nonce for an active device to rotate or
+  // refresh its credential.
+  rpc RequestTokenRefreshChallenge(RequestTokenRefreshChallengeRequest) returns (RequestTokenRefreshChallengeResponse);
+  // Mints a fresh short-lived device credential after verifying the Ed25519
+  // signature over the refresh challenge.
+  rpc RefreshDeviceToken(RefreshDeviceTokenRequest) returns (RefreshDeviceTokenResponse);
+  // Lists paired devices with status and last-seen metadata.
+  rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
+  // Immediately revokes a device and every active token issued to it.
+  rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
+}

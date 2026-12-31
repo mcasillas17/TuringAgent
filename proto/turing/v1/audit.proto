@@ -81,6 +81,13 @@ message AuditPayload {
   optional int64 skipped_servers = 33;
   optional int64 refused_servers = 34;
   optional string tool_policy = 35;
+
+  // Device identity and pairing fields (SEC-001). Content-free metadata only:
+  // never carries raw tokens, token hashes, pairing codes, or signatures.
+  optional string device_id = 36;
+  optional string public_key_fingerprint = 37;
+  optional string token_id = 38;
+  repeated string scopes = 39;
 }
 
 message AuditEntry {

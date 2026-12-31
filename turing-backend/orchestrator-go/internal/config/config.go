@@ -155,6 +155,11 @@ type Config struct {
 	// DelegationResultMaxBytes is how much of one specialist's result its join
 	// carries back to Turing; the rest is cut, visibly.
 	DelegationResultMaxBytes int
+	// Optional TLS / mTLS transport settings for the public gRPC server
+	// (SEC-001). Empty preserves plain loopback gRPC.
+	PublicTLSCertFile     string
+	PublicTLSKeyFile      string
+	PublicTLSClientCAFile string
 }
 
 func Load() (Config, error) {
@@ -467,6 +472,12 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if !filepath.IsAbs(mcpConfigRoot) || filepath.Clean(mcpConfigRoot) != mcpConfigRoot {
 		return Config{}, fmt.Errorf("MCP_CONFIG_ROOT must be a clean absolute path")
 	}
+	publicTLSCertFile := env["TURING_PUBLIC_TLS_CERT_FILE"]
+	publicTLSKeyFile := env["TURING_PUBLIC_TLS_KEY_FILE"]
+	publicTLSClientCAFile := env["TURING_PUBLIC_TLS_CLIENT_CA_FILE"]
+	if _, err := BuildPublicTLSConfig(publicTLSCertFile, publicTLSKeyFile, publicTLSClientCAFile); err != nil {
+		return Config{}, err
+	}
 	return Config{
 		ClientAPIKey:              clientKey,
 		RuntimeToken:              runtimeToken,
@@ -507,6 +518,9 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		QueueTimeoutPolicy:        queueTimeoutPolicy,
 		MaxDelegationsPerRun:      maxDelegations,
 		DelegationResultMaxBytes:  delegationResultMaxBytes,
+		PublicTLSCertFile:         publicTLSCertFile,
+		PublicTLSKeyFile:          publicTLSKeyFile,
+		PublicTLSClientCAFile:     publicTLSClientCAFile,
 	}, nil
 }
 

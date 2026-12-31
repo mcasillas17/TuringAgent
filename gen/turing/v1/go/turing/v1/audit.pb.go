@@ -184,8 +184,14 @@ type AuditPayload struct {
 	SkippedServers           *int64  `protobuf:"varint,33,opt,name=skipped_servers,json=skippedServers,proto3,oneof" json:"skipped_servers,omitempty"`
 	RefusedServers           *int64  `protobuf:"varint,34,opt,name=refused_servers,json=refusedServers,proto3,oneof" json:"refused_servers,omitempty"`
 	ToolPolicy               *string `protobuf:"bytes,35,opt,name=tool_policy,json=toolPolicy,proto3,oneof" json:"tool_policy,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// Device identity and pairing fields (SEC-001). Content-free metadata only:
+	// never carries raw tokens, token hashes, pairing codes, or signatures.
+	DeviceId             *string  `protobuf:"bytes,36,opt,name=device_id,json=deviceId,proto3,oneof" json:"device_id,omitempty"`
+	PublicKeyFingerprint *string  `protobuf:"bytes,37,opt,name=public_key_fingerprint,json=publicKeyFingerprint,proto3,oneof" json:"public_key_fingerprint,omitempty"`
+	TokenId              *string  `protobuf:"bytes,38,opt,name=token_id,json=tokenId,proto3,oneof" json:"token_id,omitempty"`
+	Scopes               []string `protobuf:"bytes,39,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *AuditPayload) Reset() {
@@ -463,6 +469,34 @@ func (x *AuditPayload) GetToolPolicy() string {
 	return ""
 }
 
+func (x *AuditPayload) GetDeviceId() string {
+	if x != nil && x.DeviceId != nil {
+		return *x.DeviceId
+	}
+	return ""
+}
+
+func (x *AuditPayload) GetPublicKeyFingerprint() string {
+	if x != nil && x.PublicKeyFingerprint != nil {
+		return *x.PublicKeyFingerprint
+	}
+	return ""
+}
+
+func (x *AuditPayload) GetTokenId() string {
+	if x != nil && x.TokenId != nil {
+		return *x.TokenId
+	}
+	return ""
+}
+
+func (x *AuditPayload) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
 type AuditEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AuditId       string                 `protobuf:"bytes,1,opt,name=audit_id,json=auditId,proto3" json:"audit_id,omitempty"`
@@ -706,7 +740,7 @@ var File_turing_v1_audit_proto protoreflect.FileDescriptor
 
 const file_turing_v1_audit_proto_rawDesc = "" +
 	"\n" +
-	"\x15turing/v1/audit.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\xb6\x11\n" +
+	"\x15turing/v1/audit.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\x81\x13\n" +
 	"\fAuditPayload\x122\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1c.turing.v1.AuditPayloadStateR\x05state\x12 \n" +
 	"\ttool_name\x18\x02 \x01(\tH\x00R\btoolName\x88\x01\x01\x12$\n" +
@@ -751,7 +785,11 @@ const file_turing_v1_audit_proto_rawDesc = "" +
 	"\x0fskipped_servers\x18! \x01(\x03H\x1eR\x0eskippedServers\x88\x01\x01\x12,\n" +
 	"\x0frefused_servers\x18\" \x01(\x03H\x1fR\x0erefusedServers\x88\x01\x01\x12$\n" +
 	"\vtool_policy\x18# \x01(\tH R\n" +
-	"toolPolicy\x88\x01\x01B\f\n" +
+	"toolPolicy\x88\x01\x01\x12 \n" +
+	"\tdevice_id\x18$ \x01(\tH!R\bdeviceId\x88\x01\x01\x129\n" +
+	"\x16public_key_fingerprint\x18% \x01(\tH\"R\x14publicKeyFingerprint\x88\x01\x01\x12\x1e\n" +
+	"\btoken_id\x18& \x01(\tH#R\atokenId\x88\x01\x01\x12\x16\n" +
+	"\x06scopes\x18' \x03(\tR\x06scopesB\f\n" +
 	"\n" +
 	"_tool_nameB\x0e\n" +
 	"\f_server_nameB\b\n" +
@@ -786,7 +824,11 @@ const file_turing_v1_audit_proto_rawDesc = "" +
 	"\x11_imported_serversB\x12\n" +
 	"\x10_skipped_serversB\x12\n" +
 	"\x10_refused_serversB\x0e\n" +
-	"\f_tool_policy\"\xe0\x02\n" +
+	"\f_tool_policyB\f\n" +
+	"\n" +
+	"_device_idB\x19\n" +
+	"\x17_public_key_fingerprintB\v\n" +
+	"\t_token_id\"\xe0\x02\n" +
 	"\n" +
 	"AuditEntry\x12\x19\n" +
 	"\baudit_id\x18\x01 \x01(\tR\aauditId\x12*\n" +

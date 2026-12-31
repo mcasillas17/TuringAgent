@@ -163,6 +163,11 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		// Specialist profiles are read by the orchestrator alone; the runtime
 		// never reads team/ off disk.
 		"TEAM_ROOT:",
+		// Public TLS credentials belong solely to the orchestrator's public
+		// listener.
+		"TURING_PUBLIC_TLS_CERT_FILE:",
+		"TURING_PUBLIC_TLS_KEY_FILE:",
+		"TURING_PUBLIC_TLS_CLIENT_CA_FILE:",
 	)
 
 	system := composeServiceBlock(t, compose, "turing-mcp-system")
@@ -245,6 +250,9 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_INTEGRATION_KEY",
 			"ORCHESTRATOR_PUBLIC_PORT",
 			"ORCHESTRATOR_INTERNAL_PORT",
+			"TURING_PUBLIC_TLS_CERT_FILE",
+			"TURING_PUBLIC_TLS_KEY_FILE",
+			"TURING_PUBLIC_TLS_CLIENT_CA_FILE",
 			"DATABASE_PATH",
 			"SKILLS_ROOT",
 			"MEMORY_ROOT",

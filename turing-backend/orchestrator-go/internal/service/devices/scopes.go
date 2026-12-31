@@ -1,0 +1,172 @@
+package devices
+
+import (
+	"slices"
+
+	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
+)
+
+// UnauthenticatedMethods returns the exact public gRPC methods that perform
+// their own cryptographic authentication (one-time pairing code + Ed25519
+// proof of possession, or Ed25519 refresh challenge proof) instead of bearer
+// token auth.
+func UnauthenticatedMethods() map[string]struct{} {
+	return map[string]struct{}{
+		turingv1.DeviceService_CompletePairing_FullMethodName:              {},
+		turingv1.DeviceService_RequestTokenRefreshChallenge_FullMethodName: {},
+		turingv1.DeviceService_RefreshDeviceToken_FullMethodName:           {},
+	}
+}
+
+// publicMethodScopes maps every public gRPC method requiring bearer auth to
+// the set of DeviceScopes that authorize a paired device to invoke it.
+//
+// Any method absent from this table (including internal-only methods on split
+// services and future unreviewed methods) is denied by default for paired
+// device tokens.
+var publicMethodScopes = map[string][]string{
+	// HealthService
+	turingv1.HealthService_Check_FullMethodName:   {repository.DeviceScopeRead},
+	turingv1.HealthService_Version_FullMethodName: {repository.DeviceScopeRead},
+
+	// SessionService
+	turingv1.SessionService_ListSessions_FullMethodName:                {repository.DeviceScopeRead},
+	turingv1.SessionService_GetSession_FullMethodName:                  {repository.DeviceScopeRead},
+	turingv1.SessionService_ListSessionDeletionReceipts_FullMethodName: {repository.DeviceScopeRead},
+	turingv1.SessionService_ListMessages_FullMethodName:                {repository.DeviceScopeRead},
+	turingv1.SessionService_SearchMessages_FullMethodName:              {repository.DeviceScopeRead},
+	turingv1.SessionService_GetConfig_FullMethodName:                   {repository.DeviceScopeRead},
+	turingv1.SessionService_ListAgents_FullMethodName:                  {repository.DeviceScopeRead},
+	turingv1.SessionService_ListTools_FullMethodName:                   {repository.DeviceScopeRead},
+	turingv1.SessionService_CreateSession_FullMethodName:               {repository.DeviceScopeChat},
+	turingv1.SessionService_DeleteSession_FullMethodName:               {repository.DeviceScopeChat},
+	turingv1.SessionService_RenameSession_FullMethodName:               {repository.DeviceScopeChat},
+	turingv1.SessionService_ArchiveSession_FullMethodName:              {repository.DeviceScopeChat},
+	turingv1.SessionService_RestoreSession_FullMethodName:              {repository.DeviceScopeChat},
+
+	// EventService
+	turingv1.EventService_ListEvents_FullMethodName:              {repository.DeviceScopeRead},
+	turingv1.EventService_SubscribeSessionEvents_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.EventService_SubscribeSessionUpdates_FullMethodName: {repository.DeviceScopeRead},
+
+	// ChatService
+	turingv1.ChatService_GetRunCancellation_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.ChatService_CancelRun_FullMethodName:           {repository.DeviceScopeChat},
+	turingv1.ChatService_PrepareRemoteEgress_FullMethodName: {repository.DeviceScopeChat},
+	turingv1.ChatService_SendMessage_FullMethodName:         {repository.DeviceScopeChat},
+
+	// ApprovalService (public facet only; internal methods stay unmapped -> denied)
+	turingv1.ApprovalService_GetApprovalDetails_FullMethodName: {repository.DeviceScopeRead, repository.DeviceScopeApprovals},
+	turingv1.ApprovalService_ApproveApproval_FullMethodName:    {repository.DeviceScopeApprovals},
+	turingv1.ApprovalService_DenyApproval_FullMethodName:       {repository.DeviceScopeApprovals},
+
+	// SkillService
+	turingv1.SkillService_ListSkills_FullMethodName:              {repository.DeviceScopeRead},
+	turingv1.SkillService_GetSkill_FullMethodName:                {repository.DeviceScopeRead},
+	turingv1.SkillService_SetSkillEnabled_FullMethodName:         {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_SetSkillCapabilityGrant_FullMethodName: {repository.DeviceScopeWorkspace},
+
+	// ExternalAgentService
+	turingv1.ExternalAgentService_ListExternalAgents_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.ExternalAgentService_GetSessionAgent_FullMethodName:     {repository.DeviceScopeRead},
+	turingv1.ExternalAgentService_SetSessionAgent_FullMethodName:     {repository.DeviceScopeChat},
+	turingv1.ExternalAgentService_ClearSessionAgent_FullMethodName:   {repository.DeviceScopeChat},
+	turingv1.ExternalAgentService_CreateExternalAgent_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.ExternalAgentService_UpdateExternalAgent_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.ExternalAgentService_DeleteExternalAgent_FullMethodName: {repository.DeviceScopeWorkspace},
+
+	// IntegrationService (public facet only)
+	turingv1.IntegrationService_ListProviders_FullMethodName:    {repository.DeviceScopeRead},
+	turingv1.IntegrationService_ListConnections_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.IntegrationService_GetConnection_FullMethodName:    {repository.DeviceScopeRead},
+	turingv1.IntegrationService_ConnectAccount_FullMethodName:   {repository.DeviceScopeWorkspace},
+	turingv1.IntegrationService_RevokeConnection_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.IntegrationService_DeleteConnection_FullMethodName: {repository.DeviceScopeWorkspace},
+
+	// McpRegistryService (public facet only)
+	turingv1.McpRegistryService_ListMcpServers_FullMethodName:         {repository.DeviceScopeRead},
+	turingv1.McpRegistryService_ListPseudoServerTools_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.McpRegistryService_SetMcpServerEnabled_FullMethodName:    {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_UpdateMcpToolPolicy_FullMethodName:    {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_UpdateToolPolicyByName_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_DeleteMcpServer_FullMethodName:        {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_RegisterMcpServer_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_ReimportMcpJson_FullMethodName:        {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_RotateMcpServerToken_FullMethodName:   {repository.DeviceScopeWorkspace},
+
+	// MemoryService (public facet only)
+	turingv1.MemoryService_ListMemoryState_FullMethodName:        {repository.DeviceScopeRead},
+	turingv1.MemoryService_GetMemorySettings_FullMethodName:      {repository.DeviceScopeRead},
+	turingv1.MemoryService_ListMemoryCandidates_FullMethodName:   {repository.DeviceScopeRead},
+	turingv1.MemoryService_GetMemoryCandidate_FullMethodName:     {repository.DeviceScopeRead},
+	turingv1.MemoryService_GetMemoryProfile_FullMethodName:       {repository.DeviceScopeRead},
+	turingv1.MemoryService_GetMemoryPersona_FullMethodName:       {repository.DeviceScopeRead},
+	turingv1.MemoryService_SetMemoryEnabled_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_PromoteMemoryCandidate_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_RejectMemoryCandidate_FullMethodName:  {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_ApplyMemoryProfile_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_SaveMemoryPersona_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_SaveMemoryProfile_FullMethodName:      {repository.DeviceScopeWorkspace},
+
+	// AutomationService
+	turingv1.AutomationService_ListAutomations_FullMethodName:      {repository.DeviceScopeRead},
+	turingv1.AutomationService_GetUnattendedQuiet_FullMethodName:   {repository.DeviceScopeRead},
+	turingv1.AutomationService_CreateAutomation_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.AutomationService_UpdateAutomation_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.AutomationService_SetAutomationEnabled_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.AutomationService_DeleteAutomation_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.AutomationService_SetUnattendedQuiet_FullMethodName:   {repository.DeviceScopeWorkspace},
+
+	// TelemetryService
+	turingv1.TelemetryService_GetTelemetrySummary_FullMethodName: {repository.DeviceScopeRead},
+
+	// TeamService (public facet only)
+	turingv1.TeamService_ListAgentProfiles_FullMethodName:       {repository.DeviceScopeRead},
+	turingv1.TeamService_ListDelegations_FullMethodName:         {repository.DeviceScopeRead},
+	turingv1.TeamService_GetDelegation_FullMethodName:           {repository.DeviceScopeRead},
+	turingv1.TeamService_SetAgentProfileEnabled_FullMethodName:  {repository.DeviceScopeWorkspace},
+	turingv1.TeamService_GrantAgentProfile_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.TeamService_PrepareDelegationEgress_FullMethodName: {repository.DeviceScopeApprovals},
+	turingv1.TeamService_DecideDelegationEgress_FullMethodName:  {repository.DeviceScopeApprovals},
+
+	// AuditService
+	turingv1.AuditService_ListAuditEntries_FullMethodName: {repository.DeviceScopeRead},
+
+	// AttentionService
+	turingv1.AttentionService_ListAttention_FullMethodName:    {repository.DeviceScopeRead},
+	turingv1.AttentionService_DismissAttention_FullMethodName: {repository.DeviceScopeApprovals},
+
+	// DeviceService (authenticated management RPCs)
+	turingv1.DeviceService_ListDevices_FullMethodName:            {repository.DeviceScopeRead, repository.DeviceScopeDevicesManage},
+	turingv1.DeviceService_CreatePairingChallenge_FullMethodName: {repository.DeviceScopeDevicesManage},
+	turingv1.DeviceService_RevokeDevice_FullMethodName:           {repository.DeviceScopeDevicesManage},
+}
+
+// MethodAllowedScopes returns the read-only slice of scopes that permit a
+// paired device to call fullMethod, or (nil, false) if the method is denied by
+// default. Callers must not mutate the returned slice.
+func MethodAllowedScopes(fullMethod string) ([]string, bool) {
+	scopes, ok := publicMethodScopes[fullMethod]
+	if !ok {
+		return nil, false
+	}
+	return scopes, true
+}
+
+// HasAnyScope reports whether granted contains at least one scope in allowed.
+func HasAnyScope(granted []string, allowed []string) bool {
+	return slices.ContainsFunc(allowed, func(want string) bool {
+		return slices.Contains(granted, want)
+	})
+}
+
+// HasAllScopes reports whether granted contains every scope in requested.
+func HasAllScopes(granted []string, requested []string) bool {
+	for _, want := range requested {
+		if !slices.Contains(granted, want) {
+			return false
+		}
+	}
+	return true
+}
