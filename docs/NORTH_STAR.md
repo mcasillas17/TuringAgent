@@ -4,17 +4,17 @@
 
 **Inspected baseline:** `main` at `fcaf6062`, inspected 2026-10-02. On that
 historical baseline seven of the first ten tasks below had shipped and
-PROV-001, SKL-001 and SEC-001 remained (`PROV-001` and `SEC-001` subsequently
-shipped in Wave 1 below; `SKL-001` remains pending).
+PROV-001, SKL-001 and SEC-001 remained (`PROV-001` and `SEC-001` shipped in
+Wave 1, and `SKL-001` shipped in Wave 2 — all ten first tasks are now shipped).
 
 **MCP protocol review:** Added 2026-10-15 against `main` at `09d3d5dc`.
-The MCPP adoption plan does not change the shipped capability inventory.
+`MCPP-001`–`MCPP-006` and `MCPP-008` subsequently shipped in Waves 1–2 below.
 
 **Agent team:** Updated 2026-10-25 against `main` at `4148cd92`, after the
 specialist team landed in PRs #150, #152–#158, #162, #163 and #167
 ([design](superpowers/specs/2026-10-03-turing-orchestrator-agent-team-design.md)).
 Its roadmap amendments are applied to AGT-001 through AGT-004, WEB-001, AZ-001
-and the priority spine below. Delegation is experimental and off by default.
+and the priority spine below. Delegation remains experimental and off by default.
 
 **Local inference and operator UX:** Reconciled 2026-11-03 against `main`
 at `310dbb36`, after #175 (OPS-001 PR 3). Local engine selection and app
@@ -22,7 +22,7 @@ labels shipped in #169. OPS-001 is complete: #171 adds service `check-config`;
 #173 adds the host `turing` command for status, lifecycle, connection and
 validated configuration changes; #175 adds `turing setup`,
 `turing engine detect | use | check` and the runtime's `check-engine`.
-OPS-002/003 remain pending. See the [current architecture and flows](architecture/system-flows.md) and
+`OPS-002` and `OPS-003` subsequently shipped in Wave 2 (#240). See the [current architecture and flows](architecture/system-flows.md) and
 [local inference engines](architecture/local-engines.md).
 
 **Wave 1 capability sync:** Reconciled 2026-12-31 after PRs #209–#219 landed:
@@ -34,7 +34,37 @@ opt-in inline Tasks (`MCPP-001`–`MCPP-004`), and sealed MCP headers/OAuth (#21
 `A2A-001` outbound A2A v1.0 client and remote-model specialists (#214, #215),
 `MCPX-001` opt-in loopback inbound MCP server, OpenAI MCP Events, and governed
 outbound webhooks (#216), and `MEM-008`/`MEM-017` memory scoping and
-sensitivity classes (#219). `SKL-001` remains pending.
+sensitivity classes (#219).
+
+**Wave 2 capability sync:** Reconciled 2026-12-31 after PRs #223–#240 landed:
+`INT-009b` bounded GitHub issue body slices (#223), `AGT-000` attended reserve
+slot and multi-slot SQLite/lease concurrency evidence (#226), `SKL-001` Agent
+Skills compatibility profile (#227), `EVAL-001`/`EVAL-001a` deterministic
+16-scenario personal-agent benchmark and 9-role raw-wire ratchet (#228),
+`TUR-011` model delta batching and `TUR-023` strict event payload projections
+and legacy scrub (#229), `TUR-015` streaming JSONL export and `TUR-016b/c`
+WAL-aware backup/restore, migration checksums, and offline Docker upgrade
+rehearsal (#230), `MCPX-002` loopback OAuth 2.1 + PKCE + gated DCR and
+per-host egress/response policies (blind relay `MOB-002` still pending),
+`MCPP-008` server-side `io.modelcontextprotocol/tasks`, and `A2A-002` opt-in
+loopback inbound A2A v1.0 server (#231), `MEM-009` opt-in local candidate
+extraction, inline candidate editing, `MEM-010` immutable belief
+revisions/supersession/revert, and `MEM-011` fact- and message-level forgetting
+(#232), `MEM-004` one-call structured recall, `MEM-016` CJK lexical bigrams,
+and `MEM-013` opt-in local semantic embeddings (#233), `CHN-000`–`CHN-002`
+service-scoped channel gateway & F14/F21 delivery ledger, `CHN-SL-001` opt-in
+Slack Socket Mode DM adapter, `INT-002` user-owned Google OAuth helpers + Gmail
+read/draft tools, and `INT-003` read-only IMAPS tools (#234), `MCPP-005`
+slot-releasing deferred remote MCP operations and `MCPP-006` reopenable Flutter
+`RemoteOperationCard`s (#235), `AGT-004` orchestrator-brokered `team.ask` with
+private-to-egress flow-taint enforcement and external-agent opt-in
+recall/delegation controls (#236), `TUR-014` provider cache tokens/timings,
+queue pressure, and F19 actionable health (#237), `TUR-024` approval delivery
+ledger, `TUR-012` push-first approval decisions, and `TUR-025` transactional
+tool-authorization cancellation fencing (#238), and `OPS-002` live server settings, `SKL-002` quarantine skill import, and
+`OPS-003` in-app skill and specialist profile editors (#240), `EVT-001` durable
+transcript interleaving (#239), and `PRO-001` proactive GitHub intake +
+`TUR-028b` watch quiet gates (#241).
 
 **Supersedes:** `docs/VISION.md` and
 `docs/architecture/2026-08-18-personal-agent-audit.md` as active roadmap
@@ -137,9 +167,9 @@ probe are not live end-to-end product proof; see
 | flutter-workspace | shipped | Chats, Skills, Memory, Integrations, MCPs, Automations, Agents, Telemetry and Audit have backend-connected surfaces; this is not full support for every advertised provider or protocol. |
 | explicit-cancel | shipped | CXL-001: authenticated, idempotent exact-run cancellation and Flutter Stop distinguish durable acceptance from execution reconciliation; completed effects are not rolled back. |
 | mcp-registry | shipped | Registration, import, enablement, token rotation and tool-policy management. Protocol conformance is the separate `mcp-lifecycle` row. |
-| mcp-lifecycle | shipped | CON-001 & MCPP-001–004 (#213): dual-era MCP `2026-07-28` (`server/discover`, `Mcp-Method`/`Mcp-Name`, exact `_meta` allowlists, `resultType: "complete"`, typed `-32020`/`-32022`) and `2025-11-25` over Streamable HTTP on both bundled servers and both client paths (clients default to `TURING_MCP_CLIENT_ERA=legacy` and probe `server/discover` with safe fallback under `dual`), plus opt-in inline `io.modelcontextprotocol/tasks` polling (`TURING_MCP_TASKS_ENABLED=true`) with sealed `mcp_inline_tasks` custody, cursor pagination, sealed custom headers, and OAuth 2.0/2.1 client auth. Bundled servers remain sessionless and only `mcp-files` cancels in-flight requests; no resources, prompts, sampling, elicitation, or stdio. |
+| mcp-lifecycle | shipped | CON-001, MCPP-001–006 (#213, #235) & MCPP-008 (#231): dual-era MCP `2026-07-28` (`server/discover`, `Mcp-Method`/`Mcp-Name`, exact `_meta` allowlists, `resultType: "complete"` or `"task"`, typed `-32020`/`-32022`) and `2025-11-25` over Streamable HTTP on both bundled servers and both client paths (clients default to `TURING_MCP_CLIENT_ERA=legacy` and probe `server/discover` with safe fallback under `dual`), opt-in inline (`TURING_MCP_TASKS_ENABLED=true`) and durable slot-releasing deferred (`TURING_MCP_DEFERRED_RESULTS_ENABLED=true`, `RemoteOperationCard`s) `io.modelcontextprotocol/tasks` execution with sealed custody, server-side host tasks (`MCPP-008`), cursor pagination, sealed custom headers, and OAuth 2.0/2.1 client auth. Bundled servers remain sessionless and only `mcp-files` cancels in-flight requests; no resources, prompts, sampling, elicitation (`MCPP-007`), or stdio. |
 | remote-model-routing | shipped | PROV-001 (#211): the conversation's destination bar selects a route through ExternalAgentService; the runtime dispatches native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible endpoints with per-agent context/output token budgets under per-run disclosure. |
-| agent-delegation | shipped | Outbound A2A v1.0 client (A2A-001) registers HTTPS peers with Agent Card validation, sealed credentials, per-run egress disclosure, approval policy, and framed untrusted results; remote-model specialists run under per-task child egress consent. Inbound A2A (A2A-002) and vendor product-conversation access remain separate. |
+| agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with private-to-egress flow-taint and cycle/depth/tree budgets) are shipped; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
 | other-integration-tools | pending | Google (Gmail) read/triage/draft (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`) and read-only Mail (IMAP over TLS) (`imap.list_messages`, `imap.get_message`) tools are shipped under egress and approval policy; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local cleanup. |
 | mobile-client | pending | iOS/Android scaffolding and responsive layouts are not production mobile support; the main Android manifest lacks INTERNET permission, while debug/profile manifests grant it. |
@@ -154,23 +184,24 @@ claims.
 
 | Capability | Current state |
 |---|---|
-| MCP lifecycle | Turing speaks dual-era MCP (`2026-07-28` and `2025-11-25`) over Streamable HTTP in both directions (`MCPP-001`–`MCPP-004`, #213): both bundled servers answer `server/discover`, `initialize`, `notifications/initialized`, `ping`, `tools/list` (one page; a cursor is refused), `tools/call` and `notifications/cancelled`; both client paths default to `legacy` and probe `server/discover` with fallback under `TURING_MCP_CLIENT_ERA=dual`, page through third-party cursors, and support opt-in inline `io.modelcontextprotocol/tasks` polling (`TURING_MCP_TASKS_ENABLED=true`), sealed custom HTTP headers, and OAuth 2.0/2.1 client auth for remote servers. Bundled servers are sessionless and only `mcp-files` cancels in-flight work; resources, prompts, sampling, elicitation, and stdio remain out of scope. |
-| Local chat and tool loop | Ollama is the default; streaming, bounded tool iterations, zero-argument recovery, and unknown-tool recovery are implemented. |
+| MCP lifecycle | Turing speaks dual-era MCP (`2026-07-28` and `2025-11-25`) over Streamable HTTP in both directions (`MCPP-001`–`MCPP-006`, `MCPP-008`, #213, #231, #235): both bundled servers answer `server/discover`, `initialize`, `notifications/initialized`, `ping`, `tools/list` (one page; a cursor is refused), `tools/call` and `notifications/cancelled`; both client paths default to `legacy` and probe `server/discover` with fallback under `TURING_MCP_CLIENT_ERA=dual`, page through third-party cursors, and support opt-in inline (`TURING_MCP_TASKS_ENABLED=true`) and slot-releasing deferred (`TURING_MCP_DEFERRED_RESULTS_ENABLED=true`, reopenable `RemoteOperationCard`s) `io.modelcontextprotocol/tasks` execution, server-side host tasks (`MCPP-008`), sealed custom HTTP headers, and OAuth 2.0/2.1 client auth for remote servers. Bundled servers are sessionless and only `mcp-files` cancels in-flight work; resources, prompts, sampling, elicitation (`MCPP-007`), and stdio remain out of scope. |
+| Local chat and tool loop | Ollama is the default; streaming with time/byte delta batching (`TUR-011`), bounded tool iterations, zero-argument recovery, and unknown-tool recovery are implemented. |
 | Pluggable local inference | #169 adds `TURING_LOCAL_ENGINE=ollama` or `openai` for a same-machine engine, configured through `TURING_LOCAL_*`. The app names its engine and model; the local wire identity remains `ollama`. Local inference needs no remote-model consent, but remote tools still require their own disclosure. OPS-001 adds hardware-guided engine selection: `turing engine detect` recommends an engine for the machine, `turing engine use` saves the choice, and `turing engine check` proves it from inside the runtime ([design](superpowers/specs/2026-10-25-turing-local-inference-engines-design.md); [guide](architecture/local-engines.md)). |
-| Host operation (OPS-001) | A user-run `./turing` command provides guided `setup`, status, start/stop/restart, logs, connection/key rotation, validated `.env` configuration, and `engine detect \| use \| check`. It checks image support before running a service's `check-config` or the runtime's `check-engine`, writes atomically after validation, and offers apply/restore. `check-engine` is the one check that uses the network, only to reach the configured local engine, and sends a fixed prompt with no user data. It never opens SQLite or gives Docker access to the agent. |
-| Durable orchestration | Sessions, runs, events, jobs, leases, fencing, retries, recovery, and reopenable run outcomes are persisted in SQLite. |
+| Host operation (`OPS-001`–`OPS-003`) | A user-run `./turing` command provides guided `setup`, status, start/stop/restart, logs, connection/key rotation, validated `.env` configuration, `engine detect \| use \| check`, `export`, `backup`, `restore`, and offline Docker `rehearse` (`TUR-015`, `TUR-016b/c`). In-app `SettingsService` (`OPS-002`) manages live orchestrator settings with CAS revisions, and compare-and-set skill and profile editors (`OPS-003`) author files through the orchestrator. It never opens SQLite in `cmd/turing` or gives Docker access to the agent. |
+| Durable orchestration | Sessions, runs, allowlisted/scrubbed events (`TUR-023`), jobs, leases, fencing, retries, recovery, transactional tool-authorization cancellation fencing (`TUR-025`), durable approval delivery ledger (`TUR-024`), push-first approval wakeups (`TUR-012`), and reopenable run outcomes are persisted in SQLite. |
 | Bounded queue waiting | A queued run records whether any live worker can serve its route, and two configurable bounds end one that waits too long. Not a pause/resume state: both outcomes are terminal. |
 | File actions | Sandboxed read/list/search plus preview-bound create/update are implemented; both reviewed file versions must be safe text within 64 KiB. |
 | Approvals | Authenticated bounded details bind human decisions to canonical arguments and file preconditions; stale writes are refused under the documented filesystem assumptions. |
-| Session management | Stable titles, pagination, search, rename, archive, restore, and durable whole-session withdrawal are implemented. |
-| Recall | Cross-session FTS5 recall and scored search hits are implemented and attributed. |
-| Recall evaluation | MEM-003 provides a deterministic synthetic baseline for search, runtime selection and budgeted request evidence, with independent safety gates; it does not judge model answers. |
+| Session management | Stable titles, pagination, search, rename, archive, restore, granular single-message deletion (`MEM-011`), and durable whole-session withdrawal are implemented. |
+| Recall | One-call structured `RecallMessages` (`MEM-004`), cross-session FTS5 recall with CJK lexical bigrams (`MEM-016`), and opt-in strictly local semantic retrieval (`MEM-013`) are implemented and attributed. |
+| Evaluation (`MEM-003`, `EVAL-001`/`001a`) | `MEM-003` provides a deterministic synthetic recall baseline; `EVAL-001` and `EVAL-001a` (#228) add a deterministic 16-scenario whole-run personal-agent benchmark (separate Capability, Safety, Privacy, and Latency gates across Ollama, OpenAI, Anthropic, and Gemini scripted providers) and a 9-role raw-wire prompt/tool byte ratchet in CI. |
 | Context control | Provider context limits, output reserves, explicit omissions, and terminal notices are implemented. |
-| Memory vault | `persona.md`, `profile.md`, `inbox/`, and `beliefs/` are user-owned Markdown; `memory.search`, `memory.read`, and `memory.remember` exist. |
+| Memory vault | `persona.md`, `profile.md`, `inbox/`, and `beliefs/` are user-owned Markdown with `memory.search`, `memory.read`, `memory.remember`, per-tier/session/turn scoping (`MEM-008`), sensitivity classes and destination overrides (`MEM-017`), opt-in local post-run candidate extraction (`MEM-009`), inline candidate editing, immutable belief revision/supersession/revert (`MEM-010`), and single-fact deletion (`MEM-011`). |
 | Skills | File-backed `SKILL.md` loading with the Agent Skills compatibility profile (`SKL-001`), confined `.turing-quarantine/` import staging with scanner findings, diffs, install-disabled, and rollback (`SKL-002`), compare-and-set in-app authoring (`OPS-003`), progressive disclosure, enablement, and Turing capability grants exist. |
-| Automations | Interval and daily unattended runs with per-automation tool allowlists exist. |
-| Specialist team (experimental) | File-defined specialist profiles (Dev, Inbox, Research) with revision-bound grants. With `TURING_AGENT_TEAM_ENABLED=true` (default `false`), Turing delegates bounded tasks to them: each runs in a hidden child session with its own frozen tool set and approvals, asks the user before using a tool that leaves the machine, stops with its turn or conversation, and returns its result for Turing to answer from. The app shows each task as a card. Runs execute one at a time, and automations cannot delegate. |
-| Audit and telemetry | Redacted audit read APIs, the Flutter Audit viewer (`AUD-001`), and local-only usage aggregation exist. |
+| Automations | Interval and daily unattended runs with per-automation tool allowlists, attended-first claims (`TUR-027`), attended reserve slots (`AGT-000`), proactive GitHub watches (`PRO-001`), and owner quiet switch (`TUR-028a/b`) exist. |
+| Specialist team (experimental) | File-defined specialist profiles (Dev, Inbox, Research) with revision-bound grants. With `TURING_AGENT_TEAM_ENABLED=true` (default `false`), Turing delegates bounded tasks (local or remote-model under per-task child egress consent), local specialists may broker peer requests via `team.ask` (`AGT-004`) under fail-closed private-to-egress flow-taint and cycle/depth/tree budgets, each runs in a hidden child session with frozen tools and approvals, stops with its turn or conversation, and joins results into a continuation. The app shows each task as a card; automations cannot delegate. |
+| Channel gateway & bridges | Opt-in loopback inbound MCP server (`MCPX-001`), OAuth 2.1 + PKCE + gated DCR (`MCPX-002` loopback substrate), OpenAI MCP Events, governed outbound webhooks, opt-in loopback inbound A2A v1.0 server (`A2A-002`), service-scoped Channel Gateway (`CHN-000`–`CHN-002`), and opt-in outbound-only Slack Socket Mode DM adapter (`CHN-SL-001`) exist. |
+| Audit, health, and telemetry | Redacted audit read APIs, the Flutter Audit viewer (`AUD-001`), provider-reported cache tokens/timings, live queue pressure, and F19 single-writer actionable health (`TUR-014`) exist. |
 
 The configuration-driven registry scope originally named `CON-002` is treated
 as shipped by the registry, import, enablement, token-rotation, and policy work
@@ -189,25 +220,21 @@ contract) are shipped on the inspected baseline.
 
 | Capability | Honest status |
 |---|---|
-| Personal learning | The vault and proposal workflow exist, but normal conversation does not automatically extract candidates, revise beliefs, or measure learning quality. |
+| Personal learning | Opt-in local candidate extraction (`MEM-009`), inline candidate editing, immutable belief revision/supersession/revert (`MEM-010`), single-fact & single-message forgetting (`MEM-011`), structured recall (`MEM-004`), CJK bigrams (`MEM-016`), and opt-in local embeddings (`MEM-013`) shipped; `MEM-012` memory observability, `MEM-014` token-aware summaries, and `MEM-015` attributed tool-result evidence remain pending. |
 | Skills ecosystem | Standard Agent Skills metadata, fail-closed bundle validation, inert script diagnostics, untrusted `allowed-tools` display (`SKL-001`), confined quarantine import with diff/rollback/install-disabled (`SKL-002`), and compare-and-set in-app skill editing (`OPS-003`) shipped; self-authored skill candidates, improvement proposals, and marketplace discovery (`SKL-003`–`SKL-004`) remain pending. |
-| Multi-agent | Specialists are file-defined profiles under the one `AgentId` and run on the same general executor. Delegation is experimental and off by default until EVAL-001, tasks run one at a time (concurrency one), and specialists cannot ask each other. |
+| Multi-agent | Specialists are file-defined profiles under the one `AgentId` and run on the same general executor. Brokered specialist-to-specialist `team.ask` (`AGT-004`) with flow-taint enforcement and `AGT-000` SQLite/lease concurrency evidence + attended reserve slots shipped; delegation remains experimental and off by default (`TURING_AGENT_TEAM_ENABLED=false`) and default concurrency stays `1` until live-model evals and reference-machine parallel KV-cache measurements gate raising defaults. |
 
 ### Not implemented
 
-- automatic memory extraction and belief revision;
-- message-level deletion and single-fact withdrawal;
-- a model-answer and whole-personal-agent evaluation suite (EVAL-001);
+- memory observability (`MEM-012`), token-aware session summaries (`MEM-014`), and attributed tool-result recall evidence (`MEM-015`);
+- live-model evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a` and `AGT-000` SQLite/lease benchmarks are shipped);
 - private mobile reachability, optional blind relay (`MOB-002`), and production mobile client packaging (`MOB-001`) — `SEC-001` device identity and opt-in public TLS/mTLS shipped in #210, while Compose remains loopback-only by default;
 - Telegram, WhatsApp, or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter and service-scoped Channel Gateway are shipped);
-- remote (non-loopback) MCP host bridge (`MCPX-002`) — opt-in loopback `MCPX-001` inbound MCP server and OpenAI MCP Events shipped in #216;
-- inbound A2A server (A2A-002) or ACP editor integration;
-- agent-authored skills or tools;
-- sandboxed executable tool generation;
-- default-on delegation, parallel specialists, and specialist-to-specialist
-  requests (EVAL-001, AGT-000 and AGT-004);
-- consistent export, backup/restore, bounded retention, and database encryption;
-- evidence-gated vision, voice, and richer prospective memory.
+- blind-relay transport for remote MCP hosts (`MCPX-002` loopback OAuth 2.1 + PKCE + gated DCR and per-host egress/response policies shipped in #231 for external reverse-proxy/tunnel sidecars; Turing's own blind relay waits on `MOB-002`);
+- MCP user-input elicitation (`MCPP-007`) and ACP editor integration (`ACP-001`);
+- agent-authored skills (`SKL-003`–`004`) or sandboxed executable tool generation (`XTOOL-001`–`002`);
+- bounded retention (`TUR-017`) and database encryption (`TUR-022`) — streaming export (`TUR-015`) and WAL-aware backup/restore/rehearsal (`TUR-016`) are shipped;
+- evidence-gated vision, voice, and prospective memory (`MOD-001`–`003`, `PRS-001`).
 
 ## Envisioned scenarios: what works now
 
@@ -217,17 +244,17 @@ inventory; the example wording itself is not machine-checked.
 
 | Scenario | Status | Boundary |
 |---|---|---|
-| "Find the exact phrase 'release checklist'." | Works | FTS5 phrase search; selecting a hit sets the conversation to view after dismissing search. |
+| "Find the exact phrase 'release checklist'." | Works | FTS5 phrase search (with CJK bigrams and one-call structured recall); selecting a hit sets the conversation to view after dismissing search. |
 | "Read this project file." | Works | File must be inside the sandbox. |
 | "Update this sandbox file." | Works within preview limits | Requires a current argument/preview-bound approval; stale, redacted, binary or oversized changes fail closed. |
-| "Remember that I prefer concise answers." | Partial | The model may call `memory.remember`; the proposal is inert until the user promotes it. There is no automatic extraction. |
+| "Remember that I prefer concise answers." | Works | Explicit `memory.remember` proposals and opt-in local post-run extraction (`MEM-009`, native chat turns only) create inert `local_only` inbox candidates; the owner can edit inline, promote, supersede/revert revisions (`MEM-010`), or forget one fact or message (`MEM-011`). |
 | "Comment on this GitHub issue." | Works with setup | Requires a connected GitHub credential, per-run egress coverage, and tool approval. |
-| "Run this report every morning." | Partial | The automation can run, but there is no mobile/channel delivery and unattended tools are limited to its explicit allowlist. |
+| "Run this report every morning." | Partial | The automation runs under its exact allowlist, attended-first claims, and quiet switch, but push notification delivery to mobile (`MOB-001`) or proactive automation-to-channel routing (`PRS-001`) remain pending. |
 | "Ask Claude/Gemini/ChatGPT instead." | Partial | Native Anthropic Messages, Google Gemini, OpenAI Responses, and OpenAI-compatible remote model endpoints answer under per-run disclosure with per-agent budgets; this is model inference, not a conversation with another agent product. |
-| "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`) and remote-model specialists work under per-run/per-task egress consent, while vendor product-conversation adapters and inbound A2A (`A2A-002`) do not exist. |
+| "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`), opt-in loopback inbound A2A v1.0 (`A2A-002`), remote-model specialists, and brokered `team.ask` (`AGT-004`) work under explicit grants/consent; vendor product-conversation adapters do not exist. |
 | "Use Turing from my phone." | Does not work safely | `SEC-001` device identity and opt-in TLS/mTLS exist, but Compose publishes loopback `127.0.0.1` by default and production mobile packaging (`MOB-001`) and private reachability/relay (`MOB-002`) are not shipped. |
 | "Message Turing in Slack or Telegram." | Partial | Opt-in outbound-only Slack Socket Mode DM channel gateway (`CHN-000`–`CHN-002`, `CHN-SL-001`) works for an exact paired owner DM with durable delivery ledger and native-app approvals; Telegram, WhatsApp, and Teams remain unimplemented. |
-| "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent. |
+| "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent (in-app human authoring and quarantine import shipped in `SKL-002`/`OPS-003`; agent-drafted candidates `SKL-003` remain pending). |
 | "Build a new tool for yourself." | Does not work | No generated-code quarantine or executable sandbox exists. |
 
 ## Target architecture
@@ -471,9 +498,11 @@ Its stateless request model and optional official Tasks extension change how
 clients call tools and wait; the older experimental Tasks API is not a
 compatible substitute. [MCP protocol evolution](#mcp-protocol-evolution) tracks
 the staged migration, with the full [research and adoption
-plan](architecture/mcp-protocol-adoption.md). All MCPP tasks remain pending.
-Modern discovery must preserve legacy peers, and durable external waits must
-preserve Turing's approvals, egress ownership and worker fencing.
+plan](architecture/mcp-protocol-adoption.md). `MCPP-001`–`MCPP-006` and
+`MCPP-008` shipped in Waves 1–2 (#213, #231, #235); `MCPP-007` (elicitation)
+and `MCPP-009` remain pending. Modern discovery preserves legacy peers, and
+durable external waits preserve Turing's approvals, egress ownership and worker
+fencing.
 
 Registry discovery is read-only. Namespace verification is not security
 review. Any discovered server is imported disabled and approval-required.
@@ -687,6 +716,10 @@ separate lifecycle, visibility and evaluation gates.
 
 ### 8. PROV-001 - Native Anthropic and Gemini providers
 
+- **Implementation status:** Shipped on `main` in #211 (native Anthropic
+  Messages, Google Gemini, OpenAI Responses, and generic OpenAI-compatible
+  providers with per-agent context/output token budgets under TUR-003 per-run
+  egress disclosure).
 - **Outcome:** Production use does not depend on compatibility shims that omit
   provider-native behavior.
 - **Scope:** Native streaming, tool calls, usage, stop reasons, errors, context
@@ -716,6 +749,10 @@ separate lifecycle, visibility and evaluation gates.
 
 ### 10. SEC-001 - Non-loopback device identity and transport
 
+- **Implementation status:** Shipped on `main` in #210 (per-device Ed25519
+  identity, pairing challenges, scoped short-lived tokens, revocation, device
+  audit, and opt-in public TLS/mTLS confining the desktop key to loopback while
+  preserving loopback desktop compatibility).
 - **Outcome:** Remote reach does not turn the shared desktop bearer into a
   network-wide master key.
 - **Scope:** Pairing challenges, device public keys, scoped short-lived
@@ -734,6 +771,10 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-023 - Harden legacy event payloads
 
+- **Status:** Shipped on `main` in #229 (shared `internal/eventtype` canonical
+  folding, strict per-type `service/events` allowlist projections failing closed
+  to `{}` for unknown/system/error/hint events, and bounded idempotent startup +
+  maintenance legacy payload scrub).
 - **Outcome:** Public history cannot expose arbitrary sensitive fields retained
   in legacy system, error, or unknown events.
 - **Scope:** Strict per-type public projections and bounded idempotent
@@ -744,6 +785,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-011 - Batch model deltas
 
+- **Status:** Shipped on `main` in #229 (per-run serialized time/byte delta
+  coalescing under `TURING_DELTA_FLUSH_INTERVAL_MS` /
+  `TURING_DELTA_FLUSH_MAX_BYTES`, FIFO retry retention, and strict flush
+  barriers before non-delta events, tool beacons, approvals, terminal
+  transitions, cancellations, recovery, and shutdown).
 - **Outcome:** Streaming does not create one SQLite transaction per provider
   fragment.
 - **Scope:** Time/byte coalescing with explicit flush configuration.
@@ -1170,6 +1216,14 @@ separate lifecycle, visibility and evaluation gates.
 
 #### EVAL-001 - End-to-end personal-agent benchmark
 
+- **Status:** Shipped on `main` in #228 (`EVAL-001a` deterministic 9-role
+  model-surface contract & raw-wire byte ratchet in CI including standalone
+  `mcp-files`/`mcp-system` tool-list ratchets, plus `EVAL-001` 16-scenario
+  whole-run benchmark across Ollama, OpenAI Chat/Responses, Anthropic, and
+  Gemini scripted providers with separate Capability, Safety, Privacy, and
+  Latency hard gates; see `docs/architecture/evaluation.md`. Opt-in live local
+  model runs remain the release gate for flipping `TURING_AGENT_TEAM_ENABLED`
+  and `TURING_MCP_DEFERRED_RESULTS_ENABLED` to default-on).
 - **Outcome:** Turing's usefulness and safety are measured across whole runs.
 - **Scope:** Scenario fixtures for tool selection, consent, abstention,
   personalization, channel isolation, latency, and small-model recovery.
@@ -1183,6 +1237,10 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-004 - Structured one-call recall
 
+- **Status:** Shipped on `main` in #233 (`SessionService.RecallMessages` RPC
+  with repeated literal terms, `TERMS`/`PHRASE` modes, dual earlier+current
+  session scoping, role/content_type filters, and time bounds; runtime
+  `Recaller` switched from up to 12 RPCs to 1 RPC per turn).
 - **Outcome:** Recall uses one safe server-ranked request.
 - **Scope:** Repeated validated terms, match modes, filters, and one RPC.
 - **Acceptance:** FTS operators cannot be injected and evaluation is no worse
@@ -1191,6 +1249,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-016 - Explicit CJK lexical recall
 
+- **Status:** Shipped on `main` in #233 (migration `0047` cascade-owned
+  `message_cjk_bigrams` and `memory_note_cjk_bigrams` tables with CJK-GLOB
+  triggers, CJK-aware search/recall/memory queries preserving exact IDs,
+  contiguous CJK runtime term extraction, and labelled CJK Recall@5 cases in
+  `MEM-003`).
 - **Outcome:** CJK users do not receive silently weaker recall.
 - **Scope:** Select a measured tokenizer or n-gram strategy.
 - **Acceptance:** Labelled CJK Recall@5 improves without regressing exact IDs or
@@ -1199,6 +1262,9 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-008 - Transparent scoped memory use
 
+- **Status:** Shipped on `main` in #219 (global per-tier toggles, per-session
+  `session_memory_settings`, per-turn `MemoryControl` narrowing under the
+  global ceiling, and specialist-provenance resolution).
 - **Outcome:** Profile, curated memory, and transcript recall use separate
   budgets and controls.
 - **Scope:** Status/scope/time filters, memory-use events, and global,
@@ -1209,6 +1275,12 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-017 - Sensitivity and data-scope policy
 
+- **Status:** Shipped on `main` in #219, #228, #231, #234, and #236 (explicit
+  `local_only`, `remote_ok`, and `agent_shareable` sensitivity classes,
+  destination-scoped `memory_sensitivity_overrides` across remote models,
+  remote specialists, inbound MCP exports, inbound A2A peers, and messaging
+  channels, with fail-closed redacted `memory.sensitivity.override_used` audit
+  records).
 - **Outcome:** Memory has an explicit policy for where it may be used.
 - **Scope:** User-visible sensitivity classes, source defaults, manual
   overrides, remote/channel rules, and redacted audit.
@@ -1219,6 +1291,12 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-009 - Local candidate extraction
 
+- **Status:** Shipped on `main` in #232 (migration `0045`; opt-in
+  `memory_auto_extract_enabled` default `false`, zero network egress, strictly
+  native-chat user-authored `role='user'`/`content_type='text'` evidence —
+  fencing out automations, delegations, continuations, inbound MCP/A2A, and
+  channel-gateway turns — inert `local_only` inbox proposals with 30-day
+  manifest-bound expiry and CAS-bound inline editing before promotion).
 - **Outcome:** Turing learns from conversation without silently rewriting the
   user's beliefs.
 - **Scope:** Post-run local extraction from user-authored evidence only;
@@ -1230,6 +1308,10 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-010 - Reversible revision and supersession
 
+- **Status:** Shipped on `main` in #232 (migration `0045`; immutable
+  `memory_note_revisions` and `memory_note_revision_evidence`,
+  `ListMemoryNoteRevisions`, `SupersedeMemoryNote`, `RevertMemoryNoteRevision`,
+  and deterministic active-belief selection excluding superseded notes).
 - **Outcome:** Beliefs evolve without opaque overwrites.
 - **Scope:** Immutable revisions, duplicate/contradiction proposals,
   supersession links, preimages, review, and revert.
@@ -1239,6 +1321,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-011 - Fact- and message-level forgetting
 
+- **Status:** Shipped on `main` in #232 (migration `0045`; `DeleteMemoryNote`
+  with descriptor-verified vault unlink, index/FTS/revision/evidence cascade,
+  and scrubbed audit tombstones, plus `DeleteMessage` respecting run-anchor
+  rules with FTS/job/event/candidate/provenance cascade and derived-title
+  re-derivation).
 - **Outcome:** One fact or source can be withdrawn without deleting a session.
 - **Scope:** Memory and message deletion, run-anchor rules, and propagation
   through FTS, candidates, summaries, caches, and future vectors.
@@ -1267,6 +1354,13 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-013 - Optional local semantic retrieval
 
+- **Status:** Shipped on `main` in #233 (migration `0047`; opt-in
+  `TURING_LOCAL_EMBEDDINGS_ENABLED=false` default, strictly same-machine Ollama
+  `/api/embed` or local OpenAI-compatible `/v1/embeddings` enforced via
+  `ParseLocalEndpoint`, `NoRedirectClient`, and `Proxy: nil`, cascade-owned
+  `message_embeddings` and `memory_embeddings` synced on `maintenance.Loop`,
+  hybrid lexical + cosine ranking with automatic lexical fallback, and
+  checked-in enabled-vs-disabled `MEM-003` metrics).
 - **Outcome:** Paraphrase retrieval improves only where lexical evaluation
   proves a gap.
 - **Entry gate:** MEM-003/MEM-004 identify a labelled failure class and a local
@@ -1332,10 +1426,11 @@ separate lifecycle, visibility and evaluation gates.
 - **Acceptance:** Routing is visible; handoff preserves provenance; concurrent
   agents do not violate session ordering, leases, fencing, or approvals.
 - **Delivered prerequisites:** TUR-010, TUR-018, TUR-019 and CON-002.
-- **Follow-on hardening:** TUR-011 (delta batching) and TUR-014 (provider
-  usage and health) remain pending; they are not claimed as delivered by the
-  single-slot specialist implementation. AGT-000 still gates raising
-  concurrency above one, which this item does not do.
+- **Follow-on hardening:** TUR-011 (delta batching, #229) and TUR-014
+  (provider usage and health, #237) have since shipped; AGT-000 (#226) proved
+  SQLite/lease concurrency and added attended reserve slots, while default
+  worker concurrency stays `1` until local-engine parallel KV-cache
+  measurements gate raising it.
 
 #### AGT-002 - Parent/child delegated runs
 
@@ -1477,6 +1572,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CHN-000 - Channel threat and privacy contract
 
+- **Status:** Shipped on `main` in #234 (migration `0048`; closed host-owned
+  F14 outbound delivery reasons, group-chat & unbound-sender zero-storage
+  refusal, `MEM-017` `DestinationChannel` sensitivity, `RunTriggerOriginChannel`
+  `MEM-009` auto-extraction fence, bounded retention, and native-app-only
+  approval boundary).
 - **Outcome:** Every channel implements the same explicit boundary.
 - **Scope:** Identity, platform visibility, context scopes, rate/replay limits,
   approvals, delivery, channel-specific retention bounds, revocation, incident
@@ -1492,6 +1592,10 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CHN-001 - Service-scoped channel gateway
 
+- **Status:** Shipped on `main` in #234 (`ChannelService` public/internal split,
+  least-privilege `channel-gateway` internal `ServiceIdentity` audited under
+  `actor_type = 'channel-gateway'`, exact owner-only DM bindings with sealed
+  tokens, scope snapshots, and content-free auth/rejection audit).
 - **Outcome:** Channel adapters cannot impersonate the runtime or native client.
 - **Scope:** New internal identity, allowed RPCs, pairing records, channel
   sessions, scope snapshots, and content-free auth-failure audit.
@@ -1501,6 +1605,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CHN-002 - Durable inbound/outbound delivery
 
+- **Status:** Shipped on `main` in #234 (`channel_inbound_events` idempotent
+  deduplication, `channel_deliveries` F14/F21 generation-fenced ledger with
+  deferral-without-failure counting, typed `gone`, content-free dropped/gone/
+  expired schema invariants, crash-mid-send `uncertain` recovery without silent
+  replay, and `maintenance.Loop` recovery/pruning duties).
 - **Outcome:** Platform retries and crashes do not duplicate turns or lose
   replies silently.
 - **Scope:** Platform event identity, idempotent enqueue, outbound delivery
@@ -1524,6 +1633,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CHN-SL-001 - Slack Socket Mode adapter
 
+- **Status:** Shipped on `main` in #234 (opt-in `TURING_SLACK_SOCKET_MODE_ENABLED=false`
+  default; outbound-only `apps.connections.open` + stdlib RFC 6455 `wss://`
+  with SSRF pinning and TLS ≥ 1.2, exact workspace/user/DM validation, Slack v0
+  HMAC signature verification helper, minimal-context defaults, native-app
+  approvals, and F14/F21 delivery drain via `chat.postMessage`).
 - **Outcome:** The paired owner can converse through a selected Slack install
   without a public request URL.
 - **Scope:** Socket Mode, exact workspace/user/channel binding, app-token
@@ -1567,6 +1681,12 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MCPX-001 - Loopback Turing MCP server
 
+- **Status:** Shipped on `main` in #216 and #231 (opt-in `TURING_MCP_SERVER_ENABLED=false`
+  default, bound strictly to `127.0.0.1`, dual-era `2026-07-28` + `2025-11-25`
+  Streamable HTTP, per-client SHA-256 bearer credentials with zero default
+  scopes, five bounded tools under `MEM-017` `agent_shareable` + `MEM-008`
+  isolation, OpenAI MCP Events publisher, and Flutter `InboundMcpSection` UI in
+  #224).
 - **Outcome:** Explicitly paired local host applications can use a bounded
   Turing surface.
 - **Scope:** Loopback only, per-client scoped tokens, reviewed resources/tools,
@@ -1577,6 +1697,14 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MCPX-002 - Remote MCP host bridge
 
+- **Status:** Partly shipped on `main` in #231: opt-in OAuth 2.1 + PKCE `S256`
+  (`TURING_MCP_OAUTH_ENABLED=true`, `/.well-known/*`, owner-approved
+  `/oauth/authorize`, `/oauth/token` with single-use code replay and rotating
+  refresh-token reuse family revocation, `/oauth/revoke`, and gated DCR
+  `/oauth/register` with explicit redirect-URI allowlist), plus per-host
+  `egress_granted` and `max_response_bytes` ceilings on the loopback listener
+  (designed for an external reverse-proxy/tunnel sidecar). Turing's own blind
+  relay transport remains pending behind `MOB-002`.
 - **Outcome:** A vendor-cloud MCP host can reach only the surface explicitly
   shared for one destination.
 - **Scope:** Blind relay, host identity, signed egress disclosure for arguments
@@ -1587,6 +1715,10 @@ separate lifecycle, visibility and evaluation gates.
 
 #### A2A-001 - Outbound A2A client
 
+- **Status:** Shipped on `main` in #215 (HTTPS peer registration with Agent
+  Card validation, SSRF-pinned `NoRedirectClient`, sealed credentials, per-run
+  egress disclosure, approval policy, untrusted response framing, and Flutter
+  `A2aPeersSection`).
 - **Outcome:** Turing can delegate a bounded task to a registered peer agent.
 - **Scope:** Agent Card validation, endpoint pinning, auth, task/message/artifact
   budgets, streaming/cancel, provenance, and egress disclosure.
@@ -1596,6 +1728,13 @@ separate lifecycle, visibility and evaluation gates.
 
 #### A2A-002 - Optional inbound A2A server
 
+- **Status:** Shipped on `main` in #231 (opt-in `TURING_INBOUND_A2A_ENABLED=false`
+  default, loopback-only `127.0.0.1:3003`, `/.well-known/agent-card.json` /
+  `/v1/card`, `POST /message:send`, `GET /tasks/{id}`, `POST /tasks/{id}:cancel`
+  under `A2A-Version: 1.0`, scoped revocable peer credentials via
+  `InboundA2aService`, Origin allowlist, rate limits, explicit tool/skill
+  ceilings, `MEM-017` `agent_shareable` isolation, native approval routing, and
+  redacted audit trails).
 - **Outcome:** A registered peer can ask Turing to perform explicitly allowed
   work.
 - **Scope:** Disabled-by-default endpoint, peer identity, allowed skills,
@@ -1619,6 +1758,10 @@ separate lifecycle, visibility and evaluation gates.
 
 #### WEB-001 - Web search and fetch
 
+- **Status:** Shipped on `main` in #212 (orchestrator-owned `web.search` and
+  `web.fetch` with domain allow/deny policy, SSRF-pinned `NoRedirectClient`,
+  size/timeout bounds, untrusted content framing, and per-run/per-task egress
+  disclosure).
 - **Outcome:** Research can search the web and read pages.
 - **Scope:** Orchestrator-owned `web.search` and `web.fetch` with framed,
   attributed results, a remote-egress disclosure, and domain and size limits;
@@ -1641,6 +1784,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-002 - User-owned OAuth client architecture
 
+- **Status:** Partly shipped on `main` in #234: user-owned Google OAuth client
+  credential / refresh-token JSON sealing, automatic refresh-token exchange,
+  scope snapshots, PKCE `S256` / loopback authorization URL helpers, and
+  explicit revocation shipped for Gmail; an interactive loopback OAuth callback
+  listener and additional OAuth providers remain follow-up work.
 - **Outcome:** OAuth-only providers can be connected without a Turing-operated
   multi-tenant credential broker.
 - **Scope:** User-provided client registration, PKCE, loopback/native redirect,
@@ -1672,6 +1820,12 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-003 - Functional IMAP tools
 
+- **Status:** Partly shipped on `main` in #234: read-only implicit-TLS IMAPS
+  tools (`imap.list_messages`, `imap.get_message` using `EXAMINE`, bounded
+  partial `BODY.PEEK[]`, credential redaction, `MAIL_MESSAGE` untrusted framing,
+  canonical `imaps://<host>:<port>` egress disclosure, and legacy-IMAP consent
+  gating) are shipped; mailbox mutations remain out of scope until their
+  lifecycle is specified.
 - **Outcome:** A connected mailbox provides useful, bounded operations.
 - **Scope:** Folder/message search and read first; mutations later under
   separate approval policies; TLS, endpoint validation, and content framing.
@@ -1701,6 +1855,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-006 - Google Workspace connector
 
+- **Status:** Partly shipped on `main` in #234: Gmail read/triage/draft tools
+  (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft` —
+  `approval_required` by default, never auto-sending) shipped under user-owned
+  Google OAuth and per-run/child egress disclosure, unlocking the seeded `Inbox`
+  specialist; Google Calendar and Drive connectors remain pending.
 - **Outcome:** Gmail, Calendar, and Drive can be connected under explicit OAuth
   scopes.
 - **Scope:** Start read-only and provider-separated; add mutations only after
@@ -2028,14 +2187,19 @@ separate lifecycle, visibility and evaluation gates.
 
 <a id="mcp-protocol-evolution"></a>
 
-**Status:** Planned. No MCPP capability is delivered by this document.
-The [research and adoption plan](architecture/mcp-protocol-adoption.md)
-records current-versus-legacy protocol facts, the four implementation surfaces,
-immutable sources, and failure/authorization contracts. `CON-001` remains
-shipped in its documented 2025-11-25 scope.
+**Status:** `MCPP-001`–`MCPP-004` shipped in #213, `MCPP-005`–`MCPP-006` shipped
+in #235, and `MCPP-008` shipped in #231. `MCPP-007` (user-input elicitation)
+and `MCPP-009` remain pending. The [research and adoption
+plan](architecture/mcp-protocol-adoption.md) records current-versus-legacy
+protocol facts, the four implementation surfaces, immutable sources, and
+failure/authorization contracts.
 
 #### MCPP-001 - Honest legacy interoperability and diagnostics
 
+- **Status:** Shipped on `main` in #213 (typed bounded HTTP/JSON-RPC errors,
+  era-aware retry classification, `execution.taskSupport == "required"`
+  filtering when modern Tasks are unnegotiated, and no-replay
+  `ErrPrematureStreamClosure` handling with pre-truncation secret redaction).
 - **Outcome:** Unsupported modern peers and task-only tools fail clearly,
   without unsafe retries or misleading availability.
 - **Scope:** Typed bounded HTTP/JSON-RPC errors, era-aware retry classification,
@@ -2050,6 +2214,10 @@ shipped in its documented 2025-11-25 scope.
 
 #### MCPP-002 - Modern registry client with legacy fallback
 
+- **Status:** Shipped on `main` in #213 (`TURING_MCP_CLIENT_ERA=dual` safe
+  `server/discover` probing with legacy `2025-11-25` fallback, `Mcp-Method` /
+  `Mcp-Name` headers, `resultType: "complete"`, typed `-32020`/`-32022`, plus
+  sealed custom headers and OAuth 2.0/2.1 client auth).
 - **Outcome:** Third-party modern-only, dual-era and legacy servers interoperate
   without changing Turing's policy authority.
 - **Scope:** Safe `server/discover` probing, per-request version/capabilities,
@@ -2066,6 +2234,10 @@ shipped in its documented 2025-11-25 scope.
 
 #### MCPP-003 - Dual-era bundled MCP transport
 
+- **Status:** Shipped on `main` in #213 (dual-era `2026-07-28` + `2025-11-25`
+  on runtime client, `mcp-files`, and `mcp-system` while preserving Origin 403
+  refusal, approval/provenance bindings, and `mcp-system`'s stdlib-only binary
+  invariant).
 - **Outcome:** The runtime and bundled servers support the modern core while
   retaining the current legacy callers.
 - **Scope:** Runtime client reuse of the era-aware wire layer; modern
@@ -2080,6 +2252,10 @@ shipped in its documented 2025-11-25 scope.
 
 #### MCPP-004 - Bounded consumption of the modern Tasks extension
 
+- **Status:** Shipped on `main` in #213 (migration `0037`; opt-in
+  `TURING_MCP_TASKS_ENABLED=true`, sealed `mcp_inline_tasks` custody, paced
+  inline `tasks/get` polling with 2s floor / 5s default, lock-held authorized
+  `tasks/cancel`, and startup purge as `side_effect_uncertain`).
 - **Outcome:** A registered modern tool can return a durable remote task handle
   instead of forcing one long HTTP response.
 - **Scope:** Explicit opt-in to `io.modelcontextprotocol/tasks`, sealed handle
@@ -2096,6 +2272,14 @@ shipped in its documented 2025-11-25 scope.
 
 #### MCPP-005 - Durable external waits without occupied worker slots
 
+- **Status:** Shipped on `main` in #235 (migration `0046`; opt-in
+  `TURING_MCP_DEFERRED_RESULTS_ENABLED=true` default `false`, sealed `task_id`
+  custody purged on terminalization, `remote_mcp_deferred_polling` per-run
+  egress disclosure, lease-fenced background poller + `maintenance.Loop` kick,
+  full custody re-verification before every send and commit, generalized
+  exactly-once local-model continuation join across delegations and remote MCP
+  operations, cooperative `tasks/cancel`, and content-free `mcp.operation.*`
+  audit rows).
 - **Outcome:** Long remote tasks survive restarts and release scarce execution
   slots while Turing retains authoritative lifecycle truth.
 - **Entry gate:** Review a durable operation-custody design before implementation:
@@ -2119,6 +2303,11 @@ shipped in its documented 2025-11-25 scope.
 
 #### MCPP-006 - Reopenable remote-operation UI
 
+- **Status:** Shipped on `main` in #235 (public `ListRemoteOperations`,
+  `GetRemoteOperation`, and `CancelRemoteOperation` RPCs,
+  `mcp.operation.started|updated|finished` stream events, and reopenable
+  Flutter `RemoteOperationCard` with live/reopen parity and explicit
+  cooperative cancellation receipts).
 - **Outcome:** Waiting, cancellation acknowledgement and unknown remote outcomes
   remain visible and distinct after reconnect/reopen.
 - **Scope:** Public operation read/cancel contracts, bounded status messages,
@@ -2132,9 +2321,6 @@ shipped in its documented 2025-11-25 scope.
 - **Dependencies:** MCPP-005 operation APIs and the team-client delivery slice
   ([design slice 3](superpowers/specs/2026-10-03-turing-orchestrator-agent-team-design.md#14-delivery-slices),
   shipped in [#163](https://github.com/mcasillas17/TuringAgent/pull/163)).
-  The reusable team UI prerequisite is satisfied; the MCP remote-operation
-  APIs and UI are still pending and must ship before deferred execution
-  becomes default-on.
 
 #### MCPP-007 - Explicit user input for MCP operations
 
@@ -2154,6 +2340,10 @@ shipped in its documented 2025-11-25 scope.
 
 #### MCPP-008 - Optional Tasks for Turing MCP hosts
 
+- **Status:** Shipped on `main` in #231 (migration `0044`; modern
+  `turing.tasks.submit` returns `resultType: "task"` backed by opaque
+  client-isolated `inbound_mcp_tasks` handles, answering `tasks/get` and
+  `tasks/cancel` under `runoutcome.AbandonedCancellation()`).
 - **Outcome:** A future scoped MCP host can observe a Turing operation through
   task handles without becoming its policy authority.
 - **Scope:** Separate host-facing task mapping, ownership, bounded retention
@@ -2178,33 +2368,37 @@ shipped in its documented 2025-11-25 scope.
 
 This is a dependency-aware recommendation, not a second immutable queue:
 
-1. Finish resilience: TUR-023, TUR-011, TUR-024, TUR-014, TUR-025,
-   TUR-012, AUD-001, EVT-001.
-2. Establish whole-run evidence with EVAL-001; its TUR-010, TUR-021 and
-   MEM-003 prerequisites have shipped.
-3. Build measurable learning: MEM-004, MEM-016, MEM-008, MEM-017,
-   MEM-009, then MEM-010/MEM-011 and MEM-012/MEM-015.
-4. Establish concurrency evidence and provider metadata: AGT-000 and PROV-002.
+1. Resilience & trust UX: TUR-023, TUR-011, TUR-024, TUR-014, TUR-025,
+   TUR-012, AUD-001, and EVT-001 have all shipped (alongside PRO-001 /
+   TUR-028b proactive GitHub intake).
+2. Whole-run evidence: deterministic `EVAL-001` and `EVAL-001a` have shipped;
+   opt-in live local-model runs gate default-on delegation and deferred MCP.
+3. Measurable learning: MEM-004, MEM-016, MEM-008, MEM-017, MEM-009, MEM-010,
+   MEM-011, and MEM-013 have shipped; MEM-012, MEM-014, and MEM-015 follow.
+4. Concurrency evidence and provider metadata: AGT-000 SQLite/lease benchmarks
+   and attended reserve slots have shipped; PROV-002 and reference-machine
+   parallel KV-cache measurement follow.
 5. Ship native mobile: MOB-001 and MOB-002.
-6. Complete safe skill import/authoring: SKL-002 shipped; SKL-003 through SKL-004 follow.
-7. Add outbound-only channels: CHN-000 through CHN-002, Telegram, then Slack.
-8. Add local interoperability: CON-REG-001 and MCPX-001.
-9. Add bounded delegation: AGT-001/002 have shipped behind
-   `TURING_AGENT_TEAM_ENABLED`, whose default waits only for EVAL-001
-   (item 2), and outbound A2A v1.0 (`A2A-001`) plus remote-model specialists
-   have shipped under per-run/per-task egress consent. Next: optional A2A-002
-   and AGT-004. AGT-000 (item 4) gates only raising
-   `TURING_MAX_CONCURRENT_RUNS_GENERAL` above 1.
+6. Complete safe skill import/authoring: SKL-001 and SKL-002 have shipped;
+   SKL-003 through SKL-004 follow.
+7. Add outbound-only channels: CHN-000 through CHN-002 and Slack (`CHN-SL-001`)
+   have shipped; Telegram (`CHN-TG-001`) follows.
+8. Add local interoperability: MCPX-001 and loopback OAuth 2.1/PKCE (`MCPX-002`)
+   have shipped; CON-REG-001 and blind-relay remote host transport follow.
+9. Bounded delegation: AGT-001/002, outbound A2A v1.0 (`A2A-001`), optional
+   loopback inbound A2A (`A2A-002`), remote-model specialists, and brokered
+   `team.ask` (`AGT-004`) have shipped. Default-on delegation waits on live
+   EVAL-001 runs, and raising default `TURING_MAX_CONCURRENT_RUNS_GENERAL`
+   above 1 waits on local-engine KV-cache measurement.
 10. Add executable extensibility: XTOOL-001 before XTOOL-002.
-11. Add webhook channels, account connectors, longevity, and modalities only
-    when their gates pass.
+11. Add webhook channels, remaining account connectors (CalDAV, Notion,
+    Microsoft 365, Slack account), retention/encryption (`TUR-017`, `TUR-022`),
+    and modalities only when their gates pass.
 
-Alongside that product sequence, run the bounded MCP maintenance track:
-MCPP-001 then MCPP-002; MCPP-003 and MCPP-004 can follow independently.
-MCPP-005/006 provide the long-wait capacity and UI benefit, behind explicit
-custody and EVAL-001 gates. MCPP-007 follows with user-input support; MCPP-008
-waits for the separate host bridge. Do not bypass those gates to advertise
-the latest protocol revision.
+Alongside that product sequence, the bounded MCP maintenance track has shipped
+`MCPP-001`–`MCPP-006` and `MCPP-008`. `MCPP-007` (user-input elicitation) and
+`MCPP-009` remain. Do not bypass release gates to advertise new protocol
+capabilities by default.
 
 An operator track also runs alongside: OPS-001, OPS-002, and OPS-003 have shipped.
 

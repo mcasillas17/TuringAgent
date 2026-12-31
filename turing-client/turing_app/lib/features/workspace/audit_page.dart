@@ -36,19 +36,61 @@ const List<String> _knownAuditActions = [
   'mcp.server.oauth_updated',
   'mcp.server.oauth_cleared',
   'mcp.server.reimported',
+  'mcp.operation.started',
+  'mcp.operation.updated',
+  'mcp.operation.cancel_requested',
+  'mcp.operation.finished',
   'inbound_mcp.client.created',
   'inbound_mcp.client.scopes_updated',
   'inbound_mcp.client.token_rotated',
   'inbound_mcp.client.revoked',
   'inbound_mcp.client.deleted',
+  'inbound_mcp.client.egress_policy_updated',
   'inbound_mcp.auth.failed',
   'inbound_mcp.origin.rejected',
   'inbound_mcp.tool.called',
   'inbound_mcp.tool.denied',
+  'inbound_mcp.task.read',
+  'inbound_mcp.task.denied',
+  'inbound_mcp.task.cancelled',
+  'inbound_mcp.oauth.dcr_rejected',
+  'inbound_mcp.oauth.client_registered',
+  'inbound_mcp.oauth.authorize_rate_limited',
+  'inbound_mcp.oauth.authorize_requested',
+  'inbound_mcp.oauth.authorize_approved',
+  'inbound_mcp.oauth.authorize_denied',
+  'inbound_mcp.oauth.token_rejected',
+  'inbound_mcp.oauth.token_issued',
+  'inbound_mcp.oauth.token_refreshed',
+  'inbound_mcp.oauth.refresh_reuse_detected',
+  'inbound_mcp.oauth.token_revoked',
   'inbound_mcp.subscription.created',
   'inbound_mcp.subscription.revoked',
   'inbound_mcp.event.delivered',
   'inbound_mcp.event.delivery_failed',
+  'inbound_a2a.peer.created',
+  'inbound_a2a.peer.policy_updated',
+  'inbound_a2a.peer.token_rotated',
+  'inbound_a2a.peer.revoked',
+  'inbound_a2a.peer.deleted',
+  'inbound_a2a.origin.rejected',
+  'inbound_a2a.auth.failed',
+  'inbound_a2a.rate_limited',
+  'inbound_a2a.denied',
+  'inbound_a2a.card.read',
+  'inbound_a2a.task.submitted',
+  'inbound_a2a.task.read',
+  'inbound_a2a.task.cancelled',
+  'channel.binding.created',
+  'channel.binding.tokens_rotated',
+  'channel.binding.revoked',
+  'channel.binding.deleted',
+  'channel.inbound.accepted',
+  'channel.inbound.rejected',
+  'channel.delivery.sent',
+  'channel.delivery.dropped',
+  'channel.delivery.gone',
+  'channel.delivery.uncertain',
   'webhook.created',
   'webhook.revoked',
   'webhook.deleted',
@@ -60,16 +102,30 @@ const List<String> _knownAuditActions = [
   'a2a.peer.credential_rotated',
   'a2a.peer.credential_cleared',
   'a2a.peer.deleted',
+  'team.ask',
+  'team.profile.saved',
+  'skill.import.staged',
+  'skill.import.installed',
+  'skill.import.discarded',
+  'skill.import.rolled_back',
+  'skill.document.saved',
+  'server.settings.updated',
   'memory.enabled_changed',
+  'memory.auto_extract.changed',
   'memory.persona.saved',
   'memory.profile.saved',
   'memory.tool.proposed',
+  'memory.candidate.extracted',
+  'memory.candidate.expired',
   'memory.candidate.promoted',
   'memory.candidate.rejected',
   'memory.candidate.withdrawn',
   'memory.candidate.profile_apply_reset',
   'memory.profile.applied',
   'memory.note.indexed',
+  'memory.note.superseded',
+  'memory.note.reverted',
+  'memory.note.deleted',
   'memory.note.withdrawn',
   'memory.note.removed',
   'memory.note.refs_rewritten',
@@ -81,6 +137,7 @@ const List<String> _knownAuditActions = [
   'memory.sensitivity.override_revoked',
   'memory.sensitivity.override_used',
   'memory.session_settings.changed',
+  'message.deleted',
   'session.deleted',
   'session.routed',
   'session.unrouted',
@@ -99,8 +156,118 @@ const List<String> _baseActorTypes = [
   'runtime',
   'automation',
   'mcp',
+  'channel-gateway',
   'system',
 ];
+
+const Set<String> _dangerAuditActions = {
+  'approval.denied',
+  'auth.failed',
+  'inbound_mcp.auth.failed',
+  'inbound_mcp.origin.rejected',
+  'inbound_mcp.tool.denied',
+  'inbound_mcp.task.denied',
+  'inbound_mcp.oauth.dcr_rejected',
+  'inbound_mcp.oauth.authorize_rate_limited',
+  'inbound_mcp.oauth.authorize_denied',
+  'inbound_mcp.oauth.token_rejected',
+  'inbound_mcp.oauth.refresh_reuse_detected',
+  'inbound_mcp.event.delivery_failed',
+  'inbound_a2a.origin.rejected',
+  'inbound_a2a.auth.failed',
+  'inbound_a2a.rate_limited',
+  'inbound_a2a.denied',
+  'channel.inbound.rejected',
+  'channel.delivery.gone',
+  'automation.tool.blocked',
+  'automation.remote_egress_blocked',
+  'automation.routing_unavailable',
+  'session.artifact.cleanup.failed',
+  'session.vault_artifact.cleanup.failed',
+};
+
+const Set<String> _warningAuditActions = {
+  'egress.consent.recorded',
+  'unattended.quiet.changed',
+  'device.revoked',
+  'inbound_mcp.client.revoked',
+  'inbound_mcp.client.deleted',
+  'inbound_mcp.client.egress_policy_updated',
+  'inbound_mcp.task.cancelled',
+  'inbound_mcp.oauth.authorize_requested',
+  'inbound_mcp.oauth.token_revoked',
+  'inbound_mcp.subscription.revoked',
+  'inbound_a2a.peer.revoked',
+  'inbound_a2a.peer.deleted',
+  'inbound_a2a.task.cancelled',
+  'channel.binding.revoked',
+  'channel.binding.deleted',
+  'channel.delivery.dropped',
+  'channel.delivery.uncertain',
+  'mcp.operation.cancel_requested',
+  'webhook.revoked',
+  'webhook.deleted',
+  'a2a.peer.disabled',
+  'a2a.peer.deleted',
+  'a2a.peer.credential_cleared',
+  'mcp.server.headers_cleared',
+  'mcp.server.oauth_cleared',
+  'memory.note.superseded',
+  'memory.note.reverted',
+  'memory.note.deleted',
+  'memory.auto_extract.changed',
+  'memory.candidate.expired',
+  'memory.session_settings.changed',
+  'message.deleted',
+  'skill.import.discarded',
+  'skill.import.rolled_back',
+  'server.settings.updated',
+};
+
+const Set<String> _successAuditActions = {
+  'tool.call.after',
+  'integration.connected',
+  'mcp.server.registered',
+  'mcp.server.enabled',
+  'mcp.server.headers_updated',
+  'mcp.server.oauth_updated',
+  'mcp.operation.started',
+  'mcp.operation.finished',
+  'inbound_mcp.client.created',
+  'inbound_mcp.client.scopes_updated',
+  'inbound_mcp.client.token_rotated',
+  'inbound_mcp.oauth.client_registered',
+  'inbound_mcp.oauth.authorize_approved',
+  'inbound_mcp.oauth.token_issued',
+  'inbound_mcp.oauth.token_refreshed',
+  'inbound_mcp.task.read',
+  'inbound_mcp.subscription.created',
+  'inbound_mcp.event.delivered',
+  'inbound_mcp.tool.called',
+  'inbound_a2a.peer.created',
+  'inbound_a2a.peer.policy_updated',
+  'inbound_a2a.peer.token_rotated',
+  'inbound_a2a.card.read',
+  'inbound_a2a.task.submitted',
+  'inbound_a2a.task.read',
+  'channel.binding.created',
+  'channel.binding.tokens_rotated',
+  'channel.inbound.accepted',
+  'channel.delivery.sent',
+  'memory.candidate.extracted',
+  'team.ask',
+  'team.profile.saved',
+  'skill.import.staged',
+  'skill.import.installed',
+  'skill.document.saved',
+  'webhook.created',
+  'webhook.triggered',
+  'a2a.peer.registered',
+  'a2a.peer.enabled',
+  'a2a.peer.card_refreshed',
+  'a2a.peer.credential_rotated',
+  'device.paired',
+};
 
 const TextStyle _monoStyle = TextStyle(
   fontFamily: 'Menlo',
@@ -1248,59 +1415,21 @@ class _AuditEntryCard extends StatelessWidget {
     final status = entry.payload.status;
     final failedStatus =
         status == 'failed' || status == 'denied' || status == 'error';
-    if (action == 'approval.denied' ||
-        action == 'auth.failed' ||
-        action == 'inbound_mcp.auth.failed' ||
-        action == 'inbound_mcp.origin.rejected' ||
-        action == 'inbound_mcp.tool.denied' ||
-        action == 'inbound_mcp.event.delivery_failed' ||
-        action == 'automation.tool.blocked' ||
-        action == 'automation.remote_egress_blocked' ||
-        action == 'automation.routing_unavailable' ||
-        action == 'session.artifact.cleanup.failed' ||
-        action == 'session.vault_artifact.cleanup.failed' ||
+    if (_dangerAuditActions.contains(action) ||
+        (action == 'mcp.operation.finished' &&
+            (status == 'failed' || status == 'unknown_outcome')) ||
         (action == 'inbound_mcp.tool.called' && status != 'ok') ||
         ((action == 'tool.call.after' || action == 'webhook.triggered') &&
             failedStatus)) {
       return palette.danger;
     }
     if (action.startsWith('approval.') ||
-        action == 'egress.consent.recorded' ||
-        action == 'unattended.quiet.changed' ||
-        action == 'device.revoked' ||
-        action == 'inbound_mcp.client.revoked' ||
-        action == 'inbound_mcp.client.deleted' ||
-        action == 'inbound_mcp.subscription.revoked' ||
-        action == 'webhook.revoked' ||
-        action == 'webhook.deleted' ||
-        action == 'a2a.peer.disabled' ||
-        action == 'a2a.peer.deleted' ||
-        action == 'a2a.peer.credential_cleared' ||
-        action == 'mcp.server.headers_cleared' ||
-        action == 'mcp.server.oauth_cleared' ||
         action.startsWith('memory.sensitivity.') ||
-        action == 'memory.session_settings.changed') {
+        _warningAuditActions.contains(action) ||
+        (action == 'mcp.operation.finished' && status == 'cancelled')) {
       return palette.warning;
     }
-    if (action == 'tool.call.after' ||
-        action == 'integration.connected' ||
-        action == 'mcp.server.registered' ||
-        action == 'mcp.server.enabled' ||
-        action == 'mcp.server.headers_updated' ||
-        action == 'mcp.server.oauth_updated' ||
-        action == 'inbound_mcp.client.created' ||
-        action == 'inbound_mcp.client.scopes_updated' ||
-        action == 'inbound_mcp.client.token_rotated' ||
-        action == 'inbound_mcp.subscription.created' ||
-        action == 'inbound_mcp.event.delivered' ||
-        action == 'inbound_mcp.tool.called' ||
-        action == 'webhook.created' ||
-        action == 'webhook.triggered' ||
-        action == 'a2a.peer.registered' ||
-        action == 'a2a.peer.enabled' ||
-        action == 'a2a.peer.card_refreshed' ||
-        action == 'a2a.peer.credential_rotated' ||
-        action == 'device.paired') {
+    if (_successAuditActions.contains(action)) {
       return palette.success;
     }
     return palette.textMuted;
@@ -1309,11 +1438,20 @@ class _AuditEntryCard extends StatelessWidget {
   IconData _actionIcon() {
     final action = entry.action;
     if (action.startsWith('approval.')) return Icons.gavel_outlined;
+    if (action.startsWith('inbound_mcp.oauth.')) return Icons.vpn_key_outlined;
     if (action.startsWith('inbound_mcp.')) return Icons.cable_outlined;
+    if (action.startsWith('inbound_a2a.')) return Icons.swap_horiz_outlined;
+    if (action.startsWith('channel.')) return Icons.chat_bubble_outline;
     if (action.startsWith('webhook.')) return Icons.webhook_outlined;
     if (action.startsWith('a2a.peer.') || action.startsWith('a2a.')) {
       return Icons.device_hub_outlined;
     }
+    if (action.startsWith('team.') ||
+        (action.startsWith('tool.call.') && entry.payload.serverName == 'team')) {
+      return Icons.groups_outlined;
+    }
+    if (action.startsWith('skill.')) return Icons.auto_awesome_outlined;
+    if (action.startsWith('server.settings.')) return Icons.tune_outlined;
     if (action.startsWith('tool.call.') && entry.payload.serverName == 'web') {
       return Icons.language_outlined;
     }
@@ -1326,8 +1464,11 @@ class _AuditEntryCard extends StatelessWidget {
       return Icons.shield_outlined;
     }
     if (action.startsWith('memory.')) return Icons.psychology_outlined;
-    if (action.startsWith('session.')) return Icons.forum_outlined;
+    if (action.startsWith('message.') || action.startsWith('session.')) {
+      return Icons.forum_outlined;
+    }
     if (action.startsWith('integration.')) return Icons.extension_outlined;
+    if (action.startsWith('mcp.operation.')) return Icons.sync_alt_outlined;
     if (action.startsWith('mcp.server.oauth_') ||
         action.startsWith('mcp.server.headers_')) {
       return Icons.vpn_key_outlined;
@@ -1694,26 +1835,92 @@ class _AuditPayloadSection extends StatelessWidget {
 
   String _boolText(bool value) => value ? l10n.auditBoolYes : l10n.auditBoolNo;
 
-  String get _phaseLabel => action.startsWith('memory.sensitivity.')
-      ? l10n.auditFieldMemoryTarget
-      : l10n.auditFieldPhase;
+  String get _phaseLabel {
+    if (action.startsWith('memory.sensitivity.')) {
+      return l10n.auditFieldMemoryTarget;
+    }
+    if (action == 'memory.candidate.extracted' ||
+        action == 'memory.candidate.expired') {
+      return l10n.auditFieldCandidateKind;
+    }
+    if (action == 'memory.note.superseded' ||
+        action == 'memory.note.reverted') {
+      return l10n.auditFieldRevision;
+    }
+    if (action == 'server.settings.updated') {
+      return l10n.auditFieldSettingsGroup;
+    }
+    return l10n.auditFieldPhase;
+  }
 
-  String get _providerLabel => action.startsWith('memory.sensitivity.')
-      ? l10n.auditFieldDestinationType
-      : l10n.auditFieldProvider;
+  String get _providerLabel {
+    if (action.startsWith('memory.sensitivity.')) {
+      return l10n.auditFieldDestinationType;
+    }
+    if (action.startsWith('channel.')) {
+      return l10n.auditFieldPlatform;
+    }
+    if (action == 'inbound_mcp.oauth.client_registered') {
+      return l10n.auditFieldHostProfile;
+    }
+    return l10n.auditFieldProvider;
+  }
 
-  String get _methodLabel =>
-      action.startsWith('inbound_mcp.subscription.') ||
-          action.startsWith('inbound_mcp.event.')
-      ? l10n.auditFieldEventName
-      : l10n.auditFieldMethod;
+  String get _methodLabel {
+    if (action.startsWith('inbound_mcp.subscription.') ||
+        action.startsWith('inbound_mcp.event.')) {
+      return l10n.auditFieldEventName;
+    }
+    if (action == 'inbound_mcp.oauth.client_registered') {
+      return l10n.auditFieldAuthMode;
+    }
+    if (action.startsWith('inbound_mcp.oauth.')) {
+      return l10n.auditFieldOAuthGrant;
+    }
+    return l10n.auditFieldMethod;
+  }
 
   String get _reasonLabel =>
       action.startsWith('inbound_mcp.') ||
+          action.startsWith('inbound_a2a.') ||
+          action.startsWith('channel.') ||
           action.startsWith('device.') ||
           action == 'auth.failed'
       ? l10n.auditFieldDetailReason
       : l10n.auditFieldReason;
+
+  String get _displayNameLabel {
+    if (action.startsWith('team.')) return l10n.auditFieldSpecialist;
+    if (action.startsWith('skill.')) return l10n.auditFieldSkillId;
+    return l10n.auditFieldDisplayName;
+  }
+
+  String get _requestIdLabel {
+    if (action == 'memory.note.superseded' ||
+        action == 'memory.note.reverted') {
+      return l10n.auditFieldRevisionRef;
+    }
+    if (action.startsWith('skill.')) return l10n.auditFieldImportOrRollbackId;
+    return l10n.auditFieldRequestId;
+  }
+
+  String get _endpointHostLabel => action.startsWith('inbound_mcp.oauth.')
+      ? l10n.auditFieldRedirectHost
+      : l10n.auditFieldEndpointHost;
+
+  String get _tokenIdLabel => action.startsWith('inbound_mcp.oauth.')
+      ? l10n.auditFieldTokenFamily
+      : l10n.auditFieldTokenId;
+
+  String get _scopesLabel {
+    if (action == 'server.settings.updated') {
+      return l10n.auditFieldChangedFields;
+    }
+    if (action == 'inbound_a2a.denied') {
+      return l10n.auditFieldRequiredScope;
+    }
+    return l10n.auditFieldScopes;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1878,7 +2085,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.displayName != null)
                 _DetailRow(
-                  label: l10n.auditFieldDisplayName,
+                  label: _displayNameLabel,
                   value: payload.displayName!,
                   palette: palette,
                 ),
@@ -1910,7 +2117,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.requestId != null)
                 _DetailRow(
-                  label: l10n.auditFieldRequestId,
+                  label: _requestIdLabel,
                   value: payload.requestId!,
                   palette: palette,
                   monospace: true,
@@ -1947,7 +2154,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.endpointHost != null)
                 _DetailRow(
-                  label: l10n.auditFieldEndpointHost,
+                  label: _endpointHostLabel,
                   value: payload.endpointHost!,
                   palette: palette,
                   monospace: true,
@@ -2058,14 +2265,14 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.tokenId != null)
                 _DetailRow(
-                  label: l10n.auditFieldTokenId,
+                  label: _tokenIdLabel,
                   value: payload.tokenId!,
                   palette: palette,
                   monospace: true,
                 ),
               if (payload.scopes.isNotEmpty)
                 _CategoriesRow(
-                  label: l10n.auditFieldScopes,
+                  label: _scopesLabel,
                   labels: payload.scopes,
                   palette: palette,
                   color: palette.textMuted,

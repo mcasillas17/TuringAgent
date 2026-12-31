@@ -20,6 +20,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -522,6 +523,29 @@ func TestOAuth21PKCEDCRApprovalRotationAndEgressBudget(t *testing.T) {
 	_ = json.Unmarshal(refRec.Body.Bytes(), &refResp)
 	access2 := refResp["access_token"].(string)
 
+	// Verify real token_refreshed writer emits grant="refresh_token" and familyId projected by AuditService.
+	var sawRefreshed bool
+	refAuditSrv := audit.New(f.repo)
+	for _, rec := range f.audit.snapshot() {
+		if rec.action == "inbound_mcp.oauth.token_refreshed" {
+			sawRefreshed = true
+			if err := refAuditSrv.Record(ctx, "", rec.actorType, rec.actorID, rec.action, rec.target, rec.payload); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !sawRefreshed {
+		t.Fatal("expected inbound_mcp.oauth.token_refreshed audit entry")
+	}
+	refAct := "inbound_mcp.oauth.token_refreshed"
+	refListed, err := refAuditSrv.ListAuditEntries(ctx, &turingv1.ListAuditEntriesRequest{Action: &refAct})
+	if err != nil || len(refListed.GetEntries()) != 1 {
+		t.Fatalf("ListAuditEntries(token_refreshed) = (%d, %v), want 1", len(refListed.GetEntries()), err)
+	}
+	if p := refListed.GetEntries()[0].GetPayload(); p.GetMethod() != "refresh_token" || p.GetTokenId() == "" {
+		t.Fatalf("token_refreshed projected payload = %+v, want method=refresh_token and non-empty token_id", p)
+	}
+
 	// Reusing refresh1 revokes access2 immediately!
 	reuseRec := postForm("/oauth/token", url.Values{
 		"grant_type":    {"refresh_token"},
@@ -960,6 +984,28 @@ func TestOAuthConfidentialAuthRevokeResumeExpiryCapsAndToolAllowlists(t *testing
 	}
 	if rec := callWith(accTok, `{"jsonrpc":"2.0","id":7,"method":"ping"}`, nil); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("revoking refresh token must revoke access token in same family, got %d", rec.Code)
+	}
+	// Verify real token_revoked writer emits familyId projected by AuditService.
+	var sawRevoked bool
+	auditSrv := audit.New(f.repo)
+	for _, rec := range f.audit.snapshot() {
+		if rec.action == "inbound_mcp.oauth.token_revoked" {
+			sawRevoked = true
+			if err := auditSrv.Record(ctx, "", rec.actorType, rec.actorID, rec.action, rec.target, rec.payload); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if !sawRevoked {
+		t.Fatal("expected inbound_mcp.oauth.token_revoked audit entry")
+	}
+	revAct := "inbound_mcp.oauth.token_revoked"
+	listed, err := auditSrv.ListAuditEntries(ctx, &turingv1.ListAuditEntriesRequest{Action: &revAct})
+	if err != nil || len(listed.GetEntries()) != 1 {
+		t.Fatalf("ListAuditEntries(token_revoked) = (%d, %v), want 1", len(listed.GetEntries()), err)
+	}
+	if p := listed.GetEntries()[0].GetPayload(); p.GetTokenId() == "" {
+		t.Fatalf("token_revoked projected payload missing familyId -> token_id: %+v", p)
 	}
 
 	// 6. Per-client pending auth request cap (8) + PurgeExpired reclaiming stale unapproved DCR clients!

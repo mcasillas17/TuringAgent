@@ -3,6 +3,7 @@ package mcpregistry
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,10 +18,12 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
+	auditsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 type recordingDispatcher struct {
@@ -1296,4 +1299,117 @@ func TestDeferredOperationTerminalClearsInProgressCancelReceiptAndRespectsDeadli
 			t.Fatalf("peer-cancelled op = %+v, want CANCELLED with cancelState=NONE", op)
 		}
 	})
+}
+
+func TestDeferredOperationLifecycleEmitsContentFreeAuditEntries(t *testing.T) {
+	const sentinelTaskID = "SENTINEL_REMOTE_TASK_HANDLE_9876"
+	const sentinelStatusMsg = "SENTINEL_PEER_STATUS_PROSE"
+	nowVal := time.Date(2026, 12, 31, 21, 0, 0, 0, time.UTC)
+	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		w.Header().Set("Content-Type", "application/json")
+		switch req.Method {
+		case mcpwire.MethodServerDiscover:
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"resultType":"complete","supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}}`, req.ID)
+		case "tools/call":
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"resultType":"task","taskId":%q,"status":"working","statusMessage":%q,"pollIntervalMs":2000}}`, req.ID, sentinelTaskID, sentinelStatusMsg)
+		case mcpwire.MethodTasksCancel:
+			fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"resultType":"complete","taskId":%q,"status":"cancelled","statusMessage":%q}}`, req.ID, sentinelTaskID, sentinelStatusMsg)
+		}
+	}))
+	t.Cleanup(peer.Close)
+
+	h, server, job, _, _ := setupDeferredRunAndServer(t, peer, "audpeer", "audpeer.run", "")
+	auditSrv := auditsvc.New(h.repo)
+	h.registry.SetAuditRecorder(auditSrv)
+	h.registry.nowFunc = func() time.Time { return nowVal }
+
+	receipt, err := h.registry.CallTool(context.Background(), CallInput{
+		ServerID: server.ID, RunID: job.RunID, ToolName: "audpeer.run",
+		AssignmentAttemptID: job.AssignmentAttemptID, ToolCallID: "call_aud_1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	opID := receipt["operation_id"].(string)
+	completeDeferredTestRun(t, h.repo, job, "started")
+
+	if _, err := h.registry.CancelRemoteOperation(context.Background(), &turingv1.CancelRemoteOperationRequest{OperationId: opID}); err != nil {
+		t.Fatal(err)
+	}
+
+	listed, err := auditSrv.ListAuditEntries(context.Background(), &turingv1.ListAuditEntriesRequest{
+		CorrelationId: &job.RunID,
+		Order:         turingv1.AuditOrder_AUDIT_ORDER_ASCENDING,
+		Page:          &turingv1.PageRequest{Limit: 50},
+	})
+	if err != nil {
+		t.Fatalf("ListAuditEntries: %v", err)
+	}
+	raw, err := protojson.Marshal(listed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), sentinelTaskID) || strings.Contains(string(raw), sentinelStatusMsg) {
+		t.Fatalf("deferred operation audit leaked remote handle or peer prose: %s", raw)
+	}
+	byAction := map[string]*turingv1.AuditEntry{}
+	for _, entry := range listed.GetEntries() {
+		byAction[entry.GetAction()] = entry
+	}
+	for _, want := range []struct {
+		action, actor, status string
+	}{
+		{"mcp.operation.started", "runtime", "pending"},
+		{"mcp.operation.cancel_requested", "client", "cancel_requested"},
+		{"mcp.operation.finished", "system", "cancelled"},
+	} {
+		entry, ok := byAction[want.action]
+		if !ok {
+			t.Fatalf("missing %s audit entry; got actions=%v", want.action, byAction)
+		}
+		if entry.GetActorType() != want.actor || entry.GetTarget() != opID {
+			t.Fatalf("%s metadata = (actor=%q target=%q), want (%q, %q)", want.action, entry.GetActorType(), entry.GetTarget(), want.actor, opID)
+		}
+		p := entry.GetPayload()
+		if p.GetServerName() != "audpeer" || p.GetToolName() != "audpeer.run" || p.GetStatus() != want.status {
+			t.Fatalf("%s payload = %+v, want server=audpeer tool=audpeer.run status=%s", want.action, p, want.status)
+		}
+	}
+
+	// Also inspect raw stored audit_logs.payload_json directly to prove sentinels
+	// were never persisted on disk (not merely filtered by the read allowlist).
+	stored, err := h.repo.ListAuditRecords(context.Background(), repository.AuditQuery{
+		CorrelationID: sql.NullString{String: job.RunID, Valid: true},
+		Limit:         50,
+	})
+	if err != nil || len(stored) != 3 {
+		t.Fatalf("ListAuditRecords = (%d, %v), want 3", len(stored), err)
+	}
+	for _, rec := range stored {
+		if strings.Contains(rec.PayloadJSON.String, sentinelTaskID) || strings.Contains(rec.PayloadJSON.String, sentinelStatusMsg) {
+			t.Fatalf("stored %s payload_json leaked sentinel: %s", rec.Action, rec.PayloadJSON.String)
+		}
+	}
+
+	// Session deletion fence: once deletion starts, RecordForExistingRun must
+	// refuse any late deferred-operation audit write rather than leaving an
+	// unscrubbed row behind.
+	if _, err := h.repo.BeginSessionDeletion(context.Background(), job.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	h.registry.auditDeferredOperation(context.Background(), job.RunID, "system", "mcp.operation.finished", opID, map[string]any{
+		"serverName": "audpeer", "toolName": "audpeer.run", "status": "cancelled",
+	})
+	afterDelete, err := h.repo.ListAuditRecords(context.Background(), repository.AuditQuery{
+		CorrelationID: sql.NullString{String: job.RunID, Valid: true},
+		Limit:         50,
+	})
+	if err != nil || len(afterDelete) != 3 {
+		t.Fatalf("late audit after session deletion wrote extra row: got %d, want 3 (err=%v)", len(afterDelete), err)
+	}
 }

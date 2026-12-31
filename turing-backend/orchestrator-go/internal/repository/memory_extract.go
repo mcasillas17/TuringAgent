@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 )
 
@@ -22,8 +23,8 @@ const maxExpiredAutoExtractPurgeBatch = 50
 
 // UserExtractionEvidence is the strictly user-authored evidence eligible for
 // local post-run memory candidate extraction (MEM-009). It never carries
-// assistant replies, tool outputs, delegation results, external MCP prompts,
-// or recalled excerpts.
+// assistant replies, tool outputs, delegation results, channel-gateway turns,
+// external MCP/A2A prompts, or recalled excerpts.
 type UserExtractionEvidence struct {
 	RunID           string
 	SessionID       string
@@ -34,14 +35,28 @@ type UserExtractionEvidence struct {
 }
 
 type extractionJobPayload struct {
-	MemoryPolicy *EffectiveMemoryPolicy `json:"memoryPolicy,omitempty"`
+	MemoryPolicy      *EffectiveMemoryPolicy `json:"memoryPolicy,omitempty"`
+	MemoryDestination *RunMemoryDestination  `json:"memoryDestination,omitempty"`
+	TriggerOrigin     string                 `json:"triggerOrigin,omitempty"`
+}
+
+func isNonExtractableMemoryDestination(dest *RunMemoryDestination) bool {
+	if dest == nil {
+		return false
+	}
+	switch strings.TrimSpace(dest.DestinationKind) {
+	case backendegress.DestinationChannel, backendegress.DestinationMCPExport, backendegress.DestinationA2A:
+		return true
+	default:
+		return false
+	}
 }
 
 // LoadUserExtractionEvidence returns the user-authored trigger message for one
 // completed attended interactive chat run, or (zero, false, nil) for every
 // non-eligible run: non-completed runs, deleting sessions, delegation child
-// sessions, continuation runs, unattended/automation runs, external inbound
-// MCP runs, or non-user / non-text rows.
+// sessions, continuation runs, unattended/automation runs, channel-gateway
+// turns, external inbound MCP/A2A runs, or non-user / non-text rows.
 func (r *Repository) LoadUserExtractionEvidence(ctx context.Context, runID string) (UserExtractionEvidence, bool, error) {
 	if strings.TrimSpace(runID) == "" {
 		return UserExtractionEvidence{}, false, nil
@@ -64,6 +79,7 @@ func (r *Repository) LoadUserExtractionEvidence(ctx context.Context, runID strin
 		  AND run.continues_run_id IS NULL
 		  AND j.unattended = 0
 		  AND NOT EXISTS (SELECT 1 FROM automation_runs ar WHERE ar.run_id = run.id)
+		  AND NOT EXISTS (SELECT 1 FROM channel_inbound_events cie WHERE cie.run_id = run.id)
 		  AND msg.session_id = run.session_id
 		  AND msg.role = 'user'
 		  AND msg.content_type = 'text'
@@ -81,7 +97,17 @@ func (r *Repository) LoadUserExtractionEvidence(ctx context.Context, runID strin
 		return UserExtractionEvidence{}, false, err
 	}
 	var parsed extractionJobPayload
-	if json.Unmarshal([]byte(payloadJSON), &parsed) == nil && parsed.MemoryPolicy != nil {
+	if err := json.Unmarshal([]byte(payloadJSON), &parsed); err != nil {
+		// Fail closed if the persisted job payload cannot be inspected.
+		return UserExtractionEvidence{}, false, nil
+	}
+	if parsed.TriggerOrigin != "" && parsed.TriggerOrigin != RunTriggerOriginChat {
+		return UserExtractionEvidence{}, false, nil
+	}
+	if isNonExtractableMemoryDestination(parsed.MemoryDestination) {
+		return UserExtractionEvidence{}, false, nil
+	}
+	if parsed.MemoryPolicy != nil {
 		evidence.MemoryPolicy = *parsed.MemoryPolicy
 		evidence.HasMemoryPolicy = true
 	}

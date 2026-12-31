@@ -33,12 +33,18 @@ const emptyAssistantContentSHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649
 
 const maxEgressSkillNamesInNotice = 8
 
-// Run trigger origins mirror the CHECK constraint on agent_runs.trigger_origin.
+// Run trigger origins. The first four mirror the CHECK constraint on
+// agent_runs.trigger_origin (migration 0045). RunTriggerOriginChannel marks
+// turns ingested through a messaging channel gateway (CHN-000..CHN-002); it
+// persists as a non-chat trigger_origin in agent_runs (so SQLite-level MEM-009
+// fences exclude it fail-closed) and records "triggerOrigin": "channel" in
+// jobs.payload_json.
 const (
 	RunTriggerOriginChat        = "chat"
 	RunTriggerOriginExternalMCP = "external_mcp"
 	RunTriggerOriginAutomation  = "automation"
 	RunTriggerOriginDelegation  = "delegation"
+	RunTriggerOriginChannel     = "channel"
 )
 
 type EnqueueUserMessageInput struct {
@@ -82,8 +88,8 @@ type EnqueueUserMessageInput struct {
 	// the claim reads to take attended work first.
 	Unattended bool
 	// TriggerOrigin names who submitted this run ('chat', 'external_mcp',
-	// 'automation', 'delegation'). Empty defaults to 'chat' (or 'automation'
-	// when Unattended is true).
+	// 'automation', 'delegation', 'channel'). Empty defaults to 'chat' (or
+	// 'automation' when Unattended is true).
 	TriggerOrigin string
 	// MemoryControl carries optional per-turn memory channel overrides.
 	MemoryControl *MemoryControl
@@ -1292,7 +1298,14 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 			triggerOrigin = RunTriggerOriginChat
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, trigger_origin) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?, ?)`, runID, input.SessionID, userMessageID, assistantMessageID, input.AgentID, traceID, modelProvider, model, resolvedRoute.externalAgentName, resolvedRoute.externalAgentHost, createdAt, createdAt, emptyAssistantContentSHA256, createdAtNanos.UnixNano(), triggerOrigin); err != nil {
+	storedTriggerOrigin := triggerOrigin
+	if storedTriggerOrigin == RunTriggerOriginChannel {
+		// Preserve migration 0045's CHECK constraint on agent_runs.trigger_origin
+		// while fencing channel turns out of 'chat' at the SQL layer; the exact
+		// 'channel' origin is persisted in jobs.payload_json below.
+		storedTriggerOrigin = RunTriggerOriginExternalMCP
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, trigger_origin) VALUES (?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?, ?)`, runID, input.SessionID, userMessageID, assistantMessageID, input.AgentID, traceID, modelProvider, model, resolvedRoute.externalAgentName, resolvedRoute.externalAgentHost, createdAt, createdAt, emptyAssistantContentSHA256, createdAtNanos.UnixNano(), storedTriggerOrigin); err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
 	// Enqueue is the only writer that creates the circular run/message link, so
@@ -1517,6 +1530,9 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if input.EnforceSelectedTools {
 		payload["enforceSelectedTools"] = true
+	}
+	if triggerOrigin == RunTriggerOriginChannel {
+		payload["triggerOrigin"] = triggerOrigin
 	}
 	if input.MemoryDestination != nil && input.MemoryDestination.DestinationKind != "" && input.MemoryDestination.DestinationKind != backendegress.DestinationLocal {
 		payload["memoryDestination"] = RunMemoryDestination{

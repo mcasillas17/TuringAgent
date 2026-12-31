@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
 	"time"
@@ -211,6 +212,23 @@ func TestParentFailureAbandonsDeferredOperationsAndSuppressesContinuation(t *tes
 	}
 	if sealedLen != 0 {
 		t.Fatalf("sealed_task_id still holds %d bytes after abandonment", sealedLen)
+	}
+
+	// Abandonment must also emit a content-free mcp.operation.finished audit row.
+	audits, err := f.repo.ListAuditRecords(f.ctx, AuditQuery{
+		CorrelationID: sql.NullString{String: f.parent.RunID, Valid: true},
+		Action:        sql.NullString{String: "mcp.operation.finished", Valid: true},
+		Limit:         10,
+	})
+	if err != nil || len(audits) != 1 {
+		t.Fatalf("abandonment mcp.operation.finished audits = (%d, %v), want 1", len(audits), err)
+	}
+	if audits[0].ActorType != "system" || audits[0].Target.String != op.ID {
+		t.Fatalf("abandonment audit metadata = %+v, want actor=system target=%s", audits[0], op.ID)
+	}
+	if !strings.Contains(audits[0].PayloadJSON.String, `"status":"unknown_outcome"`) ||
+		!strings.Contains(audits[0].PayloadJSON.String, `"errorCode":"parent_run_ended"`) {
+		t.Fatalf("abandonment audit payload = %s", audits[0].PayloadJSON.String)
 	}
 }
 

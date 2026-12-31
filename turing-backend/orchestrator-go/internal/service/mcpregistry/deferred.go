@@ -253,6 +253,14 @@ func (s *Server) tryDeferTask(
 	}
 
 	s.publishRepoEvents(created.Events)
+	if !created.Replayed {
+		s.auditDeferredOperation(ctx, created.Operation.ParentRunID, "runtime", "mcp.operation.started", created.Operation.ID, map[string]any{
+			"serverName":   created.Operation.ServerName,
+			"toolName":     created.Operation.ToolName,
+			"endpointHost": created.Operation.PinnedEndpointHost,
+			"status":       created.Operation.Status,
+		})
+	}
 	s.kickDeferredPoller()
 	return deferredReceipt(created.Operation), true, nil
 }
@@ -1113,6 +1121,18 @@ func (s *Server) finalizeAndPublish(
 		return repository.MCPDeferredOperationTransitionResult{}
 	}
 	s.publishRepoEvents(res.Events)
+	if res.Operation.ID != "" && res.Operation.IsTerminal() && len(res.Events) > 0 {
+		auditPayload := map[string]any{
+			"serverName":   res.Operation.ServerName,
+			"toolName":     res.Operation.ToolName,
+			"endpointHost": res.Operation.PinnedEndpointHost,
+			"status":       res.Operation.Status,
+		}
+		if res.Operation.ErrorCode != "" {
+			auditPayload["errorCode"] = res.Operation.ErrorCode
+		}
+		s.auditDeferredOperation(ctx, res.Operation.ParentRunID, "system", "mcp.operation.finished", res.Operation.ID, auditPayload)
+	}
 	if res.ContinuationRunID != "" && s.dispatcher != nil {
 		dispatchCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
@@ -1132,6 +1152,17 @@ func (s *Server) publishRepoEvents(repoEvents []repository.Event) {
 	}
 	for _, ev := range repoEvents {
 		s.events.Publish(events.FromRepositoryEvent(ev))
+	}
+}
+
+func (s *Server) auditDeferredOperation(ctx context.Context, runID, actorType, action, operationID string, payload map[string]any) {
+	if s.audit == nil {
+		return
+	}
+	auditCtx, cancel := detachedBoundedContext(ctx, auditRecordTimeout)
+	defer cancel()
+	if _, err := s.audit.RecordForExistingRun(auditCtx, runID, actorType, "", action, operationID, payload); err != nil {
+		log.Printf("record %s for %s failed", action, operationID)
 	}
 }
 
@@ -1233,6 +1264,14 @@ func (s *Server) CancelRemoteOperation(ctx context.Context, req *turingv1.Cancel
 		}, nil
 	}
 	s.publishRepoEvents(requested.Events)
+	if len(requested.Events) > 0 {
+		s.auditDeferredOperation(ctx, requested.Operation.ParentRunID, "client", "mcp.operation.cancel_requested", requested.Operation.ID, map[string]any{
+			"serverName":   requested.Operation.ServerName,
+			"toolName":     requested.Operation.ToolName,
+			"endpointHost": requested.Operation.PinnedEndpointHost,
+			"status":       requested.Operation.Status,
+		})
+	}
 	if !acquiredLease {
 		// Another poll pass currently holds the operation lease; avoid sending
 		// a duplicate concurrent tasks/cancel. The poller will dispatch cancel

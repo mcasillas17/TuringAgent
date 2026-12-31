@@ -8,10 +8,12 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/secretbox"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
+	memorysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/memory"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -429,4 +431,93 @@ func TestChannelRejectionsRotationAndBoundedAudit(t *testing.T) {
 		t.Fatalf("spam rejection audit count = %d, want <= %d", spamAudits, rejectAuditRateLimit)
 	}
 	_ = repo
+}
+
+func TestIngestedChannelTurnIsFencedFromMEM009AutoExtraction(t *testing.T) {
+	srv, repo, database, _ := newTestChannelServer(t, Options{})
+	ctx := context.Background()
+
+	vaultDir := t.TempDir()
+	vault, err := memoryfiles.Open(vaultDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo.SetMemoryVault(vault)
+	memSrv := memorysvc.New(repo, vault, audit.New(repo))
+	if _, err := memSrv.SetMemoryAutoExtractEnabled(ctx, &turingv1.SetMemoryAutoExtractEnabledRequest{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	binding, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_SLACK,
+		DisplayName:         "Privacy Fence DM",
+		WorkspaceId:         "T99999",
+		OwnerUserId:         "U99999",
+		DmChannelId:         "D99999",
+		AppToken:            "xapp-1-fence-token-1111",
+		BotToken:            "xoxb-fence-token-2222",
+		ConsentAcknowledged: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	resp, err := srv.IngestChannelEvent(ctx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_SLACK,
+		WorkspaceId:     "T99999",
+		SenderUserId:    "U99999",
+		ChannelId:       "D99999",
+		ChannelType:     "im",
+		PlatformEventId: "Ev_mem009_fence",
+		MessageText:     "I prefer Slack-only-preference. Remember that my timezone is Europe/Berlin.",
+	})
+	if err != nil || resp.GetStatus() != turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_ENQUEUED {
+		t.Fatalf("IngestChannelEvent = (%+v, %v), want ENQUEUED", resp, err)
+	}
+
+	var storedTriggerOrigin, jobPayload string
+	if err := database.QueryRowContext(ctx, `
+		SELECT r.trigger_origin, j.payload_json
+		FROM agent_runs r
+		JOIN jobs j ON j.run_id = r.id
+		WHERE r.id = ?
+	`, resp.GetRunId()).Scan(&storedTriggerOrigin, &jobPayload); err != nil {
+		t.Fatalf("inspect enqueued channel run: %v", err)
+	}
+	if storedTriggerOrigin == repository.RunTriggerOriginChat {
+		t.Fatalf("channel run trigger_origin = %q, must not be %q", storedTriggerOrigin, repository.RunTriggerOriginChat)
+	}
+	if !strings.Contains(jobPayload, `"triggerOrigin":"channel"`) {
+		t.Fatalf("channel job payload missing triggerOrigin=channel: %s", jobPayload)
+	}
+
+	runRow, err := repo.GetRun(ctx, resp.GetRunId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkRunRunning(ctx, resp.GetRunId()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CompleteRunCanonical(ctx, repository.CompleteRunInput{
+		RunID:                resp.GetRunId(),
+		AssistantMessageID:   runRow.AssistantMessageID,
+		Content:              "Got it.",
+		ExpectedStateVersion: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if created, err := memSrv.ExtractRunSync(ctx, resp.GetRunId()); err != nil || created != 0 {
+		t.Fatalf("ExtractRunSync on Slack DM turn = (%d, %v), want (0, nil)", created, err)
+	}
+	cands, err := repo.ListMemoryCandidates(ctx, repository.MemoryCandidateQuery{
+		SessionID: binding.GetSessionId(),
+		Limit:     10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cands) != 0 {
+		t.Fatalf("Slack DM turn silently produced %d memory candidates: %+v", len(cands), cands)
+	}
 }

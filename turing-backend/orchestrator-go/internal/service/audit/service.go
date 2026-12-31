@@ -128,7 +128,11 @@ func auditDisclosureFor(record *repository.AuditRecord) auditMetadataDisclosure 
 	return auditMetadataDisclosure{
 		omitActorID: record.Action == auditPeerActorAction ||
 			record.Action == "inbound_mcp.auth.failed" ||
-			record.Action == "inbound_mcp.origin.rejected",
+			record.Action == "inbound_mcp.origin.rejected" ||
+			record.Action == "inbound_mcp.oauth.dcr_rejected" ||
+			record.Action == "inbound_mcp.oauth.authorize_rate_limited" ||
+			record.Action == "inbound_a2a.auth.failed" ||
+			record.Action == "inbound_a2a.origin.rejected",
 		omitTarget: record.ActionHasApprovalPrefix || strings.HasPrefix(record.Action, auditApprovalActionPrefix),
 	}
 }
@@ -859,13 +863,7 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 	case "unattended.quiet.changed":
 		// Which way the owner set the quiet switch, as a closed word.
-		if quiet := auditBool(object, "quiet"); quiet != nil {
-			status := "off"
-			if *quiet {
-				status = "on"
-			}
-			payload.Status = &status
-		}
+		payload.Status = auditBoolStatus(object, "quiet", "on", "off")
 	case "webhook.created", "webhook.revoked", "webhook.deleted":
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
@@ -879,6 +877,9 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Scopes = auditStringList(object, "scopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
 	case "inbound_mcp.client.token_rotated", "inbound_mcp.client.revoked", "inbound_mcp.client.deleted":
 		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
+	case "inbound_mcp.client.egress_policy_updated":
+		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
+		payload.Status = auditBoolStatus(object, "egressGranted", "egress_granted", "egress_denied")
 	case "inbound_mcp.auth.failed", "inbound_mcp.origin.rejected":
 		payload.Method = auditString(object, "method", maxAuditMethodBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
@@ -886,10 +887,77 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_mcp.task.read":
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+	case "inbound_mcp.task.denied":
+		payload.Method = auditString(object, "method", maxAuditMethodBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_mcp.task.cancelled":
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_mcp.oauth.dcr_rejected":
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+		payload.EndpointHost = auditString(object, "redirectHost", maxAuditTargetMetadataBytes)
+	case "inbound_mcp.oauth.client_registered":
+		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
+		payload.Method = auditString(object, "authMode", maxAuditMethodBytes)
+		payload.Provider = auditString(object, "hostProfile", maxAuditProviderBytes)
+	case "inbound_mcp.oauth.authorize_rate_limited":
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_mcp.oauth.authorize_requested":
+		payload.Scopes = auditStringList(object, "requestedScopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
+		payload.EndpointHost = auditString(object, "redirectHost", maxAuditTargetMetadataBytes)
+	case "inbound_mcp.oauth.authorize_approved":
+		payload.Scopes = auditStringList(object, "approvedScopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
+		payload.EndpointHost = auditString(object, "redirectHost", maxAuditTargetMetadataBytes)
+		payload.Status = auditBoolStatus(object, "egressGranted", "egress_granted", "egress_denied")
+	case "inbound_mcp.oauth.authorize_denied":
+		payload.EndpointHost = auditString(object, "redirectHost", maxAuditTargetMetadataBytes)
+	case "inbound_mcp.oauth.token_rejected", "inbound_mcp.oauth.refresh_reuse_detected":
+		payload.Method = auditString(object, "grant", maxAuditMethodBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_mcp.oauth.token_issued", "inbound_mcp.oauth.token_refreshed":
+		payload.Method = auditString(object, "grant", maxAuditMethodBytes)
+		payload.TokenId = auditString(object, "familyId", maxAuditTokenIDBytes)
+		payload.Scopes = auditStringList(object, "scopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
+	case "inbound_mcp.oauth.token_revoked":
+		payload.TokenId = auditString(object, "familyId", maxAuditTokenIDBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	case "inbound_mcp.subscription.created", "inbound_mcp.subscription.revoked",
 		"inbound_mcp.event.delivered", "inbound_mcp.event.delivery_failed":
 		payload.Method = auditString(object, "eventName", maxAuditMethodBytes)
 		payload.EndpointHost = auditString(object, "callbackHost", maxAuditTargetMetadataBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_a2a.peer.created", "inbound_a2a.peer.policy_updated":
+		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
+		payload.Scopes = auditStringList(object, "scopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
+	case "inbound_a2a.peer.token_rotated", "inbound_a2a.peer.revoked", "inbound_a2a.peer.deleted":
+		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
+	case "inbound_a2a.origin.rejected", "inbound_a2a.auth.failed":
+		payload.Method = auditString(object, "method", maxAuditMethodBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "inbound_a2a.rate_limited":
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+		if auditInt64(object, "limit") != nil {
+			status := "rate_limited"
+			payload.Status = &status
+		}
+	case "inbound_a2a.denied":
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+		if reqScope := auditString(object, "requiredScope", maxAuditDeviceScopeBytes); reqScope != nil {
+			payload.Scopes = []string{*reqScope}
+		}
+	case "inbound_a2a.card.read":
+		if status := auditString(object, "status", maxAuditStatusBytes); status != nil {
+			payload.Status = status
+		} else if auditInt64(object, "skillCount") != nil {
+			ok := "ok"
+			payload.Status = &ok
+		}
+	case "inbound_a2a.task.submitted":
+		payload.Status = auditBoolStatus(object, "replayed", "replayed", "submitted")
+	case "inbound_a2a.task.read", "inbound_a2a.task.cancelled":
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	case "memory.sensitivity.changed":
@@ -899,17 +967,92 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Phase = auditString(object, "targetKind", maxAuditPhaseBytes)
 		payload.Provider = auditString(object, "destinationKind", maxAuditProviderBytes)
 		payload.EndpointHost = auditString(object, "destination", maxAuditTargetMetadataBytes)
-		if allowed := auditBool(object, "allowed"); allowed != nil {
-			status := "blocked"
-			if *allowed {
-				status = "allowed"
-			}
-			payload.Status = &status
-		}
+		payload.Status = auditBoolStatus(object, "allowed", "allowed", "blocked")
 	case "memory.sensitivity.override_revoked", "memory.sensitivity.override_used":
 		payload.Phase = auditString(object, "targetKind", maxAuditPhaseBytes)
 		payload.Provider = auditString(object, "destinationKind", maxAuditProviderBytes)
 		payload.EndpointHost = auditString(object, "destination", maxAuditTargetMetadataBytes)
+	case "memory.candidate.extracted", "memory.candidate.expired":
+		payload.Phase = auditString(object, "kind", maxAuditPhaseBytes)
+		payload.Status = auditString(object, "origin", maxAuditStatusBytes)
+	case "memory.auto_extract.changed":
+		payload.Status = auditBoolStatus(object, "enabled", "enabled", "disabled")
+	case "memory.note.superseded":
+		if revNum := auditInt64(object, "revisionNumber"); revNum != nil {
+			phase := "v" + strconv.FormatInt(*revNum, 10)
+			status := "superseded"
+			payload.Phase = &phase
+			payload.Status = &status
+			if supersedes := auditString(object, "supersedesNoteId", maxAuditRequestIDBytes); supersedes != nil {
+				payload.RequestId = supersedes
+			} else if candidateID := auditString(object, "candidateId", maxAuditRequestIDBytes); candidateID != nil {
+				payload.RequestId = candidateID
+			}
+		} else if replacedBy := auditString(object, "supersededByNoteId", maxAuditRequestIDBytes); replacedBy != nil {
+			phase := "replaced"
+			status := "superseded"
+			payload.Phase = &phase
+			payload.Status = &status
+			if revID := auditString(object, "revisionId", maxAuditRequestIDBytes); revID != nil {
+				payload.RequestId = revID
+			} else {
+				payload.RequestId = replacedBy
+			}
+		}
+	case "memory.note.reverted":
+		if revNum := auditInt64(object, "revisionNumber"); revNum != nil {
+			phase := "v" + strconv.FormatInt(*revNum, 10)
+			status := "reverted"
+			payload.Phase = &phase
+			payload.Status = &status
+		}
+		payload.RequestId = auditString(object, "targetRevisionId", maxAuditRequestIDBytes)
+		if payload.Status == nil && payload.RequestId != nil {
+			status := "reverted"
+			payload.Status = &status
+		}
+	case "memory.note.deleted":
+		if deleted := auditBool(object, "deleted"); deleted != nil && *deleted {
+			status := "deleted"
+			payload.Status = &status
+		}
+	case "message.deleted":
+		payload.DeletedMessages = auditInt64(object, "deletedMessages")
+	case "mcp.operation.started", "mcp.operation.updated",
+		"mcp.operation.cancel_requested", "mcp.operation.finished":
+		payload.ServerName = auditString(object, "serverName", maxAuditServerNameBytes)
+		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
+		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.ErrorCode = auditString(object, "errorCode", maxAuditErrorCodeBytes)
+	case "team.ask":
+		payload.ServerName = auditString(object, "serverName", maxAuditServerNameBytes)
+		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
+		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "team.profile.saved":
+		payload.DisplayName = auditString(object, "profileId", maxAuditDisplayNameBytes)
+		payload.Status = auditBoolStatus(object, "created", "created", "updated")
+	case "skill.import.staged", "skill.import.installed", "skill.import.discarded",
+		"skill.import.rolled_back", "skill.document.saved":
+		payload.DisplayName = auditString(object, "skillId", maxAuditDisplayNameBytes)
+		if importID := auditString(object, "importId", maxAuditRequestIDBytes); importID != nil {
+			payload.RequestId = importID
+		} else if rollbackID := auditString(object, "rollbackId", maxAuditRequestIDBytes); rollbackID != nil {
+			payload.RequestId = rollbackID
+		}
+		switch action {
+		case "skill.import.staged":
+			payload.Status = auditBoolStatus(object, "isNew", "new", "update")
+		case "skill.import.rolled_back":
+			payload.Status = auditBoolStatus(object, "removed", "removed", "restored")
+		case "skill.document.saved":
+			payload.Status = auditBoolStatus(object, "created", "created", "updated")
+		}
+	case "server.settings.updated":
+		payload.Phase = auditString(object, "group", maxAuditPhaseBytes)
+		payload.Scopes = auditStringList(object, "changedFields", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
 	case "channel.binding.created", "channel.binding.tokens_rotated",
 		"channel.binding.revoked", "channel.binding.deleted":
 		payload.Provider = auditString(object, "platform", maxAuditProviderBytes)
@@ -1084,6 +1227,20 @@ func auditBool(object map[string]any, key string) *bool {
 		return nil
 	}
 	return &value
+}
+
+// auditBoolStatus maps an exact JSON bool at key to one of two closed status
+// literals, returning nil when the key is absent or not a bool.
+func auditBoolStatus(object map[string]any, key, whenTrue, whenFalse string) *string {
+	value := auditBool(object, key)
+	if value == nil {
+		return nil
+	}
+	status := whenFalse
+	if *value {
+		status = whenTrue
+	}
+	return &status
 }
 
 // auditInt64 returns a pointer only when the value is an exact, non-negative

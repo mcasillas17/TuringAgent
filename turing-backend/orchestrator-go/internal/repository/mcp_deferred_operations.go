@@ -1546,6 +1546,19 @@ func abandonMCPDeferredOperationsTx(ctx context.Context, tx *sql.Tx, parentRunID
 				return nil, err
 			}
 			events = append(events, ev)
+			auditPayload, err := json.Marshal(map[string]any{
+				"serverName":   op.ServerName,
+				"toolName":     op.ToolName,
+				"endpointHost": op.PinnedEndpointHost,
+				"status":       op.Status,
+				"errorCode":    op.ErrorCode,
+			})
+			if err != nil {
+				return nil, err
+			}
+			if err := recordAuditTx(ctx, tx, parentRunID, "system", "", "mcp.operation.finished", op.ID, string(auditPayload)); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if deletionState == "active" && len(labels) > 0 {

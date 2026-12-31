@@ -9,6 +9,7 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 )
@@ -401,5 +402,155 @@ func TestPurgeExpiredAutoExtractedCandidatesHonorsManifestHash(t *testing.T) {
 	}
 	if _, err := repo.MemoryCandidateByID(ctx, userEdited.CandidateID); err != nil {
 		t.Fatalf("user-edited candidate should have been spared: %v", err)
+	}
+}
+
+func TestPostRunExtractionExcludesChannelTurnsAndLegacyChannelRuns(t *testing.T) {
+	service, repo, _, ctx := newMemoryService(t)
+	if _, err := service.SetMemoryAutoExtractEnabled(ctx, &turingv1.SetMemoryAutoExtractEnabledRequest{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	sess, err := repo.CreateSession(ctx, "Channel trust boundary")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Channel-origin run (TriggerOrigin = RunTriggerOriginChannel) must never
+	// trigger MEM-009 local auto-extraction.
+	chanRun, err := repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
+		SessionID:     sess.SessionID,
+		Content:       "I prefer Rust over C++. Remember that my timezone is America/New_York.",
+		ContentType:   "text",
+		AgentID:       "general_assistant",
+		ModelProvider: "ollama",
+		Model:         "qwen2.5:7b",
+		TriggerOrigin: repository.RunTriggerOriginChannel,
+		MemoryDestination: &repository.RunMemoryDestination{
+			DestinationKind: backendegress.DestinationChannel,
+			Destination:     "slack:T1/D1",
+		},
+	})
+	if err != nil {
+		t.Fatalf("EnqueueUserMessage(channel): %v", err)
+	}
+	if err := repo.MarkRunRunning(ctx, chanRun.RunID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CompleteRunCanonical(ctx, repository.CompleteRunInput{
+		RunID: chanRun.RunID, AssistantMessageID: chanRun.AssistantMessageID,
+		Content: "Done.", ExpectedStateVersion: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := service.ExtractRunSync(ctx, chanRun.RunID); err != nil || n != 0 {
+		t.Fatalf("ExtractRunSync on channel-origin run = (%d, %v), want (0, nil)", n, err)
+	}
+
+	// 2. Defense in depth: a legacy pre-fix channel run that still carries
+	// trigger_origin='chat' with DestinationChannel in jobs.payload_json must
+	// also be refused by LoadUserExtractionEvidence.
+	legacyDestRun, err := repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
+		SessionID:     sess.SessionID,
+		Content:       "Remember that I use channel-legacy-secret.",
+		ContentType:   "text",
+		AgentID:       "general_assistant",
+		ModelProvider: "ollama",
+		Model:         "qwen2.5:7b",
+		TriggerOrigin: repository.RunTriggerOriginChat,
+		MemoryDestination: &repository.RunMemoryDestination{
+			DestinationKind: backendegress.DestinationChannel,
+			Destination:     "slack:T1/D1",
+		},
+	})
+	if err != nil {
+		t.Fatalf("EnqueueUserMessage(legacy channel dest): %v", err)
+	}
+	if err := repo.MarkRunRunning(ctx, legacyDestRun.RunID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CompleteRunCanonical(ctx, repository.CompleteRunInput{
+		RunID: legacyDestRun.RunID, AssistantMessageID: legacyDestRun.AssistantMessageID,
+		Content: "Done.", ExpectedStateVersion: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := service.ExtractRunSync(ctx, legacyDestRun.RunID); err != nil || n != 0 {
+		t.Fatalf("ExtractRunSync on legacy DestinationChannel run = (%d, %v), want (0, nil)", n, err)
+	}
+
+	// 3. Defense in depth: a legacy run recorded in channel_inbound_events
+	// without DestinationChannel must still be fenced out.
+	binding, err := repo.CreateChannelBinding(ctx, repository.NewChannelBinding{
+		BindingID:            "chb_legacy_1",
+		Platform:             "slack",
+		DisplayName:          "Legacy DM",
+		WorkspaceID:          "T1",
+		OwnerUserID:          "U1",
+		DMChannelID:          "D1",
+		SessionID:            sess.SessionID,
+		AppTokenCiphertext:   []byte("sealed-app"),
+		BotTokenCiphertext:   []byte("sealed-bot"),
+		ScopeSnapshotJSON:    `{"platform":"slack"}`,
+		AllowPointerFallback: true,
+	})
+	if err != nil {
+		t.Fatalf("CreateChannelBinding: %v", err)
+	}
+	legacyEventRun := completeChatTurn(t, repo, ctx, sess.SessionID,
+		"Remember that I use channel-inbound-event-secret.", "Done.")
+	now := time.Now().UTC()
+	if _, _, err := repo.RecordChannelInboundEvent(ctx, repository.ChannelInboundEvent{
+		BindingID:       binding.BindingID,
+		SessionID:       sess.SessionID,
+		PlatformEventID: "Ev_legacy_1",
+		RunID:           legacyEventRun.RunID,
+		MessageID:       legacyEventRun.UserMessageID,
+		CreatedAt:       repository.FormatTimestamp(now),
+		ExpiresAt:       repository.FormatTimestamp(now.Add(time.Hour)),
+	}); err != nil {
+		t.Fatalf("RecordChannelInboundEvent: %v", err)
+	}
+	if n, err := service.ExtractRunSync(ctx, legacyEventRun.RunID); err != nil || n != 0 {
+		t.Fatalf("ExtractRunSync on legacy channel_inbound_events run = (%d, %v), want (0, nil)", n, err)
+	}
+
+	// 4. Defense in depth: a row whose agent_runs.trigger_origin is 'chat' but
+	// whose jobs.payload_json carries triggerOrigin='channel' must fail closed.
+	dbPath := t.TempDir() + "/payload_fence.db"
+	pService, pRepo, _, pCtx := newMemoryServiceAt(t, dbPath, newVaultRoot(t), nil)
+	if _, err := pService.SetMemoryAutoExtractEnabled(pCtx, &turingv1.SetMemoryAutoExtractEnabledRequest{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	pSess, err := pRepo.CreateSession(pCtx, "Payload fence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payloadFenceRun := completeChatTurn(t, pRepo, pCtx, pSess.SessionID, "Remember that I use payload-fence-secret.", "Done.")
+	rawDB, err := db.Open(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rawDB.Close()
+	if _, err := rawDB.ExecContext(pCtx, `UPDATE jobs SET payload_json = json_set(payload_json, '$.triggerOrigin', 'channel') WHERE run_id = ?`, payloadFenceRun.RunID); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := pService.ExtractRunSync(pCtx, payloadFenceRun.RunID); err != nil || n != 0 {
+		t.Fatalf("ExtractRunSync on payload triggerOrigin=channel run = (%d, %v), want (0, nil)", n, err)
+	}
+
+	// Verify zero candidates were created from any of the channel runs.
+	cands, err := repo.ListMemoryCandidates(ctx, repository.MemoryCandidateQuery{SessionID: sess.SessionID, Limit: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cands) != 0 {
+		t.Fatalf("channel runs leaked %d auto-extracted candidates: %+v", len(cands), cands)
+	}
+
+	// 5. Positive control: a genuine native interactive chat turn in the same
+	// session still extracts normally.
+	nativeTurn := completeChatTurn(t, repo, ctx, sess.SessionID, "I prefer Go for backend services.", "Noted.")
+	if n, err := service.ExtractRunSync(ctx, nativeTurn.RunID); err != nil || n != 1 {
+		t.Fatalf("ExtractRunSync on native interactive chat turn = (%d, %v), want (1, nil)", n, err)
 	}
 }

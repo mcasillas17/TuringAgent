@@ -29,9 +29,9 @@ or production mobile support.
 | flutter-workspace | shipped | The named destinations described below load real backend state, not placeholder pages. |
 | explicit-cancel | shipped | Stop records durable user intent for one exact run; retry/status RPCs distinguish acceptance from execution reconciliation. |
 | mcp-registry | shipped | The MCPs page manages registrations, imports, enablement, tokens and tool policies. |
-| mcp-lifecycle | shipped | Turing speaks dual-era MCP (`2026-07-28` and `2025-11-25`) over Streamable HTTP in both directions with opt-in inline `io.modelcontextprotocol/tasks` polling (`MCPP-001`–`MCPP-004`), sealed custom headers, and OAuth 2.0/2.1 client auth. |
+| mcp-lifecycle | shipped | Turing speaks dual-era MCP (`2026-07-28` and `2025-11-25`) over Streamable HTTP in both directions with opt-in inline (`MCPP-004`) and durable slot-releasing deferred (`MCPP-005`/`MCPP-006`) `io.modelcontextprotocol/tasks` execution + reopenable `RemoteOperationCard`s, server-side host tasks (`MCPP-008`), sealed custom headers, and OAuth 2.0/2.1 client auth. |
 | remote-model-routing | shipped | Agents manages endpoint records with native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible wire protocols and per-agent token budgets (`PROV-001`); the destination bar selects the route under per-run disclosure. |
-| agent-delegation | shipped | Outbound A2A v1.0 client (A2A-001) manages HTTPS peers with Agent Card validation, sealed credentials, per-run egress disclosure, approval policy, and framed untrusted results; specialist profiles may target a configured ExternalAgent under per-task child egress consent. |
+| agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with flow-taint and cycle/depth/tree budgets) are implemented; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
 | other-integration-tools | pending | Google (Gmail) read/triage/draft and read-only Mail (IMAP over TLS) tools are implemented; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local revoke/remove. |
 | mobile-client | pending | Responsive layouts and iOS/Android scaffolding are not a production mobile client; the main Android manifest lacks INTERNET permission while debug/profile grant it. |
@@ -195,20 +195,26 @@ authorization: Bearer <api-key>
   RPCs, and Dismiss (blocked automations only) sends the row's occurrence key
   unchanged. See [Needs-you queue](../../docs/architecture/needs-you-queue.md).
 - **Skills** lists file-backed skills and manages enablement and capability grants.
-- **Memory** displays the file-backed vault, pinned documents and proposal
-  decisions. This does not imply automatic learning from conversation.
-- **Integrations** manages saved accounts, GitHub tool policies, and governed
-  outbound HTTPS webhooks (`WebhookService`, Bearer or Standard Webhooks
-  `whsec_` HMAC-SHA256); unsupported account providers stay visible with an
-  explanation and no credential form. Existing accounts retain explicit
-  revoke/remove actions.
+- **Memory** displays the file-backed vault, pinned documents, per-tier/session
+  scoping (`MEM-008`), sensitivity classes and destination overrides
+  (`MEM-017`), proposal review with inline editing, opt-in local post-run
+  candidate extraction into the inert review inbox (`MEM-009`, default off;
+  never activates beliefs silently), immutable belief revision/supersession/
+  revert (`MEM-010`), and single-fact deletion (`MEM-011`).
+- **Integrations** manages saved accounts (GitHub, Google Gmail, and Mail
+  IMAP), provider tool policies, and governed outbound HTTPS webhooks
+  (`WebhookService`, Bearer or Standard Webhooks `whsec_` HMAC-SHA256);
+  unsupported account providers stay visible with an explanation and no
+  credential form. Existing accounts retain explicit revoke/remove actions.
 - **MCPs** manages the outbound tool-server registry (including sealed custom
   HTTP headers, OAuth 2.0/2.1 client auth, and per-tool policies) and paired
   inbound Turing MCP clients & OpenAI MCP Events subscriptions
   (`InboundMcpService`). Registry management is separate from protocol
   conformance: Turing speaks dual-era MCP (`2026-07-28` + `2025-11-25`) over
-  Streamable HTTP with opt-in inline Tasks; resources, prompts, sampling,
-  elicitation, and stdio are not implemented.
+  Streamable HTTP with opt-in inline (`MCPP-004`) and durable slot-releasing
+  deferred (`MCPP-005`/`MCPP-006`, reopenable `RemoteOperationCard`s) Tasks and
+  server-side host tasks (`MCPP-008`); resources, prompts, sampling,
+  elicitation (`MCPP-007`), and stdio are not implemented.
 - **Automations** manages interval/daily runs and their explicit tool allowlists,
   and holds the owner's quiet switch (`Get`/`SetUnattendedQuiet`): one switch
   that stops all unattended work, written against the revision it read, so a
@@ -243,13 +249,15 @@ mobile networking.
 
 ## Integration accounts
 
-GitHub is the only connectable account provider with functional tools. Open
-**Integrations → Connect an account**, create a personal access token at
-GitHub, Google (Gmail), or Mail (IMAP), paste the credential, review the
-grants, and explicitly acknowledge consent. Their tools default to **Asks
-first**, including reads; enabled tools also require the existing per-run
-egress consent. Tool policies appear on usable account cards for their own
-provider's tools.
+GitHub, Google (Gmail), and Mail (IMAP over TLS) are connectable account
+providers with functional tools. Open **Integrations → Connect an account**,
+supply the provider's credential (a personal access token for GitHub, a
+user-owned OAuth bearer token or refresh-token client JSON for Google Gmail,
+or a host/username/app password for IMAP over TLS), review the grants, and
+explicitly acknowledge consent. Their tools default to **Asks first**,
+including reads; enabled tools also require the existing per-run egress
+consent. Tool policies appear on usable account cards for their own provider's
+tools.
 
 **Calendar (CalDAV)** and **Notion** remain descriptor-only: their tools are
 not implemented, so there is no credential-entry form and the backend refuses

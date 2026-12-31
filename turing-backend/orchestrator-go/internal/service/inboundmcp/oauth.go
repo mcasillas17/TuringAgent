@@ -641,6 +641,7 @@ func (s *Server) handleOAuthRefreshTokenGrant(w http.ResponseWriter, r *http.Req
 
 	s.record(r.Context(), "", "mcp", client.ClientID, "inbound_mcp.oauth.token_refreshed", client.ClientID, map[string]any{
 		"clientId": client.ClientID,
+		"grant":    "refresh_token",
 		"familyId": refreshed.FamilyID,
 		"scopes":   stringSliceToAny(refreshed.Scopes),
 	})
@@ -688,11 +689,15 @@ func (s *Server) handleOAuthRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	token := strings.TrimSpace(form.Get("token"))
 	if token != "" {
-		revoked, revErr := s.repo.RevokeInboundMCPOAuthToken(r.Context(), client.ClientID, repository.HashInboundMCPToken(token), s.now().UTC())
+		familyID, revoked, revErr := s.repo.RevokeInboundMCPOAuthToken(r.Context(), client.ClientID, repository.HashInboundMCPToken(token), s.now().UTC())
 		if revErr == nil && revoked {
-			s.record(r.Context(), "", "mcp", client.ClientID, "inbound_mcp.oauth.token_revoked", client.ClientID, map[string]any{
+			payload := map[string]any{
 				"clientId": client.ClientID,
-			})
+			}
+			if familyID != "" {
+				payload["familyId"] = familyID
+			}
+			s.record(r.Context(), "", "mcp", client.ClientID, "inbound_mcp.oauth.token_revoked", client.ClientID, payload)
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
