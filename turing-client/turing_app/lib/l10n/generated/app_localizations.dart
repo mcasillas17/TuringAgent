@@ -3620,6 +3620,1577 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'team/team.delegate is enabled for local-only specialists. Specialist work and joined results stay on this machine.'**
   String get egressDialogLocalDelegationDetail;
+
+  /// No description provided for @inboundMcpAuthBearer.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer token'**
+  String get inboundMcpAuthBearer;
+
+  /// No description provided for @inboundMcpAuthOAuthPublic.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth 2.1 (PKCE public)'**
+  String get inboundMcpAuthOAuthPublic;
+
+  /// No description provided for @inboundMcpAuthOAuthConfidential.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth 2.1 (confidential)'**
+  String get inboundMcpAuthOAuthConfidential;
+
+  /// No description provided for @inboundMcpAuthUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown auth'**
+  String get inboundMcpAuthUnknown;
+
+  /// No description provided for @inboundMcpHostProfileChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Host: {profile}'**
+  String inboundMcpHostProfileChip(String profile);
+
+  /// No description provided for @inboundMcpEgressGrantedChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Host egress granted'**
+  String get inboundMcpEgressGrantedChip;
+
+  /// No description provided for @inboundMcpEgressBlockedChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Host egress blocked'**
+  String get inboundMcpEgressBlockedChip;
+
+  /// No description provided for @inboundMcpMaxResponseBytesChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {bytes} B'**
+  String inboundMcpMaxResponseBytesChip(String bytes);
+
+  /// No description provided for @inboundMcpAllowedToolsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed tools: {tools}'**
+  String inboundMcpAllowedToolsLabel(String tools);
+
+  /// No description provided for @inboundMcpRedirectUrisLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Redirect URIs: {uris}'**
+  String inboundMcpRedirectUrisLabel(String uris);
+
+  /// No description provided for @inboundMcpEditEgressPolicyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit egress & policy'**
+  String get inboundMcpEditEgressPolicyAction;
+
+  /// No description provided for @inboundMcpHostProfileFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Host profile (optional)'**
+  String get inboundMcpHostProfileFieldLabel;
+
+  /// No description provided for @inboundMcpHostProfileFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset or custom host identifier (up to 64 characters)'**
+  String get inboundMcpHostProfileFieldHelper;
+
+  /// No description provided for @inboundMcpHostPresetOpenAiDots.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI Dots'**
+  String get inboundMcpHostPresetOpenAiDots;
+
+  /// No description provided for @inboundMcpHostPresetClaudeDuet.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Duet'**
+  String get inboundMcpHostPresetClaudeDuet;
+
+  /// No description provided for @inboundMcpHostPresetGrokBot.
+  ///
+  /// In en, this message translates to:
+  /// **'Grok Bot'**
+  String get inboundMcpHostPresetGrokBot;
+
+  /// No description provided for @inboundMcpHostPresetGeminiSpark.
+  ///
+  /// In en, this message translates to:
+  /// **'Gemini Spark'**
+  String get inboundMcpHostPresetGeminiSpark;
+
+  /// No description provided for @inboundMcpEgressGrantedFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow responses to leave this machine for this host'**
+  String get inboundMcpEgressGrantedFieldLabel;
+
+  /// No description provided for @inboundMcpEgressGrantedFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Required before remote OAuth hosts (OpenAI Dots, Claude Duet, Grok Bot, Gemini Spark) can call tools or keep MCP Events subscriptions active.'**
+  String get inboundMcpEgressGrantedFieldHelper;
+
+  /// No description provided for @inboundMcpMaxResponseBytesFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Max response size (bytes)'**
+  String get inboundMcpMaxResponseBytesFieldLabel;
+
+  /// No description provided for @inboundMcpMaxResponseBytesFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Bounded between 1,024 and 16,384 bytes (default 16,384)'**
+  String get inboundMcpMaxResponseBytesFieldHelper;
+
+  /// No description provided for @inboundMcpAllowedToolsFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed tools (optional)'**
+  String get inboundMcpAllowedToolsFieldLabel;
+
+  /// No description provided for @inboundMcpAllowedToolsFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma- or newline-separated server/tool entries (max 64). Remote/recursive servers (integrations, web, webhooks, a2a, team) are refused.'**
+  String get inboundMcpAllowedToolsFieldHelper;
+
+  /// No description provided for @inboundMcpRedirectUrisFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth 2.1 redirect URIs (optional)'**
+  String get inboundMcpRedirectUrisFieldLabel;
+
+  /// No description provided for @inboundMcpRedirectUrisFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact HTTPS redirect URIs with no wildcards, queries, or fragments (max 8). Adding one configures OAuth 2.1 + PKCE.'**
+  String get inboundMcpRedirectUrisFieldHelper;
+
+  /// No description provided for @inboundMcpHostProfileTooLongError.
+  ///
+  /// In en, this message translates to:
+  /// **'Host profile must be 64 characters or fewer.'**
+  String get inboundMcpHostProfileTooLongError;
+
+  /// No description provided for @inboundMcpMaxResponseBytesInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Max response size must be a whole number between 1,024 and 16,384 bytes.'**
+  String get inboundMcpMaxResponseBytesInvalidError;
+
+  /// No description provided for @inboundMcpAllowedToolsTooManyError.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 64 allowed tools may be listed.'**
+  String get inboundMcpAllowedToolsTooManyError;
+
+  /// No description provided for @inboundMcpAllowedToolInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Each allowed tool must use server/tool format (up to 256 bytes) without spaces or control characters.'**
+  String get inboundMcpAllowedToolInvalidError;
+
+  /// No description provided for @inboundMcpAllowedToolForbiddenServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'Server \"{server}\" cannot be allowlisted for inbound clients.'**
+  String inboundMcpAllowedToolForbiddenServerError(String server);
+
+  /// No description provided for @inboundMcpRedirectUrisTooManyError.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 8 OAuth redirect URIs may be listed.'**
+  String get inboundMcpRedirectUrisTooManyError;
+
+  /// No description provided for @inboundMcpRedirectUriInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Each redirect URI must be an exact HTTPS URL with no wildcards, query string, fragment, or credentials.'**
+  String get inboundMcpRedirectUriInvalidError;
+
+  /// No description provided for @inboundMcpUpdateEgressPolicyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit egress & policy for \"{name}\"'**
+  String inboundMcpUpdateEgressPolicyTitle(String name);
+
+  /// No description provided for @inboundMcpSavePolicySubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save policy'**
+  String get inboundMcpSavePolicySubmit;
+
+  /// No description provided for @inboundMcpOAuthRequestsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth 2.1 authorization requests'**
+  String get inboundMcpOAuthRequestsHeading;
+
+  /// No description provided for @inboundMcpOAuthPendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 pending} other{{count} pending}}'**
+  String inboundMcpOAuthPendingCount(int count);
+
+  /// No description provided for @inboundMcpOAuthLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load OAuth 2.1 authorization requests'**
+  String get inboundMcpOAuthLoadErrorTitle;
+
+  /// No description provided for @inboundMcpOAuthEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No pending or recent OAuth 2.1 + PKCE authorization requests. When an external host like OpenAI Dots, Claude Duet, Grok Bot, or Gemini Spark starts OAuth, approve or deny it here.'**
+  String get inboundMcpOAuthEmptyBody;
+
+  /// No description provided for @inboundMcpOAuthStatusPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Pending'**
+  String get inboundMcpOAuthStatusPending;
+
+  /// No description provided for @inboundMcpOAuthStatusApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved'**
+  String get inboundMcpOAuthStatusApproved;
+
+  /// No description provided for @inboundMcpOAuthStatusDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get inboundMcpOAuthStatusDenied;
+
+  /// No description provided for @inboundMcpOAuthStatusExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get inboundMcpOAuthStatusExpired;
+
+  /// No description provided for @inboundMcpOAuthStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get inboundMcpOAuthStatusUnknown;
+
+  /// No description provided for @inboundMcpOAuthPkceChip.
+  ///
+  /// In en, this message translates to:
+  /// **'PKCE S256'**
+  String get inboundMcpOAuthPkceChip;
+
+  /// No description provided for @inboundMcpOAuthRedirectUriLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Redirect URI: {uri}'**
+  String inboundMcpOAuthRedirectUriLabel(String uri);
+
+  /// No description provided for @inboundMcpOAuthResourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Resource: {resource}'**
+  String inboundMcpOAuthResourceLabel(String resource);
+
+  /// No description provided for @inboundMcpOAuthRequestedScopesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested scopes'**
+  String get inboundMcpOAuthRequestedScopesLabel;
+
+  /// No description provided for @inboundMcpOAuthApprovedScopesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Approved scopes'**
+  String get inboundMcpOAuthApprovedScopesLabel;
+
+  /// No description provided for @inboundMcpOAuthExpiresLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {timestamp}'**
+  String inboundMcpOAuthExpiresLabel(String timestamp);
+
+  /// No description provided for @inboundMcpOAuthDecidedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Decided {timestamp}'**
+  String inboundMcpOAuthDecidedLabel(String timestamp);
+
+  /// No description provided for @inboundMcpOAuthApproveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Review & approve'**
+  String get inboundMcpOAuthApproveAction;
+
+  /// No description provided for @inboundMcpOAuthDenyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny'**
+  String get inboundMcpOAuthDenyAction;
+
+  /// No description provided for @inboundMcpOAuthApproveDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve OAuth 2.1 request for \"{name}\"'**
+  String inboundMcpOAuthApproveDialogTitle(String name);
+
+  /// No description provided for @inboundMcpOAuthConsentDisclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving issues a single-use PKCE S256 authorization code bound strictly to this redirect URI. Only grant the scopes, sessions, tools, and host egress you intend this external host to use.'**
+  String get inboundMcpOAuthConsentDisclosure;
+
+  /// No description provided for @inboundMcpOAuthRequestedUnknownScopesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This request asked for unrecognized scopes from a newer backend. Unrecognized scopes cannot be granted here.'**
+  String get inboundMcpOAuthRequestedUnknownScopesWarning;
+
+  /// No description provided for @inboundMcpOAuthApproveSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve & issue code'**
+  String get inboundMcpOAuthApproveSubmit;
+
+  /// No description provided for @inboundMcpOAuthApprovingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving…'**
+  String get inboundMcpOAuthApprovingSubmit;
+
+  /// No description provided for @inboundMcpOAuthDenyConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deny OAuth request for \"{name}\"?'**
+  String inboundMcpOAuthDenyConfirmTitle(String name);
+
+  /// No description provided for @inboundMcpOAuthDenyConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Denying cancels this pending authorization request immediately. No authorization code or token will be issued.'**
+  String get inboundMcpOAuthDenyConfirmBody;
+
+  /// No description provided for @inboundMcpOAuthDenyError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not deny OAuth request: {error}'**
+  String inboundMcpOAuthDenyError(String error);
+
+  /// No description provided for @inboundMcpOAuthApprovedResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization code issued for \"{name}\"'**
+  String inboundMcpOAuthApprovedResultTitle(String name);
+
+  /// No description provided for @inboundMcpOAuthApprovedResultWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the authorization code or callback URL now if completing authorization manually. Turing stores only its SHA-256 digest and never displays this authorization code again.'**
+  String get inboundMcpOAuthApprovedResultWarning;
+
+  /// No description provided for @inboundMcpOAuthAuthCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization code'**
+  String get inboundMcpOAuthAuthCodeLabel;
+
+  /// No description provided for @inboundMcpOAuthCallbackUrlLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Callback URL'**
+  String get inboundMcpOAuthCallbackUrlLabel;
+
+  /// No description provided for @inboundMcpOAuthCopyCodeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy code'**
+  String get inboundMcpOAuthCopyCodeAction;
+
+  /// No description provided for @inboundMcpOAuthCopyCallbackAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy callback URL'**
+  String get inboundMcpOAuthCopyCallbackAction;
+
+  /// No description provided for @inboundMcpOAuthCodeCopiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorization code copied to clipboard.'**
+  String get inboundMcpOAuthCodeCopiedMessage;
+
+  /// No description provided for @inboundMcpOAuthCallbackCopiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Callback URL copied to clipboard.'**
+  String get inboundMcpOAuthCallbackCopiedMessage;
+
+  /// No description provided for @inboundA2aSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound A2A v1.0 peers'**
+  String get inboundA2aSectionTitle;
+
+  /// No description provided for @inboundA2aSectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Registered peer credentials for external Agent2Agent v1.0 callers reaching Turing\'s opt-in loopback server (A2A-002). Anonymous callers receive zero capability; peers start with zero scopes, run under MEM-017 agent_shareable memory isolation, and keep mutating approvals in Turing.'**
+  String get inboundA2aSectionSubtitle;
+
+  /// No description provided for @inboundA2aRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh inbound A2A peers'**
+  String get inboundA2aRefreshTooltip;
+
+  /// No description provided for @inboundA2aLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load inbound A2A peers'**
+  String get inboundA2aLoadErrorTitle;
+
+  /// No description provided for @inboundA2aAgentCardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Agent Card path'**
+  String get inboundA2aAgentCardLabel;
+
+  /// No description provided for @inboundA2aAgentCardHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Served on the loopback A2A listener (default 127.0.0.1:3003) at /.well-known/agent-card.json and /v1/card. Requires a registered peer with card:read scope and A2A-Version: 1.0.'**
+  String get inboundA2aAgentCardHelper;
+
+  /// No description provided for @inboundA2aCopyCardPathAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get inboundA2aCopyCardPathAction;
+
+  /// No description provided for @inboundA2aCardPathCopiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent Card path copied to clipboard.'**
+  String get inboundA2aCardPathCopiedMessage;
+
+  /// No description provided for @inboundA2aAddPeerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'New inbound A2A peer'**
+  String get inboundA2aAddPeerAction;
+
+  /// No description provided for @inboundA2aEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No inbound A2A peers'**
+  String get inboundA2aEmptyTitle;
+
+  /// No description provided for @inboundA2aEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Register a scoped bearer credential when you want an external A2A v1.0 agent to read Turing\'s Agent Card or submit bounded tasks to explicitly allowed conversations.'**
+  String get inboundA2aEmptyBody;
+
+  /// No description provided for @inboundA2aStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get inboundA2aStatusActive;
+
+  /// No description provided for @inboundA2aStatusRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get inboundA2aStatusRevoked;
+
+  /// No description provided for @inboundA2aStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get inboundA2aStatusUnknown;
+
+  /// No description provided for @inboundA2aScopeCardRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read Agent Card'**
+  String get inboundA2aScopeCardRead;
+
+  /// No description provided for @inboundA2aScopeCardReadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetch /.well-known/agent-card.json and /v1/card'**
+  String get inboundA2aScopeCardReadHint;
+
+  /// No description provided for @inboundA2aScopeTasksSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit tasks'**
+  String get inboundA2aScopeTasksSubmit;
+
+  /// No description provided for @inboundA2aScopeTasksSubmitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send messages via POST /message:send only in explicitly allowed sessions'**
+  String get inboundA2aScopeTasksSubmitHint;
+
+  /// No description provided for @inboundA2aScopeTasksRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read task status'**
+  String get inboundA2aScopeTasksRead;
+
+  /// No description provided for @inboundA2aScopeTasksReadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Poll task status via GET /tasks/<id> for this peer\'s tasks'**
+  String get inboundA2aScopeTasksReadHint;
+
+  /// No description provided for @inboundA2aScopeTasksCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel tasks'**
+  String get inboundA2aScopeTasksCancel;
+
+  /// No description provided for @inboundA2aScopeTasksCancelHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel in-flight tasks via POST /tasks/<id>:cancel for this peer'**
+  String get inboundA2aScopeTasksCancelHint;
+
+  /// No description provided for @inboundA2aScopeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecognized scope'**
+  String get inboundA2aScopeUnknown;
+
+  /// No description provided for @inboundA2aNoScopesChip.
+  ///
+  /// In en, this message translates to:
+  /// **'No scopes granted'**
+  String get inboundA2aNoScopesChip;
+
+  /// No description provided for @inboundA2aTokenHintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Token: {hint}'**
+  String inboundA2aTokenHintLabel(String hint);
+
+  /// No description provided for @inboundA2aRateLimitChip.
+  ///
+  /// In en, this message translates to:
+  /// **'{rpm} req/min'**
+  String inboundA2aRateLimitChip(int rpm);
+
+  /// No description provided for @inboundA2aMaxResponseBytesChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {bytes} B'**
+  String inboundA2aMaxResponseBytesChip(String bytes);
+
+  /// No description provided for @inboundA2aAllowedSessionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed sessions: {sessions}'**
+  String inboundA2aAllowedSessionsLabel(String sessions);
+
+  /// No description provided for @inboundA2aAllowedToolsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed tools: {tools}'**
+  String inboundA2aAllowedToolsLabel(String tools);
+
+  /// No description provided for @inboundA2aAllowedSkillsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed skills: {skills}'**
+  String inboundA2aAllowedSkillsLabel(String skills);
+
+  /// No description provided for @inboundA2aLastUsedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used {timestamp}'**
+  String inboundA2aLastUsedLabel(String timestamp);
+
+  /// No description provided for @inboundA2aLastUsedNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never used'**
+  String get inboundA2aLastUsedNever;
+
+  /// No description provided for @inboundA2aRevokedAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked {timestamp}'**
+  String inboundA2aRevokedAtLabel(String timestamp);
+
+  /// No description provided for @inboundA2aEditPolicyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit policy'**
+  String get inboundA2aEditPolicyAction;
+
+  /// No description provided for @inboundA2aRotateTokenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate token'**
+  String get inboundA2aRotateTokenAction;
+
+  /// No description provided for @inboundA2aRevokeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get inboundA2aRevokeAction;
+
+  /// No description provided for @inboundA2aDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get inboundA2aDeleteAction;
+
+  /// No description provided for @inboundA2aCancelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get inboundA2aCancelAction;
+
+  /// No description provided for @inboundA2aDoneAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get inboundA2aDoneAction;
+
+  /// No description provided for @inboundA2aCreateDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New inbound A2A peer'**
+  String get inboundA2aCreateDialogTitle;
+
+  /// No description provided for @inboundA2aUpdatePolicyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit policy for \"{name}\"'**
+  String inboundA2aUpdatePolicyTitle(String name);
+
+  /// No description provided for @inboundA2aNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Peer name'**
+  String get inboundA2aNameLabel;
+
+  /// No description provided for @inboundA2aNameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Unique label for the calling A2A agent (up to 120 characters)'**
+  String get inboundA2aNameHelper;
+
+  /// No description provided for @inboundA2aScopesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted scopes (none selected by default)'**
+  String get inboundA2aScopesHeading;
+
+  /// No description provided for @inboundA2aAllowedSessionsFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed session IDs (optional)'**
+  String get inboundA2aAllowedSessionsFieldLabel;
+
+  /// No description provided for @inboundA2aAllowedSessionsFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma- or newline-separated chat session IDs this peer may target (max 64)'**
+  String get inboundA2aAllowedSessionsFieldHelper;
+
+  /// No description provided for @inboundA2aAllowedToolsFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed tools (optional)'**
+  String get inboundA2aAllowedToolsFieldLabel;
+
+  /// No description provided for @inboundA2aAllowedToolsFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma- or newline-separated server/tool entries (max 64). Remote/recursive servers (integrations, web, webhooks, a2a, team) are refused.'**
+  String get inboundA2aAllowedToolsFieldHelper;
+
+  /// No description provided for @inboundA2aAllowedSkillsFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed skills (optional)'**
+  String get inboundA2aAllowedSkillsFieldLabel;
+
+  /// No description provided for @inboundA2aAllowedSkillsFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'One relative skill ID per line (max 64), e.g. dev/review'**
+  String get inboundA2aAllowedSkillsFieldHelper;
+
+  /// No description provided for @inboundA2aRateLimitFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limit (requests per minute)'**
+  String get inboundA2aRateLimitFieldLabel;
+
+  /// No description provided for @inboundA2aRateLimitFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Between 1 and 600 requests per minute (default 30)'**
+  String get inboundA2aRateLimitFieldHelper;
+
+  /// No description provided for @inboundA2aMaxResponseBytesFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Max response size (bytes)'**
+  String get inboundA2aMaxResponseBytesFieldLabel;
+
+  /// No description provided for @inboundA2aMaxResponseBytesFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Between 1,024 and 16,384 bytes (default 4,096)'**
+  String get inboundA2aMaxResponseBytesFieldHelper;
+
+  /// No description provided for @inboundA2aCreateSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Create peer'**
+  String get inboundA2aCreateSubmit;
+
+  /// No description provided for @inboundA2aCreatingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating…'**
+  String get inboundA2aCreatingSubmit;
+
+  /// No description provided for @inboundA2aSavePolicySubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save policy'**
+  String get inboundA2aSavePolicySubmit;
+
+  /// No description provided for @inboundA2aSavingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get inboundA2aSavingSubmit;
+
+  /// No description provided for @inboundA2aRotatingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotating…'**
+  String get inboundA2aRotatingSubmit;
+
+  /// No description provided for @inboundA2aEditUnknownScopesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This peer holds unrecognized scopes from a newer backend. Saving changes here will remove them.'**
+  String get inboundA2aEditUnknownScopesWarning;
+
+  /// No description provided for @inboundA2aNameRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a peer name.'**
+  String get inboundA2aNameRequiredError;
+
+  /// No description provided for @inboundA2aNameTooLongError.
+  ///
+  /// In en, this message translates to:
+  /// **'Peer name must be 120 characters or fewer.'**
+  String get inboundA2aNameTooLongError;
+
+  /// No description provided for @inboundA2aAllowedSessionsTooManyError.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 64 allowed session IDs may be listed.'**
+  String get inboundA2aAllowedSessionsTooManyError;
+
+  /// No description provided for @inboundA2aAllowedSessionIdTooLongError.
+  ///
+  /// In en, this message translates to:
+  /// **'Each session ID must be 256 characters or fewer.'**
+  String get inboundA2aAllowedSessionIdTooLongError;
+
+  /// No description provided for @inboundA2aAllowedSkillsTooManyError.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 64 allowed skills may be listed.'**
+  String get inboundA2aAllowedSkillsTooManyError;
+
+  /// No description provided for @inboundA2aAllowedSkillInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Each skill ID must be a relative path (up to 256 bytes) without leading slash, \'..\', backslash, or control characters.'**
+  String get inboundA2aAllowedSkillInvalidError;
+
+  /// No description provided for @inboundA2aRateLimitInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate limit must be a whole number between 1 and 600 requests per minute.'**
+  String get inboundA2aRateLimitInvalidError;
+
+  /// No description provided for @inboundA2aMaxResponseBytesInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Max response size must be a whole number between 1,024 and 16,384 bytes.'**
+  String get inboundA2aMaxResponseBytesInvalidError;
+
+  /// No description provided for @inboundA2aRotateConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate token for \"{name}\"?'**
+  String inboundA2aRotateConfirmTitle(String name);
+
+  /// No description provided for @inboundA2aRotateConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotating immediately invalidates the previous bearer token and displays a new token once. Update the external A2A peer with the replacement token.'**
+  String get inboundA2aRotateConfirmBody;
+
+  /// No description provided for @inboundA2aRevokeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke \"{name}\"?'**
+  String inboundA2aRevokeConfirmTitle(String name);
+
+  /// No description provided for @inboundA2aRevokeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoking immediately invalidates this peer\'s bearer token and refuses all future A2A calls. Audit records remain.'**
+  String get inboundA2aRevokeConfirmBody;
+
+  /// No description provided for @inboundA2aDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"?'**
+  String inboundA2aDeleteConfirmTitle(String name);
+
+  /// No description provided for @inboundA2aDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting permanently removes this inbound A2A peer credential. Audit records remain.'**
+  String get inboundA2aDeleteConfirmBody;
+
+  /// No description provided for @inboundA2aOneTimeTokenCreatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer token for \"{name}\"'**
+  String inboundA2aOneTimeTokenCreatedTitle(String name);
+
+  /// No description provided for @inboundA2aOneTimeTokenRotatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New bearer token for \"{name}\"'**
+  String inboundA2aOneTimeTokenRotatedTitle(String name);
+
+  /// No description provided for @inboundA2aOneTimeTokenWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy this bearer token now. Turing stores only its SHA-256 digest and can never display it again after you close this dialog.'**
+  String get inboundA2aOneTimeTokenWarning;
+
+  /// No description provided for @inboundA2aCopyTokenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy token'**
+  String get inboundA2aCopyTokenAction;
+
+  /// No description provided for @inboundA2aTokenCopiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer token copied to clipboard.'**
+  String get inboundA2aTokenCopiedMessage;
+
+  /// No description provided for @inboundA2aMutationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update \"{name}\": {error}'**
+  String inboundA2aMutationError(String name, String error);
+
+  /// No description provided for @channelsSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Channels & Slack Socket Mode'**
+  String get channelsSectionTitle;
+
+  /// No description provided for @channelsSectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket, no inbound port). Group chats and unbound senders are refused before any model run or message storage.'**
+  String get channelsSectionSubtitle;
+
+  /// No description provided for @channelsRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh channel bindings and deliveries'**
+  String get channelsRefreshTooltip;
+
+  /// No description provided for @channelsLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load channel bindings'**
+  String get channelsLoadErrorTitle;
+
+  /// No description provided for @channelsCustodyNoticeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party platform custody — not end-to-end encrypted'**
+  String get channelsCustodyNoticeTitle;
+
+  /// No description provided for @channelsCustodyNoticeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Slack receives and holds direct-message traffic under Slack\'s platform custody; Turing never claims end-to-end encryption over Slack. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing\'s native app.'**
+  String get channelsCustodyNoticeBody;
+
+  /// No description provided for @channelsStorageUnconfiguredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel token storage is not configured'**
+  String get channelsStorageUnconfiguredTitle;
+
+  /// No description provided for @channelsStorageUnconfiguredFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Set TURING_INTEGRATION_KEY on the backend so write-only Slack tokens can be stored sealed.'**
+  String get channelsStorageUnconfiguredFallback;
+
+  /// No description provided for @channelsAddBindingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Bind Slack DM'**
+  String get channelsAddBindingAction;
+
+  /// No description provided for @channelsEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No channel bindings configured'**
+  String get channelsEmptyTitle;
+
+  /// No description provided for @channelsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Bind your exact Slack workspace, user ID, and direct-message channel (D…) to talk to Turing from Slack DMs using sealed Socket Mode tokens.'**
+  String get channelsEmptyBody;
+
+  /// No description provided for @channelsPlatformSlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Slack Socket Mode DM'**
+  String get channelsPlatformSlack;
+
+  /// No description provided for @channelsPlatformUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown platform'**
+  String get channelsPlatformUnknown;
+
+  /// No description provided for @channelsBindingStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get channelsBindingStatusActive;
+
+  /// No description provided for @channelsBindingStatusRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get channelsBindingStatusRevoked;
+
+  /// No description provided for @channelsBindingStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get channelsBindingStatusUnknown;
+
+  /// No description provided for @channelsWorkspaceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace: {id}'**
+  String channelsWorkspaceLabel(String id);
+
+  /// No description provided for @channelsOwnerUserLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner: {id}'**
+  String channelsOwnerUserLabel(String id);
+
+  /// No description provided for @channelsDmChannelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'DM channel: {id}'**
+  String channelsDmChannelLabel(String id);
+
+  /// No description provided for @channelsSessionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Session: {id}'**
+  String channelsSessionLabel(String id);
+
+  /// No description provided for @channelsAppTokenHintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App token: {hint}'**
+  String channelsAppTokenHintLabel(String hint);
+
+  /// No description provided for @channelsBotTokenHintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bot token: {hint}'**
+  String channelsBotTokenHintLabel(String hint);
+
+  /// No description provided for @channelsSigningSecretHintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing secret: {hint}'**
+  String channelsSigningSecretHintLabel(String hint);
+
+  /// No description provided for @channelsPointerFallbackEnabledChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Oversize: app pointer'**
+  String get channelsPointerFallbackEnabledChip;
+
+  /// No description provided for @channelsPointerFallbackDisabledChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Oversize: drop content-free'**
+  String get channelsPointerFallbackDisabledChip;
+
+  /// No description provided for @channelsCredentialsUnreadableWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored tokens cannot be decrypted with the backend\'s current key. Rotate the tokens or revoke and recreate this binding.'**
+  String get channelsCredentialsUnreadableWarning;
+
+  /// No description provided for @channelsConsentGrantedAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Consent granted {timestamp}'**
+  String channelsConsentGrantedAtLabel(String timestamp);
+
+  /// No description provided for @channelsRevokedAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked {timestamp}'**
+  String channelsRevokedAtLabel(String timestamp);
+
+  /// No description provided for @channelsRotateTokensAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate tokens'**
+  String get channelsRotateTokensAction;
+
+  /// No description provided for @channelsRevokeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get channelsRevokeAction;
+
+  /// No description provided for @channelsDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get channelsDeleteAction;
+
+  /// No description provided for @channelsCancelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get channelsCancelAction;
+
+  /// No description provided for @channelsCreateDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bind Slack Socket Mode DM'**
+  String get channelsCreateDialogTitle;
+
+  /// No description provided for @channelsDisplayNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Binding name'**
+  String get channelsDisplayNameLabel;
+
+  /// No description provided for @channelsDisplayNameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Human-friendly label (up to 120 characters), e.g. \"Personal Slack DM\"'**
+  String get channelsDisplayNameHelper;
+
+  /// No description provided for @channelsWorkspaceIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Slack workspace ID'**
+  String get channelsWorkspaceIdLabel;
+
+  /// No description provided for @channelsWorkspaceIdHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact Slack team or enterprise ID starting with T or E (e.g. T01234567)'**
+  String get channelsWorkspaceIdHelper;
+
+  /// No description provided for @channelsOwnerUserIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner Slack user ID'**
+  String get channelsOwnerUserIdLabel;
+
+  /// No description provided for @channelsOwnerUserIdHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact Slack member ID starting with U or W (e.g. U01234567)'**
+  String get channelsOwnerUserIdHelper;
+
+  /// No description provided for @channelsDmChannelIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct-message channel ID'**
+  String get channelsDmChannelIdLabel;
+
+  /// No description provided for @channelsDmChannelIdHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact 1:1 DM channel ID starting with D (e.g. D01234567). Group channels are refused.'**
+  String get channelsDmChannelIdHelper;
+
+  /// No description provided for @channelsSessionIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat session ID (optional)'**
+  String get channelsSessionIdLabel;
+
+  /// No description provided for @channelsSessionIdHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to create a dedicated chat session with minimal-context defaults'**
+  String get channelsSessionIdHelper;
+
+  /// No description provided for @channelsAppTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Socket Mode app token (xapp-…)'**
+  String get channelsAppTokenLabel;
+
+  /// No description provided for @channelsAppTokenHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again.'**
+  String get channelsAppTokenHelper;
+
+  /// No description provided for @channelsBotTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Slack bot token (xoxb-…)'**
+  String get channelsBotTokenLabel;
+
+  /// No description provided for @channelsBotTokenHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Write-only Slack bot token starting with xoxb-. Sealed on the backend and never shown again.'**
+  String get channelsBotTokenHelper;
+
+  /// No description provided for @channelsSigningSecretLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing secret (optional)'**
+  String get channelsSigningSecretLabel;
+
+  /// No description provided for @channelsSigningSecretHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional write-only Slack signing secret. Sealed on the backend and never shown again.'**
+  String get channelsSigningSecretHelper;
+
+  /// No description provided for @channelsPointerFallbackCheckboxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a short pointer to the Turing app when replies exceed Slack size limits'**
+  String get channelsPointerFallbackCheckboxTitle;
+
+  /// No description provided for @channelsPointerFallbackCheckboxSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When unchecked, oversize deliverables are refused and recorded as content-free drops (never silently truncated or split).'**
+  String get channelsPointerFallbackCheckboxSubtitle;
+
+  /// No description provided for @channelsConsentCheckboxTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I acknowledge Slack holds DM traffic under third-party platform custody (Turing does not claim end-to-end encryption over Slack), group chats are refused, and all tokens are write-only.'**
+  String get channelsConsentCheckboxTitle;
+
+  /// No description provided for @channelsCreateSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Create binding'**
+  String get channelsCreateSubmit;
+
+  /// No description provided for @channelsCreatingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Binding…'**
+  String get channelsCreatingSubmit;
+
+  /// No description provided for @channelsRotateDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate tokens for \"{name}\"'**
+  String channelsRotateDialogTitle(String name);
+
+  /// No description provided for @channelsRotateDialogHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter one or more replacement secrets. Leave any field empty to keep its existing sealed token. All values are write-only and never shown again.'**
+  String get channelsRotateDialogHelper;
+
+  /// No description provided for @channelsRotateAppTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New app token (xapp-…, optional)'**
+  String get channelsRotateAppTokenLabel;
+
+  /// No description provided for @channelsRotateBotTokenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New bot token (xoxb-…, optional)'**
+  String get channelsRotateBotTokenLabel;
+
+  /// No description provided for @channelsRotateSigningSecretLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New signing secret (optional)'**
+  String get channelsRotateSigningSecretLabel;
+
+  /// No description provided for @channelsRotateSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save tokens'**
+  String get channelsRotateSubmit;
+
+  /// No description provided for @channelsRotatingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get channelsRotatingSubmit;
+
+  /// No description provided for @channelsDisplayNameInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Binding name must be 1–120 characters.'**
+  String get channelsDisplayNameInvalidError;
+
+  /// No description provided for @channelsWorkspaceIdInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace ID must be a Slack ID starting with T or E followed by letters or digits.'**
+  String get channelsWorkspaceIdInvalidError;
+
+  /// No description provided for @channelsOwnerUserIdInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner user ID must be a Slack ID starting with U or W followed by letters or digits.'**
+  String get channelsOwnerUserIdInvalidError;
+
+  /// No description provided for @channelsDmChannelIdInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Only direct-message channel IDs starting with D are supported; group chats are refused.'**
+  String get channelsDmChannelIdInvalidError;
+
+  /// No description provided for @channelsAppTokenInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'App token must start with xapp- and contain no spaces or control characters.'**
+  String get channelsAppTokenInvalidError;
+
+  /// No description provided for @channelsBotTokenInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Bot token must start with xoxb- and contain no spaces or control characters.'**
+  String get channelsBotTokenInvalidError;
+
+  /// No description provided for @channelsSigningSecretInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing secret is too long or contains forbidden characters.'**
+  String get channelsSigningSecretInvalidError;
+
+  /// No description provided for @channelsRotateRequiresTokenError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter at least one token or signing secret to rotate.'**
+  String get channelsRotateRequiresTokenError;
+
+  /// No description provided for @channelsRevokeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke \"{name}\"?'**
+  String channelsRevokeConfirmTitle(String name);
+
+  /// No description provided for @channelsRevokeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoking immediately destroys the sealed Slack tokens and stops Socket Mode ingestion and delivery for this binding. Revoking here does not delete the app or tokens inside Slack.'**
+  String get channelsRevokeConfirmBody;
+
+  /// No description provided for @channelsDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"?'**
+  String channelsDeleteConfirmTitle(String name);
+
+  /// No description provided for @channelsDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting permanently removes this binding record, its sealed tokens, and its delivery ledger rows. Audit records remain.'**
+  String get channelsDeleteConfirmBody;
+
+  /// No description provided for @channelsMutationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update \"{name}\": {error}'**
+  String channelsMutationError(String name, String error);
+
+  /// No description provided for @channelsDeliveriesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound delivery ledger'**
+  String get channelsDeliveriesHeading;
+
+  /// No description provided for @channelsDeliveriesFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All bindings'**
+  String get channelsDeliveriesFilterAll;
+
+  /// No description provided for @channelsDeliveriesLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load channel deliveries'**
+  String get channelsDeliveriesLoadErrorTitle;
+
+  /// No description provided for @channelsDeliveriesEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No outbound channel deliveries recorded yet.'**
+  String get channelsDeliveriesEmptyBody;
+
+  /// No description provided for @channelsDeliveryStatusQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get channelsDeliveryStatusQueued;
+
+  /// No description provided for @channelsDeliveryStatusInFlight.
+  ///
+  /// In en, this message translates to:
+  /// **'In flight'**
+  String get channelsDeliveryStatusInFlight;
+
+  /// No description provided for @channelsDeliveryStatusSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get channelsDeliveryStatusSent;
+
+  /// No description provided for @channelsDeliveryStatusDeferred.
+  ///
+  /// In en, this message translates to:
+  /// **'Deferred'**
+  String get channelsDeliveryStatusDeferred;
+
+  /// No description provided for @channelsDeliveryStatusDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Dropped'**
+  String get channelsDeliveryStatusDropped;
+
+  /// No description provided for @channelsDeliveryStatusGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Gone'**
+  String get channelsDeliveryStatusGone;
+
+  /// No description provided for @channelsDeliveryStatusUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncertain'**
+  String get channelsDeliveryStatusUncertain;
+
+  /// No description provided for @channelsDeliveryStatusExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get channelsDeliveryStatusExpired;
+
+  /// No description provided for @channelsDeliveryStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get channelsDeliveryStatusUnknown;
+
+  /// No description provided for @channelsDeliveryReasonTurnReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn reply'**
+  String get channelsDeliveryReasonTurnReply;
+
+  /// No description provided for @channelsDeliveryReasonUsableResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Usable result'**
+  String get channelsDeliveryReasonUsableResult;
+
+  /// No description provided for @channelsDeliveryReasonActionableObligation.
+  ///
+  /// In en, this message translates to:
+  /// **'Actionable obligation'**
+  String get channelsDeliveryReasonActionableObligation;
+
+  /// No description provided for @channelsDeliveryReasonDueReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Due reminder'**
+  String get channelsDeliveryReasonDueReminder;
+
+  /// No description provided for @channelsDeliveryReasonRequestedStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested status'**
+  String get channelsDeliveryReasonRequestedStatus;
+
+  /// No description provided for @channelsDeliveryReasonUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown reason'**
+  String get channelsDeliveryReasonUnknown;
+
+  /// No description provided for @channelsDeliveryPointerOnlyChip.
+  ///
+  /// In en, this message translates to:
+  /// **'App pointer'**
+  String get channelsDeliveryPointerOnlyChip;
+
+  /// No description provided for @channelsDeliveryBindingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Binding: {binding}'**
+  String channelsDeliveryBindingLabel(String binding);
+
+  /// No description provided for @channelsDeliveryMetaLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Seq #{sequence} · Gen {generation} · {attempts}/{maxAttempts} attempts'**
+  String channelsDeliveryMetaLine(
+    int sequence,
+    int generation,
+    int attempts,
+    int maxAttempts,
+  );
+
+  /// No description provided for @channelsDeliveryContentFreeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Content-free ledger entry (no message text retained).'**
+  String get channelsDeliveryContentFreeNote;
+
+  /// No description provided for @channelsDeliveryUncertainWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Outcome could not be confirmed after an interrupted send. Turing never silently replays uncertain deliveries.'**
+  String get channelsDeliveryUncertainWarning;
+
+  /// No description provided for @channelsDeliveryTerminalReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {code}'**
+  String channelsDeliveryTerminalReasonLabel(String code);
+
+  /// No description provided for @channelsDeliveryPlatformMsgLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Slack message ID: {id}'**
+  String channelsDeliveryPlatformMsgLabel(String id);
+
+  /// No description provided for @channelsDeliveryLastAttemptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last attempt {timestamp}'**
+  String channelsDeliveryLastAttemptLabel(String timestamp);
+
+  /// No description provided for @channelsDeliveryNextAttemptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Next attempt {timestamp}'**
+  String channelsDeliveryNextAttemptLabel(String timestamp);
+
+  /// No description provided for @channelsDeliveryCreatedAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued {timestamp}'**
+  String channelsDeliveryCreatedAtLabel(String timestamp);
+
+  /// No description provided for @inboundMcpClientIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Client ID: {clientId}'**
+  String inboundMcpClientIdLabel(String clientId);
+
+  /// No description provided for @inboundMcpClientIdFieldHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth client ID'**
+  String get inboundMcpClientIdFieldHeading;
+
+  /// No description provided for @inboundMcpCopyClientIdAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy client ID'**
+  String get inboundMcpCopyClientIdAction;
+
+  /// No description provided for @inboundMcpClientIdCopiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Client ID copied to clipboard.'**
+  String get inboundMcpClientIdCopiedMessage;
+
+  /// No description provided for @inboundMcpOneTimeOAuthClientTokenWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure your external OAuth host with this client ID. The static bearer token below also grants direct access and cannot be rotated for OAuth clients — revoking the client is the only way to invalidate it. Copy anything you need now; Turing never shows the bearer token again.'**
+  String get inboundMcpOneTimeOAuthClientTokenWarning;
+
+  /// No description provided for @inboundMcpOAuthUnrequestedScopesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'You selected scopes this host did not request: {scopes}. Only grant capabilities the host actually needs.'**
+  String inboundMcpOAuthUnrequestedScopesWarning(String scopes);
+
+  /// No description provided for @inboundMcpOAuthReplaceScopesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Approving replaces this client\'s existing scopes and will remove: {scopes}.'**
+  String inboundMcpOAuthReplaceScopesWarning(String scopes);
+
+  /// No description provided for @inboundMcpOAuthRevokeSubscriptionsWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Approving without host egress and Subscribe to MCP Events will immediately revoke 1 active MCP Events subscription.} other{Approving without host egress and Subscribe to MCP Events will immediately revoke {count} active MCP Events subscriptions.}}'**
+  String inboundMcpOAuthRevokeSubscriptionsWarning(int count);
+
+  /// No description provided for @channelsDeliveriesStatusFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All statuses'**
+  String get channelsDeliveriesStatusFilterAll;
+
+  /// No description provided for @channelsDeliveriesTruncatedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the most recent {limit} deliveries.'**
+  String channelsDeliveriesTruncatedNote(int limit);
 }
 
 class _AppLocalizationsDelegate
