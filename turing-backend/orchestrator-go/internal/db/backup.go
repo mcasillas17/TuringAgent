@@ -16,8 +16,49 @@ import (
 
 	"github.com/mattn/go-sqlite3"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/backupformat"
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/dbkey"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/secretbox"
 	"golang.org/x/sys/unix"
 )
+
+// BackupOptions configures plaintext or SQLCipher-encrypted online backups
+// (TUR-022 gate G8).
+type BackupOptions struct {
+	// Key, when non-nil, opens both source (unless SourceDB is provided) and
+	// destination through the keyed SQLCipher driver so the backup file is
+	// encrypted under the same DEK and never contains plaintext pages or key
+	// material.
+	Key *dbkey.Key
+	// SourceDB, when non-nil, reuses an already-open in-process connection
+	// (required under EXCLUSIVE locking while the orchestrator is running) and
+	// is never closed by CreateBackupWithOptions.
+	SourceDB *DB
+}
+
+// RestoreOptions configures plaintext or SQLCipher-encrypted restore plus
+// separate TURING_INTEGRATION_KEY credential-domain verification (TUR-022 G8).
+type RestoreOptions struct {
+	Key               *dbkey.Key
+	IntegrationSealer *secretbox.Sealer
+	// IntegrationKeyFingerprintHex is an optional non-secret 8-char hex
+	// fingerprint (SHA256(TURING_INTEGRATION_KEY)[:4]) allowing offline
+	// restore checks to verify credential-domain readability without receiving
+	// the secret integration key itself.
+	IntegrationKeyFingerprintHex string
+}
+
+// CredentialDomainReport summarizes sealed third-party credential readability
+// under TURING_INTEGRATION_KEY after a database restore, strictly separated
+// from database-key recovery so a missing or rotated credential key never
+// blocks restoring the database (TUR-022 G8).
+type CredentialDomainReport struct {
+	TotalSealed     int
+	ReadableCount   int
+	UnreadableCount int
+	KeyConfigured   bool
+	AffectedDomains []string
+	ReconnectNotice string
+}
 
 const (
 	backupBusyPause      = 5 * time.Millisecond
@@ -46,6 +87,8 @@ type RestoreResult struct {
 	NewlyApplied      []string
 	Invariants        DatabaseInvariantReport
 	FTSDeepIntegrity  InvariantCheckResult
+	CredentialDomain  CredentialDomainReport
+	Encrypted         bool
 	Duration          time.Duration
 }
 
@@ -56,6 +99,14 @@ type RestoreResult struct {
 // against all schema/migration/integrity invariants, writes manifest.json, and
 // publishes the directory atomically. No .env or host files are ever bundled.
 func CreateBackup(ctx context.Context, sourceDBPath, backupsRoot string) (BackupReport, error) {
+	return CreateBackupWithOptions(ctx, sourceDBPath, backupsRoot, BackupOptions{})
+}
+
+// CreateBackupWithOptions takes a plaintext or SQLCipher-encrypted WAL-aware
+// online backup. When opts.Key is set, the backup destination is opened
+// through the keyed SQLCipher driver so copied pages pass through the cipher
+// codec and zero key material or wrappers are ever placed in the backup dir.
+func CreateBackupWithOptions(ctx context.Context, sourceDBPath, backupsRoot string, opts BackupOptions) (BackupReport, error) {
 	started := time.Now()
 	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
 		var cancel context.CancelFunc
@@ -67,6 +118,9 @@ func CreateBackup(ctx context.Context, sourceDBPath, backupsRoot string) (Backup
 	}
 	if strings.TrimSpace(backupsRoot) == "" {
 		return BackupReport{}, fmt.Errorf("backups root directory is required")
+	}
+	if opts.Key != nil && !opts.Key.Valid() {
+		return BackupReport{}, dbkey.ErrInvalidKey
 	}
 	if err := verifySourceRegularFile(sourceDBPath); err != nil {
 		return BackupReport{}, err
@@ -98,14 +152,26 @@ func CreateBackup(ctx context.Context, sourceDBPath, backupsRoot string) (Backup
 		}
 	}()
 
-	srcDB, err := OpenExisting(sourceDBPath)
-	if err != nil {
-		return BackupReport{}, fmt.Errorf("open source database: %w", err)
+	srcDB := opts.SourceDB
+	if srcDB == nil {
+		if opts.Key != nil {
+			srcDB, err = OpenEncryptedExisting(sourceDBPath, opts.Key)
+		} else {
+			srcDB, err = OpenExisting(sourceDBPath)
+		}
+		if err != nil {
+			return BackupReport{}, fmt.Errorf("open source database: %w", err)
+		}
+		defer func() { _ = srcDB.Close() }()
 	}
-	defer func() { _ = srcDB.Close() }()
 
 	dstPath := filepath.Join(stagingDir, backupformat.DatabaseFileName)
-	dstDB, err := openBackupDestination(dstPath)
+	var dstDB *DB
+	if opts.Key != nil {
+		dstDB, err = OpenEncryptedCreate(dstPath, opts.Key, "DELETE")
+	} else {
+		dstDB, err = openBackupDestination(dstPath)
+	}
 	if err != nil {
 		return BackupReport{}, fmt.Errorf("open backup destination: %w", err)
 	}
@@ -138,13 +204,25 @@ func CreateBackup(ctx context.Context, sourceDBPath, backupsRoot string) (Backup
 		return BackupReport{}, fmt.Errorf("sync backup database: %w", err)
 	}
 
+	// Defense-in-depth gate G8 check: an encrypted backup MUST NOT start with
+	// SQLite's plaintext header magic.
+	if opts.Key != nil {
+		plain, pErr := FileHeaderIsPlaintextSQLite(dstPath)
+		if pErr != nil {
+			return BackupReport{}, fmt.Errorf("inspect encrypted backup header: %w", pErr)
+		}
+		if plain {
+			return BackupReport{}, errors.New("refusing encrypted backup: destination contains plaintext SQLite header")
+		}
+	}
+
 	sizeBytes, digest, err := backupformat.FileDigest(dstPath)
 	if err != nil {
 		return BackupReport{}, fmt.Errorf("hash backup database: %w", err)
 	}
 
 	// Verify the standalone backup read-only (no WAL sidecars created).
-	roDB, err := OpenReadOnly(dstPath)
+	roDB, err := OpenReadOnlyWithKey(dstPath, opts.Key)
 	if err != nil {
 		return BackupReport{}, fmt.Errorf("re-open backup for verification: %w", err)
 	}
@@ -155,11 +233,16 @@ func CreateBackup(ctx context.Context, sourceDBPath, backupsRoot string) (Backup
 	}
 
 	verifiedAt := time.Now().UTC().Format(time.RFC3339)
+	keyFP := ""
+	if opts.Key != nil {
+		keyFP = opts.Key.Fingerprint()
+	}
 	manifest := backupformat.Manifest{
 		FormatVersion:     backupformat.FormatVersion,
 		BackupID:          backupID,
 		CreatedAt:         now.Format(time.RFC3339),
-		Encrypted:         false,
+		Encrypted:         opts.Key != nil,
+		KeyFingerprint:    keyFP,
 		DatabaseFile:      backupformat.DatabaseFileName,
 		DatabaseSizeBytes: sizeBytes,
 		DatabaseSHA256:    digest,
@@ -196,18 +279,31 @@ func CreateBackup(ctx context.Context, sourceDBPath, backupsRoot string) (Backup
 	}, nil
 }
 
-// VerifyBackup performs a strict read-only verification of backupDir:
+// VerifyBackup performs a strict read-only verification of a plaintext
+// backupDir (refusing encrypted backups unless VerifyBackupWithKey is called).
+func VerifyBackup(ctx context.Context, backupDir string) (BackupReport, error) {
+	return VerifyBackupWithKey(ctx, backupDir, nil)
+}
+
+// VerifyBackupWithKey performs a strict read-only verification of backupDir:
 // structural confinement (no unexpected files or symlinks), encryption check,
 // SHA-256 and byte-length verification against manifest.json, and all database
 // integrity, foreign-key, FTS5, and migration-checksum invariants.
-func VerifyBackup(ctx context.Context, backupDir string) (BackupReport, error) {
+func VerifyBackupWithKey(ctx context.Context, backupDir string, key *dbkey.Key) (BackupReport, error) {
 	started := time.Now()
 	manifest, err := backupformat.InspectBackupDir(backupDir)
 	if err != nil {
 		return BackupReport{}, err
 	}
-	if err := backupformat.CheckEncrypted(backupDir, manifest); err != nil {
+	encrypted, err := backupformat.IsEncrypted(backupDir, manifest)
+	if err != nil {
 		return BackupReport{}, err
+	}
+	if encrypted && key == nil {
+		return BackupReport{}, backupformat.ErrEncryptedBackup
+	}
+	if !encrypted && key != nil {
+		return BackupReport{}, fmt.Errorf("%w: database key supplied for plaintext backup", backupformat.ErrBackupInvalid)
 	}
 
 	dbPath := filepath.Join(backupDir, backupformat.DatabaseFileName)
@@ -224,7 +320,7 @@ func VerifyBackup(ctx context.Context, backupDir string) (BackupReport, error) {
 			backupformat.ErrBackupInvalid, digest, manifest.DatabaseSHA256)
 	}
 
-	roDB, err := OpenReadOnly(dbPath)
+	roDB, err := OpenReadOnlyWithKey(dbPath, key)
 	if err != nil {
 		return BackupReport{}, fmt.Errorf("open backup read-only: %w", err)
 	}
@@ -248,14 +344,19 @@ func VerifyBackup(ctx context.Context, backupDir string) (BackupReport, error) {
 	}, nil
 }
 
-// RestoreBackup verifies backupDir, stages a copy beside targetDBPath, runs
-// migrations and full invariants (including deep FTS5 verification) on the
-// staged copy, moves any pre-existing database and its WAL/SHM sidecars into a
-// private pre-restore directory, atomically replaces targetDBPath, and
-// re-verifies the installed file read-only. On any install error after moving
-// the previous database aside, it automatically rolls the preserved files back
-// into place and names the preserved directory in the error if rollback fails.
+// RestoreBackup verifies a plaintext backupDir and atomically restores it.
 func RestoreBackup(ctx context.Context, backupDir, targetDBPath, skillsRoot string) (RestoreResult, error) {
+	return RestoreBackupWithOptions(ctx, backupDir, targetDBPath, skillsRoot, RestoreOptions{})
+}
+
+// RestoreBackupWithOptions verifies backupDir (plaintext or encrypted with
+// opts.Key), stages a copy beside targetDBPath, runs migrations and full
+// invariants (including deep FTS5 verification) on the staged copy, checks
+// sealed third-party credential readability separately under
+// TURING_INTEGRATION_KEY (never blocking database recovery), moves any
+// pre-existing database and its WAL/SHM sidecars into a private pre-restore
+// directory, atomically replaces targetDBPath, and re-verifies read-only.
+func RestoreBackupWithOptions(ctx context.Context, backupDir, targetDBPath, skillsRoot string, opts RestoreOptions) (RestoreResult, error) {
 	started := time.Now()
 	if strings.TrimSpace(backupDir) == "" {
 		return RestoreResult{}, fmt.Errorf("backup directory is required")
@@ -267,7 +368,7 @@ func RestoreBackup(ctx context.Context, backupDir, targetDBPath, skillsRoot stri
 		return RestoreResult{}, fmt.Errorf("skills root path is required")
 	}
 
-	verification, err := VerifyBackup(ctx, backupDir)
+	verification, err := VerifyBackupWithKey(ctx, backupDir, opts.Key)
 	if err != nil {
 		return RestoreResult{}, fmt.Errorf("backup verification failed: %w", err)
 	}
@@ -306,12 +407,18 @@ func RestoreBackup(ctx context.Context, backupDir, targetDBPath, skillsRoot stri
 		return RestoreResult{}, fmt.Errorf("stage restored database: %w", err)
 	}
 
-	stagedDB, err := Open(stagedPath)
+	var stagedDB *DB
+	if opts.Key != nil {
+		stagedDB, err = OpenEncryptedExisting(stagedPath, opts.Key)
+	} else {
+		stagedDB, err = Open(stagedPath)
+	}
 	if err != nil {
 		return RestoreResult{}, fmt.Errorf("open staged database: %w", err)
 	}
 	newlyApplied, migrateErr := ApplyMigrationsWithReport(ctx, stagedDB, skillsRoot)
 	var ftsDeep InvariantCheckResult
+	var credReport CredentialDomainReport
 	if migrateErr == nil {
 		_, migrateErr = VerifyDatabaseInvariants(ctx, stagedDB)
 	}
@@ -319,6 +426,9 @@ func RestoreBackup(ctx context.Context, backupDir, targetDBPath, skillsRoot stri
 		ftsDeep, migrateErr = VerifyFTS5DeepIntegrity(ctx, stagedDB)
 	}
 	if migrateErr == nil {
+		// Check sealed credential readability separately (G8): never fails
+		// restore even if TURING_INTEGRATION_KEY is missing or rotated.
+		credReport = inspectSealedCredentialsDomain(ctx, stagedDB, opts.IntegrationSealer, opts.IntegrationKeyFingerprintHex)
 		if _, err := stagedDB.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
 			migrateErr = fmt.Errorf("checkpoint staged database: %w", err)
 		} else if _, err := stagedDB.ExecContext(ctx, `PRAGMA journal_mode = DELETE`); err != nil {
@@ -368,7 +478,7 @@ func RestoreBackup(ctx context.Context, backupDir, targetDBPath, skillsRoot stri
 	}
 
 	// Final read-only proof on the installed database path.
-	roDB, err := OpenReadOnly(targetDBPath)
+	roDB, err := OpenReadOnlyWithKey(targetDBPath, opts.Key)
 	if err != nil {
 		return RestoreResult{}, rollbackOnError("re-open installed database", err)
 	}
@@ -385,8 +495,111 @@ func RestoreBackup(ctx context.Context, backupDir, targetDBPath, skillsRoot stri
 		NewlyApplied:      newlyApplied,
 		Invariants:        finalInvariants,
 		FTSDeepIntegrity:  ftsDeep,
+		CredentialDomain:  credReport,
+		Encrypted:         opts.Key != nil,
 		Duration:          time.Since(started),
 	}, nil
+}
+
+// inspectSealedCredentialsDomain inspects sealed credential headers via
+// secretbox.Sealer.SealedWithThisKey or a non-secret 4-byte fingerprint
+// (without decrypting any secret) to report missing/rotated
+// TURING_INTEGRATION_KEY separately from database restore (G8).
+func inspectSealedCredentialsDomain(ctx context.Context, database *DB, sealer *secretbox.Sealer, keyFingerprintHex string) CredentialDomainReport {
+	var fpBytes []byte
+	if sealer == nil && len(strings.TrimSpace(keyFingerprintHex)) == secretbox.FingerprintSize*2 {
+		if decoded, err := hex.DecodeString(strings.TrimSpace(keyFingerprintHex)); err == nil && len(decoded) == secretbox.FingerprintSize {
+			fpBytes = decoded
+		}
+	}
+	hasKey := sealer != nil || len(fpBytes) == secretbox.FingerprintSize
+	matchesHeader := func(header []byte) bool {
+		if sealer != nil {
+			return sealer.SealedWithThisKey(header)
+		}
+		if len(fpBytes) != secretbox.FingerprintSize || len(header) < secretbox.HeaderSize || header[0] != 1 {
+			return false
+		}
+		for i := 0; i < secretbox.FingerprintSize; i++ {
+			if header[1+i] != fpBytes[i] {
+				return false
+			}
+		}
+		return true
+	}
+	report := CredentialDomainReport{
+		KeyConfigured: hasKey,
+	}
+	sources := []struct {
+		domain string
+		table  string
+		column string
+	}{
+		{"integrations", "integration_connections", "credential_ciphertext"},
+		{"mcp_servers", "mcp_servers", "sealed_token"},
+		{"mcp_headers", "mcp_server_headers", "sealed_value"},
+		{"mcp_oauth", "mcp_server_oauth", "sealed_client_secret"},
+		{"mcp_oauth", "mcp_server_oauth", "sealed_refresh_token"},
+		{"mcp_oauth", "mcp_server_oauth", "sealed_access_token"},
+		{"a2a_peers", "a2a_peers", "credential_ciphertext"},
+		{"webhooks", "outbound_webhooks", "credential_ciphertext"},
+		{"inbound_mcp_subscriptions", "inbound_mcp_event_subscriptions", "secret_ciphertext"},
+		{"channels", "channel_bindings", "app_token_ciphertext"},
+		{"channels", "channel_bindings", "bot_token_ciphertext"},
+		{"channels", "channel_bindings", "signing_secret_ciphertext"},
+	}
+	affectedSet := make(map[string]struct{})
+	for _, src := range sources {
+		exists, err := tableExists(ctx, database, src.table)
+		if err != nil || !exists {
+			continue
+		}
+		rows, err := database.QueryContext(ctx, fmt.Sprintf(
+			`SELECT substr(%s, 1, %d) FROM %s WHERE %s IS NOT NULL AND length(%s) > 0`,
+			src.column, secretbox.HeaderSize, src.table, src.column, src.column,
+		))
+		if err != nil {
+			continue
+		}
+		for rows.Next() {
+			var header []byte
+			if scanErr := rows.Scan(&header); scanErr != nil {
+				continue
+			}
+			report.TotalSealed++
+			if matchesHeader(header) {
+				report.ReadableCount++
+			} else {
+				report.UnreadableCount++
+				affectedSet[src.domain] = struct{}{}
+			}
+		}
+		_ = rows.Close()
+	}
+	if report.UnreadableCount > 0 {
+		for domain := range affectedSet {
+			report.AffectedDomains = append(report.AffectedDomains, domain)
+		}
+		for i := 0; i < len(report.AffectedDomains); i++ {
+			for j := i + 1; j < len(report.AffectedDomains); j++ {
+				if report.AffectedDomains[j] < report.AffectedDomains[i] {
+					report.AffectedDomains[i], report.AffectedDomains[j] = report.AffectedDomains[j], report.AffectedDomains[i]
+				}
+			}
+		}
+		if !hasKey {
+			report.ReconnectNotice = fmt.Sprintf(
+				"database recovered, but TURING_INTEGRATION_KEY is unset so %d sealed credential(s) across [%s] cannot be unsealed; restore the previous key or reconnect those accounts",
+				report.UnreadableCount, strings.Join(report.AffectedDomains, ", "),
+			)
+		} else {
+			report.ReconnectNotice = fmt.Sprintf(
+				"database recovered, but %d sealed credential(s) across [%s] were sealed under a different TURING_INTEGRATION_KEY and need reconnection",
+				report.UnreadableCount, strings.Join(report.AffectedDomains, ", "),
+			)
+		}
+	}
+	return report
 }
 
 func runOnlineSQLiteBackup(ctx context.Context, srcDB, dstDB *DB) error {

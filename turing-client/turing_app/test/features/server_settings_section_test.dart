@@ -171,6 +171,7 @@ class _SettingsApi extends TuringApi
     ApprovalsServerSettings? approvals,
     StreamingServerSettings? streaming,
     QueueServerSettings? queue,
+    RetentionServerSettings? retention,
   }) async {
     lastGroup = group;
     lastExpectedRevision = expectedRevision;
@@ -183,6 +184,8 @@ class _SettingsApi extends TuringApi
         ),
         streaming: snapshot.streaming,
         queue: snapshot.queue,
+        retention: snapshot.retention,
+        retentionSummary: snapshot.retentionSummary,
         hostOwnedCategories: snapshot.hostOwnedCategories,
         jobReaperEnabled: snapshot.jobReaperEnabled,
       );
@@ -192,6 +195,27 @@ class _SettingsApi extends TuringApi
         changed: false,
         appliedLive: false,
         applyMessage: 'Settings changed elsewhere.',
+      );
+    }
+    if (group == ServerSettingsGroup.retention && retention != null) {
+      snapshot = ServerSettingsSnapshot(
+        delegation: snapshot.delegation,
+        approvals: snapshot.approvals,
+        streaming: snapshot.streaming,
+        queue: snapshot.queue,
+        retention: RetentionServerSettings(
+          eventsDays: retention.eventsDays,
+          auditDays: retention.auditDays,
+          toolResultsDays: retention.toolResultsDays,
+          rejectedCandidatesDays: retention.rejectedCandidatesDays,
+          channelEnvelopesDays: retention.channelEnvelopesDays,
+          trashDays: retention.trashDays,
+          batchLimit: retention.batchLimit,
+          revision: expectedRevision + 1,
+        ),
+        retentionSummary: snapshot.retentionSummary,
+        hostOwnedCategories: snapshot.hostOwnedCategories,
+        jobReaperEnabled: snapshot.jobReaperEnabled,
       );
     }
     if (group == ServerSettingsGroup.approvals && approvals != null) {

@@ -52,9 +52,19 @@ func (r *Repository) ClaimDatabaseHealth(tracker *health.Tracker) error {
 // repository's sole claimed writer. Raw database errors are never forwarded
 // into health details.
 func (r *Repository) ProbeDatabaseHealth(ctx context.Context) error {
-	ping := r.db.PingContext
+	curDB := r.CurrentDB()
+	if curDB == nil && r.dbPing == nil {
+		err := errors.New("database is locked or closed")
+		if r.dbHealth != nil {
+			r.dbHealth.RecordFailure(health.FailureDefinitiveNeedsPerson, health.ReasonDatabaseUnavailable)
+		}
+		return err
+	}
+	var ping func(context.Context) error
 	if r.dbPing != nil {
 		ping = r.dbPing
+	} else {
+		ping = curDB.PingContext
 	}
 	err := ping(ctx)
 	if r.dbHealth == nil {
@@ -75,11 +85,15 @@ func (r *Repository) ProbeDatabaseHealth(ctx context.Context) error {
 // QueuePressure returns the live queue depth, attended/unattended breakdown,
 // unroutable count, oldest queued age, and active execution counts as of now.
 func (r *Repository) QueuePressure(ctx context.Context, now time.Time) (QueuePressure, error) {
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return QueuePressure{}, errors.New("database is locked or closed")
+	}
 	nowNanos := now.UTC().UnixNano()
 	var pressure QueuePressure
 	var attended, unattended, unroutable sql.NullInt64
 	var oldestMs sql.NullFloat64
-	if err := r.db.QueryRowContext(ctx, `
+	if err := curDB.QueryRowContext(ctx, `
 		SELECT
 			COUNT(*),
 			SUM(CASE WHEN j.unattended = 0 THEN 1 ELSE 0 END),
@@ -106,12 +120,12 @@ func (r *Repository) QueuePressure(ctx context.Context, now time.Time) (QueuePre
 	pressure.UnroutableQueued = unroutable.Int64
 	pressure.OldestQueuedAgeMs = roundedMilliseconds(oldestMs)
 
-	if err := r.db.QueryRowContext(ctx, `
+	if err := curDB.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM agent_runs WHERE execution_active = 1
 	`).Scan(&pressure.InFlightRuns); err != nil {
 		return QueuePressure{}, err
 	}
-	if err := r.db.QueryRowContext(ctx, `
+	if err := curDB.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM agent_runs WHERE status = 'waiting_approval'
 	`).Scan(&pressure.WaitingApprovalRuns); err != nil {
 		return QueuePressure{}, err
@@ -122,7 +136,11 @@ func (r *Repository) QueuePressure(ctx context.Context, now time.Time) (QueuePre
 // BundledMCPServerHealth returns enablement and tool counts for the bundled
 // "files" and "system" MCP servers.
 func (r *Repository) BundledMCPServerHealth(ctx context.Context) ([]BundledMCPHealthRow, error) {
-	rows, err := r.db.QueryContext(ctx, `
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return nil, errors.New("database is locked or closed")
+	}
+	rows, err := curDB.QueryContext(ctx, `
 		SELECT
 			s.name,
 			s.enabled,

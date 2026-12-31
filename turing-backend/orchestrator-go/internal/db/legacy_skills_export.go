@@ -236,6 +236,19 @@ func openVerifiedExportRoot(root string) (*os.File, error) {
 	return directory, nil
 }
 
+func openExportSubdirReadOnly(parent *os.File, name string) (*os.File, error) {
+	fd, err := unix.Openat(int(parent.Fd()), name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
+	if err != nil {
+		return nil, fmt.Errorf("skills export path must be an existing real directory %q: %w", name, err)
+	}
+	directory := os.NewFile(uintptr(fd), name)
+	if directory == nil {
+		_ = unix.Close(fd)
+		return nil, errors.New("open skills export directory descriptor")
+	}
+	return directory, nil
+}
+
 func ensureExportDirectoryAt(parent *os.File, name string) (*os.File, error) {
 	fd, err := unix.Openat(int(parent.Fd()), name, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_DIRECTORY|unix.O_NOFOLLOW, 0)
 	if errors.Is(err, unix.ENOENT) {

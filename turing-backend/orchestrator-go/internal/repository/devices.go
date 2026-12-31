@@ -19,6 +19,10 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/persisttime"
 )
 
+// ErrDatabaseUnavailable is returned when a caller hits the repository while
+// the database handle is detached (LOCKED / MIGRATING / RETIRING).
+var ErrDatabaseUnavailable = errors.New("database is locked or unavailable")
+
 const (
 	DeviceStatusActive  = "active"
 	DeviceStatusRevoked = "revoked"
@@ -720,7 +724,11 @@ func (r *Repository) AuthenticateDeviceToken(ctx context.Context, tokenHash stri
 		deviceRevokedAt  sql.NullString
 		deviceScopesJSON string
 	)
-	err := r.db.QueryRowContext(ctx, `
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return AuthenticatedDeviceToken{}, ErrDatabaseUnavailable
+	}
+	err := curDB.QueryRowContext(ctx, `
 		SELECT t.id, t.device_id, t.expires_at, t.revoked_at,
 		       d.display_name, d.status, d.revoked_at, d.scopes_json
 		FROM device_tokens t
@@ -769,6 +777,10 @@ func (r *Repository) AuthenticateDeviceToken(ctx context.Context, tokenHash stri
 // stored value is absent or older than deviceLastSeenUpdateInterval, keeping
 // active device traffic mostly read-only while preserving accurate recency.
 func (r *Repository) TouchDeviceTokenLastSeen(ctx context.Context, deviceID, tokenID string, nowTime time.Time) error {
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return ErrDatabaseUnavailable
+	}
 	if nowTime.IsZero() {
 		nowTime = time.Now().UTC()
 	}
@@ -776,7 +788,7 @@ func (r *Repository) TouchDeviceTokenLastSeen(ctx context.Context, deviceID, tok
 	nowText := FormatTimestamp(nowUTC)
 	staleBefore := FormatTimestamp(nowUTC.Add(-deviceLastSeenUpdateInterval))
 
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := curDB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
@@ -803,8 +815,12 @@ func (r *Repository) TouchDeviceTokenLastSeen(ctx context.Context, deviceID, tok
 // device and has not been revoked. Used after registering a live stream to
 // close the race window between initial authentication and RevokeDevice.
 func (r *Repository) IsDeviceTokenActive(ctx context.Context, deviceID, tokenID string) bool {
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return false
+	}
 	// Look up a single active token/device pair for stream-registration fencing.
-	return r.db.QueryRowContext(ctx, `
+	return curDB.QueryRowContext(ctx, `
 		SELECT 1
 		FROM device_tokens t
 		JOIN devices d ON d.id = t.device_id

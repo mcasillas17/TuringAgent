@@ -24,6 +24,7 @@ const ServerSettingsGroup$json = {
     {'1': 'SERVER_SETTINGS_GROUP_APPROVALS', '2': 2},
     {'1': 'SERVER_SETTINGS_GROUP_STREAMING', '2': 3},
     {'1': 'SERVER_SETTINGS_GROUP_QUEUE', '2': 4},
+    {'1': 'SERVER_SETTINGS_GROUP_RETENTION', '2': 5},
   ],
 };
 
@@ -32,7 +33,8 @@ final $typed_data.Uint8List serverSettingsGroupDescriptor = $convert.base64Decod
     'ChNTZXJ2ZXJTZXR0aW5nc0dyb3VwEiUKIVNFUlZFUl9TRVRUSU5HU19HUk9VUF9VTlNQRUNJRk'
     'lFRBAAEiQKIFNFUlZFUl9TRVRUSU5HU19HUk9VUF9ERUxFR0FUSU9OEAESIwofU0VSVkVSX1NF'
     'VFRJTkdTX0dST1VQX0FQUFJPVkFMUxACEiMKH1NFUlZFUl9TRVRUSU5HU19HUk9VUF9TVFJFQU'
-    '1JTkcQAxIfChtTRVJWRVJfU0VUVElOR1NfR1JPVVBfUVVFVUUQBA==');
+    '1JTkcQAxIfChtTRVJWRVJfU0VUVElOR1NfR1JPVVBfUVVFVUUQBBIjCh9TRVJWRVJfU0VUVElO'
+    'R1NfR1JPVVBfUkVURU5USU9OEAU=');
 
 @$core.Deprecated('Use delegationServerSettingsDescriptor instead')
 const DelegationServerSettings$json = {
@@ -158,6 +160,95 @@ final $typed_data.Uint8List queueServerSettingsDescriptor = $convert.base64Decod
     'dmlzaW9uGAUgASgDUghyZXZpc2lvbhIgCgt1bmF2YWlsYWJsZRgGIAEoCFILdW5hdmFpbGFibG'
     'U=');
 
+@$core.Deprecated('Use retentionServerSettingsDescriptor instead')
+const RetentionServerSettings$json = {
+  '1': 'RetentionServerSettings',
+  '2': [
+    {'1': 'events_days', '3': 1, '4': 1, '5': 5, '10': 'eventsDays'},
+    {'1': 'audit_days', '3': 2, '4': 1, '5': 5, '10': 'auditDays'},
+    {'1': 'tool_results_days', '3': 3, '4': 1, '5': 5, '10': 'toolResultsDays'},
+    {
+      '1': 'rejected_candidates_days',
+      '3': 4,
+      '4': 1,
+      '5': 5,
+      '10': 'rejectedCandidatesDays'
+    },
+    {
+      '1': 'channel_envelopes_days',
+      '3': 5,
+      '4': 1,
+      '5': 5,
+      '10': 'channelEnvelopesDays'
+    },
+    {'1': 'trash_days', '3': 6, '4': 1, '5': 5, '10': 'trashDays'},
+    {'1': 'batch_limit', '3': 7, '4': 1, '5': 5, '10': 'batchLimit'},
+    {'1': 'revision', '3': 8, '4': 1, '5': 3, '10': 'revision'},
+    {'1': 'unavailable', '3': 9, '4': 1, '5': 8, '10': 'unavailable'},
+  ],
+};
+
+/// Descriptor for `RetentionServerSettings`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List retentionServerSettingsDescriptor = $convert.base64Decode(
+    'ChdSZXRlbnRpb25TZXJ2ZXJTZXR0aW5ncxIfCgtldmVudHNfZGF5cxgBIAEoBVIKZXZlbnRzRG'
+    'F5cxIdCgphdWRpdF9kYXlzGAIgASgFUglhdWRpdERheXMSKgoRdG9vbF9yZXN1bHRzX2RheXMY'
+    'AyABKAVSD3Rvb2xSZXN1bHRzRGF5cxI4ChhyZWplY3RlZF9jYW5kaWRhdGVzX2RheXMYBCABKA'
+    'VSFnJlamVjdGVkQ2FuZGlkYXRlc0RheXMSNAoWY2hhbm5lbF9lbnZlbG9wZXNfZGF5cxgFIAEo'
+    'BVIUY2hhbm5lbEVudmVsb3Blc0RheXMSHQoKdHJhc2hfZGF5cxgGIAEoBVIJdHJhc2hEYXlzEh'
+    '8KC2JhdGNoX2xpbWl0GAcgASgFUgpiYXRjaExpbWl0EhoKCHJldmlzaW9uGAggASgDUghyZXZp'
+    'c2lvbhIgCgt1bmF2YWlsYWJsZRgJIAEoCFILdW5hdmFpbGFibGU=');
+
+@$core.Deprecated('Use retentionSweepSummaryDescriptor instead')
+const RetentionSweepSummary$json = {
+  '1': 'RetentionSweepSummary',
+  '2': [
+    {'1': 'total_sweeps', '3': 1, '4': 1, '5': 3, '10': 'totalSweeps'},
+    {'1': 'events_pruned', '3': 2, '4': 1, '5': 3, '10': 'eventsPruned'},
+    {'1': 'audit_pruned', '3': 3, '4': 1, '5': 3, '10': 'auditPruned'},
+    {
+      '1': 'tool_results_compacted',
+      '3': 4,
+      '4': 1,
+      '5': 3,
+      '10': 'toolResultsCompacted'
+    },
+    {
+      '1': 'rejected_candidates_pruned',
+      '3': 5,
+      '4': 1,
+      '5': 3,
+      '10': 'rejectedCandidatesPruned'
+    },
+    {
+      '1': 'channel_envelopes_pruned',
+      '3': 6,
+      '4': 1,
+      '5': 3,
+      '10': 'channelEnvelopesPruned'
+    },
+    {'1': 'trash_pruned', '3': 7, '4': 1, '5': 3, '10': 'trashPruned'},
+    {'1': 'last_sweep_at', '3': 8, '4': 1, '5': 9, '10': 'lastSweepAt'},
+    {
+      '1': 'last_sweep_duration_ms',
+      '3': 9,
+      '4': 1,
+      '5': 3,
+      '10': 'lastSweepDurationMs'
+    },
+  ],
+};
+
+/// Descriptor for `RetentionSweepSummary`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List retentionSweepSummaryDescriptor = $convert.base64Decode(
+    'ChVSZXRlbnRpb25Td2VlcFN1bW1hcnkSIQoMdG90YWxfc3dlZXBzGAEgASgDUgt0b3RhbFN3ZW'
+    'VwcxIjCg1ldmVudHNfcHJ1bmVkGAIgASgDUgxldmVudHNQcnVuZWQSIQoMYXVkaXRfcHJ1bmVk'
+    'GAMgASgDUgthdWRpdFBydW5lZBI0ChZ0b29sX3Jlc3VsdHNfY29tcGFjdGVkGAQgASgDUhR0b2'
+    '9sUmVzdWx0c0NvbXBhY3RlZBI8ChpyZWplY3RlZF9jYW5kaWRhdGVzX3BydW5lZBgFIAEoA1IY'
+    'cmVqZWN0ZWRDYW5kaWRhdGVzUHJ1bmVkEjgKGGNoYW5uZWxfZW52ZWxvcGVzX3BydW5lZBgGIA'
+    'EoA1IWY2hhbm5lbEVudmVsb3Blc1BydW5lZBIhCgx0cmFzaF9wcnVuZWQYByABKANSC3RyYXNo'
+    'UHJ1bmVkEiIKDWxhc3Rfc3dlZXBfYXQYCCABKAlSC2xhc3RTd2VlcEF0EjMKFmxhc3Rfc3dlZX'
+    'BfZHVyYXRpb25fbXMYCSABKANSE2xhc3RTd2VlcER1cmF0aW9uTXM=');
+
 @$core.Deprecated('Use serverSettingsSnapshotDescriptor instead')
 const ServerSettingsSnapshot$json = {
   '1': 'ServerSettingsSnapshot',
@@ -208,6 +299,22 @@ const ServerSettingsSnapshot$json = {
       '5': 8,
       '10': 'jobReaperEnabled'
     },
+    {
+      '1': 'retention',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.RetentionServerSettings',
+      '10': 'retention'
+    },
+    {
+      '1': 'retention_summary',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.RetentionSweepSummary',
+      '10': 'retentionSummary'
+    },
   ],
 };
 
@@ -219,7 +326,10 @@ final $typed_data.Uint8List serverSettingsSnapshotDescriptor = $convert.base64De
     'VhbWluZxgDIAEoCzIiLnR1cmluZy52MS5TdHJlYW1pbmdTZXJ2ZXJTZXR0aW5nc1IJc3RyZWFt'
     'aW5nEjQKBXF1ZXVlGAQgASgLMh4udHVyaW5nLnYxLlF1ZXVlU2VydmVyU2V0dGluZ3NSBXF1ZX'
     'VlEjIKFWhvc3Rfb3duZWRfY2F0ZWdvcmllcxgFIAMoCVITaG9zdE93bmVkQ2F0ZWdvcmllcxIs'
-    'ChJqb2JfcmVhcGVyX2VuYWJsZWQYBiABKAhSEGpvYlJlYXBlckVuYWJsZWQ=');
+    'ChJqb2JfcmVhcGVyX2VuYWJsZWQYBiABKAhSEGpvYlJlYXBlckVuYWJsZWQSQAoJcmV0ZW50aW'
+    '9uGAcgASgLMiIudHVyaW5nLnYxLlJldGVudGlvblNlcnZlclNldHRpbmdzUglyZXRlbnRpb24S'
+    'TQoRcmV0ZW50aW9uX3N1bW1hcnkYCCABKAsyIC50dXJpbmcudjEuUmV0ZW50aW9uU3dlZXBTdW'
+    '1tYXJ5UhByZXRlbnRpb25TdW1tYXJ5');
 
 @$core.Deprecated('Use getServerSettingsRequestDescriptor instead')
 const GetServerSettingsRequest$json = {
@@ -294,6 +404,15 @@ const UpdateServerSettingsGroupRequest$json = {
       '9': 0,
       '10': 'queue'
     },
+    {
+      '1': 'retention',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.RetentionServerSettings',
+      '9': 0,
+      '10': 'retention'
+    },
   ],
   '3': [UpdateServerSettingsGroupRequest_DependencyRevisionsEntry$json],
   '8': [
@@ -322,8 +441,10 @@ final $typed_data.Uint8List updateServerSettingsGroupRequestDescriptor = $conver
     'b3ZhbHMYBSABKAsyIi50dXJpbmcudjEuQXBwcm92YWxzU2VydmVyU2V0dGluZ3NIAFIJYXBwcm'
     '92YWxzEkIKCXN0cmVhbWluZxgGIAEoCzIiLnR1cmluZy52MS5TdHJlYW1pbmdTZXJ2ZXJTZXR0'
     'aW5nc0gAUglzdHJlYW1pbmcSNgoFcXVldWUYByABKAsyHi50dXJpbmcudjEuUXVldWVTZXJ2ZX'
-    'JTZXR0aW5nc0gAUgVxdWV1ZRpGChhEZXBlbmRlbmN5UmV2aXNpb25zRW50cnkSEAoDa2V5GAEg'
-    'ASgJUgNrZXkSFAoFdmFsdWUYAiABKANSBXZhbHVlOgI4AUIKCghzZXR0aW5ncw==');
+    'JTZXR0aW5nc0gAUgVxdWV1ZRJCCglyZXRlbnRpb24YCCABKAsyIi50dXJpbmcudjEuUmV0ZW50'
+    'aW9uU2VydmVyU2V0dGluZ3NIAFIJcmV0ZW50aW9uGkYKGERlcGVuZGVuY3lSZXZpc2lvbnNFbn'
+    'RyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZRgCIAEoA1IFdmFsdWU6AjgBQgoKCHNldHRp'
+    'bmdz');
 
 @$core.Deprecated('Use updateServerSettingsGroupResponseDescriptor instead')
 const UpdateServerSettingsGroupResponse$json = {

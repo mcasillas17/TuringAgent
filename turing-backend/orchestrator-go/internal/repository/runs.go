@@ -402,8 +402,8 @@ func appendEventTx(ctx context.Context, tx *sql.Tx, sessionID string, runID sql.
 	if payloadJSON == "" {
 		payloadJSON = "{}"
 	}
-	var sequence int64
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence), 0) + 1 FROM events WHERE session_id = ?`, sessionID).Scan(&sequence); err != nil {
+	sequence, err := nextEventSequenceTx(ctx, tx, sessionID)
+	if err != nil {
 		return Event{}, err
 	}
 	event := Event{

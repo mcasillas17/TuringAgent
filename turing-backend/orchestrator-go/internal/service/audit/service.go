@@ -1143,6 +1143,18 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 	case "blind_relay.peer.revoked":
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "retention.sweep.completed":
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+		payload.DurationMs = auditInt64(object, "durationMs")
+	case "database.encryption.migrated", "database.encryption.rolled_back",
+		"database.key.rotated", "database.legacy_skill_recovery.dropped",
+		"database.key_loss.recovered", "database.retired",
+		"database.backup.created", "database.predecessor.destroyed",
+		"automation.blocked.database_locked":
+		payload.Phase = auditString(object, "phase", maxAuditPhaseBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	default:
 		// Unknown / future action: metadata only, no payload fields.
 	}

@@ -8,10 +8,12 @@ import '../../models/device.dart';
 import '../../models/model_provider.dart';
 import '../../networking/api_client.dart';
 import '../../networking/auth_storage.dart';
+import '../../networking/database_unlock_agent.dart';
 import '../../networking/device_auth_controller.dart';
 import '../../networking/tls_config.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../chat/model_provider_selector.dart';
+import 'database_security_section.dart';
 import 'device_pairing_sheet.dart';
 import 'devices_section.dart';
 import 'readiness_panel.dart';
@@ -517,6 +519,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (widget.apiClient != null) ...[
                 const SizedBox(height: 24),
                 ServerSettingsSection(apiClient: widget.apiClient!),
+                const SizedBox(height: 24),
+                DatabaseSecuritySection(
+                  apiClient: widget.apiClient!,
+                  unlockAgent: DatabaseUnlockAgent(
+                    api: widget.apiClient!,
+                    keystore: SecureStorageHostKeystore(),
+                  ),
+                ),
                 const SizedBox(height: 24),
                 DevicesSection(
                   apiClient: widget.apiClient!,

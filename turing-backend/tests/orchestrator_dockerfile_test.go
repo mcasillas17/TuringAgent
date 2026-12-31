@@ -13,11 +13,14 @@ func TestOrchestratorDockerfileDefaultsGOFLAGSToSQLiteFTS5(t *testing.T) {
 		t.Fatal(err)
 	}
 	dockerfile := string(data)
-	if !strings.Contains(dockerfile, "ARG GOFLAGS=-tags=sqlite_fts5") {
-		t.Fatal("orchestrator Dockerfile must default GOFLAGS to -tags=sqlite_fts5 so direct builds support migration 0003")
+	if !strings.Contains(dockerfile, "ARG GOFLAGS=-tags=sqlite_fts5,libsqlite3") {
+		t.Fatal("orchestrator Dockerfile must default GOFLAGS to -tags=sqlite_fts5,libsqlite3 so container builds link pinned SQLCipher with FTS5")
 	}
 	if !strings.Contains(dockerfile, "go build $GOFLAGS") {
 		t.Fatal("orchestrator Dockerfile must pass GOFLAGS to go build")
+	}
+	if !strings.Contains(dockerfile, "tools/sqlcipher/build.sh") {
+		t.Fatal("orchestrator Dockerfile must build pinned SQLCipher from tools/sqlcipher/build.sh")
 	}
 
 	composeData, err := os.ReadFile(filepath.Join("..", "infra", "docker-compose.yml"))
@@ -31,7 +34,7 @@ func TestOrchestratorDockerfileDefaultsGOFLAGSToSQLiteFTS5(t *testing.T) {
 		t.Fatal("could not locate turing-orchestrator service in docker-compose.yml")
 	}
 	orchestratorService := compose[start:end]
-	if !strings.Contains(orchestratorService, "GOFLAGS: -tags=sqlite_fts5") {
-		t.Fatal("orchestrator Compose build must pass GOFLAGS=-tags=sqlite_fts5")
+	if !strings.Contains(orchestratorService, "GOFLAGS: -tags=sqlite_fts5,libsqlite3") {
+		t.Fatal("orchestrator Compose build must pass GOFLAGS=-tags=sqlite_fts5,libsqlite3")
 	}
 }

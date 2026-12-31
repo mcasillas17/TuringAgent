@@ -13,6 +13,7 @@ enum ServerSettingsGroup {
   SERVER_SETTINGS_GROUP_APPROVALS = 2;
   SERVER_SETTINGS_GROUP_STREAMING = 3;
   SERVER_SETTINGS_GROUP_QUEUE = 4;
+  SERVER_SETTINGS_GROUP_RETENTION = 5;
 }
 
 // Specialist delegation runtime limits and toggle.
@@ -53,6 +54,35 @@ message QueueServerSettings {
   bool unavailable = 6;
 }
 
+// Bounded retention policies (TUR-017). Zero on any day limit preserves data
+// indefinitely (the default for every category). Audit pruning removes only
+// high-volume operational trace actions and always preserves immutable
+// security, consent, approval, deletion, settings, and key-custody evidence.
+message RetentionServerSettings {
+  int32 events_days = 1;
+  int32 audit_days = 2;
+  int32 tool_results_days = 3;
+  int32 rejected_candidates_days = 4;
+  int32 channel_envelopes_days = 5;
+  int32 trash_days = 6;
+  int32 batch_limit = 7;
+  int64 revision = 8;
+  bool unavailable = 9;
+}
+
+// Content-free observability summary for bounded retention sweeps (TUR-017).
+message RetentionSweepSummary {
+  int64 total_sweeps = 1;
+  int64 events_pruned = 2;
+  int64 audit_pruned = 3;
+  int64 tool_results_compacted = 4;
+  int64 rejected_candidates_pruned = 5;
+  int64 channel_envelopes_pruned = 6;
+  int64 trash_pruned = 7;
+  string last_sweep_at = 8;
+  int64 last_sweep_duration_ms = 9;
+}
+
 message ServerSettingsSnapshot {
   DelegationServerSettings delegation = 1;
   ApprovalsServerSettings approvals = 2;
@@ -64,6 +94,10 @@ message ServerSettingsSnapshot {
   // Whether TURING_JOB_REAPER_INTERVAL_MS > 0 on the host; enabling specialist
   // delegation requires both the job reaper and queue_max_wait_ms > 0.
   bool job_reaper_enabled = 6;
+  // Bounded retention policies (TUR-017); defaults preserve all data.
+  RetentionServerSettings retention = 7;
+  // Content-free observability counters from maintenance retention sweeps.
+  RetentionSweepSummary retention_summary = 8;
 }
 
 message GetServerSettingsRequest {}
@@ -73,14 +107,16 @@ message UpdateServerSettingsGroupRequest {
   // Compare-and-set base revision read from ServerSettingsSnapshot.
   int64 expected_revision = 2;
   // Optional cross-group revision guards (F22). Keys are canonical group names:
-  // "delegation", "approvals", "streaming", "queue". If any named group moved
-  // since validation, the write is refused as stale without mutating state.
+  // "delegation", "approvals", "streaming", "queue", "retention". If any named
+  // group moved since validation, the write is refused as stale without
+  // mutating state.
   map<string, int64> dependency_revisions = 3;
   oneof settings {
     DelegationServerSettings delegation = 4;
     ApprovalsServerSettings approvals = 5;
     StreamingServerSettings streaming = 6;
     QueueServerSettings queue = 7;
+    RetentionServerSettings retention = 8;
   }
 }
 

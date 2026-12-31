@@ -36,6 +36,7 @@ import (
 	slackadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/slack"
 	telegramadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/telegram"
 	chatsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/chat"
+	dbsecuritysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/dbsecurity"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
 	healthsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/health"
@@ -45,6 +46,7 @@ import (
 	mcpregistrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/mcpregistry"
 	memorysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/memory"
 	relaybridgesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/relaybridge"
+	retentionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/retention"
 	runtimesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/runtime"
 	sessionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/sessions"
 	settingssvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/settings"
@@ -98,32 +100,34 @@ type App struct {
 	PublicServer   *grpc.Server
 	InternalServer *grpc.Server
 
-	Repository         *repository.Repository
-	EventBus           *eventsvc.Bus
-	RuntimeService     *runtimesvc.Server
-	IntegrationService *integrationsvc.Server
-	WebhookService     *webhooksvc.Server
-	InboundMCPService  *inboundmcpsvc.Server
-	InboundA2AService  *inbounda2asvc.Server
-	ChannelService     *channelsvc.Server
-	SlackAdapter       *slackadapter.Adapter
-	TelegramAdapter    *telegramadapter.Adapter
-	RelayBridge        *relaybridgesvc.Bridge
-	A2AService         *a2asvc.Server
-	SessionService     *sessionsvc.Server
-	EventService       *eventsvc.Server
-	ChatService        *chatsvc.Server
-	AttachmentService  *attachmentsvc.Server
-	ApprovalService    *approvalsvc.Server
-	AuditService       *auditsvc.Server
-	DeviceService      *devicesvc.Server
-	MCPRegistryService *mcpregistrysvc.Server
-	MemoryService      *memorysvc.Server
-	SettingsService    *settingssvc.Server
-	WatchService       *watchesvc.Server
-	WebService         *websvc.Server
-	HealthService      *healthsvc.Server
-	HealthTracker      *health.Tracker
+	Repository              *repository.Repository
+	EventBus                *eventsvc.Bus
+	RuntimeService          *runtimesvc.Server
+	IntegrationService      *integrationsvc.Server
+	WebhookService          *webhooksvc.Server
+	InboundMCPService       *inboundmcpsvc.Server
+	InboundA2AService       *inbounda2asvc.Server
+	ChannelService          *channelsvc.Server
+	SlackAdapter            *slackadapter.Adapter
+	TelegramAdapter         *telegramadapter.Adapter
+	RelayBridge             *relaybridgesvc.Bridge
+	A2AService              *a2asvc.Server
+	SessionService          *sessionsvc.Server
+	EventService            *eventsvc.Server
+	ChatService             *chatsvc.Server
+	AttachmentService       *attachmentsvc.Server
+	ApprovalService         *approvalsvc.Server
+	AuditService            *auditsvc.Server
+	DeviceService           *devicesvc.Server
+	MCPRegistryService      *mcpregistrysvc.Server
+	MemoryService           *memorysvc.Server
+	SettingsService         *settingssvc.Server
+	RetentionService        *retentionsvc.Service
+	DatabaseSecurityService *dbsecuritysvc.Server
+	WatchService            *watchesvc.Server
+	WebService              *websvc.Server
+	HealthService           *healthsvc.Server
+	HealthTracker           *health.Tracker
 	// InternalIdentityNames is the exact set of least-privilege identity
 	// names wired into InternalServer's authorization interceptors — names
 	// only, never the bearer tokens or the live, mutable allowlists those
@@ -135,6 +139,9 @@ type App struct {
 
 	database        *db.DB
 	attachmentStore *attachmentstore.Store
+	loopsMu         sync.Mutex
+	loopsRunning    bool
+	stopDBLoops     func()
 	stopOnce        sync.Once
 	reaperCancel    context.CancelFunc
 	reaperDone      chan struct{}
@@ -170,18 +177,30 @@ func New(cfg config.Config) (*App, error) {
 	for _, deprecated := range cfg.DeprecatedKeys {
 		log.Print(deprecated)
 	}
-	database, err := db.Open(cfg.DatabasePath)
+	boot, err := dbsecuritysvc.InspectBootState(cfg.DatabasePath, cfg.DatabaseEncryption)
 	if err != nil {
-		return nil, err
-	}
-	if err := db.ApplyMigrationsWithSkillsRoot(context.Background(), database, skillsRoot); err != nil {
-		_ = database.Close()
 		return nil, err
 	}
 	schemaVersion, err := db.LatestSchemaVersion()
 	if err != nil {
-		_ = database.Close()
 		return nil, errors.New("initialize schema version")
+	}
+
+	var database *db.DB
+	closeDB := func() {
+		if database != nil {
+			_ = database.Close()
+		}
+	}
+	if boot.State == dbsecuritysvc.StateOpen {
+		database, err = db.Open(cfg.DatabasePath)
+		if err != nil {
+			return nil, err
+		}
+		if err := db.ApplyMigrationsWithSkillsRoot(context.Background(), database, skillsRoot); err != nil {
+			closeDB()
+			return nil, err
+		}
 	}
 
 	repo := repository.New(database)
@@ -191,77 +210,71 @@ func New(cfg config.Config) (*App, error) {
 		teamRoot = "/team"
 	}
 	repo.SetTeamStore(teamfiles.New(teamRoot))
-	if err := repo.ReconcileSkills(context.Background()); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("reconcile skills: %w", err)
-	}
-	// Conversations created before naming moved to the backend are all called
-	// "New chat". Naming only happens as a message is enqueued, so without a
-	// pass at startup a conversation the user never writes to again would keep
-	// that placeholder forever.
-	if _, err := repo.BackfillSessionTitles(context.Background()); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("backfill session titles: %w", err)
-	}
-	// F20: transition any GitHub comment write-ahead row left pending by a
-	// crash to uncertain and write its content-free issue-link notice while
-	// its session is still active.
-	if _, err := repo.ReconcilePendingIntegrationWritesAtStartup(context.Background()); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("reconcile pending integration writes: %w", err)
-	}
 	repo.SetProactiveAutoEnabled(cfg.ProactiveAutoEnabled)
-	if !cfg.ProactiveAutoEnabled {
-		if err := repo.ClearWatchPendingFires(context.Background()); err != nil {
-			_ = database.Close()
-			return nil, fmt.Errorf("clear watch pending fires: %w", err)
-		}
-	}
-	// Bounded, idempotent scrub of legacy system, error, and unknown event
-	// payloads at rest (TUR-023). The public read boundary also enforces strict
-	// per-type allowlists, so even rows still draining across maintenance ticks
-	// can never surface sensitive data.
-	legacyScrubResult, err := repo.ScrubLegacyEventPayloadsWithBounds(
-		context.Background(),
-		repository.DefaultLegacyEventScrubBatchSize,
-		legacyEventScrubMaxRows,
-	)
-	if err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("scrub legacy event payloads: %w", err)
-	}
+
 	var legacyScrubPending atomic.Bool
-	legacyScrubPending.Store(legacyScrubResult.HasMore)
-	// Compute effective orchestrator settings once at startup (combining `.env`
-	// defaults with any persisted OPS-002 settings groups) BEFORE running
-	// startup safety checks, crash recovery, or constructing services (Issue 6).
 	settingsDefaults := settingssvc.DefaultsFromConfig(cfg)
-	effectiveSettings, err := settingssvc.LoadEffectiveSettings(context.Background(), repo, settingsDefaults)
-	if err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("load effective server settings: %w", err)
-	}
-	// A task held for the user's consent outlives a restart, even one that
-	// turns the team off, and only the queue bound the recovery loop applies
-	// ends one nobody answers.
-	if effectiveSettings.Queue.QueueMaxWaitMS == 0 || cfg.JobReaperIntervalMS == 0 {
-		waiting, err := repo.DelegationsWaitingForConsent(context.Background())
-		if err != nil {
-			_ = database.Close()
-			return nil, fmt.Errorf("count tasks waiting for consent: %w", err)
+	effectiveSettings := repository.ServerSettingsSnapshot(settingsDefaults)
+	var recoveredEvents []repository.Event
+
+	// Shared database initialization executed identically on plaintext startup
+	// and on post-unlock / post-migration attach (finding #23).
+	initializeDatabaseCore := func(ctx context.Context) (repository.ServerSettingsSnapshot, []repository.Event, error) {
+		if err := repo.ReconcileSkills(ctx); err != nil {
+			return repository.ServerSettingsSnapshot{}, nil, fmt.Errorf("reconcile skills: %w", err)
 		}
-		if waiting > 0 {
-			_ = database.Close()
-			return nil, fmt.Errorf("%d delegated task(s) wait for your consent, so TURING_QUEUE_MAX_WAIT_MS and "+
-				"TURING_JOB_REAPER_INTERVAL_MS must be above 0 until they are decided", waiting)
+		if _, err := repo.BackfillSessionTitles(ctx); err != nil {
+			return repository.ServerSettingsSnapshot{}, nil, fmt.Errorf("backfill session titles: %w", err)
+		}
+		if _, err := repo.ReconcilePendingIntegrationWritesAtStartup(ctx); err != nil {
+			return repository.ServerSettingsSnapshot{}, nil, fmt.Errorf("reconcile pending integration writes: %w", err)
+		}
+		if !cfg.ProactiveAutoEnabled {
+			if err := repo.ClearWatchPendingFires(ctx); err != nil {
+				return repository.ServerSettingsSnapshot{}, nil, fmt.Errorf("clear watch pending fires: %w", err)
+			}
+		}
+		legacyScrubResult, err := repo.ScrubLegacyEventPayloadsWithBounds(
+			ctx,
+			repository.DefaultLegacyEventScrubBatchSize,
+			legacyEventScrubMaxRows,
+		)
+		if err != nil {
+			return repository.ServerSettingsSnapshot{}, nil, fmt.Errorf("scrub legacy event payloads: %w", err)
+		}
+		legacyScrubPending.Store(legacyScrubResult.HasMore)
+		loaded, err := settingssvc.LoadEffectiveSettings(ctx, repo, settingsDefaults)
+		if err != nil {
+			return repository.ServerSettingsSnapshot{}, nil, fmt.Errorf("load effective server settings: %w", err)
+		}
+		// A task held for the user's consent outlives a restart, even one that
+		// turns the team off, and only the queue bound the recovery loop applies
+		// ends one nobody answers.
+		if loaded.Queue.QueueMaxWaitMS == 0 || cfg.JobReaperIntervalMS == 0 {
+			waiting, err := repo.DelegationsWaitingForConsent(ctx)
+			if err != nil {
+				return repository.ServerSettingsSnapshot{}, nil, fmt.Errorf("count tasks waiting for consent: %w", err)
+			}
+			if waiting > 0 {
+				return repository.ServerSettingsSnapshot{}, nil, fmt.Errorf("%d delegated task(s) wait for your consent, so TURING_QUEUE_MAX_WAIT_MS and "+
+					"TURING_JOB_REAPER_INTERVAL_MS must be above 0 until they are decided", waiting)
+			}
+		}
+		recovered, err := repo.RecoverAllActiveAssignmentsWithLimit(ctx, loaded.Queue.JobMaxAttempts)
+		if err != nil {
+			return repository.ServerSettingsSnapshot{}, nil, err
+		}
+		return loaded, recovered, nil
+	}
+
+	if database != nil {
+		effectiveSettings, recoveredEvents, err = initializeDatabaseCore(context.Background())
+		if err != nil {
+			closeDB()
+			return nil, err
 		}
 	}
 	eventBus := eventsvc.NewBus(128)
-	recoveredEvents, err := repo.RecoverAllActiveAssignmentsWithLimit(context.Background(), effectiveSettings.Queue.JobMaxAttempts)
-	if err != nil {
-		_ = database.Close()
-		return nil, err
-	}
 	approvalService := approvalsvc.New(repo, eventBus, cfg.ApprovalJWTSecret, time.Duration(effectiveSettings.Approvals.ApprovalTimeoutMS)*time.Millisecond)
 	approvalService.SetPreviewEndpoint(cfg.MCPFilesBaseURL)
 	maxConcurrentRuns := cfg.MaxConcurrentRunsGeneral
@@ -269,7 +282,7 @@ func New(cfg config.Config) (*App, error) {
 		maxConcurrentRuns = 1
 	}
 	if cfg.AttendedReserveSlots < 0 || cfg.AttendedReserveSlots >= maxConcurrentRuns {
-		_ = database.Close()
+		closeDB()
 		if maxConcurrentRuns == 1 {
 			return nil, errors.New("TURING_ATTENDED_RESERVE_SLOTS must be 0 when TURING_MAX_CONCURRENT_RUNS_GENERAL is 1")
 		}
@@ -346,9 +359,11 @@ func New(cfg config.Config) (*App, error) {
 	// user has not made is exactly what the paragraph above rules out. Any
 	// other failure is a vault that is there and could not be reconciled, which
 	// is not a state to start serving memory on top of.
-	if err := reconcileMemoryVaultAtStartup(repo); err != nil {
-		_ = database.Close()
-		return nil, err
+	if database != nil {
+		if err := reconcileMemoryVaultAtStartup(repo); err != nil {
+			closeDB()
+			return nil, err
+		}
 	}
 	var attStore *attachmentstore.Store
 	if strings.TrimSpace(cfg.DatabasePath) == "" || cfg.DatabasePath == ":memory:" || strings.HasPrefix(cfg.DatabasePath, "file::memory:") {
@@ -356,13 +371,13 @@ func New(cfg config.Config) (*App, error) {
 	} else {
 		absDBPath, absErr := filepath.Abs(cfg.DatabasePath)
 		if absErr != nil {
-			_ = database.Close()
+			closeDB()
 			return nil, fmt.Errorf("resolve attachment store path: %w", absErr)
 		}
 		attStore, err = attachmentstore.Open(filepath.Join(filepath.Dir(absDBPath), "attachments"))
 	}
 	if err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, fmt.Errorf("open attachment store: %w", err)
 	}
 	started := false
@@ -373,13 +388,15 @@ func New(cfg config.Config) (*App, error) {
 	}()
 	closeResources := func() {
 		_ = attStore.Close()
-		_ = database.Close()
+		closeDB()
 	}
 	repo.SetAttachmentStore(attStore)
-	if swept, sweepErr := repo.SweepOrphanAttachmentBlobs(context.Background()); sweepErr != nil {
-		log.Printf("sweep orphan attachment blobs at startup: %v", sweepErr)
-	} else if swept > 0 {
-		log.Printf("swept %d orphan attachment blob(s) at startup", swept)
+	if database != nil {
+		if swept, sweepErr := repo.SweepOrphanAttachmentBlobs(context.Background()); sweepErr != nil {
+			log.Printf("sweep orphan attachment blobs at startup: %v", sweepErr)
+		} else if swept > 0 {
+			log.Printf("swept %d orphan attachment blob(s) at startup", swept)
+		}
 	}
 	// Three scopes, three cleaners, one list. Each owns its own manifest end to
 	// end, so one failing store cannot strand another store's files.
@@ -397,9 +414,11 @@ func New(cfg config.Config) (*App, error) {
 	// conversation it just removed. The rewrite happens as part of the
 	// deletion, not on the next restart.
 	sessionService.SetMemoryReconcileCompletion(sessionsvc.NewMemoryReconcileCompletion(repo))
-	if err := sessionService.ResumePendingDeletions(context.Background()); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("resume pending session deletions: %w", err)
+	if database != nil {
+		if err := sessionService.ResumePendingDeletions(context.Background()); err != nil {
+			closeDB()
+			return nil, fmt.Errorf("resume pending session deletions: %w", err)
+		}
 	}
 	skillService := skillsvc.New(repo)
 	agentService := agentsvc.New(repo, cfg.AgentCredentialNames)
@@ -431,7 +450,7 @@ func New(cfg config.Config) (*App, error) {
 	if cfg.IntegrationKey != "" {
 		integrationSealer, err = secretbox.FromHexKey(cfg.IntegrationKey)
 		if err != nil {
-			_ = database.Close()
+			closeDB()
 			return nil, fmt.Errorf("initialize integration key: %w", err)
 		}
 	}
@@ -465,13 +484,15 @@ func New(cfg config.Config) (*App, error) {
 	channelService := channelsvc.New(repo, integrationSealer, eventBus, runtimeService, auditService, channelsvc.Options{
 		LocalModel: cfg.LocalModel,
 	})
-	if err := channelService.RecoverExpiredDeliveries(context.Background()); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("recover expired channel deliveries: %w", err)
-	}
-	if err := channelService.ReconcileCompletedChannelRuns(context.Background()); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("reconcile completed channel runs: %w", err)
+	if database != nil {
+		if err := channelService.RecoverExpiredDeliveries(context.Background()); err != nil {
+			closeDB()
+			return nil, fmt.Errorf("recover expired channel deliveries: %w", err)
+		}
+		if err := channelService.ReconcileCompletedChannelRuns(context.Background()); err != nil {
+			closeDB()
+			return nil, fmt.Errorf("reconcile completed channel runs: %w", err)
+		}
 	}
 	a2aService := a2asvc.New(repo, integrationSealer, auditService)
 	a2aService.SetApprovalEnforcer(approvalService)
@@ -489,7 +510,6 @@ func New(cfg config.Config) (*App, error) {
 	memoryService.SetApprovalEnforcer(approvalService)
 	memoryService.SetUnattendedRefuser(runtimeService)
 	memoryService.SetRegistryChangeNotifier(runtimeService)
-	memoryService.StartPostRunExtractor()
 	runtimeService.SetPostRunMemoryExtractor(memoryService)
 	var localEmbedder embeddings.Embedder
 	if cfg.LocalEmbeddingsEnabled {
@@ -500,7 +520,7 @@ func New(cfg config.Config) (*App, error) {
 			Timeout: time.Duration(cfg.LocalEmbeddingsTimeoutMS) * time.Millisecond,
 		}, nil)
 		if embedErr != nil {
-			_ = database.Close()
+			closeDB()
 			return nil, fmt.Errorf("initialize local embeddings client: %w", embedErr)
 		}
 		localEmbedder = embedClient
@@ -509,7 +529,7 @@ func New(cfg config.Config) (*App, error) {
 	}
 	webSearchProvider, err := websvc.NewSearchProvider(cfg.WebSearchProvider, cfg.WebSearchEndpoint, cfg.WebSearchAPIKey)
 	if err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, fmt.Errorf("initialize web search provider: %w", err)
 	}
 	webService := websvc.New(repo, websvc.Options{
@@ -537,46 +557,19 @@ func New(cfg config.Config) (*App, error) {
 	// published by the runtime, which owns the event bus.
 	mcpRegistryService.SetUnattendedRefuser(runtimeService)
 	mcpRegistryService.SetRegistryChangeNotifier(runtimeService)
-	if cfg.MCPConfigRoot != "" {
-		// ReimportConfiguredJSON is the same path the public ReimportMcpJson
-		// RPC uses on demand: an absent mcp.json clears any stale issues and
-		// starts clean; a malformed document, or a fatal error ImportJSON
-		// itself cannot attribute to a single entry (see ImportJSON's own
-		// doc comment), is recorded as a bounded "_document" issue —
-		// alongside, not instead of, every entry that already committed
-		// earlier in the same run — and startup still proceeds. Startup
-		// only aborts when the file itself cannot be read, or when even
-		// that "_document" bookkeeping write also fails (see
-		// recordDocumentRefusal) — both genuine, unrecoverable problems
-		// with the config file or the database itself, not a merely
-		// interrupted reimport. The error returned here never includes the
-		// file's contents or path, but ReimportConfiguredJSON's own local
-		// log line for that failure may still name the path
-		// (openRegularMCPConfigFile's unix.Open, and the subsequent
-		// read/close, can each return an error naming it), which is
-		// acceptable for an operator reading their own install's log but
-		// must never leave this process as a returned error, an RPC
-		// response, or an audit record.
+	if database != nil && cfg.MCPConfigRoot != "" {
 		report, err := mcpRegistryService.ReimportConfiguredJSON(context.Background())
 		if err != nil {
-			_ = database.Close()
+			closeDB()
 			return nil, fmt.Errorf("import mcp.json: %w", err)
 		}
 		if len(report.Unsupported) > 0 {
-			// A count is the one diagnostic an operator needs at startup —
-			// something in mcp.json was refused — without this line
-			// becoming a second, unaudited channel for the names, reasons,
-			// headers, or tokens that a refusal's details can carry. This
-			// count is honest even for a partial run: report.Unsupported
-			// (and therefore this count) already reflects any "_document"
-			// entry recordDocumentRefusal folded in, on top of every
-			// per-entry refusal ImportJSON itself recorded.
 			log.Printf("mcp.json import refused %d entries", len(report.Unsupported))
 		}
 	}
 	publicTLSConfig, err := cfg.PublicTLSConfig()
 	if err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, err
 	}
 	blindRelayBundle, err := cfg.ValidateAndLoadBlindRelay()
@@ -586,19 +579,21 @@ func New(cfg config.Config) (*App, error) {
 	}
 	healthTracker := health.NewTracker()
 	if err := repo.ClaimDatabaseHealth(healthTracker); err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, fmt.Errorf("claim database health: %w", err)
 	}
-	if err := repo.ProbeDatabaseHealth(context.Background()); err != nil {
-		_ = database.Close()
-		return nil, fmt.Errorf("initial database health probe: %w", err)
+	if database != nil {
+		if err := repo.ProbeDatabaseHealth(context.Background()); err != nil {
+			closeDB()
+			return nil, fmt.Errorf("initial database health probe: %w", err)
+		}
 	}
 	if err := runtimeService.AttachHealth(healthTracker); err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, fmt.Errorf("claim runtime health: %w", err)
 	}
 	if err := mcpRegistryService.AttachHealth(healthTracker, cfg.FilesMCPEnabled); err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, fmt.Errorf("claim mcp registry health: %w", err)
 	}
 	runtimeService.SetBundledMCPHealthObserver(mcpRegistryService)
@@ -609,17 +604,20 @@ func New(cfg config.Config) (*App, error) {
 		ValidateRouting: runtimeService.ValidateRouting,
 	})
 	if err := scheduler.AttachHealth(context.Background(), healthTracker, cfg.AutomationTickMS > 0); err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, fmt.Errorf("claim scheduler health: %w", err)
 	}
 	automationService.SetQuietHealthNotifier(scheduler.RefreshQuietHealth)
 	maintenanceLoop := maintenance.New()
 	if err := maintenanceLoop.AttachHealth(healthTracker); err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, fmt.Errorf("claim maintenance health: %w", err)
 	}
 	healthService := healthsvc.New(healthTracker, repo, runtimeService, schemaVersion)
 	persistAuthFailure := func(ctx context.Context, failure auth.Failure) error {
+		if repo.CurrentDB() == nil {
+			return nil
+		}
 		payload := map[string]any{
 			"method":    failure.Method,
 			"requestId": failure.RequestID,
@@ -696,7 +694,7 @@ func New(cfg config.Config) (*App, error) {
 	}
 	internalIdentities, err := auth.NewInternalIdentities(configuredIdentities)
 	if err != nil {
-		_ = database.Close()
+		closeDB()
 		return nil, err
 	}
 	internalIdentityNames := make([]string, len(internalIdentities))
@@ -710,34 +708,9 @@ func New(cfg config.Config) (*App, error) {
 		})
 	}
 
-	publicServerOpts := []grpc.ServerOption{
-		grpc.UnaryInterceptor(auth.UnaryInterceptor(cfg.ClientAPIKey, publicAuth)),
-		grpc.StreamInterceptor(auth.StreamInterceptor(cfg.ClientAPIKey, publicAuth)),
-		grpc.MaxRecvMsgSize(maxGRPCMessageSize),
-		grpc.MaxSendMsgSize(maxGRPCMessageSize),
-	}
-	if publicTLSConfig != nil {
-		publicServerOpts = append(publicServerOpts, grpc.Creds(credentials.NewTLS(publicTLSConfig)))
-	}
-	publicServer := grpc.NewServer(publicServerOpts...)
-	internalServer := grpc.NewServer(
-		grpc.UnaryInterceptor(auth.UnaryIdentityInterceptor(internalIdentities, internalAuth)),
-		grpc.StreamInterceptor(auth.StreamIdentityInterceptor(internalIdentities, internalAuth)),
-		grpc.MaxRecvMsgSize(maxGRPCMessageSize),
-		grpc.MaxSendMsgSize(maxGRPCMessageSize),
-	)
-
-	turingv1.RegisterHealthServiceServer(publicServer, healthService)
-	turingv1.RegisterSessionServiceServer(publicServer, sessionService)
-	// Public only: the runtime never reads skills over gRPC, it receives the
-	// snapshot on the job it claims.
-	turingv1.RegisterSkillServiceServer(publicServer, skillService)
-	// Public only, for the same reason: the runtime is handed the destination
-	// on the job it claims and never asks for it.
-	turingv1.RegisterExternalAgentServiceServer(publicServer, agentService)
-	// Split like memory: enabling and granting a specialist are the user's
-	// decisions, while the team tool a run is offered is the runtime's to
-	// read. Neither facet can do the other's half.
+	// Build application services and TUR-017 retention + TUR-022 security
+	// controller before constructing gRPC servers so the lifecycle gate
+	// interceptors sit directly after authentication on every RPC.
 	teamService := teamsvc.New(repo, runtimeService, cfg.LocalModel, effectiveSettings.Delegation.AgentTeamEnabled)
 	teamService.SetApprovalEnforcer(approvalService)
 	teamService.SetEventPublisher(eventBus)
@@ -753,14 +726,17 @@ func New(cfg config.Config) (*App, error) {
 	// the team's resolver between a task's claim and its send.
 	runtimeService.SetDelegationAuthority(teamService)
 	runtimeService.SetContinuationArtifactPreparer(teamService)
-	if err := teamService.FailStalePendingHandoffs(context.Background()); err != nil {
-		log.Printf("fail stale pending delegation handoffs at startup: %v", err)
+	if database != nil {
+		if err := teamService.FailStalePendingHandoffs(context.Background()); err != nil {
+			log.Printf("fail stale pending delegation handoffs at startup: %v", err)
+		}
 	}
 	chatService.SetDeferredMCPResultsEnabled(cfg.MCPDeferredResultsEnabled)
 	// Always wire teamService so live OPS-002 updates to agent_team_enabled
 	// take effect on the very next turn without a restart, and MCPP-005 can
 	// freeze local-model continuations whenever deferred results are enabled.
 	chatService.SetTeamRoster(teamService)
+	retentionService := retentionsvc.New(repo, effectiveSettings.Retention)
 	settingsService := settingssvc.New(
 		repo,
 		settingsDefaults,
@@ -768,7 +744,394 @@ func New(cfg config.Config) (*App, error) {
 		approvalService,
 		runtimeService,
 	)
+	settingsService.SetRetention(retentionService, retentionService)
 	settingsService.SeedAppliedRevisions(effectiveSettings)
+
+	watchService := watchesvc.New(repo, integrationSealer, watchesvc.Options{
+		LocalModel:           cfg.LocalModel,
+		ProactiveAutoEnabled: cfg.ProactiveAutoEnabled,
+		ValidateRouting:      runtimeService.ValidateRouting,
+	})
+	watchService.SetAttentionHints(eventBus)
+	watchService.SetEventPublisher(eventBus)
+	watchService.SetDispatcher(runtimeService)
+	watchService.SetSessionWithdrawer(sessionService.BeginWatchThreadWithdrawal)
+	automationService.SetQuietActivatedHook(watchService.CancelAllPolls)
+	var sttProvider voice.STTProvider
+	if cfg.VoiceSTTURL != "" {
+		sttProvider, err = voice.NewLocalSTT(voice.LocalSTTConfig{
+			BaseURL: cfg.VoiceSTTURL,
+			Model:   cfg.VoiceSTTModel,
+			Timeout: time.Duration(cfg.VoiceTimeoutMS) * time.Millisecond,
+		}, nil)
+		if err != nil {
+			closeResources()
+			return nil, fmt.Errorf("initialize local voice STT provider: %w", err)
+		}
+	}
+	var ttsProvider voice.TTSProvider
+	if cfg.VoiceTTSURL != "" {
+		ttsProvider, err = voice.NewLocalTTS(voice.LocalTTSConfig{
+			BaseURL: cfg.VoiceTTSURL,
+			Model:   cfg.VoiceTTSModel,
+			Voice:   cfg.VoiceTTSVoice,
+			Timeout: time.Duration(cfg.VoiceTimeoutMS) * time.Millisecond,
+		}, nil)
+		if err != nil {
+			closeResources()
+			return nil, fmt.Errorf("initialize local voice TTS provider: %w", err)
+		}
+	}
+	attachmentService := attachmentsvc.New(repo, attStore, auditService, attachmentsvc.Options{
+		STT:                     sttProvider,
+		TTS:                     ttsProvider,
+		EphemeralAudioTTL:       time.Duration(cfg.VoiceAudioTTLSeconds) * time.Second,
+		EphemeralAudioTTLZeroOK: cfg.VoiceAudioTTLSet,
+	})
+
+	// One goroutine for every background duty, at the reaper's interval or a
+	// minute, whichever is shorter, and a minute with the reaper off. Later
+	// duties register here rather than starting a loop of their own.
+	maintenanceLoop.Register("probe database health", repo.ProbeDatabaseHealth)
+	maintenanceLoop.Register("withdraw tasks of revoked specialists", teamService.CancelRevokedDelegations)
+	maintenanceLoop.Register("fail stale pending delegation handoffs", teamService.FailStalePendingHandoffs)
+	// The owner's quiet switch: turning it on kicks the loop so its drain
+	// starts at once, and a drain a crash cut short resumes on the next tick.
+	maintenanceLoop.Register("drain unattended work after quiet", automationService.DrainUnattendedQuiet)
+	// Bound expired/consumed pairing challenges and expired/revoked tokens.
+	maintenanceLoop.Register("purge expired device auth state", deviceService.PurgeExpired)
+	// Expire past-deadline approvals and redeliver any lost/deferred approval
+	// decisions from the durable approval_deliveries ledger (TUR-024 / TUR-012).
+	maintenanceLoop.Register("expire due approvals", approvalService.ExpireDueApprovals)
+	maintenanceLoop.Register("deliver pending approval decisions", runtimeService.DeliverPendingApprovalDecisions)
+	// Drain any remaining legacy system/error/unknown event rows if startup hit
+	// its per-pass scrub bound; a single atomic check once clean.
+	maintenanceLoop.Register("scrub legacy event payloads", func(ctx context.Context) error {
+		if !legacyScrubPending.Load() {
+			return nil
+		}
+		res, err := repo.ScrubLegacyEventPayloadsWithBounds(
+			ctx,
+			repository.DefaultLegacyEventScrubBatchSize,
+			legacyEventScrubMaxRows,
+		)
+		if err != nil {
+			return err
+		}
+		if !res.HasMore {
+			legacyScrubPending.Store(false)
+		}
+		return nil
+	})
+	// Bound expired OAuth 2.1 auth requests/codes/tokens and inbound MCP/A2A task handles.
+	maintenanceLoop.Register("purge expired inbound bridge state", inboundMCPService.PurgeExpired)
+	// Enforce the documented 30-day retention ceiling on unreviewed locally
+	// auto-extracted memory inbox proposals (MEM-009).
+	maintenanceLoop.Register("purge expired auto-extracted memory candidates", memoryService.PurgeExpiredAutoExtractedCandidates)
+	// Safety-net tick for durable MCPP-005 deferred remote MCP operations
+	// (non-blocking kick when the dedicated poller loop is running), and
+	// MCPP-007 pending form elicitation expiration.
+	if database != nil {
+		if err := mcpRegistryService.PurgeOrphanedInlineElicitations(context.Background()); err != nil {
+			log.Printf("purge orphaned inline MCP elicitations: %v", err)
+		}
+	}
+	maintenanceLoop.Register("poll deferred MCP operations", mcpRegistryService.KickOrPollDeferredOperations)
+	maintenanceLoop.Register("expire pending MCP elicitations", mcpRegistryService.ExpirePendingElicitations)
+	if localEmbedder != nil {
+		maintenanceLoop.Register("sync local semantic embeddings", func(ctx context.Context) error {
+			_, err := repo.SyncPendingEmbeddings(ctx, localEmbedder, repository.DefaultEmbeddingSyncBatchLimit)
+			return err
+		})
+	}
+	// CHN-000/CHN-002: recover expired in-flight deliveries as uncertain, reconcile completed runs, and prune bounded retention.
+	maintenanceLoop.Register("recover expired channel deliveries", channelService.RecoverExpiredDeliveries)
+	maintenanceLoop.Register("reconcile completed channel runs", channelService.ReconcileCompletedChannelRuns)
+	maintenanceLoop.Register("prune expired channel records", channelService.PruneExpiredRecords)
+	// PRO-001: bounded retention sweep (F20 write-ahead hashes, 24h watch
+	// receipts, 30d excerpts & copies, F17 dismissed excerpts, deleting watches)
+	// and due GitHub watch polling on the maintenance goroutine (never the job reaper).
+	maintenanceLoop.Register("sweep proactive watch and integration retention", watchService.SweepRetentionDuty)
+	maintenanceLoop.Register("poll due GitHub watches", watchService.PollDueWatchesDuty)
+	// MOD-001 / MOD-003: purge expired ephemeral voice audio and abandoned staged attachments.
+	maintenanceLoop.Register("purge expired attachments", attachmentService.PurgeExpiredAttachments)
+	// TUR-017: opt-in bounded retention across events, operational audit, tool
+	// results, rejected memory candidates, channel envelopes, and trash
+	// (defaults preserve all data; never blocks the job reaper).
+	maintenanceLoop.Register("sweep bounded retention", retentionService.SweepDuty)
+	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
+
+	var application *App
+	startDBLoops := func() {
+		if application == nil {
+			return
+		}
+		application.loopsMu.Lock()
+		defer application.loopsMu.Unlock()
+		if application.loopsRunning {
+			return
+		}
+		application.loopsRunning = true
+
+		application.reaperDone = make(chan struct{})
+		reaperCtx, reaperCancel := context.WithCancel(context.Background())
+		application.reaperCancel = reaperCancel
+		if cfg.JobReaperIntervalMS > 0 {
+			go func() {
+				defer close(application.reaperDone)
+				runtimeService.RunRecoveryLoop(reaperCtx, time.Duration(cfg.JobReaperIntervalMS)*time.Millisecond)
+			}()
+		} else {
+			reaperCancel()
+			close(application.reaperDone)
+		}
+
+		application.deletionReconcileDone = make(chan struct{})
+		deletionReconcileCtx, deletionReconcileCancel := context.WithCancel(context.Background())
+		application.deletionReconcileCancel = deletionReconcileCancel
+		deletionReconcileInterval := defaultDeletionReconcileInterval
+		if cfg.JobReaperIntervalMS > 0 {
+			deletionReconcileInterval = time.Duration(cfg.JobReaperIntervalMS) * time.Millisecond
+		}
+		go func() {
+			defer close(application.deletionReconcileDone)
+			ticker := time.NewTicker(deletionReconcileInterval)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-deletionReconcileCtx.Done():
+					return
+				case <-ticker.C:
+					if err := sessionService.ResumePendingDeletions(deletionReconcileCtx); err != nil {
+						fmt.Printf("resume pending session deletions: %v\n", err)
+					}
+				}
+			}
+		}()
+
+		application.maintenanceDone = make(chan struct{})
+		maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
+		application.maintenanceCancel = maintenanceCancel
+		ticks, stopTicks := maintenanceTicks(maintenance.Interval(time.Duration(cfg.JobReaperIntervalMS) * time.Millisecond))
+		go func() {
+			defer close(application.maintenanceDone)
+			defer stopTicks()
+			maintenanceLoop.Run(maintenanceCtx, ticks)
+		}()
+
+		startDeferredPoller := cfg.MCPDeferredResultsEnabled
+		if !startDeferredPoller && repo.CurrentDB() != nil {
+			if activeOps, countErr := repo.CountActiveMCPDeferredOperations(context.Background()); countErr == nil && activeOps > 0 {
+				startDeferredPoller = true
+			}
+		}
+		if startDeferredPoller {
+			mcpRegistryService.StartDeferredPoller(context.Background())
+		}
+		channelService.StartWatcher()
+		if cfg.SlackSocketModeEnabled && application.SlackAdapter == nil {
+			slackAdapter := slackadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), slackadapter.Options{})
+			channelService.AddOnBindingChanged(slackAdapter.Refresh)
+			channelService.AddOnDeliveryEnqueued(slackAdapter.Refresh)
+			application.SlackAdapter = slackAdapter
+			slackAdapter.Start(context.Background())
+		}
+		if cfg.TelegramPollingEnabled && application.TelegramAdapter == nil {
+			tgAdapter := telegramadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), telegramAdapterOptions())
+			channelService.AddOnBindingChanged(tgAdapter.Refresh)
+			channelService.AddOnDeliveryEnqueued(tgAdapter.Refresh)
+			application.TelegramAdapter = tgAdapter
+			tgAdapter.Start(context.Background())
+		}
+		if cfg.MCPServerEnabled {
+			inboundMCPService.StartPublisher(context.Background())
+		}
+		watchService.Resume()
+		memoryService.StartPostRunExtractor()
+	}
+
+	stopDBLoops := func() {
+		if application == nil {
+			return
+		}
+		application.loopsMu.Lock()
+		if !application.loopsRunning {
+			application.loopsMu.Unlock()
+			return
+		}
+		application.loopsRunning = false
+		reaperCancel := application.reaperCancel
+		reaperDone := application.reaperDone
+		delCancel := application.deletionReconcileCancel
+		delDone := application.deletionReconcileDone
+		maintCancel := application.maintenanceCancel
+		maintDone := application.maintenanceDone
+		slackAd := application.SlackAdapter
+		application.SlackAdapter = nil
+		tgAd := application.TelegramAdapter
+		application.TelegramAdapter = nil
+		application.loopsMu.Unlock()
+
+		memoryService.StopPostRunExtractor()
+		mcpRegistryService.StopDeferredPoller()
+		if slackAd != nil {
+			slackAd.Stop()
+		}
+		if tgAd != nil {
+			tgAd.Stop()
+		}
+		channelService.StopWatcher()
+		watchService.Pause()
+		inboundMCPService.StopPublisher()
+		if reaperCancel != nil {
+			reaperCancel()
+		}
+		if reaperDone != nil {
+			<-reaperDone
+		}
+		if delCancel != nil {
+			delCancel()
+		}
+		if delDone != nil {
+			<-delDone
+		}
+		if maintCancel != nil {
+			maintCancel()
+		}
+		if maintDone != nil {
+			<-maintDone
+		}
+	}
+
+	attachUnlockedDatabase := func(ctx context.Context, newDB *db.DB) error {
+		if err := db.ApplyMigrationsWithSkillsRoot(ctx, newDB, skillsRoot); err != nil {
+			return err
+		}
+		repo.AttachDB(newDB)
+		loaded, recovered, err := initializeDatabaseCore(ctx)
+		if err != nil {
+			repo.DetachDB()
+			return err
+		}
+		effectiveSettings = loaded
+		if err := settingsService.ApplyStoredSettings(ctx); err != nil {
+			repo.DetachDB()
+			return err
+		}
+		// G6: advance any scheduled automations that came due while LOCKED or
+		// MIGRATING past now and record content-free audit rows so unlocking
+		// never silently replays missed occurrences.
+		if _, err := repo.SkipOverdueAutomationsForLockWindow(ctx, time.Now().UTC()); err != nil {
+			repo.DetachDB()
+			return fmt.Errorf("skip overdue automations after lock window: %w", err)
+		}
+		for _, ev := range recovered {
+			eventBus.Publish(eventsvc.Event{
+				EventID: ev.EventID, SessionID: ev.SessionID, RunID: ev.RunID.String,
+				TraceID: ev.TraceID, Sequence: ev.Sequence, Type: ev.Type, CreatedAt: ev.CreatedAt, PayloadJSON: ev.PayloadJSON,
+			})
+		}
+		if err := reconcileMemoryVaultAtStartup(repo); err != nil {
+			repo.DetachDB()
+			return err
+		}
+		if swept, sweepErr := repo.SweepOrphanAttachmentBlobs(ctx); sweepErr != nil {
+			log.Printf("sweep orphan attachment blobs after unlock: %v", sweepErr)
+		} else if swept > 0 {
+			log.Printf("swept %d orphan attachment blob(s) after unlock", swept)
+		}
+		if err := sessionService.ResumePendingDeletions(ctx); err != nil {
+			repo.DetachDB()
+			return err
+		}
+		if err := channelService.RecoverExpiredDeliveries(ctx); err != nil {
+			repo.DetachDB()
+			return err
+		}
+		if err := channelService.ReconcileCompletedChannelRuns(ctx); err != nil {
+			repo.DetachDB()
+			return err
+		}
+		if cfg.MCPConfigRoot != "" {
+			if _, err := mcpRegistryService.ReimportConfiguredJSON(ctx); err != nil {
+				repo.DetachDB()
+				return err
+			}
+		}
+		if err := mcpRegistryService.PurgeOrphanedInlineElicitations(ctx); err != nil {
+			log.Printf("purge orphaned inline MCP elicitations: %v", err)
+		}
+		if err := repo.ProbeDatabaseHealth(ctx); err != nil {
+			repo.DetachDB()
+			return err
+		}
+		_ = teamService.FailStalePendingHandoffs(ctx)
+		if application != nil {
+			application.database = newDB
+		}
+		return nil
+	}
+
+	dbSecurityService := dbsecuritysvc.New(repo, dbsecuritysvc.Options{
+		DatabasePath:      cfg.DatabasePath,
+		SkillsRoot:        skillsRoot,
+		EncryptionMode:    cfg.DatabaseEncryption,
+		IntegrationKeyHex: cfg.IntegrationKey,
+		PublicTLSEnabled:  publicTLSConfig != nil,
+		InitialState:      boot.State,
+		InitialReason:     boot.LockedReason,
+		OnAttachDatabase:  attachUnlockedDatabase,
+		OnQuiesceLoops: func() {
+			stopDBLoops()
+			// Active ConnectWorker streams have already been cancelled and
+			// drained by acquireExclusiveGate(); wait for any detached
+			// stopRunWorker / stopDelegatedTasks goroutines before DetachDB.
+			runtimeService.WaitForWorkerStreams()
+		},
+		OnResumeLoops: startDBLoops,
+	})
+	scheduler.SetLifecycleGate(dbSecurityService)
+
+	publicServerOpts := []grpc.ServerOption{
+		grpc.ChainUnaryInterceptor(
+			auth.UnaryInterceptor(cfg.ClientAPIKey, publicAuth),
+			dbSecurityService.UnaryGateInterceptor(),
+		),
+		grpc.ChainStreamInterceptor(
+			auth.StreamInterceptor(cfg.ClientAPIKey, publicAuth),
+			dbSecurityService.StreamGateInterceptor(),
+		),
+		grpc.MaxRecvMsgSize(maxGRPCMessageSize),
+		grpc.MaxSendMsgSize(maxGRPCMessageSize),
+	}
+	if publicTLSConfig != nil {
+		publicServerOpts = append(publicServerOpts, grpc.Creds(credentials.NewTLS(publicTLSConfig)))
+	}
+	publicServer := grpc.NewServer(publicServerOpts...)
+	internalServer := grpc.NewServer(
+		grpc.ChainUnaryInterceptor(
+			auth.UnaryIdentityInterceptor(internalIdentities, internalAuth),
+			dbSecurityService.UnaryGateInterceptor(),
+		),
+		grpc.ChainStreamInterceptor(
+			auth.StreamIdentityInterceptor(internalIdentities, internalAuth),
+			dbSecurityService.StreamGateInterceptor(),
+		),
+		grpc.MaxRecvMsgSize(maxGRPCMessageSize),
+		grpc.MaxSendMsgSize(maxGRPCMessageSize),
+	)
+
+	turingv1.RegisterHealthServiceServer(publicServer, healthService)
+	// Public only: database encryption unlock, migration, inventory, key-loss
+	// recovery, and retirement belong strictly to the owner (TUR-022).
+	turingv1.RegisterDatabaseSecurityServiceServer(publicServer, dbSecurityService)
+	turingv1.RegisterSessionServiceServer(publicServer, sessionService)
+	// Public only: the runtime never reads skills over gRPC, it receives the
+	// snapshot on the job it claims.
+	turingv1.RegisterSkillServiceServer(publicServer, skillService)
+	// Public only, for the same reason: the runtime is handed the destination
+	// on the job it claims and never asks for it.
+	turingv1.RegisterExternalAgentServiceServer(publicServer, agentService)
 	// Public only: orchestrator settings are the owner's to change and must
 	// never be reachable by internal worker or tool-server identities (OPS-002).
 	turingv1.RegisterSettingsServiceServer(publicServer, settingsService)
@@ -816,47 +1179,6 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterDeviceServiceServer(publicServer, deviceService)
 	// Public only: proactive GitHub watches and proposal decisions belong
 	// strictly to the owner; no worker or internal identity may read or mutate them.
-	watchService := watchesvc.New(repo, integrationSealer, watchesvc.Options{
-		LocalModel:           cfg.LocalModel,
-		ProactiveAutoEnabled: cfg.ProactiveAutoEnabled,
-		ValidateRouting:      runtimeService.ValidateRouting,
-	})
-	watchService.SetAttentionHints(eventBus)
-	watchService.SetEventPublisher(eventBus)
-	watchService.SetDispatcher(runtimeService)
-	watchService.SetSessionWithdrawer(sessionService.BeginWatchThreadWithdrawal)
-	automationService.SetQuietActivatedHook(watchService.CancelAllPolls)
-	var sttProvider voice.STTProvider
-	if cfg.VoiceSTTURL != "" {
-		sttProvider, err = voice.NewLocalSTT(voice.LocalSTTConfig{
-			BaseURL: cfg.VoiceSTTURL,
-			Model:   cfg.VoiceSTTModel,
-			Timeout: time.Duration(cfg.VoiceTimeoutMS) * time.Millisecond,
-		}, nil)
-		if err != nil {
-			closeResources()
-			return nil, fmt.Errorf("initialize local voice STT provider: %w", err)
-		}
-	}
-	var ttsProvider voice.TTSProvider
-	if cfg.VoiceTTSURL != "" {
-		ttsProvider, err = voice.NewLocalTTS(voice.LocalTTSConfig{
-			BaseURL: cfg.VoiceTTSURL,
-			Model:   cfg.VoiceTTSModel,
-			Voice:   cfg.VoiceTTSVoice,
-			Timeout: time.Duration(cfg.VoiceTimeoutMS) * time.Millisecond,
-		}, nil)
-		if err != nil {
-			closeResources()
-			return nil, fmt.Errorf("initialize local voice TTS provider: %w", err)
-		}
-	}
-	attachmentService := attachmentsvc.New(repo, attStore, auditService, attachmentsvc.Options{
-		STT:                     sttProvider,
-		TTS:                     ttsProvider,
-		EphemeralAudioTTL:       time.Duration(cfg.VoiceAudioTTLSeconds) * time.Second,
-		EphemeralAudioTTLZeroOK: cfg.VoiceAudioTTLSet,
-	})
 	turingv1.RegisterAttachmentServiceServer(publicServer, attachmentsvc.NewPublicServer(attachmentService))
 	turingv1.RegisterWatchServiceServer(publicServer, watchService)
 
@@ -874,11 +1196,15 @@ func New(cfg config.Config) (*App, error) {
 			UnauthenticatedMethods:      devicesvc.UnauthenticatedMethods(),
 		}
 		relayPublicServer := grpc.NewServer(
-			grpc.UnaryInterceptor(auth.UnaryInterceptor("", relayPublicAuth)),
+			grpc.ChainUnaryInterceptor(
+				auth.UnaryInterceptor("", relayPublicAuth),
+				dbSecurityService.UnaryGateInterceptor(),
+			),
 			grpc.MaxRecvMsgSize(maxGRPCMessageSize),
 			grpc.MaxSendMsgSize(maxGRPCMessageSize),
 		)
 		turingv1.RegisterHealthServiceServer(relayPublicServer, healthService)
+		turingv1.RegisterDatabaseSecurityServiceServer(relayPublicServer, dbSecurityService)
 		turingv1.RegisterSessionServiceServer(relayPublicServer, sessionService)
 		turingv1.RegisterSkillServiceServer(relayPublicServer, skillService)
 		turingv1.RegisterExternalAgentServiceServer(relayPublicServer, agentService)
@@ -905,7 +1231,7 @@ func New(cfg config.Config) (*App, error) {
 
 		grpcDispatcher, err := relaybridgesvc.NewUnaryGRPCDispatcher(relayPublicServer, cfg.BlindRelayMaxPayloadBytes)
 		if err != nil {
-			_ = database.Close()
+			closeResources()
 			return nil, fmt.Errorf("initialize blind relay gRPC dispatcher: %w", err)
 		}
 		bridgeOpts := blindRelayOptions()
@@ -917,10 +1243,10 @@ func New(cfg config.Config) (*App, error) {
 		bridgeOpts.Audit = auditService
 		bridgeOpts.AllowInsecureLoopback = cfg.BlindRelayAllowInsecureLoopback
 		if cfg.MCPServerEnabled {
-			bridgeOpts.MCPHandler = inboundMCPService.Handler()
+			bridgeOpts.MCPHandler = dbSecurityService.HTTPGateMiddleware(inboundMCPService.Handler())
 		}
 		if cfg.InboundA2AEnabled {
-			bridgeOpts.A2AHandler = inboundA2AService.Handler()
+			bridgeOpts.A2AHandler = dbSecurityService.HTTPGateMiddleware(inboundA2AService.Handler())
 		}
 		if bridgeOpts.PollInterval <= 0 && cfg.BlindRelayPollIntervalMS > 0 {
 			bridgeOpts.PollInterval = time.Duration(cfg.BlindRelayPollIntervalMS) * time.Millisecond
@@ -937,12 +1263,12 @@ func New(cfg config.Config) (*App, error) {
 		relayBridge, err = relaybridgesvc.New(bridgeOpts)
 		if err != nil {
 			grpcDispatcher.Close()
-			_ = database.Close()
+			closeResources()
 			return nil, fmt.Errorf("initialize blind relay bridge: %w", err)
 		}
 		if err := relayBridge.AttachHealth(healthTracker); err != nil {
 			relayBridge.Stop()
-			_ = database.Close()
+			closeResources()
 			return nil, fmt.Errorf("claim blind relay health: %w", err)
 		}
 	}
@@ -959,54 +1285,47 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterWebServiceServer(internalServer, webService)
 	turingv1.RegisterAttachmentServiceServer(internalServer, attachmentsvc.NewInternalServer(attachmentService))
 
-	application := &App{
-		PublicServer:          publicServer,
-		InternalServer:        internalServer,
-		Repository:            repo,
-		EventBus:              eventBus,
-		RuntimeService:        runtimeService,
-		IntegrationService:    integrationService,
-		WebhookService:        webhookService,
-		InboundMCPService:     inboundMCPService,
-		InboundA2AService:     inboundA2AService,
-		ChannelService:        channelService,
-		RelayBridge:           relayBridge,
-		A2AService:            a2aService,
-		SessionService:        sessionService,
-		EventService:          eventService,
-		ChatService:           chatService,
-		AttachmentService:     attachmentService,
-		ApprovalService:       approvalService,
-		AuditService:          auditService,
-		DeviceService:         deviceService,
-		MCPRegistryService:    mcpRegistryService,
-		MemoryService:         memoryService,
-		SettingsService:       settingsService,
-		WatchService:          watchService,
-		WebService:            webService,
-		HealthService:         healthService,
-		HealthTracker:         healthTracker,
-		InternalIdentityNames: internalIdentityNames,
-		database:              database,
-		attachmentStore:       attStore,
-		authFailures:          authFailures,
-		localEmbedder:         localEmbedder,
-		reaperDone:            make(chan struct{}),
-		schedulerDone:         make(chan struct{}),
-		deletionReconcileDone: make(chan struct{}),
-		maintenanceDone:       make(chan struct{}),
+	application = &App{
+		PublicServer:            publicServer,
+		InternalServer:          internalServer,
+		Repository:              repo,
+		EventBus:                eventBus,
+		RuntimeService:          runtimeService,
+		IntegrationService:      integrationService,
+		WebhookService:          webhookService,
+		InboundMCPService:       inboundMCPService,
+		InboundA2AService:       inboundA2AService,
+		ChannelService:          channelService,
+		RelayBridge:             relayBridge,
+		A2AService:              a2aService,
+		SessionService:          sessionService,
+		EventService:            eventService,
+		ChatService:             chatService,
+		AttachmentService:       attachmentService,
+		ApprovalService:         approvalService,
+		AuditService:            auditService,
+		DeviceService:           deviceService,
+		MCPRegistryService:      mcpRegistryService,
+		MemoryService:           memoryService,
+		SettingsService:         settingsService,
+		RetentionService:        retentionService,
+		DatabaseSecurityService: dbSecurityService,
+		WatchService:            watchService,
+		WebService:              webService,
+		HealthService:           healthService,
+		HealthTracker:           healthTracker,
+		InternalIdentityNames:   internalIdentityNames,
+		database:                database,
+		attachmentStore:         attStore,
+		stopDBLoops:             stopDBLoops,
+		authFailures:            authFailures,
+		localEmbedder:           localEmbedder,
+		schedulerDone:           make(chan struct{}),
 	}
-	reaperCtx, reaperCancel := context.WithCancel(context.Background())
-	application.reaperCancel = reaperCancel
-	if cfg.JobReaperIntervalMS > 0 {
-		go func() {
-			defer close(application.reaperDone)
-			runtimeService.RunRecoveryLoop(reaperCtx, time.Duration(cfg.JobReaperIntervalMS)*time.Millisecond)
-		}()
-	} else {
-		reaperCancel()
-		close(application.reaperDone)
-	}
+
+	// Scheduler runs even in LOCKED/RETIRING states (when enabled) so due
+	// ticks hit dbSecurityService's LifecycleGate and record typed durable
+	// failures without touching SQLite or buffering work (TUR-022 G6).
 	schedulerCtx, schedulerCancel := context.WithCancel(context.Background())
 	application.schedulerCancel = schedulerCancel
 	if cfg.AutomationTickMS > 0 {
@@ -1018,128 +1337,8 @@ func New(cfg config.Config) (*App, error) {
 		schedulerCancel()
 		close(application.schedulerDone)
 	}
-	deletionReconcileCtx, deletionReconcileCancel := context.WithCancel(context.Background())
-	application.deletionReconcileCancel = deletionReconcileCancel
-	deletionReconcileInterval := defaultDeletionReconcileInterval
-	if cfg.JobReaperIntervalMS > 0 {
-		deletionReconcileInterval = time.Duration(cfg.JobReaperIntervalMS) * time.Millisecond
-	}
-	go func() {
-		defer close(application.deletionReconcileDone)
-		ticker := time.NewTicker(deletionReconcileInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-deletionReconcileCtx.Done():
-				return
-			case <-ticker.C:
-				if err := sessionService.ResumePendingDeletions(deletionReconcileCtx); err != nil {
-					// A durable receipt remains retryable; this loop must not
-					// die because one external cleanup endpoint is offline.
-					fmt.Printf("resume pending session deletions: %v\n", err)
-				}
-			}
-		}
-	}()
-	// One goroutine for every background duty, at the reaper's interval or a
-	// minute, whichever is shorter, and a minute with the reaper off. Later
-	// duties register here rather than starting a loop of their own.
-	maintenanceLoop.Register("probe database health", repo.ProbeDatabaseHealth)
-	maintenanceLoop.Register("withdraw tasks of revoked specialists", teamService.CancelRevokedDelegations)
-	maintenanceLoop.Register("fail stale pending delegation handoffs", teamService.FailStalePendingHandoffs)
-	// The owner's quiet switch: turning it on kicks the loop so its drain
-	// starts at once, and a drain a crash cut short resumes on the next tick.
-	maintenanceLoop.Register("drain unattended work after quiet", automationService.DrainUnattendedQuiet)
-	// Bound expired/consumed pairing challenges and expired/revoked tokens.
-	maintenanceLoop.Register("purge expired device auth state", deviceService.PurgeExpired)
-	// Expire past-deadline approvals and redeliver any lost/deferred approval
-	// decisions from the durable approval_deliveries ledger (TUR-024 / TUR-012).
-	maintenanceLoop.Register("expire due approvals", approvalService.ExpireDueApprovals)
-	maintenanceLoop.Register("deliver pending approval decisions", runtimeService.DeliverPendingApprovalDecisions)
-	// Drain any remaining legacy system/error/unknown event rows if startup hit
-	// its per-pass scrub bound; a single atomic check once clean.
-	maintenanceLoop.Register("scrub legacy event payloads", func(ctx context.Context) error {
-		if !legacyScrubPending.Load() {
-			return nil
-		}
-		res, err := repo.ScrubLegacyEventPayloadsWithBounds(
-			ctx,
-			repository.DefaultLegacyEventScrubBatchSize,
-			legacyEventScrubMaxRows,
-		)
-		if err != nil {
-			return err
-		}
-		if !res.HasMore {
-			legacyScrubPending.Store(false)
-		}
-		return nil
-	})
-	// Bound expired OAuth 2.1 auth requests/codes/tokens and inbound MCP/A2A task handles.
-	maintenanceLoop.Register("purge expired inbound bridge state", inboundMCPService.PurgeExpired)
-	// Enforce the documented 30-day retention ceiling on unreviewed locally
-	// auto-extracted memory inbox proposals (MEM-009).
-	maintenanceLoop.Register("purge expired auto-extracted memory candidates", memoryService.PurgeExpiredAutoExtractedCandidates)
-	// Safety-net tick for durable MCPP-005 deferred remote MCP operations
-	// (non-blocking kick when the dedicated poller loop is running), and
-	// MCPP-007 pending form elicitation expiration.
-	if err := mcpRegistryService.PurgeOrphanedInlineElicitations(context.Background()); err != nil {
-		log.Printf("purge orphaned inline MCP elicitations: %v", err)
-	}
-	maintenanceLoop.Register("poll deferred MCP operations", mcpRegistryService.KickOrPollDeferredOperations)
-	maintenanceLoop.Register("expire pending MCP elicitations", mcpRegistryService.ExpirePendingElicitations)
-	if localEmbedder != nil {
-		maintenanceLoop.Register("sync local semantic embeddings", func(ctx context.Context) error {
-			_, err := repo.SyncPendingEmbeddings(ctx, localEmbedder, repository.DefaultEmbeddingSyncBatchLimit)
-			return err
-		})
-	}
-	// CHN-000/CHN-002: recover expired in-flight deliveries as uncertain, reconcile completed runs, and prune bounded retention.
-	maintenanceLoop.Register("recover expired channel deliveries", channelService.RecoverExpiredDeliveries)
-	maintenanceLoop.Register("reconcile completed channel runs", channelService.ReconcileCompletedChannelRuns)
-	maintenanceLoop.Register("prune expired channel records", channelService.PruneExpiredRecords)
-	// PRO-001: bounded retention sweep (F20 write-ahead hashes, 24h watch
-	// receipts, 30d excerpts & copies, F17 dismissed excerpts, deleting watches)
-	// and due GitHub watch polling on the maintenance goroutine (never the job reaper).
-	maintenanceLoop.Register("sweep proactive watch and integration retention", watchService.SweepRetentionDuty)
-	maintenanceLoop.Register("poll due GitHub watches", watchService.PollDueWatchesDuty)
-	// MOD-001 / MOD-003: purge expired ephemeral voice audio and abandoned staged attachments.
-	maintenanceLoop.Register("purge expired attachments", attachmentService.PurgeExpiredAttachments)
-	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
-	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
-	application.maintenanceCancel = maintenanceCancel
-	ticks, stopTicks := maintenanceTicks(maintenance.Interval(time.Duration(cfg.JobReaperIntervalMS) * time.Millisecond))
-	go func() {
-		defer close(application.maintenanceDone)
-		defer stopTicks()
-		maintenanceLoop.Run(maintenanceCtx, ticks)
-	}()
-	startDeferredPoller := cfg.MCPDeferredResultsEnabled
-	if !startDeferredPoller {
-		if activeOps, countErr := repo.CountActiveMCPDeferredOperations(context.Background()); countErr == nil && activeOps > 0 {
-			startDeferredPoller = true
-		}
-	}
-	if startDeferredPoller {
-		mcpRegistryService.StartDeferredPoller(context.Background())
-	}
-	channelService.StartWatcher()
-	if cfg.SlackSocketModeEnabled {
-		slackAdapter := slackadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), slackadapter.Options{})
-		channelService.AddOnBindingChanged(slackAdapter.Refresh)
-		channelService.AddOnDeliveryEnqueued(slackAdapter.Refresh)
-		application.SlackAdapter = slackAdapter
-		slackAdapter.Start(context.Background())
-	}
-	if cfg.TelegramPollingEnabled {
-		tgAdapter := telegramadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), telegramAdapterOptions())
-		channelService.AddOnBindingChanged(tgAdapter.Refresh)
-		channelService.AddOnDeliveryEnqueued(tgAdapter.Refresh)
-		application.TelegramAdapter = tgAdapter
-		tgAdapter.Start(context.Background())
-	}
-	if cfg.MCPServerEnabled {
-		inboundMCPService.StartPublisher(context.Background())
+	if boot.State == dbsecuritysvc.StateOpen {
+		startDBLoops()
 	}
 	if relayBridge != nil {
 		relayBridge.Start(context.Background())
@@ -1156,47 +1355,14 @@ func (a *App) Stop() {
 		if a.RelayBridge != nil {
 			a.RelayBridge.Stop()
 		}
-		if a.MCPRegistryService != nil {
-			a.MCPRegistryService.StopDeferredPoller()
-		}
-		if a.SlackAdapter != nil {
-			a.SlackAdapter.Stop()
-		}
-		if a.TelegramAdapter != nil {
-			a.TelegramAdapter.Stop()
-		}
-		if a.ChannelService != nil {
-			a.ChannelService.StopWatcher()
-		}
-		if a.WatchService != nil {
-			a.WatchService.Stop()
-		}
-		if a.InboundMCPService != nil {
-			a.InboundMCPService.StopPublisher()
-		}
-		if a.reaperCancel != nil {
-			a.reaperCancel()
-		}
-		if a.reaperDone != nil {
-			<-a.reaperDone
+		if a.stopDBLoops != nil {
+			a.stopDBLoops()
 		}
 		if a.schedulerCancel != nil {
 			a.schedulerCancel()
 		}
 		if a.schedulerDone != nil {
 			<-a.schedulerDone
-		}
-		if a.deletionReconcileCancel != nil {
-			a.deletionReconcileCancel()
-		}
-		if a.deletionReconcileDone != nil {
-			<-a.deletionReconcileDone
-		}
-		if a.maintenanceCancel != nil {
-			a.maintenanceCancel()
-		}
-		if a.maintenanceDone != nil {
-			<-a.maintenanceDone
 		}
 		var wg sync.WaitGroup
 		if a.PublicServer != nil {
@@ -1227,6 +1393,15 @@ func (a *App) Stop() {
 		}
 		if a.attachmentStore != nil {
 			_ = a.attachmentStore.Close()
+		}
+		if a.DatabaseSecurityService != nil {
+			a.DatabaseSecurityService.ZeroKeys()
+		}
+		if a.Repository != nil {
+			if activeDB := a.Repository.DetachDB(); activeDB != nil {
+				_ = activeDB.Close()
+				a.database = nil
+			}
 		}
 		if a.database != nil {
 			_ = a.database.Close()

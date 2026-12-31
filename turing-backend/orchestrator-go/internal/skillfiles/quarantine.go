@@ -1270,6 +1270,62 @@ func (s *Store) pruneOldRollbacksLocked(rollbacksRoot string) {
 	}
 }
 
+// PruneExpiredRollbacks removes skill rollback snapshots strictly older than
+// cutoff, up to limit snapshots per sweep (TUR-017 bounded trash retention).
+// Returns 0 without error when the skills root is read-only or has no
+// rollbacks directory.
+func (s *Store) PruneExpiredRollbacks(cutoff time.Time, limit int) (int, error) {
+	if limit <= 0 {
+		return 0, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.Writable() {
+		return 0, nil
+	}
+	rollbacksRoot := filepath.Join(s.root, QuarantineDirName, rollbacksSubdir)
+	info, err := os.Lstat(rollbacksRoot)
+	if errors.Is(err, os.ErrNotExist) {
+		return 0, nil
+	}
+	if err != nil || info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return 0, nil
+	}
+	records, err := s.listRollbacksLocked(rollbacksRoot)
+	if err != nil {
+		return 0, err
+	}
+	removed := 0
+	for _, rec := range records {
+		if removed >= limit {
+			break
+		}
+		if !rollbackIDPattern.MatchString(rec.RollbackID) {
+			continue
+		}
+		createdAt, parseErr := time.Parse(time.RFC3339Nano, rec.CreatedAt)
+		if parseErr != nil {
+			createdAt, parseErr = time.Parse(time.RFC3339, rec.CreatedAt)
+			if parseErr != nil {
+				continue
+			}
+		}
+		if !createdAt.Before(cutoff) {
+			continue
+		}
+		target := filepath.Join(rollbacksRoot, rec.RollbackID)
+		targetInfo, statErr := os.Lstat(target)
+		if statErr != nil || targetInfo.Mode()&os.ModeSymlink != 0 || !targetInfo.IsDir() {
+			continue
+		}
+		if rmErr := os.RemoveAll(target); rmErr != nil {
+			return removed, rmErr
+		}
+		removed++
+	}
+	return removed, nil
+}
+
 type swapMetadata struct {
 	SkillID      string `json:"skillId"`
 	ExpectedHash string `json:"expectedHash"`

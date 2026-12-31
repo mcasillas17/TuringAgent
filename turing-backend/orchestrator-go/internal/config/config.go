@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/dbkey"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
@@ -80,7 +81,10 @@ type Config struct {
 	PublicPort     int
 	InternalPort   int
 	DatabasePath   string
-	SkillsRoot     string
+	// DatabaseEncryption selects at-rest encryption mode ("off" or "keystore").
+	// Key material, passphrases, and wrapped blobs never live in Config or .env.
+	DatabaseEncryption dbkey.EncryptionMode
+	SkillsRoot         string
 	// TeamRoot holds one folder per specialist profile, each with an
 	// AGENT.md. It is read-only to the orchestrator; the user edits it.
 	TeamRoot string
@@ -957,6 +961,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if !filepath.IsAbs(mcpConfigRoot) || filepath.Clean(mcpConfigRoot) != mcpConfigRoot {
 		return Config{}, fmt.Errorf("MCP_CONFIG_ROOT must be a clean absolute path")
 	}
+	databaseEncryption, err := dbkey.ParseMode(env["DATABASE_ENCRYPTION"])
+	if err != nil {
+		return Config{}, err
+	}
 	publicTLSCertFile := env["TURING_PUBLIC_TLS_CERT_FILE"]
 	publicTLSKeyFile := env["TURING_PUBLIC_TLS_KEY_FILE"]
 	publicTLSClientCAFile := env["TURING_PUBLIC_TLS_CLIENT_CA_FILE"]
@@ -977,6 +985,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		PublicPort:                  publicPort,
 		InternalPort:                internalPort,
 		DatabasePath:                stringValue("DATABASE_PATH", "/app/data/turing.db"),
+		DatabaseEncryption:          databaseEncryption,
 		SkillsRoot:                  skillsRoot,
 		TeamRoot:                    teamRoot,
 		MemoryRoot:                  memoryRoot,

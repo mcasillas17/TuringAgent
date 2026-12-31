@@ -91,6 +91,7 @@ func TestDocumentedToolVersionsMatchTheirEnforcers(t *testing.T) {
 	ci := repoFile(t, ".github/workflows/ci.yml")
 	generate := repoFile(t, "tools/proto/generate.sh")
 	breaking := repoFile(t, "tools/proto/breaking.sh")
+	sqlcipherBuild := repoFile(t, "tools/sqlcipher/build.sh")
 	rootMod := repoFile(t, "go.mod")
 
 	for _, check := range []struct {
@@ -154,6 +155,13 @@ func TestDocumentedToolVersionsMatchTheirEnforcers(t *testing.T) {
 			enforcer: "go.mod",
 			source:   rootMod,
 			pattern:  `github\.com/modelcontextprotocol/go-sdk (v[0-9]+\.[0-9]+\.[0-9]+)`,
+		},
+		{
+			tool:     "SQLCipher",
+			subject:  "SQLCipher",
+			enforcer: "tools/sqlcipher/build.sh",
+			source:   sqlcipherBuild,
+			pattern:  `SQLCIPHER_VERSION="([0-9]+\.[0-9]+\.[0-9]+)"`,
 		},
 		{
 			tool:    "Dart protoc_plugin",

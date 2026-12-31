@@ -198,8 +198,14 @@ func (s *Server) CancelAllPolls() {
 }
 
 // Stop cancels all in-flight watch polls and waits for their goroutines to
-// finish cleanly before database close.
+// finish cleanly before permanent shutdown.
 func (s *Server) Stop() {
+	s.Pause()
+}
+
+// Pause stops in-flight watch polls and blocks new ones without permanently
+// closing the service, allowing Resume() after database unlock/reattach.
+func (s *Server) Pause() {
 	s.mu.Lock()
 	s.stopped = true
 	cancels := make([]context.CancelFunc, 0, len(s.activePolls))
@@ -211,6 +217,14 @@ func (s *Server) Stop() {
 		cancel()
 	}
 	s.pollWG.Wait()
+}
+
+// Resume re-enables watch polling after Pause() (for example after database
+// unlock or encryption migration reattach).
+func (s *Server) Resume() {
+	s.mu.Lock()
+	s.stopped = false
+	s.mu.Unlock()
 }
 
 // --- Public gRPC RPCs (owner-only; never registered on internal server) ---

@@ -35,18 +35,23 @@ func (s *Server) ListEvents(ctx context.Context, req *turingv1.ListEventsRequest
 	if limit <= 0 || limit > 500 {
 		limit = 500
 	}
-	events, latest, err := s.repo.ReplayEvents(ctx, req.SessionId, req.AfterSequence, limit)
+	res, err := s.repo.ReplayEventsWithGap(ctx, req.SessionId, req.AfterSequence, limit)
 	if err != nil {
 		if errors.Is(err, repository.ErrSessionNotFound) {
 			return nil, status.Error(codes.NotFound, "session not found")
 		}
 		return nil, status.Error(codes.Internal, "list events failed")
 	}
-	out := make([]*turingv1.TuringEvent, 0, len(events))
-	for _, event := range events {
+	out := make([]*turingv1.TuringEvent, 0, len(res.Events))
+	for _, event := range res.Events {
 		out = append(out, mapEvent(event))
 	}
-	return &turingv1.ListEventsResponse{Events: out, LatestSequence: latest, ResyncRequired: req.AfterSequence > latest}, nil
+	return &turingv1.ListEventsResponse{
+		Events:                out,
+		LatestSequence:        res.LatestSequence,
+		ResyncRequired:        res.GapDetected || req.AfterSequence > res.LatestSequence,
+		PrunedThroughSequence: res.PrunedThroughSequence,
+	}, nil
 }
 
 func (s *Server) SubscribeSessionEvents(req *turingv1.SubscribeSessionEventsRequest, stream turingv1.EventService_SubscribeSessionEventsServer) error {
@@ -57,14 +62,14 @@ func (s *Server) SubscribeSessionEvents(req *turingv1.SubscribeSessionEventsRequ
 		return status.Error(codes.InvalidArgument, "after_sequence must be non-negative")
 	}
 	ctx := stream.Context()
-	_, latest, err := s.repo.ReplayEvents(ctx, req.SessionId, req.AfterSequence, 1)
+	probe, err := s.repo.ReplayEventsWithGap(ctx, req.SessionId, req.AfterSequence, 1)
 	if err != nil {
 		if errors.Is(err, repository.ErrSessionNotFound) {
 			return status.Error(codes.NotFound, "session not found")
 		}
 		return status.Error(codes.Internal, "replay events failed")
 	}
-	if req.AfterSequence > latest {
+	if probe.GapDetected || req.AfterSequence > probe.LatestSequence {
 		return status.Error(codes.FailedPrecondition, "resync required")
 	}
 	lastSent := req.AfterSequence
@@ -72,6 +77,9 @@ func (s *Server) SubscribeSessionEvents(req *turingv1.SubscribeSessionEventsRequ
 		var sendErr *eventStreamSendError
 		if errors.As(err, &sendErr) {
 			return sendErr.err
+		}
+		if errors.Is(err, errReplayGapResyncRequired) {
+			return status.Error(codes.FailedPrecondition, "resync required")
 		}
 		if errors.Is(err, repository.ErrSessionNotFound) {
 			return status.Error(codes.NotFound, "session not found")
@@ -84,6 +92,9 @@ func (s *Server) SubscribeSessionEvents(req *turingv1.SubscribeSessionEventsRequ
 		var sendErr *eventStreamSendError
 		if errors.As(err, &sendErr) {
 			return sendErr.err
+		}
+		if errors.Is(err, errReplayGapResyncRequired) {
+			return status.Error(codes.FailedPrecondition, "resync required")
 		}
 		if errors.Is(err, repository.ErrSessionNotFound) {
 			return status.Error(codes.NotFound, "session not found")
@@ -112,6 +123,9 @@ func (s *Server) SubscribeSessionEvents(req *turingv1.SubscribeSessionEventsRequ
 					var sendErr *eventStreamSendError
 					if errors.As(err, &sendErr) {
 						return sendErr.err
+					}
+					if errors.Is(err, errReplayGapResyncRequired) {
+						return status.Error(codes.FailedPrecondition, "resync required")
 					}
 					if ctx.Err() != nil {
 						return status.Error(codes.Canceled, "client cancelled event stream")
@@ -162,14 +176,19 @@ func (s *Server) SubscribeSessionUpdates(_ *turingv1.SubscribeSessionUpdatesRequ
 	}
 }
 
+var errReplayGapResyncRequired = errors.New("replay gap: resync required")
+
 func (s *Server) replayAvailable(ctx context.Context, sessionID string, lastSent *int64, stream turingv1.EventService_SubscribeSessionEventsServer) error {
 	const replayLimit = 500
 	for {
-		replayed, _, err := s.repo.ReplayEvents(ctx, sessionID, *lastSent, replayLimit)
+		res, err := s.repo.ReplayEventsWithGap(ctx, sessionID, *lastSent, replayLimit)
 		if err != nil {
 			return err
 		}
-		for _, event := range replayed {
+		if res.GapDetected {
+			return errReplayGapResyncRequired
+		}
+		for _, event := range res.Events {
 			if event.Sequence <= *lastSent {
 				continue
 			}
@@ -178,7 +197,7 @@ func (s *Server) replayAvailable(ctx context.Context, sessionID string, lastSent
 			}
 			*lastSent = event.Sequence
 		}
-		if len(replayed) < replayLimit {
+		if len(res.Events) < replayLimit {
 			return nil
 		}
 	}

@@ -89,12 +89,8 @@ func (r *Repository) ListTranscriptPage(
 		}
 	}
 
-	var latestSeq int64
-	if err := tx.QueryRowContext(ctx, `
-		SELECT COALESCE(MAX(sequence), 0)
-		FROM events
-		WHERE session_id = ?
-	`, sessionID).Scan(&latestSeq); err != nil {
+	latestSeq, err := latestEventSequenceTx(ctx, tx, sessionID)
+	if err != nil {
 		return TranscriptPage{}, err
 	}
 

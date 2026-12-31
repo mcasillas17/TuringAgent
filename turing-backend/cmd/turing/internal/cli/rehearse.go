@@ -19,6 +19,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/envfile"
 	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/host"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/backupformat"
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/dbkey"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/servicecmd"
 	"golang.org/x/sys/unix"
 )
@@ -249,12 +250,13 @@ func (e Env) acquireRehearseLock(ctx context.Context) (func(), error) {
 	}
 }
 
-// rehearseCommand implements `./turing rehearse [--backup PATH] [--image IMAGE]`
-// per TUR-016c (spec section 25).
+// rehearseCommand implements `./turing rehearse [--backup PATH] [--image IMAGE] [--key-stdin]`
+// per TUR-016c and TUR-022's offline stdin key channel.
 func (e Env) rehearseCommand(ctx context.Context, args []string, alreadyAnnounced map[string]bool) int {
 	set := e.flagSet("rehearse")
 	backupArg := set.String("backup", "", "")
 	imageArg := set.String("image", "", "")
+	keyStdin := set.Bool("key-stdin", false, "")
 	if code, ok := e.parseFlags(set, args); !ok {
 		return code
 	}
@@ -270,7 +272,8 @@ func (e Env) rehearseCommand(ctx context.Context, args []string, alreadyAnnounce
 	}
 
 	// 2. Locate and pre-validate the backup BEFORE taking the scratch copy:
-	// refuse missing/unverified backups and every encrypted backup before any copy.
+	// refuse missing/unverified backups, and refuse encrypted backups unless
+	// --key-stdin supplies a valid database key over stdin (never argv/env).
 	backupDir, manifest, err := e.resolveRehearsalBackup(strings.TrimSpace(*backupArg))
 	if err != nil {
 		return e.fail("%v", err)
@@ -278,8 +281,22 @@ func (e Env) rehearseCommand(ctx context.Context, args []string, alreadyAnnounce
 	if !manifest.Verified {
 		return e.fail("backup %s is not verified; run ./turing backup verify %s first", manifest.BackupID, manifest.BackupID)
 	}
-	if err := backupformat.CheckEncrypted(backupDir, manifest); err != nil {
+	encrypted, err := backupformat.IsEncrypted(backupDir, manifest)
+	if err != nil {
 		return e.fail("%v", err)
+	}
+	var keyFrame []byte
+	defer func() { dbkey.ZeroBytes(keyFrame) }()
+	if encrypted {
+		if !*keyStdin {
+			return e.fail("%v (pass --key-stdin to supply the 64-hex database key over stdin)", backupformat.ErrEncryptedBackup)
+		}
+		keyFrame, err = e.readKeyFrameFromStdin()
+		if err != nil {
+			return e.fail("%v", err)
+		}
+	} else if *keyStdin {
+		return e.fail("--key-stdin cannot be used with a plaintext backup")
 	}
 	srcDBPath := filepath.Join(backupDir, backupformat.DatabaseFileName)
 	srcInfo, err := os.Lstat(srcDBPath)
@@ -369,10 +386,17 @@ func (e Env) rehearseCommand(ctx context.Context, args []string, alreadyAnnounce
 
 	// 6. Run the hardened, network-less one-off check-database container bound
 	// strictly to the scratch directory with exactly two injected env vars.
+	// When encrypted, the DEK travels exclusively over stdin (-i), never in
+	// argv, env vars, or temporary files (TUR-022).
 	uid := e.Geteuid()
 	gid := e.effectiveGID()
-	dockerArgs := []string{
-		"run",
+	dockerArgs := []string{"run"}
+	var stdinReader io.Reader
+	if len(keyFrame) > 0 {
+		dockerArgs = append(dockerArgs, "-i")
+		stdinReader = bytes.NewReader(keyFrame)
+	}
+	dockerArgs = append(dockerArgs,
 		"--rm",
 		"--name", containerName,
 		"--network", "none",
@@ -380,12 +404,12 @@ func (e Env) rehearseCommand(ctx context.Context, args []string, alreadyAnnounce
 		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
 		"--user", fmt.Sprintf("%d:%d", uid, gid),
-		"-v", scratchDir + ":/rehearse:rw",
+		"-v", scratchDir+":/rehearse:rw",
 		"-e", "DATABASE_PATH=/rehearse/turing.db",
 		"-e", "SKILLS_ROOT=/rehearse/skills",
 		image,
 		servicecmd.Subcommand(databaseCheckName),
-	}
+	)
 
 	_, _ = fmt.Fprintf(e.Stdout, "Rehearsing upgrade against backup %s in isolated container %s...\n", manifest.BackupID, containerName)
 	containerStarted = true
@@ -394,6 +418,7 @@ func (e Env) rehearseCommand(ctx context.Context, args []string, alreadyAnnounce
 		Name:   "docker",
 		Args:   dockerArgs,
 		Env:    e.dockerClientEnv(),
+		Stdin:  stdinReader,
 		Stdout: e.Stdout,
 		Stderr: e.Stderr,
 	})
@@ -411,6 +436,27 @@ func (e Env) rehearseCommand(ctx context.Context, args []string, alreadyAnnounce
 		return e.fail("could not run rehearsal container: %v", runErr)
 	}
 	return code
+}
+
+// readKeyFrameFromStdin reads and validates one 64-hex database key from
+// e.Stdin and returns a newline-terminated byte frame for piping into a
+// one-off container's stdin. Callers MUST zero the returned slice via
+// dbkey.ZeroBytes.
+func (e Env) readKeyFrameFromStdin() ([]byte, error) {
+	key, err := dbkey.ReadKeyFromReader(e.Stdin)
+	if err != nil {
+		return nil, fmt.Errorf("read database key from stdin: %w", err)
+	}
+	defer key.Zero()
+	hexBytes, err := key.HexBytes()
+	if err != nil {
+		return nil, err
+	}
+	frame := make([]byte, len(hexBytes)+1)
+	copy(frame, hexBytes)
+	frame[len(hexBytes)] = '\n'
+	dbkey.ZeroBytes(hexBytes)
+	return frame, nil
 }
 
 func (e Env) resolveRehearsalBackup(explicit string) (string, backupformat.Manifest, error) {

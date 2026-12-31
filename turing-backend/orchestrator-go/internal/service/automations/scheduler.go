@@ -32,15 +32,27 @@ type Dispatcher interface {
 // produce one run each time: the claim advances the row inside the same
 // transaction that queues the run, so the second tick's read no longer sees it
 // as due.
+// LifecycleGate enforces TUR-022 gate G6: scheduled automations firing while
+// the database is LOCKED, MIGRATING, RETIRING, or RETIRED record a typed
+// durable failure and execute nothing — never buffering or replaying work.
+// AcquireScheduledAutomation holds the shared database lifecycle gate lock for
+// the duration of one Tick so DetachDB/Close can never race with Tick's SQLite
+// queries.
+type LifecycleGate interface {
+	AcquireScheduledAutomation() (release func(), allowed bool, state string, reason string)
+	RecordLockedAutomationFailure(at time.Time, state, reason string) error
+}
+
 type Scheduler struct {
-	repo         *repository.Repository
-	bus          *events.Bus
-	dispatcher   Dispatcher
-	defaults     repository.AutomationRunDefaults
-	healthMu     sync.Mutex
-	healthWriter *health.Writer
-	quietCorrupt bool
-	enabled      bool
+	repo          *repository.Repository
+	bus           *events.Bus
+	dispatcher    Dispatcher
+	defaults      repository.AutomationRunDefaults
+	healthMu      sync.Mutex
+	healthWriter  *health.Writer
+	quietCorrupt  bool
+	enabled       bool
+	lifecycleGate LifecycleGate
 	// now is injectable so a test can put the clock where it needs it instead
 	// of sleeping through a real interval.
 	now func() time.Time
@@ -48,6 +60,15 @@ type Scheduler struct {
 
 func NewScheduler(repo *repository.Repository, bus *events.Bus, dispatcher Dispatcher, defaults repository.AutomationRunDefaults) *Scheduler {
 	return &Scheduler{repo: repo, bus: bus, dispatcher: dispatcher, defaults: defaults, enabled: true, now: time.Now}
+}
+
+// SetLifecycleGate attaches the TUR-022 database encryption lifecycle gate so
+// ticks during LOCKED, MIGRATING, or RETIRING record typed durable failures
+// without opening SQLite or buffering runs.
+func (s *Scheduler) SetLifecycleGate(gate LifecycleGate) {
+	s.healthMu.Lock()
+	s.lifecycleGate = gate
+	s.healthMu.Unlock()
 }
 
 // AttachHealth claims health.ComponentScheduler for the automations package.
@@ -68,6 +89,11 @@ func (s *Scheduler) AttachHealth(ctx context.Context, tracker *health.Tracker, e
 	s.healthMu.Unlock()
 	if !enabled {
 		writer.SetPaused(true, health.ReasonOwnerDisabled)
+		return nil
+	}
+	if s.repo == nil || s.repo.CurrentDB() == nil {
+		// Database is LOCKED/RETIRING at startup; scheduler health will update
+		// once the database opens.
 		return nil
 	}
 	if quiet, err := s.repo.GetUnattendedQuiet(ctx); err == nil {
@@ -154,6 +180,19 @@ func (s *Scheduler) Run(ctx context.Context, interval time.Duration) {
 // going passes the occurrence by. That still counts against the per-tick
 // bound, because the work of claiming it is what the bound is protecting.
 func (s *Scheduler) Tick(ctx context.Context) error {
+	s.healthMu.Lock()
+	gate := s.lifecycleGate
+	s.healthMu.Unlock()
+	if gate != nil {
+		release, allowed, state, reason := gate.AcquireScheduledAutomation()
+		if !allowed {
+			if err := gate.RecordLockedAutomationFailure(s.now().UTC(), state, reason); err != nil {
+				log.Printf("record automation lock failure (%s): %v", state, err)
+			}
+			return nil
+		}
+		defer release()
+	}
 	quietUnavailable := false
 	if s.healthWriter != nil && s.enabled {
 		quiet, err := s.repo.GetUnattendedQuiet(ctx)

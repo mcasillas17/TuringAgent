@@ -77,17 +77,20 @@ Commands:
                              it from standard input, or asks with typing hidden at a terminal)
   engine check               prove the configured engine works for Turing from inside the runtime:
                              it answers, lists the model, streams a reply and calls a tool
-  export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox]
+  export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox] [--key-stdin]
                              stream allowlisted chat sessions and memory vault files to an open
                              JSONL file (mode 0600) with no secrets, tokens, or approval IDs
-  backup [create|list|verify [BACKUP]]
+                             (--key-stdin reads a 64-hex database DEK from stdin for encrypted databases)
+  backup [create [--key-stdin]|list|verify [BACKUP] [--key-stdin]]
                              take a WAL-aware verified backup under data/backups/, list managed
                              backups, or verify an existing backup read-only
-  restore <BACKUP> [--yes]   verify a managed backup and atomically restore data/turing.db
+  restore <BACKUP> [--yes] [--key-stdin]
+                             verify a managed backup and atomically restore data/turing.db
                              while Turing is stopped (the current database is saved aside first)
-  rehearse [--backup PATH] [--image IMAGE]
+  rehearse [--backup PATH] [--image IMAGE] [--key-stdin]
                              rehearse migrations and database invariants on a restored backup copy
                              inside a network-less, isolated one-off orchestrator container
+                             (--key-stdin streams a 64-hex database DEK over stdin for encrypted backups)
 `
 
 // serviceNames pairs each service's friendly name with its Compose name, in

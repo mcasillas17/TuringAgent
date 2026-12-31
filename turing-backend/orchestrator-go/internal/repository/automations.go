@@ -549,6 +549,99 @@ func (r *Repository) ListAutomations(ctx context.Context) ([]Automation, error) 
 // it was and a due automation fires once, at a tick after quiet ends. The
 // fence is read inside this transaction, so a claim racing the switch either
 // fires nothing or queues a run the drain then cancels.
+// SkipOverdueAutomationsForLockWindow advances next_due_at past at for every
+// enabled scheduled automation that came due while the database was LOCKED or
+// MIGRATING, and records one content-free `automation.blocked.database_locked`
+// audit entry per skipped automation so unlocking NEVER silently replays
+// occurrences that missed their window (TUR-022 G6).
+func (r *Repository) SkipOverdueAutomationsForLockWindow(ctx context.Context, at time.Time) (int, error) {
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return 0, nil
+	}
+	nowUTC := at.UTC()
+	nowStr := FormatTimestamp(nowUTC)
+	tx, err := curDB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id, name, schedule_kind, interval_seconds, daily_minute_utc, next_due_at
+		FROM automations
+		WHERE enabled = 1
+		  AND schedule_kind <> 'event'
+		  AND next_due_at IS NOT NULL
+		  AND next_due_at <= ?
+		ORDER BY next_due_at ASC, id ASC
+	`, nowStr)
+	if err != nil {
+		return 0, err
+	}
+	type overdueRow struct {
+		id, name, scheduleKind, dueAt string
+		intervalSeconds, dailyMinute  sql.NullInt64
+	}
+	var overdue []overdueRow
+	for rows.Next() {
+		var item overdueRow
+		if err := rows.Scan(&item.id, &item.name, &item.scheduleKind, &item.intervalSeconds, &item.dailyMinute, &item.dueAt); err != nil {
+			_ = rows.Close()
+			return 0, err
+		}
+		overdue = append(overdue, item)
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+	if err := rows.Err(); err != nil {
+		return 0, err
+	}
+	if len(overdue) == 0 {
+		return 0, nil
+	}
+
+	skipped := 0
+	for _, item := range overdue {
+		schedule, sErr := scheduleFromColumns(item.scheduleKind, item.intervalSeconds, item.dailyMinute)
+		firedDue, pErr := time.Parse(time.RFC3339Nano, item.dueAt)
+		if sErr != nil || pErr != nil {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE automations SET enabled = 0, next_due_at = NULL, updated_at = ? WHERE id = ?
+			`, nowStr, item.id); err != nil {
+				return 0, err
+			}
+			continue
+		}
+		nextDue, err := schedule.NextDueAfterFiring(firedDue, nowUTC)
+		if err != nil {
+			return 0, err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE automations
+			SET next_due_at = ?, updated_at = ?
+			WHERE id = ?
+		`, FormatTimestamp(nextDue), nowStr, item.id); err != nil {
+			return 0, err
+		}
+		payload, _ := json.Marshal(map[string]any{
+			"status": "blocked",
+			"reason": "automation_blocked_database_locked",
+		})
+		if err := recordAuditTx(ctx, tx, "", "system", "scheduler", "automation.blocked.database_locked", item.id, string(payload)); err != nil {
+			return 0, err
+		}
+		skipped++
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return skipped, nil
+}
+
+// ClaimDueAutomation finds the earliest enabled automation whose next_due_at
+// is at or before at and claims it.
 func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defaults AutomationRunDefaults) (AutomationFire, bool, error) {
 	at = at.UTC()
 	tx, err := r.db.BeginTx(ctx, nil)

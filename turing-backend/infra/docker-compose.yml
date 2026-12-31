@@ -7,7 +7,7 @@ services:
       context: ../..
       dockerfile: turing-backend/orchestrator-go/Dockerfile
       args:
-        GOFLAGS: -tags=sqlite_fts5
+        GOFLAGS: -tags=sqlite_fts5,libsqlite3
     user: "${HOST_UID:?Use scripts/compose.sh to launch}:${HOST_GID:?Use scripts/compose.sh to launch}"
     read_only: true
     tmpfs:
@@ -37,6 +37,9 @@ services:
       TURING_PUBLIC_TLS_KEY_FILE: ${TURING_PUBLIC_TLS_KEY_FILE:-}
       TURING_PUBLIC_TLS_CLIENT_CA_FILE: ${TURING_PUBLIC_TLS_CLIENT_CA_FILE:-}
       DATABASE_PATH: ${DATABASE_PATH:-/app/data/turing.db}
+      # Database at-rest encryption selector (off | keystore). Key material
+      # never lives in .env, environment variables, or DSNs (TUR-022).
+      DATABASE_ENCRYPTION: ${DATABASE_ENCRYPTION:-off}
       SKILLS_ROOT: /skills
       # Specialist profiles, mounted read-only below. Set explicitly for the
       # same reason MEMORY_ROOT is: the bind target and the path the

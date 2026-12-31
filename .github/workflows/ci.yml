@@ -73,6 +73,49 @@ jobs:
       - name: Build Go packages
         run: go build -tags sqlite_fts5 ./...
 
+  go-sqlcipher:
+    name: Go SQLCipher tests and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.x"
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Cache SQLCipher 4.22.0 build
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/opt/sqlcipher-4.22.0
+          key: sqlcipher-${{ runner.os }}-${{ runner.arch }}-4.22.0-${{ hashFiles('tools/sqlcipher/build.sh') }}
+
+      - name: Build pinned SQLCipher 4.22.0
+        run: |
+          if [ ! -f "$HOME/.local/opt/sqlcipher-4.22.0/lib/libsqlite3.so" ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends libssl-dev
+            bash tools/sqlcipher/build.sh "$HOME/.local/opt/sqlcipher-4.22.0"
+          fi
+
+      - name: Run SQLCipher-linked Go race tests
+        run: |
+          CGO_ENABLED=1 \
+          CGO_CFLAGS="-I$HOME/.local/opt/sqlcipher-4.22.0/include" \
+          CGO_LDFLAGS="-L$HOME/.local/opt/sqlcipher-4.22.0/lib -Wl,-rpath,$HOME/.local/opt/sqlcipher-4.22.0/lib" \
+          LD_LIBRARY_PATH="$HOME/.local/opt/sqlcipher-4.22.0/lib:${LD_LIBRARY_PATH:-}" \
+          go test -tags sqlite_fts5,libsqlite3 -race ./turing-backend/orchestrator-go/... -count=1
+
+      - name: Build SQLCipher-linked orchestrator
+        run: |
+          CGO_ENABLED=1 \
+          CGO_CFLAGS="-I$HOME/.local/opt/sqlcipher-4.22.0/include" \
+          CGO_LDFLAGS="-L$HOME/.local/opt/sqlcipher-4.22.0/lib -Wl,-rpath,$HOME/.local/opt/sqlcipher-4.22.0/lib" \
+          go build -tags sqlite_fts5,libsqlite3 ./turing-backend/orchestrator-go/...
+
   mcp-files:
     name: MCP files module
     needs: changes
@@ -289,6 +332,7 @@ jobs:
         run: |
           for script in \
             tools/proto/breaking.sh \
+            tools/sqlcipher/build.sh \
             turing-backend/scripts/compose.sh \
             turing-backend/scripts/dev.sh \
             turing-backend/scripts/init.sh \

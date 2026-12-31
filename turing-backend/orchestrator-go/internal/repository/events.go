@@ -26,6 +26,49 @@ type AppendEventInput struct {
 	PayloadJSON string
 }
 
+type ReplayResult struct {
+	Events                []Event
+	LatestSequence        int64
+	PrunedThroughSequence int64
+	GapDetected           bool
+}
+
+// nextEventSequenceTx allocates the strictly monotonic next event sequence for
+// sessionID, taking the maximum of live events and sessions.event_sequence_high_water
+// so retention pruning can never cause sequence reuse even if every historical
+// event in a session was pruned.
+func nextEventSequenceTx(ctx context.Context, tx *sql.Tx, sessionID string) (int64, error) {
+	latest, err := latestEventSequenceTx(ctx, tx, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	next := latest + 1
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE sessions
+		SET event_sequence_high_water = MAX(event_sequence_high_water, ?)
+		WHERE id = ?
+	`, next, sessionID); err != nil {
+		return 0, err
+	}
+	return next, nil
+}
+
+// latestEventSequenceTx returns the authoritative latest sequence ever
+// assigned to sessionID, combining live events with the durable high-water
+// mark preserved across TUR-017 retention pruning.
+func latestEventSequenceTx(ctx context.Context, q rowQuerier, sessionID string) (int64, error) {
+	var latest int64
+	if err := q.QueryRowContext(ctx, `
+		SELECT MAX(
+			COALESCE((SELECT MAX(e.sequence) FROM events e WHERE e.session_id = ?), 0),
+			COALESCE((SELECT s.event_sequence_high_water FROM sessions s WHERE s.id = ?), 0)
+		)
+	`, sessionID, sessionID).Scan(&latest); err != nil {
+		return 0, err
+	}
+	return latest, nil
+}
+
 func (r *Repository) AppendEvent(ctx context.Context, input AppendEventInput) (Event, error) {
 	createdAt := now()
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -33,8 +76,8 @@ func (r *Repository) AppendEvent(ctx context.Context, input AppendEventInput) (E
 		return Event{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var next int64
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence), 0) + 1 FROM events WHERE session_id = ?`, input.SessionID).Scan(&next); err != nil {
+	next, err := nextEventSequenceTx(ctx, tx, input.SessionID)
+	if err != nil {
 		return Event{}, err
 	}
 	event := Event{EventID: ids.New("evt"), SessionID: input.SessionID, TraceID: input.TraceID, Sequence: next, Type: input.Type, PayloadJSON: input.PayloadJSON, CreatedAt: createdAt}
@@ -53,46 +96,86 @@ func (r *Repository) AppendEvent(ctx context.Context, input AppendEventInput) (E
 }
 
 func (r *Repository) ReplayEvents(ctx context.Context, sessionID string, afterSequence int64, limit int) ([]Event, int64, error) {
+	res, err := r.ReplayEventsWithGap(ctx, sessionID, afterSequence, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	return res.Events, res.LatestSequence, nil
+}
+
+// ReplayEventsWithGap replays persisted session events strictly after
+// afterSequence inside a single read snapshot, detecting TUR-017 retention
+// gaps whenever afterSequence falls behind the session's pruned-through
+// sequence watermark. When a gap exists, Events is empty and GapDetected is
+// true so callers explicitly resync rather than silently omitting history.
+func (r *Repository) ReplayEventsWithGap(ctx context.Context, sessionID string, afterSequence int64, limit int) (ReplayResult, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 500
 	}
-	if _, err := r.GetSession(ctx, sessionID); err != nil {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return ReplayResult{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var highWater, prunedThrough int64
+	err = tx.QueryRowContext(ctx, `
+		SELECT event_sequence_high_water, events_pruned_through_sequence
+		FROM sessions
+		WHERE id = ? AND deletion_state = 'active'
+	`, sessionID).Scan(&highWater, &prunedThrough)
+	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, 0, ErrSessionNotFound
+			return ReplayResult{}, ErrSessionNotFound
 		}
-		return nil, 0, err
+		return ReplayResult{}, err
 	}
 
-	var latest int64
-	if err := r.db.QueryRowContext(ctx, `
-		SELECT COALESCE(MAX(e.sequence), 0)
-		FROM events e
-		JOIN sessions s ON s.id = e.session_id AND s.deletion_state = 'active'
-		WHERE e.session_id = ?
-	`, sessionID).Scan(&latest); err != nil {
-		return nil, 0, err
+	var maxLive int64
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COALESCE(MAX(sequence), 0)
+		FROM events
+		WHERE session_id = ?
+	`, sessionID).Scan(&maxLive); err != nil {
+		return ReplayResult{}, err
 	}
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT e.id, e.session_id, e.run_id, e.trace_id, e.sequence, e.type, e.payload_json, e.created_at
-		FROM events e
-		JOIN sessions s ON s.id = e.session_id AND s.deletion_state = 'active'
-		WHERE e.session_id = ? AND e.sequence > ?
-		ORDER BY e.sequence
+	latest := max(maxLive, highWater)
+
+	if prunedThrough > 0 && afterSequence < prunedThrough {
+		return ReplayResult{
+			LatestSequence:        latest,
+			PrunedThroughSequence: prunedThrough,
+			GapDetected:           true,
+		}, nil
+	}
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT id, session_id, run_id, trace_id, sequence, type, payload_json, created_at
+		FROM events
+		WHERE session_id = ? AND sequence > ?
+		ORDER BY sequence
 		LIMIT ?
 	`, sessionID, afterSequence, limit)
 	if err != nil {
-		return nil, 0, err
+		return ReplayResult{}, err
 	}
 	defer func() { _ = rows.Close() }()
 	var events []Event
 	for rows.Next() {
 		var event Event
 		if err := rows.Scan(&event.EventID, &event.SessionID, &event.RunID, &event.TraceID, &event.Sequence, &event.Type, &event.PayloadJSON, &event.CreatedAt); err != nil {
-			return nil, 0, err
+			return ReplayResult{}, err
 		}
 		events = append(events, event)
 	}
-	return events, latest, rows.Err()
+	if err := rows.Err(); err != nil {
+		return ReplayResult{}, err
+	}
+	return ReplayResult{
+		Events:                events,
+		LatestSequence:        latest,
+		PrunedThroughSequence: prunedThrough,
+	}, nil
 }
 
 func (r *Repository) ListLatestSessionUpdatedEvents(ctx context.Context, limit int) ([]Event, error) {

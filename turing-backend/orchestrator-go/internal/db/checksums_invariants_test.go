@@ -376,6 +376,7 @@ func TestShippedMigrationChecksumsArePinned(t *testing.T) {
 		"0056_mcp_elicitation_requests.sql":                "b4589220e9aebec5efbffc9d0384af9eb8b2cbb6a8bbc8418dd150599ed41d75",
 		"0057_oauth_imports_connectors_caldav_notion.sql":  "1e4f49df836b9581f2eee88cd337e6ce8e31fe9a0a67866bd037209c05a883c3",
 		"0058_attachments_and_modalities.sql":              "7bfb2b8874e3b3ed8a225df852e7834cc34e9a6ca3418a9d8c40c3b94f8627bc",
+		"0059_bounded_retention_and_replay_watermarks.sql": "1b76e44ab1b0c617110d9a118d1e6a1470a355f905f7b67dc3f3957f38d9c637",
 	}
 
 	names, err := migrationNames()

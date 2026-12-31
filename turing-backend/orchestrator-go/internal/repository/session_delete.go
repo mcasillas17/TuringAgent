@@ -270,9 +270,11 @@ func (r *Repository) beginSessionDeletion(ctx context.Context, sessionID, wantKi
 	if err := cancelSessionWorkTx(ctx, tx, sessionID); err != nil {
 		return SessionDeletionReceipt{}, err
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence), 0) + 1 FROM events WHERE session_id = ?`, sessionID).Scan(&receipt.TerminalSequence); err != nil {
+	terminalSeq, err := nextEventSequenceTx(ctx, tx, sessionID)
+	if err != nil {
 		return SessionDeletionReceipt{}, err
 	}
+	receipt.TerminalSequence = terminalSeq
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO session_deletions (
 			session_id, lifecycle_version, state, quiesce_deadline_at, terminal_sequence,
