@@ -1809,6 +1809,417 @@ class SearchMessagesResponse extends $pb.GeneratedMessage {
   $pb.PbList<SearchHit> get hits => $_getList(1);
 }
 
+/// Restricts RecallMessages results by stored role and content_type.
+/// When empty, RecallMessages fails closed to recallable conversation turns:
+/// user/assistant ("", "text") plus attributed system "delegation_results".
+class RecallContentFilter extends $pb.GeneratedMessage {
+  factory RecallContentFilter({
+    $core.Iterable<$core.String>? roles,
+    $core.Iterable<$core.String>? contentTypes,
+  }) {
+    final result = RecallContentFilter._();
+    if (roles != null) result.roles.addAll(roles);
+    if (contentTypes != null) result.contentTypes.addAll(contentTypes);
+    return result;
+  }
+
+  RecallContentFilter._();
+
+  factory RecallContentFilter.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecallContentFilter()..mergeFromBuffer(data, registry);
+  factory RecallContentFilter.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecallContentFilter()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecallContentFilter',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RecallContentFilter.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'roles')
+    ..pPS(2, _omitFieldNames ? '' : 'contentTypes')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecallContentFilter clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecallContentFilter copyWith(void Function(RecallContentFilter) updates) =>
+      super.copyWith((message) => updates(message as RecallContentFilter))
+          as RecallContentFilter;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use RecallContentFilter() / RecallContentFilter.new instead')
+  static RecallContentFilter create() => RecallContentFilter._();
+  static $pb.GeneratedMessage $_createMessage() => RecallContentFilter._();
+  @$core.override
+  RecallContentFilter createEmptyInstance() => RecallContentFilter._();
+  @$core.pragma('dart2js:noInline')
+  static RecallContentFilter getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecallContentFilter>(
+          RecallContentFilter.$_createMessage);
+  static RecallContentFilter? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get roles => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<$core.String> get contentTypes => $_getList(1);
+}
+
+class RecallMessagesRequest extends $pb.GeneratedMessage {
+  factory RecallMessagesRequest({
+    $core.Iterable<$core.String>? terms,
+    RecallMatchMode? matchMode,
+    $core.String? includeSessionId,
+    $core.String? excludeSessionId,
+    $core.String? currentSessionId,
+    RecallContentFilter? filter,
+    $1.Timestamp? createdAfter,
+    $1.Timestamp? createdBefore,
+    $core.int? limit,
+    $core.String? semanticQuery,
+  }) {
+    final result = RecallMessagesRequest._();
+    if (terms != null) result.terms.addAll(terms);
+    if (matchMode != null) result.matchMode = matchMode;
+    if (includeSessionId != null) result.includeSessionId = includeSessionId;
+    if (excludeSessionId != null) result.excludeSessionId = excludeSessionId;
+    if (currentSessionId != null) result.currentSessionId = currentSessionId;
+    if (filter != null) result.filter = filter;
+    if (createdAfter != null) result.createdAfter = createdAfter;
+    if (createdBefore != null) result.createdBefore = createdBefore;
+    if (limit != null) result.limit = limit;
+    if (semanticQuery != null) result.semanticQuery = semanticQuery;
+    return result;
+  }
+
+  RecallMessagesRequest._();
+
+  factory RecallMessagesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecallMessagesRequest()..mergeFromBuffer(data, registry);
+  factory RecallMessagesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecallMessagesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecallMessagesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RecallMessagesRequest.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'terms')
+    ..aE<RecallMatchMode>(2, _omitFieldNames ? '' : 'matchMode',
+        enumValues: RecallMatchMode.values)
+    ..aOS(3, _omitFieldNames ? '' : 'includeSessionId')
+    ..aOS(4, _omitFieldNames ? '' : 'excludeSessionId')
+    ..aOS(5, _omitFieldNames ? '' : 'currentSessionId')
+    ..aOM<RecallContentFilter>(6, _omitFieldNames ? '' : 'filter',
+        subBuilder: RecallContentFilter.$_createMessage)
+    ..aOM<$1.Timestamp>(7, _omitFieldNames ? '' : 'createdAfter',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$1.Timestamp>(8, _omitFieldNames ? '' : 'createdBefore',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aI(9, _omitFieldNames ? '' : 'limit')
+    ..aOS(10, _omitFieldNames ? '' : 'semanticQuery')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecallMessagesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecallMessagesRequest copyWith(
+          void Function(RecallMessagesRequest) updates) =>
+      super.copyWith((message) => updates(message as RecallMessagesRequest))
+          as RecallMessagesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RecallMessagesRequest() / RecallMessagesRequest.new instead')
+  static RecallMessagesRequest create() => RecallMessagesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => RecallMessagesRequest._();
+  @$core.override
+  RecallMessagesRequest createEmptyInstance() => RecallMessagesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RecallMessagesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecallMessagesRequest>(
+          RecallMessagesRequest.$_createMessage);
+  static RecallMessagesRequest? _defaultInstance;
+
+  /// Bounded repeated literal terms (max 12 terms, each <= 256 UTF-8 bytes).
+  /// Every term is bound safely as literal text; FTS5 operators cannot be
+  /// injected.
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get terms => $_getList(0);
+
+  /// Unsupported numeric values are rejected with InvalidArgument.
+  @$pb.TagNumber(2)
+  RecallMatchMode get matchMode => $_getN(1);
+  @$pb.TagNumber(2)
+  set matchMode(RecallMatchMode value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMatchMode() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMatchMode() => $_clearField(2);
+
+  /// Optional single-session scope. Conflicts with current_session_id.
+  @$pb.TagNumber(3)
+  $core.String get includeSessionId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set includeSessionId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasIncludeSessionId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearIncludeSessionId() => $_clearField(3);
+
+  /// Optional single-session exclusion. Conflicts with current_session_id.
+  @$pb.TagNumber(4)
+  $core.String get excludeSessionId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set excludeSessionId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasExcludeSessionId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearExcludeSessionId() => $_clearField(4);
+
+  /// Optional dual-scope recall: returns server-ranked candidates from both
+  /// earlier chat sessions and current_session_id in one RPC so neither scope
+  /// crowds out the other.
+  @$pb.TagNumber(5)
+  $core.String get currentSessionId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set currentSessionId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCurrentSessionId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCurrentSessionId() => $_clearField(5);
+
+  /// Optional role/content_type allowlist.
+  @$pb.TagNumber(6)
+  RecallContentFilter get filter => $_getN(5);
+  @$pb.TagNumber(6)
+  set filter(RecallContentFilter value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFilter() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFilter() => $_clearField(6);
+  @$pb.TagNumber(6)
+  RecallContentFilter ensureFilter() => $_ensure(5);
+
+  /// Optional inclusive lower bound on message created_at.
+  @$pb.TagNumber(7)
+  $1.Timestamp get createdAfter => $_getN(6);
+  @$pb.TagNumber(7)
+  set createdAfter($1.Timestamp value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCreatedAfter() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCreatedAfter() => $_clearField(7);
+  @$pb.TagNumber(7)
+  $1.Timestamp ensureCreatedAfter() => $_ensure(6);
+
+  /// Optional exclusive upper bound on message created_at.
+  @$pb.TagNumber(8)
+  $1.Timestamp get createdBefore => $_getN(7);
+  @$pb.TagNumber(8)
+  set createdBefore($1.Timestamp value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasCreatedBefore() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearCreatedBefore() => $_clearField(8);
+  @$pb.TagNumber(8)
+  $1.Timestamp ensureCreatedBefore() => $_ensure(7);
+
+  /// Maximum hits per scope (1..100; 0 defaults to 40; >100 or <0 fails with
+  /// InvalidArgument).
+  @$pb.TagNumber(9)
+  $core.int get limit => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set limit($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasLimit() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearLimit() => $_clearField(9);
+
+  /// Optional raw natural-language utterance used only when opt-in local
+  /// semantic retrieval is enabled on the orchestrator (never parsed as FTS5
+  /// syntax; <= 1024 UTF-8 bytes).
+  @$pb.TagNumber(10)
+  $core.String get semanticQuery => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set semanticQuery($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasSemanticQuery() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearSemanticQuery() => $_clearField(10);
+}
+
+class RecallHit extends $pb.GeneratedMessage {
+  factory RecallHit({
+    $2.Message? message,
+    $core.double? score,
+    $core.int? matchedTerms,
+    $core.String? snippet,
+    $core.Iterable<$core.String>? matchSources,
+  }) {
+    final result = RecallHit._();
+    if (message != null) result.message = message;
+    if (score != null) result.score = score;
+    if (matchedTerms != null) result.matchedTerms = matchedTerms;
+    if (snippet != null) result.snippet = snippet;
+    if (matchSources != null) result.matchSources.addAll(matchSources);
+    return result;
+  }
+
+  RecallHit._();
+
+  factory RecallHit.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecallHit()..mergeFromBuffer(data, registry);
+  factory RecallHit.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecallHit()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecallHit',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RecallHit.$_createMessage)
+    ..aOM<$2.Message>(1, _omitFieldNames ? '' : 'message',
+        subBuilder: $2.Message.$_createMessage)
+    ..aD(2, _omitFieldNames ? '' : 'score')
+    ..aI(3, _omitFieldNames ? '' : 'matchedTerms')
+    ..aOS(4, _omitFieldNames ? '' : 'snippet')
+    ..pPS(5, _omitFieldNames ? '' : 'matchSources')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecallHit clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecallHit copyWith(void Function(RecallHit) updates) =>
+      super.copyWith((message) => updates(message as RecallHit)) as RecallHit;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RecallHit() / RecallHit.new instead')
+  static RecallHit create() => RecallHit._();
+  static $pb.GeneratedMessage $_createMessage() => RecallHit._();
+  @$core.override
+  RecallHit createEmptyInstance() => RecallHit._();
+  @$core.pragma('dart2js:noInline')
+  static RecallHit getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecallHit>(RecallHit.$_createMessage);
+  static RecallHit? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $2.Message get message => $_getN(0);
+  @$pb.TagNumber(1)
+  set message($2.Message value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasMessage() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearMessage() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $2.Message ensureMessage() => $_ensure(0);
+
+  /// Finite and non-negative server ranking score within this response.
+  /// Higher means more relevant within this snapshot; not comparable across
+  /// queries or snapshots.
+  @$pb.TagNumber(2)
+  $core.double get score => $_getN(1);
+  @$pb.TagNumber(2)
+  set score($core.double value) => $_setDouble(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasScore() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearScore() => $_clearField(2);
+
+  /// Number of distinct request terms matched lexically by this message.
+  @$pb.TagNumber(3)
+  $core.int get matchedTerms => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set matchedTerms($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMatchedTerms() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMatchedTerms() => $_clearField(3);
+
+  /// Bounded single-line plain-text excerpt of message.content with no
+  /// server-added markup.
+  @$pb.TagNumber(4)
+  $core.String get snippet => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set snippet($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSnippet() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSnippet() => $_clearField(4);
+
+  /// Non-empty retrieval provenance tags (for example: "lexical", "cjk",
+  /// "semantic").
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get matchSources => $_getList(4);
+}
+
+class RecallMessagesResponse extends $pb.GeneratedMessage {
+  factory RecallMessagesResponse({
+    $core.Iterable<RecallHit>? hits,
+  }) {
+    final result = RecallMessagesResponse._();
+    if (hits != null) result.hits.addAll(hits);
+    return result;
+  }
+
+  RecallMessagesResponse._();
+
+  factory RecallMessagesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecallMessagesResponse()..mergeFromBuffer(data, registry);
+  factory RecallMessagesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecallMessagesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecallMessagesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RecallMessagesResponse.$_createMessage)
+    ..pPM<RecallHit>(1, _omitFieldNames ? '' : 'hits',
+        subBuilder: RecallHit.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecallMessagesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecallMessagesResponse copyWith(
+          void Function(RecallMessagesResponse) updates) =>
+      super.copyWith((message) => updates(message as RecallMessagesResponse))
+          as RecallMessagesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RecallMessagesResponse() / RecallMessagesResponse.new instead')
+  static RecallMessagesResponse create() => RecallMessagesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => RecallMessagesResponse._();
+  @$core.override
+  RecallMessagesResponse createEmptyInstance() => RecallMessagesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RecallMessagesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecallMessagesResponse>(
+          RecallMessagesResponse.$_createMessage);
+  static RecallMessagesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<RecallHit> get hits => $_getList(0);
+}
+
 class GetConfigRequest extends $pb.GeneratedMessage {
   factory GetConfigRequest() => GetConfigRequest._();
 

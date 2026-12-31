@@ -34,15 +34,18 @@ import (
 )
 
 const (
-	maxTerms   = 6
-	minTermLen = 3
-	ellipsis   = "…"
+	maxTerms      = 6
+	minTermLen    = 3
+	minCJKTermLen = 2
+	maxTermBytes  = 256
+	ellipsis      = "…"
 
-	// perScopeTermHits is deliberately far larger than maxExcerpts. Each term
-	// gets one earlier-session search and one current-session search so neither
-	// scope can crowd the other out before rank() removes admitted duplicates.
-	// At maxTerms this is bounded to 12 local queries and 480 returned rows under
-	// one shared deadline.
+	maxSemanticQueryBytes = 1024
+
+	// perScopeTermHits caps candidate rows per scope (earlier sessions and
+	// current session) returned by one structured RecallMessages RPC so neither
+	// scope crowds the other out before admitted in-context duplicates are
+	// filtered out.
 	perScopeTermHits = 40
 
 	// Defaults applied when a Recaller leaves a budget unset, so that a
@@ -169,8 +172,9 @@ func (p *preparedRecallHits) addTerm(term string, found []Excerpt, maxChars int)
 	}
 }
 
-// Searcher is the orchestrator lookup this package needs, kept narrow so tests
-// can supply a fake without standing up a gRPC server.
+// Searcher is the legacy per-term orchestrator lookup kept for narrow test
+// fakes; production clients also implement StructuredRecaller so PrepareRecall
+// issues a single server-ranked RecallMessages RPC per turn (MEM-004).
 type Searcher interface {
 	SearchMessages(
 		ctx context.Context,
@@ -179,6 +183,35 @@ type Searcher interface {
 		excludedSessionID string,
 		limit int,
 	) ([]Excerpt, error)
+}
+
+// RecallRequest is the structured one-call recall query sent over
+// SessionService.RecallMessages.
+type RecallRequest struct {
+	Terms            []string
+	MatchMode        string
+	IncludeSessionID string
+	ExcludeSessionID string
+	CurrentSessionID string
+	SemanticQuery    string
+	Limit            int
+}
+
+// RecalledHit is one server-ranked result from SessionService.RecallMessages.
+type RecalledHit struct {
+	Excerpt      Excerpt
+	Score        float64
+	MatchedTerms int
+	Snippet      string
+	MatchSources []string
+}
+
+// StructuredRecaller performs one-call, server-ranked recall (MEM-004,
+// MEM-016, MEM-013). When Recaller.Search implements this interface,
+// PrepareRecall executes exactly one RecallMessages RPC instead of fanning out
+// per term and scope.
+type StructuredRecaller interface {
+	RecallMessages(ctx context.Context, request RecallRequest) ([]RecalledHit, error)
 }
 
 // Recaller surfaces excerpts from earlier sessions.
@@ -250,20 +283,39 @@ func (r *Recaller) PrepareRecall(
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// SearchMessages is an exact PHRASE search: the orchestrator wraps whatever
-	// it is given in double quotes, so a whole utterance would match nothing and
-	// FTS5 OR/AND operators cannot be injected. One single-term query each (a
-	// one-word phrase is a plain term match) and merge here instead. The store is
-	// a local SQLite file over loopback, so the extra round-trips are cheap.
+	// Structured one-call recall (MEM-004): when the client implements
+	// StructuredRecaller, replace the per-term/per-scope fan-out with a single
+	// server-ranked RecallMessages RPC.
+	if structured, ok := r.Search.(StructuredRecaller); ok {
+		hits, err := structured.RecallMessages(ctx, RecallRequest{
+			Terms:            queries,
+			MatchMode:        "terms",
+			CurrentSessionID: currentSessionID,
+			SemanticQuery:    truncateUTF8Bytes(strings.TrimSpace(userText), maxSemanticQueryBytes),
+			Limit:            perScopeTermHits,
+		})
+		if err != nil || len(hits) == 0 {
+			return none
+		}
+		preparedServer := prepareServerRecallHits(hits, r.MaxChars)
+		return func(rankCtx context.Context, inContext []llm.ChatMessage) (llm.ChatMessage, bool) {
+			if rankCtx.Err() != nil {
+				return llm.ChatMessage{}, false
+			}
+			excerpts := rankServerPrepared(preparedServer, currentSessionID, inContextKeys(inContext), r.MaxExcerpts, r.MaxChars)
+			block, ok := Render(excerpts)
+			if r.ObserveSelection != nil {
+				r.ObserveSelection(append([]Excerpt(nil), excerpts...))
+			}
+			return block, ok
+		}
+	}
+
+	// Legacy per-term SearchMessages fallback for narrow test fakes.
 	prepared := newPreparedRecallHits()
 	for _, query := range queries {
 		found, err := r.Search.SearchMessages(ctx, query, "", currentSessionID, perScopeTermHits)
 		if err != nil {
-			// Stop, but keep what earlier terms already returned. The queries share
-			// one deadline, so the usual failure is a late term tripping it —
-			// discarding the results already in hand would degrade an incomplete
-			// recall into no recall for nothing. An error on the first query still
-			// leaves hits empty, so a dead backend produces no block at all.
 			break
 		}
 		if currentSessionID != "" {
@@ -333,22 +385,95 @@ func inContextKey(role string, content string) string {
 	return string(sum[:])
 }
 
-// terms reduces the user's text to search terms: lowercased, stopwords and very
-// short words dropped, deduped, order preserved, capped.
+type termScript int
+
+const (
+	scriptNone termScript = iota
+	scriptWord
+	scriptCJK
+)
+
+// classifyTermRune distinguishes CJK runs (including Ideographic Iteration
+// Mark U+3005 々, Hiragana, Katakana + U+30FC ー, Han, and Hangul) from
+// non-CJK word tokens without splitting mixed Han+kana words such as 買い物,
+// 引っ越し, 締め切り, or 佐々木. The orchestrator indexes cross-script CJK
+// bigrams directly.
+func classifyTermRune(r rune) termScript {
+	switch {
+	case r == 0x3005,
+		(r >= 0x3041 && r <= 0x3096),
+		(r >= 0x30A1 && r <= 0x30FA),
+		r == 0x30FC,
+		(r >= 0x3400 && r <= 0x4DBF),
+		(r >= 0x4E00 && r <= 0x9FFF),
+		(r >= 0xF900 && r <= 0xFAFF),
+		(r >= 0x20000 && r <= 0x2FA1F),
+		(r >= 0xAC00 && r <= 0xD7AF),
+		(r >= 0x1100 && r <= 0x11FF),
+		(r >= 0x3130 && r <= 0x318F):
+		return scriptCJK
+	case isWordRune(r):
+		return scriptWord
+	default:
+		return scriptNone
+	}
+}
+
+// terms reduces the user's text to search terms: lowercased, stopwords and
+// short non-CJK words dropped, CJK runs kept whole (split only from non-CJK
+// tokens) with a 2-rune minimum (MEM-016), oversized tokens bounded to
+// maxTermBytes so one pasted blob never fails the RecallMessages RPC, deduped,
+// order preserved, and capped at maxTerms.
 func terms(text string) []string {
-	fields := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
-		return !isWordRune(r)
-	})
-	seen := make(map[string]bool, len(fields))
-	out := make([]string, 0, maxTerms)
-	for _, field := range fields {
-		// Length in runes, not bytes: three bytes is one character in most scripts
-		// and would drop terms the index holds perfectly well.
-		if utf8.RuneCountInString(field) < minTermLen || stopwords[field] || seen[field] {
+	type segment struct {
+		text   string
+		script termScript
+	}
+	var segments []segment
+	var buf strings.Builder
+	current := scriptNone
+	flush := func() {
+		if buf.Len() > 0 && current != scriptNone {
+			segments = append(segments, segment{text: buf.String(), script: current})
+		}
+		buf.Reset()
+		current = scriptNone
+	}
+	for _, r := range strings.ToLower(text) {
+		script := classifyTermRune(r)
+		if script == scriptNone {
+			flush()
 			continue
 		}
-		seen[field] = true
-		out = append(out, field)
+		if script != current {
+			flush()
+			current = script
+		}
+		buf.WriteRune(r)
+	}
+	flush()
+
+	seen := make(map[string]bool, len(segments))
+	out := make([]string, 0, maxTerms)
+	for _, seg := range segments {
+		termText := seg.text
+		if seg.script == scriptCJK {
+			if len(termText) > maxTermBytes {
+				termText = truncateUTF8Bytes(termText, maxTermBytes)
+			}
+			if utf8.RuneCountInString(termText) < minCJKTermLen {
+				continue
+			}
+		} else {
+			if len(termText) > maxTermBytes || utf8.RuneCountInString(termText) < minTermLen || stopwords[termText] {
+				continue
+			}
+		}
+		if seen[termText] {
+			continue
+		}
+		seen[termText] = true
+		out = append(out, termText)
 		if len(out) == maxTerms {
 			break
 		}
@@ -356,21 +481,117 @@ func terms(text string) []string {
 	return out
 }
 
+func truncateUTF8Bytes(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	end := maxBytes
+	for end > 0 && (s[end]&0xC0) == 0x80 {
+		end--
+	}
+	return s[:end]
+}
+
 // isWordRune mirrors the orchestrator's own FTS5 token test
-// (repository.hasFTS5Token), which is Unicode-aware. An ASCII-only rule here
-// would shred "clúster" into fragments the index never tokenised and would
-// produce no terms at all — so never any query — for Cyrillic and other
-// non-Latin alphabets that are in fact fully indexed and searchable.
-//
-// Known limitation — scripts without whitespace segmentation: FTS5's unicode61
-// tokeniser classifies kana and ideographs as letters and only splits on
-// non-alphanumerics, so a contiguous CJK run is ONE token on both sides. Recall
-// therefore fires for Japanese/Chinese only on a verbatim repeat of the whole
-// run, never on the substantive words inside it (and minTermLen drops runs
-// shorter than three characters entirely). Fixing that needs a word segmenter
-// matched to a segmenting tokeniser in the index, not a change to this rule.
+// (repository.hasFTS5Token), which is Unicode-aware.
 func isWordRune(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r)
+}
+
+type preparedServerRecall struct {
+	order        []string
+	candidates   map[string]preparedRecallCandidate
+	matchedTerms map[string]int
+}
+
+func prepareServerRecallHits(hits []RecalledHit, maxChars int) *preparedServerRecall {
+	if maxChars <= 0 {
+		maxChars = defaultMaxChars
+	}
+	prepared := &preparedServerRecall{
+		order:        make([]string, 0, len(hits)),
+		candidates:   make(map[string]preparedRecallCandidate, len(hits)),
+		matchedTerms: make(map[string]int, len(hits)),
+	}
+	for _, hit := range hits {
+		excerpt := hit.Excerpt
+		if !isRecallableExcerpt(excerpt) || strings.TrimSpace(excerpt.Content) == "" {
+			continue
+		}
+		key := dedupKey(excerpt)
+		if _, exists := prepared.candidates[key]; exists {
+			continue
+		}
+		contextKey := inContextKey(excerpt.Role, excerpt.Content)
+		if len(excerpt.Content) > maxChars {
+			excerpt.Content = strings.Clone(truncate(excerpt.Content, maxChars))
+		} else {
+			excerpt.Content = strings.Clone(excerpt.Content)
+		}
+		prepared.candidates[key] = preparedRecallCandidate{
+			excerpt:    excerpt,
+			contextKey: contextKey,
+		}
+		prepared.matchedTerms[key] = hit.MatchedTerms
+		prepared.order = append(prepared.order, key)
+	}
+	return prepared
+}
+
+func rankServerPrepared(
+	prepared *preparedServerRecall,
+	currentSessionID string,
+	inContext *inContextIndex,
+	maxExcerpts int,
+	maxChars int,
+) []Excerpt {
+	if prepared == nil || len(prepared.order) == 0 {
+		return nil
+	}
+	if maxExcerpts <= 0 {
+		maxExcerpts = defaultMaxExcerpts
+	}
+	if maxChars <= 0 {
+		maxChars = defaultMaxChars
+	}
+	suppressed := suppressedCurrentSessionCandidates(prepared.candidates, currentSessionID, inContext)
+	// Keep lexical matches (earlier then omitted current session) strictly ahead
+	// of semantic-only matches across both scopes so weak semantic hits from
+	// earlier sessions can never crowd out an exact lexical match.
+	earlierLexical := make([]*scored, 0, len(prepared.order))
+	currentLexical := make([]*scored, 0, len(prepared.order))
+	earlierSemantic := make([]*scored, 0, len(prepared.order))
+	currentSemantic := make([]*scored, 0, len(prepared.order))
+	for i, key := range prepared.order {
+		if suppressed[key] {
+			continue
+		}
+		candidate, ok := prepared.candidates[key]
+		if !ok {
+			continue
+		}
+		entry := &scored{excerpt: candidate.excerpt, matches: prepared.matchedTerms[key], order: i}
+		isCurrent := candidate.excerpt.SessionID == currentSessionID
+		if entry.matches > 0 {
+			if isCurrent {
+				currentLexical = append(currentLexical, entry)
+			} else {
+				earlierLexical = append(earlierLexical, entry)
+			}
+		} else {
+			if isCurrent {
+				currentSemantic = append(currentSemantic, entry)
+			} else {
+				earlierSemantic = append(earlierSemantic, entry)
+			}
+		}
+	}
+	ordered := make([]*scored, 0, len(earlierLexical)+len(currentLexical)+len(earlierSemantic)+len(currentSemantic))
+	ordered = append(ordered, earlierLexical...)
+	ordered = append(ordered, currentLexical...)
+	ordered = append(ordered, earlierSemantic...)
+	ordered = append(ordered, currentSemantic...)
+	return budgetOrdered(ordered, maxExcerpts, maxChars)
 }
 
 type scored struct {
@@ -575,7 +796,10 @@ func budgetScored(
 	sortScope(earlierSession)
 	sortScope(currentSession)
 	ordered := append(earlierSession, currentSession...)
+	return budgetOrdered(ordered, maxExcerpts, maxChars)
+}
 
+func budgetOrdered(ordered []*scored, maxExcerpts int, maxChars int) []Excerpt {
 	out := make([]Excerpt, 0, len(ordered))
 	remaining := maxChars
 	for i, entry := range ordered {

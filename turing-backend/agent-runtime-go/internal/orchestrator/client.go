@@ -111,7 +111,55 @@ func (c *Client) FetchMessages(ctx context.Context, sessionID string, beforeMess
 // cmd/runtime passes this client as the recaller's Searcher. Asserted here so a
 // change to either side is caught at compile time in this package, rather than
 // only where they are wired together.
-var _ memory.Searcher = (*Client)(nil)
+var (
+	_ memory.Searcher           = (*Client)(nil)
+	_ memory.StructuredRecaller = (*Client)(nil)
+)
+
+// RecallMessages runs a single structured, server-ranked recall RPC (MEM-004,
+// MEM-016, MEM-013), replacing per-term SearchMessages fan-out.
+func (c *Client) RecallMessages(ctx context.Context, req memory.RecallRequest) ([]memory.RecalledHit, error) {
+	mode := turingv1.RecallMatchMode_RECALL_MATCH_MODE_TERMS
+	if req.MatchMode == "phrase" {
+		mode = turingv1.RecallMatchMode_RECALL_MATCH_MODE_PHRASE
+	}
+	resp, err := c.sessions.RecallMessages(c.withAuth(ctx), &turingv1.RecallMessagesRequest{
+		Terms:            req.Terms,
+		MatchMode:        mode,
+		IncludeSessionId: req.IncludeSessionID,
+		ExcludeSessionId: req.ExcludeSessionID,
+		CurrentSessionId: req.CurrentSessionID,
+		SemanticQuery:    req.SemanticQuery,
+		Limit:            int32(req.Limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	hits := resp.GetHits()
+	out := make([]memory.RecalledHit, 0, len(hits))
+	for _, hit := range hits {
+		message := hit.GetMessage()
+		role, ok := chatRole(message.GetRole())
+		if !ok {
+			continue
+		}
+		out = append(out, memory.RecalledHit{
+			Excerpt: memory.Excerpt{
+				MessageID:   message.GetMessageId(),
+				SessionID:   message.GetSessionId(),
+				Role:        role,
+				ContentType: message.GetContentType(),
+				Content:     message.GetContent(),
+				CreatedAt:   message.GetCreatedAt().AsTime(),
+			},
+			Score:        hit.GetScore(),
+			MatchedTerms: int(hit.GetMatchedTerms()),
+			Snippet:      hit.GetSnippet(),
+			MatchSources: append([]string(nil), hit.GetMatchSources()...),
+		})
+	}
+	return out, nil
+}
 
 // Note the orchestrator treats the query as an exact phrase, so callers should
 // pass a single term rather than a sentence (see the memory package).

@@ -69,6 +69,13 @@ services:
       # TURING_LOCAL_* replacement is empty.
       TURING_LOCAL_MODEL: ${TURING_LOCAL_MODEL:-}
       TURING_LOCAL_CONTEXT_WINDOW_TOKENS: ${TURING_LOCAL_CONTEXT_WINDOW_TOKENS:-}
+      # Opt-in local-only semantic embeddings (MEM-013, off by default). Passed
+      # through empty so the orchestrator owns defaults and enforces local-only URLs.
+      TURING_LOCAL_EMBEDDINGS_ENABLED: ${TURING_LOCAL_EMBEDDINGS_ENABLED:-}
+      TURING_LOCAL_EMBEDDINGS_ENGINE: ${TURING_LOCAL_EMBEDDINGS_ENGINE:-}
+      TURING_LOCAL_EMBEDDINGS_URL: ${TURING_LOCAL_EMBEDDINGS_URL:-}
+      TURING_LOCAL_EMBEDDINGS_MODEL: ${TURING_LOCAL_EMBEDDINGS_MODEL:-}
+      TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS: ${TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       OLLAMA_CONTEXT_WINDOW_TOKENS: ${OLLAMA_CONTEXT_WINDOW_TOKENS:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
@@ -159,6 +166,10 @@ services:
       - net-system
       - net-files
       - net-mcp-registry
+    # Needed only when opt-in local semantic embeddings (MEM-013) reach a
+    # same-machine Ollama or OpenAI-compatible engine on Linux Docker hosts.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 
   turing-agent-runtime-general:
     # The in-process reconnect loop covers stream failures; this covers what it

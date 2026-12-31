@@ -27,16 +27,65 @@ import (
 type fakeSessions struct {
 	turingv1.SessionServiceClient
 
-	gotCtx context.Context // recorded so the test can assert on the outgoing auth metadata
-	gotReq *turingv1.SearchMessagesRequest
-	resp   *turingv1.SearchMessagesResponse
-	err    error
+	gotCtx       context.Context // recorded so the test can assert on the outgoing auth metadata
+	gotReq       *turingv1.SearchMessagesRequest
+	resp         *turingv1.SearchMessagesResponse
+	gotRecallReq *turingv1.RecallMessagesRequest
+	recallResp   *turingv1.RecallMessagesResponse
+	err          error
 }
 
 func (f *fakeSessions) SearchMessages(ctx context.Context, in *turingv1.SearchMessagesRequest, _ ...grpc.CallOption) (*turingv1.SearchMessagesResponse, error) {
 	f.gotCtx = ctx
 	f.gotReq = in
 	return f.resp, f.err
+}
+
+func (f *fakeSessions) RecallMessages(ctx context.Context, in *turingv1.RecallMessagesRequest, _ ...grpc.CallOption) (*turingv1.RecallMessagesResponse, error) {
+	f.gotCtx = ctx
+	f.gotRecallReq = in
+	return f.recallResp, f.err
+}
+
+func TestRecallMessagesMapsHitsAndForwardsAuthMetadata(t *testing.T) {
+	createdAt := time.Date(2026, 4, 5, 6, 7, 8, 0, time.UTC)
+	fake := &fakeSessions{recallResp: &turingv1.RecallMessagesResponse{Hits: []*turingv1.RecallHit{{
+		Message: &turingv1.Message{
+			MessageId:   "msg-r1",
+			SessionId:   "session-old",
+			Role:        turingv1.MessageRole_MESSAGE_ROLE_SYSTEM,
+			ContentType: backendegress.DelegationResultsContentType,
+			Content:     "Research: 東京 confirmed",
+			CreatedAt:   timestamppb.New(createdAt),
+		},
+		Score:        12.5,
+		MatchedTerms: 1,
+		Snippet:      "Research: 東京 confirmed",
+		MatchSources: []string{"cjk", "lexical"},
+	}}}}
+	client := &Client{sessions: fake, token: "runtime-token"}
+
+	hits, err := client.RecallMessages(context.Background(), memory.RecallRequest{
+		Terms:            []string{"東京"},
+		MatchMode:        "terms",
+		CurrentSessionID: "session-now",
+		SemanticQuery:    "東京の研究室",
+		Limit:            40,
+	})
+	if err != nil {
+		t.Fatalf("RecallMessages: %v", err)
+	}
+	md, _ := metadata.FromOutgoingContext(fake.gotCtx)
+	if auth := md.Get("authorization"); len(auth) != 1 || auth[0] != "Bearer runtime-token" {
+		t.Fatalf("authorization metadata = %v, want Bearer runtime-token", auth)
+	}
+	if fake.gotRecallReq.GetCurrentSessionId() != "session-now" || fake.gotRecallReq.GetSemanticQuery() != "東京の研究室" || fake.gotRecallReq.GetLimit() != 40 {
+		t.Fatalf("unexpected proto request: %+v", fake.gotRecallReq)
+	}
+	if len(hits) != 1 || hits[0].Excerpt.MessageID != "msg-r1" || hits[0].Excerpt.Role != "system" ||
+		hits[0].Excerpt.ContentType != backendegress.DelegationResultsContentType || hits[0].MatchedTerms != 1 {
+		t.Fatalf("unexpected mapped hits: %+v", hits)
+	}
 }
 
 // The row id is the thing recall dedupes on, and it was in fact dropped here

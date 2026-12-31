@@ -167,15 +167,47 @@ exist only inside the response that computed them. Scoring and snippet
 construction are local SQLite work in the orchestrator process, so this
 capability performs no remote egress and sends no message content anywhere.
 
-### Runtime recall is unchanged
+### Runtime structured one-call recall (MEM-004), CJK lexical recall (MEM-016), and opt-in local semantic retrieval (MEM-013)
 
-The runtime's orchestrator client deliberately leaves `response_format`
-unspecified and keeps reading `messages`, so recall still injects its own raw
-excerpts with its existing term extraction, deduplication, and re-ranking.
-Migrating recall to `hits` belongs to MEM-004; this layer does not partially
-change recall ranking. The Flutter client is the consumer that requests `HITS`
-today and renders the server snippet verbatim, keeping its own opening-excerpt
-cut only as the mixed-version fallback.
+`SessionService.RecallMessages` replaces the runtime's per-term `SearchMessages`
+fan-out with a single server-ranked RPC accepting repeated validated literal
+terms (capped at 12 terms, 256 bytes each; FTS5 operators cannot be injected),
+match modes (`TERMS`, `PHRASE`), session scoping (`include_session_id`,
+`exclude_session_id`, or dual-scope `current_session_id` returning earlier and
+current-session candidates in one call), role/content-type filters (defaulting
+fail-closed to user/assistant text plus Wave 1 attributed `delegation_results`),
+and `created_after`/`created_before` time bounds.
+
+Explicit CJK lexical recall (`MEM-016`) keeps `messages_fts` and
+`memory_notes_fts` (`unicode61`) intact for exact IDs and non-CJK tokens while
+maintaining cascade-owned `message_cjk_bigrams` and `memory_note_cjk_bigrams`
+tables via SQLite triggers (guarded by a CJK `GLOB` class so ASCII and non-CJK
+multibyte text skips recursion, indexing up to 65,536 runes per body, and
+deleted transactionally via `ON DELETE CASCADE`). Both `SearchMessages` (legacy
+and `HITS` projections), `RecallMessages`, and `memory.search`
+(`SearchMemoryNotesScoped`) share this CJK index, and the runtime keeps
+contiguous CJK runs whole (minimum 2 runes, including `々` U+3005 and `ー`
+U+30FC) while splitting only at CJK/non-CJK boundaries and bounding each term
+to 256 UTF-8 bytes.
+
+Optional local semantic retrieval (`MEM-013`, default off via
+`TURING_LOCAL_EMBEDDINGS_ENABLED=false`) embeds recallable messages and accepted
+beliefs strictly against a same-machine Ollama (`/api/embed`) or
+OpenAI-compatible (`/v1/embeddings`) endpoint validated through
+`egress.ParseLocalEndpoint`, `egress.NoRedirectClient`, and a direct
+`Proxy: nil` transport — zero remote egress even when `HTTP_PROXY` is set.
+Derived vectors live in `message_embeddings` and `memory_embeddings` with
+`NOT NULL` `ON DELETE CASCADE` foreign keys and content-update/withdrawal
+invalidation triggers, synced in byte-bounded isolated sub-batches on
+`maintenance.Loop`. Hybrid retrieval in `RecallMessages` and
+`SearchMemoryNotesHybrid` applies SQL time-bound and visibility prefilters over
+a bounded window (up to 2,000 most recent in-range vectors per scope), bounds
+embedder wait to leave deadline headroom for lexical SQL, keeps lexical hits
+ahead of semantic-only hits across scopes, and always falls back cleanly to
+lexical recall when embeddings are disabled, offline, or timing out.
+
+The Flutter client continues to request `SearchMessages` with `HITS` and renders
+server snippets verbatim.
 
 ## Deterministic evaluation
 

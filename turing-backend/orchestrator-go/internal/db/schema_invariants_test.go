@@ -275,6 +275,10 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	// Revision-level supporting provenance (excerpt hashes only); cascades from
 	// both the owning revision and the source session/message.
 	{table: "memory_note_revision_evidence", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{table: "message_cjk_bigrams", kind: schemaTableCascadeOwned, sourceTable: "messages"},
+	{table: "memory_note_cjk_bigrams", kind: schemaTableCascadeOwned, sourceTable: "memory_notes"},
+	{table: "message_embeddings", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{table: "memory_embeddings", kind: schemaTableCascadeOwned, sourceTable: "memory_notes"},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

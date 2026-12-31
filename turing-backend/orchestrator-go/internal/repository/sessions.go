@@ -641,6 +641,22 @@ func (r *Repository) SearchMessages(
 	query string,
 	limit int,
 ) ([]Message, error) {
+	if containsCJK(query) {
+		hits, err := r.searchMessagesCJK(ctx, searchMessagesInput{
+			sessionID:         sessionID,
+			excludedSessionID: excludedSessionID,
+			query:             query,
+			limit:             limit,
+		}, false, nil)
+		if err != nil {
+			return nil, err
+		}
+		messages := make([]Message, len(hits))
+		for i, hit := range hits {
+			messages[i] = hit.Message
+		}
+		return messages, nil
+	}
 	predicate, args, ok := searchMessagesPredicate(searchMessagesInput{
 		sessionID:         sessionID,
 		excludedSessionID: excludedSessionID,

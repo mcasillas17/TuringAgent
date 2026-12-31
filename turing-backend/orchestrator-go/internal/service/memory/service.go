@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"google.golang.org/grpc/codes"
@@ -98,6 +99,7 @@ type Server struct {
 	extractCancel     context.CancelFunc
 	extractCh         chan string
 	extractWG         sync.WaitGroup
+	embedder          embeddings.Embedder
 	// displayRoot is the vault named the way the person using it would name
 	// it, and it is the only thing MemorySettings.vault_root ever carries.
 	//
@@ -148,6 +150,7 @@ func (s *Server) SetMemoryDisplayRoot(root string) { s.displayRoot = root }
 func (s *Server) SetRegistryChangeNotifier(notifier RegistryChangeNotifier) { s.notifier = notifier }
 func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer)             { s.approvals = enforcer }
 func (s *Server) SetUnattendedRefuser(refuser UnattendedRefuser)            { s.unattendedRefuser = refuser }
+func (s *Server) SetEmbedder(embedder embeddings.Embedder)                  { s.embedder = embedder }
 
 func (s *Server) notifyRegistryChanged() {
 	if s.notifier == nil {

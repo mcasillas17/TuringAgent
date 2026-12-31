@@ -169,6 +169,79 @@ message SearchMessagesResponse {
   repeated SearchHit hits = 2;
 }
 
+// Selects how RecallMessages matches repeated validated terms.
+enum RecallMatchMode {
+  // Defaults to RECALL_MATCH_MODE_TERMS.
+  RECALL_MATCH_MODE_UNSPECIFIED = 0;
+  // Matches any validated term, ranked by distinct matched terms, recency, and
+  // relevance (plus optional local semantic similarity when enabled).
+  RECALL_MATCH_MODE_TERMS = 1;
+  // Matches every validated term as a literal phrase.
+  RECALL_MATCH_MODE_PHRASE = 2;
+}
+
+// Restricts RecallMessages results by stored role and content_type.
+// When empty, RecallMessages fails closed to recallable conversation turns:
+// user/assistant ("", "text") plus attributed system "delegation_results".
+message RecallContentFilter {
+  repeated string roles = 1;
+  repeated string content_types = 2;
+}
+
+message RecallMessagesRequest {
+  // Bounded repeated literal terms (max 12 terms, each <= 256 UTF-8 bytes).
+  // Every term is bound safely as literal text; FTS5 operators cannot be
+  // injected.
+  repeated string terms = 1;
+  // Unsupported numeric values are rejected with InvalidArgument.
+  RecallMatchMode match_mode = 2;
+  // Optional single-session scope. Conflicts with current_session_id.
+  string include_session_id = 3;
+  // Optional single-session exclusion. Conflicts with current_session_id.
+  string exclude_session_id = 4;
+  // Optional dual-scope recall: returns server-ranked candidates from both
+  // earlier chat sessions and current_session_id in one RPC so neither scope
+  // crowds out the other.
+  string current_session_id = 5;
+  // Optional role/content_type allowlist.
+  RecallContentFilter filter = 6;
+  // Optional inclusive lower bound on message created_at.
+  google.protobuf.Timestamp created_after = 7;
+  // Optional exclusive upper bound on message created_at.
+  google.protobuf.Timestamp created_before = 8;
+  // Maximum hits per scope (1..100; 0 defaults to 40; >100 or <0 fails with
+  // InvalidArgument).
+  int32 limit = 9;
+  // Optional raw natural-language utterance used only when opt-in local
+  // semantic retrieval is enabled on the orchestrator (never parsed as FTS5
+  // syntax; <= 1024 UTF-8 bytes).
+  string semantic_query = 10;
+}
+
+message RecallHit {
+  Message message = 1;
+
+  // Finite and non-negative server ranking score within this response.
+  // Higher means more relevant within this snapshot; not comparable across
+  // queries or snapshots.
+  double score = 2;
+
+  // Number of distinct request terms matched lexically by this message.
+  int32 matched_terms = 3;
+
+  // Bounded single-line plain-text excerpt of message.content with no
+  // server-added markup.
+  string snippet = 4;
+
+  // Non-empty retrieval provenance tags (for example: "lexical", "cjk",
+  // "semantic").
+  repeated string match_sources = 5;
+}
+
+message RecallMessagesResponse {
+  repeated RecallHit hits = 1;
+}
+
 message GetConfigRequest {}
 
 message GetConfigResponse {
@@ -204,6 +277,7 @@ service SessionService {
   rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
   rpc DeleteMessage(DeleteMessageRequest) returns (DeleteMessageResponse);
   rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse);
+  rpc RecallMessages(RecallMessagesRequest) returns (RecallMessagesResponse);
   rpc GetConfig(GetConfigRequest) returns (GetConfigResponse);
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
   rpc ListTools(ListToolsRequest) returns (ListToolsResponse);

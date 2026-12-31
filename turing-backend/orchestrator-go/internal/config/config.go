@@ -106,6 +106,14 @@ type Config struct {
 	// services to the same resolution).
 	LocalModel               string
 	LocalContextWindowTokens int
+	// Opt-in local semantic embeddings (MEM-013, default disabled). Strictly
+	// local to this machine (validated through egress.ParseLocalEndpoint);
+	// never sends user data to any remote endpoint.
+	LocalEmbeddingsEnabled   bool
+	LocalEmbeddingsEngine    string
+	LocalEmbeddingsURL       string
+	LocalEmbeddingsModel     string
+	LocalEmbeddingsTimeoutMS int
 	// DeprecatedKeys holds one sentence for each OLLAMA_* setting read because
 	// its TURING_LOCAL_* replacement was unset, for startup to log.
 	DeprecatedKeys []string
@@ -601,6 +609,41 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if localContextWindowTokens > maxContextWindowTokens {
 		return Config{}, fmt.Errorf("%s must be between 1 and %d", windowKey, maxContextWindowTokens)
 	}
+	localEmbeddingsEnabled, err := boolValue("TURING_LOCAL_EMBEDDINGS_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	localEmbeddingsEngine := strings.ToLower(strings.TrimSpace(stringValue("TURING_LOCAL_EMBEDDINGS_ENGINE", "ollama")))
+	if localEmbeddingsEngine != "ollama" && localEmbeddingsEngine != "openai" {
+		return Config{}, fmt.Errorf("TURING_LOCAL_EMBEDDINGS_ENGINE must be \"ollama\" or \"openai\"")
+	}
+	localEmbeddingsURL := strings.TrimSpace(env["TURING_LOCAL_EMBEDDINGS_URL"])
+	if localEmbeddingsURL == "" && localEmbeddingsEngine == "ollama" {
+		localEmbeddingsURL = "http://host.docker.internal:11434"
+	}
+	if localEmbeddingsURL != "" {
+		endpoint, parseErr := egress.ParseLocalEndpoint(localEmbeddingsURL)
+		if parseErr != nil {
+			return Config{}, fmt.Errorf("TURING_LOCAL_EMBEDDINGS_URL: %w", parseErr)
+		}
+		localEmbeddingsURL = endpoint.Canonical
+	} else if localEmbeddingsEnabled {
+		return Config{}, errors.New("TURING_LOCAL_EMBEDDINGS_URL is required when TURING_LOCAL_EMBEDDINGS_ENABLED=true with openai engine")
+	}
+	localEmbeddingsModel := strings.TrimSpace(env["TURING_LOCAL_EMBEDDINGS_MODEL"])
+	if localEmbeddingsModel == "" && localEmbeddingsEngine == "ollama" {
+		localEmbeddingsModel = "nomic-embed-text"
+	}
+	if len(localEmbeddingsModel) > 256 || (localEmbeddingsEnabled && localEmbeddingsModel == "") {
+		return Config{}, errors.New("TURING_LOCAL_EMBEDDINGS_MODEL must be 1..256 bytes when TURING_LOCAL_EMBEDDINGS_ENABLED=true")
+	}
+	localEmbeddingsTimeoutMS, err := positiveIntValue("TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS", 1500)
+	if err != nil {
+		return Config{}, err
+	}
+	if localEmbeddingsTimeoutMS < 100 || localEmbeddingsTimeoutMS > 30000 {
+		return Config{}, errors.New("TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS must be between 100 and 30000")
+	}
 	openAIContextWindowTokens, err := positiveIntValue("OPENAI_CONTEXT_WINDOW_TOKENS", 32768)
 	if err != nil {
 		return Config{}, err
@@ -744,6 +787,11 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		MCPConfigRoot:               mcpConfigRoot,
 		LocalModel:                  localModel,
 		LocalContextWindowTokens:    localContextWindowTokens,
+		LocalEmbeddingsEnabled:      localEmbeddingsEnabled,
+		LocalEmbeddingsEngine:       localEmbeddingsEngine,
+		LocalEmbeddingsURL:          localEmbeddingsURL,
+		LocalEmbeddingsModel:        localEmbeddingsModel,
+		LocalEmbeddingsTimeoutMS:    localEmbeddingsTimeoutMS,
 		DeprecatedKeys:              deprecated,
 		OpenAIBaseURL:               openAIBaseURL,
 		FilesMCPEnabled:             filesMCPEnabled,

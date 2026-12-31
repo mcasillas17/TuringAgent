@@ -67,6 +67,21 @@ final $typed_data.Uint8List searchMessagesResponseFormatDescriptor = $convert.ba
     'TUFUX0xFR0FDWV9NRVNTQUdFUxABEigKJFNFQVJDSF9NRVNTQUdFU19SRVNQT05TRV9GT1JNQV'
     'RfSElUUxAC');
 
+@$core.Deprecated('Use recallMatchModeDescriptor instead')
+const RecallMatchMode$json = {
+  '1': 'RecallMatchMode',
+  '2': [
+    {'1': 'RECALL_MATCH_MODE_UNSPECIFIED', '2': 0},
+    {'1': 'RECALL_MATCH_MODE_TERMS', '2': 1},
+    {'1': 'RECALL_MATCH_MODE_PHRASE', '2': 2},
+  ],
+};
+
+/// Descriptor for `RecallMatchMode`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List recallMatchModeDescriptor = $convert.base64Decode(
+    'Cg9SZWNhbGxNYXRjaE1vZGUSIQodUkVDQUxMX01BVENIX01PREVfVU5TUEVDSUZJRUQQABIbCh'
+    'dSRUNBTExfTUFUQ0hfTU9ERV9URVJNUxABEhwKGFJFQ0FMTF9NQVRDSF9NT0RFX1BIUkFTRRAC');
+
 @$core.Deprecated('Use sessionDescriptor instead')
 const Session$json = {
   '1': 'Session',
@@ -592,6 +607,142 @@ final $typed_data.Uint8List searchMessagesResponseDescriptor = $convert.base64De
     'ChZTZWFyY2hNZXNzYWdlc1Jlc3BvbnNlEi4KCG1lc3NhZ2VzGAEgAygLMhIudHVyaW5nLnYxLk'
     '1lc3NhZ2VSCG1lc3NhZ2VzEigKBGhpdHMYAiADKAsyFC50dXJpbmcudjEuU2VhcmNoSGl0UgRo'
     'aXRz');
+
+@$core.Deprecated('Use recallContentFilterDescriptor instead')
+const RecallContentFilter$json = {
+  '1': 'RecallContentFilter',
+  '2': [
+    {'1': 'roles', '3': 1, '4': 3, '5': 9, '10': 'roles'},
+    {'1': 'content_types', '3': 2, '4': 3, '5': 9, '10': 'contentTypes'},
+  ],
+};
+
+/// Descriptor for `RecallContentFilter`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recallContentFilterDescriptor = $convert.base64Decode(
+    'ChNSZWNhbGxDb250ZW50RmlsdGVyEhQKBXJvbGVzGAEgAygJUgVyb2xlcxIjCg1jb250ZW50X3'
+    'R5cGVzGAIgAygJUgxjb250ZW50VHlwZXM=');
+
+@$core.Deprecated('Use recallMessagesRequestDescriptor instead')
+const RecallMessagesRequest$json = {
+  '1': 'RecallMessagesRequest',
+  '2': [
+    {'1': 'terms', '3': 1, '4': 3, '5': 9, '10': 'terms'},
+    {
+      '1': 'match_mode',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.RecallMatchMode',
+      '10': 'matchMode'
+    },
+    {
+      '1': 'include_session_id',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'includeSessionId'
+    },
+    {
+      '1': 'exclude_session_id',
+      '3': 4,
+      '4': 1,
+      '5': 9,
+      '10': 'excludeSessionId'
+    },
+    {
+      '1': 'current_session_id',
+      '3': 5,
+      '4': 1,
+      '5': 9,
+      '10': 'currentSessionId'
+    },
+    {
+      '1': 'filter',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.RecallContentFilter',
+      '10': 'filter'
+    },
+    {
+      '1': 'created_after',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAfter'
+    },
+    {
+      '1': 'created_before',
+      '3': 8,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdBefore'
+    },
+    {'1': 'limit', '3': 9, '4': 1, '5': 5, '10': 'limit'},
+    {'1': 'semantic_query', '3': 10, '4': 1, '5': 9, '10': 'semanticQuery'},
+  ],
+};
+
+/// Descriptor for `RecallMessagesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recallMessagesRequestDescriptor = $convert.base64Decode(
+    'ChVSZWNhbGxNZXNzYWdlc1JlcXVlc3QSFAoFdGVybXMYASADKAlSBXRlcm1zEjkKCm1hdGNoX2'
+    '1vZGUYAiABKA4yGi50dXJpbmcudjEuUmVjYWxsTWF0Y2hNb2RlUgltYXRjaE1vZGUSLAoSaW5j'
+    'bHVkZV9zZXNzaW9uX2lkGAMgASgJUhBpbmNsdWRlU2Vzc2lvbklkEiwKEmV4Y2x1ZGVfc2Vzc2'
+    'lvbl9pZBgEIAEoCVIQZXhjbHVkZVNlc3Npb25JZBIsChJjdXJyZW50X3Nlc3Npb25faWQYBSAB'
+    'KAlSEGN1cnJlbnRTZXNzaW9uSWQSNgoGZmlsdGVyGAYgASgLMh4udHVyaW5nLnYxLlJlY2FsbE'
+    'NvbnRlbnRGaWx0ZXJSBmZpbHRlchI/Cg1jcmVhdGVkX2FmdGVyGAcgASgLMhouZ29vZ2xlLnBy'
+    'b3RvYnVmLlRpbWVzdGFtcFIMY3JlYXRlZEFmdGVyEkEKDmNyZWF0ZWRfYmVmb3JlGAggASgLMh'
+    'ouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFINY3JlYXRlZEJlZm9yZRIUCgVsaW1pdBgJIAEo'
+    'BVIFbGltaXQSJQoOc2VtYW50aWNfcXVlcnkYCiABKAlSDXNlbWFudGljUXVlcnk=');
+
+@$core.Deprecated('Use recallHitDescriptor instead')
+const RecallHit$json = {
+  '1': 'RecallHit',
+  '2': [
+    {
+      '1': 'message',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.Message',
+      '10': 'message'
+    },
+    {'1': 'score', '3': 2, '4': 1, '5': 1, '10': 'score'},
+    {'1': 'matched_terms', '3': 3, '4': 1, '5': 5, '10': 'matchedTerms'},
+    {'1': 'snippet', '3': 4, '4': 1, '5': 9, '10': 'snippet'},
+    {'1': 'match_sources', '3': 5, '4': 3, '5': 9, '10': 'matchSources'},
+  ],
+};
+
+/// Descriptor for `RecallHit`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recallHitDescriptor = $convert.base64Decode(
+    'CglSZWNhbGxIaXQSLAoHbWVzc2FnZRgBIAEoCzISLnR1cmluZy52MS5NZXNzYWdlUgdtZXNzYW'
+    'dlEhQKBXNjb3JlGAIgASgBUgVzY29yZRIjCg1tYXRjaGVkX3Rlcm1zGAMgASgFUgxtYXRjaGVk'
+    'VGVybXMSGAoHc25pcHBldBgEIAEoCVIHc25pcHBldBIjCg1tYXRjaF9zb3VyY2VzGAUgAygJUg'
+    'xtYXRjaFNvdXJjZXM=');
+
+@$core.Deprecated('Use recallMessagesResponseDescriptor instead')
+const RecallMessagesResponse$json = {
+  '1': 'RecallMessagesResponse',
+  '2': [
+    {
+      '1': 'hits',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.RecallHit',
+      '10': 'hits'
+    },
+  ],
+};
+
+/// Descriptor for `RecallMessagesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recallMessagesResponseDescriptor =
+    $convert.base64Decode(
+        'ChZSZWNhbGxNZXNzYWdlc1Jlc3BvbnNlEigKBGhpdHMYASADKAsyFC50dXJpbmcudjEuUmVjYW'
+        'xsSGl0UgRoaXRz');
 
 @$core.Deprecated('Use getConfigRequestDescriptor instead')
 const GetConfigRequest$json = {

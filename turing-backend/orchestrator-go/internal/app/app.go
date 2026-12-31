@@ -15,6 +15,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/auth"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/maintenance"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
@@ -369,6 +370,22 @@ func New(cfg config.Config) (*App, error) {
 	memoryService.SetRegistryChangeNotifier(runtimeService)
 	memoryService.StartPostRunExtractor()
 	runtimeService.SetPostRunMemoryExtractor(memoryService)
+	var localEmbedder embeddings.Embedder
+	if cfg.LocalEmbeddingsEnabled {
+		embedClient, embedErr := embeddings.NewLocalClient(embeddings.LocalConfig{
+			Engine:  cfg.LocalEmbeddingsEngine,
+			BaseURL: cfg.LocalEmbeddingsURL,
+			Model:   cfg.LocalEmbeddingsModel,
+			Timeout: time.Duration(cfg.LocalEmbeddingsTimeoutMS) * time.Millisecond,
+		}, nil)
+		if embedErr != nil {
+			_ = database.Close()
+			return nil, fmt.Errorf("initialize local embeddings client: %w", embedErr)
+		}
+		localEmbedder = embedClient
+		sessionService.SetEmbedder(localEmbedder)
+		memoryService.SetEmbedder(localEmbedder)
+	}
 	webSearchProvider, err := websvc.NewSearchProvider(cfg.WebSearchProvider, cfg.WebSearchEndpoint, cfg.WebSearchAPIKey)
 	if err != nil {
 		_ = database.Close()
@@ -479,6 +496,7 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.RuntimeService_ConnectWorker_FullMethodName,
 			turingv1.SessionService_ListMessages_FullMethodName,
 			turingv1.SessionService_SearchMessages_FullMethodName,
+			turingv1.SessionService_RecallMessages_FullMethodName,
 			turingv1.ApprovalService_GetApprovalForRuntime_FullMethodName,
 			turingv1.ApprovalService_ConsumeApproval_FullMethodName,
 			turingv1.McpRegistryService_ListMcpServers_FullMethodName,
@@ -736,6 +754,12 @@ func New(cfg config.Config) (*App, error) {
 	// Safety-net tick for durable MCPP-005 deferred remote MCP operations
 	// (non-blocking kick when the dedicated poller loop is running).
 	maintenanceLoop.Register("poll deferred MCP operations", mcpRegistryService.KickOrPollDeferredOperations)
+	if localEmbedder != nil {
+		maintenanceLoop.Register("sync local semantic embeddings", func(ctx context.Context) error {
+			_, err := repo.SyncPendingEmbeddings(ctx, localEmbedder, repository.DefaultEmbeddingSyncBatchLimit)
+			return err
+		})
+	}
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel

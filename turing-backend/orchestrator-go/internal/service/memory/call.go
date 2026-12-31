@@ -365,7 +365,7 @@ func (s *Server) callSearch(ctx context.Context, run repository.Run, args map[st
 	if _, err := s.repo.RefreshMemoryIndex(ctx); err != nil {
 		return nil, memoryError(err, "refresh memory index failed")
 	}
-	hits, err := s.repo.SearchMemoryNotesScoped(ctx, query, maxMemorySearchResults, repository.MemorySearchScope(dest))
+	hits, err := s.repo.SearchMemoryNotesHybrid(ctx, query, maxMemorySearchResults, repository.MemorySearchScope(dest), s.embedder)
 	if err != nil {
 		return nil, memoryError(err, "memory search failed")
 	}

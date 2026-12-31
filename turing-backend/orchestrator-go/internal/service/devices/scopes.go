@@ -37,6 +37,7 @@ var publicMethodScopes = map[string][]string{
 	turingv1.SessionService_ListMessages_FullMethodName:                {repository.DeviceScopeRead},
 	turingv1.SessionService_DeleteMessage_FullMethodName:               {repository.DeviceScopeChat},
 	turingv1.SessionService_SearchMessages_FullMethodName:              {repository.DeviceScopeRead},
+	turingv1.SessionService_RecallMessages_FullMethodName:              {repository.DeviceScopeRead},
 	turingv1.SessionService_GetConfig_FullMethodName:                   {repository.DeviceScopeRead},
 	turingv1.SessionService_ListAgents_FullMethodName:                  {repository.DeviceScopeRead},
 	turingv1.SessionService_ListTools_FullMethodName:                   {repository.DeviceScopeRead},
