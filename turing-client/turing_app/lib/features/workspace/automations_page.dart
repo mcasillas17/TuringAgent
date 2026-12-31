@@ -115,6 +115,142 @@ String formatWhen(DateTime? when) {
   return '$date $time';
 }
 
+/// Whether the backend could not read a stored interval schedule.
+bool isScheduleInvalid(AutomationSchedule schedule) =>
+    schedule.kind == AutomationScheduleKind.interval &&
+    schedule.intervalMinutes < 1;
+
+/// A short relative cue (with icon and semantic tone) for when an enabled
+/// automation is next due as of [at], or null when the date is far enough out
+/// that the exact timestamp is clearer.
+({String label, IconData icon, Color? tone})? describeRelativeDue(
+  DateTime nextRunAt,
+  DateTime at,
+) {
+  final diff = nextRunAt.difference(at);
+  if (diff.inSeconds <= -60) {
+    return (
+      label: 'Overdue',
+      icon: Icons.notifications_active_outlined,
+      tone: AppColors.warning,
+    );
+  }
+  if (diff.inSeconds <= 0) {
+    return (
+      label: 'Due now',
+      icon: Icons.notifications_active_outlined,
+      tone: AppColors.warning,
+    );
+  }
+  if (diff.inMinutes < 1) {
+    return (
+      label: 'In < 1m',
+      icon: Icons.timelapse,
+      tone: AppColors.running,
+    );
+  }
+  if (diff.inMinutes < 60) {
+    return (
+      label: 'In ${diff.inMinutes}m',
+      icon: Icons.timelapse,
+      tone: AppColors.running,
+    );
+  }
+  if (diff.inHours < 24) {
+    final remMinutes = diff.inMinutes % 60;
+    return (
+      label: remMinutes == 0
+          ? 'In ${diff.inHours}h'
+          : 'In ${diff.inHours}h ${remMinutes}m',
+      icon: Icons.timelapse,
+      tone: AppColors.running,
+    );
+  }
+  if (diff.inDays < 7) {
+    return (label: 'In ${diff.inDays}d', icon: Icons.timelapse, tone: null);
+  }
+  return null;
+}
+
+/// Safe, closed-vocabulary status metadata for an automation's last run.
+/// Unknown non-empty backend strings never pass through verbatim.
+({String label, IconData icon, Color? tone})? describeLastRunStatus(
+  String status,
+) {
+  switch (status) {
+    case '':
+      return null;
+    case 'completed':
+      return (
+        label: 'Last run succeeded',
+        icon: Icons.check_circle_outline,
+        tone: AppColors.success,
+      );
+    case 'running':
+      return (
+        label: 'Running now',
+        icon: Icons.sync,
+        tone: AppColors.running,
+      );
+    case 'recovering':
+      return (
+        label: 'Recovering',
+        icon: Icons.sync,
+        tone: AppColors.running,
+      );
+    case 'queued':
+      return (
+        label: 'Queued',
+        icon: Icons.hourglass_top,
+        tone: AppColors.running,
+      );
+    case 'waiting_approval':
+      return (
+        label: 'Waiting for approval',
+        icon: Icons.pending_actions,
+        tone: AppColors.warning,
+      );
+    case 'cancelled':
+      return (
+        label: 'Last run cancelled',
+        icon: Icons.cancel_outlined,
+        tone: null,
+      );
+    case 'failed':
+      return (
+        label: 'Last run failed',
+        icon: Icons.error_outline,
+        tone: AppColors.danger,
+      );
+    default:
+      return (
+        label: 'Last run status unknown',
+        icon: Icons.help_outline,
+        tone: null,
+      );
+  }
+}
+
+/// Concise count summary for the Automations toolbar.
+String describeAutomationsSummary(List<Automation> automations) {
+  final active = automations.where((a) => a.enabled).length;
+  final paused = automations.length - active;
+  final attention = automations
+      .where(
+        (a) =>
+            a.lastRunFailed ||
+            a.lastOccurrenceFailureCode.isNotEmpty ||
+            isScheduleInvalid(a.schedule),
+      )
+      .length;
+  final parts = <String>[
+    '$active active',
+    if (paused > 0) '$paused paused',
+    if (attention > 0) '$attention needing attention',
+  ];
+  return parts.join(' · ');
+}
+
 String describeOccurrenceFailure(String code) {
   switch (code) {
     case 'remote_egress_requires_interactive_consent':
@@ -126,12 +262,16 @@ String describeOccurrenceFailure(String code) {
   }
 }
 
+String _formatError(Object error) =>
+    error is TuringApiException ? error.message : '$error';
+
 /// Work that runs without you starting it.
 class AutomationsPage extends StatefulWidget {
   const AutomationsPage({
     super.key,
     required this.apiClient,
     required this.onOpenSession,
+    this.clock,
   });
 
   final TuringApi apiClient;
@@ -141,23 +281,74 @@ class AutomationsPage extends StatefulWidget {
   /// get there rather than the page pushing a route the user has to unwind.
   final void Function(String sessionId) onOpenSession;
 
+  /// Optional clock override for deterministic relative due cues in tests.
+  final DateTime Function()? clock;
+
   @override
   State<AutomationsPage> createState() => _AutomationsPageState();
 }
 
 class _AutomationsPageState extends State<AutomationsPage> {
-  late Future<List<Automation>> _automations;
+  List<Automation>? _loaded;
+
+  /// Captured when [_loaded] was fetched so parent rebuilds never compare an
+  /// old snapshot's `nextRunAt` against a later wall clock and falsely mark an
+  /// automation that ran on time as overdue.
+  DateTime? _loadedAt;
+  Object? _error;
+  bool _loading = true;
+  int _loadEpoch = 0;
+  final Set<String> _busyIds = <String>{};
+
+  DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
-    _automations = widget.apiClient.listAutomations();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant AutomationsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.apiClient != widget.apiClient) {
+      _loaded = null;
+      _loadedAt = null;
+      _error = null;
+      _busyIds.clear();
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final epoch = ++_loadEpoch;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final automations = await widget.apiClient.listAutomations();
+      if (!mounted || epoch != _loadEpoch) return;
+      setState(() {
+        _loaded = automations;
+        _loadedAt = _now();
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted || epoch != _loadEpoch) return;
+      // Clear any previous snapshot on error: showing a stale list after a
+      // failed refresh would misrepresent backend state.
+      setState(() {
+        _loaded = null;
+        _loadedAt = null;
+        _error = error;
+        _loading = false;
+      });
+    }
   }
 
   void _reload() {
-    setState(() {
-      _automations = widget.apiClient.listAutomations();
-    });
+    _load();
   }
 
   Future<void> _edit({Automation? existing}) async {
@@ -166,30 +357,38 @@ class _AutomationsPageState extends State<AutomationsPage> {
       builder: (_) =>
           _AutomationEditor(apiClient: widget.apiClient, existing: existing),
     );
-    if (saved == true) _reload();
+    if (saved == true && mounted) _reload();
   }
 
   Future<void> _toggle(Automation automation, bool enabled) async {
+    if (_busyIds.contains(automation.automationId)) return;
+    final epoch = _loadEpoch;
+    setState(() => _busyIds.add(automation.automationId));
     try {
       await widget.apiClient.setAutomationEnabled(
         automationId: automation.automationId,
         enabled: enabled,
       );
-      if (!mounted) return;
-      _reload();
+      if (!mounted || epoch != _loadEpoch) return;
+      await _load();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || epoch != _loadEpoch) return;
       // Reloaded as well as reported: the switch has already moved, and
       // leaving it where the user put it would show a state the backend does
       // not hold.
-      _reload();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not change it: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not change it: ${_formatError(error)}')),
+      );
+      await _load();
+    } finally {
+      if (mounted) {
+        setState(() => _busyIds.remove(automation.automationId));
+      }
     }
   }
 
   Future<void> _delete(Automation automation) async {
+    if (_busyIds.contains(automation.automationId)) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -211,18 +410,25 @@ class _AutomationsPageState extends State<AutomationsPage> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
+    final epoch = _loadEpoch;
+    setState(() => _busyIds.add(automation.automationId));
     try {
       await widget.apiClient.deleteAutomation(
         automationId: automation.automationId,
       );
-      if (!mounted) return;
-      _reload();
+      if (!mounted || epoch != _loadEpoch) return;
+      await _load();
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Could not delete it: $error')));
+      if (!mounted || epoch != _loadEpoch) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not delete it: ${_formatError(error)}')),
+      );
+      await _load();
+    } finally {
+      if (mounted) {
+        setState(() => _busyIds.remove(automation.automationId));
+      }
     }
   }
 
@@ -239,7 +445,7 @@ class _AutomationsPageState extends State<AutomationsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Outside the list's FutureBuilder: the one control that stops every
+          // Outside the list's load state: the one control that stops every
           // automation has to be there while their list loads, or fails to.
           UnattendedQuietSwitch(apiClient: widget.apiClient),
           const SizedBox(height: 18),
@@ -250,61 +456,119 @@ class _AutomationsPageState extends State<AutomationsPage> {
   }
 
   Widget _automationList(AppPalette palette) {
-    return FutureBuilder<List<Automation>>(
-      future: _automations,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const WorkspaceLoading();
-        }
-        if (snapshot.hasError) {
-          return WorkspaceNotice(
-            icon: Icons.error_outline,
-            title: 'Could not reach the backend',
-            body: '${snapshot.error}',
-            onRetry: _reload,
-            tone: AppColors.danger,
-          );
-        }
-        final automations = snapshot.data ?? const <Automation>[];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    final error = _error;
+    if (error != null) {
+      return WorkspaceNotice(
+        icon: Icons.error_outline,
+        title: 'Could not reach the backend',
+        body: _formatError(error),
+        onRetry: _reload,
+        tone: AppColors.danger,
+      );
+    }
+    final automations = _loaded;
+    if (_loading && automations == null) {
+      return Semantics(
+        liveRegion: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Loading automations…',
+                  style: TextStyle(fontSize: 13, color: palette.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final list = automations ?? const <Automation>[];
+    final fetchedAt = _loadedAt ?? _now();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: () => _edit(),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('New automation'),
+            FilledButton.icon(
+              onPressed: () => _edit(),
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('New automation'),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (list.isNotEmpty)
+                  Flexible(
+                    child: Text(
+                      describeAutomationsSummary(list),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: palette.textMuted,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                if (_loading) ...[
+                  const SizedBox(width: 8),
+                  const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ],
+                const SizedBox(width: 4),
+                IconButton(
+                  key: const Key('automations-refresh-button'),
+                  icon: const Icon(Icons.refresh, size: 18),
+                  tooltip: 'Refresh automations',
+                  color: palette.textMuted,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: _loading ? null : _reload,
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        if (list.isEmpty)
+          const WorkspaceNotice(
+            icon: Icons.schedule_outlined,
+            title: 'No automations yet',
+            body:
+                'An automation is a prompt you save once and let run on '
+                'its own: a morning summary of what changed in the '
+                'sandbox, an hourly check of something you care about. '
+                'You choose what it may do unattended before it ever '
+                'runs.',
+          )
+        else
+          for (final automation in list)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _AutomationCard(
+                automation: automation,
+                fetchedAt: fetchedAt,
+                busy: _busyIds.contains(automation.automationId),
+                palette: palette,
+                onEdit: () => _edit(existing: automation),
+                onDelete: () => _delete(automation),
+                onToggle: (enabled) => _toggle(automation, enabled),
+                onOpenSession: widget.onOpenSession,
               ),
             ),
-            const SizedBox(height: 18),
-            if (automations.isEmpty)
-              WorkspaceNotice(
-                icon: Icons.schedule_outlined,
-                title: 'No automations yet',
-                body:
-                    'An automation is a prompt you save once and let run on '
-                    'its own: a morning summary of what changed in the '
-                    'sandbox, an hourly check of something you care about. '
-                    'You choose what it may do unattended before it ever '
-                    'runs.',
-              )
-            else
-              for (final automation in automations)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _AutomationCard(
-                    automation: automation,
-                    palette: palette,
-                    onEdit: () => _edit(existing: automation),
-                    onDelete: () => _delete(automation),
-                    onToggle: (enabled) => _toggle(automation, enabled),
-                    onOpenSession: widget.onOpenSession,
-                  ),
-                ),
-          ],
-        );
-      },
+      ],
     );
   }
 }
@@ -312,6 +576,8 @@ class _AutomationsPageState extends State<AutomationsPage> {
 class _AutomationCard extends StatelessWidget {
   const _AutomationCard({
     required this.automation,
+    required this.fetchedAt,
+    required this.busy,
     required this.palette,
     required this.onEdit,
     required this.onDelete,
@@ -320,6 +586,8 @@ class _AutomationCard extends StatelessWidget {
   });
 
   final Automation automation;
+  final DateTime fetchedAt;
+  final bool busy;
   final AppPalette palette;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -345,14 +613,17 @@ class _AutomationCard extends StatelessWidget {
     final controls = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Switch(
-          value: automation.enabled,
-          onChanged: onToggle,
-          thumbIcon: WidgetStateProperty.all(
-            Icon(
-              automation.enabled ? Icons.play_arrow : Icons.pause,
-              size: 14,
-              color: automation.enabled ? palette.brandFill : palette.surface,
+        Semantics(
+          label: 'Enable ${automation.name}',
+          child: Switch(
+            value: automation.enabled,
+            onChanged: busy ? null : onToggle,
+            thumbIcon: WidgetStateProperty.all(
+              Icon(
+                automation.enabled ? Icons.play_arrow : Icons.pause,
+                size: 14,
+                color: automation.enabled ? palette.brandFill : palette.surface,
+              ),
             ),
           ),
         ),
@@ -361,14 +632,14 @@ class _AutomationCard extends StatelessWidget {
           tooltip: 'Edit automation',
           color: palette.textMuted,
           visualDensity: VisualDensity.compact,
-          onPressed: onEdit,
+          onPressed: busy ? null : onEdit,
         ),
         IconButton(
           icon: const Icon(Icons.delete_outline, size: 17),
           tooltip: 'Delete automation',
           color: palette.textMuted,
           visualDensity: VisualDensity.compact,
-          onPressed: onDelete,
+          onPressed: busy ? null : onDelete,
         ),
       ],
     );
@@ -392,7 +663,33 @@ class _AutomationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheduleInvalid = isScheduleInvalid(automation.schedule);
+    final lastRunMeta = describeLastRunStatus(automation.lastRunStatus);
+    final nextRunAt = automation.nextRunAt;
+    final relativeDue = automation.enabled && nextRunAt != null
+        ? describeRelativeDue(nextRunAt, fetchedAt)
+        : null;
+    final isDaily = automation.schedule.kind == AutomationScheduleKind.daily;
+
+    Widget scheduleFact = _Pill(
+      icon: scheduleInvalid
+          ? Icons.error_outline
+          : (isDaily ? Icons.schedule : Icons.repeat),
+      label: describeSchedule(automation.schedule),
+      palette: palette,
+      tone: scheduleInvalid ? AppColors.danger : null,
+      tabular: true,
+    );
+    if (isDaily) {
+      scheduleFact = Tooltip(
+        message:
+            'Anchored to UTC; local time can shift by an hour across daylight saving.',
+        child: scheduleFact,
+      );
+    }
+
     return Container(
+      key: ValueKey('automation-card-${automation.automationId}'),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: palette.surface,
@@ -404,6 +701,44 @@ class _AutomationCard extends StatelessWidget {
         children: [
           _header(context),
           const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _Pill(
+                icon: scheduleInvalid
+                    ? Icons.error_outline
+                    : (automation.enabled
+                          ? Icons.play_circle_outline
+                          : Icons.pause_circle_outline),
+                label: scheduleInvalid
+                    ? 'Invalid schedule'
+                    : (automation.enabled ? 'Active' : 'Paused'),
+                tone: scheduleInvalid
+                    ? AppColors.danger
+                    : (automation.enabled ? AppColors.success : null),
+                palette: palette,
+                bold: true,
+              ),
+              if (lastRunMeta != null)
+                _Pill(
+                  icon: lastRunMeta.icon,
+                  label: lastRunMeta.label,
+                  tone: lastRunMeta.tone,
+                  palette: palette,
+                  bold: true,
+                ),
+              if (automation.lastOccurrenceFailureCode.isNotEmpty)
+                _Pill(
+                  icon: Icons.block_outlined,
+                  label: 'Attempt blocked',
+                  tone: AppColors.danger,
+                  palette: palette,
+                  bold: true,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Text(
             automation.prompt,
             maxLines: 3,
@@ -419,78 +754,90 @@ class _AutomationCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _Fact(
-                icon: Icons.repeat,
-                label: describeSchedule(automation.schedule),
-                palette: palette,
-              ),
-              _Fact(
-                icon: Icons.history,
+              scheduleFact,
+              _Pill(
+                icon: lastRunMeta?.icon ?? Icons.history,
                 label: 'Last run ${formatWhen(automation.lastRunAt)}',
                 palette: palette,
+                tone: lastRunMeta?.tone,
+                tabular: true,
               ),
-              _Fact(
-                icon: Icons.event_outlined,
+              _Pill(
+                icon: automation.enabled
+                    ? Icons.event_outlined
+                    : Icons.pause_circle_outline,
                 // A disabled automation is not "next: never", it is paused —
                 // and saying "never" would read as broken.
-                label: automation.enabled
-                    ? 'Next ${formatWhen(automation.nextRunAt)}'
-                    : 'Paused, no next run',
+                label: !automation.enabled
+                    ? 'Paused, no next run'
+                    : (nextRunAt != null
+                          ? 'Next ${formatWhen(nextRunAt)}'
+                          : 'Next schedule pending'),
                 palette: palette,
+                tone: !automation.enabled
+                    ? null
+                    : (nextRunAt != null
+                          ? AppColors.running
+                          : AppColors.warning),
+                tabular: true,
               ),
+              if (relativeDue != null)
+                _Pill(
+                  icon: relativeDue.icon,
+                  label: relativeDue.label,
+                  palette: palette,
+                  tone: relativeDue.tone,
+                  tabular: true,
+                ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            describeAllowlist(automation.allowedTools),
-            style: TextStyle(
-              fontSize: 12.5,
-              height: 1.5,
-              color: palette.textMuted,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(
+                  automation.allowedTools.isEmpty
+                      ? Icons.shield_outlined
+                      : Icons.verified_user_outlined,
+                  size: 14,
+                  color: palette.textMuted,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  describeAllowlist(automation.allowedTools),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.5,
+                    color: palette.textMuted,
+                  ),
+                ),
+              ),
+            ],
           ),
           if (automation.lastRunFailed)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: palette.danger.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.error_outline, size: 15, color: palette.danger),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Text(
-                        'The last run failed.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.5,
-                          color: palette.text,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            _AlertWell(
+              palette: palette,
+              icon: Icons.error_outline,
+              message: 'The last run failed.',
+              boldMessage: true,
+              detail: automation.sessionId.isNotEmpty
+                  ? 'Open the conversation below to inspect what happened.'
+                  : null,
             ),
           if (automation.lastOccurrenceFailureCode.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
-                'Scheduled attempt blocked ${formatWhen(automation.lastOccurrenceFailedAt)}. '
-                '${describeOccurrenceFailure(automation.lastOccurrenceFailureCode)}',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.5,
-                  color: palette.danger,
-                ),
-              ),
+            _AlertWell(
+              palette: palette,
+              icon: Icons.block_outlined,
+              message:
+                  'Scheduled attempt blocked ${formatWhen(automation.lastOccurrenceFailedAt)}. '
+                  '${describeOccurrenceFailure(automation.lastOccurrenceFailureCode)}',
             ),
-          if (automation.sessionId.isNotEmpty)
+          if (automation.sessionId.isNotEmpty) ...[
+            const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
@@ -499,32 +846,122 @@ class _AutomationCard extends StatelessWidget {
                 label: const Text('Open conversation'),
               ),
             ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.label, required this.palette});
+/// Borderless semantic error well inside an automation card (obeys DESIGN.md's
+/// Zero-Nesting Rule while preserving WCAG AA >= 4.5:1 via errorContainer /
+/// onErrorContainer).
+class _AlertWell extends StatelessWidget {
+  const _AlertWell({
+    required this.palette,
+    required this.icon,
+    required this.message,
+    this.boldMessage = false,
+    this.detail,
+  });
+
+  final AppPalette palette;
+  final IconData icon;
+  final String message;
+  final bool boldMessage;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: palette.errorContainer,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(icon, size: 15, color: palette.danger),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    message,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: boldMessage
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                      height: 1.5,
+                      color: palette.onErrorContainer,
+                    ),
+                  ),
+                  if (detail != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      detail!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: palette.onErrorContainer,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({
+    required this.icon,
+    required this.label,
+    required this.palette,
+    this.tone,
+    this.bold = false,
+    this.tabular = false,
+  });
 
   final IconData icon;
   final String label;
   final AppPalette palette;
+  final Color? tone;
+  final bool bold;
+  final bool tabular;
 
   @override
   Widget build(BuildContext context) {
+    final color = tone == null
+        ? palette.textMuted
+        : palette.resolveSemantic(tone!);
+    final bg = tone == null ? palette.raised : color.withValues(alpha: 0.13);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: EdgeInsets.symmetric(
+        horizontal: bold ? 8 : 9,
+        vertical: bold ? 3.5 : 5,
+      ),
       decoration: BoxDecoration(
-        color: palette.raised,
+        color: bg,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: palette.textMuted),
-          const SizedBox(width: 6),
+          Icon(icon, size: bold ? 12.5 : 13, color: color),
+          SizedBox(width: bold ? 5 : 6),
           // Flexible, because a Wrap hands its children the full line width
           // and these labels carry timestamps: on a phone a single one is
           // wider than the card, and a fixed Text would overflow rather than
@@ -532,7 +969,14 @@ class _Fact extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.normal,
+                color: color,
+                fontFeatures: tabular
+                    ? const [FontFeature.tabularFigures()]
+                    : null,
+              ),
             ),
           ),
         ],
@@ -656,9 +1100,53 @@ class _AutomationEditorState extends State<_AutomationEditor> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = '$error';
+        _error = _formatError(error);
       });
     }
+  }
+
+  static const _intervalPresets = <(String, int)>[
+    ('15m', 15),
+    ('1h', 60),
+    ('6h', 360),
+    ('1d', 1440),
+  ];
+
+  Widget _schedulePreview(AppPalette palette) {
+    final schedule = _schedule();
+    if (schedule == null) {
+      return Text(
+        'Enter a whole number between 1 and 10080 minutes (a week).',
+        key: const Key('automation-schedule-preview'),
+        style: TextStyle(fontSize: 12, color: palette.warning),
+      );
+    }
+    return Container(
+      key: const Key('automation-schedule-preview'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.schedule_outlined, size: 14, color: palette.cyan),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              'Runs: ${describeSchedule(schedule)}',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: palette.text,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -667,6 +1155,7 @@ class _AutomationEditorState extends State<_AutomationEditor> {
     // The dialog has to fit a phone as well as a desktop window; a fixed width
     // would overflow below about 540px.
     final width = MediaQuery.sizeOf(context).width;
+    final parsedInterval = int.tryParse(_interval.text.trim());
     return AlertDialog(
       title: Text(
         widget.existing == null ? 'New automation' : 'Edit automation',
@@ -723,16 +1212,32 @@ class _AutomationEditorState extends State<_AutomationEditor> {
                     setState(() => _kind = selection.first),
               ),
               const SizedBox(height: 12),
-              if (_kind == AutomationScheduleKind.interval)
+              if (_kind == AutomationScheduleKind.interval) ...[
                 TextField(
                   controller: _interval,
                   keyboardType: TextInputType.number,
+                  onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     labelText: 'Minutes between runs',
                     helperText: 'At least 1, at most 10080 (a week)',
                   ),
-                )
-              else
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final (label, minutes) in _intervalPresets)
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: parsedInterval == minutes,
+                        onSelected: (_) => setState(() {
+                          _interval.text = '$minutes';
+                        }),
+                      ),
+                  ],
+                ),
+              ] else
                 Row(
                   children: [
                     Expanded(
@@ -757,6 +1262,8 @@ class _AutomationEditorState extends State<_AutomationEditor> {
                     ),
                   ],
                 ),
+              const SizedBox(height: 10),
+              _schedulePreview(palette),
               if (_kind == AutomationScheduleKind.daily) ...[
                 const SizedBox(height: 6),
                 Text(

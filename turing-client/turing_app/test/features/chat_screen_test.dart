@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart' show GrpcError;
 import 'package:turing_flutter_app/features/approvals/approval_card.dart';
@@ -459,10 +459,9 @@ void main() {
   testWidgets('assistant markdown the sheet leaves unset follows a dark theme', (
     tester,
   ) async {
-    // flutter_markdown reads the theme through the deprecated framework
-    // library, which cannot see material_ui's, so anything the assistant
-    // sheet does not set would otherwise come from the default light theme:
-    // dark table text on a dark surface.
+    // Everything the assistant sheet leaves to markdownStyleSheetFromTheme
+    // (such as table cells) must follow material_ui's dark theme rather than
+    // falling back to dark text on a dark surface.
     final events = StreamController<TuringEvent>(sync: true);
     await tester.pumpWidget(
       MaterialApp(

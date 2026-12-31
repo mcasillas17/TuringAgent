@@ -2,14 +2,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../models/agent_profile.dart';
+import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
 import 'workspace_pages.dart';
 
-/// The specialists Turing can hand work to, read from `team/<id>/AGENT.md`.
+const String _teamPseudoServerName = 'team';
+const String _delegateToolName = 'team.delegate';
+
+/// The specialists Turing can hand work to, read from `team/<id>/AGENT.md`,
+/// alongside the `team.delegate` pseudo-server policy control when the API
+/// client supports [PseudoServerPolicyApi].
 ///
 /// It loads on its own, so a team the backend cannot read never hides the
-/// agents listed beside it, and the reverse. Nothing here delegates: this build
-/// records which profiles the user enabled and granted, and says so.
+/// agents listed beside it, and the reverse.
 class TeamSection extends StatefulWidget {
   const TeamSection({super.key, required this.apiClient});
 
@@ -23,39 +28,180 @@ class _TeamSectionState extends State<TeamSection> {
   List<AgentProfile>? _profiles;
   Object? _error;
   bool _loading = true;
+  int _profilesEpoch = 0;
 
-  /// A change is in flight. The section runs one request at a time: a list
-  /// read before a change lands after it would put the old state back on
-  /// screen, and two changes could each overwrite the other's result.
+  /// A profile change is in flight. The section runs one profile request at a
+  /// time: a list read before a change lands after it would put the old state
+  /// back on screen, and two changes could each overwrite the other's result.
   bool _changing = false;
 
+  // Delegation tool policy (`team/team.delegate`) loads and updates on its own
+  // track so a policy failure never hides specialist profiles (and vice versa).
+  ToolDescriptor? _delegateTool;
+  Object? _policyError;
+  bool _policyLoaded = false;
+  bool _policyLoading = false;
+  bool _policyUpdating = false;
+  bool _policyUnsupported = false;
+  int _policyEpoch = 0;
+
   bool get _locked => _loading || _changing;
+
+  bool get _refreshLocked => _locked || _policyLoading || _policyUpdating;
+
+  PseudoServerPolicyApi? get _policyApi =>
+      widget.apiClient is PseudoServerPolicyApi
+      ? widget.apiClient as PseudoServerPolicyApi
+      : null;
 
   @override
   void initState() {
     super.initState();
     _load();
+    if (_policyApi != null) {
+      _loadPolicy();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant TeamSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.apiClient != widget.apiClient) {
+      _profilesEpoch++;
+      _profiles = null;
+      _error = null;
+      _changing = false;
+      _policyEpoch++;
+      _delegateTool = null;
+      _policyError = null;
+      _policyLoaded = false;
+      _policyLoading = false;
+      _policyUpdating = false;
+      _policyUnsupported = false;
+      _load();
+      if (_policyApi != null) {
+        _loadPolicy();
+      }
+    }
+  }
+
+  void _refreshAll() {
+    if (_refreshLocked) return;
+    _load();
+    if (_policyApi != null) {
+      _loadPolicy();
+    }
   }
 
   Future<void> _load() async {
+    final epoch = ++_profilesEpoch;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final profiles = await widget.apiClient.listAgentProfiles();
-      if (!mounted) return;
+      if (!mounted || epoch != _profilesEpoch) return;
       setState(() {
         _profiles = profiles;
         _loading = false;
       });
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || epoch != _profilesEpoch) return;
       setState(() {
         _error = error;
         _loading = false;
       });
     }
+  }
+
+  Future<void> _loadPolicy() async {
+    final policyApi = _policyApi;
+    if (policyApi == null) return;
+    final epoch = ++_policyEpoch;
+    setState(() {
+      _policyLoading = true;
+      _policyError = null;
+      _policyUnsupported = false;
+    });
+    try {
+      final tools = await policyApi.listPseudoServerTools(
+        serverName: _teamPseudoServerName,
+      );
+      if (!mounted || epoch != _policyEpoch) return;
+      ToolDescriptor? delegate;
+      for (final tool in tools) {
+        if (tool.toolName == _delegateToolName) {
+          delegate = tool;
+          break;
+        }
+      }
+      setState(() {
+        _delegateTool = delegate;
+        _policyLoaded = true;
+        _policyLoading = false;
+      });
+    } on TuringApiException catch (error) {
+      if (!mounted || epoch != _policyEpoch) return;
+      if (error.code == 'unimplemented') {
+        setState(() {
+          _policyUnsupported = true;
+          _policyLoading = false;
+        });
+        return;
+      }
+      setState(() {
+        _policyError = error;
+        _policyLoading = false;
+      });
+    } catch (error) {
+      if (!mounted || epoch != _policyEpoch) return;
+      setState(() {
+        _policyError = error;
+        _policyLoading = false;
+      });
+    }
+  }
+
+  Future<void> _updatePolicy(ToolPolicy policy) async {
+    final policyApi = _policyApi;
+    if (policyApi == null || _policyUpdating || _policyLoading) return;
+    final current = _delegateTool;
+    if (current != null && current.policy == policy) return;
+    final epoch = ++_policyEpoch;
+    setState(() {
+      _policyUpdating = true;
+      _policyError = null;
+    });
+    try {
+      final updated = await policyApi.updateToolPolicyByName(
+        serverName: _teamPseudoServerName,
+        toolName: _delegateToolName,
+        policy: policy,
+      );
+      if (!mounted || epoch != _policyEpoch) return;
+      setState(() {
+        _delegateTool = updated;
+        _policyLoaded = true;
+        _policyUpdating = false;
+      });
+    } catch (error) {
+      if (!mounted || epoch != _policyEpoch) return;
+      setState(() => _policyUpdating = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_policyFailureText(error))));
+      // Re-read backend truth: the mutation may have committed before the RPC
+      // returned an error.
+      await _loadPolicy();
+    }
+  }
+
+  static String _policyFailureText(Object error) {
+    if (error is TuringApiException) {
+      return 'Could not update delegation policy: ${error.message}';
+    }
+    return 'Could not update delegation policy: $error';
   }
 
   void _replace(AgentProfile updated) {
@@ -129,20 +275,24 @@ class _TeamSectionState extends State<TeamSection> {
     Future<AgentProfile> Function() request,
   ) async {
     if (_locked) return;
+    final epoch = _profilesEpoch;
     setState(() => _changing = true);
     try {
       final updated = await request();
-      if (!mounted) return;
+      if (!mounted || epoch != _profilesEpoch) return;
       _replace(updated);
     } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(_failureText(profile, error))));
+      if (!mounted || epoch != _profilesEpoch) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_failureText(profile, error))));
       // Whatever the backend now holds is the truth, including a grant that
       // landed before the enable failed.
       await _load();
     } finally {
-      if (mounted) setState(() => _changing = false);
+      if (mounted && epoch == _profilesEpoch) {
+        setState(() => _changing = false);
+      }
     }
   }
 
@@ -187,7 +337,7 @@ class _TeamSectionState extends State<TeamSection> {
               tooltip: 'Read the team folder again',
               color: palette.textMuted,
               visualDensity: VisualDensity.compact,
-              onPressed: _locked ? null : _load,
+              onPressed: _refreshLocked ? null : _refreshAll,
             ),
           ],
         ),
@@ -207,9 +357,41 @@ class _TeamSectionState extends State<TeamSection> {
           ),
         ),
         const SizedBox(height: 12),
+        ..._policyBody(palette),
         ..._body(palette),
       ],
     );
+  }
+
+  List<Widget> _policyBody(AppPalette palette) {
+    if (_policyApi == null || _policyUnsupported) {
+      return const [];
+    }
+    final error = _policyError;
+    if (error != null) {
+      return [
+        WorkspaceNotice(
+          key: const Key('team-delegate-policy-error'),
+          icon: Icons.error_outline,
+          title: 'Could not load delegation policy',
+          body: error is TuringApiException ? error.message : '$error',
+          onRetry: _policyLoading ? null : _loadPolicy,
+          tone: AppColors.warning,
+          compact: true,
+        ),
+        const SizedBox(height: 12),
+      ];
+    }
+    return [
+      _DelegatePolicyCard(
+        palette: palette,
+        tool: _delegateTool,
+        loading: _policyLoading && !_policyLoaded,
+        busy: _policyLoading || _policyUpdating,
+        onPolicyChanged: _updatePolicy,
+      ),
+      const SizedBox(height: 12),
+    ];
   }
 
   List<Widget> _body(AppPalette palette) {
@@ -267,6 +449,140 @@ class _GrantRefused implements Exception {
 
   @override
   String toString() => message;
+}
+
+class _DelegatePolicyCard extends StatelessWidget {
+  const _DelegatePolicyCard({
+    required this.palette,
+    required this.tool,
+    required this.loading,
+    required this.busy,
+    required this.onPolicyChanged,
+  });
+
+  final AppPalette palette;
+  final ToolDescriptor? tool;
+  final bool loading;
+  final bool busy;
+  final ValueChanged<ToolPolicy> onPolicyChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = tool;
+    return Container(
+      key: const Key('team-delegate-policy-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'Delegation policy',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.text,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.raised,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: palette.border),
+                    ),
+                    child: Text(
+                      _delegateToolName,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontFamily: 'Menlo',
+                        fontFamilyFallback: const ['monospace'],
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (loading)
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else if (current != null)
+                ToolPolicyPicker(
+                  dropdownKey: const Key('team-delegate-policy-dropdown'),
+                  semanticLabel: 'Delegation policy for $_delegateToolName',
+                  policy: current.policy,
+                  present: current.present,
+                  busy: busy,
+                  onChanged: (policy) {
+                    if (policy != null) onPolicyChanged(policy);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _explanation(current, loading: loading),
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              color: palette.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _explanation(ToolDescriptor? tool, {required bool loading}) {
+    if (loading) {
+      return 'Reading the current delegation policy from the backend.';
+    }
+    if (tool == null) {
+      return 'The backend has not registered $_delegateToolName yet. Connect a '
+          'team-protocol worker and make sure no MCP server uses the reserved '
+          'team name.';
+    }
+    if (!tool.present) {
+      return '$_delegateToolName is currently unavailable on this backend '
+          '(for example, while a third-party server collides with the reserved '
+          'team namespace).';
+    }
+    return switch (tool.policy) {
+      ToolPolicy.safe =>
+        'Runs freely — Turing can delegate tasks to active specialists without '
+            'stopping to ask first. Each specialist\'s own mutating tools and '
+            'remote destinations still ask separately.',
+      ToolPolicy.approvalRequired =>
+        'Asks first — Turing pauses and asks your approval before delegating '
+            'each task to a specialist.',
+      ToolPolicy.disabled =>
+        'Disabled — Turing cannot delegate tasks, even when specialists are '
+            'enabled and granted.',
+      ToolPolicy.unspecified =>
+        'The backend reported a policy this app does not recognise. Choose a '
+            'policy above to replace it.',
+    };
+  }
 }
 
 class _ProfileCard extends StatelessWidget {

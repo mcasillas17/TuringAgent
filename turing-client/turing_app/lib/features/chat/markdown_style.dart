@@ -1,21 +1,13 @@
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 
-/// The style sheet flutter_markdown's `MarkdownStyleSheet.fromTheme` builds,
-/// built from material_ui's [ThemeData] and [AppPalette] instead.
-///
-/// flutter_markdown still reads the theme through the framework's deprecated
-/// `package:flutter/material.dart`, which cannot see the material_ui theme
-/// this app installs. On its own it therefore styles markdown from the
-/// default light theme, which in dark mode is dark text on a dark surface.
-/// Every [MarkdownBody] passes this sheet (or one merged onto it), so the app's
-/// theme decides the text and block styles in both dark and light appearances.
-/// What flutter_markdown draws with its own legacy widgets still follows the
-/// light default: the scrollbar of a code block and, on Linux and Windows, the
-/// selection context menu. Remove this once the markdown package moves to
-/// material_ui.
+/// Builds a [MarkdownStyleSheet] from material_ui's [ThemeData] and
+/// [AppPalette], applying TuringAgent's Chromatic Ink Workbench token styling
+/// (cyan links, Menlo raised code wells, flat ultraviolet-bordered blockquotes,
+/// and border-keyed tables/rules) consistently across both dark and light
+/// appearances.
 MarkdownStyleSheet markdownStyleSheetFromTheme(ThemeData theme) {
   final palette = theme.brightness == Brightness.dark
       ? const AppPalette.dark()

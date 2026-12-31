@@ -997,7 +997,7 @@ class TuringGrpcApi
   @override
   Future<List<ToolDescriptor>> listPseudoServerTools({
     required String serverName,
-  }) async {
+  }) => _statusCall('mcp', () async {
     final response = await _mcpRegistry.listPseudoServerTools(
       mcppb.ListPseudoServerToolsRequest(serverName: serverName),
     );
@@ -1012,14 +1012,14 @@ class TuringGrpcApi
           ),
         )
         .toList(growable: false);
-  }
+  });
 
   @override
   Future<ToolDescriptor> updateToolPolicyByName({
     required String serverName,
     required String toolName,
     required ToolPolicy policy,
-  }) async {
+  }) => _statusCall('mcp', () async {
     final response = await _mcpRegistry.updateToolPolicyByName(
       mcppb.UpdateToolPolicyByNameRequest(
         serverName: serverName,
@@ -1040,7 +1040,7 @@ class TuringGrpcApi
       enabled: response.enabled,
       present: response.present,
     );
-  }
+  });
 
   @override
   Future<void> deleteMcpServer({required String serverId}) async {
@@ -1977,12 +1977,15 @@ class TuringGrpcApi
   }
 
   @override
-  Future<List<Automation>> listAutomations() async {
-    final response = await _automations.listAutomations(
-      automationpb.ListAutomationsRequest(),
-    );
-    return response.automations.map(GrpcMappers.automationToModel).toList();
-  }
+  Future<List<Automation>> listAutomations() =>
+      _statusCall('automations', () async {
+        final response = await _automations.listAutomations(
+          automationpb.ListAutomationsRequest(),
+        );
+        return response.automations
+            .map(GrpcMappers.automationToModel)
+            .toList();
+      });
 
   @override
   Future<Automation> createAutomation({
@@ -1991,7 +1994,7 @@ class TuringGrpcApi
     required AutomationSchedule schedule,
     required bool enabled,
     required List<AutomationTool> allowedTools,
-  }) async {
+  }) => _statusCall('automations', () async {
     final response = await _automations.createAutomation(
       automationpb.CreateAutomationRequest(
         name: name,
@@ -2002,7 +2005,7 @@ class TuringGrpcApi
       ),
     );
     return GrpcMappers.automationToModel(response);
-  }
+  });
 
   @override
   Future<Automation> updateAutomation({
@@ -2011,7 +2014,7 @@ class TuringGrpcApi
     required String prompt,
     required AutomationSchedule schedule,
     required List<AutomationTool> allowedTools,
-  }) async {
+  }) => _statusCall('automations', () async {
     final response = await _automations.updateAutomation(
       automationpb.UpdateAutomationRequest(
         automationId: automationId,
@@ -2022,13 +2025,13 @@ class TuringGrpcApi
       ),
     );
     return GrpcMappers.automationToModel(response);
-  }
+  });
 
   @override
   Future<Automation> setAutomationEnabled({
     required String automationId,
     required bool enabled,
-  }) async {
+  }) => _statusCall('automations', () async {
     final response = await _automations.setAutomationEnabled(
       automationpb.SetAutomationEnabledRequest(
         automationId: automationId,
@@ -2036,14 +2039,15 @@ class TuringGrpcApi
       ),
     );
     return GrpcMappers.automationToModel(response);
-  }
+  });
 
   @override
-  Future<void> deleteAutomation({required String automationId}) async {
-    await _automations.deleteAutomation(
-      automationpb.DeleteAutomationRequest(automationId: automationId),
-    );
-  }
+  Future<void> deleteAutomation({required String automationId}) =>
+      _statusCall('automations', () async {
+        await _automations.deleteAutomation(
+          automationpb.DeleteAutomationRequest(automationId: automationId),
+        );
+      });
 
   @override
   Future<UnattendedQuiet> getUnattendedQuiet() async {

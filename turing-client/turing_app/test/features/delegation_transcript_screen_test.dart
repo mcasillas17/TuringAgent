@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/chat/delegation_card.dart';
@@ -70,9 +70,8 @@ void main() {
   testWidgets('a transcript draws its markdown in the theme text color', (
     tester,
   ) async {
-    // flutter_markdown cannot see material_ui's theme, so without a sheet
-    // built from it the text comes from the default light theme: dark text on
-    // a dark surface.
+    // Every markdown element in the specialist transcript must follow the
+    // active material_ui theme's text color in both dark and light modes.
     final api = _TranscriptApi()
       ..messages = [
         Message(

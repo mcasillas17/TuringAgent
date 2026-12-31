@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:grpc/grpc.dart' as grpc;
 import 'package:turing_flutter_app/generated/turing/v1/automations.pbgrpc.dart'
     as automationgrpc;
+import 'package:turing_flutter_app/models/automation.dart';
+import 'package:turing_flutter_app/networking/api_client.dart';
 import 'package:turing_flutter_app/networking/grpc_client.dart';
 
 void main() {
@@ -65,6 +67,67 @@ void main() {
     expect(write.setting.revision, 7);
     expect(write.setting.unavailable, isTrue);
   });
+
+  test('automation RPCs map gRPC errors into TuringApiException', () async {
+    final service = _QuietService()
+      ..rpcError = const grpc.GrpcError.unavailable('scheduler unavailable');
+    final api = await connect(service);
+
+    await expectLater(
+      api.listAutomations(),
+      throwsA(
+        isA<TuringApiException>()
+            .having((e) => e.code, 'code', 'unavailable')
+            .having((e) => e.message, 'message', 'scheduler unavailable'),
+      ),
+    );
+
+    service.rpcError = const grpc.GrpcError.invalidArgument(
+      'name already taken',
+    );
+    await expectLater(
+      api.createAutomation(
+        name: 'Digest',
+        prompt: 'Go',
+        schedule: const AutomationSchedule.interval(60),
+        enabled: true,
+        allowedTools: const [],
+      ),
+      throwsA(
+        isA<TuringApiException>()
+            .having((e) => e.code, 'code', 'invalid_argument')
+            .having((e) => e.message, 'message', 'name already taken'),
+      ),
+    );
+
+    service.rpcError = const grpc.GrpcError.notFound('automation missing');
+    await expectLater(
+      api.updateAutomation(
+        automationId: 'auto_1',
+        name: 'Digest',
+        prompt: 'Go',
+        schedule: const AutomationSchedule.interval(60),
+        allowedTools: const [],
+      ),
+      throwsA(
+        isA<TuringApiException>()
+            .having((e) => e.code, 'code', 'not_found')
+            .having((e) => e.message, 'message', 'automation missing'),
+      ),
+    );
+    await expectLater(
+      api.setAutomationEnabled(automationId: 'auto_1', enabled: false),
+      throwsA(
+        isA<TuringApiException>().having((e) => e.code, 'code', 'not_found'),
+      ),
+    );
+    await expectLater(
+      api.deleteAutomation(automationId: 'auto_1'),
+      throwsA(
+        isA<TuringApiException>().having((e) => e.code, 'code', 'not_found'),
+      ),
+    );
+  });
 }
 
 /// Answers every write as stale with [current], which is all these tests need
@@ -72,6 +135,7 @@ void main() {
 class _QuietService extends automationgrpc.AutomationServiceBase {
   automationgrpc.UnattendedQuiet current = automationgrpc.UnattendedQuiet();
   final writes = <automationgrpc.SetUnattendedQuietRequest>[];
+  grpc.GrpcError? rpcError;
 
   @override
   Future<automationgrpc.UnattendedQuiet> getUnattendedQuiet(
@@ -95,29 +159,29 @@ class _QuietService extends automationgrpc.AutomationServiceBase {
   Future<automationgrpc.Automation> createAutomation(
     grpc.ServiceCall call,
     automationgrpc.CreateAutomationRequest request,
-  ) => throw UnimplementedError();
+  ) async => throw rpcError ?? UnimplementedError();
 
   @override
   Future<automationgrpc.Automation> updateAutomation(
     grpc.ServiceCall call,
     automationgrpc.UpdateAutomationRequest request,
-  ) => throw UnimplementedError();
+  ) async => throw rpcError ?? UnimplementedError();
 
   @override
   Future<automationgrpc.Automation> setAutomationEnabled(
     grpc.ServiceCall call,
     automationgrpc.SetAutomationEnabledRequest request,
-  ) => throw UnimplementedError();
+  ) async => throw rpcError ?? UnimplementedError();
 
   @override
   Future<automationgrpc.DeleteAutomationResponse> deleteAutomation(
     grpc.ServiceCall call,
     automationgrpc.DeleteAutomationRequest request,
-  ) => throw UnimplementedError();
+  ) async => throw rpcError ?? UnimplementedError();
 
   @override
   Future<automationgrpc.ListAutomationsResponse> listAutomations(
     grpc.ServiceCall call,
     automationgrpc.ListAutomationsRequest request,
-  ) => throw UnimplementedError();
+  ) async => throw rpcError ?? UnimplementedError();
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/workspace/automations_page.dart';
 import 'package:turing_flutter_app/models/automation.dart';
 import 'package:turing_flutter_app/models/skill.dart';
@@ -983,6 +984,455 @@ void main() {
       );
       expect(checkbox.value, isTrue);
     });
+
+    testWidgets('interval presets update the field and live schedule preview', (
+      tester,
+    ) async {
+      final api = _FakeApi();
+      await _pumpAutomations(tester, api);
+      await tester.tap(find.text('New automation'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Runs: Every hour'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, '6h'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(_field(tester, 'Minutes between runs'))
+            .controller
+            ?.text,
+        '360',
+      );
+      expect(find.text('Runs: Every 6 hours'), findsOneWidget);
+
+      await tester.enterText(_field(tester, 'Minutes between runs'), '0');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Enter a whole number between 1 and 10080 minutes (a week).'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(ChoiceChip, '15m'));
+      await tester.pumpAndSettle();
+      expect(find.text('Runs: Every 15 minutes'), findsOneWidget);
+    });
+  });
+
+  group('daily-driver status, refresh, and loading polish', () {
+    test(
+      'describeRelativeDue returns typed cues for overdue, due now, upcoming, and far dates',
+      () {
+        final now = DateTime(2026, 8, 18, 8, 0, 0);
+        final overdue = describeRelativeDue(
+          DateTime(2026, 8, 18, 7, 58, 0),
+          now,
+        );
+        expect(overdue?.label, 'Overdue');
+        expect(overdue?.tone, AppColors.warning);
+
+        final dueNow = describeRelativeDue(
+          DateTime(2026, 8, 18, 7, 59, 30),
+          now,
+        );
+        expect(dueNow?.label, 'Due now');
+        expect(dueNow?.tone, AppColors.warning);
+
+        expect(
+          describeRelativeDue(DateTime(2026, 8, 18, 8, 0, 30), now)?.label,
+          'In < 1m',
+        );
+        final in15m = describeRelativeDue(DateTime(2026, 8, 18, 8, 15, 0), now);
+        expect(in15m?.label, 'In 15m');
+        expect(in15m?.tone, AppColors.running);
+
+        expect(
+          describeRelativeDue(DateTime(2026, 8, 18, 10, 0, 0), now)?.label,
+          'In 2h',
+        );
+        expect(
+          describeRelativeDue(DateTime(2026, 8, 18, 10, 30, 0), now)?.label,
+          'In 2h 30m',
+        );
+
+        final in3d = describeRelativeDue(DateTime(2026, 8, 21, 8, 0, 0), now);
+        expect(in3d?.label, 'In 3d');
+        expect(in3d?.tone, isNull);
+
+        expect(
+          describeRelativeDue(DateTime(2026, 8, 26, 8, 0, 0), now),
+          isNull,
+        );
+      },
+    );
+
+    test('describeLastRunStatus maps every run state safely without echoing unknown strings', () {
+      expect(describeLastRunStatus(''), isNull);
+      expect(describeLastRunStatus('completed')?.label, 'Last run succeeded');
+      expect(describeLastRunStatus('running')?.label, 'Running now');
+      expect(describeLastRunStatus('recovering')?.label, 'Recovering');
+      expect(describeLastRunStatus('queued')?.label, 'Queued');
+      expect(
+        describeLastRunStatus('waiting_approval')?.label,
+        'Waiting for approval',
+      );
+      expect(describeLastRunStatus('cancelled')?.label, 'Last run cancelled');
+      expect(describeLastRunStatus('failed')?.label, 'Last run failed');
+      expect(
+        describeLastRunStatus('secret_internal_status')?.label,
+        'Last run status unknown',
+      );
+    });
+
+    testWidgets(
+      'shows status chips, relative due cue, pending next run, and toolbar summary',
+      (tester) async {
+        final now = DateTime(2026, 8, 18, 8, 0, 0);
+        final api = _FakeApi()
+          ..automations.addAll([
+            Automation(
+              automationId: 'auto_1',
+              name: 'Hourly check',
+              prompt: 'Check status.',
+              schedule: const AutomationSchedule.interval(60),
+              enabled: true,
+              allowedTools: const [],
+              lastRunAt: DateTime(2026, 8, 18, 7, 30),
+              nextRunAt: DateTime(2026, 8, 18, 8, 30),
+              lastRunStatus: 'completed',
+              sessionId: 'sess_1',
+            ),
+            Automation(
+              automationId: 'auto_2',
+              name: 'Pending schedule',
+              prompt: 'Check logs.',
+              schedule: const AutomationSchedule.interval(120),
+              enabled: true,
+              allowedTools: const [],
+              nextRunAt: null,
+              lastRunStatus: 'failed',
+              sessionId: 'sess_2',
+            ),
+            const Automation(
+              automationId: 'auto_3',
+              name: 'Broken schedule',
+              prompt: 'Broken.',
+              schedule: AutomationSchedule.interval(0),
+              enabled: false,
+              allowedTools: [],
+            ),
+          ]);
+
+        await _pumpAutomations(tester, api, clock: () => now);
+
+        // Both the failed run (auto_2) and invalid schedule (auto_3) need
+        // attention.
+        expect(
+          find.text('2 active · 1 paused · 2 needing attention'),
+          findsOneWidget,
+        );
+        expect(find.text('Active'), findsNWidgets(2));
+        expect(find.text('Last run succeeded'), findsOneWidget);
+        expect(find.text('In 30m'), findsOneWidget);
+        expect(find.text('Next schedule pending'), findsOneWidget);
+        expect(find.text('Next never'), findsNothing);
+        expect(find.text('Last run failed'), findsOneWidget);
+        expect(
+          find.text('Open the conversation below to inspect what happened.'),
+          findsOneWidget,
+        );
+        expect(find.text('Invalid schedule'), findsOneWidget);
+      },
+    );
+
+    testWidgets('blocked occurrences count toward needing attention', (
+      tester,
+    ) async {
+      final api = _FakeApi()
+        ..automations.add(
+          _automation(
+            lastOccurrenceFailureCode:
+                'remote_egress_requires_interactive_consent',
+            lastOccurrenceFailedAt: DateTime(2026, 8, 18, 7, 45),
+          ),
+        );
+
+      await _pumpAutomations(tester, api);
+
+      expect(find.text('1 active · 1 needing attention'), findsOneWidget);
+      expect(find.text('Attempt blocked'), findsOneWidget);
+    });
+
+    testWidgets('shows loading label while initial list is in flight', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final api = _FakeApi()..automationsGate = gate;
+      await _pumpAutomations(tester, api, settle: false);
+
+      expect(find.text('Loading automations…'), findsOneWidget);
+      expect(find.text('No automations yet'), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Loading automations…'), findsNothing);
+      expect(find.text('No automations yet'), findsOneWidget);
+    });
+
+    testWidgets(
+      'refresh keeps the current list visible while in flight and disables refresh',
+      (tester) async {
+        final api = _FakeApi()..automations.add(_automation());
+        await _pumpAutomations(tester, api);
+        expect(find.text('Morning digest'), findsOneWidget);
+
+        final gate = Completer<void>();
+        api.automationsGate = gate;
+        await tester.tap(find.byKey(const Key('automations-refresh-button')));
+        await tester.pump();
+
+        expect(find.text('Morning digest'), findsOneWidget);
+        expect(
+          tester
+              .widget<IconButton>(
+                find.byKey(const Key('automations-refresh-button')),
+              )
+              .onPressed,
+          isNull,
+        );
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<IconButton>(
+                find.byKey(const Key('automations-refresh-button')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'refresh button reloads automations and clears stale data on refresh error',
+      (tester) async {
+        final api = _FakeApi()..automations.add(_automation());
+        await _pumpAutomations(tester, api);
+        expect(find.text('Morning digest'), findsOneWidget);
+
+        api.automations.add(
+          const Automation(
+            automationId: 'auto_2',
+            name: 'Nightly report',
+            prompt: 'Write summary.',
+            schedule: AutomationSchedule.daily(60),
+            enabled: true,
+            allowedTools: [],
+          ),
+        );
+        await tester.tap(find.byKey(const Key('automations-refresh-button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nightly report'), findsOneWidget);
+
+        api.automationsError = const TuringApiException(
+          code: 'unavailable',
+          message: 'orchestrator offline',
+        );
+        await tester.tap(find.byKey(const Key('automations-refresh-button')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Could not reach the backend'), findsOneWidget);
+        expect(find.text('orchestrator offline'), findsOneWidget);
+        expect(find.text('Morning digest'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'parent rebuild after nextRunAt does not falsely mark a stale snapshot overdue until refreshed',
+      (tester) async {
+        var currentTime = DateTime(2026, 8, 18, 8, 0, 0);
+        final api = _FakeApi()
+          ..automations.add(
+            Automation(
+              automationId: 'auto_1',
+              name: 'Hourly check',
+              prompt: 'Check status.',
+              schedule: const AutomationSchedule.interval(60),
+              enabled: true,
+              allowedTools: const [],
+              nextRunAt: DateTime(2026, 8, 18, 8, 30),
+            ),
+          );
+
+        tester.view.physicalSize = const Size(1000, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        Widget buildHost() => MaterialApp(
+          home: Scaffold(
+            body: AutomationsPage(
+              apiClient: api,
+              onOpenSession: (_) {},
+              clock: () => currentTime,
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildHost());
+        await tester.pumpAndSettle();
+        expect(find.text('In 30m'), findsOneWidget);
+
+        // Advance wall clock past nextRunAt and force a parent rebuild without
+        // refreshing: the card must keep its fetched-at snapshot cue rather
+        // than falsely flagging an on-time run as Overdue.
+        currentTime = DateTime(2026, 8, 18, 8, 35, 0);
+        await tester.pumpWidget(buildHost());
+        await tester.pump();
+        expect(find.text('In 30m'), findsOneWidget);
+        expect(find.text('Overdue'), findsNothing);
+
+        // Refreshing after the due time reflects the backend's live answer.
+        await tester.tap(find.byKey(const Key('automations-refresh-button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Overdue'), findsOneWidget);
+      },
+    );
+
+    testWidgets('holds card controls while a toggle mutation is in flight', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final api = _FakeApi()
+        ..automations.add(_automation())
+        ..toggleGate = gate;
+      await _pumpAutomations(tester, api);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pump();
+
+      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byTooltip('Edit automation'),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byTooltip('Delete automation'),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+      expect(find.text('Paused, no next run'), findsOneWidget);
+    });
+
+    testWidgets(
+      'delete holds card controls in flight and reports error + reloads on failure',
+      (tester) async {
+        final gate = Completer<void>();
+        final api = _FakeApi()
+          ..automations.add(_automation())
+          ..deleteGate = gate
+          ..deleteError = const TuringApiException(
+            code: 'unavailable',
+            message: 'delete refused',
+          );
+        await _pumpAutomations(tester, api);
+
+        await tester.tap(find.byTooltip('Delete automation'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
+        await tester.pump();
+
+        expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
+        expect(
+          tester
+              .widget<IconButton>(
+                find.ancestor(
+                  of: find.byTooltip('Delete automation'),
+                  matching: find.byType(IconButton),
+                ),
+              )
+              .onPressed,
+          isNull,
+        );
+
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Could not delete it: delete refused'), findsOneWidget);
+        expect(find.text('Morning digest'), findsOneWidget);
+        expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
+      },
+    );
+
+    testWidgets('swapping apiClient drops late list responses from old client', (
+      tester,
+    ) async {
+      final oldGate = Completer<void>();
+      final oldApi = _FakeApi()
+        ..automations.add(_automation())
+        ..automationsGate = oldGate;
+      final newApi = _FakeApi()
+        ..automations.add(
+          const Automation(
+            automationId: 'auto_new',
+            name: 'New backend digest',
+            prompt: 'Fresh.',
+            schedule: AutomationSchedule.interval(30),
+            enabled: true,
+            allowedTools: [],
+          ),
+        );
+
+      tester.view.physicalSize = const Size(1000, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AutomationsPage(apiClient: oldApi, onOpenSession: (_) {}),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: AutomationsPage(apiClient: newApi, onOpenSession: (_) {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('New backend digest'), findsOneWidget);
+
+      oldGate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('New backend digest'), findsOneWidget);
+      expect(find.text('Morning digest'), findsNothing);
+    });
   });
 
   // The client has a compact layout below 840 logical px. Anything added has
@@ -1090,6 +1540,7 @@ Future<void> _pumpAutomations(
   _FakeApi api, {
   Size size = const Size(1000, 900),
   void Function(String sessionId)? onOpenSession,
+  DateTime Function()? clock,
   bool settle = true,
 }) async {
   tester.view.physicalSize = size;
@@ -1103,6 +1554,7 @@ Future<void> _pumpAutomations(
         body: AutomationsPage(
           apiClient: api,
           onOpenSession: onOpenSession ?? (_) {},
+          clock: clock,
         ),
       ),
     ),
@@ -1135,7 +1587,11 @@ class _FakeApi
   Object? automationsError;
   Object? createError;
   Object? toggleError;
+  Object? deleteError;
   Object? toolsError;
+  Completer<void>? automationsGate;
+  Completer<void>? toggleGate;
+  Completer<void>? deleteGate;
   int nextId = 1;
 
   /// What the backend holds for the quiet switch. Null for every test that is
@@ -1206,6 +1662,9 @@ class _FakeApi
 
   @override
   Future<List<Automation>> listAutomations() async {
+    final gate = automationsGate;
+    automationsGate = null;
+    if (gate != null) await gate.future;
     final error = automationsError;
     if (error != null) throw error;
     return List.unmodifiable(automations);
@@ -1265,6 +1724,9 @@ class _FakeApi
     required bool enabled,
   }) async {
     enabledCalls.add((automationId, enabled));
+    final gate = toggleGate;
+    toggleGate = null;
+    if (gate != null) await gate.future;
     final error = toggleError;
     if (error != null) throw error;
     final index = automations.indexWhere((a) => a.automationId == automationId);
@@ -1289,6 +1751,11 @@ class _FakeApi
 
   @override
   Future<void> deleteAutomation({required String automationId}) async {
+    final gate = deleteGate;
+    deleteGate = null;
+    if (gate != null) await gate.future;
+    final error = deleteError;
+    if (error != null) throw error;
     deleted.add(automationId);
     automations.removeWhere((a) => a.automationId == automationId);
   }
