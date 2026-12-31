@@ -156,6 +156,76 @@ void main() {
     expect(mapped.contentType, 'delegation_results');
   });
 
+  test('maps MessagePage latestEventSequence and interleaved TranscriptItems', () {
+    final page = GrpcMappers.messagePageToModel(
+      sessionpb.ListMessagesResponse(
+        latestEventSequence: Int64(25),
+        messages: [
+          commonpb.Message(
+            messageId: 'msg_a1',
+            runId: 'run_1',
+            role: commonpb.MessageRole.MESSAGE_ROLE_ASSISTANT,
+            sequence: Int64(2),
+            eventSequence: Int64(4),
+            transcriptItems: [
+              commonpb.TranscriptItem(
+                kind: commonpb.TranscriptItemKind.TRANSCRIPT_ITEM_KIND_TEXT,
+                eventSequence: Int64(6),
+                lastEventSequence: Int64(7),
+                text: 'Preamble',
+              ),
+              commonpb.TranscriptItem(
+                kind:
+                    commonpb.TranscriptItemKind.TRANSCRIPT_ITEM_KIND_TOOL_CALL,
+                eventSequence: Int64(8),
+                lastEventSequence: Int64(9),
+                toolCallId: 'call_1',
+                toolName: 'files.read',
+                serverName: 'files',
+                toolStatus:
+                    commonpb.TranscriptToolStatus.TRANSCRIPT_TOOL_STATUS_FAILED,
+                toolCategory: 'tool_failure',
+              ),
+              commonpb.TranscriptItem(
+                kind:
+                    commonpb.TranscriptItemKind.TRANSCRIPT_ITEM_KIND_RUN_NOTICE,
+                eventSequence: Int64(10),
+                lastEventSequence: Int64(10),
+                noticeCategory: 'recovery_exhausted',
+                noticeAttempt: 3,
+                noticeMaxAttempts: 3,
+                noticeStateVersion: Int64(4),
+              ),
+              commonpb.TranscriptItem(
+                kind: commonpb.TranscriptItemKind.TRANSCRIPT_ITEM_KIND_APPROVAL,
+                eventSequence: Int64(11),
+                lastEventSequence: Int64(12),
+                approvalId: 'appr_1',
+                approvalToolCallId: 'call_2',
+                approvalToolName: 'files.update',
+                approvalStatus: commonpb
+                    .TranscriptApprovalStatus
+                    .TRANSCRIPT_APPROVAL_STATUS_DENIED,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    expect(page.latestEventSequence, 25);
+    expect(page.messages, hasLength(1));
+    final msg = page.messages.single;
+    expect(msg.eventSequence, 4);
+    expect(msg.transcriptItems, hasLength(4));
+    expect(msg.transcriptItems[0].text, 'Preamble');
+    expect(msg.transcriptItems[0].lastEventSequence, 7);
+    expect(msg.transcriptItems[1].toolCategory, 'tool_failure');
+    expect(msg.transcriptItems[2].noticeCategory, 'recovery_exhausted');
+    expect(msg.transcriptItems[2].noticeAttempt, 3);
+    expect(msg.transcriptItems[3].approvalToolName, 'files.update');
+  });
+
   test('maps SESSION_DELETED to the terminal session event string', () {
     expect(
       GrpcMappers.eventTypeToString(

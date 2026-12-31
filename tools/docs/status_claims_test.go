@@ -88,7 +88,7 @@ func featureStatusClaims() []statusClaim {
 			{path: app + "lib/ui/shell/shell_destination.dart", require: "implemented: true", absent: "implemented: false"},
 			has(app+"test/ui/shell_navigation_test.dart", "testWidgets('every destination opens something real',"),
 			has(shell, "widget.apiClient.listSessionPage("),
-			has(app+"lib/features/chat/chat_screen.dart", "widget.apiClient.listMessages("),
+			has(app+"lib/features/chat/chat_screen.dart", "widget.apiClient.listMessagePage("),
 			has(app+"test/ui/responsive_shell_backend_test.dart", "testWidgets('the shell is one surface: conversations beside a chat',"),
 		}},
 		{"explicit-cancel", true, []statusEvidence{

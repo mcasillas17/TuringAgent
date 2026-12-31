@@ -1099,5 +1099,15 @@ func insertQueuedRunTx(ctx context.Context, tx *sql.Tx, run queuedRun) (Event, e
 	if err != nil {
 		return Event{}, err
 	}
-	return appendRunEventTx(ctx, tx, run.sessionID, run.runID, traceID, "agent.run.queued", queuedPayload, run.anchor.CreatedAt)
+	queuedEvent, err := appendRunEventTx(ctx, tx, run.sessionID, run.runID, traceID, "agent.run.queued", queuedPayload, run.anchor.CreatedAt)
+	if err != nil {
+		return Event{}, err
+	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE messages SET event_sequence = ? WHERE id IN (?, ?)`,
+		queuedEvent.Sequence, run.anchor.MessageID, run.anchor.PlaceholderID,
+	); err != nil {
+		return Event{}, err
+	}
+	return queuedEvent, nil
 }

@@ -333,6 +333,35 @@ func (b *deltaBatcher) FlushRunForSession(ctx context.Context, sessionID, runID 
 	return b.flushRun(ctx, sessionID, runID, removeAfter)
 }
 
+// FlushSession synchronously flushes any currently buffered delta text for
+// active runs belonging to sessionID. When no run in sessionID holds buffered
+// text, it returns immediately without touching SQLite.
+func (b *deltaBatcher) FlushSession(ctx context.Context, sessionID string) error {
+	if !b.enabled() || sessionID == "" {
+		return nil
+	}
+	type flushTarget struct {
+		runID string
+		state *deltaRunState
+	}
+	b.mu.Lock()
+	var targets []flushTarget
+	for runID, state := range b.runs {
+		if state.sessionID == sessionID && state.hasQueuedWorkLocked() {
+			targets = append(targets, flushTarget{runID: runID, state: state})
+		}
+	}
+	b.mu.Unlock()
+
+	var firstErr error
+	for _, target := range targets {
+		if err := b.flushState(ctx, target.runID, target.state, false); err != nil && !isIgnorableDeltaFlushError(err) && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
+}
+
 func (b *deltaBatcher) flushRun(ctx context.Context, sessionID, runID string, removeAfter bool) error {
 	if b == nil || runID == "" {
 		return nil

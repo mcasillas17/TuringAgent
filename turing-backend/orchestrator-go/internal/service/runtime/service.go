@@ -801,6 +801,18 @@ func (s *Server) FlushRunDeltas(ctx context.Context, sessionID, runID string) er
 	return err
 }
 
+// FlushSessionDeltas synchronously flushes any buffered message.delta text for
+// active runs in sessionID so mid-stream transcript reopens never drop
+// accepted fragments sitting inside TUR-011's coalescing window.
+func (s *Server) FlushSessionDeltas(ctx context.Context, sessionID string) error {
+	if s.deltas == nil || !s.deltas.enabled() || sessionID == "" {
+		return nil
+	}
+	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
+	defer cancel()
+	return s.deltas.FlushSession(flushCtx, sessionID)
+}
+
 // BeginRunTerminalFlush flushes pending buffered deltas for runID and any
 // active delegated child runs it owns, and holds synchronous-flush barriers on
 // all of them until the returned release function runs. Callers that commit a

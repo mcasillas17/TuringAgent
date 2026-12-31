@@ -502,5 +502,109 @@ class QueueWaitReason extends $pb.ProtobufEnum {
   const QueueWaitReason._(super.value, super.name);
 }
 
+class TranscriptItemKind extends $pb.ProtobufEnum {
+  static const TranscriptItemKind TRANSCRIPT_ITEM_KIND_UNSPECIFIED =
+      TranscriptItemKind._(
+          0, _omitEnumNames ? '' : 'TRANSCRIPT_ITEM_KIND_UNSPECIFIED');
+  static const TranscriptItemKind TRANSCRIPT_ITEM_KIND_TEXT =
+      TranscriptItemKind._(
+          1, _omitEnumNames ? '' : 'TRANSCRIPT_ITEM_KIND_TEXT');
+  static const TranscriptItemKind TRANSCRIPT_ITEM_KIND_TOOL_CALL =
+      TranscriptItemKind._(
+          2, _omitEnumNames ? '' : 'TRANSCRIPT_ITEM_KIND_TOOL_CALL');
+  static const TranscriptItemKind TRANSCRIPT_ITEM_KIND_RUN_NOTICE =
+      TranscriptItemKind._(
+          3, _omitEnumNames ? '' : 'TRANSCRIPT_ITEM_KIND_RUN_NOTICE');
+  static const TranscriptItemKind TRANSCRIPT_ITEM_KIND_APPROVAL =
+      TranscriptItemKind._(
+          4, _omitEnumNames ? '' : 'TRANSCRIPT_ITEM_KIND_APPROVAL');
+
+  static const $core.List<TranscriptItemKind> values = <TranscriptItemKind>[
+    TRANSCRIPT_ITEM_KIND_UNSPECIFIED,
+    TRANSCRIPT_ITEM_KIND_TEXT,
+    TRANSCRIPT_ITEM_KIND_TOOL_CALL,
+    TRANSCRIPT_ITEM_KIND_RUN_NOTICE,
+    TRANSCRIPT_ITEM_KIND_APPROVAL,
+  ];
+
+  static final $core.List<TranscriptItemKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static TranscriptItemKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const TranscriptItemKind._(super.value, super.name);
+}
+
+class TranscriptToolStatus extends $pb.ProtobufEnum {
+  static const TranscriptToolStatus TRANSCRIPT_TOOL_STATUS_UNSPECIFIED =
+      TranscriptToolStatus._(
+          0, _omitEnumNames ? '' : 'TRANSCRIPT_TOOL_STATUS_UNSPECIFIED');
+  static const TranscriptToolStatus TRANSCRIPT_TOOL_STATUS_RUNNING =
+      TranscriptToolStatus._(
+          1, _omitEnumNames ? '' : 'TRANSCRIPT_TOOL_STATUS_RUNNING');
+  static const TranscriptToolStatus TRANSCRIPT_TOOL_STATUS_COMPLETED =
+      TranscriptToolStatus._(
+          2, _omitEnumNames ? '' : 'TRANSCRIPT_TOOL_STATUS_COMPLETED');
+  static const TranscriptToolStatus TRANSCRIPT_TOOL_STATUS_FAILED =
+      TranscriptToolStatus._(
+          3, _omitEnumNames ? '' : 'TRANSCRIPT_TOOL_STATUS_FAILED');
+  static const TranscriptToolStatus TRANSCRIPT_TOOL_STATUS_DENIED =
+      TranscriptToolStatus._(
+          4, _omitEnumNames ? '' : 'TRANSCRIPT_TOOL_STATUS_DENIED');
+
+  static const $core.List<TranscriptToolStatus> values = <TranscriptToolStatus>[
+    TRANSCRIPT_TOOL_STATUS_UNSPECIFIED,
+    TRANSCRIPT_TOOL_STATUS_RUNNING,
+    TRANSCRIPT_TOOL_STATUS_COMPLETED,
+    TRANSCRIPT_TOOL_STATUS_FAILED,
+    TRANSCRIPT_TOOL_STATUS_DENIED,
+  ];
+
+  static final $core.List<TranscriptToolStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static TranscriptToolStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const TranscriptToolStatus._(super.value, super.name);
+}
+
+class TranscriptApprovalStatus extends $pb.ProtobufEnum {
+  static const TranscriptApprovalStatus TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED =
+      TranscriptApprovalStatus._(
+          0, _omitEnumNames ? '' : 'TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED');
+  static const TranscriptApprovalStatus TRANSCRIPT_APPROVAL_STATUS_PENDING =
+      TranscriptApprovalStatus._(
+          1, _omitEnumNames ? '' : 'TRANSCRIPT_APPROVAL_STATUS_PENDING');
+  static const TranscriptApprovalStatus TRANSCRIPT_APPROVAL_STATUS_APPROVED =
+      TranscriptApprovalStatus._(
+          2, _omitEnumNames ? '' : 'TRANSCRIPT_APPROVAL_STATUS_APPROVED');
+  static const TranscriptApprovalStatus TRANSCRIPT_APPROVAL_STATUS_DENIED =
+      TranscriptApprovalStatus._(
+          3, _omitEnumNames ? '' : 'TRANSCRIPT_APPROVAL_STATUS_DENIED');
+  static const TranscriptApprovalStatus TRANSCRIPT_APPROVAL_STATUS_EXPIRED =
+      TranscriptApprovalStatus._(
+          4, _omitEnumNames ? '' : 'TRANSCRIPT_APPROVAL_STATUS_EXPIRED');
+  static const TranscriptApprovalStatus TRANSCRIPT_APPROVAL_STATUS_CONSUMED =
+      TranscriptApprovalStatus._(
+          5, _omitEnumNames ? '' : 'TRANSCRIPT_APPROVAL_STATUS_CONSUMED');
+
+  static const $core.List<TranscriptApprovalStatus> values =
+      <TranscriptApprovalStatus>[
+    TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED,
+    TRANSCRIPT_APPROVAL_STATUS_PENDING,
+    TRANSCRIPT_APPROVAL_STATUS_APPROVED,
+    TRANSCRIPT_APPROVAL_STATUS_DENIED,
+    TRANSCRIPT_APPROVAL_STATUS_EXPIRED,
+    TRANSCRIPT_APPROVAL_STATUS_CONSUMED,
+  ];
+
+  static final $core.List<TranscriptApprovalStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static TranscriptApprovalStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const TranscriptApprovalStatus._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

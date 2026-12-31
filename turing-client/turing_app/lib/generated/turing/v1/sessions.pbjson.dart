@@ -464,13 +464,21 @@ const ListMessagesResponse$json = {
       '6': '.turing.v1.Message',
       '10': 'messages'
     },
+    {
+      '1': 'latest_event_sequence',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '10': 'latestEventSequence'
+    },
   ],
 };
 
 /// Descriptor for `ListMessagesResponse`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List listMessagesResponseDescriptor = $convert.base64Decode(
     'ChRMaXN0TWVzc2FnZXNSZXNwb25zZRIuCghtZXNzYWdlcxgBIAMoCzISLnR1cmluZy52MS5NZX'
-    'NzYWdlUghtZXNzYWdlcw==');
+    'NzYWdlUghtZXNzYWdlcxIyChVsYXRlc3RfZXZlbnRfc2VxdWVuY2UYAiABKANSE2xhdGVzdEV2'
+    'ZW50U2VxdWVuY2U=');
 
 @$core.Deprecated('Use deleteMessageRequestDescriptor instead')
 const DeleteMessageRequest$json = {

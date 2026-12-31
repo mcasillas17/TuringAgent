@@ -405,6 +405,75 @@ message AgentDescriptor {
   bool available = 3;
 }
 
+enum TranscriptItemKind {
+  TRANSCRIPT_ITEM_KIND_UNSPECIFIED = 0;
+  TRANSCRIPT_ITEM_KIND_TEXT = 1;
+  TRANSCRIPT_ITEM_KIND_TOOL_CALL = 2;
+  TRANSCRIPT_ITEM_KIND_RUN_NOTICE = 3;
+  TRANSCRIPT_ITEM_KIND_APPROVAL = 4;
+}
+
+enum TranscriptToolStatus {
+  TRANSCRIPT_TOOL_STATUS_UNSPECIFIED = 0;
+  TRANSCRIPT_TOOL_STATUS_RUNNING = 1;
+  TRANSCRIPT_TOOL_STATUS_COMPLETED = 2;
+  TRANSCRIPT_TOOL_STATUS_FAILED = 3;
+  TRANSCRIPT_TOOL_STATUS_DENIED = 4;
+}
+
+enum TranscriptApprovalStatus {
+  TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED = 0;
+  TRANSCRIPT_APPROVAL_STATUS_PENDING = 1;
+  TRANSCRIPT_APPROVAL_STATUS_APPROVED = 2;
+  TRANSCRIPT_APPROVAL_STATUS_DENIED = 3;
+  TRANSCRIPT_APPROVAL_STATUS_EXPIRED = 4;
+  TRANSCRIPT_APPROVAL_STATUS_CONSUMED = 5;
+}
+
+// One durable, chronologically interleaved entry belonging to a run's
+// assistant turn (EVT-001). Projected strictly through the public event
+// allowlist without duplicating agent_runs lifecycle truth: RunState stays
+// exclusively on Message.run_state and lifecycle carrier events.
+message TranscriptItem {
+  TranscriptItemKind kind = 1;
+  // Session-monotonic event sequence where this entry first appeared in the
+  // transcript (the durable interleaving order key).
+  int64 event_sequence = 2;
+  // Latest session-monotonic event sequence folded into this entry (e.g., the
+  // last coalesced delta in a text segment, a tool call's terminal event, or
+  // an approval's resolution event).
+  int64 last_event_sequence = 3;
+  google.protobuf.Timestamp created_at = 4;
+
+  // Populated for TRANSCRIPT_ITEM_KIND_TEXT (partial or final assistant text
+  // segment bounded by tool calls or run notices).
+  string text = 5;
+
+  // Populated for TRANSCRIPT_ITEM_KIND_TOOL_CALL.
+  string tool_call_id = 6;
+  string tool_name = 7;
+  string server_name = 8;
+  TranscriptToolStatus tool_status = 9;
+  // Allowlisted outcome category for failed/denied tool calls (never raw
+  // provider or tool prose).
+  string tool_category = 10;
+
+  // Populated for TRANSCRIPT_ITEM_KIND_RUN_NOTICE.
+  // Either a governed freeform note (notice_note) OR one of the allowlisted
+  // failure-adjacent categories (notice_category + bounded attempt counters).
+  string notice_note = 11;
+  string notice_category = 12;
+  int32 notice_attempt = 13;
+  int32 notice_max_attempts = 14;
+  int64 notice_state_version = 15;
+
+  // Populated for TRANSCRIPT_ITEM_KIND_APPROVAL.
+  string approval_id = 16;
+  string approval_tool_call_id = 17;
+  string approval_tool_name = 18;
+  TranscriptApprovalStatus approval_status = 19;
+}
+
 message Message {
   string message_id = 1;
   string session_id = 2;
@@ -418,4 +487,13 @@ message Message {
   // history needs no separate query to know the outcome. Absent when the
   // message has no run correlation, or when legacy correlation is inconsistent.
   RunState run_state = 9;
+  // Durable session event sequence anchoring this message in the session's
+  // monotonic event timeline (0 when absent on legacy rows with no events).
+  int64 event_sequence = 10;
+  // Chronologically ordered interleaved transcript entries (partial/final text
+  // segments, tool calls, run notices, and pending/resolved approvals)
+  // projected for this run's canonical assistant message. Empty for plain
+  // single-segment completed answers, user/system messages, legacy runs
+  // without durable events, and search results.
+  repeated TranscriptItem transcript_items = 11;
 }

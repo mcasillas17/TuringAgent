@@ -1,4 +1,6 @@
+import 'package:fixnum/fixnum.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:turing_flutter_app/generated/turing/v1/common.pb.dart';
 import 'package:turing_flutter_app/generated/turing/v1/mcp.pb.dart';
 import 'package:turing_flutter_app/generated/turing/v1/sessions.pb.dart';
 import 'package:turing_flutter_app/generated/turing/v1/tools.pb.dart';
@@ -20,6 +22,61 @@ void main() {
 
     expect(decoded.beforeMessageId, 'msg-current');
     expect(decoded.hasBeforeMessageId(), isTrue);
+  });
+
+  test('ListMessagesResponse preserves latest_event_sequence and transcript_items', () {
+    final response = ListMessagesResponse(
+      latestEventSequence: Int64(42),
+      messages: [
+        Message(
+          messageId: 'msg-a1',
+          sessionId: 'sess-1',
+          runId: 'run-1',
+          role: MessageRole.MESSAGE_ROLE_ASSISTANT,
+          content: '',
+          sequence: Int64(2),
+          eventSequence: Int64(5),
+          transcriptItems: [
+            TranscriptItem(
+              kind: TranscriptItemKind.TRANSCRIPT_ITEM_KIND_TEXT,
+              eventSequence: Int64(6),
+              lastEventSequence: Int64(7),
+              text: 'Checking...',
+            ),
+            TranscriptItem(
+              kind: TranscriptItemKind.TRANSCRIPT_ITEM_KIND_TOOL_CALL,
+              eventSequence: Int64(8),
+              lastEventSequence: Int64(9),
+              toolCallId: 'call-1',
+              toolName: 'system.time',
+              serverName: 'system',
+              toolStatus: TranscriptToolStatus.TRANSCRIPT_TOOL_STATUS_COMPLETED,
+            ),
+            TranscriptItem(
+              kind: TranscriptItemKind.TRANSCRIPT_ITEM_KIND_APPROVAL,
+              eventSequence: Int64(10),
+              lastEventSequence: Int64(11),
+              approvalId: 'appr-1',
+              approvalToolCallId: 'call-2',
+              approvalToolName: 'files.update',
+              approvalStatus:
+                  TranscriptApprovalStatus.TRANSCRIPT_APPROVAL_STATUS_CONSUMED,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final decoded = ListMessagesResponse.fromBuffer(response.writeToBuffer());
+
+    expect(decoded.latestEventSequence, Int64(42));
+    expect(decoded.messages, hasLength(1));
+    final msg = decoded.messages.single;
+    expect(msg.eventSequence, Int64(5));
+    expect(msg.transcriptItems, hasLength(3));
+    expect(msg.transcriptItems[0].text, 'Checking...');
+    expect(msg.transcriptItems[1].toolName, 'system.time');
+    expect(msg.transcriptItems[2].approvalId, 'appr-1');
   });
 
   test('RegisterMcpServerRequest preserves registration fields', () {

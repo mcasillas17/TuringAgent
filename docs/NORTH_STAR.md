@@ -935,6 +935,22 @@ separate lifecycle, visibility and evaluation gates.
 
 #### EVT-001 - Durable transcript interleaving
 
+- **Status:** Shipped. `messages.event_sequence` (migration
+  `0051_durable_transcript_interleaving`) anchors every message row into the
+  session's monotonic `events.sequence` space (with SQL backfill for existing
+  runs and page-scoped index `idx_events_session_run_seq`).
+  `SessionService.ListMessages` flushes any active session deltas buffered in
+  `TUR-011`'s `deltaBatcher`, reads the message page, correlated run events,
+  and `latest_event_sequence` inside a single read-only SQLite transaction
+  (`ListTranscriptPage`), and projects `Message.transcript_items` strictly
+  through `events.Decode` (TUR-023) without duplicating `agent_runs` lifecycle
+  truth (`Message.run_state` remains the sole `RunState` authority). Flutter's
+  `ChatScreen` reconstructs interleaved assistant text segments (including
+  partial output from mid-stream crashes, approval pauses, and cancellations),
+  tool-call cards, run notices, and pending/resolved approvals on initial
+  reopen, coalesced resync, and `Load earlier messages` (`before:`) pagination,
+  while deduplicating replayed events against the snapshot and per-run event
+  watermarks.
 - **Outcome:** Reopening preserves the meaningful order of messages, tool
   cards, run notices, approvals, and partial model output.
 - **Scope:** Durable interleaving key, replay projection, and partial-delta

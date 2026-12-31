@@ -570,11 +570,15 @@ func insertSessionMessageTx(ctx context.Context, tx *sql.Tx, sessionID, role, co
 	if err != nil {
 		return err
 	}
+	var eventSequence int64
+	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence), 0) FROM events WHERE session_id = ?`, sessionID).Scan(&eventSequence); err != nil {
+		return err
+	}
 	createdAt := FormatTimestamp(created)
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		ids.New("msg"), sessionID, role, content, contentType, next, createdAt); err != nil {
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, event_sequence, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		ids.New("msg"), sessionID, role, content, contentType, next, eventSequence, createdAt); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE sessions SET updated_at = ? WHERE id = ?`, createdAt, sessionID)

@@ -24,6 +24,7 @@ import '../../networking/api_client.dart';
 import '../../networking/event_source.dart';
 import '../../utils/content_presence.dart';
 import '../approvals/approval_card.dart';
+import 'approval_outcome_row.dart';
 import 'delegation_card.dart';
 import 'delegation_transcript_screen.dart';
 import 'markdown_style.dart';
@@ -104,6 +105,12 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _oldestHistoryMessageId;
   final Map<String, _MessageEntry> _assistantEntries = {};
   final Map<String, _ToolCallEntry> _toolEntries = {};
+  final Map<String, _ApprovalOutcomeEntry> _approvalOutcomeEntries = {};
+  final Map<String, String> _knownApprovalToolNames = {};
+  final Map<String, int> _seenApprovalSequences = {};
+  final Map<String, int> _transcriptWatermarkByRun = {};
+  final Map<String, int> _highestLiveEventSequenceByRun = {};
+  int _snapshotEventSequence = 0;
   final List<_PendingApproval> _approvals = [];
   final Set<String> _completedHistoryRunIds = {};
 
@@ -741,12 +748,21 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _loadInitialMessages() async {
-    final messages = await widget.apiClient.listMessages(
+    final page = await widget.apiClient.listMessagePage(
       sessionId: widget.sessionId,
     );
-    if (!mounted || messages.isEmpty) return;
+    final messages = page.messages;
+    if (!mounted) return;
+    if (page.latestEventSequence > _snapshotEventSequence) {
+      _snapshotEventSequence = page.latestEventSequence;
+    }
+    if (messages.isEmpty) return;
     setState(() {
-      _ingestMessagePage(messages, isInitialLoad: true);
+      _ingestMessagePage(
+        messages,
+        isInitialLoad: true,
+        snapshotEventSequence: page.latestEventSequence,
+      );
       _oldestHistoryMessageId = messages.first.messageId;
       _hasMoreHistory = messages.length >= _historyPageLimit;
     });
@@ -767,11 +783,12 @@ class _ChatScreenState extends State<ChatScreen> {
     final hasScroll = _scrollController.hasClients;
     setState(() => _loadingEarlierMessages = true);
     try {
-      final older = await widget.apiClient.listMessages(
+      final page = await widget.apiClient.listMessagePage(
         sessionId: widget.sessionId,
         limit: _historyPageLimit,
         before: beforeId,
       );
+      final older = page.messages;
       if (!mounted) return;
       final stillAtTop =
           hasScroll &&
@@ -783,10 +800,14 @@ class _ChatScreenState extends State<ChatScreen> {
           _hasMoreHistory = false;
           _showLoadEarlierBar = false;
         } else {
+          // Do not advance the session-wide live snapshot watermark from an
+          // older page: a live turn at the bottom may have committed newer
+          // events after startup that are not part of this older window.
           _ingestMessagePage(
             older,
             isInitialLoad: true,
             adoptPendingSends: false,
+            snapshotEventSequence: 0,
           );
           final nextOldest = older.first.messageId;
           _hasMoreHistory =
@@ -901,8 +922,12 @@ class _ChatScreenState extends State<ChatScreen> {
     List<Message> messages, {
     required bool isInitialLoad,
     bool adoptPendingSends = true,
+    int snapshotEventSequence = 0,
   }) {
     if (messages.isEmpty) return;
+    if (snapshotEventSequence > _snapshotEventSequence) {
+      _snapshotEventSequence = snapshotEventSequence;
+    }
     if (adoptPendingSends) {
       _adoptPersistedUserMessageIdentities(messages);
     }
@@ -932,24 +957,12 @@ class _ChatScreenState extends State<ChatScreen> {
       alreadyLoadedMessageIds,
       loadedRunIds: loadedRunIds,
     );
-    final prepend = <_MessageEntry>[];
+    final prepend = <_ChatEntry>[];
     final pendingNoResponse = <_MessageEntry>[];
     for (var i = 0; i < messages.length; i++) {
       final message = messages[i];
       final pageResult = pageResults[i];
       if (pageResult.isDuplicateMessage) {
-        // Already rendered by an earlier page/live delta — dedup by message
-        // ID: never a second bubble for the same row. Its own run state, if
-        // this page carries one, is still reconciled below regardless — an
-        // overlapping page load must not suppress a real state advance just
-        // because the ROW itself is a repeat. The row's CONTENT can still
-        // legitimately change across an overlapping load though: a run
-        // that was still streaming (adopted empty) on an earlier page can
-        // have finished by the time a later page reports it, with no live
-        // `message.delta` for this exact client to have caught that on its
-        // own (e.g. the run advanced entirely between page loads). Sync
-        // the authoritative text in place rather than leaving a stale
-        // empty/partial bubble beside a now-terminal card.
         final existingEntries = _messageEntries(message.messageId);
         final existing = existingEntries.first;
         if (message.role == 'assistant' && message.runId != null) {
@@ -961,12 +974,26 @@ class _ChatScreenState extends State<ChatScreen> {
         final canApplyPersistedContent =
             stateOutcome != RunStateReconciliationOutcome.stale &&
             stateOutcome != RunStateReconciliationOutcome.inconsistent;
-        if (!existing.isUser && canApplyPersistedContent) {
-          // Persisted assistant content is authoritative once it is
-          // displayable. Before terminalization, however, the durable row is
-          // still the empty enqueue placeholder while live deltas may already
-          // have filled the on-screen entry. Never let that stale placeholder
-          // erase partial text the user has already seen.
+        if (!existing.isUser &&
+            canApplyPersistedContent &&
+            message.transcriptItems.isNotEmpty) {
+          final runId = message.runId;
+          final pageWatermark = _transcriptSnapshotWatermark(
+            message,
+            snapshotEventSequence: snapshotEventSequence,
+          );
+          final liveSeq = runId == null
+              ? 0
+              : (_highestLiveEventSequenceByRun[runId] ?? 0);
+          if (pageWatermark >= liveSeq) {
+            _replaceRunTranscriptBlock(
+              message,
+              snapshotEventSequence: snapshotEventSequence,
+            );
+          }
+        } else if (!existing.isUser && canApplyPersistedContent) {
+          // Legacy / plain-text resync path when no durable transcriptItems
+          // projection is attached.
           if (hasDisplayableContent(message.content)) {
             existing.content.value = message.content;
             for (final trailing in existingEntries.skip(1)) {
@@ -997,6 +1024,59 @@ class _ChatScreenState extends State<ChatScreen> {
           if (state != null) {
             _syncRunStateCardPresenceForContent(state);
           }
+        }
+        continue;
+      }
+      if (message.role == 'assistant' && message.transcriptItems.isNotEmpty) {
+        final firstLiveIndex = _firstAssistantTranscriptIndex(
+          message.messageId,
+          message.runId,
+        );
+        if (!isInitialLoad && firstLiveIndex != null) {
+          final runId = message.runId;
+          final pageWatermark = _transcriptSnapshotWatermark(
+            message,
+            snapshotEventSequence: snapshotEventSequence,
+          );
+          final liveSeq = runId == null
+              ? 0
+              : (_highestLiveEventSequenceByRun[runId] ?? 0);
+          if (pageWatermark >= liveSeq) {
+            _replaceRunTranscriptBlock(
+              message,
+              snapshotEventSequence: snapshotEventSequence,
+            );
+          } else {
+            // Live events have already advanced past this resync snapshot:
+            // anchor the durable message ID ahead of the run's live entries
+            // without duplicating or clobbering newer live items.
+            if (runId != null && pageWatermark > 0) {
+              final prior = _transcriptWatermarkByRun[runId] ?? 0;
+              if (pageWatermark > prior) {
+                _transcriptWatermarkByRun[runId] = pageWatermark;
+              }
+            }
+            _messages.insert(
+              firstLiveIndex,
+              _MessageEntry.assistant(
+                messageId: message.messageId,
+                content: '',
+                runId: runId,
+              ),
+            );
+          }
+          continue;
+        }
+        final built = _buildEntriesForTranscript(
+          message,
+          snapshotEventSequence: snapshotEventSequence,
+        );
+        if (isInitialLoad) {
+          prepend.addAll(built);
+        } else if (_historyLoadFailed) {
+          _insertRecoveredHistoryEntries(built, messages, i);
+        } else {
+          _messages.addAll(built);
         }
         continue;
       }
@@ -1053,6 +1133,282 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     _placeDelegations();
     _placeRemoteOperations();
+  }
+
+  static String _toolEntryKey(String? runId, String toolCallId) =>
+      (runId == null || runId.isEmpty) ? toolCallId : '$runId:$toolCallId';
+
+  static int _transcriptSnapshotWatermark(
+    Message message, {
+    required int snapshotEventSequence,
+  }) {
+    var watermark = max(snapshotEventSequence, message.eventSequence);
+    for (final item in message.transcriptItems) {
+      if (item.eventSequence > watermark) watermark = item.eventSequence;
+      if (item.lastEventSequence > watermark) {
+        watermark = item.lastEventSequence;
+      }
+    }
+    return watermark;
+  }
+
+  /// Materializes the durable interleaved timeline entries for one correlated
+  /// assistant message carrying [Message.transcriptItems] (EVT-001).
+  ///
+  /// Must be called from inside a `setState`.
+  List<_ChatEntry> _buildEntriesForTranscript(
+    Message message, {
+    required int snapshotEventSequence,
+  }) {
+    final runId = message.runId;
+    final runWatermark = _transcriptSnapshotWatermark(
+      message,
+      snapshotEventSequence: snapshotEventSequence,
+    );
+    if (runId != null && runWatermark > 0) {
+      final prior = _transcriptWatermarkByRun[runId] ?? 0;
+      if (runWatermark > prior) {
+        _transcriptWatermarkByRun[runId] = runWatermark;
+      }
+    }
+    final reconciledState = runId == null
+        ? message.runState
+        : (_runStateReconciler.stateFor(runId) ?? message.runState);
+    final isTerminal = reconciledState?.isTerminal ?? false;
+
+    final entries = <_ChatEntry>[];
+    final hasAnyText = message.transcriptItems.any(
+      (item) => item.kind == TranscriptItemKind.text,
+    );
+    if (!hasAnyText) {
+      entries.add(
+        _MessageEntry.assistant(
+          messageId: message.messageId,
+          content: '',
+          runId: runId,
+        ),
+      );
+    }
+    _MessageEntry? trailingTextEntry;
+
+    for (final item in message.transcriptItems) {
+      switch (item.kind) {
+        case TranscriptItemKind.text:
+          final textEntry = _MessageEntry.assistant(
+            messageId: message.messageId,
+            content: item.text,
+            runId: runId,
+          );
+          entries.add(textEntry);
+          trailingTextEntry = textEntry;
+        case TranscriptItemKind.toolCall:
+          if (item.toolCallId.isEmpty) continue;
+          trailingTextEntry = null;
+          final key = _toolEntryKey(runId, item.toolCallId);
+          final toolEntry = _ToolCallEntry(
+            toolCallId: item.toolCallId,
+            runId: runId,
+            toolName: item.toolName.isEmpty
+                ? _placeholderToolName
+                : item.toolName,
+            serverName: item.serverName.isEmpty ? null : item.serverName,
+            status: _toolStatusFromTranscript(item.toolStatus),
+          );
+          _toolEntries[key] = toolEntry;
+          entries.add(toolEntry);
+        case TranscriptItemKind.runNotice:
+          trailingTextEntry = null;
+          final category = _runStepNoticeCategoryFromName(item.noticeCategory);
+          final _RunNoticeEntry noticeEntry;
+          if (category != null) {
+            final validAttempts =
+                item.noticeAttempt >= 1 &&
+                item.noticeMaxAttempts >= 1 &&
+                item.noticeMaxAttempts <= maxRunStepNoticeAttempts &&
+                item.noticeAttempt <= item.noticeMaxAttempts;
+            noticeEntry = validAttempts
+                ? _RunNoticeEntry.localized(
+                    category: category,
+                    attempt: item.noticeAttempt,
+                    maxAttempts: item.noticeMaxAttempts,
+                    runId: runId,
+                  )
+                : _RunNoticeEntry.freeform(
+                    _runStepFallbackNotice,
+                    runId: runId,
+                  );
+          } else {
+            final note = item.noticeNote.trim();
+            noticeEntry = _RunNoticeEntry.freeform(
+              note.isEmpty ? _runStepFallbackNotice : note,
+              runId: runId,
+            );
+          }
+          entries.add(noticeEntry);
+        case TranscriptItemKind.approval:
+          if (item.approvalId.isEmpty) continue;
+          final seq = max(item.eventSequence, item.lastEventSequence);
+          final priorSeq = _seenApprovalSequences[item.approvalId] ?? 0;
+          if (seq > priorSeq) {
+            _seenApprovalSequences[item.approvalId] = seq;
+          }
+          final toolName = item.approvalToolName.isEmpty
+              ? (_knownApprovalToolNames[item.approvalId] ??
+                    _placeholderToolName)
+              : item.approvalToolName;
+          _knownApprovalToolNames[item.approvalId] = toolName;
+          if (item.approvalStatus == TranscriptApprovalStatus.pending) {
+            if (!isTerminal && !_isApprovalPending(item.approvalId)) {
+              _approvals.add(
+                _PendingApproval(
+                  approvalId: item.approvalId,
+                  toolName: toolName,
+                  runId: runId,
+                  sessionId: widget.sessionId,
+                ),
+              );
+            }
+          } else if (item.approvalStatus != TranscriptApprovalStatus.unknown) {
+            trailingTextEntry = null;
+            _approvals.removeWhere((a) => a.approvalId == item.approvalId);
+            final outcomeEntry = _ApprovalOutcomeEntry(
+              approvalId: item.approvalId,
+              runId: runId,
+              toolName: toolName,
+              status: item.approvalStatus,
+            );
+            _approvalOutcomeEntries[item.approvalId] = outcomeEntry;
+            entries.add(outcomeEntry);
+          }
+        case TranscriptItemKind.unknown:
+          continue;
+      }
+    }
+
+    final staleNoResponse = _noResponseEntries.remove(message.messageId);
+    if (staleNoResponse != null) {
+      _messages.remove(staleNoResponse);
+      staleNoResponse.dispose();
+    }
+
+    if (isTerminal) {
+      _assistantEntries.remove(message.messageId);
+      _completedHistoryMessageIds.add(message.messageId);
+      if (runId != null) {
+        _completedHistoryRunIds.add(runId);
+      }
+    } else if (trailingTextEntry != null) {
+      _assistantEntries[message.messageId] = trailingTextEntry;
+    } else if (entries.length == 1 &&
+        entries.first is _MessageEntry &&
+        !hasDisplayableContent((entries.first as _MessageEntry).content.value)) {
+      _assistantEntries[message.messageId] = entries.first as _MessageEntry;
+    } else {
+      _assistantEntries.remove(message.messageId);
+    }
+    return entries;
+  }
+
+  static bool _belongsToAssistantTranscript(
+    _ChatEntry entry,
+    String messageId,
+    String? runId,
+  ) {
+    if (entry is _MessageEntry && !entry.isUser) {
+      if (entry.messageId == messageId) return true;
+      if (runId != null && runId.isNotEmpty && entry.runId == runId) {
+        return true;
+      }
+    }
+    if (runId != null && runId.isNotEmpty) {
+      if (entry is _ToolCallEntry && entry.runId == runId) return true;
+      if (entry is _RunNoticeEntry && entry.runId == runId) return true;
+      if (entry is _ApprovalOutcomeEntry && entry.runId == runId) return true;
+    }
+    return false;
+  }
+
+  int? _firstAssistantTranscriptIndex(String messageId, String? runId) {
+    for (var i = 0; i < _messages.length; i++) {
+      if (_belongsToAssistantTranscript(_messages[i], messageId, runId)) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  /// Replaces an assistant turn's existing timeline entries — including any
+  /// leading tool card, egress notice, or resolved approval preceding its
+  /// first text segment — with a newer durable transcript projection from a
+  /// coalesced resync, inserting the rebuilt block at the lowest removed index.
+  ///
+  /// Must be called from inside a `setState`.
+  void _replaceRunTranscriptBlock(
+    Message message, {
+    required int snapshotEventSequence,
+  }) {
+    final runId = message.runId;
+    int? insertAt;
+    final removed = <_ChatEntry>[];
+    for (var i = 0; i < _messages.length; i++) {
+      final entry = _messages[i];
+      if (_belongsToAssistantTranscript(entry, message.messageId, runId)) {
+        insertAt ??= i;
+        removed.add(entry);
+      }
+    }
+    if (insertAt == null) return;
+    _messages.removeWhere(
+      (entry) => _belongsToAssistantTranscript(entry, message.messageId, runId),
+    );
+    _assistantEntries.remove(message.messageId);
+    for (final entry in removed) {
+      if (entry is _ToolCallEntry) {
+        final key = _toolEntryKey(entry.runId, entry.toolCallId);
+        if (identical(_toolEntries[key], entry)) {
+          _toolEntries.remove(key);
+        }
+      } else if (entry is _ApprovalOutcomeEntry) {
+        if (identical(_approvalOutcomeEntries[entry.approvalId], entry)) {
+          _approvalOutcomeEntries.remove(entry.approvalId);
+        }
+      }
+      entry.dispose();
+    }
+    final rebuilt = _buildEntriesForTranscript(
+      message,
+      snapshotEventSequence: snapshotEventSequence,
+    );
+    _messages.insertAll(insertAt, rebuilt);
+  }
+
+  static ToolCallStatus _toolStatusFromTranscript(TranscriptToolStatus status) {
+    switch (status) {
+      case TranscriptToolStatus.running:
+        return ToolCallStatus.running;
+      case TranscriptToolStatus.completed:
+        return ToolCallStatus.completed;
+      case TranscriptToolStatus.denied:
+        return ToolCallStatus.denied;
+      case TranscriptToolStatus.failed:
+      case TranscriptToolStatus.unknown:
+        return ToolCallStatus.failed;
+    }
+  }
+
+  void _insertRecoveredHistoryEntries(
+    List<_ChatEntry> entries,
+    List<Message> page,
+    int pageIndex,
+  ) {
+    for (var i = pageIndex + 1; i < page.length; i++) {
+      final nextIndex = _messageEntryIndex(page[i].messageId);
+      if (nextIndex != null) {
+        _messages.insertAll(nextIndex, entries);
+        return;
+      }
+    }
+    _messages.addAll(entries);
   }
 
   /// Inserts one newly recovered row according to the durable page order
@@ -1198,20 +1554,25 @@ class _ChatScreenState extends State<ChatScreen> {
   /// a later resync attempt (or a live event that DOES have a local row)
   /// can still succeed independently.
   Future<void> _reloadNewestPage() async {
-    final List<Message> messages;
+    final MessagePage page;
     try {
-      messages = await widget.apiClient.listMessages(
+      page = await widget.apiClient.listMessagePage(
         sessionId: widget.sessionId,
       );
     } catch (_) {
       return;
     }
     if (!mounted) return;
+    final messages = page.messages;
     // An empty successful response cannot prove that the failed initial
     // projection was empty. Keep replayed content and the warning intact.
     if (messages.isEmpty) return;
     setState(() {
-      _ingestMessagePage(messages, isInitialLoad: false);
+      _ingestMessagePage(
+        messages,
+        isInitialLoad: false,
+        snapshotEventSequence: page.latestEventSequence,
+      );
       _historyLoadFailed = false;
       if (_oldestHistoryMessageId == null) {
         _oldestHistoryMessageId = messages.first.messageId;
@@ -1403,11 +1764,43 @@ class _ChatScreenState extends State<ChatScreen> {
       final entry = _messages[index];
       final belongsToRun =
           entry is _ToolCallEntry && entry.runId == runId ||
-          entry is _RunNoticeEntry && entry.runId == runId;
+          entry is _RunNoticeEntry && entry.runId == runId ||
+          entry is _ApprovalOutcomeEntry && entry.runId == runId;
       if (!belongsToRun) break;
       index++;
     }
     return index;
+  }
+
+  /// Insertion index for a new live entry belonging to [runId]: placed at the
+  /// end of [runId]'s contiguous block (above its RunStateCard and above any
+  /// queued later turn), or appended when no anchor row exists yet.
+  int _runInsertionIndex(String? runId) {
+    if (runId == null || runId.isEmpty) return _messages.length;
+    final anchorIndex = _assistantEntryIndexForRun(runId);
+    if (anchorIndex == null) return _messages.length;
+    return _runStateCardInsertionIndex(
+      runId,
+      _messages[anchorIndex] as _MessageEntry,
+    );
+  }
+
+  void _recordLiveRunEventSequence(String? runId, int sequence) {
+    if (runId == null || runId.isEmpty || sequence <= 0) return;
+    final prior = _highestLiveEventSequenceByRun[runId] ?? 0;
+    if (sequence > prior) {
+      _highestLiveEventSequenceByRun[runId] = sequence;
+    }
+  }
+
+  void _sealAssistantBubblesForRun(String? runId) {
+    if (runId == null || runId.isEmpty) {
+      _assistantEntries.clear();
+      return;
+    }
+    _assistantEntries.removeWhere(
+      (_, entry) => entry.runId == null || entry.runId == runId,
+    );
   }
 
   bool _runHasDisplayableContent(String runId) =>
@@ -1556,6 +1949,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _applyRunStep(TuringEvent event) {
     if (_isHistoricalRunEvent(event)) return;
+    _recordLiveRunEventSequence(event.runId, event.sequence);
 
     final category = _runStepNoticeCategoryFromPayload(event.payload);
     final _ChatEntry entry;
@@ -1588,7 +1982,10 @@ class _ChatScreenState extends State<ChatScreen> {
           : rawNote;
       entry = _RunNoticeEntry.freeform(note, runId: event.runId);
     }
-    setState(() => _messages.add(entry));
+    // Seal any in-progress assistant bubble for this run so text streamed after
+    // a notice renders below the notice, matching reopened transcript order.
+    _sealAssistantBubblesForRun(event.runId);
+    setState(() => _messages.insert(_runInsertionIndex(event.runId), entry));
     _scrollToBottom();
   }
 
@@ -1599,8 +1996,10 @@ class _ChatScreenState extends State<ChatScreen> {
   /// routing to [_applyRunStep]'s governed nonfailure fallback instead.
   static RunStepNoticeCategory? _runStepNoticeCategoryFromPayload(
     Map<String, dynamic> payload,
-  ) {
-    switch (_asString(payload['category'])) {
+  ) => _runStepNoticeCategoryFromName(_asString(payload['category']));
+
+  static RunStepNoticeCategory? _runStepNoticeCategoryFromName(String? raw) {
+    switch (raw) {
       case 'dispatch_retry':
         return RunStepNoticeCategory.dispatchRetry;
       case 'recovery_retry':
@@ -1700,34 +2099,35 @@ class _ChatScreenState extends State<ChatScreen> {
   /// event is unaffected by this guard — its own adjacent card is governed
   /// entirely by [RunStateReconciler] instead, which is inherently replay-
   /// safe (a replayed report reconciles as a duplicate/stale no-op).
+  bool _isCoveredByTranscriptSnapshot(TuringEvent event) {
+    final runId = event.runId;
+    if (runId == null || runId.isEmpty) return false;
+    final runWatermark = _transcriptWatermarkByRun[runId];
+    return runWatermark != null && event.sequence <= runWatermark;
+  }
+
   bool _isHistoricalRunEvent(TuringEvent event) {
+    if (_isCoveredByTranscriptSnapshot(event)) return true;
     final watermark = _replayWatermarkSequence;
     if (watermark != null && event.sequence <= watermark) return true;
+    if (_snapshotEventSequence > 0 &&
+        event.sequence <= _snapshotEventSequence) {
+      return true;
+    }
     final runId = event.runId;
     return runId != null && _completedHistoryRunIds.contains(runId);
   }
 
   void _applyToolCall(TuringEvent event, ToolCallStatus status) {
-    // The subscription replays the whole persisted log (see [_start]), so every
-    // tool call that happened before this screen opened is re-delivered. Deltas
-    // are de-duplicated by messageId; tool events are filtered by the event
-    // sequence captured in [_loadReplayWatermark]. A run that completed while
-    // history loaded is also filtered by its immutable runId, because its tool
-    // events are newer than that earlier watermark even though its final answer
-    // is already present in history. Recreating either card would append it
-    // BELOW every later message (history is prepended, cards are appended) and
-    // — because the create path seals live bubbles via
-    // `_assistantEntries.clear()` — would orphan an adopted, still-streaming
-    // assistant row into an empty pill with a duplicate bubble under it.
-    //
-    // Consequence, accepted deliberately: tool cards are not reconstructed for
-    // calls the log already holds. There is no ordering key that could place
-    // them correctly anyway — `Message` carries no event sequence to interleave
-    // against — so the past renders as text only.
+    // Replayed tool events at or below the durable snapshot/watermark are
+    // already represented in `Message.transcriptItems` (EVT-001) or belong to
+    // legacy history without durable interleaving metadata. Live events above
+    // that boundary update reconstructed cards in place or append new ones.
     if (_isHistoricalRunEvent(event)) return;
     final runId = event.runId;
     final toolCallId = _asString(event.payload['toolCallId']);
     if (toolCallId == null || toolCallId.isEmpty) return;
+    _recordLiveRunEventSequence(runId, event.sequence);
     // The frozen proto contract carries `toolName` as a non-nullable scalar, so
     // an unset value arrives as '' (not null) on the live stream. Treat empty as
     // missing so the card never renders a blank label.
@@ -1740,9 +2140,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // the correlation key by the event's own runId so turn 2's `call_1` cannot
     // hijack turn 1's card — the payload contract is untouched, and
     // `toolCallId` stays the entry's own field.
-    final key = (runId == null || runId.isEmpty)
-        ? toolCallId
-        : '$runId:$toolCallId';
+    final key = _toolEntryKey(runId, toolCallId);
     var entry = _toolEntries[key];
     if (entry == null) {
       // Create on 'started', or defensively on a terminal event that arrives
@@ -1763,7 +2161,7 @@ class _ChatScreenState extends State<ChatScreen> {
       // tool call must start a fresh bubble below the card rather than append
       // to the pre-tool bubble above it.
       _assistantEntries.clear();
-      setState(() => _messages.add(entry!));
+      setState(() => _messages.insert(_runInsertionIndex(runId), entry!));
       _scrollToBottom();
       return;
     }
@@ -1812,6 +2210,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _applyMessageDelta(TuringEvent event) {
+    if (_isCoveredByTranscriptSnapshot(event)) return;
     final messageId =
         _asString(event.payload['messageId']) ?? 'active_assistant';
     final runId = event.runId ?? _assistantEntries[messageId]?.runId;
@@ -1823,6 +2222,7 @@ class _ChatScreenState extends State<ChatScreen> {
     // The replayed deltas that produced an already-complete history message
     // would otherwise render its text a second time below the history block.
     if (_completedHistoryMessageIds.contains(messageId)) return;
+    _recordLiveRunEventSequence(runId, event.sequence);
     final delta = _asString(event.payload['delta']) ?? '';
     var entry = _assistantEntries[messageId];
     if (entry == null) {
@@ -1833,7 +2233,7 @@ class _ChatScreenState extends State<ChatScreen> {
       );
       _assistantEntries[messageId] = entry;
       setState(() {
-        _messages.add(entry!);
+        _messages.insert(_runInsertionIndex(event.runId), entry!);
         _placeDelegations();
         _placeRemoteOperations();
       });
@@ -1866,10 +2266,19 @@ class _ChatScreenState extends State<ChatScreen> {
     final approvalId = _asString(event.payload['approvalId']);
     final toolName = _asString(event.payload['toolName']);
     if (approvalId == null || toolName == null) return;
+    final seenSeq = _seenApprovalSequences[approvalId];
+    if (seenSeq != null && event.sequence <= seenSeq) return;
     final runId = event.runId;
     if (runId != null &&
         (_runStateReconciler.stateFor(runId)?.isTerminal ?? false)) {
       return;
+    }
+    _knownApprovalToolNames[approvalId] = toolName;
+    if (event.sequence > (seenSeq ?? 0)) {
+      _seenApprovalSequences[approvalId] = event.sequence;
+    }
+    if (!_isHistoricalRunEvent(event)) {
+      _recordLiveRunEventSequence(runId, event.sequence);
     }
     setState(() {
       _approvals.removeWhere((approval) => approval.approvalId == approvalId);
@@ -1885,10 +2294,60 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToBottomIfNearBottom();
   }
 
+  static TranscriptApprovalStatus? _resolvedApprovalStatusForEvent(
+    String type,
+  ) {
+    switch (type) {
+      case 'approval.approved':
+        return TranscriptApprovalStatus.approved;
+      case 'approval.denied':
+        return TranscriptApprovalStatus.denied;
+      case 'approval.expired':
+        return TranscriptApprovalStatus.expired;
+      case 'approval.consumed':
+        return TranscriptApprovalStatus.consumed;
+      default:
+        return null;
+    }
+  }
+
+  static int _approvalStatusRank(TranscriptApprovalStatus status) {
+    switch (status) {
+      case TranscriptApprovalStatus.pending:
+        return 1;
+      case TranscriptApprovalStatus.approved:
+        return 2;
+      case TranscriptApprovalStatus.consumed:
+      case TranscriptApprovalStatus.denied:
+      case TranscriptApprovalStatus.expired:
+        return 3;
+      case TranscriptApprovalStatus.unknown:
+        return 0;
+    }
+  }
+
   void _clearApproval(TuringEvent event) {
     final approvalId = _asString(event.payload['approvalId']);
     if (approvalId == null) return;
+    final resolvedStatus = _resolvedApprovalStatusForEvent(event.type);
+    final seenSeq = _seenApprovalSequences[approvalId];
+    final alreadyCovered = seenSeq != null && event.sequence <= seenSeq;
+    final isLiveResolution =
+        !alreadyCovered &&
+        resolvedStatus != null &&
+        (!_isHistoricalRunEvent(event) ||
+            _approvalOutcomeEntries.containsKey(approvalId));
+    if (event.sequence > (seenSeq ?? 0)) {
+      _seenApprovalSequences[approvalId] = event.sequence;
+    }
     setState(() {
+      _PendingApproval? cleared;
+      for (final approval in _approvals) {
+        if (approval.approvalId == approvalId) {
+          cleared = approval;
+          break;
+        }
+      }
       _approvals.removeWhere((approval) => approval.approvalId == approvalId);
       // The backend can resolve an approval by itself (e.g. expiry) while a
       // decision RPC for it is in flight or already failed — either way,
@@ -1899,6 +2358,34 @@ class _ChatScreenState extends State<ChatScreen> {
       _approvalsInFlight.remove(approvalId);
       _approvalReviewVersions.remove(approvalId);
       _clearApprovalActionFailureFor(approvalId);
+
+      if (isLiveResolution) {
+        final runId = event.runId ?? cleared?.runId;
+        _recordLiveRunEventSequence(runId, event.sequence);
+        final toolName =
+            _asString(event.payload['toolName']) ??
+            cleared?.toolName ??
+            _knownApprovalToolNames[approvalId] ??
+            _placeholderToolName;
+        _knownApprovalToolNames[approvalId] = toolName;
+        final existing = _approvalOutcomeEntries[approvalId];
+        if (existing != null) {
+          if (_approvalStatusRank(resolvedStatus) >=
+              _approvalStatusRank(existing.status.value)) {
+            existing.status.value = resolvedStatus;
+          }
+        } else {
+          _sealAssistantBubblesForRun(runId);
+          final outcome = _ApprovalOutcomeEntry(
+            approvalId: approvalId,
+            runId: runId,
+            toolName: toolName,
+            status: resolvedStatus,
+          );
+          _approvalOutcomeEntries[approvalId] = outcome;
+          _messages.insert(_runInsertionIndex(runId), outcome);
+        }
+      }
     });
   }
 
@@ -2729,14 +3216,51 @@ class _ChatScreenState extends State<ChatScreen> {
       final removedIds = result.deletedMessageIds.isEmpty
           ? {message.messageId}
           : result.deletedMessageIds.toSet();
-      final removedEntries = <_MessageEntry>[];
+      final removedRunIds = _messages
+          .whereType<_MessageEntry>()
+          .where(
+            (entry) =>
+                !entry.isUser &&
+                removedIds.contains(entry.messageId) &&
+                entry.runId != null &&
+                entry.runId!.isNotEmpty,
+          )
+          .map((entry) => entry.runId!)
+          .toSet();
+      final removedEntries = <_ChatEntry>[];
       setState(() {
         _messages.removeWhere((entry) {
-          if (entry is _MessageEntry && removedIds.contains(entry.messageId)) {
+          final shouldRemove = switch (entry) {
+            _MessageEntry m => removedIds.contains(m.messageId),
+            _ToolCallEntry t =>
+              t.runId != null && removedRunIds.contains(t.runId),
+            _RunNoticeEntry n =>
+              n.runId != null && removedRunIds.contains(n.runId),
+            _ApprovalOutcomeEntry a =>
+              a.runId != null && removedRunIds.contains(a.runId),
+            _RunStateCardEntry s => removedRunIds.contains(s.state.value.runId),
+            _ => false,
+          };
+          if (shouldRemove) {
             removedEntries.add(entry);
-            return true;
+            if (entry is _MessageEntry) {
+              _assistantEntries.remove(entry.messageId);
+            } else if (entry is _ToolCallEntry) {
+              final key = _toolEntryKey(entry.runId, entry.toolCallId);
+              if (identical(_toolEntries[key], entry)) {
+                _toolEntries.remove(key);
+              }
+            } else if (entry is _ApprovalOutcomeEntry) {
+              if (identical(_approvalOutcomeEntries[entry.approvalId], entry)) {
+                _approvalOutcomeEntries.remove(entry.approvalId);
+              }
+            } else if (entry is _RunStateCardEntry) {
+              if (identical(_runStateEntries[entry.state.value.runId], entry)) {
+                _runStateEntries.remove(entry.state.value.runId);
+              }
+            }
           }
-          return false;
+          return shouldRemove;
         });
       });
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3488,6 +4012,12 @@ class _ChatMessageTile extends StatelessWidget {
                 maxAttempts: notice.maxAttempts,
               )
             : RunNoticeCard(note: notice.note!);
+      case _ApprovalOutcomeEntry approval:
+        return ValueListenableBuilder<TranscriptApprovalStatus>(
+          valueListenable: approval.status,
+          builder: (context, status, _) =>
+              ApprovalOutcomeRow(toolName: approval.toolName, status: status),
+        );
       case _RunFailureEntry failure:
         return RunFailureCard(reason: failure.reason);
       case _RunCancelledEntry cancelled:
@@ -4065,6 +4595,23 @@ class _RunNoticeEntry extends _ChatEntry {
 
   @override
   void dispose() {}
+}
+
+class _ApprovalOutcomeEntry extends _ChatEntry {
+  _ApprovalOutcomeEntry({
+    required this.approvalId,
+    required this.runId,
+    required this.toolName,
+    required TranscriptApprovalStatus status,
+  }) : status = ValueNotifier(status);
+
+  final String approvalId;
+  final String? runId;
+  final String toolName;
+  final ValueNotifier<TranscriptApprovalStatus> status;
+
+  @override
+  void dispose() => status.dispose();
 }
 
 class _RunFailureEntry extends _ChatEntry {

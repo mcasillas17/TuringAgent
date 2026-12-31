@@ -172,14 +172,15 @@ type ListSessionsInput struct {
 }
 
 type Message struct {
-	MessageID   string
-	SessionID   string
-	RunID       string
-	Role        string
-	Content     string
-	ContentType string
-	Sequence    int64
-	CreatedAt   string
+	MessageID     string
+	SessionID     string
+	RunID         string
+	Role          string
+	Content       string
+	ContentType   string
+	Sequence      int64
+	EventSequence int64
+	CreatedAt     string
 	// RunState is the authoritative outcome of the run that produced this
 	// message, present only when both directions of the run/message link agree.
 	// Its ContentSHA256 is always empty: the digest is internal duplicate-report
@@ -190,7 +191,7 @@ type Message struct {
 // historyPageColumns is the message projection a bounded page selects. The
 // session ID is read rather than assumed from the request, because the
 // correlation rule compares the run's session against the message's own row.
-const historyPageColumns = `id, session_id, run_id, role, content, content_type, sequence, created_at`
+const historyPageColumns = `id, session_id, run_id, role, content, content_type, sequence, event_sequence, created_at`
 
 // historyJoinQuery wraps a bounded message page in the zero-or-one run join and
 // the two claimant counts that decide whether the link is ambiguous.
@@ -227,7 +228,7 @@ func historyJoinQuery(page string, order string) string {
 		page AS (` + page + `)
 		SELECT COALESCE(p.id, ''), COALESCE(p.session_id, ''), COALESCE(p.run_id, ''),
 			COALESCE(p.role, ''), COALESCE(p.content, ''), COALESCE(p.content_type, ''),
-			COALESCE(p.sequence, 0), COALESCE(p.created_at, ''),
+			COALESCE(p.sequence, 0), COALESCE(p.event_sequence, 0), COALESCE(p.created_at, ''),
 			COALESCE(r.id, ''), COALESCE(r.session_id, ''), COALESCE(r.user_message_id, ''),
 			COALESCE(r.assistant_message_id, ''), COALESCE(r.status, ''), COALESCE(r.outcome_reason, ''),
 			COALESCE(r.state_version, 0), COALESCE(r.state_updated_at, ''), r.finished_at,
@@ -305,13 +306,14 @@ func scanHistoryPage(rows *sql.Rows) ([]Message, error) {
 		)
 		if err := rows.Scan(
 			&message.MessageID, &messageSessionID, &message.RunID, &message.Role, &message.Content,
-			&message.ContentType, &message.Sequence, &message.CreatedAt,
+			&message.ContentType, &message.Sequence, &message.EventSequence, &message.CreatedAt,
 			&runID, &runSessionID, &runUserMessageID, &runAssistantMessageID, &lifecycle,
 			&outcomeReason, &stateVersion, &stateUpdatedAt, &finishedAt, &queueWaitReason,
 			&runClaimants, &messageOwners,
 		); err != nil {
 			return nil, err
 		}
+		message.SessionID = messageSessionID
 		// Two assistant turns claiming one run, or two runs claiming one turn,
 		// is ambiguous ownership rather than a mismatch: nothing here can say
 		// which of them the outcome belongs to. Both directions are forbidden

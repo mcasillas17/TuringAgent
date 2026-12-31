@@ -401,10 +401,13 @@ func TestRunOutcomeProtoContractUsesApprovedAllocations(t *testing.T) {
 		"QUEUE_WAIT_REASON_QUEUE_TIMEOUT":        4,
 	})
 	assertProtoField(t, common.Messages().ByName("Message"), "run_state", 9, protoreflect.MessageKind, false, "turing.v1.RunState")
+	assertProtoField(t, common.Messages().ByName("Message"), "event_sequence", 10, protoreflect.Int64Kind, false, "")
+	assertProtoField(t, common.Messages().ByName("Message"), "transcript_items", 11, protoreflect.MessageKind, true, "turing.v1.TranscriptItem")
 	assertProtoFieldMembers(t, common.Messages().ByName("Message"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"message_id": 1, "session_id": 2, "run_id": 3, "role": 4, "content": 5, "content_type": 6,
-		"sequence": 7, "created_at": 8, "run_state": 9,
+		"sequence": 7, "created_at": 8, "run_state": 9, "event_sequence": 10, "transcript_items": 11,
 	})
+	assertProtoField(t, turingv1.File_turing_v1_sessions_proto.Messages().ByName("ListMessagesResponse"), "latest_event_sequence", 2, protoreflect.Int64Kind, false, "")
 
 	chat := turingv1.File_turing_v1_chat_proto
 	for _, messageName := range []protoreflect.Name{"RunQueued", "RunStarted", "ApprovalEvent"} {

@@ -2376,6 +2376,305 @@ class AgentDescriptor extends $pb.GeneratedMessage {
   void clearAvailable() => $_clearField(3);
 }
 
+/// One durable, chronologically interleaved entry belonging to a run's
+/// assistant turn (EVT-001). Projected strictly through the public event
+/// allowlist without duplicating agent_runs lifecycle truth: RunState stays
+/// exclusively on Message.run_state and lifecycle carrier events.
+class TranscriptItem extends $pb.GeneratedMessage {
+  factory TranscriptItem({
+    TranscriptItemKind? kind,
+    $fixnum.Int64? eventSequence,
+    $fixnum.Int64? lastEventSequence,
+    $0.Timestamp? createdAt,
+    $core.String? text,
+    $core.String? toolCallId,
+    $core.String? toolName,
+    $core.String? serverName,
+    TranscriptToolStatus? toolStatus,
+    $core.String? toolCategory,
+    $core.String? noticeNote,
+    $core.String? noticeCategory,
+    $core.int? noticeAttempt,
+    $core.int? noticeMaxAttempts,
+    $fixnum.Int64? noticeStateVersion,
+    $core.String? approvalId,
+    $core.String? approvalToolCallId,
+    $core.String? approvalToolName,
+    TranscriptApprovalStatus? approvalStatus,
+  }) {
+    final result = TranscriptItem._();
+    if (kind != null) result.kind = kind;
+    if (eventSequence != null) result.eventSequence = eventSequence;
+    if (lastEventSequence != null) result.lastEventSequence = lastEventSequence;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (text != null) result.text = text;
+    if (toolCallId != null) result.toolCallId = toolCallId;
+    if (toolName != null) result.toolName = toolName;
+    if (serverName != null) result.serverName = serverName;
+    if (toolStatus != null) result.toolStatus = toolStatus;
+    if (toolCategory != null) result.toolCategory = toolCategory;
+    if (noticeNote != null) result.noticeNote = noticeNote;
+    if (noticeCategory != null) result.noticeCategory = noticeCategory;
+    if (noticeAttempt != null) result.noticeAttempt = noticeAttempt;
+    if (noticeMaxAttempts != null) result.noticeMaxAttempts = noticeMaxAttempts;
+    if (noticeStateVersion != null)
+      result.noticeStateVersion = noticeStateVersion;
+    if (approvalId != null) result.approvalId = approvalId;
+    if (approvalToolCallId != null)
+      result.approvalToolCallId = approvalToolCallId;
+    if (approvalToolName != null) result.approvalToolName = approvalToolName;
+    if (approvalStatus != null) result.approvalStatus = approvalStatus;
+    return result;
+  }
+
+  TranscriptItem._();
+
+  factory TranscriptItem.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TranscriptItem()..mergeFromBuffer(data, registry);
+  factory TranscriptItem.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TranscriptItem()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TranscriptItem',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: TranscriptItem.$_createMessage)
+    ..aE<TranscriptItemKind>(1, _omitFieldNames ? '' : 'kind',
+        enumValues: TranscriptItemKind.values)
+    ..aInt64(2, _omitFieldNames ? '' : 'eventSequence')
+    ..aInt64(3, _omitFieldNames ? '' : 'lastEventSequence')
+    ..aOM<$0.Timestamp>(4, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'text')
+    ..aOS(6, _omitFieldNames ? '' : 'toolCallId')
+    ..aOS(7, _omitFieldNames ? '' : 'toolName')
+    ..aOS(8, _omitFieldNames ? '' : 'serverName')
+    ..aE<TranscriptToolStatus>(9, _omitFieldNames ? '' : 'toolStatus',
+        enumValues: TranscriptToolStatus.values)
+    ..aOS(10, _omitFieldNames ? '' : 'toolCategory')
+    ..aOS(11, _omitFieldNames ? '' : 'noticeNote')
+    ..aOS(12, _omitFieldNames ? '' : 'noticeCategory')
+    ..aI(13, _omitFieldNames ? '' : 'noticeAttempt')
+    ..aI(14, _omitFieldNames ? '' : 'noticeMaxAttempts')
+    ..aInt64(15, _omitFieldNames ? '' : 'noticeStateVersion')
+    ..aOS(16, _omitFieldNames ? '' : 'approvalId')
+    ..aOS(17, _omitFieldNames ? '' : 'approvalToolCallId')
+    ..aOS(18, _omitFieldNames ? '' : 'approvalToolName')
+    ..aE<TranscriptApprovalStatus>(19, _omitFieldNames ? '' : 'approvalStatus',
+        enumValues: TranscriptApprovalStatus.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TranscriptItem clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TranscriptItem copyWith(void Function(TranscriptItem) updates) =>
+      super.copyWith((message) => updates(message as TranscriptItem))
+          as TranscriptItem;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TranscriptItem() / TranscriptItem.new instead')
+  static TranscriptItem create() => TranscriptItem._();
+  static $pb.GeneratedMessage $_createMessage() => TranscriptItem._();
+  @$core.override
+  TranscriptItem createEmptyInstance() => TranscriptItem._();
+  @$core.pragma('dart2js:noInline')
+  static TranscriptItem getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TranscriptItem>(
+          TranscriptItem.$_createMessage);
+  static TranscriptItem? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  TranscriptItemKind get kind => $_getN(0);
+  @$pb.TagNumber(1)
+  set kind(TranscriptItemKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  /// Session-monotonic event sequence where this entry first appeared in the
+  /// transcript (the durable interleaving order key).
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get eventSequence => $_getI64(1);
+  @$pb.TagNumber(2)
+  set eventSequence($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEventSequence() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEventSequence() => $_clearField(2);
+
+  /// Latest session-monotonic event sequence folded into this entry (e.g., the
+  /// last coalesced delta in a text segment, a tool call's terminal event, or
+  /// an approval's resolution event).
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get lastEventSequence => $_getI64(2);
+  @$pb.TagNumber(3)
+  set lastEventSequence($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLastEventSequence() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLastEventSequence() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $0.Timestamp get createdAt => $_getN(3);
+  @$pb.TagNumber(4)
+  set createdAt($0.Timestamp value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCreatedAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCreatedAt() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $0.Timestamp ensureCreatedAt() => $_ensure(3);
+
+  /// Populated for TRANSCRIPT_ITEM_KIND_TEXT (partial or final assistant text
+  /// segment bounded by tool calls or run notices).
+  @$pb.TagNumber(5)
+  $core.String get text => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set text($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasText() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearText() => $_clearField(5);
+
+  /// Populated for TRANSCRIPT_ITEM_KIND_TOOL_CALL.
+  @$pb.TagNumber(6)
+  $core.String get toolCallId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set toolCallId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasToolCallId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearToolCallId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get toolName => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set toolName($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasToolName() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearToolName() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get serverName => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set serverName($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasServerName() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearServerName() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  TranscriptToolStatus get toolStatus => $_getN(8);
+  @$pb.TagNumber(9)
+  set toolStatus(TranscriptToolStatus value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasToolStatus() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearToolStatus() => $_clearField(9);
+
+  /// Allowlisted outcome category for failed/denied tool calls (never raw
+  /// provider or tool prose).
+  @$pb.TagNumber(10)
+  $core.String get toolCategory => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set toolCategory($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasToolCategory() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearToolCategory() => $_clearField(10);
+
+  /// Populated for TRANSCRIPT_ITEM_KIND_RUN_NOTICE.
+  /// Either a governed freeform note (notice_note) OR one of the allowlisted
+  /// failure-adjacent categories (notice_category + bounded attempt counters).
+  @$pb.TagNumber(11)
+  $core.String get noticeNote => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set noticeNote($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasNoticeNote() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearNoticeNote() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.String get noticeCategory => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set noticeCategory($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasNoticeCategory() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearNoticeCategory() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.int get noticeAttempt => $_getIZ(12);
+  @$pb.TagNumber(13)
+  set noticeAttempt($core.int value) => $_setSignedInt32(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasNoticeAttempt() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearNoticeAttempt() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.int get noticeMaxAttempts => $_getIZ(13);
+  @$pb.TagNumber(14)
+  set noticeMaxAttempts($core.int value) => $_setSignedInt32(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasNoticeMaxAttempts() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearNoticeMaxAttempts() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $fixnum.Int64 get noticeStateVersion => $_getI64(14);
+  @$pb.TagNumber(15)
+  set noticeStateVersion($fixnum.Int64 value) => $_setInt64(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasNoticeStateVersion() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearNoticeStateVersion() => $_clearField(15);
+
+  /// Populated for TRANSCRIPT_ITEM_KIND_APPROVAL.
+  @$pb.TagNumber(16)
+  $core.String get approvalId => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set approvalId($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasApprovalId() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearApprovalId() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $core.String get approvalToolCallId => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set approvalToolCallId($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasApprovalToolCallId() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearApprovalToolCallId() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  $core.String get approvalToolName => $_getSZ(17);
+  @$pb.TagNumber(18)
+  set approvalToolName($core.String value) => $_setString(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasApprovalToolName() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearApprovalToolName() => $_clearField(18);
+
+  @$pb.TagNumber(19)
+  TranscriptApprovalStatus get approvalStatus => $_getN(18);
+  @$pb.TagNumber(19)
+  set approvalStatus(TranscriptApprovalStatus value) => $_setField(19, value);
+  @$pb.TagNumber(19)
+  $core.bool hasApprovalStatus() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearApprovalStatus() => $_clearField(19);
+}
+
 class Message extends $pb.GeneratedMessage {
   factory Message({
     $core.String? messageId,
@@ -2387,6 +2686,8 @@ class Message extends $pb.GeneratedMessage {
     $fixnum.Int64? sequence,
     $0.Timestamp? createdAt,
     RunState? runState,
+    $fixnum.Int64? eventSequence,
+    $core.Iterable<TranscriptItem>? transcriptItems,
   }) {
     final result = Message._();
     if (messageId != null) result.messageId = messageId;
@@ -2398,6 +2699,8 @@ class Message extends $pb.GeneratedMessage {
     if (sequence != null) result.sequence = sequence;
     if (createdAt != null) result.createdAt = createdAt;
     if (runState != null) result.runState = runState;
+    if (eventSequence != null) result.eventSequence = eventSequence;
+    if (transcriptItems != null) result.transcriptItems.addAll(transcriptItems);
     return result;
   }
 
@@ -2426,6 +2729,9 @@ class Message extends $pb.GeneratedMessage {
         subBuilder: $0.Timestamp.$_createMessage)
     ..aOM<RunState>(9, _omitFieldNames ? '' : 'runState',
         subBuilder: RunState.$_createMessage)
+    ..aInt64(10, _omitFieldNames ? '' : 'eventSequence')
+    ..pPM<TranscriptItem>(11, _omitFieldNames ? '' : 'transcriptItems',
+        subBuilder: TranscriptItem.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2535,6 +2841,25 @@ class Message extends $pb.GeneratedMessage {
   void clearRunState() => $_clearField(9);
   @$pb.TagNumber(9)
   RunState ensureRunState() => $_ensure(8);
+
+  /// Durable session event sequence anchoring this message in the session's
+  /// monotonic event timeline (0 when absent on legacy rows with no events).
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get eventSequence => $_getI64(9);
+  @$pb.TagNumber(10)
+  set eventSequence($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasEventSequence() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearEventSequence() => $_clearField(10);
+
+  /// Chronologically ordered interleaved transcript entries (partial/final text
+  /// segments, tool calls, run notices, and pending/resolved approvals)
+  /// projected for this run's canonical assistant message. Empty for plain
+  /// single-segment completed answers, user/system messages, legacy runs
+  /// without durable events, and search results.
+  @$pb.TagNumber(11)
+  $pb.PbList<TranscriptItem> get transcriptItems => $_getList(10);
 }
 
 const $core.bool _omitFieldNames =

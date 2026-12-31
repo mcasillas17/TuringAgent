@@ -460,7 +460,7 @@ class TuringGrpcApi
   }
 
   @override
-  Future<List<Message>> listMessages({
+  Future<MessagePage> listMessagePage({
     required String sessionId,
     int limit = 50,
     String? before,
@@ -473,7 +473,21 @@ class TuringGrpcApi
       ),
       options: grpc.CallOptions(timeout: _startupUnaryTimeout),
     );
-    return response.messages.map(GrpcMappers.messageToModel).toList();
+    return GrpcMappers.messagePageToModel(response);
+  }
+
+  @override
+  Future<List<Message>> listMessages({
+    required String sessionId,
+    int limit = 50,
+    String? before,
+  }) async {
+    final page = await listMessagePage(
+      sessionId: sessionId,
+      limit: limit,
+      before: before,
+    );
+    return page.messages;
   }
 
   @override

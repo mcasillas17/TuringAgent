@@ -1322,9 +1322,12 @@ class ListMessagesRequest extends $pb.GeneratedMessage {
 class ListMessagesResponse extends $pb.GeneratedMessage {
   factory ListMessagesResponse({
     $core.Iterable<$2.Message>? messages,
+    $fixnum.Int64? latestEventSequence,
   }) {
     final result = ListMessagesResponse._();
     if (messages != null) result.messages.addAll(messages);
+    if (latestEventSequence != null)
+      result.latestEventSequence = latestEventSequence;
     return result;
   }
 
@@ -1343,6 +1346,7 @@ class ListMessagesResponse extends $pb.GeneratedMessage {
       createEmptyInstance: ListMessagesResponse.$_createMessage)
     ..pPM<$2.Message>(1, _omitFieldNames ? '' : 'messages',
         subBuilder: $2.Message.$_createMessage)
+    ..aInt64(2, _omitFieldNames ? '' : 'latestEventSequence')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1370,6 +1374,18 @@ class ListMessagesResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<$2.Message> get messages => $_getList(0);
+
+  /// Session's latest durable event sequence captured atomically in the same
+  /// read snapshot as messages and their transcript_items. Clients use this as
+  /// the exact replay deduplication boundary for live-to-reopen handoff.
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get latestEventSequence => $_getI64(1);
+  @$pb.TagNumber(2)
+  set latestEventSequence($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasLatestEventSequence() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearLatestEventSequence() => $_clearField(2);
 }
 
 class DeleteMessageRequest extends $pb.GeneratedMessage {

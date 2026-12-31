@@ -83,6 +83,23 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
+  /// Returns one bounded message page together with the session's durable
+  /// event sequence captured in the same server read snapshot (EVT-001).
+  /// Implementations and test fakes that override only [listMessages] inherit
+  /// a compatible default with [MessagePage.latestEventSequence] set to 0.
+  Future<MessagePage> listMessagePage({
+    required String sessionId,
+    int limit = 50,
+    String? before,
+  }) async {
+    final messages = await listMessages(
+      sessionId: sessionId,
+      limit: limit,
+      before: before,
+    );
+    return MessagePage(messages: messages);
+  }
+
   Future<List<SearchHit>> searchMessages({
     required String query,
     int limit = 50,

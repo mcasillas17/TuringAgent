@@ -236,6 +236,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0048_channels_and_mail_integrations",
 		"0049_provider_usage_and_timing",
 		"0050_approval_delivery_ledger",
+		"0051_durable_transcript_interleaving",
 		"0052_brokered_team_ask_and_external_controls",
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -844,6 +845,82 @@ func TestChannelsMigrationWidensAuditActorTypeAndEnforcesContentFreeDrops(t *tes
 		)
 	`); err == nil {
 		t.Fatal("expected CHECK constraint to reject non-closed delivery reason 'progress'")
+	}
+}
+
+func TestDurableTranscriptInterleavingMigrationBackfillsEventSequence(t *testing.T) {
+	ctx := context.Background()
+	database := databaseBeforeMigration(t, ctx, "0051_durable_transcript_interleaving.sql")
+	insertTestSession(t, ctx, database, "sess_backfill")
+
+	const ts = "2026-10-01T00:00:00.000000000Z"
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at)
+		VALUES
+			('msg_u1', 'sess_backfill', 'user', 'hello', 'text', 1, ?),
+			('msg_orphan', 'sess_backfill', 'system', 'orphan', 'text', 3, ?)
+	`, ts, ts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, run_id, role, content, content_type, sequence, created_at)
+		VALUES ('msg_a1', 'sess_backfill', 'run_1', 'assistant', 'world', 'text', 2, ?)
+	`, ts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO agent_runs (
+			id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status,
+			model_provider, model_name, created_at, state_version, state_updated_at, outcome_reason,
+			assistant_content_sha256
+		)
+		VALUES (
+			'run_1', 'sess_backfill', 'msg_u1', 'msg_a1', 'general_assistant', 'trace_1', 'completed',
+			'ollama', 'qwen2.5:7b', ?, 2, ?, 'none',
+			'486ea46224d1bb4fb680f34f7c9ad96a8f24ec88be73ea8e5a6c65260e9cb8a7'
+		)
+	`, ts, ts); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO events (id, session_id, run_id, trace_id, sequence, type, payload_json, created_at)
+		VALUES
+			('evt_1', 'sess_backfill', NULL, 'trace_1', 1, 'session.updated', '{}', ?),
+			('evt_2', 'sess_backfill', 'run_1', 'trace_1', 2, 'agent.run.queued', '{}', ?),
+			('evt_3', 'sess_backfill', 'run_1', 'trace_1', 5, 'message.delta', '{"delta":"world"}', ?)
+	`, ts, ts, ts); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatalf("ApplyMigrations: %v", err)
+	}
+
+	want := map[string]int64{
+		"msg_u1":     2,
+		"msg_a1":     2,
+		"msg_orphan": 0,
+	}
+	for id, wantSeq := range want {
+		var gotSeq int64
+		if err := database.QueryRowContext(ctx, `SELECT event_sequence FROM messages WHERE id = ?`, id).Scan(&gotSeq); err != nil {
+			t.Fatalf("scan event_sequence for %s: %v", id, err)
+		}
+		if gotSeq != wantSeq {
+			t.Fatalf("message %s event_sequence = %d, want %d", id, gotSeq, wantSeq)
+		}
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, event_sequence, created_at)
+		VALUES ('msg_neg', 'sess_backfill', 'user', 'bad', 'text', 4, -1, ?)
+	`, ts); err == nil {
+		t.Fatal("negative event_sequence was accepted")
+	}
+	if _, err := VerifyDatabaseInvariants(ctx, database); err != nil {
+		t.Fatalf("VerifyDatabaseInvariants after backfill: %v", err)
+	}
+	if _, err := VerifyFTS5DeepIntegrity(ctx, database); err != nil {
+		t.Fatalf("VerifyFTS5DeepIntegrity after backfill: %v", err)
 	}
 }
 

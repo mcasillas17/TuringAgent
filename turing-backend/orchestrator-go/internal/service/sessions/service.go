@@ -79,6 +79,10 @@ type sessionDeletionCanceler interface {
 	CancelSessionRuns(context.Context, string, string)
 }
 
+type sessionDeltaFlusher interface {
+	FlushSessionDeltas(context.Context, string) error
+}
+
 const artifactCleanupTimeout = 10 * time.Second
 
 // memoryCompletionTimeout bounds the on-disk work a withdrawal owes after its
@@ -690,15 +694,12 @@ func (s *Server) ListMessages(ctx context.Context, req *turingv1.ListMessagesReq
 	if req == nil || !validSessionID(req.SessionId) {
 		return nil, status.Error(codes.InvalidArgument, "session_id is invalid")
 	}
-	var (
-		messages []repository.Message
-		err      error
-	)
-	if req.BeforeMessageId == "" {
-		messages, err = s.repo.ListMessages(ctx, req.SessionId, int(req.Limit))
-	} else {
-		messages, err = s.repo.ListMessagesBefore(ctx, req.SessionId, req.BeforeMessageId, int(req.Limit))
+	if flusher, ok := s.capabilities.(sessionDeltaFlusher); ok {
+		if err := flusher.FlushSessionDeltas(ctx, req.SessionId); err != nil {
+			log.Printf("flush session deltas before ListMessages for %s: %v", req.SessionId, err)
+		}
 	}
+	page, err := s.repo.ListTranscriptPage(ctx, req.SessionId, req.BeforeMessageId, int(req.Limit))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			if req.BeforeMessageId == "" {
@@ -708,11 +709,18 @@ func (s *Server) ListMessages(ctx context.Context, req *turingv1.ListMessagesReq
 		}
 		return nil, status.Error(codes.Internal, "list messages failed")
 	}
-	out := make([]*turingv1.Message, 0, len(messages))
-	for _, message := range messages {
-		out = append(out, mapMessage(req.SessionId, message))
+	out := make([]*turingv1.Message, 0, len(page.Messages))
+	for _, message := range page.Messages {
+		mapped := mapMessage(req.SessionId, message)
+		if message.Role == "assistant" && message.RunState != nil && message.RunID != "" {
+			mapped.TranscriptItems = projectRunTranscript(req.SessionId, message, page.EventsByRun[message.RunID])
+		}
+		out = append(out, mapped)
 	}
-	return &turingv1.ListMessagesResponse{Messages: out}, nil
+	return &turingv1.ListMessagesResponse{
+		Messages:            out,
+		LatestEventSequence: page.LatestEventSequence,
+	}, nil
 }
 
 // DeleteMessage withdraws a single message from an active chat conversation
@@ -1082,14 +1090,15 @@ func mapSession(session repository.Session) (*turingv1.Session, error) {
 
 func mapMessage(sessionID string, message repository.Message) *turingv1.Message {
 	mapped := &turingv1.Message{
-		MessageId:   message.MessageID,
-		SessionId:   sessionID,
-		RunId:       message.RunID,
-		Role:        mapRole(message.Role),
-		Content:     message.Content,
-		ContentType: message.ContentType,
-		Sequence:    message.Sequence,
-		CreatedAt:   parseTimestamp(message.CreatedAt),
+		MessageId:     message.MessageID,
+		SessionId:     sessionID,
+		RunId:         message.RunID,
+		Role:          mapRole(message.Role),
+		Content:       message.Content,
+		ContentType:   message.ContentType,
+		Sequence:      message.Sequence,
+		EventSequence: message.EventSequence,
+		CreatedAt:     parseTimestamp(message.CreatedAt),
 	}
 	// Absent state stays absent. The repository returns state only for a
 	// message whose run correlation it could prove, and the projection returns
