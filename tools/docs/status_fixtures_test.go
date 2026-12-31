@@ -452,6 +452,7 @@ func TestStatusGuardRepositoryFixtures(t *testing.T) {
 		{"mobile pairing RPC disconnected", app + "lib/networking/grpc_client.dart", "_devices.completePairing(", "_devices.listDevices(", "mobile-client"},
 		{"loopback bind widened", backend + "infra/docker-compose.yml", `"127.0.0.1:`, `"0.0.0.0:`, "mobile-reachability"},
 		{"wildcard publication added", backend + "infra/docker-compose.yml", `- "127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}"`, "- \"127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}\"\n      - \"0.0.0.0:4000:3000\"", "mobile-reachability"},
+		{"blind relay client channel removed", app + "lib/networking/blind_relay_grpc_channel.dart", "class BlindRelayGrpcChannel", "class DisabledRelayChannel", "mobile-reachability"},
 		{"A2A public service removed", orchestrator + "app/app.go", "turingv1.RegisterA2AServiceServer(publicServer, a2asvc.NewPublicServer(a2aService))", "", "agent-delegation"},
 		{"A2A egress validation removed", orchestrator + "service/a2a/call.go", "s.validateA2ADecision(", "s.skippedA2ADecision(", "agent-delegation"},
 		{"A2A SSRF pinning removed", orchestrator + "service/a2a/transport.go", "backendegress.ResolvePublicAddress(", "allowAnyAddress(", "agent-delegation"},

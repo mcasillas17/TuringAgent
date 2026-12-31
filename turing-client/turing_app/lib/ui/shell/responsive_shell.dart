@@ -22,6 +22,7 @@ import '../../features/workspace/memory_page.dart';
 import '../../features/workspace/telemetry_page.dart';
 import '../../features/workspace/workspace_pages.dart';
 import '../../logic/theme_logic.dart';
+import '../../models/blind_relay.dart';
 import '../../models/session.dart';
 import '../../models/session_page.dart';
 import '../../models/session_deletion.dart';
@@ -61,6 +62,8 @@ class ResponsiveShell extends StatefulWidget {
     this.testConnectionWithTls,
     this.pairingApiFactory,
     this.deviceAuthStatus,
+    this.blindRelayStatus,
+    this.onRetryBlindRelay,
     this.onCheckDeviceAuth,
     this.onRepairDevice,
   });
@@ -76,6 +79,8 @@ class ResponsiveShell extends StatefulWidget {
   final BackendTlsConnectionTester? testConnectionWithTls;
   final PairingApiFactory? pairingApiFactory;
   final ValueListenable<DeviceAuthStatus>? deviceAuthStatus;
+  final ValueListenable<BlindRelayStatus>? blindRelayStatus;
+  final Future<void> Function()? onRetryBlindRelay;
   final Future<DeviceAuthStatus> Function({bool force})? onCheckDeviceAuth;
   final Future<void> Function(BuildContext context)? onRepairDevice;
 
@@ -156,13 +161,16 @@ class _ResponsiveShellState extends State<ResponsiveShell>
   /// only when it changes; the Needs-you page follows the queue itself.
   String? _attentionBadge;
   DeviceAuthStatus _authStatus = DeviceAuthStatus.notPaired;
+  BlindRelayStatus _relayStatus = const BlindRelayStatus();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _authStatus = widget.deviceAuthStatus?.value ?? DeviceAuthStatus.notPaired;
+    _relayStatus = widget.blindRelayStatus?.value ?? const BlindRelayStatus();
     widget.deviceAuthStatus?.addListener(_onDeviceAuthChanged);
+    widget.blindRelayStatus?.addListener(_onBlindRelayStatusChanged);
     _attention.addListener(_onAttentionChanged);
     _openSessionUpdateSubscription();
     unawaited(_refreshSessions());
@@ -178,6 +186,11 @@ class _ResponsiveShellState extends State<ResponsiveShell>
       widget.deviceAuthStatus?.addListener(_onDeviceAuthChanged);
       _authStatus =
           widget.deviceAuthStatus?.value ?? DeviceAuthStatus.notPaired;
+    }
+    if (oldWidget.blindRelayStatus != widget.blindRelayStatus) {
+      oldWidget.blindRelayStatus?.removeListener(_onBlindRelayStatusChanged);
+      widget.blindRelayStatus?.addListener(_onBlindRelayStatusChanged);
+      _relayStatus = widget.blindRelayStatus?.value ?? const BlindRelayStatus();
     }
     if (oldWidget.apiClient != widget.apiClient) {
       _attention
@@ -226,6 +239,19 @@ class _ResponsiveShellState extends State<ResponsiveShell>
     if (next == DeviceAuthStatus.revoked) {
       _sessionUpdateReconnectTimer?.cancel();
       _sessionUpdateReconnectTimer = null;
+    }
+  }
+
+  void _onBlindRelayStatusChanged() {
+    final next = widget.blindRelayStatus?.value ?? const BlindRelayStatus();
+    if (!mounted) return;
+    final uiChanged =
+        next.state != _relayStatus.state ||
+        next.lastErrorCode != _relayStatus.lastErrorCode ||
+        next.needsBanner != _relayStatus.needsBanner;
+    _relayStatus = next;
+    if (uiChanged) {
+      setState(() {});
     }
   }
 
@@ -341,6 +367,7 @@ class _ResponsiveShellState extends State<ResponsiveShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.deviceAuthStatus?.removeListener(_onDeviceAuthChanged);
+    widget.blindRelayStatus?.removeListener(_onBlindRelayStatusChanged);
     _attention
       ..removeListener(_onAttentionChanged)
       ..dispose();
@@ -1135,6 +1162,7 @@ class _ResponsiveShellState extends State<ResponsiveShell>
           testConnectionWithTls: widget.testConnectionWithTls,
           pairingApiFactory: widget.pairingApiFactory,
           deviceAuthStatus: _authStatus,
+          blindRelayStatus: _relayStatus,
           apiClient: widget.apiClient,
         ),
       ),
@@ -1342,6 +1370,103 @@ class _ResponsiveShellState extends State<ResponsiveShell>
     }
   }
 
+  Future<void> _retryBlindRelay() async {
+    final retry = widget.onRetryBlindRelay;
+    if (retry != null) {
+      await retry();
+    }
+    if (!mounted) return;
+    unawaited(_refreshSessions());
+    _attention.requestRefresh();
+  }
+
+  Widget? _blindRelayBanner(AppPalette palette) {
+    if (!_relayStatus.needsBanner) return null;
+    final codeSuffix = _relayStatus.lastErrorCode.isEmpty
+        ? ''
+        : ' (${_relayStatus.lastErrorCode})';
+    final bool isDanger =
+        _relayStatus.state == BlindRelayConnectionState.revoked ||
+        _relayStatus.state == BlindRelayConnectionState.outage;
+    final String message = switch (_relayStatus.state) {
+      BlindRelayConnectionState.revoked =>
+        'This device\'s blind-relay access was revoked or expired$codeSuffix. '
+            'Update relay keys in Settings to reconnect.',
+      BlindRelayConnectionState.outage =>
+        'Private relay unreachable (outage)$codeSuffix — remote hub requests '
+            'paused until the relay recovers.',
+      BlindRelayConnectionState.degraded =>
+        'Private relay degraded$codeSuffix — retrying connection…',
+      BlindRelayConnectionState.connected ||
+      BlindRelayConnectionState.unknown => '',
+    };
+    return Container(
+      key: const Key('shell-relay-status-banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDanger ? palette.errorContainer : palette.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: (isDanger ? palette.danger : palette.warning).withValues(
+              alpha: 0.5,
+            ),
+          ),
+        ),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _relayStatus.state == BlindRelayConnectionState.revoked
+                    ? Icons.vpn_key_off_outlined
+                    : Icons.vpn_lock_outlined,
+                size: 16,
+                color: isDanger ? palette.onErrorContainer : palette.warning,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: isDanger ? palette.onErrorContainer : palette.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              if (_relayStatus.state != BlindRelayConnectionState.revoked &&
+                  widget.onRetryBlindRelay != null)
+                TextButton(
+                  key: const Key('shell-relay-retry'),
+                  onPressed: _retryBlindRelay,
+                  child: const Text('Retry'),
+                ),
+              if (widget.authStorage != null)
+                TextButton(
+                  key: const Key('shell-relay-settings'),
+                  onPressed: _openSettings,
+                  child: const Text('Relay settings'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
@@ -1378,11 +1503,13 @@ class _ResponsiveShellState extends State<ResponsiveShell>
         // showing or hiding an auth banner never unmounts ChatScreen or drops
         // the user's draft or live stream.
         final authBanner = _deviceAuthBanner(palette);
+        final relayBanner = _blindRelayBanner(palette);
         final body = KeyedSubtree(
           key: _bodyKey,
           child: Column(
             children: [
               authBanner ?? const SizedBox.shrink(),
+              relayBanner ?? const SizedBox.shrink(),
               Expanded(child: _body(palette)),
             ],
           ),

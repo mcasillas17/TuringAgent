@@ -6,6 +6,8 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/memory_localizations.dart';
 import '../../models/audit.dart';
 import '../../networking/api_client.dart';
+import 'learning_journey_model.dart';
+import 'learning_journey_screen.dart';
 import 'workspace_pages.dart';
 
 const List<String> _knownAuditActions = [
@@ -848,6 +850,20 @@ class _AuditPageState extends State<AuditPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const Key('audit-open-learning-journey'),
+              onPressed: () => openLearningJourneyScreen(
+                context,
+                apiClient: widget.apiClient,
+                initialFilter: LearningJourneyFilter.audit,
+              ),
+              icon: const Icon(Icons.timeline_outlined, size: 16),
+              label: const Text('Learning & provenance'),
+            ),
+          ),
+          const SizedBox(height: 12),
           _AuditFilterPanel(
             palette: palette,
             l10n: l10n,

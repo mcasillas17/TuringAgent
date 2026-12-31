@@ -7,6 +7,7 @@ import (
 	"net"
 	"sync"
 
+	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/blindrelay"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -15,6 +16,7 @@ import (
 	"google.golang.org/grpc/mem"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 )
 
 // ErrGRPCMethodNotAllowed is returned when a remote peer attempts to invoke an
@@ -28,12 +30,18 @@ var ErrGRPCMethodNotAllowed = errors.New("gRPC method is not an allowed unary pu
 // requiredToken="" so TURING_CLIENT_API_KEY can never authenticate over the
 // blind relay — only SEC-001 paired device tokens (tdt_...) and Ed25519
 // self-authenticated pairing/refresh RPCs are accepted.
+//
+// In addition to unary methods, ChatService/SendMessage is supported strictly
+// as a single-acknowledgment enqueue when idempotency_key is non-empty: it reads
+// only the initial RunQueued ChatStreamEvent and closes the stream so the
+// durable run executes asynchronously and clients poll EventService/ListEvents.
 type UnaryGRPCDispatcher struct {
-	server       *grpc.Server
-	listener     *pipeListener
-	conn         *grpc.ClientConn
-	unaryMethods map[string]struct{}
-	maxBodyBytes int
+	server         *grpc.Server
+	listener       *pipeListener
+	conn           *grpc.ClientConn
+	unaryMethods   map[string]struct{}
+	hasSendMessage bool
+	maxBodyBytes   int
 
 	serveDone chan struct{}
 	closeOnce sync.Once
@@ -46,12 +54,17 @@ func NewUnaryGRPCDispatcher(server *grpc.Server, maxRelayPayloadBytes int) (*Una
 		return nil, errors.New("relay gRPC server is required")
 	}
 	unaryMethods := make(map[string]struct{})
+	hasSendMessage := false
 	for svcName, info := range server.GetServiceInfo() {
 		for _, m := range info.Methods {
+			full := "/" + svcName + "/" + m.Name
 			if m.IsClientStream || m.IsServerStream {
+				if full == turingv1.ChatService_SendMessage_FullMethodName && !m.IsClientStream && m.IsServerStream {
+					hasSendMessage = true
+				}
 				continue
 			}
-			unaryMethods["/"+svcName+"/"+m.Name] = struct{}{}
+			unaryMethods[full] = struct{}{}
 		}
 	}
 
@@ -86,20 +99,25 @@ func NewUnaryGRPCDispatcher(server *grpc.Server, maxRelayPayloadBytes int) (*Una
 	}
 
 	return &UnaryGRPCDispatcher{
-		server:       server,
-		listener:     lis,
-		conn:         conn,
-		unaryMethods: unaryMethods,
-		maxBodyBytes: maxBody,
-		serveDone:    serveDone,
+		server:         server,
+		listener:       lis,
+		conn:           conn,
+		unaryMethods:   unaryMethods,
+		hasSendMessage: hasSendMessage,
+		maxBodyBytes:   maxBody,
+		serveDone:      serveDone,
 	}, nil
 }
 
 // InvokeUnary forwards one unary protobuf request through the in-process
-// relay public gRPC server.
+// relay public gRPC server, or executes ChatService/SendMessage as a bounded
+// single-ack enqueue when idempotency_key is provided.
 func (d *UnaryGRPCDispatcher) InvokeUnary(ctx context.Context, fullMethod string, reqBody []byte, md metadata.MD) ([]byte, codes.Code, string, error) {
 	if d == nil {
 		return nil, codes.Unavailable, "gRPC bridge unavailable", errors.New("dispatcher is nil")
+	}
+	if fullMethod == turingv1.ChatService_SendMessage_FullMethodName && d.hasSendMessage {
+		return d.invokeSendMessageSingleAck(ctx, reqBody, md)
 	}
 	if _, ok := d.unaryMethods[fullMethod]; !ok {
 		return nil, codes.PermissionDenied, "method is not an allowed unary public RPC", ErrGRPCMethodNotAllowed
@@ -122,6 +140,57 @@ func (d *UnaryGRPCDispatcher) InvokeUnary(ctx context.Context, fullMethod string
 		return nil, st.Code(), st.Message(), nil
 	}
 	return []byte(respFrame), codes.OK, "", nil
+}
+
+func (d *UnaryGRPCDispatcher) invokeSendMessageSingleAck(ctx context.Context, reqBody []byte, md metadata.MD) ([]byte, codes.Code, string, error) {
+	var parsed turingv1.SendMessageRequest
+	if err := proto.Unmarshal(reqBody, &parsed); err != nil {
+		return nil, codes.InvalidArgument, "malformed SendMessageRequest", nil
+	}
+	if parsed.GetIdempotencyKey() == "" {
+		return nil, codes.InvalidArgument, "idempotency_key is required when sending messages over the blind relay", nil
+	}
+
+	callCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if len(md) > 0 {
+		callCtx = metadata.NewOutgoingContext(callCtx, md)
+	}
+
+	stream, err := d.conn.NewStream(
+		callCtx,
+		&grpc.StreamDesc{
+			StreamName:    "SendMessage",
+			ServerStreams: true,
+		},
+		turingv1.ChatService_SendMessage_FullMethodName,
+		grpc.ForceCodecV2(rawProtoCodec{}),
+	)
+	if err != nil {
+		st, _ := status.FromError(err)
+		return nil, st.Code(), st.Message(), nil
+	}
+
+	reqFrame := rawProtoFrame(reqBody)
+	if err := stream.SendMsg(&reqFrame); err != nil {
+		st, _ := status.FromError(err)
+		return nil, st.Code(), st.Message(), nil
+	}
+	if err := stream.CloseSend(); err != nil {
+		st, _ := status.FromError(err)
+		return nil, st.Code(), st.Message(), nil
+	}
+
+	var firstFrame rawProtoFrame
+	if err := stream.RecvMsg(&firstFrame); err != nil {
+		st, _ := status.FromError(err)
+		return nil, st.Code(), st.Message(), nil
+	}
+	var ev turingv1.ChatStreamEvent
+	if err := proto.Unmarshal(firstFrame, &ev); err != nil || ev.GetRunQueued() == nil {
+		return nil, codes.Internal, "expected initial RunQueued acknowledgment from SendMessage", nil
+	}
+	return []byte(firstFrame), codes.OK, "", nil
 }
 
 // UnaryMethods returns a copy of the closed set of registered unary public

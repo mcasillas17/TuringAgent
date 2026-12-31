@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import '../../models/skill.dart';
 import '../../networking/api_client.dart';
+import 'learning_journey_model.dart';
+import 'learning_journey_screen.dart';
 import 'skill_editor_dialog.dart';
 import 'skill_import_dialog.dart';
 import 'workspace_pages.dart';
@@ -257,6 +259,16 @@ class _SkillsPageState extends State<SkillsPage> {
                         : null,
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('New skill'),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('skills-open-learning-journey'),
+                    onPressed: () => openLearningJourneyScreen(
+                      context,
+                      apiClient: widget.apiClient,
+                      initialFilter: LearningJourneyFilter.skills,
+                    ),
+                    icon: const Icon(Icons.timeline_outlined, size: 16),
+                    label: const Text('Learning & provenance'),
                   ),
                   IconButton(
                     tooltip: 'Refresh skills',

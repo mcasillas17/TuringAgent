@@ -13,15 +13,11 @@ func featureStatusClaims() []statusClaim {
 	const api = app + "lib/networking/grpc_client.dart"
 	const integrations = orchestrator + "service/integrations/"
 	const registry = orchestrator + "service/mcpregistry/"
-	const roadmap = "docs/NORTH_STAR.md"
 	has := func(file, snippet string) statusEvidence {
 		return statusEvidence{path: file, require: snippet}
 	}
 	function := func(file, name, snippet string) statusEvidence {
 		return statusEvidence{path: file, symbol: name, require: snippet}
-	}
-	pendingTask := func(id string) statusEvidence {
-		return statusEvidence{path: roadmap, pattern: `(?m)^#{3,4}\s+(?:[0-9]+\.\s+)?` + id + `\s+-\s+\S`, limitation: "remaining capability tracked by " + id}
 	}
 	remote := []statusEvidence{
 		function(runtime+"agent/external_agent.go", "NewExternalAgentProviderFunc", "llm.NewOpenAICompatibleWithLimits("),
@@ -250,14 +246,29 @@ func featureStatusClaims() []statusClaim {
 			has(app+"test/features/mobile_lifecycle_parity_test.dart", "testWidgets("),
 		}},
 		{"mobile-reachability", true, []statusEvidence{
-			{path: backend + "infra/docker-compose.yml", yamlPath: "services/turing-orchestrator/ports", pattern: `^\s*-\s+127\.0\.0\.1:\$\{ORCHESTRATOR_PUBLIC_PORT:-3000\}:\$\{ORCHESTRATOR_PUBLIC_PORT:-3000\}\s*$`, limitation: "Compose publishes only a loopback port"},
+			{path: backend + "infra/docker-compose.yml", yamlPath: "services/turing-orchestrator/ports", pattern: `^\s*-\s+127\.0\.0\.1:\$\{ORCHESTRATOR_PUBLIC_PORT:-3000\}:\$\{ORCHESTRATOR_PUBLIC_PORT:-3000\}\s*$`},
 			has(orchestrator+"app/app.go", "auth.UnaryInterceptor(cfg.ClientAPIKey, publicAuth)"),
 			has(orchestrator+"app/app.go", "turingv1.RegisterDeviceServiceServer(publicServer, deviceService)"),
 			has(orchestrator+"app/app.go", "RestrictClientKeyToLoopback: publicTLSConfig != nil"),
+			has(orchestrator+"app/app.go", "relaybridgesvc.New("),
 			function(orchestrator+"config/tls.go", "PublicTLSConfig", "BuildPublicTLSConfig("),
 			function(orchestrator+"auth/interceptor.go", "UnaryInterceptor", "TokenMatches(token, requiredToken)"),
 			has(backend+"orchestrator-go/cmd/server/main.go", `net.Listen("tcp", fmt.Sprintf(":%d", cfg.PublicPort))`),
-			pendingTask("MOB-002"),
+			function(backend+"internal/blindrelay/crypto.go", "SealEnvelope", "gcm.Seal("),
+			function(backend+"internal/blindrelay/crypto.go", "OpenEnvelope", "gcm.Open("),
+			function(backend+"internal/blindrelay/tunnel.go", "EncodeTunnelRequest", "ValidateTunnelRequest("),
+			function(orchestrator+"service/relaybridge/grpc_dispatch.go", "InvokeUnary", "d.conn.Invoke("),
+			function(backend+"internal/blindrelay/interop_vectors_test.go", "TestCrossLanguageInteropVectors", "OpenEnvelope("),
+			has(app+"lib/networking/blind_relay_crypto.dart", "sealEnvelope("),
+			has(app+"lib/networking/blind_relay_crypto.dart", "openEnvelope("),
+			has(app+"lib/networking/blind_relay_client.dart", "class BlindRelayClient"),
+			has(app+"lib/networking/blind_relay_grpc_channel.dart", "class BlindRelayGrpcChannel"),
+			has(app+"lib/networking/auth_storage.dart", "abstract interface class BlindRelayStorage"),
+			has(app+"lib/features/settings/private_relay_section.dart", "class PrivateRelaySection"),
+			has(app+"lib/ui/shell/responsive_shell.dart", "Key('shell-relay-status-banner')"),
+			has(app+"test/networking/blind_relay_crypto_test.dart", "test("),
+			has(app+"test/networking/blind_relay_transport_test.dart", "test("),
+			has(app+"test/features/private_relay_ux_test.dart", "testWidgets("),
 		}},
 	}
 	addEvidence := func(id string, evidence ...statusEvidence) {

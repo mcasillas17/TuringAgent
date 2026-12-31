@@ -473,12 +473,20 @@ func (b *Bridge) runLoop(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		beforeRecv := b.client.Status().EnvelopesReceived
 		err := b.PollOnce(ctx)
 		wait := b.pollInterval
 		if err != nil {
 			st := b.client.Status()
 			if st.CurrentBackoff > wait {
 				wait = st.CurrentBackoff
+			}
+		} else if b.client.Status().EnvelopesReceived > beforeRecv {
+			// A non-empty batch means active traffic (such as live chat replay
+			// or startup bursts); re-poll promptly instead of stalling 2s per page.
+			const activeRepollDelay = 25 * time.Millisecond
+			if wait > activeRepollDelay {
+				wait = activeRepollDelay
 			}
 		}
 		timer := time.NewTimer(wait)
