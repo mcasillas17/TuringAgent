@@ -396,6 +396,16 @@ void main() {
         ChannelPlatform.slack,
       );
       expect(
+        GrpcMappers.channelPlatformToProto(ChannelPlatform.telegram),
+        channelpb.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM,
+      );
+      expect(
+        GrpcMappers.channelPlatformToModel(
+          channelpb.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM,
+        ),
+        ChannelPlatform.telegram,
+      );
+      expect(
         GrpcMappers.channelPlatformToProto(ChannelPlatform.unknown),
         channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED,
       );
@@ -432,6 +442,21 @@ void main() {
               createdAt: Timestamp(seconds: Int64(1795000000)),
             ),
             channelpb.ChannelBinding(
+              bindingId: 'chb_tg',
+              platform: channelpb.ChannelPlatform.CHANNEL_PLATFORM_TELEGRAM,
+              displayName: 'Owner Telegram DM',
+              workspaceId: 'telegram',
+              ownerUserId: '123456789',
+              dmChannelId: '123456789',
+              sessionId: 'sess_tg',
+              botTokenHint: '••••••••tg01',
+              status:
+                  channelpb.ChannelBindingStatus.CHANNEL_BINDING_STATUS_ACTIVE,
+              allowPointerFallback: true,
+              consentGrantedAt: Timestamp(seconds: Int64(1795000000)),
+              createdAt: Timestamp(seconds: Int64(1795000000)),
+            ),
+            channelpb.ChannelBinding(
               bindingId: 'chb_future',
               createdAt: Timestamp(seconds: Int64(9999999999999)),
             )
@@ -442,7 +467,7 @@ void main() {
       );
       expect(catalog.credentialStorageConfigured, isFalse);
       expect(catalog.storageUnconfiguredReason, 'set TURING_INTEGRATION_KEY');
-      expect(catalog.bindings, hasLength(2));
+      expect(catalog.bindings, hasLength(3));
 
       final first = catalog.bindings.first;
       expect(first.bindingId, 'chb_1');
@@ -459,6 +484,18 @@ void main() {
       expect(first.allowPointerFallback, isTrue);
       expect(first.credentialsUnreadable, isTrue);
       expect(first.consentGrantedAt, isNotNull);
+
+      final tg = catalog.bindings[1];
+      expect(tg.bindingId, 'chb_tg');
+      expect(tg.platform, ChannelPlatform.telegram);
+      expect(tg.label, 'Owner Telegram DM');
+      expect(tg.workspaceId, 'telegram');
+      expect(tg.ownerUserId, '123456789');
+      expect(tg.dmChannelId, '123456789');
+      expect(tg.appTokenHint, isEmpty);
+      expect(tg.botTokenHint, '••••••••tg01');
+      expect(tg.signingSecretHint, isEmpty);
+      expect(tg.isActive, isTrue);
 
       final future = catalog.bindings.last;
       expect(future.label, 'chb_future');

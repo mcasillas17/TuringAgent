@@ -455,6 +455,7 @@ func (r *Repository) RotateChannelBindingTokens(
 	botCipher []byte, botHint string,
 	signCipher []byte, signHint string,
 	updateSigning bool,
+	scopeSnapshotJSON string,
 ) (ChannelBinding, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -462,16 +463,17 @@ func (r *Repository) RotateChannelBindingTokens(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var platform, status string
+	var platform, status, curScopeSnapshot string
 	var curApp, curBot, curSign []byte
 	var curAppHint, curBotHint, curSignHint string
 	err = tx.QueryRowContext(ctx, `
 		SELECT platform, status, app_token_ciphertext, app_token_hint,
 		       bot_token_ciphertext, bot_token_hint,
-		       signing_secret_ciphertext, signing_secret_hint
+		       signing_secret_ciphertext, signing_secret_hint,
+		       scope_snapshot_json
 		FROM channel_bindings
 		WHERE id = ?
-	`, bindingID).Scan(&platform, &status, &curApp, &curAppHint, &curBot, &curBotHint, &curSign, &curSignHint)
+	`, bindingID).Scan(&platform, &status, &curApp, &curAppHint, &curBot, &curBotHint, &curSign, &curSignHint, &curScopeSnapshot)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChannelBinding{}, ErrChannelBindingNotFound
 	}
@@ -509,15 +511,20 @@ func (r *Repository) RotateChannelBindingTokens(
 	} else if len(curSign) > 0 {
 		nextSign = curSign
 	}
+	nextScopeSnapshot := curScopeSnapshot
+	if scopeSnapshotJSON != "" {
+		nextScopeSnapshot = scopeSnapshotJSON
+	}
 	ts := now()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE channel_bindings
 		SET app_token_ciphertext = ?, app_token_hint = ?,
 		    bot_token_ciphertext = ?, bot_token_hint = ?,
 		    signing_secret_ciphertext = ?, signing_secret_hint = ?,
+		    scope_snapshot_json = ?,
 		    updated_at = ?
 		WHERE id = ?
-	`, nextApp, nextAppHint, nextBot, nextBotHint, nextSign, nextSignHint, ts, bindingID); err != nil {
+	`, nextApp, nextAppHint, nextBot, nextBotHint, nextSign, nextSignHint, nextScopeSnapshot, ts, bindingID); err != nil {
 		return ChannelBinding{}, err
 	}
 	updated, err := getChannelBindingTx(ctx, tx, bindingID)

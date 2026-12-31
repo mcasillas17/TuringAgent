@@ -21,6 +21,20 @@ const List<String> _knownAuditActions = [
   'automation.remote_egress_blocked',
   'automation.routing_unavailable',
   'unattended.quiet.changed',
+  'watch.created',
+  'watch.updated',
+  'watch.enabled',
+  'watch.disabled',
+  'watch.mode.changed',
+  'watch.auto.enabled',
+  'watch.resumed',
+  'watch.deleted',
+  'watch.suspended',
+  'watch.proposal.accepted',
+  'watch.proposal.dismissed',
+  'watch.thread.rewatched',
+  'watch.thread.detached',
+  'watch.thread.session_full',
   'integration.connected',
   'integration.revoked',
   'integration.deleted',
@@ -40,6 +54,10 @@ const List<String> _knownAuditActions = [
   'mcp.operation.updated',
   'mcp.operation.cancel_requested',
   'mcp.operation.finished',
+  'mcp.elicitation.requested',
+  'mcp.elicitation.submitted',
+  'mcp.elicitation.declined',
+  'mcp.elicitation.refused',
   'inbound_mcp.client.created',
   'inbound_mcp.client.scopes_updated',
   'inbound_mcp.client.token_rotated',
@@ -182,6 +200,8 @@ const Set<String> _dangerAuditActions = {
   'automation.tool.blocked',
   'automation.remote_egress_blocked',
   'automation.routing_unavailable',
+  'mcp.elicitation.refused',
+  'watch.suspended',
   'session.artifact.cleanup.failed',
   'session.vault_artifact.cleanup.failed',
 };
@@ -189,6 +209,12 @@ const Set<String> _dangerAuditActions = {
 const Set<String> _warningAuditActions = {
   'egress.consent.recorded',
   'unattended.quiet.changed',
+  'watch.disabled',
+  'watch.auto.enabled',
+  'watch.deleted',
+  'watch.proposal.dismissed',
+  'watch.thread.detached',
+  'watch.thread.session_full',
   'device.revoked',
   'inbound_mcp.client.revoked',
   'inbound_mcp.client.deleted',
@@ -205,6 +231,8 @@ const Set<String> _warningAuditActions = {
   'channel.delivery.dropped',
   'channel.delivery.uncertain',
   'mcp.operation.cancel_requested',
+  'mcp.elicitation.requested',
+  'mcp.elicitation.declined',
   'webhook.revoked',
   'webhook.deleted',
   'a2a.peer.disabled',
@@ -233,6 +261,14 @@ const Set<String> _successAuditActions = {
   'mcp.server.oauth_updated',
   'mcp.operation.started',
   'mcp.operation.finished',
+  'mcp.elicitation.submitted',
+  'watch.created',
+  'watch.updated',
+  'watch.enabled',
+  'watch.mode.changed',
+  'watch.resumed',
+  'watch.proposal.accepted',
+  'watch.thread.rewatched',
   'inbound_mcp.client.created',
   'inbound_mcp.client.scopes_updated',
   'inbound_mcp.client.token_rotated',
@@ -1468,12 +1504,14 @@ class _AuditEntryCard extends StatelessWidget {
       return Icons.forum_outlined;
     }
     if (action.startsWith('integration.')) return Icons.extension_outlined;
+    if (action.startsWith('mcp.elicitation.')) return Icons.assignment_outlined;
     if (action.startsWith('mcp.operation.')) return Icons.sync_alt_outlined;
     if (action.startsWith('mcp.server.oauth_') ||
         action.startsWith('mcp.server.headers_')) {
       return Icons.vpn_key_outlined;
     }
     if (action.startsWith('mcp.')) return Icons.hub_outlined;
+    if (action.startsWith('watch.')) return Icons.visibility_outlined;
     if (action.startsWith('automation.') ||
         action == 'unattended.quiet.changed') {
       return Icons.schedule_outlined;
@@ -1836,6 +1874,15 @@ class _AuditPayloadSection extends StatelessWidget {
   String _boolText(bool value) => value ? l10n.auditBoolYes : l10n.auditBoolNo;
 
   String get _phaseLabel {
+    if (action.startsWith('mcp.elicitation.')) {
+      return l10n.auditFieldElicitationRound;
+    }
+    if (action == 'watch.created' || action == 'watch.updated') {
+      return l10n.auditFieldWatchActorScope;
+    }
+    if (action == 'watch.auto.enabled') {
+      return l10n.auditFieldWatchConsent;
+    }
     if (action.startsWith('memory.sensitivity.')) {
       return l10n.auditFieldMemoryTarget;
     }
@@ -1867,6 +1914,9 @@ class _AuditPayloadSection extends StatelessWidget {
   }
 
   String get _methodLabel {
+    if (action.startsWith('mcp.elicitation.')) {
+      return l10n.auditFieldElicitationMode;
+    }
     if (action.startsWith('inbound_mcp.subscription.') ||
         action.startsWith('inbound_mcp.event.')) {
       return l10n.auditFieldEventName;
@@ -1880,22 +1930,40 @@ class _AuditPayloadSection extends StatelessWidget {
     return l10n.auditFieldMethod;
   }
 
-  String get _reasonLabel =>
-      action.startsWith('inbound_mcp.') ||
-          action.startsWith('inbound_a2a.') ||
-          action.startsWith('channel.') ||
-          action.startsWith('device.') ||
-          action == 'auth.failed'
-      ? l10n.auditFieldDetailReason
-      : l10n.auditFieldReason;
+  String get _reasonLabel {
+    if (action == 'watch.suspended') return l10n.auditFieldSuspensionCause;
+    if (action.startsWith('inbound_mcp.') ||
+        action.startsWith('inbound_a2a.') ||
+        action.startsWith('channel.') ||
+        action.startsWith('device.') ||
+        action.startsWith('mcp.elicitation.') ||
+        action.startsWith('watch.') ||
+        action == 'auth.failed') {
+      return l10n.auditFieldDetailReason;
+    }
+    return l10n.auditFieldReason;
+  }
 
   String get _displayNameLabel {
+    if (action.startsWith('watch.')) return l10n.auditFieldWatchId;
     if (action.startsWith('team.')) return l10n.auditFieldSpecialist;
     if (action.startsWith('skill.')) return l10n.auditFieldSkillId;
     return l10n.auditFieldDisplayName;
   }
 
   String get _requestIdLabel {
+    if (action.startsWith('mcp.elicitation.')) {
+      return l10n.auditFieldOperationId;
+    }
+    if (action == 'watch.enabled' || action == 'watch.disabled') {
+      return l10n.auditFieldConnectionId;
+    }
+    if (action == 'watch.proposal.accepted') {
+      return l10n.auditFieldWatchEventId;
+    }
+    if (action == 'watch.thread.detached') {
+      return l10n.auditFieldWatchThreadId;
+    }
     if (action == 'memory.note.superseded' ||
         action == 'memory.note.reverted') {
       return l10n.auditFieldRevisionRef;
@@ -1904,15 +1972,27 @@ class _AuditPayloadSection extends StatelessWidget {
     return l10n.auditFieldRequestId;
   }
 
-  String get _endpointHostLabel => action.startsWith('inbound_mcp.oauth.')
-      ? l10n.auditFieldRedirectHost
-      : l10n.auditFieldEndpointHost;
+  String get _endpointHostLabel {
+    if (action == 'watch.enabled' || action == 'watch.disabled') {
+      return l10n.auditFieldWatchDestination;
+    }
+    if (action.startsWith('inbound_mcp.oauth.')) {
+      return l10n.auditFieldRedirectHost;
+    }
+    return l10n.auditFieldEndpointHost;
+  }
 
   String get _tokenIdLabel => action.startsWith('inbound_mcp.oauth.')
       ? l10n.auditFieldTokenFamily
       : l10n.auditFieldTokenId;
 
   String get _scopesLabel {
+    if (action == 'mcp.elicitation.requested') {
+      return l10n.auditFieldRequestedFields;
+    }
+    if (action == 'mcp.elicitation.submitted') {
+      return l10n.auditFieldAnsweredFields;
+    }
     if (action == 'server.settings.updated') {
       return l10n.auditFieldChangedFields;
     }
@@ -2088,6 +2168,7 @@ class _AuditPayloadSection extends StatelessWidget {
                   label: _displayNameLabel,
                   value: payload.displayName!,
                   palette: palette,
+                  monospace: action.startsWith('watch.'),
                 ),
               if (payload.unattended != null)
                 _DetailRow(

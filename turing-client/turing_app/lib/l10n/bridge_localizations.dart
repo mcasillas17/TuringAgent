@@ -230,6 +230,8 @@ String localizedChannelPlatformLabel(
   switch (platform) {
     case ChannelPlatform.slack:
       return l10n.channelsPlatformSlack;
+    case ChannelPlatform.telegram:
+      return l10n.channelsPlatformTelegram;
     case ChannelPlatform.unknown:
       return l10n.channelsPlatformUnknown;
   }

@@ -125,6 +125,9 @@ String? localizedAuditActionFamilyLabel(
   if (action.startsWith('server.settings.')) {
     return l10n.auditActionFamilyServerSettings;
   }
+  if (action.startsWith('mcp.elicitation.')) {
+    return l10n.auditActionFamilyMcpElicitation;
+  }
   if (action.startsWith('mcp.operation.')) {
     return l10n.auditActionFamilyMcpOperation;
   }
@@ -136,6 +139,9 @@ String? localizedAuditActionFamilyLabel(
   }
   if (action.startsWith('mcp.')) {
     return l10n.auditActionFamilyMcp;
+  }
+  if (action.startsWith('watch.')) {
+    return l10n.auditActionFamilyWatch;
   }
   if (action.startsWith('device.')) {
     return l10n.auditActionFamilyDevice;
@@ -328,6 +334,42 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionMcpOperationCancelRequested;
     case 'mcp.operation.finished':
       return l10n.auditActionMcpOperationFinished;
+    case 'mcp.elicitation.requested':
+      return l10n.auditActionMcpElicitationRequested;
+    case 'mcp.elicitation.submitted':
+      return l10n.auditActionMcpElicitationSubmitted;
+    case 'mcp.elicitation.declined':
+      return l10n.auditActionMcpElicitationDeclined;
+    case 'mcp.elicitation.refused':
+      return l10n.auditActionMcpElicitationRefused;
+    case 'watch.created':
+      return l10n.auditActionWatchCreated;
+    case 'watch.updated':
+      return l10n.auditActionWatchUpdated;
+    case 'watch.enabled':
+      return l10n.auditActionWatchEnabled;
+    case 'watch.disabled':
+      return l10n.auditActionWatchDisabled;
+    case 'watch.mode.changed':
+      return l10n.auditActionWatchModeChanged;
+    case 'watch.auto.enabled':
+      return l10n.auditActionWatchAutoEnabled;
+    case 'watch.resumed':
+      return l10n.auditActionWatchResumed;
+    case 'watch.deleted':
+      return l10n.auditActionWatchDeleted;
+    case 'watch.suspended':
+      return l10n.auditActionWatchSuspended;
+    case 'watch.proposal.accepted':
+      return l10n.auditActionWatchProposalAccepted;
+    case 'watch.proposal.dismissed':
+      return l10n.auditActionWatchProposalDismissed;
+    case 'watch.thread.rewatched':
+      return l10n.auditActionWatchThreadRewatched;
+    case 'watch.thread.detached':
+      return l10n.auditActionWatchThreadDetached;
+    case 'watch.thread.session_full':
+      return l10n.auditActionWatchThreadSessionFull;
     case 'team.ask':
       return l10n.auditActionTeamAsk;
     case 'team.profile.saved':

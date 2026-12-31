@@ -37,7 +37,8 @@ extraction, revision, and forgetting actions (`memory.sensitivity.*`,
 the content-free typed fields listed in the allowlist below. Retry decisions
 remain uninspectable — nothing beyond the `tool.call.*` `reason` field says
 why a run retried — and the "why did Turing remember or use this?" tracing
-question is still MEM-012's job, tracked as its own task, not implied here.
+question is handled separately by `MEM-012` (`MemoryService.ListMemoryTraces`,
+shipped in #246), not implied here.
 
 - Proto: `proto/turing/v1/audit.proto`
 - Service: `turing-backend/orchestrator-go/internal/service/audit/service.go`
@@ -350,6 +351,20 @@ else in the JSON object is silently ignored, whatever the action:
 | `mcp.server.deleted` | server name, MCP server tier |
 | `mcp.server.tool_policy_changed` | server name, tool name, tool policy (the canonical `safe` / `approval_required` / `disabled` string) |
 | `mcp.operation.started`, `mcp.operation.updated`, `mcp.operation.cancel_requested`, `mcp.operation.finished` | server name, tool name, endpoint host, status, error code — never remote `task_id` handles, sealed handles, results, or peer prose |
+| `mcp.elicitation.requested` | server name (`server_name`), tool name (`tool_name`), endpoint host (`endpoint_host`), method (`mode`), phase (`round N` from `round_number`), request id (optional `operation_id`), scopes (`field_names` qualified `<requestKey>.<fieldName>` identifiers, bounded to 32 × 257 bytes, duplicates collapsed) — never `requestState`, sealed state, or peer schema/message prose |
+| `mcp.elicitation.submitted` | server name (`server_name`), tool name (`tool_name`), endpoint host (`endpoint_host`), method (`mode`), phase (`round N`), status (`action`), request id (optional `operation_id`), scopes (`answered_field_names` qualified `<requestKey>.<fieldName>` identifiers, bounded to 32 × 257 bytes, duplicates collapsed) — never raw user form answers, `content`, or `requestState` |
+| `mcp.elicitation.declined` | server name (`server_name`), tool name (`tool_name`), endpoint host (`endpoint_host`), method (`mode`), phase (`round N`), status (`action`), request id (optional `operation_id`) — never `requestState` or form answers |
+| `mcp.elicitation.refused` | server name (`server_name`), tool name (`tool_name`), endpoint host (`endpoint_host`), phase (optional `round N`), reason (`reason`), request id (optional `operation_id`) — never `requestState`, raw schemas, or peer prose |
+| `watch.created`, `watch.updated` | phase (`actorScope`) — never repository tokens or issue/PR excerpts |
+| `watch.enabled`, `watch.disabled` | request id (`connectionId`), endpoint host (`destination`), status (`enabled` / `disabled`) |
+| `watch.mode.changed` | status (`mode`) |
+| `watch.auto.enabled` | status (`mode`), phase (`acknowledged` / `unacknowledged`) |
+| `watch.resumed`, `watch.deleted` | metadata only (`{}` — watch ID is in `target`) |
+| `watch.suspended` | reason (`cause`) |
+| `watch.proposal.accepted` | display name (`watchId`), automation id (`automationId`), request id (`eventId`) — never issue/PR titles or excerpts |
+| `watch.proposal.dismissed`, `watch.thread.rewatched` | display name (`watchId`) — thread ID is in `target` |
+| `watch.thread.detached` | display name (`watchId`), request id (`threadId`) — session ID is in `target` |
+| `watch.thread.session_full` | display name (`watchId`), reason (`reason`) — thread ID is in `target` |
 | `a2a.peer.registered`, `a2a.peer.enabled`, `a2a.peer.disabled`, `a2a.peer.card_refreshed` | server name (`name`), endpoint host |
 | `a2a.peer.credential_rotated`, `a2a.peer.credential_cleared` | server name (`name`), token configured (`credentialConfigured`) |
 | `a2a.peer.deleted` | server name (`name`) |
@@ -489,11 +504,11 @@ also scrubs those two rows on disk — see
 "default-deny by action": being retrievable and being disclosed are different
 guarantees, and only the second is action-specific.
 
-This also means any future unreviewed action (for example a future `MEM-012`
-observability trace action) would land here the moment it started calling
-`Record`, and would already be *retrievable* — but strictly metadata-only,
-with the same `PRESENT` state and no fields, until someone adds a reviewed
-row to the table above. Generic proto fields reused across reviewed families
+This also means any future unreviewed action (for example a future `SKL-003`
+self-authored skill-candidate action) would land here the moment it started
+calling `Record`, and would already be *retrievable* — but strictly
+metadata-only, with the same `PRESENT` state and no fields, until someone adds
+a reviewed row to the table above. Generic proto fields reused across reviewed families
 (such as `scopes` for changed settings fields or `inbound_a2a.denied`'s
 required scope, `token_id` for OAuth token family IDs, and `request_id` for
 memory revision/note or skill import/rollback IDs) carry context-specific

@@ -1013,6 +1013,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActionFamilyWeb => 'Web tools';
 
   @override
+  String get auditActionFamilyMcpElicitation => 'MCP elicitation';
+
+  @override
   String get auditActionFamilyMcpOperation => 'Remote MCP operation';
 
   @override
@@ -1023,6 +1026,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditActionFamilyMcp => 'MCP registry';
+
+  @override
+  String get auditActionFamilyWatch => 'Proactive watch';
 
   @override
   String get auditActionFamilyTeam => 'Specialist team';
@@ -1333,6 +1339,61 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActionMcpOperationFinished => 'Remote MCP operation finished';
 
   @override
+  String get auditActionMcpElicitationRequested => 'MCP form input requested';
+
+  @override
+  String get auditActionMcpElicitationSubmitted => 'MCP form input submitted';
+
+  @override
+  String get auditActionMcpElicitationDeclined => 'MCP form input declined';
+
+  @override
+  String get auditActionMcpElicitationRefused => 'MCP form input refused';
+
+  @override
+  String get auditActionWatchCreated => 'Watch created';
+
+  @override
+  String get auditActionWatchUpdated => 'Watch updated';
+
+  @override
+  String get auditActionWatchEnabled => 'Watch enabled';
+
+  @override
+  String get auditActionWatchDisabled => 'Watch disabled';
+
+  @override
+  String get auditActionWatchModeChanged => 'Watch mode changed';
+
+  @override
+  String get auditActionWatchAutoEnabled => 'Watch auto mode enabled';
+
+  @override
+  String get auditActionWatchResumed => 'Watch resumed';
+
+  @override
+  String get auditActionWatchDeleted => 'Watch deleted';
+
+  @override
+  String get auditActionWatchSuspended => 'Watch suspended';
+
+  @override
+  String get auditActionWatchProposalAccepted => 'Watch proposal accepted';
+
+  @override
+  String get auditActionWatchProposalDismissed => 'Watch proposal dismissed';
+
+  @override
+  String get auditActionWatchThreadRewatched => 'Watch thread re-watched';
+
+  @override
+  String get auditActionWatchThreadDetached => 'Watch thread detached';
+
+  @override
+  String get auditActionWatchThreadSessionFull =>
+      'Watch thread reached run limit';
+
+  @override
   String get auditActionTeamAsk => 'Specialist brokered peer request';
 
   @override
@@ -1486,6 +1547,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldSettingsGroup => 'Settings group';
 
   @override
+  String get auditFieldElicitationRound => 'Round';
+
+  @override
+  String get auditFieldWatchActorScope => 'Actor scope';
+
+  @override
+  String get auditFieldWatchConsent => 'Auto consent';
+
+  @override
   String get auditFieldStatus => 'Status';
 
   @override
@@ -1493,6 +1563,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldDetailReason => 'Reason';
+
+  @override
+  String get auditFieldSuspensionCause => 'Suspension cause';
 
   @override
   String get auditFieldDuration => 'Duration';
@@ -1522,6 +1595,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldSkillId => 'Skill';
 
   @override
+  String get auditFieldWatchId => 'Watch ID';
+
+  @override
   String get auditFieldUnattended => 'Unattended';
 
   @override
@@ -1534,6 +1610,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldMethod => 'Method';
 
   @override
+  String get auditFieldElicitationMode => 'Elicitation mode';
+
+  @override
   String get auditFieldEventName => 'Event';
 
   @override
@@ -1544,6 +1623,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldRequestId => 'Request ID';
+
+  @override
+  String get auditFieldOperationId => 'Operation ID';
+
+  @override
+  String get auditFieldConnectionId => 'Connection ID';
+
+  @override
+  String get auditFieldWatchEventId => 'Watch event ID';
+
+  @override
+  String get auditFieldWatchThreadId => 'Watch thread ID';
 
   @override
   String get auditFieldRevisionRef => 'Reference ID';
@@ -1576,6 +1667,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldEndpointHost => 'Endpoint host';
 
   @override
+  String get auditFieldWatchDestination => 'Destination';
+
+  @override
   String get auditFieldRedirectHost => 'Redirect host';
 
   @override
@@ -1586,6 +1680,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldRequiredScope => 'Required scope';
+
+  @override
+  String get auditFieldRequestedFields => 'Requested fields';
+
+  @override
+  String get auditFieldAnsweredFields => 'Answered fields';
 
   @override
   String get auditFieldEgressCategories => 'Data categories';
@@ -2992,11 +3092,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get channelsSectionTitle => 'Channels & Slack Socket Mode';
+  String get channelsSectionTitle => 'Channels (Slack & Telegram)';
 
   @override
   String get channelsSectionSubtitle =>
-      'Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket, no inbound port). Group chats and unbound senders are refused before any model run or message storage.';
+      'Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket) or Telegram Bot API long-polling (outbound HTTPS) — no inbound port required. Group chats and unbound senders are refused before any model run or message storage.';
 
   @override
   String get channelsRefreshTooltip =>
@@ -3011,7 +3111,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelsCustodyNoticeBody =>
-      'Slack receives and holds direct-message traffic under Slack\'s platform custody; Turing never claims end-to-end encryption over Slack. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing\'s native app.';
+      'Slack and Telegram receive and hold direct-message traffic under each platform\'s third-party custody; Turing never claims end-to-end encryption over Slack or Telegram. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing\'s native app.';
 
   @override
   String get channelsStorageUnconfiguredTitle =>
@@ -3019,20 +3119,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelsStorageUnconfiguredFallback =>
-      'Set TURING_INTEGRATION_KEY on the backend so write-only Slack tokens can be stored sealed.';
+      'Set TURING_INTEGRATION_KEY on the backend so write-only channel tokens can be stored sealed.';
 
   @override
-  String get channelsAddBindingAction => 'Bind Slack DM';
+  String get channelsAddBindingAction => 'Bind channel DM';
 
   @override
   String get channelsEmptyTitle => 'No channel bindings configured';
 
   @override
   String get channelsEmptyBody =>
-      'Bind your exact Slack workspace, user ID, and direct-message channel (D…) to talk to Turing from Slack DMs using sealed Socket Mode tokens.';
+      'Bind your exact Slack DM (workspace, user ID, and D… channel) or Telegram private DM (positive numeric user/chat ID) to talk to Turing using write-only sealed tokens.';
 
   @override
   String get channelsPlatformSlack => 'Slack Socket Mode DM';
+
+  @override
+  String get channelsPlatformTelegram => 'Telegram long-polling DM';
 
   @override
   String get channelsPlatformUnknown => 'Unknown platform';
@@ -3059,6 +3162,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String channelsDmChannelLabel(String id) {
     return 'DM channel: $id';
+  }
+
+  @override
+  String channelsTelegramChatLabel(String id) {
+    return 'Private chat: $id';
   }
 
   @override
@@ -3115,7 +3223,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get channelsCancelAction => 'Cancel';
 
   @override
-  String get channelsCreateDialogTitle => 'Bind Slack Socket Mode DM';
+  String get channelsCreateDialogTitle => 'Bind direct-message channel';
+
+  @override
+  String get channelsCreatePlatformLabel => 'Channel platform';
 
   @override
   String get channelsDisplayNameLabel => 'Binding name';
@@ -3123,6 +3234,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsDisplayNameHelper =>
       'Human-friendly label (up to 120 characters), e.g. \"Personal Slack DM\"';
+
+  @override
+  String get channelsTelegramDisplayNameHelper =>
+      'Human-friendly label (up to 120 characters), e.g. \"Personal Telegram DM\"';
 
   @override
   String get channelsWorkspaceIdLabel => 'Slack workspace ID';
@@ -3139,11 +3254,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Exact Slack member ID starting with U or W (e.g. U01234567)';
 
   @override
+  String get channelsTelegramOwnerUserIdLabel => 'Owner Telegram user ID';
+
+  @override
+  String get channelsTelegramOwnerUserIdHelper =>
+      'Exact positive numeric Telegram user ID (from.id, e.g. 123456789).';
+
+  @override
   String get channelsDmChannelIdLabel => 'Direct-message channel ID';
 
   @override
   String get channelsDmChannelIdHelper =>
       'Exact 1:1 DM channel ID starting with D (e.g. D01234567). Group channels are refused.';
+
+  @override
+  String get channelsTelegramDmChannelIdLabel => 'Private DM chat ID';
+
+  @override
+  String get channelsTelegramDmChannelIdHelper =>
+      'Exact positive numeric private chat ID (chat.id) matching your owner Telegram user ID. Group chats and channels are refused.';
 
   @override
   String get channelsSessionIdLabel => 'Chat session ID (optional)';
@@ -3157,7 +3286,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelsAppTokenHelper =>
-      'Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again.';
+      'Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again. Requires TURING_SLACK_SOCKET_MODE_ENABLED=true on the backend to connect.';
 
   @override
   String get channelsBotTokenLabel => 'Slack bot token (xoxb-…)';
@@ -3165,6 +3294,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsBotTokenHelper =>
       'Write-only Slack bot token starting with xoxb-. Sealed on the backend and never shown again.';
+
+  @override
+  String get channelsTelegramBotTokenLabel => 'Telegram Bot API token';
+
+  @override
+  String get channelsTelegramBotTokenHelper =>
+      'Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed; requires TURING_TELEGRAM_POLLING_ENABLED=true on the backend to poll.';
 
   @override
   String get channelsSigningSecretLabel => 'Signing secret (optional)';
@@ -3178,12 +3314,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Send a short pointer to the Turing app when replies exceed Slack size limits';
 
   @override
+  String get channelsTelegramPointerFallbackCheckboxTitle =>
+      'Send a short pointer to the Turing app when replies exceed Telegram size limits';
+
+  @override
   String get channelsPointerFallbackCheckboxSubtitle =>
       'When unchecked, oversize deliverables are refused and recorded as content-free drops (never silently truncated or split).';
 
   @override
   String get channelsConsentCheckboxTitle =>
       'I acknowledge Slack holds DM traffic under third-party platform custody (Turing does not claim end-to-end encryption over Slack), group chats are refused, and all tokens are write-only.';
+
+  @override
+  String get channelsTelegramConsentCheckboxTitle =>
+      'I acknowledge Telegram Bot API holds DM traffic under Telegram\'s third-party platform custody (Bot API DMs are not end-to-end encrypted; Turing does not claim end-to-end encryption over Telegram), group chats and channels are refused, only one active binding per bot is allowed, and the bot token is write-only.';
 
   @override
   String get channelsCreateSubmit => 'Create binding';
@@ -3197,14 +3341,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String channelsRotateTelegramDialogTitle(String name) {
+    return 'Rotate bot token for \"$name\"';
+  }
+
+  @override
   String get channelsRotateDialogHelper =>
       'Enter one or more replacement secrets. Leave any field empty to keep its existing sealed token. All values are write-only and never shown again.';
+
+  @override
+  String get channelsRotateTelegramDialogHelper =>
+      'Enter a replacement Telegram Bot API token (<bot_id>:<secret>). The value is write-only, sealed on the backend, and never shown again.';
 
   @override
   String get channelsRotateAppTokenLabel => 'New app token (xapp-…, optional)';
 
   @override
   String get channelsRotateBotTokenLabel => 'New bot token (xoxb-…, optional)';
+
+  @override
+  String get channelsRotateTelegramBotTokenLabel =>
+      'New Telegram bot token (<bot_id>:<secret>)';
 
   @override
   String get channelsRotateSigningSecretLabel =>
@@ -3229,8 +3386,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Owner user ID must be a Slack ID starting with U or W followed by letters or digits.';
 
   @override
+  String get channelsTelegramOwnerUserIdInvalidError =>
+      'Owner user ID must be a positive numeric Telegram user ID.';
+
+  @override
   String get channelsDmChannelIdInvalidError =>
       'Only direct-message channel IDs starting with D are supported; group chats are refused.';
+
+  @override
+  String get channelsTelegramDmChannelIdInvalidError =>
+      'Only positive numeric Telegram private chat IDs are supported; group chats and channels are refused.';
+
+  @override
+  String get channelsTelegramIdMismatchError =>
+      'For Telegram private direct messages, owner user ID and private DM chat ID must match.';
 
   @override
   String get channelsAppTokenInvalidError =>
@@ -3241,12 +3410,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Bot token must start with xoxb- and contain no spaces or control characters.';
 
   @override
+  String get channelsTelegramBotTokenInvalidError =>
+      'Bot token must match Telegram Bot API format (<bot_id>:<secret>) with a 20–256 character secret.';
+
+  @override
   String get channelsSigningSecretInvalidError =>
       'Signing secret is too long or contains forbidden characters.';
 
   @override
   String get channelsRotateRequiresTokenError =>
       'Enter at least one token or signing secret to rotate.';
+
+  @override
+  String get channelsRotateTelegramRequiresTokenError =>
+      'Enter a replacement Telegram bot token to rotate.';
 
   @override
   String channelsRevokeConfirmTitle(String name) {
@@ -3256,6 +3433,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsRevokeConfirmBody =>
       'Revoking immediately destroys the sealed Slack tokens and stops Socket Mode ingestion and delivery for this binding. Revoking here does not delete the app or tokens inside Slack.';
+
+  @override
+  String get channelsRevokeConfirmBodyTelegram =>
+      'Revoking immediately destroys the sealed Telegram bot token and stops long-polling ingestion and delivery for this binding. Revoking here does not revoke the bot token in BotFather.';
+
+  @override
+  String get channelsRevokeConfirmBodyGeneric =>
+      'Revoking immediately destroys the sealed tokens and stops channel ingestion and delivery for this binding.';
 
   @override
   String channelsDeleteConfirmTitle(String name) {
@@ -3365,6 +3550,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String channelsDeliveryPlatformMsgLabel(String id) {
     return 'Slack message ID: $id';
+  }
+
+  @override
+  String channelsDeliveryTelegramMsgLabel(String id) {
+    return 'Telegram message ID: $id';
+  }
+
+  @override
+  String channelsDeliveryGenericMsgLabel(String id) {
+    return 'Platform message ID: $id';
   }
 
   @override

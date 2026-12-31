@@ -530,10 +530,12 @@
   "auditActionFamilyMemory": "Memory",
   "auditActionFamilyMessage": "Message",
   "auditActionFamilyWeb": "Web tools",
+  "auditActionFamilyMcpElicitation": "MCP elicitation",
   "auditActionFamilyMcpOperation": "Remote MCP operation",
   "auditActionFamilyMcpOAuth": "MCP OAuth",
   "auditActionFamilyMcpHeaders": "MCP headers",
   "auditActionFamilyMcp": "MCP registry",
+  "auditActionFamilyWatch": "Proactive watch",
   "auditActionFamilyTeam": "Specialist team",
   "auditActionFamilySkill": "Skill",
   "auditActionFamilyServerSettings": "Server settings",
@@ -624,6 +626,24 @@
   "auditActionMcpOperationUpdated": "Remote MCP operation updated",
   "auditActionMcpOperationCancelRequested": "Remote MCP operation cancel requested",
   "auditActionMcpOperationFinished": "Remote MCP operation finished",
+  "auditActionMcpElicitationRequested": "MCP form input requested",
+  "auditActionMcpElicitationSubmitted": "MCP form input submitted",
+  "auditActionMcpElicitationDeclined": "MCP form input declined",
+  "auditActionMcpElicitationRefused": "MCP form input refused",
+  "auditActionWatchCreated": "Watch created",
+  "auditActionWatchUpdated": "Watch updated",
+  "auditActionWatchEnabled": "Watch enabled",
+  "auditActionWatchDisabled": "Watch disabled",
+  "auditActionWatchModeChanged": "Watch mode changed",
+  "auditActionWatchAutoEnabled": "Watch auto mode enabled",
+  "auditActionWatchResumed": "Watch resumed",
+  "auditActionWatchDeleted": "Watch deleted",
+  "auditActionWatchSuspended": "Watch suspended",
+  "auditActionWatchProposalAccepted": "Watch proposal accepted",
+  "auditActionWatchProposalDismissed": "Watch proposal dismissed",
+  "auditActionWatchThreadRewatched": "Watch thread re-watched",
+  "auditActionWatchThreadDetached": "Watch thread detached",
+  "auditActionWatchThreadSessionFull": "Watch thread reached run limit",
   "auditActionTeamAsk": "Specialist brokered peer request",
   "auditActionTeamProfileSaved": "Specialist profile saved",
   "auditActionSkillImportStaged": "Skill import staged",
@@ -673,9 +693,13 @@
   "auditFieldCandidateKind": "Candidate kind",
   "auditFieldRevision": "Revision",
   "auditFieldSettingsGroup": "Settings group",
+  "auditFieldElicitationRound": "Round",
+  "auditFieldWatchActorScope": "Actor scope",
+  "auditFieldWatchConsent": "Auto consent",
   "auditFieldStatus": "Status",
   "auditFieldReason": "Policy reason",
   "auditFieldDetailReason": "Reason",
+  "auditFieldSuspensionCause": "Suspension cause",
   "auditFieldDuration": "Duration",
   "auditFieldErrorCode": "Error code",
   "auditFieldProvider": "Provider",
@@ -685,14 +709,20 @@
   "auditFieldDisplayName": "Display name",
   "auditFieldSpecialist": "Specialist",
   "auditFieldSkillId": "Skill",
+  "auditFieldWatchId": "Watch ID",
   "auditFieldUnattended": "Unattended",
   "auditFieldAutomationId": "Automation ID",
   "auditFieldAutomationName": "Automation",
   "auditFieldMethod": "Method",
+  "auditFieldElicitationMode": "Elicitation mode",
   "auditFieldEventName": "Event",
   "auditFieldOAuthGrant": "OAuth grant",
   "auditFieldAuthMode": "Auth mode",
   "auditFieldRequestId": "Request ID",
+  "auditFieldOperationId": "Operation ID",
+  "auditFieldConnectionId": "Connection ID",
+  "auditFieldWatchEventId": "Watch event ID",
+  "auditFieldWatchThreadId": "Watch thread ID",
   "auditFieldRevisionRef": "Reference ID",
   "auditFieldImportOrRollbackId": "Import / rollback ID",
   "auditFieldDeletedRuns": "Deleted runs",
@@ -703,10 +733,13 @@
   "auditDenialReasonEmpty": "No reason entered",
   "auditRationaleTruncated": "Truncated to 512 bytes when recorded",
   "auditFieldEndpointHost": "Endpoint host",
+  "auditFieldWatchDestination": "Destination",
   "auditFieldRedirectHost": "Redirect host",
   "auditFieldTokenFamily": "Token family",
   "auditFieldChangedFields": "Changed fields",
   "auditFieldRequiredScope": "Required scope",
+  "auditFieldRequestedFields": "Requested fields",
+  "auditFieldAnsweredFields": "Answered fields",
   "auditFieldEgressCategories": "Data categories",
   "auditFieldEgressCategoryUnknown": "Unrecognized category",
   "auditFieldEgressDecisionVersion": "Consent version",
@@ -1542,18 +1575,19 @@
       }
     }
   },
-  "channelsSectionTitle": "Channels & Slack Socket Mode",
-  "channelsSectionSubtitle": "Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket, no inbound port). Group chats and unbound senders are refused before any model run or message storage.",
+  "channelsSectionTitle": "Channels (Slack & Telegram)",
+  "channelsSectionSubtitle": "Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket) or Telegram Bot API long-polling (outbound HTTPS) — no inbound port required. Group chats and unbound senders are refused before any model run or message storage.",
   "channelsRefreshTooltip": "Refresh channel bindings and deliveries",
   "channelsLoadErrorTitle": "Could not load channel bindings",
   "channelsCustodyNoticeTitle": "Third-party platform custody — not end-to-end encrypted",
-  "channelsCustodyNoticeBody": "Slack receives and holds direct-message traffic under Slack's platform custody; Turing never claims end-to-end encryption over Slack. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing's native app.",
+  "channelsCustodyNoticeBody": "Slack and Telegram receive and hold direct-message traffic under each platform's third-party custody; Turing never claims end-to-end encryption over Slack or Telegram. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing's native app.",
   "channelsStorageUnconfiguredTitle": "Channel token storage is not configured",
-  "channelsStorageUnconfiguredFallback": "Set TURING_INTEGRATION_KEY on the backend so write-only Slack tokens can be stored sealed.",
-  "channelsAddBindingAction": "Bind Slack DM",
+  "channelsStorageUnconfiguredFallback": "Set TURING_INTEGRATION_KEY on the backend so write-only channel tokens can be stored sealed.",
+  "channelsAddBindingAction": "Bind channel DM",
   "channelsEmptyTitle": "No channel bindings configured",
-  "channelsEmptyBody": "Bind your exact Slack workspace, user ID, and direct-message channel (D…) to talk to Turing from Slack DMs using sealed Socket Mode tokens.",
+  "channelsEmptyBody": "Bind your exact Slack DM (workspace, user ID, and D… channel) or Telegram private DM (positive numeric user/chat ID) to talk to Turing using write-only sealed tokens.",
   "channelsPlatformSlack": "Slack Socket Mode DM",
+  "channelsPlatformTelegram": "Telegram long-polling DM",
   "channelsPlatformUnknown": "Unknown platform",
   "channelsBindingStatusActive": "Active",
   "channelsBindingStatusRevoked": "Revoked",
@@ -1576,6 +1610,14 @@
   },
   "channelsDmChannelLabel": "DM channel: {id}",
   "@channelsDmChannelLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsTelegramChatLabel": "Private chat: {id}",
+  "@channelsTelegramChatLabel": {
     "placeholders": {
       "id": {
         "type": "String"
@@ -1637,26 +1679,36 @@
   "channelsRevokeAction": "Revoke",
   "channelsDeleteAction": "Delete",
   "channelsCancelAction": "Cancel",
-  "channelsCreateDialogTitle": "Bind Slack Socket Mode DM",
+  "channelsCreateDialogTitle": "Bind direct-message channel",
+  "channelsCreatePlatformLabel": "Channel platform",
   "channelsDisplayNameLabel": "Binding name",
   "channelsDisplayNameHelper": "Human-friendly label (up to 120 characters), e.g. \"Personal Slack DM\"",
+  "channelsTelegramDisplayNameHelper": "Human-friendly label (up to 120 characters), e.g. \"Personal Telegram DM\"",
   "channelsWorkspaceIdLabel": "Slack workspace ID",
   "channelsWorkspaceIdHelper": "Exact Slack team or enterprise ID starting with T or E (e.g. T01234567)",
   "channelsOwnerUserIdLabel": "Owner Slack user ID",
   "channelsOwnerUserIdHelper": "Exact Slack member ID starting with U or W (e.g. U01234567)",
+  "channelsTelegramOwnerUserIdLabel": "Owner Telegram user ID",
+  "channelsTelegramOwnerUserIdHelper": "Exact positive numeric Telegram user ID (from.id, e.g. 123456789).",
   "channelsDmChannelIdLabel": "Direct-message channel ID",
   "channelsDmChannelIdHelper": "Exact 1:1 DM channel ID starting with D (e.g. D01234567). Group channels are refused.",
+  "channelsTelegramDmChannelIdLabel": "Private DM chat ID",
+  "channelsTelegramDmChannelIdHelper": "Exact positive numeric private chat ID (chat.id) matching your owner Telegram user ID. Group chats and channels are refused.",
   "channelsSessionIdLabel": "Chat session ID (optional)",
   "channelsSessionIdHelper": "Leave empty to create a dedicated chat session with minimal-context defaults",
   "channelsAppTokenLabel": "Socket Mode app token (xapp-…)",
-  "channelsAppTokenHelper": "Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again.",
+  "channelsAppTokenHelper": "Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again. Requires TURING_SLACK_SOCKET_MODE_ENABLED=true on the backend to connect.",
   "channelsBotTokenLabel": "Slack bot token (xoxb-…)",
   "channelsBotTokenHelper": "Write-only Slack bot token starting with xoxb-. Sealed on the backend and never shown again.",
+  "channelsTelegramBotTokenLabel": "Telegram Bot API token",
+  "channelsTelegramBotTokenHelper": "Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed; requires TURING_TELEGRAM_POLLING_ENABLED=true on the backend to poll.",
   "channelsSigningSecretLabel": "Signing secret (optional)",
   "channelsSigningSecretHelper": "Optional write-only Slack signing secret. Sealed on the backend and never shown again.",
   "channelsPointerFallbackCheckboxTitle": "Send a short pointer to the Turing app when replies exceed Slack size limits",
+  "channelsTelegramPointerFallbackCheckboxTitle": "Send a short pointer to the Turing app when replies exceed Telegram size limits",
   "channelsPointerFallbackCheckboxSubtitle": "When unchecked, oversize deliverables are refused and recorded as content-free drops (never silently truncated or split).",
   "channelsConsentCheckboxTitle": "I acknowledge Slack holds DM traffic under third-party platform custody (Turing does not claim end-to-end encryption over Slack), group chats are refused, and all tokens are write-only.",
+  "channelsTelegramConsentCheckboxTitle": "I acknowledge Telegram Bot API holds DM traffic under Telegram's third-party platform custody (Bot API DMs are not end-to-end encrypted; Turing does not claim end-to-end encryption over Telegram), group chats and channels are refused, only one active binding per bot is allowed, and the bot token is write-only.",
   "channelsCreateSubmit": "Create binding",
   "channelsCreatingSubmit": "Binding…",
   "channelsRotateDialogTitle": "Rotate tokens for \"{name}\"",
@@ -1667,20 +1719,35 @@
       }
     }
   },
+  "channelsRotateTelegramDialogTitle": "Rotate bot token for \"{name}\"",
+  "@channelsRotateTelegramDialogTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "channelsRotateDialogHelper": "Enter one or more replacement secrets. Leave any field empty to keep its existing sealed token. All values are write-only and never shown again.",
+  "channelsRotateTelegramDialogHelper": "Enter a replacement Telegram Bot API token (<bot_id>:<secret>). The value is write-only, sealed on the backend, and never shown again.",
   "channelsRotateAppTokenLabel": "New app token (xapp-…, optional)",
   "channelsRotateBotTokenLabel": "New bot token (xoxb-…, optional)",
+  "channelsRotateTelegramBotTokenLabel": "New Telegram bot token (<bot_id>:<secret>)",
   "channelsRotateSigningSecretLabel": "New signing secret (optional)",
   "channelsRotateSubmit": "Save tokens",
   "channelsRotatingSubmit": "Saving…",
   "channelsDisplayNameInvalidError": "Binding name must be 1–120 characters.",
   "channelsWorkspaceIdInvalidError": "Workspace ID must be a Slack ID starting with T or E followed by letters or digits.",
   "channelsOwnerUserIdInvalidError": "Owner user ID must be a Slack ID starting with U or W followed by letters or digits.",
+  "channelsTelegramOwnerUserIdInvalidError": "Owner user ID must be a positive numeric Telegram user ID.",
   "channelsDmChannelIdInvalidError": "Only direct-message channel IDs starting with D are supported; group chats are refused.",
+  "channelsTelegramDmChannelIdInvalidError": "Only positive numeric Telegram private chat IDs are supported; group chats and channels are refused.",
+  "channelsTelegramIdMismatchError": "For Telegram private direct messages, owner user ID and private DM chat ID must match.",
   "channelsAppTokenInvalidError": "App token must start with xapp- and contain no spaces or control characters.",
   "channelsBotTokenInvalidError": "Bot token must start with xoxb- and contain no spaces or control characters.",
+  "channelsTelegramBotTokenInvalidError": "Bot token must match Telegram Bot API format (<bot_id>:<secret>) with a 20–256 character secret.",
   "channelsSigningSecretInvalidError": "Signing secret is too long or contains forbidden characters.",
   "channelsRotateRequiresTokenError": "Enter at least one token or signing secret to rotate.",
+  "channelsRotateTelegramRequiresTokenError": "Enter a replacement Telegram bot token to rotate.",
   "channelsRevokeConfirmTitle": "Revoke \"{name}\"?",
   "@channelsRevokeConfirmTitle": {
     "placeholders": {
@@ -1690,6 +1757,8 @@
     }
   },
   "channelsRevokeConfirmBody": "Revoking immediately destroys the sealed Slack tokens and stops Socket Mode ingestion and delivery for this binding. Revoking here does not delete the app or tokens inside Slack.",
+  "channelsRevokeConfirmBodyTelegram": "Revoking immediately destroys the sealed Telegram bot token and stops long-polling ingestion and delivery for this binding. Revoking here does not revoke the bot token in BotFather.",
+  "channelsRevokeConfirmBodyGeneric": "Revoking immediately destroys the sealed tokens and stops channel ingestion and delivery for this binding.",
   "channelsDeleteConfirmTitle": "Delete \"{name}\"?",
   "@channelsDeleteConfirmTitle": {
     "placeholders": {
@@ -1767,6 +1836,22 @@
   },
   "channelsDeliveryPlatformMsgLabel": "Slack message ID: {id}",
   "@channelsDeliveryPlatformMsgLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryTelegramMsgLabel": "Telegram message ID: {id}",
+  "@channelsDeliveryTelegramMsgLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryGenericMsgLabel": "Platform message ID: {id}",
+  "@channelsDeliveryGenericMsgLabel": {
     "placeholders": {
       "id": {
         "type": "String"

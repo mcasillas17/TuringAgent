@@ -166,8 +166,15 @@ func (s *Server) recordElicitationAudit(ctx context.Context, actorType, action, 
 		}
 		normalized[k] = v
 	}
+	runID, _ := payload["run_id"].(string)
 	auditCtx, cancel := detachedBoundedContext(ctx, postCommitStatusTimeout)
 	defer cancel()
+	if runID != "" {
+		if _, err := s.audit.RecordForExistingRun(auditCtx, runID, actorType, "", action, target, normalized); err != nil {
+			log.Printf("record MCP elicitation audit %s for %s: %v", action, target, err)
+		}
+		return
+	}
 	if err := s.audit.Record(auditCtx, "", actorType, "", action, target, normalized); err != nil {
 		log.Printf("record MCP elicitation audit %s for %s: %v", action, target, err)
 	}

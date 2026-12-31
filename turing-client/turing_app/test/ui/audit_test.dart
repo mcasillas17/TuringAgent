@@ -1510,6 +1510,345 @@ void main() {
       },
     );
   });
+
+  group('Wave 3 MCPP-007 elicitation and PRO-001 watch audit entries', () {
+    testWidgets(
+      'renders mcp.elicitation.* and watch.* labels, icons, accents, and context-accurate payload fields',
+      (tester) async {
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                _entry(
+                  auditId: 'el_req',
+                  action: 'mcp.elicitation.requested',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'forms-server',
+                    toolName: 'forms.search',
+                    endpointHost: 'mcp.forms.example',
+                    method: 'deferred_task',
+                    phase: 'round 1',
+                    requestId: 'mcpop_1',
+                    scopes: ['environment', 'region'],
+                  ),
+                ),
+                _entry(
+                  auditId: 'el_sub',
+                  action: 'mcp.elicitation.submitted',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'forms-server',
+                    toolName: 'forms.search',
+                    endpointHost: 'mcp.forms.example',
+                    method: 'deferred_task',
+                    phase: 'round 2',
+                    status: 'accept',
+                    requestId: 'mcpop_1',
+                    scopes: ['environment'],
+                  ),
+                ),
+                _entry(
+                  auditId: 'el_dec',
+                  action: 'mcp.elicitation.declined',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'forms-server',
+                    toolName: 'forms.search',
+                    method: 'inline_mrtr',
+                    phase: 'round 1',
+                    status: 'decline',
+                  ),
+                ),
+                _entry(
+                  auditId: 'el_ref',
+                  action: 'mcp.elicitation.refused',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'forms-server',
+                    toolName: 'forms.search',
+                    phase: 'round 3',
+                    reason: 'sensitive_field_refused',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_cr',
+                  action: 'watch.created',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    phase: 'listed',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_en',
+                  action: 'watch.enabled',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    requestId: 'conn_gh_1',
+                    endpointHost: 'https://api.github.com',
+                    status: 'enabled',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_auto',
+                  action: 'watch.auto.enabled',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'auto',
+                    phase: 'acknowledged',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_susp',
+                  action: 'watch.suspended',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    reason: 'auth_failed',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_acc',
+                  action: 'watch.proposal.accepted',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'wat_1',
+                    automationId: 'auto_1',
+                    requestId: 'wevt_1',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_det',
+                  action: 'watch.thread.detached',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'wat_1',
+                    requestId: 'wthr_1',
+                  ),
+                ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1200, 1500));
+        await tester.pumpAndSettle();
+
+        final palette = AppColors.of(tester.element(find.byType(AuditPage)));
+        Icon iconInRow(String rowKey) => tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(ValueKey(rowKey)),
+            matching: find.byType(Icon),
+          ).first,
+        );
+
+        expect(find.text('MCP form input requested'), findsOneWidget);
+        expect(find.text('MCP form input submitted'), findsOneWidget);
+        expect(find.text('MCP form input declined'), findsOneWidget);
+        expect(find.text('MCP form input refused'), findsOneWidget);
+        expect(find.text('MCP elicitation'), findsNWidgets(4));
+
+        expect(find.text('Watch created'), findsOneWidget);
+        expect(find.text('Watch enabled'), findsOneWidget);
+        expect(find.text('Watch auto mode enabled'), findsOneWidget);
+        expect(find.text('Watch suspended'), findsOneWidget);
+        expect(find.text('Watch proposal accepted'), findsOneWidget);
+        expect(find.text('Watch thread detached'), findsOneWidget);
+        expect(find.text('Proactive watch'), findsNWidgets(6));
+
+        expect(
+          iconInRow('audit-row-0-el_req').icon,
+          Icons.assignment_outlined,
+        );
+        expect(iconInRow('audit-row-0-el_req').color, palette.warning);
+        expect(iconInRow('audit-row-1-el_sub').color, palette.success);
+        expect(iconInRow('audit-row-2-el_dec').color, palette.warning);
+        expect(iconInRow('audit-row-3-el_ref').color, palette.danger);
+
+        expect(
+          iconInRow('audit-row-4-wt_cr').icon,
+          Icons.visibility_outlined,
+        );
+        expect(iconInRow('audit-row-4-wt_cr').color, palette.success);
+        expect(iconInRow('audit-row-5-wt_en').color, palette.success);
+        expect(iconInRow('audit-row-6-wt_auto').color, palette.warning);
+        expect(iconInRow('audit-row-7-wt_susp').color, palette.danger);
+        expect(iconInRow('audit-row-8-wt_acc').color, palette.success);
+        expect(iconInRow('audit-row-9-wt_det').color, palette.warning);
+
+        // Expand entries and verify context-accurate labels.
+        await tapVisible(tester, find.text('MCP form input requested'));
+        expect(find.text('Elicitation mode'), findsOneWidget);
+        expect(find.text('Round'), findsOneWidget);
+        expect(find.text('Operation ID'), findsOneWidget);
+        expect(find.text('Requested fields'), findsOneWidget);
+        expect(find.text('environment'), findsOneWidget);
+
+        await tapVisible(tester, find.text('MCP form input submitted'));
+        expect(find.text('Answered fields'), findsOneWidget);
+
+        await tapVisible(tester, find.text('MCP form input refused'));
+        expect(find.text('Reason'), findsOneWidget);
+        expect(find.text('sensitive_field_refused'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch created'));
+        expect(find.text('Actor scope'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch enabled'));
+        expect(find.text('Connection ID'), findsOneWidget);
+        expect(find.text('Destination'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch auto mode enabled'));
+        expect(find.text('Auto consent'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch suspended'));
+        expect(find.text('Suspension cause'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch proposal accepted'));
+        expect(find.text('Watch ID'), findsOneWidget);
+        expect(find.text('Watch event ID'), findsOneWidget);
+        expect(find.text('Automation ID'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch thread detached'));
+        expect(find.text('Watch thread ID'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renders the remaining 8 watch.* actions and quick-picks elicitation and watch actions from the filter menu',
+      (tester) async {
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                _entry(
+                  auditId: 'wt_upd',
+                  action: 'watch.updated',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    phase: 'anyone',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_dis',
+                  action: 'watch.disabled',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    requestId: 'conn_gh_2',
+                    endpointHost: 'https://api.github.com',
+                    status: 'disabled',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_mode',
+                  action: 'watch.mode.changed',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'observe',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_res',
+                  action: 'watch.resumed',
+                  actorType: 'client',
+                  payload: const AuditPayload(state: AuditPayloadState.present),
+                ),
+                _entry(
+                  auditId: 'wt_del',
+                  action: 'watch.deleted',
+                  actorType: 'client',
+                  payload: const AuditPayload(state: AuditPayloadState.present),
+                ),
+                _entry(
+                  auditId: 'wt_pd',
+                  action: 'watch.proposal.dismissed',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'wat_2',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_rw',
+                  action: 'watch.thread.rewatched',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'wat_2',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_full',
+                  action: 'watch.thread.session_full',
+                  actorType: 'automation',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'wat_2',
+                    reason: 'thread_session_full',
+                  ),
+                ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1200, 1400));
+        await tester.pumpAndSettle();
+
+        final palette = AppColors.of(tester.element(find.byType(AuditPage)));
+        Icon iconInRow(String rowKey) => tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(ValueKey(rowKey)),
+            matching: find.byType(Icon),
+          ).first,
+        );
+
+        expect(iconInRow('audit-row-0-wt_upd').icon, Icons.visibility_outlined);
+        expect(iconInRow('audit-row-0-wt_upd').color, palette.success);
+        expect(iconInRow('audit-row-1-wt_dis').color, palette.warning);
+        expect(iconInRow('audit-row-2-wt_mode').color, palette.success);
+        expect(iconInRow('audit-row-3-wt_res').color, palette.success);
+        expect(iconInRow('audit-row-4-wt_del').color, palette.warning);
+        expect(iconInRow('audit-row-5-wt_pd').color, palette.warning);
+        expect(iconInRow('audit-row-6-wt_rw').color, palette.success);
+        expect(iconInRow('audit-row-7-wt_full').color, palette.warning);
+
+        await tapVisible(tester, find.text('Watch updated'));
+        expect(find.text('Actor scope'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch disabled'));
+        expect(find.text('Connection ID'), findsOneWidget);
+        expect(find.text('Destination'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch mode changed'));
+        expect(find.text('Auto consent'), findsNothing);
+        expect(find.text('observe'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch thread reached run limit'));
+        expect(find.text('Watch ID'), findsOneWidget);
+        expect(find.text('Reason'), findsOneWidget);
+
+        // Quick-pick mcp.elicitation.requested and watch.suspended from menu.
+        await tapVisible(tester, find.byKey(const ValueKey('audit-action-picker')));
+        await tapVisible(tester, find.text('mcp.elicitation.requested').last);
+        expect(api.calls.last.action, 'mcp.elicitation.requested');
+
+        await tapVisible(tester, find.byKey(const ValueKey('audit-action-picker')));
+        await tapVisible(tester, find.text('watch.suspended').last);
+        expect(api.calls.last.action, 'watch.suspended');
+      },
+    );
+  });
 }
 
 AuditEntry _entry({

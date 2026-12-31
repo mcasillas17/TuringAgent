@@ -22,6 +22,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
@@ -576,6 +577,88 @@ func TestInlineMRTRMultiRoundSealedCustodyFreshIDsAttentionAndRedactedAudit(t *t
 	}
 	if !sawSubmittedAudit {
 		t.Fatal("expected mcp.elicitation.submitted audit record")
+	}
+
+	// Verify writer-to-reader contract through AuditService.ListAuditEntries:
+	// rows are correlated by run_id, project qualified `<requestKey>.<fieldName>`
+	// Scopes cleanly, and leak zero user form answers or opaque requestState.
+	runIDFilter := h.runID
+	auditResp, err := h.audit.ListAuditEntries(ctx, &turingv1.ListAuditEntriesRequest{
+		CorrelationId: &runIDFilter,
+		Order:         turingv1.AuditOrder_AUDIT_ORDER_ASCENDING,
+		Page:          &turingv1.PageRequest{Limit: 20},
+	})
+	if err != nil {
+		t.Fatalf("ListAuditEntries(correlation_id=%s): %v", h.runID, err)
+	}
+	auditWire, err := protojson.Marshal(auditResp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(auditWire), sensitiveUserAns) ||
+		strings.Contains(string(auditWire), stateRound1) ||
+		strings.Contains(string(auditWire), stateRound2) {
+		t.Fatalf("AuditService leaked user form answer or requestState: %s", auditWire)
+	}
+	var sawProjectedReq, sawProjectedSub bool
+	for _, entry := range auditResp.GetEntries() {
+		if entry.GetCorrelationId() != h.runID {
+			t.Fatalf("audit entry %s correlation_id = %q, want %q", entry.GetAuditId(), entry.GetCorrelationId(), h.runID)
+		}
+		p := entry.GetPayload()
+		switch entry.GetAction() {
+		case "mcp.elicitation.requested":
+			if p.GetServerName() == "elicit" && p.GetToolName() == "lookup" &&
+				p.GetMethod() == "inline_mrtr" && len(p.GetScopes()) > 0 &&
+				strings.Contains(p.GetScopes()[0], ".") {
+				sawProjectedReq = true
+			}
+		case "mcp.elicitation.submitted":
+			if p.GetServerName() == "elicit" && p.GetToolName() == "lookup" &&
+				p.GetMethod() == "inline_mrtr" && p.GetStatus() == "accept" &&
+				len(p.GetScopes()) > 0 && strings.Contains(p.GetScopes()[0], ".") {
+				sawProjectedSub = true
+			}
+		}
+	}
+	if !sawProjectedReq || !sawProjectedSub {
+		t.Fatalf("expected projected requested (%v) and submitted (%v) audit entries with qualified Scopes, got %+v",
+			sawProjectedReq, sawProjectedSub, auditResp.GetEntries())
+	}
+
+	// Session deletion must scrub every correlated mcp.elicitation.* payload so
+	// server/tool/host/field names cannot outlive the withdrawn conversation.
+	if _, err := h.repo.BeginSessionDeletion(ctx, h.session.SessionID); err != nil {
+		t.Fatalf("BeginSessionDeletion: %v", err)
+	}
+	if err := h.repo.AcknowledgeExecutionExit(ctx, h.runID); err != nil {
+		t.Fatalf("AcknowledgeExecutionExit: %v", err)
+	}
+	receipt, err := h.repo.AdvanceSessionDeletion(ctx, h.session.SessionID, nil)
+	if err != nil || receipt.State != "completed" {
+		t.Fatalf("AdvanceSessionDeletion = (%+v, %v), want completed", receipt, err)
+	}
+	afterDelete, err := h.audit.ListAuditEntries(ctx, &turingv1.ListAuditEntriesRequest{
+		CorrelationId: &runIDFilter,
+		Page:          &turingv1.PageRequest{Limit: 20},
+	})
+	if err != nil {
+		t.Fatalf("ListAuditEntries after session deletion: %v", err)
+	}
+	if len(afterDelete.GetEntries()) == 0 {
+		t.Fatal("expected scrubbed mcp.elicitation.* audit tombstones after session deletion")
+	}
+	for _, entry := range afterDelete.GetEntries() {
+		if !strings.HasPrefix(entry.GetAction(), "mcp.elicitation.") {
+			continue
+		}
+		p := entry.GetPayload()
+		if p.GetState() != turingv1.AuditPayloadState_AUDIT_PAYLOAD_STATE_SCRUBBED {
+			t.Fatalf("post-delete %s payload state = %v, want SCRUBBED", entry.GetAction(), p.GetState())
+		}
+		if p.ServerName != nil || p.ToolName != nil || p.EndpointHost != nil || len(p.GetScopes()) != 0 {
+			t.Fatalf("post-delete %s leaked fields after scrub: %+v", entry.GetAction(), p)
+		}
 	}
 }
 
