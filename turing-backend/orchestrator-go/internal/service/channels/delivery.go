@@ -33,10 +33,7 @@ func (s *Server) EnqueueDeliverable(
 		return repository.ChannelDelivery{}, repository.ErrChannelBindingInvalid
 	}
 	nowTime := s.now().UTC()
-	// Measure against the Slack-escaped length so escaping &, <, > never
-	// pushes a deliverable over the platform ceiling after the check.
-	escapedLen := len(escapeSlackMrkdwn(trimmed))
-	if escapedLen > s.maxPayloadBytes {
+	if s.exceedsPlatformPayloadLimit(binding.Platform, trimmed) {
 		if !binding.AllowPointerFallback {
 			dropped, err := s.repo.RecordDroppedChannelDelivery(ctx, repository.RecordDroppedChannelDeliveryInput{
 				BindingID:          binding.BindingID,
@@ -101,6 +98,37 @@ func (s *Server) EnqueueDeliverable(
 		s.notifyDeliveryEnqueued()
 	}
 	return res.Delivery, nil
+}
+
+const telegramMaxUTF16Units = 4096
+
+func (s *Server) exceedsPlatformPayloadLimit(platform, text string) bool {
+	switch platform {
+	case repository.ChannelPlatformTelegram:
+		if utf16CodeUnitCount(text) > telegramMaxUTF16Units {
+			return true
+		}
+		if s.explicitMaxPayloadBytes && len(text) > s.maxPayloadBytes {
+			return true
+		}
+		return false
+	default:
+		// Measure against the Slack-escaped length so escaping &, <, > never
+		// pushes a deliverable over the platform ceiling after the check.
+		return len(escapeSlackMrkdwn(text)) > s.maxPayloadBytes
+	}
+}
+
+func utf16CodeUnitCount(text string) int {
+	units := 0
+	for _, r := range text {
+		if r > 0xFFFF {
+			units += 2
+		} else {
+			units++
+		}
+	}
+	return units
 }
 
 func escapeSlackMrkdwn(text string) string {

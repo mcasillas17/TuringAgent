@@ -521,3 +521,155 @@ func TestIngestedChannelTurnIsFencedFromMEM009AutoExtraction(t *testing.T) {
 		t.Fatalf("Slack DM turn silently produced %d memory candidates: %+v", len(cands), cands)
 	}
 }
+
+func TestTelegramChannelBindingValidationRotationAndMultiListenerCallbacks(t *testing.T) {
+	srv, repo, _, _ := newTestChannelServer(t, Options{})
+	ctx := context.Background()
+
+	var listener1, listener2 int
+	srv.AddOnBindingChanged(func() { listener1++ })
+	srv.AddOnBindingChanged(func() { listener2++ })
+
+	const validToken1 = "112233445:AAABBBCCCDDDEEEFFFGGGHHHIIIJJJKKK1111"
+	const validToken2 = "112233445:ZZZYYYXXXWWWVVVUUUTTTSSSRRRQQQPPP9999"
+
+	// Negative chat ID (group/supergroup/channel) must be refused at bind time.
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Bad Group",
+		OwnerUserId:         "123456",
+		DmChannelId:         "-100123456",
+		BotToken:            validToken1,
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("negative chat_id err = %v, want InvalidArgument", err)
+	}
+
+	// Mismatched owner_user_id and dm_channel_id must be refused for Telegram private chats.
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Mismatched IDs",
+		OwnerUserId:         "123456",
+		DmChannelId:         "654321",
+		BotToken:            validToken1,
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("mismatched owner/chat id err = %v, want InvalidArgument", err)
+	}
+
+	// Malformed bot token or unexpected app_token must be refused.
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Bad Token",
+		OwnerUserId:         "123456",
+		DmChannelId:         "123456",
+		BotToken:            "not-a-telegram-token",
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("bad bot_token err = %v, want InvalidArgument", err)
+	}
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Unexpected App Token",
+		OwnerUserId:         "123456",
+		DmChannelId:         "123456",
+		AppToken:            "xapp-unexpected",
+		BotToken:            validToken1,
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("unexpected app_token err = %v, want InvalidArgument", err)
+	}
+
+	// Valid Telegram DM binding succeeds, normalizes workspace_id="telegram", and fires both listeners.
+	created, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Owner Telegram",
+		OwnerUserId:         "123456",
+		DmChannelId:         "123456",
+		BotToken:            validToken1,
+		ConsentAcknowledged: true,
+	})
+	if err != nil {
+		t.Fatalf("CreateChannelBinding(telegram): %v", err)
+	}
+	if created.GetPlatform() != turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM ||
+		created.GetWorkspaceId() != repository.ChannelWorkspaceTelegram ||
+		created.GetAppTokenHint() != "" || !strings.HasSuffix(created.GetBotTokenHint(), "1111") {
+		t.Fatalf("unexpected telegram binding: %+v", created)
+	}
+	if listener1 != 1 || listener2 != 1 {
+		t.Fatalf("listeners = (%d, %d), want (1, 1)", listener1, listener2)
+	}
+
+	// Second active binding sharing the same Telegram bot ID must be refused to prevent 409 polling conflicts.
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Competing Bot Poller",
+		OwnerUserId:         "999888",
+		DmChannelId:         "999888",
+		BotToken:            validToken1,
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.AlreadyExists {
+		t.Fatalf("duplicate telegram bot_id err = %v, want AlreadyExists", err)
+	}
+
+	// Telegram UTF-16 payload ceiling (4096 code units): 2000 CJK chars (6000 UTF-8 bytes, 2000 UTF-16 units)
+	// and 2048 surrogate-pair emojis (4096 UTF-16 units) send in full; 2049 emojis (4098 UTF-16 units) become a pointer!
+	repoBinding, err := repo.GetChannelBinding(ctx, created.GetBindingId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cjkOK := strings.Repeat("你", 2000)
+	dCJK, err := srv.EnqueueDeliverable(ctx, repoBinding, "", "tg:cjk-ok", "cjk-ok", repository.ChannelDeliveryReasonTurnReply, 1, cjkOK)
+	if err != nil || dCJK.IsPointerOnly {
+		t.Fatalf("2000 CJK chars should NOT become pointer: %+v err=%v", dCJK, err)
+	}
+	emojiAtLimit := strings.Repeat("🚀", 2048) // 4096 UTF-16 code units
+	dEmojiOK, err := srv.EnqueueDeliverable(ctx, repoBinding, "", "tg:emoji-4096", "emoji-4096", repository.ChannelDeliveryReasonTurnReply, 1, emojiAtLimit)
+	if err != nil || dEmojiOK.IsPointerOnly {
+		t.Fatalf("4096 UTF-16 units should NOT become pointer: %+v err=%v", dEmojiOK, err)
+	}
+	emojiOverLimit := strings.Repeat("🚀", 2049) // 4098 UTF-16 code units
+	dEmojiPtr, err := srv.EnqueueDeliverable(ctx, repoBinding, "", "tg:emoji-4098", "emoji-4098", repository.ChannelDeliveryReasonTurnReply, 1, emojiOverLimit)
+	if err != nil || !dEmojiPtr.IsPointerOnly {
+		t.Fatalf("4098 UTF-16 units MUST become pointer fallback: %+v err=%v", dEmojiPtr, err)
+	}
+
+	// Rotation rejects app_token on Telegram, accepts bot_token rotation.
+	if _, err := srv.RotateChannelBindingTokens(ctx, &turingv1.RotateChannelBindingTokensRequest{
+		BindingId: created.GetBindingId(),
+		AppToken:  "xapp-nope",
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("rotate app_token on telegram = %v, want InvalidArgument", err)
+	}
+	rotated, err := srv.RotateChannelBindingTokens(ctx, &turingv1.RotateChannelBindingTokensRequest{
+		BindingId: created.GetBindingId(),
+		BotToken:  validToken2,
+	})
+	if err != nil || !strings.HasSuffix(rotated.GetBotTokenHint(), "9999") {
+		t.Fatalf("rotated telegram binding = %+v, err=%v", rotated, err)
+	}
+
+	// Remote-routed session refuses channel turn (requires native TUR-003 consent).
+	extAgent, err := repo.CreateExternalAgent(ctx, repository.ExternalAgentInput{
+		DisplayName: "remote-test", Provider: "openai", BaseURL: "https://api.openai.com/v1", Model: "gpt-4o", CredentialRef: "OPENAI_API_KEY",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSessionAgent(ctx, created.GetSessionId(), extAgent.AgentID); err != nil {
+		t.Fatal(err)
+	}
+	blocked, err := srv.IngestChannelEvent(ctx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		WorkspaceId:     repository.ChannelWorkspaceTelegram,
+		SenderUserId:    "123456",
+		ChannelId:       "123456",
+		ChannelType:     "private",
+		PlatformEventId: "tg:9001",
+		MessageText:     "Must not silently route remotely",
+	})
+	if err != nil || blocked.GetRejectionReason() != "remote_model_requires_native_consent" {
+		t.Fatalf("remote-routed telegram turn = %+v, err=%v, want remote_model_requires_native_consent", blocked, err)
+	}
+}

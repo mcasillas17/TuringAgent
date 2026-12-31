@@ -239,6 +239,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0051_durable_transcript_interleaving",
 		"0052_brokered_team_ask_and_external_controls",
 		"0053_proactive_github_watches",
+		"0054_telegram_channel_platform",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -771,8 +772,8 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0053" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0053", got)
+	if got != "0054" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0054", got)
 	}
 }
 
@@ -1648,6 +1649,135 @@ func TestSessionTitleOriginMigrationClassifiesLegacyPlaceholders(t *testing.T) {
 		if got != want {
 			t.Fatalf("session %s title_origin = %q, want %q", id, got, want)
 		}
+	}
+}
+
+func TestMigration0054WidensChannelBindingsForTelegramPreservingSlackRows(t *testing.T) {
+	ctx := context.Background()
+	database := databaseBeforeMigration(t, ctx, "0054_telegram_channel_platform.sql")
+
+	insertTestSession(t, ctx, database, "sess-slack")
+	insertTestSession(t, ctx, database, "sess-tg")
+
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, app_token_hint, bot_token_ciphertext, bot_token_hint,
+			status, allow_pointer_fallback, scope_snapshot_json,
+			consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-slack-1', 'slack', 'Slack DM', 'T123', 'U123', 'D123', 'sess-slack',
+			X'010203', '••••1111', X'040506', '••••2222',
+			'active', 1, '{}', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("seed slack binding: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_inbound_events (
+			binding_id, session_id, platform_event_id, run_id, message_id, created_at, expires_at
+		) VALUES (
+			'chb-slack-1', 'sess-slack', 'Ev1', 'run-1', 'msg-1', '2026-12-30T00:00:00Z', '2027-01-06T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("seed slack inbound event: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_deliveries (
+			id, binding_id, session_id, run_id, delivery_key, subject_id, reason,
+			state_version, generation, sequence, status, payload_text, is_pointer_only,
+			attempt_count, max_attempts, next_attempt_at, created_at, updated_at, expires_at
+		) VALUES (
+			'chd-slack-1', 'chb-slack-1', 'sess-slack', 'run-1', 'turn:run-1', 'run-1', 'turn_reply',
+			1, 1, 1, 'queued', 'hello slack', 0,
+			0, 3, '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z', '2026-12-30T00:00:00Z', '2027-01-06T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("seed slack delivery: %v", err)
+	}
+
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatalf("ApplyMigrations through 0054: %v", err)
+	}
+
+	// Verify existing Slack binding + child rows survived intact.
+	var slackCount, inboundCount, deliveryCount int
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM channel_bindings WHERE id = 'chb-slack-1'`).Scan(&slackCount); err != nil || slackCount != 1 {
+		t.Fatalf("slack binding count = %d, err = %v", slackCount, err)
+	}
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM channel_inbound_events WHERE binding_id = 'chb-slack-1'`).Scan(&inboundCount); err != nil || inboundCount != 1 {
+		t.Fatalf("slack inbound count = %d, err = %v", inboundCount, err)
+	}
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM channel_deliveries WHERE id = 'chd-slack-1' AND payload_text = 'hello slack'`).Scan(&deliveryCount); err != nil || deliveryCount != 1 {
+		t.Fatalf("slack delivery count = %d, err = %v", deliveryCount, err)
+	}
+
+	// Verify Telegram binding with NULL app_token_ciphertext is accepted.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, app_token_hint, bot_token_ciphertext, bot_token_hint,
+			status, allow_pointer_fallback, scope_snapshot_json,
+			consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-tg-1', 'telegram', 'Telegram DM', 'telegram', '123456789', '123456789', 'sess-tg',
+			NULL, '', X'0a0b0c', '••••9999',
+			'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("insert telegram binding: %v", err)
+	}
+
+	// Verify Slack binding still refuses NULL app_token_ciphertext, and Telegram
+	// refuses non-NULL app_token_ciphertext and non-NULL signing_secret_ciphertext,
+	// using fresh sessions so only the CHECK constraint can reject each insert.
+	insertTestSession(t, ctx, database, "sess-bad-slack")
+	insertTestSession(t, ctx, database, "sess-bad-tg-app")
+	insertTestSession(t, ctx, database, "sess-bad-tg-sign")
+
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, bot_token_ciphertext, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-bad-slack', 'slack', 'Bad Slack', 'T999', 'U999', 'D999', 'sess-bad-slack',
+			NULL, X'01', 'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected slack binding without app_token_ciphertext to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, bot_token_ciphertext, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-bad-tg-app', 'telegram', 'Bad TG App', 'telegram', '222', '222', 'sess-bad-tg-app',
+			X'01', X'02', 'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected telegram binding with app_token_ciphertext to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, bot_token_ciphertext, signing_secret_ciphertext, status, allow_pointer_fallback,
+			scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb-bad-tg-sign', 'telegram', 'Bad TG Sign', 'telegram', '333', '333', 'sess-bad-tg-sign',
+			NULL, X'02', X'03', 'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected telegram binding with signing_secret_ciphertext to fail CHECK, got %v", err)
+	}
+
+	// Verify cascade delete still reaches child rows through the rebuilt FKs.
+	if _, err := database.ExecContext(ctx, `DELETE FROM sessions WHERE id = 'sess-slack'`); err != nil {
+		t.Fatalf("delete slack session: %v", err)
+	}
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM channel_deliveries WHERE binding_id = 'chb-slack-1'`).Scan(&deliveryCount); err != nil || deliveryCount != 0 {
+		t.Fatalf("expected cascade delete to remove slack deliveries, count=%d err=%v", deliveryCount, err)
 	}
 }
 

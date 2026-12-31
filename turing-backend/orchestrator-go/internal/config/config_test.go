@@ -630,14 +630,22 @@ func TestLoadFromMapValidatesChannelGatewayTokenAndSlackSocketMode(t *testing.T)
 	}
 
 	env = requiredEnv()
+	env["TURING_TELEGRAM_POLLING_ENABLED"] = "true"
+	delete(env, "TURING_INTEGRATION_KEY")
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_INTEGRATION_KEY") {
+		t.Fatalf("telegram polling without integration key err = %v, want error", err)
+	}
+
+	env = requiredEnv()
 	env["TURING_CHANNEL_GATEWAY_TOKEN"] = "distinct-channel-gateway-token"
 	env["TURING_SLACK_SOCKET_MODE_ENABLED"] = "true"
+	env["TURING_TELEGRAM_POLLING_ENABLED"] = "true"
 	env["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
 	cfg, err := LoadFromMap(env)
 	if err != nil {
 		t.Fatalf("valid channel config failed: %v", err)
 	}
-	if cfg.ChannelGatewayToken != "distinct-channel-gateway-token" || !cfg.SlackSocketModeEnabled {
+	if cfg.ChannelGatewayToken != "distinct-channel-gateway-token" || !cfg.SlackSocketModeEnabled || !cfg.TelegramPollingEnabled {
 		t.Fatalf("parsed channel config = %+v", cfg)
 	}
 }

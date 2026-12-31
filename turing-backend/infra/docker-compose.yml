@@ -148,9 +148,11 @@ services:
       TURING_MCP_DEFERRED_RESULTS_ENABLED: ${TURING_MCP_DEFERRED_RESULTS_ENABLED:-false}
       TURING_MCP_DEFERRED_TIMEOUT_MS: ${TURING_MCP_DEFERRED_TIMEOUT_MS:-1800000}
       # Service-scoped channel gateway identity and opt-in outbound-only Slack
-      # Socket Mode DM adapter (CHN-001, CHN-SL-001; orchestrator only).
+      # Socket Mode / Telegram long-polling DM adapters (CHN-001, CHN-SL-001,
+      # CHN-TG-001; orchestrator only).
       TURING_CHANNEL_GATEWAY_TOKEN: ${TURING_CHANNEL_GATEWAY_TOKEN:-}
       TURING_SLACK_SOCKET_MODE_ENABLED: ${TURING_SLACK_SOCKET_MODE_ENABLED:-false}
+      TURING_TELEGRAM_POLLING_ENABLED: ${TURING_TELEGRAM_POLLING_ENABLED:-false}
     ports:
       - "127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}"
     expose:

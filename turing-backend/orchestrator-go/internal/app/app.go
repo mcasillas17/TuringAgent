@@ -30,6 +30,7 @@ import (
 	automationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/automations"
 	channelsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels"
 	slackadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/slack"
+	telegramadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/telegram"
 	chatsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/chat"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
@@ -67,6 +68,13 @@ var maintenanceTicks = func(interval time.Duration) (<-chan time.Time, func()) {
 	return ticker.C, ticker.Stop
 }
 
+// telegramAdapterOptions builds Options for the Telegram long-polling adapter.
+// Tests override this hook to inject an httptest server instead of dialing the
+// public Telegram Bot API.
+var telegramAdapterOptions = func() telegramadapter.Options {
+	return telegramadapter.Options{}
+}
+
 // legacyEventScrubMaxRows is the per-pass bound for TUR-023's legacy event
 // scrub at startup and on maintenance continuation ticks. Tests may lower it
 // to exercise multi-pass maintenance continuation without seeding thousands
@@ -86,6 +94,7 @@ type App struct {
 	InboundA2AService  *inbounda2asvc.Server
 	ChannelService     *channelsvc.Server
 	SlackAdapter       *slackadapter.Adapter
+	TelegramAdapter    *telegramadapter.Adapter
 	A2AService         *a2asvc.Server
 	SessionService     *sessionsvc.Server
 	EventService       *eventsvc.Server
@@ -910,10 +919,17 @@ func New(cfg config.Config) (*App, error) {
 	channelService.StartWatcher()
 	if cfg.SlackSocketModeEnabled {
 		slackAdapter := slackadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), slackadapter.Options{})
-		channelService.SetOnBindingChanged(slackAdapter.Refresh)
-		channelService.SetOnDeliveryEnqueued(slackAdapter.Refresh)
+		channelService.AddOnBindingChanged(slackAdapter.Refresh)
+		channelService.AddOnDeliveryEnqueued(slackAdapter.Refresh)
 		application.SlackAdapter = slackAdapter
 		slackAdapter.Start(context.Background())
+	}
+	if cfg.TelegramPollingEnabled {
+		tgAdapter := telegramadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), telegramAdapterOptions())
+		channelService.AddOnBindingChanged(tgAdapter.Refresh)
+		channelService.AddOnDeliveryEnqueued(tgAdapter.Refresh)
+		application.TelegramAdapter = tgAdapter
+		tgAdapter.Start(context.Background())
 	}
 	if cfg.MCPServerEnabled {
 		inboundMCPService.StartPublisher(context.Background())
@@ -931,6 +947,9 @@ func (a *App) Stop() {
 		}
 		if a.SlackAdapter != nil {
 			a.SlackAdapter.Stop()
+		}
+		if a.TelegramAdapter != nil {
+			a.TelegramAdapter.Stop()
 		}
 		if a.ChannelService != nil {
 			a.ChannelService.StopWatcher()

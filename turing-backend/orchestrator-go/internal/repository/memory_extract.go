@@ -80,6 +80,7 @@ func (r *Repository) LoadUserExtractionEvidence(ctx context.Context, runID strin
 		  AND j.unattended = 0
 		  AND NOT EXISTS (SELECT 1 FROM automation_runs ar WHERE ar.run_id = run.id)
 		  AND NOT EXISTS (SELECT 1 FROM channel_inbound_events cie WHERE cie.run_id = run.id)
+		  AND COALESCE(json_extract(j.payload_json, '$.memoryDestination.destinationKind'), '') <> 'channel'
 		  AND msg.session_id = run.session_id
 		  AND msg.role = 'user'
 		  AND msg.content_type = 'text'

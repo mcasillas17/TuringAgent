@@ -14,20 +14,23 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-/// Supported direct-message channel platforms (CHN-000, CHN-SL-001).
+/// Supported direct-message channel platforms (CHN-000, CHN-SL-001, CHN-TG-001).
 class ChannelPlatform extends $pb.ProtobufEnum {
   static const ChannelPlatform CHANNEL_PLATFORM_UNSPECIFIED = ChannelPlatform._(
       0, _omitEnumNames ? '' : 'CHANNEL_PLATFORM_UNSPECIFIED');
   static const ChannelPlatform CHANNEL_PLATFORM_SLACK =
       ChannelPlatform._(1, _omitEnumNames ? '' : 'CHANNEL_PLATFORM_SLACK');
+  static const ChannelPlatform CHANNEL_PLATFORM_TELEGRAM =
+      ChannelPlatform._(2, _omitEnumNames ? '' : 'CHANNEL_PLATFORM_TELEGRAM');
 
   static const $core.List<ChannelPlatform> values = <ChannelPlatform>[
     CHANNEL_PLATFORM_UNSPECIFIED,
     CHANNEL_PLATFORM_SLACK,
+    CHANNEL_PLATFORM_TELEGRAM,
   ];
 
   static final $core.List<ChannelPlatform?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 1);
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
   static ChannelPlatform? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

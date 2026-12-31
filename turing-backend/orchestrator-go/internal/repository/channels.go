@@ -13,7 +13,9 @@ import (
 )
 
 const (
-	ChannelPlatformSlack = "slack"
+	ChannelPlatformSlack     = "slack"
+	ChannelPlatformTelegram  = "telegram"
+	ChannelWorkspaceTelegram = "telegram"
 
 	ChannelBindingStatusActive  = "active"
 	ChannelBindingStatusRevoked = "revoked"
@@ -67,7 +69,7 @@ var (
 )
 
 func ValidChannelPlatform(platform string) bool {
-	return platform == ChannelPlatformSlack
+	return platform == ChannelPlatformSlack || platform == ChannelPlatformTelegram
 }
 
 func ValidChannelDeliveryReason(reason string) bool {
@@ -263,8 +265,18 @@ func (r *Repository) CreateChannelBinding(ctx context.Context, input NewChannelB
 		input.WorkspaceID == "" || len(input.WorkspaceID) > maxChannelIDLen ||
 		input.OwnerUserID == "" || len(input.OwnerUserID) > maxChannelIDLen ||
 		input.DMChannelID == "" || len(input.DMChannelID) > maxChannelIDLen ||
-		len(input.AppTokenCiphertext) == 0 || len(input.BotTokenCiphertext) == 0 {
+		len(input.BotTokenCiphertext) == 0 {
 		return ChannelBinding{}, ErrChannelBindingInvalid
+	}
+	switch input.Platform {
+	case ChannelPlatformSlack:
+		if len(input.AppTokenCiphertext) == 0 {
+			return ChannelBinding{}, ErrChannelBindingInvalid
+		}
+	case ChannelPlatformTelegram:
+		if len(input.AppTokenCiphertext) > 0 || len(input.SigningSecretCiphertext) > 0 {
+			return ChannelBinding{}, ErrChannelBindingInvalid
+		}
 	}
 
 	tx, err := r.db.BeginTx(ctx, nil)
@@ -282,8 +294,9 @@ func (r *Repository) CreateChannelBinding(ctx context.Context, input NewChannelB
 		`, input.SessionID, input.DisplayName, ts, ts); err != nil {
 			return ChannelBinding{}, err
 		}
-		// Minimal-context default for channel sessions (CHN-SL-001): cross-session
-		// recall is off by default so unrelated chats never leak into Slack.
+		// Minimal-context default for channel sessions (CHN-SL-001, CHN-TG-001):
+		// cross-session recall is off by default so unrelated chats never leak
+		// into third-party channels.
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO session_memory_settings (
 				session_id, memory_enabled, persona_enabled, profile_enabled,
@@ -294,6 +307,10 @@ func (r *Repository) CreateChannelBinding(ctx context.Context, input NewChannelB
 		}
 	} else if err := requireChatSessionTx(ctx, tx, input.SessionID); err != nil {
 		return ChannelBinding{}, err
+	}
+	var appCipher any
+	if len(input.AppTokenCiphertext) > 0 {
+		appCipher = input.AppTokenCiphertext
 	}
 	var signingCipher any
 	if len(input.SigningSecretCiphertext) > 0 {
@@ -310,7 +327,7 @@ func (r *Repository) CreateChannelBinding(ctx context.Context, input NewChannelB
 	`,
 		input.BindingID, input.Platform, input.DisplayName,
 		input.WorkspaceID, input.OwnerUserID, input.DMChannelID, input.SessionID,
-		input.AppTokenCiphertext, input.AppTokenHint,
+		appCipher, input.AppTokenHint,
 		input.BotTokenCiphertext, input.BotTokenHint,
 		signingCipher, input.SigningSecretHint,
 		ChannelBindingStatusActive, boolToInt(input.AllowPointerFallback), input.ScopeSnapshotJSON,
@@ -417,10 +434,13 @@ func (r *Repository) GetSealedChannelBindingTokens(ctx context.Context, bindingI
 	if err != nil {
 		return SealedChannelBindingTokens{}, err
 	}
-	if result.Status != ChannelBindingStatusActive || len(appCipher) == 0 || len(botCipher) == 0 {
+	if result.Status != ChannelBindingStatusActive || len(botCipher) == 0 ||
+		(result.Platform == ChannelPlatformSlack && len(appCipher) == 0) {
 		return SealedChannelBindingTokens{}, ErrChannelBindingRevoked
 	}
-	result.AppTokenCiphertext = append([]byte(nil), appCipher...)
+	if len(appCipher) > 0 {
+		result.AppTokenCiphertext = append([]byte(nil), appCipher...)
+	}
 	result.BotTokenCiphertext = append([]byte(nil), botCipher...)
 	if len(signCipher) > 0 {
 		result.SigningSecretCiphertext = append([]byte(nil), signCipher...)
@@ -442,16 +462,16 @@ func (r *Repository) RotateChannelBindingTokens(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var status string
+	var platform, status string
 	var curApp, curBot, curSign []byte
 	var curAppHint, curBotHint, curSignHint string
 	err = tx.QueryRowContext(ctx, `
-		SELECT status, app_token_ciphertext, app_token_hint,
+		SELECT platform, status, app_token_ciphertext, app_token_hint,
 		       bot_token_ciphertext, bot_token_hint,
 		       signing_secret_ciphertext, signing_secret_hint
 		FROM channel_bindings
 		WHERE id = ?
-	`, bindingID).Scan(&status, &curApp, &curAppHint, &curBot, &curBotHint, &curSign, &curSignHint)
+	`, bindingID).Scan(&platform, &status, &curApp, &curAppHint, &curBot, &curBotHint, &curSign, &curSignHint)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ChannelBinding{}, ErrChannelBindingNotFound
 	}
@@ -461,9 +481,16 @@ func (r *Repository) RotateChannelBindingTokens(
 	if status != ChannelBindingStatusActive {
 		return ChannelBinding{}, ErrChannelBindingRevoked
 	}
-	nextApp, nextAppHint := curApp, curAppHint
+	if platform == ChannelPlatformTelegram && (len(appCipher) > 0 || updateSigning) {
+		return ChannelBinding{}, ErrChannelBindingInvalid
+	}
+	var nextApp any
+	nextAppHint := curAppHint
 	if len(appCipher) > 0 {
-		nextApp, nextAppHint = appCipher, appHint
+		nextApp = appCipher
+		nextAppHint = appHint
+	} else if len(curApp) > 0 {
+		nextApp = curApp
 	}
 	nextBot, nextBotHint := curBot, curBotHint
 	if len(botCipher) > 0 {

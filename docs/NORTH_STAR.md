@@ -228,9 +228,9 @@ contract) are shipped on the inspected baseline.
 
 - memory observability (`MEM-012`), token-aware session summaries (`MEM-014`), and attributed tool-result recall evidence (`MEM-015`);
 - live-model evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a` and `AGT-000` SQLite/lease benchmarks are shipped);
-- private mobile reachability, optional blind relay (`MOB-002`), and production mobile client packaging (`MOB-001`) — `SEC-001` device identity and opt-in public TLS/mTLS shipped in #210, while Compose remains loopback-only by default;
-- Telegram, WhatsApp, or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter and service-scoped Channel Gateway are shipped);
-- blind-relay transport for remote MCP hosts (`MCPX-002` loopback OAuth 2.1 + PKCE + gated DCR and per-host egress/response policies shipped in #231 for external reverse-proxy/tunnel sidecars; Turing's own blind relay waits on `MOB-002`);
+- full mobile reachability integration (`MOB-002` hub/mobile client wiring) and production mobile client packaging (`MOB-001`) — `SEC-001` device identity and opt-in public TLS/mTLS shipped in #210, and the standalone opaque-envelope blind relay (`internal/blindrelay`, `cmd/turing-relay`) plus private reachability runbook (`docs/architecture/always-on-agent-bridges.md`) shipped while Compose remains loopback-only by default;
+- WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter, and service-scoped Channel Gateway are shipped);
+- blind-relay transport for remote MCP hosts (`MCPX-002` loopback OAuth 2.1 + PKCE + gated DCR and per-host egress/response policies shipped in #231 for external reverse-proxy/tunnel sidecars; native orchestrator blind-relay wiring waits on `MOB-002`);
 - MCP user-input elicitation (`MCPP-007`) and ACP editor integration (`ACP-001`);
 - agent-authored skills (`SKL-003`–`004`) or sandboxed executable tool generation (`XTOOL-001`–`002`);
 - bounded retention (`TUR-017`) and database encryption (`TUR-022`) — streaming export (`TUR-015`) and WAL-aware backup/restore/rehearsal (`TUR-016`) are shipped;
@@ -253,7 +253,7 @@ inventory; the example wording itself is not machine-checked.
 | "Ask Claude/Gemini/ChatGPT instead." | Partial | Native Anthropic Messages, Google Gemini, OpenAI Responses, and OpenAI-compatible remote model endpoints answer under per-run disclosure with per-agent budgets; this is model inference, not a conversation with another agent product. |
 | "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`), opt-in loopback inbound A2A v1.0 (`A2A-002`), remote-model specialists, and brokered `team.ask` (`AGT-004`) work under explicit grants/consent; vendor product-conversation adapters do not exist. |
 | "Use Turing from my phone." | Does not work safely | `SEC-001` device identity and opt-in TLS/mTLS exist, but Compose publishes loopback `127.0.0.1` by default and production mobile packaging (`MOB-001`) and private reachability/relay (`MOB-002`) are not shipped. |
-| "Message Turing in Slack or Telegram." | Partial | Opt-in outbound-only Slack Socket Mode DM channel gateway (`CHN-000`–`CHN-002`, `CHN-SL-001`) works for an exact paired owner DM with durable delivery ledger and native-app approvals; Telegram, WhatsApp, and Teams remain unimplemented. |
+| "Message Turing in Slack or Telegram." | Works with setup | Opt-in outbound-only Slack Socket Mode (`CHN-SL-001`) and Telegram Bot API long-polling (`CHN-TG-001`) DM adapters work over the service-scoped Channel Gateway (`CHN-000`–`CHN-002`) for an exact paired owner DM with durable F14/F21 delivery ledger, non-extractable minimal-context defaults, and native-app approvals; WhatsApp and Teams remain unimplemented. |
 | "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent (in-app human authoring and quarantine import shipped in `SKL-002`/`OPS-003`; agent-drafted candidates `SKL-003` remain pending). |
 | "Build a new tool for yourself." | Does not work | No generated-code quarantine or executable sandbox exists. |
 
