@@ -47,6 +47,8 @@ class Automation extends $pb.GeneratedMessage {
     $1.Timestamp? updatedAt,
     $core.String? lastOccurrenceFailureCode,
     $1.Timestamp? lastOccurrenceFailedAt,
+    $core.String? watchId,
+    AutomationEventPredicate? eventPredicate,
   }) {
     final result = Automation._();
     if (automationId != null) result.automationId = automationId;
@@ -67,6 +69,8 @@ class Automation extends $pb.GeneratedMessage {
       result.lastOccurrenceFailureCode = lastOccurrenceFailureCode;
     if (lastOccurrenceFailedAt != null)
       result.lastOccurrenceFailedAt = lastOccurrenceFailedAt;
+    if (watchId != null) result.watchId = watchId;
+    if (eventPredicate != null) result.eventPredicate = eventPredicate;
     return result;
   }
 
@@ -106,6 +110,9 @@ class Automation extends $pb.GeneratedMessage {
     ..aOS(15, _omitFieldNames ? '' : 'lastOccurrenceFailureCode')
     ..aOM<$1.Timestamp>(16, _omitFieldNames ? '' : 'lastOccurrenceFailedAt',
         subBuilder: $1.Timestamp.$_createMessage)
+    ..aOS(17, _omitFieldNames ? '' : 'watchId')
+    ..aOM<AutomationEventPredicate>(18, _omitFieldNames ? '' : 'eventPredicate',
+        subBuilder: AutomationEventPredicate.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -293,6 +300,107 @@ class Automation extends $pb.GeneratedMessage {
   void clearLastOccurrenceFailedAt() => $_clearField(16);
   @$pb.TagNumber(16)
   $1.Timestamp ensureLastOccurrenceFailedAt() => $_ensure(15);
+
+  /// Set when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT: the watch this
+  /// event automation belongs to and its deterministic metadata predicate.
+  @$pb.TagNumber(17)
+  $core.String get watchId => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set watchId($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasWatchId() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearWatchId() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  AutomationEventPredicate get eventPredicate => $_getN(17);
+  @$pb.TagNumber(18)
+  set eventPredicate(AutomationEventPredicate value) => $_setField(18, value);
+  @$pb.TagNumber(18)
+  $core.bool hasEventPredicate() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearEventPredicate() => $_clearField(18);
+  @$pb.TagNumber(18)
+  AutomationEventPredicate ensureEventPredicate() => $_ensure(17);
+}
+
+/// Deterministic metadata predicate for an event automation (PRO-001).
+/// No wildcards are allowed. Any rule naming a label never fires auto.
+class AutomationEventPredicate extends $pb.GeneratedMessage {
+  factory AutomationEventPredicate({
+    $core.Iterable<$core.String>? eventKinds,
+    $core.Iterable<$fixnum.Int64>? repoIds,
+    $core.Iterable<$core.String>? labels,
+    $core.Iterable<$fixnum.Int64>? actorIds,
+  }) {
+    final result = AutomationEventPredicate._();
+    if (eventKinds != null) result.eventKinds.addAll(eventKinds);
+    if (repoIds != null) result.repoIds.addAll(repoIds);
+    if (labels != null) result.labels.addAll(labels);
+    if (actorIds != null) result.actorIds.addAll(actorIds);
+    return result;
+  }
+
+  AutomationEventPredicate._();
+
+  factory AutomationEventPredicate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AutomationEventPredicate()..mergeFromBuffer(data, registry);
+  factory AutomationEventPredicate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AutomationEventPredicate()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AutomationEventPredicate',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: AutomationEventPredicate.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'eventKinds')
+    ..p<$fixnum.Int64>(2, _omitFieldNames ? '' : 'repoIds', $pb.PbFieldType.K6)
+    ..pPS(3, _omitFieldNames ? '' : 'labels')
+    ..p<$fixnum.Int64>(4, _omitFieldNames ? '' : 'actorIds', $pb.PbFieldType.K6)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AutomationEventPredicate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AutomationEventPredicate copyWith(
+          void Function(AutomationEventPredicate) updates) =>
+      super.copyWith((message) => updates(message as AutomationEventPredicate))
+          as AutomationEventPredicate;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AutomationEventPredicate() / AutomationEventPredicate.new instead')
+  static AutomationEventPredicate create() => AutomationEventPredicate._();
+  static $pb.GeneratedMessage $_createMessage() => AutomationEventPredicate._();
+  @$core.override
+  AutomationEventPredicate createEmptyInstance() =>
+      AutomationEventPredicate._();
+  @$core.pragma('dart2js:noInline')
+  static AutomationEventPredicate getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AutomationEventPredicate>(
+          AutomationEventPredicate.$_createMessage);
+  static AutomationEventPredicate? _defaultInstance;
+
+  /// Non-empty subset of "issue", "pull_request", "comment".
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get eventKinds => $_getList(0);
+
+  /// Optional subset of the watch's numeric repository ids.
+  @$pb.TagNumber(2)
+  $pb.PbList<$fixnum.Int64> get repoIds => $_getList(1);
+
+  /// Optional exact label names (case-insensitive). Naming a label makes the
+  /// rule observe-only.
+  @$pb.TagNumber(3)
+  $pb.PbList<$core.String> get labels => $_getList(2);
+
+  /// Optional numeric GitHub user ids of admitted authors.
+  @$pb.TagNumber(4)
+  $pb.PbList<$fixnum.Int64> get actorIds => $_getList(3);
 }
 
 /// A tool named by the pair the orchestrator's policy lookup uses, so an
@@ -367,8 +475,7 @@ class AutomationTool extends $pb.GeneratedMessage {
   void clearToolName() => $_clearField(2);
 }
 
-/// Two shapes, both trivially checkable. A cron expression would be more
-/// expressive and much harder to be sure about; nothing here needs it yet.
+/// Two time-based shapes plus event-triggered watch rules.
 class AutomationSchedule extends $pb.GeneratedMessage {
   factory AutomationSchedule({
     AutomationScheduleKind? kind,
@@ -462,6 +569,8 @@ class CreateAutomationRequest extends $pb.GeneratedMessage {
     AutomationSchedule? schedule,
     $core.bool? enabled,
     $core.Iterable<AutomationTool>? allowedTools,
+    $core.String? watchId,
+    AutomationEventPredicate? eventPredicate,
   }) {
     final result = CreateAutomationRequest._();
     if (name != null) result.name = name;
@@ -469,6 +578,8 @@ class CreateAutomationRequest extends $pb.GeneratedMessage {
     if (schedule != null) result.schedule = schedule;
     if (enabled != null) result.enabled = enabled;
     if (allowedTools != null) result.allowedTools.addAll(allowedTools);
+    if (watchId != null) result.watchId = watchId;
+    if (eventPredicate != null) result.eventPredicate = eventPredicate;
     return result;
   }
 
@@ -492,6 +603,9 @@ class CreateAutomationRequest extends $pb.GeneratedMessage {
     ..aOB(4, _omitFieldNames ? '' : 'enabled')
     ..pPM<AutomationTool>(5, _omitFieldNames ? '' : 'allowedTools',
         subBuilder: AutomationTool.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'watchId')
+    ..aOM<AutomationEventPredicate>(7, _omitFieldNames ? '' : 'eventPredicate',
+        subBuilder: AutomationEventPredicate.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -558,6 +672,27 @@ class CreateAutomationRequest extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(5)
   $pb.PbList<AutomationTool> get allowedTools => $_getList(4);
+
+  /// Required when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT.
+  @$pb.TagNumber(6)
+  $core.String get watchId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set watchId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasWatchId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearWatchId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  AutomationEventPredicate get eventPredicate => $_getN(6);
+  @$pb.TagNumber(7)
+  set eventPredicate(AutomationEventPredicate value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasEventPredicate() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearEventPredicate() => $_clearField(7);
+  @$pb.TagNumber(7)
+  AutomationEventPredicate ensureEventPredicate() => $_ensure(6);
 }
 
 class UpdateAutomationRequest extends $pb.GeneratedMessage {
@@ -567,6 +702,8 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
     $core.String? prompt,
     AutomationSchedule? schedule,
     $core.Iterable<AutomationTool>? allowedTools,
+    $core.String? watchId,
+    AutomationEventPredicate? eventPredicate,
   }) {
     final result = UpdateAutomationRequest._();
     if (automationId != null) result.automationId = automationId;
@@ -574,6 +711,8 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
     if (prompt != null) result.prompt = prompt;
     if (schedule != null) result.schedule = schedule;
     if (allowedTools != null) result.allowedTools.addAll(allowedTools);
+    if (watchId != null) result.watchId = watchId;
+    if (eventPredicate != null) result.eventPredicate = eventPredicate;
     return result;
   }
 
@@ -597,6 +736,9 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
         subBuilder: AutomationSchedule.$_createMessage)
     ..pPM<AutomationTool>(5, _omitFieldNames ? '' : 'allowedTools',
         subBuilder: AutomationTool.$_createMessage)
+    ..aOS(6, _omitFieldNames ? '' : 'watchId')
+    ..aOM<AutomationEventPredicate>(7, _omitFieldNames ? '' : 'eventPredicate',
+        subBuilder: AutomationEventPredicate.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -663,6 +805,27 @@ class UpdateAutomationRequest extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(5)
   $pb.PbList<AutomationTool> get allowedTools => $_getList(4);
+
+  /// Required when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT.
+  @$pb.TagNumber(6)
+  $core.String get watchId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set watchId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasWatchId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearWatchId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  AutomationEventPredicate get eventPredicate => $_getN(6);
+  @$pb.TagNumber(7)
+  set eventPredicate(AutomationEventPredicate value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasEventPredicate() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearEventPredicate() => $_clearField(7);
+  @$pb.TagNumber(7)
+  AutomationEventPredicate ensureEventPredicate() => $_ensure(6);
 }
 
 class SetAutomationEnabledRequest extends $pb.GeneratedMessage {

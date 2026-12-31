@@ -773,7 +773,8 @@ func TestKeysetComparesSinceBeforeKindWithinAStage(t *testing.T) {
 		row := func(id string, since time.Time) string {
 			return fmt.Sprintf(`SELECT '%s' AS source_id, %d AS since_ns, 1 AS qualifies, '' AS session_id, '' AS session_title,
 				'' AS approval_id, '' AS run_id, '' AS delegation_id, '' AS automation_id, '' AS automation_name,
-				'' AS occurrence_key, '' AS cause`, id, since.UnixNano())
+				'' AS occurrence_key, '' AS cause,
+				'%s' AS watch_id, 'Watch' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind`, id, since.UnixNano(), id)
 		}
 		return row("watch_newer", at.Add(time.Minute)) + ` UNION ALL ` + row("watch_same", at) + ` UNION ALL ` +
 			row("watch_older", at.Add(-time.Minute)), nil

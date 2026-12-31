@@ -137,6 +137,7 @@ var table = []Key{
 	setting("TURING_MAX_TOOL_CALLS_PER_RUN", sectionQueue, Number),
 	setting("TURING_MAX_TOOL_ITERATIONS", sectionQueue, Number),
 	setting("TURING_AGENT_TEAM_ENABLED", sectionTeam, Boolean),
+	wiring("TURING_PROACTIVE_AUTO_ENABLED", Boolean),
 	setting("TURING_MAX_DELEGATIONS_PER_RUN", sectionTeam, Number),
 	setting("TURING_DELEGATION_RESULT_MAX_BYTES", sectionTeam, Number),
 	setting("TURING_WEB_ENABLED", sectionWeb, Boolean),

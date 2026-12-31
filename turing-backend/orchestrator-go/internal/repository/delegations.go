@@ -1040,15 +1040,21 @@ type queuedRun struct {
 	// continuesRunID names the run a continuation answers for; empty for
 	// every other run.
 	continuesRunID string
+	unattended     bool
 	payload        map[string]any
 }
 
 // insertQueuedRunTx writes a queued general-assistant run anchored on its
 // message, its job, and its queued event.
 func insertQueuedRunTx(ctx context.Context, tx *sql.Tx, run queuedRun) (Event, error) {
+	_, event, err := insertQueuedRunWithJobTx(ctx, tx, run)
+	return event, err
+}
+
+func insertQueuedRunWithJobTx(ctx context.Context, tx *sql.Tx, run queuedRun) (string, Event, error) {
 	createdAtNanos, err := persisttime.ParseCanonical(run.anchor.CreatedAt)
 	if err != nil {
-		return Event{}, err
+		return "", Event{}, err
 	}
 	traceID := ids.New("trace")
 	if _, err := tx.ExecContext(ctx, `
@@ -1060,14 +1066,14 @@ func insertQueuedRunTx(ctx context.Context, tx *sql.Tx, run queuedRun) (Event, e
 		run.modelProvider, run.model, run.externalAgentName, run.externalAgentHost,
 		run.anchor.CreatedAt, run.anchor.CreatedAt,
 		emptyAssistantContentSHA256, createdAtNanos.UnixNano(), nullableText(run.continuesRunID)); err != nil {
-		return Event{}, err
+		return "", Event{}, err
 	}
 	queuedRow, err := readRunRow(ctx, tx, run.runID)
 	if err != nil {
-		return Event{}, err
+		return "", Event{}, err
 	}
 	if err := validateRunCorrelationLink(queuedRow.link()); err != nil {
-		return Event{}, err
+		return "", Event{}, err
 	}
 	jobID := ids.New("job")
 	payload := map[string]any{
@@ -1083,31 +1089,29 @@ func insertQueuedRunTx(ctx context.Context, tx *sql.Tx, run queuedRun) (Event, e
 	}
 	jobPayload, err := json.Marshal(payload)
 	if err != nil {
-		return Event{}, err
+		return "", Event{}, err
 	}
-	// A child or a continuation is attended (RunUnattended), so its job keeps
-	// the unattended column's default.
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO jobs (id, run_id, agent_id, status, payload_json, created_at, created_at_ns)
-		VALUES (?, ?, 'general_assistant', 'pending', ?, ?, ?)`,
-		jobID, run.runID, string(jobPayload), run.anchor.CreatedAt, run.anchor.created.UnixNano()); err != nil {
-		return Event{}, err
+		INSERT INTO jobs (id, run_id, agent_id, status, payload_json, unattended, created_at, created_at_ns)
+		VALUES (?, ?, 'general_assistant', 'pending', ?, ?, ?, ?)`,
+		jobID, run.runID, string(jobPayload), boolToInt(run.unattended), run.anchor.CreatedAt, run.anchor.created.UnixNano()); err != nil {
+		return "", Event{}, err
 	}
 	queuedPayload, err := marshalRunStatePayload(map[string]any{
 		"runId": run.runID, "jobId": jobID, "status": "queued", "agentId": "general_assistant",
 	}, queuedRow.state())
 	if err != nil {
-		return Event{}, err
+		return "", Event{}, err
 	}
 	queuedEvent, err := appendRunEventTx(ctx, tx, run.sessionID, run.runID, traceID, "agent.run.queued", queuedPayload, run.anchor.CreatedAt)
 	if err != nil {
-		return Event{}, err
+		return "", Event{}, err
 	}
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE messages SET event_sequence = ? WHERE id IN (?, ?)`,
 		queuedEvent.Sequence, run.anchor.MessageID, run.anchor.PlaceholderID,
 	); err != nil {
-		return Event{}, err
+		return "", Event{}, err
 	}
-	return queuedEvent, nil
+	return jobID, queuedEvent, nil
 }

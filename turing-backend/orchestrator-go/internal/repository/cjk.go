@@ -445,7 +445,7 @@ func (r *Repository) searchMessagesCJK(
 			 AND s.kind = 'chat'
 			WHERE b.gram IN (`)
 		sb.WriteString(strings.Join(placeholders, ","))
-		sb.WriteString(`)`)
+		sb.WriteString(`) AND m.content_type <> 'watch_event' AND NOT EXISTS (SELECT 1 FROM watch_threads wt WHERE wt.session_id = s.id)`)
 		if input.sessionID != "" {
 			sb.WriteString(` AND m.session_id = ?`)
 			args = append(args, input.sessionID)

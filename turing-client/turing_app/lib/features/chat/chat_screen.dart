@@ -3987,6 +3987,12 @@ class _ChatMessageTile extends StatelessWidget {
       case _MessageEntry message
           when message.contentType == 'delegation_notice':
         return RunNoticeCard(note: message.content.value);
+      case _MessageEntry message
+          when message.contentType == 'integration_uncertain':
+        return _IntegrationUncertainNoticeCard(content: message.content.value);
+      case _MessageEntry message
+          when message.contentType == 'watch_event':
+        return _WatchEventCard(content: message.content.value);
       case _MessageEntry message:
         return _MessageBubble(entry: message, onDelete: onDeleteMessage);
       case _DelegationsEntry _:
@@ -4037,6 +4043,147 @@ class _ChatMessageTile extends StatelessWidget {
       case _MessageSendFailureEntry sendFailed:
         return MessageSendFailureCard(message: sendFailed.message);
     }
+  }
+}
+
+/// Warning-toned notice for an F20 uncertain GitHub comment write, displaying
+/// the content-free explanation and an explicit selectable/copyable GitHub
+/// issue link built by the orchestrator from approved arguments.
+class _IntegrationUncertainNoticeCard extends StatelessWidget {
+  const _IntegrationUncertainNoticeCard({required this.content});
+
+  final String content;
+
+  static final RegExp _githubIssueUrl = RegExp(
+    r'https://github\.com/[^\s]+',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    final match = _githubIssueUrl.firstMatch(content);
+    final issueUrl = match?.group(0);
+    return Semantics(
+      container: true,
+      child: Container(
+        key: const ValueKey('integration-uncertain-notice'),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: palette.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: palette.warning.withValues(alpha: palette.isDark ? 0.45 : 0.4),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: 18,
+                  color: palette.warning,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'GitHub comment outcome uncertain',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            SelectableText(
+              content,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: palette.textMuted,
+              ),
+            ),
+            if (issueUrl != null) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SelectableText(
+                    issueUrl,
+                    key: const ValueKey('integration-uncertain-link'),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.brand,
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: issueUrl));
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                        const SnackBar(
+                          content: Text('GitHub issue link copied'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.copy, size: 14),
+                    label: const Text('Copy issue link'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Plain-text display for an untrusted third-party GitHub `watch_event` row.
+class _WatchEventCard extends StatelessWidget {
+  const _WatchEventCard({required this.content});
+
+  final String content;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppColors.of(context);
+    return Container(
+      key: const ValueKey('watch-event-card'),
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'GitHub watch event (untrusted third-party text)',
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: palette.textMuted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          SelectableText(
+            content,
+            style: TextStyle(fontSize: 13.5, height: 1.5, color: palette.text),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -782,6 +782,10 @@ func recallVisibilityFilterSQL(
 	var sb strings.Builder
 	var args []any
 
+	// PRO-001: third-party GitHub watch excerpts and attached watch-thread
+	// sessions never enter recall until explicitly detached by the owner.
+	sb.WriteString(` AND m.content_type <> 'watch_event' AND NOT EXISTS (SELECT 1 FROM watch_threads wt WHERE wt.session_id = s.id)`)
+
 	if includeSessionID != "" {
 		sb.WriteString(` AND m.session_id = ?`)
 		args = append(args, includeSessionID)

@@ -97,16 +97,20 @@ type Automation struct {
 	LastRunError              string
 	LastOccurrenceFailureCode string
 	LastOccurrenceFailedAt    string
+	WatchID                   string
+	EventPredicate            *WatchEventPredicate
 	CreatedAt                 string
 	UpdatedAt                 string
 }
 
 type AutomationInput struct {
-	Name         string
-	Prompt       string
-	Schedule     Schedule
-	Enabled      bool
-	AllowedTools []AutomationTool
+	Name           string
+	Prompt         string
+	Schedule       Schedule
+	Enabled        bool
+	AllowedTools   []AutomationTool
+	WatchID        string
+	EventPredicate *WatchEventPredicate
 }
 
 // AutomationRunGrant is what an unattended run was permitted to do, as frozen
@@ -201,6 +205,20 @@ func validateAutomation(input AutomationInput) (AutomationInput, error) {
 	if err := input.Schedule.Validate(); err != nil {
 		return AutomationInput{}, err
 	}
+	if input.Schedule.Kind == ScheduleEvent {
+		input.WatchID = strings.TrimSpace(input.WatchID)
+		if input.WatchID == "" || input.EventPredicate == nil {
+			return AutomationInput{}, ErrWatchPredicateInvalid
+		}
+		if err := input.EventPredicate.Validate(); err != nil {
+			return AutomationInput{}, err
+		}
+		norm := input.EventPredicate.Normalize()
+		input.EventPredicate = &norm
+	} else {
+		input.WatchID = ""
+		input.EventPredicate = nil
+	}
 	tools, err := normalizeAllowedTools(input.AllowedTools)
 	if err != nil {
 		return AutomationInput{}, err
@@ -265,24 +283,48 @@ func (r *Repository) CreateAutomation(ctx context.Context, input AutomationInput
 	createdAt := now()
 	automationID := ids.New("auto")
 	nextDue := ""
-	if input.Enabled {
+	if input.Enabled && input.Schedule.Kind != ScheduleEvent {
 		due, err := input.Schedule.FirstDueAfter(time.Now())
 		if err != nil {
 			return Automation{}, err
 		}
 		nextDue = FormatTimestamp(due)
 	}
+	predicateJSON := ""
+	if input.EventPredicate != nil {
+		raw, err := json.Marshal(input.EventPredicate)
+		if err != nil {
+			return Automation{}, err
+		}
+		predicateJSON = string(raw)
+	}
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Automation{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if input.Schedule.Kind == ScheduleEvent {
+		var watchExists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM watches WHERE id = ? AND deleting = 0)`, input.WatchID).Scan(&watchExists); err != nil {
+			return Automation{}, err
+		}
+		if !watchExists {
+			return Automation{}, ErrWatchNotFound
+		}
+		var count int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM automations WHERE watch_id = ? AND schedule_kind = 'event'`, input.WatchID).Scan(&count); err != nil {
+			return Automation{}, err
+		}
+		if count >= MaxWatchEventAutomations {
+			return Automation{}, ErrWatchEventAutomationLimit
+		}
+	}
 	intervalSeconds, dailyMinute := scheduleColumns(input.Schedule)
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO automations (id, name, prompt, schedule_kind, interval_seconds, daily_minute_utc, enabled, next_due_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO automations (id, name, prompt, schedule_kind, interval_seconds, daily_minute_utc, enabled, next_due_at, watch_id, predicate_json, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, automationID, input.Name, input.Prompt, string(input.Schedule.Kind), intervalSeconds, dailyMinute,
-		boolToInt(input.Enabled), nullableText(nextDue), createdAt, createdAt); err != nil {
+		boolToInt(input.Enabled), nullableText(nextDue), nullableText(input.WatchID), predicateJSON, createdAt, createdAt); err != nil {
 		if isUniqueViolation(err) {
 			return Automation{}, ErrAutomationNameTaken
 		}
@@ -320,22 +362,45 @@ func (r *Repository) UpdateAutomation(ctx context.Context, automationID string, 
 	// push its next run forward — that would be an edit quietly cancelling a
 	// run the user was expecting.
 	nextDue := existing.NextDueAt
-	// The empty check is a repair, not a normal path: an enabled automation
-	// with no next run would sit there looking armed and never fire, and an
-	// edit is a reasonable place to notice.
-	if existing.Enabled && (existing.Schedule != input.Schedule || nextDue == "") {
+	if input.Schedule.Kind == ScheduleEvent {
+		nextDue = ""
+		var watchExists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM watches WHERE id = ? AND deleting = 0)`, input.WatchID).Scan(&watchExists); err != nil {
+			return Automation{}, err
+		}
+		if !watchExists {
+			return Automation{}, ErrWatchNotFound
+		}
+		if existing.WatchID != input.WatchID {
+			var count int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM automations WHERE watch_id = ? AND schedule_kind = 'event'`, input.WatchID).Scan(&count); err != nil {
+				return Automation{}, err
+			}
+			if count >= MaxWatchEventAutomations {
+				return Automation{}, ErrWatchEventAutomationLimit
+			}
+		}
+	} else if existing.Enabled && (existing.Schedule != input.Schedule || nextDue == "") {
 		due, err := input.Schedule.FirstDueAfter(time.Now())
 		if err != nil {
 			return Automation{}, err
 		}
 		nextDue = FormatTimestamp(due)
 	}
+	predicateJSON := ""
+	if input.EventPredicate != nil {
+		raw, err := json.Marshal(input.EventPredicate)
+		if err != nil {
+			return Automation{}, err
+		}
+		predicateJSON = string(raw)
+	}
 	intervalSeconds, dailyMinute := scheduleColumns(input.Schedule)
 	result, err := tx.ExecContext(ctx, `
 		UPDATE automations
-		SET name = ?, prompt = ?, schedule_kind = ?, interval_seconds = ?, daily_minute_utc = ?, next_due_at = ?, updated_at = ?
+		SET name = ?, prompt = ?, schedule_kind = ?, interval_seconds = ?, daily_minute_utc = ?, next_due_at = ?, watch_id = ?, predicate_json = ?, updated_at = ?
 		WHERE id = ?
-	`, input.Name, input.Prompt, string(input.Schedule.Kind), intervalSeconds, dailyMinute, nullableText(nextDue), now(), automationID)
+	`, input.Name, input.Prompt, string(input.Schedule.Kind), intervalSeconds, dailyMinute, nullableText(nextDue), nullableText(input.WatchID), predicateJSON, now(), automationID)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return Automation{}, ErrAutomationNameTaken
@@ -373,7 +438,7 @@ func (r *Repository) SetAutomationEnabled(ctx context.Context, automationID stri
 		return Automation{}, err
 	}
 	nextDue := ""
-	if enabled {
+	if enabled && existing.Schedule.Kind != ScheduleEvent {
 		if existing.Enabled && existing.NextDueAt != "" {
 			nextDue = existing.NextDueAt
 		} else {
@@ -509,6 +574,7 @@ func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defau
 	// automations_due index.
 	dueQuery := automationDueSelect + `
 		WHERE a.enabled = 1
+			AND a.schedule_kind <> 'event'
 			AND a.next_due_at IS NOT NULL
 			AND a.next_due_at <= ?
 		ORDER BY a.next_due_at, a.id
@@ -877,6 +943,8 @@ type UnattendedGrantState struct {
 	// PairAllowedNow is whether the pair is on the automation's current
 	// allowlist, as opposed to the frozen one in Grant.
 	PairAllowedNow bool
+	// WatchEventID is non-empty for a PRO-001 auto watch run.
+	WatchEventID string
 }
 
 // Revoked reports whether the owner has withdrawn consent this run could
@@ -1015,6 +1083,15 @@ func unattendedGrantCheck(ctx context.Context, q rowQuerier, runID string, serve
 		case errors.Is(err, ErrAutomationToolNotAllowlisted):
 			call.Refusal = AutomationToolNotAllowlistedCode
 		}
+		if call.Refusal == "" && state.WatchEventID != "" {
+			valid, wErr := validateWatchGrantTx(ctx, q, state.Grant.AutomationID, state.WatchEventID)
+			if wErr != nil {
+				return UnattendedCall{}, wErr
+			}
+			if !valid {
+				call.Refusal = WatchGrantRevokedCode
+			}
+		}
 	}
 	return call, nil
 }
@@ -1022,19 +1099,21 @@ func unattendedGrantCheck(ctx context.Context, q rowQuerier, runID string, serve
 func unattendedGrantState(ctx context.Context, q rowQuerier, runID string, serverName string, toolName string) (UnattendedGrantState, bool, error) {
 	var state UnattendedGrantState
 	var toolsJSON string
+	var watchEventID sql.NullString
 	err := q.QueryRowContext(ctx, `
 		SELECT ar.automation_id, ar.automation_name, ar.allowed_tools_json,
 			COALESCE(a.enabled, 0) = 1,
 			EXISTS(
 				SELECT 1 FROM automation_allowed_tools t
 				WHERE t.automation_id = ar.automation_id AND t.server_name = ? AND t.tool_name = ?
-			)
+			),
+			ar.watch_event_id
 		FROM automation_runs ar
 		LEFT JOIN automations a ON a.id = ar.automation_id
 		WHERE ar.run_id = ?
 	`, serverName, toolName, runID).Scan(
 		&state.Grant.AutomationID, &state.Grant.AutomationName, &toolsJSON,
-		&state.AutomationActive, &state.PairAllowedNow,
+		&state.AutomationActive, &state.PairAllowedNow, &watchEventID,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return UnattendedGrantState{}, false, nil
@@ -1045,6 +1124,7 @@ func unattendedGrantState(ctx context.Context, q rowQuerier, runID string, serve
 	if err := json.Unmarshal([]byte(toolsJSON), &state.Grant.AllowedTools); err != nil {
 		return UnattendedGrantState{}, false, err
 	}
+	state.WatchEventID = watchEventID.String
 	return state, true, nil
 }
 
@@ -1060,6 +1140,7 @@ const automationSelect = `
 		COALESCE(r.status, ''), '',
 		COALESCE(CASE WHEN json_valid(blocked.payload_json) THEN json_extract(blocked.payload_json, '$.code') END, ''),
 		COALESCE(blocked.created_at, ''),
+		COALESCE(a.watch_id, ''), COALESCE(a.predicate_json, ''),
 		a.created_at, a.updated_at
 	FROM automations a
 	LEFT JOIN agent_runs r ON r.id = a.last_run_id
@@ -1094,10 +1175,12 @@ func scanAutomations(rows *sql.Rows) ([]Automation, error) {
 		var intervalSeconds, dailyMinute sql.NullInt64
 		var enabled int
 		var nextDue, lastRunAt, lastRunID, sessionID sql.NullString
+		var watchID, predicateJSON string
 		if err := rows.Scan(&automation.AutomationID, &automation.Name, &automation.Prompt, &scheduleKind,
 			&intervalSeconds, &dailyMinute, &enabled, &nextDue, &lastRunAt, &lastRunID, &sessionID,
 			&automation.LastRunStatus, &automation.LastRunError,
 			&automation.LastOccurrenceFailureCode, &automation.LastOccurrenceFailedAt,
+			&watchID, &predicateJSON,
 			&automation.CreatedAt, &automation.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -1114,6 +1197,13 @@ func scanAutomations(rows *sql.Rows) ([]Automation, error) {
 		automation.LastRunAt = nullableStringValue(lastRunAt)
 		automation.LastRunID = nullableStringValue(lastRunID)
 		automation.SessionID = nullableStringValue(sessionID)
+		automation.WatchID = watchID
+		if predicateJSON != "" {
+			var pred WatchEventPredicate
+			if json.Unmarshal([]byte(predicateJSON), &pred) == nil {
+				automation.EventPredicate = &pred
+			}
+		}
 		automations = append(automations, automation)
 	}
 	return automations, rows.Err()
@@ -1180,6 +1270,8 @@ func scheduleFromColumns(kind string, intervalSeconds sql.NullInt64, dailyMinute
 			return Schedule{}, errScheduleColumnsInvalid
 		}
 		return Schedule{Kind: ScheduleDaily, DailyMinuteUTC: int(dailyMinute.Int64)}, nil
+	case ScheduleEvent:
+		return Schedule{Kind: ScheduleEvent}, nil
 	default:
 		return Schedule{}, errScheduleColumnsInvalid
 	}

@@ -42,9 +42,13 @@ const (
 )
 
 type EnqueueUserMessageInput struct {
-	SessionID      string
-	Content        string
-	ContentType    string
+	SessionID   string
+	Content     string
+	ContentType string
+	// JobUserText, when non-empty, overrides Content in the queued job's
+	// payload.userText while Content is stored in messages.content (used for
+	// framed watch_event messages).
+	JobUserText    string
 	AgentID        string
 	ModelProvider  string
 	Model          string
@@ -86,6 +90,10 @@ type EnqueueUserMessageInput struct {
 	// EnforceSelectedTools makes SelectedTools binding on this run (an empty
 	// set means no tools may run). Requires a team-protocol v1 worker.
 	EnforceSelectedTools bool
+	// watchInternalTools may only be set by AcceptWatchProposal and
+	// fireEventAutomationTx so external callers (ChatService, inbound MCP/A2A)
+	// can never smuggle tools into an attached watch-thread session.
+	watchInternalTools bool
 	// EnforceAllowedSkills restricts frozen skill snapshots to AllowedSkillFolders
 	// (an empty slice means zero skills are attached to this run).
 	EnforceAllowedSkills bool
@@ -1122,12 +1130,39 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if err := requireChatSessionTx(ctx, tx, input.SessionID); err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
+	// PRO-001: a session currently attached to a GitHub watch thread keeps
+	// sticky confinement limits until the owner explicitly detaches it ("Treat
+	// as normal conversation"): local route only, no recall, withheld persona
+	// & profile, empty skills, no team roster, and enforced selected tools.
+	attachedWatchThread, err := isWatchThreadSessionTx(ctx, tx, input.SessionID)
+	if err != nil {
+		return EnqueueUserMessageResult{}, err
+	}
+	if attachedWatchThread {
+		if input.EgressDecision != nil {
+			return EnqueueUserMessageResult{}, ErrWatchThreadLocalOnly
+		}
+		disableAll := watchThreadMemoryControl()
+		input.MemoryControl = &disableAll
+		input.EnforceAllowedSkills = true
+		input.AllowedSkillFolders = nil
+		input.TeamRoster = nil
+		input.TeamContinuation = TeamContinuation{}
+		if !input.watchInternalTools {
+			input.EnforceSelectedTools = true
+			input.SelectedTools = nil
+			input.RequestedTools = nil
+		}
+	}
 	// Resolve the effective destination before writing anything. A conversation
 	// routed to an external agent overrides request provider/model fields, and
 	// routing validation must evaluate that same frozen destination.
 	resolvedRoute, err := resolveEnqueueRouteTx(ctx, tx, input)
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
+	}
+	if attachedWatchThread && (resolvedRoute.requirements.ModelProvider != backendegress.LocalProvider || resolvedRoute.requirements.ExternalAgent) {
+		return EnqueueUserMessageResult{}, ErrWatchThreadLocalOnly
 	}
 	// A conversation that has delegated replays its specialists' results in
 	// every later turn, and an older worker would replay them as system text,
@@ -1454,8 +1489,12 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 			}
 		}
 	}
+	jobUserText := input.Content
+	if input.JobUserText != "" {
+		jobUserText = input.JobUserText
+	}
 	payload := map[string]any{
-		"userText":                       input.Content,
+		"userText":                       jobUserText,
 		"sessionId":                      input.SessionID,
 		"userMessageId":                  userMessageID,
 		"assistantMessageId":             assistantMessageID,

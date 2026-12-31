@@ -27,6 +27,9 @@ type Server struct {
 	// quietHealthNotifier reflects a committed quiet toggle onto the scheduler
 	// health writer immediately without waiting for the next scheduler tick.
 	quietHealthNotifier func(bool)
+	// quietActivatedHook runs immediately when turning quiet on commits (e.g.
+	// to cancel any in-flight proactive watch polls under TUR-028b).
+	quietActivatedHook func()
 	// quietDrainBatchDone, when set by a test, is told how many runs each
 	// drain batch cancelled.
 	quietDrainBatchDone func(cancelled int)
@@ -63,11 +66,13 @@ func (s *Server) CreateAutomation(ctx context.Context, req *turingv1.CreateAutom
 		return nil, err
 	}
 	automation, err := s.repo.CreateAutomation(ctx, repository.AutomationInput{
-		Name:         req.GetName(),
-		Prompt:       req.GetPrompt(),
-		Schedule:     schedule,
-		Enabled:      req.GetEnabled(),
-		AllowedTools: toolsFromProto(req.GetAllowedTools()),
+		Name:           req.GetName(),
+		Prompt:         req.GetPrompt(),
+		Schedule:       schedule,
+		Enabled:        req.GetEnabled(),
+		AllowedTools:   toolsFromProto(req.GetAllowedTools()),
+		WatchID:        req.GetWatchId(),
+		EventPredicate: predicateFromProto(req.GetEventPredicate()),
 	})
 	if err != nil {
 		return nil, automationError(err, "create automation failed")
@@ -84,10 +89,12 @@ func (s *Server) UpdateAutomation(ctx context.Context, req *turingv1.UpdateAutom
 		return nil, err
 	}
 	automation, err := s.repo.UpdateAutomation(ctx, req.GetAutomationId(), repository.AutomationInput{
-		Name:         req.GetName(),
-		Prompt:       req.GetPrompt(),
-		Schedule:     schedule,
-		AllowedTools: toolsFromProto(req.GetAllowedTools()),
+		Name:           req.GetName(),
+		Prompt:         req.GetPrompt(),
+		Schedule:       schedule,
+		AllowedTools:   toolsFromProto(req.GetAllowedTools()),
+		WatchID:        req.GetWatchId(),
+		EventPredicate: predicateFromProto(req.GetEventPredicate()),
 	})
 	if err != nil {
 		return nil, automationError(err, "update automation failed")
@@ -170,6 +177,12 @@ func automationError(err error, fallback string) error {
 		return status.Error(codes.InvalidArgument, "interval must be between 1 minute and 7 days")
 	case errors.Is(err, repository.ErrScheduleDailyMinute):
 		return status.Error(codes.InvalidArgument, "daily time must be a minute of the day")
+	case errors.Is(err, repository.ErrWatchNotFound):
+		return status.Error(codes.NotFound, "watch not found")
+	case errors.Is(err, repository.ErrWatchEventAutomationLimit):
+		return status.Error(codes.FailedPrecondition, "watch already has the maximum number of event automations")
+	case errors.Is(err, repository.ErrWatchPredicateInvalid):
+		return status.Error(codes.InvalidArgument, "event predicate is invalid")
 	default:
 		return status.Error(codes.Internal, fallback)
 	}
@@ -187,8 +200,34 @@ func scheduleFromProto(schedule *turingv1.AutomationSchedule) (repository.Schedu
 			Kind:           repository.ScheduleDaily,
 			DailyMinuteUTC: int(schedule.GetDailyMinuteUtc()),
 		}, nil
+	case turingv1.AutomationScheduleKind_AUTOMATION_SCHEDULE_KIND_EVENT:
+		return repository.Schedule{Kind: repository.ScheduleEvent}, nil
 	default:
-		return repository.Schedule{}, status.Error(codes.InvalidArgument, "schedule must be an interval or a daily time")
+		return repository.Schedule{}, status.Error(codes.InvalidArgument, "schedule must be an interval, a daily time, or an event trigger")
+	}
+}
+
+func predicateFromProto(pred *turingv1.AutomationEventPredicate) *repository.WatchEventPredicate {
+	if pred == nil {
+		return nil
+	}
+	return &repository.WatchEventPredicate{
+		EventKinds: append([]string(nil), pred.GetEventKinds()...),
+		RepoIDs:    append([]int64(nil), pred.GetRepoIds()...),
+		Labels:     append([]string(nil), pred.GetLabels()...),
+		ActorIDs:   append([]int64(nil), pred.GetActorIds()...),
+	}
+}
+
+func predicateToProto(pred *repository.WatchEventPredicate) *turingv1.AutomationEventPredicate {
+	if pred == nil {
+		return nil
+	}
+	return &turingv1.AutomationEventPredicate{
+		EventKinds: append([]string(nil), pred.EventKinds...),
+		RepoIds:    append([]int64(nil), pred.RepoIDs...),
+		Labels:     append([]string(nil), pred.Labels...),
+		ActorIds:   append([]int64(nil), pred.ActorIDs...),
 	}
 }
 
@@ -223,6 +262,8 @@ func toProto(automation repository.Automation) *turingv1.Automation {
 		LastRunError:              automation.LastRunError,
 		LastOccurrenceFailureCode: automation.LastOccurrenceFailureCode,
 		LastOccurrenceFailedAt:    parseTimestamp(automation.LastOccurrenceFailedAt),
+		WatchId:                   automation.WatchID,
+		EventPredicate:            predicateToProto(automation.EventPredicate),
 		CreatedAt:                 parseTimestamp(automation.CreatedAt),
 		UpdatedAt:                 parseTimestamp(automation.UpdatedAt),
 	}
@@ -239,6 +280,10 @@ func scheduleToProto(schedule repository.Schedule) *turingv1.AutomationSchedule 
 		return &turingv1.AutomationSchedule{
 			Kind:           turingv1.AutomationScheduleKind_AUTOMATION_SCHEDULE_KIND_DAILY,
 			DailyMinuteUtc: int32(schedule.DailyMinuteUTC),
+		}
+	case repository.ScheduleEvent:
+		return &turingv1.AutomationSchedule{
+			Kind: turingv1.AutomationScheduleKind_AUTOMATION_SCHEDULE_KIND_EVENT,
 		}
 	default:
 		return &turingv1.AutomationSchedule{}

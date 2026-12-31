@@ -568,6 +568,17 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	if err != nil {
 		return nil, mapSessionError(ctx, err)
 	}
+	// PRO-001: attached GitHub watch-thread sessions are strictly local and
+	// carry no tools on owner replies until detached ("Treat as normal
+	// conversation"), so they never disclose or require remote egress consent.
+	if attachedWatch, wErr := s.repo.IsWatchThreadSession(ctx, input.SessionID); wErr != nil {
+		return nil, status.Error(codes.Internal, "check watch thread session failed")
+	} else if attachedWatch {
+		if routed || input.ModelProvider == "openai_compatible" {
+			return nil, status.Error(codes.FailedPrecondition, repository.ErrWatchThreadLocalOnly.Error())
+		}
+		return nil, nil
+	}
 	if routed {
 		resolved.Provider = "openai_compatible"
 		resolved.Model = agent.Model

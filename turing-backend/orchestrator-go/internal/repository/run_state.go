@@ -814,6 +814,19 @@ func applyRunTransitionTx(
 		}
 		transitioned.ContinuationRunID = continuation
 		transitioned.Delegation = append(transitioned.Delegation, joined...)
+
+		// PRO-001d: consume any coalesced watch_pending_fires row stamped with
+		// this terminating watch-fired run's session and automation.
+		firedRunID, firedEvents, err := maybeFirePendingWatchTx(ctx, tx, transition.runID, row.sessionID)
+		if err != nil {
+			return RunTransitionResult{}, err
+		}
+		if firedRunID != "" && transitioned.ContinuationRunID == "" {
+			transitioned.ContinuationRunID = firedRunID
+		}
+		if len(firedEvents) > 0 {
+			transitioned.Delegation = append(transitioned.Delegation, firedEvents...)
+		}
 	}
 	transitioned.Events = append(transitioned.Events, transitioned.Delegation...)
 	return transitioned, nil

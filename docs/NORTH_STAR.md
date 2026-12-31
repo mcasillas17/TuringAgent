@@ -1067,9 +1067,8 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-028 - Owner quiet switch
 
-- **Status:** Partly shipped: TUR-028a (switch and scheduler). TUR-028b (the
-  watch gates: polls, assessments and automatic fires) ships with PRO-001,
-  because no watch exists yet. The switch is the `unattended_quiet` setting,
+- **Status:** Shipped: TUR-028a (switch and scheduler) and TUR-028b (proactive
+  watch gates). The switch is the `unattended_quiet` setting,
   read and set only through the public `AutomationService.GetUnattendedQuiet`
   and `SetUnattendedQuiet` (no internal identity can reach them), and
   compare-and-set on a revision (migration 0033 adds `settings.revision`): a
@@ -1079,15 +1078,16 @@ separate lifecycle, visibility and evaluation gates.
   content-free `unattended.quiet.changed` audit row in one transaction, and a
   failed audit write refuses it. A missing row is off; a value that cannot be
   read counts as on and shows as unavailable until a write repairs it.
-  Turning it on also writes `unattended_quiet_drain`; while either is up the
-  claim skips its second probe, the only one that can claim unattended work,
-  and no automation fires, so its next due time stays where it was. Owner
-  turns, delegated tasks and continuations run as ever. The drain runs on the
-  maintenance goroutine, kicked when quiet turns on and resumed by the next
-  tick after a crash, with the reaper on or off: each transaction cancels at
-  most 100 queued unattended jobs as `owner_quiet` (abandoned), and the batch
-  that finds none clears the drain; with 10,000 queued, each batch stays
-  within its 250 ms budget and attended work is claimed between batches. A
+  Turning it on also writes `unattended_quiet_drain` and immediately cancels
+  in-flight proactive watch polls; while either is up the claim skips its
+  second probe (the only one that can claim unattended work), no automation
+  fires, no due watch polls or commits a page, and no automatic watch run or
+  pending follow-up fires. Owner turns, delegated tasks, Start-confirmed watch
+  turns, and continuations run as ever. The drain runs on the maintenance
+  goroutine, kicked when quiet turns on and resumed by the next tick after a
+  crash, with the reaper on or off: each transaction cancels at most 100 queued
+  unattended jobs as `owner_quiet` (abandoned) and deletes at most 100
+  `watch_pending_fires` rows, clearing the drain only once both are empty. A
   batch that cancelled something dispatches pending work, as does turning
   quiet off, since an owner's turn may have waited behind a cancelled run in
   its own conversation. Every
@@ -1097,9 +1097,10 @@ separate lifecycle, visibility and evaluation gates.
   quiet is on or draining it cancels an unattended run `owner_quiet` instead,
   with the execution release the requeue would have written, so its slot is
   free at once. A run already going finishes. Turning quiet off starts
-  nothing by itself: each automation fires at most once, at its next tick. An
-  `owner_quiet` cancellation raises no Needs-you row, and the audit read API
-  shows each change as `on` or `off`. The Automations page
+  nothing by itself: each automation fires at most once, at its next tick, and
+  watches resume polling under the 24-hour stale skip and 15-minute delayed-read
+  rules. An `owner_quiet` cancellation raises no Needs-you row, and the audit
+  read API shows each change as `on` or `off`. The Automations page
   has the switch, showing its state and an unreadable setting, and a stale
   write shows the current one.
 - **Outcome:** The owner stops all new unattended work with one switch,
@@ -1914,7 +1915,31 @@ separate lifecycle, visibility and evaluation gates.
 
 #### PRO-001 - Observe-first proactive intake
 
-- **Status:** Proposed; not started.
+- **Status:** Shipped (deterministic intake, F10, F17, F20, TUR-028b, two-step
+  Start/Dismiss, and flag-gated read-only `auto`; optional local LLM assessor
+  `PRO-001c` remains deferred). Migration `0049_proactive_github_watches.sql`
+  adds `integration_writes` (F20 write-ahead body hashes and approved issue
+  links for `github.create_comment`, reconciled `pending -> uncertain` at
+  startup with content-free `integration_uncertain` notices and swept after 30
+  days), `watches`, `watch_repositories`, `watch_stream_states`,
+  `watch_threads`, `watch_events`, `watch_event_expiries`,
+  `watch_pending_fires`, and event-automation extensions (`schedule_kind =
+  'event'`, `automations.watch_id`, `automations.predicate_json`,
+  `automation_runs.watch_event_id`). The public-only `WatchService`
+  (`proto/turing/v1/watches.proto`) resolves repositories and listed actors to
+  immutable numeric GitHub IDs at save time, polls via `maintenance.Loop` (4
+  FIFO poll slots, 300 req/min pacer, 1,000-request connection reserve,
+  `boundedjson.DecodeArray`, credential redaction on decoded strings, F10
+  cursor/ETag/backlog-clamp/failure classifier, and TUR-028b quiet fences),
+  surfaces suspended watches (Stage 3) and open proposals (Stage 5) in
+  `AttentionService` with `attention.changed` hints, enforces F17 sticky
+  thread dismissal (`dismiss_generation` + bounded sweep) and search/recall
+  exclusion for `watch_event` and attached thread sessions, gates `auto` mode
+  on `TURING_PROACTIVE_AUTO_ENABLED` + audited acknowledgement +
+  `tools.UnattendedReadTools` + `watch_grant_revoked` revalidation +
+  `watch_pending_fires` terminal-transition coalescing, and exposes Watches
+  management, lazy proposal review/Confirm/Dismiss, and `integration_uncertain`
+  issue-link notices in the Flutter app.
 - **Outcome:** Turing notices events on watched GitHub repositories and
   proposes work, and starts work unattended only where the owner explicitly
   allows it.

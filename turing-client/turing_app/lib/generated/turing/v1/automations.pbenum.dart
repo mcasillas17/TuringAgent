@@ -25,15 +25,22 @@ class AutomationScheduleKind extends $pb.ProtobufEnum {
       AutomationScheduleKind._(
           2, _omitEnumNames ? '' : 'AUTOMATION_SCHEDULE_KIND_DAILY');
 
+  /// Triggered by admitted events on a proactive GitHub watch (PRO-001).
+  /// Never fired by the time scheduler.
+  static const AutomationScheduleKind AUTOMATION_SCHEDULE_KIND_EVENT =
+      AutomationScheduleKind._(
+          3, _omitEnumNames ? '' : 'AUTOMATION_SCHEDULE_KIND_EVENT');
+
   static const $core.List<AutomationScheduleKind> values =
       <AutomationScheduleKind>[
     AUTOMATION_SCHEDULE_KIND_UNSPECIFIED,
     AUTOMATION_SCHEDULE_KIND_INTERVAL,
     AUTOMATION_SCHEDULE_KIND_DAILY,
+    AUTOMATION_SCHEDULE_KIND_EVENT,
   ];
 
   static final $core.List<AutomationScheduleKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 2);
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
   static AutomationScheduleKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

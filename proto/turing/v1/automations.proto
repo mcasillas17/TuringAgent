@@ -52,6 +52,25 @@ message Automation {
   // created, kept separate so it never rewrites the outcome of last_run_id.
   string last_occurrence_failure_code = 15;
   google.protobuf.Timestamp last_occurrence_failed_at = 16;
+
+  // Set when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT: the watch this
+  // event automation belongs to and its deterministic metadata predicate.
+  string watch_id = 17;
+  AutomationEventPredicate event_predicate = 18;
+}
+
+// Deterministic metadata predicate for an event automation (PRO-001).
+// No wildcards are allowed. Any rule naming a label never fires auto.
+message AutomationEventPredicate {
+  // Non-empty subset of "issue", "pull_request", "comment".
+  repeated string event_kinds = 1;
+  // Optional subset of the watch's numeric repository ids.
+  repeated int64 repo_ids = 2;
+  // Optional exact label names (case-insensitive). Naming a label makes the
+  // rule observe-only.
+  repeated string labels = 3;
+  // Optional numeric GitHub user ids of admitted authors.
+  repeated int64 actor_ids = 4;
 }
 
 // A tool named by the pair the orchestrator's policy lookup uses, so an
@@ -66,10 +85,12 @@ enum AutomationScheduleKind {
   AUTOMATION_SCHEDULE_KIND_UNSPECIFIED = 0;
   AUTOMATION_SCHEDULE_KIND_INTERVAL = 1;
   AUTOMATION_SCHEDULE_KIND_DAILY = 2;
+  // Triggered by admitted events on a proactive GitHub watch (PRO-001).
+  // Never fired by the time scheduler.
+  AUTOMATION_SCHEDULE_KIND_EVENT = 3;
 }
 
-// Two shapes, both trivially checkable. A cron expression would be more
-// expressive and much harder to be sure about; nothing here needs it yet.
+// Two time-based shapes plus event-triggered watch rules.
 message AutomationSchedule {
   AutomationScheduleKind kind = 1;
 
@@ -88,6 +109,9 @@ message CreateAutomationRequest {
   AutomationSchedule schedule = 3;
   bool enabled = 4;
   repeated AutomationTool allowed_tools = 5;
+  // Required when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT.
+  string watch_id = 6;
+  AutomationEventPredicate event_predicate = 7;
 }
 
 message UpdateAutomationRequest {
@@ -96,6 +120,9 @@ message UpdateAutomationRequest {
   string prompt = 3;
   AutomationSchedule schedule = 4;
   repeated AutomationTool allowed_tools = 5;
+  // Required when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT.
+  string watch_id = 6;
+  AutomationEventPredicate event_predicate = 7;
 }
 
 message SetAutomationEnabledRequest {

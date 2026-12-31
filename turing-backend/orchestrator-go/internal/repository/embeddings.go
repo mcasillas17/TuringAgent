@@ -232,6 +232,7 @@ func (r *Repository) syncPendingMessageEmbeddings(
 		 AND e.model = ?
 		WHERE e.message_id IS NULL
 		  AND length(trim(m.content, ' ' || char(9) || char(10) || char(13))) > 0
+		  AND NOT EXISTS (SELECT 1 FROM watch_threads wt WHERE wt.session_id = s.id)
 		  AND (
 			(m.role IN ('user', 'assistant') AND m.content_type IN ('', 'text')) OR
 			(m.role = 'system' AND m.content_type = ?)

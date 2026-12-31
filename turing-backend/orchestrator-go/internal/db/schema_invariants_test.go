@@ -286,6 +286,22 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	{table: "channel_bindings", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 	{table: "channel_inbound_events", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 	{table: "channel_deliveries", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{
+		table:     "integration_writes",
+		kind:      schemaTableIndependent,
+		rationale: "Write-ahead body hashes and approved issue links for GitHub comment loop guarding; intentionally outlive session deletion and are swept after 30 days.",
+	},
+	{
+		table:     "watches",
+		kind:      schemaTableIndependent,
+		rationale: "Owner-authored proactive GitHub watches with explicit enablement, mode, and retention lifecycle.",
+	},
+	{table: "watch_repositories", kind: schemaTableCascadeOwned, sourceTable: "watches"},
+	{table: "watch_stream_states", kind: schemaTableCascadeOwned, sourceTable: "watches"},
+	{table: "watch_threads", kind: schemaTableCascadeOwned, sourceTable: "watches"},
+	{table: "watch_events", kind: schemaTableCascadeOwned, sourceTable: "watches"},
+	{table: "watch_event_expiries", kind: schemaTableCascadeOwned, sourceTable: "messages"},
+	{table: "watch_pending_fires", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

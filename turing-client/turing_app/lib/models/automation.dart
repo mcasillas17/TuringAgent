@@ -19,6 +19,7 @@ class Automation {
     this.lastRunError = '',
     this.lastOccurrenceFailureCode = '',
     this.lastOccurrenceFailedAt,
+    this.watchId = '',
   });
 
   final String automationId;
@@ -46,12 +47,14 @@ class Automation {
   final String lastRunError;
   final String lastOccurrenceFailureCode;
   final DateTime? lastOccurrenceFailedAt;
+  final String watchId;
 
   bool get hasRun => lastRunAt != null;
   bool get lastRunFailed => lastRunStatus == 'failed';
+  bool get isEventRule => schedule.kind == AutomationScheduleKind.event;
 }
 
-enum AutomationScheduleKind { interval, daily }
+enum AutomationScheduleKind { interval, daily, event }
 
 class AutomationSchedule {
   const AutomationSchedule.interval(this.intervalMinutes)
@@ -61,6 +64,11 @@ class AutomationSchedule {
   const AutomationSchedule.daily(this.dailyMinuteUtc)
     : kind = AutomationScheduleKind.daily,
       intervalMinutes = 0;
+
+  const AutomationSchedule.event()
+    : kind = AutomationScheduleKind.event,
+      intervalMinutes = 0,
+      dailyMinuteUtc = 0;
 
   final AutomationScheduleKind kind;
   final int intervalMinutes;

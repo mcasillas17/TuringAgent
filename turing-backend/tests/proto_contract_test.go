@@ -1391,11 +1391,13 @@ func TestAttentionProtoContract(t *testing.T) {
 	stringFields := map[protoreflect.Name]protoreflect.FieldNumber{
 		"session_id": 4, "session_title": 5, "approval_id": 6, "run_id": 7, "delegation_id": 8,
 		"automation_id": 9, "automation_name": 10, "occurrence_key": 11, "cause": 12,
+		"watch_id": 13, "watch_name": 14, "watch_thread_id": 15, "repository": 16, "event_kind": 18,
 	}
 	for name, number := range stringFields {
 		assertProtoField(t, row, name, number, protoreflect.StringKind, false, "")
 	}
-	members := map[protoreflect.Name]protoreflect.FieldNumber{"stage": 1, "kind": 2, "since": 3}
+	assertProtoField(t, row, "issue_number", 17, protoreflect.Int32Kind, false, "")
+	members := map[protoreflect.Name]protoreflect.FieldNumber{"stage": 1, "kind": 2, "since": 3, "issue_number": 17}
 	for name, number := range stringFields {
 		members[name] = number
 	}

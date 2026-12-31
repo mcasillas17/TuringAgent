@@ -189,8 +189,21 @@ type AttentionRow struct {
 	// an audit record id. DismissAttention takes it back unchanged.
 	OccurrenceKey string `protobuf:"bytes,11,opt,name=occurrence_key,json=occurrenceKey,proto3" json:"occurrence_key,omitempty"`
 	// A closed, content-free code saying why the row needs a person: an
-	// automation's failure or block code, or a deletion's failure class.
-	Cause         string `protobuf:"bytes,12,opt,name=cause,proto3" json:"cause,omitempty"`
+	// automation's failure or block code, a suspended watch's failure cause, or
+	// a deletion's failure class.
+	Cause string `protobuf:"bytes,12,opt,name=cause,proto3" json:"cause,omitempty"`
+	// Set on a suspended watch row and on an open watch proposal row.
+	WatchId   string `protobuf:"bytes,13,opt,name=watch_id,json=watchId,proto3" json:"watch_id,omitempty"`
+	WatchName string `protobuf:"bytes,14,opt,name=watch_name,json=watchName,proto3" json:"watch_name,omitempty"`
+	// Set on an open watch proposal row: the thread id passed to
+	// GetWatchProposal / AcceptWatchProposal / DismissWatchProposal.
+	WatchThreadId string `protobuf:"bytes,15,opt,name=watch_thread_id,json=watchThreadId,proto3" json:"watch_thread_id,omitempty"`
+	// Last-seen "owner/repo" on an open watch proposal row. Display only.
+	Repository string `protobuf:"bytes,16,opt,name=repository,proto3" json:"repository,omitempty"`
+	// GitHub issue or pull-request number on an open watch proposal row.
+	IssueNumber int32 `protobuf:"varint,17,opt,name=issue_number,json=issueNumber,proto3" json:"issue_number,omitempty"`
+	// "issue", "pull_request", or "comment" on an open watch proposal row.
+	EventKind     string `protobuf:"bytes,18,opt,name=event_kind,json=eventKind,proto3" json:"event_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -305,6 +318,48 @@ func (x *AttentionRow) GetOccurrenceKey() string {
 func (x *AttentionRow) GetCause() string {
 	if x != nil {
 		return x.Cause
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetWatchId() string {
+	if x != nil {
+		return x.WatchId
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetWatchName() string {
+	if x != nil {
+		return x.WatchName
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetWatchThreadId() string {
+	if x != nil {
+		return x.WatchThreadId
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetIssueNumber() int32 {
+	if x != nil {
+		return x.IssueNumber
+	}
+	return 0
+}
+
+func (x *AttentionRow) GetEventKind() string {
+	if x != nil {
+		return x.EventKind
 	}
 	return ""
 }
@@ -504,7 +559,7 @@ var File_turing_v1_attention_proto protoreflect.FileDescriptor
 
 const file_turing_v1_attention_proto_rawDesc = "" +
 	"\n" +
-	"\x19turing/v1/attention.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\xd1\x03\n" +
+	"\x19turing/v1/attention.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\x95\x05\n" +
 	"\fAttentionRow\x12/\n" +
 	"\x05stage\x18\x01 \x01(\x0e2\x19.turing.v1.AttentionStageR\x05stage\x122\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1e.turing.v1.AttentionSourceKindR\x04kind\x120\n" +
@@ -520,7 +575,17 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\x0fautomation_name\x18\n" +
 	" \x01(\tR\x0eautomationName\x12%\n" +
 	"\x0eoccurrence_key\x18\v \x01(\tR\roccurrenceKey\x12\x14\n" +
-	"\x05cause\x18\f \x01(\tR\x05cause\"B\n" +
+	"\x05cause\x18\f \x01(\tR\x05cause\x12\x19\n" +
+	"\bwatch_id\x18\r \x01(\tR\awatchId\x12\x1d\n" +
+	"\n" +
+	"watch_name\x18\x0e \x01(\tR\twatchName\x12&\n" +
+	"\x0fwatch_thread_id\x18\x0f \x01(\tR\rwatchThreadId\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x10 \x01(\tR\n" +
+	"repository\x12!\n" +
+	"\fissue_number\x18\x11 \x01(\x05R\vissueNumber\x12\x1d\n" +
+	"\n" +
+	"event_kind\x18\x12 \x01(\tR\teventKind\"B\n" +
 	"\x14ListAttentionRequest\x12*\n" +
 	"\x04page\x18\x01 \x01(\v2\x16.turing.v1.PageRequestR\x04page\"q\n" +
 	"\x15ListAttentionResponse\x12+\n" +

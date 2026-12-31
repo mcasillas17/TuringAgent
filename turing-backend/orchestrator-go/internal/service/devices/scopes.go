@@ -225,6 +225,23 @@ var publicMethodScopes = map[string][]string{
 	turingv1.ChannelService_RotateChannelBindingTokens_FullMethodName: {repository.DeviceScopeWorkspace},
 	turingv1.ChannelService_RevokeChannelBinding_FullMethodName:       {repository.DeviceScopeWorkspace},
 	turingv1.ChannelService_DeleteChannelBinding_FullMethodName:       {repository.DeviceScopeWorkspace},
+
+	// WatchService (public only; PRO-001 proactive GitHub watches & proposals)
+	turingv1.WatchService_ListWatches_FullMethodName:              {repository.DeviceScopeRead},
+	turingv1.WatchService_GetWatch_FullMethodName:                 {repository.DeviceScopeRead},
+	turingv1.WatchService_ListWatchProposals_FullMethodName:       {repository.DeviceScopeRead},
+	turingv1.WatchService_GetWatchProposal_FullMethodName:         {repository.DeviceScopeRead, repository.DeviceScopeApprovals},
+	turingv1.WatchService_ListWatchThreads_FullMethodName:         {repository.DeviceScopeRead},
+	turingv1.WatchService_AcceptWatchProposal_FullMethodName:      {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
+	turingv1.WatchService_DismissWatchProposal_FullMethodName:     {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
+	turingv1.WatchService_CreateWatch_FullMethodName:              {repository.DeviceScopeWorkspace},
+	turingv1.WatchService_UpdateWatch_FullMethodName:              {repository.DeviceScopeWorkspace},
+	turingv1.WatchService_SetWatchEnabled_FullMethodName:          {repository.DeviceScopeWorkspace},
+	turingv1.WatchService_SetWatchMode_FullMethodName:             {repository.DeviceScopeWorkspace},
+	turingv1.WatchService_ResumeWatch_FullMethodName:              {repository.DeviceScopeWorkspace},
+	turingv1.WatchService_DeleteWatch_FullMethodName:              {repository.DeviceScopeWorkspace},
+	turingv1.WatchService_RewatchThread_FullMethodName:            {repository.DeviceScopeWorkspace},
+	turingv1.WatchService_DetachWatchThreadSession_FullMethodName: {repository.DeviceScopeWorkspace},
 }
 
 // MethodAllowedScopes returns the read-only slice of scopes that permit a

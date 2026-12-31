@@ -42,6 +42,12 @@ class AttentionRow {
     this.automationName = '',
     this.occurrenceKey = '',
     this.cause = '',
+    this.watchId = '',
+    this.watchName = '',
+    this.watchThreadId = '',
+    this.repository = '',
+    this.issueNumber = 0,
+    this.eventKind = '',
   });
 
   final AttentionStage stage;
@@ -62,9 +68,17 @@ class AttentionRow {
   /// unchanged, so a newer failure is never hidden by a stale screen.
   final String occurrenceKey;
 
-  /// A closed, content-free code: an automation's failure or block, or a
-  /// deletion's failure class.
+  /// A closed, content-free code: an automation's failure or block, a
+  /// suspended watch's cause, or a deletion's failure class.
   final String cause;
+
+  /// Set on suspended watch and open proposal rows.
+  final String watchId;
+  final String watchName;
+  final String watchThreadId;
+  final String repository;
+  final int issueNumber;
+  final String eventKind;
 
   /// The row's subject. One subject is one row, so this identifies a row
   /// across refetches even when its stage or position changes.
@@ -73,6 +87,9 @@ class AttentionRow {
     AttentionSourceKind.delegation => 'delegation:$delegationId',
     AttentionSourceKind.automation => 'automation:$automationId',
     AttentionSourceKind.deletion => 'deletion:$sessionId',
+    AttentionSourceKind.watch when watchId.isNotEmpty => 'watch:$watchId',
+    AttentionSourceKind.proposal when watchThreadId.isNotEmpty =>
+      'proposal:$watchThreadId',
     AttentionSourceKind.watch ||
     AttentionSourceKind.proposal ||
     AttentionSourceKind.unknown =>

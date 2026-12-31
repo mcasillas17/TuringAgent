@@ -50,6 +50,7 @@ type Repository struct {
 	// prove that no other pass — read-only or writing — is inside the vault at
 	// the same time, and that no database transaction is held while it is.
 	memoryVaultPassBarrier func()
+	proactiveAutoEnabled   bool
 	// memoryReconcileScanAnchor overrides the timestamp a pass treats as "when
 	// this walk started" (test-only; always empty in production). It lets a
 	// test place a row on either side of the anchor without racing a clock.
@@ -626,7 +627,9 @@ func searchMessagesPredicate(input searchMessagesInput) (string, []any, bool) {
 		 AND s.deletion_state = 'active'
 		 AND s.status IN ('active', 'archived')
 		 AND s.kind = 'chat'
-		WHERE messages_fts MATCH ?`
+		WHERE messages_fts MATCH ?
+		  AND m.content_type <> 'watch_event'
+		  AND NOT EXISTS (SELECT 1 FROM watch_threads wt WHERE wt.session_id = s.id)`
 	args := []any{fts5Phrase(query)}
 	if input.sessionID != "" {
 		predicate += ` AND m.session_id = ?`

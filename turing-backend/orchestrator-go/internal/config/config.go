@@ -186,6 +186,9 @@ type Config struct {
 	// run is given a roster, so delegation never reaches a model; profile
 	// management stays usable either way.
 	AgentTeamEnabled bool
+	// ProactiveAutoEnabled allows PRO-001 GitHub watches to switch from
+	// observe mode to automatic unattended read-only firing (default false).
+	ProactiveAutoEnabled bool
 	// MaxDelegationsPerRun is how many tasks one Turing run may delegate.
 	MaxDelegationsPerRun int
 	// DelegationResultMaxBytes is how much of one specialist's result its join
@@ -393,6 +396,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		return Config{}, err
 	}
 	agentTeamEnabled, err := boolValue("TURING_AGENT_TEAM_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	proactiveAutoEnabled, err := boolValue("TURING_PROACTIVE_AUTO_ENABLED", false)
 	if err != nil {
 		return Config{}, err
 	}
@@ -823,6 +830,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		FilesMCPEnabled:             filesMCPEnabled,
 		OpenAIEnabled:               openAIEnabled,
 		AgentTeamEnabled:            agentTeamEnabled,
+		ProactiveAutoEnabled:        proactiveAutoEnabled,
 		OpenAIModel:                 stringValue("OPENAI_MODEL", "gpt-4o-mini"),
 		OpenAIContextWindowTokens:   openAIContextWindowTokens,
 		AgentCredentialNames:        AgentCredentialNames(agentAPIKeys),

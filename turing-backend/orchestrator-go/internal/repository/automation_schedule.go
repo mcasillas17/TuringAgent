@@ -14,6 +14,10 @@ type ScheduleKind string
 const (
 	ScheduleInterval ScheduleKind = "interval"
 	ScheduleDaily    ScheduleKind = "daily"
+	// ScheduleEvent marks a PRO-001 proactive watch rule. It has no time
+	// schedule (next_due_at stays NULL) and is never claimed by the time
+	// scheduler.
+	ScheduleEvent ScheduleKind = "event"
 )
 
 const (
@@ -55,6 +59,8 @@ func (s Schedule) Validate() error {
 		if s.DailyMinuteUTC < 0 || s.DailyMinuteUTC >= minutesPerDay {
 			return ErrScheduleDailyMinute
 		}
+		return nil
+	case ScheduleEvent:
 		return nil
 	default:
 		return ErrScheduleKindUnknown

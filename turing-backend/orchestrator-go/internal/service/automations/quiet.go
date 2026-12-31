@@ -54,6 +54,12 @@ func (s *Server) SetQuietDrainTrigger(trigger func()) {
 	s.quietDrainTrigger = trigger
 }
 
+// SetQuietActivatedHook wires a callback invoked immediately after turning
+// quiet on commits (used by PRO-001 / TUR-028b to cancel in-flight watch polls).
+func (s *Server) SetQuietActivatedHook(hook func()) {
+	s.quietActivatedHook = hook
+}
+
 // GetUnattendedQuiet reads the owner's quiet switch (TUR-028a).
 func (s *Server) GetUnattendedQuiet(ctx context.Context, _ *turingv1.GetUnattendedQuietRequest) (*turingv1.UnattendedQuiet, error) {
 	setting, err := s.repo.GetUnattendedQuiet(ctx)
@@ -83,8 +89,13 @@ func (s *Server) SetUnattendedQuiet(ctx context.Context, req *turingv1.SetUnatte
 		s.quietHealthNotifier(setting.Quiet)
 	}
 	switch {
-	case changed && setting.Quiet && s.quietDrainTrigger != nil:
-		s.quietDrainTrigger()
+	case changed && setting.Quiet:
+		if s.quietActivatedHook != nil {
+			s.quietActivatedHook()
+		}
+		if s.quietDrainTrigger != nil {
+			s.quietDrainTrigger()
+		}
 	case changed && !setting.Quiet:
 		s.dispatchPending(ctx, "turning quiet off")
 	}
