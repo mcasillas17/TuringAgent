@@ -277,19 +277,22 @@ func TestDNSRebindingAndAllowlistRedirectEscapeAndFetchErrors(t *testing.T) {
 	mux.HandleFunc("/status-500", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	})
-	mux.HandleFunc("/slow", func(w http.ResponseWriter, r *http.Request) {
-		select {
-		case <-time.After(500 * time.Millisecond):
-		case <-r.Context().Done():
-		}
+	slowRelease := make(chan struct{})
+	mux.HandleFunc("/slow", func(w http.ResponseWriter, _ *http.Request) {
+		// Wait only on slowRelease (not r.Context().Done()): on TLS close_notify
+		// Go's http.Server cancels r.Context() and returning early can race an
+		// implicit empty 200 OK back into the client before the socket closes.
+		<-slowRelease
 	})
 	tlsSrv := httptest.NewTLSServer(mux)
 	defer tlsSrv.Close()
+	// Close slowRelease before tlsSrv.Close() (LIFO) so shutdown is immediate.
+	defer close(slowRelease)
 
 	srv := New(h.repo, Options{
 		Enabled:        true,
 		AllowedDomains: []string{"rebind.example", "allowed.example"},
-		Timeout:        150 * time.Millisecond,
+		Timeout:        10 * time.Second,
 	})
 	var rebindCalls atomic.Int32
 	srv.lookupIP = func(_ context.Context, host string) ([]net.IPAddr, error) {
@@ -332,11 +335,25 @@ func TestDNSRebindingAndAllowlistRedirectEscapeAndFetchErrors(t *testing.T) {
 	if _, err := srv.CallWebTool(h.ctx, callReq(t, runID, "", ToolFetch, map[string]any{"url": "https://allowed.example/missing-ct"})); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("missing Content-Type err = %v, want PermissionDenied", err)
 	}
-	if _, err := srv.CallWebTool(h.ctx, callReq(t, runID, "", ToolFetch, map[string]any{"url": "https://allowed.example/status-500"})); status.Code(err) != codes.Unavailable {
-		t.Fatalf("HTTP 500 err = %v, want Unavailable", err)
+	if _, err := srv.CallWebTool(h.ctx, callReq(t, runID, "", ToolFetch, map[string]any{"url": "https://allowed.example/status-500"})); status.Code(err) != codes.Unavailable || !strings.Contains(err.Error(), "HTTP status 500") {
+		t.Fatalf("HTTP 500 err = %v, want Unavailable mentioning HTTP status 500", err)
 	}
-	if _, err := srv.CallWebTool(h.ctx, callReq(t, runID, "", ToolFetch, map[string]any{"url": "https://allowed.example/slow"})); status.Code(err) != codes.Unavailable {
-		t.Fatalf("timeout err = %v, want Unavailable", err)
+	// Tighten the client timeout only for /slow so earlier calls never time out
+	// under -race CPU load, and prove the configured timeout (not DefaultTimeout)
+	// governs the failure.
+	srv.timeout = 150 * time.Millisecond
+	started := time.Now()
+	_, slowErr := srv.CallWebTool(h.ctx, callReq(t, runID, "", ToolFetch, map[string]any{"url": "https://allowed.example/slow"}))
+	elapsed := time.Since(started)
+	if status.Code(slowErr) != codes.Unavailable {
+		t.Fatalf("timeout err = %v, want Unavailable", slowErr)
+	}
+	lowerErr := strings.ToLower(slowErr.Error())
+	if !strings.Contains(lowerErr, "timeout") && !strings.Contains(lowerErr, "deadline") {
+		t.Fatalf("timeout err = %v, want Unavailable mentioning timeout/deadline", slowErr)
+	}
+	if elapsed >= 5*time.Second {
+		t.Fatalf("/slow took %v, want configured 150ms timeout (well below DefaultTimeout %v)", elapsed, DefaultTimeout)
 	}
 }
 
