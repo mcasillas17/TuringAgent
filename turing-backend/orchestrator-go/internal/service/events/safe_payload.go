@@ -108,8 +108,10 @@ var ToolCallIdentityKeys = []string{"toolCallId", "toolName", "serverName", "mod
 
 var (
 	delegationCommonStringKeys = []string{
-		"delegationId", "parentRunId", "childRunId", "childSessionId",
-		"profileId", "displayName", "state", "summary",
+		"delegationId", "parentRunId", "rootRunId", "childRunId", "activeRunId", "childSessionId",
+		"profileId", "displayName", "state", "summary", "stepSummary", "handoffState",
+		"traceId", "errorCode",
+		"askedByDelegationId", "askedByProfileId", "askedByDisplayName", "askedByEmoji",
 	}
 	delegationEgressStringKeys = []string{
 		"egressConsent", "model",
@@ -389,6 +391,11 @@ func copyStringList(dst, src map[string]any, key string) {
 func projectDelegationBase(payload map[string]any) map[string]any {
 	public := projectNonEmptyStrings(payload, delegationCommonStringKeys...)
 	copyString(public, payload, "emoji")
+	copyInt64(public, payload, "depth")
+	copyInt64(public, payload, "toolCallCount")
+	copyStringList(public, payload, "selectedTools")
+	copyStringList(public, payload, "handoffFiles")
+	copyStringList(public, payload, "returnArtifacts")
 	return public
 }
 

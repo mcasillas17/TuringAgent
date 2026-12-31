@@ -230,7 +230,7 @@ contract) are shipped on the inspected baseline.
 - live-model evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a` and `AGT-000` SQLite/lease benchmarks are shipped);
 - native Flutter/Dart mobile blind-relay client transport (`MOB-002` mobile client half) — `SEC-001` device identity and opt-in public TLS/mTLS (#210), `MOB-001` mobile client packaging/TLS pinning/Ed25519 pairing/resume resync (#247; release signing keys, mobile CI builds, and physical-device sign-off remain separate), the standalone opaque-envelope blind relay (`internal/blindrelay`, `cmd/turing-relay` `serve` + `edge-proxy`, #244 + #252), the opt-in native orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, forwarding MCP, A2A, and paired-device unary gRPC with zero public port), and the private reachability runbook (`docs/architecture/always-on-agent-bridges.md`) are shipped while Compose remains loopback-only by default;
 - WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter in #244, and service-scoped Channel Gateway are shipped);
-- ACP editor integration (`ACP-001`) and URL-mode MCP elicitation — opt-in user-answered MCP form elicitation (`MCPP-007`) shipped in #248;
+- URL-mode MCP elicitation — opt-in user-answered MCP form elicitation (`MCPP-007`) shipped in #248, and the opt-in local loopback/stdio ACP editor adapter (`ACP-001`, `turing-backend/cmd/turing-acp`) is shipped;
 - agent-authored skills (`SKL-003`–`004`) or sandboxed executable tool generation (`XTOOL-001`–`002`);
 - bounded retention (`TUR-017`) and database encryption (`TUR-022`) — streaming export (`TUR-015`) and WAL-aware backup/restore/rehearsal (`TUR-016`) are shipped;
 - prospective memory and reminders (`PRS-001`), live microphone capture and mobile voice routing (`MOB-001`), and live-model modality benchmarks (`EVAL-001`).
@@ -1505,9 +1505,15 @@ separate lifecycle, visibility and evaluation gates.
 - **Scope:** Typed plan/handoff events, UI, audit, and replay.
 - **Acceptance:** Hidden delegation is impossible; reopen shows the same plan,
   agents, scopes, and outcomes.
-- **Status:** Partly shipped (PR #163): delegation events, task cards and
-  reopen. Typed plans and audit-viewer integration remain, with AUD-001 and
-  EVT-001.
+- **Status:** Shipped: `Delegation` and `delegation.*` durable events carry
+  structured orchestrator-authored `step_summary`, frozen `selected_tools`
+  scope, parent-to-child `handoff_files`/`handoff_state`, child-to-parent
+  `return_artifacts`, `tool_call_count`, and `AUD-001` `trace_id` correlation
+  identically across live streams and reopen/replay; `team.delegate`,
+  `team.handoff.completed`, and `team.handoff.failed` write content-free
+  `AUD-001` audit rows; Flutter `DelegationCard`, `DelegationTranscriptScreen`,
+  and `AuditPage` surface planning/handoff details with one-click audit
+  correlation navigation.
 - **Dependencies:** AGT-002, AUD-001, and EVT-001.
 
 #### AGT-004 - Brokered specialist requests
@@ -1831,6 +1837,18 @@ separate lifecycle, visibility and evaluation gates.
   through a separate adapter.
 - **Acceptance:** ACP cannot widen workspace roots or tool policy; closing the
   editor does not corrupt the durable run; ACP remains distinct from A2A.
+- **Status:** Shipped: standalone opt-in loopback/stdio JSON-RPC 2.0 adapter
+  binary (`turing-backend/cmd/turing-acp`) speaking exclusively to Turing's
+  authenticated public loopback gRPC API with the owner key or a `SEC-001`
+  scoped device token (zero SQLite imports). Supports ACP v1 `initialize`,
+  `session/new|load|list` (with full multi-page history replay), concurrent
+  streaming `session/prompt` (including `resource_link` references), early &
+  live `session/cancel`, bidirectional ACP `session/request_permission` plus
+  `turing/approvals/list|get|approve|deny` with server-bound `argsHash`/
+  `previewHash` and unified diff previews, post-turn delegation & continuation
+  updates over `EventService.SubscribeSessionEvents`, fail-closed `TUR-003`
+  remote egress disclosure, refusal of MCP/workspace widening, and
+  editor-disconnect teardown that preserves durable runs.
 - **Dependencies:** MCPX-001, AGT-002, and XTOOL-001.
 
 ### Workstream G - Account integrations and imports

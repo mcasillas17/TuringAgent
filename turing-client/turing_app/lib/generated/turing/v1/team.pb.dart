@@ -1865,6 +1865,13 @@ class Delegation extends $pb.GeneratedMessage {
     $core.String? rootRunId,
     $core.int? depth,
     $core.String? activeRunId,
+    $core.Iterable<$core.String>? selectedTools,
+    $core.Iterable<$core.String>? handoffFiles,
+    $core.String? handoffState,
+    $core.Iterable<$core.String>? returnArtifacts,
+    $core.String? traceId,
+    $core.String? stepSummary,
+    $core.int? toolCallCount,
   }) {
     final result = Delegation._();
     if (delegationId != null) result.delegationId = delegationId;
@@ -1901,6 +1908,13 @@ class Delegation extends $pb.GeneratedMessage {
     if (rootRunId != null) result.rootRunId = rootRunId;
     if (depth != null) result.depth = depth;
     if (activeRunId != null) result.activeRunId = activeRunId;
+    if (selectedTools != null) result.selectedTools.addAll(selectedTools);
+    if (handoffFiles != null) result.handoffFiles.addAll(handoffFiles);
+    if (handoffState != null) result.handoffState = handoffState;
+    if (returnArtifacts != null) result.returnArtifacts.addAll(returnArtifacts);
+    if (traceId != null) result.traceId = traceId;
+    if (stepSummary != null) result.stepSummary = stepSummary;
+    if (toolCallCount != null) result.toolCallCount = toolCallCount;
     return result;
   }
 
@@ -1950,6 +1964,13 @@ class Delegation extends $pb.GeneratedMessage {
     ..aOS(29, _omitFieldNames ? '' : 'rootRunId')
     ..aI(30, _omitFieldNames ? '' : 'depth')
     ..aOS(31, _omitFieldNames ? '' : 'activeRunId')
+    ..pPS(32, _omitFieldNames ? '' : 'selectedTools')
+    ..pPS(33, _omitFieldNames ? '' : 'handoffFiles')
+    ..aOS(34, _omitFieldNames ? '' : 'handoffState')
+    ..pPS(35, _omitFieldNames ? '' : 'returnArtifacts')
+    ..aOS(36, _omitFieldNames ? '' : 'traceId')
+    ..aOS(37, _omitFieldNames ? '' : 'stepSummary')
+    ..aI(38, _omitFieldNames ? '' : 'toolCallCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2279,6 +2300,61 @@ class Delegation extends $pb.GeneratedMessage {
   $core.bool hasActiveRunId() => $_has(30);
   @$pb.TagNumber(31)
   void clearActiveRunId() => $_clearField(31);
+
+  /// Frozen local tool scope granted to the delegated run, qualified as
+  /// server/tool (excluding tools behind pending consent until granted).
+  @$pb.TagNumber(32)
+  $pb.PbList<$core.String> get selectedTools => $_getList(31);
+
+  /// Read-only parent -> child sandbox files handed off for this task (#214).
+  @$pb.TagNumber(33)
+  $pb.PbList<$core.String> get handoffFiles => $_getList(32);
+
+  /// Sandbox handoff state: "", "pending", "ready", or "failed".
+  @$pb.TagNumber(34)
+  $core.String get handoffState => $_getSZ(33);
+  @$pb.TagNumber(34)
+  set handoffState($core.String value) => $_setString(33, value);
+  @$pb.TagNumber(34)
+  $core.bool hasHandoffState() => $_has(33);
+  @$pb.TagNumber(34)
+  void clearHandoffState() => $_clearField(34);
+
+  /// Child-authored sandbox artifacts promoted back to the parent conversation
+  /// (for example `delegations/{delegation_id}/{path}`).
+  @$pb.TagNumber(35)
+  $pb.PbList<$core.String> get returnArtifacts => $_getList(34);
+
+  /// AUD-001 event/trace correlation ID for this delegation's root turn.
+  @$pb.TagNumber(36)
+  $core.String get traceId => $_getSZ(35);
+  @$pb.TagNumber(36)
+  set traceId($core.String value) => $_setString(35, value);
+  @$pb.TagNumber(36)
+  $core.bool hasTraceId() => $_has(35);
+  @$pb.TagNumber(36)
+  void clearTraceId() => $_clearField(36);
+
+  /// Orchestrator-authored active planning and handoff step summary derived
+  /// from committed state, never from a model.
+  @$pb.TagNumber(37)
+  $core.String get stepSummary => $_getSZ(36);
+  @$pb.TagNumber(37)
+  set stepSummary($core.String value) => $_setString(36, value);
+  @$pb.TagNumber(37)
+  $core.bool hasStepSummary() => $_has(36);
+  @$pb.TagNumber(37)
+  void clearStepSummary() => $_clearField(37);
+
+  /// Number of tool calls recorded across the specialist run(s) so far.
+  @$pb.TagNumber(38)
+  $core.int get toolCallCount => $_getIZ(37);
+  @$pb.TagNumber(38)
+  set toolCallCount($core.int value) => $_setSignedInt32(37, value);
+  @$pb.TagNumber(38)
+  $core.bool hasToolCallCount() => $_has(37);
+  @$pb.TagNumber(38)
+  void clearToolCallCount() => $_clearField(38);
 }
 
 class ListDelegationsRequest extends $pb.GeneratedMessage {

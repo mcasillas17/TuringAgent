@@ -79,8 +79,9 @@ type ToolCallRecord struct {
 }
 
 type ToolCallBeforeResult struct {
-	Record   ToolCallRecord
-	Inserted bool
+	Record           ToolCallRecord
+	Inserted         bool
+	DelegationEvents []Event
 }
 
 type ToolCallBeforeEvent struct {
@@ -157,11 +158,19 @@ func (r *Repository) recordToolCallBeforeWithEvent(ctx context.Context, record T
 		return ToolCallBeforeResult{}, Event{}, err
 	}
 	var event Event
+	createdAt := now()
 	if !exists {
-		event, err = appendRunEventTx(ctx, tx, eventInput.SessionID, result.Record.RunID, eventInput.TraceID, eventInput.Type, eventInput.PayloadJSON, now())
+		event, err = appendRunEventTx(ctx, tx, eventInput.SessionID, result.Record.RunID, eventInput.TraceID, eventInput.Type, eventInput.PayloadJSON, createdAt)
 		if err != nil {
 			return ToolCallBeforeResult{}, Event{}, err
 		}
+	}
+	if result.Inserted {
+		delegationEvents, err := reportDelegationTx(ctx, tx, result.Record.RunID, createdAt)
+		if err != nil {
+			return ToolCallBeforeResult{}, Event{}, err
+		}
+		result.DelegationEvents = delegationEvents
 	}
 	if err := tx.Commit(); err != nil {
 		return ToolCallBeforeResult{}, Event{}, err

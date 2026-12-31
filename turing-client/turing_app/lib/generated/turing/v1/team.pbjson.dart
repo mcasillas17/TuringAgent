@@ -693,6 +693,13 @@ const Delegation$json = {
     {'1': 'root_run_id', '3': 29, '4': 1, '5': 9, '10': 'rootRunId'},
     {'1': 'depth', '3': 30, '4': 1, '5': 5, '10': 'depth'},
     {'1': 'active_run_id', '3': 31, '4': 1, '5': 9, '10': 'activeRunId'},
+    {'1': 'selected_tools', '3': 32, '4': 3, '5': 9, '10': 'selectedTools'},
+    {'1': 'handoff_files', '3': 33, '4': 3, '5': 9, '10': 'handoffFiles'},
+    {'1': 'handoff_state', '3': 34, '4': 1, '5': 9, '10': 'handoffState'},
+    {'1': 'return_artifacts', '3': 35, '4': 3, '5': 9, '10': 'returnArtifacts'},
+    {'1': 'trace_id', '3': 36, '4': 1, '5': 9, '10': 'traceId'},
+    {'1': 'step_summary', '3': 37, '4': 1, '5': 9, '10': 'stepSummary'},
+    {'1': 'tool_call_count', '3': 38, '4': 1, '5': 5, '10': 'toolCallCount'},
   ],
 };
 
@@ -719,7 +726,12 @@ final $typed_data.Uint8List delegationDescriptor = $convert.base64Decode(
     'ZEJ5UHJvZmlsZUlkEjEKFWFza2VkX2J5X2Rpc3BsYXlfbmFtZRgbIAEoCVISYXNrZWRCeURpc3'
     'BsYXlOYW1lEiQKDmFza2VkX2J5X2Vtb2ppGBwgASgJUgxhc2tlZEJ5RW1vamkSHgoLcm9vdF9y'
     'dW5faWQYHSABKAlSCXJvb3RSdW5JZBIUCgVkZXB0aBgeIAEoBVIFZGVwdGgSIgoNYWN0aXZlX3'
-    'J1bl9pZBgfIAEoCVILYWN0aXZlUnVuSWQ=');
+    'J1bl9pZBgfIAEoCVILYWN0aXZlUnVuSWQSJQoOc2VsZWN0ZWRfdG9vbHMYICADKAlSDXNlbGVj'
+    'dGVkVG9vbHMSIwoNaGFuZG9mZl9maWxlcxghIAMoCVIMaGFuZG9mZkZpbGVzEiMKDWhhbmRvZm'
+    'Zfc3RhdGUYIiABKAlSDGhhbmRvZmZTdGF0ZRIpChByZXR1cm5fYXJ0aWZhY3RzGCMgAygJUg9y'
+    'ZXR1cm5BcnRpZmFjdHMSGQoIdHJhY2VfaWQYJCABKAlSB3RyYWNlSWQSIQoMc3RlcF9zdW1tYX'
+    'J5GCUgASgJUgtzdGVwU3VtbWFyeRImCg90b29sX2NhbGxfY291bnQYJiABKAVSDXRvb2xDYWxs'
+    'Q291bnQ=');
 
 @$core.Deprecated('Use listDelegationsRequestDescriptor instead')
 const ListDelegationsRequest$json = {

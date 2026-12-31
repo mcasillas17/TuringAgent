@@ -304,6 +304,23 @@ message Delegation {
   // The active specialist run (result_run_id once a specialist continuation is
   // queued to synthesize peer results, otherwise child_run_id).
   string active_run_id = 31;
+  // Frozen local tool scope granted to the delegated run, qualified as
+  // server/tool (excluding tools behind pending consent until granted).
+  repeated string selected_tools = 32;
+  // Read-only parent -> child sandbox files handed off for this task (#214).
+  repeated string handoff_files = 33;
+  // Sandbox handoff state: "", "pending", "ready", or "failed".
+  string handoff_state = 34;
+  // Child-authored sandbox artifacts promoted back to the parent conversation
+  // (for example `delegations/{delegation_id}/{path}`).
+  repeated string return_artifacts = 35;
+  // AUD-001 event/trace correlation ID for this delegation's root turn.
+  string trace_id = 36;
+  // Orchestrator-authored active planning and handoff step summary derived
+  // from committed state, never from a model.
+  string step_summary = 37;
+  // Number of tool calls recorded across the specialist run(s) so far.
+  int32 tool_call_count = 38;
 }
 
 message ListDelegationsRequest {

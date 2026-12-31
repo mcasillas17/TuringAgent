@@ -120,7 +120,10 @@ const List<String> _knownAuditActions = [
   'a2a.peer.credential_rotated',
   'a2a.peer.credential_cleared',
   'a2a.peer.deleted',
+  'team.delegate',
   'team.ask',
+  'team.handoff.completed',
+  'team.handoff.failed',
   'team.profile.saved',
   'skill.import.staged',
   'skill.import.installed',
@@ -202,6 +205,7 @@ const Set<String> _dangerAuditActions = {
   'automation.routing_unavailable',
   'mcp.elicitation.refused',
   'watch.suspended',
+  'team.handoff.failed',
   'session.artifact.cleanup.failed',
   'session.vault_artifact.cleanup.failed',
 };
@@ -269,6 +273,8 @@ const Set<String> _successAuditActions = {
   'watch.resumed',
   'watch.proposal.accepted',
   'watch.thread.rewatched',
+  'team.delegate',
+  'team.handoff.completed',
   'inbound_mcp.client.created',
   'inbound_mcp.client.scopes_updated',
   'inbound_mcp.client.token_rotated',
@@ -448,13 +454,22 @@ String _formatAuditDuration(AppLocalizations l10n, int milliseconds) {
 
 /// Read-only viewer for the backend's redacted `AuditService` trail.
 class AuditPage extends StatefulWidget {
-  const AuditPage({super.key, required this.apiClient, this.clock});
+  const AuditPage({
+    super.key,
+    required this.apiClient,
+    this.clock,
+    this.initialCorrelationId,
+  });
 
   final TuringApi apiClient;
 
   /// Injectable clock for relative time-window presets (`Last 24h`, `Last 7d`,
   /// `Last 30d`). Defaults to [DateTime.now].
   final DateTime Function()? clock;
+
+  /// Optional AUD-001 correlation ID (e.g. a delegation's parent run ID) to
+  /// pre-filter the audit trail when opened from a task card or transcript.
+  final String? initialCorrelationId;
 
   @override
   State<AuditPage> createState() => _AuditPageState();
@@ -500,7 +515,25 @@ class _AuditPageState extends State<AuditPage> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialCorrelationId?.trim();
+    if (initial != null && initial.isNotEmpty) {
+      _correlationController.text = initial;
+      _activeQuery = _FrozenAuditQuery(
+        correlationId: initial,
+        order: _order,
+      );
+    }
     _loadFirstPage();
+  }
+
+  @override
+  void didUpdateWidget(covariant AuditPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.initialCorrelationId?.trim();
+    final prev = oldWidget.initialCorrelationId?.trim();
+    if (next != null && next.isNotEmpty && next != prev) {
+      _filterByCorrelation(next);
+    }
   }
 
   @override

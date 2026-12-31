@@ -166,12 +166,120 @@ void main() {
     expect(icon.color, const AppPalette.dark().warning);
     expect(find.byIcon(Icons.help_outline), findsNothing);
   });
+
+  testWidgets(
+    'AGT-003 transcript header surfaces plan, scope, handoff artifacts, correlation IDs, brief, and Audit button',
+    (tester) async {
+      var auditOpened = 0;
+      final api = _TranscriptApi()
+        ..messages = [
+          Message(
+            messageId: 'msg_brief',
+            runId: 'run_child',
+            role: 'user',
+            contentType: 'delegation_brief',
+            content:
+                'BEGIN TURING_RETRIEVED_DELEGATION_BRIEF_abc123\n'
+                'Task:\nReview draft\n\nContext:\nCheck 2024 figures.\n'
+                'END TURING_RETRIEVED_DELEGATION_BRIEF_abc123',
+            sequence: 1,
+            createdAt: DateTime.utc(2026, 10, 1),
+          ),
+          Message(
+            messageId: 'msg_out',
+            runId: 'run_child',
+            role: 'assistant',
+            content: 'Reviewed and wrote summary.',
+            sequence: 2,
+            createdAt: DateTime.utc(2026, 10, 1),
+          ),
+        ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DelegationTranscriptScreen(
+            delegation: const Delegation(
+              delegationId: 'dlg_agt',
+              parentRunId: 'run_parent_99',
+              childSessionId: 'sess_child',
+              childRunId: 'run_child_99',
+              displayName: 'Research',
+              emoji: '🔬',
+              task: 'Review draft',
+              state: 'completed',
+              summary: '🔬 Research completed',
+              selectedTools: ['files/files.read'],
+              handoffFiles: ['notes/draft.md'],
+              handoffState: 'ready',
+              returnArtifacts: ['delegations/dlg_agt/summary.md'],
+              traceId: 'trace_agt_99',
+              stepSummary: 'Handed back with 1 artifact',
+              toolCallCount: 1,
+            ),
+            apiClient: api,
+            onInspectAudit: () => auditOpened++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Handed back with 1 artifact'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('files/files.read'), findsOneWidget);
+      expect(find.text('notes/draft.md'), findsOneWidget);
+      expect(find.text('delegations/dlg_agt/summary.md'), findsOneWidget);
+      expect(find.text('run_parent_99'), findsOneWidget);
+      expect(find.text('run_child_99'), findsOneWidget);
+      expect(find.text('trace_agt_99'), findsOneWidget);
+      expect(find.text('Delegation brief'), findsOneWidget);
+      expect(find.text('Reviewed and wrote summary.'), findsOneWidget);
+
+      // Expanding the brief strips raw security framing delimiters.
+      await tester.tap(find.text('Delegation brief'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Check 2024 figures.'), findsOneWidget);
+      expect(find.textContaining('BEGIN TURING_RETRIEVED'), findsNothing);
+
+      // Refresh re-fetches getDelegation to update stepSummary & toolCallCount.
+      api.refreshedDelegation = const Delegation(
+        delegationId: 'dlg_agt',
+        parentRunId: 'run_parent_99',
+        childSessionId: 'sess_child',
+        childRunId: 'run_child_99',
+        displayName: 'Research',
+        emoji: '🔬',
+        task: 'Review draft',
+        state: 'completed',
+        summary: '🔬 Research completed',
+        stepSummary: 'Handed back with 2 artifacts',
+        toolCallCount: 4,
+      );
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('Handed back with 2 artifacts'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+
+      await tester.tap(find.text('Audit'));
+      expect(auditOpened, 1);
+    },
+  );
 }
 
 class _TranscriptApi extends Fake implements TuringApi {
   bool fail = false;
   List<Message> messages = const [];
+  Delegation? refreshedDelegation;
   final requested = <String>[];
+
+  @override
+  Future<Delegation> getDelegation({required String delegationId}) async {
+    if (refreshedDelegation != null) {
+      return refreshedDelegation!;
+    }
+    throw const TuringApiException(
+      code: 'team_unsupported',
+      message: 'not configured',
+    );
+  }
 
   @override
   Future<List<Message>> listMessages({

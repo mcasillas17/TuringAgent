@@ -714,6 +714,18 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 	if askedByDelegationID != "" {
 		summary = specialistName(parentInfo.Emoji, parentInfo.DisplayName) + " asked " + title
 	}
+	startedStepSummary := delegationStepSummary(DelegationRecord{
+		State:        delegation.State,
+		HandoffState: handoffState,
+		HandoffFiles: handoffFiles,
+		EgressTools:  egressTools,
+		ExternalAgentID: func() string {
+			if externalTarget != nil {
+				return externalTarget.AgentID
+			}
+			return ""
+		}(),
+	})
 	startedMap := map[string]any{
 		"delegationId":   delegation.ID,
 		"parentRunId":    input.ParentRunID,
@@ -726,7 +738,13 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		"emoji":          profile.Emoji,
 		"state":          delegation.State,
 		"summary":        summary,
+		"stepSummary":    startedStepSummary,
+		"traceId":        rootTraceID,
 		"task":           input.Task,
+		"selectedTools":  append([]string{}, childSelectedTools...),
+		"handoffFiles":   append([]string{}, handoffFiles...),
+		"handoffState":   handoffState,
+		"toolCallCount":  0,
 		"egressTools":    append([]string{}, egressTools...),
 		"egressConsent":  consent,
 		"egressRequired": egressRequired,
@@ -836,9 +854,18 @@ func (r *Repository) DelegationHandoffCopies(ctx context.Context, delegationID s
 // re-checks that both the parent and child sessions are still active so a
 // withdrawal that started during the file copy is noticed immediately.
 func (r *Repository) CompleteDelegationHandoff(ctx context.Context, delegationID, childSessionID, childRunID string, artifactIDs []string) error {
+	_, err := r.CompleteDelegationHandoffWithEvents(ctx, delegationID, childSessionID, childRunID, artifactIDs)
+	return err
+}
+
+// CompleteDelegationHandoffWithEvents finalizes the child's handoff manifest
+// rows, transitions handoff_state from 'pending' to 'ready', and appends a
+// delegation.updated event on the parent stream so live viewers observe the
+// ready handoff state immediately (AGT-003).
+func (r *Repository) CompleteDelegationHandoffWithEvents(ctx context.Context, delegationID, childSessionID, childRunID string, artifactIDs []string) ([]Event, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 	var parentState, childState string
@@ -851,13 +878,13 @@ func (r *Repository) CompleteDelegationHandoff(ctx context.Context, delegationID
 		delegationID, childSessionID,
 	).Scan(&parentState, &childState)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ErrSessionDeleting
+		return nil, ErrSessionDeleting
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if parentState != "active" || childState != "active" {
-		return ErrSessionDeleting
+		return nil, ErrSessionDeleting
 	}
 	finalizedAt := now()
 	for _, artifactID := range artifactIDs {
@@ -866,24 +893,46 @@ func (r *Repository) CompleteDelegationHandoff(ctx context.Context, delegationID
 			SET state = ?, finalized_at = COALESCE(finalized_at, ?)
 			WHERE id = ? AND session_id = ? AND run_id = ?`,
 			SandboxArtifactStateReady, finalizedAt, artifactID, childSessionID, childRunID); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `
+	res, err := tx.ExecContext(ctx, `
 		UPDATE delegations SET handoff_state = ? WHERE id = ? AND handoff_state = ?`,
-		DelegationHandoffStateReady, delegationID, DelegationHandoffStatePending); err != nil {
-		return err
+		DelegationHandoffStateReady, delegationID, DelegationHandoffStatePending)
+	if err != nil {
+		return nil, err
 	}
-	return tx.Commit()
+	var updatedEvents []Event
+	if affected, err := res.RowsAffected(); err == nil && affected > 0 {
+		updatedEvents, err = reportDelegationTx(ctx, tx, childRunID, finalizedAt)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return updatedEvents, nil
 }
 
 // MaxStaleHandoffBatch bounds how many stranded pending handoffs one sweep
 // transaction fails, keeping write transactions short.
 const MaxStaleHandoffBatch = 100
 
+// StaleHandoffFailure identifies one stranded pending handoff failed by
+// FailStalePendingDelegationHandoffs so the team service can record a
+// content-free AUD-001 team.handoff.failed audit entry.
+type StaleHandoffFailure struct {
+	DelegationID string
+	ParentRunID  string
+	ChildRunID   string
+	ProfileID    string
+}
+
 // StaleHandoffBatch reports what FailStalePendingDelegationHandoffs ended.
 type StaleHandoffBatch struct {
 	Failed             []string
+	Failures           []StaleHandoffFailure
 	Events             []Event
 	ContinuationRunIDs []string
 }
@@ -901,7 +950,7 @@ func (r *Repository) FailStalePendingDelegationHandoffs(ctx context.Context) (St
 	defer func() { _ = tx.Rollback() }()
 
 	rows, err := tx.QueryContext(ctx, `
-		SELECT d.id, d.child_run_id
+		SELECT d.id, d.parent_run_id, d.child_run_id, d.profile_id
 		FROM delegations d
 		JOIN agent_runs child ON child.id = d.child_run_id
 		JOIN agent_runs parent ON parent.id = d.parent_run_id
@@ -913,11 +962,10 @@ func (r *Repository) FailStalePendingDelegationHandoffs(ctx context.Context) (St
 	if err != nil {
 		return StaleHandoffBatch{}, err
 	}
-	type stale struct{ delegationID, childRunID string }
-	var items []stale
+	var items []StaleHandoffFailure
 	for rows.Next() {
-		var s stale
-		if err := rows.Scan(&s.delegationID, &s.childRunID); err != nil {
+		var s StaleHandoffFailure
+		if err := rows.Scan(&s.DelegationID, &s.ParentRunID, &s.ChildRunID, &s.ProfileID); err != nil {
 			return StaleHandoffBatch{}, errors.Join(err, rows.Close())
 		}
 		items = append(items, s)
@@ -930,11 +978,11 @@ func (r *Repository) FailStalePendingDelegationHandoffs(ctx context.Context) (St
 	for _, item := range items {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE delegations SET handoff_state = ? WHERE id = ? AND handoff_state = ?`,
-			DelegationHandoffStateFailed, item.delegationID, DelegationHandoffStatePending); err != nil {
+			DelegationHandoffStateFailed, item.DelegationID, DelegationHandoffStatePending); err != nil {
 			return StaleHandoffBatch{}, err
 		}
 		result, err := failRunTx(ctx, tx, FailRunInput{
-			RunID:              item.childRunID,
+			RunID:              item.ChildRunID,
 			Failure:            runoutcome.ArtifactHandoffFailedFailure(),
 			allowedFrom:        []string{lifecycleQueued},
 			resolveVersionInTx: true,
@@ -945,7 +993,8 @@ func (r *Repository) FailStalePendingDelegationHandoffs(ctx context.Context) (St
 		if err != nil {
 			return StaleHandoffBatch{}, err
 		}
-		batch.Failed = append(batch.Failed, item.childRunID)
+		batch.Failed = append(batch.Failed, item.ChildRunID)
+		batch.Failures = append(batch.Failures, item)
 		batch.Events = append(batch.Events, result.Events...)
 		batch.Events = append(batch.Events, result.Delegation...)
 		if result.ContinuationRunID != "" {

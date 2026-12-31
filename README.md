@@ -208,12 +208,15 @@ to the conversation and Turing answers from them in a follow-up reply. Each
 result is cut to `TURING_DELEGATION_RESULT_MAX_BYTES` (default 8192), and the
 cut is marked. A turn that fails or that you cancel stops the tasks it started,
 and a note in the conversation says whose work was stopped. In the app, each
-task is a card under the turn that asked for it, with who is doing what and how
-it is going, **Cancel** while it runs and **View work** to read the
-specialist's conversation. A task's approval is decided on its card. The
+task is a card under the turn that asked for it, with who is doing what,
+orchestrator-authored step summary, granted tool scope, parent-to-child and
+returned sandbox handoff artifacts, **Cancel** while it runs, **View work** to
+read the specialist's conversation and `AUD-001` correlation IDs, and **Audit**
+to jump straight to the filtered audit trail. A task's approval is decided on its card. The
 results show as a collapsed "Results from the team" row, Turing's answer from
 them is marked with who helped, and a note that work was stopped is a status
-line. Reopening a conversation rebuilds the cards. A task whose specialist
+line. Reopening a conversation rebuilds the cards with the same plan, scopes,
+handoff artifacts, and outcomes. A task whose specialist
 would use a tool that leaves the machine, such as GitHub, waits on its card
 until you decide for that task alone: **Allow…** shows where its tool calls may
 go and what may leave, as a send's consent does, and **Run without** runs it
@@ -294,6 +297,7 @@ permissions when existing sandbox content is inaccessible. Do not commit `.env`.
 After setup, operate the backend with the `turing` command in `turing-backend/`:
 
 ```bash
+./turing doctor       # first-run local-readiness preflight (Docker/Colima, Compose v2, .env, bind dirs, engine & model)
 ./turing start        # build the images the first time, start Turing, and wait until it is healthy
 ./turing status       # one-screen health report; exits 1 when a check fails
 ./turing connect      # the backend URL and the key the app asks for
@@ -412,6 +416,7 @@ your `PATH` to run it from anywhere. `./turing help` prints the full usage.
 | `./turing restart [--build] [--yes]` | Stops, then starts. This ends a reply in progress, so it asks first. |
 | `./turing logs [service] [-f]` | Shows a service's recent log; `-f` follows it. The service is `orchestrator`, `runtime`, `files` or `system`; the default is all four. |
 | `./turing status` | One-screen health report. It never prints a secret, and exits 1 when a check fails. |
+| `./turing doctor` | First-run local-readiness preflight checking Docker/Colima, Compose v2, `.env` permissions/keys, bind-source directory hygiene, and local inference engine & model pull status, printing copy-pasteable fix commands and exiting 1 when action is needed (never opens SQLite). |
 | `./turing connect [--rotate-key] [--yes]` | Shows the backend URL and the key for the app. `--rotate-key` makes a new key and, when you agree, applies it by restarting the orchestrator. `scripts/rotate-client-key.sh` now calls this. |
 | `./turing config` | Changes settings from a menu, at a terminal. |
 | `./turing config show`, `get KEY` | Lists the settings you can change, or prints one. A secret shows only as set or not set, and is never printed. |
@@ -634,9 +639,26 @@ hex characters of SHA-256 over the ID's exact UTF-8 bytes. While the
 orchestrator remains stopped, use a SQLite client to run
 `DROP TABLE legacy_skill_export_recovery;`, then restart.
 
+### Optional local editor adapter (`ACP-001`)
+
+Compatible editors (VS Code, Zed, Neovim) can connect over stdio JSON-RPC 2.0
+using the opt-in standalone adapter `turing-backend/cmd/turing-acp`:
+
+```bash
+go build -o ./turing-acp ./turing-backend/cmd/turing-acp
+./turing-acp --env-file turing-backend/.env
+```
+
+`turing-acp` speaks strictly to Turing's loopback gRPC API (`127.0.0.1`,
+`::1`, or `localhost`), authenticates with `TURING_ACP_TOKEN` (including a
+`SEC-001` scoped device token), `TURING_CLIENT_API_KEY`, `--token-file`, or
+`--env-file`, and never imports SQLite or widens workspace roots, MCP servers,
+approvals, or `TUR-003` remote egress disclosure. Closing the editor tears
+down only the local stream subscription without cancelling durable runs.
+
 ## Troubleshooting
 
-- **Backend is not reachable:** run `./turing status`, which names the check that fails; `./turing logs` shows a service's recent log. Otherwise check that Docker Compose is running and port `3000` is free.
+- **Backend is not reachable:** run `./turing doctor` (for local prerequisites: Docker/Colima, Compose v2, `.env`, bind-source directories, engine/model) or `./turing status`, which names the check that fails; `./turing logs` shows a service's recent log. Otherwise check that Docker Compose is running and port `3000` is free.
 - **The orchestrator refuses its database** (`./turing logs orchestrator` shows `database refused`): a newer Turing build, or a development branch with a migration this build lacks, migrated it, or it holds tables beside a missing or empty `schema_migrations` ledger. The refusal changes no table or row, and there is no override. Restore the backup taken before the upgrade (for a development branch, the one taken before applying its migrations), recreate a disposable development database (stop the stack and move `turing-backend/data/turing.db*` aside), or run the matching newer build. Deleting a `schema_migrations` row does not undo a migration.
 - **Authentication fails:** confirm the Flutter API key matches `TURING_CLIENT_API_KEY` in `turing-backend/.env`; `./turing connect` shows it. If you changed the key but did not restart, `./turing restart` makes the orchestrator use it.
 - **No model response:** run `./turing engine check`, which names the step that fails (the engine does not answer, the model is not there, it does not stream, or it does not call tools) and what to change. `./turing engine detect` shows which engines answer on this machine.

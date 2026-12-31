@@ -209,4 +209,72 @@ void main() {
     expect(updated.externalAgentEndpointHost, 'api.anthropic.com');
     expect(updated.model, 'claude-sonnet-4-5');
   });
+
+  test('AGT-003 planning, scope, handoff artifacts, and traceId round-trip from proto and events', () {
+    final fromProto = GrpcMappers.delegationToModel(
+      teampb.Delegation(
+        delegationId: 'dlg_agt003',
+        parentRunId: 'run_parent',
+        childSessionId: 'sess_child',
+        childRunId: 'run_child',
+        displayName: 'Research',
+        emoji: '🔬',
+        task: 'Review draft',
+        state: 'completed',
+        summary: '🔬 Research completed',
+        selectedTools: ['files/files.read', 'system/system.time'],
+        handoffFiles: ['notes/draft.md'],
+        handoffState: 'ready',
+        returnArtifacts: ['delegations/dlg_agt003/summary.md'],
+        traceId: 'trace_agt003',
+        stepSummary: 'Handed back with 1 artifact',
+        toolCallCount: 2,
+      ),
+    );
+    expect(fromProto.selectedTools, ['files/files.read', 'system/system.time']);
+    expect(fromProto.handoffFiles, ['notes/draft.md']);
+    expect(fromProto.handoffState, 'ready');
+    expect(fromProto.returnArtifacts, ['delegations/dlg_agt003/summary.md']);
+    expect(fromProto.traceId, 'trace_agt003');
+    expect(fromProto.stepSummary, 'Handed back with 1 artifact');
+    expect(fromProto.toolCallCount, 2);
+    expect(fromProto.auditCorrelationId, 'run_parent');
+
+    final started = Delegation.fromEvent(
+      null,
+      _payload({
+        'state': 'queued',
+        'task': 'Review draft',
+        'selectedTools': ['files/files.read'],
+        'handoffFiles': ['notes/draft.md'],
+        'handoffState': 'pending',
+        'traceId': 'trace_agt003',
+        'stepSummary': 'Preparing 1 handoff file',
+        'toolCallCount': 0,
+      }),
+    )!;
+    expect(started.handoffState, 'pending');
+    expect(started.handoffFiles, ['notes/draft.md']);
+    expect(started.selectedTools, ['files/files.read']);
+    expect(started.traceId, 'trace_agt003');
+    expect(started.stepSummary, 'Preparing 1 handoff file');
+
+    final finished = Delegation.fromEvent(
+      started,
+      _payload({
+        'state': 'completed',
+        'handoffState': 'ready',
+        'returnArtifacts': ['delegations/dlg_1/summary.md'],
+        'stepSummary': 'Handed back with 1 artifact',
+        'toolCallCount': 2,
+        'continuationRunId': 'run_cont',
+      }),
+    )!;
+    expect(finished.handoffFiles, ['notes/draft.md']);
+    expect(finished.handoffState, 'ready');
+    expect(finished.returnArtifacts, ['delegations/dlg_1/summary.md']);
+    expect(finished.stepSummary, 'Handed back with 1 artifact');
+    expect(finished.toolCallCount, 2);
+    expect(finished.traceId, 'trace_agt003');
+  });
 }

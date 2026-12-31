@@ -1092,11 +1092,22 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 	case "watch.thread.session_full":
 		payload.DisplayName = auditString(object, "watchId", maxAuditDisplayNameBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
-	case "team.ask":
+	case "team.delegate", "team.ask":
 		payload.ServerName = auditString(object, "serverName", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
 		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Phase = auditString(object, "phase", maxAuditPhaseBytes)
+		payload.RequestId = auditString(object, "requestId", maxAuditRequestIDBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+		payload.Scopes = auditStringList(object, "scopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
+	case "team.handoff.completed", "team.handoff.failed":
+		payload.ServerName = auditString(object, "serverName", maxAuditServerNameBytes)
+		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
+		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
+		payload.Phase = auditString(object, "phase", maxAuditPhaseBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.RequestId = auditString(object, "requestId", maxAuditRequestIDBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	case "team.profile.saved":
 		payload.DisplayName = auditString(object, "profileId", maxAuditDisplayNameBytes)

@@ -1568,7 +1568,24 @@ type Delegation struct {
 	Depth int32 `protobuf:"varint,30,opt,name=depth,proto3" json:"depth,omitempty"`
 	// The active specialist run (result_run_id once a specialist continuation is
 	// queued to synthesize peer results, otherwise child_run_id).
-	ActiveRunId   string `protobuf:"bytes,31,opt,name=active_run_id,json=activeRunId,proto3" json:"active_run_id,omitempty"`
+	ActiveRunId string `protobuf:"bytes,31,opt,name=active_run_id,json=activeRunId,proto3" json:"active_run_id,omitempty"`
+	// Frozen local tool scope granted to the delegated run, qualified as
+	// server/tool (excluding tools behind pending consent until granted).
+	SelectedTools []string `protobuf:"bytes,32,rep,name=selected_tools,json=selectedTools,proto3" json:"selected_tools,omitempty"`
+	// Read-only parent -> child sandbox files handed off for this task (#214).
+	HandoffFiles []string `protobuf:"bytes,33,rep,name=handoff_files,json=handoffFiles,proto3" json:"handoff_files,omitempty"`
+	// Sandbox handoff state: "", "pending", "ready", or "failed".
+	HandoffState string `protobuf:"bytes,34,opt,name=handoff_state,json=handoffState,proto3" json:"handoff_state,omitempty"`
+	// Child-authored sandbox artifacts promoted back to the parent conversation
+	// (for example `delegations/{delegation_id}/{path}`).
+	ReturnArtifacts []string `protobuf:"bytes,35,rep,name=return_artifacts,json=returnArtifacts,proto3" json:"return_artifacts,omitempty"`
+	// AUD-001 event/trace correlation ID for this delegation's root turn.
+	TraceId string `protobuf:"bytes,36,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	// Orchestrator-authored active planning and handoff step summary derived
+	// from committed state, never from a model.
+	StepSummary string `protobuf:"bytes,37,opt,name=step_summary,json=stepSummary,proto3" json:"step_summary,omitempty"`
+	// Number of tool calls recorded across the specialist run(s) so far.
+	ToolCallCount int32 `protobuf:"varint,38,opt,name=tool_call_count,json=toolCallCount,proto3" json:"tool_call_count,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1818,6 +1835,55 @@ func (x *Delegation) GetActiveRunId() string {
 		return x.ActiveRunId
 	}
 	return ""
+}
+
+func (x *Delegation) GetSelectedTools() []string {
+	if x != nil {
+		return x.SelectedTools
+	}
+	return nil
+}
+
+func (x *Delegation) GetHandoffFiles() []string {
+	if x != nil {
+		return x.HandoffFiles
+	}
+	return nil
+}
+
+func (x *Delegation) GetHandoffState() string {
+	if x != nil {
+		return x.HandoffState
+	}
+	return ""
+}
+
+func (x *Delegation) GetReturnArtifacts() []string {
+	if x != nil {
+		return x.ReturnArtifacts
+	}
+	return nil
+}
+
+func (x *Delegation) GetTraceId() string {
+	if x != nil {
+		return x.TraceId
+	}
+	return ""
+}
+
+func (x *Delegation) GetStepSummary() string {
+	if x != nil {
+		return x.StepSummary
+	}
+	return ""
+}
+
+func (x *Delegation) GetToolCallCount() int32 {
+	if x != nil {
+		return x.ToolCallCount
+	}
+	return 0
 }
 
 type ListDelegationsRequest struct {
@@ -2213,7 +2279,7 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\ttool_name\x18\x05 \x01(\tR\btoolName\x12+\n" +
 	"\x04args\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x04args\"G\n" +
 	"\x14CallTeamToolResponse\x12/\n" +
-	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\xa6\t\n" +
+	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\xa8\v\n" +
 	"\n" +
 	"Delegation\x12#\n" +
 	"\rdelegation_id\x18\x01 \x01(\tR\fdelegationId\x12*\n" +
@@ -2253,7 +2319,14 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\x0easked_by_emoji\x18\x1c \x01(\tR\faskedByEmoji\x12\x1e\n" +
 	"\vroot_run_id\x18\x1d \x01(\tR\trootRunId\x12\x14\n" +
 	"\x05depth\x18\x1e \x01(\x05R\x05depth\x12\"\n" +
-	"\ractive_run_id\x18\x1f \x01(\tR\vactiveRunId\"D\n" +
+	"\ractive_run_id\x18\x1f \x01(\tR\vactiveRunId\x12%\n" +
+	"\x0eselected_tools\x18  \x03(\tR\rselectedTools\x12#\n" +
+	"\rhandoff_files\x18! \x03(\tR\fhandoffFiles\x12#\n" +
+	"\rhandoff_state\x18\" \x01(\tR\fhandoffState\x12)\n" +
+	"\x10return_artifacts\x18# \x03(\tR\x0freturnArtifacts\x12\x19\n" +
+	"\btrace_id\x18$ \x01(\tR\atraceId\x12!\n" +
+	"\fstep_summary\x18% \x01(\tR\vstepSummary\x12&\n" +
+	"\x0ftool_call_count\x18& \x01(\x05R\rtoolCallCount\"D\n" +
 	"\x16ListDelegationsRequest\x12*\n" +
 	"\x11parent_session_id\x18\x01 \x01(\tR\x0fparentSessionId\"R\n" +
 	"\x17ListDelegationsResponse\x127\n" +

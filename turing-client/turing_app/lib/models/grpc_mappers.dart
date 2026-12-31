@@ -1017,6 +1017,7 @@ class GrpcMappers {
       task: delegation.task,
       state: delegation.state,
       approvalId: delegation.approvalId,
+      errorCode: delegation.errorCode,
       summary: delegation.summary,
       continuationRunId: delegation.continuationRunId,
       egressTools: List.unmodifiable(delegation.egressTools),
@@ -1026,6 +1027,13 @@ class GrpcMappers {
       externalAgentName: delegation.externalAgentName,
       externalAgentEndpointHost: delegation.externalAgentEndpointHost,
       model: delegation.model,
+      selectedTools: List.unmodifiable(delegation.selectedTools),
+      handoffFiles: List.unmodifiable(delegation.handoffFiles),
+      handoffState: delegation.handoffState,
+      returnArtifacts: List.unmodifiable(delegation.returnArtifacts),
+      traceId: delegation.traceId,
+      stepSummary: delegation.stepSummary,
+      toolCallCount: delegation.toolCallCount,
     );
   }
 

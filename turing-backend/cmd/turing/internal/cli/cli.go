@@ -47,6 +47,9 @@ Commands:
   logs [service] [-f]        show a service's recent log; -f follows it
                              (service: orchestrator, runtime, files or system; default: all)
   status                     one-screen health report; exits 1 when a check fails
+  doctor                     first-run local-readiness preflight (Docker/Colima, Compose v2, .env,
+                             bind-source directories, local engine and model pull); prints exact fix
+                             commands and exits 1 when action is needed
   connect [--rotate-key] [--yes]
                              show how the app connects; --rotate-key makes a new app key
                              and, when you agree, applies it by restarting the orchestrator
@@ -228,6 +231,8 @@ func Main(args []string, env Env) int {
 		return env.logs(ctx, rest)
 	case "status":
 		return env.status(ctx, rest)
+	case "doctor":
+		return env.doctor(ctx, rest)
 	case "connect":
 		return env.connect(ctx, rest)
 	case "config":

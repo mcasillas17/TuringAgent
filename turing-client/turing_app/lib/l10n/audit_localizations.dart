@@ -370,8 +370,14 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionWatchThreadDetached;
     case 'watch.thread.session_full':
       return l10n.auditActionWatchThreadSessionFull;
+    case 'team.delegate':
+      return l10n.auditActionTeamDelegate;
     case 'team.ask':
       return l10n.auditActionTeamAsk;
+    case 'team.handoff.completed':
+      return l10n.auditActionTeamHandoffCompleted;
+    case 'team.handoff.failed':
+      return l10n.auditActionTeamHandoffFailed;
     case 'team.profile.saved':
       return l10n.auditActionTeamProfileSaved;
     case 'skill.import.staged':

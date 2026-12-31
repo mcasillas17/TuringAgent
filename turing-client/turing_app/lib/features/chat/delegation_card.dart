@@ -12,6 +12,7 @@ class DelegationCard extends StatelessWidget {
     required this.delegation,
     this.onCancel,
     this.onViewWork,
+    this.onInspectAudit,
     this.cancelling = false,
     this.approval,
     this.onAllowEgress,
@@ -25,6 +26,10 @@ class DelegationCard extends StatelessWidget {
   /// conversation is gone.
   final VoidCallback? onCancel;
   final VoidCallback? onViewWork;
+
+  /// Opens the AUD-001 audit viewer filtered to this delegation's correlation
+  /// ID when available.
+  final VoidCallback? onInspectAudit;
   final bool cancelling;
 
   /// The existing approval card for the approval this task waits on.
@@ -129,6 +134,54 @@ class DelegationCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (delegation.stepSummary.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              _HandoffMetadataRow(
+                icon: Icons.alt_route,
+                label: 'Step',
+                value: delegation.stepSummary,
+                palette: palette,
+              ),
+            ],
+            if (delegation.toolCallCount > 0 &&
+                !delegation.stepSummary.contains('tool call')) ...[
+              const SizedBox(height: 4),
+              _HandoffMetadataRow(
+                icon: Icons.handyman_outlined,
+                label: 'Tool calls',
+                value: '${delegation.toolCallCount}',
+                palette: palette,
+              ),
+            ],
+            if (delegation.selectedTools.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              _HandoffMetadataRow(
+                icon: Icons.build_outlined,
+                label: 'Scope',
+                value: delegation.selectedTools.join(', '),
+                palette: palette,
+              ),
+            ],
+            if (delegation.handoffFiles.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              _HandoffMetadataRow(
+                icon: Icons.drive_file_move_outlined,
+                label: delegation.handoffState.isEmpty
+                    ? 'Handoff files'
+                    : 'Handoff (${delegation.handoffState})',
+                value: delegation.handoffFiles.join(', '),
+                palette: palette,
+              ),
+            ],
+            if (delegation.returnArtifacts.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              _HandoffMetadataRow(
+                icon: Icons.inventory_2_outlined,
+                label: 'Returned artifacts',
+                value: delegation.returnArtifacts.join(', '),
+                palette: palette,
+              ),
+            ],
             if (delegation.usesExternalAgent) ...[
               const SizedBox(height: 6),
               _RemoteModelBadge(
@@ -184,6 +237,12 @@ class DelegationCard extends StatelessWidget {
                     onPressed: onViewWork,
                     child: const Text('View work'),
                   ),
+                if (onInspectAudit != null &&
+                    delegation.auditCorrelationId.isNotEmpty)
+                  TextButton(
+                    onPressed: onInspectAudit,
+                    child: const Text('Audit'),
+                  ),
               ],
             ),
           ],
@@ -221,6 +280,46 @@ class DelegationCard extends StatelessWidget {
     'failed' => palette.danger,
     _ => palette.textMuted,
   };
+}
+
+class _HandoffMetadataRow extends StatelessWidget {
+  const _HandoffMetadataRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.palette,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(icon, size: 13, color: palette.textMuted),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            '$label: $value',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: palette.textMuted,
+              fontSize: 12,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _RemoteModelBadge extends StatelessWidget {

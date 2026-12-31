@@ -133,6 +133,7 @@ class _ResponsiveShellState extends State<ResponsiveShell>
   final Set<String> _eventOnlySessionIds = {};
   ShellDestination _destination = ShellDestination.chats;
   String? _activeSessionId;
+  String? _auditInitialCorrelationId;
   String _modelProvider = localModelProvider;
   bool _creating = false;
   final Set<String> _deleting = {};
@@ -1047,7 +1048,23 @@ class _ResponsiveShellState extends State<ResponsiveShell>
   void _selectDestination(ShellDestination destination) {
     // Leaving Chats unmounts the conversation, which closes its source.
     if (destination != ShellDestination.chats) _releaseChatEventSource();
-    setState(() => _destination = destination);
+    setState(() {
+      _destination = destination;
+      if (destination != ShellDestination.audit) {
+        _auditInitialCorrelationId = null;
+      }
+    });
+    _closeDrawerIfOpen();
+  }
+
+  void _openAuditForCorrelation(String correlationId) {
+    final trimmed = correlationId.trim();
+    if (trimmed.isEmpty) return;
+    _releaseChatEventSource();
+    setState(() {
+      _auditInitialCorrelationId = trimmed;
+      _destination = ShellDestination.audit;
+    });
     _closeDrawerIfOpen();
   }
 
@@ -1505,7 +1522,10 @@ class _ResponsiveShellState extends State<ResponsiveShell>
       case ShellDestination.telemetry:
         return TelemetryPage(apiClient: widget.apiClient);
       case ShellDestination.audit:
-        return AuditPage(apiClient: widget.apiClient);
+        return AuditPage(
+          apiClient: widget.apiClient,
+          initialCorrelationId: _auditInitialCorrelationId,
+        );
     }
   }
 
@@ -1541,6 +1561,7 @@ class _ResponsiveShellState extends State<ResponsiveShell>
             modelProvider: _modelProvider,
             onSessionUpdated: (event) => _applySessionUpdated(event),
             onSessionDeleted: _applySessionDeleted,
+            onInspectAudit: _openAuditForCorrelation,
             onBeforeReconnect: widget.onCheckDeviceAuth == null
                 ? null
                 : () async {

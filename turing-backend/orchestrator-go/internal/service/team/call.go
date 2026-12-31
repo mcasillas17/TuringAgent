@@ -181,10 +181,39 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 	case err != nil:
 		return nil, status.Error(codes.Internal, "create delegation failed")
 	}
+	if !created.Replayed && s.audit != nil {
+		auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		actorID := created.Delegation.ParentRunID
+		action := delegateToolName
+		if toolName == askToolName {
+			actorID = created.Delegation.AskedByDelegationID
+			action = askToolName
+		}
+		phase := "delegated"
+		if len(created.HandoffCopies) > 0 {
+			phase = "handoff_pending"
+		}
+		auditPayload := map[string]any{
+			"serverName":  serverName,
+			"toolName":    toolName,
+			"displayName": created.Delegation.ProfileID,
+			"status":      created.Delegation.State,
+			"phase":       phase,
+			"requestId":   created.Delegation.ChildRunID,
+		}
+		if len(child.SelectedTools) > 0 {
+			auditPayload["scopes"] = boundedAuditScopes(child.SelectedTools)
+		}
+		if _, err := s.audit.RecordForExistingRun(auditCtx, runID, "runtime", actorID, action, created.Delegation.ID, auditPayload); err != nil {
+			log.Printf("team: record %s audit for %s: %v", action, created.Delegation.ID, err)
+		}
+		cancel()
+	}
 	if len(created.HandoffCopies) > 0 {
 		if err := s.completeParentHandoff(ctx, created.Delegation, created.HandoffCopies, created.Events); err != nil {
 			return nil, err
 		}
+		created.Events = nil
 	} else if created.Replayed && created.Delegation.HandoffState == repository.DelegationHandoffStatePending {
 		copies, err := s.repo.DelegationHandoffCopies(ctx, created.Delegation.ID)
 		if err != nil {
@@ -201,20 +230,24 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 			s.events.Publish(events.FromRepositoryEvent(event))
 		}
 	}
-	if toolName == askToolName && !created.Replayed && s.audit != nil {
-		auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		if _, err := s.audit.RecordForExistingRun(auditCtx, runID, "runtime", created.Delegation.AskedByDelegationID, "team.ask", created.Delegation.ID, map[string]any{
-			"serverName":  serverName,
-			"toolName":    askToolName,
-			"displayName": created.Delegation.ProfileID,
-			"status":      created.Delegation.State,
-		}); err != nil {
-			log.Printf("team: record team.ask audit for %s: %v", created.Delegation.ID, err)
-		}
-		cancel()
-	}
 	s.nudgeDispatch(ctx, created.Delegation.ChildRunID)
 	return delegationResult(created.Delegation)
+}
+
+func boundedAuditScopes(tools []string) []any {
+	const maxScopes = 16
+	const maxScopeBytes = 64
+	out := make([]any, 0, min(len(tools), maxScopes))
+	for _, tool := range tools {
+		if len(out) >= maxScopes {
+			break
+		}
+		if tool == "" || len(tool) > maxScopeBytes {
+			continue
+		}
+		out = append(out, tool)
+	}
+	return out
 }
 
 func (s *Server) nudgeDispatch(ctx context.Context, childRunID string) {
@@ -274,6 +307,21 @@ func (s *Server) completeParentHandoff(
 		if failed.ContinuationRunID != "" {
 			s.nudgeDispatch(ctx, failed.ContinuationRunID)
 		}
+		if s.audit != nil {
+			auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			if _, err := s.audit.RecordForExistingRun(auditCtx, delegation.ParentRunID, "runtime", delegation.ParentRunID, "team.handoff.failed", delegation.ID, map[string]any{
+				"serverName":  serverName,
+				"toolName":    delegateToolName,
+				"displayName": delegation.ProfileID,
+				"phase":       "parent_to_child",
+				"status":      repository.DelegationHandoffStateFailed,
+				"requestId":   delegation.ChildRunID,
+				"reason":      "artifact_copy_failed",
+			}); err != nil {
+				log.Printf("team: record team.handoff.failed audit for %s: %v", delegation.ID, err)
+			}
+			cancel()
+		}
 	}
 	if err := s.artifactCopier.CopySessionArtifacts(ctx, ArtifactCopyRequest{
 		SourceSessionID: delegation.ParentSessionID,
@@ -284,13 +332,14 @@ func (s *Server) completeParentHandoff(
 		failAndPublish()
 		return status.Error(codes.FailedPrecondition, "failed to copy sandbox files into the specialist's workspace")
 	}
-	if err := s.repo.CompleteDelegationHandoff(
+	handoffEvents, err := s.repo.CompleteDelegationHandoffWithEvents(
 		context.WithoutCancel(ctx),
 		delegation.ID,
 		delegation.ChildSessionID,
 		delegation.ChildRunID,
 		artifactIDs,
-	); err != nil {
+	)
+	if err != nil {
 		if errors.Is(err, repository.ErrSessionDeleting) {
 			// A concurrent session deletion raced the HTTP copy: immediately
 			// remove any files that landed in the child's namespace so nothing
@@ -304,6 +353,28 @@ func (s *Server) completeParentHandoff(
 		}
 		failAndPublish()
 		return status.Error(codes.Internal, "finalize sandbox file handoff failed")
+	}
+	if s.events != nil {
+		for _, event := range createdEvents {
+			s.events.Publish(events.FromRepositoryEvent(event))
+		}
+		for _, event := range handoffEvents {
+			s.events.Publish(events.FromRepositoryEvent(event))
+		}
+	}
+	if s.audit != nil {
+		auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		if _, err := s.audit.RecordForExistingRun(auditCtx, delegation.ParentRunID, "runtime", delegation.ParentRunID, "team.handoff.completed", delegation.ID, map[string]any{
+			"serverName":  serverName,
+			"toolName":    delegateToolName,
+			"displayName": delegation.ProfileID,
+			"phase":       "parent_to_child",
+			"status":      repository.DelegationHandoffStateReady,
+			"requestId":   delegation.ChildRunID,
+		}); err != nil {
+			log.Printf("team: record team.handoff.completed audit for %s: %v", delegation.ID, err)
+		}
+		cancel()
 	}
 	return nil
 }
