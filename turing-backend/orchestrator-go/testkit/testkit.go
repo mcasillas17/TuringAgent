@@ -29,6 +29,9 @@ type Config struct {
 	MaxConcurrentRunsGeneral int
 	MaxToolCallsPerRun       int
 	ApprovalTTLMS            int
+	PublicTLSCertFile        string
+	PublicTLSKeyFile         string
+	PublicTLSClientCAFile    string
 }
 
 type App struct {
@@ -77,6 +80,9 @@ func NewApp(cfg Config) (*App, error) {
 		MaxConcurrentRunsGeneral: cfg.MaxConcurrentRunsGeneral,
 		MaxToolCallsPerRun:       cfg.MaxToolCallsPerRun,
 		ApprovalTTLMS:            cfg.ApprovalTTLMS,
+		PublicTLSCertFile:        cfg.PublicTLSCertFile,
+		PublicTLSKeyFile:         cfg.PublicTLSKeyFile,
+		PublicTLSClientCAFile:    cfg.PublicTLSClientCAFile,
 	})
 	if err != nil {
 		return nil, err
@@ -93,6 +99,14 @@ func (a *App) Stop() {
 
 func (a *App) SetPreviewEndpoint(endpoint string) {
 	a.inner.ApprovalService.SetPreviewEndpoint(endpoint)
+}
+
+func (a *App) SetDeviceTokenTTL(ttl time.Duration) {
+	a.inner.DeviceService.SetTokenTTL(ttl)
+}
+
+func (a *App) SetDeviceClock(now func() time.Time) {
+	a.inner.DeviceService.SetClock(now)
 }
 
 type FileApproval struct {

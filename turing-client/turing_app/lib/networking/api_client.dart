@@ -5,6 +5,7 @@ import '../models/agent_profile.dart';
 import '../models/delegation.dart';
 import '../models/approval.dart';
 import '../models/attention.dart';
+import '../models/device.dart';
 import '../models/external_agent.dart';
 import '../models/integration.dart';
 import '../models/automation.dart';
@@ -634,6 +635,38 @@ abstract class TuringApi implements RemoteEgressApi {
   /// The backend REFUSES a window it cannot answer rather than narrowing it,
   /// so the returned window always describes the returned numbers.
   Future<TelemetrySummary> getTelemetrySummary({required int windowDays});
+
+  /// Lists paired remote devices with their status, scopes, and last-seen time.
+  Future<List<PairedDevice>> listDevices({bool includeRevoked = true}) async {
+    throw const TuringApiException(
+      code: 'devices_unsupported',
+      message: 'This client cannot list paired devices',
+    );
+  }
+
+  /// Creates a short-lived, single-use pairing challenge for a new remote
+  /// device. The returned pairing code is displayed once.
+  Future<DevicePairingChallenge> createPairingChallenge({
+    String displayName = '',
+    List<DeviceScope> scopes = DeviceScope.defaults,
+    int ttlSeconds = 300,
+  }) async {
+    throw const TuringApiException(
+      code: 'devices_unsupported',
+      message: 'This client cannot create pairing challenges',
+    );
+  }
+
+  /// Immediately revokes a paired device and all of its issued credentials.
+  Future<PairedDevice> revokeDevice({
+    required String deviceId,
+    String reason = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'devices_unsupported',
+      message: 'This client cannot revoke paired devices',
+    );
+  }
 }
 
 abstract interface class RemoteEgressApi {

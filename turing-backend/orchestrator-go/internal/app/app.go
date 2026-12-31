@@ -25,6 +25,7 @@ import (
 	auditsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
 	automationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/automations"
 	chatsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/chat"
+	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
 	integrationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/integrations"
 	mcpregistrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/mcpregistry"
@@ -38,6 +39,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/teamfiles"
 	"golang.org/x/sys/unix"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 )
 
 const maxGRPCMessageSize = 4 * 1024 * 1024
@@ -65,6 +67,7 @@ type App struct {
 	ChatService        *chatsvc.Server
 	ApprovalService    *approvalsvc.Server
 	AuditService       *auditsvc.Server
+	DeviceService      *devicesvc.Server
 	MCPRegistryService *mcpregistrysvc.Server
 	MemoryService      *memorysvc.Server
 	HealthService      *HealthServer
@@ -337,17 +340,37 @@ func New(cfg config.Config) (*App, error) {
 			log.Printf("mcp.json import refused %d entries", len(report.Unsupported))
 		}
 	}
+	publicTLSConfig, err := cfg.PublicTLSConfig()
+	if err != nil {
+		_ = database.Close()
+		return nil, err
+	}
 	healthService := &HealthServer{schemaVersion: schemaVersion}
 	persistAuthFailure := func(ctx context.Context, failure auth.Failure) error {
-		return auditService.Record(ctx, failure.RequestID, failure.ActorType, failure.Peer, "auth.failed", failure.Method, map[string]any{
+		payload := map[string]any{
 			"method":    failure.Method,
 			"requestId": failure.RequestID,
 			"userAgent": failure.UserAgent,
 			"peer":      failure.Peer,
-		})
+		}
+		if failure.DeviceID != "" {
+			payload["deviceId"] = failure.DeviceID
+		}
+		if failure.Reason != "" {
+			payload["reason"] = failure.Reason
+		}
+		return auditService.Record(ctx, failure.RequestID, failure.ActorType, failure.Peer, "auth.failed", failure.Method, payload)
 	}
 	authFailures := auth.NewAsyncFailureRecorder(persistAuthFailure)
-	publicAuth := auth.InterceptorOptions{ActorType: "client", FailureRecorder: authFailures.Record}
+	deviceService := devicesvc.New(repo, authFailures.Record)
+	publicAuth := auth.InterceptorOptions{
+		ActorType:                   "client",
+		FailureRecorder:             authFailures.Record,
+		DeviceAuthenticator:         deviceService.AuthenticateBearer,
+		TrackDeviceStream:           deviceService.TrackStream,
+		RestrictClientKeyToLoopback: publicTLSConfig != nil,
+		UnauthenticatedMethods:      devicesvc.UnauthenticatedMethods(),
+	}
 	internalAuth := auth.InterceptorOptions{FailureRecorder: authFailures.Record}
 	// Two least-privilege internal identities share the internal gRPC port:
 	// the runtime claims jobs and reads session history for context and
@@ -393,12 +416,16 @@ func New(cfg config.Config) (*App, error) {
 		})
 	}
 
-	publicServer := grpc.NewServer(
+	publicServerOpts := []grpc.ServerOption{
 		grpc.UnaryInterceptor(auth.UnaryInterceptor(cfg.ClientAPIKey, publicAuth)),
 		grpc.StreamInterceptor(auth.StreamInterceptor(cfg.ClientAPIKey, publicAuth)),
 		grpc.MaxRecvMsgSize(maxGRPCMessageSize),
 		grpc.MaxSendMsgSize(maxGRPCMessageSize),
-	)
+	}
+	if publicTLSConfig != nil {
+		publicServerOpts = append(publicServerOpts, grpc.Creds(credentials.NewTLS(publicTLSConfig)))
+	}
+	publicServer := grpc.NewServer(publicServerOpts...)
 	internalServer := grpc.NewServer(
 		grpc.UnaryInterceptor(auth.UnaryIdentityInterceptor(internalIdentities, internalAuth)),
 		grpc.StreamInterceptor(auth.StreamIdentityInterceptor(internalIdentities, internalAuth)),
@@ -457,6 +484,9 @@ func New(cfg config.Config) (*App, error) {
 	// Public only, for the same reason: the Needs-you queue is what waits on
 	// the owner, and no internal identity has anything to ask it.
 	turingv1.RegisterAttentionServiceServer(publicServer, attentionsvc.New(repo, eventBus))
+	// Public only: per-device pairing, rotation, and revocation belong to
+	// remote clients and the owner, never to internal workers or tool servers.
+	turingv1.RegisterDeviceServiceServer(publicServer, deviceService)
 	turingv1.RegisterSessionServiceServer(internalServer, sessionService)
 	turingv1.RegisterApprovalServiceServer(internalServer, approvalsvc.NewInternalServer(approvalService))
 	turingv1.RegisterRuntimeServiceServer(internalServer, runtimeService)
@@ -477,6 +507,7 @@ func New(cfg config.Config) (*App, error) {
 		ChatService:           chatService,
 		ApprovalService:       approvalService,
 		AuditService:          auditService,
+		DeviceService:         deviceService,
 		MCPRegistryService:    mcpRegistryService,
 		MemoryService:         memoryService,
 		HealthService:         healthService,
@@ -547,6 +578,8 @@ func New(cfg config.Config) (*App, error) {
 	// The owner's quiet switch: turning it on kicks the loop so its drain
 	// starts at once, and a drain a crash cut short resumes on the next tick.
 	maintenanceLoop.Register("drain unattended work after quiet", automationService.DrainUnattendedQuiet)
+	// Bound expired/consumed pairing challenges and expired/revoked tokens.
+	maintenanceLoop.Register("purge expired device auth state", deviceService.PurgeExpired)
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel

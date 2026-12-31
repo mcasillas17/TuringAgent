@@ -341,6 +341,34 @@ const AuditPayload$json = {
       '10': 'toolPolicy',
       '17': true
     },
+    {
+      '1': 'device_id',
+      '3': 36,
+      '4': 1,
+      '5': 9,
+      '9': 33,
+      '10': 'deviceId',
+      '17': true
+    },
+    {
+      '1': 'public_key_fingerprint',
+      '3': 37,
+      '4': 1,
+      '5': 9,
+      '9': 34,
+      '10': 'publicKeyFingerprint',
+      '17': true
+    },
+    {
+      '1': 'token_id',
+      '3': 38,
+      '4': 1,
+      '5': 9,
+      '9': 35,
+      '10': 'tokenId',
+      '17': true
+    },
+    {'1': 'scopes', '3': 39, '4': 3, '5': 9, '10': 'scopes'},
   ],
   '8': [
     {'1': '_tool_name'},
@@ -376,6 +404,9 @@ const AuditPayload$json = {
     {'1': '_skipped_servers'},
     {'1': '_refused_servers'},
     {'1': '_tool_policy'},
+    {'1': '_device_id'},
+    {'1': '_public_key_fingerprint'},
+    {'1': '_token_id'},
   ],
 };
 
@@ -410,18 +441,21 @@ final $typed_data.Uint8List auditPayloadDescriptor = $convert.base64Decode(
     'dGVkX3NlcnZlcnMYICABKANIHVIPaW1wb3J0ZWRTZXJ2ZXJziAEBEiwKD3NraXBwZWRfc2Vydm'
     'VycxghIAEoA0geUg5za2lwcGVkU2VydmVyc4gBARIsCg9yZWZ1c2VkX3NlcnZlcnMYIiABKANI'
     'H1IOcmVmdXNlZFNlcnZlcnOIAQESJAoLdG9vbF9wb2xpY3kYIyABKAlIIFIKdG9vbFBvbGljeY'
-    'gBAUIMCgpfdG9vbF9uYW1lQg4KDF9zZXJ2ZXJfbmFtZUIICgZfcGhhc2VCCQoHX3N0YXR1c0IJ'
-    'CgdfcmVhc29uQg4KDF9kdXJhdGlvbl9tc0INCgtfZXJyb3JfY29kZUILCglfcHJvdmlkZXJCDw'
-    'oNX2Rpc3BsYXlfbmFtZUINCgtfdW5hdHRlbmRlZEIQCg5fYXV0b21hdGlvbl9pZEISChBfYXV0'
-    'b21hdGlvbl9uYW1lQgkKB19tZXRob2RCDQoLX3JlcXVlc3RfaWRCDwoNX2RlbGV0ZWRfcnVuc0'
-    'ITChFfZGVsZXRlZF9tZXNzYWdlc0ITChFfZGVjaXNpb25fY29tbWVudEIdChtfZGVjaXNpb25f'
-    'Y29tbWVudF90cnVuY2F0ZWRCEAoOX2RlbmlhbF9yZWFzb25CGgoYX2RlbmlhbF9yZWFzb25fdH'
-    'J1bmNhdGVkQhAKDl9lbmRwb2ludF9ob3N0QhoKGF9lZ3Jlc3NfZGVjaXNpb25fdmVyc2lvbkIc'
-    'ChpfZWdyZXNzX2NvbnNlbnRfZ3JhbnRlZF9hdEISChBfbWNwX3NlcnZlcl90aWVyQhEKD19tY3'
-    'Bfc2VydmVyX3VybEIKCghfYWRvcHRlZEITChFfdG9rZW5fY29uZmlndXJlZEIdChtfcmVtb3Rl'
-    'X2Rpc2NvdmVyeV9hdHRlbXB0ZWRCFgoUX2Rpc2NvdmVyeV9zdWNjZWVkZWRCEwoRX2ltcG9ydG'
-    'VkX3NlcnZlcnNCEgoQX3NraXBwZWRfc2VydmVyc0ISChBfcmVmdXNlZF9zZXJ2ZXJzQg4KDF90'
-    'b29sX3BvbGljeQ==');
+    'gBARIgCglkZXZpY2VfaWQYJCABKAlIIVIIZGV2aWNlSWSIAQESOQoWcHVibGljX2tleV9maW5n'
+    'ZXJwcmludBglIAEoCUgiUhRwdWJsaWNLZXlGaW5nZXJwcmludIgBARIeCgh0b2tlbl9pZBgmIA'
+    'EoCUgjUgd0b2tlbklkiAEBEhYKBnNjb3BlcxgnIAMoCVIGc2NvcGVzQgwKCl90b29sX25hbWVC'
+    'DgoMX3NlcnZlcl9uYW1lQggKBl9waGFzZUIJCgdfc3RhdHVzQgkKB19yZWFzb25CDgoMX2R1cm'
+    'F0aW9uX21zQg0KC19lcnJvcl9jb2RlQgsKCV9wcm92aWRlckIPCg1fZGlzcGxheV9uYW1lQg0K'
+    'C191bmF0dGVuZGVkQhAKDl9hdXRvbWF0aW9uX2lkQhIKEF9hdXRvbWF0aW9uX25hbWVCCQoHX2'
+    '1ldGhvZEINCgtfcmVxdWVzdF9pZEIPCg1fZGVsZXRlZF9ydW5zQhMKEV9kZWxldGVkX21lc3Nh'
+    'Z2VzQhMKEV9kZWNpc2lvbl9jb21tZW50Qh0KG19kZWNpc2lvbl9jb21tZW50X3RydW5jYXRlZE'
+    'IQCg5fZGVuaWFsX3JlYXNvbkIaChhfZGVuaWFsX3JlYXNvbl90cnVuY2F0ZWRCEAoOX2VuZHBv'
+    'aW50X2hvc3RCGgoYX2VncmVzc19kZWNpc2lvbl92ZXJzaW9uQhwKGl9lZ3Jlc3NfY29uc2VudF'
+    '9ncmFudGVkX2F0QhIKEF9tY3Bfc2VydmVyX3RpZXJCEQoPX21jcF9zZXJ2ZXJfdXJsQgoKCF9h'
+    'ZG9wdGVkQhMKEV90b2tlbl9jb25maWd1cmVkQh0KG19yZW1vdGVfZGlzY292ZXJ5X2F0dGVtcH'
+    'RlZEIWChRfZGlzY292ZXJ5X3N1Y2NlZWRlZEITChFfaW1wb3J0ZWRfc2VydmVyc0ISChBfc2tp'
+    'cHBlZF9zZXJ2ZXJzQhIKEF9yZWZ1c2VkX3NlcnZlcnNCDgoMX3Rvb2xfcG9saWN5QgwKCl9kZX'
+    'ZpY2VfaWRCGQoXX3B1YmxpY19rZXlfZmluZ2VycHJpbnRCCwoJX3Rva2VuX2lk');
 
 @$core.Deprecated('Use auditEntryDescriptor instead')
 const AuditEntry$json = {

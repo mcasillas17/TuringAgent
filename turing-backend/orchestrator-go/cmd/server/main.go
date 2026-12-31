@@ -24,10 +24,13 @@ func main() {
 	os.Exit(servicecmd.Main(os.Args[1:], os.Environ(), checks, run, os.Stdout, os.Stderr))
 }
 
-// checkConfig is the environment-only part of startup: the same loader run()
-// starts with, and nothing after it. app.New's other refusals need the
-// database, the files under the mounted roots, or concern generated secrets,
-// so they surface when the change is applied, not here.
+// checkConfig is the configuration validation half of startup: the same loader
+// run() starts with, and nothing after it. When TURING_PUBLIC_TLS_* paths are
+// unset it touches nothing on disk; when TLS is configured it validates the
+// referenced PEM certificate, key, and optional client CA files fail-closed.
+// app.New's other refusals need the database, the files under the mounted
+// roots, or concern generated secrets, so they surface when the change is
+// applied, not here.
 func checkConfig(environ []string, _ io.Writer) ([]string, error) {
 	cfg, err := config.LoadFromMap(servicecmd.EnvMap(environ))
 	if err != nil {
@@ -58,6 +61,7 @@ func run() error {
 	}
 
 	errCh := make(chan error, 2)
+	log.Printf("public gRPC listening on :%d (%s)", cfg.PublicPort, publicTransportMode(cfg))
 	go serve(errCh, "public", orchestrator.PublicServer, publicLis)
 	go serve(errCh, "internal", orchestrator.InternalServer, internalLis)
 
@@ -74,6 +78,16 @@ func run() error {
 		orchestrator.Stop()
 		return err
 	}
+}
+
+func publicTransportMode(cfg config.Config) string {
+	if cfg.PublicTLSCertFile == "" {
+		return "plaintext loopback default"
+	}
+	if cfg.PublicTLSClientCAFile != "" {
+		return "mTLS"
+	}
+	return "TLS"
 }
 
 func serve(errCh chan<- error, name string, server *grpc.Server, lis net.Listener) {

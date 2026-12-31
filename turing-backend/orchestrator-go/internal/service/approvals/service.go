@@ -17,6 +17,7 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/approvalpreview"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/auth"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
@@ -273,11 +274,16 @@ func (s *Server) ApproveApproval(ctx context.Context, req *turingv1.ApproveAppro
 		return nil, mapApprovalError(err)
 	}
 	approved := transition.Approval
-	s.runChangedApprovalPostCommitEffects(transition)
+	actorType, actorID := auth.ActorFromContext(ctx)
+	s.runChangedApprovalPostCommitEffectsWithActor(transition, actorType, actorID)
 	return &turingv1.ApprovalResponse{ApprovalId: approved.ApprovalID, Status: turingv1.ApprovalStatus_APPROVAL_STATUS_APPROVED}, nil
 }
 
 func (s *Server) runChangedApprovalPostCommitEffects(transition repository.ApprovalTerminalization) {
+	s.runChangedApprovalPostCommitEffectsWithActor(transition, "client", "")
+}
+
+func (s *Server) runChangedApprovalPostCommitEffectsWithActor(transition repository.ApprovalTerminalization, actorType string, actorID string) {
 	if !transition.Changed {
 		return
 	}
@@ -288,7 +294,7 @@ func (s *Server) runChangedApprovalPostCommitEffects(transition repository.Appro
 	for _, event := range transition.DelegationEvents {
 		s.publishEvent(event)
 	}
-	s.finishPostCommit(approved, "client", "approval.approved", "approved", approved.ApprovalToken)
+	s.finishPostCommitWithActor(approved, actorType, actorID, "approval.approved", "approved", approved.ApprovalToken)
 }
 
 func (s *Server) DenyApproval(ctx context.Context, req *turingv1.DenyApprovalRequest) (*turingv1.ApprovalResponse, error) {
@@ -325,7 +331,8 @@ func (s *Server) DenyApproval(ctx context.Context, req *turingv1.DenyApprovalReq
 		s.finishPostCommit(denied, "system", "approval.expired", "expired", "")
 		return nil, status.Error(codes.FailedPrecondition, "approval expired")
 	}
-	s.finishPostCommit(denied, "client", "approval.denied", "denied", "")
+	actorType, actorID := auth.ActorFromContext(ctx)
+	s.finishPostCommitWithActor(denied, actorType, actorID, "approval.denied", "denied", "")
 	return &turingv1.ApprovalResponse{ApprovalId: denied.ApprovalID, Status: turingv1.ApprovalStatus_APPROVAL_STATUS_DENIED}, nil
 }
 
@@ -414,8 +421,12 @@ func (s *Server) expireApproval(ctx context.Context, approvalID string) (reposit
 }
 
 func (s *Server) finishPostCommit(approval repository.ApprovalRecord, actorType string, action string, approvalStatus string, approvalToken string) {
+	s.finishPostCommitWithActor(approval, actorType, "", action, approvalStatus, approvalToken)
+}
+
+func (s *Server) finishPostCommitWithActor(approval repository.ApprovalRecord, actorType string, actorID string, action string, approvalStatus string, approvalToken string) {
 	auditCtx, cancelAudit := context.WithTimeout(context.Background(), postCommitTimeout)
-	if _, err := s.audit.RecordForExistingRun(auditCtx, approval.RunID, actorType, "", action, approval.ApprovalID, approvalAuditPayload(approval, action)); err != nil {
+	if _, err := s.audit.RecordForExistingRun(auditCtx, approval.RunID, actorType, actorID, action, approval.ApprovalID, approvalAuditPayload(approval, action)); err != nil {
 		log.Printf("record %s audit for %s: %v", action, approval.ApprovalID, err)
 	}
 	cancelAudit()

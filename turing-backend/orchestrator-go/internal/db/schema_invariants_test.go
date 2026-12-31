@@ -194,6 +194,17 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	// rather than a kind column on sandbox_artifacts: different root,
 	// different retention answer, different owner.
 	{table: "vault_artifacts", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{
+		table:     "devices",
+		kind:      schemaTableIndependent,
+		rationale: "Paired remote devices are user-managed cryptographic identities with explicit pairing and revocation lifecycles.",
+	},
+	{
+		table:     "device_pairing_challenges",
+		kind:      schemaTableIndependent,
+		rationale: "Short-lived one-time pairing and token-refresh challenges are authentication control state, not conversation-derived content.",
+	},
+	{table: "device_tokens", kind: schemaTableCascadeOwned, sourceTable: "devices"},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

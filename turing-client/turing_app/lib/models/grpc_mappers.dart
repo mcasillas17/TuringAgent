@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:fixnum/fixnum.dart';
 
 import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart'
@@ -11,6 +13,7 @@ import '../generated/turing/v1/attention.pb.dart' as attentionpb;
 import '../generated/turing/v1/automations.pb.dart' as automationpb;
 import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
+import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
 import '../generated/turing/v1/memory.pb.dart' as memorypb;
@@ -25,6 +28,7 @@ import 'agent_profile.dart' as model_agent_profile;
 import 'approval.dart' as model_approval;
 import 'attention.dart' as model_attention;
 import 'delegation.dart' as model_delegation;
+import 'device.dart' as model_device;
 import 'external_agent.dart' as model_external_agent;
 import 'integration.dart' as model_integration;
 import 'automation.dart' as model_automation;
@@ -1397,6 +1401,95 @@ class GrpcMappers {
             ),
           )
           .toList(growable: false),
+    );
+  }
+
+  static model_device.DeviceStatus deviceStatusFromProto(
+    devicepb.DeviceRecord record,
+  ) {
+    return decodeClosedEnum(
+      message: record,
+      fieldNumber: 6,
+      unknownValue: model_device.DeviceStatus.unknown,
+      readValue: () => switch (record.status) {
+        devicepb.DeviceStatus.DEVICE_STATUS_ACTIVE =>
+          model_device.DeviceStatus.active,
+        devicepb.DeviceStatus.DEVICE_STATUS_REVOKED =>
+          model_device.DeviceStatus.revoked,
+        _ => model_device.DeviceStatus.unknown,
+      },
+    );
+  }
+
+  static model_device.DeviceScope deviceScopeFromProto(
+    devicepb.DeviceScope scope,
+  ) {
+    return switch (scope) {
+      devicepb.DeviceScope.DEVICE_SCOPE_READ => model_device.DeviceScope.read,
+      devicepb.DeviceScope.DEVICE_SCOPE_CHAT => model_device.DeviceScope.chat,
+      devicepb.DeviceScope.DEVICE_SCOPE_APPROVALS =>
+        model_device.DeviceScope.approvals,
+      devicepb.DeviceScope.DEVICE_SCOPE_WORKSPACE =>
+        model_device.DeviceScope.workspace,
+      devicepb.DeviceScope.DEVICE_SCOPE_DEVICES_MANAGE =>
+        model_device.DeviceScope.devicesManage,
+      _ => model_device.DeviceScope.unknown,
+    };
+  }
+
+  static devicepb.DeviceScope deviceScopeToProto(
+    model_device.DeviceScope scope,
+  ) {
+    return switch (scope) {
+      model_device.DeviceScope.read => devicepb.DeviceScope.DEVICE_SCOPE_READ,
+      model_device.DeviceScope.chat => devicepb.DeviceScope.DEVICE_SCOPE_CHAT,
+      model_device.DeviceScope.approvals =>
+        devicepb.DeviceScope.DEVICE_SCOPE_APPROVALS,
+      model_device.DeviceScope.workspace =>
+        devicepb.DeviceScope.DEVICE_SCOPE_WORKSPACE,
+      model_device.DeviceScope.devicesManage =>
+        devicepb.DeviceScope.DEVICE_SCOPE_DEVICES_MANAGE,
+      model_device.DeviceScope.unknown =>
+        devicepb.DeviceScope.DEVICE_SCOPE_UNSPECIFIED,
+    };
+  }
+
+  static model_device.PairedDevice deviceToModel(devicepb.DeviceRecord record) {
+    return model_device.PairedDevice(
+      deviceId: record.deviceId,
+      displayName: record.displayName,
+      publicKeyFingerprint: record.publicKeyFingerprint,
+      scopes: record.scopes
+          .map(deviceScopeFromProto)
+          .toList(growable: false),
+      status: deviceStatusFromProto(record),
+      createdAt: record.hasCreatedAt()
+          ? record.createdAt.toDateTime(toLocal: false)
+          : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      lastSeenAt: record.hasLastSeenAt()
+          ? record.lastSeenAt.toDateTime(toLocal: false)
+          : null,
+      revokedAt: record.hasRevokedAt()
+          ? record.revokedAt.toDateTime(toLocal: false)
+          : null,
+      revokedReason: record.revokedReason,
+    );
+  }
+
+  static model_device.DevicePairingChallenge pairingChallengeToModel(
+    devicepb.CreatePairingChallengeResponse response,
+  ) {
+    return model_device.DevicePairingChallenge(
+      challengeId: response.challengeId,
+      pairingCode: response.pairingCode,
+      challengeNonce: Uint8List.fromList(response.challengeNonce),
+      displayName: response.displayName,
+      scopes: response.scopes
+          .map(deviceScopeFromProto)
+          .toList(growable: false),
+      expiresAt: response.hasExpiresAt()
+          ? response.expiresAt.toDateTime(toLocal: false)
+          : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
     );
   }
 

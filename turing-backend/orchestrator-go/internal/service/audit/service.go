@@ -170,6 +170,12 @@ const (
 	// ("safe" / "approval_required" / "disabled" — mcpregistry's own
 	// policyFromProto), the same reasoning as maxAuditMCPServerTierBytes.
 	maxAuditToolPolicyBytes = 128
+	// Device identity audit field bounds (SEC-001).
+	maxAuditDeviceIDBytes    = 128
+	maxAuditTokenIDBytes     = 128
+	maxAuditFingerprintBytes = 64
+	maxAuditDeviceScopeBytes = 64
+	maxAuditDeviceScopes     = 16
 )
 
 // auditTimestampLayout is repository.FormatTimestamp's fixed-width layout. The
@@ -773,6 +779,22 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 	case "auth.failed":
 		payload.Method = auditString(object, "method", maxAuditMethodBytes)
 		payload.RequestId = auditString(object, "requestId", maxAuditRequestIDBytes)
+		payload.DeviceId = auditString(object, "deviceId", maxAuditDeviceIDBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "device.paired":
+		payload.DeviceId = auditString(object, "deviceId", maxAuditDeviceIDBytes)
+		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
+		payload.PublicKeyFingerprint = auditString(object, "publicKeyFingerprint", maxAuditFingerprintBytes)
+		payload.Scopes = auditStringList(object, "scopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
+	case "device.token.issued":
+		payload.DeviceId = auditString(object, "deviceId", maxAuditDeviceIDBytes)
+		payload.TokenId = auditString(object, "tokenId", maxAuditTokenIDBytes)
+		payload.Scopes = auditStringList(object, "scopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "device.revoked":
+		payload.DeviceId = auditString(object, "deviceId", maxAuditDeviceIDBytes)
+		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	case "session.deleted":
 		payload.DeletedRuns = auditInt64(object, "runs")
 		payload.DeletedMessages = auditInt64(object, "messages")
@@ -902,6 +924,27 @@ func auditString(object map[string]any, key string, maxBytes int) *string {
 		return nil
 	}
 	return &value
+}
+
+func auditStringList(object map[string]any, key string, maxItems int, maxItemBytes int) []string {
+	raw, ok := object[key].([]any)
+	if !ok || len(raw) == 0 || len(raw) > maxItems {
+		return nil
+	}
+	out := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, item := range raw {
+		value, ok := item.(string)
+		if !ok || value == "" || !structurallySafeAuditMetadata(value, maxItemBytes) {
+			return nil
+		}
+		if _, dup := seen[value]; dup {
+			return nil
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 // auditHumanRationale reads an approval decision's human-authored rationale —

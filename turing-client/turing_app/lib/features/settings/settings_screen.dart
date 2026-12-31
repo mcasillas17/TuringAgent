@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../models/model_provider.dart';
+import '../../networking/api_client.dart';
 import '../../networking/auth_storage.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../chat/model_provider_selector.dart';
+import 'devices_section.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -17,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
     this.initialApiKey = '',
     this.embedded = false,
     this.loadLocalEngine,
+    this.apiClient,
   });
 
   final ClientAuthStorage authStorage;
@@ -28,6 +31,10 @@ class SettingsScreen extends StatefulWidget {
   /// Reads which engine and model serve the local route. Absent before the
   /// app has a backend to ask; the local entry then reads only "Local".
   final Future<LocalEngine?> Function()? loadLocalEngine;
+
+  /// Authenticated backend API for managing paired remote devices. Absent
+  /// before the app is configured.
+  final TuringApi? apiClient;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -206,6 +213,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: Text(_saving ? 'Saving...' : 'Save'),
                 ),
               ),
+              if (widget.apiClient != null) ...[
+                const SizedBox(height: 24),
+                DevicesSection(apiClient: widget.apiClient!),
+              ],
             ],
           ),
         ),
