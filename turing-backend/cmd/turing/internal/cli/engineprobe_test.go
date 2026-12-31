@@ -186,6 +186,8 @@ func TestEngineProbeReportsWhetherTheModelIsListed(t *testing.T) {
 		{"the default model is listed", "", ollamaTags, true},
 		{"the model is not listed", "TURING_LOCAL_MODEL=mistral\n", ollamaTags, false},
 		{"an untagged Ollama name means latest", "TURING_LOCAL_MODEL=llama3\n", ollamaTags, true},
+		{"a registry-qualified untagged Ollama name with port matches latest", "TURING_LOCAL_MODEL=registry.local:5000/llama3\n", `{"models":[{"name":"registry.local:5000/llama3:latest"}]}`, true},
+		{"a registry-qualified tagged Ollama name is exact", "TURING_LOCAL_MODEL=registry.local:5000/llama3:8b\n", `{"models":[{"name":"registry.local:5000/llama3:latest"}]}`, false},
 		{"a tagged name is not its untagged sibling", "TURING_LOCAL_MODEL=phi3\n", ollamaTags, false},
 		{"an empty list lists nothing", "", `{"models":[]}`, false},
 		{"openai ids are exact", "TURING_LOCAL_ENGINE=openai\nTURING_LOCAL_ENGINE_URL=http://host.docker.internal:8000/v1\nTURING_LOCAL_MODEL=deepseek\n", openAIModels, false},

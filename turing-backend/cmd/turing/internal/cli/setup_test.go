@@ -378,6 +378,285 @@ func TestSetupFirstRunWithYesTakesTheRecommendedEngineWithTheOnlyModelItLists(t 
 	}
 }
 
+func TestSetupFirstRunWithYesPicksDirectAliasForRealDS4Models(t *testing.T) {
+	tests := []struct {
+		name      string
+		arrange   func(s *setupHarness)
+		body      string
+		wantModel string
+	}{
+		{
+			name:      "deepseek v4 flash on strix halo",
+			arrange:   func(s *setupHarness) {},
+			body:      `{"object":"list","data":[{"id":"deepseek-v4-flash","owned_by":"ds4.c"},{"id":"deepseek-v4-pro","owned_by":"ds4.c"}]}`,
+			wantModel: "deepseek-chat",
+		},
+		{
+			name: "qwen4 35b on 48 GB Mac",
+			arrange: func(s *setupHarness) {
+				s.GOOS = "darwin"
+				s.Machine = macMachine("arm64", "Apple M4 Pro", 48)
+			},
+			body:      `{"object":"list","data":[{"id":"qwen4-35b-a3b","owned_by":"ds4.c"},{"id":"qwen4-35b-a3b-chat","owned_by":"ds4.c"},{"id":"qwen4-35b-a3b-reasoner","owned_by":"ds4.c"}]}`,
+			wantModel: "qwen4-35b-a3b-chat",
+		},
+		{
+			name: "mistral 5 nano on 64 GB Mac",
+			arrange: func(s *setupHarness) {
+				s.GOOS = "darwin"
+				s.Machine = macMachine("arm64", "Apple M4 Pro", 64)
+			},
+			body:      `{"object":"list","data":[{"id":"mistral-5-nano","owned_by":"ds4.c"},{"id":"mistral-5-nano-chat","owned_by":"ds4.c"},{"id":"mistral-5-nano-reasoner","owned_by":"ds4.c"}]}`,
+			wantModel: "mistral-5-nano-chat",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newSetupHarness(t)
+			tt.arrange(s)
+			host := bridgeGateway + ":8000"
+			if s.GOOS == "darwin" {
+				host = loopback + ":8000"
+			}
+			s.engine.serve(host, 200, tt.body)
+
+			if code := s.setup("--yes"); code != 0 {
+				t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+			}
+			s.wantEnv(t, map[string]string{
+				"TURING_LOCAL_ENGINE":       "openai",
+				"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:8000/v1",
+				"TURING_LOCAL_MODEL":        tt.wantModel,
+				"TURING_LOCAL_ENGINE_LABEL": "ds4",
+			})
+		})
+	}
+}
+
+func TestSetupInteractiveOffersDirectAliasFirstAndPreservesDS4LabelOnCustomPort(t *testing.T) {
+	s := newSetupHarness(t)
+	s.GOOS = "darwin"
+	s.Machine = macMachine("arm64", "Apple M4 Max", 128)
+	s.engine.serve(loopback+":9000", 200, `{"object":"list","data":[{"id":"deepseek-v4-flash","owned_by":"ds4.c"},{"id":"deepseek-v4-pro","owned_by":"ds4.c"}]}`)
+	// Choose option 2 ("Another address"), type custom port, accept default model 1 (deepseek-chat direct alias),
+	// decline remote, decline team, confirm save.
+	s.IsTerminal = true
+	s.Stdin = answers("2", "http://localhost:9000/v1", "", "", "", "y")
+
+	if code := s.setup(); code != 0 {
+		t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+	}
+	s.wantEnv(t, map[string]string{
+		"TURING_LOCAL_ENGINE":       "openai",
+		"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:9000/v1",
+		"TURING_LOCAL_MODEL":        "deepseek-chat",
+		"TURING_LOCAL_ENGINE_LABEL": "ds4",
+	})
+	inOrder(t, s.out.String(),
+		"  1) deepseek-chat  (recommended, direct alias)\n",
+		"  2) deepseek-v4-flash\n",
+		"  3) deepseek-v4-pro\n",
+	)
+}
+
+func TestSetupInteractiveOffersListedChatVariantFirstAndEmptyListFallsBackToDefault(t *testing.T) {
+	t.Run("listed *-chat variant is offered first", func(t *testing.T) {
+		s := newSetupHarness(t)
+		s.GOOS = "darwin"
+		s.Machine = macMachine("arm64", "Apple M4 Pro", 48)
+		s.engine.serve(loopback+":8000", 200, `{"object":"list","data":[{"id":"qwen4-35b-a3b","owned_by":"ds4.c"},{"id":"qwen4-35b-a3b-chat","owned_by":"ds4.c"},{"id":"qwen4-35b-a3b-reasoner","owned_by":"ds4.c"}]}`)
+		s.IsTerminal = true
+		s.Stdin = answers("", "", "", "", "y")
+
+		if code := s.setup(); code != 0 {
+			t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+		}
+		s.wantEnv(t, map[string]string{
+			"TURING_LOCAL_MODEL":        "qwen4-35b-a3b-chat",
+			"TURING_LOCAL_ENGINE_LABEL": "ds4",
+		})
+		inOrder(t, s.out.String(),
+			"  1) qwen4-35b-a3b-chat  (recommended)\n",
+			"  2) qwen4-35b-a3b\n",
+		)
+	})
+
+	t.Run("empty ds4 model list defaults text prompt to deepseek-chat", func(t *testing.T) {
+		s := newSetupHarness(t)
+		s.onFramework()
+		s.engine.serve(bridgeGateway+":8000", 200, `{"object":"list","data":[]}`)
+		s.IsTerminal = true
+		s.Stdin = answers("", "", "", "", "y")
+
+		if code := s.setup(); code != 0 {
+			t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+		}
+		s.wantEnv(t, map[string]string{
+			"TURING_LOCAL_MODEL":        "deepseek-chat",
+			"TURING_LOCAL_ENGINE_LABEL": "ds4",
+		})
+		if !strings.Contains(s.out.String(), "Model name [deepseek-chat]:") {
+			t.Fatalf("stdout missing fallback prompt:\n%s", s.out)
+		}
+	})
+}
+
+func TestSetupInteractiveDoesNotLabelNonDS4ServerOnPort8000AsDS4(t *testing.T) {
+	s := newSetupHarness(t)
+	s.onMacMini()
+	s.engine.serve(loopback+":8000", 200, `{"object":"list","data":[{"id":"llama-3","owned_by":"vllm"}]}`)
+	// Option 1 is OpenAI-compatible at :8000, accept model 1 (llama-3), decline remote, decline team, save.
+	s.IsTerminal = true
+	s.Stdin = answers("1", "", "", "", "y")
+
+	if code := s.setup(); code != 0 {
+		t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+	}
+	s.wantEnv(t, map[string]string{
+		"TURING_LOCAL_ENGINE":       "openai",
+		"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:8000/v1",
+		"TURING_LOCAL_MODEL":        "llama-3",
+		"TURING_LOCAL_ENGINE_LABEL": "",
+	})
+}
+
+func TestSetupFirstRunWithYesAvoidsPointingDS4HintAtNonDS4OnPort8000(t *testing.T) {
+	s := newSetupHarness(t)
+	s.onFramework()
+	s.engine.serve(bridgeGateway+":8000", 200, `{"object":"list","data":[{"id":"llama-3","owned_by":"vllm"}]}`)
+
+	if code := s.setup("--yes"); code != 0 {
+		t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+	}
+	out := s.out.String()
+	inOrder(t, out,
+		"Keeping Ollama with qwen2.5:7b",
+		"To use ds4 instead, run: ./turing engine use openai --url http://host.docker.internal:<port>/v1 --model deepseek-chat --label ds4\n",
+	)
+	if strings.Contains(out, "To use ds4 instead, run: ./turing engine use openai --url http://host.docker.internal:8000/v1") {
+		t.Fatalf("hint pointed at non-ds4 server on port 8000:\n%s", out)
+	}
+}
+
+func TestSetupFlagsUseDiscoveredEngineLabelInsteadOfPortOnlyGuess(t *testing.T) {
+	t.Run("non-ds4 on port 8000 gets empty label", func(t *testing.T) {
+		s := newSetupHarness(t)
+		s.onMacMini()
+		s.engine.serve(loopback+":8000", 200, `{"object":"list","data":[{"id":"llama-3","owned_by":"vllm"}]}`)
+
+		if code := s.setup("--engine", "openai", "--url", "http://localhost:8000/v1", "--model", "llama-3", "--yes"); code != 0 {
+			t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+		}
+		s.wantEnv(t, map[string]string{
+			"TURING_LOCAL_ENGINE":       "openai",
+			"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:8000/v1",
+			"TURING_LOCAL_MODEL":        "llama-3",
+			"TURING_LOCAL_ENGINE_LABEL": "",
+		})
+	})
+
+	t.Run("first-run ds4 on custom port gets ds4 label via flag probe", func(t *testing.T) {
+		s := newSetupHarness(t)
+		s.onMacMini()
+		s.engine.serve(loopback+":9000", 200, `{"object":"list","data":[{"id":"qwen4-35b-a3b-chat","owned_by":"ds4.c"}]}`)
+
+		if code := s.setup("--engine", "openai", "--url", "http://localhost:9000/v1", "--model", "qwen4-35b-a3b-chat", "--yes"); code != 0 {
+			t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+		}
+		s.wantEnv(t, map[string]string{
+			"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:9000/v1",
+			"TURING_LOCAL_MODEL":        "qwen4-35b-a3b-chat",
+			"TURING_LOCAL_ENGINE_LABEL": "ds4",
+		})
+	})
+}
+
+func TestSetupInteractiveRerunMarksCurrentDirectAliasAndFixesStaleLabels(t *testing.T) {
+	t.Run("current deepseek-chat against DeepSeek V4 Flash is option 1 current", func(t *testing.T) {
+		s := newSetupHarness(t)
+		s.rerun(map[string]string{
+			"TURING_LOCAL_ENGINE":       "openai",
+			"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:8000/v1",
+			"TURING_LOCAL_MODEL":        "deepseek-chat",
+			"TURING_LOCAL_ENGINE_LABEL": "ds4",
+		})
+		s.engine.serve(bridgeGateway+":8000", 200, `{"object":"list","data":[{"id":"deepseek-v4-flash","owned_by":"ds4.c"},{"id":"deepseek-v4-pro","owned_by":"ds4.c"}]}`)
+		s.IsTerminal = true
+		s.Stdin = answers("", "", "", "")
+
+		if code := s.setup(); code != 0 {
+			t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+		}
+		inOrder(t, s.out.String(),
+			"  1) deepseek-chat  (recommended, direct alias, current)\n",
+			"  2) deepseek-v4-flash\n",
+		)
+		if strings.Contains(s.out.String(), "not listed by the engine") {
+			t.Fatalf("stdout duplicated deepseek-chat as unlisted:\n%s", s.out)
+		}
+	})
+
+	t.Run("clears stale ds4 port-default label on vLLM at port 8000", func(t *testing.T) {
+		s := newSetupHarness(t)
+		s.rerun(map[string]string{
+			"TURING_LOCAL_ENGINE":       "openai",
+			"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:8000/v1",
+			"TURING_LOCAL_MODEL":        "llama-3",
+			"TURING_LOCAL_ENGINE_LABEL": "ds4",
+		})
+		s.engine.serve(bridgeGateway+":8000", 200, `{"object":"list","data":[{"id":"llama-3","owned_by":"vllm"}]}`)
+		s.IsTerminal = true
+		s.Stdin = answers("", "", "", "", "y")
+
+		if code := s.setup(); code != 0 {
+			t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+		}
+		s.wantEnv(t, map[string]string{
+			"TURING_LOCAL_ENGINE_LABEL": "",
+		})
+	})
+
+	t.Run("upgrades empty label on ds4 at custom port", func(t *testing.T) {
+		s := newSetupHarness(t)
+		s.rerun(map[string]string{
+			"TURING_LOCAL_ENGINE":       "openai",
+			"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:9000/v1",
+			"TURING_LOCAL_MODEL":        "qwen4-35b-a3b-chat",
+			"TURING_LOCAL_ENGINE_LABEL": "",
+		})
+		s.engine.serve(bridgeGateway+":9000", 200, `{"object":"list","data":[{"id":"qwen4-35b-a3b-chat","owned_by":"ds4.c"}]}`)
+		s.IsTerminal = true
+		s.Stdin = answers("", "", "", "", "y")
+
+		if code := s.setup(); code != 0 {
+			t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+		}
+		s.wantEnv(t, map[string]string{
+			"TURING_LOCAL_ENGINE_LABEL": "ds4",
+		})
+	})
+
+	t.Run("preserves empty label when port-8000 server errors on rerun", func(t *testing.T) {
+		s := newSetupHarness(t)
+		s.rerun(map[string]string{
+			"TURING_LOCAL_ENGINE":       "openai",
+			"TURING_LOCAL_ENGINE_URL":   "http://host.docker.internal:8000/v1",
+			"TURING_LOCAL_MODEL":        "llama-3",
+			"TURING_LOCAL_ENGINE_LABEL": "",
+		})
+		s.engine.serve(bridgeGateway+":8000", 503, `{"error":"loading"}`)
+		s.IsTerminal = true
+		s.Stdin = answers("", "", "", "")
+
+		if code := s.setup(); code != 0 {
+			t.Fatalf("exit = %d; stdout: %s\nstderr: %s", code, s.out, s.errOut)
+		}
+		s.wantEnv(t, map[string]string{
+			"TURING_LOCAL_ENGINE_LABEL": "",
+		})
+	})
+}
+
 // --- a rerun ---
 
 func TestSetupRerunWithYesKeepsEveryCurrentChoiceAndWritesNothing(t *testing.T) {

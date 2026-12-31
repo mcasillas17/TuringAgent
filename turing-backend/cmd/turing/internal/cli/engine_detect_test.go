@@ -965,3 +965,107 @@ func TestOSEnvReadsThisMachine(t *testing.T) {
 		t.Fatalf("OSEnv's Machine = %+v, want machine.OSReader()", env.Machine)
 	}
 }
+
+func TestEngineDetectIdentifiesDS4ByOwnedByOnAnyPortAndRespectsOtherOwnersOnPort8000(t *testing.T) {
+	t.Run("ds4 on custom port via owned_by ds4.c", func(t *testing.T) {
+		h := newHarness(t)
+		h.GOOS = "darwin"
+		h.Machine = macMachine("arm64", "Apple M4 Pro", 48)
+		h.engine.serve("127.0.0.1:9000", 200, `{"object":"list","data":[`+
+			`{"id":"qwen4-35b-a3b","owned_by":"ds4.c"},`+
+			`{"id":"qwen4-35b-a3b-chat","owned_by":"ds4.c"},`+
+			`{"id":"qwen4-35b-a3b-reasoner","owned_by":"ds4.c"}]}`)
+
+		out := h.detect("--url", "http://localhost:9000/v1")
+
+		inOrder(t, out,
+			"  ds4: http://host.docker.internal:9000/v1 (models: qwen4-35b-a3b, qwen4-35b-a3b-chat, qwen4-35b-a3b-reasoner)\n",
+			"For example: ./turing engine use openai --url http://host.docker.internal:9000/v1 --model qwen4-35b-a3b-chat --label ds4\n",
+		)
+	})
+
+	t.Run("non-ds4 server on port 8000 with its own owned_by is not mislabeled ds4", func(t *testing.T) {
+		h := newHarness(t)
+		h.onFramework()
+		h.engine.serve(bridgeGateway+":8000", 200, `{"object":"list","data":[{"id":"llama-3","owned_by":"vllm"}]}`)
+
+		out := h.detect()
+
+		if !strings.Contains(out, "  OpenAI-compatible: http://host.docker.internal:8000/v1 (models: llama-3)\n") {
+			t.Fatalf("vLLM on port 8000 was mislabeled:\n%s", out)
+		}
+		if strings.Contains(out, "For example:") {
+			t.Fatalf("output suggested non-ds4 server as ds4 recommendation:\n%s", out)
+		}
+	})
+
+	t.Run("non-string owned_by is ignored without breaking model parsing", func(t *testing.T) {
+		h := newHarness(t)
+		h.GOOS = "darwin"
+		h.Machine = macMachine("arm64", "Apple M4 Max", 128)
+		h.engine.serve("127.0.0.1:8000", 200, `{"object":"list","data":[{"id":"deepseek-chat","owned_by":42}]}`)
+
+		out := h.detect()
+
+		if !strings.Contains(out, "  ds4: http://host.docker.internal:8000/v1 (models: deepseek-chat)\n") {
+			t.Fatalf("non-string owned_by broke discovery:\n%s", out)
+		}
+	})
+
+	t.Run("linux loopback fallback preserves owned_by identity", func(t *testing.T) {
+		h := newHarness(t)
+		h.onFramework()
+		h.engine.serve(loopback+":9000", 200, `{"object":"list","data":[{"id":"qwen4-35b-a3b-chat","owned_by":"ds4.c"}]}`)
+		h.engine.serve(loopback+":8000", 200, `{"object":"list","data":[{"id":"llama-3","owned_by":"vllm"}]}`)
+
+		out := h.detect("--url", "http://localhost:9000/v1")
+
+		inOrder(t, out,
+			"  OpenAI-compatible: http://host.docker.internal:8000/v1 (models: llama-3); it answers only on 127.0.0.1",
+			"  ds4: http://host.docker.internal:9000/v1 (models: qwen4-35b-a3b-chat); it answers only on 127.0.0.1",
+		)
+	})
+}
+
+func TestEngineDetectSuggestsDirectAliasForRealDS4Listings(t *testing.T) {
+	tests := []struct {
+		name      string
+		body      string
+		wantModel string
+	}{
+		{
+			name:      "deepseek v4 flash",
+			body:      `{"object":"list","data":[{"id":"deepseek-v4-flash","owned_by":"ds4.c"},{"id":"deepseek-v4-pro","owned_by":"ds4.c"}]}`,
+			wantModel: "deepseek-chat",
+		},
+		{
+			name:      "deepseek v4.1 flash",
+			body:      `{"object":"list","data":[{"id":"deepseek-v4.1-flash","owned_by":"ds4.c"}]}`,
+			wantModel: "deepseek-chat",
+		},
+		{
+			name:      "mistral 5 nano",
+			body:      `{"object":"list","data":[{"id":"mistral-5-nano","owned_by":"ds4.c"},{"id":"mistral-5-nano-chat","owned_by":"ds4.c"},{"id":"mistral-5-nano-reasoner","owned_by":"ds4.c"}]}`,
+			wantModel: "mistral-5-nano-chat",
+		},
+		{
+			name:      "glm 5.3 flash",
+			body:      `{"object":"list","data":[{"id":"glm-5.3-flash","owned_by":"ds4.c"},{"id":"glm-5.3-flash-chat","owned_by":"ds4.c"},{"id":"glm-5.3-flash-reasoner","owned_by":"ds4.c"}]}`,
+			wantModel: "glm-5.3-flash-chat",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.onFramework()
+			h.engine.serve(bridgeGateway+":8000", 200, tt.body)
+
+			out := h.detect()
+
+			want := "For example: ./turing engine use openai --url http://host.docker.internal:8000/v1 --model " + tt.wantModel + "\n"
+			if !strings.Contains(out, want) {
+				t.Fatalf("output missing %q:\n%s", want, out)
+			}
+		})
+	}
+}

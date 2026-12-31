@@ -31,7 +31,11 @@ func ollamaDefaults() localChoice {
 }
 
 func foundChoice(found foundEngine, model string) localChoice {
-	return localChoice{engine: found.Engine, url: found.ContainerURL, model: model, label: usualLabel(found.Engine, found.ContainerURL)}
+	label := ""
+	if found.Engine == engineOpenAI && found.Label == labelDS4 {
+		label = labelDS4
+	}
+	return localChoice{engine: found.Engine, url: found.ContainerURL, model: model, label: label}
 }
 
 // usualLabel is the label an engine gets unless one is given: ds4 for an
@@ -78,7 +82,11 @@ func (s *setupRun) chooseLocalEngine(ctx context.Context) error {
 	if !s.firstRun {
 		configured = s.file
 	}
-	engines := s.discoverVia(ctx, configured, "", route)
+	extraURL := ""
+	if s.flags.engine != "" {
+		extraURL = s.flags.url
+	}
+	engines := s.discoverVia(ctx, configured, extraURL, route)
 	s.printf("\n")
 	s.printDiscovery(facts, recommendation, engines, route, "")
 
@@ -90,7 +98,7 @@ func (s *setupRun) chooseLocalEngine(ctx context.Context) error {
 	var choice localChoice
 	switch {
 	case s.flags.engine != "":
-		choice = s.flagChoice()
+		choice = s.flagChoice(engines)
 	case s.interactive:
 		picked, err := s.askEngine(ctx, recommendation, engines, route, current)
 		if err != nil {
@@ -109,14 +117,31 @@ func (s *setupRun) chooseLocalEngine(ctx context.Context) error {
 	return nil
 }
 
-func (s *setupRun) flagChoice() localChoice {
+func (s *setupRun) flagChoice(engines []foundEngine) localChoice {
 	choice := localChoice{engine: s.flags.engine, url: s.flags.url, model: s.flags.model, label: s.flags.label}
 	if choice.engine == engineOllama {
 		choice.url = cmp.Or(choice.url, defaultEngineURL)
 		choice.model = cmp.Or(choice.model, defaultLocalModel)
 	}
-	choice.label = cmp.Or(choice.label, usualLabel(choice.engine, choice.url))
+	if choice.label == "" {
+		choice.label = discoveredLabel(choice.engine, choice.url, engines)
+	}
 	return choice
+}
+
+// discoveredLabel picks the label for an engine chosen by flags: when discovery
+// already saw that exact engine address, use its detected label (so vLLM on
+// port 8000 is not labeled ds4 and ds4 on a custom port keeps ds4); otherwise
+// fall back to usualLabel.
+func discoveredLabel(engine, rawURL string, engines []foundEngine) string {
+	if canonical, err := containerEngineURL(rawURL); err == nil {
+		for _, found := range engines {
+			if found.Engine == engine && found.ContainerURL == canonical {
+				return foundChoice(found, "").label
+			}
+		}
+	}
+	return usualLabel(engine, rawURL)
 }
 
 // firstRunChoice is the engine --yes takes on a first run: the recommended
@@ -126,7 +151,7 @@ func (s *setupRun) firstRunChoice(recommendation machine.Recommendation, engines
 	if len(engines) == 1 {
 		found := engines[0]
 		if found.Problem == "" && found.Engine == recommendation.Engine && found.Label == recommendation.Label {
-			if model, ok := modelToSuggest(found, recommendation.PreferredModel); ok {
+			if model, ok := modelToSuggest(found); ok {
 				return foundChoice(found, model)
 			}
 		}
@@ -140,7 +165,8 @@ func (s *setupRun) firstRunChoice(recommendation machine.Recommendation, engines
 
 // recommendedUse is the engine use command for the recommendation: the one
 // detect suggests when it found the engine, otherwise one for its usual
-// address and preferred model.
+// address and preferred model — unless a different server already occupies
+// ds4's default port, in which case a placeholder port avoids pointing at it.
 func recommendedUse(recommendation machine.Recommendation, engines []foundEngine) string {
 	if example, ok := exampleUse(recommendation, engines); ok {
 		return example
@@ -148,6 +174,12 @@ func recommendedUse(recommendation machine.Recommendation, engines []foundEngine
 	address := defaultEngineURL
 	if recommendation.Label == labelDS4 {
 		address = ds4EngineURL
+		if slices.ContainsFunc(engines, func(f foundEngine) bool {
+			return f.ContainerURL == ds4EngineURL && f.Label != labelDS4
+		}) {
+			return fmt.Sprintf("./turing engine use %s --url http://%s:<port>/v1 --model %s --label %s",
+				recommendation.Engine, dockerInternalHost, recommendation.PreferredModel, labelDS4)
+		}
 	}
 	return fmt.Sprintf("./turing engine use %s --url %s --model %s", recommendation.Engine, address, recommendation.PreferredModel)
 }
@@ -263,7 +295,7 @@ func engineOptions(recommendation machine.Recommendation, engines []foundEngine,
 			address = canonical
 			kept.url = keptAddress(kept.url, canonical)
 		}
-		label := cmp.Or(kept.label, engineLabel(kept.engine, urlPort(kept.url)))
+		label := cmp.Or(kept.label, engineLabel(kept.engine, urlPort(kept.url), nil))
 		options = append(options, engineOption{text: fmt.Sprintf("%s at %s with %s", label, address, kept.model), marks: []string{"current; it did not answer"}, fixed: &kept})
 		currentAt = len(options)
 	}
@@ -334,15 +366,20 @@ func (s *setupRun) askAddress(ctx context.Context, route hostRoute) (foundEngine
 }
 
 // askModel asks which of found's models to use. Keeping the engine .env names
-// keeps its label, and its address as written unless that names the
-// container: the address shown is then the one saved.
+// preserves a custom label while letting a newly discovered ds4 identity fix an
+// empty or stale port-default label, and keeps its address as written unless
+// that names the container: the address shown is then the one saved.
 func (s *setupRun) askModel(found foundEngine, current *localChoice) (localChoice, error) {
 	choice := foundChoice(found, "")
 	currentModel := ""
 	if isCurrent(found, current) {
-		choice.url, choice.label, currentModel = keptAddress(current.url, found.ContainerURL), current.label, current.model
+		choice.url, currentModel = keptAddress(current.url, found.ContainerURL), current.model
+		if found.Problem != "" || (current.label != "" && current.label != usualLabel(current.engine, found.ContainerURL)) {
+			choice.label = current.label
+		}
 	}
-	model, ok := s.pickModel(found.Models, machine.PreferredModel(found.Label), currentModel)
+	preferred, preferredIsAlias := machine.PreferredModelFor(found.Label, found.Models)
+	model, ok := s.pickModel(found.Models, preferred, preferredIsAlias, machine.PreferredModel(found.Label), currentModel)
 	if !ok {
 		return localChoice{}, errAnswersEnded
 	}
@@ -351,16 +388,20 @@ func (s *setupRun) askModel(found foundEngine, current *localChoice) (localChoic
 }
 
 // pickModel offers the engine's models, the preferred one first when it is
-// listed, and any other name. The default is current when there is one, else
-// the first offered.
-func (s *setupRun) pickModel(models []string, preferred, current string) (string, bool) {
+// listed (or is a known direct alias for the engine), and any other name. The
+// default is current when there is one, else the first offered.
+func (s *setupRun) pickModel(models []string, preferred string, preferredIsAlias bool, fallbackText, current string) (string, bool) {
 	type modelOption struct {
 		name  string
 		marks []string
 	}
 	var options []modelOption
-	if preferred != "" && slices.Contains(models, preferred) {
-		options = append(options, modelOption{name: preferred, marks: []string{"recommended"}})
+	if preferred != "" && (preferredIsAlias || slices.Contains(models, preferred)) {
+		marks := []string{"recommended"}
+		if preferredIsAlias {
+			marks = append(marks, "direct alias")
+		}
+		options = append(options, modelOption{name: preferred, marks: marks})
 	}
 	for _, model := range models[:min(len(models), maxMenuModels)] {
 		if model != preferred {
@@ -384,7 +425,7 @@ func (s *setupRun) pickModel(models []string, preferred, current string) (string
 		preset = at + 1
 	}
 	if len(options) == 0 {
-		return s.askText("Model name", preferred)
+		return s.askText("Model name", fallbackText)
 	}
 
 	s.printf("\nModel:\n")

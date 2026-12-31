@@ -509,6 +509,69 @@ func TestStatusEngineLineReportsAModelThatIsNotListedAndWarns(t *testing.T) {
 	}
 }
 
+func TestStatusEngineAcceptsKnownDS4DirectAliasWithoutWarning(t *testing.T) {
+	tests := []struct {
+		name  string
+		body  string
+		model string
+	}{
+		{
+			name:  "deepseek-chat against DeepSeek V4 Flash listing",
+			body:  `{"object":"list","data":[{"id":"deepseek-v4-flash","owned_by":"ds4.c"},{"id":"deepseek-v4-pro","owned_by":"ds4.c"}]}`,
+			model: "deepseek-chat",
+		},
+		{
+			name:  "deepseek-chat against Qwen4 35B listing",
+			body:  `{"object":"list","data":[{"id":"qwen4-35b-a3b","owned_by":"ds4.c"},{"id":"qwen4-35b-a3b-chat","owned_by":"ds4.c"},{"id":"qwen4-35b-a3b-reasoner","owned_by":"ds4.c"}]}`,
+			model: "deepseek-chat",
+		},
+		{
+			name:  "deepseek-reasoner against DeepSeek V4 Flash listing",
+			body:  `{"object":"list","data":[{"id":"deepseek-v4-flash","owned_by":"ds4.c"}]}`,
+			model: "deepseek-reasoner",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newStatusHarness(t)
+			s.engine.serve("172.17.0.1:8000", 200, tt.body)
+			s.writeEnv(fullEnv(
+				"TURING_LOCAL_ENGINE=openai",
+				"TURING_LOCAL_ENGINE_URL=http://host.docker.internal:8000/v1",
+				"TURING_LOCAL_MODEL="+tt.model,
+				"TURING_LOCAL_ENGINE_LABEL=ds4",
+			))
+
+			if code := s.status(); code != 0 {
+				t.Fatalf("exit = %d, want 0; stdout:\n%s\nstderr:\n%s", code, s.out, s.errOut)
+			}
+			if line := s.line("Engine"); !strings.Contains(line, tt.model+" is a known direct alias") {
+				t.Errorf("Engine line = %q, want known direct alias verdict", line)
+			}
+			if warnings := s.warnings(); strings.Contains(warnings, "a reply will fail") {
+				t.Errorf("warnings = %q, want no false failure warning for ds4 alias", warnings)
+			}
+		})
+	}
+}
+
+func TestStatusEngineStillWarnsOnUnlistedNonAliasOpenAIModel(t *testing.T) {
+	s := newStatusHarness(t)
+	s.engine.serve("172.17.0.1:8000", 200, `{"object":"list","data":[{"id":"llama-3","owned_by":"vllm"}]}`)
+	s.writeEnv(fullEnv(
+		"TURING_LOCAL_ENGINE=openai",
+		"TURING_LOCAL_ENGINE_URL=http://host.docker.internal:8000/v1",
+		"TURING_LOCAL_MODEL=typo-model",
+	))
+
+	if code := s.status(); code != 0 {
+		t.Fatalf("exit = %d, want 0", code)
+	}
+	if warnings := s.warnings(); !strings.Contains(warnings, "typo-model is not among the models the engine lists") {
+		t.Errorf("warnings = %q, want unlisted warning for unknown OpenAI model", warnings)
+	}
+}
+
 func TestStatusEngineOnLinuxBoundToLoopbackFailsAndNamesTheOllamaSetting(t *testing.T) {
 	s := newStatusHarness(t)
 	s.engine.routes = nil

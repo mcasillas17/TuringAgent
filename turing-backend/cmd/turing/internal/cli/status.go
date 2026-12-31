@@ -238,7 +238,11 @@ func (e Env) checkEngine(ctx context.Context, r *statusReport, file *envfile.Fil
 		count = "1 model"
 	}
 	verdict := fmt.Sprintf("and %s is listed", result.Model)
-	if !result.Listed {
+	switch {
+	case result.Listed:
+	case result.Alias:
+		verdict = fmt.Sprintf("and %s is a known direct alias", result.Model)
+	default:
 		verdict = fmt.Sprintf("but %s is not listed", result.Model)
 		fix := "correct TURING_LOCAL_MODEL in .env to a model it lists"
 		if result.Engine == engineOllama {
