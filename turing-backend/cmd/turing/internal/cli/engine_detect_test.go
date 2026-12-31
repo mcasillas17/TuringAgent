@@ -562,7 +562,7 @@ func TestEngineDetectOnTheFrameworkDesktopRecommendsDS4AndExplainsTheBridge(t *t
 	inOrder(t, out,
 		"This machine: Linux, AMD RYZEN AI MAX+ 395 w/ Radeon 8060S, 127 GB\n",
 		"Engines answering:\n  ds4: http://host.docker.internal:8000/v1 (models: deepseek-chat, deepseek-reasoner); it answers only on 127.0.0.1, which the containers cannot reach\n",
-		"Recommended: ds4 (ROCm) with DeepSeek V4 Flash Q2 or GLM 5.3 Q2; not Qwen3.8 (see docs/architecture/local-engines.md)\n",
+		"Recommended: ds4 (ROCm) with DeepSeek V4 Flash Q2 or Mistral 5 Nano best (GLM 5.3 Flash Q2 streams from SSD; Qwen4 35B Q4 also runs on ROCm) (see docs/architecture/local-engines.md)\n",
 		"  Why: an AMD Strix Halo in the 96 GB+ class",
 		"Docker's bridge gateway is 172.17.0.1: on Linux the containers reach this machine there, as host.docker.internal",
 		"  To reach ds4 from the containers, start it with --host 172.17.0.1.\n",
@@ -630,7 +630,7 @@ func TestEngineDetectOnAMacMiniRecommendsOllama(t *testing.T) {
 		"This machine: macOS, Apple M4, 24 GB\n",
 		"Engines answering:\n  Ollama: http://host.docker.internal:11434 (models: qwen2.5:7b, llama3:latest, phi3:mini)\n",
 		"Recommended: Ollama with qwen2.5:7b (see docs/architecture/local-engines.md)\n",
-		"  Why: Apple Silicon with less memory than the 64 GB class",
+		"  Why: Apple Silicon with less memory than the 48 GB class",
 		"To use it: ./turing engine use <engine> --url <url> --model <model>, or ./turing setup\n",
 		"For example: ./turing engine use ollama --url http://host.docker.internal:11434 --model qwen2.5:7b\n",
 	)
@@ -644,6 +644,22 @@ func TestEngineDetectOnAMacMiniRecommendsOllama(t *testing.T) {
 	}
 }
 
+func TestEngineDetectOnA48GBMacRecommendsDS4OnMetal(t *testing.T) {
+	h := newHarness(t)
+	h.GOOS = "darwin"
+	h.Machine = macMachine("arm64", "Apple M4 Pro", 48)
+
+	out := h.detect()
+
+	inOrder(t, out,
+		"This machine: macOS, Apple M4 Pro, 48 GB\n",
+		"Engines answering: none\n",
+		"Recommended: ds4 (Metal) with Qwen4 35B Q4 (23.56 GiB weights); Mistral 5 Nano streams from SSD (see docs/architecture/local-engines.md)\n",
+		"  Why: Apple Silicon in the 48 GB class (44 to under 58 GiB)\n",
+		"Note: "+ds4CacheNote+"\n",
+	)
+}
+
 func TestEngineDetectOnA64GBMacRecommendsDS4OnMetal(t *testing.T) {
 	h := newHarness(t)
 	h.GOOS = "darwin"
@@ -654,7 +670,7 @@ func TestEngineDetectOnA64GBMacRecommendsDS4OnMetal(t *testing.T) {
 	inOrder(t, out,
 		"This machine: macOS, Apple M4 Pro, 64 GB\n",
 		"Engines answering: none\n",
-		"Recommended: ds4 (Metal) with Qwen3.8 Q2, about 42 GiB resident (see docs/architecture/local-engines.md)\n",
+		"Recommended: ds4 (Metal) with Mistral 5 Nano balanced (45.66 GiB) or Qwen4 35B Q4 (23.56 GiB weights) (see docs/architecture/local-engines.md)\n",
 		"Note: "+ds4CacheNote+"\n",
 	)
 }

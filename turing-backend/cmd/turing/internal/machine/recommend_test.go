@@ -6,7 +6,7 @@ import (
 )
 
 // gibibytes is a memory size in GiB that need not be whole, as the class
-// boundaries are tested at 57.9 and 87.9.
+// boundaries are tested at 43.9, 57.9 and 87.9.
 func gibibytes(n float64) uint64 { return uint64(n * float64(gib)) }
 
 func TestRecommendFollowsTheTableOneRowAtATime(t *testing.T) {
@@ -16,29 +16,34 @@ func TestRecommendFollowsTheTableOneRowAtATime(t *testing.T) {
 		want  Recommendation
 	}{
 		{
-			name:  "Apple Silicon under the 64 GB class, the 24 GB Mac mini",
+			name:  "Apple Silicon under the 48 GB class, the 24 GB Mac mini",
 			facts: Facts{OS: "darwin", Arch: "arm64", AppleSilicon: true, MemoryBytes: 24 * gib},
 			want:  Recommendation{Engine: "ollama", Label: "Ollama", Backend: "", ModelHint: "qwen2.5:7b", PreferredModel: "qwen2.5:7b"},
 		},
 		{
+			name:  "Apple Silicon in the 48 GB class",
+			facts: Facts{OS: "darwin", Arch: "arm64", AppleSilicon: true, MemoryBytes: 48 * gib},
+			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "Metal", ModelHint: "Qwen4 35B Q4 (23.56 GiB weights); Mistral 5 Nano streams from SSD", PreferredModel: "deepseek-chat"},
+		},
+		{
 			name:  "Apple Silicon in the 64 GB class",
 			facts: Facts{OS: "darwin", Arch: "arm64", AppleSilicon: true, MemoryBytes: 64 * gib},
-			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "Metal", ModelHint: "Qwen3.8 Q2, about 42 GiB resident", PreferredModel: "deepseek-chat"},
+			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "Metal", ModelHint: "Mistral 5 Nano balanced (45.66 GiB) or Qwen4 35B Q4 (23.56 GiB weights)", PreferredModel: "deepseek-chat"},
 		},
 		{
 			name:  "Apple Silicon in the 96-128 GB class",
 			facts: Facts{OS: "darwin", Arch: "arm64", AppleSilicon: true, MemoryBytes: 128 * gib},
-			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "Metal", ModelHint: "DeepSeek V4 Flash Q2", PreferredModel: "deepseek-chat"},
+			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "Metal", ModelHint: "DeepSeek V4 Flash Q2 (at 128 GB also Mistral 5 Nano best or GLM 5.3 Flash Q2; Qwen4 35B Q4 fits all)", PreferredModel: "deepseek-chat"},
 		},
 		{
 			name:  "AMD Strix Halo in the 96 GB+ class, the Framework Desktop",
 			facts: Facts{OS: "linux", Arch: "amd64", StrixHalo: true, GPUs: []string{"amd"}, MemoryBytes: 127 * gib},
-			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "ROCm", ModelHint: "DeepSeek V4 Flash Q2 or GLM 5.3 Q2; not Qwen3.8", PreferredModel: "deepseek-chat"},
+			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "ROCm", ModelHint: "DeepSeek V4 Flash Q2 or Mistral 5 Nano best (GLM 5.3 Flash Q2 streams from SSD; Qwen4 35B Q4 also runs on ROCm)", PreferredModel: "deepseek-chat"},
 		},
 		{
 			name:  "Linux with an NVIDIA GPU in the 96 GB+ class",
 			facts: Facts{OS: "linux", Arch: "amd64", GPUs: []string{"nvidia"}, MemoryBytes: 128 * gib},
-			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "CUDA", ModelHint: "DeepSeek V4 Flash or GLM 5.3 Q2", PreferredModel: "deepseek-chat"},
+			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "CUDA", ModelHint: "DeepSeek V4 Flash Q2 or Mistral 5 Nano best; at 128 GB also GLM 5.3 Flash Q2 (unified memory such as DGX Spark, or 96 GB+ total VRAM)", PreferredModel: "deepseek-chat"},
 		},
 		{
 			name:  "an Intel Mac, even with 128 GiB",
@@ -68,7 +73,7 @@ func TestRecommendFollowsTheTableOneRowAtATime(t *testing.T) {
 		{
 			name:  "a Strix Halo that also has an NVIDIA GPU is a Strix Halo",
 			facts: Facts{OS: "linux", Arch: "amd64", StrixHalo: true, GPUs: []string{"amd", "nvidia"}, MemoryBytes: 128 * gib},
-			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "ROCm", ModelHint: "DeepSeek V4 Flash Q2 or GLM 5.3 Q2; not Qwen3.8", PreferredModel: "deepseek-chat"},
+			want:  Recommendation{Engine: "openai", Label: "ds4", Backend: "ROCm", ModelHint: "DeepSeek V4 Flash Q2 or Mistral 5 Nano best (GLM 5.3 Flash Q2 streams from SSD; Qwen4 35B Q4 also runs on ROCm)", PreferredModel: "deepseek-chat"},
 		},
 	}
 	for _, tt := range tests {
@@ -93,10 +98,12 @@ func TestRecommendClassBoundariesOnAppleSilicon(t *testing.T) {
 		wantBackend string
 		wantHint    string
 	}{
-		{57.9, "ollama", "", "qwen2.5:7b"},
-		{58, "openai", "Metal", "Qwen3.8 Q2, about 42 GiB resident"},
-		{87.9, "openai", "Metal", "Qwen3.8 Q2, about 42 GiB resident"},
-		{88, "openai", "Metal", "DeepSeek V4 Flash Q2"},
+		{43.9, "ollama", "", "qwen2.5:7b"},
+		{44, "openai", "Metal", "Qwen4 35B Q4 (23.56 GiB weights); Mistral 5 Nano streams from SSD"},
+		{57.9, "openai", "Metal", "Qwen4 35B Q4 (23.56 GiB weights); Mistral 5 Nano streams from SSD"},
+		{58, "openai", "Metal", "Mistral 5 Nano balanced (45.66 GiB) or Qwen4 35B Q4 (23.56 GiB weights)"},
+		{87.9, "openai", "Metal", "Mistral 5 Nano balanced (45.66 GiB) or Qwen4 35B Q4 (23.56 GiB weights)"},
+		{88, "openai", "Metal", "DeepSeek V4 Flash Q2 (at 128 GB also Mistral 5 Nano best or GLM 5.3 Flash Q2; Qwen4 35B Q4 fits all)"},
 	}
 	for _, tt := range tests {
 		got := Recommend(Facts{OS: "darwin", Arch: "arm64", AppleSilicon: true, MemoryBytes: gibibytes(tt.gib)})
@@ -115,7 +122,7 @@ func TestRecommendClassBoundariesForTheLargeClassEngines(t *testing.T) {
 		for _, tt := range []struct {
 			gib    float64
 			ollama bool
-		}{{57.9, true}, {58, true}, {87.9, true}, {88, false}} {
+		}{{43.9, true}, {44, true}, {57.9, true}, {58, true}, {87.9, true}, {88, false}} {
 			facts.MemoryBytes = gibibytes(tt.gib)
 
 			got := Recommend(facts)
@@ -149,6 +156,7 @@ func TestEveryRecommendationNamesItsTableRow(t *testing.T) {
 	seen := make(map[string]bool)
 	for _, facts := range []Facts{
 		{AppleSilicon: true, MemoryBytes: 24 * gib},
+		{AppleSilicon: true, MemoryBytes: 48 * gib},
 		{AppleSilicon: true, MemoryBytes: 64 * gib},
 		{AppleSilicon: true, MemoryBytes: 128 * gib},
 		{StrixHalo: true, MemoryBytes: 128 * gib},
@@ -173,6 +181,28 @@ func TestPreferredModelIsWhatEachLabelServesTuringBest(t *testing.T) {
 	for _, facts := range []Facts{{AppleSilicon: true, MemoryBytes: 24 * gib}, {AppleSilicon: true, MemoryBytes: 128 * gib}, {StrixHalo: true, MemoryBytes: 128 * gib}} {
 		if got := Recommend(facts); got.PreferredModel != PreferredModel(got.Label) {
 			t.Errorf("Recommend(%+v).PreferredModel = %q, want PreferredModel(%q)", facts, got.PreferredModel, got.Label)
+		}
+	}
+}
+
+func TestRecommendReasonsQuoteTheMemoryClassFloors(t *testing.T) {
+	tests := []struct {
+		facts Facts
+		wants []string
+	}{
+		{Facts{AppleSilicon: true, MemoryBytes: 24 * gib}, []string{"48 GB class", "under 44 GiB"}},
+		{Facts{AppleSilicon: true, MemoryBytes: 48 * gib}, []string{"48 GB class", "44 to under 58 GiB"}},
+		{Facts{AppleSilicon: true, MemoryBytes: 64 * gib}, []string{"64 GB class", "58 to under 88 GiB"}},
+		{Facts{AppleSilicon: true, MemoryBytes: 128 * gib}, []string{"96-128 GB class", "88 GiB or more"}},
+		{Facts{StrixHalo: true, MemoryBytes: 128 * gib}, []string{"96 GB+ class", "88 GiB or more"}},
+		{Facts{GPUs: []string{"nvidia"}, MemoryBytes: 128 * gib}, []string{"96 GB+ class", "88 GiB or more"}},
+	}
+	for _, tt := range tests {
+		reason := Recommend(tt.facts).Reason
+		for _, want := range tt.wants {
+			if !strings.Contains(reason, want) {
+				t.Errorf("Recommend(%+v).Reason = %q, want it to contain %q", tt.facts, reason, want)
+			}
 		}
 	}
 }

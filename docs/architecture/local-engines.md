@@ -38,31 +38,35 @@ failure.
 
 | Machine | Engine | Model hint | Source |
 | --- | --- | --- | --- |
-| Apple Silicon, under the 64 GB class | Ollama | `qwen2.5:7b` | this repository: Turing's default |
-| Apple Silicon, 64 GB class | ds4 (Metal) | Qwen3.8 Q2, about 42 GiB resident | the ds4 hardware page |
-| Apple Silicon, 96–128 GB class | ds4 (Metal) | DeepSeek V4 Flash Q2 | the ds4 hardware page |
-| AMD Strix Halo, 96 GB+ class | ds4 (ROCm) | DeepSeek V4 Flash Q2 or GLM 5.3 Q2; not Qwen3.8 | the ds4 hardware page |
-| Linux with an NVIDIA GPU, 96 GB+ class | ds4 (CUDA) | DeepSeek V4 Flash or GLM 5.3 Q2 | the ds4 hardware page lists NVIDIA DGX Spark and CUDA Linux at the 128 GB class; taking any NVIDIA GPU in the 96 GB+ class is Turing's choice |
+| Apple Silicon, under the 48 GB class | Ollama | `qwen2.5:7b` | this repository: Turing's default |
+| Apple Silicon, 48 GB class | ds4 (Metal) | Qwen4 35B Q4 (23.56 GiB weights); Mistral 5 Nano streams from SSD | the ds4 hardware page |
+| Apple Silicon, 64 GB class | ds4 (Metal) | Mistral 5 Nano balanced (45.66 GiB) or Qwen4 35B Q4 (23.56 GiB weights) | the ds4 hardware page |
+| Apple Silicon, 96–128 GB class | ds4 (Metal) | DeepSeek V4 Flash Q2 (at 128 GB also Mistral 5 Nano best or GLM 5.3 Flash Q2; Qwen4 35B Q4 fits all) | the ds4 hardware page |
+| AMD Strix Halo, 96 GB+ class | ds4 (ROCm) | DeepSeek V4 Flash Q2 or Mistral 5 Nano best (GLM 5.3 Flash Q2 streams from SSD; Qwen4 35B Q4 also runs on ROCm) | the ds4 hardware page |
+| Linux with an NVIDIA GPU, 96 GB+ class | ds4 (CUDA) | DeepSeek V4 Flash Q2 or Mistral 5 Nano best; at 128 GB also GLM 5.3 Flash Q2 (unified memory such as DGX Spark, or 96 GB+ total VRAM) | the ds4 hardware page lists NVIDIA DGX Spark and CUDA Linux at the 128 GB class with no CPU offload; taking any NVIDIA GPU in the 96 GB+ class is Turing's choice (Linux detection reads system RAM, so discrete-GPU hosts still need enough GPU VRAM) |
 | Anything else | Ollama | `qwen2.5:7b` | this repository: Turing's default |
 
-The ds4 rows come from the hardware guidance on [dwarfstar.sh](https://dwarfstar.sh),
-ds4's own site, as recorded in the engine design's section 5.4 on 2026-10-25.
-ds4's supported models change, so read that page before buying hardware for
-it; Turing's table holds only what was checked. When memory cannot be read the
-recommendation is Ollama, because a wrong guess toward ds4 costs more than a
-wrong guess toward Ollama. Any other OpenAI-compatible server works through
-`openai`, and Turing calls an engine usable only once `engine check` passes.
+The ds4 rows come from the hardware guidance on [dwarfstar.sh](https://dwarfstar.sh/hardware/),
+ds4's own site, verified on 2026-12-31 (`download_model.sh` retired Qwen3.8
+Flash Next, DeepSeek V4 PRO and GLM 5.2 in favour of Qwen4 35B, Mistral 5 and
+GLM 5.3). ds4's supported models change, so read that page before buying
+hardware for it; Turing's table holds only what was checked. When memory cannot
+be read the recommendation is Ollama, because a wrong guess toward ds4 costs
+more than a wrong guess toward Ollama. Any other OpenAI-compatible server works
+through `openai`, and Turing calls an engine usable only once `engine check`
+passes.
 
 The served model Turing prefers is `qwen2.5:7b` on Ollama and, on ds4,
 `deepseek-chat` (ds4's non-thinking alias) when the engine lists it.
 
 ### The memory classes
 
-The classes are in GiB of memory. The tolerance below the nominal 64 and 96 GB
-covers what firmware and the kernel keep for themselves, which is why a "64 GB"
-machine reports less:
+The classes are in GiB of memory. The tolerance below the nominal 48, 64 and
+96 GB covers what firmware and the kernel keep for themselves, which is why a
+"48 GB" or "64 GB" machine reports less:
 
-- Under 58 GiB is below the 64 GB class.
+- Under 44 GiB is below the 48 GB class.
+- 44 GiB to under 58 GiB is the 48 GB class.
 - 58 GiB to under 88 GiB is the 64 GB class.
 - 88 GiB and over is the 96 GB+ class.
 
@@ -71,7 +75,12 @@ can move most of the unified memory out of `MemTotal` and give it to the GPU
 as a carve-out. The memory counted is therefore `MemTotal` plus the amdgpu
 VRAM carve-out (`mem_info_vram_total`, summed over the cards). If the carve-out
 cannot be read, `detect` and `setup` say so, and the memory they show may be
-far lower than what is installed.
+far lower than what is installed. Per ds4's installation guide, also check how
+much memory `rocminfo` exposes to the GPU: some 128 GB setups expose only about
+62 GB, which is too little to keep DeepSeek V4 Flash Q2 resident. When GPU
+memory is capped there, either adjust firmware/kernel limits or choose a smaller
+model such as Qwen4 35B Q4 (23.56 GiB weights) or Mistral 5 Nano `balanced`
+(45.66 GiB).
 
 ## Linux networking: where an engine must listen
 
