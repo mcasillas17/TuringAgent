@@ -314,6 +314,8 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_WEB_DENIED_DOMAINS",
 			"TURING_WEB_MAX_RESPONSE_BYTES",
 			"TURING_WEB_TIMEOUT_MS",
+			"TURING_MCP_CLIENT_ERA",
+			"TURING_MCP_TASKS_ENABLED",
 		},
 		"turing-agent-runtime-general": {
 			"TURING_RUNTIME_TOKEN",
@@ -331,6 +333,7 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"MCP_FILES_BASE_URL",
 			"MCP_SYSTEM_TOKEN_GENERAL",
 			"MCP_FILES_TOKEN_GENERAL",
+			"TURING_MCP_CLIENT_ERA",
 			"OLLAMA_BASE_URL",
 			"OLLAMA_MODEL",
 			"OLLAMA_CONTEXT_WINDOW_TOKENS",

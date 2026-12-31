@@ -212,14 +212,17 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
-  /// Registers a new MCP server. [bearerToken] is sent to the backend as
-  /// plaintext for this one call only: it is never echoed back, stored on
-  /// [McpServer], or otherwise retained by the client.
+  /// Registers a new MCP server. [bearerToken], [customHeaders] values, and
+  /// [oauth] secrets are sent to the backend as plaintext for this one call
+  /// only: they are never echoed back, stored on [McpServer], or otherwise
+  /// retained by the client.
   Future<McpServer> registerMcpServer({
     required String name,
     required String url,
     required McpServerTier tier,
     String bearerToken = '',
+    Map<String, String> customHeaders = const {},
+    McpOAuthConfigInput? oauth,
   }) {
     throw const TuringApiException(
       code: 'mcp_registry_unsupported',
@@ -246,6 +249,34 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'mcp_registry_unsupported',
       message: 'This client cannot rotate MCP server tokens',
+    );
+  }
+
+  /// Replaces all stored custom HTTP headers for an existing MCP server.
+  /// An empty [customHeaders] map clears them. Header values are write-only
+  /// and never retained by the client.
+  Future<McpServer> setMcpServerCustomHeaders({
+    required String serverId,
+    required Map<String, String> customHeaders,
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_registry_unsupported',
+      message: 'This client cannot update MCP server custom headers',
+    );
+  }
+
+  /// Replaces or clears the stored OAuth client configuration for an existing
+  /// remote MCP server. Set [clear] to true (or omit [oauth]) to remove stored
+  /// OAuth credentials. Secrets are write-only and never retained by the
+  /// client.
+  Future<McpServer> setMcpServerOAuthConfig({
+    required String serverId,
+    McpOAuthConfigInput? oauth,
+    bool clear = false,
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_registry_unsupported',
+      message: 'This client cannot update MCP server OAuth configuration',
     );
   }
 

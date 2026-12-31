@@ -19,6 +19,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/worker"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 )
 
 func TestAdvertisedModelsReflectConfiguredProvidersAndContextLimits(t *testing.T) {
@@ -437,5 +438,66 @@ func TestServeDoesNotRetryInvalidConfiguration(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Fatalf("run called %d times, want 1 — an unretryable config error must not loop", calls)
+	}
+}
+
+func TestGeneralAssistantToolsWiresConfiguredMCPClientEra(t *testing.T) {
+	newModernOnlyFixture := func(toolName string) *httptest.Server {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				ID     json.RawMessage `json:"id"`
+				Method string          `json:"method"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			w.Header().Set("Content-Type", "application/json")
+			switch req.Method {
+			case mcpwire.MethodServerDiscover:
+				_, _ = fmt.Fprintf(w,
+					`{"jsonrpc":"2.0","id":%s,"result":{"resultType":"complete","supportedVersions":[%q],"capabilities":{"tools":{}}}}`,
+					req.ID, mcpwire.ModernProtocolVersion)
+			case mcpwire.MethodToolsList:
+				if r.Header.Get(mcpwire.ProtocolVersionHeader) != mcpwire.ModernProtocolVersion {
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32022,"message":"modern only"}}`, req.ID)
+					return
+				}
+				_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"result":{"tools":[{"name":%q}]}}`, req.ID, toolName)
+			default:
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32022,"message":"legacy rejected","data":{"supported":[%q]}}}`, req.ID, mcpwire.ModernProtocolVersion)
+			}
+		}))
+		t.Cleanup(srv.Close)
+		return srv
+	}
+
+	systemSrv := newModernOnlyFixture("system.info")
+	filesSrv := newModernOnlyFixture("files.read")
+
+	dualTools := generalAssistantTools(config.Config{
+		MCPSystemBaseURL: systemSrv.URL,
+		MCPFilesBaseURL:  filesSrv.URL,
+		MCPClientEra:     mcpwire.ClientEraDual,
+	}, nil, nil)
+
+	if tools, err := dualTools.SystemMCP.ListTools(context.Background()); err != nil || len(tools) != 1 || tools[0]["name"] != "system.info" {
+		t.Fatalf("dual SystemMCP.ListTools = (%#v, %v), want system.info", tools, err)
+	}
+	if tools, err := dualTools.FilesMCP.ListTools(context.Background()); err != nil || len(tools) != 1 || tools[0]["name"] != "files.read" {
+		t.Fatalf("dual FilesMCP.ListTools = (%#v, %v), want files.read", tools, err)
+	}
+
+	legacyTools := generalAssistantTools(config.Config{
+		MCPSystemBaseURL: systemSrv.URL,
+		MCPFilesBaseURL:  filesSrv.URL,
+		MCPClientEra:     mcpwire.ClientEraLegacy,
+	}, nil, nil)
+
+	var rpcErr mcpwire.JSONRPCError
+	if _, err := legacyTools.SystemMCP.ListTools(context.Background()); !errors.As(err, &rpcErr) || rpcErr.Code != mcpwire.CodeUnsupportedProtocolVersion {
+		t.Fatalf("legacy SystemMCP.ListTools err = %v, want -32022", err)
+	}
+	if _, err := legacyTools.FilesMCP.ListTools(context.Background()); !errors.As(err, &rpcErr) || rpcErr.Code != mcpwire.CodeUnsupportedProtocolVersion {
+		t.Fatalf("legacy FilesMCP.ListTools err = %v, want -32022", err)
 	}
 }

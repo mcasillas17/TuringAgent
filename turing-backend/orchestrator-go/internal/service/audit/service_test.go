@@ -301,6 +301,10 @@ func TestListAuditEntriesReturnsEveryCurrentActionUnderExplicitPolicy(t *testing
 		{"a_mcpdis", "mcp.server.disabled", `{"name":"vendor","tier":"local_container","remoteDiscoveryAttempted":false,"discoverySucceeded":false,"token":"SENTINEL_MCP_TOKEN"}`},
 		{"a_mcprot", "mcp.server.token_rotated", `{"name":"vendor","tokenConfigured":true,"token":"SENTINEL_MCP_TOKEN","sealedToken":"SENTINEL_MCP_TOKEN"}`},
 		{"a_mcpclr", "mcp.server.token_cleared", `{"name":"vendor","tokenConfigured":false,"token":"SENTINEL_MCP_TOKEN"}`},
+		{"a_mcphdr", "mcp.server.headers_updated", `{"name":"vendor","tokenConfigured":true,"headers":"SENTINEL_MCP_TOKEN"}`},
+		{"a_mcphdrclr", "mcp.server.headers_cleared", `{"name":"vendor","tokenConfigured":false,"headers":"SENTINEL_MCP_TOKEN"}`},
+		{"a_mcpoauth", "mcp.server.oauth_updated", `{"name":"vendor","tokenConfigured":true,"clientSecret":"SENTINEL_MCP_TOKEN"}`},
+		{"a_mcpoauthclr", "mcp.server.oauth_cleared", `{"name":"vendor","tokenConfigured":false,"refreshToken":"SENTINEL_MCP_TOKEN"}`},
 		{"a_mcpreimp", "mcp.server.reimported", `{"imported":2,"skipped":1,"refused":3,"status":"completed","names":["SENTINEL_MCP_TOKEN"]}`},
 		{"a_mcpdel", "mcp.server.deleted", `{"name":"vendor","tier":"remote_url","token":"SENTINEL_MCP_TOKEN","url":"https://vendor.example/mcp"}`},
 		{"a_mcppol", "mcp.server.tool_policy_changed", `{"name":"vendor","toolName":"vendor.write","toolPolicy":"approval_required","schema":{"type":"SENTINEL_MCP_SCHEMA"},"args":{"path":"SENTINEL_MCP_ARGS"}}`},
@@ -437,6 +441,26 @@ func TestListAuditEntriesReturnsEveryCurrentActionUnderExplicitPolicy(t *testing
 	check("mcp.server.token_cleared", []string{"server_name", "token_configured"}, func(p *turingv1.AuditPayload) {
 		if p.GetServerName() != "vendor" || p.GetTokenConfigured() {
 			t.Fatalf("mcp.server.token_cleared values wrong: %+v", p)
+		}
+	})
+	check("mcp.server.headers_updated", []string{"server_name"}, func(p *turingv1.AuditPayload) {
+		if p.GetServerName() != "vendor" {
+			t.Fatalf("mcp.server.headers_updated values wrong: %+v", p)
+		}
+	})
+	check("mcp.server.headers_cleared", []string{"server_name"}, func(p *turingv1.AuditPayload) {
+		if p.GetServerName() != "vendor" {
+			t.Fatalf("mcp.server.headers_cleared values wrong: %+v", p)
+		}
+	})
+	check("mcp.server.oauth_updated", []string{"server_name"}, func(p *turingv1.AuditPayload) {
+		if p.GetServerName() != "vendor" {
+			t.Fatalf("mcp.server.oauth_updated values wrong: %+v", p)
+		}
+	})
+	check("mcp.server.oauth_cleared", []string{"server_name"}, func(p *turingv1.AuditPayload) {
+		if p.GetServerName() != "vendor" {
+			t.Fatalf("mcp.server.oauth_cleared values wrong: %+v", p)
 		}
 	})
 	check("mcp.server.reimported", []string{

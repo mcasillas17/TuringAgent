@@ -767,3 +767,47 @@ func TestLoadFromMapReadsTheLocalModel(t *testing.T) {
 		t.Fatalf("oversized window error = %v, want one naming the key read", err)
 	}
 }
+
+func TestLoadFromMapParsesMCPClientEraAndTasksFlag(t *testing.T) {
+	cfg, err := LoadFromMap(requiredEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MCPClientEra != "legacy" || cfg.MCPTasksEnabled {
+		t.Fatalf("defaults = (%q, %v), want (legacy, false)", cfg.MCPClientEra, cfg.MCPTasksEnabled)
+	}
+
+	env := requiredEnv()
+	env["TURING_MCP_CLIENT_ERA"] = "dual"
+	env["TURING_MCP_TASKS_ENABLED"] = "true"
+	env["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
+	cfg, err = LoadFromMap(env)
+	if err != nil || cfg.MCPClientEra != "dual" || !cfg.MCPTasksEnabled {
+		t.Fatalf("dual+tasks+key = (%q, %v, %v)", cfg.MCPClientEra, cfg.MCPTasksEnabled, err)
+	}
+
+	// TURING_MCP_TASKS_ENABLED requires TURING_INTEGRATION_KEY so task handles stay sealed.
+	env = requiredEnv()
+	env["TURING_MCP_CLIENT_ERA"] = "dual"
+	env["TURING_MCP_TASKS_ENABLED"] = "true"
+	env["TURING_INTEGRATION_KEY"] = ""
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_INTEGRATION_KEY") {
+		t.Fatalf("tasks without integration key error = %v, want refusal naming TURING_INTEGRATION_KEY", err)
+	}
+
+	// TURING_MCP_TASKS_ENABLED requires dual era.
+	env = requiredEnv()
+	env["TURING_MCP_CLIENT_ERA"] = "legacy"
+	env["TURING_MCP_TASKS_ENABLED"] = "true"
+	env["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_MCP_TASKS_ENABLED") {
+		t.Fatalf("tasks with legacy era error = %v, want refusal", err)
+	}
+
+	// Invalid era refused.
+	env = requiredEnv()
+	env["TURING_MCP_CLIENT_ERA"] = "modern"
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_MCP_CLIENT_ERA") {
+		t.Fatalf("invalid era error = %v, want refusal", err)
+	}
+}

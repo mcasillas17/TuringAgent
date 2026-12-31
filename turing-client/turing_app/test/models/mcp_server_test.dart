@@ -44,4 +44,84 @@ void main() {
       );
     },
   );
+
+  test(
+    'McpServer defaults customHeaderNames, oauth, and bearerTokenConfigured '
+    'safely and copies customHeaderNames defensively',
+    () {
+      final defaultServer = McpServer(
+        serverId: 'mcp_1',
+        name: 'vendor',
+        transport: 'http',
+        url: 'https://vendor.example/mcp',
+        tier: McpServerTier.remoteUrl,
+        enabled: false,
+        liveness: McpServerLiveness.unknown,
+        statusMessage: '',
+        sandboxConfined: false,
+        tools: const [],
+      );
+      expect(defaultServer.customHeaderNames, isEmpty);
+      expect(defaultServer.oauth, isNull);
+      expect(defaultServer.bearerTokenConfigured, isFalse);
+      expect(
+        () => defaultServer.customHeaderNames.add('X-Other'),
+        throwsUnsupportedError,
+      );
+
+      final sourceHeaders = ['X-API-Key'];
+      final sourceScopes = ['mcp:read'];
+      final oauthSummary = McpOAuthConfigSummary(
+        configured: true,
+        grantType: McpOAuthGrantType.clientCredentials,
+        tokenUrl: 'https://auth.example/oauth/token',
+        clientId: 'client-1',
+        scopes: sourceScopes,
+        resource: 'https://vendor.example/mcp',
+      );
+      final server = McpServer(
+        serverId: 'mcp_2',
+        name: 'vendor',
+        transport: 'http',
+        url: 'https://vendor.example/mcp',
+        tier: McpServerTier.remoteUrl,
+        enabled: true,
+        liveness: McpServerLiveness.up,
+        statusMessage: '',
+        sandboxConfined: false,
+        tools: const [],
+        customHeaderNames: sourceHeaders,
+        oauth: oauthSummary,
+        bearerTokenConfigured: true,
+      );
+
+      sourceHeaders.add('X-Mutated');
+      sourceScopes.add('mcp:write');
+
+      expect(server.customHeaderNames, ['X-API-Key']);
+      expect(server.oauth?.scopes, ['mcp:read']);
+      expect(server.bearerTokenConfigured, isTrue);
+      expect(
+        () => server.customHeaderNames.add('X-Fail'),
+        throwsUnsupportedError,
+      );
+      expect(() => server.oauth!.scopes.add('mcp:admin'), throwsUnsupportedError);
+    },
+  );
+
+  test('McpOAuthConfigInput copies scopes into an unmodifiable list', () {
+    final sourceScopes = ['read', 'write'];
+    final input = McpOAuthConfigInput(
+      grantType: McpOAuthGrantType.refreshToken,
+      tokenUrl: 'https://auth.example/oauth/token',
+      clientId: 'client-2',
+      refreshToken: 'rt-secret',
+      scopes: sourceScopes,
+    );
+
+    sourceScopes.add('admin');
+
+    expect(input.scopes, ['read', 'write']);
+    expect(() => input.scopes.add('extra'), throwsUnsupportedError);
+  });
 }

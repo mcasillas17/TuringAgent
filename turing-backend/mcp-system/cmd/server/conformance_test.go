@@ -12,10 +12,10 @@ import (
 
 // These tests drive this server with a client built by the official Model
 // Context Protocol Go SDK, pinned in go.mod at v1.9.0. The stock client is a
-// dual-era implementation: it probes for the modern stateless revision first,
-// receives this server's refusal, falls back to the `initialize` handshake at
-// 2025-11-25, opens (and is refused) the optional GET stream, and only then
-// discovers and calls.
+// dual-era implementation: by default it probes server/discover and negotiates
+// the modern stateless 2026-07-28 revision, and with an explicit
+// ClientSessionOptions.ProtocolVersion it exercises the legacy 2025-11-25
+// initialize handshake.
 //
 // The dependency is deliberate and test-only. This module otherwise depends on
 // nothing outside the standard library, and that is worth keeping — but the
@@ -44,15 +44,24 @@ func (b *bearerRoundTripper) RoundTrip(request *http.Request) (*http.Response, e
 
 func newStockClientSession(t *testing.T, server *httptest.Server, token string) *sdk.ClientSession {
 	t.Helper()
+	return newStockClientSessionWithVersion(t, server, token, "")
+}
+
+func newStockClientSessionWithVersion(t *testing.T, server *httptest.Server, token string, protocolVersion string) *sdk.ClientSession {
+	t.Helper()
 	httpClient := server.Client()
 	httpClient.Transport = &bearerRoundTripper{token: token, inner: httpClient.Transport}
 	client := sdk.NewClient(&sdk.Implementation{Name: "stock-conformance-client", Version: "1.0.0"}, nil)
+	var opts *sdk.ClientSessionOptions
+	if protocolVersion != "" {
+		opts = &sdk.ClientSessionOptions{ProtocolVersion: protocolVersion}
+	}
 	session, err := client.Connect(context.Background(), &sdk.StreamableClientTransport{
 		Endpoint:   server.URL + "/mcp",
 		HTTPClient: httpClient,
-	}, nil)
+	}, opts)
 	if err != nil {
-		t.Fatalf("a stock MCP client could not initialize against this server: %v", err)
+		t.Fatalf("a stock MCP client (version=%q) could not initialize against this server: %v", protocolVersion, err)
 	}
 	t.Cleanup(func() { _ = session.Close() })
 	return session
@@ -63,8 +72,8 @@ func TestAStockClientInitializesDiscoversAndCallsASafeTool(t *testing.T) {
 	t.Cleanup(server.Close)
 	session := newStockClientSession(t, server, "system-token")
 
-	if got := session.InitializeResult().ProtocolVersion; got != supportedProtocolVersion {
-		t.Fatalf("negotiated version = %q, want %q", got, supportedProtocolVersion)
+	if got := session.InitializeResult().ProtocolVersion; got != modernProtocolVersion {
+		t.Fatalf("negotiated version = %q, want %q", got, modernProtocolVersion)
 	}
 	if got := session.InitializeResult().ServerInfo.Name; got != serverImplementation {
 		t.Fatalf("serverInfo.name = %q", got)
@@ -114,10 +123,51 @@ func TestAStockClientInitializesDiscoversAndCallsASafeTool(t *testing.T) {
 	}
 }
 
-func TestAStockClientCanPingThisServer(t *testing.T) {
+func TestALegacyStockClientInitializesDiscoversAndCallsASafeTool(t *testing.T) {
 	server := httptest.NewServer(newHandler("system-token"))
 	t.Cleanup(server.Close)
-	session := newStockClientSession(t, server, "system-token")
+	session := newStockClientSessionWithVersion(t, server, "system-token", supportedProtocolVersion)
+
+	if got := session.InitializeResult().ProtocolVersion; got != supportedProtocolVersion {
+		t.Fatalf("negotiated version = %q, want %q", got, supportedProtocolVersion)
+	}
+	if got := session.InitializeResult().ServerInfo.Name; got != serverImplementation {
+		t.Fatalf("serverInfo.name = %q", got)
+	}
+
+	tools, err := session.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("a legacy stock client could not list tools: %v", err)
+	}
+	if len(tools.Tools) != 4 {
+		t.Fatalf("discovered %d tools, want 4", len(tools.Tools))
+	}
+
+	result, err := session.CallTool(context.Background(), &sdk.CallToolParams{
+		Name: "system.echo", Arguments: map[string]any{"text": "legacy-conformance"},
+	})
+	if err != nil {
+		t.Fatalf("a legacy stock client could not call system.echo: %v", err)
+	}
+	if result.IsError || (len(result.Content) == 0 && result.StructuredContent == nil) {
+		t.Fatalf("unexpected legacy system.echo result: %+v", result)
+	}
+	var echoed string
+	for _, block := range result.Content {
+		if text, ok := block.(*sdk.TextContent); ok {
+			echoed += text.Text
+		}
+	}
+	if !strings.Contains(echoed, "legacy-conformance") {
+		t.Fatalf("legacy echoed text missing: content=%q structured=%v", echoed, result.StructuredContent)
+	}
+}
+
+func TestAStockClientCanPingThisServer(t *testing.T) {
+	// ping is a legacy 2025-11-25 method removed in 2026-07-28.
+	server := httptest.NewServer(newHandler("system-token"))
+	t.Cleanup(server.Close)
+	session := newStockClientSessionWithVersion(t, server, "system-token", supportedProtocolVersion)
 
 	if err := session.Ping(context.Background(), nil); err != nil {
 		t.Fatalf("a stock client could not ping this server: %v", err)

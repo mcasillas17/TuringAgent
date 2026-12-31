@@ -85,15 +85,17 @@ var publicMethodScopes = map[string][]string{
 	turingv1.IntegrationService_DeleteConnection_FullMethodName: {repository.DeviceScopeWorkspace},
 
 	// McpRegistryService (public facet only)
-	turingv1.McpRegistryService_ListMcpServers_FullMethodName:         {repository.DeviceScopeRead},
-	turingv1.McpRegistryService_ListPseudoServerTools_FullMethodName:  {repository.DeviceScopeRead},
-	turingv1.McpRegistryService_SetMcpServerEnabled_FullMethodName:    {repository.DeviceScopeWorkspace},
-	turingv1.McpRegistryService_UpdateMcpToolPolicy_FullMethodName:    {repository.DeviceScopeWorkspace},
-	turingv1.McpRegistryService_UpdateToolPolicyByName_FullMethodName: {repository.DeviceScopeWorkspace},
-	turingv1.McpRegistryService_DeleteMcpServer_FullMethodName:        {repository.DeviceScopeWorkspace},
-	turingv1.McpRegistryService_RegisterMcpServer_FullMethodName:      {repository.DeviceScopeWorkspace},
-	turingv1.McpRegistryService_ReimportMcpJson_FullMethodName:        {repository.DeviceScopeWorkspace},
-	turingv1.McpRegistryService_RotateMcpServerToken_FullMethodName:   {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_ListMcpServers_FullMethodName:            {repository.DeviceScopeRead},
+	turingv1.McpRegistryService_ListPseudoServerTools_FullMethodName:     {repository.DeviceScopeRead},
+	turingv1.McpRegistryService_SetMcpServerEnabled_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_UpdateMcpToolPolicy_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_UpdateToolPolicyByName_FullMethodName:    {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_DeleteMcpServer_FullMethodName:           {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_RegisterMcpServer_FullMethodName:         {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_ReimportMcpJson_FullMethodName:           {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_RotateMcpServerToken_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_SetMcpServerCustomHeaders_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_SetMcpServerOAuthConfig_FullMethodName:   {repository.DeviceScopeWorkspace},
 
 	// MemoryService (public facet only)
 	turingv1.MemoryService_ListMemoryState_FullMethodName:        {repository.DeviceScopeRead},

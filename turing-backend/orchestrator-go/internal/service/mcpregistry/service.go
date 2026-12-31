@@ -8,10 +8,12 @@ import (
 	"log"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	toolpolicy "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/tools"
 	"google.golang.org/grpc/codes"
@@ -97,6 +99,32 @@ func (s *Server) SetRegistryChangeNotifier(notifier RegistryChangeNotifier) {
 	s.notifier = notifier
 }
 
+// SetClientEra configures whether the registry client speaks legacy 2025-11-25
+// only or modern-first dual-era (2026-07-28 + 2025-11-25 fallback).
+func (s *Server) SetClientEra(era mcpwire.ClientEra) {
+	s.clientEra = era
+}
+
+// SetTasksEnabled toggles opt-in MCPP-004 inline io.modelcontextprotocol/tasks
+// support (requires dual-era and a configured secretbox.Sealer).
+func (s *Server) SetTasksEnabled(enabled bool) {
+	s.tasksEnabled = enabled
+}
+
+func (s *Server) effectiveClientEra() mcpwire.ClientEra {
+	if s.clientEra == "" {
+		return mcpwire.ClientEraLegacy
+	}
+	return s.clientEra
+}
+
+func (s *Server) tasksAllowedFor(server repository.MCPServerRecord) bool {
+	return s.tasksEnabled &&
+		s.effectiveClientEra() == mcpwire.ClientEraDual &&
+		s.sealer != nil &&
+		server.Tier != repository.MCPServerTierBundled
+}
+
 type PublicServer struct {
 	turingv1.UnimplementedMcpRegistryServiceServer
 	service *Server
@@ -147,6 +175,14 @@ func (s *PublicServer) RotateMcpServerToken(ctx context.Context, req *turingv1.R
 	return s.service.RotateMcpServerToken(ctx, req)
 }
 
+func (s *PublicServer) SetMcpServerCustomHeaders(ctx context.Context, req *turingv1.SetMcpServerCustomHeadersRequest) (*turingv1.McpServerDescriptor, error) {
+	return s.service.SetMcpServerCustomHeaders(ctx, req)
+}
+
+func (s *PublicServer) SetMcpServerOAuthConfig(ctx context.Context, req *turingv1.SetMcpServerOAuthConfigRequest) (*turingv1.McpServerDescriptor, error) {
+	return s.service.SetMcpServerOAuthConfig(ctx, req)
+}
+
 func (s *PublicServer) ReimportMcpJson(ctx context.Context, req *turingv1.ReimportMcpJsonRequest) (*turingv1.ReimportMcpJsonResponse, error) {
 	return s.service.ReimportMcpJson(ctx, req)
 }
@@ -184,6 +220,14 @@ func (*InternalServer) RegisterMcpServer(context.Context, *turingv1.RegisterMcpS
 }
 
 func (*InternalServer) RotateMcpServerToken(context.Context, *turingv1.RotateMcpServerTokenRequest) (*turingv1.McpServerDescriptor, error) {
+	return nil, status.Error(codes.PermissionDenied, "MCP server management is public")
+}
+
+func (*InternalServer) SetMcpServerCustomHeaders(context.Context, *turingv1.SetMcpServerCustomHeadersRequest) (*turingv1.McpServerDescriptor, error) {
+	return nil, status.Error(codes.PermissionDenied, "MCP server management is public")
+}
+
+func (*InternalServer) SetMcpServerOAuthConfig(context.Context, *turingv1.SetMcpServerOAuthConfigRequest) (*turingv1.McpServerDescriptor, error) {
 	return nil, status.Error(codes.PermissionDenied, "MCP server management is public")
 }
 
@@ -226,7 +270,7 @@ func (s *Server) ListMcpServers(ctx context.Context, _ *turingv1.ListMcpServersR
 	}
 	response := &turingv1.ListMcpServersResponse{Servers: make([]*turingv1.McpServerDescriptor, 0, len(snapshot.Servers))}
 	for _, entry := range snapshot.Servers {
-		descriptor, err := buildServerDescriptor(entry.Server, entry.Tools)
+		descriptor, err := buildServerDescriptor(entry.Server, entry.Tools, entry.CustomHeaderNames, entry.OAuthSummary)
 		if err != nil {
 			return nil, status.Error(codes.Internal, "list MCP servers failed")
 		}
@@ -599,6 +643,7 @@ func (s *Server) DeleteMcpServer(ctx context.Context, req *turingv1.DeleteMcpSer
 	// delete above has actually succeeded, so this never removes an entry
 	// for an id that still names a live server.
 	s.forgetCredentialLock(req.GetServerId())
+	s.forgetOAuthRefreshLock(req.GetServerId())
 	// Notify and audit immediately once the delete above has committed —
 	// the same reasoning every other mutation in this file already
 	// applies to its own post-commit notify/audit. The payload carries
@@ -715,30 +760,45 @@ func (s *Server) RegisterMcpServer(ctx context.Context, req *turingv1.RegisterMc
 	if err != nil {
 		return nil, mapMCPValidationError(err)
 	}
-	// Before this call's token is ever sealed or anything mutated: look
-	// up this name's current disposition. A genuinely new name (the
-	// common case) is unaffected — GetMCPServerByName returns
-	// ErrMCPServerNotFound and this falls straight through to sealing
-	// below, exactly as it always has. A real, already-configured row
-	// (non-empty url) is also unaffected here: the repository's own
-	// RegisterMCPServer call below still refuses it as
-	// ErrMCPServerNameTaken, the same way it always has. The one new
-	// case is a url-empty, non-bundled row — a migration-0016 (or
-	// otherwise legacy) placeholder this call is about to adopt in
-	// place — where placeholderAdoptionTokenCollision must refuse a new
-	// token that appears verbatim in any tool that placeholder retained
-	// (see its own doc comment, and rotateServerTokenLocked's
-	// structurally identical check for an already-registered server).
-	// Bundled existing rows are left to the repository's own
-	// ErrMCPServerBundled handling below rather than duplicated here.
+	if validated.Token != "" && req.GetOauth() != nil {
+		return nil, status.Error(codes.InvalidArgument, errMCPAuthMutuallyExclusive.Error())
+	}
+	validatedHeaders, err := validateCustomHeaders(req.GetCustomHeaders(), validated.Name, validated.URL)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	validatedOAuth, err := validateOAuthInput(req.GetOauth(), validated.Tier, validated.Name, validated.URL)
+	if err != nil {
+		if errors.Is(err, errMCPOAuthUnsupportedTier) {
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		}
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	var allCandidateSecrets []string
+	if validated.Token != "" {
+		allCandidateSecrets = append(allCandidateSecrets, validated.Token)
+	}
+	for _, h := range validatedHeaders {
+		allCandidateSecrets = append(allCandidateSecrets, h.Value)
+	}
+	if validatedOAuth != nil {
+		if validatedOAuth.ClientSecret != "" {
+			allCandidateSecrets = append(allCandidateSecrets, validatedOAuth.ClientSecret)
+		}
+		if validatedOAuth.RefreshToken != "" {
+			allCandidateSecrets = append(allCandidateSecrets, validatedOAuth.RefreshToken)
+		}
+	}
 	if existing, lookupErr := s.repo.GetMCPServerByName(ctx, validated.Name); lookupErr == nil {
 		if existing.Tier != repository.MCPServerTierBundled && existing.URL == "" {
-			collides, cerr := placeholderAdoptionTokenCollision(ctx, s.repo, existing.ID, validated.Token)
-			if cerr != nil {
-				return nil, status.Error(codes.Internal, "read MCP server failed")
-			}
-			if collides {
-				return nil, status.Error(codes.InvalidArgument, errMCPTokenMatchesRetainedToolMetadata.Error())
+			if len(allCandidateSecrets) > 0 {
+				retainedTools, cerr := s.repo.ListMCPServerTools(ctx, existing.ID)
+				if cerr != nil {
+					return nil, status.Error(codes.Internal, "read MCP server failed")
+				}
+				if anySecretAppearsInRetainedToolMetadata(allCandidateSecrets, retainedTools) {
+					return nil, status.Error(codes.InvalidArgument, errMCPTokenMatchesRetainedToolMetadata.Error())
+				}
 			}
 		}
 	} else if !errors.Is(lookupErr, repository.ErrMCPServerNotFound) {
@@ -748,11 +808,21 @@ func (s *Server) RegisterMcpServer(ctx context.Context, req *turingv1.RegisterMc
 	if err != nil {
 		return nil, err
 	}
+	sealedHeaders, err := s.sealCustomHeaders(validated.Name, validatedHeaders)
+	if err != nil {
+		return nil, err
+	}
+	sealedOAuth, err := s.sealOAuthConfig(validated.Name, validatedOAuth)
+	if err != nil {
+		return nil, err
+	}
 	registration, err := s.repo.RegisterMCPServer(ctx, repository.ImportedMCPServer{
 		Name:        validated.Name,
 		URL:         validated.URL,
 		SealedToken: sealed,
 		Tier:        validated.Tier,
+		Headers:     sealedHeaders,
+		OAuth:       sealedOAuth,
 	})
 	if err != nil {
 		switch {
@@ -762,14 +832,9 @@ func (s *Server) RegisterMcpServer(ctx context.Context, req *turingv1.RegisterMc
 			return nil, status.Error(codes.AlreadyExists, "MCP server name is already registered")
 		case errors.Is(err, repository.ErrMCPServerRegistryFull):
 			return nil, status.Error(codes.ResourceExhausted, mcpServerRegistryFullMessage)
+		case errors.Is(err, repository.ErrMCPServerOAuthTierUnsupported):
+			return nil, status.Error(codes.FailedPrecondition, errMCPOAuthUnsupportedTier.Error())
 		case errors.Is(err, repository.ErrMCPServerToolsNotAllowed):
-			// This RPC never sets Tools on the ImportedMCPServer above,
-			// so reaching this case would mean this handler itself
-			// regressed — not anything an operator's request could
-			// trigger — and it is mapped to the same generic Internal
-			// status the default case below already uses, named
-			// explicitly here so that regression fails loudly in a test
-			// rather than silently falling through.
 			return nil, status.Error(codes.Internal, "register MCP server failed")
 		default:
 			return nil, status.Error(codes.Internal, "register MCP server failed")
@@ -948,8 +1013,188 @@ func (s *Server) rotateServerTokenLocked(ctx context.Context, serverID, token st
 			return repository.MCPServerRecord{}, status.Error(codes.NotFound, "MCP server not found")
 		case errors.Is(err, repository.ErrMCPServerBundled):
 			return repository.MCPServerRecord{}, status.Error(codes.FailedPrecondition, bundledServerRegistrationMessage)
+		case errors.Is(err, repository.ErrMCPServerOAuthActive):
+			return repository.MCPServerRecord{}, status.Error(codes.FailedPrecondition, err.Error())
 		default:
 			return repository.MCPServerRecord{}, status.Error(codes.Internal, "rotate MCP server token failed")
+		}
+	}
+	return updated, nil
+}
+
+// SetMcpServerCustomHeaders replaces (or, given an empty map, clears) the
+// write-only sealed custom HTTP headers stored for a non-bundled MCP server.
+func (s *Server) SetMcpServerCustomHeaders(ctx context.Context, req *turingv1.SetMcpServerCustomHeadersRequest) (*turingv1.McpServerDescriptor, error) {
+	if req == nil || req.GetServerId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "server_id is required")
+	}
+	if _, err := s.repo.GetMCPServer(ctx, req.GetServerId()); err != nil {
+		if errors.Is(err, repository.ErrMCPServerNotFound) {
+			return nil, status.Error(codes.NotFound, "MCP server not found")
+		}
+		return nil, status.Error(codes.Internal, "read MCP server failed")
+	}
+	lock := s.credentialLock(req.GetServerId())
+	lock.Lock()
+	updated, err := s.setServerCustomHeadersLocked(ctx, req.GetServerId(), req.GetCustomHeaders(), lock)
+	lock.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	s.notifyRegistryChanged()
+	action := "mcp.server.headers_cleared"
+	if len(req.GetCustomHeaders()) > 0 {
+		action = "mcp.server.headers_updated"
+	}
+	s.auditMCPEvent(ctx, action, updated.ID, map[string]any{
+		"name": updated.Name,
+	})
+	descriptor, err := s.serverDescriptor(ctx, updated)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "read MCP server failed")
+	}
+	return descriptor, nil
+}
+
+func (s *Server) setServerCustomHeadersLocked(ctx context.Context, serverID string, raw map[string]string, lock *sync.RWMutex) (repository.MCPServerRecord, error) {
+	server, err := s.repo.GetMCPServer(ctx, serverID)
+	if err != nil {
+		if errors.Is(err, repository.ErrMCPServerNotFound) {
+			s.forgetCredentialLockIfCurrent(serverID, lock)
+			return repository.MCPServerRecord{}, status.Error(codes.NotFound, "MCP server not found")
+		}
+		return repository.MCPServerRecord{}, status.Error(codes.Internal, "read MCP server failed")
+	}
+	if server.Tier == repository.MCPServerTierBundled {
+		return repository.MCPServerRecord{}, status.Error(codes.FailedPrecondition, bundledServerRegistrationMessage)
+	}
+	validated, err := validateCustomHeaders(raw, server.Name, server.URL)
+	if err != nil {
+		return repository.MCPServerRecord{}, status.Error(codes.InvalidArgument, err.Error())
+	}
+	if len(validated) > 0 {
+		secrets := make([]string, 0, len(validated))
+		for _, h := range validated {
+			secrets = append(secrets, h.Value)
+		}
+		retainedTools, err := s.repo.ListMCPServerTools(ctx, server.ID)
+		if err != nil {
+			return repository.MCPServerRecord{}, status.Error(codes.Internal, "read MCP server failed")
+		}
+		if anySecretAppearsInRetainedToolMetadata(secrets, retainedTools) {
+			return repository.MCPServerRecord{}, status.Error(codes.InvalidArgument, errMCPTokenMatchesRetainedToolMetadata.Error())
+		}
+	}
+	sealed, err := s.sealCustomHeaders(server.Name, validated)
+	if err != nil {
+		return repository.MCPServerRecord{}, err
+	}
+	updated, err := s.repo.ReplaceMCPServerHeaders(ctx, server.ID, sealed)
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrMCPServerNotFound):
+			return repository.MCPServerRecord{}, status.Error(codes.NotFound, "MCP server not found")
+		case errors.Is(err, repository.ErrMCPServerBundled):
+			return repository.MCPServerRecord{}, status.Error(codes.FailedPrecondition, bundledServerRegistrationMessage)
+		default:
+			return repository.MCPServerRecord{}, status.Error(codes.Internal, "update MCP server custom headers failed")
+		}
+	}
+	return updated, nil
+}
+
+// SetMcpServerOAuthConfig sets or clears write-only OAuth 2.0/2.1 client
+// authentication for a registered remote_url MCP server.
+func (s *Server) SetMcpServerOAuthConfig(ctx context.Context, req *turingv1.SetMcpServerOAuthConfigRequest) (*turingv1.McpServerDescriptor, error) {
+	if req == nil || req.GetServerId() == "" {
+		return nil, status.Error(codes.InvalidArgument, "server_id is required")
+	}
+	if _, err := s.repo.GetMCPServer(ctx, req.GetServerId()); err != nil {
+		if errors.Is(err, repository.ErrMCPServerNotFound) {
+			return nil, status.Error(codes.NotFound, "MCP server not found")
+		}
+		return nil, status.Error(codes.Internal, "read MCP server failed")
+	}
+	clearing := req.GetClear() || req.GetOauth() == nil
+	lock := s.credentialLock(req.GetServerId())
+	lock.Lock()
+	var input *turingv1.McpOAuthConfigInput
+	if !clearing {
+		input = req.GetOauth()
+	}
+	updated, err := s.setServerOAuthLocked(ctx, req.GetServerId(), input, lock)
+	lock.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	s.notifyRegistryChanged()
+	action := "mcp.server.oauth_cleared"
+	if !clearing {
+		action = "mcp.server.oauth_updated"
+	}
+	s.auditMCPEvent(ctx, action, updated.ID, map[string]any{
+		"name": updated.Name,
+	})
+	descriptor, err := s.serverDescriptor(ctx, updated)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "read MCP server failed")
+	}
+	return descriptor, nil
+}
+
+func (s *Server) setServerOAuthLocked(ctx context.Context, serverID string, input *turingv1.McpOAuthConfigInput, lock *sync.RWMutex) (repository.MCPServerRecord, error) {
+	server, err := s.repo.GetMCPServer(ctx, serverID)
+	if err != nil {
+		if errors.Is(err, repository.ErrMCPServerNotFound) {
+			s.forgetCredentialLockIfCurrent(serverID, lock)
+			return repository.MCPServerRecord{}, status.Error(codes.NotFound, "MCP server not found")
+		}
+		return repository.MCPServerRecord{}, status.Error(codes.Internal, "read MCP server failed")
+	}
+	if server.Tier == repository.MCPServerTierBundled {
+		return repository.MCPServerRecord{}, status.Error(codes.FailedPrecondition, bundledServerRegistrationMessage)
+	}
+	var sealedOAuth *repository.MCPServerOAuthRecord
+	if input != nil {
+		validated, verr := validateOAuthInput(input, server.Tier, server.Name, server.URL)
+		if verr != nil {
+			if errors.Is(verr, errMCPOAuthUnsupportedTier) {
+				return repository.MCPServerRecord{}, status.Error(codes.FailedPrecondition, verr.Error())
+			}
+			return repository.MCPServerRecord{}, status.Error(codes.InvalidArgument, verr.Error())
+		}
+		var secrets []string
+		if validated.ClientSecret != "" {
+			secrets = append(secrets, validated.ClientSecret)
+		}
+		if validated.RefreshToken != "" {
+			secrets = append(secrets, validated.RefreshToken)
+		}
+		if len(secrets) > 0 {
+			retainedTools, terr := s.repo.ListMCPServerTools(ctx, server.ID)
+			if terr != nil {
+				return repository.MCPServerRecord{}, status.Error(codes.Internal, "read MCP server failed")
+			}
+			if anySecretAppearsInRetainedToolMetadata(secrets, retainedTools) {
+				return repository.MCPServerRecord{}, status.Error(codes.InvalidArgument, errMCPTokenMatchesRetainedToolMetadata.Error())
+			}
+		}
+		sealedOAuth, err = s.sealOAuthConfig(server.Name, validated)
+		if err != nil {
+			return repository.MCPServerRecord{}, err
+		}
+	}
+	updated, err := s.repo.ReplaceMCPServerOAuth(ctx, server.ID, sealedOAuth)
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrMCPServerNotFound):
+			return repository.MCPServerRecord{}, status.Error(codes.NotFound, "MCP server not found")
+		case errors.Is(err, repository.ErrMCPServerBundled):
+			return repository.MCPServerRecord{}, status.Error(codes.FailedPrecondition, bundledServerRegistrationMessage)
+		case errors.Is(err, repository.ErrMCPServerOAuthTierUnsupported):
+			return repository.MCPServerRecord{}, status.Error(codes.FailedPrecondition, errMCPOAuthUnsupportedTier.Error())
+		default:
+			return repository.MCPServerRecord{}, status.Error(codes.Internal, "update MCP server OAuth configuration failed")
 		}
 	}
 	return updated, nil
@@ -1210,45 +1455,61 @@ func (s *Server) discover(ctx context.Context, serverID string) (err error) {
 	if err != nil {
 		return err
 	}
-	token := ""
-	if len(server.SealedToken) > 0 {
-		opened, err := s.sealer.Open(server.SealedToken, []byte(server.Name))
-		if err != nil {
-			return errors.New("server token is unreadable")
-		}
-		token = string(opened)
+	resolvedAuth, err := s.resolveServerAuth(ctx, server, false)
+	if err != nil {
+		return err
 	}
 	defer func() {
-		err = redactMCPErrorValue(err, token)
+		err = redactMCPErrorSecrets(err, resolvedAuth.secrets)
 	}()
-	peer := newMCPClient(server.URL, token, s.clientFor(server))
+	tasksAllowed := s.tasksAllowedFor(server)
+	buildPeer := func(auth resolvedServerAuth) *mcpClient {
+		return newMCPClientWithOptions(server.URL, auth.bearerToken, s.clientFor(server), mcpClientOptions{
+			era:           s.effectiveClientEra(),
+			tasksEnabled:  tasksAllowed,
+			customHeaders: auth.customHeaders,
+			secrets:       auth.secrets,
+		})
+	}
+	peer := buildPeer(resolvedAuth)
+	activePeer := peer
 	// Detached, for the same reason as the dispatch path: a slow peer must
 	// not extend discovery or the lock it runs under.
 	defer func() { go peer.releaseSession() }()
 	rawTools, err := peer.listTools(ctx)
+	if err != nil && resolvedAuth.oauthUsed {
+		var httpErr *mcpwire.PeerHTTPError
+		if errors.As(err, &httpErr) && (httpErr.StatusCode == 401 || httpErr.StatusCode == 403) {
+			// Safe discovery may force-refresh a stale cached OAuth access
+			// token once and retry.
+			if refreshed, rerr := s.resolveServerAuth(ctx, server, true); rerr == nil {
+				resolvedAuth.secrets = normalizedSecretList(append(resolvedAuth.secrets, refreshed.secrets...))
+				retryPeer := buildPeer(refreshed)
+				defer func() { go retryPeer.releaseSession() }()
+				activePeer = retryPeer
+				rawTools, err = retryPeer.listTools(ctx)
+			}
+		}
+	}
 	if err != nil {
 		return err
 	}
+	// Only a modern 2026-07-28 peer can execute Turing's opt-in Tasks
+	// extension; a peer that fell back to legacy 2025-11-25 must still have
+	// task-required legacy tools rejected even when TURING_MCP_TASKS_ENABLED
+	// is true.
+	modernTasksNegotiated := tasksAllowed && activePeer.connection.Era() == mcpwire.EraModern
 	discovered := make([]DiscoveredTool, 0, len(rawTools))
 	seen := make(map[string]struct{}, len(rawTools))
 	for index, raw := range rawTools {
-		// This raw-metadata scan runs first — before this tool's own
-		// name is ever extracted for the "invalid name"/"duplicated"
-		// checks just below (both of which embed it via %q), and before
-		// RecordDiscovery ever runs — and over the tool's whole raw,
-		// decoded map, not just whichever fields DiscoveredTool
-		// actually stores: that is what sweeps in "description" (never
-		// stored, but still tool metadata a compromised endpoint could
-		// use to signal or exfiltrate the token) for free, the same way
-		// buildImportTools' own doc comment on mcpJSONTool.Description
-		// explains for the static mcp.json snapshot path. Reusing
-		// mcpRawMetadataContainsToken and the one fixed, generic,
-		// sentinel-free mcpToolDefinitionRefusedMessage gives a live
-		// endpoint the identical fail-closed treatment that path already
-		// gives a static snapshot: refused outright, never persisted
-		// with the token merely redacted to a marker and otherwise kept.
-		if token != "" && mcpRawMetadataContainsToken(raw, token) {
+		// Raw-metadata scan across ALL active credentials (bearer, custom
+		// headers, OAuth secrets/tokens) before any tool name is interpolated
+		// or persisted.
+		if len(resolvedAuth.secrets) > 0 && mcpRawMetadataContainsAnySecret(raw, resolvedAuth.secrets) {
 			return errors.New(mcpToolDefinitionRefusedMessage)
+		}
+		if err := mcpwire.CheckToolExecutionSupport(raw, modernTasksNegotiated); err != nil {
+			return err
 		}
 		name, ok := raw["name"].(string)
 		if !ok || strings.TrimSpace(name) == "" {
@@ -1269,31 +1530,28 @@ func (s *Server) discover(ctx context.Context, serverID string) (err error) {
 		if rootType, present := schema["type"]; present && rootType != "object" {
 			return fmt.Errorf("tool %q inputSchema root type must be object", name)
 		}
+		if err := mcpwire.ValidateToolSchemaRefs(schema); err != nil {
+			return fmt.Errorf("tool %q inputSchema is invalid: %w", name, err)
+		}
+		if err := mcpwire.ValidateParamHeaderAnnotations(schema); err != nil {
+			return fmt.Errorf("tool %q x-mcp-header declaration is invalid: %w", name, err)
+		}
+		if rawOut, present := raw["outputSchema"]; present && rawOut != nil {
+			outObj, valid := rawOut.(map[string]any)
+			if !valid || outObj == nil {
+				return fmt.Errorf("tool %q outputSchema must be an object", name)
+			}
+			if err := mcpwire.ValidateToolSchemaRefs(outObj); err != nil {
+				return fmt.Errorf("tool %q outputSchema is invalid: %w", name, err)
+			}
+		}
 		schema["type"] = "object"
 		encoded, err := json.Marshal(schema)
 		if err != nil {
 			return fmt.Errorf("tool %q inputSchema is invalid", name)
 		}
 		schemaJSON := string(encoded)
-		// A second, post-marshal scan of the exact schemaJSON text this
-		// tool is about to be recorded with — never a replacement for
-		// the raw-metadata scan above, which remains the only way to
-		// catch a token containing a quote or backslash (see
-		// mcpRawMetadataContainsToken's own doc comment). This one
-		// catches what that recursive, strings-only walk structurally
-		// cannot: a token equal to the literal serialized text of a
-		// JSON number, boolean, or null schema value (none of those
-		// decode to a Go string, so the scan above never inspects
-		// them), and a token that only ever exists across a structural
-		// boundary json.Marshal introduces — such as the quote-colon-
-		// quote between a key and its value, which the schema["type"] =
-		// "object" assignment above guarantees is present in every
-		// discovered tool's own serialized schema, even one with no
-		// explicit properties at all — that no single decoded string,
-		// number, bool, or null value ever contains on its own. Name
-		// and schema only ever reach discovered (and, past this loop,
-		// RecordDiscovery) once both scans have passed clean.
-		if token != "" && strings.Contains(schemaJSON, token) {
+		if len(resolvedAuth.secrets) > 0 && anySecretInString(schemaJSON, resolvedAuth.secrets) {
 			return errors.New(mcpToolDefinitionRefusedMessage)
 		}
 		discovered = append(discovered, DiscoveredTool{Name: name, SchemaJSON: schemaJSON})
@@ -1304,27 +1562,28 @@ func (s *Server) discover(ctx context.Context, serverID string) (err error) {
 	return s.repo.SetMCPServerStatus(ctx, server.ID, "up", "")
 }
 
-// serverDescriptor builds a single server's descriptor via its own,
-// independent repository read of that server's tools — used by every
-// single-server RPC (SetMcpServerEnabled, RegisterMcpServer,
-// RotateMcpServerToken, UpdateMcpToolPolicy) where one extra query for one
-// server's own tools carries none of the cross-server coherence risk a
-// whole-registry listing does. ListMcpServers does not use this: it reads
-// every server's tools from its own single snapshot transaction (see
-// repository.MCPRegistrySnapshot) and calls buildServerDescriptor directly
-// with tools already in hand, rather than one more per-server query each.
 func (s *Server) serverDescriptor(ctx context.Context, server repository.MCPServerRecord) (*turingv1.McpServerDescriptor, error) {
 	tools, err := s.repo.ListMCPServerTools(ctx, server.ID)
 	if err != nil {
 		return nil, err
 	}
-	return buildServerDescriptor(server, tools)
+	headerNames, err := s.repo.ListMCPServerHeaderNames(ctx, server.ID)
+	if err != nil {
+		return nil, err
+	}
+	oauthSummary, err := s.repo.GetMCPServerOAuthSummary(ctx, server.ID)
+	if err != nil {
+		return nil, err
+	}
+	return buildServerDescriptor(server, tools, headerNames, oauthSummary)
 }
 
-// buildServerDescriptor is the pure conversion serverDescriptor and
-// ListMcpServers both need: a server record plus the tools already read
-// for it, with no repository access of its own.
-func buildServerDescriptor(server repository.MCPServerRecord, tools []repository.MCPServerTool) (*turingv1.McpServerDescriptor, error) {
+func buildServerDescriptor(
+	server repository.MCPServerRecord,
+	tools []repository.MCPServerTool,
+	customHeaderNames []string,
+	oauthSummary *repository.MCPServerOAuthSummary,
+) (*turingv1.McpServerDescriptor, error) {
 	descriptors := make([]*turingv1.McpToolDescriptor, 0, len(tools))
 	for _, tool := range tools {
 		descriptor, err := toolDescriptor(tool)
@@ -1334,16 +1593,19 @@ func buildServerDescriptor(server repository.MCPServerRecord, tools []repository
 		descriptors = append(descriptors, descriptor)
 	}
 	return &turingv1.McpServerDescriptor{
-		ServerId:        server.ID,
-		Name:            server.Name,
-		Transport:       server.Transport,
-		Url:             server.URL,
-		Tier:            tierToProto(server.Tier),
-		Enabled:         server.Enabled,
-		Liveness:        livenessToProto(server.Status),
-		StatusMessage:   serverStatusMessage(server, tools),
-		SandboxConfined: server.Tier == repository.MCPServerTierBundled,
-		Tools:           descriptors,
+		ServerId:              server.ID,
+		Name:                  server.Name,
+		Transport:             server.Transport,
+		Url:                   server.URL,
+		Tier:                  tierToProto(server.Tier),
+		Enabled:               server.Enabled,
+		Liveness:              livenessToProto(server.Status),
+		StatusMessage:         serverStatusMessage(server, tools),
+		SandboxConfined:       server.Tier == repository.MCPServerTierBundled,
+		Tools:                 descriptors,
+		CustomHeaderNames:     append([]string(nil), customHeaderNames...),
+		Oauth:                 oauthSummaryToProto(oauthSummary),
+		BearerTokenConfigured: len(server.SealedToken) > 0,
 	}, nil
 }
 

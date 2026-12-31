@@ -4,15 +4,28 @@ This guide describes the implemented security boundary for bundled and
 registered MCP servers and their integration with the agent runtime and
 orchestrator.
 
-**Protocol scope:** Registration, import, enablement, token rotation and tool
-policies are implemented, and so is a bounded MCP lifecycle: Turing speaks MCP
-revision `2025-11-25` over the Streamable HTTP transport in both directions.
-See [MCP lifecycle conformance](#mcp-lifecycle-conformance) for the supported
-surface and, just as importantly, for what is deliberately not implemented.
-"MCP server" here means a peer Turing initializes and negotiates with on that
-bounded surface — not a host that offers resources, prompts, sampling,
-elicitation, OAuth or stdio. The
+**Protocol scope:** Registration, import, enablement, token rotation, write-only
+sealed custom HTTP headers, OAuth 2.0/2.1 client authentication
+(`client_credentials` and `refresh_token` for `remote_url` servers), and tool
+policies are implemented, and so is a dual-era MCP lifecycle over Streamable
+HTTP: bundled servers (`mcp-files`, `mcp-system`) serve both **`2026-07-28`**
+(stateless `server/discover`, per-request `_meta`, `Mcp-Method`/`Mcp-Name`,
+`resultType: "complete"`) and legacy **`2025-11-25`** (`initialize`/
+`notifications/initialized`), while client paths default to `legacy` and enable
+modern-first dual-era negotiation via `TURING_MCP_CLIENT_ERA=dual` plus opt-in
+inline `io.modelcontextprotocol/tasks` polling via
+`TURING_MCP_TASKS_ENABLED=true`. See
+[MCP lifecycle conformance](#mcp-lifecycle-conformance) for the supported
+surface and what remains deliberately excluded (deferred slot-releasing tasks,
+interactive elicitation/MRTR, resources, prompts, sampling, roots, stdio). The
 [canonical roadmap](NORTH_STAR.md#current-status) owns the status claim.
+
+**OAuth token endpoint egress note:** When OAuth 2.0/2.1 client authentication
+is configured for a `remote_url` server, the orchestrator contacts the
+configured canonical public HTTPS `token_url` directly (SSRF public-address
+dialer, no redirects, no proxy) to acquire/refresh access tokens. Run egress
+decisions bind the MCP server's endpoint URL and do not separately list
+`token_url`.
 
 ## Deployment boundary
 
@@ -1478,15 +1491,35 @@ A concise mapping from rejection to threat:
 
 ## MCP lifecycle conformance
 
-Turing implements MCP revision **`2025-11-25`** over the **Streamable HTTP**
-transport. That is the latest *handshake-based* revision. The specification's
-own versioning page marks `2026-07-28` current, but `2026-07-28` removes
-`initialize`/`initialized` in favour of a stateless per-request core and calls
-`2025-11-25` and earlier "legacy"; the same page specifies how the two eras
-interoperate. A dual-era client probes for the modern era first, receives a
-non-modern refusal, and falls back to the handshake, so pinning one revision
-does not cut Turing off from current clients. Exactly one revision is
-advertised, because exactly one has been exercised.
+Turing implements dual-era MCP over the **Streamable HTTP** transport:
+- **Modern `2026-07-28`:** stateless per-request `_meta`
+  (`io.modelcontextprotocol/protocolVersion`, `clientCapabilities`,
+  `clientInfo`), `server/discover`, `Mcp-Method` / `Mcp-Name` / validated
+  `Mcp-Param-*` routing headers, typed `resultType` discrimination
+  (`complete`, fail-closed `input_required`, and opt-in `task`), and arbitrary
+  JSON `structuredContent`.
+- **Legacy `2025-11-25`:** `initialize`, `notifications/initialized`,
+  optional `Mcp-Session-Id` with teardown `DELETE`, `ping`, and
+  `notifications/cancelled`.
+
+Both bundled servers (`mcp-files` and `mcp-system`) serve both revisions
+(`["2026-07-28", "2025-11-25"]`) while keeping `Origin` refusal (403), exact
+fail-closed `_meta` allowlists, and `mcp-system`'s stdlib-only binary
+invariant. Both client paths default to `TURING_MCP_CLIENT_ERA=legacy` and
+probe `server/discover` first with safe fallback to legacy `initialize` when
+`TURING_MCP_CLIENT_ERA=dual`. Legacy task-required tools
+(`execution.taskSupport == "required"`) are rejected during discovery whenever
+modern Tasks are not negotiated, premature SSE stream closure is reported as a
+typed non-retryable error (`ErrPrematureStreamClosure`) without replaying
+`tools/call`, and modern reserved error codes (`-32020..-32099`) are never
+classified as transient retryable faults. Opt-in inline
+`io.modelcontextprotocol/tasks` support (`TURING_MCP_TASKS_ENABLED=true`,
+orchestrator-only, requiring `TURING_MCP_CLIENT_ERA=dual` and
+`TURING_INTEGRATION_KEY`) persists sealed `taskId` handles in
+`mcp_inline_tasks` before polling, respects server pacing (2s floor, 5s
+default, never capping large hints downward), fences every `tasks/get` and
+`tasks/cancel` against revocation/rotation/deletion, and purges orphaned
+handles on restart with `side_effect_uncertain`.
 
 ### What the bundled servers implement
 
@@ -1738,12 +1771,14 @@ not what Turing's policy reads either.
 
 ### Not implemented, on purpose
 
-Resources, prompts, sampling, elicitation, completions, logging, tasks, roots,
-server-initiated requests, progress notifications, `notifications/tools/list_changed`,
-resumable streams and `Last-Event-ID` replay, OAuth, stdio transport, public MCP
-ports, package installation and marketplace discovery are all outside this
-surface. A `progressToken` is accepted so a stock client's call still works, but
-no `notifications/progress` is ever sent.
+Resources, prompts, sampling, interactive elicitation / MRTR, completions,
+logging, deferred slot-releasing tasks (`MCPP-005`), bundled-server tasks,
+roots, server-initiated requests, progress notifications,
+`notifications/tools/list_changed`, resumable streams and `Last-Event-ID`
+replay, browser OAuth authorization-code / Dynamic Client Registration flows,
+stdio transport, public MCP ports, package installation and marketplace
+discovery are all outside this surface. A `progressToken` is accepted so a
+stock client's call still works, but no `notifications/progress` is ever sent.
 Turing does not act as an MCP server to the outside world; the bundled
 endpoints stay on private Docker networks. Advertised capabilities name only
 what is implemented.

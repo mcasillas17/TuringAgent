@@ -66,5 +66,30 @@ class McpServerLiveness extends $pb.ProtobufEnum {
   const McpServerLiveness._(super.value, super.name);
 }
 
+class McpOAuthGrantType extends $pb.ProtobufEnum {
+  static const McpOAuthGrantType MCP_OAUTH_GRANT_TYPE_UNSPECIFIED =
+      McpOAuthGrantType._(
+          0, _omitEnumNames ? '' : 'MCP_OAUTH_GRANT_TYPE_UNSPECIFIED');
+  static const McpOAuthGrantType MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS =
+      McpOAuthGrantType._(
+          1, _omitEnumNames ? '' : 'MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS');
+  static const McpOAuthGrantType MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN =
+      McpOAuthGrantType._(
+          2, _omitEnumNames ? '' : 'MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN');
+
+  static const $core.List<McpOAuthGrantType> values = <McpOAuthGrantType>[
+    MCP_OAUTH_GRANT_TYPE_UNSPECIFIED,
+    MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS,
+    MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN,
+  ];
+
+  static final $core.List<McpOAuthGrantType?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static McpOAuthGrantType? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const McpOAuthGrantType._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

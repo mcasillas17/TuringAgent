@@ -126,6 +126,241 @@ func (McpServerLiveness) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{1}
 }
 
+type McpOAuthGrantType int32
+
+const (
+	McpOAuthGrantType_MCP_OAUTH_GRANT_TYPE_UNSPECIFIED        McpOAuthGrantType = 0
+	McpOAuthGrantType_MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS McpOAuthGrantType = 1
+	McpOAuthGrantType_MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN      McpOAuthGrantType = 2
+)
+
+// Enum value maps for McpOAuthGrantType.
+var (
+	McpOAuthGrantType_name = map[int32]string{
+		0: "MCP_OAUTH_GRANT_TYPE_UNSPECIFIED",
+		1: "MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS",
+		2: "MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN",
+	}
+	McpOAuthGrantType_value = map[string]int32{
+		"MCP_OAUTH_GRANT_TYPE_UNSPECIFIED":        0,
+		"MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS": 1,
+		"MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN":      2,
+	}
+)
+
+func (x McpOAuthGrantType) Enum() *McpOAuthGrantType {
+	p := new(McpOAuthGrantType)
+	*p = x
+	return p
+}
+
+func (x McpOAuthGrantType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (McpOAuthGrantType) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_mcp_proto_enumTypes[2].Descriptor()
+}
+
+func (McpOAuthGrantType) Type() protoreflect.EnumType {
+	return &file_turing_v1_mcp_proto_enumTypes[2]
+}
+
+func (x McpOAuthGrantType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use McpOAuthGrantType.Descriptor instead.
+func (McpOAuthGrantType) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{2}
+}
+
+// Write-only OAuth 2.0/2.1 client configuration for a registered remote MCP
+// server. Secrets (client_secret, refresh_token) are sealed at rest with
+// TURING_INTEGRATION_KEY and never echoed by any response.
+type McpOAuthConfigInput struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	GrantType McpOAuthGrantType      `protobuf:"varint,1,opt,name=grant_type,json=grantType,proto3,enum=turing.v1.McpOAuthGrantType" json:"grant_type,omitempty"`
+	// Canonical public HTTPS token endpoint URL (no userinfo, query, or fragment).
+	TokenUrl string `protobuf:"bytes,2,opt,name=token_url,json=tokenUrl,proto3" json:"token_url,omitempty"`
+	ClientId string `protobuf:"bytes,3,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// Write-only: required for client_credentials; optional for public
+	// refresh_token clients.
+	ClientSecret string `protobuf:"bytes,4,opt,name=client_secret,json=clientSecret,proto3" json:"client_secret,omitempty"`
+	// Write-only: required for refresh_token grant.
+	RefreshToken string   `protobuf:"bytes,5,opt,name=refresh_token,json=refreshToken,proto3" json:"refresh_token,omitempty"`
+	Scopes       []string `protobuf:"bytes,6,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	// Optional RFC 8707 resource indicator (canonical public HTTPS URL when set).
+	Resource      string `protobuf:"bytes,7,opt,name=resource,proto3" json:"resource,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *McpOAuthConfigInput) Reset() {
+	*x = McpOAuthConfigInput{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *McpOAuthConfigInput) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*McpOAuthConfigInput) ProtoMessage() {}
+
+func (x *McpOAuthConfigInput) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use McpOAuthConfigInput.ProtoReflect.Descriptor instead.
+func (*McpOAuthConfigInput) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *McpOAuthConfigInput) GetGrantType() McpOAuthGrantType {
+	if x != nil {
+		return x.GrantType
+	}
+	return McpOAuthGrantType_MCP_OAUTH_GRANT_TYPE_UNSPECIFIED
+}
+
+func (x *McpOAuthConfigInput) GetTokenUrl() string {
+	if x != nil {
+		return x.TokenUrl
+	}
+	return ""
+}
+
+func (x *McpOAuthConfigInput) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *McpOAuthConfigInput) GetClientSecret() string {
+	if x != nil {
+		return x.ClientSecret
+	}
+	return ""
+}
+
+func (x *McpOAuthConfigInput) GetRefreshToken() string {
+	if x != nil {
+		return x.RefreshToken
+	}
+	return ""
+}
+
+func (x *McpOAuthConfigInput) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *McpOAuthConfigInput) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
+// Read-only, non-sensitive summary of a server's OAuth client configuration.
+// Never carries client_secret, refresh_token, or access tokens.
+type McpOAuthConfigSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Configured    bool                   `protobuf:"varint,1,opt,name=configured,proto3" json:"configured,omitempty"`
+	GrantType     McpOAuthGrantType      `protobuf:"varint,2,opt,name=grant_type,json=grantType,proto3,enum=turing.v1.McpOAuthGrantType" json:"grant_type,omitempty"`
+	TokenUrl      string                 `protobuf:"bytes,3,opt,name=token_url,json=tokenUrl,proto3" json:"token_url,omitempty"`
+	ClientId      string                 `protobuf:"bytes,4,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	Scopes        []string               `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	Resource      string                 `protobuf:"bytes,6,opt,name=resource,proto3" json:"resource,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *McpOAuthConfigSummary) Reset() {
+	*x = McpOAuthConfigSummary{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *McpOAuthConfigSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*McpOAuthConfigSummary) ProtoMessage() {}
+
+func (x *McpOAuthConfigSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use McpOAuthConfigSummary.ProtoReflect.Descriptor instead.
+func (*McpOAuthConfigSummary) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *McpOAuthConfigSummary) GetConfigured() bool {
+	if x != nil {
+		return x.Configured
+	}
+	return false
+}
+
+func (x *McpOAuthConfigSummary) GetGrantType() McpOAuthGrantType {
+	if x != nil {
+		return x.GrantType
+	}
+	return McpOAuthGrantType_MCP_OAUTH_GRANT_TYPE_UNSPECIFIED
+}
+
+func (x *McpOAuthConfigSummary) GetTokenUrl() string {
+	if x != nil {
+		return x.TokenUrl
+	}
+	return ""
+}
+
+func (x *McpOAuthConfigSummary) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *McpOAuthConfigSummary) GetScopes() []string {
+	if x != nil {
+		return x.Scopes
+	}
+	return nil
+}
+
+func (x *McpOAuthConfigSummary) GetResource() string {
+	if x != nil {
+		return x.Resource
+	}
+	return ""
+}
+
 type McpToolDescriptor struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ToolName      string                 `protobuf:"bytes,1,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
@@ -139,7 +374,7 @@ type McpToolDescriptor struct {
 
 func (x *McpToolDescriptor) Reset() {
 	*x = McpToolDescriptor{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[0]
+	mi := &file_turing_v1_mcp_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -151,7 +386,7 @@ func (x *McpToolDescriptor) String() string {
 func (*McpToolDescriptor) ProtoMessage() {}
 
 func (x *McpToolDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[0]
+	mi := &file_turing_v1_mcp_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -164,7 +399,7 @@ func (x *McpToolDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpToolDescriptor.ProtoReflect.Descriptor instead.
 func (*McpToolDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{0}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *McpToolDescriptor) GetToolName() string {
@@ -214,13 +449,19 @@ type McpServerDescriptor struct {
 	StatusMessage   string                 `protobuf:"bytes,8,opt,name=status_message,json=statusMessage,proto3" json:"status_message,omitempty"`
 	SandboxConfined bool                   `protobuf:"varint,9,opt,name=sandbox_confined,json=sandboxConfined,proto3" json:"sandbox_confined,omitempty"`
 	Tools           []*McpToolDescriptor   `protobuf:"bytes,10,rep,name=tools,proto3" json:"tools,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Sorted names (never values) of configured write-only custom HTTP headers.
+	CustomHeaderNames []string `protobuf:"bytes,11,rep,name=custom_header_names,json=customHeaderNames,proto3" json:"custom_header_names,omitempty"`
+	// Non-sensitive summary of configured OAuth client authentication, if any.
+	Oauth *McpOAuthConfigSummary `protobuf:"bytes,12,opt,name=oauth,proto3" json:"oauth,omitempty"`
+	// True when a static bearer token is configured for this server.
+	BearerTokenConfigured bool `protobuf:"varint,13,opt,name=bearer_token_configured,json=bearerTokenConfigured,proto3" json:"bearer_token_configured,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *McpServerDescriptor) Reset() {
 	*x = McpServerDescriptor{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[1]
+	mi := &file_turing_v1_mcp_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -232,7 +473,7 @@ func (x *McpServerDescriptor) String() string {
 func (*McpServerDescriptor) ProtoMessage() {}
 
 func (x *McpServerDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[1]
+	mi := &file_turing_v1_mcp_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -245,7 +486,7 @@ func (x *McpServerDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpServerDescriptor.ProtoReflect.Descriptor instead.
 func (*McpServerDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{1}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *McpServerDescriptor) GetServerId() string {
@@ -318,6 +559,27 @@ func (x *McpServerDescriptor) GetTools() []*McpToolDescriptor {
 	return nil
 }
 
+func (x *McpServerDescriptor) GetCustomHeaderNames() []string {
+	if x != nil {
+		return x.CustomHeaderNames
+	}
+	return nil
+}
+
+func (x *McpServerDescriptor) GetOauth() *McpOAuthConfigSummary {
+	if x != nil {
+		return x.Oauth
+	}
+	return nil
+}
+
+func (x *McpServerDescriptor) GetBearerTokenConfigured() bool {
+	if x != nil {
+		return x.BearerTokenConfigured
+	}
+	return false
+}
+
 type UnsupportedMcpServer struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -328,7 +590,7 @@ type UnsupportedMcpServer struct {
 
 func (x *UnsupportedMcpServer) Reset() {
 	*x = UnsupportedMcpServer{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[2]
+	mi := &file_turing_v1_mcp_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -340,7 +602,7 @@ func (x *UnsupportedMcpServer) String() string {
 func (*UnsupportedMcpServer) ProtoMessage() {}
 
 func (x *UnsupportedMcpServer) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[2]
+	mi := &file_turing_v1_mcp_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -353,7 +615,7 @@ func (x *UnsupportedMcpServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnsupportedMcpServer.ProtoReflect.Descriptor instead.
 func (*UnsupportedMcpServer) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{2}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *UnsupportedMcpServer) GetName() string {
@@ -378,7 +640,7 @@ type ListMcpServersRequest struct {
 
 func (x *ListMcpServersRequest) Reset() {
 	*x = ListMcpServersRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[3]
+	mi := &file_turing_v1_mcp_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -390,7 +652,7 @@ func (x *ListMcpServersRequest) String() string {
 func (*ListMcpServersRequest) ProtoMessage() {}
 
 func (x *ListMcpServersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[3]
+	mi := &file_turing_v1_mcp_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -403,7 +665,7 @@ func (x *ListMcpServersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMcpServersRequest.ProtoReflect.Descriptor instead.
 func (*ListMcpServersRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{3}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{5}
 }
 
 type ListMcpServersResponse struct {
@@ -438,7 +700,7 @@ type ListMcpServersResponse struct {
 
 func (x *ListMcpServersResponse) Reset() {
 	*x = ListMcpServersResponse{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[4]
+	mi := &file_turing_v1_mcp_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -450,7 +712,7 @@ func (x *ListMcpServersResponse) String() string {
 func (*ListMcpServersResponse) ProtoMessage() {}
 
 func (x *ListMcpServersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[4]
+	mi := &file_turing_v1_mcp_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -463,7 +725,7 @@ func (x *ListMcpServersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMcpServersResponse.ProtoReflect.Descriptor instead.
 func (*ListMcpServersResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListMcpServersResponse) GetServers() []*McpServerDescriptor {
@@ -504,7 +766,7 @@ type SetMcpServerEnabledRequest struct {
 
 func (x *SetMcpServerEnabledRequest) Reset() {
 	*x = SetMcpServerEnabledRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[5]
+	mi := &file_turing_v1_mcp_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -516,7 +778,7 @@ func (x *SetMcpServerEnabledRequest) String() string {
 func (*SetMcpServerEnabledRequest) ProtoMessage() {}
 
 func (x *SetMcpServerEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[5]
+	mi := &file_turing_v1_mcp_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -529,7 +791,7 @@ func (x *SetMcpServerEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMcpServerEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetMcpServerEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{5}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SetMcpServerEnabledRequest) GetServerId() string {
@@ -557,7 +819,7 @@ type UpdateMcpToolPolicyRequest struct {
 
 func (x *UpdateMcpToolPolicyRequest) Reset() {
 	*x = UpdateMcpToolPolicyRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[6]
+	mi := &file_turing_v1_mcp_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -569,7 +831,7 @@ func (x *UpdateMcpToolPolicyRequest) String() string {
 func (*UpdateMcpToolPolicyRequest) ProtoMessage() {}
 
 func (x *UpdateMcpToolPolicyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[6]
+	mi := &file_turing_v1_mcp_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -582,7 +844,7 @@ func (x *UpdateMcpToolPolicyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMcpToolPolicyRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMcpToolPolicyRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateMcpToolPolicyRequest) GetServerId() string {
@@ -617,7 +879,7 @@ type UpdateToolPolicyByNameRequest struct {
 
 func (x *UpdateToolPolicyByNameRequest) Reset() {
 	*x = UpdateToolPolicyByNameRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[7]
+	mi := &file_turing_v1_mcp_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -629,7 +891,7 @@ func (x *UpdateToolPolicyByNameRequest) String() string {
 func (*UpdateToolPolicyByNameRequest) ProtoMessage() {}
 
 func (x *UpdateToolPolicyByNameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[7]
+	mi := &file_turing_v1_mcp_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -642,7 +904,7 @@ func (x *UpdateToolPolicyByNameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateToolPolicyByNameRequest.ProtoReflect.Descriptor instead.
 func (*UpdateToolPolicyByNameRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateToolPolicyByNameRequest) GetServerName() string {
@@ -675,7 +937,7 @@ type ListPseudoServerToolsRequest struct {
 
 func (x *ListPseudoServerToolsRequest) Reset() {
 	*x = ListPseudoServerToolsRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[8]
+	mi := &file_turing_v1_mcp_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -687,7 +949,7 @@ func (x *ListPseudoServerToolsRequest) String() string {
 func (*ListPseudoServerToolsRequest) ProtoMessage() {}
 
 func (x *ListPseudoServerToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[8]
+	mi := &file_turing_v1_mcp_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -700,7 +962,7 @@ func (x *ListPseudoServerToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPseudoServerToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListPseudoServerToolsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{8}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListPseudoServerToolsRequest) GetServerName() string {
@@ -719,7 +981,7 @@ type ListPseudoServerToolsResponse struct {
 
 func (x *ListPseudoServerToolsResponse) Reset() {
 	*x = ListPseudoServerToolsResponse{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[9]
+	mi := &file_turing_v1_mcp_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -731,7 +993,7 @@ func (x *ListPseudoServerToolsResponse) String() string {
 func (*ListPseudoServerToolsResponse) ProtoMessage() {}
 
 func (x *ListPseudoServerToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[9]
+	mi := &file_turing_v1_mcp_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -744,7 +1006,7 @@ func (x *ListPseudoServerToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPseudoServerToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListPseudoServerToolsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{9}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListPseudoServerToolsResponse) GetTools() []*McpToolDescriptor {
@@ -763,7 +1025,7 @@ type DeleteMcpServerRequest struct {
 
 func (x *DeleteMcpServerRequest) Reset() {
 	*x = DeleteMcpServerRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[10]
+	mi := &file_turing_v1_mcp_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -775,7 +1037,7 @@ func (x *DeleteMcpServerRequest) String() string {
 func (*DeleteMcpServerRequest) ProtoMessage() {}
 
 func (x *DeleteMcpServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[10]
+	mi := &file_turing_v1_mcp_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -788,7 +1050,7 @@ func (x *DeleteMcpServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMcpServerRequest.ProtoReflect.Descriptor instead.
 func (*DeleteMcpServerRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{10}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *DeleteMcpServerRequest) GetServerId() string {
@@ -806,7 +1068,7 @@ type DeleteMcpServerResponse struct {
 
 func (x *DeleteMcpServerResponse) Reset() {
 	*x = DeleteMcpServerResponse{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[11]
+	mi := &file_turing_v1_mcp_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -818,7 +1080,7 @@ func (x *DeleteMcpServerResponse) String() string {
 func (*DeleteMcpServerResponse) ProtoMessage() {}
 
 func (x *DeleteMcpServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[11]
+	mi := &file_turing_v1_mcp_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -831,7 +1093,7 @@ func (x *DeleteMcpServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteMcpServerResponse.ProtoReflect.Descriptor instead.
 func (*DeleteMcpServerResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{13}
 }
 
 type RegisterMcpServerRequest struct {
@@ -847,14 +1109,21 @@ type RegisterMcpServerRequest struct {
 	// Optional caller-declared tier. MCP_SERVER_TIER_UNSPECIFIED accepts the
 	// tier derived from `url`; any other value must match that derivation or the
 	// request is refused. MCP_SERVER_TIER_BUNDLED is never accepted.
-	Tier          McpServerTier `protobuf:"varint,4,opt,name=tier,proto3,enum=turing.v1.McpServerTier" json:"tier,omitempty"`
+	Tier McpServerTier `protobuf:"varint,4,opt,name=tier,proto3,enum=turing.v1.McpServerTier" json:"tier,omitempty"`
+	// Optional write-only custom HTTP headers (e.g. API key headers). Values are
+	// sealed at rest and never echoed; only header names appear on
+	// McpServerDescriptor.custom_header_names.
+	CustomHeaders map[string]string `protobuf:"bytes,5,rep,name=custom_headers,json=customHeaders,proto3" json:"custom_headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Optional write-only OAuth 2.0/2.1 client configuration (remote_url tier
+	// only; mutually exclusive with bearer_token).
+	Oauth         *McpOAuthConfigInput `protobuf:"bytes,6,opt,name=oauth,proto3" json:"oauth,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *RegisterMcpServerRequest) Reset() {
 	*x = RegisterMcpServerRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[12]
+	mi := &file_turing_v1_mcp_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +1135,7 @@ func (x *RegisterMcpServerRequest) String() string {
 func (*RegisterMcpServerRequest) ProtoMessage() {}
 
 func (x *RegisterMcpServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[12]
+	mi := &file_turing_v1_mcp_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +1148,7 @@ func (x *RegisterMcpServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisterMcpServerRequest.ProtoReflect.Descriptor instead.
 func (*RegisterMcpServerRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RegisterMcpServerRequest) GetName() string {
@@ -910,6 +1179,136 @@ func (x *RegisterMcpServerRequest) GetTier() McpServerTier {
 	return McpServerTier_MCP_SERVER_TIER_UNSPECIFIED
 }
 
+func (x *RegisterMcpServerRequest) GetCustomHeaders() map[string]string {
+	if x != nil {
+		return x.CustomHeaders
+	}
+	return nil
+}
+
+func (x *RegisterMcpServerRequest) GetOauth() *McpOAuthConfigInput {
+	if x != nil {
+		return x.Oauth
+	}
+	return nil
+}
+
+type SetMcpServerCustomHeadersRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ServerId string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	// Replaces all stored custom headers for this server. Empty map clears them.
+	// Write-only: sealed at rest, never echoed.
+	CustomHeaders map[string]string `protobuf:"bytes,2,rep,name=custom_headers,json=customHeaders,proto3" json:"custom_headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMcpServerCustomHeadersRequest) Reset() {
+	*x = SetMcpServerCustomHeadersRequest{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMcpServerCustomHeadersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMcpServerCustomHeadersRequest) ProtoMessage() {}
+
+func (x *SetMcpServerCustomHeadersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMcpServerCustomHeadersRequest.ProtoReflect.Descriptor instead.
+func (*SetMcpServerCustomHeadersRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SetMcpServerCustomHeadersRequest) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
+func (x *SetMcpServerCustomHeadersRequest) GetCustomHeaders() map[string]string {
+	if x != nil {
+		return x.CustomHeaders
+	}
+	return nil
+}
+
+type SetMcpServerOAuthConfigRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ServerId string                 `protobuf:"bytes,1,opt,name=server_id,json=serverId,proto3" json:"server_id,omitempty"`
+	// Replaces the stored OAuth client configuration. Set `clear = true` (or
+	// omit `oauth`) to remove stored OAuth credentials.
+	Oauth         *McpOAuthConfigInput `protobuf:"bytes,2,opt,name=oauth,proto3" json:"oauth,omitempty"`
+	Clear         bool                 `protobuf:"varint,3,opt,name=clear,proto3" json:"clear,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetMcpServerOAuthConfigRequest) Reset() {
+	*x = SetMcpServerOAuthConfigRequest{}
+	mi := &file_turing_v1_mcp_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetMcpServerOAuthConfigRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetMcpServerOAuthConfigRequest) ProtoMessage() {}
+
+func (x *SetMcpServerOAuthConfigRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_mcp_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetMcpServerOAuthConfigRequest.ProtoReflect.Descriptor instead.
+func (*SetMcpServerOAuthConfigRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SetMcpServerOAuthConfigRequest) GetServerId() string {
+	if x != nil {
+		return x.ServerId
+	}
+	return ""
+}
+
+func (x *SetMcpServerOAuthConfigRequest) GetOauth() *McpOAuthConfigInput {
+	if x != nil {
+		return x.Oauth
+	}
+	return nil
+}
+
+func (x *SetMcpServerOAuthConfigRequest) GetClear() bool {
+	if x != nil {
+		return x.Clear
+	}
+	return false
+}
+
 type ReimportMcpJsonRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -918,7 +1317,7 @@ type ReimportMcpJsonRequest struct {
 
 func (x *ReimportMcpJsonRequest) Reset() {
 	*x = ReimportMcpJsonRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[13]
+	mi := &file_turing_v1_mcp_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -930,7 +1329,7 @@ func (x *ReimportMcpJsonRequest) String() string {
 func (*ReimportMcpJsonRequest) ProtoMessage() {}
 
 func (x *ReimportMcpJsonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[13]
+	mi := &file_turing_v1_mcp_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -943,7 +1342,7 @@ func (x *ReimportMcpJsonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReimportMcpJsonRequest.ProtoReflect.Descriptor instead.
 func (*ReimportMcpJsonRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{17}
 }
 
 type ReimportMcpJsonResponse struct {
@@ -959,7 +1358,7 @@ type ReimportMcpJsonResponse struct {
 
 func (x *ReimportMcpJsonResponse) Reset() {
 	*x = ReimportMcpJsonResponse{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[14]
+	mi := &file_turing_v1_mcp_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -971,7 +1370,7 @@ func (x *ReimportMcpJsonResponse) String() string {
 func (*ReimportMcpJsonResponse) ProtoMessage() {}
 
 func (x *ReimportMcpJsonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[14]
+	mi := &file_turing_v1_mcp_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -984,7 +1383,7 @@ func (x *ReimportMcpJsonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReimportMcpJsonResponse.ProtoReflect.Descriptor instead.
 func (*ReimportMcpJsonResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReimportMcpJsonResponse) GetImported() []string {
@@ -1020,7 +1419,7 @@ type RotateMcpServerTokenRequest struct {
 
 func (x *RotateMcpServerTokenRequest) Reset() {
 	*x = RotateMcpServerTokenRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[15]
+	mi := &file_turing_v1_mcp_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1032,7 +1431,7 @@ func (x *RotateMcpServerTokenRequest) String() string {
 func (*RotateMcpServerTokenRequest) ProtoMessage() {}
 
 func (x *RotateMcpServerTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[15]
+	mi := &file_turing_v1_mcp_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1045,7 +1444,7 @@ func (x *RotateMcpServerTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateMcpServerTokenRequest.ProtoReflect.Descriptor instead.
 func (*RotateMcpServerTokenRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RotateMcpServerTokenRequest) GetServerId() string {
@@ -1075,7 +1474,7 @@ type CallRegisteredMcpToolRequest struct {
 
 func (x *CallRegisteredMcpToolRequest) Reset() {
 	*x = CallRegisteredMcpToolRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[16]
+	mi := &file_turing_v1_mcp_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1087,7 +1486,7 @@ func (x *CallRegisteredMcpToolRequest) String() string {
 func (*CallRegisteredMcpToolRequest) ProtoMessage() {}
 
 func (x *CallRegisteredMcpToolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[16]
+	mi := &file_turing_v1_mcp_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1100,7 +1499,7 @@ func (x *CallRegisteredMcpToolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRegisteredMcpToolRequest.ProtoReflect.Descriptor instead.
 func (*CallRegisteredMcpToolRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CallRegisteredMcpToolRequest) GetServerId() string {
@@ -1147,7 +1546,7 @@ type CallRegisteredMcpToolResponse struct {
 
 func (x *CallRegisteredMcpToolResponse) Reset() {
 	*x = CallRegisteredMcpToolResponse{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[17]
+	mi := &file_turing_v1_mcp_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1159,7 +1558,7 @@ func (x *CallRegisteredMcpToolResponse) String() string {
 func (*CallRegisteredMcpToolResponse) ProtoMessage() {}
 
 func (x *CallRegisteredMcpToolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[17]
+	mi := &file_turing_v1_mcp_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1172,7 +1571,7 @@ func (x *CallRegisteredMcpToolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallRegisteredMcpToolResponse.ProtoReflect.Descriptor instead.
 func (*CallRegisteredMcpToolResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{17}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CallRegisteredMcpToolResponse) GetResult() *structpb.Struct {
@@ -1193,7 +1592,7 @@ type McpRequest struct {
 
 func (x *McpRequest) Reset() {
 	*x = McpRequest{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[18]
+	mi := &file_turing_v1_mcp_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1205,7 +1604,7 @@ func (x *McpRequest) String() string {
 func (*McpRequest) ProtoMessage() {}
 
 func (x *McpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[18]
+	mi := &file_turing_v1_mcp_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1218,7 +1617,7 @@ func (x *McpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpRequest.ProtoReflect.Descriptor instead.
 func (*McpRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{18}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *McpRequest) GetServerName() string {
@@ -1251,7 +1650,7 @@ type McpResult struct {
 
 func (x *McpResult) Reset() {
 	*x = McpResult{}
-	mi := &file_turing_v1_mcp_proto_msgTypes[19]
+	mi := &file_turing_v1_mcp_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1263,7 +1662,7 @@ func (x *McpResult) String() string {
 func (*McpResult) ProtoMessage() {}
 
 func (x *McpResult) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_mcp_proto_msgTypes[19]
+	mi := &file_turing_v1_mcp_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1276,7 +1675,7 @@ func (x *McpResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpResult.ProtoReflect.Descriptor instead.
 func (*McpResult) Descriptor() ([]byte, []int) {
-	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{19}
+	return file_turing_v1_mcp_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *McpResult) GetResult() *structpb.Struct {
@@ -1290,13 +1689,32 @@ var File_turing_v1_mcp_proto protoreflect.FileDescriptor
 
 const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\n" +
-	"\x13turing/v1/mcp.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\"\xc4\x01\n" +
+	"\x13turing/v1/mcp.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\"\x8a\x02\n" +
+	"\x13McpOAuthConfigInput\x12;\n" +
+	"\n" +
+	"grant_type\x18\x01 \x01(\x0e2\x1c.turing.v1.McpOAuthGrantTypeR\tgrantType\x12\x1b\n" +
+	"\ttoken_url\x18\x02 \x01(\tR\btokenUrl\x12\x1b\n" +
+	"\tclient_id\x18\x03 \x01(\tR\bclientId\x12#\n" +
+	"\rclient_secret\x18\x04 \x01(\tR\fclientSecret\x12#\n" +
+	"\rrefresh_token\x18\x05 \x01(\tR\frefreshToken\x12\x16\n" +
+	"\x06scopes\x18\x06 \x03(\tR\x06scopes\x12\x1a\n" +
+	"\bresource\x18\a \x01(\tR\bresource\"\xe2\x01\n" +
+	"\x15McpOAuthConfigSummary\x12\x1e\n" +
+	"\n" +
+	"configured\x18\x01 \x01(\bR\n" +
+	"configured\x12;\n" +
+	"\n" +
+	"grant_type\x18\x02 \x01(\x0e2\x1c.turing.v1.McpOAuthGrantTypeR\tgrantType\x12\x1b\n" +
+	"\ttoken_url\x18\x03 \x01(\tR\btokenUrl\x12\x1b\n" +
+	"\tclient_id\x18\x04 \x01(\tR\bclientId\x12\x16\n" +
+	"\x06scopes\x18\x05 \x03(\tR\x06scopes\x12\x1a\n" +
+	"\bresource\x18\x06 \x01(\tR\bresource\"\xc4\x01\n" +
 	"\x11McpToolDescriptor\x12\x1b\n" +
 	"\ttool_name\x18\x01 \x01(\tR\btoolName\x12-\n" +
 	"\x06policy\x18\x02 \x01(\x0e2\x15.turing.v1.ToolPolicyR\x06policy\x12/\n" +
 	"\x06schema\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x06schema\x12\x18\n" +
 	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x18\n" +
-	"\apresent\x18\x05 \x01(\bR\apresent\"\xfe\x02\n" +
+	"\apresent\x18\x05 \x01(\bR\apresent\"\x9e\x04\n" +
 	"\x13McpServerDescriptor\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1c\n" +
@@ -1308,7 +1726,10 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\x0estatus_message\x18\b \x01(\tR\rstatusMessage\x12)\n" +
 	"\x10sandbox_confined\x18\t \x01(\bR\x0fsandboxConfined\x122\n" +
 	"\x05tools\x18\n" +
-	" \x03(\v2\x1c.turing.v1.McpToolDescriptorR\x05tools\"B\n" +
+	" \x03(\v2\x1c.turing.v1.McpToolDescriptorR\x05tools\x12.\n" +
+	"\x13custom_header_names\x18\v \x03(\tR\x11customHeaderNames\x126\n" +
+	"\x05oauth\x18\f \x01(\v2 .turing.v1.McpOAuthConfigSummaryR\x05oauth\x126\n" +
+	"\x17bearer_token_configured\x18\r \x01(\bR\x15bearerTokenConfigured\"B\n" +
 	"\x14UnsupportedMcpServer\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x17\n" +
@@ -1337,12 +1758,27 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\x05tools\x18\x01 \x03(\v2\x1c.turing.v1.McpToolDescriptorR\x05tools\"5\n" +
 	"\x16DeleteMcpServerRequest\x12\x1b\n" +
 	"\tserver_id\x18\x01 \x01(\tR\bserverId\"\x19\n" +
-	"\x17DeleteMcpServerResponse\"\x91\x01\n" +
+	"\x17DeleteMcpServerResponse\"\xe8\x02\n" +
 	"\x18RegisterMcpServerRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12!\n" +
 	"\fbearer_token\x18\x03 \x01(\tR\vbearerToken\x12,\n" +
-	"\x04tier\x18\x04 \x01(\x0e2\x18.turing.v1.McpServerTierR\x04tier\"\x18\n" +
+	"\x04tier\x18\x04 \x01(\x0e2\x18.turing.v1.McpServerTierR\x04tier\x12]\n" +
+	"\x0ecustom_headers\x18\x05 \x03(\v26.turing.v1.RegisterMcpServerRequest.CustomHeadersEntryR\rcustomHeaders\x124\n" +
+	"\x05oauth\x18\x06 \x01(\v2\x1e.turing.v1.McpOAuthConfigInputR\x05oauth\x1a@\n" +
+	"\x12CustomHeadersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe8\x01\n" +
+	" SetMcpServerCustomHeadersRequest\x12\x1b\n" +
+	"\tserver_id\x18\x01 \x01(\tR\bserverId\x12e\n" +
+	"\x0ecustom_headers\x18\x02 \x03(\v2>.turing.v1.SetMcpServerCustomHeadersRequest.CustomHeadersEntryR\rcustomHeaders\x1a@\n" +
+	"\x12CustomHeadersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x89\x01\n" +
+	"\x1eSetMcpServerOAuthConfigRequest\x12\x1b\n" +
+	"\tserver_id\x18\x01 \x01(\tR\bserverId\x124\n" +
+	"\x05oauth\x18\x02 \x01(\v2\x1e.turing.v1.McpOAuthConfigInputR\x05oauth\x12\x14\n" +
+	"\x05clear\x18\x03 \x01(\bR\x05clear\"\x18\n" +
 	"\x16ReimportMcpJsonRequest\"\x92\x01\n" +
 	"\x17ReimportMcpJsonResponse\x12\x1a\n" +
 	"\bimported\x18\x01 \x03(\tR\bimported\x12A\n" +
@@ -1377,7 +1813,11 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\x1fMCP_SERVER_LIVENESS_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bMCP_SERVER_LIVENESS_UNKNOWN\x10\x01\x12\x1a\n" +
 	"\x16MCP_SERVER_LIVENESS_UP\x10\x02\x12\x1c\n" +
-	"\x18MCP_SERVER_LIVENESS_DOWN\x10\x032\xcd\a\n" +
+	"\x18MCP_SERVER_LIVENESS_DOWN\x10\x03*\x8e\x01\n" +
+	"\x11McpOAuthGrantType\x12$\n" +
+	" MCP_OAUTH_GRANT_TYPE_UNSPECIFIED\x10\x00\x12+\n" +
+	"'MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS\x10\x01\x12&\n" +
+	"\"MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN\x10\x022\x9d\t\n" +
 	"\x12McpRegistryService\x12U\n" +
 	"\x0eListMcpServers\x12 .turing.v1.ListMcpServersRequest\x1a!.turing.v1.ListMcpServersResponse\x12\\\n" +
 	"\x13SetMcpServerEnabled\x12%.turing.v1.SetMcpServerEnabledRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12Z\n" +
@@ -1387,7 +1827,9 @@ const file_turing_v1_mcp_proto_rawDesc = "" +
 	"\x0fDeleteMcpServer\x12!.turing.v1.DeleteMcpServerRequest\x1a\".turing.v1.DeleteMcpServerResponse\x12X\n" +
 	"\x11RegisterMcpServer\x12#.turing.v1.RegisterMcpServerRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12X\n" +
 	"\x0fReimportMcpJson\x12!.turing.v1.ReimportMcpJsonRequest\x1a\".turing.v1.ReimportMcpJsonResponse\x12^\n" +
-	"\x14RotateMcpServerToken\x12&.turing.v1.RotateMcpServerTokenRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12j\n" +
+	"\x14RotateMcpServerToken\x12&.turing.v1.RotateMcpServerTokenRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12h\n" +
+	"\x19SetMcpServerCustomHeaders\x12+.turing.v1.SetMcpServerCustomHeadersRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12d\n" +
+	"\x17SetMcpServerOAuthConfig\x12).turing.v1.SetMcpServerOAuthConfigRequest\x1a\x1e.turing.v1.McpServerDescriptor\x12j\n" +
 	"\x15CallRegisteredMcpTool\x12'.turing.v1.CallRegisteredMcpToolRequest\x1a(.turing.v1.CallRegisteredMcpToolResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
 var (
@@ -1402,76 +1844,94 @@ func file_turing_v1_mcp_proto_rawDescGZIP() []byte {
 	return file_turing_v1_mcp_proto_rawDescData
 }
 
-var file_turing_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_turing_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_turing_v1_mcp_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_turing_v1_mcp_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_turing_v1_mcp_proto_goTypes = []any{
-	(McpServerTier)(0),                    // 0: turing.v1.McpServerTier
-	(McpServerLiveness)(0),                // 1: turing.v1.McpServerLiveness
-	(*McpToolDescriptor)(nil),             // 2: turing.v1.McpToolDescriptor
-	(*McpServerDescriptor)(nil),           // 3: turing.v1.McpServerDescriptor
-	(*UnsupportedMcpServer)(nil),          // 4: turing.v1.UnsupportedMcpServer
-	(*ListMcpServersRequest)(nil),         // 5: turing.v1.ListMcpServersRequest
-	(*ListMcpServersResponse)(nil),        // 6: turing.v1.ListMcpServersResponse
-	(*SetMcpServerEnabledRequest)(nil),    // 7: turing.v1.SetMcpServerEnabledRequest
-	(*UpdateMcpToolPolicyRequest)(nil),    // 8: turing.v1.UpdateMcpToolPolicyRequest
-	(*UpdateToolPolicyByNameRequest)(nil), // 9: turing.v1.UpdateToolPolicyByNameRequest
-	(*ListPseudoServerToolsRequest)(nil),  // 10: turing.v1.ListPseudoServerToolsRequest
-	(*ListPseudoServerToolsResponse)(nil), // 11: turing.v1.ListPseudoServerToolsResponse
-	(*DeleteMcpServerRequest)(nil),        // 12: turing.v1.DeleteMcpServerRequest
-	(*DeleteMcpServerResponse)(nil),       // 13: turing.v1.DeleteMcpServerResponse
-	(*RegisterMcpServerRequest)(nil),      // 14: turing.v1.RegisterMcpServerRequest
-	(*ReimportMcpJsonRequest)(nil),        // 15: turing.v1.ReimportMcpJsonRequest
-	(*ReimportMcpJsonResponse)(nil),       // 16: turing.v1.ReimportMcpJsonResponse
-	(*RotateMcpServerTokenRequest)(nil),   // 17: turing.v1.RotateMcpServerTokenRequest
-	(*CallRegisteredMcpToolRequest)(nil),  // 18: turing.v1.CallRegisteredMcpToolRequest
-	(*CallRegisteredMcpToolResponse)(nil), // 19: turing.v1.CallRegisteredMcpToolResponse
-	(*McpRequest)(nil),                    // 20: turing.v1.McpRequest
-	(*McpResult)(nil),                     // 21: turing.v1.McpResult
-	(ToolPolicy)(0),                       // 22: turing.v1.ToolPolicy
-	(*structpb.Struct)(nil),               // 23: google.protobuf.Struct
+	(McpServerTier)(0),                       // 0: turing.v1.McpServerTier
+	(McpServerLiveness)(0),                   // 1: turing.v1.McpServerLiveness
+	(McpOAuthGrantType)(0),                   // 2: turing.v1.McpOAuthGrantType
+	(*McpOAuthConfigInput)(nil),              // 3: turing.v1.McpOAuthConfigInput
+	(*McpOAuthConfigSummary)(nil),            // 4: turing.v1.McpOAuthConfigSummary
+	(*McpToolDescriptor)(nil),                // 5: turing.v1.McpToolDescriptor
+	(*McpServerDescriptor)(nil),              // 6: turing.v1.McpServerDescriptor
+	(*UnsupportedMcpServer)(nil),             // 7: turing.v1.UnsupportedMcpServer
+	(*ListMcpServersRequest)(nil),            // 8: turing.v1.ListMcpServersRequest
+	(*ListMcpServersResponse)(nil),           // 9: turing.v1.ListMcpServersResponse
+	(*SetMcpServerEnabledRequest)(nil),       // 10: turing.v1.SetMcpServerEnabledRequest
+	(*UpdateMcpToolPolicyRequest)(nil),       // 11: turing.v1.UpdateMcpToolPolicyRequest
+	(*UpdateToolPolicyByNameRequest)(nil),    // 12: turing.v1.UpdateToolPolicyByNameRequest
+	(*ListPseudoServerToolsRequest)(nil),     // 13: turing.v1.ListPseudoServerToolsRequest
+	(*ListPseudoServerToolsResponse)(nil),    // 14: turing.v1.ListPseudoServerToolsResponse
+	(*DeleteMcpServerRequest)(nil),           // 15: turing.v1.DeleteMcpServerRequest
+	(*DeleteMcpServerResponse)(nil),          // 16: turing.v1.DeleteMcpServerResponse
+	(*RegisterMcpServerRequest)(nil),         // 17: turing.v1.RegisterMcpServerRequest
+	(*SetMcpServerCustomHeadersRequest)(nil), // 18: turing.v1.SetMcpServerCustomHeadersRequest
+	(*SetMcpServerOAuthConfigRequest)(nil),   // 19: turing.v1.SetMcpServerOAuthConfigRequest
+	(*ReimportMcpJsonRequest)(nil),           // 20: turing.v1.ReimportMcpJsonRequest
+	(*ReimportMcpJsonResponse)(nil),          // 21: turing.v1.ReimportMcpJsonResponse
+	(*RotateMcpServerTokenRequest)(nil),      // 22: turing.v1.RotateMcpServerTokenRequest
+	(*CallRegisteredMcpToolRequest)(nil),     // 23: turing.v1.CallRegisteredMcpToolRequest
+	(*CallRegisteredMcpToolResponse)(nil),    // 24: turing.v1.CallRegisteredMcpToolResponse
+	(*McpRequest)(nil),                       // 25: turing.v1.McpRequest
+	(*McpResult)(nil),                        // 26: turing.v1.McpResult
+	nil,                                      // 27: turing.v1.RegisterMcpServerRequest.CustomHeadersEntry
+	nil,                                      // 28: turing.v1.SetMcpServerCustomHeadersRequest.CustomHeadersEntry
+	(ToolPolicy)(0),                          // 29: turing.v1.ToolPolicy
+	(*structpb.Struct)(nil),                  // 30: google.protobuf.Struct
 }
 var file_turing_v1_mcp_proto_depIdxs = []int32{
-	22, // 0: turing.v1.McpToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
-	23, // 1: turing.v1.McpToolDescriptor.schema:type_name -> google.protobuf.Struct
-	0,  // 2: turing.v1.McpServerDescriptor.tier:type_name -> turing.v1.McpServerTier
-	1,  // 3: turing.v1.McpServerDescriptor.liveness:type_name -> turing.v1.McpServerLiveness
-	2,  // 4: turing.v1.McpServerDescriptor.tools:type_name -> turing.v1.McpToolDescriptor
-	3,  // 5: turing.v1.ListMcpServersResponse.servers:type_name -> turing.v1.McpServerDescriptor
-	4,  // 6: turing.v1.ListMcpServersResponse.unsupported:type_name -> turing.v1.UnsupportedMcpServer
-	22, // 7: turing.v1.UpdateMcpToolPolicyRequest.policy:type_name -> turing.v1.ToolPolicy
-	22, // 8: turing.v1.UpdateToolPolicyByNameRequest.policy:type_name -> turing.v1.ToolPolicy
-	2,  // 9: turing.v1.ListPseudoServerToolsResponse.tools:type_name -> turing.v1.McpToolDescriptor
-	0,  // 10: turing.v1.RegisterMcpServerRequest.tier:type_name -> turing.v1.McpServerTier
-	4,  // 11: turing.v1.ReimportMcpJsonResponse.unsupported:type_name -> turing.v1.UnsupportedMcpServer
-	23, // 12: turing.v1.CallRegisteredMcpToolRequest.args:type_name -> google.protobuf.Struct
-	23, // 13: turing.v1.CallRegisteredMcpToolResponse.result:type_name -> google.protobuf.Struct
-	23, // 14: turing.v1.McpRequest.params:type_name -> google.protobuf.Struct
-	23, // 15: turing.v1.McpResult.result:type_name -> google.protobuf.Struct
-	5,  // 16: turing.v1.McpRegistryService.ListMcpServers:input_type -> turing.v1.ListMcpServersRequest
-	7,  // 17: turing.v1.McpRegistryService.SetMcpServerEnabled:input_type -> turing.v1.SetMcpServerEnabledRequest
-	8,  // 18: turing.v1.McpRegistryService.UpdateMcpToolPolicy:input_type -> turing.v1.UpdateMcpToolPolicyRequest
-	9,  // 19: turing.v1.McpRegistryService.UpdateToolPolicyByName:input_type -> turing.v1.UpdateToolPolicyByNameRequest
-	10, // 20: turing.v1.McpRegistryService.ListPseudoServerTools:input_type -> turing.v1.ListPseudoServerToolsRequest
-	12, // 21: turing.v1.McpRegistryService.DeleteMcpServer:input_type -> turing.v1.DeleteMcpServerRequest
-	14, // 22: turing.v1.McpRegistryService.RegisterMcpServer:input_type -> turing.v1.RegisterMcpServerRequest
-	15, // 23: turing.v1.McpRegistryService.ReimportMcpJson:input_type -> turing.v1.ReimportMcpJsonRequest
-	17, // 24: turing.v1.McpRegistryService.RotateMcpServerToken:input_type -> turing.v1.RotateMcpServerTokenRequest
-	18, // 25: turing.v1.McpRegistryService.CallRegisteredMcpTool:input_type -> turing.v1.CallRegisteredMcpToolRequest
-	6,  // 26: turing.v1.McpRegistryService.ListMcpServers:output_type -> turing.v1.ListMcpServersResponse
-	3,  // 27: turing.v1.McpRegistryService.SetMcpServerEnabled:output_type -> turing.v1.McpServerDescriptor
-	2,  // 28: turing.v1.McpRegistryService.UpdateMcpToolPolicy:output_type -> turing.v1.McpToolDescriptor
-	2,  // 29: turing.v1.McpRegistryService.UpdateToolPolicyByName:output_type -> turing.v1.McpToolDescriptor
-	11, // 30: turing.v1.McpRegistryService.ListPseudoServerTools:output_type -> turing.v1.ListPseudoServerToolsResponse
-	13, // 31: turing.v1.McpRegistryService.DeleteMcpServer:output_type -> turing.v1.DeleteMcpServerResponse
-	3,  // 32: turing.v1.McpRegistryService.RegisterMcpServer:output_type -> turing.v1.McpServerDescriptor
-	16, // 33: turing.v1.McpRegistryService.ReimportMcpJson:output_type -> turing.v1.ReimportMcpJsonResponse
-	3,  // 34: turing.v1.McpRegistryService.RotateMcpServerToken:output_type -> turing.v1.McpServerDescriptor
-	19, // 35: turing.v1.McpRegistryService.CallRegisteredMcpTool:output_type -> turing.v1.CallRegisteredMcpToolResponse
-	26, // [26:36] is the sub-list for method output_type
-	16, // [16:26] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	2,  // 0: turing.v1.McpOAuthConfigInput.grant_type:type_name -> turing.v1.McpOAuthGrantType
+	2,  // 1: turing.v1.McpOAuthConfigSummary.grant_type:type_name -> turing.v1.McpOAuthGrantType
+	29, // 2: turing.v1.McpToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
+	30, // 3: turing.v1.McpToolDescriptor.schema:type_name -> google.protobuf.Struct
+	0,  // 4: turing.v1.McpServerDescriptor.tier:type_name -> turing.v1.McpServerTier
+	1,  // 5: turing.v1.McpServerDescriptor.liveness:type_name -> turing.v1.McpServerLiveness
+	5,  // 6: turing.v1.McpServerDescriptor.tools:type_name -> turing.v1.McpToolDescriptor
+	4,  // 7: turing.v1.McpServerDescriptor.oauth:type_name -> turing.v1.McpOAuthConfigSummary
+	6,  // 8: turing.v1.ListMcpServersResponse.servers:type_name -> turing.v1.McpServerDescriptor
+	7,  // 9: turing.v1.ListMcpServersResponse.unsupported:type_name -> turing.v1.UnsupportedMcpServer
+	29, // 10: turing.v1.UpdateMcpToolPolicyRequest.policy:type_name -> turing.v1.ToolPolicy
+	29, // 11: turing.v1.UpdateToolPolicyByNameRequest.policy:type_name -> turing.v1.ToolPolicy
+	5,  // 12: turing.v1.ListPseudoServerToolsResponse.tools:type_name -> turing.v1.McpToolDescriptor
+	0,  // 13: turing.v1.RegisterMcpServerRequest.tier:type_name -> turing.v1.McpServerTier
+	27, // 14: turing.v1.RegisterMcpServerRequest.custom_headers:type_name -> turing.v1.RegisterMcpServerRequest.CustomHeadersEntry
+	3,  // 15: turing.v1.RegisterMcpServerRequest.oauth:type_name -> turing.v1.McpOAuthConfigInput
+	28, // 16: turing.v1.SetMcpServerCustomHeadersRequest.custom_headers:type_name -> turing.v1.SetMcpServerCustomHeadersRequest.CustomHeadersEntry
+	3,  // 17: turing.v1.SetMcpServerOAuthConfigRequest.oauth:type_name -> turing.v1.McpOAuthConfigInput
+	7,  // 18: turing.v1.ReimportMcpJsonResponse.unsupported:type_name -> turing.v1.UnsupportedMcpServer
+	30, // 19: turing.v1.CallRegisteredMcpToolRequest.args:type_name -> google.protobuf.Struct
+	30, // 20: turing.v1.CallRegisteredMcpToolResponse.result:type_name -> google.protobuf.Struct
+	30, // 21: turing.v1.McpRequest.params:type_name -> google.protobuf.Struct
+	30, // 22: turing.v1.McpResult.result:type_name -> google.protobuf.Struct
+	8,  // 23: turing.v1.McpRegistryService.ListMcpServers:input_type -> turing.v1.ListMcpServersRequest
+	10, // 24: turing.v1.McpRegistryService.SetMcpServerEnabled:input_type -> turing.v1.SetMcpServerEnabledRequest
+	11, // 25: turing.v1.McpRegistryService.UpdateMcpToolPolicy:input_type -> turing.v1.UpdateMcpToolPolicyRequest
+	12, // 26: turing.v1.McpRegistryService.UpdateToolPolicyByName:input_type -> turing.v1.UpdateToolPolicyByNameRequest
+	13, // 27: turing.v1.McpRegistryService.ListPseudoServerTools:input_type -> turing.v1.ListPseudoServerToolsRequest
+	15, // 28: turing.v1.McpRegistryService.DeleteMcpServer:input_type -> turing.v1.DeleteMcpServerRequest
+	17, // 29: turing.v1.McpRegistryService.RegisterMcpServer:input_type -> turing.v1.RegisterMcpServerRequest
+	20, // 30: turing.v1.McpRegistryService.ReimportMcpJson:input_type -> turing.v1.ReimportMcpJsonRequest
+	22, // 31: turing.v1.McpRegistryService.RotateMcpServerToken:input_type -> turing.v1.RotateMcpServerTokenRequest
+	18, // 32: turing.v1.McpRegistryService.SetMcpServerCustomHeaders:input_type -> turing.v1.SetMcpServerCustomHeadersRequest
+	19, // 33: turing.v1.McpRegistryService.SetMcpServerOAuthConfig:input_type -> turing.v1.SetMcpServerOAuthConfigRequest
+	23, // 34: turing.v1.McpRegistryService.CallRegisteredMcpTool:input_type -> turing.v1.CallRegisteredMcpToolRequest
+	9,  // 35: turing.v1.McpRegistryService.ListMcpServers:output_type -> turing.v1.ListMcpServersResponse
+	6,  // 36: turing.v1.McpRegistryService.SetMcpServerEnabled:output_type -> turing.v1.McpServerDescriptor
+	5,  // 37: turing.v1.McpRegistryService.UpdateMcpToolPolicy:output_type -> turing.v1.McpToolDescriptor
+	5,  // 38: turing.v1.McpRegistryService.UpdateToolPolicyByName:output_type -> turing.v1.McpToolDescriptor
+	14, // 39: turing.v1.McpRegistryService.ListPseudoServerTools:output_type -> turing.v1.ListPseudoServerToolsResponse
+	16, // 40: turing.v1.McpRegistryService.DeleteMcpServer:output_type -> turing.v1.DeleteMcpServerResponse
+	6,  // 41: turing.v1.McpRegistryService.RegisterMcpServer:output_type -> turing.v1.McpServerDescriptor
+	21, // 42: turing.v1.McpRegistryService.ReimportMcpJson:output_type -> turing.v1.ReimportMcpJsonResponse
+	6,  // 43: turing.v1.McpRegistryService.RotateMcpServerToken:output_type -> turing.v1.McpServerDescriptor
+	6,  // 44: turing.v1.McpRegistryService.SetMcpServerCustomHeaders:output_type -> turing.v1.McpServerDescriptor
+	6,  // 45: turing.v1.McpRegistryService.SetMcpServerOAuthConfig:output_type -> turing.v1.McpServerDescriptor
+	24, // 46: turing.v1.McpRegistryService.CallRegisteredMcpTool:output_type -> turing.v1.CallRegisteredMcpToolResponse
+	35, // [35:47] is the sub-list for method output_type
+	23, // [23:35] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_mcp_proto_init() }
@@ -1485,8 +1945,8 @@ func file_turing_v1_mcp_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_mcp_proto_rawDesc), len(file_turing_v1_mcp_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   20,
+			NumEnums:      3,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

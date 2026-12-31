@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 )
 
 func TestLoadFromEnvDoesNotUseLegacyHTTPOrchestratorBaseURL(t *testing.T) {
@@ -696,4 +698,22 @@ func TestLoadFromEnvIgnoresOllamaKeepAliveForTheOpenAIEngine(t *testing.T) {
 		t.Fatalf("keep-alive = %q, want none for the OpenAI engine", cfg.OllamaKeepAlive)
 	}
 	wantConfigError(t, map[string]string{"OLLAMA_KEEP_ALIVE": "forever"}, "OLLAMA_KEEP_ALIVE")
+}
+
+func TestLoadFromEnvMCPClientEra(t *testing.T) {
+	if cfg := loadLocal(t, map[string]string{}); cfg.MCPClientEra != mcpwire.ClientEraLegacy {
+		t.Fatalf("default MCPClientEra = %q, want %q", cfg.MCPClientEra, mcpwire.ClientEraLegacy)
+	}
+	if cfg := loadLocal(t, map[string]string{"TURING_MCP_CLIENT_ERA": ""}); cfg.MCPClientEra != mcpwire.ClientEraLegacy {
+		t.Fatalf("empty MCPClientEra = %q, want %q", cfg.MCPClientEra, mcpwire.ClientEraLegacy)
+	}
+	if cfg := loadLocal(t, map[string]string{"TURING_MCP_CLIENT_ERA": "legacy"}); cfg.MCPClientEra != mcpwire.ClientEraLegacy {
+		t.Fatalf("explicit legacy MCPClientEra = %q, want %q", cfg.MCPClientEra, mcpwire.ClientEraLegacy)
+	}
+	if cfg := loadLocal(t, map[string]string{"TURING_MCP_CLIENT_ERA": "dual"}); cfg.MCPClientEra != mcpwire.ClientEraDual {
+		t.Fatalf("dual MCPClientEra = %q, want %q", cfg.MCPClientEra, mcpwire.ClientEraDual)
+	}
+	for _, invalid := range []string{"modern", "2026-07-28", "DUAL", "auto"} {
+		wantConfigError(t, map[string]string{"TURING_MCP_CLIENT_ERA": invalid}, "TURING_MCP_CLIENT_ERA")
+	}
 }

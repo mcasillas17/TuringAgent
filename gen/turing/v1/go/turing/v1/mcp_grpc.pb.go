@@ -19,16 +19,18 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	McpRegistryService_ListMcpServers_FullMethodName         = "/turing.v1.McpRegistryService/ListMcpServers"
-	McpRegistryService_SetMcpServerEnabled_FullMethodName    = "/turing.v1.McpRegistryService/SetMcpServerEnabled"
-	McpRegistryService_UpdateMcpToolPolicy_FullMethodName    = "/turing.v1.McpRegistryService/UpdateMcpToolPolicy"
-	McpRegistryService_UpdateToolPolicyByName_FullMethodName = "/turing.v1.McpRegistryService/UpdateToolPolicyByName"
-	McpRegistryService_ListPseudoServerTools_FullMethodName  = "/turing.v1.McpRegistryService/ListPseudoServerTools"
-	McpRegistryService_DeleteMcpServer_FullMethodName        = "/turing.v1.McpRegistryService/DeleteMcpServer"
-	McpRegistryService_RegisterMcpServer_FullMethodName      = "/turing.v1.McpRegistryService/RegisterMcpServer"
-	McpRegistryService_ReimportMcpJson_FullMethodName        = "/turing.v1.McpRegistryService/ReimportMcpJson"
-	McpRegistryService_RotateMcpServerToken_FullMethodName   = "/turing.v1.McpRegistryService/RotateMcpServerToken"
-	McpRegistryService_CallRegisteredMcpTool_FullMethodName  = "/turing.v1.McpRegistryService/CallRegisteredMcpTool"
+	McpRegistryService_ListMcpServers_FullMethodName            = "/turing.v1.McpRegistryService/ListMcpServers"
+	McpRegistryService_SetMcpServerEnabled_FullMethodName       = "/turing.v1.McpRegistryService/SetMcpServerEnabled"
+	McpRegistryService_UpdateMcpToolPolicy_FullMethodName       = "/turing.v1.McpRegistryService/UpdateMcpToolPolicy"
+	McpRegistryService_UpdateToolPolicyByName_FullMethodName    = "/turing.v1.McpRegistryService/UpdateToolPolicyByName"
+	McpRegistryService_ListPseudoServerTools_FullMethodName     = "/turing.v1.McpRegistryService/ListPseudoServerTools"
+	McpRegistryService_DeleteMcpServer_FullMethodName           = "/turing.v1.McpRegistryService/DeleteMcpServer"
+	McpRegistryService_RegisterMcpServer_FullMethodName         = "/turing.v1.McpRegistryService/RegisterMcpServer"
+	McpRegistryService_ReimportMcpJson_FullMethodName           = "/turing.v1.McpRegistryService/ReimportMcpJson"
+	McpRegistryService_RotateMcpServerToken_FullMethodName      = "/turing.v1.McpRegistryService/RotateMcpServerToken"
+	McpRegistryService_SetMcpServerCustomHeaders_FullMethodName = "/turing.v1.McpRegistryService/SetMcpServerCustomHeaders"
+	McpRegistryService_SetMcpServerOAuthConfig_FullMethodName   = "/turing.v1.McpRegistryService/SetMcpServerOAuthConfig"
+	McpRegistryService_CallRegisteredMcpTool_FullMethodName     = "/turing.v1.McpRegistryService/CallRegisteredMcpTool"
 )
 
 // McpRegistryServiceClient is the client API for McpRegistryService service.
@@ -44,6 +46,8 @@ type McpRegistryServiceClient interface {
 	RegisterMcpServer(ctx context.Context, in *RegisterMcpServerRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error)
 	ReimportMcpJson(ctx context.Context, in *ReimportMcpJsonRequest, opts ...grpc.CallOption) (*ReimportMcpJsonResponse, error)
 	RotateMcpServerToken(ctx context.Context, in *RotateMcpServerTokenRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error)
+	SetMcpServerCustomHeaders(ctx context.Context, in *SetMcpServerCustomHeadersRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error)
+	SetMcpServerOAuthConfig(ctx context.Context, in *SetMcpServerOAuthConfigRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error)
 	CallRegisteredMcpTool(ctx context.Context, in *CallRegisteredMcpToolRequest, opts ...grpc.CallOption) (*CallRegisteredMcpToolResponse, error)
 }
 
@@ -145,6 +149,26 @@ func (c *mcpRegistryServiceClient) RotateMcpServerToken(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *mcpRegistryServiceClient) SetMcpServerCustomHeaders(ctx context.Context, in *SetMcpServerCustomHeadersRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(McpServerDescriptor)
+	err := c.cc.Invoke(ctx, McpRegistryService_SetMcpServerCustomHeaders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mcpRegistryServiceClient) SetMcpServerOAuthConfig(ctx context.Context, in *SetMcpServerOAuthConfigRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(McpServerDescriptor)
+	err := c.cc.Invoke(ctx, McpRegistryService_SetMcpServerOAuthConfig_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *mcpRegistryServiceClient) CallRegisteredMcpTool(ctx context.Context, in *CallRegisteredMcpToolRequest, opts ...grpc.CallOption) (*CallRegisteredMcpToolResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CallRegisteredMcpToolResponse)
@@ -168,6 +192,8 @@ type McpRegistryServiceServer interface {
 	RegisterMcpServer(context.Context, *RegisterMcpServerRequest) (*McpServerDescriptor, error)
 	ReimportMcpJson(context.Context, *ReimportMcpJsonRequest) (*ReimportMcpJsonResponse, error)
 	RotateMcpServerToken(context.Context, *RotateMcpServerTokenRequest) (*McpServerDescriptor, error)
+	SetMcpServerCustomHeaders(context.Context, *SetMcpServerCustomHeadersRequest) (*McpServerDescriptor, error)
+	SetMcpServerOAuthConfig(context.Context, *SetMcpServerOAuthConfigRequest) (*McpServerDescriptor, error)
 	CallRegisteredMcpTool(context.Context, *CallRegisteredMcpToolRequest) (*CallRegisteredMcpToolResponse, error)
 	mustEmbedUnimplementedMcpRegistryServiceServer()
 }
@@ -205,6 +231,12 @@ func (UnimplementedMcpRegistryServiceServer) ReimportMcpJson(context.Context, *R
 }
 func (UnimplementedMcpRegistryServiceServer) RotateMcpServerToken(context.Context, *RotateMcpServerTokenRequest) (*McpServerDescriptor, error) {
 	return nil, status.Error(codes.Unimplemented, "method RotateMcpServerToken not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) SetMcpServerCustomHeaders(context.Context, *SetMcpServerCustomHeadersRequest) (*McpServerDescriptor, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetMcpServerCustomHeaders not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) SetMcpServerOAuthConfig(context.Context, *SetMcpServerOAuthConfigRequest) (*McpServerDescriptor, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetMcpServerOAuthConfig not implemented")
 }
 func (UnimplementedMcpRegistryServiceServer) CallRegisteredMcpTool(context.Context, *CallRegisteredMcpToolRequest) (*CallRegisteredMcpToolResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CallRegisteredMcpTool not implemented")
@@ -392,6 +424,42 @@ func _McpRegistryService_RotateMcpServerToken_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _McpRegistryService_SetMcpServerCustomHeaders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetMcpServerCustomHeadersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).SetMcpServerCustomHeaders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_SetMcpServerCustomHeaders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).SetMcpServerCustomHeaders(ctx, req.(*SetMcpServerCustomHeadersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _McpRegistryService_SetMcpServerOAuthConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetMcpServerOAuthConfigRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).SetMcpServerOAuthConfig(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_SetMcpServerOAuthConfig_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).SetMcpServerOAuthConfig(ctx, req.(*SetMcpServerOAuthConfigRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _McpRegistryService_CallRegisteredMcpTool_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CallRegisteredMcpToolRequest)
 	if err := dec(in); err != nil {
@@ -452,6 +520,14 @@ var McpRegistryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RotateMcpServerToken",
 			Handler:    _McpRegistryService_RotateMcpServerToken_Handler,
+		},
+		{
+			MethodName: "SetMcpServerCustomHeaders",
+			Handler:    _McpRegistryService_SetMcpServerCustomHeaders_Handler,
+		},
+		{
+			MethodName: "SetMcpServerOAuthConfig",
+			Handler:    _McpRegistryService_SetMcpServerOAuthConfig_Handler,
 		},
 		{
 			MethodName: "CallRegisteredMcpTool",

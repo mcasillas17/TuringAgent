@@ -49,6 +49,79 @@ final $typed_data.Uint8List mcpServerLivenessDescriptor = $convert.base64Decode(
     'ASHwobTUNQX1NFUlZFUl9MSVZFTkVTU19VTktOT1dOEAESGgoWTUNQX1NFUlZFUl9MSVZFTkVT'
     'U19VUBACEhwKGE1DUF9TRVJWRVJfTElWRU5FU1NfRE9XThAD');
 
+@$core.Deprecated('Use mcpOAuthGrantTypeDescriptor instead')
+const McpOAuthGrantType$json = {
+  '1': 'McpOAuthGrantType',
+  '2': [
+    {'1': 'MCP_OAUTH_GRANT_TYPE_UNSPECIFIED', '2': 0},
+    {'1': 'MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS', '2': 1},
+    {'1': 'MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN', '2': 2},
+  ],
+};
+
+/// Descriptor for `McpOAuthGrantType`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List mcpOAuthGrantTypeDescriptor = $convert.base64Decode(
+    'ChFNY3BPQXV0aEdyYW50VHlwZRIkCiBNQ1BfT0FVVEhfR1JBTlRfVFlQRV9VTlNQRUNJRklFRB'
+    'AAEisKJ01DUF9PQVVUSF9HUkFOVF9UWVBFX0NMSUVOVF9DUkVERU5USUFMUxABEiYKIk1DUF9P'
+    'QVVUSF9HUkFOVF9UWVBFX1JFRlJFU0hfVE9LRU4QAg==');
+
+@$core.Deprecated('Use mcpOAuthConfigInputDescriptor instead')
+const McpOAuthConfigInput$json = {
+  '1': 'McpOAuthConfigInput',
+  '2': [
+    {
+      '1': 'grant_type',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.McpOAuthGrantType',
+      '10': 'grantType'
+    },
+    {'1': 'token_url', '3': 2, '4': 1, '5': 9, '10': 'tokenUrl'},
+    {'1': 'client_id', '3': 3, '4': 1, '5': 9, '10': 'clientId'},
+    {'1': 'client_secret', '3': 4, '4': 1, '5': 9, '10': 'clientSecret'},
+    {'1': 'refresh_token', '3': 5, '4': 1, '5': 9, '10': 'refreshToken'},
+    {'1': 'scopes', '3': 6, '4': 3, '5': 9, '10': 'scopes'},
+    {'1': 'resource', '3': 7, '4': 1, '5': 9, '10': 'resource'},
+  ],
+};
+
+/// Descriptor for `McpOAuthConfigInput`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mcpOAuthConfigInputDescriptor = $convert.base64Decode(
+    'ChNNY3BPQXV0aENvbmZpZ0lucHV0EjsKCmdyYW50X3R5cGUYASABKA4yHC50dXJpbmcudjEuTW'
+    'NwT0F1dGhHcmFudFR5cGVSCWdyYW50VHlwZRIbCgl0b2tlbl91cmwYAiABKAlSCHRva2VuVXJs'
+    'EhsKCWNsaWVudF9pZBgDIAEoCVIIY2xpZW50SWQSIwoNY2xpZW50X3NlY3JldBgEIAEoCVIMY2'
+    'xpZW50U2VjcmV0EiMKDXJlZnJlc2hfdG9rZW4YBSABKAlSDHJlZnJlc2hUb2tlbhIWCgZzY29w'
+    'ZXMYBiADKAlSBnNjb3BlcxIaCghyZXNvdXJjZRgHIAEoCVIIcmVzb3VyY2U=');
+
+@$core.Deprecated('Use mcpOAuthConfigSummaryDescriptor instead')
+const McpOAuthConfigSummary$json = {
+  '1': 'McpOAuthConfigSummary',
+  '2': [
+    {'1': 'configured', '3': 1, '4': 1, '5': 8, '10': 'configured'},
+    {
+      '1': 'grant_type',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.McpOAuthGrantType',
+      '10': 'grantType'
+    },
+    {'1': 'token_url', '3': 3, '4': 1, '5': 9, '10': 'tokenUrl'},
+    {'1': 'client_id', '3': 4, '4': 1, '5': 9, '10': 'clientId'},
+    {'1': 'scopes', '3': 5, '4': 3, '5': 9, '10': 'scopes'},
+    {'1': 'resource', '3': 6, '4': 1, '5': 9, '10': 'resource'},
+  ],
+};
+
+/// Descriptor for `McpOAuthConfigSummary`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mcpOAuthConfigSummaryDescriptor = $convert.base64Decode(
+    'ChVNY3BPQXV0aENvbmZpZ1N1bW1hcnkSHgoKY29uZmlndXJlZBgBIAEoCFIKY29uZmlndXJlZB'
+    'I7CgpncmFudF90eXBlGAIgASgOMhwudHVyaW5nLnYxLk1jcE9BdXRoR3JhbnRUeXBlUglncmFu'
+    'dFR5cGUSGwoJdG9rZW5fdXJsGAMgASgJUgh0b2tlblVybBIbCgljbGllbnRfaWQYBCABKAlSCG'
+    'NsaWVudElkEhYKBnNjb3BlcxgFIAMoCVIGc2NvcGVzEhoKCHJlc291cmNlGAYgASgJUghyZXNv'
+    'dXJjZQ==');
+
 @$core.Deprecated('Use mcpToolDescriptorDescriptor instead')
 const McpToolDescriptor$json = {
   '1': 'McpToolDescriptor',
@@ -117,6 +190,28 @@ const McpServerDescriptor$json = {
       '6': '.turing.v1.McpToolDescriptor',
       '10': 'tools'
     },
+    {
+      '1': 'custom_header_names',
+      '3': 11,
+      '4': 3,
+      '5': 9,
+      '10': 'customHeaderNames'
+    },
+    {
+      '1': 'oauth',
+      '3': 12,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.McpOAuthConfigSummary',
+      '10': 'oauth'
+    },
+    {
+      '1': 'bearer_token_configured',
+      '3': 13,
+      '4': 1,
+      '5': 8,
+      '10': 'bearerTokenConfigured'
+    },
   ],
 };
 
@@ -128,7 +223,10 @@ final $typed_data.Uint8List mcpServerDescriptorDescriptor = $convert.base64Decod
     'oHZW5hYmxlZBgGIAEoCFIHZW5hYmxlZBI4CghsaXZlbmVzcxgHIAEoDjIcLnR1cmluZy52MS5N'
     'Y3BTZXJ2ZXJMaXZlbmVzc1IIbGl2ZW5lc3MSJQoOc3RhdHVzX21lc3NhZ2UYCCABKAlSDXN0YX'
     'R1c01lc3NhZ2USKQoQc2FuZGJveF9jb25maW5lZBgJIAEoCFIPc2FuZGJveENvbmZpbmVkEjIK'
-    'BXRvb2xzGAogAygLMhwudHVyaW5nLnYxLk1jcFRvb2xEZXNjcmlwdG9yUgV0b29scw==');
+    'BXRvb2xzGAogAygLMhwudHVyaW5nLnYxLk1jcFRvb2xEZXNjcmlwdG9yUgV0b29scxIuChNjdX'
+    'N0b21faGVhZGVyX25hbWVzGAsgAygJUhFjdXN0b21IZWFkZXJOYW1lcxI2CgVvYXV0aBgMIAEo'
+    'CzIgLnR1cmluZy52MS5NY3BPQXV0aENvbmZpZ1N1bW1hcnlSBW9hdXRoEjYKF2JlYXJlcl90b2'
+    'tlbl9jb25maWd1cmVkGA0gASgIUhViZWFyZXJUb2tlbkNvbmZpZ3VyZWQ=');
 
 @$core.Deprecated('Use unsupportedMcpServerDescriptor instead')
 const UnsupportedMcpServer$json = {
@@ -333,14 +431,104 @@ const RegisterMcpServerRequest$json = {
       '6': '.turing.v1.McpServerTier',
       '10': 'tier'
     },
+    {
+      '1': 'custom_headers',
+      '3': 5,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.RegisterMcpServerRequest.CustomHeadersEntry',
+      '10': 'customHeaders'
+    },
+    {
+      '1': 'oauth',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.McpOAuthConfigInput',
+      '10': 'oauth'
+    },
   ],
+  '3': [RegisterMcpServerRequest_CustomHeadersEntry$json],
+};
+
+@$core.Deprecated('Use registerMcpServerRequestDescriptor instead')
+const RegisterMcpServerRequest_CustomHeadersEntry$json = {
+  '1': 'CustomHeadersEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
 };
 
 /// Descriptor for `RegisterMcpServerRequest`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List registerMcpServerRequestDescriptor = $convert.base64Decode(
     'ChhSZWdpc3Rlck1jcFNlcnZlclJlcXVlc3QSEgoEbmFtZRgBIAEoCVIEbmFtZRIQCgN1cmwYAi'
     'ABKAlSA3VybBIhCgxiZWFyZXJfdG9rZW4YAyABKAlSC2JlYXJlclRva2VuEiwKBHRpZXIYBCAB'
-    'KA4yGC50dXJpbmcudjEuTWNwU2VydmVyVGllclIEdGllcg==');
+    'KA4yGC50dXJpbmcudjEuTWNwU2VydmVyVGllclIEdGllchJdCg5jdXN0b21faGVhZGVycxgFIA'
+    'MoCzI2LnR1cmluZy52MS5SZWdpc3Rlck1jcFNlcnZlclJlcXVlc3QuQ3VzdG9tSGVhZGVyc0Vu'
+    'dHJ5Ug1jdXN0b21IZWFkZXJzEjQKBW9hdXRoGAYgASgLMh4udHVyaW5nLnYxLk1jcE9BdXRoQ2'
+    '9uZmlnSW5wdXRSBW9hdXRoGkAKEkN1c3RvbUhlYWRlcnNFbnRyeRIQCgNrZXkYASABKAlSA2tl'
+    'eRIUCgV2YWx1ZRgCIAEoCVIFdmFsdWU6AjgB');
+
+@$core.Deprecated('Use setMcpServerCustomHeadersRequestDescriptor instead')
+const SetMcpServerCustomHeadersRequest$json = {
+  '1': 'SetMcpServerCustomHeadersRequest',
+  '2': [
+    {'1': 'server_id', '3': 1, '4': 1, '5': 9, '10': 'serverId'},
+    {
+      '1': 'custom_headers',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.SetMcpServerCustomHeadersRequest.CustomHeadersEntry',
+      '10': 'customHeaders'
+    },
+  ],
+  '3': [SetMcpServerCustomHeadersRequest_CustomHeadersEntry$json],
+};
+
+@$core.Deprecated('Use setMcpServerCustomHeadersRequestDescriptor instead')
+const SetMcpServerCustomHeadersRequest_CustomHeadersEntry$json = {
+  '1': 'CustomHeadersEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `SetMcpServerCustomHeadersRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setMcpServerCustomHeadersRequestDescriptor = $convert.base64Decode(
+    'CiBTZXRNY3BTZXJ2ZXJDdXN0b21IZWFkZXJzUmVxdWVzdBIbCglzZXJ2ZXJfaWQYASABKAlSCH'
+    'NlcnZlcklkEmUKDmN1c3RvbV9oZWFkZXJzGAIgAygLMj4udHVyaW5nLnYxLlNldE1jcFNlcnZl'
+    'ckN1c3RvbUhlYWRlcnNSZXF1ZXN0LkN1c3RvbUhlYWRlcnNFbnRyeVINY3VzdG9tSGVhZGVycx'
+    'pAChJDdXN0b21IZWFkZXJzRW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKAlS'
+    'BXZhbHVlOgI4AQ==');
+
+@$core.Deprecated('Use setMcpServerOAuthConfigRequestDescriptor instead')
+const SetMcpServerOAuthConfigRequest$json = {
+  '1': 'SetMcpServerOAuthConfigRequest',
+  '2': [
+    {'1': 'server_id', '3': 1, '4': 1, '5': 9, '10': 'serverId'},
+    {
+      '1': 'oauth',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.McpOAuthConfigInput',
+      '10': 'oauth'
+    },
+    {'1': 'clear', '3': 3, '4': 1, '5': 8, '10': 'clear'},
+  ],
+};
+
+/// Descriptor for `SetMcpServerOAuthConfigRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List setMcpServerOAuthConfigRequestDescriptor =
+    $convert.base64Decode(
+        'Ch5TZXRNY3BTZXJ2ZXJPQXV0aENvbmZpZ1JlcXVlc3QSGwoJc2VydmVyX2lkGAEgASgJUghzZX'
+        'J2ZXJJZBI0CgVvYXV0aBgCIAEoCzIeLnR1cmluZy52MS5NY3BPQXV0aENvbmZpZ0lucHV0UgVv'
+        'YXV0aBIUCgVjbGVhchgDIAEoCFIFY2xlYXI=');
 
 @$core.Deprecated('Use reimportMcpJsonRequestDescriptor instead')
 const ReimportMcpJsonRequest$json = {

@@ -24,7 +24,7 @@ func TestServerDescriptorExplainsATeamNameCollision(t *testing.T) {
 		{"ordinary server", repository.MCPServerRecord{Name: "vendor", StatusError: "timeout"}, nil, "timeout"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			descriptor, err := buildServerDescriptor(test.server, test.tools)
+			descriptor, err := buildServerDescriptor(test.server, test.tools, nil, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -218,6 +218,18 @@ func TestEchoCharacterBoundaryFitsTransportAndAggregateBudgets(t *testing.T) {
 			expectedSystemAggregateResultLimit,
 		)
 	}
+
+	modernEncoded, err := json.Marshal(jsonrpc.Response{
+		JSONRPC: "2.0",
+		ID:      float64(1),
+		Result:  attachModernResultMeta(callToolResult(result)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(modernEncoded) > expectedSystemResponseLimit {
+		t.Fatalf("modern worst-case echo response = %d bytes, exceeds %d-byte MCP cap", len(modernEncoded), expectedSystemResponseLimit)
+	}
 }
 
 func TestMcpResponseWriterKeepsTheRequestIDWhenOnlyTheResultIsOversized(t *testing.T) {

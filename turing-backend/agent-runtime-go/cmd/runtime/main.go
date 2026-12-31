@@ -111,13 +111,14 @@ func run() error {
 // registered MCP servers, integrations, memory and the team, each over the
 // orchestrator connection where the orchestrator enforces it.
 func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolRunner *tools.Runner) *agent.GeneralAssistantTools {
+	mcpOpts := mcp.ClientOptions{Era: cfg.MCPClientEra}
 	return &agent.GeneralAssistantTools{
-		SystemMCP: mcp.NewClient(cfg.MCPSystemBaseURL, cfg.MCPSystemToken, http.DefaultClient),
+		SystemMCP: mcp.NewClientWithOptions(cfg.MCPSystemBaseURL, cfg.MCPSystemToken, http.DefaultClient, mcpOpts),
 		// The orchestrator client is the Searcher: recall queries SearchMessages
 		// across the user's earlier sessions. NewRecaller rather than a struct
 		// literal, because an unset budget would silently recall nothing.
 		Recall:             memory.NewRecaller(client),
-		FilesMCP:           mcp.NewClient(cfg.MCPFilesBaseURL, cfg.MCPFilesToken, http.DefaultClient),
+		FilesMCP:           mcp.NewClientWithOptions(cfg.MCPFilesBaseURL, cfg.MCPFilesToken, http.DefaultClient, mcpOpts),
 		Runner:             toolRunner,
 		MaxToolCallsPerRun: cfg.MaxToolCallsPerRun,
 		ModelTimeout:       cfg.ModelTimeout,

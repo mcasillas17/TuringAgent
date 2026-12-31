@@ -111,6 +111,7 @@ func TestRuntimeCheckConfigTreatsEmptyValuesAsUnset(t *testing.T) {
 		"TURING_LOCAL_MODEL=",
 		"OLLAMA_KEEP_ALIVE=",
 		"OPENAI_API_KEY=",
+		"TURING_MCP_CLIENT_ERA=",
 	})
 	if code != 0 {
 		t.Fatalf("code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
@@ -128,6 +129,7 @@ func TestRuntimeCheckConfigNamesTheRefusedKey(t *testing.T) {
 		{"engine on the LAN", []string{"TURING_LOCAL_ENGINE_URL=http://192.168.1.5:8000/v1"}, "TURING_LOCAL_ENGINE_URL"},
 		{"API key for Ollama", []string{"TURING_LOCAL_ENGINE_API_KEY=x"}, "TURING_LOCAL_ENGINE_API_KEY"},
 		{"unprintable label", []string{"TURING_LOCAL_ENGINE_LABEL=ds4\x07"}, "TURING_LOCAL_ENGINE_LABEL"},
+		{"unknown MCP client era", []string{"TURING_MCP_CLIENT_ERA=modern"}, "TURING_MCP_CLIENT_ERA"},
 		{
 			"output larger than the window",
 			[]string{"TURING_LOCAL_CONTEXT_WINDOW_TOKENS=4096", "TURING_LOCAL_MAX_OUTPUT_TOKENS=8192"},

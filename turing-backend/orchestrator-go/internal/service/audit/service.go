@@ -832,6 +832,9 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 	case "mcp.server.token_rotated", "mcp.server.token_cleared":
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 		payload.TokenConfigured = auditBool(object, "tokenConfigured")
+	case "mcp.server.headers_updated", "mcp.server.headers_cleared",
+		"mcp.server.oauth_updated", "mcp.server.oauth_cleared":
+		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 	case "mcp.server.reimported":
 		payload.ImportedServers = auditInt64(object, "imported")
 		payload.SkippedServers = auditInt64(object, "skipped")

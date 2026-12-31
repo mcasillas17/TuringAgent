@@ -954,6 +954,8 @@ class TuringGrpcApi
     required String url,
     required McpServerTier tier,
     String bearerToken = '',
+    Map<String, String> customHeaders = const {},
+    McpOAuthConfigInput? oauth,
   }) async {
     final protoTier = switch (tier) {
       McpServerTier.localContainer =>
@@ -976,6 +978,8 @@ class TuringGrpcApi
         url: url,
         tier: protoTier,
         bearerToken: bearerToken,
+        customHeaders: customHeaders.isEmpty ? null : customHeaders.entries,
+        oauth: oauth == null ? null : _oauthConfigToProto(oauth),
       ),
     );
     return _mcpServerToModel(response);
@@ -1010,6 +1014,75 @@ class TuringGrpcApi
       ),
     );
     return _mcpServerToModel(response);
+  }
+
+  @override
+  Future<McpServer> setMcpServerCustomHeaders({
+    required String serverId,
+    required Map<String, String> customHeaders,
+  }) async {
+    final response = await _mcpRegistry.setMcpServerCustomHeaders(
+      mcppb.SetMcpServerCustomHeadersRequest(
+        serverId: serverId,
+        customHeaders: customHeaders.entries,
+      ),
+    );
+    return _mcpServerToModel(response);
+  }
+
+  @override
+  Future<McpServer> setMcpServerOAuthConfig({
+    required String serverId,
+    McpOAuthConfigInput? oauth,
+    bool clear = false,
+  }) async {
+    final response = await _mcpRegistry.setMcpServerOAuthConfig(
+      mcppb.SetMcpServerOAuthConfigRequest(
+        serverId: serverId,
+        oauth: oauth == null ? null : _oauthConfigToProto(oauth),
+        clear_3: clear,
+      ),
+    );
+    return _mcpServerToModel(response);
+  }
+
+  mcppb.McpOAuthGrantType _oauthGrantTypeToProto(McpOAuthGrantType grantType) {
+    return switch (grantType) {
+      McpOAuthGrantType.clientCredentials =>
+        mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS,
+      McpOAuthGrantType.refreshToken =>
+        mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN,
+      McpOAuthGrantType.unspecified =>
+        mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_UNSPECIFIED,
+    };
+  }
+
+  McpOAuthGrantType _oauthGrantTypeToModel(mcppb.McpOAuthConfigSummary oauth) {
+    final wire = decodeClosedEnum(
+      message: oauth,
+      fieldNumber: 2,
+      readValue: () => oauth.grantType,
+      unknownValue: mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_UNSPECIFIED,
+    );
+    return switch (wire) {
+      mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS =>
+        McpOAuthGrantType.clientCredentials,
+      mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN =>
+        McpOAuthGrantType.refreshToken,
+      _ => McpOAuthGrantType.unspecified,
+    };
+  }
+
+  mcppb.McpOAuthConfigInput _oauthConfigToProto(McpOAuthConfigInput oauth) {
+    return mcppb.McpOAuthConfigInput(
+      grantType: _oauthGrantTypeToProto(oauth.grantType),
+      tokenUrl: oauth.tokenUrl,
+      clientId: oauth.clientId,
+      clientSecret: oauth.clientSecret,
+      refreshToken: oauth.refreshToken,
+      scopes: oauth.scopes,
+      resource: oauth.resource,
+    );
   }
 
   McpServer _mcpServerToModel(mcppb.McpServerDescriptor server) {
@@ -1048,6 +1121,18 @@ class TuringGrpcApi
             ),
           )
           .toList(),
+      customHeaderNames: server.customHeaderNames,
+      oauth: server.hasOauth() && server.oauth.configured
+          ? McpOAuthConfigSummary(
+              configured: server.oauth.configured,
+              grantType: _oauthGrantTypeToModel(server.oauth),
+              tokenUrl: server.oauth.tokenUrl,
+              clientId: server.oauth.clientId,
+              scopes: server.oauth.scopes,
+              resource: server.oauth.resource,
+            )
+          : null,
+      bearerTokenConfigured: server.bearerTokenConfigured,
     );
   }
 

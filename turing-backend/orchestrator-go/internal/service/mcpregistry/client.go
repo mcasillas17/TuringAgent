@@ -85,12 +85,30 @@ var errMCPResultCannotBeRedacted = errors.New("MCP response result could not be 
 // shows up in a profile, the upgrade is a cache keyed by (server id, endpoint,
 // sealed-token fingerprint) that is dropped on rotation, disable and delete —
 // not a longer-lived client with a mutable endpoint.
+type mcpClientOptions struct {
+	era               mcpwire.ClientEra
+	tasksEnabled      bool
+	customHeaders     map[string]string
+	secrets           []string
+	toolParamBindings map[string][]mcpwire.ParamHeaderBinding
+}
+
+type mcpCallOutcome struct {
+	result map[string]any
+	task   *mcpwire.TaskState
+}
+
 type mcpClient struct {
-	endpoint   string
-	token      string
-	httpClient *http.Client
-	mu         sync.Mutex
-	nextID     int64
+	endpoint          string
+	token             string
+	httpClient        *http.Client
+	era               mcpwire.ClientEra
+	tasksEnabled      bool
+	customHeaders     map[string]string
+	toolParamBindings map[string][]mcpwire.ParamHeaderBinding
+	mu                sync.Mutex
+	secrets           []string
+	nextID            int64
 	// cancelNotices tracks the detached notifications/cancelled goroutines so a
 	// session release cannot overtake one. Both are detached to keep a slow peer
 	// off the credential lock, which leaves them unordered — and a DELETE that
@@ -165,6 +183,13 @@ func (e redactedMCPError) Unwrap() error { return e.cause }
 // caller's own value untouched.
 func newMCPClient(endpoint string, token string, httpClient *http.Client) *mcpClient {
 	if httpClient == nil {
+		panic("mcpregistry: newMCPClient requires an http.Client; see clientFor")
+	}
+	return newMCPClientWithOptions(endpoint, token, egress.NoRedirectClient(httpClient), mcpClientOptions{})
+}
+
+func newMCPClientWithOptions(endpoint string, token string, httpClient *http.Client, opts mcpClientOptions) *mcpClient {
+	if httpClient == nil {
 		// Loud, because the alternative is silent: egress.NoRedirectClient
 		// substitutes http.DefaultClient for a nil base, so without this the
 		// call would succeed against an unhardened client and nothing would say
@@ -172,10 +197,33 @@ func newMCPClient(endpoint string, token string, httpClient *http.Client) *mcpCl
 		// condition a peer can cause.
 		panic("mcpregistry: newMCPClient requires an http.Client; see clientFor")
 	}
+	era := opts.era
+	if era == "" {
+		era = mcpwire.ClientEraLegacy
+	}
+	secrets := append([]string(nil), opts.secrets...)
+	if token != "" {
+		secrets = append(secrets, token)
+	}
+	var customHeaders map[string]string
+	if len(opts.customHeaders) > 0 {
+		customHeaders = make(map[string]string, len(opts.customHeaders))
+		for k, v := range opts.customHeaders {
+			customHeaders[k] = v
+			if v != "" {
+				secrets = append(secrets, v)
+			}
+		}
+	}
 	return &mcpClient{
-		endpoint:   endpoint,
-		token:      token,
-		httpClient: egress.NoRedirectClient(httpClient),
+		endpoint:          endpoint,
+		token:             token,
+		httpClient:        egress.NoRedirectClient(httpClient),
+		era:               era,
+		tasksEnabled:      opts.tasksEnabled,
+		customHeaders:     customHeaders,
+		toolParamBindings: opts.toolParamBindings,
+		secrets:           normalizedSecretList(secrets),
 		// Not 1. This client is built fresh for every dispatch, so numbering
 		// from a constant makes two concurrent calls to one endpoint issue the
 		// same ids — and a peer that is sessionless keys an in-flight request by
@@ -187,20 +235,110 @@ func newMCPClient(endpoint string, token string, httpClient *http.Client) *mcpCl
 	}
 }
 
+func (c *mcpClient) addSecret(secret string) {
+	if secret == "" {
+		return
+	}
+	c.mu.Lock()
+	c.secrets = normalizedSecretList(append(c.secrets, secret))
+	c.mu.Unlock()
+}
+
+func (c *mcpClient) currentSecrets() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]string(nil), c.secrets...)
+}
+
+func (c *mcpClient) redactErr(err error) error {
+	return redactMCPErrorSecrets(err, c.currentSecrets())
+}
+
+func (c *mcpClient) redactString(text string) string {
+	return redactMCPSecretsString(text, c.currentSecrets())
+}
+
+func (c *mcpClient) redactResult(raw map[string]any) (map[string]any, error) {
+	secrets := c.currentSecrets()
+	redacted, ok := redactMCPSecrets(raw, secrets).(map[string]any)
+	if !ok {
+		return nil, errors.New("MCP response result must be an object")
+	}
+	if len(secrets) > 0 {
+		if encoded, err := json.Marshal(redacted); err == nil && anySecretInString(string(encoded), secrets) {
+			return nil, errMCPResultCannotBeRedacted
+		}
+	}
+	return redacted, nil
+}
+
 func (c *mcpClient) callTool(ctx context.Context, name string, args map[string]any) (map[string]any, error) {
+	outcome, err := c.callToolOutcome(ctx, name, args)
+	if err != nil {
+		return nil, err
+	}
+	if outcome.task != nil {
+		return nil, mcpwire.ErrUnexpectedTaskResult
+	}
+	return outcome.result, nil
+}
+
+func (c *mcpClient) callToolOutcome(ctx context.Context, name string, args map[string]any) (outcome mcpCallOutcome, err error) {
+	defer func() {
+		err = c.redactErr(err)
+	}()
 	if args == nil {
 		args = map[string]any{}
 	}
-
-	return c.request(ctx, "tools/call", map[string]any{
+	raw, err := c.requestRaw(ctx, "tools/call", map[string]any{
 		"name":      name,
 		"arguments": args,
 	})
+	if err != nil {
+		return mcpCallOutcome{}, err
+	}
+	kind, err := mcpwire.ClassifyToolResult(raw, c.connection.Era(), c.tasksEnabled)
+	if err != nil {
+		return mcpCallOutcome{}, err
+	}
+	if kind == mcpwire.ResultTypeTask {
+		state, err := mcpwire.ParseTaskCreateResultRedacted(raw, c.redactString)
+		if err != nil {
+			return mcpCallOutcome{}, err
+		}
+		c.addSecret(state.TaskID)
+		return mcpCallOutcome{task: &state}, nil
+	}
+	redacted, err := c.redactResult(raw)
+	if err != nil {
+		return mcpCallOutcome{}, err
+	}
+	return mcpCallOutcome{result: redacted}, nil
+}
+
+func (c *mcpClient) getTask(ctx context.Context, taskID string) (state mcpwire.TaskState, err error) {
+	defer func() {
+		err = c.redactErr(err)
+	}()
+	raw, err := c.roundTrip(ctx, mcpwire.MethodTasksGet, map[string]any{"taskId": taskID}, taskID, true, nil)
+	if err != nil {
+		return mcpwire.TaskState{}, err
+	}
+	return mcpwire.ParseTaskGetResultRedacted(raw, c.redactString)
+}
+
+func (c *mcpClient) cancelTask(taskID string) {
+	if c.connection.Era() != mcpwire.EraModern || taskID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), mcpCancellationNotifyTimeout)
+	defer cancel()
+	_, _ = c.roundTrip(ctx, mcpwire.MethodTasksCancel, map[string]any{"taskId": taskID}, taskID, true, nil)
 }
 
 func (c *mcpClient) listTools(ctx context.Context) (tools []map[string]any, err error) {
 	defer func() {
-		err = redactMCPErrorValue(err, c.token)
+		err = c.redactErr(err)
 	}()
 	return mcpwire.CollectTools(func(params map[string]any) (map[string]any, error) {
 		// requestRaw, not request: discover() (this call's sole caller) must see
@@ -214,82 +352,12 @@ func (c *mcpClient) listTools(ctx context.Context) (tools []map[string]any, err 
 	})
 }
 
-// request performs the JSON-RPC round trip via requestRaw and then
-// applies this package's ordinary redact-or-refuse handling to a
-// *successful* result: redactMCPSecret's per-scalar, per-key
-// substitution first, then the whole-result structural safety net below.
-// This is what every generic caller — currently only callTool, and
-// through it CallRegisteredMcpTool — needs: a vendor's tool-call result
-// can be arbitrary, untrusted data that still has to be returned to the
-// caller in some form, so a matched bearer echo is redacted in place
-// rather than refusing the whole call outright. listTools deliberately
-// does not use this: see requestRaw's own doc comment.
-func (c *mcpClient) request(ctx context.Context, method string, params map[string]any) (result map[string]any, err error) {
-	defer func() {
-		err = redactMCPErrorValue(err, c.token)
-	}()
-	result, err = c.requestRaw(ctx, method, params)
-	if err != nil {
-		return nil, err
-	}
-	redacted, ok := redactMCPSecret(result, c.token).(map[string]any)
-	if !ok {
-		return nil, errors.New("MCP response result must be an object")
-	}
-	// A final, whole-result safety net: redactMCPSecret's per-scalar
-	// substitution above surgically replaces each string/number/bool/null
-	// value that itself matched, but it cannot remove a token that is a
-	// piece of JSON syntax rather than any single value's own content —
-	// the quote-colon-quote between a key and its value exists
-	// regardless of what that value is redacted to. Re-encoding the
-	// already-redacted result and checking it one more time catches
-	// exactly that residue; if the token is still there, the whole
-	// result is refused with the one fixed, generic reason rather than
-	// ever returned still carrying it. This never fires for an ordinary
-	// string echo (already fully substituted above) or for the numeric/
-	// bool/null cases (whose one matching scalar is now the fixed marker
-	// string, not the original token). This scans the same
-	// encoding/json text CallRegisteredMcpTool's eventual
-	// structpb.NewStruct conversion is built from field-by-field — not
-	// the wire bytes of any later protobuf or protojson re-encoding of
-	// that Struct — so it is a check against the shape this function
-	// itself is about to hand back, not a guarantee about every possible
-	// downstream re-serialization.
-	if c.token != "" {
-		if encoded, err := json.Marshal(redacted); err == nil && strings.Contains(string(encoded), c.token) {
-			return nil, errMCPResultCannotBeRedacted
-		}
-	}
-	return redacted, nil
-}
-
-// requestRaw performs the JSON-RPC round trip — transport, envelope
-// decoding, response-size limits, and the peer's own JSON-RPC error
-// object — and returns the result exactly as the peer sent it, without
-// request's own redact-or-refuse handling of a *successful* result.
-// request's generic callers (callTool) must never see an unredacted
-// bearer echo, so they call request instead; listTools calls this
-// directly so discover's own raw-metadata scan
-// (mcpRawMetadataContainsToken, run before a tool's name is ever
-// interpolated into an error or persisted via RecordDiscovery — see
-// discover's own doc comment) can inspect each tool exactly as received.
-// A marker already substituted in place of the token would hide a
-// bearer echo from that scan just as effectively as never returning the
-// tool at all: discover needs to *refuse* a token-bearing tool outright,
-// the same way buildImportTools already refuses one in a static mcp.json
-// snapshot, not merely have it redacted and still persisted.
-//
-// The peer's own JSON-RPC error object (envelope.Error.Message) is still
-// redacted inline below, and the deferred wrapper still redacts whatever
-// error this function itself returns: neither of those ever carries tool
-// metadata this package would persist, so there is no raw-scan tradeoff
-// for either — only a *successful* result's own redact-or-refuse
-// handling moves to request, above.
 func (c *mcpClient) requestRaw(ctx context.Context, method string, params map[string]any) (map[string]any, error) {
 	if err := c.ensureInitialized(ctx); err != nil {
 		return nil, err
 	}
-	result, err := c.roundTrip(ctx, method, params)
+	name, hasName, paramHeaders := c.modernRoutingFor(method, params)
+	result, err := c.roundTrip(ctx, method, params, name, hasName, paramHeaders)
 	if err == nil || !errors.Is(err, mcpwire.ErrSessionLost) {
 		return result, err
 	}
@@ -299,35 +367,80 @@ func (c *mcpClient) requestRaw(ctx context.Context, method string, params map[st
 	if err := c.ensureInitialized(ctx); err != nil {
 		return nil, err
 	}
-	return c.roundTrip(ctx, method, params)
+	name, hasName, paramHeaders = c.modernRoutingFor(method, params)
+	return c.roundTrip(ctx, method, params, name, hasName, paramHeaders)
 }
 
-// ensureInitialized performs the `initialize` request and the `initialized`
-// notification once for this connection, before any operation-phase message.
+func (c *mcpClient) modernRoutingFor(method string, params map[string]any) (string, bool, map[string]string) {
+	if method == "tools/call" {
+		toolName, _ := params["name"].(string)
+		var paramHeaders map[string]string
+		if bindings := c.toolParamBindings[toolName]; len(bindings) > 0 {
+			if args, ok := params["arguments"].(map[string]any); ok {
+				paramHeaders = mcpwire.BuildParamHeaders(bindings, args)
+			}
+		}
+		return toolName, true, paramHeaders
+	}
+	return "", false, nil
+}
+
+// ensureInitialized performs protocol-era negotiation once for this connection,
+// before any operation-phase message.
 //
-// A failure leaves the connection uninitialized and is returned to the caller:
-// discovery records it as the server's liveness status, and a dispatch refuses
-// rather than proceeding on an unnegotiated connection. Nothing is retried
-// silently and nothing is downgraded — an authentication failure, a transport
-// failure, a version the peer picked that Turing does not implement, or a peer
-// that advertises no tools capability all end the operation.
+// In legacy mode (default), it sends `initialize` and `notifications/initialized`
+// at 2025-11-25. In dual mode, it probes 2026-07-28 via `server/discover` first
+// and falls back cleanly to the legacy `initialize`/`notifications/initialized`
+// handshake only when the peer is legacy (never on recognized modern errors
+// such as -32020/-32021, auth errors, or transport failures).
 func (c *mcpClient) ensureInitialized(ctx context.Context) error {
-	return c.connection.EnsureInitialized(
-		ctx,
-		func() (string, error) {
-			result, err := c.roundTrip(ctx, mcpwire.MethodInitialize,
-				mcpwire.InitializeParams("turing-orchestrator", mcpClientImplementationVersion))
-			if err != nil {
-				return "", err
+	legacyHandshake := func() (mcpwire.ProtocolEra, string, error) {
+		result, err := c.roundTrip(ctx, mcpwire.MethodInitialize,
+			mcpwire.InitializeParams("turing-orchestrator", mcpClientImplementationVersion), "", false, nil)
+		if err != nil {
+			return mcpwire.EraUnknown, "", err
+		}
+		version, err := mcpwire.NegotiatedVersion(result)
+		if err != nil {
+			return mcpwire.EraUnknown, "", c.redactErr(err)
+		}
+		return mcpwire.EraLegacy, version, nil
+	}
+	announceLegacy := func() error {
+		return c.notify(ctx, mcpwire.NotificationInitialized, map[string]any{})
+	}
+	if c.era != mcpwire.ClientEraDual {
+		return c.connection.EnsureInitialized(ctx, func() (string, error) {
+			_, version, err := legacyHandshake()
+			return version, err
+		}, announceLegacy)
+	}
+	return c.connection.EnsureNegotiated(ctx, func() (mcpwire.ProtocolEra, string, error) {
+		probeParams := mcpwire.DiscoverParams("turing-orchestrator", mcpClientImplementationVersion, c.tasksEnabled)
+		result, err := c.roundTripWithVersion(
+			ctx,
+			mcpwire.ModernProtocolVersion,
+			mcpwire.MethodServerDiscover,
+			probeParams,
+			"",
+			false,
+			nil,
+		)
+		if err == nil {
+			outcome, version, nerr := mcpwire.NegotiateDiscoverResult(result)
+			if nerr != nil {
+				return mcpwire.EraUnknown, "", c.redactErr(nerr)
 			}
-			version, err := mcpwire.NegotiatedVersion(result)
-			if err != nil {
-				return "", redactMCPErrorValue(err, c.token)
+			if outcome == mcpwire.DiscoverModern {
+				return mcpwire.EraModern, version, nil
 			}
-			return version, nil
-		},
-		func() error { return c.notify(ctx, mcpwire.NotificationInitialized, map[string]any{}) },
-	)
+			return legacyHandshake()
+		}
+		if !mcpwire.ShouldFallbackFromDiscoverError(err) {
+			return mcpwire.EraUnknown, "", err
+		}
+		return legacyHandshake()
+	}, announceLegacy)
 }
 
 // notifyCancelled tells the peer that a dispatch its caller abandoned can stop.
@@ -345,7 +458,7 @@ func (c *mcpClient) ensureInitialized(ctx context.Context) error {
 // that a mutation the peer already committed has been undone, and nothing is
 // re-dispatched.
 func (c *mcpClient) notifyCancelled(requestID int64, reason string) {
-	if !c.connection.Ready() {
+	if !c.connection.Ready() || c.connection.Era() == mcpwire.EraModern {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), mcpCancellationNotifyTimeout)
@@ -424,6 +537,9 @@ func (c *mcpClient) releaseSession() {
 	if err != nil {
 		return
 	}
+	for k, v := range c.customHeaders {
+		req.Header.Set(k, v)
+	}
 	if c.token != "" {
 		req.Header.Set("authorization", "Bearer "+c.token)
 	}
@@ -439,7 +555,7 @@ func (c *mcpClient) releaseSession() {
 // notify sends one JSON-RPC notification on the negotiated connection.
 func (c *mcpClient) notify(ctx context.Context, method string, params map[string]any) (err error) {
 	defer func() {
-		err = redactMCPErrorValue(err, c.token)
+		err = c.redactErr(err)
 	}()
 	payload, err := json.Marshal(map[string]any{
 		"jsonrpc": "2.0",
@@ -449,7 +565,7 @@ func (c *mcpClient) notify(ctx context.Context, method string, params map[string
 	if err != nil {
 		return err
 	}
-	response, err := c.post(ctx, payload)
+	response, err := c.post(ctx, payload, "", method, "", false, nil)
 	if err != nil {
 		return err
 	}
@@ -461,36 +577,81 @@ func (c *mcpClient) notify(ctx context.Context, method string, params map[string
 }
 
 // post carries one JSON-RPC message with the headers the Streamable HTTP
-// transport requires: both accepted media types, the sealed bearer, and — once
-// negotiated — the protocol version and the peer's own session id. The session
-// id is an addressing token the peer chose; it is never sent in place of, or
-// treated as, the credential.
-func (c *mcpClient) post(ctx context.Context, payload []byte) (*http.Response, error) {
+// transport requires: custom headers (validated non-reserved), both accepted
+// media types, the sealed bearer/OAuth token, and — once negotiated — the
+// protocol version and either modern routing headers (Mcp-Method/Mcp-Name/
+// Mcp-Param-*) or the legacy peer session id.
+func (c *mcpClient) post(
+	ctx context.Context,
+	payload []byte,
+	modernVersion string,
+	method string,
+	name string,
+	hasName bool,
+	paramHeaders map[string]string,
+) (*http.Response, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(payload))
 	if err != nil {
 		return nil, err
 	}
+	for k, v := range c.customHeaders {
+		request.Header.Set(k, v)
+	}
 	mcpwire.SetRequestHeaders(request, c.token, &c.connection)
+	if modernVersion != "" {
+		mcpwire.SetModernRequestHeaders(request, modernVersion, method, name, hasName, paramHeaders)
+	}
 	return c.httpClient.Do(request)
 }
 
-// statusError turns a non-2xx into an error, recognizing the one status the
-// transport gives a specific meaning: 404 for a request that carried a session
-// id means the peer has terminated that session.
+// statusError turns a non-2xx into a typed, redacted error, redacting all
+// configured secrets BEFORE truncation so long or boundary-straddling secrets
+// never leak a prefix.
 func (c *mcpClient) statusError(response *http.Response) error {
 	if mcpwire.SessionLost(response) {
 		c.connection.Invalidate()
 		return mcpwire.ErrSessionLost
 	}
-	return fmt.Errorf("MCP HTTP %d", response.StatusCode)
+	return mcpwire.ParsePeerHTTPErrorRedacted(response, c.redactString)
 }
 
-// roundTrip performs one JSON-RPC request/response exchange with no lifecycle
-// handling of its own, so ensureInitialized can use it for the handshake
-// without recursing.
-func (c *mcpClient) roundTrip(ctx context.Context, method string, params map[string]any) (result map[string]any, err error) {
+func (c *mcpClient) roundTrip(
+	ctx context.Context,
+	method string,
+	params map[string]any,
+	name string,
+	hasName bool,
+	paramHeaders map[string]string,
+) (map[string]any, error) {
+	modernVersion := ""
+	effectiveParams := params
+	if c.connection.Era() == mcpwire.EraModern {
+		modernVersion = mcpwire.ModernProtocolVersion
+		effectiveParams = mcpwire.ModernRequestParams(
+			params,
+			modernVersion,
+			"turing-orchestrator",
+			mcpClientImplementationVersion,
+			c.tasksEnabled,
+		)
+	}
+	return c.roundTripWithVersion(ctx, modernVersion, method, effectiveParams, name, hasName, paramHeaders)
+}
+
+// roundTripWithVersion performs one JSON-RPC request/response exchange with no
+// lifecycle handling of its own, so ensureInitialized can use it for both
+// modern server/discover probes and legacy initialize handshakes.
+func (c *mcpClient) roundTripWithVersion(
+	ctx context.Context,
+	modernVersion string,
+	method string,
+	params map[string]any,
+	name string,
+	hasName bool,
+	paramHeaders map[string]string,
+) (result map[string]any, err error) {
 	defer func() {
-		err = redactMCPErrorValue(err, c.token)
+		err = c.redactErr(err)
 	}()
 	id := c.nextRequestID()
 	payload, err := json.Marshal(map[string]any{
@@ -503,9 +664,9 @@ func (c *mcpClient) roundTrip(ctx context.Context, method string, params map[str
 		return nil, err
 	}
 
-	response, err := c.post(ctx, payload)
+	response, err := c.post(ctx, payload, modernVersion, method, name, hasName, paramHeaders)
 	if err != nil {
-		if mcpwire.CancelledMidRequest(ctx, method) {
+		if modernVersion == "" && mcpwire.CancelledMidRequest(ctx, method) {
 			c.startCancelNotice(id)
 		}
 		return nil, err
@@ -533,23 +694,12 @@ func (c *mcpClient) roundTrip(ctx context.Context, method string, params map[str
 		// A peer that has already sent headers and is streaming its answer
 		// fails here rather than at the POST, which is the normal shape for a
 		// long-running third-party tool call.
-		if mcpwire.CancelledMidRequest(ctx, method) {
+		if modernVersion == "" && mcpwire.CancelledMidRequest(ctx, method) {
 			c.startCancelNotice(id)
 		}
 		return nil, err
 	}
 	if assignedSession != "" {
-		// Refusing the id also means the session behind it is deliberately left
-		// to the peer's own timeout, because it was never recorded above.
-		//
-		// That is a real cost — this client is built fresh per operation, so a
-		// peer stuck on a bad id abandons one session per attempt — and it is
-		// still the right trade. The bound exists precisely so a hostile or
-		// broken endpoint cannot make Turing retain and re-transmit a header of
-		// megabytes (http.Transport hands back up to 10 MB of response headers),
-		// and echoing the id in a teardown request is retaining and
-		// re-transmitting it. A peer that violates the id rule has already
-		// failed every call Turing will make to it.
 		if !c.connection.AdoptSession(assignedSession) {
 			return nil, mcpwire.ErrUnusableSessionID
 		}
@@ -559,15 +709,9 @@ func (c *mcpClient) roundTrip(ctx context.Context, method string, params map[str
 		ID      int64           `json:"id"`
 		Result  json.RawMessage `json:"result"`
 		Error   *struct {
-			Code    int64  `json:"code"`
-			Message string `json:"message"`
-			// Declared, never read. `data` is an optional JSON-RPC error
-			// member a conforming peer may attach — the reference SDK does,
-			// for its unsupported-protocol-version error — and the decoder's
-			// DisallowUnknownFields applies to nested objects too, so leaving
-			// it out turns a peer's perfectly valid protocol error into a
-			// decode failure and loses its code and message.
-			Data json.RawMessage `json:"data"`
+			Code    int64           `json:"code"`
+			Message string          `json:"message"`
+			Data    json.RawMessage `json:"data"`
 		} `json:"error"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
@@ -579,11 +723,15 @@ func (c *mcpClient) roundTrip(ctx context.Context, method string, params map[str
 		return nil, errors.New("MCP response does not match request")
 	}
 	if envelope.Error != nil {
-		return nil, fmt.Errorf(
-			"MCP error %d: %s",
-			envelope.Error.Code,
-			redactMCPSecretString(envelope.Error.Message, c.token),
-		)
+		secrets := c.currentSecrets()
+		rpcErr := mcpwire.JSONRPCError{
+			Code:    envelope.Error.Code,
+			Message: redactMCPSecretsString(envelope.Error.Message, secrets),
+		}
+		if len(envelope.Error.Data) > 0 && !anySecretInString(string(envelope.Error.Data), secrets) {
+			rpcErr.Data = append(json.RawMessage(nil), envelope.Error.Data...)
+		}
+		return nil, rpcErr
 	}
 	if len(envelope.Result) == 0 {
 		return nil, errors.New("MCP response result is required")

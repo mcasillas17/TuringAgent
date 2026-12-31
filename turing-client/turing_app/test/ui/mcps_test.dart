@@ -2692,6 +2692,463 @@ void main() {
       );
     }
   });
+
+  group('read-only auth and header indicators on server cards', () {
+    testWidgets(
+      'shows concise OAuth and custom header badges when configured and hides '
+      'them when unconfigured',
+      (tester) async {
+        final api = _McpApi()
+          ..servers = [
+            _remoteServer(
+              serverId: 'mcp_oauth',
+              name: 'oauth-vendor',
+              customHeaderNames: const ['X-API-Key'],
+              oauth: McpOAuthConfigSummary(
+                configured: true,
+                grantType: McpOAuthGrantType.clientCredentials,
+                tokenUrl: 'https://auth.example/oauth/token',
+                clientId: 'client-123',
+                scopes: const ['mcp:call'],
+                resource: 'https://remote-vendor.example/mcp',
+              ),
+            ),
+            _remoteServer(
+              serverId: 'mcp_many_headers',
+              name: 'headers-vendor',
+              customHeaderNames: const ['X-API-Key', 'X-Org-ID', 'X-Region'],
+              oauth: McpOAuthConfigSummary(
+                configured: true,
+                grantType: McpOAuthGrantType.refreshToken,
+              ),
+            ),
+            _remoteServer(
+              serverId: 'mcp_plain',
+              name: 'plain-vendor',
+              oauth: McpOAuthConfigSummary(configured: false),
+            ),
+          ];
+        await _pumpMcps(tester, api);
+
+        expect(
+          find.byKey(const Key('mcpServerOAuthBadge-mcp_oauth')),
+          findsOneWidget,
+        );
+        expect(find.text('OAuth · client credentials'), findsOneWidget);
+        expect(
+          find.byKey(const Key('mcpServerCustomHeadersBadge-mcp_oauth')),
+          findsOneWidget,
+        );
+        expect(find.text('Custom header · X-API-Key'), findsOneWidget);
+
+        final oauthTooltip = tester.widget<Tooltip>(
+          find.descendant(
+            of: find.byKey(const Key('mcpServerOAuthBadge-mcp_oauth')),
+            matching: find.byType(Tooltip),
+          ),
+        );
+        expect(oauthTooltip.message, contains('Client ID: client-123'));
+        expect(
+          oauthTooltip.message,
+          contains('Token URL: https://auth.example/oauth/token'),
+        );
+
+        expect(find.text('OAuth · refresh token'), findsOneWidget);
+        expect(
+          find.text('3 custom headers · X-API-Key, X-Org-ID, +1'),
+          findsOneWidget,
+        );
+        final headersTooltip = tester.widget<Tooltip>(
+          find.descendant(
+            of: find.byKey(
+              const Key('mcpServerCustomHeadersBadge-mcp_many_headers'),
+            ),
+            matching: find.byType(Tooltip),
+          ),
+        );
+        expect(headersTooltip.message, 'X-API-Key, X-Org-ID, X-Region');
+
+        // Unconfigured OAuth (configured: false) and empty customHeaderNames
+        // render neither indicator.
+        expect(
+          find.byKey(const Key('mcpServerOAuthBadge-mcp_plain')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('mcpServerCustomHeadersBadge-mcp_plain')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'OAuth and long custom header badges fit at compact width without '
+      'overflow',
+      (tester) async {
+        final api = _McpApi()
+          ..servers = [
+            _remoteServer(
+              serverId: 'mcp_compact',
+              name: 'compact-vendor',
+              customHeaderNames: const [
+                'X-Very-Long-Enterprise-Authentication-Custom-Header-Name',
+                'X-Second-Header',
+              ],
+              oauth: McpOAuthConfigSummary(
+                configured: true,
+                grantType: McpOAuthGrantType.clientCredentials,
+                tokenUrl: 'https://auth.example/oauth/token',
+                clientId: 'client-compact',
+              ),
+            ),
+          ];
+        await _pumpMcps(tester, api, size: const Size(300, 700));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const Key('mcpServerOAuthBadge-mcp_compact')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('mcpServerCustomHeadersBadge-mcp_compact')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'hides Rotate token in the menu while OAuth is configured, and shows '
+      'OAuth only for remote URL servers',
+      (tester) async {
+        final api = _McpApi()
+          ..servers = [
+            _remoteServer(
+              serverId: 'mcp_oauth',
+              name: 'oauth-vendor',
+              oauth: McpOAuthConfigSummary(
+                configured: true,
+                grantType: McpOAuthGrantType.clientCredentials,
+                tokenUrl: 'https://auth.example/oauth/token',
+                clientId: 'client-1',
+              ),
+            ),
+            _localServer(serverId: 'mcp_local', name: 'local-vendor'),
+          ];
+        await _pumpMcps(tester, api);
+
+        // OAuth-configured remote server: Rotate token hidden; Custom headers,
+        // OAuth, and Remove visible.
+        await tester.ensureVisible(find.byTooltip('Actions for oauth-vendor'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Actions for oauth-vendor'));
+        await tester.pumpAndSettle();
+        expect(find.text('Rotate token'), findsNothing);
+        expect(find.text('Custom headers'), findsOneWidget);
+        expect(find.text('OAuth'), findsOneWidget);
+        expect(find.text('Remove'), findsOneWidget);
+
+        // Dismiss the menu.
+        await tester.tapAt(const Offset(5, 5));
+        await tester.pumpAndSettle();
+
+        // Local container server: Rotate token and Custom headers visible;
+        // OAuth hidden (remote_url tier only).
+        await tester.ensureVisible(find.byTooltip('Actions for local-vendor'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Actions for local-vendor'));
+        await tester.pumpAndSettle();
+        expect(find.text('Rotate token'), findsOneWidget);
+        expect(find.text('Custom headers'), findsOneWidget);
+        expect(find.text('OAuth'), findsNothing);
+        expect(find.text('Remove'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Custom headers dialog sets and clears headers via '
+      'setMcpServerCustomHeaders without leaking values',
+      (tester) async {
+        const secretApiKey = 'shh-custom-api-key';
+        final api = _McpApi()
+          ..servers = [
+            _remoteServer(serverId: 'mcp_vendor', name: 'remote-vendor'),
+          ];
+        await _pumpMcps(tester, api);
+
+        await tester.tap(find.byTooltip('Actions for remote-vendor'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Custom headers'));
+        await tester.pumpAndSettle();
+
+        // Value field is obscured with autocorrect/suggestions disabled.
+        final valueField = tester.widget<TextField>(
+          find.byKey(const Key('mcpsHeaderValue-0')),
+        );
+        expect(valueField.obscureText, isTrue);
+        expect(valueField.autocorrect, isFalse);
+        expect(valueField.enableSuggestions, isFalse);
+
+        // Saving with empty rows is refused locally.
+        await tester.tap(find.byKey(const Key('mcpsHeadersSave')));
+        await tester.pumpAndSettle();
+        expect(api.customHeadersCalls, isEmpty);
+        expect(find.textContaining('Enter at least one header'), findsOneWidget);
+
+        // Enter two headers (with a duplicate check first).
+        await tester.enterText(
+          find.byKey(const Key('mcpsHeaderName-0')),
+          'X-API-Key',
+        );
+        await tester.enterText(
+          find.byKey(const Key('mcpsHeaderValue-0')),
+          secretApiKey,
+        );
+        await tester.tap(find.byKey(const Key('mcpsHeadersAddRow')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('mcpsHeaderName-1')),
+          'x-api-key',
+        );
+        await tester.enterText(
+          find.byKey(const Key('mcpsHeaderValue-1')),
+          'dup-value',
+        );
+        await tester.tap(find.byKey(const Key('mcpsHeadersSave')));
+        await tester.pumpAndSettle();
+        expect(api.customHeadersCalls, isEmpty);
+        expect(find.textContaining('Duplicate header name'), findsOneWidget);
+
+        // Fix second header name and save.
+        await tester.enterText(
+          find.byKey(const Key('mcpsHeaderName-1')),
+          'X-Org-ID',
+        );
+        await tester.enterText(
+          find.byKey(const Key('mcpsHeaderValue-1')),
+          'org-42',
+        );
+        await tester.tap(find.byKey(const Key('mcpsHeadersSave')));
+        await tester.pumpAndSettle();
+
+        expect(api.customHeadersCalls, hasLength(1));
+        expect(api.customHeadersCalls.single['serverId'], 'mcp_vendor');
+        expect(api.customHeadersCalls.single['customHeaders'], {
+          'X-API-Key': secretApiKey,
+          'X-Org-ID': 'org-42',
+        });
+        expect(find.text(secretApiKey), findsNothing);
+        expect(
+          find.byKey(const Key('mcpServerCustomHeadersBadge-mcp_vendor')),
+          findsOneWidget,
+        );
+        expect(
+          find.text('2 custom headers · X-API-Key, X-Org-ID'),
+          findsOneWidget,
+        );
+
+        // Reopen and clear headers.
+        await tester.tap(find.byTooltip('Actions for remote-vendor'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Custom headers'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Currently configured: X-API-Key, X-Org-ID'),
+          findsOneWidget,
+        );
+        expect(find.text(secretApiKey), findsNothing);
+
+        await tester.tap(find.byKey(const Key('mcpsHeadersClear')));
+        await tester.pumpAndSettle();
+
+        expect(api.customHeadersCalls, hasLength(2));
+        expect(api.customHeadersCalls.last['serverId'], 'mcp_vendor');
+        expect(api.customHeadersCalls.last['customHeaders'], isEmpty);
+        expect(
+          find.byKey(const Key('mcpServerCustomHeadersBadge-mcp_vendor')),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'OAuth dialog configures client_credentials and refresh_token grants, '
+      'hides Rotate token while active, and clears OAuth',
+      (tester) async {
+        const clientSecret = 'shh-oauth-client-secret';
+        const refreshToken = 'shh-oauth-refresh-token';
+        final api = _McpApi()
+          ..servers = [
+            _remoteServer(
+              serverId: 'mcp_remote',
+              name: 'remote-vendor',
+              bearerTokenConfigured: true,
+            ),
+          ];
+        await _pumpMcps(tester, api);
+
+        // Open OAuth dialog from actions menu.
+        await tester.tap(find.byTooltip('Actions for remote-vendor'));
+        await tester.pumpAndSettle();
+        expect(find.text('Rotate token'), findsOneWidget);
+        await tester.tap(find.text('OAuth'));
+        await tester.pumpAndSettle();
+
+        final secretField = tester.widget<TextField>(
+          find.byKey(const Key('mcpsOAuthClientSecret')),
+        );
+        expect(secretField.obscureText, isTrue);
+        expect(secretField.autocorrect, isFalse);
+        expect(secretField.enableSuggestions, isFalse);
+        expect(secretField.controller!.text, '');
+
+        // Validation blocks empty submit.
+        await tester.tap(find.byKey(const Key('mcpsOAuthSave')));
+        await tester.pumpAndSettle();
+        expect(api.oauthConfigCalls, isEmpty);
+        expect(find.text('Enter the OAuth token URL.'), findsOneWidget);
+
+        // Configure client_credentials grant.
+        await tester.enterText(
+          find.byKey(const Key('mcpsOAuthTokenUrl')),
+          'https://auth.example/oauth/token',
+        );
+        await tester.enterText(
+          find.byKey(const Key('mcpsOAuthClientId')),
+          'client-abc',
+        );
+        await tester.enterText(
+          find.byKey(const Key('mcpsOAuthClientSecret')),
+          clientSecret,
+        );
+        await tester.enterText(
+          find.byKey(const Key('mcpsOAuthScopes')),
+          'mcp:read, mcp:call',
+        );
+        await tester.enterText(
+          find.byKey(const Key('mcpsOAuthResource')),
+          'https://remote-vendor.example/mcp',
+        );
+        await tester.tap(find.byKey(const Key('mcpsOAuthSave')));
+        await tester.pumpAndSettle();
+
+        expect(api.oauthConfigCalls, hasLength(1));
+        final firstCall = api.oauthConfigCalls.single;
+        expect(firstCall['serverId'], 'mcp_remote');
+        expect(firstCall['clear'], isFalse);
+        final firstInput = firstCall['oauth'] as McpOAuthConfigInput;
+        expect(firstInput.grantType, McpOAuthGrantType.clientCredentials);
+        expect(firstInput.tokenUrl, 'https://auth.example/oauth/token');
+        expect(firstInput.clientId, 'client-abc');
+        expect(firstInput.clientSecret, clientSecret);
+        expect(firstInput.refreshToken, '');
+        expect(firstInput.scopes, ['mcp:read', 'mcp:call']);
+        expect(firstInput.resource, 'https://remote-vendor.example/mcp');
+
+        // Secret is never rendered; badge appears; Rotate token is now hidden.
+        expect(find.text(clientSecret), findsNothing);
+        expect(find.text('OAuth · client credentials'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Actions for remote-vendor'));
+        await tester.pumpAndSettle();
+        expect(find.text('Rotate token'), findsNothing);
+        await tester.tap(find.text('OAuth'));
+        await tester.pumpAndSettle();
+
+        // Non-sensitive fields are pre-filled; secret field is empty.
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('mcpsOAuthTokenUrl')))
+              .controller!
+              .text,
+          'https://auth.example/oauth/token',
+        );
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('mcpsOAuthClientSecret')))
+              .controller!
+              .text,
+          '',
+        );
+
+        // Switch to refresh_token grant and save.
+        await tester.tap(find.byKey(const Key('mcpsOAuthGrantType')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Refresh token').last);
+        await tester.pumpAndSettle();
+
+        final refreshField = tester.widget<TextField>(
+          find.byKey(const Key('mcpsOAuthRefreshToken')),
+        );
+        expect(refreshField.obscureText, isTrue);
+        await tester.enterText(
+          find.byKey(const Key('mcpsOAuthRefreshToken')),
+          refreshToken,
+        );
+        await tester.tap(find.byKey(const Key('mcpsOAuthSave')));
+        await tester.pumpAndSettle();
+
+        expect(api.oauthConfigCalls, hasLength(2));
+        final secondInput =
+            api.oauthConfigCalls.last['oauth'] as McpOAuthConfigInput;
+        expect(secondInput.grantType, McpOAuthGrantType.refreshToken);
+        expect(secondInput.refreshToken, refreshToken);
+        expect(secondInput.clientSecret, '');
+        expect(find.text(refreshToken), findsNothing);
+        expect(find.text('OAuth · refresh token'), findsOneWidget);
+
+        // Reopen and clear OAuth; Rotate token returns to the menu.
+        await tester.tap(find.byTooltip('Actions for remote-vendor'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OAuth'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('mcpsOAuthClear')));
+        await tester.pumpAndSettle();
+
+        expect(api.oauthConfigCalls, hasLength(3));
+        expect(api.oauthConfigCalls.last['serverId'], 'mcp_remote');
+        expect(api.oauthConfigCalls.last['clear'], isTrue);
+        expect(api.oauthConfigCalls.last['oauth'], isNull);
+        expect(
+          find.byKey(const Key('mcpServerOAuthBadge-mcp_remote')),
+          findsNothing,
+        );
+
+        await tester.tap(find.byTooltip('Actions for remote-vendor'));
+        await tester.pumpAndSettle();
+        expect(find.text('Rotate token'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Custom headers and OAuth dialogs fit at compact width without overflow',
+      (tester) async {
+        final api = _McpApi()
+          ..servers = [
+            _remoteServer(serverId: 'mcp_compact', name: 'compact-vendor'),
+          ];
+        await _pumpMcps(tester, api, size: const Size(300, 700));
+
+        await tester.ensureVisible(
+          find.byTooltip('Actions for compact-vendor'),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Actions for compact-vendor'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Custom headers'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byTooltip('Actions for compact-vendor'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OAuth'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
 }
 
 Future<void> _selectTier(WidgetTester tester, String label) async {
@@ -2722,6 +3179,9 @@ McpServer _localServer({
   bool enabled = false,
   McpServerLiveness liveness = McpServerLiveness.unknown,
   List<ToolDescriptor> tools = const [],
+  List<String> customHeaderNames = const [],
+  McpOAuthConfigSummary? oauth,
+  bool bearerTokenConfigured = false,
 }) => McpServer(
   serverId: serverId,
   name: name,
@@ -2733,6 +3193,9 @@ McpServer _localServer({
   statusMessage: '',
   sandboxConfined: true,
   tools: tools,
+  customHeaderNames: customHeaderNames,
+  oauth: oauth,
+  bearerTokenConfigured: bearerTokenConfigured,
 );
 
 McpServer _remoteServer({
@@ -2741,6 +3204,9 @@ McpServer _remoteServer({
   String url = 'https://remote-vendor.example/mcp',
   bool enabled = false,
   List<ToolDescriptor> tools = const [],
+  List<String> customHeaderNames = const [],
+  McpOAuthConfigSummary? oauth,
+  bool bearerTokenConfigured = false,
 }) => McpServer(
   serverId: serverId,
   name: name,
@@ -2752,6 +3218,9 @@ McpServer _remoteServer({
   statusMessage: '',
   sandboxConfined: false,
   tools: tools,
+  customHeaderNames: customHeaderNames,
+  oauth: oauth,
+  bearerTokenConfigured: bearerTokenConfigured,
 );
 
 McpServer _bundledServer() => McpServer(
@@ -2852,6 +3321,14 @@ class _McpApi
   // still failed. Mirrors `enabledCommitsBeforeThrowing`.
   bool rotateCommitsBeforeThrowing = false;
 
+  final List<Map<String, Object?>> customHeadersCalls = [];
+  Object? customHeadersError;
+  Completer<McpServer>? customHeadersGate;
+
+  final List<Map<String, Object?>> oauthConfigCalls = [];
+  Object? oauthConfigError;
+  Completer<McpServer>? oauthConfigGate;
+
   final List<Map<String, Object?>> policyCalls = [];
   Object? policyError;
   Completer<void>? policyGate;
@@ -2930,6 +3407,8 @@ class _McpApi
     required String url,
     required McpServerTier tier,
     String bearerToken = '',
+    Map<String, String> customHeaders = const {},
+    McpOAuthConfigInput? oauth,
   }) async {
     registerCallCount++;
     // Recorded before the gate/error so failure and busy-dedupe tests can
@@ -2954,6 +3433,18 @@ class _McpApi
       statusMessage: '',
       sandboxConfined: tier == McpServerTier.localContainer,
       tools: const [],
+      customHeaderNames: customHeaders.keys.toList()..sort(),
+      oauth: oauth == null
+          ? null
+          : McpOAuthConfigSummary(
+              configured: true,
+              grantType: oauth.grantType,
+              tokenUrl: oauth.tokenUrl,
+              clientId: oauth.clientId,
+              scopes: oauth.scopes,
+              resource: oauth.resource,
+            ),
+      bearerTokenConfigured: bearerToken.isNotEmpty,
     );
     final error = registerError;
     if (error != null) {
@@ -3030,6 +3521,86 @@ class _McpApi
     // unknown/empty in the same transaction, since a prior reading was made
     // using the credential being replaced.
     final updated = _withLiveness(servers[index], McpServerLiveness.unknown);
+    servers[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<McpServer> setMcpServerCustomHeaders({
+    required String serverId,
+    required Map<String, String> customHeaders,
+  }) async {
+    customHeadersCalls.add({
+      'serverId': serverId,
+      'customHeaders': Map<String, String>.from(customHeaders),
+    });
+    final gate = customHeadersGate;
+    if (gate != null) await gate.future;
+    final error = customHeadersError;
+    if (error != null) throw error;
+    final index = servers.indexWhere((s) => s.serverId == serverId);
+    final server = servers[index];
+    final updated = McpServer(
+      serverId: server.serverId,
+      name: server.name,
+      transport: server.transport,
+      url: server.url,
+      tier: server.tier,
+      enabled: server.enabled,
+      liveness: McpServerLiveness.unknown,
+      statusMessage: '',
+      sandboxConfined: server.sandboxConfined,
+      tools: server.tools,
+      customHeaderNames: customHeaders.keys.toList()..sort(),
+      oauth: server.oauth,
+      bearerTokenConfigured: server.bearerTokenConfigured,
+    );
+    servers[index] = updated;
+    return updated;
+  }
+
+  @override
+  Future<McpServer> setMcpServerOAuthConfig({
+    required String serverId,
+    McpOAuthConfigInput? oauth,
+    bool clear = false,
+  }) async {
+    oauthConfigCalls.add({
+      'serverId': serverId,
+      'oauth': oauth,
+      'clear': clear,
+    });
+    final gate = oauthConfigGate;
+    if (gate != null) await gate.future;
+    final error = oauthConfigError;
+    if (error != null) throw error;
+    final index = servers.indexWhere((s) => s.serverId == serverId);
+    final server = servers[index];
+    final clearing = clear || oauth == null;
+    final updated = McpServer(
+      serverId: server.serverId,
+      name: server.name,
+      transport: server.transport,
+      url: server.url,
+      tier: server.tier,
+      enabled: server.enabled,
+      liveness: McpServerLiveness.unknown,
+      statusMessage: '',
+      sandboxConfined: server.sandboxConfined,
+      tools: server.tools,
+      customHeaderNames: server.customHeaderNames,
+      oauth: clearing
+          ? null
+          : McpOAuthConfigSummary(
+              configured: true,
+              grantType: oauth.grantType,
+              tokenUrl: oauth.tokenUrl,
+              clientId: oauth.clientId,
+              scopes: oauth.scopes,
+              resource: oauth.resource,
+            ),
+      bearerTokenConfigured: clearing ? server.bearerTokenConfigured : false,
+    );
     servers[index] = updated;
     return updated;
   }
@@ -3120,6 +3691,9 @@ class _McpApi
     statusMessage: server.statusMessage,
     sandboxConfined: server.sandboxConfined,
     tools: server.tools,
+    customHeaderNames: server.customHeaderNames,
+    oauth: server.oauth,
+    bearerTokenConfigured: server.bearerTokenConfigured,
   );
 
   McpServer _withLiveness(McpServer server, McpServerLiveness liveness) =>
@@ -3134,6 +3708,9 @@ class _McpApi
         statusMessage: '',
         sandboxConfined: server.sandboxConfined,
         tools: server.tools,
+        customHeaderNames: server.customHeaderNames,
+        oauth: server.oauth,
+        bearerTokenConfigured: server.bearerTokenConfigured,
       );
 
   McpServer _withTools(McpServer server, List<ToolDescriptor> tools) =>
@@ -3148,6 +3725,9 @@ class _McpApi
         statusMessage: server.statusMessage,
         sandboxConfined: server.sandboxConfined,
         tools: tools,
+        customHeaderNames: server.customHeaderNames,
+        oauth: server.oauth,
+        bearerTokenConfigured: server.bearerTokenConfigured,
       );
 
   @override

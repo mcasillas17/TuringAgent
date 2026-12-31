@@ -3,13 +3,46 @@ package mcpwire
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"sync"
 )
 
+// ClientEra selects how a client negotiates its MCP protocol era.
+type ClientEra string
+
+const (
+	// ClientEraLegacy uses only the 2025-11-25 initialize handshake.
+	ClientEraLegacy ClientEra = "legacy"
+	// ClientEraDual probes 2026-07-28 via server/discover first and falls back
+	// to the legacy 2025-11-25 handshake for legacy peers.
+	ClientEraDual ClientEra = "dual"
+)
+
+// ParseClientEra validates TURING_MCP_CLIENT_ERA. Empty defaults to legacy.
+func ParseClientEra(raw string) (ClientEra, error) {
+	switch raw {
+	case "", string(ClientEraLegacy):
+		return ClientEraLegacy, nil
+	case string(ClientEraDual):
+		return ClientEraDual, nil
+	default:
+		return "", fmt.Errorf("TURING_MCP_CLIENT_ERA must be %q or %q", ClientEraLegacy, ClientEraDual)
+	}
+}
+
+// ProtocolEra is the negotiated wire era of a Connection.
+type ProtocolEra string
+
+const (
+	EraUnknown ProtocolEra = ""
+	EraLegacy  ProtocolEra = "legacy"
+	EraModern  ProtocolEra = "modern"
+)
+
 // Connection is the lifecycle state of one MCP connection: whether the
-// handshake has completed, the revision it negotiated, and the session the peer
-// assigned, if any.
+// handshake or discovery has completed, the negotiated protocol era and
+// revision, and (for legacy peers) the session the peer assigned, if any.
 //
 // It lives here rather than in each client because both of Turing's MCP clients
 // need exactly the same state machine, and the parts that genuinely differ
@@ -28,6 +61,7 @@ type Connection struct {
 	gate        chan struct{}
 	mu          sync.Mutex
 	initialized bool
+	era         ProtocolEra
 	version     string
 	sessionID   string
 	// generation increments on every Invalidate, so a handshake that was
@@ -36,19 +70,37 @@ type Connection struct {
 	generation uint64
 }
 
-// Ready reports whether the handshake has completed, notification included.
+// Ready reports whether negotiation/initialization has completed.
 func (c *Connection) Ready() bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.initialized
 }
 
+// Era reports the negotiated protocol era (EraUnknown before negotiation).
+func (c *Connection) Era() ProtocolEra {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.era
+}
+
+// Version reports the negotiated protocol revision string.
+func (c *Connection) Version() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.version
+}
+
 // headers returns the negotiated revision and session id to announce on the
 // next request. Either may be empty: before negotiation there is no revision,
-// and a sessionless peer never assigns a session.
+// a modern 2026-07-28 peer uses no session header, and a sessionless legacy
+// peer never assigns a session.
 func (c *Connection) headers() (version string, session string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.era == EraModern {
+		return c.version, ""
+	}
 	return c.version, c.sessionID
 }
 
@@ -105,12 +157,13 @@ func (c *Connection) AdoptSession(id string) bool {
 }
 
 // Invalidate drops every piece of negotiated state, so the next call re-runs
-// the handshake from scratch. Nothing survives that a restarted, re-credentialed
+// negotiation from scratch. Nothing survives that a restarted, re-credentialed
 // or disabled peer could be served from.
 func (c *Connection) Invalidate() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.initialized = false
+	c.era = EraUnknown
 	c.version = ""
 	c.sessionID = ""
 	c.generation++
@@ -126,40 +179,41 @@ func (c *Connection) Invalidate() {
 // one runs a fresh handshake.
 var ErrConnectionInvalidated = errors.New("MCP connection was invalidated during initialization")
 
-// EnsureInitialized performs the handshake once: handshake sends `initialize`
-// and returns the revision it negotiated, then announce sends the
+// EnsureInitialized performs the legacy handshake once: handshake sends
+// `initialize` and returns the revision it negotiated, then announce sends the
 // `initialized` notification.
-//
-// The negotiated revision is published before announce runs, because the
-// notification itself has to carry it in a header — but the connection does not
-// become Ready until announce has succeeded. That ordering is the point: a
-// concurrent caller must not be able to slip an operation-phase request in
-// between the two, which would let the peer see a tool call before the
-// notification that ends initialization.
-//
-// A failure at either step leaves the connection uninitialized with no state
-// behind it, so the next caller retries the whole handshake. An Invalidate that
-// lands mid-handshake is also a failure, reported as ErrConnectionInvalidated:
-// the result is discarded rather than published over the wipe, and this caller
-// must not proceed on it. That holds for a wipe landing anywhere in the
-// handshake, including while the notification is in flight — the peer's refusal
-// of a notification whose headers had just been emptied says nothing useful. Nothing is downgraded and nothing is retried
-// silently here; the caller decides what a failure means.
 func (c *Connection) EnsureInitialized(
 	ctx context.Context,
 	handshake func() (string, error),
 	announce func() error,
 ) error {
+	return c.EnsureNegotiated(ctx, func() (ProtocolEra, string, error) {
+		version, err := handshake()
+		if err != nil {
+			return EraUnknown, "", err
+		}
+		return EraLegacy, version, nil
+	}, announce)
+}
+
+// EnsureNegotiated performs protocol-era negotiation once under the connection
+// gate and generation fence.
+//
+// For EraModern (2026-07-28), there is no initialize/initialized handshake:
+// once negotiate returns (EraModern, version, nil), the connection becomes
+// Ready immediately with no session ID.
+//
+// For EraLegacy (2025-11-25), the negotiated revision is published before
+// announceLegacy runs, because the notification itself has to carry it in a
+// header — and the connection becomes Ready only once announceLegacy succeeds.
+func (c *Connection) EnsureNegotiated(
+	ctx context.Context,
+	negotiate func() (ProtocolEra, string, error),
+	announceLegacy func() error,
+) error {
 	if c.Ready() {
 		return nil
 	}
-	// The gate is a channel rather than a mutex so a caller parked behind
-	// somebody else's handshake can still be released by its own deadline. One
-	// process-wide client is shared across concurrent runs, and the leader's
-	// handshake is bounded only by the leader's context — so with a mutex, a run
-	// the user just cancelled would sit here until a stranger's round trip
-	// finished. The repository already joins an in-flight discovery this way one
-	// layer up.
 	gate := c.handshakeGate()
 	select {
 	case gate <- struct{}{}:
@@ -171,38 +225,34 @@ func (c *Connection) EnsureInitialized(
 		return nil
 	}
 
-	// The generation is what makes the two-stage publish safe against an
-	// Invalidate that lands mid-handshake. Invalidate only takes mu — it is
-	// called from a concurrent request's error path, which must not block
-	// behind a handshake's network round trips — so without this a wipe
-	// arriving between the version publish and the ready publish would be
-	// overwritten by `initialized = true`, leaving a connection that claims to
-	// be ready while carrying no version and no session. Every later request
-	// would then omit both headers, and the peer's resulting 404 would not even
-	// look like a lost session, so nothing would ever re-initialize it.
 	c.mu.Lock()
 	generation := c.generation
 	c.mu.Unlock()
 
-	version, err := handshake()
+	era, version, err := negotiate()
 	if err != nil {
 		c.Invalidate()
 		return err
 	}
-	if !c.publish(generation, func() { c.version = version }) {
+	if era == EraModern {
+		if !c.publish(generation, func() {
+			c.era = EraModern
+			c.version = version
+			c.sessionID = ""
+			c.initialized = true
+		}) {
+			return c.discardStaleHandshake()
+		}
+		return nil
+	}
+	if !c.publish(generation, func() {
+		c.era = EraLegacy
+		c.version = version
+	}) {
 		return c.discardStaleHandshake()
 	}
 
-	if err := announce(); err != nil {
-		// An Invalidate can land after the version was published and before the
-		// notification read its headers, so the peer saw a notification naming
-		// no revision and no session and refused it — the repository's own
-		// harness answers that shape 400, and the stock SDK server requires the
-		// session id. Handing the caller the peer's refusal would report a
-		// connection that merely needs re-initializing as a permanent failure:
-		// a 400 is not retryable and a 404 on a request that carried no session
-		// header is not even a lost session. The invalidation is named instead,
-		// whether it landed before the notification or while it was in flight.
+	if err := announceLegacy(); err != nil {
 		if !c.current(generation) {
 			return c.discardStaleHandshake()
 		}
@@ -281,7 +331,7 @@ func (c *Connection) publish(generation uint64, apply func()) bool {
 // `initialize` is excluded: the lifecycle specification forbids a client from
 // cancelling it.
 func CancelledMidRequest(ctx context.Context, method string) bool {
-	return method != MethodInitialize && ctx != nil && ctx.Err() != nil
+	return method != MethodInitialize && method != MethodServerDiscover && ctx != nil && ctx.Err() != nil
 }
 
 // SessionLost reports whether a response means the peer has terminated the

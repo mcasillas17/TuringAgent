@@ -12,6 +12,7 @@ import (
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 )
 
 const (
@@ -72,6 +73,7 @@ type Config struct {
 	MCPFilesBaseURL    string
 	MCPSystemToken     string
 	MCPFilesToken      string
+	MCPClientEra       mcpwire.ClientEra
 	MaxConcurrentRuns  int
 	MaxToolCallsPerRun int
 	HeartbeatInterval  time.Duration
@@ -177,6 +179,10 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	mcpClientEra, err := mcpwire.ParseClientEra(getenv("TURING_MCP_CLIENT_ERA"))
+	if err != nil {
+		return Config{}, err
+	}
 	agentAPIKeys, err := parseAgentAPIKeys(getenv(agentAPIKeysVar))
 	if err != nil {
 		return Config{}, err
@@ -204,6 +210,7 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		MCPFilesBaseURL:           mcpFilesBaseURL,
 		MCPSystemToken:            getenv("MCP_SYSTEM_TOKEN_GENERAL"),
 		MCPFilesToken:             getenv("MCP_FILES_TOKEN_GENERAL"),
+		MCPClientEra:              mcpClientEra,
 		MaxConcurrentRuns:         maxConcurrentRuns,
 		MaxToolCallsPerRun:        maxToolCalls,
 		HeartbeatInterval:         heartbeatInterval,
