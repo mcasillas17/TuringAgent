@@ -780,4 +780,388 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryEgressNameOnly => 'name and location only';
+
+  @override
+  String get auditPageTitle => 'Audit';
+
+  @override
+  String get auditPageSubtitle =>
+      'Redacted record of actions taken on this machine. Only allowlisted fields are disclosed — raw payloads, tokens, and tool arguments are not returned; human approval comments and denial reasons appear as typed.';
+
+  @override
+  String get auditFilterActionLabel => 'Action';
+
+  @override
+  String get auditFilterActionHint => 'Exact action (e.g. tool.call.after)';
+
+  @override
+  String get auditFilterActionPickTooltip => 'Pick a known action';
+
+  @override
+  String get auditFilterActionAll => 'All actions';
+
+  @override
+  String get auditFilterCorrelationLabel => 'Correlation / run ID';
+
+  @override
+  String get auditFilterCorrelationHint => 'Exact correlation or run ID';
+
+  @override
+  String get auditFilterApply => 'Apply';
+
+  @override
+  String get auditFilterClear => 'Clear filters';
+
+  @override
+  String get auditRefreshAction => 'Refresh';
+
+  @override
+  String get auditTimeRangeAll => 'All time';
+
+  @override
+  String get auditTimeRange24h => 'Last 24h';
+
+  @override
+  String get auditTimeRange7d => 'Last 7d';
+
+  @override
+  String get auditTimeRange30d => 'Last 30d';
+
+  @override
+  String get auditTimeRangeCustom => 'Custom';
+
+  @override
+  String get auditTimeStartLabel => 'From (inclusive, UTC)';
+
+  @override
+  String get auditTimeEndLabel => 'To (exclusive, UTC)';
+
+  @override
+  String get auditTimeInputHint => 'YYYY-MM-DD HH:MM';
+
+  @override
+  String get auditTimePickTooltip => 'Pick date and time';
+
+  @override
+  String get auditTimeFormatInvalid =>
+      'Use YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC).';
+
+  @override
+  String get auditTimeRangeInvalid =>
+      'Start time must be strictly before end time.';
+
+  @override
+  String auditTimestampUtc(String date, String time) {
+    return '$date $time UTC';
+  }
+
+  @override
+  String auditDurationMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String auditDurationSeconds(String seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String auditDurationMinutes(String minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get auditOrderNewest => 'Newest first';
+
+  @override
+  String get auditOrderOldest => 'Oldest first';
+
+  @override
+  String get auditActorAll => 'All actors';
+
+  @override
+  String get auditActorFilterScopeNote =>
+      'Actor filter applies to loaded entries only — load more to check additional pages.';
+
+  @override
+  String get auditPayloadStateUnspecifiedLabel => 'State unknown';
+
+  @override
+  String get auditPayloadStateAbsentLabel => 'No payload';
+
+  @override
+  String get auditPayloadStatePresentLabel => 'Redacted payload';
+
+  @override
+  String get auditPayloadStatePresentMetadataOnlyLabel => 'Metadata only';
+
+  @override
+  String get auditPayloadStateScrubbedLabel => 'Scrubbed';
+
+  @override
+  String get auditPayloadStateUnspecifiedDetail =>
+      'The server did not report a recognized payload state for this entry.';
+
+  @override
+  String get auditPayloadStateAbsentDetail =>
+      'No payload was ever stored for this entry.';
+
+  @override
+  String get auditPayloadStatePresentMetadataOnlyDetail =>
+      'A payload was recorded, but no fields are disclosed under the read allowlist — either this action is metadata-only, or the stored payload could not be projected.';
+
+  @override
+  String get auditPayloadStateScrubbedTitle => 'Payload scrubbed';
+
+  @override
+  String get auditPayloadStateScrubbedDetail =>
+      'Stored payload content was intentionally replaced with a deletion tombstone when its conversation or record was withdrawn. Structural metadata above is preserved.';
+
+  @override
+  String get auditExpandTooltip => 'Inspect details';
+
+  @override
+  String get auditCollapseTooltip => 'Hide details';
+
+  @override
+  String get auditMetadataHeading => 'Metadata';
+
+  @override
+  String get auditPayloadHeading => 'Allowlisted payload';
+
+  @override
+  String get auditPayloadFooterNote =>
+      'Only allowlisted fields are shown. Raw payloads, tokens, and tool arguments are not returned. Approval comments and denial reasons appear as typed.';
+
+  @override
+  String get auditFieldAuditId => 'Audit ID';
+
+  @override
+  String get auditFieldTimestamp => 'Recorded at';
+
+  @override
+  String get auditFieldActorType => 'Actor type';
+
+  @override
+  String get auditFieldActorId => 'Actor ID';
+
+  @override
+  String get auditFieldCorrelationId => 'Correlation ID';
+
+  @override
+  String get auditFieldTarget => 'Target';
+
+  @override
+  String get auditFilterByCorrelationAction => 'Filter by correlation';
+
+  @override
+  String get auditFilterByActionAction => 'Filter by action';
+
+  @override
+  String get auditValueUnavailable => 'Unavailable';
+
+  @override
+  String get auditValueEmpty => '(empty)';
+
+  @override
+  String get auditBoolYes => 'Yes';
+
+  @override
+  String get auditBoolNo => 'No';
+
+  @override
+  String get auditFieldToolName => 'Tool';
+
+  @override
+  String get auditFieldServerName => 'Server';
+
+  @override
+  String get auditFieldPhase => 'Phase';
+
+  @override
+  String get auditFieldStatus => 'Status';
+
+  @override
+  String get auditFieldReason => 'Policy reason';
+
+  @override
+  String get auditFieldDuration => 'Duration';
+
+  @override
+  String get auditFieldErrorCode => 'Error code';
+
+  @override
+  String get auditFieldProvider => 'Provider';
+
+  @override
+  String get auditFieldDisplayName => 'Display name';
+
+  @override
+  String get auditFieldUnattended => 'Unattended';
+
+  @override
+  String get auditFieldAutomationId => 'Automation ID';
+
+  @override
+  String get auditFieldAutomationName => 'Automation';
+
+  @override
+  String get auditFieldMethod => 'Method';
+
+  @override
+  String get auditFieldRequestId => 'Request ID';
+
+  @override
+  String get auditFieldDeletedRuns => 'Deleted runs';
+
+  @override
+  String get auditFieldDeletedMessages => 'Deleted messages';
+
+  @override
+  String get auditFieldDecisionComment => 'Decision comment';
+
+  @override
+  String get auditFieldDenialReason => 'Denial reason';
+
+  @override
+  String get auditRationaleEmpty => 'No comment entered';
+
+  @override
+  String get auditDenialReasonEmpty => 'No reason entered';
+
+  @override
+  String get auditRationaleTruncated => 'Truncated to 512 bytes when recorded';
+
+  @override
+  String get auditFieldEndpointHost => 'Endpoint host';
+
+  @override
+  String get auditFieldEgressCategories => 'Data categories';
+
+  @override
+  String get auditFieldEgressCategoryUnknown => 'Unrecognized category';
+
+  @override
+  String get auditFieldEgressDecisionVersion => 'Consent version';
+
+  @override
+  String get auditFieldEgressConsentGrantedAt => 'Consent granted at';
+
+  @override
+  String get auditFieldMcpServerTier => 'MCP server tier';
+
+  @override
+  String get auditFieldMcpServerUrl => 'MCP server URL';
+
+  @override
+  String get auditFieldAdopted => 'Adopted';
+
+  @override
+  String get auditFieldTokenConfigured => 'Token configured';
+
+  @override
+  String get auditFieldRemoteDiscoveryAttempted => 'Remote discovery attempted';
+
+  @override
+  String get auditFieldDiscoverySucceeded => 'Discovery succeeded';
+
+  @override
+  String get auditFieldImportedServers => 'Imported servers';
+
+  @override
+  String get auditFieldSkippedServers => 'Skipped servers';
+
+  @override
+  String get auditFieldRefusedServers => 'Refused servers';
+
+  @override
+  String get auditFieldToolPolicy => 'Tool policy';
+
+  @override
+  String get auditFieldDeviceId => 'Device ID';
+
+  @override
+  String get auditFieldPublicKeyFingerprint => 'Public key fingerprint';
+
+  @override
+  String get auditFieldTokenId => 'Token ID';
+
+  @override
+  String get auditFieldScopes => 'Scopes';
+
+  @override
+  String get auditUnsupportedTitle => 'Audit log unavailable';
+
+  @override
+  String get auditUnsupportedBody =>
+      'This backend does not support reading the audit trail.';
+
+  @override
+  String get auditErrorTitle => 'Could not load the audit log';
+
+  @override
+  String get auditLoadMoreErrorTitle => 'Could not load more entries';
+
+  @override
+  String get auditEmptyTitle => 'No audit entries yet';
+
+  @override
+  String get auditEmptyBody =>
+      'Actions recorded by the backend — approvals, tool calls, connections, MCP changes, and session deletions — will appear here.';
+
+  @override
+  String get auditEmptyFilteredTitle => 'No matching audit entries';
+
+  @override
+  String get auditEmptyFilteredBody =>
+      'No entries matched the active filters. Adjust or clear your filters to view the full trail.';
+
+  @override
+  String auditEmptyActorFilteredTitle(String actor) {
+    return 'No loaded entries match actor \"$actor\"';
+  }
+
+  @override
+  String get auditEmptyActorFilteredBody =>
+      'Clear the actor filter to view the other entries in this result.';
+
+  @override
+  String get auditEmptyActorFilteredBodyWithMore =>
+      'Clear the actor filter or load more pages to inspect additional entries.';
+
+  @override
+  String get auditClearActorFilter => 'Show all actors';
+
+  @override
+  String get auditLoadMore => 'Load more';
+
+  @override
+  String get auditLoadingMore => 'Loading...';
+
+  @override
+  String auditCountShowing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Showing $count entries',
+      one: 'Showing 1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String auditCountShowingMore(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Showing $count entries — more available',
+      one: 'Showing 1 entry — more available',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String auditCountShowingFiltered(int visible, int loaded) {
+    return 'Showing $visible of $loaded loaded entries';
+  }
 }

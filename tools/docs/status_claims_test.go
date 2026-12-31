@@ -243,6 +243,7 @@ func featureStatusClaims() []statusClaim {
 		{"automations", "AutomationsPage", "automations_page.dart", "listAutomations", "_automations", "Automation"},
 		{"agents", "AgentsPage", "agents_page.dart", "listExternalAgents", "_externalAgents", "ExternalAgent"},
 		{"telemetry", "TelemetryPage", "telemetry_page.dart", "getTelemetrySummary", "_telemetry", "Telemetry"},
+		{"audit", "AuditPage", "audit_page.dart", "listAuditEntries", "_audit", "Audit"},
 	} {
 		addEvidence("flutter-workspace",
 			has(shell, "case ShellDestination."+page.destination+": return "+page.class+"(apiClient: widget.apiClient"),

@@ -10,6 +10,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
 import '../generated/turing/v1/agents.pb.dart' as agentpb;
 import '../generated/turing/v1/approvals.pb.dart' as approvalpb;
 import '../generated/turing/v1/attention.pb.dart' as attentionpb;
+import '../generated/turing/v1/audit.pb.dart' as auditpb;
 import '../generated/turing/v1/automations.pb.dart' as automationpb;
 import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
@@ -27,6 +28,7 @@ import 'agent_descriptor.dart' as model_agent;
 import 'agent_profile.dart' as model_agent_profile;
 import 'approval.dart' as model_approval;
 import 'attention.dart' as model_attention;
+import 'audit.dart' as model_audit;
 import 'delegation.dart' as model_delegation;
 import 'device.dart' as model_device;
 import 'external_agent.dart' as model_external_agent;
@@ -34,6 +36,7 @@ import 'integration.dart' as model_integration;
 import 'automation.dart' as model_automation;
 import 'memory.dart' as model_memory;
 import 'message.dart' as model_message;
+import 'remote_egress.dart' as model_egress;
 import 'run_lifecycle.dart' as model_run_lifecycle;
 import 'run_state.dart' as model_run_state;
 import 'search_hit.dart' as model_search_hit;
@@ -1928,5 +1931,209 @@ class GrpcMappers {
         return model_memory.MemoryProvenanceKind.unspecified;
     }
     return model_memory.MemoryProvenanceKind.unspecified;
+  }
+
+  // ---------------------------------------------------------------------
+  // Audit
+  //
+  // Every optional field preserves presence strictly (`hasX()`), because an
+  // absent human rationale is not the same fact as an empty one, and a zero
+  // duration or count is not the same fact as an omitted one. Any state other
+  // than PRESENT fails closed and discloses no payload fields.
+  // ---------------------------------------------------------------------
+
+  static auditpb.AuditOrder auditOrderToProto(model_audit.AuditOrder order) {
+    switch (order) {
+      case model_audit.AuditOrder.descending:
+        return auditpb.AuditOrder.AUDIT_ORDER_DESCENDING;
+      case model_audit.AuditOrder.ascending:
+        return auditpb.AuditOrder.AUDIT_ORDER_ASCENDING;
+    }
+  }
+
+  static model_audit.AuditEntryPage auditPageToModel(
+    auditpb.ListAuditEntriesResponse response,
+  ) {
+    final cursor = response.hasPage() ? response.page.nextCursor : '';
+    return model_audit.AuditEntryPage(
+      entries: response.entries
+          .map(auditEntryToModel)
+          .toList(growable: false),
+      nextCursor: cursor.isEmpty ? null : cursor,
+    );
+  }
+
+  static model_audit.AuditEntry auditEntryToModel(auditpb.AuditEntry entry) {
+    return model_audit.AuditEntry(
+      auditId: entry.auditId,
+      correlationId: entry.hasCorrelationId() ? entry.correlationId : null,
+      actorType: entry.actorType,
+      actorId: entry.hasActorId() ? entry.actorId : null,
+      action: entry.action,
+      target: entry.hasTarget() ? entry.target : null,
+      payload: entry.hasPayload()
+          ? auditPayloadToModel(entry.payload)
+          : const model_audit.AuditPayload(
+              state: model_audit.AuditPayloadState.unspecified,
+            ),
+      createdAt: entry.hasCreatedAt()
+          ? _validatedTimestamp(entry.createdAt)
+          : null,
+    );
+  }
+
+  static model_audit.AuditPayload auditPayloadToModel(
+    auditpb.AuditPayload payload,
+  ) {
+    final state = _auditPayloadStateToModel(
+      decodeClosedEnum(
+        message: payload,
+        fieldNumber: 1,
+        readValue: () => payload.state,
+        unknownValue:
+            auditpb.AuditPayloadState.AUDIT_PAYLOAD_STATE_UNSPECIFIED,
+      ),
+    );
+    if (state != model_audit.AuditPayloadState.present) {
+      return model_audit.AuditPayload(state: state);
+    }
+
+    final categories = <model_egress.EgressDataCategory>[];
+    var hasUnknownCategory = false;
+    for (final rawCategory in payload.egressDataCategories) {
+      final mapped = _auditEgressCategoryToModel(rawCategory);
+      if (mapped == null) {
+        hasUnknownCategory = true;
+      } else {
+        categories.add(mapped);
+      }
+    }
+    final unknownCategories = payload.unknownFields.getField(23);
+    if (unknownCategories != null &&
+        (unknownCategories.varints.isNotEmpty ||
+            unknownCategories.lengthDelimited.isNotEmpty)) {
+      hasUnknownCategory = true;
+    }
+
+    return model_audit.AuditPayload(
+      state: state,
+      toolName: payload.hasToolName() ? payload.toolName : null,
+      serverName: payload.hasServerName() ? payload.serverName : null,
+      phase: payload.hasPhase() ? payload.phase : null,
+      status: payload.hasStatus() ? payload.status : null,
+      reason: payload.hasReason() ? payload.reason : null,
+      durationMs: payload.hasDurationMs() ? payload.durationMs.toInt() : null,
+      errorCode: payload.hasErrorCode() ? payload.errorCode : null,
+      provider: payload.hasProvider() ? payload.provider : null,
+      displayName: payload.hasDisplayName() ? payload.displayName : null,
+      unattended: payload.hasUnattended() ? payload.unattended : null,
+      automationId: payload.hasAutomationId() ? payload.automationId : null,
+      automationName: payload.hasAutomationName()
+          ? payload.automationName
+          : null,
+      method: payload.hasMethod() ? payload.method : null,
+      requestId: payload.hasRequestId() ? payload.requestId : null,
+      deletedRuns: payload.hasDeletedRuns()
+          ? payload.deletedRuns.toInt()
+          : null,
+      deletedMessages: payload.hasDeletedMessages()
+          ? payload.deletedMessages.toInt()
+          : null,
+      decisionComment: payload.hasDecisionComment()
+          ? payload.decisionComment
+          : null,
+      decisionCommentTruncated: payload.hasDecisionCommentTruncated()
+          ? payload.decisionCommentTruncated
+          : null,
+      denialReason: payload.hasDenialReason() ? payload.denialReason : null,
+      denialReasonTruncated: payload.hasDenialReasonTruncated()
+          ? payload.denialReasonTruncated
+          : null,
+      endpointHost: payload.hasEndpointHost() ? payload.endpointHost : null,
+      egressDataCategories: List.unmodifiable(categories),
+      hasUnknownEgressDataCategories: hasUnknownCategory,
+      egressDecisionVersion: payload.hasEgressDecisionVersion()
+          ? payload.egressDecisionVersion
+          : null,
+      egressConsentGrantedAt: payload.hasEgressConsentGrantedAt()
+          ? _validatedTimestamp(payload.egressConsentGrantedAt)
+          : null,
+      mcpServerTier: payload.hasMcpServerTier() ? payload.mcpServerTier : null,
+      mcpServerUrl: payload.hasMcpServerUrl() ? payload.mcpServerUrl : null,
+      adopted: payload.hasAdopted() ? payload.adopted : null,
+      tokenConfigured: payload.hasTokenConfigured()
+          ? payload.tokenConfigured
+          : null,
+      remoteDiscoveryAttempted: payload.hasRemoteDiscoveryAttempted()
+          ? payload.remoteDiscoveryAttempted
+          : null,
+      discoverySucceeded: payload.hasDiscoverySucceeded()
+          ? payload.discoverySucceeded
+          : null,
+      importedServers: payload.hasImportedServers()
+          ? payload.importedServers.toInt()
+          : null,
+      skippedServers: payload.hasSkippedServers()
+          ? payload.skippedServers.toInt()
+          : null,
+      refusedServers: payload.hasRefusedServers()
+          ? payload.refusedServers.toInt()
+          : null,
+      toolPolicy: payload.hasToolPolicy() ? payload.toolPolicy : null,
+      deviceId: payload.hasDeviceId() ? payload.deviceId : null,
+      publicKeyFingerprint: payload.hasPublicKeyFingerprint()
+          ? payload.publicKeyFingerprint
+          : null,
+      tokenId: payload.hasTokenId() ? payload.tokenId : null,
+      scopes: List.unmodifiable(payload.scopes),
+    );
+  }
+
+  static model_audit.AuditPayloadState _auditPayloadStateToModel(
+    auditpb.AuditPayloadState state,
+  ) {
+    switch (state) {
+      case auditpb.AuditPayloadState.AUDIT_PAYLOAD_STATE_ABSENT:
+        return model_audit.AuditPayloadState.absent;
+      case auditpb.AuditPayloadState.AUDIT_PAYLOAD_STATE_PRESENT:
+        return model_audit.AuditPayloadState.present;
+      case auditpb.AuditPayloadState.AUDIT_PAYLOAD_STATE_SCRUBBED:
+        return model_audit.AuditPayloadState.scrubbed;
+      case auditpb.AuditPayloadState.AUDIT_PAYLOAD_STATE_UNSPECIFIED:
+        return model_audit.AuditPayloadState.unspecified;
+    }
+    return model_audit.AuditPayloadState.unspecified;
+  }
+
+  static model_egress.EgressDataCategory? _auditEgressCategoryToModel(
+    commonpb.EgressDataCategory category,
+  ) {
+    switch (category) {
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_CURRENT_MESSAGE:
+        return model_egress.EgressDataCategory.currentMessage;
+      case commonpb
+          .EgressDataCategory
+          .EGRESS_DATA_CATEGORY_CONVERSATION_HISTORY:
+        return model_egress.EgressDataCategory.conversationHistory;
+      case commonpb
+          .EgressDataCategory
+          .EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL:
+        return model_egress.EgressDataCategory.crossSessionRecall;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_MEMORY_PROFILE:
+        return model_egress.EgressDataCategory.memoryProfile;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_SKILL_CONTENT:
+        return model_egress.EgressDataCategory.skillContent;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_TOOL_SCHEMAS:
+        return model_egress.EgressDataCategory.toolSchemas;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS:
+        return model_egress.EgressDataCategory.toolArguments;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_TOOL_RESULTS:
+        return model_egress.EgressDataCategory.toolResults;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_ATTACHMENTS:
+        return model_egress.EgressDataCategory.attachments;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_UNSPECIFIED:
+        return null;
+    }
+    return null;
   }
 }

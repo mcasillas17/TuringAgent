@@ -5,6 +5,7 @@ import '../models/agent_profile.dart';
 import '../models/delegation.dart';
 import '../models/approval.dart';
 import '../models/attention.dart';
+import '../models/audit.dart';
 import '../models/device.dart';
 import '../models/external_agent.dart';
 import '../models/integration.dart';
@@ -665,6 +666,30 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'devices_unsupported',
       message: 'This client cannot revoke paired devices',
+    );
+  }
+
+  /// One page of the redacted audit trail, ordered by `(created_at, rowid)`.
+  ///
+  /// Filters match the backend's exact contract: [correlationId] and [action]
+  /// are exact matches when provided, [createdAtStart] is inclusive,
+  /// [createdAtEnd] is exclusive, and [cursor] is bound on the server to the
+  /// exact filters and [order] it was issued under.
+  ///
+  /// Defaults to refusing: a client that cannot ask has not learned that
+  /// nothing was recorded.
+  Future<AuditEntryPage> listAuditEntries({
+    String? correlationId,
+    String? action,
+    DateTime? createdAtStart,
+    DateTime? createdAtEnd,
+    AuditOrder order = AuditOrder.descending,
+    String? cursor,
+    int limit = 50,
+  }) async {
+    throw const TuringApiException(
+      code: 'audit_unsupported',
+      message: 'This client cannot read the audit log',
     );
   }
 }

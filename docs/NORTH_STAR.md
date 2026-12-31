@@ -121,7 +121,7 @@ probe are not live end-to-end product proof; see
 | proto-breaking | shipped | TUR-019: CI runs Buf compatibility checks against the PR base, separately from generation. |
 | proto-codegen | shipped | CI checks deterministic, committed Go and Dart protobuf output. |
 | flutter-search | shipped | Exact-phrase shell search calls the backend RPC. Selecting a hit sets the conversation shown after search is dismissed; no date filter is provided. |
-| flutter-workspace | shipped | Chats, Skills, Memory, Integrations, MCPs, Automations, Agents and Telemetry have backend-connected surfaces; this is not full support for every advertised provider or protocol. |
+| flutter-workspace | shipped | Chats, Skills, Memory, Integrations, MCPs, Automations, Agents, Telemetry and Audit have backend-connected surfaces; this is not full support for every advertised provider or protocol. |
 | explicit-cancel | shipped | CXL-001: authenticated, idempotent exact-run cancellation and Flutter Stop distinguish durable acceptance from execution reconciliation; completed effects are not rolled back. |
 | mcp-registry | shipped | Registration, import, enablement, token rotation and tool-policy management. Protocol conformance is the separate `mcp-lifecycle` row. |
 | mcp-lifecycle | shipped | CON-001: MCP 2025-11-25 over Streamable HTTP — initialization, version negotiation, advertised capabilities, tools/list and tools/call on both client paths and both bundled servers, with cursor pagination on the client side and ping on the runtime client and both bundled servers — the client's ping is protocol surface exercised by the conformance fixtures, not the mechanism container liveness uses. The bundled servers are sessionless, answer tools/list in one page and refuse a cursor, and only mcp-files cancels an in-flight request. No resources, prompts, sampling, elicitation or stdio. |
@@ -157,7 +157,7 @@ claims.
 | Skills | File-backed `SKILL.md` loading, progressive disclosure, enablement, and Turing capability grants exist. |
 | Automations | Interval and daily unattended runs with per-automation tool allowlists exist. |
 | Specialist team (experimental) | File-defined specialist profiles (Dev, Inbox, Research) with revision-bound grants. With `TURING_AGENT_TEAM_ENABLED=true` (default `false`), Turing delegates bounded tasks to them: each runs in a hidden child session with its own frozen tool set and approvals, asks the user before using a tool that leaves the machine, stops with its turn or conversation, and returns its result for Turing to answer from. The app shows each task as a card. Runs execute one at a time, and automations cannot delegate. |
-| Audit and telemetry | Redacted audit read APIs and local-only usage aggregation exist. |
+| Audit and telemetry | Redacted audit read APIs, the Flutter Audit viewer (`AUD-001`), and local-only usage aggregation exist. |
 
 The configuration-driven registry scope originally named `CON-002` is treated
 as shipped by the registry, import, enablement, token-rotation, and policy work
@@ -178,7 +178,6 @@ contract) are shipped on the inspected baseline.
 |---|---|
 | Personal learning | The vault and proposal workflow exist, but normal conversation does not automatically extract candidates, revise beliefs, or measure learning quality. |
 | Skills ecosystem | The parser accepts a Turing-specific subset. It rejects several standard Agent Skills fields and has no import, quarantine, authoring, or marketplace flow. |
-| Audit UX | The API exists; a user-facing audit viewer does not. |
 | Multi-agent | Specialists are file-defined profiles under the one `AgentId` and run on the same general executor. Delegation is experimental and off by default until EVAL-001, tasks run one at a time (concurrency one), and specialists cannot ask each other. |
 
 ### Not implemented
@@ -846,6 +845,12 @@ separate lifecycle, visibility and evaluation gates.
 
 #### AUD-001 - Flutter audit viewer
 
+- **Status:** Shipped. `AuditPage` (`ShellDestination.audit`) wires
+  `TuringApi.listAuditEntries` and `TuringGrpcApi` to `AuditService`, with
+  exact action and correlation filters, UTC time bounds frozen across cursor
+  pagination, sort order, loaded-page actor filtering, expandable allowlisted
+  payload details, and explicit absent, metadata-only, unspecified, and
+  scrubbed (`{"scrubbed":true}`) state rendering.
 - **Outcome:** The existing redacted audit API is usable by the owner.
 - **Scope:** Filtered, paginated timeline with payload-state explanations.
 - **Acceptance:** The UI never renders fields absent from the API allowlist and

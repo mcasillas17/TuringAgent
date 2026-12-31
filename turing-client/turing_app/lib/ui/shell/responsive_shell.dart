@@ -12,6 +12,7 @@ import '../../features/chat/chat_screen.dart';
 import '../../features/search/search_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/workspace/agents_page.dart';
+import '../../features/workspace/audit_page.dart';
 import '../../features/workspace/automations_page.dart';
 import '../../features/workspace/session_agent_bar.dart';
 import '../../features/workspace/integrations_page.dart';
@@ -1165,6 +1166,8 @@ class _ResponsiveShellState extends State<ResponsiveShell> {
         );
       case ShellDestination.telemetry:
         return TelemetryPage(apiClient: widget.apiClient);
+      case ShellDestination.audit:
+        return AuditPage(apiClient: widget.apiClient);
     }
   }
 
@@ -1265,7 +1268,7 @@ class _Sidebar extends StatelessWidget {
   /// Raised with each destination added: every nav row is about 37 logical
   /// pixels of FIXED height, and the thing that overflows first when there is
   /// not enough room is the footer, where Settings lives.
-  static const double _pinnedNavMinHeight = 540;
+  static const double _pinnedNavMinHeight = 580;
 
   @override
   Widget build(BuildContext context) {

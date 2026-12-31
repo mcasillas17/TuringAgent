@@ -68,6 +68,12 @@ enum ShellDestination {
     icon: Icons.insights_outlined,
     selectedIcon: Icons.insights,
     implemented: true,
+  ),
+  audit(
+    label: 'Audit',
+    icon: Icons.receipt_long_outlined,
+    selectedIcon: Icons.receipt_long,
+    implemented: true,
   );
 
   const ShellDestination({

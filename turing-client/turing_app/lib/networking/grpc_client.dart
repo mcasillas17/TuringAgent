@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:fixnum/fixnum.dart';
 import 'package:grpc/grpc.dart' as grpc;
 import 'package:grpc/service_api.dart' as grpc_api;
+import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
+    as timestamppb;
 
 import '../generated/turing/v1/agents.pb.dart' as agentpb;
 import '../generated/turing/v1/agents.pbgrpc.dart' as agentgrpc;
 import '../generated/turing/v1/approvals.pb.dart' as approvalpb;
 import '../generated/turing/v1/approvals.pbgrpc.dart' as approvalgrpc;
 import '../generated/turing/v1/attention.pbgrpc.dart' as attentiongrpc;
+import '../generated/turing/v1/audit.pb.dart' as auditpb;
+import '../generated/turing/v1/audit.pbgrpc.dart' as auditgrpc;
 import '../generated/turing/v1/automations.pb.dart' as automationpb;
 import '../generated/turing/v1/automations.pbgrpc.dart' as automationgrpc;
 import '../generated/turing/v1/chat.pb.dart' as chatpb;
@@ -38,6 +42,7 @@ import '../models/delegation.dart';
 import '../models/device.dart';
 import '../models/approval.dart';
 import '../models/attention.dart';
+import '../models/audit.dart';
 import '../models/automation.dart';
 import '../models/external_agent.dart';
 import '../models/grpc_mappers.dart';
@@ -148,6 +153,7 @@ class TuringGrpcApi
       _channel,
       options: options,
     );
+    _audit = auditgrpc.AuditServiceClient(_channel, options: options);
     _mcpRegistry = mcpgrpc.McpRegistryServiceClient(_channel, options: options);
     _memory = memorygrpc.MemoryServiceClient(_channel, options: options);
     _devices = devicegrpc.DeviceServiceClient(_channel, options: options);
@@ -168,6 +174,7 @@ class TuringGrpcApi
   late final integrationgrpc.IntegrationServiceClient _integrations;
   late final automationgrpc.AutomationServiceClient _automations;
   late final telemetrygrpc.TelemetryServiceClient _telemetry;
+  late final auditgrpc.AuditServiceClient _audit;
   late final mcpgrpc.McpRegistryServiceClient _mcpRegistry;
   late final memorygrpc.MemoryServiceClient _memory;
   late final devicegrpc.DeviceServiceClient _devices;
@@ -1689,6 +1696,45 @@ class TuringGrpcApi
         options: grpc.CallOptions(timeout: _startupUnaryTimeout),
       );
       return GrpcMappers.deviceToModel(response.device);
+    });
+  }
+
+  @override
+  Future<AuditEntryPage> listAuditEntries({
+    String? correlationId,
+    String? action,
+    DateTime? createdAtStart,
+    DateTime? createdAtEnd,
+    AuditOrder order = AuditOrder.descending,
+    String? cursor,
+    int limit = 50,
+  }) {
+    return _statusCall('audit', () async {
+      final request = auditpb.ListAuditEntriesRequest(
+        order: GrpcMappers.auditOrderToProto(order),
+        page: commonpb.PageRequest(limit: limit, cursor: cursor ?? ''),
+      );
+      if (correlationId != null) {
+        request.correlationId = correlationId;
+      }
+      if (action != null) {
+        request.action = action;
+      }
+      if (createdAtStart != null) {
+        request.createdAtStart = timestamppb.Timestamp.fromDateTime(
+          createdAtStart.toUtc(),
+        );
+      }
+      if (createdAtEnd != null) {
+        request.createdAtEnd = timestamppb.Timestamp.fromDateTime(
+          createdAtEnd.toUtc(),
+        );
+      }
+      final response = await _audit.listAuditEntries(
+        request,
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.auditPageToModel(response);
     });
   }
 

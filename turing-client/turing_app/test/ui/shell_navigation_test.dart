@@ -8,6 +8,7 @@ import 'package:turing_flutter_app/features/search/search_screen.dart';
 import 'package:turing_flutter_app/features/settings/settings_screen.dart';
 import 'package:turing_flutter_app/ui/widgets/turing_mark.dart';
 import 'package:turing_flutter_app/features/workspace/agents_page.dart';
+import 'package:turing_flutter_app/features/workspace/audit_page.dart';
 import 'package:turing_flutter_app/features/workspace/session_agent_bar.dart';
 import 'package:turing_flutter_app/features/workspace/integrations_page.dart';
 import 'package:turing_flutter_app/features/workspace/automations_page.dart';
@@ -34,6 +35,7 @@ import 'package:turing_flutter_app/ui/shell/responsive_shell.dart';
 import 'package:turing_flutter_app/ui/shell/shell_destination.dart';
 
 import '../support/no_integrations_api.dart';
+import '../support/no_audit_api.dart';
 import '../support/no_automations_api.dart';
 import '../support/no_telemetry_api.dart';
 import '../support/no_skills_api.dart';
@@ -100,6 +102,17 @@ void main() {
       // Something only the real page draws.
       expect(find.text('7 days'), findsOneWidget);
       expect(find.text('Tokens'), findsOneWidget);
+    });
+
+    testWidgets('Audit opens the real page, not a placeholder', (tester) async {
+      await _pumpShell(tester, api: _FakeApi(), size: _desktop);
+
+      await tester.tap(find.text('Audit'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AuditPage), findsOneWidget);
+      expect(find.text('Not built yet'), findsNothing);
+      expect(find.text('No audit entries yet'), findsOneWidget);
     });
 
     testWidgets('Memory opens the vault page, not a placeholder', (
@@ -2210,6 +2223,7 @@ void main() {
       Size(844, 390),
       Size(300, 400),
       Size(1000, 545),
+      Size(1000, 585),
     ]) {
       testWidgets(
         'no overflow at ${size.width}x${size.height} with Needs you shown',
@@ -2483,6 +2497,7 @@ Future<void> _pumpShell(
 
 class _FakeApi extends TuringApi
     with
+        NoAuditApi,
         NoIntegrationsApi,
         NoAutomationsApi,
         NoTelemetryApi,
