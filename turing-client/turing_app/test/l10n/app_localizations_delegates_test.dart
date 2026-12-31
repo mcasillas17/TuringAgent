@@ -1,17 +1,27 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'
-    as legacy_l10n;
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:turing_flutter_app/l10n/app_localizations_delegates.dart';
 import 'package:turing_flutter_app/l10n/generated/app_localizations.dart';
 
-Widget _host(Widget home) => MaterialApp(
-  localizationsDelegates: appLocalizationsDelegates,
+Widget _host(
+  Widget home, {
+  List<LocalizationsDelegate<dynamic>> delegates = appLocalizationsDelegates,
+}) => MaterialApp(
+  localizationsDelegates: delegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: home),
 );
+
+/// Delegates containing only material_ui / cupertino_ui (no legacy SDK
+/// delegates), verifying flutter_markdown_plus stays compatible once gen-l10n
+/// stops emitting legacy delegates.
+const List<LocalizationsDelegate<dynamic>> _materialUiOnlyDelegates =
+    <LocalizationsDelegate<dynamic>>[
+      AppLocalizations.delegate,
+      ...GlobalMaterialLocalizations.delegates,
+    ];
 
 void main() {
   testWidgets('material_ui widgets get material_ui global localizations', (
@@ -37,31 +47,37 @@ void main() {
     expect(appLocalizations, isNotNull);
   });
 
-  testWidgets('selectable markdown opens its context menu', (tester) async {
-    // flutter_markdown builds its selectable text from the deprecated
-    // framework library, whose context menu needs that library's
-    // MaterialLocalizations; material_ui's do not count.
-    await tester.pumpWidget(
-      _host(const MarkdownBody(data: 'Found three notes.', selectable: true)),
-    );
-
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.byType(EditableText)),
-      kind: PointerDeviceKind.mouse,
-      buttons: kSecondaryMouseButton,
-    );
-    await gesture.up();
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    expect(find.text('Select all'), findsOneWidget);
-  });
-
   testWidgets(
-    'selectable markdown opens its Cupertino context menu on macOS',
+    'selectable markdown opens its context menu using material_ui delegates',
     (tester) async {
       await tester.pumpWidget(
-        _host(const MarkdownBody(data: 'Found three notes.', selectable: true)),
+        _host(
+          const MarkdownBody(data: 'Found three notes.', selectable: true),
+          delegates: _materialUiOnlyDelegates,
+        ),
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(EditableText)),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Select all'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'selectable markdown opens its Cupertino context menu on macOS using cupertino_ui delegates',
+    (tester) async {
+      await tester.pumpWidget(
+        _host(
+          const MarkdownBody(data: 'Found three notes.', selectable: true),
+          delegates: _materialUiOnlyDelegates,
+        ),
       );
 
       final gesture = await tester.startGesture(
@@ -78,19 +94,10 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
-  test('explicitly retains legacy SDK delegates for flutter_markdown', () {
+  test('includes material_ui delegates without adding legacy SDK delegates', () {
     final explicitDelegates = appLocalizationsDelegates
         .skip(AppLocalizations.localizationsDelegates.length)
         .toList();
-    expect(
-      explicitDelegates,
-      containsAll(<Object>[
-        GlobalMaterialLocalizations.delegate,
-        // ignore: deprecated_member_use
-        legacy_l10n.GlobalMaterialLocalizations.delegate,
-        // ignore: deprecated_member_use
-        legacy_l10n.GlobalCupertinoLocalizations.delegate,
-      ]),
-    );
+    expect(explicitDelegates, equals(GlobalMaterialLocalizations.delegates));
   });
 }

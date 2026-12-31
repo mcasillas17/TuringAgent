@@ -1913,6 +1913,482 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'hides the delegation policy control when the client lacks PseudoServerPolicyApi',
+      (tester) async {
+        await _pumpAgents(tester, _TeamAgentApi([_profile('dev', name: 'Dev')]));
+
+        expect(find.byKey(const Key('team-delegate-policy-card')), findsNothing);
+        expect(find.text('Delegation policy'), findsNothing);
+        expect(_card('dev'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'displays and updates the team.delegate policy through PseudoServerPolicyApi',
+      (tester) async {
+        final api = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.safe,
+          ),
+        );
+        await _pumpAgents(tester, api);
+
+        expect(
+          find.byKey(const Key('team-delegate-policy-card')),
+          findsOneWidget,
+        );
+        expect(find.text('Delegation policy'), findsOneWidget);
+        expect(find.text('team.delegate'), findsOneWidget);
+        expect(
+          find.textContaining('Runs freely — Turing can delegate'),
+          findsOneWidget,
+        );
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+        );
+        await tester.tap(find.text('Asks first').last);
+        await tester.pumpAndSettle();
+
+        expect(api.policyUpdates, [
+          ('team', 'team.delegate', ToolPolicy.approvalRequired),
+        ]);
+        expect(
+          find.textContaining('Asks first — Turing pauses'),
+          findsOneWidget,
+        );
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+        );
+        await tester.tap(find.text('Disabled').last);
+        await tester.pumpAndSettle();
+
+        expect(api.policyUpdates.last, (
+          'team',
+          'team.delegate',
+          ToolPolicy.disabled,
+        ));
+        expect(
+          find.textContaining('Disabled — Turing cannot delegate'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'a failed delegation policy update shows an error and reloads backend truth',
+      (tester) async {
+        final api = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.safe,
+          ),
+        )..updatePolicyError = const TuringApiException(
+          code: 'internal',
+          message: 'policy write failed',
+        );
+        await _pumpAgents(tester, api);
+        expect(api.policyListCalls, 1);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+        );
+        await tester.tap(find.text('Disabled').last);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Could not update delegation policy: policy write failed'),
+          findsOneWidget,
+        );
+        expect(api.policyListCalls, 2, reason: 're-reads authoritative policy');
+        expect(
+          tester
+              .widget<DropdownButton<ToolPolicy>>(
+                find.byKey(const Key('team-delegate-policy-dropdown')),
+              )
+              .value,
+          ToolPolicy.safe,
+        );
+      },
+    );
+
+    testWidgets(
+      'a delegation policy load failure keeps specialist profiles usable and retries',
+      (tester) async {
+        final api = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.approvalRequired,
+          ),
+        )..policyListError = const TuringApiException(
+          code: 'unavailable',
+          message: 'policy store offline',
+        );
+        await _pumpAgents(tester, api);
+
+        expect(
+          find.byKey(const Key('team-delegate-policy-error')),
+          findsOneWidget,
+        );
+        expect(find.text('Could not load delegation policy'), findsOneWidget);
+        expect(find.text('policy store offline'), findsOneWidget);
+        expect(_card('dev'), findsOneWidget);
+
+        api.policyListError = null;
+        await _tapVisible(
+          tester,
+          find.descendant(
+            of: find.byKey(const Key('team-delegate-policy-error')),
+            matching: find.text('Try again'),
+          ),
+        );
+
+        expect(
+          find.byKey(const Key('team-delegate-policy-error')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Asks first — Turing pauses'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'hides delegation policy cleanly when backend reports unimplemented',
+      (tester) async {
+        final api = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev')],
+        )..policyListError = const TuringApiException(
+          code: 'unimplemented',
+          message: 'not implemented',
+        );
+        await _pumpAgents(tester, api);
+
+        expect(find.byKey(const Key('team-delegate-policy-card')), findsNothing);
+        expect(
+          find.byKey(const Key('team-delegate-policy-error')),
+          findsNothing,
+        );
+        expect(_card('dev'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renders honest status when team.delegate is unregistered or unavailable',
+      (tester) async {
+        final unregistered = _TeamPolicyAgentApi([_profile('dev', name: 'Dev')]);
+        await _pumpAgents(tester, unregistered);
+
+        expect(
+          find.textContaining('has not registered team.delegate yet'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+          findsNothing,
+        );
+
+        final unavailable = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev')],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.safe,
+            present: false,
+          ),
+        );
+        await _pumpAgents(tester, unavailable);
+
+        expect(find.text('Unavailable'), findsOneWidget);
+        expect(
+          find.textContaining('currently unavailable on this backend'),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<DropdownButton<ToolPolicy>>(
+                find.byKey(const Key('team-delegate-policy-dropdown')),
+              )
+              .onChanged,
+          isNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'holds policy dropdown and refresh while a policy update is in flight',
+      (tester) async {
+        final gate = Completer<void>();
+        final api = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.safe,
+          ),
+        )..holdPolicyUpdate = gate;
+        await _pumpAgents(tester, api);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+        );
+        await tester.tap(find.text('Asks first').last);
+        await tester.pump();
+
+        expect(
+          tester
+              .widget<DropdownButton<ToolPolicy>>(
+                find.byKey(const Key('team-delegate-policy-dropdown')),
+              )
+              .onChanged,
+          isNull,
+        );
+        expect(tester.widget<IconButton>(_teamRefresh()).onPressed, isNull);
+
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<DropdownButton<ToolPolicy>>(
+                find.byKey(const Key('team-delegate-policy-dropdown')),
+              )
+              .value,
+          ToolPolicy.approvalRequired,
+        );
+        expect(tester.widget<IconButton>(_teamRefresh()).onPressed, isNotNull);
+      },
+    );
+
+    for (final size in const [Size(320, 640), Size(300, 400)]) {
+      testWidgets(
+        'delegation policy card fits without overflow at ${size.width}x${size.height}',
+        (tester) async {
+          final api = _TeamPolicyAgentApi(
+            [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+            delegateTool: const ToolDescriptor(
+              serverName: 'team',
+              toolName: 'team.delegate',
+              policy: ToolPolicy.approvalRequired,
+            ),
+          );
+          await _pumpAgents(tester, api, size: size);
+
+          expect(
+            find.byKey(const Key('team-delegate-policy-card')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('team refresh button re-reads the delegation policy too', (
+      tester,
+    ) async {
+      final api = _TeamPolicyAgentApi(
+        [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+        delegateTool: const ToolDescriptor(
+          serverName: 'team',
+          toolName: 'team.delegate',
+          policy: ToolPolicy.safe,
+        ),
+      );
+      await _pumpAgents(tester, api);
+      expect(api.policyListCalls, 1);
+
+      api.delegateTool = const ToolDescriptor(
+        serverName: 'team',
+        toolName: 'team.delegate',
+        policy: ToolPolicy.disabled,
+      );
+      await _tapVisible(tester, _teamRefresh());
+
+      expect(api.policyListCalls, 2);
+      expect(
+        tester
+            .widget<DropdownButton<ToolPolicy>>(
+              find.byKey(const Key('team-delegate-policy-dropdown')),
+            )
+            .value,
+        ToolPolicy.disabled,
+      );
+    });
+
+    testWidgets(
+      'a profile load failure leaves the delegation policy card usable',
+      (tester) async {
+        final api = _TeamPolicyAgentApi(
+          const [],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.safe,
+          ),
+        )..teamError = const TuringApiException(
+          code: 'unavailable',
+          message: 'team folder unreadable',
+        );
+        await _pumpAgents(tester, api);
+
+        expect(find.text('Could not load your team'), findsOneWidget);
+        expect(
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+          findsOneWidget,
+        );
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+        );
+        await tester.tap(find.text('Asks first').last);
+        await tester.pumpAndSettle();
+
+        expect(api.policyUpdates, [
+          ('team', 'team.delegate', ToolPolicy.approvalRequired),
+        ]);
+      },
+    );
+
+    testWidgets(
+      'an unspecified delegation policy explains itself and stays selectable',
+      (tester) async {
+        final api = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.unspecified,
+          ),
+        );
+        await _pumpAgents(tester, api);
+
+        expect(find.text('Unknown policy'), findsOneWidget);
+        expect(
+          find.textContaining('policy this app does not recognise'),
+          findsOneWidget,
+        );
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('team-delegate-policy-dropdown')),
+        );
+        await tester.tap(find.text('Asks first').last);
+        await tester.pumpAndSettle();
+
+        expect(api.policyUpdates, [
+          ('team', 'team.delegate', ToolPolicy.approvalRequired),
+        ]);
+        expect(
+          find.textContaining('Asks first — Turing pauses'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'swapping apiClient drops late profile mutation and policy responses',
+      (tester) async {
+        final oldEnableGate = Completer<void>();
+        final oldPolicyGate = Completer<void>();
+        final oldApi = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.safe,
+          ),
+        );
+        final newApi = _TeamPolicyAgentApi(
+          [_profile('dev', name: 'Dev', granted: true, enabled: true)],
+          delegateTool: const ToolDescriptor(
+            serverName: 'team',
+            toolName: 'team.delegate',
+            policy: ToolPolicy.approvalRequired,
+          ),
+        );
+
+        tester.view.physicalSize = const Size(1200, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(child: TeamSection(apiClient: oldApi)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        oldApi.holdEnable = oldEnableGate;
+        oldApi.holdPolicyUpdate = oldPolicyGate;
+        await tester.tap(
+          find.descendant(of: _card('dev'), matching: find.byType(Switch)),
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('team-delegate-policy-dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Disabled').last);
+        await tester.pump();
+
+        // Swap to a new backend while both old mutations are still in flight.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(child: TeamSection(apiClient: newApi)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(_chipOf('dev', 'Active'), findsOneWidget);
+        expect(
+          tester
+              .widget<DropdownButton<ToolPolicy>>(
+                find.byKey(const Key('team-delegate-policy-dropdown')),
+              )
+              .value,
+          ToolPolicy.approvalRequired,
+        );
+
+        // Complete the old backend's late responses — neither may overwrite newApi.
+        oldEnableGate.complete();
+        oldPolicyGate.complete();
+        await tester.pumpAndSettle();
+
+        expect(_chipOf('dev', 'Active'), findsOneWidget);
+        expect(_switchOf(tester, 'dev').value, isTrue);
+        expect(
+          tester
+              .widget<DropdownButton<ToolPolicy>>(
+                find.byKey(const Key('team-delegate-policy-dropdown')),
+              )
+              .value,
+          ToolPolicy.approvalRequired,
+        );
+      },
+    );
   });
 }
 
@@ -2424,5 +2900,52 @@ class _TeamAgentApi extends _AgentApi {
     }
     enables.add((profileId, enabled));
     return profiles[index] = withState(current, enabled: enabled);
+  }
+}
+
+class _TeamPolicyAgentApi extends _TeamAgentApi
+    implements PseudoServerPolicyApi {
+  _TeamPolicyAgentApi(super.profiles, {this.delegateTool});
+
+  ToolDescriptor? delegateTool;
+  Object? policyListError;
+  Object? updatePolicyError;
+  Completer<void>? holdPolicyUpdate;
+  int policyListCalls = 0;
+  final List<(String, String, ToolPolicy)> policyUpdates = [];
+
+  @override
+  Future<List<ToolDescriptor>> listPseudoServerTools({
+    required String serverName,
+  }) async {
+    expect(serverName, 'team');
+    policyListCalls++;
+    final error = policyListError;
+    if (error != null) throw error;
+    final tool = delegateTool;
+    return tool == null ? const [] : [tool];
+  }
+
+  @override
+  Future<ToolDescriptor> updateToolPolicyByName({
+    required String serverName,
+    required String toolName,
+    required ToolPolicy policy,
+  }) async {
+    policyUpdates.add((serverName, toolName, policy));
+    final hold = holdPolicyUpdate;
+    holdPolicyUpdate = null;
+    if (hold != null) await hold.future;
+    final error = updatePolicyError;
+    if (error != null) throw error;
+    final updated = ToolDescriptor(
+      serverName: serverName,
+      toolName: toolName,
+      policy: policy,
+      enabled: policy != ToolPolicy.disabled,
+      present: delegateTool?.present ?? true,
+    );
+    delegateTool = updated;
+    return updated;
   }
 }

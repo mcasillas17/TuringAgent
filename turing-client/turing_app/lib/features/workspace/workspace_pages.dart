@@ -720,7 +720,7 @@ class _ServerCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  _PolicyPicker(
+                  ToolPolicyPicker(
                     policy: tool.policy,
                     present:
                         tool.present || server.tier == McpServerTier.bundled,
@@ -2007,14 +2007,21 @@ class _OAuthConfigDialogState extends State<_OAuthConfigDialog> {
   }
 }
 
-class _PolicyPicker extends StatelessWidget {
-  const _PolicyPicker({
+/// Compact semantic policy selector shared by MCP server tools and
+/// orchestrator-owned pseudo-server tools (such as `team.delegate`).
+class ToolPolicyPicker extends StatelessWidget {
+  const ToolPolicyPicker({
+    super.key,
+    this.dropdownKey,
+    this.semanticLabel,
     required this.policy,
     required this.present,
     required this.busy,
     required this.onChanged,
   });
 
+  final Key? dropdownKey;
+  final String? semanticLabel;
   final ToolPolicy policy;
   final bool present;
   final bool busy;
@@ -2030,7 +2037,7 @@ class _PolicyPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     final policyColor = palette.resolveSemantic(_policyColor(policy));
-    return ConstrainedBox(
+    final picker = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: _maxWidth),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 9),
@@ -2040,6 +2047,7 @@ class _PolicyPicker extends StatelessWidget {
         ),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<ToolPolicy>(
+            key: dropdownKey,
             value: !present || policy == ToolPolicy.unspecified ? null : policy,
             hint: Text(
               present ? 'Unknown policy' : 'Unavailable',
@@ -2067,6 +2075,8 @@ class _PolicyPicker extends StatelessWidget {
         ),
       ),
     );
+    if (semanticLabel == null) return picker;
+    return Semantics(label: semanticLabel, child: picker);
   }
 }
 

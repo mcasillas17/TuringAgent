@@ -36,6 +36,7 @@ import 'package:turing_flutter_app/models/external_agent.dart';
 import 'package:turing_flutter_app/models/mcp_server.dart';
 import 'package:turing_flutter_app/models/session.dart';
 import 'package:turing_flutter_app/models/session_page.dart';
+import 'package:turing_flutter_app/models/tool_descriptor.dart';
 import 'package:turing_flutter_app/networking/api_client.dart';
 import 'package:turing_flutter_app/networking/grpc_client.dart';
 
@@ -1428,6 +1429,83 @@ void main() {
   );
 
   test(
+    'listPseudoServerTools and updateToolPolicyByName map descriptors and gRPC statuses',
+    () async {
+      final service = _CapturingMcpRegistryService()
+        ..listPseudoServerToolsResponse = mcppb.ListPseudoServerToolsResponse(
+          tools: [
+            mcppb.McpToolDescriptor(
+              toolName: 'team.delegate',
+              policy: commonpb.ToolPolicy.TOOL_POLICY_SAFE,
+              enabled: true,
+              present: true,
+            ),
+          ],
+        )
+        ..updateToolPolicyByNameResponse = mcppb.McpToolDescriptor(
+          toolName: 'team.delegate',
+          policy: commonpb.ToolPolicy.TOOL_POLICY_APPROVAL_REQUIRED,
+          enabled: true,
+          present: true,
+        );
+      final api = await _startMcpRegistryApi(service);
+
+      final tools = await api.listPseudoServerTools(serverName: 'team');
+      expect(service.listPseudoServerToolsRequest?.serverName, 'team');
+      expect(tools, hasLength(1));
+      expect(tools.single.toolName, 'team.delegate');
+      expect(tools.single.policy, ToolPolicy.safe);
+
+      final updated = await api.updateToolPolicyByName(
+        serverName: 'team',
+        toolName: 'team.delegate',
+        policy: ToolPolicy.approvalRequired,
+      );
+      expect(service.updateToolPolicyByNameRequest?.serverName, 'team');
+      expect(
+        service.updateToolPolicyByNameRequest?.toolName,
+        'team.delegate',
+      );
+      expect(
+        service.updateToolPolicyByNameRequest?.policy,
+        commonpb.ToolPolicy.TOOL_POLICY_APPROVAL_REQUIRED,
+      );
+      expect(updated.policy, ToolPolicy.approvalRequired);
+
+      service.listPseudoServerToolsError = const grpc.GrpcError.unimplemented(
+        'not supported on older server',
+      );
+      await expectLater(
+        api.listPseudoServerTools(serverName: 'team'),
+        throwsA(
+          isA<TuringApiException>()
+              .having((e) => e.code, 'code', 'unimplemented')
+              .having(
+                (e) => e.message,
+                'message',
+                'not supported on older server',
+              ),
+        ),
+      );
+
+      service.updateToolPolicyByNameError =
+          const grpc.GrpcError.failedPrecondition('policy update refused');
+      await expectLater(
+        api.updateToolPolicyByName(
+          serverName: 'team',
+          toolName: 'team.delegate',
+          policy: ToolPolicy.disabled,
+        ),
+        throwsA(
+          isA<TuringApiException>()
+              .having((e) => e.code, 'code', 'failed_precondition')
+              .having((e) => e.message, 'message', 'policy update refused'),
+        ),
+      );
+    },
+  );
+
+  test(
     'TuringApi defaults for setMcpServerCustomHeaders and '
     'setMcpServerOAuthConfig throw mcp_registry_unsupported',
     () {
@@ -1890,6 +1968,38 @@ class _CapturingMcpRegistryService extends mcpgrpc.McpRegistryServiceBase {
   int listMcpServersCallCount = 0;
   mcppb.ListMcpServersResponse listMcpServersResponse =
       mcppb.ListMcpServersResponse();
+
+  mcppb.ListPseudoServerToolsRequest? listPseudoServerToolsRequest;
+  mcppb.ListPseudoServerToolsResponse listPseudoServerToolsResponse =
+      mcppb.ListPseudoServerToolsResponse();
+  grpc.GrpcError? listPseudoServerToolsError;
+
+  mcppb.UpdateToolPolicyByNameRequest? updateToolPolicyByNameRequest;
+  mcppb.McpToolDescriptor updateToolPolicyByNameResponse =
+      mcppb.McpToolDescriptor();
+  grpc.GrpcError? updateToolPolicyByNameError;
+
+  @override
+  Future<mcppb.ListPseudoServerToolsResponse> listPseudoServerTools(
+    grpc.ServiceCall call,
+    mcppb.ListPseudoServerToolsRequest request,
+  ) async {
+    listPseudoServerToolsRequest = request;
+    final error = listPseudoServerToolsError;
+    if (error != null) throw error;
+    return listPseudoServerToolsResponse;
+  }
+
+  @override
+  Future<mcppb.McpToolDescriptor> updateToolPolicyByName(
+    grpc.ServiceCall call,
+    mcppb.UpdateToolPolicyByNameRequest request,
+  ) async {
+    updateToolPolicyByNameRequest = request;
+    final error = updateToolPolicyByNameError;
+    if (error != null) throw error;
+    return updateToolPolicyByNameResponse;
+  }
 
   @override
   Future<mcppb.ListMcpServersResponse> listMcpServers(

@@ -27,7 +27,7 @@ TuringAgent is a local-first AI orchestration platform: a thin, protocol-driven 
 ## Capabilities and Constraints
 
 - Shipped desktop surfaces: `Chats`, `Needs you`, `Skills`, `Memory`, `Integrations` (GitHub functional; IMAP/CalDAV/Notion/Google/Microsoft/Slack honestly shown unsupported), `MCPs` (MCP `2025-11-25` Streamable HTTP registry), `Automations` (interval/daily + owner quiet switch), `Agents` (local default + external model routes including native Anthropic/Gemini/OpenAI + experimental specialist team profiles), `Telemetry` (local-only usage aggregates), `Audit` (redacted, filtered audit log viewer), `Search` (exact-phrase FTS5; stays open on hit selection until dismissed per guarded contract), and `Settings` (connection, health probe, model provider, appearance, and paired devices).
-- Technical constraints: Flutter `>=3.47.0` / Dart `^3.13.0` using `package:material_ui` (never deprecated `package:flutter/material.dart`); `flutter_markdown` requires `markdownStyleSheetFromTheme` and `appLocalizationsDelegates`; `tools/docs` status guard tests enforce specific UI/wiring contracts.
+- Technical constraints: Flutter `>=3.47.0` / Dart `^3.13.0` using `package:material_ui` (never deprecated `package:flutter/material.dart`); `flutter_markdown_plus` uses `markdownStyleSheetFromTheme` and `appLocalizationsDelegates`; `tools/docs` status guard tests enforce specific UI/wiring contracts.
 - Deliberate absences (must never be fabricated in UI): no mobile remote reachability yet (`SEC-001`/`MOB-001` pending), no channels, no automatic memory extraction, no fake telemetry or mock dashboards.
 
 ## Brand Commitments
