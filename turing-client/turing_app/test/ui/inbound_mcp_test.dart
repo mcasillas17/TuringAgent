@@ -596,8 +596,519 @@ void main() {
       },
     );
 
+    testWidgets(
+      'lists pending OAuth 2.1 requests, approves with explicit consent & immediate one-time code, and denies requests',
+      (tester) async {
+        final copied = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              final text = (call.arguments as Map)['text'] as String?;
+              if (text != null) copied.add(text);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+
+        final api = _InboundMcpApi(
+          clients: [
+            InboundMcpClient(
+              clientId: 'mcpcli_dots',
+              name: 'OpenAI Dots',
+              status: InboundMcpClientStatus.active,
+              authMode: InboundMcpAuthMode.oauthPublic,
+              redirectUris: const ['https://dots.openai.example/oauth/cb'],
+              egressGranted: false,
+              maxResponseBytes: 8192,
+              allowedTools: const ['files/files.read'],
+              hostProfile: 'openai_dots',
+              scopes: const [
+                InboundMcpScope.memoryRead,
+                InboundMcpScope.eventsSubscribe,
+              ],
+              activeSubscriptionCount: 1,
+            ),
+          ],
+          oauthRequests: [
+            InboundMcpOAuthRequest(
+              requestId: 'req_1',
+              clientId: 'mcpcli_dots',
+              clientName: 'OpenAI Dots',
+              redirectUri: 'https://dots.openai.example/oauth/cb',
+              requestedScopes: const [
+                InboundMcpScope.memoryRead,
+                InboundMcpScope.tasksSubmit,
+                InboundMcpScope.unknown,
+              ],
+              resource: 'https://turing.example/mcp',
+              status: InboundMcpOAuthRequestStatus.pending,
+              expiresAt: DateTime.utc(2027, 1, 1, 12, 0, 0),
+            ),
+            InboundMcpOAuthRequest(
+              requestId: 'req_2',
+              clientId: 'mcpcli_dots',
+              clientName: 'Claude Duet',
+              redirectUri: 'https://duet.claude.example/cb',
+              requestedScopes: const [InboundMcpScope.memoryRead],
+              status: InboundMcpOAuthRequestStatus.pending,
+            ),
+          ],
+        );
+        await _pumpSection(tester, api);
+
+        expect(find.text('OAuth 2.1 authorization requests'), findsOneWidget);
+        expect(find.text('2 pending'), findsOneWidget);
+        expect(find.text('PKCE S256'), findsNWidgets(2));
+        expect(find.text('OAuth 2.1 (PKCE public)'), findsOneWidget);
+        expect(find.text('Host: OpenAI Dots'), findsOneWidget);
+        expect(find.text('Client ID: mcpcli_dots'), findsWidgets);
+        expect(find.text('Host egress blocked'), findsOneWidget);
+        expect(find.text('Max 8,192 B'), findsOneWidget);
+        // Copy client ID directly from the client card.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpCopyClientId-mcpcli_dots')),
+        );
+        expect(copied.last, 'mcpcli_dots');
+        // OAuth clients hide Rotate token (backend rejects bearer rotation).
+        expect(
+          find.byKey(const Key('inboundMcpRotateToken-mcpcli_dots')),
+          findsNothing,
+        );
+
+        // Gate post-approval reload so we verify the one-time authorization
+        // code appears immediately without waiting on listInboundMcpClients.
+        final reloadGate = Completer<List<InboundMcpClient>>();
+        api.listGate = reloadGate;
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthApprove-req_1')),
+        );
+        expect(
+          find.textContaining('single-use PKCE S256 authorization code'),
+          findsOneWidget,
+        );
+        expect(find.text('Requested scopes'), findsOneWidget);
+        expect(
+          find.byKey(const Key('inboundMcpOAuthRequestedScopesChips')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('unrecognized scopes from a newer backend'),
+          findsOneWidget,
+        );
+        // Existing client has events:subscribe & 1 active subscription, which
+        // approving without events:subscribe or egress would remove/revoke.
+        expect(
+          find.byKey(const Key('inboundMcpOAuthReplaceScopesNotice')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('inboundMcpOAuthRevokeSubsNotice')),
+          findsOneWidget,
+        );
+        // Ticking an unrequested scope flags it explicitly.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthScope-memory:propose')),
+        );
+        expect(
+          find.byKey(const Key('inboundMcpOAuthUnrequestedScopesNotice')),
+          findsOneWidget,
+        );
+        // Untick the unrequested scope again.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthScope-memory:propose')),
+        );
+        expect(
+          find.byKey(const Key('inboundMcpOAuthUnrequestedScopesNotice')),
+          findsNothing,
+        );
+
+        // Forbidden remote/recursive server in allowed_tools fails validation.
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpOAuthAllowedTools')),
+          'webhooks/webhooks.trigger',
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthApproveSubmit')),
+        );
+        expect(
+          find.text('Server "webhooks" cannot be allowlisted for inbound clients.'),
+          findsOneWidget,
+        );
+        expect(api.approveOAuthCalls, isEmpty);
+
+        // Narrow scopes, grant host egress, set valid tools and byte cap.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthScope-tasks:submit')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthEgressGranted')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpOAuthAllowedSessions')),
+          'sess_a',
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpOAuthMaxResponseBytes')),
+          '4096',
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpOAuthAllowedTools')),
+          'files/files.read, memory/memory.search',
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthApproveSubmit')),
+        );
+
+        expect(api.approveOAuthCalls, hasLength(1));
+        final call = api.approveOAuthCalls.single;
+        expect(call.requestId, 'req_1');
+        expect(call.approvedScopes, [InboundMcpScope.memoryRead]);
+        expect(call.allowedSessionIds, ['sess_a']);
+        expect(call.egressGranted, isTrue);
+        expect(call.maxResponseBytes, 4096);
+        expect(call.allowedTools, ['files/files.read', 'memory/memory.search']);
+        expect(call.replaceAllowedTools, isTrue);
+
+        // One-time code & callback URL visible before reload completes.
+        expect(find.text('mcpcode_once_test_123'), findsOneWidget);
+        expect(
+          find.text(
+            'https://dots.openai.example/oauth/cb?code=mcpcode_once_test_123',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('inboundMcpOAuthCopyCodeButton')));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('inboundMcpOAuthCopyCallbackButton')),
+        );
+        await tester.pumpAndSettle();
+        expect(copied.sublist(copied.length - 2), [
+          'mcpcode_once_test_123',
+          'https://dots.openai.example/oauth/cb?code=mcpcode_once_test_123',
+        ]);
+
+        reloadGate.complete(List.of(api.clients));
+        await tester.tap(find.byKey(const Key('inboundMcpOAuthApprovedDone')));
+        await tester.pumpAndSettle();
+        expect(find.text('mcpcode_once_test_123'), findsNothing);
+        expect(find.text('Host egress granted'), findsOneWidget);
+
+        // Deny second pending request.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthDeny-req_2')),
+        );
+        await tester.tap(find.byKey(const Key('inboundMcpConfirmDenyOAuth')));
+        await tester.pumpAndSettle();
+        expect(api.deniedOAuthRequestIds, ['req_2']);
+      },
+    );
+
+    testWidgets(
+      'creates client with host preset & OAuth redirect URI (auto fail-closed egress) and updates egress policy',
+      (tester) async {
+        final api = _InboundMcpApi();
+        await _pumpSection(tester, api);
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpAddClientButton')),
+        );
+
+        // Selecting a host preset populates hostProfile and seeds empty name.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpHostPreset-claude_duet')),
+        );
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('inboundMcpCreateName')))
+              .controller!
+              .text,
+          'Claude Duet',
+        );
+        expect(
+          tester
+              .widget<TextField>(
+                find.byKey(const Key('inboundMcpCreateHostProfile')),
+              )
+              .controller!
+              .text,
+          'claude_duet',
+        );
+
+        // Adding a redirect URI flips egressGranted to false (fail-closed).
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpCreateRedirectUris')),
+          'http://insecure.example/cb',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<CheckboxListTile>(
+                find.byKey(const Key('inboundMcpCreateEgressGranted')),
+              )
+              .value,
+          isFalse,
+        );
+
+        // HTTP redirect URI rejected client-side.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpCreateSubmit')),
+        );
+        expect(
+          find.textContaining('exact HTTPS URL'),
+          findsOneWidget,
+        );
+        expect(api.createCalls, isEmpty);
+
+        // Fix redirect URI, set valid byte limit and allowed tool.
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpCreateRedirectUris')),
+          'https://duet.claude.example/oauth/callback',
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpCreateMaxResponseBytes')),
+          '4096',
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpCreateAllowedTools')),
+          'files/files.read',
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpCreateSubmit')),
+        );
+
+        expect(api.createCalls, hasLength(1));
+        expect(api.createCalls.single.hostProfile, 'claude_duet');
+        expect(api.createCalls.single.redirectUris, [
+          'https://duet.claude.example/oauth/callback',
+        ]);
+        expect(api.createCalls.single.egressGranted, isFalse);
+        expect(api.createCalls.single.maxResponseBytes, 4096);
+        expect(api.createCalls.single.allowedTools, ['files/files.read']);
+
+        // OAuth post-create dialog displays copyable client ID + disclosure.
+        expect(
+          find.byKey(const Key('inboundMcpOneTimeClientIdValue')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('inboundMcpCopyClientIdDialogButton')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('cannot be rotated for OAuth clients'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('inboundMcpOneTimeTokenDone')));
+        await tester.pumpAndSettle();
+
+        // Update egress & policy via dialog.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpEditEgressPolicy-mcpcli_1')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpPolicyEgressGranted')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpPolicyMaxResponseBytes')),
+          '12288',
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpPolicyAllowedTools')),
+          'files/files.read\nmemory/memory.search',
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpPolicySubmit')),
+        );
+
+        expect(api.updatePolicyCalls, hasLength(1));
+        expect(api.updatePolicyCalls.single.egressGranted, isTrue);
+        expect(api.updatePolicyCalls.single.maxResponseBytes, 12288);
+        expect(api.updatePolicyCalls.single.allowedTools, [
+          'files/files.read',
+          'memory/memory.search',
+        ]);
+        expect(api.updatePolicyCalls.single.replaceAllowedTools, isTrue);
+        expect(api.updatePolicyCalls.single.replaceRedirectUris, isTrue);
+        expect(find.text('Host egress granted'), findsOneWidget);
+        expect(find.text('Max 12,288 B'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'keeps clients usable when OAuth request listing fails or is unimplemented, and handles OAuth/policy mutation errors and manual egress override',
+      (tester) async {
+        final api = _InboundMcpApi(
+          clients: [
+            InboundMcpClient(
+              clientId: 'mcpcli_1',
+              name: 'Grok Bot',
+              status: InboundMcpClientStatus.active,
+            ),
+          ],
+          oauthRequests: [
+            InboundMcpOAuthRequest(
+              requestId: 'req_err',
+              clientId: 'mcpcli_1',
+              clientName: 'Grok Bot',
+              redirectUri: 'https://grok.example/cb',
+              requestedScopes: const [InboundMcpScope.memoryRead],
+              status: InboundMcpOAuthRequestStatus.pending,
+            ),
+          ],
+        )
+          ..oauthRequestsError = const TuringApiException(
+            code: 'unavailable',
+            message: 'oauth query failed',
+          );
+
+        await _pumpSection(tester, api);
+        expect(find.text('Grok Bot'), findsOneWidget);
+        expect(
+          find.text('Could not load OAuth 2.1 authorization requests'),
+          findsOneWidget,
+        );
+        expect(find.text('oauth query failed'), findsOneWidget);
+
+        // Unimplemented OAuth RPC hides only the OAuth subsection.
+        api.oauthRequestsError = const TuringApiException(
+          code: 'unimplemented',
+          message: 'older backend',
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpRefreshButton')),
+        );
+        expect(find.text('Grok Bot'), findsOneWidget);
+        expect(find.text('OAuth 2.1 authorization requests'), findsNothing);
+
+        // Restore OAuth requests and test approveOAuthError, denyOAuthError,
+        // and updatePolicyError.
+        api
+          ..oauthRequestsError = null
+          ..approveOAuthError = const TuringApiException(
+            code: 'failed_precondition',
+            message: 'authorization request expired',
+          )
+          ..denyOAuthError = const TuringApiException(
+            code: 'unavailable',
+            message: 'deny failed',
+          )
+          ..updatePolicyError = const TuringApiException(
+            code: 'invalid_argument',
+            message: 'policy update rejected',
+          );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpRefreshButton')),
+        );
+
+        // Failed OAuth approval stays in dialog with error and never opens
+        // one-time code dialog.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthApprove-req_err')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthApproveSubmit')),
+        );
+        expect(find.text('authorization request expired'), findsOneWidget);
+        expect(
+          find.byKey(const Key('inboundMcpOAuthOneTimeCodeValue')),
+          findsNothing,
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // Failed OAuth denial shows SnackBar.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthDeny-req_err')),
+        );
+        await tester.tap(find.byKey(const Key('inboundMcpConfirmDenyOAuth')));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('deny failed'), findsOneWidget);
+
+        // Failed egress policy edit stays in dialog with error.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpEditEgressPolicy-mcpcli_1')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpPolicySubmit')),
+        );
+        expect(find.text('policy update rejected'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // Manual egress toggle survives subsequent redirect URI edits, and
+        // preset choice pills become disabled while saving.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpAddClientButton')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpCreateEgressGranted')),
+        );
+        expect(
+          tester
+              .widget<CheckboxListTile>(
+                find.byKey(const Key('inboundMcpCreateEgressGranted')),
+              )
+              .value,
+          isFalse,
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpCreateEgressGranted')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('inboundMcpCreateRedirectUris')),
+          'https://grok.example/cb',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<CheckboxListTile>(
+                find.byKey(const Key('inboundMcpCreateEgressGranted')),
+              )
+              .value,
+          isTrue,
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      },
+    );
+
     for (final brightness in [Brightness.dark, Brightness.light]) {
-      testWidgets('fits narrow 320px viewport cleanly in $brightness mode', (
+      testWidgets('fits narrow 320px viewport cleanly (list + dialogs) in $brightness mode', (
         tester,
       ) async {
         final api = _InboundMcpApi(
@@ -610,6 +1121,27 @@ void main() {
               allowedSessionIds: const ['sess_very_long_identifier_1234567890'],
               status: InboundMcpClientStatus.active,
               activeSubscriptionCount: 2,
+              authMode: InboundMcpAuthMode.oauthPublic,
+              hostProfile: 'openai_dots',
+              egressGranted: true,
+              maxResponseBytes: 16384,
+              allowedTools: const ['files/files.read'],
+              redirectUris: const [
+                'https://very-long-oauth-host.example.com/oauth/callback',
+              ],
+            ),
+          ],
+          oauthRequests: [
+            InboundMcpOAuthRequest(
+              requestId: 'req_long',
+              clientId: 'mcpcli_long',
+              clientName: 'Very Long External MCP Host Client Name Example',
+              redirectUri:
+                  'https://very-long-oauth-host.example.com/oauth/callback',
+              requestedScopes: InboundMcpScope.selectable,
+              resource: 'https://turing.local.example/mcp',
+              status: InboundMcpOAuthRequestStatus.pending,
+              expiresAt: DateTime.utc(2027, 1, 1, 0, 0, 0),
             ),
           ],
           subscriptions: [
@@ -630,6 +1162,39 @@ void main() {
           size: const Size(320, 800),
           brightness: brightness,
         );
+        expect(tester.takeException(), isNull);
+
+        // Open create dialog at 320px.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpAddClientButton')),
+        );
+        expect(find.byKey(const Key('inboundMcpCreateSubmit')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // Open OAuth approval dialog and resulting one-time code dialog at 320px.
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthApprove-req_long')),
+        );
+        expect(
+          find.byKey(const Key('inboundMcpOAuthApproveSubmit')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('inboundMcpOAuthApproveSubmit')),
+        );
+        expect(
+          find.byKey(const Key('inboundMcpOAuthApprovedDone')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byKey(const Key('inboundMcpOAuthApprovedDone')));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       });
     }
@@ -691,11 +1256,21 @@ class _CreateCall {
     required this.name,
     required this.scopes,
     required this.allowedSessionIds,
+    this.redirectUris = const [],
+    this.egressGranted,
+    this.maxResponseBytes = 0,
+    this.allowedTools = const [],
+    this.hostProfile = '',
   });
 
   final String name;
   final List<InboundMcpScope> scopes;
   final List<String> allowedSessionIds;
+  final List<String> redirectUris;
+  final bool? egressGranted;
+  final int maxResponseBytes;
+  final List<String> allowedTools;
+  final String hostProfile;
 }
 
 class _UpdateScopesCall {
@@ -708,6 +1283,46 @@ class _UpdateScopesCall {
   final String clientId;
   final List<InboundMcpScope> scopes;
   final List<String> allowedSessionIds;
+}
+
+class _UpdatePolicyCall {
+  const _UpdatePolicyCall({
+    required this.clientId,
+    required this.egressGranted,
+    required this.maxResponseBytes,
+    required this.allowedTools,
+    required this.redirectUris,
+    required this.replaceAllowedTools,
+    required this.replaceRedirectUris,
+  });
+
+  final String clientId;
+  final bool egressGranted;
+  final int maxResponseBytes;
+  final List<String> allowedTools;
+  final List<String> redirectUris;
+  final bool replaceAllowedTools;
+  final bool replaceRedirectUris;
+}
+
+class _ApproveOAuthCall {
+  const _ApproveOAuthCall({
+    required this.requestId,
+    required this.approvedScopes,
+    required this.allowedSessionIds,
+    required this.egressGranted,
+    required this.maxResponseBytes,
+    required this.allowedTools,
+    required this.replaceAllowedTools,
+  });
+
+  final String requestId;
+  final List<InboundMcpScope> approvedScopes;
+  final List<String> allowedSessionIds;
+  final bool egressGranted;
+  final int maxResponseBytes;
+  final List<String> allowedTools;
+  final bool replaceAllowedTools;
 }
 
 class _UnsupportedInboundMcpApi extends TuringApi
@@ -774,17 +1389,24 @@ class _InboundMcpApi extends _UnsupportedInboundMcpApi {
   _InboundMcpApi({
     List<InboundMcpClient>? clients,
     List<InboundMcpEventSubscription>? subscriptions,
+    List<InboundMcpOAuthRequest>? oauthRequests,
   }) : clients = List.of(clients ?? const []),
-       subscriptions = List.of(subscriptions ?? const []);
+       subscriptions = List.of(subscriptions ?? const []),
+       oauthRequests = List.of(oauthRequests ?? const []);
 
   final List<InboundMcpClient> clients;
   final List<InboundMcpEventSubscription> subscriptions;
+  final List<InboundMcpOAuthRequest> oauthRequests;
   Object? listError;
   Object? subscriptionsError;
+  Object? oauthRequestsError;
   Object? createError;
   bool commitBeforeCreateError = false;
   Object? updateScopesError;
   bool commitBeforeUpdateScopesError = false;
+  Object? updatePolicyError;
+  Object? approveOAuthError;
+  Object? denyOAuthError;
   Object? rotateError;
   Object? revokeClientError;
   Object? deleteClientError;
@@ -794,6 +1416,9 @@ class _InboundMcpApi extends _UnsupportedInboundMcpApi {
   String nextRotatedToken = 'tmcp_default_rotated';
   final List<_CreateCall> createCalls = [];
   final List<_UpdateScopesCall> updatedScopeCalls = [];
+  final List<_UpdatePolicyCall> updatePolicyCalls = [];
+  final List<_ApproveOAuthCall> approveOAuthCalls = [];
+  final List<String> deniedOAuthRequestIds = [];
   final List<String> revokedClientIds = [];
   final List<String> deletedClientIds = [];
   final List<String> revokedSubscriptionIds = [];
@@ -814,12 +1439,22 @@ class _InboundMcpApi extends _UnsupportedInboundMcpApi {
     required String name,
     List<InboundMcpScope> scopes = const [],
     List<String> allowedSessionIds = const [],
+    List<String> redirectUris = const [],
+    bool? egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    String hostProfile = '',
   }) async {
     createCalls.add(
       _CreateCall(
         name: name,
         scopes: List.of(scopes),
         allowedSessionIds: List.of(allowedSessionIds),
+        redirectUris: List.of(redirectUris),
+        egressGranted: egressGranted,
+        maxResponseBytes: maxResponseBytes,
+        allowedTools: List.of(allowedTools),
+        hostProfile: hostProfile,
       ),
     );
     final client = InboundMcpClient(
@@ -829,6 +1464,14 @@ class _InboundMcpApi extends _UnsupportedInboundMcpApi {
       scopes: scopes,
       allowedSessionIds: allowedSessionIds,
       status: InboundMcpClientStatus.active,
+      authMode: redirectUris.isNotEmpty
+          ? InboundMcpAuthMode.oauthPublic
+          : InboundMcpAuthMode.bearer,
+      redirectUris: redirectUris,
+      egressGranted: egressGranted ?? redirectUris.isEmpty,
+      maxResponseBytes: maxResponseBytes > 0 ? maxResponseBytes : 16384,
+      allowedTools: allowedTools,
+      hostProfile: hostProfile,
     );
     if (createError != null) {
       if (commitBeforeCreateError) clients.add(client);
@@ -947,5 +1590,145 @@ class _InboundMcpApi extends _UnsupportedInboundMcpApi {
       callbackUrl: existing.callbackUrl,
       status: InboundMcpSubscriptionStatus.revoked,
     );
+  }
+
+  @override
+  Future<InboundMcpClient> updateInboundMcpClientEgressPolicy({
+    required String clientId,
+    required bool egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    List<String> redirectUris = const [],
+    bool replaceAllowedTools = false,
+    bool replaceRedirectUris = false,
+  }) async {
+    if (updatePolicyError != null) throw updatePolicyError!;
+    updatePolicyCalls.add(
+      _UpdatePolicyCall(
+        clientId: clientId,
+        egressGranted: egressGranted,
+        maxResponseBytes: maxResponseBytes,
+        allowedTools: List.of(allowedTools),
+        redirectUris: List.of(redirectUris),
+        replaceAllowedTools: replaceAllowedTools,
+        replaceRedirectUris: replaceRedirectUris,
+      ),
+    );
+    final idx = clients.indexWhere((c) => c.clientId == clientId);
+    final existing = clients[idx];
+    final updated = InboundMcpClient(
+      clientId: existing.clientId,
+      name: existing.name,
+      tokenHint: existing.tokenHint,
+      scopes: existing.scopes,
+      allowedSessionIds: existing.allowedSessionIds,
+      status: existing.status,
+      authMode: existing.authMode,
+      redirectUris: replaceRedirectUris ? redirectUris : existing.redirectUris,
+      egressGranted: egressGranted,
+      maxResponseBytes:
+          maxResponseBytes > 0 ? maxResponseBytes : existing.maxResponseBytes,
+      allowedTools: replaceAllowedTools ? allowedTools : existing.allowedTools,
+      hostProfile: existing.hostProfile,
+    );
+    clients[idx] = updated;
+    return updated;
+  }
+
+  @override
+  Future<List<InboundMcpOAuthRequest>> listInboundMcpOAuthRequests({
+    String clientId = '',
+  }) async {
+    if (oauthRequestsError != null) throw oauthRequestsError!;
+    return clientId.isEmpty
+        ? List.of(oauthRequests)
+        : oauthRequests.where((r) => r.clientId == clientId).toList();
+  }
+
+  @override
+  Future<InboundMcpOAuthApprovalResult> approveInboundMcpOAuthRequest({
+    required String requestId,
+    required List<InboundMcpScope> approvedScopes,
+    List<String> allowedSessionIds = const [],
+    required bool egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    bool replaceAllowedTools = false,
+  }) async {
+    if (approveOAuthError != null) throw approveOAuthError!;
+    approveOAuthCalls.add(
+      _ApproveOAuthCall(
+        requestId: requestId,
+        approvedScopes: List.of(approvedScopes),
+        allowedSessionIds: List.of(allowedSessionIds),
+        egressGranted: egressGranted,
+        maxResponseBytes: maxResponseBytes,
+        allowedTools: List.of(allowedTools),
+        replaceAllowedTools: replaceAllowedTools,
+      ),
+    );
+    final reqIdx = oauthRequests.indexWhere((r) => r.requestId == requestId);
+    final existingReq = oauthRequests[reqIdx];
+    final updatedReq = InboundMcpOAuthRequest(
+      requestId: existingReq.requestId,
+      clientId: existingReq.clientId,
+      clientName: existingReq.clientName,
+      redirectUri: existingReq.redirectUri,
+      requestedScopes: existingReq.requestedScopes,
+      approvedScopes: approvedScopes,
+      resource: existingReq.resource,
+      status: InboundMcpOAuthRequestStatus.approved,
+      decidedAt: DateTime.utc(2026, 12, 31, 1, 0, 0),
+    );
+    oauthRequests[reqIdx] = updatedReq;
+    final cliIdx = clients.indexWhere((c) => c.clientId == existingReq.clientId);
+    if (cliIdx >= 0) {
+      final existingCli = clients[cliIdx];
+      clients[cliIdx] = InboundMcpClient(
+        clientId: existingCli.clientId,
+        name: existingCli.name,
+        tokenHint: existingCli.tokenHint,
+        scopes: approvedScopes,
+        allowedSessionIds: allowedSessionIds,
+        status: existingCli.status,
+        authMode: existingCli.authMode,
+        redirectUris: existingCli.redirectUris,
+        egressGranted: egressGranted,
+        maxResponseBytes: maxResponseBytes > 0
+            ? maxResponseBytes
+            : existingCli.maxResponseBytes,
+        allowedTools:
+            replaceAllowedTools ? allowedTools : existingCli.allowedTools,
+        hostProfile: existingCli.hostProfile,
+      );
+    }
+    return InboundMcpOAuthApprovalResult(
+      request: updatedReq,
+      authorizationCode: 'mcpcode_once_test_123',
+      callbackUrl:
+          '${existingReq.redirectUri}?code=mcpcode_once_test_123',
+    );
+  }
+
+  @override
+  Future<InboundMcpOAuthRequest> denyInboundMcpOAuthRequest({
+    required String requestId,
+  }) async {
+    if (denyOAuthError != null) throw denyOAuthError!;
+    deniedOAuthRequestIds.add(requestId);
+    final reqIdx = oauthRequests.indexWhere((r) => r.requestId == requestId);
+    final existingReq = oauthRequests[reqIdx];
+    final denied = InboundMcpOAuthRequest(
+      requestId: existingReq.requestId,
+      clientId: existingReq.clientId,
+      clientName: existingReq.clientName,
+      redirectUri: existingReq.redirectUri,
+      requestedScopes: existingReq.requestedScopes,
+      resource: existingReq.resource,
+      status: InboundMcpOAuthRequestStatus.denied,
+      decidedAt: DateTime.utc(2026, 12, 31, 1, 5, 0),
+    );
+    oauthRequests[reqIdx] = denied;
+    return denied;
   }
 }

@@ -5,6 +5,7 @@ import '../../models/agent_descriptor.dart';
 import '../../models/external_agent.dart';
 import '../../networking/api_client.dart';
 import 'a2a_peers_section.dart';
+import 'inbound_a2a_section.dart';
 import 'team_section.dart';
 import 'workspace_pages.dart';
 
@@ -205,6 +206,7 @@ class _AgentsPageState extends State<AgentsPage> {
             },
           ),
           A2aPeersSection(apiClient: widget.apiClient),
+          InboundA2aSection(apiClient: widget.apiClient),
         ],
       ),
     );

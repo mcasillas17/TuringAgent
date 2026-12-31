@@ -4,6 +4,7 @@ import '../../constants/app_colors.dart';
 import '../../models/integration.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
+import 'channels_section.dart';
 import 'webhooks_section.dart';
 import 'workspace_pages.dart';
 
@@ -334,6 +335,7 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
             },
           ),
           WebhooksSection(apiClient: widget.apiClient),
+          ChannelsSection(apiClient: widget.apiClient),
         ],
       ),
     );

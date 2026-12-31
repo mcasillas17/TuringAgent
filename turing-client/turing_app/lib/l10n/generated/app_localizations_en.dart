@@ -2106,4 +2106,1008 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get egressDialogLocalDelegationDetail =>
       'team/team.delegate is enabled for local-only specialists. Specialist work and joined results stay on this machine.';
+
+  @override
+  String get inboundMcpAuthBearer => 'Bearer token';
+
+  @override
+  String get inboundMcpAuthOAuthPublic => 'OAuth 2.1 (PKCE public)';
+
+  @override
+  String get inboundMcpAuthOAuthConfidential => 'OAuth 2.1 (confidential)';
+
+  @override
+  String get inboundMcpAuthUnknown => 'Unknown auth';
+
+  @override
+  String inboundMcpHostProfileChip(String profile) {
+    return 'Host: $profile';
+  }
+
+  @override
+  String get inboundMcpEgressGrantedChip => 'Host egress granted';
+
+  @override
+  String get inboundMcpEgressBlockedChip => 'Host egress blocked';
+
+  @override
+  String inboundMcpMaxResponseBytesChip(String bytes) {
+    return 'Max $bytes B';
+  }
+
+  @override
+  String inboundMcpAllowedToolsLabel(String tools) {
+    return 'Allowed tools: $tools';
+  }
+
+  @override
+  String inboundMcpRedirectUrisLabel(String uris) {
+    return 'Redirect URIs: $uris';
+  }
+
+  @override
+  String get inboundMcpEditEgressPolicyAction => 'Edit egress & policy';
+
+  @override
+  String get inboundMcpHostProfileFieldLabel => 'Host profile (optional)';
+
+  @override
+  String get inboundMcpHostProfileFieldHelper =>
+      'Preset or custom host identifier (up to 64 characters)';
+
+  @override
+  String get inboundMcpHostPresetOpenAiDots => 'OpenAI Dots';
+
+  @override
+  String get inboundMcpHostPresetClaudeDuet => 'Claude Duet';
+
+  @override
+  String get inboundMcpHostPresetGrokBot => 'Grok Bot';
+
+  @override
+  String get inboundMcpHostPresetGeminiSpark => 'Gemini Spark';
+
+  @override
+  String get inboundMcpEgressGrantedFieldLabel =>
+      'Allow responses to leave this machine for this host';
+
+  @override
+  String get inboundMcpEgressGrantedFieldHelper =>
+      'Required before remote OAuth hosts (OpenAI Dots, Claude Duet, Grok Bot, Gemini Spark) can call tools or keep MCP Events subscriptions active.';
+
+  @override
+  String get inboundMcpMaxResponseBytesFieldLabel =>
+      'Max response size (bytes)';
+
+  @override
+  String get inboundMcpMaxResponseBytesFieldHelper =>
+      'Bounded between 1,024 and 16,384 bytes (default 16,384)';
+
+  @override
+  String get inboundMcpAllowedToolsFieldLabel => 'Allowed tools (optional)';
+
+  @override
+  String get inboundMcpAllowedToolsFieldHelper =>
+      'Comma- or newline-separated server/tool entries (max 64). Remote/recursive servers (integrations, web, webhooks, a2a, team) are refused.';
+
+  @override
+  String get inboundMcpRedirectUrisFieldLabel =>
+      'OAuth 2.1 redirect URIs (optional)';
+
+  @override
+  String get inboundMcpRedirectUrisFieldHelper =>
+      'Exact HTTPS redirect URIs with no wildcards, queries, or fragments (max 8). Adding one configures OAuth 2.1 + PKCE.';
+
+  @override
+  String get inboundMcpHostProfileTooLongError =>
+      'Host profile must be 64 characters or fewer.';
+
+  @override
+  String get inboundMcpMaxResponseBytesInvalidError =>
+      'Max response size must be a whole number between 1,024 and 16,384 bytes.';
+
+  @override
+  String get inboundMcpAllowedToolsTooManyError =>
+      'At most 64 allowed tools may be listed.';
+
+  @override
+  String get inboundMcpAllowedToolInvalidError =>
+      'Each allowed tool must use server/tool format (up to 256 bytes) without spaces or control characters.';
+
+  @override
+  String inboundMcpAllowedToolForbiddenServerError(String server) {
+    return 'Server \"$server\" cannot be allowlisted for inbound clients.';
+  }
+
+  @override
+  String get inboundMcpRedirectUrisTooManyError =>
+      'At most 8 OAuth redirect URIs may be listed.';
+
+  @override
+  String get inboundMcpRedirectUriInvalidError =>
+      'Each redirect URI must be an exact HTTPS URL with no wildcards, query string, fragment, or credentials.';
+
+  @override
+  String inboundMcpUpdateEgressPolicyTitle(String name) {
+    return 'Edit egress & policy for \"$name\"';
+  }
+
+  @override
+  String get inboundMcpSavePolicySubmit => 'Save policy';
+
+  @override
+  String get inboundMcpOAuthRequestsHeading =>
+      'OAuth 2.1 authorization requests';
+
+  @override
+  String inboundMcpOAuthPendingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pending',
+      one: '1 pending',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get inboundMcpOAuthLoadErrorTitle =>
+      'Could not load OAuth 2.1 authorization requests';
+
+  @override
+  String get inboundMcpOAuthEmptyBody =>
+      'No pending or recent OAuth 2.1 + PKCE authorization requests. When an external host like OpenAI Dots, Claude Duet, Grok Bot, or Gemini Spark starts OAuth, approve or deny it here.';
+
+  @override
+  String get inboundMcpOAuthStatusPending => 'Pending';
+
+  @override
+  String get inboundMcpOAuthStatusApproved => 'Approved';
+
+  @override
+  String get inboundMcpOAuthStatusDenied => 'Denied';
+
+  @override
+  String get inboundMcpOAuthStatusExpired => 'Expired';
+
+  @override
+  String get inboundMcpOAuthStatusUnknown => 'Unknown';
+
+  @override
+  String get inboundMcpOAuthPkceChip => 'PKCE S256';
+
+  @override
+  String inboundMcpOAuthRedirectUriLabel(String uri) {
+    return 'Redirect URI: $uri';
+  }
+
+  @override
+  String inboundMcpOAuthResourceLabel(String resource) {
+    return 'Resource: $resource';
+  }
+
+  @override
+  String get inboundMcpOAuthRequestedScopesLabel => 'Requested scopes';
+
+  @override
+  String get inboundMcpOAuthApprovedScopesLabel => 'Approved scopes';
+
+  @override
+  String inboundMcpOAuthExpiresLabel(String timestamp) {
+    return 'Expires $timestamp';
+  }
+
+  @override
+  String inboundMcpOAuthDecidedLabel(String timestamp) {
+    return 'Decided $timestamp';
+  }
+
+  @override
+  String get inboundMcpOAuthApproveAction => 'Review & approve';
+
+  @override
+  String get inboundMcpOAuthDenyAction => 'Deny';
+
+  @override
+  String inboundMcpOAuthApproveDialogTitle(String name) {
+    return 'Approve OAuth 2.1 request for \"$name\"';
+  }
+
+  @override
+  String get inboundMcpOAuthConsentDisclosure =>
+      'Approving issues a single-use PKCE S256 authorization code bound strictly to this redirect URI. Only grant the scopes, sessions, tools, and host egress you intend this external host to use.';
+
+  @override
+  String get inboundMcpOAuthRequestedUnknownScopesWarning =>
+      'This request asked for unrecognized scopes from a newer backend. Unrecognized scopes cannot be granted here.';
+
+  @override
+  String get inboundMcpOAuthApproveSubmit => 'Approve & issue code';
+
+  @override
+  String get inboundMcpOAuthApprovingSubmit => 'Approving…';
+
+  @override
+  String inboundMcpOAuthDenyConfirmTitle(String name) {
+    return 'Deny OAuth request for \"$name\"?';
+  }
+
+  @override
+  String get inboundMcpOAuthDenyConfirmBody =>
+      'Denying cancels this pending authorization request immediately. No authorization code or token will be issued.';
+
+  @override
+  String inboundMcpOAuthDenyError(String error) {
+    return 'Could not deny OAuth request: $error';
+  }
+
+  @override
+  String inboundMcpOAuthApprovedResultTitle(String name) {
+    return 'Authorization code issued for \"$name\"';
+  }
+
+  @override
+  String get inboundMcpOAuthApprovedResultWarning =>
+      'Copy the authorization code or callback URL now if completing authorization manually. Turing stores only its SHA-256 digest and never displays this authorization code again.';
+
+  @override
+  String get inboundMcpOAuthAuthCodeLabel => 'Authorization code';
+
+  @override
+  String get inboundMcpOAuthCallbackUrlLabel => 'Callback URL';
+
+  @override
+  String get inboundMcpOAuthCopyCodeAction => 'Copy code';
+
+  @override
+  String get inboundMcpOAuthCopyCallbackAction => 'Copy callback URL';
+
+  @override
+  String get inboundMcpOAuthCodeCopiedMessage =>
+      'Authorization code copied to clipboard.';
+
+  @override
+  String get inboundMcpOAuthCallbackCopiedMessage =>
+      'Callback URL copied to clipboard.';
+
+  @override
+  String get inboundA2aSectionTitle => 'Inbound A2A v1.0 peers';
+
+  @override
+  String get inboundA2aSectionSubtitle =>
+      'Registered peer credentials for external Agent2Agent v1.0 callers reaching Turing\'s opt-in loopback server (A2A-002). Anonymous callers receive zero capability; peers start with zero scopes, run under MEM-017 agent_shareable memory isolation, and keep mutating approvals in Turing.';
+
+  @override
+  String get inboundA2aRefreshTooltip => 'Refresh inbound A2A peers';
+
+  @override
+  String get inboundA2aLoadErrorTitle => 'Could not load inbound A2A peers';
+
+  @override
+  String get inboundA2aAgentCardLabel => 'Local Agent Card path';
+
+  @override
+  String get inboundA2aAgentCardHelper =>
+      'Served on the loopback A2A listener (default 127.0.0.1:3003) at /.well-known/agent-card.json and /v1/card. Requires a registered peer with card:read scope and A2A-Version: 1.0.';
+
+  @override
+  String get inboundA2aCopyCardPathAction => 'Copy path';
+
+  @override
+  String get inboundA2aCardPathCopiedMessage =>
+      'Agent Card path copied to clipboard.';
+
+  @override
+  String get inboundA2aAddPeerAction => 'New inbound A2A peer';
+
+  @override
+  String get inboundA2aEmptyTitle => 'No inbound A2A peers';
+
+  @override
+  String get inboundA2aEmptyBody =>
+      'Register a scoped bearer credential when you want an external A2A v1.0 agent to read Turing\'s Agent Card or submit bounded tasks to explicitly allowed conversations.';
+
+  @override
+  String get inboundA2aStatusActive => 'Active';
+
+  @override
+  String get inboundA2aStatusRevoked => 'Revoked';
+
+  @override
+  String get inboundA2aStatusUnknown => 'Unknown';
+
+  @override
+  String get inboundA2aScopeCardRead => 'Read Agent Card';
+
+  @override
+  String get inboundA2aScopeCardReadHint =>
+      'Fetch /.well-known/agent-card.json and /v1/card';
+
+  @override
+  String get inboundA2aScopeTasksSubmit => 'Submit tasks';
+
+  @override
+  String get inboundA2aScopeTasksSubmitHint =>
+      'Send messages via POST /message:send only in explicitly allowed sessions';
+
+  @override
+  String get inboundA2aScopeTasksRead => 'Read task status';
+
+  @override
+  String get inboundA2aScopeTasksReadHint =>
+      'Poll task status via GET /tasks/<id> for this peer\'s tasks';
+
+  @override
+  String get inboundA2aScopeTasksCancel => 'Cancel tasks';
+
+  @override
+  String get inboundA2aScopeTasksCancelHint =>
+      'Cancel in-flight tasks via POST /tasks/<id>:cancel for this peer';
+
+  @override
+  String get inboundA2aScopeUnknown => 'Unrecognized scope';
+
+  @override
+  String get inboundA2aNoScopesChip => 'No scopes granted';
+
+  @override
+  String inboundA2aTokenHintLabel(String hint) {
+    return 'Token: $hint';
+  }
+
+  @override
+  String inboundA2aRateLimitChip(int rpm) {
+    return '$rpm req/min';
+  }
+
+  @override
+  String inboundA2aMaxResponseBytesChip(String bytes) {
+    return 'Max $bytes B';
+  }
+
+  @override
+  String inboundA2aAllowedSessionsLabel(String sessions) {
+    return 'Allowed sessions: $sessions';
+  }
+
+  @override
+  String inboundA2aAllowedToolsLabel(String tools) {
+    return 'Allowed tools: $tools';
+  }
+
+  @override
+  String inboundA2aAllowedSkillsLabel(String skills) {
+    return 'Allowed skills: $skills';
+  }
+
+  @override
+  String inboundA2aLastUsedLabel(String timestamp) {
+    return 'Last used $timestamp';
+  }
+
+  @override
+  String get inboundA2aLastUsedNever => 'Never used';
+
+  @override
+  String inboundA2aRevokedAtLabel(String timestamp) {
+    return 'Revoked $timestamp';
+  }
+
+  @override
+  String get inboundA2aEditPolicyAction => 'Edit policy';
+
+  @override
+  String get inboundA2aRotateTokenAction => 'Rotate token';
+
+  @override
+  String get inboundA2aRevokeAction => 'Revoke';
+
+  @override
+  String get inboundA2aDeleteAction => 'Delete';
+
+  @override
+  String get inboundA2aCancelAction => 'Cancel';
+
+  @override
+  String get inboundA2aDoneAction => 'Done';
+
+  @override
+  String get inboundA2aCreateDialogTitle => 'New inbound A2A peer';
+
+  @override
+  String inboundA2aUpdatePolicyTitle(String name) {
+    return 'Edit policy for \"$name\"';
+  }
+
+  @override
+  String get inboundA2aNameLabel => 'Peer name';
+
+  @override
+  String get inboundA2aNameHelper =>
+      'Unique label for the calling A2A agent (up to 120 characters)';
+
+  @override
+  String get inboundA2aScopesHeading =>
+      'Granted scopes (none selected by default)';
+
+  @override
+  String get inboundA2aAllowedSessionsFieldLabel =>
+      'Allowed session IDs (optional)';
+
+  @override
+  String get inboundA2aAllowedSessionsFieldHelper =>
+      'Comma- or newline-separated chat session IDs this peer may target (max 64)';
+
+  @override
+  String get inboundA2aAllowedToolsFieldLabel => 'Allowed tools (optional)';
+
+  @override
+  String get inboundA2aAllowedToolsFieldHelper =>
+      'Comma- or newline-separated server/tool entries (max 64). Remote/recursive servers (integrations, web, webhooks, a2a, team) are refused.';
+
+  @override
+  String get inboundA2aAllowedSkillsFieldLabel => 'Allowed skills (optional)';
+
+  @override
+  String get inboundA2aAllowedSkillsFieldHelper =>
+      'One relative skill ID per line (max 64), e.g. dev/review';
+
+  @override
+  String get inboundA2aRateLimitFieldLabel =>
+      'Rate limit (requests per minute)';
+
+  @override
+  String get inboundA2aRateLimitFieldHelper =>
+      'Between 1 and 600 requests per minute (default 30)';
+
+  @override
+  String get inboundA2aMaxResponseBytesFieldLabel =>
+      'Max response size (bytes)';
+
+  @override
+  String get inboundA2aMaxResponseBytesFieldHelper =>
+      'Between 1,024 and 16,384 bytes (default 4,096)';
+
+  @override
+  String get inboundA2aCreateSubmit => 'Create peer';
+
+  @override
+  String get inboundA2aCreatingSubmit => 'Creating…';
+
+  @override
+  String get inboundA2aSavePolicySubmit => 'Save policy';
+
+  @override
+  String get inboundA2aSavingSubmit => 'Saving…';
+
+  @override
+  String get inboundA2aRotatingSubmit => 'Rotating…';
+
+  @override
+  String get inboundA2aEditUnknownScopesWarning =>
+      'This peer holds unrecognized scopes from a newer backend. Saving changes here will remove them.';
+
+  @override
+  String get inboundA2aNameRequiredError => 'Enter a peer name.';
+
+  @override
+  String get inboundA2aNameTooLongError =>
+      'Peer name must be 120 characters or fewer.';
+
+  @override
+  String get inboundA2aAllowedSessionsTooManyError =>
+      'At most 64 allowed session IDs may be listed.';
+
+  @override
+  String get inboundA2aAllowedSessionIdTooLongError =>
+      'Each session ID must be 256 characters or fewer.';
+
+  @override
+  String get inboundA2aAllowedSkillsTooManyError =>
+      'At most 64 allowed skills may be listed.';
+
+  @override
+  String get inboundA2aAllowedSkillInvalidError =>
+      'Each skill ID must be a relative path (up to 256 bytes) without leading slash, \'..\', backslash, or control characters.';
+
+  @override
+  String get inboundA2aRateLimitInvalidError =>
+      'Rate limit must be a whole number between 1 and 600 requests per minute.';
+
+  @override
+  String get inboundA2aMaxResponseBytesInvalidError =>
+      'Max response size must be a whole number between 1,024 and 16,384 bytes.';
+
+  @override
+  String inboundA2aRotateConfirmTitle(String name) {
+    return 'Rotate token for \"$name\"?';
+  }
+
+  @override
+  String get inboundA2aRotateConfirmBody =>
+      'Rotating immediately invalidates the previous bearer token and displays a new token once. Update the external A2A peer with the replacement token.';
+
+  @override
+  String inboundA2aRevokeConfirmTitle(String name) {
+    return 'Revoke \"$name\"?';
+  }
+
+  @override
+  String get inboundA2aRevokeConfirmBody =>
+      'Revoking immediately invalidates this peer\'s bearer token and refuses all future A2A calls. Audit records remain.';
+
+  @override
+  String inboundA2aDeleteConfirmTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String get inboundA2aDeleteConfirmBody =>
+      'Deleting permanently removes this inbound A2A peer credential. Audit records remain.';
+
+  @override
+  String inboundA2aOneTimeTokenCreatedTitle(String name) {
+    return 'Bearer token for \"$name\"';
+  }
+
+  @override
+  String inboundA2aOneTimeTokenRotatedTitle(String name) {
+    return 'New bearer token for \"$name\"';
+  }
+
+  @override
+  String get inboundA2aOneTimeTokenWarning =>
+      'Copy this bearer token now. Turing stores only its SHA-256 digest and can never display it again after you close this dialog.';
+
+  @override
+  String get inboundA2aCopyTokenAction => 'Copy token';
+
+  @override
+  String get inboundA2aTokenCopiedMessage =>
+      'Bearer token copied to clipboard.';
+
+  @override
+  String inboundA2aMutationError(String name, String error) {
+    return 'Could not update \"$name\": $error';
+  }
+
+  @override
+  String get channelsSectionTitle => 'Channels & Slack Socket Mode';
+
+  @override
+  String get channelsSectionSubtitle =>
+      'Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket, no inbound port). Group chats and unbound senders are refused before any model run or message storage.';
+
+  @override
+  String get channelsRefreshTooltip =>
+      'Refresh channel bindings and deliveries';
+
+  @override
+  String get channelsLoadErrorTitle => 'Could not load channel bindings';
+
+  @override
+  String get channelsCustodyNoticeTitle =>
+      'Third-party platform custody — not end-to-end encrypted';
+
+  @override
+  String get channelsCustodyNoticeBody =>
+      'Slack receives and holds direct-message traffic under Slack\'s platform custody; Turing never claims end-to-end encryption over Slack. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing\'s native app.';
+
+  @override
+  String get channelsStorageUnconfiguredTitle =>
+      'Channel token storage is not configured';
+
+  @override
+  String get channelsStorageUnconfiguredFallback =>
+      'Set TURING_INTEGRATION_KEY on the backend so write-only Slack tokens can be stored sealed.';
+
+  @override
+  String get channelsAddBindingAction => 'Bind Slack DM';
+
+  @override
+  String get channelsEmptyTitle => 'No channel bindings configured';
+
+  @override
+  String get channelsEmptyBody =>
+      'Bind your exact Slack workspace, user ID, and direct-message channel (D…) to talk to Turing from Slack DMs using sealed Socket Mode tokens.';
+
+  @override
+  String get channelsPlatformSlack => 'Slack Socket Mode DM';
+
+  @override
+  String get channelsPlatformUnknown => 'Unknown platform';
+
+  @override
+  String get channelsBindingStatusActive => 'Active';
+
+  @override
+  String get channelsBindingStatusRevoked => 'Revoked';
+
+  @override
+  String get channelsBindingStatusUnknown => 'Unknown';
+
+  @override
+  String channelsWorkspaceLabel(String id) {
+    return 'Workspace: $id';
+  }
+
+  @override
+  String channelsOwnerUserLabel(String id) {
+    return 'Owner: $id';
+  }
+
+  @override
+  String channelsDmChannelLabel(String id) {
+    return 'DM channel: $id';
+  }
+
+  @override
+  String channelsSessionLabel(String id) {
+    return 'Session: $id';
+  }
+
+  @override
+  String channelsAppTokenHintLabel(String hint) {
+    return 'App token: $hint';
+  }
+
+  @override
+  String channelsBotTokenHintLabel(String hint) {
+    return 'Bot token: $hint';
+  }
+
+  @override
+  String channelsSigningSecretHintLabel(String hint) {
+    return 'Signing secret: $hint';
+  }
+
+  @override
+  String get channelsPointerFallbackEnabledChip => 'Oversize: app pointer';
+
+  @override
+  String get channelsPointerFallbackDisabledChip =>
+      'Oversize: drop content-free';
+
+  @override
+  String get channelsCredentialsUnreadableWarning =>
+      'Stored tokens cannot be decrypted with the backend\'s current key. Rotate the tokens or revoke and recreate this binding.';
+
+  @override
+  String channelsConsentGrantedAtLabel(String timestamp) {
+    return 'Consent granted $timestamp';
+  }
+
+  @override
+  String channelsRevokedAtLabel(String timestamp) {
+    return 'Revoked $timestamp';
+  }
+
+  @override
+  String get channelsRotateTokensAction => 'Rotate tokens';
+
+  @override
+  String get channelsRevokeAction => 'Revoke';
+
+  @override
+  String get channelsDeleteAction => 'Delete';
+
+  @override
+  String get channelsCancelAction => 'Cancel';
+
+  @override
+  String get channelsCreateDialogTitle => 'Bind Slack Socket Mode DM';
+
+  @override
+  String get channelsDisplayNameLabel => 'Binding name';
+
+  @override
+  String get channelsDisplayNameHelper =>
+      'Human-friendly label (up to 120 characters), e.g. \"Personal Slack DM\"';
+
+  @override
+  String get channelsWorkspaceIdLabel => 'Slack workspace ID';
+
+  @override
+  String get channelsWorkspaceIdHelper =>
+      'Exact Slack team or enterprise ID starting with T or E (e.g. T01234567)';
+
+  @override
+  String get channelsOwnerUserIdLabel => 'Owner Slack user ID';
+
+  @override
+  String get channelsOwnerUserIdHelper =>
+      'Exact Slack member ID starting with U or W (e.g. U01234567)';
+
+  @override
+  String get channelsDmChannelIdLabel => 'Direct-message channel ID';
+
+  @override
+  String get channelsDmChannelIdHelper =>
+      'Exact 1:1 DM channel ID starting with D (e.g. D01234567). Group channels are refused.';
+
+  @override
+  String get channelsSessionIdLabel => 'Chat session ID (optional)';
+
+  @override
+  String get channelsSessionIdHelper =>
+      'Leave empty to create a dedicated chat session with minimal-context defaults';
+
+  @override
+  String get channelsAppTokenLabel => 'Socket Mode app token (xapp-…)';
+
+  @override
+  String get channelsAppTokenHelper =>
+      'Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again.';
+
+  @override
+  String get channelsBotTokenLabel => 'Slack bot token (xoxb-…)';
+
+  @override
+  String get channelsBotTokenHelper =>
+      'Write-only Slack bot token starting with xoxb-. Sealed on the backend and never shown again.';
+
+  @override
+  String get channelsSigningSecretLabel => 'Signing secret (optional)';
+
+  @override
+  String get channelsSigningSecretHelper =>
+      'Optional write-only Slack signing secret. Sealed on the backend and never shown again.';
+
+  @override
+  String get channelsPointerFallbackCheckboxTitle =>
+      'Send a short pointer to the Turing app when replies exceed Slack size limits';
+
+  @override
+  String get channelsPointerFallbackCheckboxSubtitle =>
+      'When unchecked, oversize deliverables are refused and recorded as content-free drops (never silently truncated or split).';
+
+  @override
+  String get channelsConsentCheckboxTitle =>
+      'I acknowledge Slack holds DM traffic under third-party platform custody (Turing does not claim end-to-end encryption over Slack), group chats are refused, and all tokens are write-only.';
+
+  @override
+  String get channelsCreateSubmit => 'Create binding';
+
+  @override
+  String get channelsCreatingSubmit => 'Binding…';
+
+  @override
+  String channelsRotateDialogTitle(String name) {
+    return 'Rotate tokens for \"$name\"';
+  }
+
+  @override
+  String get channelsRotateDialogHelper =>
+      'Enter one or more replacement secrets. Leave any field empty to keep its existing sealed token. All values are write-only and never shown again.';
+
+  @override
+  String get channelsRotateAppTokenLabel => 'New app token (xapp-…, optional)';
+
+  @override
+  String get channelsRotateBotTokenLabel => 'New bot token (xoxb-…, optional)';
+
+  @override
+  String get channelsRotateSigningSecretLabel =>
+      'New signing secret (optional)';
+
+  @override
+  String get channelsRotateSubmit => 'Save tokens';
+
+  @override
+  String get channelsRotatingSubmit => 'Saving…';
+
+  @override
+  String get channelsDisplayNameInvalidError =>
+      'Binding name must be 1–120 characters.';
+
+  @override
+  String get channelsWorkspaceIdInvalidError =>
+      'Workspace ID must be a Slack ID starting with T or E followed by letters or digits.';
+
+  @override
+  String get channelsOwnerUserIdInvalidError =>
+      'Owner user ID must be a Slack ID starting with U or W followed by letters or digits.';
+
+  @override
+  String get channelsDmChannelIdInvalidError =>
+      'Only direct-message channel IDs starting with D are supported; group chats are refused.';
+
+  @override
+  String get channelsAppTokenInvalidError =>
+      'App token must start with xapp- and contain no spaces or control characters.';
+
+  @override
+  String get channelsBotTokenInvalidError =>
+      'Bot token must start with xoxb- and contain no spaces or control characters.';
+
+  @override
+  String get channelsSigningSecretInvalidError =>
+      'Signing secret is too long or contains forbidden characters.';
+
+  @override
+  String get channelsRotateRequiresTokenError =>
+      'Enter at least one token or signing secret to rotate.';
+
+  @override
+  String channelsRevokeConfirmTitle(String name) {
+    return 'Revoke \"$name\"?';
+  }
+
+  @override
+  String get channelsRevokeConfirmBody =>
+      'Revoking immediately destroys the sealed Slack tokens and stops Socket Mode ingestion and delivery for this binding. Revoking here does not delete the app or tokens inside Slack.';
+
+  @override
+  String channelsDeleteConfirmTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String get channelsDeleteConfirmBody =>
+      'Deleting permanently removes this binding record, its sealed tokens, and its delivery ledger rows. Audit records remain.';
+
+  @override
+  String channelsMutationError(String name, String error) {
+    return 'Could not update \"$name\": $error';
+  }
+
+  @override
+  String get channelsDeliveriesHeading => 'Outbound delivery ledger';
+
+  @override
+  String get channelsDeliveriesFilterAll => 'All bindings';
+
+  @override
+  String get channelsDeliveriesLoadErrorTitle =>
+      'Could not load channel deliveries';
+
+  @override
+  String get channelsDeliveriesEmptyBody =>
+      'No outbound channel deliveries recorded yet.';
+
+  @override
+  String get channelsDeliveryStatusQueued => 'Queued';
+
+  @override
+  String get channelsDeliveryStatusInFlight => 'In flight';
+
+  @override
+  String get channelsDeliveryStatusSent => 'Sent';
+
+  @override
+  String get channelsDeliveryStatusDeferred => 'Deferred';
+
+  @override
+  String get channelsDeliveryStatusDropped => 'Dropped';
+
+  @override
+  String get channelsDeliveryStatusGone => 'Gone';
+
+  @override
+  String get channelsDeliveryStatusUncertain => 'Uncertain';
+
+  @override
+  String get channelsDeliveryStatusExpired => 'Expired';
+
+  @override
+  String get channelsDeliveryStatusUnknown => 'Unknown';
+
+  @override
+  String get channelsDeliveryReasonTurnReply => 'Turn reply';
+
+  @override
+  String get channelsDeliveryReasonUsableResult => 'Usable result';
+
+  @override
+  String get channelsDeliveryReasonActionableObligation =>
+      'Actionable obligation';
+
+  @override
+  String get channelsDeliveryReasonDueReminder => 'Due reminder';
+
+  @override
+  String get channelsDeliveryReasonRequestedStatus => 'Requested status';
+
+  @override
+  String get channelsDeliveryReasonUnknown => 'Unknown reason';
+
+  @override
+  String get channelsDeliveryPointerOnlyChip => 'App pointer';
+
+  @override
+  String channelsDeliveryBindingLabel(String binding) {
+    return 'Binding: $binding';
+  }
+
+  @override
+  String channelsDeliveryMetaLine(
+    int sequence,
+    int generation,
+    int attempts,
+    int maxAttempts,
+  ) {
+    return 'Seq #$sequence · Gen $generation · $attempts/$maxAttempts attempts';
+  }
+
+  @override
+  String get channelsDeliveryContentFreeNote =>
+      'Content-free ledger entry (no message text retained).';
+
+  @override
+  String get channelsDeliveryUncertainWarning =>
+      'Outcome could not be confirmed after an interrupted send. Turing never silently replays uncertain deliveries.';
+
+  @override
+  String channelsDeliveryTerminalReasonLabel(String code) {
+    return 'Reason: $code';
+  }
+
+  @override
+  String channelsDeliveryPlatformMsgLabel(String id) {
+    return 'Slack message ID: $id';
+  }
+
+  @override
+  String channelsDeliveryLastAttemptLabel(String timestamp) {
+    return 'Last attempt $timestamp';
+  }
+
+  @override
+  String channelsDeliveryNextAttemptLabel(String timestamp) {
+    return 'Next attempt $timestamp';
+  }
+
+  @override
+  String channelsDeliveryCreatedAtLabel(String timestamp) {
+    return 'Queued $timestamp';
+  }
+
+  @override
+  String inboundMcpClientIdLabel(String clientId) {
+    return 'Client ID: $clientId';
+  }
+
+  @override
+  String get inboundMcpClientIdFieldHeading => 'OAuth client ID';
+
+  @override
+  String get inboundMcpCopyClientIdAction => 'Copy client ID';
+
+  @override
+  String get inboundMcpClientIdCopiedMessage =>
+      'Client ID copied to clipboard.';
+
+  @override
+  String get inboundMcpOneTimeOAuthClientTokenWarning =>
+      'Configure your external OAuth host with this client ID. The static bearer token below also grants direct access and cannot be rotated for OAuth clients — revoking the client is the only way to invalidate it. Copy anything you need now; Turing never shows the bearer token again.';
+
+  @override
+  String inboundMcpOAuthUnrequestedScopesWarning(String scopes) {
+    return 'You selected scopes this host did not request: $scopes. Only grant capabilities the host actually needs.';
+  }
+
+  @override
+  String inboundMcpOAuthReplaceScopesWarning(String scopes) {
+    return 'Approving replaces this client\'s existing scopes and will remove: $scopes.';
+  }
+
+  @override
+  String inboundMcpOAuthRevokeSubscriptionsWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Approving without host egress and Subscribe to MCP Events will immediately revoke $count active MCP Events subscriptions.',
+      one: 'Approving without host egress and Subscribe to MCP Events will immediately revoke 1 active MCP Events subscription.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get channelsDeliveriesStatusFilterAll => 'All statuses';
+
+  @override
+  String channelsDeliveriesTruncatedNote(int limit) {
+    return 'Showing the most recent $limit deliveries.';
+  }
 }

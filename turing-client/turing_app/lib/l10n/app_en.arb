@@ -1009,5 +1009,666 @@
   "chatDeleteUserMessageDialogBody": "Deleting this message withdraws the turn, removes it from search, deletes inbox proposals derived from it, and withdraws beliefs whose only evidence came from it.",
   "chatDeleteAssistantMessageDialogBody": "Deleting this reply removes it from the conversation and search index while keeping your prompt.",
   "egressDialogLocalDelegationHeading": "Local specialist delegation",
-  "egressDialogLocalDelegationDetail": "team/team.delegate is enabled for local-only specialists. Specialist work and joined results stay on this machine."
+  "egressDialogLocalDelegationDetail": "team/team.delegate is enabled for local-only specialists. Specialist work and joined results stay on this machine.",
+  "inboundMcpAuthBearer": "Bearer token",
+  "inboundMcpAuthOAuthPublic": "OAuth 2.1 (PKCE public)",
+  "inboundMcpAuthOAuthConfidential": "OAuth 2.1 (confidential)",
+  "inboundMcpAuthUnknown": "Unknown auth",
+  "inboundMcpHostProfileChip": "Host: {profile}",
+  "@inboundMcpHostProfileChip": {
+    "placeholders": {
+      "profile": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpEgressGrantedChip": "Host egress granted",
+  "inboundMcpEgressBlockedChip": "Host egress blocked",
+  "inboundMcpMaxResponseBytesChip": "Max {bytes} B",
+  "@inboundMcpMaxResponseBytesChip": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpAllowedToolsLabel": "Allowed tools: {tools}",
+  "@inboundMcpAllowedToolsLabel": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpRedirectUrisLabel": "Redirect URIs: {uris}",
+  "@inboundMcpRedirectUrisLabel": {
+    "placeholders": {
+      "uris": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpEditEgressPolicyAction": "Edit egress & policy",
+  "inboundMcpHostProfileFieldLabel": "Host profile (optional)",
+  "inboundMcpHostProfileFieldHelper": "Preset or custom host identifier (up to 64 characters)",
+  "inboundMcpHostPresetOpenAiDots": "OpenAI Dots",
+  "inboundMcpHostPresetClaudeDuet": "Claude Duet",
+  "inboundMcpHostPresetGrokBot": "Grok Bot",
+  "inboundMcpHostPresetGeminiSpark": "Gemini Spark",
+  "inboundMcpEgressGrantedFieldLabel": "Allow responses to leave this machine for this host",
+  "inboundMcpEgressGrantedFieldHelper": "Required before remote OAuth hosts (OpenAI Dots, Claude Duet, Grok Bot, Gemini Spark) can call tools or keep MCP Events subscriptions active.",
+  "inboundMcpMaxResponseBytesFieldLabel": "Max response size (bytes)",
+  "inboundMcpMaxResponseBytesFieldHelper": "Bounded between 1,024 and 16,384 bytes (default 16,384)",
+  "inboundMcpAllowedToolsFieldLabel": "Allowed tools (optional)",
+  "inboundMcpAllowedToolsFieldHelper": "Comma- or newline-separated server/tool entries (max 64). Remote/recursive servers (integrations, web, webhooks, a2a, team) are refused.",
+  "inboundMcpRedirectUrisFieldLabel": "OAuth 2.1 redirect URIs (optional)",
+  "inboundMcpRedirectUrisFieldHelper": "Exact HTTPS redirect URIs with no wildcards, queries, or fragments (max 8). Adding one configures OAuth 2.1 + PKCE.",
+  "inboundMcpHostProfileTooLongError": "Host profile must be 64 characters or fewer.",
+  "inboundMcpMaxResponseBytesInvalidError": "Max response size must be a whole number between 1,024 and 16,384 bytes.",
+  "inboundMcpAllowedToolsTooManyError": "At most 64 allowed tools may be listed.",
+  "inboundMcpAllowedToolInvalidError": "Each allowed tool must use server/tool format (up to 256 bytes) without spaces or control characters.",
+  "inboundMcpAllowedToolForbiddenServerError": "Server \"{server}\" cannot be allowlisted for inbound clients.",
+  "@inboundMcpAllowedToolForbiddenServerError": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpRedirectUrisTooManyError": "At most 8 OAuth redirect URIs may be listed.",
+  "inboundMcpRedirectUriInvalidError": "Each redirect URI must be an exact HTTPS URL with no wildcards, query string, fragment, or credentials.",
+  "inboundMcpUpdateEgressPolicyTitle": "Edit egress & policy for \"{name}\"",
+  "@inboundMcpUpdateEgressPolicyTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpSavePolicySubmit": "Save policy",
+  "inboundMcpOAuthRequestsHeading": "OAuth 2.1 authorization requests",
+  "inboundMcpOAuthPendingCount": "{count, plural, =1{1 pending} other{{count} pending}}",
+  "@inboundMcpOAuthPendingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboundMcpOAuthLoadErrorTitle": "Could not load OAuth 2.1 authorization requests",
+  "inboundMcpOAuthEmptyBody": "No pending or recent OAuth 2.1 + PKCE authorization requests. When an external host like OpenAI Dots, Claude Duet, Grok Bot, or Gemini Spark starts OAuth, approve or deny it here.",
+  "inboundMcpOAuthStatusPending": "Pending",
+  "inboundMcpOAuthStatusApproved": "Approved",
+  "inboundMcpOAuthStatusDenied": "Denied",
+  "inboundMcpOAuthStatusExpired": "Expired",
+  "inboundMcpOAuthStatusUnknown": "Unknown",
+  "inboundMcpOAuthPkceChip": "PKCE S256",
+  "inboundMcpOAuthRedirectUriLabel": "Redirect URI: {uri}",
+  "@inboundMcpOAuthRedirectUriLabel": {
+    "placeholders": {
+      "uri": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthResourceLabel": "Resource: {resource}",
+  "@inboundMcpOAuthResourceLabel": {
+    "placeholders": {
+      "resource": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthRequestedScopesLabel": "Requested scopes",
+  "inboundMcpOAuthApprovedScopesLabel": "Approved scopes",
+  "inboundMcpOAuthExpiresLabel": "Expires {timestamp}",
+  "@inboundMcpOAuthExpiresLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthDecidedLabel": "Decided {timestamp}",
+  "@inboundMcpOAuthDecidedLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthApproveAction": "Review & approve",
+  "inboundMcpOAuthDenyAction": "Deny",
+  "inboundMcpOAuthApproveDialogTitle": "Approve OAuth 2.1 request for \"{name}\"",
+  "@inboundMcpOAuthApproveDialogTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthConsentDisclosure": "Approving issues a single-use PKCE S256 authorization code bound strictly to this redirect URI. Only grant the scopes, sessions, tools, and host egress you intend this external host to use.",
+  "inboundMcpOAuthRequestedUnknownScopesWarning": "This request asked for unrecognized scopes from a newer backend. Unrecognized scopes cannot be granted here.",
+  "inboundMcpOAuthApproveSubmit": "Approve & issue code",
+  "inboundMcpOAuthApprovingSubmit": "Approving…",
+  "inboundMcpOAuthDenyConfirmTitle": "Deny OAuth request for \"{name}\"?",
+  "@inboundMcpOAuthDenyConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthDenyConfirmBody": "Denying cancels this pending authorization request immediately. No authorization code or token will be issued.",
+  "inboundMcpOAuthDenyError": "Could not deny OAuth request: {error}",
+  "@inboundMcpOAuthDenyError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthApprovedResultTitle": "Authorization code issued for \"{name}\"",
+  "@inboundMcpOAuthApprovedResultTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthApprovedResultWarning": "Copy the authorization code or callback URL now if completing authorization manually. Turing stores only its SHA-256 digest and never displays this authorization code again.",
+  "inboundMcpOAuthAuthCodeLabel": "Authorization code",
+  "inboundMcpOAuthCallbackUrlLabel": "Callback URL",
+  "inboundMcpOAuthCopyCodeAction": "Copy code",
+  "inboundMcpOAuthCopyCallbackAction": "Copy callback URL",
+  "inboundMcpOAuthCodeCopiedMessage": "Authorization code copied to clipboard.",
+  "inboundMcpOAuthCallbackCopiedMessage": "Callback URL copied to clipboard.",
+  "inboundA2aSectionTitle": "Inbound A2A v1.0 peers",
+  "inboundA2aSectionSubtitle": "Registered peer credentials for external Agent2Agent v1.0 callers reaching Turing's opt-in loopback server (A2A-002). Anonymous callers receive zero capability; peers start with zero scopes, run under MEM-017 agent_shareable memory isolation, and keep mutating approvals in Turing.",
+  "inboundA2aRefreshTooltip": "Refresh inbound A2A peers",
+  "inboundA2aLoadErrorTitle": "Could not load inbound A2A peers",
+  "inboundA2aAgentCardLabel": "Local Agent Card path",
+  "inboundA2aAgentCardHelper": "Served on the loopback A2A listener (default 127.0.0.1:3003) at /.well-known/agent-card.json and /v1/card. Requires a registered peer with card:read scope and A2A-Version: 1.0.",
+  "inboundA2aCopyCardPathAction": "Copy path",
+  "inboundA2aCardPathCopiedMessage": "Agent Card path copied to clipboard.",
+  "inboundA2aAddPeerAction": "New inbound A2A peer",
+  "inboundA2aEmptyTitle": "No inbound A2A peers",
+  "inboundA2aEmptyBody": "Register a scoped bearer credential when you want an external A2A v1.0 agent to read Turing's Agent Card or submit bounded tasks to explicitly allowed conversations.",
+  "inboundA2aStatusActive": "Active",
+  "inboundA2aStatusRevoked": "Revoked",
+  "inboundA2aStatusUnknown": "Unknown",
+  "inboundA2aScopeCardRead": "Read Agent Card",
+  "inboundA2aScopeCardReadHint": "Fetch /.well-known/agent-card.json and /v1/card",
+  "inboundA2aScopeTasksSubmit": "Submit tasks",
+  "inboundA2aScopeTasksSubmitHint": "Send messages via POST /message:send only in explicitly allowed sessions",
+  "inboundA2aScopeTasksRead": "Read task status",
+  "inboundA2aScopeTasksReadHint": "Poll task status via GET /tasks/<id> for this peer's tasks",
+  "inboundA2aScopeTasksCancel": "Cancel tasks",
+  "inboundA2aScopeTasksCancelHint": "Cancel in-flight tasks via POST /tasks/<id>:cancel for this peer",
+  "inboundA2aScopeUnknown": "Unrecognized scope",
+  "inboundA2aNoScopesChip": "No scopes granted",
+  "inboundA2aTokenHintLabel": "Token: {hint}",
+  "@inboundA2aTokenHintLabel": {
+    "placeholders": {
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aRateLimitChip": "{rpm} req/min",
+  "@inboundA2aRateLimitChip": {
+    "placeholders": {
+      "rpm": {
+        "type": "int"
+      }
+    }
+  },
+  "inboundA2aMaxResponseBytesChip": "Max {bytes} B",
+  "@inboundA2aMaxResponseBytesChip": {
+    "placeholders": {
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aAllowedSessionsLabel": "Allowed sessions: {sessions}",
+  "@inboundA2aAllowedSessionsLabel": {
+    "placeholders": {
+      "sessions": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aAllowedToolsLabel": "Allowed tools: {tools}",
+  "@inboundA2aAllowedToolsLabel": {
+    "placeholders": {
+      "tools": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aAllowedSkillsLabel": "Allowed skills: {skills}",
+  "@inboundA2aAllowedSkillsLabel": {
+    "placeholders": {
+      "skills": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aLastUsedLabel": "Last used {timestamp}",
+  "@inboundA2aLastUsedLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aLastUsedNever": "Never used",
+  "inboundA2aRevokedAtLabel": "Revoked {timestamp}",
+  "@inboundA2aRevokedAtLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aEditPolicyAction": "Edit policy",
+  "inboundA2aRotateTokenAction": "Rotate token",
+  "inboundA2aRevokeAction": "Revoke",
+  "inboundA2aDeleteAction": "Delete",
+  "inboundA2aCancelAction": "Cancel",
+  "inboundA2aDoneAction": "Done",
+  "inboundA2aCreateDialogTitle": "New inbound A2A peer",
+  "inboundA2aUpdatePolicyTitle": "Edit policy for \"{name}\"",
+  "@inboundA2aUpdatePolicyTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aNameLabel": "Peer name",
+  "inboundA2aNameHelper": "Unique label for the calling A2A agent (up to 120 characters)",
+  "inboundA2aScopesHeading": "Granted scopes (none selected by default)",
+  "inboundA2aAllowedSessionsFieldLabel": "Allowed session IDs (optional)",
+  "inboundA2aAllowedSessionsFieldHelper": "Comma- or newline-separated chat session IDs this peer may target (max 64)",
+  "inboundA2aAllowedToolsFieldLabel": "Allowed tools (optional)",
+  "inboundA2aAllowedToolsFieldHelper": "Comma- or newline-separated server/tool entries (max 64). Remote/recursive servers (integrations, web, webhooks, a2a, team) are refused.",
+  "inboundA2aAllowedSkillsFieldLabel": "Allowed skills (optional)",
+  "inboundA2aAllowedSkillsFieldHelper": "One relative skill ID per line (max 64), e.g. dev/review",
+  "inboundA2aRateLimitFieldLabel": "Rate limit (requests per minute)",
+  "inboundA2aRateLimitFieldHelper": "Between 1 and 600 requests per minute (default 30)",
+  "inboundA2aMaxResponseBytesFieldLabel": "Max response size (bytes)",
+  "inboundA2aMaxResponseBytesFieldHelper": "Between 1,024 and 16,384 bytes (default 4,096)",
+  "inboundA2aCreateSubmit": "Create peer",
+  "inboundA2aCreatingSubmit": "Creating…",
+  "inboundA2aSavePolicySubmit": "Save policy",
+  "inboundA2aSavingSubmit": "Saving…",
+  "inboundA2aRotatingSubmit": "Rotating…",
+  "inboundA2aEditUnknownScopesWarning": "This peer holds unrecognized scopes from a newer backend. Saving changes here will remove them.",
+  "inboundA2aNameRequiredError": "Enter a peer name.",
+  "inboundA2aNameTooLongError": "Peer name must be 120 characters or fewer.",
+  "inboundA2aAllowedSessionsTooManyError": "At most 64 allowed session IDs may be listed.",
+  "inboundA2aAllowedSessionIdTooLongError": "Each session ID must be 256 characters or fewer.",
+  "inboundA2aAllowedSkillsTooManyError": "At most 64 allowed skills may be listed.",
+  "inboundA2aAllowedSkillInvalidError": "Each skill ID must be a relative path (up to 256 bytes) without leading slash, '..', backslash, or control characters.",
+  "inboundA2aRateLimitInvalidError": "Rate limit must be a whole number between 1 and 600 requests per minute.",
+  "inboundA2aMaxResponseBytesInvalidError": "Max response size must be a whole number between 1,024 and 16,384 bytes.",
+  "inboundA2aRotateConfirmTitle": "Rotate token for \"{name}\"?",
+  "@inboundA2aRotateConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aRotateConfirmBody": "Rotating immediately invalidates the previous bearer token and displays a new token once. Update the external A2A peer with the replacement token.",
+  "inboundA2aRevokeConfirmTitle": "Revoke \"{name}\"?",
+  "@inboundA2aRevokeConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aRevokeConfirmBody": "Revoking immediately invalidates this peer's bearer token and refuses all future A2A calls. Audit records remain.",
+  "inboundA2aDeleteConfirmTitle": "Delete \"{name}\"?",
+  "@inboundA2aDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aDeleteConfirmBody": "Deleting permanently removes this inbound A2A peer credential. Audit records remain.",
+  "inboundA2aOneTimeTokenCreatedTitle": "Bearer token for \"{name}\"",
+  "@inboundA2aOneTimeTokenCreatedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aOneTimeTokenRotatedTitle": "New bearer token for \"{name}\"",
+  "@inboundA2aOneTimeTokenRotatedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundA2aOneTimeTokenWarning": "Copy this bearer token now. Turing stores only its SHA-256 digest and can never display it again after you close this dialog.",
+  "inboundA2aCopyTokenAction": "Copy token",
+  "inboundA2aTokenCopiedMessage": "Bearer token copied to clipboard.",
+  "inboundA2aMutationError": "Could not update \"{name}\": {error}",
+  "@inboundA2aMutationError": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsSectionTitle": "Channels & Slack Socket Mode",
+  "channelsSectionSubtitle": "Owner-only direct-message bindings over Slack Socket Mode (outbound WebSocket, no inbound port). Group chats and unbound senders are refused before any model run or message storage.",
+  "channelsRefreshTooltip": "Refresh channel bindings and deliveries",
+  "channelsLoadErrorTitle": "Could not load channel bindings",
+  "channelsCustodyNoticeTitle": "Third-party platform custody — not end-to-end encrypted",
+  "channelsCustodyNoticeBody": "Slack receives and holds direct-message traffic under Slack's platform custody; Turing never claims end-to-end encryption over Slack. Channel turns exclude local_only memory with cross-session recall off by default, and all mutating tool approvals remain strictly in Turing's native app.",
+  "channelsStorageUnconfiguredTitle": "Channel token storage is not configured",
+  "channelsStorageUnconfiguredFallback": "Set TURING_INTEGRATION_KEY on the backend so write-only Slack tokens can be stored sealed.",
+  "channelsAddBindingAction": "Bind Slack DM",
+  "channelsEmptyTitle": "No channel bindings configured",
+  "channelsEmptyBody": "Bind your exact Slack workspace, user ID, and direct-message channel (D…) to talk to Turing from Slack DMs using sealed Socket Mode tokens.",
+  "channelsPlatformSlack": "Slack Socket Mode DM",
+  "channelsPlatformUnknown": "Unknown platform",
+  "channelsBindingStatusActive": "Active",
+  "channelsBindingStatusRevoked": "Revoked",
+  "channelsBindingStatusUnknown": "Unknown",
+  "channelsWorkspaceLabel": "Workspace: {id}",
+  "@channelsWorkspaceLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsOwnerUserLabel": "Owner: {id}",
+  "@channelsOwnerUserLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDmChannelLabel": "DM channel: {id}",
+  "@channelsDmChannelLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsSessionLabel": "Session: {id}",
+  "@channelsSessionLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsAppTokenHintLabel": "App token: {hint}",
+  "@channelsAppTokenHintLabel": {
+    "placeholders": {
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsBotTokenHintLabel": "Bot token: {hint}",
+  "@channelsBotTokenHintLabel": {
+    "placeholders": {
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsSigningSecretHintLabel": "Signing secret: {hint}",
+  "@channelsSigningSecretHintLabel": {
+    "placeholders": {
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsPointerFallbackEnabledChip": "Oversize: app pointer",
+  "channelsPointerFallbackDisabledChip": "Oversize: drop content-free",
+  "channelsCredentialsUnreadableWarning": "Stored tokens cannot be decrypted with the backend's current key. Rotate the tokens or revoke and recreate this binding.",
+  "channelsConsentGrantedAtLabel": "Consent granted {timestamp}",
+  "@channelsConsentGrantedAtLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsRevokedAtLabel": "Revoked {timestamp}",
+  "@channelsRevokedAtLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsRotateTokensAction": "Rotate tokens",
+  "channelsRevokeAction": "Revoke",
+  "channelsDeleteAction": "Delete",
+  "channelsCancelAction": "Cancel",
+  "channelsCreateDialogTitle": "Bind Slack Socket Mode DM",
+  "channelsDisplayNameLabel": "Binding name",
+  "channelsDisplayNameHelper": "Human-friendly label (up to 120 characters), e.g. \"Personal Slack DM\"",
+  "channelsWorkspaceIdLabel": "Slack workspace ID",
+  "channelsWorkspaceIdHelper": "Exact Slack team or enterprise ID starting with T or E (e.g. T01234567)",
+  "channelsOwnerUserIdLabel": "Owner Slack user ID",
+  "channelsOwnerUserIdHelper": "Exact Slack member ID starting with U or W (e.g. U01234567)",
+  "channelsDmChannelIdLabel": "Direct-message channel ID",
+  "channelsDmChannelIdHelper": "Exact 1:1 DM channel ID starting with D (e.g. D01234567). Group channels are refused.",
+  "channelsSessionIdLabel": "Chat session ID (optional)",
+  "channelsSessionIdHelper": "Leave empty to create a dedicated chat session with minimal-context defaults",
+  "channelsAppTokenLabel": "Socket Mode app token (xapp-…)",
+  "channelsAppTokenHelper": "Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again.",
+  "channelsBotTokenLabel": "Slack bot token (xoxb-…)",
+  "channelsBotTokenHelper": "Write-only Slack bot token starting with xoxb-. Sealed on the backend and never shown again.",
+  "channelsSigningSecretLabel": "Signing secret (optional)",
+  "channelsSigningSecretHelper": "Optional write-only Slack signing secret. Sealed on the backend and never shown again.",
+  "channelsPointerFallbackCheckboxTitle": "Send a short pointer to the Turing app when replies exceed Slack size limits",
+  "channelsPointerFallbackCheckboxSubtitle": "When unchecked, oversize deliverables are refused and recorded as content-free drops (never silently truncated or split).",
+  "channelsConsentCheckboxTitle": "I acknowledge Slack holds DM traffic under third-party platform custody (Turing does not claim end-to-end encryption over Slack), group chats are refused, and all tokens are write-only.",
+  "channelsCreateSubmit": "Create binding",
+  "channelsCreatingSubmit": "Binding…",
+  "channelsRotateDialogTitle": "Rotate tokens for \"{name}\"",
+  "@channelsRotateDialogTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsRotateDialogHelper": "Enter one or more replacement secrets. Leave any field empty to keep its existing sealed token. All values are write-only and never shown again.",
+  "channelsRotateAppTokenLabel": "New app token (xapp-…, optional)",
+  "channelsRotateBotTokenLabel": "New bot token (xoxb-…, optional)",
+  "channelsRotateSigningSecretLabel": "New signing secret (optional)",
+  "channelsRotateSubmit": "Save tokens",
+  "channelsRotatingSubmit": "Saving…",
+  "channelsDisplayNameInvalidError": "Binding name must be 1–120 characters.",
+  "channelsWorkspaceIdInvalidError": "Workspace ID must be a Slack ID starting with T or E followed by letters or digits.",
+  "channelsOwnerUserIdInvalidError": "Owner user ID must be a Slack ID starting with U or W followed by letters or digits.",
+  "channelsDmChannelIdInvalidError": "Only direct-message channel IDs starting with D are supported; group chats are refused.",
+  "channelsAppTokenInvalidError": "App token must start with xapp- and contain no spaces or control characters.",
+  "channelsBotTokenInvalidError": "Bot token must start with xoxb- and contain no spaces or control characters.",
+  "channelsSigningSecretInvalidError": "Signing secret is too long or contains forbidden characters.",
+  "channelsRotateRequiresTokenError": "Enter at least one token or signing secret to rotate.",
+  "channelsRevokeConfirmTitle": "Revoke \"{name}\"?",
+  "@channelsRevokeConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsRevokeConfirmBody": "Revoking immediately destroys the sealed Slack tokens and stops Socket Mode ingestion and delivery for this binding. Revoking here does not delete the app or tokens inside Slack.",
+  "channelsDeleteConfirmTitle": "Delete \"{name}\"?",
+  "@channelsDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeleteConfirmBody": "Deleting permanently removes this binding record, its sealed tokens, and its delivery ledger rows. Audit records remain.",
+  "channelsMutationError": "Could not update \"{name}\": {error}",
+  "@channelsMutationError": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveriesHeading": "Outbound delivery ledger",
+  "channelsDeliveriesFilterAll": "All bindings",
+  "channelsDeliveriesLoadErrorTitle": "Could not load channel deliveries",
+  "channelsDeliveriesEmptyBody": "No outbound channel deliveries recorded yet.",
+  "channelsDeliveryStatusQueued": "Queued",
+  "channelsDeliveryStatusInFlight": "In flight",
+  "channelsDeliveryStatusSent": "Sent",
+  "channelsDeliveryStatusDeferred": "Deferred",
+  "channelsDeliveryStatusDropped": "Dropped",
+  "channelsDeliveryStatusGone": "Gone",
+  "channelsDeliveryStatusUncertain": "Uncertain",
+  "channelsDeliveryStatusExpired": "Expired",
+  "channelsDeliveryStatusUnknown": "Unknown",
+  "channelsDeliveryReasonTurnReply": "Turn reply",
+  "channelsDeliveryReasonUsableResult": "Usable result",
+  "channelsDeliveryReasonActionableObligation": "Actionable obligation",
+  "channelsDeliveryReasonDueReminder": "Due reminder",
+  "channelsDeliveryReasonRequestedStatus": "Requested status",
+  "channelsDeliveryReasonUnknown": "Unknown reason",
+  "channelsDeliveryPointerOnlyChip": "App pointer",
+  "channelsDeliveryBindingLabel": "Binding: {binding}",
+  "@channelsDeliveryBindingLabel": {
+    "placeholders": {
+      "binding": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryMetaLine": "Seq #{sequence} · Gen {generation} · {attempts}/{maxAttempts} attempts",
+  "@channelsDeliveryMetaLine": {
+    "placeholders": {
+      "sequence": {
+        "type": "int"
+      },
+      "generation": {
+        "type": "int"
+      },
+      "attempts": {
+        "type": "int"
+      },
+      "maxAttempts": {
+        "type": "int"
+      }
+    }
+  },
+  "channelsDeliveryContentFreeNote": "Content-free ledger entry (no message text retained).",
+  "channelsDeliveryUncertainWarning": "Outcome could not be confirmed after an interrupted send. Turing never silently replays uncertain deliveries.",
+  "channelsDeliveryTerminalReasonLabel": "Reason: {code}",
+  "@channelsDeliveryTerminalReasonLabel": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryPlatformMsgLabel": "Slack message ID: {id}",
+  "@channelsDeliveryPlatformMsgLabel": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryLastAttemptLabel": "Last attempt {timestamp}",
+  "@channelsDeliveryLastAttemptLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryNextAttemptLabel": "Next attempt {timestamp}",
+  "@channelsDeliveryNextAttemptLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "channelsDeliveryCreatedAtLabel": "Queued {timestamp}",
+  "@channelsDeliveryCreatedAtLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpClientIdLabel": "Client ID: {clientId}",
+  "@inboundMcpClientIdLabel": {
+    "placeholders": {
+      "clientId": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpClientIdFieldHeading": "OAuth client ID",
+  "inboundMcpCopyClientIdAction": "Copy client ID",
+  "inboundMcpClientIdCopiedMessage": "Client ID copied to clipboard.",
+  "inboundMcpOneTimeOAuthClientTokenWarning": "Configure your external OAuth host with this client ID. The static bearer token below also grants direct access and cannot be rotated for OAuth clients — revoking the client is the only way to invalidate it. Copy anything you need now; Turing never shows the bearer token again.",
+  "inboundMcpOAuthUnrequestedScopesWarning": "You selected scopes this host did not request: {scopes}. Only grant capabilities the host actually needs.",
+  "@inboundMcpOAuthUnrequestedScopesWarning": {
+    "placeholders": {
+      "scopes": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthReplaceScopesWarning": "Approving replaces this client's existing scopes and will remove: {scopes}.",
+  "@inboundMcpOAuthReplaceScopesWarning": {
+    "placeholders": {
+      "scopes": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOAuthRevokeSubscriptionsWarning": "{count, plural, =1{Approving without host egress and Subscribe to MCP Events will immediately revoke 1 active MCP Events subscription.} other{Approving without host egress and Subscribe to MCP Events will immediately revoke {count} active MCP Events subscriptions.}}",
+  "@inboundMcpOAuthRevokeSubscriptionsWarning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "channelsDeliveriesStatusFilterAll": "All statuses",
+  "channelsDeliveriesTruncatedNote": "Showing the most recent {limit} deliveries.",
+  "@channelsDeliveriesTruncatedNote": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -7,6 +7,7 @@ import 'package:turing_flutter_app/features/workspace/agents_page.dart';
 import 'package:turing_flutter_app/features/workspace/session_agent_bar.dart';
 import 'package:turing_flutter_app/features/workspace/team_section.dart';
 import 'package:turing_flutter_app/features/workspace/workspace_pages.dart';
+import 'package:turing_flutter_app/l10n/generated/app_localizations.dart';
 import 'package:turing_flutter_app/models/agent_descriptor.dart';
 import 'package:turing_flutter_app/models/agent_profile.dart';
 import 'package:turing_flutter_app/models/external_agent.dart';
@@ -2445,7 +2446,13 @@ Future<void> _pump(WidgetTester tester, Size size, Widget home) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(MaterialApp(home: home));
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: home,
+    ),
+  );
   await tester.pumpAndSettle();
 }
 

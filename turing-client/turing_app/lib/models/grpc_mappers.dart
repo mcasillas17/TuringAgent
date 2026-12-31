@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:fixnum/fixnum.dart';
+import 'package:protobuf/protobuf.dart' as pb;
 
 import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart'
     as structpb;
@@ -13,11 +14,13 @@ import '../generated/turing/v1/approvals.pb.dart' as approvalpb;
 import '../generated/turing/v1/attention.pb.dart' as attentionpb;
 import '../generated/turing/v1/audit.pb.dart' as auditpb;
 import '../generated/turing/v1/automations.pb.dart' as automationpb;
+import '../generated/turing/v1/channels.pb.dart' as channelpb;
 import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
 import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/health.pb.dart' as healthpb;
+import '../generated/turing/v1/inbound_a2a.pb.dart' as inbounda2apb;
 import '../generated/turing/v1/inbound_mcp.pb.dart' as inboundmcppb;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
 import '../generated/turing/v1/mcp.pb.dart' as mcppb;
@@ -38,9 +41,11 @@ import 'approval.dart' as model_approval;
 import 'attention.dart' as model_attention;
 import 'audit.dart' as model_audit;
 import 'backend_health.dart' as model_health;
+import 'channel.dart' as model_channel;
 import 'delegation.dart' as model_delegation;
 import 'device.dart' as model_device;
 import 'external_agent.dart' as model_external_agent;
+import 'inbound_a2a.dart' as model_inbound_a2a;
 import 'inbound_mcp.dart' as model_inbound_mcp;
 import 'integration.dart' as model_integration;
 import 'automation.dart' as model_automation;
@@ -986,19 +991,75 @@ class GrpcMappers {
     }
   }
 
-  static model_inbound_mcp.InboundMcpClient inboundMcpClientToModel(
-    inboundmcppb.InboundMcpClient client,
+  static model_inbound_mcp.InboundMcpAuthMode inboundMcpAuthModeToModel(
+    inboundmcppb.InboundMcpAuthMode mode,
+  ) {
+    switch (mode) {
+      case inboundmcppb.InboundMcpAuthMode.INBOUND_MCP_AUTH_MODE_BEARER:
+        return model_inbound_mcp.InboundMcpAuthMode.bearer;
+      case inboundmcppb.InboundMcpAuthMode.INBOUND_MCP_AUTH_MODE_OAUTH_PUBLIC:
+        return model_inbound_mcp.InboundMcpAuthMode.oauthPublic;
+      case inboundmcppb
+          .InboundMcpAuthMode
+          .INBOUND_MCP_AUTH_MODE_OAUTH_CONFIDENTIAL:
+        return model_inbound_mcp.InboundMcpAuthMode.oauthConfidential;
+      case inboundmcppb.InboundMcpAuthMode.INBOUND_MCP_AUTH_MODE_UNSPECIFIED:
+      default:
+        return model_inbound_mcp.InboundMcpAuthMode.unknown;
+    }
+  }
+
+  static model_inbound_mcp.InboundMcpOAuthRequestStatus
+  inboundMcpOAuthRequestStatusToModel(
+    inboundmcppb.InboundMcpOAuthRequestStatus status,
+  ) {
+    switch (status) {
+      case inboundmcppb
+          .InboundMcpOAuthRequestStatus
+          .INBOUND_MCP_OAUTH_REQUEST_STATUS_PENDING:
+        return model_inbound_mcp.InboundMcpOAuthRequestStatus.pending;
+      case inboundmcppb
+          .InboundMcpOAuthRequestStatus
+          .INBOUND_MCP_OAUTH_REQUEST_STATUS_APPROVED:
+        return model_inbound_mcp.InboundMcpOAuthRequestStatus.approved;
+      case inboundmcppb
+          .InboundMcpOAuthRequestStatus
+          .INBOUND_MCP_OAUTH_REQUEST_STATUS_DENIED:
+        return model_inbound_mcp.InboundMcpOAuthRequestStatus.denied;
+      case inboundmcppb
+          .InboundMcpOAuthRequestStatus
+          .INBOUND_MCP_OAUTH_REQUEST_STATUS_EXPIRED:
+        return model_inbound_mcp.InboundMcpOAuthRequestStatus.expired;
+      case inboundmcppb
+          .InboundMcpOAuthRequestStatus
+          .INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED:
+      default:
+        return model_inbound_mcp.InboundMcpOAuthRequestStatus.unknown;
+    }
+  }
+
+  static List<model_inbound_mcp.InboundMcpScope> _decodeInboundMcpScopes(
+    List<inboundmcppb.InboundMcpScope> rawScopes,
+    pb.GeneratedMessage message,
+    int fieldNumber,
   ) {
     final scopes = <model_inbound_mcp.InboundMcpScope>[
-      for (final raw in client.scopes) inboundMcpScopeToModel(raw),
+      for (final raw in rawScopes) inboundMcpScopeToModel(raw),
     ];
-    final unknownScopes = client.unknownFields.getField(4);
+    final unknownScopes = message.unknownFields.getField(fieldNumber);
     if (unknownScopes != null &&
         (unknownScopes.varints.isNotEmpty ||
             unknownScopes.lengthDelimited.isNotEmpty) &&
         !scopes.contains(model_inbound_mcp.InboundMcpScope.unknown)) {
       scopes.add(model_inbound_mcp.InboundMcpScope.unknown);
     }
+    return scopes;
+  }
+
+  static model_inbound_mcp.InboundMcpClient inboundMcpClientToModel(
+    inboundmcppb.InboundMcpClient client,
+  ) {
+    final scopes = _decodeInboundMcpScopes(client.scopes, client, 4);
     return model_inbound_mcp.InboundMcpClient(
       clientId: client.clientId,
       name: client.name,
@@ -1028,6 +1089,72 @@ class GrpcMappers {
           ? _validatedTimestamp(client.lastUsedAt)
           : null,
       activeSubscriptionCount: client.activeSubscriptionCount,
+      authMode: inboundMcpAuthModeToModel(
+        decodeClosedEnum(
+          message: client,
+          fieldNumber: 12,
+          readValue: () => client.authMode,
+          unknownValue:
+              inboundmcppb.InboundMcpAuthMode.INBOUND_MCP_AUTH_MODE_UNSPECIFIED,
+        ),
+      ),
+      redirectUris: client.redirectUris,
+      egressGranted: client.egressGranted,
+      maxResponseBytes: client.maxResponseBytes,
+      allowedTools: client.allowedTools,
+      hostProfile: client.hostProfile,
+    );
+  }
+
+  static model_inbound_mcp.InboundMcpOAuthRequest inboundMcpOAuthRequestToModel(
+    inboundmcppb.InboundMcpOAuthRequest request,
+  ) {
+    return model_inbound_mcp.InboundMcpOAuthRequest(
+      requestId: request.requestId,
+      clientId: request.clientId,
+      clientName: request.clientName,
+      redirectUri: request.redirectUri,
+      requestedScopes: _decodeInboundMcpScopes(
+        request.requestedScopes,
+        request,
+        5,
+      ),
+      approvedScopes: _decodeInboundMcpScopes(
+        request.approvedScopes,
+        request,
+        6,
+      ),
+      resource: request.resource,
+      status: inboundMcpOAuthRequestStatusToModel(
+        decodeClosedEnum(
+          message: request,
+          fieldNumber: 8,
+          readValue: () => request.status,
+          unknownValue: inboundmcppb
+              .InboundMcpOAuthRequestStatus
+              .INBOUND_MCP_OAUTH_REQUEST_STATUS_UNSPECIFIED,
+        ),
+      ),
+      expiresAt: request.hasExpiresAt()
+          ? _validatedTimestamp(request.expiresAt)
+          : null,
+      decidedAt: request.hasDecidedAt()
+          ? _validatedTimestamp(request.decidedAt)
+          : null,
+      createdAt: request.hasCreatedAt()
+          ? _validatedTimestamp(request.createdAt)
+          : null,
+    );
+  }
+
+  static model_inbound_mcp.InboundMcpOAuthApprovalResult
+  inboundMcpOAuthApprovalResultToModel(
+    inboundmcppb.ApproveInboundMcpOAuthRequestResponse response,
+  ) {
+    return model_inbound_mcp.InboundMcpOAuthApprovalResult(
+      request: inboundMcpOAuthRequestToModel(response.request),
+      authorizationCode: response.authorizationCode,
+      callbackUrl: response.callbackUrl,
     );
   }
 
@@ -1073,6 +1200,339 @@ class GrpcMappers {
       expiresAt: sub.hasExpiresAt() ? _validatedTimestamp(sub.expiresAt) : null,
       createdAt: sub.hasCreatedAt() ? _validatedTimestamp(sub.createdAt) : null,
       updatedAt: sub.hasUpdatedAt() ? _validatedTimestamp(sub.updatedAt) : null,
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Inbound A2A v1.0 peers (A2A-002)
+  // ---------------------------------------------------------------------
+
+  static model_inbound_a2a.InboundA2aScope inboundA2aScopeToModel(
+    inbounda2apb.InboundA2aScope scope,
+  ) {
+    switch (scope) {
+      case inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_CARD_READ:
+        return model_inbound_a2a.InboundA2aScope.cardRead;
+      case inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_TASKS_SUBMIT:
+        return model_inbound_a2a.InboundA2aScope.tasksSubmit;
+      case inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_TASKS_READ:
+        return model_inbound_a2a.InboundA2aScope.tasksRead;
+      case inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_TASKS_CANCEL:
+        return model_inbound_a2a.InboundA2aScope.tasksCancel;
+      case inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_UNSPECIFIED:
+      default:
+        return model_inbound_a2a.InboundA2aScope.unknown;
+    }
+  }
+
+  static inbounda2apb.InboundA2aScope inboundA2aScopeToProto(
+    model_inbound_a2a.InboundA2aScope scope,
+  ) {
+    switch (scope) {
+      case model_inbound_a2a.InboundA2aScope.cardRead:
+        return inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_CARD_READ;
+      case model_inbound_a2a.InboundA2aScope.tasksSubmit:
+        return inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_TASKS_SUBMIT;
+      case model_inbound_a2a.InboundA2aScope.tasksRead:
+        return inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_TASKS_READ;
+      case model_inbound_a2a.InboundA2aScope.tasksCancel:
+        return inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_TASKS_CANCEL;
+      case model_inbound_a2a.InboundA2aScope.unknown:
+        return inbounda2apb.InboundA2aScope.INBOUND_A2A_SCOPE_UNSPECIFIED;
+    }
+  }
+
+  static model_inbound_a2a.InboundA2aPeerStatus inboundA2aPeerStatusToModel(
+    inbounda2apb.InboundA2aPeerStatus status,
+  ) {
+    switch (status) {
+      case inbounda2apb.InboundA2aPeerStatus.INBOUND_A2A_PEER_STATUS_ACTIVE:
+        return model_inbound_a2a.InboundA2aPeerStatus.active;
+      case inbounda2apb.InboundA2aPeerStatus.INBOUND_A2A_PEER_STATUS_REVOKED:
+        return model_inbound_a2a.InboundA2aPeerStatus.revoked;
+      case inbounda2apb.InboundA2aPeerStatus.INBOUND_A2A_PEER_STATUS_UNSPECIFIED:
+      default:
+        return model_inbound_a2a.InboundA2aPeerStatus.unknown;
+    }
+  }
+
+  static model_inbound_a2a.InboundA2aPeer inboundA2aPeerToModel(
+    inbounda2apb.InboundA2aPeer peer,
+  ) {
+    final scopes = <model_inbound_a2a.InboundA2aScope>[
+      for (final raw in peer.scopes) inboundA2aScopeToModel(raw),
+    ];
+    final unknownScopes = peer.unknownFields.getField(4);
+    if (unknownScopes != null &&
+        (unknownScopes.varints.isNotEmpty ||
+            unknownScopes.lengthDelimited.isNotEmpty) &&
+        !scopes.contains(model_inbound_a2a.InboundA2aScope.unknown)) {
+      scopes.add(model_inbound_a2a.InboundA2aScope.unknown);
+    }
+    return model_inbound_a2a.InboundA2aPeer(
+      peerId: peer.peerId,
+      name: peer.name,
+      tokenHint: peer.tokenHint,
+      scopes: scopes,
+      allowedSessionIds: peer.allowedSessionIds,
+      allowedTools: peer.allowedTools,
+      allowedSkills: peer.allowedSkills,
+      maxRequestsPerMinute: peer.maxRequestsPerMinute,
+      maxResponseBytes: peer.maxResponseBytes,
+      status: inboundA2aPeerStatusToModel(
+        decodeClosedEnum(
+          message: peer,
+          fieldNumber: 10,
+          readValue: () => peer.status,
+          unknownValue: inbounda2apb
+              .InboundA2aPeerStatus
+              .INBOUND_A2A_PEER_STATUS_UNSPECIFIED,
+        ),
+      ),
+      createdAt: peer.hasCreatedAt()
+          ? _validatedTimestamp(peer.createdAt)
+          : null,
+      updatedAt: peer.hasUpdatedAt()
+          ? _validatedTimestamp(peer.updatedAt)
+          : null,
+      revokedAt: peer.hasRevokedAt()
+          ? _validatedTimestamp(peer.revokedAt)
+          : null,
+      lastUsedAt: peer.hasLastUsedAt()
+          ? _validatedTimestamp(peer.lastUsedAt)
+          : null,
+    );
+  }
+
+  static model_inbound_a2a.InboundA2aPeerSecret
+  inboundA2aPeerSecretFromCreate(
+    inbounda2apb.CreateInboundA2aPeerResponse response,
+  ) {
+    return model_inbound_a2a.InboundA2aPeerSecret(
+      peer: inboundA2aPeerToModel(response.peer),
+      bearerToken: response.bearerToken,
+    );
+  }
+
+  static model_inbound_a2a.InboundA2aPeerSecret
+  inboundA2aPeerSecretFromRotate(
+    inbounda2apb.RotateInboundA2aPeerTokenResponse response,
+  ) {
+    return model_inbound_a2a.InboundA2aPeerSecret(
+      peer: inboundA2aPeerToModel(response.peer),
+      bearerToken: response.bearerToken,
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Channel Gateway bindings & durable delivery ledger (CHN-000..CHN-002)
+  // ---------------------------------------------------------------------
+
+  static model_channel.ChannelPlatform channelPlatformToModel(
+    channelpb.ChannelPlatform platform,
+  ) {
+    switch (platform) {
+      case channelpb.ChannelPlatform.CHANNEL_PLATFORM_SLACK:
+        return model_channel.ChannelPlatform.slack;
+      case channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED:
+      default:
+        return model_channel.ChannelPlatform.unknown;
+    }
+  }
+
+  static channelpb.ChannelPlatform channelPlatformToProto(
+    model_channel.ChannelPlatform platform,
+  ) {
+    switch (platform) {
+      case model_channel.ChannelPlatform.slack:
+        return channelpb.ChannelPlatform.CHANNEL_PLATFORM_SLACK;
+      case model_channel.ChannelPlatform.unknown:
+        return channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED;
+    }
+  }
+
+  static model_channel.ChannelBindingStatus channelBindingStatusToModel(
+    channelpb.ChannelBindingStatus status,
+  ) {
+    switch (status) {
+      case channelpb.ChannelBindingStatus.CHANNEL_BINDING_STATUS_ACTIVE:
+        return model_channel.ChannelBindingStatus.active;
+      case channelpb.ChannelBindingStatus.CHANNEL_BINDING_STATUS_REVOKED:
+        return model_channel.ChannelBindingStatus.revoked;
+      case channelpb.ChannelBindingStatus.CHANNEL_BINDING_STATUS_UNSPECIFIED:
+      default:
+        return model_channel.ChannelBindingStatus.unknown;
+    }
+  }
+
+  static model_channel.ChannelDeliveryReason channelDeliveryReasonToModel(
+    channelpb.ChannelDeliveryReason reason,
+  ) {
+    switch (reason) {
+      case channelpb.ChannelDeliveryReason.CHANNEL_DELIVERY_REASON_TURN_REPLY:
+        return model_channel.ChannelDeliveryReason.turnReply;
+      case channelpb
+          .ChannelDeliveryReason
+          .CHANNEL_DELIVERY_REASON_USABLE_RESULT:
+        return model_channel.ChannelDeliveryReason.usableResult;
+      case channelpb
+          .ChannelDeliveryReason
+          .CHANNEL_DELIVERY_REASON_ACTIONABLE_OBLIGATION:
+        return model_channel.ChannelDeliveryReason.actionableObligation;
+      case channelpb
+          .ChannelDeliveryReason
+          .CHANNEL_DELIVERY_REASON_DUE_REMINDER:
+        return model_channel.ChannelDeliveryReason.dueReminder;
+      case channelpb
+          .ChannelDeliveryReason
+          .CHANNEL_DELIVERY_REASON_REQUESTED_STATUS:
+        return model_channel.ChannelDeliveryReason.requestedStatus;
+      case channelpb.ChannelDeliveryReason.CHANNEL_DELIVERY_REASON_UNSPECIFIED:
+      default:
+        return model_channel.ChannelDeliveryReason.unknown;
+    }
+  }
+
+  static model_channel.ChannelDeliveryStatus channelDeliveryStatusToModel(
+    channelpb.ChannelDeliveryStatus status,
+  ) {
+    switch (status) {
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_QUEUED:
+        return model_channel.ChannelDeliveryStatus.queued;
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_IN_FLIGHT:
+        return model_channel.ChannelDeliveryStatus.inFlight;
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_SENT:
+        return model_channel.ChannelDeliveryStatus.sent;
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_DEFERRED:
+        return model_channel.ChannelDeliveryStatus.deferred;
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_DROPPED:
+        return model_channel.ChannelDeliveryStatus.dropped;
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_GONE:
+        return model_channel.ChannelDeliveryStatus.gone;
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_UNCERTAIN:
+        return model_channel.ChannelDeliveryStatus.uncertain;
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_EXPIRED:
+        return model_channel.ChannelDeliveryStatus.expired;
+      case channelpb.ChannelDeliveryStatus.CHANNEL_DELIVERY_STATUS_UNSPECIFIED:
+      default:
+        return model_channel.ChannelDeliveryStatus.unknown;
+    }
+  }
+
+  static model_channel.ChannelBinding channelBindingToModel(
+    channelpb.ChannelBinding binding,
+  ) {
+    return model_channel.ChannelBinding(
+      bindingId: binding.bindingId,
+      platform: channelPlatformToModel(
+        decodeClosedEnum(
+          message: binding,
+          fieldNumber: 2,
+          readValue: () => binding.platform,
+          unknownValue: channelpb.ChannelPlatform.CHANNEL_PLATFORM_UNSPECIFIED,
+        ),
+      ),
+      displayName: binding.displayName,
+      workspaceId: binding.workspaceId,
+      ownerUserId: binding.ownerUserId,
+      dmChannelId: binding.dmChannelId,
+      sessionId: binding.sessionId,
+      appTokenHint: binding.appTokenHint,
+      botTokenHint: binding.botTokenHint,
+      signingSecretHint: binding.signingSecretHint,
+      status: channelBindingStatusToModel(
+        decodeClosedEnum(
+          message: binding,
+          fieldNumber: 11,
+          readValue: () => binding.status,
+          unknownValue: channelpb
+              .ChannelBindingStatus
+              .CHANNEL_BINDING_STATUS_UNSPECIFIED,
+        ),
+      ),
+      allowPointerFallback: binding.allowPointerFallback,
+      credentialsUnreadable: binding.credentialsUnreadable,
+      consentGrantedAt: binding.hasConsentGrantedAt()
+          ? _validatedTimestamp(binding.consentGrantedAt)
+          : null,
+      revokedAt: binding.hasRevokedAt()
+          ? _validatedTimestamp(binding.revokedAt)
+          : null,
+      createdAt: binding.hasCreatedAt()
+          ? _validatedTimestamp(binding.createdAt)
+          : null,
+      updatedAt: binding.hasUpdatedAt()
+          ? _validatedTimestamp(binding.updatedAt)
+          : null,
+    );
+  }
+
+  static model_channel.ChannelBindingsCatalog channelBindingsCatalogToModel(
+    channelpb.ListChannelBindingsResponse response,
+  ) {
+    return model_channel.ChannelBindingsCatalog(
+      bindings: response.bindings
+          .map(channelBindingToModel)
+          .toList(growable: false),
+      credentialStorageConfigured: response.credentialStorageConfigured,
+      storageUnconfiguredReason: response.storageUnconfiguredReason,
+    );
+  }
+
+  static model_channel.ChannelDelivery channelDeliveryToModel(
+    channelpb.ChannelDelivery delivery,
+  ) {
+    return model_channel.ChannelDelivery(
+      deliveryId: delivery.deliveryId,
+      bindingId: delivery.bindingId,
+      sessionId: delivery.sessionId,
+      runId: delivery.runId,
+      deliveryKey: delivery.deliveryKey,
+      subjectId: delivery.subjectId,
+      reason: channelDeliveryReasonToModel(
+        decodeClosedEnum(
+          message: delivery,
+          fieldNumber: 7,
+          readValue: () => delivery.reason,
+          unknownValue: channelpb
+              .ChannelDeliveryReason
+              .CHANNEL_DELIVERY_REASON_UNSPECIFIED,
+        ),
+      ),
+      stateVersion: delivery.stateVersion.toInt(),
+      generation: delivery.generation.toInt(),
+      sequence: delivery.sequence.toInt(),
+      status: channelDeliveryStatusToModel(
+        decodeClosedEnum(
+          message: delivery,
+          fieldNumber: 11,
+          readValue: () => delivery.status,
+          unknownValue: channelpb
+              .ChannelDeliveryStatus
+              .CHANNEL_DELIVERY_STATUS_UNSPECIFIED,
+        ),
+      ),
+      payloadText: delivery.payloadText,
+      isPointerOnly: delivery.isPointerOnly,
+      attemptCount: delivery.attemptCount,
+      maxAttempts: delivery.maxAttempts,
+      platformMessageId: delivery.platformMessageId,
+      terminalReasonCode: delivery.terminalReasonCode,
+      nextAttemptAt: delivery.hasNextAttemptAt()
+          ? _validatedTimestamp(delivery.nextAttemptAt)
+          : null,
+      lastAttemptAt: delivery.hasLastAttemptAt()
+          ? _validatedTimestamp(delivery.lastAttemptAt)
+          : null,
+      createdAt: delivery.hasCreatedAt()
+          ? _validatedTimestamp(delivery.createdAt)
+          : null,
+      updatedAt: delivery.hasUpdatedAt()
+          ? _validatedTimestamp(delivery.updatedAt)
+          : null,
+      expiresAt: delivery.hasExpiresAt()
+          ? _validatedTimestamp(delivery.expiresAt)
+          : null,
     );
   }
 

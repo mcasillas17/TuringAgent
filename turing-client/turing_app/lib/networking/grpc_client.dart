@@ -17,6 +17,8 @@ import '../generated/turing/v1/audit.pb.dart' as auditpb;
 import '../generated/turing/v1/audit.pbgrpc.dart' as auditgrpc;
 import '../generated/turing/v1/automations.pb.dart' as automationpb;
 import '../generated/turing/v1/automations.pbgrpc.dart' as automationgrpc;
+import '../generated/turing/v1/channels.pb.dart' as channelpb;
+import '../generated/turing/v1/channels.pbgrpc.dart' as channelgrpc;
 import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/chat.pbgrpc.dart' as chatgrpc;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
@@ -26,6 +28,8 @@ import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/events.pbgrpc.dart' as eventgrpc;
 import '../generated/turing/v1/health.pb.dart' as healthpb;
 import '../generated/turing/v1/health.pbgrpc.dart' as healthgrpc;
+import '../generated/turing/v1/inbound_a2a.pb.dart' as inbounda2apb;
+import '../generated/turing/v1/inbound_a2a.pbgrpc.dart' as inbounda2agrpc;
 import '../generated/turing/v1/inbound_mcp.pb.dart' as inboundmcppb;
 import '../generated/turing/v1/inbound_mcp.pbgrpc.dart' as inboundmcpgrpc;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
@@ -51,6 +55,7 @@ import '../generated/turing/v1/webhooks.pbgrpc.dart' as webhookgrpc;
 import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
 import '../models/agent_profile.dart';
+import '../models/channel.dart';
 import '../models/delegation.dart';
 import '../models/device.dart';
 import '../models/remote_operation.dart';
@@ -60,6 +65,7 @@ import '../models/audit.dart';
 import '../models/automation.dart';
 import '../models/external_agent.dart';
 import '../models/grpc_mappers.dart';
+import '../models/inbound_a2a.dart';
 import '../models/inbound_mcp.dart';
 import '../models/integration.dart';
 import '../models/memory.dart';
@@ -181,10 +187,15 @@ class TuringGrpcApi
     _memory = memorygrpc.MemoryServiceClient(_channel, options: options);
     _devices = devicegrpc.DeviceServiceClient(_channel, options: options);
     _a2a = a2agrpc.A2aServiceClient(_channel, options: options);
+    _inboundA2a = inbounda2agrpc.InboundA2aServiceClient(
+      _channel,
+      options: options,
+    );
     _inboundMcp = inboundmcpgrpc.InboundMcpServiceClient(
       _channel,
       options: options,
     );
+    _channels = channelgrpc.ChannelServiceClient(_channel, options: options);
     _webhooks = webhookgrpc.WebhookServiceClient(_channel, options: options);
     _settings = settingsgrpc.SettingsServiceClient(_channel, options: options);
     _watches = watchgrpc.WatchServiceClient(_channel, options: options);
@@ -211,7 +222,9 @@ class TuringGrpcApi
   late final memorygrpc.MemoryServiceClient _memory;
   late final devicegrpc.DeviceServiceClient _devices;
   late final a2agrpc.A2aServiceClient _a2a;
+  late final inbounda2agrpc.InboundA2aServiceClient _inboundA2a;
   late final inboundmcpgrpc.InboundMcpServiceClient _inboundMcp;
+  late final channelgrpc.ChannelServiceClient _channels;
   late final webhookgrpc.WebhookServiceClient _webhooks;
   late final settingsgrpc.SettingsServiceClient _settings;
   late final watchgrpc.WatchServiceClient _watches;
@@ -2705,14 +2718,27 @@ class TuringGrpcApi
     required String name,
     List<InboundMcpScope> scopes = const [],
     List<String> allowedSessionIds = const [],
+    List<String> redirectUris = const [],
+    bool? egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    String hostProfile = '',
   }) {
     return _statusCall('inbound_mcp', () async {
+      final request = inboundmcppb.CreateInboundMcpClientRequest(
+        name: name,
+        scopes: scopes.map(GrpcMappers.inboundMcpScopeToProto),
+        allowedSessionIds: allowedSessionIds,
+        redirectUris: redirectUris,
+        maxResponseBytes: maxResponseBytes,
+        allowedTools: allowedTools,
+        hostProfile: hostProfile,
+      );
+      if (egressGranted != null) {
+        request.egressGranted = egressGranted;
+      }
       final response = await _inboundMcp.createInboundMcpClient(
-        inboundmcppb.CreateInboundMcpClientRequest(
-          name: name,
-          scopes: scopes.map(GrpcMappers.inboundMcpScopeToProto),
-          allowedSessionIds: allowedSessionIds,
-        ),
+        request,
         options: grpc.CallOptions(timeout: _startupUnaryTimeout),
       );
       return GrpcMappers.inboundMcpClientSecretFromCreate(response);
@@ -2731,6 +2757,33 @@ class TuringGrpcApi
           clientId: clientId,
           scopes: scopes.map(GrpcMappers.inboundMcpScopeToProto),
           allowedSessionIds: allowedSessionIds,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundMcpClientToModel(response);
+    });
+  }
+
+  @override
+  Future<InboundMcpClient> updateInboundMcpClientEgressPolicy({
+    required String clientId,
+    required bool egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    List<String> redirectUris = const [],
+    bool replaceAllowedTools = false,
+    bool replaceRedirectUris = false,
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.updateInboundMcpClientEgressPolicy(
+        inboundmcppb.UpdateInboundMcpClientEgressPolicyRequest(
+          clientId: clientId,
+          egressGranted: egressGranted,
+          maxResponseBytes: maxResponseBytes,
+          allowedTools: allowedTools,
+          redirectUris: redirectUris,
+          replaceAllowedTools: replaceAllowedTools,
+          replaceRedirectUris: replaceRedirectUris,
         ),
         options: grpc.CallOptions(timeout: _startupUnaryTimeout),
       );
@@ -2800,6 +2853,269 @@ class TuringGrpcApi
         ),
         options: grpc.CallOptions(timeout: _startupUnaryTimeout),
       );
+    });
+  }
+
+  @override
+  Future<List<InboundMcpOAuthRequest>> listInboundMcpOAuthRequests({
+    String clientId = '',
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.listInboundMcpOAuthRequests(
+        inboundmcppb.ListInboundMcpOAuthRequestsRequest(clientId: clientId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.requests
+          .map(GrpcMappers.inboundMcpOAuthRequestToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<InboundMcpOAuthApprovalResult> approveInboundMcpOAuthRequest({
+    required String requestId,
+    required List<InboundMcpScope> approvedScopes,
+    List<String> allowedSessionIds = const [],
+    required bool egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    bool replaceAllowedTools = false,
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.approveInboundMcpOAuthRequest(
+        inboundmcppb.ApproveInboundMcpOAuthRequestRequest(
+          requestId: requestId,
+          approvedScopes: approvedScopes.map(GrpcMappers.inboundMcpScopeToProto),
+          allowedSessionIds: allowedSessionIds,
+          egressGranted: egressGranted,
+          maxResponseBytes: maxResponseBytes,
+          allowedTools: allowedTools,
+          replaceAllowedTools: replaceAllowedTools,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundMcpOAuthApprovalResultToModel(response);
+    });
+  }
+
+  @override
+  Future<InboundMcpOAuthRequest> denyInboundMcpOAuthRequest({
+    required String requestId,
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.denyInboundMcpOAuthRequest(
+        inboundmcppb.DenyInboundMcpOAuthRequestRequest(requestId: requestId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundMcpOAuthRequestToModel(response);
+    });
+  }
+
+  @override
+  Future<List<InboundA2aPeer>> listInboundA2aPeers() {
+    return _statusCall('inbound_a2a', () async {
+      final response = await _inboundA2a.listInboundA2aPeers(
+        inbounda2apb.ListInboundA2aPeersRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.peers
+          .map(GrpcMappers.inboundA2aPeerToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<InboundA2aPeerSecret> createInboundA2aPeer({
+    required String name,
+    List<InboundA2aScope> scopes = const [],
+    List<String> allowedSessionIds = const [],
+    List<String> allowedTools = const [],
+    List<String> allowedSkills = const [],
+    int maxRequestsPerMinute = 0,
+    int maxResponseBytes = 0,
+  }) {
+    return _statusCall('inbound_a2a', () async {
+      final response = await _inboundA2a.createInboundA2aPeer(
+        inbounda2apb.CreateInboundA2aPeerRequest(
+          name: name,
+          scopes: scopes.map(GrpcMappers.inboundA2aScopeToProto),
+          allowedSessionIds: allowedSessionIds,
+          allowedTools: allowedTools,
+          allowedSkills: allowedSkills,
+          maxRequestsPerMinute: maxRequestsPerMinute,
+          maxResponseBytes: maxResponseBytes,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundA2aPeerSecretFromCreate(response);
+    });
+  }
+
+  @override
+  Future<InboundA2aPeer> updateInboundA2aPeerPolicy({
+    required String peerId,
+    required List<InboundA2aScope> scopes,
+    List<String> allowedSessionIds = const [],
+    List<String> allowedTools = const [],
+    List<String> allowedSkills = const [],
+    int maxRequestsPerMinute = 0,
+    int maxResponseBytes = 0,
+  }) {
+    return _statusCall('inbound_a2a', () async {
+      final response = await _inboundA2a.updateInboundA2aPeerPolicy(
+        inbounda2apb.UpdateInboundA2aPeerPolicyRequest(
+          peerId: peerId,
+          scopes: scopes.map(GrpcMappers.inboundA2aScopeToProto),
+          allowedSessionIds: allowedSessionIds,
+          allowedTools: allowedTools,
+          allowedSkills: allowedSkills,
+          maxRequestsPerMinute: maxRequestsPerMinute,
+          maxResponseBytes: maxResponseBytes,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundA2aPeerToModel(response);
+    });
+  }
+
+  @override
+  Future<InboundA2aPeerSecret> rotateInboundA2aPeerToken({
+    required String peerId,
+  }) {
+    return _statusCall('inbound_a2a', () async {
+      final response = await _inboundA2a.rotateInboundA2aPeerToken(
+        inbounda2apb.RotateInboundA2aPeerTokenRequest(peerId: peerId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundA2aPeerSecretFromRotate(response);
+    });
+  }
+
+  @override
+  Future<InboundA2aPeer> revokeInboundA2aPeer({required String peerId}) {
+    return _statusCall('inbound_a2a', () async {
+      final response = await _inboundA2a.revokeInboundA2aPeer(
+        inbounda2apb.RevokeInboundA2aPeerRequest(peerId: peerId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundA2aPeerToModel(response);
+    });
+  }
+
+  @override
+  Future<void> deleteInboundA2aPeer({required String peerId}) {
+    return _statusCall('inbound_a2a', () async {
+      await _inboundA2a.deleteInboundA2aPeer(
+        inbounda2apb.DeleteInboundA2aPeerRequest(peerId: peerId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<ChannelBindingsCatalog> listChannelBindings() {
+    return _statusCall('channels', () async {
+      final response = await _channels.listChannelBindings(
+        channelpb.ListChannelBindingsRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.channelBindingsCatalogToModel(response);
+    });
+  }
+
+  @override
+  Future<ChannelBinding> createChannelBinding({
+    required ChannelPlatform platform,
+    required String displayName,
+    required String workspaceId,
+    required String ownerUserId,
+    required String dmChannelId,
+    String sessionId = '',
+    required String appToken,
+    required String botToken,
+    String signingSecret = '',
+    required bool consentAcknowledged,
+    bool disablePointerFallback = false,
+  }) {
+    return _statusCall('channels', () async {
+      final response = await _channels.createChannelBinding(
+        channelpb.CreateChannelBindingRequest(
+          platform: GrpcMappers.channelPlatformToProto(platform),
+          displayName: displayName,
+          workspaceId: workspaceId,
+          ownerUserId: ownerUserId,
+          dmChannelId: dmChannelId,
+          sessionId: sessionId,
+          appToken: appToken,
+          botToken: botToken,
+          signingSecret: signingSecret,
+          consentAcknowledged: consentAcknowledged,
+          disablePointerFallback: disablePointerFallback,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.channelBindingToModel(response);
+    });
+  }
+
+  @override
+  Future<ChannelBinding> rotateChannelBindingTokens({
+    required String bindingId,
+    String appToken = '',
+    String botToken = '',
+    String signingSecret = '',
+  }) {
+    return _statusCall('channels', () async {
+      final response = await _channels.rotateChannelBindingTokens(
+        channelpb.RotateChannelBindingTokensRequest(
+          bindingId: bindingId,
+          appToken: appToken,
+          botToken: botToken,
+          signingSecret: signingSecret,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.channelBindingToModel(response);
+    });
+  }
+
+  @override
+  Future<ChannelBinding> revokeChannelBinding({required String bindingId}) {
+    return _statusCall('channels', () async {
+      final response = await _channels.revokeChannelBinding(
+        channelpb.RevokeChannelBindingRequest(bindingId: bindingId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.channelBindingToModel(response);
+    });
+  }
+
+  @override
+  Future<void> deleteChannelBinding({required String bindingId}) {
+    return _statusCall('channels', () async {
+      await _channels.deleteChannelBinding(
+        channelpb.DeleteChannelBindingRequest(bindingId: bindingId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<List<ChannelDelivery>> listChannelDeliveries({
+    String bindingId = '',
+    int limit = 50,
+  }) {
+    return _statusCall('channels', () async {
+      final response = await _channels.listChannelDeliveries(
+        channelpb.ListChannelDeliveriesRequest(
+          bindingId: bindingId,
+          limit: limit,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.deliveries
+          .map(GrpcMappers.channelDeliveryToModel)
+          .toList(growable: false);
     });
   }
 

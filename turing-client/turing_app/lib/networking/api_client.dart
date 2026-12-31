@@ -6,12 +6,14 @@ import '../models/backend_health.dart';
 
 export '../models/backend_health.dart';
 import '../models/agent_profile.dart';
+import '../models/channel.dart';
 import '../models/delegation.dart';
 import '../models/approval.dart';
 import '../models/attention.dart';
 import '../models/audit.dart';
 import '../models/device.dart';
 import '../models/external_agent.dart';
+import '../models/inbound_a2a.dart';
 import '../models/inbound_mcp.dart';
 import '../models/integration.dart';
 import '../models/automation.dart';
@@ -1255,6 +1257,11 @@ abstract class TuringApi implements RemoteEgressApi {
     required String name,
     List<InboundMcpScope> scopes = const [],
     List<String> allowedSessionIds = const [],
+    List<String> redirectUris = const [],
+    bool? egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    String hostProfile = '',
   }) async {
     throw const TuringApiException(
       code: 'inbound_mcp_unsupported',
@@ -1271,6 +1278,23 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'inbound_mcp_unsupported',
       message: 'This client cannot update inbound MCP client scopes',
+    );
+  }
+
+  /// Updates an inbound MCP client's remote egress permission, response byte
+  /// cap, explicit allowed tool list, and OAuth redirect URIs.
+  Future<InboundMcpClient> updateInboundMcpClientEgressPolicy({
+    required String clientId,
+    required bool egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    List<String> redirectUris = const [],
+    bool replaceAllowedTools = false,
+    bool replaceRedirectUris = false,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot update inbound MCP client egress policy',
     );
   }
 
@@ -1321,6 +1345,190 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'inbound_mcp_unsupported',
       message: 'This client cannot revoke inbound MCP event subscriptions',
+    );
+  }
+
+  /// Lists pending and recent OAuth 2.1 + PKCE authorization requests (all
+  /// clients when [clientId] is empty).
+  Future<List<InboundMcpOAuthRequest>> listInboundMcpOAuthRequests({
+    String clientId = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot read inbound MCP OAuth requests',
+    );
+  }
+
+  /// Approves a pending OAuth 2.1 + PKCE authorization request with explicit
+  /// owner-selected scopes, session bounds, egress permission, response limit,
+  /// and tool allowlist, returning a single-use authorization code and
+  /// callback URL once.
+  Future<InboundMcpOAuthApprovalResult> approveInboundMcpOAuthRequest({
+    required String requestId,
+    required List<InboundMcpScope> approvedScopes,
+    List<String> allowedSessionIds = const [],
+    required bool egressGranted,
+    int maxResponseBytes = 0,
+    List<String> allowedTools = const [],
+    bool replaceAllowedTools = false,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot approve inbound MCP OAuth requests',
+    );
+  }
+
+  /// Denies a pending OAuth 2.1 + PKCE authorization request.
+  Future<InboundMcpOAuthRequest> denyInboundMcpOAuthRequest({
+    required String requestId,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot deny inbound MCP OAuth requests',
+    );
+  }
+
+  /// Every registered inbound A2A v1.0 peer credential (A2A-002). Never
+  /// returns raw bearer tokens.
+  Future<List<InboundA2aPeer>> listInboundA2aPeers() async {
+    throw const TuringApiException(
+      code: 'inbound_a2a_unsupported',
+      message: 'This client cannot read inbound A2A peers',
+    );
+  }
+
+  /// Creates an inbound A2A v1.0 peer with explicit scopes, tools/skills
+  /// ceilings, and rate/byte bounds, returning its bearer token once.
+  Future<InboundA2aPeerSecret> createInboundA2aPeer({
+    required String name,
+    List<InboundA2aScope> scopes = const [],
+    List<String> allowedSessionIds = const [],
+    List<String> allowedTools = const [],
+    List<String> allowedSkills = const [],
+    int maxRequestsPerMinute = 0,
+    int maxResponseBytes = 0,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_a2a_unsupported',
+      message: 'This client cannot create inbound A2A peers',
+    );
+  }
+
+  /// Replaces an active inbound A2A peer's scopes, session/tool/skill
+  /// allowlists, and rate/byte limits.
+  Future<InboundA2aPeer> updateInboundA2aPeerPolicy({
+    required String peerId,
+    required List<InboundA2aScope> scopes,
+    List<String> allowedSessionIds = const [],
+    List<String> allowedTools = const [],
+    List<String> allowedSkills = const [],
+    int maxRequestsPerMinute = 0,
+    int maxResponseBytes = 0,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_a2a_unsupported',
+      message: 'This client cannot update inbound A2A peer policies',
+    );
+  }
+
+  /// Mints a replacement bearer token returned once and immediately
+  /// invalidates the previous token.
+  Future<InboundA2aPeerSecret> rotateInboundA2aPeerToken({
+    required String peerId,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_a2a_unsupported',
+      message: 'This client cannot rotate inbound A2A peer tokens',
+    );
+  }
+
+  /// Revokes an inbound A2A peer credential immediately.
+  Future<InboundA2aPeer> revokeInboundA2aPeer({required String peerId}) async {
+    throw const TuringApiException(
+      code: 'inbound_a2a_unsupported',
+      message: 'This client cannot revoke inbound A2A peers',
+    );
+  }
+
+  /// Permanently deletes an inbound A2A peer credential.
+  Future<void> deleteInboundA2aPeer({required String peerId}) async {
+    throw const TuringApiException(
+      code: 'inbound_a2a_unsupported',
+      message: 'This client cannot delete inbound A2A peers',
+    );
+  }
+
+  /// Lists owner-only DM channel bindings (CHN-001, CHN-SL-001) together with
+  /// whether credential storage is configured on the backend.
+  Future<ChannelBindingsCatalog> listChannelBindings() async {
+    throw const TuringApiException(
+      code: 'channels_unsupported',
+      message: 'This client cannot read channel bindings',
+    );
+  }
+
+  /// Creates an owner-only direct-message channel binding with write-only
+  /// sealed credentials and explicit platform-custody consent.
+  Future<ChannelBinding> createChannelBinding({
+    required ChannelPlatform platform,
+    required String displayName,
+    required String workspaceId,
+    required String ownerUserId,
+    required String dmChannelId,
+    String sessionId = '',
+    required String appToken,
+    required String botToken,
+    String signingSecret = '',
+    required bool consentAcknowledged,
+    bool disablePointerFallback = false,
+  }) async {
+    throw const TuringApiException(
+      code: 'channels_unsupported',
+      message: 'This client cannot create channel bindings',
+    );
+  }
+
+  /// Rotates one or more write-only sealed tokens for an active channel
+  /// binding.
+  Future<ChannelBinding> rotateChannelBindingTokens({
+    required String bindingId,
+    String appToken = '',
+    String botToken = '',
+    String signingSecret = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'channels_unsupported',
+      message: 'This client cannot rotate channel binding tokens',
+    );
+  }
+
+  /// Immediately revokes a channel binding and destroys its sealed tokens.
+  Future<ChannelBinding> revokeChannelBinding({
+    required String bindingId,
+  }) async {
+    throw const TuringApiException(
+      code: 'channels_unsupported',
+      message: 'This client cannot revoke channel bindings',
+    );
+  }
+
+  /// Permanently deletes a channel binding record and its stored tokens.
+  Future<void> deleteChannelBinding({required String bindingId}) async {
+    throw const TuringApiException(
+      code: 'channels_unsupported',
+      message: 'This client cannot delete channel bindings',
+    );
+  }
+
+  /// Lists durable outbound channel deliveries (all bindings when [bindingId]
+  /// is empty).
+  Future<List<ChannelDelivery>> listChannelDeliveries({
+    String bindingId = '',
+    int limit = 50,
+  }) async {
+    throw const TuringApiException(
+      code: 'channels_unsupported',
+      message: 'This client cannot read channel deliveries',
     );
   }
 

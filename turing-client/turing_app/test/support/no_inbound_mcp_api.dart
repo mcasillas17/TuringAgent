@@ -9,4 +9,8 @@ mixin NoInboundMcpApi {
   Future<List<InboundMcpEventSubscription>> listInboundMcpEventSubscriptions({
     String clientId = '',
   }) async => const [];
+
+  Future<List<InboundMcpOAuthRequest>> listInboundMcpOAuthRequests({
+    String clientId = '',
+  }) async => const [];
 }

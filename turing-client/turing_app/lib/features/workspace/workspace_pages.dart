@@ -2152,13 +2152,14 @@ class WorkspaceChoicePill extends StatelessWidget {
   final String label;
   final bool selected;
   final AppPalette palette;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool monospace;
   final EdgeInsetsGeometry padding;
   final double fontSize;
 
   @override
   Widget build(BuildContext context) {
+    final enabled = onTap != null;
     final textStyle = monospace
         ? TextStyle(
             fontFamily: 'Menlo',
@@ -2166,8 +2167,12 @@ class WorkspaceChoicePill extends StatelessWidget {
             fontSize: fontSize,
           )
         : TextStyle(fontSize: fontSize);
+    final labelColor = !enabled
+        ? palette.textMuted.withValues(alpha: 0.5)
+        : (selected ? palette.text : palette.textMuted);
     return Semantics(
       button: true,
+      enabled: enabled ? null : false,
       selected: selected,
       child: Material(
         color: selected
@@ -2177,7 +2182,7 @@ class WorkspaceChoicePill extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(
             color: selected
-                ? palette.brand.withValues(alpha: 0.45)
+                ? palette.brand.withValues(alpha: enabled ? 0.45 : 0.22)
                 : palette.border,
           ),
         ),
@@ -2190,7 +2195,7 @@ class WorkspaceChoicePill extends StatelessWidget {
               label,
               style: textStyle.copyWith(
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? palette.text : palette.textMuted,
+                color: labelColor,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
