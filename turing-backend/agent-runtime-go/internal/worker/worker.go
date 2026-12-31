@@ -13,6 +13,7 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/tools"
+	"google.golang.org/protobuf/proto"
 )
 
 type RuntimeStream interface {
@@ -611,13 +612,7 @@ func cloneModelCapabilities(models []*turingv1.ModelCapability) []*turingv1.Mode
 			cloned = append(cloned, nil)
 			continue
 		}
-		cloned = append(cloned, &turingv1.ModelCapability{
-			Provider:         model.GetProvider(),
-			Model:            model.GetModel(),
-			MaxContextTokens: model.GetMaxContextTokens(),
-			Engine:           model.GetEngine(),
-			SupportsVision:   model.GetSupportsVision(),
-		})
+		cloned = append(cloned, proto.Clone(model).(*turingv1.ModelCapability))
 	}
 	return cloned
 }

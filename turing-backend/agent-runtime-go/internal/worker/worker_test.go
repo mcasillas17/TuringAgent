@@ -2067,3 +2067,50 @@ func TestCloneModelCapabilitiesKeepsTheEngine(t *testing.T) {
 		t.Fatalf("cloned = %+v, want the engine kept", cloned)
 	}
 }
+
+func TestCloneModelCapabilitiesDeepCopiesProviderCapabilities(t *testing.T) {
+	original := &turingv1.ModelCapability{
+		Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
+		Model:            "deepseek-v4-flash",
+		MaxContextTokens: 16384,
+		Engine:           "ds4",
+		SupportsVision:   true,
+		Capabilities: &turingv1.ProviderCapabilityRecord{
+			Version:             1,
+			Source:              turingv1.CapabilitySource_CAPABILITY_SOURCE_DISCOVERED,
+			ContextWindowTokens: 16384,
+			MaxOutputTokens:     1024,
+			SupportedModalities: []turingv1.ModelModality{
+				turingv1.ModelModality_MODEL_MODALITY_TEXT,
+				turingv1.ModelModality_MODEL_MODALITY_VISION,
+			},
+			SupportsTools:       true,
+			SupportsNativeUsage: true,
+			Reasoning: &turingv1.ReasoningCapability{
+				Supported: true,
+				SupportedEfforts: []turingv1.ReasoningEffort{
+					turingv1.ReasoningEffort_REASONING_EFFORT_LOW,
+					turingv1.ReasoningEffort_REASONING_EFFORT_HIGH,
+				},
+			},
+		},
+	}
+
+	cloned := cloneModelCapabilities([]*turingv1.ModelCapability{original})
+	if len(cloned) != 1 || cloned[0].GetCapabilities() == nil {
+		t.Fatalf("cloned = %+v, want Capabilities preserved", cloned)
+	}
+	// Mutating original must not affect the clone.
+	original.Capabilities.ContextWindowTokens = 999
+	original.Capabilities.Reasoning.Supported = false
+	original.Capabilities.SupportedModalities[1] = turingv1.ModelModality_MODEL_MODALITY_TEXT
+
+	got := cloned[0].GetCapabilities()
+	if got.GetContextWindowTokens() != 16384 || got.GetMaxOutputTokens() != 1024 ||
+		!got.GetSupportsTools() || !got.GetSupportsNativeUsage() ||
+		!got.GetReasoning().GetSupported() ||
+		len(got.GetSupportedModalities()) != 2 ||
+		got.GetSupportedModalities()[1] != turingv1.ModelModality_MODEL_MODALITY_VISION {
+		t.Fatalf("cloned capabilities = %+v, want isolated deep copy", got)
+	}
+}

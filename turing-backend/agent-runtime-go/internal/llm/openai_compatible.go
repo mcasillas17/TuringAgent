@@ -384,7 +384,8 @@ func (p *OpenAICompatible) marshalRequestWithUsage(
 	}
 	if p.plainMaxTokens {
 		request.MaxTokens, request.MaxCompletionTokens = maxTokens, 0
-	} else if effort := normalizedReasoningEffort(req.ReasoningEffort); effort != "" {
+	}
+	if effort := normalizedReasoningEffort(req.ReasoningEffort); effort != "" {
 		request.ReasoningEffort = effort
 	}
 	if includeUsage {
