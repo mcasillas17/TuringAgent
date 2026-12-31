@@ -209,7 +209,11 @@ authorization: Bearer <api-key>
   (turning it off keeps the grant). Delegation is off by default and
   experimental; when enabled, [task cards](#specialist-tasks) show the work
   in the parent conversation, independently of external model routing.
-- **Telemetry** shows backend local usage aggregates, not a user-facing audit log.
+- **Telemetry** shows backend local usage aggregates.
+- **Audit** reads the backend's redacted `AuditService` trail with exact action
+  and correlation-ID filters, time-window bounds, sort order, cursor pagination,
+  expandable allowlisted payload details, and explicit indicators for scrubbed
+  tombstones (`{"scrubbed":true}`).
 
 The destination list is defined in `ShellDestination`; `ResponsiveShell`
 wires each page to `TuringApi`, and `TuringGrpcApi` forwards calls to generated

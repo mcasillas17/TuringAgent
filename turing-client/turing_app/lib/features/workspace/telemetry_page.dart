@@ -200,60 +200,15 @@ class _WindowPicker extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final days in telemetryWindowChoices)
-          _WindowChoice(
-            days: days,
+          WorkspaceChoicePill(
+            label: '$days days',
             selected: days == selected,
             onTap: () => onSelect(days),
             palette: palette,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            fontSize: 13,
           ),
       ],
-    );
-  }
-}
-
-class _WindowChoice extends StatelessWidget {
-  const _WindowChoice({
-    required this.days,
-    required this.selected,
-    required this.onTap,
-    required this.palette,
-  });
-
-  final int days;
-  final bool selected;
-  final VoidCallback onTap;
-  final AppPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected
-          ? palette.brand.withValues(alpha: palette.isDark ? 0.16 : 0.11)
-          : palette.raised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: selected
-              ? palette.brand.withValues(alpha: 0.45)
-              : palette.border,
-        ),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Text(
-            '$days days',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected ? palette.text : palette.textMuted,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

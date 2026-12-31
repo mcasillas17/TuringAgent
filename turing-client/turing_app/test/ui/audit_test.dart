@@ -1,0 +1,1124 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:turing_flutter_app/features/workspace/audit_page.dart';
+import 'package:turing_flutter_app/features/workspace/workspace_pages.dart';
+import 'package:turing_flutter_app/l10n/generated/app_localizations.dart';
+import 'package:turing_flutter_app/models/audit.dart';
+import 'package:turing_flutter_app/models/remote_egress.dart';
+import 'package:turing_flutter_app/networking/api_client.dart';
+
+void main() {
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> pumpAudit(
+    WidgetTester tester,
+    _FakeAuditApi api, {
+    DateTime Function()? clock,
+    Size size = const Size(1000, 900),
+    Brightness brightness = Brightness.dark,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: brightness == Brightness.dark
+            ? ThemeData.dark()
+            : ThemeData.light(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: AuditPage(apiClient: api, clock: clock),
+        ),
+      ),
+    );
+  }
+
+  group('loading, empty, error, and unsupported states', () {
+    testWidgets('shows loading indicator while first page is in flight', (
+      tester,
+    ) async {
+      final gate = Completer<AuditEntryPage>();
+      final api = _FakeAuditApi()..nextPage = gate;
+
+      await pumpAudit(tester, api);
+      await tester.pump();
+
+      expect(find.byType(WorkspaceLoading), findsOneWidget);
+
+      gate.complete(AuditEntryPage(entries: const []));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WorkspaceLoading), findsNothing);
+      expect(find.text('No audit entries yet'), findsOneWidget);
+    });
+
+    testWidgets('shows error notice and retries when Try again is tapped', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..error = const TuringApiException(
+          code: 'unavailable',
+          message: 'orchestrator offline',
+        );
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not load the audit log'), findsOneWidget);
+      expect(find.textContaining('orchestrator offline'), findsOneWidget);
+
+      api
+        ..error = null
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_recovered',
+                action: 'tool.call.after',
+                actorType: 'runtime',
+              ),
+            ],
+          ),
+        ];
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('tool.call.after'), findsOneWidget);
+      expect(api.calls, hasLength(2));
+    });
+
+    testWidgets('shows honest unavailable notice when backend lacks AuditService', (
+      tester,
+    ) async {
+      for (final code in const ['unimplemented', 'audit_unsupported']) {
+        final api = _FakeAuditApi()
+          ..error = TuringApiException(code: code, message: 'not supported');
+
+        await pumpAudit(tester, api);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Audit log unavailable'),
+          findsOneWidget,
+          reason: 'code=$code should show unavailable notice',
+        );
+        expect(find.text('No audit entries yet'), findsNothing);
+      }
+    });
+  });
+
+  group('parseAuditUtcBound', () {
+    test('parses valid UTC date, date-time, and zoned ISO bounds', () {
+      expect(parseAuditUtcBound(''), isNull);
+      expect(parseAuditUtcBound('   '), isNull);
+      expect(parseAuditUtcBound('2026-11-05'), DateTime.utc(2026, 11, 5));
+      expect(
+        parseAuditUtcBound('2026-11-05 14:30'),
+        DateTime.utc(2026, 11, 5, 14, 30),
+      );
+      expect(
+        parseAuditUtcBound('2026-11-05 14:30:45'),
+        DateTime.utc(2026, 11, 5, 14, 30, 45),
+      );
+      expect(
+        parseAuditUtcBound('2026-11-05T14:30:45Z'),
+        DateTime.utc(2026, 11, 5, 14, 30, 45),
+      );
+      expect(
+        parseAuditUtcBound('2026-11-05T16:30:00+02:00'),
+        DateTime.utc(2026, 11, 5, 14, 30, 0),
+      );
+      expect(parseAuditUtcBound('2024-02-29'), DateTime.utc(2024, 2, 29));
+    });
+
+    test('rejects impossible calendar dates, bad offsets, and unzoned fractional timestamps', () {
+      for (final invalid in const [
+        'not-a-date',
+        '2026-02-30',
+        '2025-02-29',
+        '2026-02-30 12:00',
+        '2026-02-30T00:00:00Z',
+        '2026-02-30T00:00:00+02:00',
+        '2026-13-01T00:00:00Z',
+        '2026-11-05 24:00',
+        '2026-11-05T12:00:00+25:00',
+        '2026-11-05T12:00:00.123',
+      ]) {
+        expect(parseAuditUtcBound(invalid), isNull, reason: invalid);
+      }
+    });
+  });
+
+  group('entry inspection, payload states, and scrubbed tombstones', () {
+    testWidgets('renders scrubbed tombstone explicitly in collapsed and expanded views', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              AuditEntry(
+                auditId: 'audit_scrubbed',
+                correlationId: 'run_deleted',
+                actorType: 'runtime',
+                action: 'tool.call.before',
+                target: 'call_9',
+                createdAt: DateTime.utc(2026, 11, 2, 14, 5, 6),
+                payload: const AuditPayload(state: AuditPayloadState.scrubbed),
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Scrubbed'), findsOneWidget);
+      expect(find.text('tool.call.before'), findsOneWidget);
+      expect(find.text('2026-11-02 14:05:06 UTC'), findsOneWidget);
+
+      await tester.tap(find.text('tool.call.before'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Payload scrubbed'), findsOneWidget);
+      expect(find.text(auditScrubbedTombstone), findsOneWidget);
+      expect(find.text('audit_scrubbed'), findsOneWidget);
+      expect(find.text('run_deleted'), findsOneWidget);
+    });
+
+    testWidgets('renders absent, metadata-only present, unspecified, and missing-timestamp entries safely', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              AuditEntry(
+                auditId: 'audit_absent',
+                actorType: 'client',
+                action: 'run.cancel',
+                createdAt: DateTime.utc(2026, 11, 2, 12, 0, 0),
+                payload: const AuditPayload(state: AuditPayloadState.absent),
+              ),
+              AuditEntry(
+                auditId: 'audit_meta_only',
+                actorType: 'client',
+                action: 'session.routed',
+                target: 'sess_1',
+                createdAt: DateTime.utc(2026, 11, 2, 11, 0, 0),
+                payload: const AuditPayload(state: AuditPayloadState.present),
+              ),
+              AuditEntry(
+                auditId: '',
+                actorType: '[redacted]',
+                action: 'future.unknown',
+                createdAt: null,
+                payload: const AuditPayload(
+                  state: AuditPayloadState.unspecified,
+                ),
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      expect(find.text('No payload'), findsOneWidget);
+      expect(find.text('Metadata only'), findsOneWidget);
+      expect(find.text('State unknown'), findsOneWidget);
+
+      await tapVisible(tester, find.text('run.cancel'));
+      expect(
+        find.text('No payload was ever stored for this entry.'),
+        findsOneWidget,
+      );
+
+      await tapVisible(tester, find.text('session.routed'));
+      expect(
+        find.textContaining('no fields are disclosed under the read allowlist'),
+        findsOneWidget,
+      );
+
+      await tapVisible(tester, find.text('future.unknown'));
+      expect(
+        find.textContaining('did not report a recognized payload state'),
+        findsOneWidget,
+      );
+      expect(find.text('Unavailable'), findsWidgets);
+    });
+
+    testWidgets('expands allowlisted payload details including human rationale and egress categories', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              AuditEntry(
+                auditId: 'audit_denied',
+                correlationId: 'run_77',
+                actorType: 'client',
+                action: 'approval.denied',
+                createdAt: DateTime.utc(2026, 11, 2, 15, 0, 0),
+                payload: AuditPayload(
+                  state: AuditPayloadState.present,
+                  toolName: 'files.delete',
+                  unattended: false,
+                  denialReason: 'Do not touch production files',
+                  denialReasonTruncated: true,
+                ),
+              ),
+              AuditEntry(
+                auditId: 'audit_approved_empty',
+                correlationId: 'run_78',
+                actorType: 'client',
+                action: 'approval.approved',
+                createdAt: DateTime.utc(2026, 11, 2, 14, 0, 0),
+                payload: AuditPayload(
+                  state: AuditPayloadState.present,
+                  toolName: 'files.update',
+                  decisionComment: '',
+                  decisionCommentTruncated: false,
+                ),
+              ),
+              AuditEntry(
+                auditId: 'audit_egress',
+                correlationId: 'run_79',
+                actorType: 'client',
+                action: 'egress.consent.recorded',
+                createdAt: DateTime.utc(2026, 11, 2, 13, 0, 0),
+                payload: AuditPayload(
+                  state: AuditPayloadState.present,
+                  provider: 'github',
+                  endpointHost: 'api.github.com',
+                  egressDataCategories: const [
+                    EgressDataCategory.toolArguments,
+                  ],
+                  hasUnknownEgressDataCategories: true,
+                  egressDecisionVersion: 2,
+                  egressConsentGrantedAt: DateTime.utc(2026, 11, 2, 13, 0, 0),
+                ),
+              ),
+              AuditEntry(
+                auditId: 'audit_mcp_reimport',
+                actorType: 'client',
+                action: 'mcp.server.reimported',
+                createdAt: DateTime.utc(2026, 11, 2, 12, 30, 0),
+                payload: AuditPayload(
+                  state: AuditPayloadState.present,
+                  status: 'partial',
+                  importedServers: 2,
+                  skippedServers: 1,
+                  refusedServers: 3,
+                ),
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text('approval.denied'));
+      expect(find.text('files.delete'), findsWidgets);
+      expect(find.text('Do not touch production files'), findsOneWidget);
+      expect(
+        find.text('Truncated to 512 bytes when recorded'),
+        findsOneWidget,
+      );
+
+      await tapVisible(tester, find.text('approval.approved'));
+      expect(find.text('No comment entered'), findsOneWidget);
+
+      await tapVisible(tester, find.text('egress.consent.recorded'));
+      expect(find.text('api.github.com'), findsWidgets);
+      expect(find.text('Tool arguments'), findsOneWidget);
+      expect(find.text('Unrecognized category'), findsOneWidget);
+
+      await tapVisible(tester, find.text('mcp.server.reimported'));
+      expect(find.text('partial'), findsOneWidget);
+      expect(find.text('Imported servers'), findsOneWidget);
+      expect(find.text('Refused servers'), findsOneWidget);
+    });
+
+    testWidgets('renders device identity audit payload fields (SEC-001)', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              AuditEntry(
+                auditId: 'audit_device_paired',
+                actorType: 'device',
+                action: 'device.paired',
+                createdAt: DateTime.utc(2026, 11, 2, 16, 0, 0),
+                payload: const AuditPayload(
+                  state: AuditPayloadState.present,
+                  deviceId: 'dev_mobile_1',
+                  displayName: 'Pixel 10',
+                  publicKeyFingerprint: 'fp_sha256_deadbeef',
+                  tokenId: 'dtok_99',
+                  scopes: ['chat', 'approvals'],
+                ),
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text('device.paired'));
+      expect(find.text('dev_mobile_1'), findsWidgets);
+      expect(find.text('fp_sha256_deadbeef'), findsOneWidget);
+      expect(find.text('dtok_99'), findsOneWidget);
+      expect(find.text('chat'), findsOneWidget);
+      expect(find.text('approvals'), findsOneWidget);
+    });
+
+    testWidgets('omits decision comment row when approval.approved has no human rationale', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              AuditEntry(
+                auditId: 'audit_unattended_approved',
+                actorType: 'automation',
+                action: 'approval.approved',
+                createdAt: DateTime.utc(2026, 11, 2, 14, 0, 0),
+                payload: const AuditPayload(
+                  state: AuditPayloadState.present,
+                  toolName: 'files.read',
+                  unattended: true,
+                ),
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text('approval.approved'));
+      expect(find.text('Unattended'), findsOneWidget);
+      expect(find.text('Decision comment'), findsNothing);
+      expect(find.text('No comment entered'), findsNothing);
+    });
+  });
+
+  group('filtering, sorting, and cursor pagination', () {
+    testWidgets('applies action, correlation ID, sort order, and clears filters', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_1',
+                action: 'tool.call.after',
+                correlationId: 'run_1',
+                actorType: 'runtime',
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-filter-action')),
+        '  approval.denied  ',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-filter-correlation')),
+        ' run_99 ',
+      );
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+
+      expect(api.calls.last.action, 'approval.denied');
+      expect(api.calls.last.correlationId, 'run_99');
+      expect(api.calls.last.cursor, isNull);
+
+      await tester.tap(find.text('Oldest first'));
+      await tester.pumpAndSettle();
+      expect(api.calls.last.order, AuditOrder.ascending);
+
+      // Filtered empty state offers Clear filters.
+      api.pages = [AuditEntryPage(entries: const [])];
+      await tester.tap(find.text('Refresh'));
+      await tester.pumpAndSettle();
+      expect(find.text('No matching audit entries'), findsOneWidget);
+
+      await tester.tap(find.text('Clear filters').first);
+      await tester.pumpAndSettle();
+      expect(api.calls.last.action, isNull);
+      expect(api.calls.last.correlationId, isNull);
+      expect(api.calls.last.order, AuditOrder.descending);
+    });
+
+    testWidgets('clicking Filter by correlation or Filter by action filters immediately, and redacted action omits Filter by action', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_1',
+                action: 'tool.call.before',
+                correlationId: 'run_target',
+                actorType: 'runtime',
+              ),
+              _entry(
+                auditId: 'audit_redacted',
+                action: '[redacted]',
+                actorType: 'system',
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text('[redacted]'));
+      expect(find.text('Filter by action'), findsNothing);
+
+      await tapVisible(tester, find.text('tool.call.before'));
+      await tapVisible(tester, find.text('Filter by action'));
+      expect(api.calls.last.action, 'tool.call.before');
+
+      await tapVisible(
+        tester,
+        find.descendant(
+          of: find.byKey(const ValueKey('audit-row-0-audit_1')),
+          matching: find.text('tool.call.before'),
+        ),
+      );
+      await tapVisible(tester, find.text('Filter by correlation'));
+      expect(api.calls.last.correlationId, 'run_target');
+    });
+
+    testWidgets('date/time picker selects a bound, preserves bound on cancel, and clamps out-of-range dates', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi();
+      await pumpAudit(
+        tester,
+        api,
+        clock: () => DateTime.utc(2026, 11, 5, 10, 15),
+      );
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.text('Custom'));
+
+      // Out-of-range year (before 2020) clamps safely without asserting.
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-time-start')),
+        '2019-12-31 08:30',
+      );
+      final startCalendar = find.descendant(
+        of: find.byKey(const ValueKey('audit-time-start')),
+        matching: find.byIcon(Icons.calendar_today_outlined),
+      );
+      await tapVisible(tester, startCalendar);
+      expect(tester.takeException(), isNull);
+
+      // Cancel date picker: text stays untouched.
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('audit-time-start')))
+            .controller!
+            .text,
+        '2019-12-31 08:30',
+      );
+
+      // Choose date then cancel time picker: text still stays untouched.
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-time-start')),
+        '2026-11-05 12:00',
+      );
+      await tapVisible(tester, startCalendar);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('audit-time-start')))
+            .controller!
+            .text,
+        '2026-11-05 12:00',
+      );
+
+      // Confirm both date and time picker: writes formatted UTC bound.
+      await tapVisible(tester, startCalendar);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('audit-time-start')))
+            .controller!
+            .text,
+        '2026-11-05 12:00',
+      );
+    });
+
+    testWidgets('invalid custom range refuses order change without desynchronizing controls', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi();
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+      expect(api.calls, hasLength(1));
+
+      await tapVisible(tester, find.text('Custom'));
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-time-start')),
+        '2026-11-06 00:00',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-time-end')),
+        '2026-11-05 00:00',
+      );
+      await tapVisible(tester, find.text('Oldest first'));
+
+      expect(api.calls, hasLength(1));
+      expect(
+        find.text('Start time must be strictly before end time.'),
+        findsOneWidget,
+      );
+      final newestPill = tester.widget<WorkspaceChoicePill>(
+        find.ancestor(
+          of: find.text('Newest first'),
+          matching: find.byType(WorkspaceChoicePill),
+        ),
+      );
+      final oldestPill = tester.widget<WorkspaceChoicePill>(
+        find.ancestor(
+          of: find.text('Oldest first'),
+          matching: find.byType(WorkspaceChoicePill),
+        ),
+      );
+      expect(newestPill.selected, isTrue);
+      expect(oldestPill.selected, isFalse);
+    });
+
+    testWidgets('validates custom UTC time range before sending RPC and queries valid bounds', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi();
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+      expect(api.calls, hasLength(1));
+
+      await tapVisible(tester, find.text('Custom'));
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-time-start')),
+        'not-a-date',
+      );
+      await tapVisible(tester, find.text('Apply'));
+      expect(
+        find.text('Use YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC).'),
+        findsOneWidget,
+      );
+      expect(api.calls, hasLength(1));
+
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-time-start')),
+        '2026-11-05 12:00',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-time-end')),
+        '2026-11-05 12:00',
+      );
+      await tapVisible(tester, find.text('Apply'));
+      expect(
+        find.text('Start time must be strictly before end time.'),
+        findsOneWidget,
+      );
+      expect(api.calls, hasLength(1));
+
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-time-end')),
+        '2026-11-06 00:00',
+      );
+      await tapVisible(tester, find.text('Apply'));
+      expect(api.calls, hasLength(2));
+      expect(api.calls.last.createdAtStart, DateTime.utc(2026, 11, 5, 12, 0));
+      expect(api.calls.last.createdAtEnd, DateTime.utc(2026, 11, 6, 0, 0));
+    });
+
+    testWidgets('quick-picks a known action from the action dropdown menu', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi();
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, find.byKey(const ValueKey('audit-action-picker')));
+      await tapVisible(tester, find.text('auth.failed'));
+
+      expect(api.calls.last.action, 'auth.failed');
+    });
+
+    testWidgets('freezes relative time window across Load more pagination and recovers from load-more error', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2026, 11, 10, 12, 0, 0);
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_initial',
+                action: 'tool.call.before',
+                actorType: 'runtime',
+              ),
+            ],
+          ),
+        ];
+
+      await pumpAudit(tester, api, clock: () => now);
+      await tester.pumpAndSettle();
+
+      api.pages = [
+        AuditEntryPage(
+          entries: [
+            _entry(
+              auditId: 'audit_page1',
+              action: 'approval.requested',
+              actorType: 'runtime',
+            ),
+          ],
+          nextCursor: 'cursor-page-2',
+        ),
+      ];
+      await tester.tap(find.text('Last 24h'));
+      await tester.pumpAndSettle();
+
+      final expectedStart = DateTime.utc(2026, 11, 9, 12, 0, 0);
+      expect(api.calls.last.createdAtStart, expectedStart);
+      expect(api.calls.last.createdAtEnd, isNull);
+      expect(find.text('Load more'), findsOneWidget);
+
+      // Advance clock before Load more: the request must keep the frozen start
+      // bound so the server's cursor MAC fingerprint matches.
+      now = DateTime.utc(2026, 11, 10, 12, 7, 30);
+
+      // First Load more attempt fails: page 1 stays on screen!
+      api.error = const TuringApiException(
+        code: 'unavailable',
+        message: 'temporary blip',
+      );
+      await tester.tap(find.text('Load more'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('approval.requested'), findsOneWidget);
+      expect(find.text('Could not load more entries'), findsOneWidget);
+      expect(api.calls.last.cursor, 'cursor-page-2');
+      expect(api.calls.last.createdAtStart, expectedStart);
+
+      // Typing an unapplied draft into the action field does NOT alter the
+      // frozen query sent by Load more or Refresh.
+      await tester.enterText(
+        find.byKey(const ValueKey('audit-filter-action')),
+        'unapplied.draft',
+      );
+
+      // Retry Load more succeeds and appends page 2 under the frozen query.
+      api
+        ..error = null
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_page2',
+                action: 'approval.approved',
+                actorType: 'client',
+              ),
+            ],
+            nextCursor: null,
+          ),
+        ];
+      await tapVisible(tester, find.text('Try again'));
+
+      expect(find.text('approval.requested'), findsOneWidget);
+      expect(find.text('approval.approved'), findsOneWidget);
+      expect(find.text('Load more'), findsNothing);
+      expect(api.calls.last.cursor, 'cursor-page-2');
+      expect(api.calls.last.createdAtStart, expectedStart);
+      expect(api.calls.last.action, isNull);
+
+      // Refresh reruns the applied query (without adopting unapplied draft).
+      await tapVisible(tester, find.text('Refresh'));
+      expect(api.calls.last.action, isNull);
+      expect(api.calls.last.cursor, isNull);
+    });
+
+    testWidgets('ignores stale in-flight Load more response after order changes', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_p1',
+                action: 'tool.call.before',
+                actorType: 'runtime',
+              ),
+            ],
+            nextCursor: 'cursor-stale',
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      final loadMoreGate = Completer<AuditEntryPage>();
+      api.nextPage = loadMoreGate;
+      await tester.tap(find.text('Load more'));
+      await tester.pump();
+
+      api.pages = [
+        AuditEntryPage(
+          entries: [
+            _entry(
+              auditId: 'audit_asc',
+              action: 'session.deleted',
+              actorType: 'client',
+            ),
+          ],
+        ),
+      ];
+      await tester.tap(find.text('Oldest first'));
+      await tester.pumpAndSettle();
+      expect(find.text('session.deleted'), findsOneWidget);
+
+      loadMoreGate.complete(
+        AuditEntryPage(
+          entries: [
+            _entry(
+              auditId: 'audit_stale_more',
+              action: 'auth.failed',
+              actorType: 'client',
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('session.deleted'), findsOneWidget);
+      expect(find.text('auth.failed'), findsNothing);
+    });
+
+    testWidgets('filters loaded entries by actor type honestly', (
+      tester,
+    ) async {
+      final api = _FakeAuditApi()
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_r',
+                action: 'tool.call.before',
+                actorType: 'runtime',
+              ),
+              _entry(
+                auditId: 'audit_c',
+                action: 'approval.approved',
+                actorType: 'client',
+              ),
+            ],
+            nextCursor: 'more-cursor',
+          ),
+        ];
+
+      await pumpAudit(tester, api);
+      await tester.pumpAndSettle();
+
+      expect(find.text('tool.call.before'), findsOneWidget);
+      expect(find.text('approval.approved'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('audit-actor-runtime')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('tool.call.before'), findsOneWidget);
+      expect(find.text('approval.approved'), findsNothing);
+      expect(
+        find.textContaining('Actor filter applies to loaded entries only'),
+        findsOneWidget,
+      );
+
+      // Selecting an actor absent from loaded entries shows specific notice
+      // (mentioning load more only while nextCursor is present).
+      await tapVisible(tester, find.byKey(const ValueKey('audit-actor-mcp')));
+
+      expect(
+        find.text('No loaded entries match actor "mcp"'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('load more pages'), findsOneWidget);
+
+      // Verify selected semantics on the active pill.
+      expect(
+        tester.getSemantics(find.byKey(const ValueKey('audit-actor-mcp'))),
+        matchesSemantics(
+          isButton: true,
+          isSelected: true,
+          hasSelectedState: true,
+          isFocusable: true,
+          hasFocusAction: true,
+          hasTapAction: true,
+          label: 'mcp',
+        ),
+      );
+
+      // On the last page (no nextCursor), the notice does not suggest loading more.
+      api.pages = [
+        AuditEntryPage(
+          entries: [
+            _entry(
+              auditId: 'audit_last',
+              action: 'tool.call.before',
+              actorType: 'runtime',
+            ),
+          ],
+          nextCursor: null,
+        ),
+      ];
+      await tapVisible(tester, find.text('Refresh'));
+      expect(find.textContaining('load more pages'), findsNothing);
+      expect(
+        find.text(
+          'Clear the actor filter to view the other entries in this result.',
+        ),
+        findsOneWidget,
+      );
+
+      await tapVisible(tester, find.text('Show all actors'));
+      expect(find.text('tool.call.before'), findsOneWidget);
+    });
+
+    testWidgets('ignores stale in-flight response after filters change', (
+      tester,
+    ) async {
+      final firstGate = Completer<AuditEntryPage>();
+      final api = _FakeAuditApi()..nextPage = firstGate;
+
+      await pumpAudit(tester, api);
+      await tester.pump();
+
+      api
+        ..nextPage = null
+        ..pages = [
+          AuditEntryPage(
+            entries: [
+              _entry(
+                auditId: 'audit_fresh',
+                action: 'session.deleted',
+                actorType: 'client',
+              ),
+            ],
+          ),
+        ];
+
+      await tester.tap(find.text('Oldest first'));
+      await tester.pumpAndSettle();
+      expect(find.text('session.deleted'), findsOneWidget);
+
+      // Complete the stale request afterward: fresh results stay on screen.
+      firstGate.complete(
+        AuditEntryPage(
+          entries: [
+            _entry(
+              auditId: 'audit_stale',
+              action: 'auth.failed',
+              actorType: 'client',
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('session.deleted'), findsOneWidget);
+      expect(find.text('auth.failed'), findsNothing);
+    });
+  });
+
+  group('responsive layout and themes', () {
+    for (final brightness in [Brightness.dark, Brightness.light]) {
+      testWidgets('fits narrow 300px viewport cleanly in $brightness mode', (
+        tester,
+      ) async {
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                AuditEntry(
+                  auditId: 'audit_narrow_1',
+                  correlationId: 'run_very_long_correlation_id_1234567890',
+                  actorType: 'very_long_actor_type_32_bytes_ok',
+                  action: 'mcp.server.tool_policy_changed',
+                  target: 'server_long_name/tool_long_name',
+                  createdAt: DateTime.utc(2026, 11, 2, 14, 5, 6),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.scrubbed,
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_narrow_denied',
+                  actorType: 'client',
+                  action: 'approval.denied',
+                  createdAt: DateTime.utc(2026, 11, 2, 14, 0, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    toolName: 'files.delete',
+                    denialReason: 'Not allowed on narrow screen',
+                    denialReasonTruncated: true,
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_narrow_egress',
+                  actorType: 'client',
+                  action: 'egress.consent.recorded',
+                  createdAt: DateTime.utc(2026, 11, 2, 13, 0, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    endpointHost: 'api.github.com',
+                    egressDataCategories: [
+                      EgressDataCategory.conversationHistory,
+                      EgressDataCategory.toolArguments,
+                    ],
+                  ),
+                ),
+              ],
+              nextCursor: 'next',
+            ),
+          ];
+
+        await pumpAudit(
+          tester,
+          api,
+          size: const Size(300, 700),
+          brightness: brightness,
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        await tapVisible(tester, find.text('Custom'));
+        expect(tester.takeException(), isNull);
+        await tapVisible(tester, find.text('mcp.server.tool_policy_changed'));
+        expect(find.text('Payload scrubbed'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tapVisible(tester, find.text('approval.denied'));
+        expect(
+          find.text('Truncated to 512 bytes when recorded'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tapVisible(tester, find.text('egress.consent.recorded'));
+        expect(find.text('Conversation history'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}
+
+AuditEntry _entry({
+  required String auditId,
+  required String action,
+  required String actorType,
+  String? correlationId,
+  AuditPayload? payload,
+}) => AuditEntry(
+  auditId: auditId,
+  correlationId: correlationId,
+  actorType: actorType,
+  action: action,
+  createdAt: DateTime.utc(2026, 11, 2, 12, 0, 0),
+  payload: payload ?? const AuditPayload(state: AuditPayloadState.present),
+);
+
+class _AuditCall {
+  const _AuditCall({
+    this.correlationId,
+    this.action,
+    this.createdAtStart,
+    this.createdAtEnd,
+    required this.order,
+    this.cursor,
+    required this.limit,
+  });
+
+  final String? correlationId;
+  final String? action;
+  final DateTime? createdAtStart;
+  final DateTime? createdAtEnd;
+  final AuditOrder order;
+  final String? cursor;
+  final int limit;
+}
+
+class _FakeAuditApi extends TuringApi {
+  final List<_AuditCall> calls = [];
+  List<AuditEntryPage> pages = [AuditEntryPage(entries: const [])];
+  Completer<AuditEntryPage>? nextPage;
+  Object? error;
+
+  @override
+  Future<AuditEntryPage> listAuditEntries({
+    String? correlationId,
+    String? action,
+    DateTime? createdAtStart,
+    DateTime? createdAtEnd,
+    AuditOrder order = AuditOrder.descending,
+    String? cursor,
+    int limit = 50,
+  }) async {
+    calls.add(
+      _AuditCall(
+        correlationId: correlationId,
+        action: action,
+        createdAtStart: createdAtStart,
+        createdAtEnd: createdAtEnd,
+        order: order,
+        cursor: cursor,
+        limit: limit,
+      ),
+    );
+    final pending = nextPage;
+    if (pending != null) {
+      nextPage = null;
+      return pending.future;
+    }
+    if (error != null) throw error!;
+    return pages.first;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}

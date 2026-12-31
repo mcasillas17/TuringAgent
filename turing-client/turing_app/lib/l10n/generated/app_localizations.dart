@@ -1324,6 +1324,690 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'name and location only'**
   String get memoryEgressNameOnly;
+
+  /// No description provided for @auditPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit'**
+  String get auditPageTitle;
+
+  /// No description provided for @auditPageSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Redacted record of actions taken on this machine. Only allowlisted fields are disclosed — raw payloads, tokens, and tool arguments are not returned; human approval comments and denial reasons appear as typed.'**
+  String get auditPageSubtitle;
+
+  /// No description provided for @auditFilterActionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get auditFilterActionLabel;
+
+  /// No description provided for @auditFilterActionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact action (e.g. tool.call.after)'**
+  String get auditFilterActionHint;
+
+  /// No description provided for @auditFilterActionPickTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a known action'**
+  String get auditFilterActionPickTooltip;
+
+  /// No description provided for @auditFilterActionAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All actions'**
+  String get auditFilterActionAll;
+
+  /// No description provided for @auditFilterCorrelationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Correlation / run ID'**
+  String get auditFilterCorrelationLabel;
+
+  /// No description provided for @auditFilterCorrelationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Exact correlation or run ID'**
+  String get auditFilterCorrelationHint;
+
+  /// No description provided for @auditFilterApply.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get auditFilterApply;
+
+  /// No description provided for @auditFilterClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear filters'**
+  String get auditFilterClear;
+
+  /// No description provided for @auditRefreshAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get auditRefreshAction;
+
+  /// No description provided for @auditTimeRangeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get auditTimeRangeAll;
+
+  /// No description provided for @auditTimeRange24h.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 24h'**
+  String get auditTimeRange24h;
+
+  /// No description provided for @auditTimeRange7d.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7d'**
+  String get auditTimeRange7d;
+
+  /// No description provided for @auditTimeRange30d.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30d'**
+  String get auditTimeRange30d;
+
+  /// No description provided for @auditTimeRangeCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get auditTimeRangeCustom;
+
+  /// No description provided for @auditTimeStartLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'From (inclusive, UTC)'**
+  String get auditTimeStartLabel;
+
+  /// No description provided for @auditTimeEndLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To (exclusive, UTC)'**
+  String get auditTimeEndLabel;
+
+  /// No description provided for @auditTimeInputHint.
+  ///
+  /// In en, this message translates to:
+  /// **'YYYY-MM-DD HH:MM'**
+  String get auditTimeInputHint;
+
+  /// No description provided for @auditTimePickTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick date and time'**
+  String get auditTimePickTooltip;
+
+  /// No description provided for @auditTimeFormatInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Use YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC).'**
+  String get auditTimeFormatInvalid;
+
+  /// No description provided for @auditTimeRangeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Start time must be strictly before end time.'**
+  String get auditTimeRangeInvalid;
+
+  /// No description provided for @auditTimestampUtc.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} {time} UTC'**
+  String auditTimestampUtc(String date, String time);
+
+  /// No description provided for @auditDurationMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String auditDurationMs(int ms);
+
+  /// No description provided for @auditDurationSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String auditDurationSeconds(String seconds);
+
+  /// No description provided for @auditDurationMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String auditDurationMinutes(String minutes);
+
+  /// No description provided for @auditOrderNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get auditOrderNewest;
+
+  /// No description provided for @auditOrderOldest.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get auditOrderOldest;
+
+  /// No description provided for @auditActorAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All actors'**
+  String get auditActorAll;
+
+  /// No description provided for @auditActorFilterScopeNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Actor filter applies to loaded entries only — load more to check additional pages.'**
+  String get auditActorFilterScopeNote;
+
+  /// No description provided for @auditPayloadStateUnspecifiedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'State unknown'**
+  String get auditPayloadStateUnspecifiedLabel;
+
+  /// No description provided for @auditPayloadStateAbsentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'No payload'**
+  String get auditPayloadStateAbsentLabel;
+
+  /// No description provided for @auditPayloadStatePresentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Redacted payload'**
+  String get auditPayloadStatePresentLabel;
+
+  /// No description provided for @auditPayloadStatePresentMetadataOnlyLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata only'**
+  String get auditPayloadStatePresentMetadataOnlyLabel;
+
+  /// No description provided for @auditPayloadStateScrubbedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Scrubbed'**
+  String get auditPayloadStateScrubbedLabel;
+
+  /// No description provided for @auditPayloadStateUnspecifiedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not report a recognized payload state for this entry.'**
+  String get auditPayloadStateUnspecifiedDetail;
+
+  /// No description provided for @auditPayloadStateAbsentDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'No payload was ever stored for this entry.'**
+  String get auditPayloadStateAbsentDetail;
+
+  /// No description provided for @auditPayloadStatePresentMetadataOnlyDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'A payload was recorded, but no fields are disclosed under the read allowlist — either this action is metadata-only, or the stored payload could not be projected.'**
+  String get auditPayloadStatePresentMetadataOnlyDetail;
+
+  /// No description provided for @auditPayloadStateScrubbedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payload scrubbed'**
+  String get auditPayloadStateScrubbedTitle;
+
+  /// No description provided for @auditPayloadStateScrubbedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored payload content was intentionally replaced with a deletion tombstone when its conversation or record was withdrawn. Structural metadata above is preserved.'**
+  String get auditPayloadStateScrubbedDetail;
+
+  /// No description provided for @auditExpandTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect details'**
+  String get auditExpandTooltip;
+
+  /// No description provided for @auditCollapseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide details'**
+  String get auditCollapseTooltip;
+
+  /// No description provided for @auditMetadataHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata'**
+  String get auditMetadataHeading;
+
+  /// No description provided for @auditPayloadHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowlisted payload'**
+  String get auditPayloadHeading;
+
+  /// No description provided for @auditPayloadFooterNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Only allowlisted fields are shown. Raw payloads, tokens, and tool arguments are not returned. Approval comments and denial reasons appear as typed.'**
+  String get auditPayloadFooterNote;
+
+  /// No description provided for @auditFieldAuditId.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit ID'**
+  String get auditFieldAuditId;
+
+  /// No description provided for @auditFieldTimestamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded at'**
+  String get auditFieldTimestamp;
+
+  /// No description provided for @auditFieldActorType.
+  ///
+  /// In en, this message translates to:
+  /// **'Actor type'**
+  String get auditFieldActorType;
+
+  /// No description provided for @auditFieldActorId.
+  ///
+  /// In en, this message translates to:
+  /// **'Actor ID'**
+  String get auditFieldActorId;
+
+  /// No description provided for @auditFieldCorrelationId.
+  ///
+  /// In en, this message translates to:
+  /// **'Correlation ID'**
+  String get auditFieldCorrelationId;
+
+  /// No description provided for @auditFieldTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Target'**
+  String get auditFieldTarget;
+
+  /// No description provided for @auditFilterByCorrelationAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by correlation'**
+  String get auditFilterByCorrelationAction;
+
+  /// No description provided for @auditFilterByActionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter by action'**
+  String get auditFilterByActionAction;
+
+  /// No description provided for @auditValueUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get auditValueUnavailable;
+
+  /// No description provided for @auditValueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'(empty)'**
+  String get auditValueEmpty;
+
+  /// No description provided for @auditBoolYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get auditBoolYes;
+
+  /// No description provided for @auditBoolNo.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get auditBoolNo;
+
+  /// No description provided for @auditFieldToolName.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool'**
+  String get auditFieldToolName;
+
+  /// No description provided for @auditFieldServerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Server'**
+  String get auditFieldServerName;
+
+  /// No description provided for @auditFieldPhase.
+  ///
+  /// In en, this message translates to:
+  /// **'Phase'**
+  String get auditFieldPhase;
+
+  /// No description provided for @auditFieldStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get auditFieldStatus;
+
+  /// No description provided for @auditFieldReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Policy reason'**
+  String get auditFieldReason;
+
+  /// No description provided for @auditFieldDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get auditFieldDuration;
+
+  /// No description provided for @auditFieldErrorCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Error code'**
+  String get auditFieldErrorCode;
+
+  /// No description provided for @auditFieldProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider'**
+  String get auditFieldProvider;
+
+  /// No description provided for @auditFieldDisplayName.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get auditFieldDisplayName;
+
+  /// No description provided for @auditFieldUnattended.
+  ///
+  /// In en, this message translates to:
+  /// **'Unattended'**
+  String get auditFieldUnattended;
+
+  /// No description provided for @auditFieldAutomationId.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation ID'**
+  String get auditFieldAutomationId;
+
+  /// No description provided for @auditFieldAutomationName.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation'**
+  String get auditFieldAutomationName;
+
+  /// No description provided for @auditFieldMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get auditFieldMethod;
+
+  /// No description provided for @auditFieldRequestId.
+  ///
+  /// In en, this message translates to:
+  /// **'Request ID'**
+  String get auditFieldRequestId;
+
+  /// No description provided for @auditFieldDeletedRuns.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted runs'**
+  String get auditFieldDeletedRuns;
+
+  /// No description provided for @auditFieldDeletedMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted messages'**
+  String get auditFieldDeletedMessages;
+
+  /// No description provided for @auditFieldDecisionComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Decision comment'**
+  String get auditFieldDecisionComment;
+
+  /// No description provided for @auditFieldDenialReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Denial reason'**
+  String get auditFieldDenialReason;
+
+  /// No description provided for @auditRationaleEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No comment entered'**
+  String get auditRationaleEmpty;
+
+  /// No description provided for @auditDenialReasonEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reason entered'**
+  String get auditDenialReasonEmpty;
+
+  /// No description provided for @auditRationaleTruncated.
+  ///
+  /// In en, this message translates to:
+  /// **'Truncated to 512 bytes when recorded'**
+  String get auditRationaleTruncated;
+
+  /// No description provided for @auditFieldEndpointHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint host'**
+  String get auditFieldEndpointHost;
+
+  /// No description provided for @auditFieldEgressCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Data categories'**
+  String get auditFieldEgressCategories;
+
+  /// No description provided for @auditFieldEgressCategoryUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecognized category'**
+  String get auditFieldEgressCategoryUnknown;
+
+  /// No description provided for @auditFieldEgressDecisionVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Consent version'**
+  String get auditFieldEgressDecisionVersion;
+
+  /// No description provided for @auditFieldEgressConsentGrantedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Consent granted at'**
+  String get auditFieldEgressConsentGrantedAt;
+
+  /// No description provided for @auditFieldMcpServerTier.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server tier'**
+  String get auditFieldMcpServerTier;
+
+  /// No description provided for @auditFieldMcpServerUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server URL'**
+  String get auditFieldMcpServerUrl;
+
+  /// No description provided for @auditFieldAdopted.
+  ///
+  /// In en, this message translates to:
+  /// **'Adopted'**
+  String get auditFieldAdopted;
+
+  /// No description provided for @auditFieldTokenConfigured.
+  ///
+  /// In en, this message translates to:
+  /// **'Token configured'**
+  String get auditFieldTokenConfigured;
+
+  /// No description provided for @auditFieldRemoteDiscoveryAttempted.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote discovery attempted'**
+  String get auditFieldRemoteDiscoveryAttempted;
+
+  /// No description provided for @auditFieldDiscoverySucceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery succeeded'**
+  String get auditFieldDiscoverySucceeded;
+
+  /// No description provided for @auditFieldImportedServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported servers'**
+  String get auditFieldImportedServers;
+
+  /// No description provided for @auditFieldSkippedServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped servers'**
+  String get auditFieldSkippedServers;
+
+  /// No description provided for @auditFieldRefusedServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused servers'**
+  String get auditFieldRefusedServers;
+
+  /// No description provided for @auditFieldToolPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool policy'**
+  String get auditFieldToolPolicy;
+
+  /// No description provided for @auditFieldDeviceId.
+  ///
+  /// In en, this message translates to:
+  /// **'Device ID'**
+  String get auditFieldDeviceId;
+
+  /// No description provided for @auditFieldPublicKeyFingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Public key fingerprint'**
+  String get auditFieldPublicKeyFingerprint;
+
+  /// No description provided for @auditFieldTokenId.
+  ///
+  /// In en, this message translates to:
+  /// **'Token ID'**
+  String get auditFieldTokenId;
+
+  /// No description provided for @auditFieldScopes.
+  ///
+  /// In en, this message translates to:
+  /// **'Scopes'**
+  String get auditFieldScopes;
+
+  /// No description provided for @auditUnsupportedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audit log unavailable'**
+  String get auditUnsupportedTitle;
+
+  /// No description provided for @auditUnsupportedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This backend does not support reading the audit trail.'**
+  String get auditUnsupportedBody;
+
+  /// No description provided for @auditErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the audit log'**
+  String get auditErrorTitle;
+
+  /// No description provided for @auditLoadMoreErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load more entries'**
+  String get auditLoadMoreErrorTitle;
+
+  /// No description provided for @auditEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No audit entries yet'**
+  String get auditEmptyTitle;
+
+  /// No description provided for @auditEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions recorded by the backend — approvals, tool calls, connections, MCP changes, and session deletions — will appear here.'**
+  String get auditEmptyBody;
+
+  /// No description provided for @auditEmptyFilteredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching audit entries'**
+  String get auditEmptyFilteredTitle;
+
+  /// No description provided for @auditEmptyFilteredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No entries matched the active filters. Adjust or clear your filters to view the full trail.'**
+  String get auditEmptyFilteredBody;
+
+  /// No description provided for @auditEmptyActorFilteredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No loaded entries match actor \"{actor}\"'**
+  String auditEmptyActorFilteredTitle(String actor);
+
+  /// No description provided for @auditEmptyActorFilteredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the actor filter to view the other entries in this result.'**
+  String get auditEmptyActorFilteredBody;
+
+  /// No description provided for @auditEmptyActorFilteredBodyWithMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the actor filter or load more pages to inspect additional entries.'**
+  String get auditEmptyActorFilteredBodyWithMore;
+
+  /// No description provided for @auditClearActorFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all actors'**
+  String get auditClearActorFilter;
+
+  /// No description provided for @auditLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get auditLoadMore;
+
+  /// No description provided for @auditLoadingMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading...'**
+  String get auditLoadingMore;
+
+  /// No description provided for @auditCountShowing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Showing 1 entry} other{Showing {count} entries}}'**
+  String auditCountShowing(int count);
+
+  /// No description provided for @auditCountShowingMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Showing 1 entry — more available} other{Showing {count} entries — more available}}'**
+  String auditCountShowingMore(int count);
+
+  /// No description provided for @auditCountShowingFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {visible} of {loaded} loaded entries'**
+  String auditCountShowingFiltered(int visible, int loaded);
 }
 
 class _AppLocalizationsDelegate

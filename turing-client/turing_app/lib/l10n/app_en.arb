@@ -335,5 +335,181 @@
   "memoryEgressToolsDetail": "What those tools return is part of this run and may be sent with it.",
   "memoryEgressUnnamed": "The server did not name which memory this run may send.",
   "memoryEgressBodyMayBeSent": "full content may be sent",
-  "memoryEgressNameOnly": "name and location only"
+  "memoryEgressNameOnly": "name and location only",
+  "auditPageTitle": "Audit",
+  "auditPageSubtitle": "Redacted record of actions taken on this machine. Only allowlisted fields are disclosed — raw payloads, tokens, and tool arguments are not returned; human approval comments and denial reasons appear as typed.",
+  "auditFilterActionLabel": "Action",
+  "auditFilterActionHint": "Exact action (e.g. tool.call.after)",
+  "auditFilterActionPickTooltip": "Pick a known action",
+  "auditFilterActionAll": "All actions",
+  "auditFilterCorrelationLabel": "Correlation / run ID",
+  "auditFilterCorrelationHint": "Exact correlation or run ID",
+  "auditFilterApply": "Apply",
+  "auditFilterClear": "Clear filters",
+  "auditRefreshAction": "Refresh",
+  "auditTimeRangeAll": "All time",
+  "auditTimeRange24h": "Last 24h",
+  "auditTimeRange7d": "Last 7d",
+  "auditTimeRange30d": "Last 30d",
+  "auditTimeRangeCustom": "Custom",
+  "auditTimeStartLabel": "From (inclusive, UTC)",
+  "auditTimeEndLabel": "To (exclusive, UTC)",
+  "auditTimeInputHint": "YYYY-MM-DD HH:MM",
+  "auditTimePickTooltip": "Pick date and time",
+  "auditTimeFormatInvalid": "Use YYYY-MM-DD or YYYY-MM-DD HH:MM (UTC).",
+  "auditTimeRangeInvalid": "Start time must be strictly before end time.",
+  "auditTimestampUtc": "{date} {time} UTC",
+  "@auditTimestampUtc": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "auditDurationMs": "{ms} ms",
+  "@auditDurationMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "auditDurationSeconds": "{seconds} s",
+  "@auditDurationSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "auditDurationMinutes": "{minutes} min",
+  "@auditDurationMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "auditOrderNewest": "Newest first",
+  "auditOrderOldest": "Oldest first",
+  "auditActorAll": "All actors",
+  "auditActorFilterScopeNote": "Actor filter applies to loaded entries only — load more to check additional pages.",
+  "auditPayloadStateUnspecifiedLabel": "State unknown",
+  "auditPayloadStateAbsentLabel": "No payload",
+  "auditPayloadStatePresentLabel": "Redacted payload",
+  "auditPayloadStatePresentMetadataOnlyLabel": "Metadata only",
+  "auditPayloadStateScrubbedLabel": "Scrubbed",
+  "auditPayloadStateUnspecifiedDetail": "The server did not report a recognized payload state for this entry.",
+  "auditPayloadStateAbsentDetail": "No payload was ever stored for this entry.",
+  "auditPayloadStatePresentMetadataOnlyDetail": "A payload was recorded, but no fields are disclosed under the read allowlist — either this action is metadata-only, or the stored payload could not be projected.",
+  "auditPayloadStateScrubbedTitle": "Payload scrubbed",
+  "auditPayloadStateScrubbedDetail": "Stored payload content was intentionally replaced with a deletion tombstone when its conversation or record was withdrawn. Structural metadata above is preserved.",
+  "auditExpandTooltip": "Inspect details",
+  "auditCollapseTooltip": "Hide details",
+  "auditMetadataHeading": "Metadata",
+  "auditPayloadHeading": "Allowlisted payload",
+  "auditPayloadFooterNote": "Only allowlisted fields are shown. Raw payloads, tokens, and tool arguments are not returned. Approval comments and denial reasons appear as typed.",
+  "auditFieldAuditId": "Audit ID",
+  "auditFieldTimestamp": "Recorded at",
+  "auditFieldActorType": "Actor type",
+  "auditFieldActorId": "Actor ID",
+  "auditFieldCorrelationId": "Correlation ID",
+  "auditFieldTarget": "Target",
+  "auditFilterByCorrelationAction": "Filter by correlation",
+  "auditFilterByActionAction": "Filter by action",
+  "auditValueUnavailable": "Unavailable",
+  "auditValueEmpty": "(empty)",
+  "auditBoolYes": "Yes",
+  "auditBoolNo": "No",
+  "auditFieldToolName": "Tool",
+  "auditFieldServerName": "Server",
+  "auditFieldPhase": "Phase",
+  "auditFieldStatus": "Status",
+  "auditFieldReason": "Policy reason",
+  "auditFieldDuration": "Duration",
+  "auditFieldErrorCode": "Error code",
+  "auditFieldProvider": "Provider",
+  "auditFieldDisplayName": "Display name",
+  "auditFieldUnattended": "Unattended",
+  "auditFieldAutomationId": "Automation ID",
+  "auditFieldAutomationName": "Automation",
+  "auditFieldMethod": "Method",
+  "auditFieldRequestId": "Request ID",
+  "auditFieldDeletedRuns": "Deleted runs",
+  "auditFieldDeletedMessages": "Deleted messages",
+  "auditFieldDecisionComment": "Decision comment",
+  "auditFieldDenialReason": "Denial reason",
+  "auditRationaleEmpty": "No comment entered",
+  "auditDenialReasonEmpty": "No reason entered",
+  "auditRationaleTruncated": "Truncated to 512 bytes when recorded",
+  "auditFieldEndpointHost": "Endpoint host",
+  "auditFieldEgressCategories": "Data categories",
+  "auditFieldEgressCategoryUnknown": "Unrecognized category",
+  "auditFieldEgressDecisionVersion": "Consent version",
+  "auditFieldEgressConsentGrantedAt": "Consent granted at",
+  "auditFieldMcpServerTier": "MCP server tier",
+  "auditFieldMcpServerUrl": "MCP server URL",
+  "auditFieldAdopted": "Adopted",
+  "auditFieldTokenConfigured": "Token configured",
+  "auditFieldRemoteDiscoveryAttempted": "Remote discovery attempted",
+  "auditFieldDiscoverySucceeded": "Discovery succeeded",
+  "auditFieldImportedServers": "Imported servers",
+  "auditFieldSkippedServers": "Skipped servers",
+  "auditFieldRefusedServers": "Refused servers",
+  "auditFieldToolPolicy": "Tool policy",
+  "auditFieldDeviceId": "Device ID",
+  "auditFieldPublicKeyFingerprint": "Public key fingerprint",
+  "auditFieldTokenId": "Token ID",
+  "auditFieldScopes": "Scopes",
+  "auditUnsupportedTitle": "Audit log unavailable",
+  "auditUnsupportedBody": "This backend does not support reading the audit trail.",
+  "auditErrorTitle": "Could not load the audit log",
+  "auditLoadMoreErrorTitle": "Could not load more entries",
+  "auditEmptyTitle": "No audit entries yet",
+  "auditEmptyBody": "Actions recorded by the backend — approvals, tool calls, connections, MCP changes, and session deletions — will appear here.",
+  "auditEmptyFilteredTitle": "No matching audit entries",
+  "auditEmptyFilteredBody": "No entries matched the active filters. Adjust or clear your filters to view the full trail.",
+  "auditEmptyActorFilteredTitle": "No loaded entries match actor \"{actor}\"",
+  "@auditEmptyActorFilteredTitle": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "auditEmptyActorFilteredBody": "Clear the actor filter to view the other entries in this result.",
+  "auditEmptyActorFilteredBodyWithMore": "Clear the actor filter or load more pages to inspect additional entries.",
+  "auditClearActorFilter": "Show all actors",
+  "auditLoadMore": "Load more",
+  "auditLoadingMore": "Loading...",
+  "auditCountShowing": "{count, plural, =1{Showing 1 entry} other{Showing {count} entries}}",
+  "@auditCountShowing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditCountShowingMore": "{count, plural, =1{Showing 1 entry — more available} other{Showing {count} entries — more available}}",
+  "@auditCountShowingMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "auditCountShowingFiltered": "Showing {visible} of {loaded} loaded entries",
+  "@auditCountShowingFiltered": {
+    "placeholders": {
+      "visible": {
+        "type": "int"
+      },
+      "loaded": {
+        "type": "int"
+      }
+    }
+  }
 }

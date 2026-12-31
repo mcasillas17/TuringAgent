@@ -72,12 +72,17 @@ client bearer secret. Only the orchestrator derives the audit cursor subkey
 from it, so holding the client bearer token lets a caller page through the
 trail without letting it forge or tamper with a cursor.
 
-## Flutter access: none yet
+## Flutter access
 
-The client has only the generated `AuditService` stubs; there is no
-hand-written API method, model, mapper or screen for the trail in
-`turing_app/lib`. The client and the viewer ship together as
-[AUD-001 - Flutter audit viewer](../NORTH_STAR.md#aud-001---flutter-audit-viewer).
+`AuditPage` (`turing-client/turing_app/lib/features/workspace/audit_page.dart`)
+wires `TuringApi.listAuditEntries` and `TuringGrpcApi` to `AuditService` under
+the **Audit** shell destination (`ShellDestination.audit`), delivering
+[AUD-001 - Flutter audit viewer](../NORTH_STAR.md#aud-001---flutter-audit-viewer):
+exact action and correlation-ID filters, time-window bounds (frozen across
+cursor pagination), sort ordering, client-side actor filtering on loaded pages,
+expandable inspection of allowlisted payload fields, and explicit rendering for
+absent, metadata-only, unspecified, and scrubbed (`{"scrubbed":true}`) payload
+states.
 
 ## Request: filters, ordering, and paging
 

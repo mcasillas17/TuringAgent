@@ -46,7 +46,7 @@ The Flutter desktop client ships with **Earth-42 Dark** (primary) and **Earth-65
   automation runs are cancelled and none goes back to the queue; a run
   already going finishes. Turning it off starts nothing queued before it,
   and each automation that came due runs once, at the scheduler's next tick.
-- Exposes a redacted, paginated audit read API (`AuditService.ListAuditEntries`), including the approval comment or denial reason a person typed; audit inspection is exposed programmatically through the authenticated API, with no client or built-in viewer yet.
+- Exposes a redacted, paginated audit read API (`AuditService.ListAuditEntries`), including the approval comment or denial reason a person typed, with a filtered, paginated Flutter **Audit** viewer (`AuditPage`) showing allowlisted payload details and scrubbed tombstones.
 - Withdraws a deleted session through a durable lifecycle: reads/search/replay
   fail closed once withdrawal starts, active work is cancelled and reconciled,
   existing subscribers receive one terminal deletion event, and newly
@@ -56,7 +56,7 @@ The Flutter desktop client ships with **Earth-42 Dark** (primary) and **Earth-65
 Current capability status and future work are separated in the
 [canonical roadmap](docs/NORTH_STAR.md#current-status). The Flutter shell has
 backend-connected Chats, Skills, Memory, Integrations, MCPs, Automations,
-Agents and Telemetry surfaces. Agents manages model endpoint records and
+Agents, Telemetry and Audit surfaces. Agents manages model endpoint records and
 Turing's team of specialist profiles (enablement and revision-bound grants;
 delegation is off by default and experimental);
 [integration and routing limits](docs/NORTH_STAR.md#guarded-capability-inventory)

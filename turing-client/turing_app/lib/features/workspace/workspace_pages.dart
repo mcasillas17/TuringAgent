@@ -1447,6 +1447,72 @@ String _livenessLabel(McpServer server) {
   };
 }
 
+/// Selectable filter or window pill shared across workspace pages, with
+/// button/selected semantics for assistive technologies.
+class WorkspaceChoicePill extends StatelessWidget {
+  const WorkspaceChoicePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+    this.monospace = false,
+    this.padding = const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+    this.fontSize = 12.5,
+  });
+
+  final String label;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback onTap;
+  final bool monospace;
+  final EdgeInsetsGeometry padding;
+  final double fontSize;
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = monospace
+        ? TextStyle(
+            fontFamily: 'Menlo',
+            fontFamilyFallback: const ['monospace'],
+            fontSize: fontSize,
+          )
+        : TextStyle(fontSize: fontSize);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected
+            ? palette.brand.withValues(alpha: palette.isDark ? 0.16 : 0.11)
+            : palette.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: selected
+                ? palette.brand.withValues(alpha: 0.45)
+                : palette.border,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: padding,
+            child: Text(
+              label,
+              style: textStyle.copyWith(
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? palette.text : palette.textMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Shared by every destination page, including ones in sibling files.
 class WorkspaceLoading extends StatelessWidget {
   const WorkspaceLoading({super.key});
