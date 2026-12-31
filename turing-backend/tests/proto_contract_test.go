@@ -578,7 +578,11 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 	assertProtoField(t, runtime.Messages().ByName("RuntimeCommand"), "approval_resume_accepted", 8, protoreflect.MessageKind, false, "turing.v1.RuntimeApprovalResumeAccepted")
 	assertProtoOneofMember(t, runtime.Messages().ByName("RuntimeCommand"), "approval_resume_accepted", "command")
 	assertProtoField(t, runtime.Messages().ByName("RuntimeRunCancelled"), "state_version", 3, protoreflect.Int64Kind, false, "")
-	assertProtoField(t, runtime.Messages().ByName("RuntimeApprovalUpdated"), "state_version", 4, protoreflect.Int64Kind, false, "")
+	approvalUpdated := runtime.Messages().ByName("RuntimeApprovalUpdated")
+	assertProtoField(t, approvalUpdated, "state_version", 4, protoreflect.Int64Kind, false, "")
+	assertProtoField(t, approvalUpdated, "run_id", 5, protoreflect.StringKind, false, "")
+	assertProtoField(t, approvalUpdated, "assignment_attempt_id", 6, protoreflect.StringKind, false, "")
+	assertProtoField(t, approvalUpdated, "attempt", 7, protoreflect.Int32Kind, false, "")
 	assertProtoFieldMembers(t, resumeAccepted, map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "approval_id": 2, "state_version": 3, "assignment_attempt_id": 4,
 	})
@@ -589,8 +593,9 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunCancelled"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "reason": 2, "state_version": 3,
 	})
-	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeApprovalUpdated"), map[protoreflect.Name]protoreflect.FieldNumber{
+	assertProtoFieldMembers(t, approvalUpdated, map[protoreflect.Name]protoreflect.FieldNumber{
 		"approval_id": 1, "approval_token": 2, "status": 3, "state_version": 4,
+		"run_id": 5, "assignment_attempt_id": 6, "attempt": 7,
 	})
 }
 

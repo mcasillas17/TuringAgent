@@ -1086,6 +1086,15 @@ const RuntimeApprovalUpdated$json = {
     {'1': 'approval_token', '3': 2, '4': 1, '5': 9, '10': 'approvalToken'},
     {'1': 'status', '3': 3, '4': 1, '5': 9, '10': 'status'},
     {'1': 'state_version', '3': 4, '4': 1, '5': 3, '10': 'stateVersion'},
+    {'1': 'run_id', '3': 5, '4': 1, '5': 9, '10': 'runId'},
+    {
+      '1': 'assignment_attempt_id',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '10': 'assignmentAttemptId'
+    },
+    {'1': 'attempt', '3': 7, '4': 1, '5': 5, '10': 'attempt'},
   ],
 };
 
@@ -1093,7 +1102,9 @@ const RuntimeApprovalUpdated$json = {
 final $typed_data.Uint8List runtimeApprovalUpdatedDescriptor = $convert.base64Decode(
     'ChZSdW50aW1lQXBwcm92YWxVcGRhdGVkEh8KC2FwcHJvdmFsX2lkGAEgASgJUgphcHByb3ZhbE'
     'lkEiUKDmFwcHJvdmFsX3Rva2VuGAIgASgJUg1hcHByb3ZhbFRva2VuEhYKBnN0YXR1cxgDIAEo'
-    'CVIGc3RhdHVzEiMKDXN0YXRlX3ZlcnNpb24YBCABKANSDHN0YXRlVmVyc2lvbg==');
+    'CVIGc3RhdHVzEiMKDXN0YXRlX3ZlcnNpb24YBCABKANSDHN0YXRlVmVyc2lvbhIVCgZydW5faW'
+    'QYBSABKAlSBXJ1bklkEjIKFWFzc2lnbm1lbnRfYXR0ZW1wdF9pZBgGIAEoCVITYXNzaWdubWVu'
+    'dEF0dGVtcHRJZBIYCgdhdHRlbXB0GAcgASgFUgdhdHRlbXB0');
 
 @$core.Deprecated('Use runtimeApprovalResumeAcceptedDescriptor instead')
 const RuntimeApprovalResumeAccepted$json = {

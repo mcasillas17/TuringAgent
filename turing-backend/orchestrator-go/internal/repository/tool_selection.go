@@ -28,9 +28,13 @@ func (s ToolSelection) Allows(qualified string) bool {
 // Every tool decision calls it, so it reads the two keys it needs rather than
 // decoding the whole payload, and only decodes the set when it is enforced.
 func (r *Repository) RunToolSelection(ctx context.Context, runID string) (ToolSelection, error) {
+	return runToolSelectionTx(ctx, r.db, runID)
+}
+
+func runToolSelectionTx(ctx context.Context, q rowQuerier, runID string) (ToolSelection, error) {
 	var enforced bool
 	var selectedJSON string
-	if err := r.db.QueryRowContext(ctx, `
+	if err := q.QueryRowContext(ctx, `
 		SELECT COALESCE(json_extract(payload_json, '$.enforceSelectedTools'), 0) = 1,
 			COALESCE(json_extract(payload_json, '$.selectedTools'), '[]')
 		FROM jobs WHERE run_id = ?`, runID).Scan(&enforced, &selectedJSON); err != nil {

@@ -209,6 +209,17 @@ func (a *GeneralAssistant) SetApprovalResumer(resume func(context.Context, tools
 	a.tools.Runner.ResumeApproved = resume
 }
 
+// SetApprovalWaiter installs the worker's push-first approval waiter so
+// committed approval decisions wake the exact waiter immediately without
+// ordinary 1-second polling while keeping WaitApproval as the fallback poller
+// (TUR-012).
+func (a *GeneralAssistant) SetApprovalWaiter(wait func(context.Context, string, func(context.Context, string) (string, error)) (string, error)) {
+	if a.tools == nil || a.tools.Runner == nil {
+		return
+	}
+	a.tools.Runner.WaitApprovalPush = wait
+}
+
 func (a *GeneralAssistant) InvalidateToolRegistry() {
 	a.registryMu.Lock()
 	a.registryGeneration++

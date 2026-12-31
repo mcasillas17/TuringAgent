@@ -302,6 +302,11 @@ func runDomainInvariantsCheck(ctx context.Context, database *DB) InvariantCheckR
 			table: "delegations",
 			query: `SELECT COUNT(*) FROM delegations d JOIN sessions s ON s.id = d.child_session_id WHERE s.kind <> 'delegation'`,
 		},
+		{
+			name:  "approval_delivery_run_match",
+			table: "approval_deliveries",
+			query: `SELECT COUNT(*) FROM approval_deliveries d JOIN approvals a ON a.id = d.approval_id WHERE d.run_id <> a.run_id`,
+		},
 	}
 
 	var (

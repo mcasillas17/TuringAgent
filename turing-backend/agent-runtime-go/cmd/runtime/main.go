@@ -86,7 +86,7 @@ func run() error {
 	}
 	toolRunner := &tools.Runner{
 		WaitApproval: func(ctx context.Context, approvalID string) (string, error) {
-			return client.WaitForApprovalToken(ctx, approvalID, time.Second, cfg.ApprovalTimeout)
+			return client.WaitForApprovalToken(ctx, approvalID, worker.DefaultFallbackApprovalPollInterval, cfg.ApprovalTimeout)
 		},
 		// One budget covers waiting for the decision and waiting for the
 		// orchestrator to accept the resume it permits.

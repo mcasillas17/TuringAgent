@@ -38,6 +38,11 @@ type CallerEnforcedMCPClient interface {
 type Runner struct {
 	PostBeacon   func(context.Context, *turingv1.ToolCallBeacon) (*turingv1.ToolPolicyDecision, error)
 	WaitApproval func(context.Context, string) (string, error)
+	// WaitApprovalPush, when installed by the Worker, wakes immediately on a
+	// pushed RuntimeApprovalUpdated decision for this exact waiter without
+	// ordinary 1-second polling, invoking WaitApproval only as a reconnect /
+	// fallback poll (TUR-012).
+	WaitApprovalPush func(ctx context.Context, approvalID string, fallback func(context.Context, string) (string, error)) (string, error)
 	// ResumeApproved completes the lifecycle handshake for an approved call.
 	//
 	// It is separate from WaitApproval because the two answer different
@@ -152,7 +157,7 @@ func (r *Runner) RunWithOutcome(ctx context.Context, input RunInput) (RunOutcome
 		return RunOutcome{}, ToolRejectedError{Reason: reason}
 	case turingv1.ToolPolicyDecision_DECISION_APPROVAL_REQUIRED:
 		sideEffecting = !decision.GetReadOnly()
-		if r.WaitApproval == nil {
+		if r.WaitApproval == nil && r.WaitApprovalPush == nil {
 			err = ApprovalWaitError{err: errors.New("approval waiter is not configured")}
 			if reportErr := r.postAfter(ctx, input, toolCallID, turingv1.ToolCallStatus_TOOL_CALL_STATUS_FAILED, "", &turingv1.ToolCallError{Code: "approval_wait_failed"}, started); reportErr != nil {
 				return RunOutcome{}, ReportingFailureError{operationErr: err, reportErr: reportErr}
@@ -163,7 +168,11 @@ func (r *Runner) RunWithOutcome(ctx context.Context, input RunInput) (RunOutcome
 		// resume below inherits whatever is left of it rather than starting a
 		// second one of its own.
 		approvalCtx, cancelApproval := approvalWaitContext(ctx, r.ApprovalWaitTimeout)
-		approvalToken, err = r.WaitApproval(approvalCtx, decision.GetApprovalId())
+		if r.WaitApprovalPush != nil {
+			approvalToken, err = r.WaitApprovalPush(approvalCtx, decision.GetApprovalId(), r.WaitApproval)
+		} else {
+			approvalToken, err = r.WaitApproval(approvalCtx, decision.GetApprovalId())
+		}
 		if err != nil {
 			cancelApproval()
 			if cause := terminalApprovalCause(ctx); cause != nil {

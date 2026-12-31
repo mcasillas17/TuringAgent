@@ -1205,12 +1205,12 @@ func TestToolBeaconTerminalizesPostCommitApprovalCreationFailure(t *testing.T) {
 	if err := h.database.QueryRowContext(context.Background(), `SELECT status, error_code FROM jobs WHERE id = ?`, enqueued.JobID).Scan(&jobStatus, &jobCode); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.database.QueryRowContext(context.Background(), `SELECT status FROM tool_calls WHERE id = ?`, "call_post_commit_failure").Scan(&toolCallStatus); err != nil {
-		t.Fatal(err)
+	if err := h.database.QueryRowContext(context.Background(), `SELECT status FROM tool_calls WHERE id = ?`, "call_post_commit_failure").Scan(&toolCallStatus); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("tool_call after atomic creation failure = %q / %v, want rolled-back no row", toolCallStatus, err)
 	}
 	if run.Status != "failed" || runCode.String != "approval_delivery_failed" ||
-		jobStatus != "failed" || jobCode.String != "approval_delivery_failed" || toolCallStatus != "failed" {
-		t.Fatalf("terminal states run=%q/%q job=%q/%q tool_call=%q", run.Status, runCode.String, jobStatus, jobCode.String, toolCallStatus)
+		jobStatus != "failed" || jobCode.String != "approval_delivery_failed" {
+		t.Fatalf("terminal states run=%q/%q job=%q/%q", run.Status, runCode.String, jobStatus, jobCode.String)
 	}
 	var terminalEvents int
 	if err := h.database.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM events WHERE run_id = ? AND type = 'agent.run.failed'`, enqueued.RunID).Scan(&terminalEvents); err != nil {
