@@ -1043,6 +1043,188 @@ void main() {
       expect(api.lastCompleteOAuthState, 'returned_state_xyz');
     });
   });
+
+  group('Wave 4: Google Calendar/Drive, Microsoft 365, and Slack account', () {
+    testWidgets(
+      'Google Workspace, Microsoft 365, and Slack cards display only their own tools and frozen OAuth scopes',
+      (tester) async {
+        final api = _IntegrationsApi()
+          ..additionalProviders.addAll(const [
+            IntegrationProviderInfo(
+              kind: IntegrationProviderKind.googleWorkspace,
+              displayName: 'Google Workspace',
+              category: 'Workspace',
+              supported: true,
+              secretLabel: 'OAuth JSON',
+              accountLabel: 'Google email',
+              grants: ['Gmail, Calendar, and Drive tools.'],
+            ),
+            IntegrationProviderInfo(
+              kind: IntegrationProviderKind.microsoft365,
+              displayName: 'Microsoft 365',
+              category: 'Workspace',
+              supported: true,
+              secretLabel: 'Entra OAuth JSON',
+              accountLabel: 'UPN',
+              grants: ['Outlook, Calendar, and OneDrive tools.'],
+            ),
+            IntegrationProviderInfo(
+              kind: IntegrationProviderKind.slack,
+              displayName: 'Slack',
+              category: 'Chat',
+              supported: true,
+              secretLabel: 'Slack workspace OAuth token',
+              accountLabel: 'Workspace',
+              grants: ['Slack account tools (separate from Channel Gateway).'],
+            ),
+          ])
+          ..connections.addAll(const [
+            IntegrationConnection(
+              connectionId: 'conn_gw',
+              provider: IntegrationProviderKind.googleWorkspace,
+              displayName: 'Work Google',
+              accountLabel: 'owner@example.com',
+              state: IntegrationConnectionState.connected,
+              grantedScopes: ['Gmail, Calendar, and Drive tools.'],
+              lifecycle: ConnectorLifecycleInfo(
+                connectionId: 'conn_gw',
+                provider: IntegrationProviderKind.googleWorkspace,
+                trustClass: 'untrusted',
+                syncCursor: '',
+                syncGeneration: 1,
+                syncState: ConnectorSyncStateKind.idle,
+                scopeSnapshot: [
+                  'https://www.googleapis.com/auth/calendar.readonly',
+                  'https://www.googleapis.com/auth/drive.readonly',
+                ],
+              ),
+            ),
+            IntegrationConnection(
+              connectionId: 'conn_m365',
+              provider: IntegrationProviderKind.microsoft365,
+              displayName: 'Contoso 365',
+              accountLabel: 'owner@contoso.com',
+              state: IntegrationConnectionState.connected,
+              grantedScopes: ['Entra tenant: contoso.onmicrosoft.com'],
+              lifecycle: ConnectorLifecycleInfo(
+                connectionId: 'conn_m365',
+                provider: IntegrationProviderKind.microsoft365,
+                trustClass: 'untrusted',
+                syncCursor: '',
+                syncGeneration: 1,
+                syncState: ConnectorSyncStateKind.idle,
+                scopeSnapshot: ['Mail.Read', 'Calendars.Read'],
+              ),
+            ),
+            IntegrationConnection(
+              connectionId: 'conn_slack',
+              provider: IntegrationProviderKind.slack,
+              displayName: 'Acme Slack',
+              accountLabel: 'acme.slack.com',
+              state: IntegrationConnectionState.connected,
+              grantedScopes: ['Slack account tools.'],
+              lifecycle: ConnectorLifecycleInfo(
+                connectionId: 'conn_slack',
+                provider: IntegrationProviderKind.slack,
+                trustClass: 'untrusted',
+                syncCursor: '',
+                syncGeneration: 1,
+                syncState: ConnectorSyncStateKind.idle,
+                scopeSnapshot: ['channels:read', 'search:read'],
+              ),
+            ),
+          ])
+          ..tools.addAll(const [
+            ToolDescriptor(
+              serverName: 'integrations',
+              toolName: 'gcal.list_events',
+              policy: ToolPolicy.approvalRequired,
+            ),
+            ToolDescriptor(
+              serverName: 'integrations',
+              toolName: 'gdrive.read_file_text',
+              policy: ToolPolicy.approvalRequired,
+            ),
+            ToolDescriptor(
+              serverName: 'integrations',
+              toolName: 'm365.create_draft',
+              policy: ToolPolicy.approvalRequired,
+            ),
+            ToolDescriptor(
+              serverName: 'integrations',
+              toolName: 'slack.post_message',
+              policy: ToolPolicy.approvalRequired,
+            ),
+          ]);
+        await _pumpPage(tester, api);
+
+        expect(find.text('gcal.list_events'), findsOneWidget);
+        expect(find.text('gdrive.read_file_text'), findsOneWidget);
+        expect(find.text('m365.create_draft'), findsOneWidget);
+        expect(find.text('slack.post_message'), findsOneWidget);
+        expect(find.textContaining('Mail.Read, Calendars.Read'), findsOneWidget);
+        expect(
+          find.textContaining('channels:read, search:read'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'OAuth registration supports Entra tenant URL derivation, Google presets, and Slack account isolation notice',
+      (tester) async {
+        final api = _IntegrationsApi()..enableWave3Sections = true;
+        await _pumpPage(tester, api);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('registerOAuthClientButton')),
+        );
+        await tester.tap(find.byKey(const Key('registerOAuthClientButton')));
+        await tester.pumpAndSettle();
+
+        // Slack chip shows strict isolation warning from Channel Gateway.
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Slack (account)'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('never reuse xapp- Socket Mode credentials'),
+          findsOneWidget,
+        );
+
+        // Microsoft 365 chip derives tenant-bound Entra auth/token URLs.
+        await tester.tap(find.widgetWithText(ChoiceChip, 'Microsoft 365'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          _fieldFor(tester, 'Registration name'),
+          'Contoso Entra',
+        );
+        await tester.enterText(
+          _fieldFor(tester, 'OAuth client ID'),
+          'entra-cid-123',
+        );
+        await tester.enterText(
+          _fieldFor(tester, 'Entra tenant ID or domain'),
+          'contoso.onmicrosoft.com',
+        );
+        await tester.tap(find.widgetWithText(FilterChip, 'OneDrive read'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'Register client'));
+        await tester.pumpAndSettle();
+
+        expect(api.oauthClients, hasLength(1));
+        final reg = api.oauthClients.single;
+        expect(reg.provider, IntegrationProviderKind.microsoft365);
+        expect(
+          reg.authUrl,
+          'https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/authorize',
+        );
+        expect(
+          reg.tokenUrl,
+          'https://login.microsoftonline.com/contoso.onmicrosoft.com/oauth2/v2.0/token',
+        );
+        expect(reg.scopes, contains('Files.Read'));
+      },
+    );
+  });
 }
 
 Future<void> _pumpPage(
@@ -1377,6 +1559,9 @@ class _IntegrationsApi extends TuringApi
       status: OAuthClientStatusKind.active,
       hasClientSecret: clientSecret.isNotEmpty,
       clientSecretHint: clientSecret.isNotEmpty ? '••••••••alue' : '',
+      authUrl: authUrl,
+      tokenUrl: tokenUrl,
+      revokeUrl: revokeUrl,
       scopes: scopes,
       providerRevokeLimit: 'Also revoke access at the external provider.',
     );

@@ -33,7 +33,7 @@ or production mobile support.
 | remote-model-routing | shipped | Agents manages endpoint records with native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible wire protocols and per-agent token budgets (`PROV-001`); the destination bar selects the route under per-run disclosure. |
 | agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with flow-taint and cycle/depth/tree budgets) are implemented; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
-| other-integration-tools | pending | Google (Gmail) read/triage/draft and read-only Mail (IMAP over TLS) tools are implemented; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local revoke/remove. |
+| other-integration-tools | shipped | Google Workspace (Gmail, Calendar, Drive with product-separated OAuth scopes), Microsoft 365 (Outlook, Calendar, OneDrive under Entra ID), Slack workspace account (strictly isolated from the Slack DM Channel Gateway), Mail (IMAP over TLS), Calendar (CalDAV with ETags), and Notion (shared pages) are shipped under user-owned OAuth (`INT-002`), reversible local imports (`CON-003`), shared connector lifecycle (`CON-004`), `MEM-017` sensitivity, approval previews, and per-run egress consent; earlier-release rows without current tool consent stay inert for explicit local revoke/remove. |
 | mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
 | mobile-reachability | shipped | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS, `MOB-001` mobile client packaging/pairing, `cmd/turing-relay` (`serve` + `edge-proxy`), the opt-in orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`), and the native pure-Dart Flutter blind-relay client transport (`BlindRelayClient`, `BlindRelayGrpcChannel`, opt-in `BlindRelayStorage`, Settings **Private relay (MOB-002)** card, and shell outage/revoked banners with verified Go↔Dart interop vectors) are shipped while Compose remains loopback-only (`127.0.0.1`) by default. |
 <!-- status-guard:end -->
@@ -102,11 +102,12 @@ Runtime prerequisites and limits:
 - Approval also requires the detail RPC and matching review hashes. Older
   clients cannot approve without binding; a new client never falls back to
   unbound approval when the backend lacks previews. Denial remains available.
-- A functional management page does not imply every connector or protocol it
-  names works. GitHub, Google (Gmail), and Mail (IMAP) have tool consumers;
-  CalDAV, Notion, Microsoft 365, and Slack account connectors remain
-  unimplemented and refuse new connections. Earlier-release saved accounts
-  (including legacy IMAP rows without current IMAP tool consent) remain
+- A functional management page does not imply every saved credential is usable.
+  GitHub, Google Workspace (Gmail, Calendar, Drive), Microsoft 365 (Outlook,
+  Calendar, OneDrive), Slack workspace account (strictly separate from the
+  Slack DM Channel Gateway), Mail (IMAP), Calendar (CalDAV), and Notion all
+  have shipped tool consumers; earlier-release saved accounts whose recorded
+  consent predates newly shipped tools stay inert for those tools and remain
   manageable for explicit local cleanup without automatic use.
 
 ## Run Locally
@@ -277,27 +278,24 @@ mobile networking.
 
 ## Integration accounts
 
-GitHub, Google (Gmail), and Mail (IMAP over TLS) are connectable account
-providers with functional tools. Open **Integrations → Connect an account**,
-supply the provider's credential (a personal access token for GitHub, a
-user-owned OAuth bearer token or refresh-token client JSON for Google Gmail,
-or a host/username/app password for IMAP over TLS), review the grants, and
-explicitly acknowledge consent. Their tools default to **Asks first**,
-including reads; enabled tools also require the existing per-run egress
-consent. Tool policies appear on usable account cards for their own provider's
-tools.
-
-**Calendar (CalDAV)** and **Notion** remain descriptor-only: their tools are
-not implemented, so there is no credential-entry form and the backend refuses
-new connections. Adding a key or changing the credential cannot enable these
-providers. Microsoft 365 and Slack account integration connectors are also
-unimplemented.
+GitHub, Google Workspace (Gmail, Calendar, Drive), Microsoft 365 (Outlook,
+Calendar, OneDrive), Slack workspace account, Mail (IMAP over TLS), Calendar
+(CalDAV over HTTPS), and Notion are connectable account providers with
+functional tools. Open **Integrations → Connect an account** (or register your
+own OAuth 2.0/2.1 PKCE client with product-separated scopes or an Entra tenant
+under **User-owned OAuth clients**), review the grants and retention/revocation
+disclosures, and explicitly acknowledge consent. Their tools default to **Asks
+first**, including reads; enabled tools also require the existing per-run
+egress consent. Tool policies and frozen OAuth scope snapshots appear on usable
+account cards for their own provider's tools. Slack workspace account tokens
+stay strictly separate from the `CHN-SL-001` Slack DM Channel Gateway.
 
 Earlier-release accounts stay visible. **Stored: connected** describes the
 saved row, and **Recorded consent** preserves the grants accepted when it was
-created; neither means that tools exist or the credential is usable. Their
-unsupported credentials are retained without automatic use, decryption,
-revocation, or deletion. An unreadable credential is explained separately.
+created; neither means that newly shipped tools are enabled or that the
+credential is usable. Legacy credentials whose recorded consent predates a
+provider's tools stay inert without automatic use, decryption, revocation, or
+deletion until reconnected. An unreadable credential is explained separately.
 
 - **Revoke access** deletes the local credential and retains the row, its
   recorded consent, and revocation date.

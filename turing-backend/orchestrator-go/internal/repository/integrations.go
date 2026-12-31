@@ -476,6 +476,39 @@ func (r *Repository) ReplaceConnectionCredential(
 	return connection, nil
 }
 
+// PersistRotatedConnectionCredential atomically updates the sealed OAuth
+// credential after an automatic token refresh only when the connection is still
+// connected, not revoked in connector_lifecycles, and its stored ciphertext
+// still matches expectedCiphertext (CAS). Returns true if persisted.
+func (r *Repository) PersistRotatedConnectionCredential(
+	ctx context.Context,
+	connectionID string,
+	provider string,
+	expectedCiphertext []byte,
+	newCiphertext []byte,
+	newHint string,
+) (bool, error) {
+	if len(expectedCiphertext) == 0 || len(newCiphertext) == 0 {
+		return false, ErrConnectionSecretRequired
+	}
+	updatedAt := now()
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE integration_connections
+		SET credential_ciphertext = ?, credential_hint = ?, updated_at = ?
+		WHERE id = ? AND provider = ? AND status = ?
+		  AND credential_ciphertext = ?
+		  AND COALESCE((SELECT sync_state FROM connector_lifecycles WHERE connection_id = integration_connections.id), 'idle') <> ?
+	`, newCiphertext, newHint, updatedAt, connectionID, provider, ConnectionStatusConnected, expectedCiphertext, ConnectorSyncStateRevoked)
+	if err != nil {
+		return false, err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return affected == 1, nil
+}
+
 // DeleteConnection removes the row, credential included. Revoking first is not
 // required — deleting a live connection destroys the secret in the same
 // statement.

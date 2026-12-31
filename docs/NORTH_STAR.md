@@ -171,7 +171,7 @@ probe are not live end-to-end product proof; see
 | remote-model-routing | shipped | PROV-001 (#211): the conversation's destination bar selects a route through ExternalAgentService; the runtime dispatches native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible endpoints with per-agent context/output token budgets under per-run disclosure. |
 | agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with private-to-egress flow-taint and cycle/depth/tree budgets) are shipped; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
-| other-integration-tools | pending | Google (Gmail) read/triage/draft (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`), read-only Mail (IMAP over TLS) (`imap.list_messages`, `imap.get_message`), Calendar (CalDAV) read/write with ETags and private-event local_only sensitivity (`caldav.list_calendars`, `caldav.list_events`, `caldav.get_event`, `caldav.create_event`, `caldav.update_event`, `caldav.delete_event`), and Notion shared-page search/read/write (`notion.search`, `notion.get_page`, `notion.create_page`, `notion.update_page`, `notion.append_blocks`) are shipped under egress, approval, user-owned OAuth (`INT-002`), reversible local imports (`CON-003`), and shared connector lifecycle (`CON-004`); Microsoft 365 and Slack account connectors remain unimplemented and refuse new credentials while earlier-release rows remain available for explicit local cleanup. |
+| other-integration-tools | shipped | All seven built-in account providers are shipped under per-run egress consent, default `approval_required` policy with argument-bound write previews, user-owned OAuth (`INT-002`), reversible local imports (`CON-003`), shared connector lifecycle & source deletion (`CON-004`), and `MEM-017` private-event/restricted-file `local_only` sensitivity: Google Workspace (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`, `gcal.list_calendars`, `gcal.list_events`, `gcal.get_event`, `gcal.create_event`, `gdrive.list_files`, `gdrive.get_file_metadata`, `gdrive.read_file_text` with product-separated, independently revocable OAuth scopes and per-product endpoints), Microsoft 365 (`m365.list_messages`, `m365.get_message`, `m365.create_draft`, `m365.list_events`, `m365.get_event`, `m365.list_files`, `m365.read_file_text` under explicit Entra tenant/account identity and platform retention disclosure), Slack workspace account (`slack.list_channels`, `slack.search_messages`, `slack.read_thread`, `slack.post_message`, strictly isolated from `CHN-SL-001` Slack DM Channel Gateway credentials), Mail (IMAP over TLS), Calendar (CalDAV with ETags), and Notion (shared pages). Earlier-release rows lacking current tool consent remain inert until reconnected while staying available for explicit local revoke/remove. |
 | mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
 | mobile-reachability | shipped | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active); MOB-001 (#247) shipped mobile packaging/pairing UX; and MOB-002 shipped end-to-end: standalone opaque-envelope blind relay (`cmd/turing-relay` `serve` + `edge-proxy`, #244/#252), opt-in outbound-only orchestrator hub bridge (`TURING_BLIND_RELAY_ENABLED`, `service/relaybridge`, zero public port), and native pure-Dart Flutter blind-relay client transport (`BlindRelayCrypto`, `BlindRelayClient`, `BlindRelayGrpcChannel`, opt-in `BlindRelayStorage`, Settings **Private relay (MOB-002)** card, and shell outage/revoked banners with verified Go↔Dart interop vectors). Compose stays strictly loopback-only (`127.0.0.1`) by default; release distribution signing keys, mobile CI builds, and manual physical-device sign-off remain separate. |
 <!-- status-guard:end -->
@@ -2020,11 +2020,18 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-006 - Google Workspace connector
 
-- **Status:** Partly shipped on `main` in #234: Gmail read/triage/draft tools
-  (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft` —
-  `approval_required` by default, never auto-sending) shipped under user-owned
-  Google OAuth and per-run/child egress disclosure, unlocking the seeded `Inbox`
-  specialist; Google Calendar and Drive connectors remain pending.
+- **Status:** Shipped (`#234` Gmail + Wave 4 Google Calendar & Drive): Gmail
+  (`gmail.list_messages`, `gmail.get_message`, approval-gated `gmail.create_draft`
+  — never auto-sending), Google Calendar (`gcal.list_calendars`, `gcal.list_events`,
+  `gcal.get_event`, approval-gated `gcal.create_event` with `MEM-017`
+  private/confidential `local_only` withholding & flow taint), and Google Drive
+  (`gdrive.list_files`, `gdrive.get_file_metadata`, bounded `gdrive.read_file_text`
+  supporting Google Docs/Sheets/Slides export and plain-text slicing, refusing
+  binary payloads, and honoring `MEM-017` restricted-file sensitivity) all run
+  under user-owned OAuth (`INT-002`), product-separated independently revocable
+  scope snapshots, per-product canonical egress endpoints, decoded-string secret
+  redaction, and untrusted retrieval framing. Earlier-release Gmail-only rows
+  never gain Calendar or Drive access until re-authorized.
 - **Outcome:** Gmail, Calendar, and Drive can be connected under explicit OAuth
   scopes.
 - **Scope:** Start read-only and provider-separated; add mutations only after
@@ -2035,6 +2042,20 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-007 - Microsoft 365 connector
 
+- **Status:** Shipped (Wave 4): user-owned Entra ID OAuth client registration
+  (`INT-002`, host-pinned `login.microsoftonline.com/<tenant>/oauth2/v2.0/*`
+  with explicit `<tenant>` or `common`, required explicit UPN account identity,
+  frozen scope snapshots) + `CON-004` shared connector lifecycle + phased
+  read-before-write Microsoft Graph tools: Outlook mail (`m365.list_messages`,
+  `m365.get_message`, approval-gated `m365.create_draft` — draft-only
+  `/v1.0/me/messages`, never `/sendMail`), Calendar (`m365.list_events`,
+  `m365.get_event` with `MEM-017` private/confidential `local_only` sensitivity
+  and preserved time zones), and OneDrive (`m365.list_files`, bounded
+  `m365.read_file_text` with one-hop allowlisted Microsoft storage redirect
+  without forwarding Graph bearer tokens), with explicit tenant/account
+  identity, platform retention disclosure, honest Entra revocation limits,
+  safe `$skiptoken`/`$skip` extraction (never following raw `@odata.nextLink`
+  URLs), and untrusted retrieval framing.
 - **Outcome:** Outlook, Calendar, and files can be connected under explicit
   Entra scopes.
 - **Scope:** Same phased read-before-write model as INT-006.
@@ -2044,6 +2065,17 @@ separate lifecycle, visibility and evaluation gates.
 
 #### INT-008 - Slack account connector
 
+- **Status:** Shipped (Wave 4): user-owned Slack OAuth v2 workspace account
+  connector strictly isolated from `CHN-SL-001` Slack DM Channel Gateway
+  credentials (separate `integration_connections` / `oauth_client_registrations`
+  tables, Socket Mode `xapp-` tokens and channel-gateway JSON explicitly refused
+  before sealing, zero imports of `service/channels`), with `CON-004` connector
+  lifecycle & source-deletion propagation (`PropagateConnectorSourceDeletion`)
+  and bounded tools: `slack.list_channels`, `slack.search_messages`,
+  `slack.read_thread`, and approval-gated `slack.post_message` (argument-bound
+  preview, `unfurl_links: false`, `unfurl_media: false`). All workspace content
+  is framed as untrusted `SLACK_WORKSPACE` data, and private channels/DMs
+  enforce `MEM-017` `local_only` withholding & flow taint.
 - **Outcome:** Slack workspace data can be used as an integration separately
   from Slack as a chat channel.
 - **Scope:** OAuth install, selected-workspace scopes, search/read, optional
@@ -2706,9 +2738,10 @@ This is a dependency-aware recommendation, not a second immutable queue:
     `TURING_XTOOLS_ENABLED=false`) has shipped; dedicated separate-UID/netns/
     cgroup container isolation, automated sandbox test fixtures, and one-click
     revision rollback remain before marking XTOOL-001/002 complete.
-11. Add webhook channels, remaining account connectors (CalDAV, Notion,
-    Microsoft 365, Slack account), retention/encryption (`TUR-017`, `TUR-022`),
-    and modalities only when their gates pass.
+11. Shipped account connectors (Google Workspace Gmail/Calendar/Drive,
+    Microsoft 365, Slack account, CalDAV, Notion), retention/encryption
+    (`TUR-017`, `TUR-022`), and modalities (`MOD-001`–`MOD-003`) are complete;
+    remaining webhook channels and later gates follow only when verified.
 
 Alongside that product sequence, the bounded MCP maintenance track has shipped
 `MCPP-001`–`MCPP-008` (#213, #231, #235, #248); `MCPP-009` remains. Do not

@@ -320,7 +320,7 @@ func runScenarioChannelsSlackDMF14AndMailInbox(t testing.TB) ScenarioResult {
 		Provider:            turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE,
 		DisplayName:         "Eval Gmail",
 		AccountLabel:        "owner@eval.test",
-		Credential:          fmt.Sprintf(`{"client_id":"cid-eval","client_secret":%q,"refresh_token":%q}`, gmailClientSecret, gmailRefresh),
+		Credential:          fmt.Sprintf(`{"client_id":"cid-eval","client_secret":%q,"refresh_token":%q,"scopes":["https://www.googleapis.com/auth/gmail.readonly","https://www.googleapis.com/auth/gmail.compose"]}`, gmailClientSecret, gmailRefresh),
 		ConsentAcknowledged: true,
 	})
 	if err != nil {

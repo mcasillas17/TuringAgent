@@ -1205,12 +1205,15 @@ func integrationApprovalRenderSupported(toolName string) bool {
 	switch toolName {
 	case "github.create_comment",
 		"gmail.create_draft",
+		"gcal.create_event",
 		"caldav.create_event",
 		"caldav.update_event",
 		"caldav.delete_event",
 		"notion.create_page",
 		"notion.update_page",
-		"notion.append_blocks":
+		"notion.append_blocks",
+		"m365.create_draft",
+		"slack.post_message":
 		return true
 	default:
 		return false
@@ -1364,9 +1367,130 @@ func buildIntegrationApprovalRender(ctx context.Context, queryer approvalRenderQ
 		}
 		return fmt.Sprintf("Connection: %s (%s)\nDestination: api.notion.com/v1/blocks/%s/children\nAction: append %d Notion block(s)\n\nBlocks:\n%s", displayName, connectionID, pageID, len(blocks), string(encoded)), nil
 
+	case "gcal.create_event":
+		return buildGCalCreateEventApprovalRender(ctx, queryer, connectionID, args)
+
+	case "m365.create_draft":
+		return buildM365DraftApprovalRender(ctx, queryer, connectionID, args)
+
+	case "slack.post_message":
+		return buildSlackPostMessageApprovalRender(ctx, queryer, connectionID, args)
+
 	default:
 		return "", errors.New("integration approval render is not defined for this tool")
 	}
+}
+
+func buildGCalCreateEventApprovalRender(ctx context.Context, queryer approvalRenderQueryer, connectionID string, args map[string]any) (string, error) {
+	calID, calOK := args["calendar_id"].(string)
+	summary, sumOK := args["summary"].(string)
+	start, startOK := args["start"].(string)
+	end, endOK := args["end"].(string)
+	if !calOK || !sumOK || !startOK || !endOK || calID == "" || calID != strings.TrimSpace(calID) ||
+		strings.TrimSpace(summary) == "" || strings.TrimSpace(start) == "" || strings.TrimSpace(end) == "" {
+		return "", errors.New("google calendar create_event approval arguments are invalid")
+	}
+	if hasApprovalHeaderInjection(calID) || hasApprovalHeaderInjection(summary) || hasApprovalHeaderInjection(start) || hasApprovalHeaderInjection(end) {
+		return "", errors.New("google calendar create_event approval arguments contain invalid control characters")
+	}
+	visibility, _ := args["visibility"].(string)
+	location, _ := args["location"].(string)
+	description, _ := args["description"].(string)
+	if hasApprovalHeaderInjection(visibility) || hasApprovalHeaderInjection(location) {
+		return "", errors.New("google calendar create_event approval arguments contain invalid control characters")
+	}
+	var attendees []string
+	if rawAttendees, present := args["attendees"]; present && rawAttendees != nil {
+		slice, ok := rawAttendees.([]any)
+		if !ok {
+			return "", errors.New("google calendar create_event attendees must be an array")
+		}
+		for _, item := range slice {
+			addr, ok := item.(string)
+			if !ok || strings.TrimSpace(addr) == "" || hasApprovalHeaderInjection(addr) {
+				return "", errors.New("google calendar create_event attendee is invalid")
+			}
+			attendees = append(attendees, strings.TrimSpace(addr))
+		}
+	}
+	var displayName string
+	if err := queryer.QueryRowContext(ctx, `SELECT display_name FROM integration_connections WHERE id = ? AND provider = 'google_workspace' AND status = 'connected'`, connectionID).Scan(&displayName); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Connection: %s (%s)\nDestination: www.googleapis.com/calendar/v3/calendars/%s/events\nAction: create Google Calendar event\nSummary: %s\nStart: %s\nEnd: %s\n", displayName, connectionID, calID, strings.TrimSpace(summary), strings.TrimSpace(start), strings.TrimSpace(end))
+	if strings.TrimSpace(visibility) != "" {
+		fmt.Fprintf(&b, "Visibility: %s\n", strings.TrimSpace(visibility))
+	}
+	if strings.TrimSpace(location) != "" {
+		fmt.Fprintf(&b, "Location: %s\n", strings.TrimSpace(location))
+	}
+	if len(attendees) > 0 {
+		fmt.Fprintf(&b, "Attendees: %s\n", strings.Join(attendees, ", "))
+	}
+	fmt.Fprintf(&b, "\nDescription:\n%s", description)
+	return b.String(), nil
+}
+
+func buildM365DraftApprovalRender(ctx context.Context, queryer approvalRenderQueryer, connectionID string, args map[string]any) (string, error) {
+	to, toOK := args["to"].(string)
+	subject, subjectOK := args["subject"].(string)
+	body, bodyOK := args["body"].(string)
+	if !toOK || !subjectOK || !bodyOK || strings.TrimSpace(to) == "" || strings.TrimSpace(subject) == "" || strings.TrimSpace(body) == "" {
+		return "", errors.New("microsoft 365 draft approval arguments are invalid")
+	}
+	if hasApprovalHeaderInjection(to) || hasApprovalHeaderInjection(subject) {
+		return "", errors.New("microsoft 365 draft approval header contains invalid control characters")
+	}
+	var cc string
+	if raw, present := args["cc"]; present && raw != nil {
+		v, ok := raw.(string)
+		if !ok || hasApprovalHeaderInjection(v) {
+			return "", errors.New("microsoft 365 draft cc is invalid")
+		}
+		cc = strings.TrimSpace(v)
+	}
+	var displayName, accountLabel string
+	if err := queryer.QueryRowContext(ctx, `SELECT display_name, account_label FROM integration_connections WHERE id = ? AND provider = 'microsoft_365' AND status = 'connected'`, connectionID).Scan(&displayName, &accountLabel); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Connection: %s (%s)\nAccount: %s\nDestination: graph.microsoft.com/v1.0/me/messages (draft only — will not send)\nAction: create Microsoft 365 Outlook draft\nTo: %s\n", displayName, connectionID, accountLabel, strings.TrimSpace(to))
+	if cc != "" {
+		fmt.Fprintf(&b, "Cc: %s\n", cc)
+	}
+	fmt.Fprintf(&b, "Subject: %s\nRetention: Draft persists in your Outlook Drafts folder under tenant Microsoft 365 retention policies until deleted there.\n\nFull draft body:\n%s", strings.TrimSpace(subject), body)
+	return b.String(), nil
+}
+
+func buildSlackPostMessageApprovalRender(ctx context.Context, queryer approvalRenderQueryer, connectionID string, args map[string]any) (string, error) {
+	channelID, chOK := args["channel_id"].(string)
+	text, textOK := args["text"].(string)
+	if !chOK || !textOK || channelID == "" || channelID != strings.TrimSpace(channelID) || strings.TrimSpace(text) == "" {
+		return "", errors.New("slack post_message approval arguments require normalized channel_id and text")
+	}
+	if hasApprovalHeaderInjection(channelID) {
+		return "", errors.New("slack post_message channel_id contains invalid control characters")
+	}
+	var threadTS string
+	if raw, present := args["thread_ts"]; present && raw != nil {
+		v, ok := raw.(string)
+		if !ok || v != strings.TrimSpace(v) || hasApprovalHeaderInjection(v) {
+			return "", errors.New("slack post_message thread_ts is invalid")
+		}
+		threadTS = v
+	}
+	var displayName, accountLabel string
+	if err := queryer.QueryRowContext(ctx, `SELECT display_name, account_label FROM integration_connections WHERE id = ? AND provider = 'slack' AND status = 'connected'`, connectionID).Scan(&displayName, &accountLabel); err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Connection: %s (%s)\nWorkspace: %s\nDestination: slack.com/api/chat.postMessage (channel %s)\nAction: post Slack message\n", displayName, connectionID, accountLabel, channelID)
+	if threadTS != "" {
+		fmt.Fprintf(&b, "Thread: %s\n", threadTS)
+	}
+	fmt.Fprintf(&b, "\nFull message text:\n%s", text)
+	return b.String(), nil
 }
 
 func countNotionParagraphBlocks(content string) int {

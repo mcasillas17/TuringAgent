@@ -123,7 +123,8 @@ func TestUserOwnedOAuthClientPKCEStateNonceRotationAndScopeWidening(t *testing.T
 		t.Fatalf("missing registration err = %v, want FailedPrecondition before consent", err)
 	}
 
-	// 2. Unsupported provider registration refuses BeginOAuthAuthorization before consent.
+	// 2. Microsoft 365 Entra OAuth registration requires explicit consent and
+	// refuses authorization once revoked.
 	m365Reg, err := server.RegisterOAuthClient(ctx, &turingv1.RegisterOAuthClientRequest{
 		Provider:    turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
 		DisplayName: "My Entra App",
@@ -139,9 +140,21 @@ func TestUserOwnedOAuthClientPKCEStateNonceRotationAndScopeWidening(t *testing.T
 	if _, err := server.BeginOAuthAuthorization(ctx, &turingv1.BeginOAuthAuthorizationRequest{
 		RegistrationId:      m365Reg.GetRegistrationId(),
 		DisplayName:         "Work Outlook",
+		AccountLabel:        "owner@contoso.com",
 		ConsentAcknowledged: false,
+	}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("M365 OAuth auth without consent err = %v, want PermissionDenied", err)
+	}
+	if _, err := server.RevokeOAuthClient(ctx, &turingv1.RevokeOAuthClientRequest{RegistrationId: m365Reg.GetRegistrationId()}); err != nil {
+		t.Fatalf("RevokeOAuthClient M365: %v", err)
+	}
+	if _, err := server.BeginOAuthAuthorization(ctx, &turingv1.BeginOAuthAuthorizationRequest{
+		RegistrationId:      m365Reg.GetRegistrationId(),
+		DisplayName:         "Work Outlook",
+		AccountLabel:        "owner@contoso.com",
+		ConsentAcknowledged: true,
 	}); status.Code(err) != codes.FailedPrecondition {
-		t.Fatalf("unsupported provider OAuth auth err = %v, want FailedPrecondition", err)
+		t.Fatalf("revoked M365 OAuth auth err = %v, want FailedPrecondition", err)
 	}
 
 	// 3. Register a user-owned Google OAuth client.

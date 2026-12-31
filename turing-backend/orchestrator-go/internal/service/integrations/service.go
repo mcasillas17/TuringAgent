@@ -18,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -76,12 +77,35 @@ type Server struct {
 	httpClient                *http.Client
 	lookupIP                  backendegress.LookupIP
 	gmailAPIBaseURL           string
+	gcalAPIBaseURL            string
+	gdriveAPIBaseURL          string
 	googleTokenURL            string
 	notionAPIBaseURL          string
+	m365APIBaseURL            string
+	m365TokenURL              string
+	slackAPIBaseURL           string
+	slackTokenURL             string
 	caldavTestEndpoint        string
 	allowCustomOAuthEndpoints bool
 	imapDial                  IMAPDialFunc
 	now                       func() time.Time
+	refreshMu                 sync.Mutex
+	connRefreshLocks          map[string]*sync.Mutex
+}
+
+func (s *Server) lockConnectionRefresh(connectionID string) func() {
+	s.refreshMu.Lock()
+	if s.connRefreshLocks == nil {
+		s.connRefreshLocks = make(map[string]*sync.Mutex)
+	}
+	mu := s.connRefreshLocks[connectionID]
+	if mu == nil {
+		mu = &sync.Mutex{}
+		s.connRefreshLocks[connectionID] = mu
+	}
+	s.refreshMu.Unlock()
+	mu.Lock()
+	return mu.Unlock
 }
 
 func New(repo *repository.Repository, sealer CredentialSealer, audit AuditRecorder) *Server {
@@ -101,7 +125,21 @@ func (s *Server) SetGmailEndpoints(apiBaseURL, tokenURL string) {
 	s.gmailAPIBaseURL = apiBaseURL
 	s.googleTokenURL = tokenURL
 }
-func (s *Server) SetNotionBaseURL(apiBaseURL string)        { s.notionAPIBaseURL = apiBaseURL }
+func (s *Server) SetGoogleWorkspaceEndpoints(gmailBaseURL, gcalBaseURL, gdriveBaseURL, tokenURL string) {
+	s.gmailAPIBaseURL = gmailBaseURL
+	s.gcalAPIBaseURL = gcalBaseURL
+	s.gdriveAPIBaseURL = gdriveBaseURL
+	s.googleTokenURL = tokenURL
+}
+func (s *Server) SetNotionBaseURL(apiBaseURL string) { s.notionAPIBaseURL = apiBaseURL }
+func (s *Server) SetM365Endpoints(apiBaseURL, tokenURL string) {
+	s.m365APIBaseURL = apiBaseURL
+	s.m365TokenURL = tokenURL
+}
+func (s *Server) SetSlackEndpoints(apiBaseURL, tokenURL string) {
+	s.slackAPIBaseURL = apiBaseURL
+	s.slackTokenURL = tokenURL
+}
 func (s *Server) SetCalDAVTestEndpoint(baseURL string)      { s.caldavTestEndpoint = baseURL }
 func (s *Server) SetAllowCustomOAuthEndpoints(allowed bool) { s.allowCustomOAuthEndpoints = allowed }
 func (s *Server) SetClock(fn func() time.Time)              { s.now = fn }
@@ -217,6 +255,36 @@ func (s *Server) ConnectAccount(ctx context.Context, req *turingv1.ConnectAccoun
 	case "notion":
 		if _, err := parseNotionCredentialWithOpts(credential, s.allowCustomOAuthEndpoints); err != nil {
 			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+	case "microsoft_365":
+		if strings.TrimSpace(req.GetAccountLabel()) == "" {
+			return nil, status.Error(codes.InvalidArgument, "Microsoft 365 account email (UPN) is required for explicit account identity")
+		}
+		parsed, err := parseM365CredentialWithOpts(credential, s.allowCustomOAuthEndpoints)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if parsed.tenantID != "" {
+			grantedScopes = append(grantedScopes, "Entra tenant: "+parsed.tenantID)
+		}
+		if parsed.oauth != nil && len(parsed.oauth.Scopes) > 0 {
+			clean := normalizeScopeList(parsed.oauth.Scopes)
+			if len(clean) > 0 {
+				grantedScopes = append(grantedScopes, "Declared Entra OAuth scopes: "+strings.Join(clean, ", "))
+				scopeSnapshot = clean
+			}
+		}
+	case "slack":
+		parsed, err := parseSlackAccountCredentialWithOpts(credential, s.allowCustomOAuthEndpoints)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if parsed.oauth != nil && len(parsed.oauth.Scopes) > 0 {
+			clean := normalizeScopeList(parsed.oauth.Scopes)
+			if len(clean) > 0 {
+				grantedScopes = append(grantedScopes, "Declared Slack OAuth scopes: "+strings.Join(clean, ", "))
+				scopeSnapshot = clean
+			}
 		}
 	}
 	// The id is chosen here so the credential can be sealed against it: the

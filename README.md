@@ -103,19 +103,27 @@ requirements. You can also preview, import, promote, and roll back local
 Markdown or JSON files into inert memory inbox candidates under **Local
 Markdown & JSON imports** (`CON-003`).
 
-Microsoft 365 and Slack account integration connectors remain visible as
-unsupported because their account tools are not implemented (Slack and Telegram
-direct-message chat use the separate outbound-only Channel Gateway; see
-[Always-On Agent Bridges](docs/architecture/always-on-agent-bridges.md)). New
-connection requests for unsupported providers, including requests from older
-clients, are rejected before credential sealing or storage.
+**Google Workspace** (`gmail.*`, `gcal.*`, `gdrive.*` — product-separated,
+independently revocable OAuth scopes for Gmail read/triage/draft, Calendar
+read/create with `MEM-017` private-event `local_only` sensitivity, and bounded
+Drive text reads), **Microsoft 365** (`m365.*` — Entra tenant-bound Outlook
+mail/draft, Calendar with private-event `local_only` sensitivity, and bounded
+OneDrive text reads with explicit platform retention disclosure), and **Slack
+workspace account** (`slack.list_channels`, `slack.search_messages`,
+`slack.read_thread`, and approval-gated `slack.post_message`) are also shipped
+under the same user-owned OAuth (`INT-002`), shared connector lifecycle
+(`CON-004`), and per-run egress controls. Slack account credentials stay
+strictly separate from the outbound-only `CHN-SL-001` Slack DM Channel Gateway
+(Socket Mode `xapp-` tokens are refused; see
+[Always-On Agent Bridges](docs/architecture/always-on-agent-bridges.md)).
 
-Accounts saved by earlier releases (including earlier-release IMAP, CalDAV, and
-Notion rows whose recorded consent predates the shipped tools) remain visible
-with their original stored status and recorded consent. Turing does not
-automatically revoke, delete, decrypt, or use those legacy credentials;
-reconnect the account with the current grants to enable its tools, or choose
-**Revoke access** / **Remove** for explicit local cleanup.
+Accounts saved by earlier releases (including earlier-release Gmail-only,
+IMAP, CalDAV, Notion, Microsoft 365, and Slack rows whose recorded consent
+predates newly shipped tools) remain visible with their original stored status
+and recorded consent. Turing does not automatically revoke, delete, decrypt, or
+use those legacy credentials for newly added tools; reconnect the account with
+the current grants to enable its tools, or choose **Revoke access** /
+**Remove** for explicit local cleanup.
 Cleanup remains available without the sealing key or when the provider catalog
 fails to load. Audit records remain. Local cleanup does not revoke a token or
 app password at its vendor or destroy copies elsewhere; revoke it at the

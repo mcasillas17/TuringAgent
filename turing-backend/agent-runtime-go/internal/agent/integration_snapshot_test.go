@@ -299,6 +299,10 @@ func TestValidateEgressDecisionAcceptsGmailAndIMAPIntegrationEndpoints(t *testin
 	for _, valid := range []struct{ endpoint, host, tool string }{
 		{"https://api.github.com", "api.github.com", "github.list_issues"},
 		{"https://gmail.googleapis.com", "gmail.googleapis.com", "gmail.list_messages"},
+		{"https://www.googleapis.com/calendar/v3", "www.googleapis.com", "gcal.list_events"},
+		{"https://www.googleapis.com/drive/v3", "www.googleapis.com", "gdrive.list_files"},
+		{"https://graph.microsoft.com", "graph.microsoft.com", "m365.list_messages"},
+		{"https://slack.com/api", "slack.com", "slack.list_channels"},
 		{"imaps://imap.example.com:993", "imap.example.com", "imap.list_messages"},
 		{"imaps://mail.example.org:1993", "mail.example.org", "imap.get_message"},
 	} {
@@ -308,6 +312,11 @@ func TestValidateEgressDecisionAcceptsGmailAndIMAPIntegrationEndpoints(t *testin
 	}
 	for _, invalid := range []struct{ endpoint, host, tool string }{
 		{"http://gmail.googleapis.com", "gmail.googleapis.com", "gmail.list_messages"},
+		{"https://gmail.googleapis.com", "gmail.googleapis.com", "gcal.list_events"},
+		{"https://www.googleapis.com/calendar/v3", "www.googleapis.com", "gdrive.list_files"},
+		{"https://graph.microsoft.com", "graph.microsoft.com", "slack.list_channels"},
+		{"https://evil.example.com", "evil.example.com", "m365.list_messages"},
+		{"https://evil.example.com", "evil.example.com", "slack.list_channels"},
 		{"imap://imap.example.com:143", "imap.example.com", "imap.list_messages"},
 		{"imaps://imap.example.com:993", "wrong.example.com", "imap.list_messages"},
 		{"https://evil.example.com", "evil.example.com", "gmail.list_messages"},
