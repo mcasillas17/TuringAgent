@@ -4,6 +4,7 @@ import '../../constants/app_colors.dart';
 import '../../models/integration.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
+import 'webhooks_section.dart';
 import 'workspace_pages.dart';
 
 /// Saved third-party accounts and functional integration tools.
@@ -186,145 +187,154 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
           'GitHub has functional tools. Other providers remain listed with their '
           'limitations. A saved connection records a credential and consent; '
           'its stored status does not mean integration tools are available.',
-      child: FutureBuilder<_IntegrationsData>(
-        future: _data,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const WorkspaceLoading();
-          }
-          if (snapshot.hasError) {
-            return WorkspaceNotice(
-              icon: Icons.error_outline,
-              title: 'Could not reach the backend',
-              body: '${snapshot.error}',
-              onRetry: _reload,
-              tone: AppColors.danger,
-            );
-          }
-          final data = snapshot.requireData;
-          final catalogue = data.catalogue;
-          final canConnect =
-              catalogue != null &&
-              catalogue.storageConfigured &&
-              catalogue.connectable.isNotEmpty;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              WorkspaceNotice(
-                icon: Icons.shield_outlined,
-                title: 'GitHub tools use approval and egress policies',
-                body:
-                    'GitHub tools can use a connected GitHub account. Reads '
-                    'and writes default to “Asks first,” and a local-model '
-                    'send asks for per-run consent while any tool is enabled.',
-                tone: AppColors.warning,
-              ),
-              const SizedBox(height: 18),
-              // Said before the button, not after the form: asking someone to
-              // paste a live app password into something that cannot store it
-              // is the worst moment to find out.
-              if (catalogue == null) ...[
-                WorkspaceNotice(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FutureBuilder<_IntegrationsData>(
+            future: _data,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const WorkspaceLoading();
+              }
+              if (snapshot.hasError) {
+                return WorkspaceNotice(
                   icon: Icons.error_outline,
-                  title: 'Provider catalog unavailable',
-                  body:
-                      'New connections are unavailable until the catalog can be loaded. '
-                      'Saved accounts remain visible for revoke or removal.',
+                  title: 'Could not reach the backend',
+                  body: '${snapshot.error}',
                   onRetry: _reload,
-                  tone: AppColors.warning,
-                ),
-                const SizedBox(height: 18),
-              ] else if (!catalogue.storageConfigured) ...[
-                WorkspaceNotice(
-                  icon: Icons.key_off_outlined,
-                  title: 'Nothing can be connected yet',
-                  body: catalogue.storageUnconfiguredReason.isEmpty
-                      ? 'The backend has no key to seal a credential with, so '
-                            'connecting an account is refused rather than '
-                            'storing one in the clear.'
-                      : catalogue.storageUnconfiguredReason,
                   tone: AppColors.danger,
-                ),
-                const SizedBox(height: 18),
-              ],
-              if (data.tools == null) ...[
-                WorkspaceNotice(
-                  icon: Icons.error_outline,
-                  title: 'Tool policies unavailable',
-                  body:
-                      'Tool policies could not be loaded. Saved accounts can still be managed.',
-                  onRetry: _reload,
-                  tone: AppColors.warning,
-                ),
-                const SizedBox(height: 18),
-              ],
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.icon(
-                  onPressed: canConnect
-                      ? () => _connect(catalogue.connectable)
-                      : null,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Connect an account'),
-                ),
-              ),
-              const SizedBox(height: 18),
-              if (data.connections.isEmpty)
-                WorkspaceNotice(
-                  icon: Icons.link_off_outlined,
-                  title: 'No accounts connected',
-                  body:
-                      'Nothing here holds a credential for anyone else. '
-                      'Connecting an account stores a token you created at '
-                      'that service, sealed with a key kept outside the '
-                      'database.',
-                )
-              else
-                for (final connection in data.connections)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _ConnectionCard(
-                      connection: connection,
-                      provider: catalogue?.providers
-                          .where(
-                            (provider) => provider.kind == connection.provider,
-                          )
-                          .firstOrNull,
-                      storageConfigured: catalogue?.storageConfigured ?? false,
-                      palette: palette,
-                      onRevoke: () => _revoke(connection),
-                      onRemove: () => _remove(connection),
-                      tools:
-                          connection.provider == IntegrationProviderKind.github
-                          ? data.tools ?? const []
-                          : const [],
-                      onPolicyChanged: _setPolicy,
+                );
+              }
+              final data = snapshot.requireData;
+              final catalogue = data.catalogue;
+              final canConnect =
+                  catalogue != null &&
+                  catalogue.storageConfigured &&
+                  catalogue.connectable.isNotEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  WorkspaceNotice(
+                    icon: Icons.shield_outlined,
+                    title: 'GitHub tools use approval and egress policies',
+                    body:
+                        'GitHub tools can use a connected GitHub account. Reads '
+                        'and writes default to “Asks first,” and a local-model '
+                        'send asks for per-run consent while any tool is enabled.',
+                    tone: AppColors.warning,
+                  ),
+                  const SizedBox(height: 18),
+                  // Said before the button, not after the form: asking someone to
+                  // paste a live app password into something that cannot store it
+                  // is the worst moment to find out.
+                  if (catalogue == null) ...[
+                    WorkspaceNotice(
+                      icon: Icons.error_outline,
+                      title: 'Provider catalog unavailable',
+                      body:
+                          'New connections are unavailable until the catalog can be loaded. '
+                          'Saved accounts remain visible for revoke or removal.',
+                      onRetry: _reload,
+                      tone: AppColors.warning,
+                    ),
+                    const SizedBox(height: 18),
+                  ] else if (!catalogue.storageConfigured) ...[
+                    WorkspaceNotice(
+                      icon: Icons.key_off_outlined,
+                      title: 'Nothing can be connected yet',
+                      body: catalogue.storageUnconfiguredReason.isEmpty
+                          ? 'The backend has no key to seal a credential with, so '
+                                'connecting an account is refused rather than '
+                                'storing one in the clear.'
+                          : catalogue.storageUnconfiguredReason,
+                      tone: AppColors.danger,
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+                  if (data.tools == null) ...[
+                    WorkspaceNotice(
+                      icon: Icons.error_outline,
+                      title: 'Tool policies unavailable',
+                      body:
+                          'Tool policies could not be loaded. Saved accounts can still be managed.',
+                      onRetry: _reload,
+                      tone: AppColors.warning,
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: canConnect
+                          ? () => _connect(catalogue.connectable)
+                          : null,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Connect an account'),
                     ),
                   ),
-              if (catalogue != null && catalogue.refused.isNotEmpty) ...[
-                const SizedBox(height: 22),
-                Text(
-                  'Not supported',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: palette.text,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                for (final provider in catalogue.refused)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: WorkspaceNotice(
-                      icon: Icons.block_outlined,
-                      title: provider.displayName,
-                      body: provider.unsupportedReason,
+                  const SizedBox(height: 18),
+                  if (data.connections.isEmpty)
+                    WorkspaceNotice(
+                      icon: Icons.link_off_outlined,
+                      title: 'No accounts connected',
+                      body:
+                          'Nothing here holds a credential for anyone else. '
+                          'Connecting an account stores a token you created at '
+                          'that service, sealed with a key kept outside the '
+                          'database.',
+                    )
+                  else
+                    for (final connection in data.connections)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _ConnectionCard(
+                          connection: connection,
+                          provider: catalogue?.providers
+                              .where(
+                                (provider) =>
+                                    provider.kind == connection.provider,
+                              )
+                              .firstOrNull,
+                          storageConfigured:
+                              catalogue?.storageConfigured ?? false,
+                          palette: palette,
+                          onRevoke: () => _revoke(connection),
+                          onRemove: () => _remove(connection),
+                          tools:
+                              connection.provider ==
+                                  IntegrationProviderKind.github
+                              ? data.tools ?? const []
+                              : const [],
+                          onPolicyChanged: _setPolicy,
+                        ),
+                      ),
+                  if (catalogue != null && catalogue.refused.isNotEmpty) ...[
+                    const SizedBox(height: 22),
+                    Text(
+                      'Not supported',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: palette.text,
+                      ),
                     ),
-                  ),
-              ],
-            ],
-          );
-        },
+                    const SizedBox(height: 10),
+                    for (final provider in catalogue.refused)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: WorkspaceNotice(
+                          icon: Icons.block_outlined,
+                          title: provider.displayName,
+                          body: provider.unsupportedReason,
+                        ),
+                      ),
+                  ],
+                ],
+              );
+            },
+          ),
+          WebhooksSection(apiClient: widget.apiClient),
+        ],
       ),
     );
   }

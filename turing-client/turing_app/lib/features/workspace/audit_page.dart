@@ -31,7 +31,35 @@ const List<String> _knownAuditActions = [
   'mcp.server.tool_policy_changed',
   'mcp.server.token_rotated',
   'mcp.server.token_cleared',
+  'mcp.server.headers_updated',
+  'mcp.server.headers_cleared',
+  'mcp.server.oauth_updated',
+  'mcp.server.oauth_cleared',
   'mcp.server.reimported',
+  'inbound_mcp.client.created',
+  'inbound_mcp.client.scopes_updated',
+  'inbound_mcp.client.token_rotated',
+  'inbound_mcp.client.revoked',
+  'inbound_mcp.client.deleted',
+  'inbound_mcp.auth.failed',
+  'inbound_mcp.origin.rejected',
+  'inbound_mcp.tool.called',
+  'inbound_mcp.tool.denied',
+  'inbound_mcp.subscription.created',
+  'inbound_mcp.subscription.revoked',
+  'inbound_mcp.event.delivered',
+  'inbound_mcp.event.delivery_failed',
+  'webhook.created',
+  'webhook.revoked',
+  'webhook.deleted',
+  'webhook.triggered',
+  'a2a.peer.registered',
+  'a2a.peer.enabled',
+  'a2a.peer.disabled',
+  'a2a.peer.card_refreshed',
+  'a2a.peer.credential_rotated',
+  'a2a.peer.credential_cleared',
+  'a2a.peer.deleted',
   'memory.enabled_changed',
   'memory.persona.saved',
   'memory.profile.saved',
@@ -48,6 +76,11 @@ const List<String> _knownAuditActions = [
   'memory.candidate.orphan_removed',
   'memory.reservation.bound',
   'memory.reservation.released',
+  'memory.sensitivity.changed',
+  'memory.sensitivity.override_set',
+  'memory.sensitivity.override_revoked',
+  'memory.sensitivity.override_used',
+  'memory.session_settings.changed',
   'session.deleted',
   'session.routed',
   'session.unrouted',
@@ -687,7 +720,9 @@ class _AuditPageState extends State<AuditPage> {
         if (visible.isEmpty && _actorFilter != null) ...[
           WorkspaceNotice(
             icon: Icons.person_search_outlined,
-            title: l10n.auditEmptyActorFilteredTitle(_actorFilter!),
+            title: l10n.auditEmptyActorFilteredTitle(
+              localizedAuditActorLabel(l10n, _actorFilter!),
+            ),
             body: _nextCursor != null
                 ? l10n.auditEmptyActorFilteredBodyWithMore
                 : l10n.auditEmptyActorFilteredBody,
@@ -857,7 +892,35 @@ class _AuditFilterPanel extends StatelessWidget {
                   for (final action in _knownAuditActions)
                     PopupMenuItem<String>(
                       value: action,
-                      child: Text(action, style: _monoStyle),
+                      child: Builder(
+                        builder: (_) {
+                          final label = localizedAuditActionLabel(l10n, action);
+                          if (label == null) {
+                            return Text(action, style: _monoStyle);
+                          }
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: palette.text,
+                                ),
+                              ),
+                              Text(
+                                action,
+                                style: _monoStyle.copyWith(
+                                  fontSize: 11.5,
+                                  color: palette.textMuted,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                     ),
                 ],
               ),
@@ -984,10 +1047,9 @@ class _AuditFilterPanel extends StatelessWidget {
                   for (final actor in actorChoices)
                     WorkspaceChoicePill(
                       key: ValueKey('audit-actor-$actor'),
-                      label: actor,
+                      label: localizedAuditActorLabel(l10n, actor),
                       selected: actorFilter == actor,
                       palette: palette,
-                      monospace: true,
                       onTap: () => onSelectActor(actor),
                     ),
                 ],
@@ -1183,29 +1245,61 @@ class _AuditEntryCard extends StatelessWidget {
     if (entry.payload.errorCode != null && entry.payload.errorCode!.isNotEmpty) {
       return palette.danger;
     }
+    final status = entry.payload.status;
+    final failedStatus =
+        status == 'failed' || status == 'denied' || status == 'error';
     if (action == 'approval.denied' ||
         action == 'auth.failed' ||
+        action == 'inbound_mcp.auth.failed' ||
+        action == 'inbound_mcp.origin.rejected' ||
+        action == 'inbound_mcp.tool.denied' ||
+        action == 'inbound_mcp.event.delivery_failed' ||
         action == 'automation.tool.blocked' ||
         action == 'automation.remote_egress_blocked' ||
         action == 'automation.routing_unavailable' ||
         action == 'session.artifact.cleanup.failed' ||
         action == 'session.vault_artifact.cleanup.failed' ||
-        (action == 'tool.call.after' &&
-            (entry.payload.status == 'failed' ||
-                entry.payload.status == 'denied' ||
-                entry.payload.status == 'error'))) {
+        (action == 'inbound_mcp.tool.called' && status != 'ok') ||
+        ((action == 'tool.call.after' || action == 'webhook.triggered') &&
+            failedStatus)) {
       return palette.danger;
     }
     if (action.startsWith('approval.') ||
         action == 'egress.consent.recorded' ||
         action == 'unattended.quiet.changed' ||
-        action == 'device.revoked') {
+        action == 'device.revoked' ||
+        action == 'inbound_mcp.client.revoked' ||
+        action == 'inbound_mcp.client.deleted' ||
+        action == 'inbound_mcp.subscription.revoked' ||
+        action == 'webhook.revoked' ||
+        action == 'webhook.deleted' ||
+        action == 'a2a.peer.disabled' ||
+        action == 'a2a.peer.deleted' ||
+        action == 'a2a.peer.credential_cleared' ||
+        action == 'mcp.server.headers_cleared' ||
+        action == 'mcp.server.oauth_cleared' ||
+        action.startsWith('memory.sensitivity.') ||
+        action == 'memory.session_settings.changed') {
       return palette.warning;
     }
     if (action == 'tool.call.after' ||
         action == 'integration.connected' ||
         action == 'mcp.server.registered' ||
         action == 'mcp.server.enabled' ||
+        action == 'mcp.server.headers_updated' ||
+        action == 'mcp.server.oauth_updated' ||
+        action == 'inbound_mcp.client.created' ||
+        action == 'inbound_mcp.client.scopes_updated' ||
+        action == 'inbound_mcp.client.token_rotated' ||
+        action == 'inbound_mcp.subscription.created' ||
+        action == 'inbound_mcp.event.delivered' ||
+        action == 'inbound_mcp.tool.called' ||
+        action == 'webhook.created' ||
+        action == 'webhook.triggered' ||
+        action == 'a2a.peer.registered' ||
+        action == 'a2a.peer.enabled' ||
+        action == 'a2a.peer.card_refreshed' ||
+        action == 'a2a.peer.credential_rotated' ||
         action == 'device.paired') {
       return palette.success;
     }
@@ -1215,13 +1309,29 @@ class _AuditEntryCard extends StatelessWidget {
   IconData _actionIcon() {
     final action = entry.action;
     if (action.startsWith('approval.')) return Icons.gavel_outlined;
+    if (action.startsWith('inbound_mcp.')) return Icons.cable_outlined;
+    if (action.startsWith('webhook.')) return Icons.webhook_outlined;
+    if (action.startsWith('a2a.peer.') || action.startsWith('a2a.')) {
+      return Icons.device_hub_outlined;
+    }
+    if (action.startsWith('tool.call.') && entry.payload.serverName == 'web') {
+      return Icons.language_outlined;
+    }
     if (action.startsWith('tool.call.')) return Icons.build_outlined;
     if (action == 'egress.consent.recorded') return Icons.public_outlined;
     if (action == 'auth.failed') return Icons.lock_outline;
     if (action.startsWith('device.')) return Icons.devices_outlined;
+    if (action.startsWith('memory.sensitivity.') ||
+        action == 'memory.session_settings.changed') {
+      return Icons.shield_outlined;
+    }
     if (action.startsWith('memory.')) return Icons.psychology_outlined;
     if (action.startsWith('session.')) return Icons.forum_outlined;
     if (action.startsWith('integration.')) return Icons.extension_outlined;
+    if (action.startsWith('mcp.server.oauth_') ||
+        action.startsWith('mcp.server.headers_')) {
+      return Icons.vpn_key_outlined;
+    }
     if (action.startsWith('mcp.')) return Icons.hub_outlined;
     if (action.startsWith('automation.') ||
         action == 'unattended.quiet.changed') {
@@ -1235,10 +1345,12 @@ class _AuditEntryCard extends StatelessWidget {
     if (payload.state == AuditPayloadState.present) {
       if (payload.toolName != null) return payload.toolName;
       if (payload.serverName != null) return payload.serverName;
+      if (payload.displayName != null) return payload.displayName;
       if (payload.endpointHost != null) return payload.endpointHost;
       if (payload.provider != null) return payload.provider;
       if (payload.deviceId != null) return payload.deviceId;
       if (payload.method != null) return payload.method;
+      if (payload.reason != null) return payload.reason;
     }
     if (entry.target != null && entry.target!.isNotEmpty) {
       return entry.target;
@@ -1264,9 +1376,13 @@ class _AuditEntryCard extends StatelessWidget {
     final displayAction = entry.action.isEmpty
         ? l10n.auditValueUnavailable
         : entry.action;
-    final displayActor = entry.actorType.isEmpty
-        ? l10n.auditValueUnavailable
-        : entry.actorType;
+    final actionLabel = localizedAuditActionLabel(l10n, entry.action);
+    final familyLabel = localizedAuditActionFamilyLabel(
+      l10n,
+      entry.action,
+      serverName: entry.payload.serverName,
+    );
+    final displayActor = localizedAuditActorLabel(l10n, entry.actorType);
 
     return Container(
       decoration: BoxDecoration(
@@ -1317,13 +1433,31 @@ class _AuditEntryCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                displayAction,
-                                style: _monoStyle.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: palette.text,
+                              if (actionLabel != null) ...[
+                                Text(
+                                  actionLabel,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.text,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  displayAction,
+                                  style: _monoStyle.copyWith(
+                                    fontSize: 11.5,
+                                    color: palette.textMuted,
+                                  ),
+                                ),
+                              ] else
+                                Text(
+                                  displayAction,
+                                  style: _monoStyle.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: palette.text,
+                                  ),
+                                ),
                               const SizedBox(height: 4),
                               Wrap(
                                 spacing: 8,
@@ -1341,11 +1475,16 @@ class _AuditEntryCard extends StatelessWidget {
                                       fontFeatures: _tabularFigures,
                                     ),
                                   ),
+                                  if (familyLabel != null)
+                                    _StatusChip(
+                                      label: familyLabel,
+                                      color: accent,
+                                      palette: palette,
+                                    ),
                                   _StatusChip(
                                     label: displayActor,
                                     color: palette.textMuted,
                                     palette: palette,
-                                    monospace: true,
                                   ),
                                   _StatusChip(
                                     label: stateLabel,
@@ -1529,6 +1668,7 @@ class _AuditEntryDetails extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _AuditPayloadSection(
+            action: entry.action,
             payload: entry.payload,
             palette: palette,
             l10n: l10n,
@@ -1541,16 +1681,39 @@ class _AuditEntryDetails extends StatelessWidget {
 
 class _AuditPayloadSection extends StatelessWidget {
   const _AuditPayloadSection({
+    required this.action,
     required this.payload,
     required this.palette,
     required this.l10n,
   });
 
+  final String action;
   final AuditPayload payload;
   final AppPalette palette;
   final AppLocalizations l10n;
 
   String _boolText(bool value) => value ? l10n.auditBoolYes : l10n.auditBoolNo;
+
+  String get _phaseLabel => action.startsWith('memory.sensitivity.')
+      ? l10n.auditFieldMemoryTarget
+      : l10n.auditFieldPhase;
+
+  String get _providerLabel => action.startsWith('memory.sensitivity.')
+      ? l10n.auditFieldDestinationType
+      : l10n.auditFieldProvider;
+
+  String get _methodLabel =>
+      action.startsWith('inbound_mcp.subscription.') ||
+          action.startsWith('inbound_mcp.event.')
+      ? l10n.auditFieldEventName
+      : l10n.auditFieldMethod;
+
+  String get _reasonLabel =>
+      action.startsWith('inbound_mcp.') ||
+          action.startsWith('device.') ||
+          action == 'auth.failed'
+      ? l10n.auditFieldDetailReason
+      : l10n.auditFieldReason;
 
   @override
   Widget build(BuildContext context) {
@@ -1674,7 +1837,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.phase != null)
                 _DetailRow(
-                  label: l10n.auditFieldPhase,
+                  label: _phaseLabel,
                   value: payload.phase!,
                   palette: palette,
                   monospace: true,
@@ -1688,7 +1851,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.reason != null)
                 _DetailRow(
-                  label: l10n.auditFieldReason,
+                  label: _reasonLabel,
                   value: payload.reason!,
                   palette: palette,
                 ),
@@ -1708,7 +1871,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.provider != null)
                 _DetailRow(
-                  label: l10n.auditFieldProvider,
+                  label: _providerLabel,
                   value: payload.provider!,
                   palette: palette,
                   monospace: true,
@@ -1740,7 +1903,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.method != null)
                 _DetailRow(
-                  label: l10n.auditFieldMethod,
+                  label: _methodLabel,
                   value: payload.method!,
                   palette: palette,
                   monospace: true,

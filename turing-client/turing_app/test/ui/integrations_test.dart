@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:turing_flutter_app/features/workspace/integrations_page.dart';
+import 'package:turing_flutter_app/l10n/generated/app_localizations.dart';
 import 'package:turing_flutter_app/models/agent_descriptor.dart';
 import 'package:turing_flutter_app/models/integration.dart';
 import 'package:turing_flutter_app/models/message.dart';
@@ -19,6 +20,7 @@ import '../support/no_automations_api.dart';
 import '../support/no_remote_egress_api.dart';
 import '../support/no_session_lifecycle_api.dart';
 import '../support/no_telemetry_api.dart';
+import '../support/no_webhook_api.dart';
 
 /// What the user types into the credential field. Nothing on screen may ever
 /// contain it after the form is submitted.
@@ -763,6 +765,8 @@ Future<void> _pumpPage(
 
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: IntegrationsPage(apiClient: api)),
     ),
   );
@@ -879,7 +883,8 @@ class _IntegrationsApi extends TuringApi
         NoAutomationsApi,
         NoRemoteEgressApi,
         NoSessionLifecycleApi,
-        NoTelemetryApi
+        NoTelemetryApi,
+        NoWebhookApi
     implements PseudoServerPolicyApi {
   final List<IntegrationConnection> connections = [];
   final List<ToolDescriptor> tools = [];

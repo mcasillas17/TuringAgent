@@ -419,7 +419,69 @@
   "auditOrderNewest": "Newest first",
   "auditOrderOldest": "Oldest first",
   "auditActorAll": "All actors",
+  "auditActorClient": "Client",
+  "auditActorDevice": "Paired device",
+  "auditActorRuntime": "Runtime",
+  "auditActorAutomation": "Automation",
+  "auditActorMcp": "MCP client",
+  "auditActorSystem": "System",
+  "auditActorApprovalConsumer": "Approval consumer",
+  "auditActorInternalUnknown": "Internal service",
   "auditActorFilterScopeNote": "Actor filter applies to loaded entries only — load more to check additional pages.",
+  "auditActionFamilyInboundMcp": "Inbound MCP",
+  "auditActionFamilyWebhook": "Outbound webhook",
+  "auditActionFamilyA2a": "A2A peer",
+  "auditActionFamilyMemorySensitivity": "Memory sensitivity",
+  "auditActionFamilyMemory": "Memory",
+  "auditActionFamilyWeb": "Web tools",
+  "auditActionFamilyMcpOAuth": "MCP OAuth",
+  "auditActionFamilyMcpHeaders": "MCP headers",
+  "auditActionFamilyMcp": "MCP registry",
+  "auditActionFamilyDevice": "Device identity",
+  "auditActionFamilyApproval": "Approval",
+  "auditActionFamilyToolCall": "Tool call",
+  "auditActionFamilyEgress": "Remote egress",
+  "auditActionFamilyAutomation": "Automation",
+  "auditActionFamilyIntegration": "Integration",
+  "auditActionFamilySession": "Conversation",
+  "auditActionFamilyAuth": "Authentication",
+  "auditActionFamilyRun": "Run lifecycle",
+  "auditActionInboundMcpClientCreated": "Inbound MCP client created",
+  "auditActionInboundMcpClientScopesUpdated": "Inbound MCP client scopes updated",
+  "auditActionInboundMcpClientTokenRotated": "Inbound MCP client token rotated",
+  "auditActionInboundMcpClientRevoked": "Inbound MCP client revoked",
+  "auditActionInboundMcpClientDeleted": "Inbound MCP client deleted",
+  "auditActionInboundMcpAuthFailed": "Inbound MCP authentication failed",
+  "auditActionInboundMcpOriginRejected": "Inbound MCP origin rejected",
+  "auditActionInboundMcpToolCalled": "Inbound MCP tool called",
+  "auditActionInboundMcpToolDenied": "Inbound MCP tool denied",
+  "auditActionInboundMcpSubscriptionCreated": "MCP Events subscription created",
+  "auditActionInboundMcpSubscriptionRevoked": "MCP Events subscription revoked",
+  "auditActionInboundMcpEventDelivered": "MCP Event delivered",
+  "auditActionInboundMcpEventDeliveryFailed": "MCP Event delivery failed",
+  "auditActionWebhookCreated": "Outbound webhook created",
+  "auditActionWebhookRevoked": "Outbound webhook revoked",
+  "auditActionWebhookDeleted": "Outbound webhook deleted",
+  "auditActionWebhookTriggered": "Outbound webhook triggered",
+  "auditActionA2aPeerRegistered": "A2A peer registered",
+  "auditActionA2aPeerEnabled": "A2A peer enabled",
+  "auditActionA2aPeerDisabled": "A2A peer disabled",
+  "auditActionA2aPeerCardRefreshed": "A2A peer card refreshed",
+  "auditActionA2aPeerCredentialRotated": "A2A peer credential rotated",
+  "auditActionA2aPeerCredentialCleared": "A2A peer credential cleared",
+  "auditActionA2aPeerDeleted": "A2A peer deleted",
+  "auditActionMemorySensitivityChanged": "Memory sensitivity changed",
+  "auditActionMemorySensitivityOverrideSet": "Memory sensitivity override saved",
+  "auditActionMemorySensitivityOverrideRevoked": "Memory sensitivity override revoked",
+  "auditActionMemorySensitivityOverrideUsed": "Memory sensitivity override used",
+  "auditActionMemorySessionSettingsChanged": "Conversation memory settings changed",
+  "auditActionMcpServerHeadersUpdated": "MCP server headers updated",
+  "auditActionMcpServerHeadersCleared": "MCP server headers cleared",
+  "auditActionMcpServerOAuthUpdated": "MCP server OAuth updated",
+  "auditActionMcpServerOAuthCleared": "MCP server OAuth cleared",
+  "auditActionDevicePaired": "Device paired",
+  "auditActionDeviceTokenIssued": "Device token issued",
+  "auditActionDeviceRevoked": "Device revoked",
   "auditPayloadStateUnspecifiedLabel": "State unknown",
   "auditPayloadStateAbsentLabel": "No payload",
   "auditPayloadStatePresentLabel": "Redacted payload",
@@ -450,16 +512,20 @@
   "auditFieldToolName": "Tool",
   "auditFieldServerName": "Server",
   "auditFieldPhase": "Phase",
+  "auditFieldMemoryTarget": "Memory target",
   "auditFieldStatus": "Status",
   "auditFieldReason": "Policy reason",
+  "auditFieldDetailReason": "Reason",
   "auditFieldDuration": "Duration",
   "auditFieldErrorCode": "Error code",
   "auditFieldProvider": "Provider",
+  "auditFieldDestinationType": "Destination type",
   "auditFieldDisplayName": "Display name",
   "auditFieldUnattended": "Unattended",
   "auditFieldAutomationId": "Automation ID",
   "auditFieldAutomationName": "Automation",
   "auditFieldMethod": "Method",
+  "auditFieldEventName": "Event",
   "auditFieldRequestId": "Request ID",
   "auditFieldDeletedRuns": "Deleted runs",
   "auditFieldDeletedMessages": "Deleted messages",
@@ -587,5 +653,297 @@
   "memoryOverrideDestinationLabel": "Destination (e.g. api.openai.com)",
   "memoryOverrideAllowAction": "Allow",
   "memoryOverrideBlockAction": "Block",
-  "memoryOverrideSaveAction": "Save override"
+  "memoryOverrideSaveAction": "Save override",
+  "inboundMcpSectionTitle": "Inbound MCP clients & events",
+  "inboundMcpSectionSubtitle": "Scoped bearer credentials for external MCP hosts connecting to Turing's opt-in loopback server (for example OpenAI Dots, Claude Duet, Grok Bot, or Gemini Spark). Clients start with zero scopes; raw tokens are shown once and never stored.",
+  "inboundMcpRefreshTooltip": "Refresh inbound MCP clients",
+  "inboundMcpLoadErrorTitle": "Could not load inbound MCP clients",
+  "inboundMcpAddClientAction": "New inbound client",
+  "inboundMcpEmptyTitle": "No inbound MCP clients",
+  "inboundMcpEmptyBody": "Create a scoped client when you want an external agent host on this machine (or over a local tunnel) to call Turing's bounded MCP tools or subscribe to MCP Events.",
+  "inboundMcpStatusActive": "Active",
+  "inboundMcpStatusRevoked": "Revoked",
+  "inboundMcpStatusUnknown": "Unknown",
+  "inboundMcpScopeMemoryRead": "Read memory",
+  "inboundMcpScopeMemoryReadHint": "Search and read accepted memory notes (turing.memory.search, turing.memory.read)",
+  "inboundMcpScopeMemoryPropose": "Propose memory",
+  "inboundMcpScopeMemoryProposeHint": "Draft untrusted proposals in inbox/ only — never changes active memory",
+  "inboundMcpScopeTasksSubmit": "Submit tasks",
+  "inboundMcpScopeTasksSubmitHint": "Start runs only in explicitly allowed conversation IDs under Turing's approval policy",
+  "inboundMcpScopeTasksRead": "Read task status",
+  "inboundMcpScopeTasksReadHint": "Inspect run status only for explicitly allowed conversation IDs",
+  "inboundMcpScopeEventsSubscribe": "Subscribe to MCP Events",
+  "inboundMcpScopeEventsSubscribeHint": "Register signed HTTPS webhook callbacks for Turing events (max 16 per client)",
+  "inboundMcpScopeUnknown": "Unrecognized scope",
+  "inboundMcpNoScopesChip": "No scopes granted",
+  "inboundMcpTokenHintLabel": "Token: {hint}",
+  "@inboundMcpTokenHintLabel": {
+    "placeholders": {
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpActiveSubscriptionsCount": "{count, plural, =1{1 active subscription} other{{count} active subscriptions}}",
+  "@inboundMcpActiveSubscriptionsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "inboundMcpAllowedSessionsLabel": "Allowed sessions: {sessions}",
+  "@inboundMcpAllowedSessionsLabel": {
+    "placeholders": {
+      "sessions": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpLastUsedLabel": "Last used {timestamp}",
+  "@inboundMcpLastUsedLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpLastUsedNever": "Never used",
+  "inboundMcpRevokedAtLabel": "Revoked {timestamp}",
+  "@inboundMcpRevokedAtLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpEditScopesAction": "Edit scopes",
+  "inboundMcpRotateTokenAction": "Rotate token",
+  "inboundMcpRevokeAction": "Revoke",
+  "inboundMcpDeleteAction": "Delete",
+  "inboundMcpCancelAction": "Cancel",
+  "inboundMcpCreateDialogTitle": "New inbound MCP client",
+  "inboundMcpNameLabel": "Client name",
+  "inboundMcpNameHelper": "For example \"OpenAI Dots\" or \"Claude Duet\" (up to 120 characters)",
+  "inboundMcpScopesHeading": "Granted scopes (none selected by default)",
+  "inboundMcpAllowedSessionsFieldLabel": "Allowed session IDs (optional)",
+  "inboundMcpAllowedSessionsFieldHelper": "Comma- or newline-separated conversation IDs for tasks and session-scoped events (max 64)",
+  "inboundMcpCreateSubmit": "Create client",
+  "inboundMcpCreatingSubmit": "Creating…",
+  "inboundMcpUpdateScopesTitle": "Edit scopes for \"{name}\"",
+  "@inboundMcpUpdateScopesTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpSaveScopesSubmit": "Save scopes",
+  "inboundMcpSavingSubmit": "Saving…",
+  "inboundMcpRotatingSubmit": "Rotating…",
+  "inboundMcpEditUnknownScopesWarning": "This client holds unrecognized scopes from a newer backend. Saving changes here will remove them.",
+  "inboundMcpNameRequiredError": "Enter a client name.",
+  "inboundMcpNameTooLongError": "Client name must be 120 characters or fewer.",
+  "inboundMcpAllowedSessionsTooManyError": "At most 64 allowed session IDs may be listed.",
+  "inboundMcpAllowedSessionIdTooLongError": "Each session ID must be 256 characters or fewer.",
+  "inboundMcpRotateConfirmTitle": "Rotate token for \"{name}\"?",
+  "@inboundMcpRotateConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpRotateConfirmBody": "Rotating immediately invalidates the previous bearer token and returns a new token once. Update the external client with the new token.",
+  "inboundMcpRevokeConfirmTitle": "Revoke \"{name}\"?",
+  "@inboundMcpRevokeConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpRevokeConfirmBody": "Revoking immediately invalidates this client's bearer token and stops delivery for its event subscriptions. The metadata record remains for audit visibility.",
+  "inboundMcpDeleteConfirmTitle": "Delete \"{name}\"?",
+  "@inboundMcpDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpDeleteConfirmBody": "Deleting permanently removes this client and all of its persisted MCP Events subscriptions. Audit records remain.",
+  "inboundMcpOneTimeTokenCreatedTitle": "Bearer token for \"{name}\"",
+  "@inboundMcpOneTimeTokenCreatedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOneTimeTokenRotatedTitle": "New bearer token for \"{name}\"",
+  "@inboundMcpOneTimeTokenRotatedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpOneTimeTokenWarning": "Copy this bearer token now. Turing stores only its SHA-256 digest and can never display it again after you close this dialog.",
+  "inboundMcpCopyTokenAction": "Copy token",
+  "inboundMcpTokenCopiedMessage": "Bearer token copied to clipboard.",
+  "inboundMcpDoneAction": "Done",
+  "inboundMcpMutationError": "Could not update \"{name}\": {error}",
+  "@inboundMcpMutationError": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpSubscriptionsHeading": "MCP Events subscriptions",
+  "inboundMcpSubscriptionsLoadErrorTitle": "Could not load MCP Events subscriptions",
+  "inboundMcpSubscriptionsEmptyBody": "No persisted MCP Events webhook subscriptions.",
+  "inboundMcpSubscriptionClientLabel": "Client: {client}",
+  "@inboundMcpSubscriptionClientLabel": {
+    "placeholders": {
+      "client": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpSubscriptionExpiresLabel": "Expires {timestamp}",
+  "@inboundMcpSubscriptionExpiresLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpSubscriptionRevokeTitle": "Revoke \"{eventName}\" subscription?",
+  "@inboundMcpSubscriptionRevokeTitle": {
+    "placeholders": {
+      "eventName": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpSubscriptionRevokeBody": "Turing will immediately stop delivering \"{eventName}\" webhooks to {callbackUrl}.",
+  "@inboundMcpSubscriptionRevokeBody": {
+    "placeholders": {
+      "eventName": {
+        "type": "String"
+      },
+      "callbackUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "inboundMcpSubscriptionRevokeError": "Could not revoke subscription: {error}",
+  "@inboundMcpSubscriptionRevokeError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "webhooksSectionTitle": "Outbound webhooks",
+  "webhooksSectionSubtitle": "Governed HTTPS webhook targets (for example Grok Bot routines or Standard Webhooks receivers). Credentials are write-only and sealed on the backend; every run asks for remote egress consent and triggers default to \"Asks first\".",
+  "webhooksRefreshTooltip": "Refresh outbound webhooks",
+  "webhooksLoadErrorTitle": "Could not load outbound webhooks",
+  "webhooksStorageUnconfiguredTitle": "Webhook credential storage is not configured",
+  "webhooksStorageUnconfiguredFallback": "Set TURING_INTEGRATION_KEY on the backend so outbound webhook credentials can be stored sealed.",
+  "webhooksAddAction": "Add webhook",
+  "webhooksEmptyTitle": "No outbound webhooks registered",
+  "webhooksEmptyBody": "Register a public HTTPS webhook endpoint with Bearer or Standard Webhooks HMAC-SHA256 authentication to expose it through the governed webhooks.trigger tool.",
+  "webhooksStatusActive": "Active",
+  "webhooksStatusRevoked": "Revoked",
+  "webhooksStatusUnknown": "Unknown",
+  "webhooksAuthBearer": "Bearer token",
+  "webhooksAuthStandardWebhooksHmac": "Standard Webhooks HMAC-SHA256",
+  "webhooksAuthUnknown": "Unknown auth",
+  "webhooksCredentialHintLabel": "Secret: {hint}",
+  "@webhooksCredentialHintLabel": {
+    "placeholders": {
+      "hint": {
+        "type": "String"
+      }
+    }
+  },
+  "webhooksCredentialUnreadableWarning": "Stored credential cannot be decrypted with the backend's current key. Revoke or delete this webhook and register it again.",
+  "webhooksRevokedAtLabel": "Revoked {timestamp}",
+  "@webhooksRevokedAtLabel": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "webhooksRevokeAction": "Revoke",
+  "webhooksDeleteAction": "Delete",
+  "webhooksCancelAction": "Cancel",
+  "webhooksCreateDialogTitle": "Add outbound webhook",
+  "webhooksNameLabel": "Webhook slug",
+  "webhooksNameHelper": "Lowercase letters, digits, '.', '_' or '-' (1–64 chars); passed as webhook_name",
+  "webhooksDisplayNameLabel": "Display name",
+  "webhooksDisplayNameHelper": "Human-friendly label shown in egress disclosures (up to 64 chars)",
+  "webhooksEndpointLabel": "Target HTTPS URL",
+  "webhooksEndpointHelper": "Public HTTPS URL with no query string, fragment, or embedded credentials",
+  "webhooksAuthModeLabel": "Authentication",
+  "webhooksBearerSecretLabel": "Bearer token",
+  "webhooksBearerSecretHelper": "Write-only. Sent as Authorization: Bearer and never shown again.",
+  "webhooksHmacSecretLabel": "Signing secret (whsec_…)",
+  "webhooksHmacSecretHelper": "Write-only Standard Webhooks secret starting with whsec_. Never shown again.",
+  "webhooksConsentLabel": "I acknowledge Turing may send JSON POST payloads to this remote HTTPS endpoint after per-run egress consent, and that this secret is write-only.",
+  "webhooksCreateSubmit": "Register webhook",
+  "webhooksCreatingSubmit": "Registering…",
+  "webhooksNameInvalidError": "Webhook slug must be 1–64 lowercase letters, digits, '.', '_' or '-', starting with a letter or digit.",
+  "webhooksDisplayNameInvalidError": "Display name must be 1–64 characters.",
+  "webhooksEndpointInvalidError": "Endpoint must be a public HTTPS URL without query parameters, fragments, or credentials.",
+  "webhooksSecretRequiredError": "Enter a webhook secret.",
+  "webhooksHmacPrefixError": "Standard Webhooks signing secrets must start with whsec_.",
+  "webhooksRevokeConfirmTitle": "Revoke \"{name}\"?",
+  "@webhooksRevokeConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "webhooksRevokeConfirmBody": "Revoking destroys the sealed credential stored for this webhook immediately. The metadata record remains visible until deleted.",
+  "webhooksDeleteConfirmTitle": "Delete \"{name}\"?",
+  "@webhooksDeleteConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "webhooksDeleteConfirmBody": "Deleting permanently removes this webhook record and destroys any stored credential. Audit records remain.",
+  "webhooksMutationError": "Could not update \"{name}\": {error}",
+  "@webhooksMutationError": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "webhooksToolPolicyHeading": "Webhook tool policy",
+  "webhooksPolicySafe": "Runs freely",
+  "webhooksPolicyApprovalRequired": "Asks first",
+  "webhooksPolicyDisabled": "Disabled",
+  "webhooksPolicyUpdateError": "Could not update webhook tool policy: {error}",
+  "@webhooksPolicyUpdateError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

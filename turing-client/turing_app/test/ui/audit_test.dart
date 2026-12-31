@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/workspace/audit_page.dart';
 import 'package:turing_flutter_app/features/workspace/workspace_pages.dart';
 import 'package:turing_flutter_app/l10n/generated/app_localizations.dart';
@@ -388,6 +389,228 @@ void main() {
       expect(find.text('chat'), findsOneWidget);
       expect(find.text('approvals'), findsOneWidget);
     });
+
+    testWidgets(
+      'renders Wave 1 action families, actors, picker entries, and redacted payloads',
+      (tester) async {
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                AuditEntry(
+                  auditId: 'audit_imcp_1',
+                  actorType: 'client',
+                  action: 'inbound_mcp.client.created',
+                  target: 'mcpcli_1',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 0, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'OpenAI Dots',
+                    scopes: ['memory:read', 'events:subscribe'],
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_imcp_2',
+                  actorType: 'mcp',
+                  actorId: 'mcpcli_1',
+                  action: 'inbound_mcp.event.delivery_failed',
+                  target: 'sub_1',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 1, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    method: 'run.completed',
+                    endpointHost: 'hooks.dots.example',
+                    status: 'failed',
+                    reason: 'gone',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_wh_1',
+                  actorType: 'runtime',
+                  action: 'webhook.triggered',
+                  target: 'wh_1',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 2, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'grok_daily',
+                    endpointHost: 'hooks.grok.example',
+                    status: 'succeeded',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_a2a_1',
+                  actorType: 'client',
+                  action: 'a2a.peer.registered',
+                  target: 'a2a_1',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 3, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'weather-bot',
+                    endpointHost: 'weather.example',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_mem_1',
+                  actorType: 'client',
+                  action: 'memory.sensitivity.override_set',
+                  target: 'memsov_1',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 4, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    phase: 'persona',
+                    provider: 'remote_model',
+                    endpointHost: 'api.anthropic.com',
+                    status: 'allowed',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_mem_used',
+                  actorType: 'system',
+                  action: 'memory.sensitivity.override_used',
+                  target: 'persona.md',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 4, 30),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    phase: 'persona',
+                    provider: 'remote_model',
+                    endpointHost: 'api.anthropic.com',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_web_1',
+                  actorType: 'runtime',
+                  action: 'tool.call.after',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 5, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'web',
+                    toolName: 'web.search',
+                    status: 'completed',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_oauth_1',
+                  actorType: 'client',
+                  action: 'mcp.server.oauth_updated',
+                  target: 'srv_1',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 6, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'vendor-mcp',
+                  ),
+                ),
+                AuditEntry(
+                  auditId: 'audit_hdr_1',
+                  actorType: 'client',
+                  action: 'mcp.server.headers_updated',
+                  target: 'srv_1',
+                  createdAt: DateTime.utc(2026, 12, 30, 10, 7, 0),
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    serverName: 'vendor-mcp',
+                  ),
+                ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1100, 1200));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Inbound MCP client created'), findsOneWidget);
+        expect(find.text('MCP Event delivery failed'), findsOneWidget);
+        expect(find.text('Outbound webhook triggered'), findsOneWidget);
+        expect(find.text('A2A peer registered'), findsOneWidget);
+        expect(find.text('Memory sensitivity override saved'), findsOneWidget);
+        expect(find.text('Memory sensitivity override used'), findsOneWidget);
+        expect(find.text('Web tools'), findsOneWidget);
+        expect(find.text('MCP server OAuth updated'), findsOneWidget);
+        expect(find.text('MCP server headers updated'), findsOneWidget);
+
+        // Expand inbound_mcp.client.created to confirm scopes are disclosed.
+        await tapVisible(tester, find.text('Inbound MCP client created'));
+        expect(find.text('memory:read'), findsOneWidget);
+        expect(find.text('events:subscribe'), findsOneWidget);
+
+        // Expand inbound_mcp.event.delivery_failed to confirm Event and Reason labels.
+        await tapVisible(tester, find.text('MCP Event delivery failed'));
+        expect(find.text('Event'), findsOneWidget);
+        expect(find.text('Reason'), findsOneWidget);
+        expect(find.text('run.completed'), findsOneWidget);
+
+        // Expand memory.sensitivity.override_set to confirm Memory target / Destination type labels.
+        await tapVisible(tester, find.text('Memory sensitivity override saved'));
+        expect(find.text('Memory target'), findsOneWidget);
+        expect(find.text('Destination type'), findsOneWidget);
+        expect(find.text('api.anthropic.com'), findsWidgets);
+        expect(find.text('allowed'), findsOneWidget);
+
+        // Filter by MCP client actor pill shows only the mcp-actor row.
+        await tapVisible(tester, find.byKey(const ValueKey('audit-actor-mcp')));
+        expect(find.text('MCP Event delivery failed'), findsOneWidget);
+        expect(find.text('Outbound webhook triggered'), findsNothing);
+
+        // Reset actor filter and pick a Wave 1 action from the action picker.
+        await tapVisible(tester, find.byKey(const ValueKey('audit-actor-all')));
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey('audit-action-picker')),
+        );
+        await tapVisible(tester, find.text('webhook.triggered').last);
+        expect(api.calls.last.action, 'webhook.triggered');
+      },
+    );
+
+    testWidgets(
+      'colors inbound_mcp.tool.called success only for ok and danger for every failure status',
+      (tester) async {
+        const statuses = [
+          ('ok', true),
+          ('invalid_params', false),
+          ('tool_error', false),
+          ('invalid_request', false),
+          ('verification_failed', false),
+        ];
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                for (var i = 0; i < statuses.length; i++)
+                  AuditEntry(
+                    auditId: 'audit_tool_$i',
+                    actorType: 'mcp',
+                    action: 'inbound_mcp.tool.called',
+                    createdAt: DateTime.utc(2026, 12, 30, 12, i, 0),
+                    payload: AuditPayload(
+                      state: AuditPayloadState.present,
+                      toolName: 'turing.tool.$i',
+                      status: statuses[i].$1,
+                    ),
+                  ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1000, 1000));
+        await tester.pumpAndSettle();
+
+        const palette = AppPalette.dark();
+        for (var i = 0; i < statuses.length; i++) {
+          final row = find.byKey(ValueKey('audit-row-$i-audit_tool_$i'));
+          final icon = tester.widget<Icon>(
+            find.descendant(
+              of: row,
+              matching: find.byIcon(Icons.cable_outlined),
+            ),
+          );
+          expect(
+            icon.color,
+            statuses[i].$2 ? palette.success : palette.danger,
+            reason: 'status=${statuses[i].$1}',
+          );
+        }
+      },
+    );
 
     testWidgets('omits decision comment row when approval.approved has no human rationale', (
       tester,
@@ -878,7 +1101,7 @@ void main() {
       await tapVisible(tester, find.byKey(const ValueKey('audit-actor-mcp')));
 
       expect(
-        find.text('No loaded entries match actor "mcp"'),
+        find.text('No loaded entries match actor "MCP client"'),
         findsOneWidget,
       );
       expect(find.textContaining('load more pages'), findsOneWidget);
@@ -893,7 +1116,7 @@ void main() {
           isFocusable: true,
           hasFocusAction: true,
           hasTapAction: true,
-          label: 'mcp',
+          label: 'MCP client',
         ),
       );
 

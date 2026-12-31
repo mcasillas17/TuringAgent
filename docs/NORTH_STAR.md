@@ -2,8 +2,10 @@
 
 **Status:** Canonical product direction and implementation backlog.
 
-**Inspected baseline:** `main` at `fcaf6062`, inspected 2026-10-02. Seven of
-the first ten tasks below have shipped; PROV-001, SKL-001 and SEC-001 remain.
+**Inspected baseline:** `main` at `fcaf6062`, inspected 2026-10-02. On that
+historical baseline seven of the first ten tasks below had shipped and
+PROV-001, SKL-001 and SEC-001 remained (`PROV-001` and `SEC-001` subsequently
+shipped in Wave 1 below; `SKL-001` remains pending).
 
 **MCP protocol review:** Added 2026-10-15 against `main` at `09d3d5dc`.
 The MCPP adoption plan does not change the shipped capability inventory.
@@ -22,6 +24,17 @@ validated configuration changes; #175 adds `turing setup`,
 `turing engine detect | use | check` and the runtime's `check-engine`.
 OPS-002/003 remain pending. See the [current architecture and flows](architecture/system-flows.md) and
 [local inference engines](architecture/local-engines.md).
+
+**Wave 1 capability sync:** Reconciled 2026-12-31 after PRs #209–#219 landed:
+`AUD-001` Flutter audit viewer (#209), `SEC-001` per-device Ed25519 identity
+and opt-in public TLS/mTLS (#210), `PROV-001` native Anthropic Messages /
+Google Gemini / OpenAI Responses providers with per-agent token budgets (#211),
+`WEB-001` web search/fetch (#212), dual-era MCP `2026-07-28` + `2025-11-25`,
+opt-in inline Tasks (`MCPP-001`–`MCPP-004`), and sealed MCP headers/OAuth (#213),
+`A2A-001` outbound A2A v1.0 client and remote-model specialists (#214, #215),
+`MCPX-001` opt-in loopback inbound MCP server, OpenAI MCP Events, and governed
+outbound webhooks (#216), and `MEM-008`/`MEM-017` memory scoping and
+sensitivity classes (#219). `SKL-001` remains pending.
 
 **Supersedes:** `docs/VISION.md` and
 `docs/architecture/2026-08-18-personal-agent-audit.md` as active roadmap
@@ -124,13 +137,13 @@ probe are not live end-to-end product proof; see
 | flutter-workspace | shipped | Chats, Skills, Memory, Integrations, MCPs, Automations, Agents, Telemetry and Audit have backend-connected surfaces; this is not full support for every advertised provider or protocol. |
 | explicit-cancel | shipped | CXL-001: authenticated, idempotent exact-run cancellation and Flutter Stop distinguish durable acceptance from execution reconciliation; completed effects are not rolled back. |
 | mcp-registry | shipped | Registration, import, enablement, token rotation and tool-policy management. Protocol conformance is the separate `mcp-lifecycle` row. |
-| mcp-lifecycle | shipped | CON-001: MCP 2025-11-25 over Streamable HTTP — initialization, version negotiation, advertised capabilities, tools/list and tools/call on both client paths and both bundled servers, with cursor pagination on the client side and ping on the runtime client and both bundled servers — the client's ping is protocol surface exercised by the conformance fixtures, not the mechanism container liveness uses. The bundled servers are sessionless, answer tools/list in one page and refuse a cursor, and only mcp-files cancels an in-flight request. No resources, prompts, sampling, elicitation or stdio. |
-| remote-model-routing | shipped | The conversation's destination bar selects a route through ExternalAgentService; the runtime calls its OpenAI-compatible model endpoint under per-run disclosure. |
+| mcp-lifecycle | shipped | CON-001 & MCPP-001–004 (#213): dual-era MCP `2026-07-28` (`server/discover`, `Mcp-Method`/`Mcp-Name`, exact `_meta` allowlists, `resultType: "complete"`, typed `-32020`/`-32022`) and `2025-11-25` over Streamable HTTP on both bundled servers and both client paths (clients default to `TURING_MCP_CLIENT_ERA=legacy` and probe `server/discover` with safe fallback under `dual`), plus opt-in inline `io.modelcontextprotocol/tasks` polling (`TURING_MCP_TASKS_ENABLED=true`) with sealed `mcp_inline_tasks` custody, cursor pagination, sealed custom headers, and OAuth 2.0/2.1 client auth. Bundled servers remain sessionless and only `mcp-files` cancels in-flight requests; no resources, prompts, sampling, elicitation, or stdio. |
+| remote-model-routing | shipped | PROV-001 (#211): the conversation's destination bar selects a route through ExternalAgentService; the runtime dispatches native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible endpoints with per-agent context/output token budgets under per-run disclosure. |
 | agent-delegation | shipped | Outbound A2A v1.0 client (A2A-001) registers HTTPS peers with Agent Card validation, sealed credentials, per-run egress disclosure, approval policy, and framed untrusted results; remote-model specialists run under per-task child egress consent. Inbound A2A (A2A-002) and vendor product-conversation access remain separate. |
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
 | other-integration-tools | pending | IMAP, CalDAV and Notion have no tool consumers and refuse new credentials; earlier-release rows remain for explicit local cleanup. INT-001 shipped this boundary. Google, Microsoft and Slack account connections are not implemented. |
 | mobile-client | pending | iOS/Android scaffolding and responsive layouts are not production mobile support; the main Android manifest lacks INTERNET permission, while debug/profile manifests grant it. |
-| mobile-reachability | pending | Compose publishes on 127.0.0.1; changing the client URL to a LAN/tailnet address does not expose it or add device identity/TLS. |
+| mobile-reachability | pending | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active), but Compose still publishes on 127.0.0.1 by default and private mobile reachability / optional blind relay (MOB-002) and production mobile packaging (MOB-001) remain pending. |
 <!-- status-guard:end -->
 
 ### Additional shipped capabilities
@@ -141,7 +154,7 @@ claims.
 
 | Capability | Current state |
 |---|---|
-| MCP lifecycle | Turing speaks MCP revision `2025-11-25` over the Streamable HTTP transport in both directions: the two bundled servers answer `initialize`, `notifications/initialized`, `ping`, `tools/list` (one page; a cursor is refused), `tools/call` and `notifications/cancelled`, and both client paths negotiate before any tool call and page through a third-party server's cursors. Bundled servers are sessionless, and only mcp-files cancels in-flight work; resources, prompts, sampling, elicitation, OAuth and stdio are out of scope. |
+| MCP lifecycle | Turing speaks dual-era MCP (`2026-07-28` and `2025-11-25`) over Streamable HTTP in both directions (`MCPP-001`–`MCPP-004`, #213): both bundled servers answer `server/discover`, `initialize`, `notifications/initialized`, `ping`, `tools/list` (one page; a cursor is refused), `tools/call` and `notifications/cancelled`; both client paths default to `legacy` and probe `server/discover` with fallback under `TURING_MCP_CLIENT_ERA=dual`, page through third-party cursors, and support opt-in inline `io.modelcontextprotocol/tasks` polling (`TURING_MCP_TASKS_ENABLED=true`), sealed custom HTTP headers, and OAuth 2.0/2.1 client auth for remote servers. Bundled servers are sessionless and only `mcp-files` cancels in-flight work; resources, prompts, sampling, elicitation, and stdio remain out of scope. |
 | Local chat and tool loop | Ollama is the default; streaming, bounded tool iterations, zero-argument recovery, and unknown-tool recovery are implemented. |
 | Pluggable local inference | #169 adds `TURING_LOCAL_ENGINE=ollama` or `openai` for a same-machine engine, configured through `TURING_LOCAL_*`. The app names its engine and model; the local wire identity remains `ollama`. Local inference needs no remote-model consent, but remote tools still require their own disclosure. OPS-001 adds hardware-guided engine selection: `turing engine detect` recommends an engine for the machine, `turing engine use` saves the choice, and `turing engine check` proves it from inside the runtime ([design](superpowers/specs/2026-10-25-turing-local-inference-engines-design.md); [guide](architecture/local-engines.md)). |
 | Host operation (OPS-001) | A user-run `./turing` command provides guided `setup`, status, start/stop/restart, logs, connection/key rotation, validated `.env` configuration, and `engine detect \| use \| check`. It checks image support before running a service's `check-config` or the runtime's `check-engine`, writes atomically after validation, and offers apply/restore. `check-engine` is the one check that uses the network, only to reach the configured local engine, and sends a fixed prompt with no user data. It never opens SQLite or gives Docker access to the agent. |
@@ -183,13 +196,11 @@ contract) are shipped on the inspected baseline.
 ### Not implemented
 
 - automatic memory extraction and belief revision;
-- per-session and per-turn memory controls;
 - message-level deletion and single-fact withdrawal;
 - a model-answer and whole-personal-agent evaluation suite (EVAL-001);
-- native Anthropic and Gemini provider transports;
-- secure mobile reachability and per-device identity;
+- private mobile reachability, optional blind relay (`MOB-002`), and production mobile client packaging (`MOB-001`) — `SEC-001` device identity and opt-in public TLS/mTLS shipped in #210, while Compose remains loopback-only by default;
 - Telegram, Slack, WhatsApp, or Teams channels;
-- a conformant public or private Turing MCP server;
+- remote (non-loopback) MCP host bridge (`MCPX-002`) — opt-in loopback `MCPX-001` inbound MCP server and OpenAI MCP Events shipped in #216;
 - inbound A2A server (A2A-002) or ACP editor integration;
 - agent-authored skills or tools;
 - sandboxed executable tool generation;
@@ -212,9 +223,9 @@ inventory; the example wording itself is not machine-checked.
 | "Remember that I prefer concise answers." | Partial | The model may call `memory.remember`; the proposal is inert until the user promotes it. There is no automatic extraction. |
 | "Comment on this GitHub issue." | Works with setup | Requires a connected GitHub credential, per-run egress coverage, and tool approval. |
 | "Run this report every morning." | Partial | The automation can run, but there is no mobile/channel delivery and unattended tools are limited to its explicit allowlist. |
-| "Ask Claude/Gemini/ChatGPT instead." | Partial | A compatible remote model endpoint can answer under disclosure; this is model inference, not a conversation with another agent product. |
+| "Ask Claude/Gemini/ChatGPT instead." | Partial | Native Anthropic Messages, Google Gemini, OpenAI Responses, and OpenAI-compatible remote model endpoints answer under per-run disclosure with per-agent budgets; this is model inference, not a conversation with another agent product. |
 | "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`) and remote-model specialists work under per-run/per-task egress consent, while vendor product-conversation adapters and inbound A2A (`A2A-002`) do not exist. |
-| "Use Turing from my phone." | Does not work safely | UI scaffolding exists; secure remote identity and reachability do not. |
+| "Use Turing from my phone." | Does not work safely | `SEC-001` device identity and opt-in TLS/mTLS exist, but Compose publishes loopback `127.0.0.1` by default and production mobile packaging (`MOB-001`) and private reachability/relay (`MOB-002`) are not shipped. |
 | "Message Turing in Slack or Telegram." | Does not work | No channel gateway exists. |
 | "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent. |
 | "Build a new tool for yourself." | Does not work | No generated-code quarantine or executable sandbox exists. |
