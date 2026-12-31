@@ -26,6 +26,13 @@ type Config struct {
 	OpenAIModel              string
 	OpenAIEnabled            bool
 	FilesMCPEnabled          bool
+	MCPFilesBaseURL          string
+	MCPFilesCleanupToken     string
+	TeamRoot                 string
+	AgentTeamEnabled         bool
+	MaxDelegationsPerRun     int
+	QueueMaxWaitMS           int
+	JobReaperIntervalMS      int
 	MaxConcurrentRunsGeneral int
 	MaxToolCallsPerRun       int
 	ApprovalTTLMS            int
@@ -77,6 +84,13 @@ func NewApp(cfg Config) (*App, error) {
 		OpenAIModel:              cfg.OpenAIModel,
 		OpenAIEnabled:            cfg.OpenAIEnabled,
 		FilesMCPEnabled:          cfg.FilesMCPEnabled,
+		MCPFilesBaseURL:          cfg.MCPFilesBaseURL,
+		MCPFilesCleanupToken:     cfg.MCPFilesCleanupToken,
+		TeamRoot:                 cfg.TeamRoot,
+		AgentTeamEnabled:         cfg.AgentTeamEnabled,
+		MaxDelegationsPerRun:     cfg.MaxDelegationsPerRun,
+		QueueMaxWaitMS:           cfg.QueueMaxWaitMS,
+		JobReaperIntervalMS:      cfg.JobReaperIntervalMS,
 		MaxConcurrentRunsGeneral: cfg.MaxConcurrentRunsGeneral,
 		MaxToolCallsPerRun:       cfg.MaxToolCallsPerRun,
 		ApprovalTTLMS:            cfg.ApprovalTTLMS,
@@ -147,6 +161,56 @@ func (a *App) CreateFileApproval(ctx context.Context, tool string, args map[stri
 	logical, _ := args["path"].(string)
 	token, err := a.inner.ApprovalService.IssueToolProvenance(ctx, approvalsvc.ProvenanceRequest{SessionID: session.SessionID, RunID: run.RunID, AgentID: "general_assistant", ToolName: tool, ArgsHash: hash, LogicalPath: logical})
 	return FileApproval{ApprovalID: id, ProvenanceToken: token, SessionID: session.SessionID, RunID: run.RunID, ArgsHash: hash}, err
+}
+
+// CreateFileApprovalForRun records a mutating file tool call and approval for
+// an already-running session/run so cross-module tests can drive real mcp-files
+// creates/updates inside an existing conversation or delegation run.
+func (a *App) CreateFileApprovalForRun(ctx context.Context, sessionID, runID, tool string, args map[string]any) (FileApproval, error) {
+	raw, err := safejson.MarshalCanonical(args)
+	if err != nil {
+		return FileApproval{}, err
+	}
+	hash := approvalpreview.Hash(string(raw))
+	callID := ids.New("call")
+	if err := a.inner.Repository.RecordToolCallBefore(ctx, repository.ToolCallRecord{ToolCallID: callID, RunID: runID}, "general_assistant", "files", tool, string(raw), hash); err != nil {
+		return FileApproval{}, err
+	}
+	id, err := a.inner.ApprovalService.CreateApprovalForTool(ctx, runID, callID, "general_assistant", tool, args)
+	if err != nil {
+		return FileApproval{}, err
+	}
+	logical, _ := args["path"].(string)
+	token, err := a.inner.ApprovalService.IssueToolProvenance(ctx, approvalsvc.ProvenanceRequest{
+		SessionID: sessionID, RunID: runID, AgentID: "general_assistant", ToolName: tool, ArgsHash: hash, LogicalPath: logical,
+	})
+	return FileApproval{ApprovalID: id, ProvenanceToken: token, SessionID: sessionID, RunID: runID, ArgsHash: hash}, err
+}
+
+// IssueFileProvenance mints a signed read/write provenance capability for an
+// existing run's mcp-files call.
+func (a *App) IssueFileProvenance(ctx context.Context, sessionID, runID, tool string, args map[string]any) (string, error) {
+	raw, err := safejson.MarshalCanonical(args)
+	if err != nil {
+		return "", err
+	}
+	logical, _ := args["path"].(string)
+	return a.inner.ApprovalService.IssueToolProvenance(ctx, approvalsvc.ProvenanceRequest{
+		SessionID: sessionID, RunID: runID, AgentID: "general_assistant", ToolName: tool,
+		ArgsHash: approvalpreview.Hash(string(raw)), LogicalPath: logical,
+	})
+}
+
+// SandboxArtifactCount reports how many manifest rows remain for sessionID.
+func (a *App) SandboxArtifactCount(ctx context.Context, sessionID string) (int, error) {
+	artifacts, err := a.inner.Repository.SessionSandboxArtifacts(ctx, sessionID)
+	return len(artifacts), err
+}
+
+// RunStateVersion returns the current durable state_version for runID.
+func (a *App) RunStateVersion(ctx context.Context, runID string) (int64, error) {
+	state, err := a.inner.Repository.GetRunState(ctx, runID)
+	return state.StateVersion, err
 }
 
 func (a *App) WaitForSessionEventSubscriber(ctx context.Context, sessionID string) error {

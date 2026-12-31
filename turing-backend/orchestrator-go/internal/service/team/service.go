@@ -32,6 +32,8 @@ type Routes interface {
 	ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.ModelCapability
 	ValidateRouting(ctx context.Context, route repository.RoutingRequirements) error
 	EgressToolNames(route repository.RoutingRequirements) []string
+	RouteMaxToolCalls(route repository.RoutingRequirements) int
+	RouteMaxToolIterations(route repository.RoutingRequirements) int
 	DispatchPending(context.Context) error
 	RefreshPendingRoutingState(context.Context, string) error
 }
@@ -49,6 +51,9 @@ type Server struct {
 	approvals ApprovalEnforcer
 	// events publishes a delegation's events after it commits.
 	events EventPublisher
+	// artifactCopier copies bounded sandbox files read-only between parent and
+	// child session namespaces in mcp-files.
+	artifactCopier ArtifactCopier
 	// maxDelegationsPerRun is TURING_MAX_DELEGATIONS_PER_RUN.
 	maxDelegationsPerRun int
 	// delegationResultMaxBytes is TURING_DELEGATION_RESULT_MAX_BYTES.
@@ -254,21 +259,22 @@ func (r *resolver) toolsOnRoute(model string, decision bool, cache map[string]ma
 
 func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfile {
 	out := &turingv1.AgentProfile{
-		ProfileId:       profile.ID,
-		Name:            profile.Name,
-		Emoji:           profile.Emoji,
-		Description:     profile.Description,
-		Version:         profile.Version,
-		Model:           profile.Model,
-		Tools:           slices.Clone(profile.Tools),
-		Skills:          slices.Clone(profile.Skills),
-		Memory:          memoryAccess(profile.Memory),
-		Requires:        slices.Clone(profile.Requires),
-		MaxToolCalls:    int32(profile.MaxToolCalls), // the loader rejects anything wider
-		Revision:        profile.Revision,
-		Enabled:         profile.Enabled,
-		GrantedRevision: profile.GrantedRevision,
-		ParseError:      profile.ParseError,
+		ProfileId:         profile.ID,
+		Name:              profile.Name,
+		Emoji:             profile.Emoji,
+		Description:       profile.Description,
+		Version:           profile.Version,
+		Model:             profile.Model,
+		Tools:             slices.Clone(profile.Tools),
+		Skills:            slices.Clone(profile.Skills),
+		Memory:            memoryAccess(profile.Memory),
+		Requires:          slices.Clone(profile.Requires),
+		MaxToolCalls:      int32(profile.MaxToolCalls), // the loader rejects anything wider
+		MaxToolIterations: int32(profile.MaxToolIterations),
+		Revision:          profile.Revision,
+		Enabled:           profile.Enabled,
+		GrantedRevision:   profile.GrantedRevision,
+		ParseError:        profile.ParseError,
 	}
 	if profile.ParseError != "" {
 		out.Revision = ""
@@ -332,6 +338,18 @@ func (r *resolver) resolve(profile repository.AgentProfile) *turingv1.AgentProfi
 		return strings.Compare(a.GetTool(), b.GetTool())
 	})
 	out.ResolvedTools = resolved
+	if !noRoute && r.routes != nil {
+		route := childRoute(model)
+		route.RequestedTools = resolved
+		if workerCalls := r.routes.RouteMaxToolCalls(route); workerCalls > 0 {
+			out.WorkerMaxToolCalls = int32(workerCalls)
+			out.EffectiveMaxToolCalls = effectiveLimit(profile.MaxToolCalls, workerCalls)
+		}
+		if workerIterations := r.routes.RouteMaxToolIterations(route); workerIterations > 0 {
+			out.WorkerMaxToolIterations = int32(workerIterations)
+			out.EffectiveMaxToolIterations = effectiveLimit(profile.MaxToolIterations, workerIterations)
+		}
+	}
 
 	for _, pattern := range profile.Requires {
 		if reason := r.requirementReason(pattern, profile.Tools, slices.Concat(resolved, waiting, consent), excluded); reason != "" {
@@ -431,6 +449,13 @@ func (r *resolver) requirementReason(pattern string, declared, satisfied []strin
 func toolPart(qualified string) string {
 	_, tool, _ := strings.Cut(qualified, "/")
 	return tool
+}
+
+func effectiveLimit(declared, workerCap int) int32 {
+	if declared > 0 && declared < workerCap {
+		return int32(declared)
+	}
+	return int32(workerCap)
 }
 
 func memoryAccess(level string) turingv1.AgentProfileMemoryAccess {

@@ -22,6 +22,7 @@ type WorkerConfig struct {
 	WorkerID           string
 	MaxConcurrentRuns  int
 	MaxToolCallsPerRun int
+	MaxToolIterations  int
 	ModelTimeout       time.Duration
 	ToolTimeout        time.Duration
 	ApprovalTimeout    time.Duration
@@ -91,6 +92,7 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 	toolset := &agent.GeneralAssistantTools{
 		Runner:             toolRunner,
 		MaxToolCallsPerRun: cfg.MaxToolCallsPerRun,
+		MaxToolIterations:  cfg.MaxToolIterations,
 		ModelTimeout:       cfg.modelTimeout(),
 		ToolTimeout:        cfg.toolTimeout(),
 		TotalToolTimeout:   cfg.totalToolTimeout(),
@@ -138,6 +140,14 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 // GeneralAssistant validates egress decisions and honors the specialist-job
 // contract.
 func generalAssistantWorkerOptions(cfg WorkerConfig, discoverTools func(context.Context) ([]*turingv1.DiscoveredTool, error)) worker.Options {
+	maxToolCalls := cfg.MaxToolCallsPerRun
+	if maxToolCalls <= 0 {
+		maxToolCalls = agent.DefaultMaxToolCallsPerRun
+	}
+	maxToolIterations := cfg.MaxToolIterations
+	if maxToolIterations <= 0 {
+		maxToolIterations = agent.DefaultMaxToolIterations
+	}
 	return worker.Options{
 		WorkerID:                    cfg.WorkerID,
 		AgentID:                     turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT,
@@ -146,6 +156,8 @@ func generalAssistantWorkerOptions(cfg WorkerConfig, discoverTools func(context.
 		Models:                      cfg.models(),
 		RemoteEgressDecisionVersion: int32(backendegress.DecisionVersion),
 		TeamProtocolVersion:         agent.TeamProtocolVersion,
+		MaxToolCallsPerRun:          int32(maxToolCalls),
+		MaxToolIterations:           int32(maxToolIterations),
 		DiscoverTools:               discoverTools,
 	}
 }
@@ -188,6 +200,8 @@ func executorWorkerOptions(cfg WorkerConfig, discoverTools func(context.Context)
 		DiscoverTools:               discoverTools,
 		RemoteEgressDecisionVersion: cfg.RemoteEgressDecisionVersion,
 		TeamProtocolVersion:         cfg.TeamProtocolVersion,
+		MaxToolCallsPerRun:          int32(cfg.MaxToolCallsPerRun),
+		MaxToolIterations:           int32(cfg.MaxToolIterations),
 	}
 }
 

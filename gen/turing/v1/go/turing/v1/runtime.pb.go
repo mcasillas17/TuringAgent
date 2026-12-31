@@ -509,15 +509,18 @@ func (x *AgentJob) GetSkipAutomaticRecall() bool {
 // A specialist profile as it read when its delegation was created. revision
 // is the grant it ran under; instructions is the profile body.
 type AgentProfileSnapshot struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProfileId     string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
-	Revision      string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	DisplayName   string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	Emoji         string                 `protobuf:"bytes,4,opt,name=emoji,proto3" json:"emoji,omitempty"`
-	Instructions  string                 `protobuf:"bytes,5,opt,name=instructions,proto3" json:"instructions,omitempty"`
-	MaxToolCalls  int32                  `protobuf:"varint,6,opt,name=max_tool_calls,json=maxToolCalls,proto3" json:"max_tool_calls,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ProfileId    string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	Revision     string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	DisplayName  string                 `protobuf:"bytes,3,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Emoji        string                 `protobuf:"bytes,4,opt,name=emoji,proto3" json:"emoji,omitempty"`
+	Instructions string                 `protobuf:"bytes,5,opt,name=instructions,proto3" json:"instructions,omitempty"`
+	MaxToolCalls int32                  `protobuf:"varint,6,opt,name=max_tool_calls,json=maxToolCalls,proto3" json:"max_tool_calls,omitempty"`
+	// Optional per-profile tool-iteration cap (lowers, never raises, the
+	// worker's TURING_MAX_TOOL_ITERATIONS). Zero means the worker's own limit.
+	MaxToolIterations int32 `protobuf:"varint,7,opt,name=max_tool_iterations,json=maxToolIterations,proto3" json:"max_tool_iterations,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AgentProfileSnapshot) Reset() {
@@ -588,6 +591,13 @@ func (x *AgentProfileSnapshot) GetInstructions() string {
 func (x *AgentProfileSnapshot) GetMaxToolCalls() int32 {
 	if x != nil {
 		return x.MaxToolCalls
+	}
+	return 0
+}
+
+func (x *AgentProfileSnapshot) GetMaxToolIterations() int32 {
+	if x != nil {
+		return x.MaxToolIterations
 	}
 	return 0
 }
@@ -1039,8 +1049,14 @@ type WorkerCapabilities struct {
 	// the orchestrator never lets such a worker claim a job whose payload
 	// requires a higher version.
 	TeamProtocolVersion int32 `protobuf:"varint,8,opt,name=team_protocol_version,json=teamProtocolVersion,proto3" json:"team_protocol_version,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Per-run tool-call ceiling this worker enforces (TURING_MAX_TOOL_CALLS_PER_RUN).
+	// Zero means an older worker that did not advertise its cap.
+	MaxToolCallsPerRun int32 `protobuf:"varint,9,opt,name=max_tool_calls_per_run,json=maxToolCallsPerRun,proto3" json:"max_tool_calls_per_run,omitempty"`
+	// Per-run tool-iteration ceiling this worker enforces (TURING_MAX_TOOL_ITERATIONS).
+	// Zero means an older worker that did not advertise its cap.
+	MaxToolIterations int32 `protobuf:"varint,10,opt,name=max_tool_iterations,json=maxToolIterations,proto3" json:"max_tool_iterations,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *WorkerCapabilities) Reset() {
@@ -1125,6 +1141,20 @@ func (x *WorkerCapabilities) GetRemoteEgressDecisionVersion() int32 {
 func (x *WorkerCapabilities) GetTeamProtocolVersion() int32 {
 	if x != nil {
 		return x.TeamProtocolVersion
+	}
+	return 0
+}
+
+func (x *WorkerCapabilities) GetMaxToolCallsPerRun() int32 {
+	if x != nil {
+		return x.MaxToolCallsPerRun
+	}
+	return 0
+}
+
+func (x *WorkerCapabilities) GetMaxToolIterations() int32 {
+	if x != nil {
+		return x.MaxToolIterations
 	}
 	return 0
 }
@@ -2473,7 +2503,7 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x1bmemory_snapshot_fingerprint\x18\x17 \x01(\tR\x19memorySnapshotFingerprint\x12D\n" +
 	"\ragent_profile\x18\x18 \x01(\v2\x1f.turing.v1.AgentProfileSnapshotR\fagentProfile\x124\n" +
 	"\x16enforce_selected_tools\x18\x19 \x01(\bR\x14enforceSelectedTools\x122\n" +
-	"\x15skip_automatic_recall\x18\x1a \x01(\bR\x13skipAutomaticRecall\"\xd4\x01\n" +
+	"\x15skip_automatic_recall\x18\x1a \x01(\bR\x13skipAutomaticRecall\"\x84\x02\n" +
 	"\x14AgentProfileSnapshot\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x1a\n" +
@@ -2481,7 +2511,8 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x03 \x01(\tR\vdisplayName\x12\x14\n" +
 	"\x05emoji\x18\x04 \x01(\tR\x05emoji\x12\"\n" +
 	"\finstructions\x18\x05 \x01(\tR\finstructions\x12$\n" +
-	"\x0emax_tool_calls\x18\x06 \x01(\x05R\fmaxToolCalls\"\xac\x01\n" +
+	"\x0emax_tool_calls\x18\x06 \x01(\x05R\fmaxToolCalls\x12.\n" +
+	"\x13max_tool_iterations\x18\a \x01(\x05R\x11maxToolIterations\"\xac\x01\n" +
 	"\x15PinnedPersonaSnapshot\x12\x1d\n" +
 	"\n" +
 	"persona_id\x18\x01 \x01(\tR\tpersonaId\x12!\n" +
@@ -2522,7 +2553,7 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\vserver_name\x18\x01 \x01(\tR\n" +
 	"serverName\x12\x1b\n" +
 	"\ttool_name\x18\x02 \x01(\tR\btoolName\x12/\n" +
-	"\x06schema\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x06schema\"\xd2\x03\n" +
+	"\x06schema\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x06schema\"\xb6\x04\n" +
 	"\x12WorkerCapabilities\x122\n" +
 	"\x06models\x18\x01 \x03(\v2\x1a.turing.v1.ModelCapabilityR\x06models\x12/\n" +
 	"\tagent_ids\x18\x02 \x03(\x0e2\x12.turing.v1.AgentIdR\bagentIds\x12/\n" +
@@ -2531,7 +2562,10 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x18supports_external_agents\x18\x05 \x01(\bR\x16supportsExternalAgents\x12C\n" +
 	"\x1eexternal_agent_credential_refs\x18\x06 \x03(\tR\x1bexternalAgentCredentialRefs\x12C\n" +
 	"\x1eremote_egress_decision_version\x18\a \x01(\x05R\x1bremoteEgressDecisionVersion\x122\n" +
-	"\x15team_protocol_version\x18\b \x01(\x05R\x13teamProtocolVersion\"\x81\x03\n" +
+	"\x15team_protocol_version\x18\b \x01(\x05R\x13teamProtocolVersion\x122\n" +
+	"\x16max_tool_calls_per_run\x18\t \x01(\x05R\x12maxToolCallsPerRun\x12.\n" +
+	"\x13max_tool_iterations\x18\n" +
+	" \x01(\x05R\x11maxToolIterations\"\x81\x03\n" +
 	"\x12RuntimeWorkerReady\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12-\n" +
 	"\bagent_id\x18\x02 \x01(\x0e2\x12.turing.v1.AgentIdR\aagentId\x12.\n" +

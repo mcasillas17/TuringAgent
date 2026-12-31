@@ -13,6 +13,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/memory"
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
@@ -45,11 +46,12 @@ func (f *fakeSessions) SearchMessages(ctx context.Context, in *turingv1.SearchMe
 func TestSearchMessagesMapsEveryFieldIncludingTheRowID(t *testing.T) {
 	createdAt := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	fake := &fakeSessions{resp: &turingv1.SearchMessagesResponse{Messages: []*turingv1.Message{{
-		MessageId: "msg-1",
-		SessionId: "session-1",
-		Role:      turingv1.MessageRole_MESSAGE_ROLE_USER,
-		Content:   "I fly out on the 14th",
-		CreatedAt: timestamppb.New(createdAt),
+		MessageId:   "msg-1",
+		SessionId:   "session-1",
+		Role:        turingv1.MessageRole_MESSAGE_ROLE_USER,
+		ContentType: "text",
+		Content:     "I fly out on the 14th",
+		CreatedAt:   timestamppb.New(createdAt),
 	}}}}
 	client := &Client{sessions: fake, token: "secret-token"}
 
@@ -58,11 +60,12 @@ func TestSearchMessagesMapsEveryFieldIncludingTheRowID(t *testing.T) {
 		t.Fatalf("SearchMessages: %v", err)
 	}
 	want := []memory.Excerpt{{
-		MessageID: "msg-1",
-		SessionID: "session-1",
-		Role:      "user",
-		Content:   "I fly out on the 14th",
-		CreatedAt: createdAt,
+		MessageID:   "msg-1",
+		SessionID:   "session-1",
+		Role:        "user",
+		ContentType: "text",
+		Content:     "I fly out on the 14th",
+		CreatedAt:   createdAt,
 	}}
 	if len(got) != len(want) {
 		t.Fatalf("got %d excerpts, want %d", len(got), len(want))
@@ -76,11 +79,79 @@ func TestSearchMessagesMapsEveryFieldIncludingTheRowID(t *testing.T) {
 	if got[0].Role != want[0].Role {
 		t.Errorf("Role = %q, want %q", got[0].Role, want[0].Role)
 	}
+	if got[0].ContentType != want[0].ContentType {
+		t.Errorf("ContentType = %q, want %q", got[0].ContentType, want[0].ContentType)
+	}
 	if got[0].Content != want[0].Content {
 		t.Errorf("Content = %q, want %q", got[0].Content, want[0].Content)
 	}
 	if !got[0].CreatedAt.Equal(want[0].CreatedAt) {
 		t.Errorf("CreatedAt = %v, want %v", got[0].CreatedAt, want[0].CreatedAt)
+	}
+}
+
+func TestSearchMessagesPreservesContentTypeIncludingDelegationResults(t *testing.T) {
+	createdAt := time.Date(2026, 8, 4, 10, 0, 0, 0, time.UTC)
+	fake := &fakeSessions{resp: &turingv1.SearchMessagesResponse{Messages: []*turingv1.Message{
+		{
+			MessageId:   "msg-join",
+			SessionId:   "session-1",
+			Role:        turingv1.MessageRole_MESSAGE_ROLE_SYSTEM,
+			ContentType: backendegress.DelegationResultsContentType,
+			Content:     "Research — completed\nFound quorum constraints.",
+			CreatedAt:   timestamppb.New(createdAt),
+		},
+		{
+			MessageId:   "msg-notice",
+			SessionId:   "session-1",
+			Role:        turingv1.MessageRole_MESSAGE_ROLE_SYSTEM,
+			ContentType: backendegress.DelegationNoticeContentType,
+			Content:     "Research was stopped.",
+			CreatedAt:   timestamppb.New(createdAt),
+		},
+		{
+			MessageId:   "msg-assistant",
+			SessionId:   "session-1",
+			Role:        turingv1.MessageRole_MESSAGE_ROLE_ASSISTANT,
+			ContentType: "",
+			Content:     "Summary ready.",
+			CreatedAt:   timestamppb.New(createdAt),
+		},
+	}}}
+	client := &Client{sessions: fake}
+
+	got, err := client.SearchMessages(context.Background(), "quorum", "", "", 10)
+	if err != nil {
+		t.Fatalf("SearchMessages: %v", err)
+	}
+	want := []memory.Excerpt{
+		{
+			MessageID:   "msg-join",
+			SessionID:   "session-1",
+			Role:        "system",
+			ContentType: backendegress.DelegationResultsContentType,
+			Content:     "Research — completed\nFound quorum constraints.",
+			CreatedAt:   createdAt,
+		},
+		{
+			MessageID:   "msg-notice",
+			SessionID:   "session-1",
+			Role:        "system",
+			ContentType: backendegress.DelegationNoticeContentType,
+			Content:     "Research was stopped.",
+			CreatedAt:   createdAt,
+		},
+		{
+			MessageID:   "msg-assistant",
+			SessionID:   "session-1",
+			Role:        "assistant",
+			ContentType: "",
+			Content:     "Summary ready.",
+			CreatedAt:   createdAt,
+		},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("SearchMessages = %#v, want %#v", got, want)
 	}
 }
 

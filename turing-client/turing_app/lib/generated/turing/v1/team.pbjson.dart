@@ -121,6 +121,41 @@ const AgentProfile$json = {
     },
     {'1': 'parse_error', '3': 20, '4': 1, '5': 9, '10': 'parseError'},
     {'1': 'consent_tools', '3': 21, '4': 3, '5': 9, '10': 'consentTools'},
+    {
+      '1': 'effective_max_tool_calls',
+      '3': 22,
+      '4': 1,
+      '5': 5,
+      '10': 'effectiveMaxToolCalls'
+    },
+    {
+      '1': 'worker_max_tool_calls',
+      '3': 23,
+      '4': 1,
+      '5': 5,
+      '10': 'workerMaxToolCalls'
+    },
+    {
+      '1': 'max_tool_iterations',
+      '3': 24,
+      '4': 1,
+      '5': 5,
+      '10': 'maxToolIterations'
+    },
+    {
+      '1': 'effective_max_tool_iterations',
+      '3': 25,
+      '4': 1,
+      '5': 5,
+      '10': 'effectiveMaxToolIterations'
+    },
+    {
+      '1': 'worker_max_tool_iterations',
+      '3': 26,
+      '4': 1,
+      '5': 5,
+      '10': 'workerMaxToolIterations'
+    },
   ],
 };
 
@@ -139,7 +174,12 @@ final $typed_data.Uint8List agentProfileDescriptor = $convert.base64Decode(
     'DXJlc29sdmVkVG9vbHMSLwoTdW5hdmFpbGFibGVfcmVhc29ucxgSIAMoCVISdW5hdmFpbGFibG'
     'VSZWFzb25zEksKDmV4Y2x1ZGVkX3Rvb2xzGBMgAygLMiQudHVyaW5nLnYxLkFnZW50UHJvZmls'
     'ZVRvb2xFeGNsdXNpb25SDWV4Y2x1ZGVkVG9vbHMSHwoLcGFyc2VfZXJyb3IYFCABKAlSCnBhcn'
-    'NlRXJyb3ISIwoNY29uc2VudF90b29scxgVIAMoCVIMY29uc2VudFRvb2xz');
+    'NlRXJyb3ISIwoNY29uc2VudF90b29scxgVIAMoCVIMY29uc2VudFRvb2xzEjcKGGVmZmVjdGl2'
+    'ZV9tYXhfdG9vbF9jYWxscxgWIAEoBVIVZWZmZWN0aXZlTWF4VG9vbENhbGxzEjEKFXdvcmtlcl'
+    '9tYXhfdG9vbF9jYWxscxgXIAEoBVISd29ya2VyTWF4VG9vbENhbGxzEi4KE21heF90b29sX2l0'
+    'ZXJhdGlvbnMYGCABKAVSEW1heFRvb2xJdGVyYXRpb25zEkEKHWVmZmVjdGl2ZV9tYXhfdG9vbF'
+    '9pdGVyYXRpb25zGBkgASgFUhplZmZlY3RpdmVNYXhUb29sSXRlcmF0aW9ucxI7Chp3b3JrZXJf'
+    'bWF4X3Rvb2xfaXRlcmF0aW9ucxgaIAEoBVIXd29ya2VyTWF4VG9vbEl0ZXJhdGlvbnM=');
 
 @$core.Deprecated('Use listAgentProfilesRequestDescriptor instead')
 const ListAgentProfilesRequest$json = {

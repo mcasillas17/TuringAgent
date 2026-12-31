@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -13,16 +14,35 @@ import (
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/persisttime"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/teamfiles"
 )
 
-var (
-	ErrDelegationArgumentsChanged = errors.New("this tool call already delegated a task with other arguments")
-	ErrDelegationPolicyChanged    = errors.New("the team.delegate policy changed before the delegation was created")
-	ErrDelegationProfileChanged   = errors.New("the specialist was disabled or regranted before the delegation was created")
-	ErrDelegationCapReached       = errors.New("this run has delegated as many tasks as it may")
-	ErrTeamNameCollision          = errors.New("the team name is taken")
+const (
+	DelegationHandoffStatePending = "pending"
+	DelegationHandoffStateReady   = "ready"
+	DelegationHandoffStateFailed  = "failed"
 )
+
+var (
+	ErrDelegationArgumentsChanged        = errors.New("this tool call already delegated a task with other arguments")
+	ErrDelegationPolicyChanged           = errors.New("the team.delegate policy changed before the delegation was created")
+	ErrDelegationProfileChanged          = errors.New("the specialist was disabled or regranted before the delegation was created")
+	ErrDelegationCapReached              = errors.New("this run has delegated as many tasks as it may")
+	ErrTeamNameCollision                 = errors.New("the team name is taken")
+	ErrDelegationHandoffArtifactNotFound = errors.New("sandbox file was not created in this conversation")
+)
+
+// DelegationArtifactCopy describes one planned or reserved read-only sandbox
+// copy between a parent chat session and a delegated child session.
+type DelegationArtifactCopy struct {
+	ArtifactID         string
+	SourceSessionID    string
+	LogicalPath        string
+	TargetLogicalPath  string
+	SourcePhysicalPath string
+	TargetPhysicalPath string
+}
 
 // Delegation is one task a Turing run handed to a specialist.
 type Delegation struct {
@@ -38,6 +58,15 @@ type Delegation struct {
 	// State is the child run's status, with recovering shown as running. A
 	// delegation keeps no state of its own.
 	State string
+	// HandoffState is '', 'pending', 'ready', or 'failed'.
+	HandoffState string
+}
+
+// ParentSessionForRun returns the session_id owning runID.
+func (r *Repository) ParentSessionForRun(ctx context.Context, runID string) (string, error) {
+	var sessionID string
+	err := r.db.QueryRowContext(ctx, `SELECT session_id FROM agent_runs WHERE id = ?`, runID).Scan(&sessionID)
+	return sessionID, err
 }
 
 // DelegationCount is how many tasks a run has delegated so far.
@@ -84,11 +113,12 @@ func delegationForToolCall(ctx context.Context, q rowQuerier, parentRunID, toolC
 	var consent string
 	err := q.QueryRowContext(ctx, `
 		SELECT d.id, d.parent_session_id, d.parent_run_id, d.child_session_id, d.child_run_id,
-			d.profile_id, d.args_hash, run.status, d.egress_consent
+			d.profile_id, d.args_hash, run.status, d.egress_consent, d.handoff_state
 		FROM delegations d JOIN agent_runs run ON run.id = d.child_run_id
 		WHERE d.parent_run_id = ? AND d.parent_tool_call_id = ?`, parentRunID, toolCallID,
 	).Scan(&delegation.ID, &delegation.ParentSessionID, &delegation.ParentRunID, &delegation.ChildSessionID,
-		&delegation.ChildRunID, &delegation.ProfileID, &delegation.ArgsHash, &delegation.State, &consent)
+		&delegation.ChildRunID, &delegation.ProfileID, &delegation.ArgsHash, &delegation.State,
+		&consent, &delegation.HandoffState)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Delegation{}, false, nil
 	}
@@ -128,6 +158,13 @@ type CreateDelegationInput struct {
 	// requires is met only by them, so declining ends the task.
 	EgressTools    []string
 	EgressRequired bool
+	// IncludeUserMessage, when true, appends the parent run's own owner-authored
+	// triggering chat message as a separate bounded OWNER_REQUEST data frame
+	// below Brief (F24). Non-owner anchors are silently omitted.
+	IncludeUserMessage bool
+	// HandoffFiles are normalized relative sandbox paths owned by the parent
+	// session to copy read-only into the child's run workspace.
+	HandoffFiles []string
 }
 
 type CreateDelegationResult struct {
@@ -138,6 +175,9 @@ type CreateDelegationResult struct {
 	// Events are the child's queued event and the parent's
 	// delegation.started, for publishing after the commit.
 	Events []Event
+	// HandoffCopies lists the reserved child sandbox copies to execute via
+	// mcp-files before calling CompleteDelegationHandoff.
+	HandoffCopies []DelegationArtifactCopy
 }
 
 // CreateDelegation writes one delegation in a single transaction. It first
@@ -196,6 +236,49 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		Scan(&parentSessionID, &parentTraceID); err != nil {
 		return CreateDelegationResult{}, err
 	}
+	brief := input.Brief
+	if input.IncludeUserMessage {
+		ownerMessage, ok, err := parentOwnerTriggerMessageTx(ctx, tx, input.ParentRunID)
+		if err != nil {
+			return CreateDelegationResult{}, err
+		}
+		if ok && strings.TrimSpace(ownerMessage) != "" {
+			ownerFrame, err := backendegress.FrameOwnerRequest(ownerMessage)
+			if err != nil {
+				return CreateDelegationResult{}, err
+			}
+			brief += "\n\n" + ownerFrame
+		}
+	}
+	type resolvedHandoff struct {
+		logicalPath        string
+		sourcePhysicalPath string
+	}
+	handoffFiles := make([]string, 0, len(input.HandoffFiles))
+	resolvedHandoffs := make([]resolvedHandoff, 0, len(input.HandoffFiles))
+	for _, rawPath := range input.HandoffFiles {
+		clean := path.Clean("/" + rawPath)[1:]
+		source, err := latestOwnedSandboxArtifactTx(ctx, tx, parentSessionID, clean)
+		if errors.Is(err, ErrSandboxArtifactNotFound) {
+			return CreateDelegationResult{}, fmt.Errorf("%w: %s", ErrDelegationHandoffArtifactNotFound, clean)
+		}
+		if err != nil {
+			return CreateDelegationResult{}, err
+		}
+		handoffFiles = append(handoffFiles, clean)
+		resolvedHandoffs = append(resolvedHandoffs, resolvedHandoff{
+			logicalPath:        clean,
+			sourcePhysicalPath: source.PhysicalPath,
+		})
+	}
+	handoffFilesJSON, err := json.Marshal(handoffFiles)
+	if err != nil {
+		return CreateDelegationResult{}, err
+	}
+	handoffState := ""
+	if len(handoffFiles) > 0 {
+		handoffState = DelegationHandoffStatePending
+	}
 	var childSkills []SkillSnapshot
 	if len(input.SkillPatterns) > 0 {
 		skills, err := r.enabledSkillSnapshotsReadOnlyTx(ctx, tx)
@@ -229,6 +312,7 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		ProfileID:       input.Profile.ProfileID,
 		ArgsHash:        input.ArgsHash,
 		State:           state,
+		HandoffState:    handoffState,
 	}
 	sessionCreatedAt := now()
 	title := strings.TrimSpace(input.Profile.Emoji + " " + input.Profile.DisplayName)
@@ -241,7 +325,7 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		return CreateDelegationResult{}, err
 	}
 	anchor, err := insertSessionAnchorTx(ctx, tx, delegation.ChildSessionID, delegation.ChildRunID,
-		"user", backendegress.DelegationBriefContentType, input.Brief)
+		"user", backendegress.DelegationBriefContentType, brief)
 	if err != nil {
 		return CreateDelegationResult{}, err
 	}
@@ -257,7 +341,7 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		runID: delegation.ChildRunID, sessionID: delegation.ChildSessionID, anchor: anchor,
 		modelProvider: input.ModelProvider, model: input.Model,
 		payload: map[string]any{
-			"userText":                       input.Brief,
+			"userText":                       brief,
 			"requestedTools":                 input.SelectedTools,
 			"requiredContextTokens":          0,
 			"minimumWorkerMaxConcurrentRuns": 0,
@@ -283,12 +367,36 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		INSERT INTO delegations (
 			id, parent_session_id, parent_run_id, parent_tool_call_id, child_session_id, child_run_id,
 			profile_id, profile_revision, args_hash, created_at, task,
-			egress_tools_json, egress_consent, egress_required
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			egress_tools_json, egress_consent, egress_required,
+			handoff_files_json, handoff_state
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		delegation.ID, parentSessionID, input.ParentRunID, input.ToolCallID, delegation.ChildSessionID,
 		delegation.ChildRunID, profile.ProfileID, profile.Revision, input.ArgsHash, anchor.CreatedAt, input.Task,
-		string(egressToolsJSON), consent, len(egressTools) > 0 && input.EgressRequired); err != nil {
+		string(egressToolsJSON), consent, len(egressTools) > 0 && input.EgressRequired,
+		string(handoffFilesJSON), handoffState); err != nil {
 		return CreateDelegationResult{}, err
+	}
+	handoffCopies := make([]DelegationArtifactCopy, 0, len(resolvedHandoffs))
+	for _, item := range resolvedHandoffs {
+		targetPhysical := OwnedSandboxPath(delegation.ChildSessionID, delegation.ChildRunID, item.logicalPath)
+		reserved, _, err := reserveSandboxArtifactTx(ctx, tx, ReserveSandboxArtifactInput{
+			SessionID:          delegation.ChildSessionID,
+			RunID:              delegation.ChildRunID,
+			LogicalPath:        item.logicalPath,
+			PhysicalPath:       targetPhysical,
+			DeletionGeneration: 0,
+		})
+		if err != nil {
+			return CreateDelegationResult{}, err
+		}
+		handoffCopies = append(handoffCopies, DelegationArtifactCopy{
+			ArtifactID:         reserved.ArtifactID,
+			SourceSessionID:    parentSessionID,
+			LogicalPath:        item.logicalPath,
+			TargetLogicalPath:  item.logicalPath,
+			SourcePhysicalPath: item.sourcePhysicalPath,
+			TargetPhysicalPath: targetPhysical,
+		})
 	}
 	startedPayload, err := json.Marshal(map[string]any{
 		"delegationId":   delegation.ID,
@@ -316,7 +424,242 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 	if err := tx.Commit(); err != nil {
 		return CreateDelegationResult{}, err
 	}
-	return CreateDelegationResult{Delegation: delegation, Events: []Event{queuedEvent, started}}, nil
+	return CreateDelegationResult{
+		Delegation:    delegation,
+		Events:        []Event{queuedEvent, started},
+		HandoffCopies: handoffCopies,
+	}, nil
+}
+
+// parentOwnerTriggerMessageTx returns the owner's own triggering text message
+// for parentRunID, and false for every non-owner anchor (continuations,
+// unattended automations, non-chat sessions, non-user or non-text rows). It
+// never searches earlier messages (F24).
+func parentOwnerTriggerMessageTx(ctx context.Context, q rowQuerier, parentRunID string) (string, bool, error) {
+	var content string
+	err := q.QueryRowContext(ctx, `
+		SELECT msg.content
+		FROM agent_runs run
+		JOIN sessions s ON s.id = run.session_id
+		JOIN messages msg ON msg.id = run.user_message_id
+		JOIN jobs j ON j.run_id = run.id
+		WHERE run.id = ?
+			AND s.kind = 'chat'
+			AND s.deletion_state = 'active'
+			AND run.continues_run_id IS NULL
+			AND j.unattended = 0
+			AND NOT EXISTS (SELECT 1 FROM automation_runs ar WHERE ar.run_id = run.id)
+			AND msg.role = 'user'
+			AND msg.content_type = 'text'`, parentRunID).Scan(&content)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return content, true, nil
+}
+
+// DelegationHandoffCopies resolves the pending parent->child sandbox copies
+// for delegationID so an interrupted CallTeamTool replay can finish copying
+// idempotently.
+func (r *Repository) DelegationHandoffCopies(ctx context.Context, delegationID string) ([]DelegationArtifactCopy, error) {
+	var parentSessionID, childSessionID, childRunID, filesJSON string
+	if err := r.db.QueryRowContext(ctx, `
+		SELECT parent_session_id, child_session_id, child_run_id, handoff_files_json
+		FROM delegations WHERE id = ?`, delegationID,
+	).Scan(&parentSessionID, &childSessionID, &childRunID, &filesJSON); err != nil {
+		return nil, err
+	}
+	var logicalPaths []string
+	if err := json.Unmarshal([]byte(filesJSON), &logicalPaths); err != nil {
+		return nil, err
+	}
+	copies := make([]DelegationArtifactCopy, 0, len(logicalPaths))
+	for _, logicalPath := range logicalPaths {
+		clean := path.Clean("/" + logicalPath)[1:]
+		source, err := latestOwnedSandboxArtifactTx(ctx, r.db, parentSessionID, clean)
+		if err != nil {
+			return nil, err
+		}
+		targetPhysical := OwnedSandboxPath(childSessionID, childRunID, clean)
+		target, err := sandboxArtifactByPath(ctx, r.db, childSessionID, childRunID, targetPhysical)
+		if err != nil {
+			return nil, err
+		}
+		copies = append(copies, DelegationArtifactCopy{
+			ArtifactID:         target.ArtifactID,
+			SourceSessionID:    parentSessionID,
+			LogicalPath:        clean,
+			TargetLogicalPath:  clean,
+			SourcePhysicalPath: source.PhysicalPath,
+			TargetPhysicalPath: targetPhysical,
+		})
+	}
+	return copies, nil
+}
+
+// CompleteDelegationHandoff marks a delegation's reserved child sandbox
+// artifacts ready and lifts the handoff claim fence in one transaction. It
+// re-checks that both the parent and child sessions are still active so a
+// withdrawal that started during the file copy is noticed immediately.
+func (r *Repository) CompleteDelegationHandoff(ctx context.Context, delegationID, childSessionID, childRunID string, artifactIDs []string) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var parentState, childState string
+	err = tx.QueryRowContext(ctx, `
+		SELECT parent.deletion_state, child.deletion_state
+		FROM delegations d
+		JOIN sessions parent ON parent.id = d.parent_session_id
+		JOIN sessions child ON child.id = d.child_session_id
+		WHERE d.id = ? AND d.child_session_id = ?`,
+		delegationID, childSessionID,
+	).Scan(&parentState, &childState)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrSessionDeleting
+	}
+	if err != nil {
+		return err
+	}
+	if parentState != "active" || childState != "active" {
+		return ErrSessionDeleting
+	}
+	finalizedAt := now()
+	for _, artifactID := range artifactIDs {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE sandbox_artifacts
+			SET state = ?, finalized_at = COALESCE(finalized_at, ?)
+			WHERE id = ? AND session_id = ? AND run_id = ?`,
+			SandboxArtifactStateReady, finalizedAt, artifactID, childSessionID, childRunID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE delegations SET handoff_state = ? WHERE id = ? AND handoff_state = ?`,
+		DelegationHandoffStateReady, delegationID, DelegationHandoffStatePending); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// MaxStaleHandoffBatch bounds how many stranded pending handoffs one sweep
+// transaction fails, keeping write transactions short.
+const MaxStaleHandoffBatch = 100
+
+// StaleHandoffBatch reports what FailStalePendingDelegationHandoffs ended.
+type StaleHandoffBatch struct {
+	Failed             []string
+	Events             []Event
+	ContinuationRunIDs []string
+}
+
+// FailStalePendingDelegationHandoffs fails queued children whose parent->child
+// artifact handoff was left 'pending' after the parent stopped actively
+// running (for example across an orchestrator restart or worker disconnect).
+// Live CallTeamTool copies hold parent.status = 'running' and
+// parent.execution_active = 1, so this sweep never races an in-flight copy.
+func (r *Repository) FailStalePendingDelegationHandoffs(ctx context.Context) (StaleHandoffBatch, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return StaleHandoffBatch{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT d.id, d.child_run_id
+		FROM delegations d
+		JOIN agent_runs child ON child.id = d.child_run_id
+		JOIN agent_runs parent ON parent.id = d.parent_run_id
+		WHERE d.handoff_state = ?
+			AND child.status = 'queued'
+			AND (parent.status <> 'running' OR parent.execution_active = 0)
+		ORDER BY d.created_at, d.id
+		LIMIT ?`, DelegationHandoffStatePending, MaxStaleHandoffBatch)
+	if err != nil {
+		return StaleHandoffBatch{}, err
+	}
+	type stale struct{ delegationID, childRunID string }
+	var items []stale
+	for rows.Next() {
+		var s stale
+		if err := rows.Scan(&s.delegationID, &s.childRunID); err != nil {
+			return StaleHandoffBatch{}, errors.Join(err, rows.Close())
+		}
+		items = append(items, s)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return StaleHandoffBatch{}, err
+	}
+
+	var batch StaleHandoffBatch
+	for _, item := range items {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE delegations SET handoff_state = ? WHERE id = ? AND handoff_state = ?`,
+			DelegationHandoffStateFailed, item.delegationID, DelegationHandoffStatePending); err != nil {
+			return StaleHandoffBatch{}, err
+		}
+		result, err := failRunTx(ctx, tx, FailRunInput{
+			RunID:              item.childRunID,
+			Failure:            runoutcome.ArtifactHandoffFailedFailure(),
+			allowedFrom:        []string{lifecycleQueued},
+			resolveVersionInTx: true,
+		})
+		if errors.Is(err, ErrRunNotFailable) {
+			continue
+		}
+		if err != nil {
+			return StaleHandoffBatch{}, err
+		}
+		batch.Failed = append(batch.Failed, item.childRunID)
+		batch.Events = append(batch.Events, result.Events...)
+		batch.Events = append(batch.Events, result.Delegation...)
+		if result.ContinuationRunID != "" {
+			batch.ContinuationRunIDs = append(batch.ContinuationRunIDs, result.ContinuationRunID)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return StaleHandoffBatch{}, err
+	}
+	return batch, nil
+}
+
+// FailDelegationHandoff marks a pending handoff failed and fails its queued
+// child run so the parent turn cannot hang on an unclaimable child. The child's
+// sandbox_artifacts reservations remain intact so session deletion cleans up
+// any partial copies on disk.
+func (r *Repository) FailDelegationHandoff(ctx context.Context, delegationID, childRunID string) (RunTransitionResult, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return RunTransitionResult{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE delegations SET handoff_state = ? WHERE id = ? AND handoff_state = ?`,
+		DelegationHandoffStateFailed, delegationID, DelegationHandoffStatePending); err != nil {
+		return RunTransitionResult{}, err
+	}
+	result, err := failRunTx(ctx, tx, FailRunInput{
+		RunID:              childRunID,
+		Failure:            runoutcome.ArtifactHandoffFailedFailure(),
+		allowedFrom:        []string{lifecycleQueued},
+		resolveVersionInTx: true,
+	})
+	if errors.Is(err, ErrRunNotFailable) {
+		if commitErr := tx.Commit(); commitErr != nil {
+			return RunTransitionResult{}, commitErr
+		}
+		return RunTransitionResult{}, nil
+	}
+	if err != nil {
+		return RunTransitionResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return RunTransitionResult{}, err
+	}
+	return result, nil
 }
 
 // sessionAnchor is the message a run is anchored on and the empty assistant

@@ -4,12 +4,16 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/approvalpreview"
 	"github.com/project-turing/mcp-files/internal/approval"
 	"github.com/project-turing/mcp-files/internal/tools"
+	"golang.org/x/sys/unix"
 )
 
 func handleInternalSessionCleanup(w http.ResponseWriter, r *http.Request, filesTools tools.FilesTools, approvalConsumerToken string) {
@@ -42,6 +46,58 @@ func handleInternalSessionCleanup(w http.ResponseWriter, r *http.Request, filesT
 	w.Header().Set("content-type", "application/json")
 	if err := json.NewEncoder(w).Encode(result); err != nil {
 		http.Error(w, "encode cleanup response", http.StatusInternalServerError)
+	}
+}
+
+func handleInternalArtifactCopy(w http.ResponseWriter, r *http.Request, filesTools tools.FilesTools, cleanupToken string) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	const bearer = "Bearer "
+	presented := strings.TrimPrefix(r.Header.Get("authorization"), bearer)
+	if !strings.HasPrefix(r.Header.Get("authorization"), bearer) ||
+		!authorizedForInternalCleanup(presented, cleanupToken) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 64*1024)
+	var args map[string]any
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(&args); err != nil || args == nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			http.Error(w, "artifact copy request too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, "invalid artifact copy request", http.StatusBadRequest)
+		return
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			http.Error(w, "artifact copy request too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+		http.Error(w, "invalid artifact copy request", http.StatusBadRequest)
+		return
+	}
+	result, err := filesTools.CopySessionArtifactsContext(r.Context(), args)
+	if err != nil {
+		switch {
+		case tools.IsInvalidParams(err):
+			http.Error(w, "invalid artifact copy request", http.StatusBadRequest)
+		case errors.Is(err, os.ErrNotExist) || errors.Is(err, unix.ENOENT):
+			http.Error(w, "source artifact not found", http.StatusNotFound)
+		default:
+			http.Error(w, "artifact copy failed", http.StatusInternalServerError)
+		}
+		return
+	}
+	w.Header().Set("content-type", "application/json")
+	if err := json.NewEncoder(w).Encode(result); err != nil {
+		http.Error(w, "encode artifact copy response", http.StatusInternalServerError)
 	}
 }
 

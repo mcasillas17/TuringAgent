@@ -41,6 +41,10 @@ type fakeRoutes struct {
 	dispatched, refreshed int
 	// onCapabilities, when set, runs as a resolver reads the live models.
 	onCapabilities func()
+	// maxToolCalls and maxToolIterations are, per model, what the live
+	// workers on that route advertise. Zero means unadvertised.
+	maxToolCalls      map[string]int
+	maxToolIterations map[string]int
 }
 
 func (f *fakeRoutes) DispatchPending(context.Context) error { f.dispatched++; return nil }
@@ -79,6 +83,14 @@ func (f *fakeRoutes) EgressToolNames(route repository.RoutingRequirements) []str
 		return tools
 	}
 	return f.tools[route.Model]
+}
+
+func (f *fakeRoutes) RouteMaxToolCalls(route repository.RoutingRequirements) int {
+	return f.maxToolCalls[route.Model]
+}
+
+func (f *fakeRoutes) RouteMaxToolIterations(route repository.RoutingRequirements) int {
+	return f.maxToolIterations[route.Model]
 }
 
 const defaultModel = "qwen2.5:7b"
@@ -503,6 +515,65 @@ func TestARequiredToolBeyondTheMemoryLevelIsUnavailable(t *testing.T) {
 	wantReason(t, scribe, "memory.remember", "memory level")
 	if !slices.Equal(scribe.GetResolvedTools(), []string{"memory/memory.read", "memory/memory.search"}) {
 		t.Fatalf("resolved = %q", scribe.GetResolvedTools())
+	}
+}
+
+func TestProfileSurfacesHonestEffectiveToolLimits(t *testing.T) {
+	h := newHarness(t)
+	h.routes.maxToolCalls = map[string]int{defaultModel: 10}
+	h.routes.maxToolIterations = map[string]int{defaultModel: 5}
+
+	h.write(t, "clamped", "name: Clamped\ndescription: d\nmax_tool_calls: 15\nmax_tool_iterations: 9\n")
+	h.write(t, "narrow", "name: Narrow\ndescription: d\nmax_tool_calls: 6\nmax_tool_iterations: 3\n")
+	h.write(t, "defaults", "name: Defaults\ndescription: d\n")
+
+	clamped := h.profile(t, "clamped")
+	if clamped.GetMaxToolCalls() != 15 || clamped.GetWorkerMaxToolCalls() != 10 || clamped.GetEffectiveMaxToolCalls() != 10 {
+		t.Fatalf("clamped tool calls = declared %d worker %d effective %d, want 15/10/10",
+			clamped.GetMaxToolCalls(), clamped.GetWorkerMaxToolCalls(), clamped.GetEffectiveMaxToolCalls())
+	}
+	if clamped.GetMaxToolIterations() != 9 || clamped.GetWorkerMaxToolIterations() != 5 || clamped.GetEffectiveMaxToolIterations() != 5 {
+		t.Fatalf("clamped tool iterations = declared %d worker %d effective %d, want 9/5/5",
+			clamped.GetMaxToolIterations(), clamped.GetWorkerMaxToolIterations(), clamped.GetEffectiveMaxToolIterations())
+	}
+
+	narrow := h.profile(t, "narrow")
+	if narrow.GetEffectiveMaxToolCalls() != 6 || narrow.GetWorkerMaxToolCalls() != 10 {
+		t.Fatalf("narrow tool calls = effective %d worker %d, want 6/10", narrow.GetEffectiveMaxToolCalls(), narrow.GetWorkerMaxToolCalls())
+	}
+	if narrow.GetEffectiveMaxToolIterations() != 3 || narrow.GetWorkerMaxToolIterations() != 5 {
+		t.Fatalf("narrow tool iterations = effective %d worker %d, want 3/5", narrow.GetEffectiveMaxToolIterations(), narrow.GetWorkerMaxToolIterations())
+	}
+
+	defaults := h.profile(t, "defaults")
+	if defaults.GetMaxToolCalls() != 0 || defaults.GetEffectiveMaxToolCalls() != 10 || defaults.GetWorkerMaxToolCalls() != 10 {
+		t.Fatalf("defaults tool calls = declared %d effective %d worker %d, want 0/10/10",
+			defaults.GetMaxToolCalls(), defaults.GetEffectiveMaxToolCalls(), defaults.GetWorkerMaxToolCalls())
+	}
+	if defaults.GetMaxToolIterations() != 0 || defaults.GetEffectiveMaxToolIterations() != 5 || defaults.GetWorkerMaxToolIterations() != 5 {
+		t.Fatalf("defaults tool iterations = declared %d effective %d worker %d, want 0/5/5",
+			defaults.GetMaxToolIterations(), defaults.GetEffectiveMaxToolIterations(), defaults.GetWorkerMaxToolIterations())
+	}
+}
+
+func TestSeededResearchTemplateDoesNotExceedDefaultWorkerToolCallCap(t *testing.T) {
+	templatesRoot := filepath.Join("..", "..", "..", "..", "scripts", "team-templates")
+	profiles, err := teamfiles.New(templatesRoot).Scan()
+	if err != nil {
+		t.Fatalf("scan team templates: %v", err)
+	}
+	var research *teamfiles.Profile
+	for i := range profiles {
+		if profiles[i].ID == "research" {
+			research = &profiles[i]
+			break
+		}
+	}
+	if research == nil || research.ParseError != "" {
+		t.Fatalf("research template = %+v, want valid profile", research)
+	}
+	if research.MaxToolCalls > 10 {
+		t.Fatalf("research template max_tool_calls = %d, exceeds default TURING_MAX_TOOL_CALLS_PER_RUN (10)", research.MaxToolCalls)
 	}
 }
 

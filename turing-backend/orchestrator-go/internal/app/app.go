@@ -485,9 +485,16 @@ func New(cfg config.Config) (*App, error) {
 	teamService.SetDelegationResultMaxBytes(cfg.DelegationResultMaxBytes)
 	teamService.SetEgressSigningSecret(cfg.EgressSigningSecret)
 	teamService.SetWebEgressResolver(webService.WebDestinationsForTools)
+	if cfg.MCPFilesBaseURL != "" && cfg.MCPFilesCleanupToken != "" {
+		teamService.SetArtifactCopier(teamsvc.NewMCPArtifactCopier(cfg.MCPFilesBaseURL, cfg.MCPFilesCleanupToken, nil))
+	}
 	// A task's profile file is authority too: the runtime resolves it through
 	// the team's resolver between a task's claim and its send.
 	runtimeService.SetDelegationAuthority(teamService)
+	runtimeService.SetContinuationArtifactPreparer(teamService)
+	if err := teamService.FailStalePendingHandoffs(context.Background()); err != nil {
+		log.Printf("fail stale pending delegation handoffs at startup: %v", err)
+	}
 	// Off, no run is offered the team, and a send pays nothing to find out.
 	if cfg.AgentTeamEnabled {
 		chatService.SetTeamRoster(teamService)
@@ -619,6 +626,7 @@ func New(cfg config.Config) (*App, error) {
 	// duties register here rather than starting a loop of their own.
 	maintenanceLoop := maintenance.New()
 	maintenanceLoop.Register("withdraw tasks of revoked specialists", teamService.CancelRevokedDelegations)
+	maintenanceLoop.Register("fail stale pending delegation handoffs", teamService.FailStalePendingHandoffs)
 	// The owner's quiet switch: turning it on kicks the loop so its drain
 	// starts at once, and a drain a crash cut short resumes on the next tick.
 	maintenanceLoop.Register("drain unattended work after quiet", automationService.DrainUnattendedQuiet)

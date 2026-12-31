@@ -426,6 +426,7 @@ class AgentProfileSnapshot extends $pb.GeneratedMessage {
     $core.String? emoji,
     $core.String? instructions,
     $core.int? maxToolCalls,
+    $core.int? maxToolIterations,
   }) {
     final result = AgentProfileSnapshot._();
     if (profileId != null) result.profileId = profileId;
@@ -434,6 +435,7 @@ class AgentProfileSnapshot extends $pb.GeneratedMessage {
     if (emoji != null) result.emoji = emoji;
     if (instructions != null) result.instructions = instructions;
     if (maxToolCalls != null) result.maxToolCalls = maxToolCalls;
+    if (maxToolIterations != null) result.maxToolIterations = maxToolIterations;
     return result;
   }
 
@@ -456,6 +458,7 @@ class AgentProfileSnapshot extends $pb.GeneratedMessage {
     ..aOS(4, _omitFieldNames ? '' : 'emoji')
     ..aOS(5, _omitFieldNames ? '' : 'instructions')
     ..aI(6, _omitFieldNames ? '' : 'maxToolCalls')
+    ..aI(7, _omitFieldNames ? '' : 'maxToolIterations')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -534,6 +537,17 @@ class AgentProfileSnapshot extends $pb.GeneratedMessage {
   $core.bool hasMaxToolCalls() => $_has(5);
   @$pb.TagNumber(6)
   void clearMaxToolCalls() => $_clearField(6);
+
+  /// Optional per-profile tool-iteration cap (lowers, never raises, the
+  /// worker's TURING_MAX_TOOL_ITERATIONS). Zero means the worker's own limit.
+  @$pb.TagNumber(7)
+  $core.int get maxToolIterations => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set maxToolIterations($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMaxToolIterations() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMaxToolIterations() => $_clearField(7);
 }
 
 class PinnedPersonaSnapshot extends $pb.GeneratedMessage {
@@ -1131,6 +1145,8 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? externalAgentCredentialRefs,
     $core.int? remoteEgressDecisionVersion,
     $core.int? teamProtocolVersion,
+    $core.int? maxToolCallsPerRun,
+    $core.int? maxToolIterations,
   }) {
     final result = WorkerCapabilities._();
     if (models != null) result.models.addAll(models);
@@ -1145,6 +1161,9 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
       result.remoteEgressDecisionVersion = remoteEgressDecisionVersion;
     if (teamProtocolVersion != null)
       result.teamProtocolVersion = teamProtocolVersion;
+    if (maxToolCallsPerRun != null)
+      result.maxToolCallsPerRun = maxToolCallsPerRun;
+    if (maxToolIterations != null) result.maxToolIterations = maxToolIterations;
     return result;
   }
 
@@ -1174,6 +1193,8 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     ..pPS(6, _omitFieldNames ? '' : 'externalAgentCredentialRefs')
     ..aI(7, _omitFieldNames ? '' : 'remoteEgressDecisionVersion')
     ..aI(8, _omitFieldNames ? '' : 'teamProtocolVersion')
+    ..aI(9, _omitFieldNames ? '' : 'maxToolCallsPerRun')
+    ..aI(10, _omitFieldNames ? '' : 'maxToolIterations')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1259,6 +1280,28 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
   $core.bool hasTeamProtocolVersion() => $_has(7);
   @$pb.TagNumber(8)
   void clearTeamProtocolVersion() => $_clearField(8);
+
+  /// Per-run tool-call ceiling this worker enforces (TURING_MAX_TOOL_CALLS_PER_RUN).
+  /// Zero means an older worker that did not advertise its cap.
+  @$pb.TagNumber(9)
+  $core.int get maxToolCallsPerRun => $_getIZ(8);
+  @$pb.TagNumber(9)
+  set maxToolCallsPerRun($core.int value) => $_setSignedInt32(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasMaxToolCallsPerRun() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearMaxToolCallsPerRun() => $_clearField(9);
+
+  /// Per-run tool-iteration ceiling this worker enforces (TURING_MAX_TOOL_ITERATIONS).
+  /// Zero means an older worker that did not advertise its cap.
+  @$pb.TagNumber(10)
+  $core.int get maxToolIterations => $_getIZ(9);
+  @$pb.TagNumber(10)
+  set maxToolIterations($core.int value) => $_setSignedInt32(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasMaxToolIterations() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearMaxToolIterations() => $_clearField(10);
 }
 
 class RuntimeWorkerReady extends $pb.GeneratedMessage {

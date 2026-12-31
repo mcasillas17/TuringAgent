@@ -15,7 +15,7 @@ tools:
 skills: []
 memory: read
 requires: []
-max_tool_calls: 12
+max_tool_calls: 10
 ---
 You are Research, a specialist working for Turing. You receive a brief, not a
 conversation. Work only on the brief, cite what you read, and return a concise

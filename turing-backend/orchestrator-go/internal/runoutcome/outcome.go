@@ -112,6 +112,9 @@ const (
 	// queued run its drain cancelled, or one cancelled instead of being sent
 	// back to the queue while quiet was on.
 	CodeOwnerQuiet = "owner_quiet"
+	// CodeArtifactHandoffFailed is a delegated task whose sandbox file handoff
+	// could not be copied into its child workspace before dispatch.
+	CodeArtifactHandoffFailed = "artifact_handoff_failed"
 )
 
 // QueueWaitReason is the closed vocabulary persisted in
@@ -321,6 +324,12 @@ func QueueTimeoutFailure(code string) (Failure, error) {
 	}
 }
 
+// ArtifactHandoffFailedFailure marks a delegated task whose requested sandbox
+// artifact copies could not be materialized in the child workspace.
+func ArtifactHandoffFailedFailure() Failure {
+	return NormalizeFailure(OriginToolInfrastructure, CodeArtifactHandoffFailed, RetryClassNever)
+}
+
 // NoticeCategory is the allowlisted vocabulary for rewritten failure-like
 // agent.run.step notices. Nonfailure notices keep their existing governed path.
 type NoticeCategory string
@@ -437,6 +446,7 @@ var failureReasons = map[failureKey]Reason{
 	{OriginExternalProvider, "external_agent_unavailable"}:      ReasonProviderFailure,
 	{OriginProviderConfiguration, "model_provider_unavailable"}: ReasonProviderFailure,
 	{OriginToolInfrastructure, "tool_discovery_failed"}:         ReasonToolFailure,
+	{OriginToolInfrastructure, CodeArtifactHandoffFailed}:       ReasonToolFailure,
 	{OriginContextAssembly, "context_budget_exceeded"}:          ReasonContextLimit,
 	{OriginProviderTransport, "model_timeout"}:                  ReasonProviderFailure,
 	{OriginProviderTransport, "model_stream_failed"}:            ReasonProviderFailure,

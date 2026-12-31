@@ -21,6 +21,8 @@ const (
 	approvalWaitPollTransportMargin = 5 * time.Second
 	maxConcurrentRunsLimit          = 128
 	maxHeartbeatInterval            = 30 * time.Second
+	defaultMaxToolIterations        = 5
+	maxToolIterationsLimit          = 64
 )
 
 // defaultLocalModel is the model the local route advertises when nothing is
@@ -76,6 +78,7 @@ type Config struct {
 	MCPClientEra       mcpwire.ClientEra
 	MaxConcurrentRuns  int
 	MaxToolCallsPerRun int
+	MaxToolIterations  int
 	HeartbeatInterval  time.Duration
 	ModelTimeout       time.Duration
 	ToolTimeout        time.Duration
@@ -127,6 +130,13 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	}
 	if maxToolCalls <= 0 {
 		return Config{}, errors.New("TURING_MAX_TOOL_CALLS_PER_RUN must be greater than 0")
+	}
+	maxToolIterations, err := intValue(getenv, "TURING_MAX_TOOL_ITERATIONS", defaultMaxToolIterations)
+	if err != nil {
+		return Config{}, err
+	}
+	if maxToolIterations < 1 || maxToolIterations > maxToolIterationsLimit {
+		return Config{}, fmt.Errorf("TURING_MAX_TOOL_ITERATIONS must be between 1 and %d", maxToolIterationsLimit)
 	}
 	jobTimeout, err := durationMillisecondsValue(getenv, "TURING_JOB_TIMEOUT_MS", 300000)
 	if err != nil {
@@ -213,6 +223,7 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		MCPClientEra:              mcpClientEra,
 		MaxConcurrentRuns:         maxConcurrentRuns,
 		MaxToolCallsPerRun:        maxToolCalls,
+		MaxToolIterations:         maxToolIterations,
 		HeartbeatInterval:         heartbeatInterval,
 		ModelTimeout:              modelTimeout,
 		ToolTimeout:               toolTimeout,

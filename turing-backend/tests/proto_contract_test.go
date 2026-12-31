@@ -1100,9 +1100,12 @@ func TestSpecialistJobRuntimeContract(t *testing.T) {
 	assertProtoField(t, job, "enforce_selected_tools", 25, protoreflect.BoolKind, false, "")
 	assertProtoField(t, job, "skip_automatic_recall", 26, protoreflect.BoolKind, false, "")
 	assertProtoFieldMembers(t, file.Messages().ByName("AgentProfileSnapshot"), map[protoreflect.Name]protoreflect.FieldNumber{
-		"profile_id": 1, "revision": 2, "display_name": 3, "emoji": 4, "instructions": 5, "max_tool_calls": 6,
+		"profile_id": 1, "revision": 2, "display_name": 3, "emoji": 4, "instructions": 5, "max_tool_calls": 6, "max_tool_iterations": 7,
 	})
-	assertProtoField(t, file.Messages().ByName("WorkerCapabilities"), "team_protocol_version", 8, protoreflect.Int32Kind, false, "")
+	capabilities := file.Messages().ByName("WorkerCapabilities")
+	assertProtoField(t, capabilities, "team_protocol_version", 8, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, capabilities, "max_tool_calls_per_run", 9, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, capabilities, "max_tool_iterations", 10, protoreflect.Int32Kind, false, "")
 }
 
 // The team tool a run is offered is read over the internal TeamService
@@ -1164,7 +1167,13 @@ func TestCallTeamToolProtoContract(t *testing.T) {
 // and record the user's decision for one task.
 func TestDelegationEgressProtoContract(t *testing.T) {
 	file := turingv1.File_turing_v1_team_proto
-	assertProtoField(t, file.Messages().ByName("AgentProfile"), "consent_tools", 21, protoreflect.StringKind, true, "")
+	profile := file.Messages().ByName("AgentProfile")
+	assertProtoField(t, profile, "consent_tools", 21, protoreflect.StringKind, true, "")
+	assertProtoField(t, profile, "effective_max_tool_calls", 22, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, profile, "worker_max_tool_calls", 23, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, profile, "max_tool_iterations", 24, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, profile, "effective_max_tool_iterations", 25, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, profile, "worker_max_tool_iterations", 26, protoreflect.Int32Kind, false, "")
 	delegation := file.Messages().ByName("Delegation")
 	assertProtoField(t, delegation, "egress_tools", 18, protoreflect.StringKind, true, "")
 	assertProtoField(t, delegation, "egress_consent", 19, protoreflect.StringKind, false, "")

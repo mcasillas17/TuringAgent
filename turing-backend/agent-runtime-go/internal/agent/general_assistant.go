@@ -46,6 +46,7 @@ type GeneralAssistantTools struct {
 	Runner               *tools.Runner
 	Recall               ContextRecaller
 	MaxToolCallsPerRun   int
+	MaxToolIterations    int
 	ModelTimeout         time.Duration
 	ToolTimeout          time.Duration
 	TotalToolTimeout     time.Duration
@@ -68,8 +69,11 @@ type GeneralAssistantTools struct {
 }
 
 const (
-	maxToolIterations         = 5
-	defaultMaxToolCallsPerRun = 10
+	DefaultMaxToolIterations  = 5
+	DefaultMaxToolCallsPerRun = 10
+
+	maxToolIterations         = DefaultMaxToolIterations
+	defaultMaxToolCallsPerRun = DefaultMaxToolCallsPerRun
 	maxRuntimeMessageBytes    = 4 * 1024 * 1024
 	runtimeUpdateHeadroom     = 64 * 1024
 	maxModelOutputBytes       = maxRuntimeMessageBytes - runtimeUpdateHeadroom
@@ -105,6 +109,7 @@ type GeneralAssistant struct {
 	tools              *GeneralAssistantTools
 	recall             ContextRecaller
 	maxToolCallsPerRun int
+	maxToolIterations  int
 
 	registryMu         sync.Mutex
 	registry           *ToolRegistry
@@ -122,8 +127,12 @@ type toolDiscovery struct {
 
 func NewGeneralAssistant(providers map[turingv1.ModelProvider]llm.Provider, messages MessageClient, toolset *GeneralAssistantTools) *GeneralAssistant {
 	maxToolCallsPerRun := defaultMaxToolCallsPerRun
+	maxIterations := DefaultMaxToolIterations
 	if toolset != nil && toolset.MaxToolCallsPerRun > 0 {
 		maxToolCallsPerRun = toolset.MaxToolCallsPerRun
+	}
+	if toolset != nil && toolset.MaxToolIterations > 0 {
+		maxIterations = toolset.MaxToolIterations
 	}
 	var recall ContextRecaller
 	if toolset != nil {
@@ -135,7 +144,18 @@ func NewGeneralAssistant(providers map[turingv1.ModelProvider]llm.Provider, mess
 		tools:              toolset,
 		recall:             recall,
 		maxToolCallsPerRun: maxToolCallsPerRun,
+		maxToolIterations:  maxIterations,
 	}
+}
+
+// MaxToolCallsPerRun returns the worker's configured per-run tool-call ceiling.
+func (a *GeneralAssistant) MaxToolCallsPerRun() int {
+	return a.maxToolCallsPerRun
+}
+
+// MaxToolIterations returns the worker's configured per-run tool-iteration ceiling.
+func (a *GeneralAssistant) MaxToolIterations() int {
+	return a.maxToolIterations
 }
 
 // SetExternalAgentProvider supplies the resolver for runs routed off this
@@ -232,6 +252,16 @@ func (a *GeneralAssistant) AdvertisedTools(ctx context.Context) ([]*turingv1.Dis
 func (a *GeneralAssistant) toolCallLimit(job *turingv1.AgentJob) int {
 	limit := a.maxToolCallsPerRun
 	if profileLimit := int(job.GetAgentProfile().GetMaxToolCalls()); profileLimit > 0 && profileLimit < limit {
+		limit = profileLimit
+	}
+	return limit
+}
+
+// toolIterationLimit is the runtime's per-run tool-iteration cap, lowered —
+// never raised — by a specialist profile's own max_tool_iterations.
+func (a *GeneralAssistant) toolIterationLimit(job *turingv1.AgentJob) int {
+	limit := a.maxToolIterations
+	if profileLimit := int(job.GetAgentProfile().GetMaxToolIterations()); profileLimit > 0 && profileLimit < limit {
 		limit = profileLimit
 	}
 	return limit
@@ -614,10 +644,10 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			}
 		}
 		toolIteration++
-		if toolIteration >= maxToolIterations {
+		if iterationLimit := a.toolIterationLimit(job); toolIteration >= iterationLimit {
 			if err := emit(messageEvent(job, turingv1.TuringEventType_TURING_EVENT_TYPE_AGENT_RUN_STEP, map[string]any{
 				"note":              "Stopped after reaching the tool iteration limit",
-				"maxToolIterations": maxToolIterations,
+				"maxToolIterations": iterationLimit,
 			})); err != nil {
 				return err
 			}

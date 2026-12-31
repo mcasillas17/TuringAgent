@@ -279,3 +279,44 @@ func assignedRun(t *testing.T, connected *worker) string {
 		return ""
 	}
 }
+
+func TestRouteMaxToolLimitsReturnTightestAdvertisedCeiling(t *testing.T) {
+	h := newHarness(t)
+	low := teamCapabilities(1)
+	low.MaxToolCallsPerRun = 10
+	low.MaxToolIterations = 4
+	high := teamCapabilities(1)
+	high.MaxToolCallsPerRun = 20
+	high.MaxToolIterations = 8
+	legacy := teamCapabilities(1)
+	legacy.MaxToolCallsPerRun = 0
+	legacy.MaxToolIterations = 0
+
+	registerWorkerCapabilities(t, h, "worker-high", "reg-high", high)
+	registerWorkerCapabilities(t, h, "worker-legacy", "reg-legacy", legacy)
+	if got := h.service.RouteMaxToolCalls(teamRoute(1)); got != 20 {
+		t.Fatalf("RouteMaxToolCalls = %d, want 20", got)
+	}
+	if got := h.service.RouteMaxToolIterations(teamRoute(1)); got != 8 {
+		t.Fatalf("RouteMaxToolIterations = %d, want 8", got)
+	}
+
+	registerWorkerCapabilities(t, h, "worker-low", "reg-low", low)
+	if got := h.service.RouteMaxToolCalls(teamRoute(1)); got != 10 {
+		t.Fatalf("RouteMaxToolCalls with tighter worker = %d, want 10", got)
+	}
+	if got := h.service.RouteMaxToolIterations(teamRoute(1)); got != 4 {
+		t.Fatalf("RouteMaxToolIterations with tighter worker = %d, want 4", got)
+	}
+
+	badCalls := teamCapabilities(1)
+	badCalls.MaxToolCallsPerRun = -1
+	if _, _, err := decodeWorkerCapabilities(badCalls); err == nil {
+		t.Fatal("decodeWorkerCapabilities accepted negative max_tool_calls_per_run")
+	}
+	badIter := teamCapabilities(1)
+	badIter.MaxToolIterations = -1
+	if _, _, err := decodeWorkerCapabilities(badIter); err == nil {
+		t.Fatal("decodeWorkerCapabilities accepted negative max_tool_iterations")
+	}
+}

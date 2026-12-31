@@ -30,8 +30,9 @@ const (
 const delegateDescription = "Delegate a task to a specialist on your team. Answer directly whenever you can; " +
 	"delegate only work that belongs to a specialist. The result arrives later, " +
 	"in a follow-up turn, not in this one. After calling this, tell the user briefly what you " +
-	"delegated and to whom. The specialist sees only `task` and `context`, not this conversation, " +
-	"so put everything it needs in them."
+	"delegated and to whom. The specialist sees only `task`, optional `context`, any read-only " +
+	"sandbox `files` you hand off, and optionally the owner's triggering message when " +
+	"`include_user_message` is true — not this conversation — so put everything it needs in them."
 
 // ListTeamTools renders the roster frozen onto the run's job as the
 // team.delegate tool. A run that was not offered the team gets nothing, and so
@@ -105,6 +106,26 @@ func delegateSchema(roster []repository.TeamRosterEntry) map[string]any {
 			"context": map[string]any{
 				"type": "string", "maxLength": maxContextBytes, schemaMaxBytesKeyword: maxContextBytes,
 				"description": fmt.Sprintf("Optional background the specialist needs from this conversation. At most %d bytes of UTF-8.", maxContextBytes),
+			},
+			"files": map[string]any{
+				"type":     "array",
+				"maxItems": backendegress.DelegationHandoffMaxFiles,
+				"items": map[string]any{
+					"type":                "string",
+					"maxLength":           backendegress.DelegationHandoffMaxPathBytes,
+					schemaMaxBytesKeyword: backendegress.DelegationHandoffMaxPathBytes,
+				},
+				"description": fmt.Sprintf(
+					"Optional sandbox file paths created in this conversation to copy read-only into the specialist's workspace (at most %d paths). The specialist can read them at the same paths.",
+					backendegress.DelegationHandoffMaxFiles,
+				),
+			},
+			"include_user_message": map[string]any{
+				"type": "boolean",
+				"description": fmt.Sprintf(
+					"Optional. When true, attaches the owner's own triggering message from this turn as a separate framed data block (at most %d bytes) below the brief to preserve exact phrasing and constraints.",
+					backendegress.DelegationOwnerRequestMaxBytes,
+				),
 			},
 		},
 		"required":             []any{"agent", "task"},

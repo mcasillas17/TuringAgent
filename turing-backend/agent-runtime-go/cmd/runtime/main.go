@@ -121,6 +121,7 @@ func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolR
 		FilesMCP:           mcp.NewClientWithOptions(cfg.MCPFilesBaseURL, cfg.MCPFilesToken, http.DefaultClient, mcpOpts),
 		Runner:             toolRunner,
 		MaxToolCallsPerRun: cfg.MaxToolCallsPerRun,
+		MaxToolIterations:  cfg.MaxToolIterations,
 		ModelTimeout:       cfg.ModelTimeout,
 		ToolTimeout:        cfg.ToolTimeout,
 		TotalToolTimeout:   cfg.TotalToolTimeout,
@@ -170,6 +171,8 @@ func workerOptions(cfg config.Config, discoverTools func(context.Context) ([]*tu
 		SupportsExternalAgents:      len(cfg.AgentAPIKeys) > 0,
 		RemoteEgressDecisionVersion: int32(backendegress.DecisionVersion),
 		TeamProtocolVersion:         agent.TeamProtocolVersion,
+		MaxToolCallsPerRun:          int32(cfg.MaxToolCallsPerRun),
+		MaxToolIterations:           int32(cfg.MaxToolIterations),
 		DiscoverTools:               discoverTools,
 	}
 }

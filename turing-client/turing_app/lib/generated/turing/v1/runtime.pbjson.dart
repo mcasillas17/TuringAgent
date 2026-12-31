@@ -267,6 +267,13 @@ const AgentProfileSnapshot$json = {
     {'1': 'emoji', '3': 4, '4': 1, '5': 9, '10': 'emoji'},
     {'1': 'instructions', '3': 5, '4': 1, '5': 9, '10': 'instructions'},
     {'1': 'max_tool_calls', '3': 6, '4': 1, '5': 5, '10': 'maxToolCalls'},
+    {
+      '1': 'max_tool_iterations',
+      '3': 7,
+      '4': 1,
+      '5': 5,
+      '10': 'maxToolIterations'
+    },
   ],
 };
 
@@ -275,7 +282,8 @@ final $typed_data.Uint8List agentProfileSnapshotDescriptor = $convert.base64Deco
     'ChRBZ2VudFByb2ZpbGVTbmFwc2hvdBIdCgpwcm9maWxlX2lkGAEgASgJUglwcm9maWxlSWQSGg'
     'oIcmV2aXNpb24YAiABKAlSCHJldmlzaW9uEiEKDGRpc3BsYXlfbmFtZRgDIAEoCVILZGlzcGxh'
     'eU5hbWUSFAoFZW1vamkYBCABKAlSBWVtb2ppEiIKDGluc3RydWN0aW9ucxgFIAEoCVIMaW5zdH'
-    'J1Y3Rpb25zEiQKDm1heF90b29sX2NhbGxzGAYgASgFUgxtYXhUb29sQ2FsbHM=');
+    'J1Y3Rpb25zEiQKDm1heF90b29sX2NhbGxzGAYgASgFUgxtYXhUb29sQ2FsbHMSLgoTbWF4X3Rv'
+    'b2xfaXRlcmF0aW9ucxgHIAEoBVIRbWF4VG9vbEl0ZXJhdGlvbnM=');
 
 @$core.Deprecated('Use pinnedPersonaSnapshotDescriptor instead')
 const PinnedPersonaSnapshot$json = {
@@ -493,6 +501,20 @@ const WorkerCapabilities$json = {
       '5': 5,
       '10': 'teamProtocolVersion'
     },
+    {
+      '1': 'max_tool_calls_per_run',
+      '3': 9,
+      '4': 1,
+      '5': 5,
+      '10': 'maxToolCallsPerRun'
+    },
+    {
+      '1': 'max_tool_iterations',
+      '3': 10,
+      '4': 1,
+      '5': 5,
+      '10': 'maxToolIterations'
+    },
   ],
 };
 
@@ -506,7 +528,9 @@ final $typed_data.Uint8List workerCapabilitiesDescriptor = $convert.base64Decode
     'MKHmV4dGVybmFsX2FnZW50X2NyZWRlbnRpYWxfcmVmcxgGIAMoCVIbZXh0ZXJuYWxBZ2VudENy'
     'ZWRlbnRpYWxSZWZzEkMKHnJlbW90ZV9lZ3Jlc3NfZGVjaXNpb25fdmVyc2lvbhgHIAEoBVIbcm'
     'Vtb3RlRWdyZXNzRGVjaXNpb25WZXJzaW9uEjIKFXRlYW1fcHJvdG9jb2xfdmVyc2lvbhgIIAEo'
-    'BVITdGVhbVByb3RvY29sVmVyc2lvbg==');
+    'BVITdGVhbVByb3RvY29sVmVyc2lvbhIyChZtYXhfdG9vbF9jYWxsc19wZXJfcnVuGAkgASgFUh'
+    'JtYXhUb29sQ2FsbHNQZXJSdW4SLgoTbWF4X3Rvb2xfaXRlcmF0aW9ucxgKIAEoBVIRbWF4VG9v'
+    'bEl0ZXJhdGlvbnM=');
 
 @$core.Deprecated('Use runtimeWorkerReadyDescriptor instead')
 const RuntimeWorkerReady$json = {

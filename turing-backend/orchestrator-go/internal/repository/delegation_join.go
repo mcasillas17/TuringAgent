@@ -6,12 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"strings"
 	"unicode/utf8"
 
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
+)
+
+const (
+	// Match mcp-files' real sandbox path bounds (safe_fs.go) so promoted child
+	// artifacts use the same physical path limits as mcp-files itself.
+	maxSandboxPhysicalPathBytes = 4096
+	maxSandboxPhysicalPathDepth = 64
 )
 
 // joinedDelegation is one finished task as its join reports it.
@@ -23,6 +31,9 @@ type joinedDelegation struct {
 	// egressConsent and egressTools are the consent the task asked for, if
 	// any, and the tools it covered.
 	egressConsent, egressToolsJSON string
+	handoffFilesJSON               string
+	returnFiles                    []string
+	omittedReturnFiles             int
 }
 
 // maybeJoinTx is the join, run inside the transaction that terminalizes
@@ -99,13 +110,39 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	if tools == nil {
 		tools = []string{}
 	}
+	continuationRunID := ids.New("run")
+	remainingReturn := backendegress.DelegationReturnMaxFiles
+	for i := range delegations {
+		if delegations[i].state != lifecycleCompleted {
+			continue
+		}
+		authored, omitted, err := childAuthoredSandboxArtifactsTx(
+			ctx, tx,
+			delegations[i].childSessionID,
+			delegations[i].childRunID,
+			handoffPathSet(delegations[i].handoffFilesJSON),
+			remainingReturn,
+		)
+		if err != nil {
+			return "", nil, err
+		}
+		delegations[i].omittedReturnFiles = omitted
+		for _, art := range authored {
+			targetLogical := path.Join(backendegress.DelegationReturnDirPrefix, delegations[i].id, art.LogicalPath)
+			if !returnArtifactFits(sessionID, continuationRunID, targetLogical) {
+				delegations[i].omittedReturnFiles++
+				continue
+			}
+			delegations[i].returnFiles = append(delegations[i].returnFiles, targetLogical)
+			remainingReturn--
+		}
+	}
 	content := delegationResultsContent(delegations, resultMaxBytes)
 	userText, err := backendegress.FrameRetrievedContent(backendegress.DelegationResultsFraming(), []byte(content))
 	if err != nil {
 		return "", nil, err
 	}
 
-	continuationRunID := ids.New("run")
 	anchor, err := insertSessionAnchorTx(ctx, tx, sessionID, continuationRunID,
 		"system", backendegress.DelegationResultsContentType, content)
 	if err != nil {
@@ -183,7 +220,7 @@ func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([
 			COALESCE(json_extract(job.payload_json, '$.agentProfile.emoji'), ''),
 			child.status, child.outcome_reason, COALESCE(child.error_code, ''),
 			COALESCE(child.cancellation_reason, ''), COALESCE(child.finished_at, ''), COALESCE(reply.content, ''),
-			d.egress_consent, d.egress_tools_json
+			d.egress_consent, d.egress_tools_json, d.handoff_files_json
 		FROM delegations d
 		JOIN agent_runs child ON child.id = d.child_run_id
 		LEFT JOIN jobs job ON job.run_id = child.id
@@ -199,7 +236,7 @@ func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([
 		var d joinedDelegation
 		if err := rows.Scan(&d.id, &d.childSessionID, &d.childRunID, &d.profileID, &d.displayName, &d.emoji,
 			&d.state, &d.outcomeReason, &d.errorCode, &d.cancellationCode, &d.finishedAt, &d.result,
-			&d.egressConsent, &d.egressToolsJSON); err != nil {
+			&d.egressConsent, &d.egressToolsJSON, &d.handoffFilesJSON); err != nil {
 			return nil, err
 		}
 		delegations = append(delegations, d)
@@ -243,7 +280,29 @@ func delegationResultsContent(delegations []joinedDelegation, resultMaxBytes int
 	for _, d := range delegations {
 		who := strings.TrimSpace(utf8Prefix(d.emoji, 32) + " " + utf8Prefix(d.displayName, 256))
 		fmt.Fprintf(&content, "\n\n## %s (%s): %s\n", who, utf8Prefix(d.profileID, 128), utf8Prefix(d.outcome(), 256))
-		switch result := utf8Prefix(d.result, resultMaxBytes); {
+		filesNote := ""
+		textBudget := resultMaxBytes
+		if len(d.returnFiles) > 0 || d.omittedReturnFiles > 0 {
+			switch {
+			case len(d.returnFiles) > 0 && d.omittedReturnFiles > 0:
+				filesNote = fmt.Sprintf(
+					"\n\nFiles created (read-only copies): %s (+ %d additional file(s) not promoted)",
+					strings.Join(d.returnFiles, ", "), d.omittedReturnFiles,
+				)
+			case len(d.returnFiles) > 0:
+				filesNote = "\n\nFiles created (read-only copies): " + strings.Join(d.returnFiles, ", ")
+			default:
+				filesNote = fmt.Sprintf(
+					"\n\nFiles created: %d file(s) not promoted (join return limit reached or path ineligible)",
+					d.omittedReturnFiles,
+				)
+			}
+			if maxNote := resultMaxBytes / 2; maxNote > 0 && len(filesNote) > maxNote {
+				filesNote = utf8Prefix(filesNote, maxNote)
+			}
+			textBudget = max(resultMaxBytes-len(filesNote), 1)
+		}
+		switch result := utf8Prefix(d.result, textBudget); {
 		case strings.TrimSpace(d.result) == "":
 			content.WriteString("(no result)")
 		case len(result) < len(d.result):
@@ -252,8 +311,183 @@ func delegationResultsContent(delegations []joinedDelegation, resultMaxBytes int
 		default:
 			content.WriteString(result)
 		}
+		content.WriteString(filesNote)
 	}
 	return content.String()
+}
+
+func handoffPathSet(filesJSON string) map[string]struct{} {
+	if filesJSON == "" || filesJSON == "[]" {
+		return nil
+	}
+	var files []string
+	if err := json.Unmarshal([]byte(filesJSON), &files); err != nil || len(files) == 0 {
+		return nil
+	}
+	set := make(map[string]struct{}, len(files))
+	for _, f := range files {
+		set[path.Clean("/" + f)[1:]] = struct{}{}
+	}
+	return set
+}
+
+func returnArtifactFits(parentSessionID, continuationRunID, targetLogicalPath string) bool {
+	physical := OwnedSandboxPath(parentSessionID, continuationRunID, targetLogicalPath)
+	return len(physical) <= maxSandboxPhysicalPathBytes && len(strings.Split(physical, "/")) <= maxSandboxPhysicalPathDepth
+}
+
+// ContinuationReturnHandoffs discovers finalized child-authored sandbox files
+// from completed delegations of continuesRunID, reserves manifest rows for them
+// on the parent continuation run, and returns the copy specifications along
+// with the parent session's deletion generation at reservation time. When no
+// child wrote any file, it writes nothing and returns nil.
+func (r *Repository) ContinuationReturnHandoffs(
+	ctx context.Context,
+	parentSessionID, continuationRunID, continuesRunID string,
+) ([]DelegationArtifactCopy, int64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	rows, err := tx.QueryContext(ctx, `
+		SELECT d.id, d.child_session_id, d.child_run_id, d.handoff_files_json
+		FROM delegations d
+		JOIN agent_runs child ON child.id = d.child_run_id
+		WHERE d.parent_run_id = ? AND d.joined = 1 AND child.status = 'completed'
+		ORDER BY d.created_at, d.id`, continuesRunID)
+	if err != nil {
+		return nil, 0, err
+	}
+	type childInfo struct {
+		id, sessionID, runID, handoffJSON string
+	}
+	var children []childInfo
+	for rows.Next() {
+		var c childInfo
+		if err := rows.Scan(&c.id, &c.sessionID, &c.runID, &c.handoffJSON); err != nil {
+			return nil, 0, errors.Join(err, rows.Close())
+		}
+		children = append(children, c)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, 0, err
+	}
+
+	remaining := backendegress.DelegationReturnMaxFiles
+	type planned struct {
+		sourceSessionID    string
+		logicalPath        string
+		targetLogicalPath  string
+		sourcePhysicalPath string
+		targetPhysicalPath string
+	}
+	var plans []planned
+	for _, child := range children {
+		if remaining <= 0 {
+			break
+		}
+		authored, _, err := childAuthoredSandboxArtifactsTx(
+			ctx, tx, child.sessionID, child.runID, handoffPathSet(child.handoffJSON), remaining,
+		)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, art := range authored {
+			targetLogical := path.Join(backendegress.DelegationReturnDirPrefix, child.id, art.LogicalPath)
+			if !returnArtifactFits(parentSessionID, continuationRunID, targetLogical) {
+				continue
+			}
+			plans = append(plans, planned{
+				sourceSessionID:    child.sessionID,
+				logicalPath:        art.LogicalPath,
+				targetLogicalPath:  targetLogical,
+				sourcePhysicalPath: art.PhysicalPath,
+				targetPhysicalPath: OwnedSandboxPath(parentSessionID, continuationRunID, targetLogical),
+			})
+			remaining--
+			if remaining <= 0 {
+				break
+			}
+		}
+	}
+	if len(plans) == 0 {
+		return nil, 0, nil
+	}
+	generation, err := sessionDeletionGeneration(ctx, tx, parentSessionID)
+	if err != nil {
+		return nil, 0, err
+	}
+	copies := make([]DelegationArtifactCopy, 0, len(plans))
+	for _, plan := range plans {
+		reserved, _, err := reserveSandboxArtifactTx(ctx, tx, ReserveSandboxArtifactInput{
+			SessionID:          parentSessionID,
+			RunID:              continuationRunID,
+			LogicalPath:        plan.targetLogicalPath,
+			PhysicalPath:       plan.targetPhysicalPath,
+			DeletionGeneration: generation,
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+		copies = append(copies, DelegationArtifactCopy{
+			ArtifactID:         reserved.ArtifactID,
+			SourceSessionID:    plan.sourceSessionID,
+			LogicalPath:        plan.logicalPath,
+			TargetLogicalPath:  plan.targetLogicalPath,
+			SourcePhysicalPath: plan.sourcePhysicalPath,
+			TargetPhysicalPath: plan.targetPhysicalPath,
+		})
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, 0, err
+	}
+	return copies, generation, nil
+}
+
+// FailUnsentContinuationArtifacts fails a claimed-but-unsent continuation run
+// whose child -> parent artifact promotion failed, releasing its pending_send
+// execution in the same transaction so the worker stays healthy and dispatch
+// moves on to other chats immediately.
+func (r *Repository) FailUnsentContinuationArtifacts(ctx context.Context, assignment Assignment) (RunTransitionResult, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return RunTransitionResult{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var unsent bool
+	err = tx.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM agent_runs run
+			JOIN jobs job ON job.run_id = run.id
+			WHERE run.id = ? AND run.continues_run_id IS NOT NULL
+				AND run.status = 'running' AND run.execution_active = 1
+				AND run.execution_state = 'pending_send'
+				AND run.execution_attempt_id = ? AND run.worker_id = ?
+				AND job.id = ? AND job.status = 'in_progress' AND job.assignment_attempt_id = ?
+		)`, assignment.RunID, assignment.AttemptID, assignment.WorkerID, assignment.JobID, assignment.AttemptID).Scan(&unsent)
+	if err != nil {
+		return RunTransitionResult{}, err
+	}
+	if !unsent {
+		return RunTransitionResult{}, ErrAssignmentFenced
+	}
+	// failRunTx (with PreserveExecution: false) already releases the run's
+	// pending_send execution and marks the job failed in this transaction.
+	result, err := failRunTx(ctx, tx, FailRunInput{
+		RunID:              assignment.RunID,
+		Failure:            runoutcome.ArtifactHandoffFailedFailure(),
+		allowedFrom:        []string{lifecycleRunning},
+		resolveVersionInTx: true,
+	})
+	if err != nil {
+		return RunTransitionResult{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return RunTransitionResult{}, err
+	}
+	return result, nil
 }
 
 // utf8Prefix is the longest prefix of value within maxBytes that ends on a

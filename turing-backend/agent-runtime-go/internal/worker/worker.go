@@ -61,6 +61,11 @@ type Options struct {
 	// the specialist-job contract may advertise it (see
 	// WorkerCapabilities.team_protocol_version).
 	TeamProtocolVersion int32
+	// MaxToolCallsPerRun and MaxToolIterations advertise the ceilings this
+	// worker enforces so the orchestrator can surface honest effective limits
+	// on specialist profiles.
+	MaxToolCallsPerRun int32
+	MaxToolIterations  int32
 	// SupportsExternalAgents mirrors the coarse legacy wire field. Exact
 	// routing authorization comes only from ExternalAgentCredentialRefs.
 	SupportsExternalAgents bool
@@ -681,6 +686,8 @@ func (w *Worker) Run(ctx context.Context) error {
 			ExternalAgentCredentialRefs: cloneCredentialRefs(w.options.ExternalAgentCredentialRefs),
 			RemoteEgressDecisionVersion: w.options.RemoteEgressDecisionVersion,
 			TeamProtocolVersion:         w.options.TeamProtocolVersion,
+			MaxToolCallsPerRun:          w.options.MaxToolCallsPerRun,
+			MaxToolIterations:           w.options.MaxToolIterations,
 		}
 	}
 	if err := w.send(streamCtx, stream, &turingv1.RuntimeUpdate{Update: &turingv1.RuntimeUpdate_WorkerReady{WorkerReady: ready}}, nil); err != nil {
@@ -945,6 +952,8 @@ func (w *Worker) refreshMCPRegistry(
 					ExternalAgentCredentialRefs: cloneCredentialRefs(w.options.ExternalAgentCredentialRefs),
 					RemoteEgressDecisionVersion: w.options.RemoteEgressDecisionVersion,
 					TeamProtocolVersion:         w.options.TeamProtocolVersion,
+					MaxToolCallsPerRun:          w.options.MaxToolCallsPerRun,
+					MaxToolIterations:           w.options.MaxToolIterations,
 				},
 			},
 		},

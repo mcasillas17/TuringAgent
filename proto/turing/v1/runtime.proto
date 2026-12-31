@@ -114,6 +114,9 @@ message AgentProfileSnapshot {
   string emoji = 4;
   string instructions = 5;
   int32 max_tool_calls = 6;
+  // Optional per-profile tool-iteration cap (lowers, never raises, the
+  // worker's TURING_MAX_TOOL_ITERATIONS). Zero means the worker's own limit.
+  int32 max_tool_iterations = 7;
 }
 
 message PinnedPersonaSnapshot {
@@ -201,6 +204,12 @@ message WorkerCapabilities {
   // the orchestrator never lets such a worker claim a job whose payload
   // requires a higher version.
   int32 team_protocol_version = 8;
+  // Per-run tool-call ceiling this worker enforces (TURING_MAX_TOOL_CALLS_PER_RUN).
+  // Zero means an older worker that did not advertise its cap.
+  int32 max_tool_calls_per_run = 9;
+  // Per-run tool-iteration ceiling this worker enforces (TURING_MAX_TOOL_ITERATIONS).
+  // Zero means an older worker that did not advertise its cap.
+  int32 max_tool_iterations = 10;
 }
 
 enum ToolDiscoveryStatus {

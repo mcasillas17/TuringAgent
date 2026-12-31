@@ -18,6 +18,8 @@ func TestWorkerAdvertisesItsTeamProtocolVersion(t *testing.T) {
 			worker := New(Options{
 				WorkerID: "worker-team", AgentID: turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT, MaxConcurrentRuns: 1,
 				TeamProtocolVersion: version,
+				MaxToolCallsPerRun:  14,
+				MaxToolIterations:   8,
 				Models: []*turingv1.ModelCapability{{
 					Provider: turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA, Model: "qwen2.5:7b", MaxContextTokens: 32768,
 				}},
@@ -36,13 +38,26 @@ func TestWorkerAdvertisesItsTeamProtocolVersion(t *testing.T) {
 			if got := ready.GetCapabilities().GetTeamProtocolVersion(); got != version {
 				t.Fatalf("ready team_protocol_version = %d, want %d", got, version)
 			}
+			if got := ready.GetCapabilities().GetMaxToolCallsPerRun(); got != 14 {
+				t.Fatalf("ready max_tool_calls_per_run = %d, want 14", got)
+			}
+			if got := ready.GetCapabilities().GetMaxToolIterations(); got != 8 {
+				t.Fatalf("ready max_tool_iterations = %d, want 8", got)
+			}
 
 			update, err := worker.refreshMCPRegistry(context.Background(), &turingv1.RuntimeMcpRegistryChanged{RegistrationId: "registration-team"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := update.GetWorkerCapabilitiesUpdated().GetCapabilities().GetTeamProtocolVersion(); got != version {
+			refreshed := update.GetWorkerCapabilitiesUpdated().GetCapabilities()
+			if got := refreshed.GetTeamProtocolVersion(); got != version {
 				t.Fatalf("refreshed team_protocol_version = %d, want %d", got, version)
+			}
+			if got := refreshed.GetMaxToolCallsPerRun(); got != 14 {
+				t.Fatalf("refreshed max_tool_calls_per_run = %d, want 14", got)
+			}
+			if got := refreshed.GetMaxToolIterations(); got != 8 {
+				t.Fatalf("refreshed max_tool_iterations = %d, want 8", got)
 			}
 		})
 	}

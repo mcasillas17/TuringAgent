@@ -181,48 +181,71 @@ func (f FilesTools) listContext(ctx context.Context, args map[string]any, scope 
 	if err := scope.checkSessionActive(ctx); err != nil {
 		return nil, err
 	}
-	listPath, err := f.resolveRead(ctx, scope, clean)
+	listPaths, err := f.resolveReadPaths(ctx, scope, clean)
 	if err != nil {
 		return nil, err
 	}
-	// Only reached when the session has no storage of its own yet, so the
-	// listing falls back to the sandbox root. The session subtree there belongs
-	// to other sessions and is reachable only through their capabilities.
-	hideSessionsRoot := scope.active && listPath == "."
-	directory, _, err := f.openDirectoryPathContext(ctx, listPath, false)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = directory.Close() }()
 	entries := make([]safeDirectoryEntry, 0, limit+1)
+	seenNames := make(map[string]struct{})
 	entriesScanned := 0
-	exhausted := false
-	for len(entries) <= limit && entriesScanned < maxListEntriesScanned {
-		if err := ctx.Err(); err != nil {
+	exhausted := true
+	for _, listPath := range listPaths {
+		if len(entries) > limit || entriesScanned >= maxListEntriesScanned {
+			exhausted = false
+			break
+		}
+		// Only reached when the session has no storage of its own yet, so the
+		// listing falls back to the sandbox root. The session subtree there belongs
+		// to other sessions and is reachable only through their capabilities.
+		hideSessionsRoot := scope.active && listPath == "."
+		directory, _, err := f.openDirectoryPathContext(ctx, listPath, false)
+		if err != nil {
+			if len(seenNames) > 0 && (errors.Is(err, unix.ENOTDIR) || errors.Is(err, unix.ENOENT)) {
+				continue
+			}
 			return nil, err
 		}
-		batchSize := searchDirBatchSize
-		if remaining := maxListEntriesScanned - entriesScanned; remaining < batchSize {
-			batchSize = remaining
-		}
-		batch, readErr := readDirectoryEntriesAt(ctx, directory, batchSize)
-		entriesScanned += len(batch)
-		for _, entry := range batch {
-			if entry.err != nil {
-				return nil, fmt.Errorf("inspect directory entry %q: %w", entry.name, entry.err)
+		dirExhausted := false
+		for len(entries) <= limit && entriesScanned < maxListEntriesScanned {
+			if err := ctx.Err(); err != nil {
+				_ = directory.Close()
+				return nil, err
 			}
-			if !isInternalStagingName(entry.name) && (!hideSessionsRoot || entry.name != sessionsRoot) {
+			batchSize := searchDirBatchSize
+			if remaining := maxListEntriesScanned - entriesScanned; remaining < batchSize {
+				batchSize = remaining
+			}
+			batch, readErr := readDirectoryEntriesAt(ctx, directory, batchSize)
+			entriesScanned += len(batch)
+			for _, entry := range batch {
+				if entry.err != nil {
+					_ = directory.Close()
+					return nil, fmt.Errorf("inspect directory entry %q: %w", entry.name, entry.err)
+				}
+				if isInternalStagingName(entry.name) || (hideSessionsRoot && entry.name == sessionsRoot) {
+					continue
+				}
+				if _, dup := seenNames[entry.name]; dup {
+					continue
+				}
+				seenNames[entry.name] = struct{}{}
 				entries = append(entries, entry)
+				if len(entries) > limit {
+					break
+				}
 			}
-			if len(entries) > limit {
+			if readErr != nil && !errors.Is(readErr, io.EOF) {
+				_ = directory.Close()
+				return nil, readErr
+			}
+			if errors.Is(readErr, io.EOF) {
+				dirExhausted = true
 				break
 			}
 		}
-		if readErr != nil && !errors.Is(readErr, io.EOF) {
-			return nil, readErr
-		}
-		if errors.Is(readErr, io.EOF) {
-			exhausted = true
+		_ = directory.Close()
+		if !dirExhausted {
+			exhausted = false
 			break
 		}
 	}
@@ -276,16 +299,17 @@ func (f FilesTools) searchContext(ctx context.Context, args map[string]any, scop
 	if err := scope.checkSessionActive(ctx); err != nil {
 		return nil, err
 	}
-	clean, err = f.resolveRead(ctx, scope, clean)
+	searchPaths, err := f.resolveReadPaths(ctx, scope, clean)
 	if err != nil {
 		return nil, err
 	}
 	// Reached only when the session has no storage of its own yet and the
 	// search falls back to the sandbox root. Descending into the session
 	// subtree there would read other sessions' files.
-	hideSessionsRoot := scope.active && clean == "."
+	hideSessionsRoot := scope.active && len(searchPaths) == 1 && searchPaths[0] == "."
 	type directoryTask struct {
 		path      string
+		root      string
 		directory *os.File
 	}
 	directories := []directoryTask{}
@@ -298,6 +322,7 @@ func (f FilesTools) searchContext(ctx context.Context, args map[string]any, scop
 	}()
 	matches := []map[string]any{}
 	errorDetails := []map[string]any{}
+	seenLogicalFiles := make(map[string]struct{})
 	entriesVisited := 0
 	directoryEntriesRead := 0
 	directoriesScanned := 0
@@ -387,25 +412,46 @@ func (f FilesTools) searchContext(ctx context.Context, args map[string]any, scop
 		}
 		scanFile(file, rel)
 	}
-	initial, _, openErr := f.openPathContext(ctx, clean, unix.O_RDONLY|unix.O_NONBLOCK)
-	if openErr != nil {
-		return nil, openErr
-	}
-	var initialStat unix.Stat_t
-	if err := unix.Fstat(int(initial.Fd()), &initialStat); err != nil {
-		_ = initial.Close()
-		return nil, err
-	}
-	switch initialStat.Mode & unix.S_IFMT {
-	case unix.S_IFREG:
-		entriesVisited = 1
-		scanFile(initial, clean)
-	case unix.S_IFDIR:
-		entriesVisited = 1
-		directories = append(directories, directoryTask{path: clean, directory: initial})
-	default:
-		_ = initial.Close()
-		recordFailure(clean, "inspect path", errors.New("unsupported file type"))
+	for index, searchRoot := range searchPaths {
+		initial, _, openErr := f.openPathContext(ctx, searchRoot, unix.O_RDONLY|unix.O_NONBLOCK)
+		if openErr != nil {
+			if index == 0 {
+				return nil, openErr
+			}
+			recordFailure(searchRoot, "open directory", openErr)
+			continue
+		}
+		var initialStat unix.Stat_t
+		if err := unix.Fstat(int(initial.Fd()), &initialStat); err != nil {
+			_ = initial.Close()
+			if index == 0 {
+				return nil, err
+			}
+			recordFailure(searchRoot, "inspect path", err)
+			continue
+		}
+		switch initialStat.Mode & unix.S_IFMT {
+		case unix.S_IFREG:
+			if index > 0 {
+				_ = initial.Close()
+				continue
+			}
+			entriesVisited++
+			scanFile(initial, searchRoot)
+			// When clean named a regular file, only the newest run's copy applies.
+			stop = true
+		case unix.S_IFDIR:
+			entriesVisited++
+			directories = append(directories, directoryTask{path: searchRoot, root: searchRoot, directory: initial})
+		default:
+			_ = initial.Close()
+			if index == 0 {
+				recordFailure(searchRoot, "inspect path", errors.New("unsupported file type"))
+			}
+		}
+		if stop {
+			break
+		}
 	}
 	for len(directories) > 0 && !stop {
 		if err := ctx.Err(); err != nil {
@@ -415,6 +461,7 @@ func (f FilesTools) searchContext(ctx context.Context, args map[string]any, scop
 		directories = directories[1:]
 		directory := task.directory
 		if directory == nil {
+			var openErr error
 			directory, _, openErr = f.openDirectoryPathContext(ctx, task.path, false)
 			if openErr != nil {
 				recordFailure(task.path, "open directory", openErr)
@@ -465,9 +512,17 @@ func (f FilesTools) searchContext(ctx context.Context, args map[string]any, scop
 					continue
 				}
 				if entry.mode&unix.S_IFMT == unix.S_IFDIR {
-					directories = append(directories, directoryTask{path: rel})
+					directories = append(directories, directoryTask{path: rel, root: task.root})
 					continue
 				}
+				logicalKey := rel
+				if task.root != "." {
+					logicalKey = strings.TrimPrefix(rel, task.root+"/")
+				}
+				if _, shadowed := seenLogicalFiles[logicalKey]; shadowed {
+					continue
+				}
+				seenLogicalFiles[logicalKey] = struct{}{}
 				openAndScanFile(rel)
 				if stop {
 					break

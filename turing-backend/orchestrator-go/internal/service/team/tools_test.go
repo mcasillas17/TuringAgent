@@ -57,7 +57,7 @@ func TestListTeamToolsRendersTheRunsRoster(t *testing.T) {
 	if tool.GetToolName() != "team.delegate" || !tool.GetEnabled() || tool.GetPolicy() != turingv1.ToolPolicy_TOOL_POLICY_SAFE {
 		t.Fatalf("tool = %+v, want an enabled, safe team.delegate", tool)
 	}
-	for _, said := range []string{"Answer directly whenever you can", "result arrives later", "tell the user", "sees only `task` and `context`"} {
+	for _, said := range []string{"Answer directly whenever you can", "result arrives later", "tell the user", "sees only `task`, optional `context`", "`files`", "`include_user_message`"} {
 		if !strings.Contains(tool.GetDescription(), said) {
 			t.Fatalf("description %q does not say %q", tool.GetDescription(), said)
 		}
@@ -87,6 +87,14 @@ func TestListTeamToolsRendersTheRunsRoster(t *testing.T) {
 			!strings.Contains(part["description"].(string), fmt.Sprintf("At most %d bytes of UTF-8", int(limit))) {
 			t.Fatalf("%s = %+v, want a string of at most %v bytes", name, part, limit)
 		}
+	}
+	filesProp := properties["files"].(map[string]any)
+	if filesProp["type"] != "array" || filesProp["maxItems"] != float64(8) {
+		t.Fatalf("files = %+v, want bounded array of at most 8 paths", filesProp)
+	}
+	includeProp := properties["include_user_message"].(map[string]any)
+	if includeProp["type"] != "boolean" {
+		t.Fatalf("include_user_message = %+v, want boolean", includeProp)
 	}
 }
 

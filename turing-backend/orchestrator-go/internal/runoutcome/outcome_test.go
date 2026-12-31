@@ -49,6 +49,7 @@ func approvedFailureMappings() []failureMappingCase {
 		{name: "external_agent_unavailable", origin: OriginExternalProvider, code: "external_agent_unavailable", wantReason: ReasonProviderFailure},
 		{name: "model_provider_unavailable", origin: OriginProviderConfiguration, code: "model_provider_unavailable", wantReason: ReasonProviderFailure},
 		{name: "tool_discovery_failed", origin: OriginToolInfrastructure, code: "tool_discovery_failed", wantReason: ReasonToolFailure},
+		{name: "artifact_handoff_failed", origin: OriginToolInfrastructure, code: CodeArtifactHandoffFailed, wantReason: ReasonToolFailure},
 		{name: "context_budget_exceeded", origin: OriginContextAssembly, code: "context_budget_exceeded", wantReason: ReasonContextLimit},
 		{name: "model_timeout", origin: OriginProviderTransport, code: "model_timeout", wantReason: ReasonProviderFailure},
 		{name: "model_stream_failed", origin: OriginProviderTransport, code: "model_stream_failed", wantReason: ReasonProviderFailure},

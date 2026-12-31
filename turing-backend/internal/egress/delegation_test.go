@@ -43,8 +43,55 @@ func TestABriefWithoutContextHasOnlyItsTask(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(brief, "Task:\nGather the notes\nEND ") || strings.Contains(brief, "Context:") {
+	if !strings.Contains(brief, "Task:\nGather the notes\nEND ") || strings.Contains(brief, "Context:") || strings.Contains(brief, "Files (") {
 		t.Fatalf("brief = %q, want the task alone", brief)
+	}
+}
+
+// A brief at maximum task, context, and handoff file count/length still fits
+// whole in the default 16 KiB DELEGATION_BRIEF frame without truncation.
+func TestADelegationBriefWithMaxHandoffFilesFitsWhole(t *testing.T) {
+	task := strings.Repeat("🔬", DelegationBriefMaxTaskBytes/4)
+	context := strings.Repeat("📎", DelegationBriefMaxContextBytes/4)
+	files := make([]string, DelegationHandoffMaxFiles)
+	for i := range files {
+		files[i] = strings.Repeat("a", DelegationHandoffMaxPathBytes-2) + "/" + string(rune('a'+i))
+	}
+	brief, err := FrameDelegationBriefWithFiles(task, context, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(brief, "[Result truncated") {
+		t.Fatal("a brief with max handoff files was truncated")
+	}
+	if !strings.Contains(brief, "Files (read-only copies from Turing's workspace):\n- "+files[0]) {
+		t.Fatalf("brief missing handed-off files section")
+	}
+}
+
+// F24: OWNER_REQUEST is bounded at 4 KiB and cuts visibly on a UTF-8 boundary.
+func TestFrameOwnerRequestBoundsAt4KiBWithVisibleUTF8Cut(t *testing.T) {
+	short, err := FrameOwnerRequest("Keep my tone warm and direct.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(short, "BEGIN TURING_RETRIEVED_OWNER_REQUEST_") || !strings.Contains(short, "Keep my tone warm and direct.") {
+		t.Fatalf("short frame = %q", short)
+	}
+	if strings.Contains(short, "[Result truncated") {
+		t.Fatalf("short owner request was truncated: %q", short)
+	}
+
+	oversized := strings.Repeat("é", DelegationOwnerRequestMaxBytes)
+	cut, err := FrameOwnerRequest(oversized)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cut) > DelegationOwnerRequestMaxBytes {
+		t.Fatalf("len(cut) = %d, exceeds %d", len(cut), DelegationOwnerRequestMaxBytes)
+	}
+	if !strings.Contains(cut, "[Result truncated to ") {
+		t.Fatalf("oversized owner request missing visible cut marker: %q", cut)
 	}
 }
 

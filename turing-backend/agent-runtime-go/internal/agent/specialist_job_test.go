@@ -157,6 +157,67 @@ func TestASpecialistsToolCallLimitIsTheLowerOfItsProfileAndTheRuntime(t *testing
 	}
 }
 
+// Configurable TURING_MAX_TOOL_ITERATIONS controls the iteration ceiling, and a
+// specialist profile's max_tool_iterations lowers — never raises — that ceiling.
+func TestToolIterationLimitIsConfigurableAndNarrowedByProfile(t *testing.T) {
+	for _, test := range []struct {
+		name              string
+		runtimeIterations int
+		profileIterations int32
+		wantIterations    int
+	}{
+		{"worker raises above default 5", 7, 0, 7},
+		{"worker lowers below default 5", 2, 0, 2},
+		{"profile narrows worker cap", 6, 3, 3},
+		{"profile cannot raise worker cap", 3, 8, 3},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			responses := make([][]llm.StreamEvent, 0, test.wantIterations+2)
+			for i := 0; i < test.wantIterations+2; i++ {
+				responses = append(responses, []llm.StreamEvent{
+					{Type: "tool_call", ToolCalls: []llm.ToolCall{{ID: fmt.Sprintf("call_%d", i), Name: "system.ping"}}},
+					{Type: "completed", FinishReason: "tool_calls"},
+				})
+			}
+			provider := &queuedProvider{responses: responses}
+			client := &assistantTestToolLister{definitions: []map[string]any{{"name": "system.ping"}}}
+			assistant := NewGeneralAssistant(
+				map[turingv1.ModelProvider]llm.Provider{turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA: provider},
+				fakeMessageClient{},
+				&GeneralAssistantTools{
+					SystemMCP:          client,
+					Runner:             &tools.Runner{PostBeacon: allowToolCall},
+					MaxToolCallsPerRun: 20,
+					MaxToolIterations:  test.runtimeIterations,
+				},
+			)
+			job := specialistJob("You are Research.", 0)
+			job.AgentProfile.MaxToolIterations = test.profileIterations
+
+			updates := collectUpdates(t, assistant, job)
+			if len(client.calls) != test.wantIterations {
+				t.Fatalf("tool calls = %d, want %d iterations", len(client.calls), test.wantIterations)
+			}
+			if updates[len(updates)-1].GetRunCompleted() == nil {
+				t.Fatalf("terminal = %+v, want completed at iteration limit", updates[len(updates)-1])
+			}
+			foundLimitStep := false
+			for _, update := range updates {
+				event := update.GetEvent()
+				if event == nil || event.GetType() != turingv1.TuringEventType_TURING_EVENT_TYPE_AGENT_RUN_STEP {
+					continue
+				}
+				if got := int(event.GetPayload().GetFields()["maxToolIterations"].GetNumberValue()); got == test.wantIterations {
+					foundLimitStep = true
+				}
+			}
+			if !foundLimitStep {
+				t.Fatalf("missing step event reporting maxToolIterations = %d", test.wantIterations)
+			}
+		})
+	}
+}
+
 func enforcementToolset(runner *tools.Runner) (*GeneralAssistantTools, *assistantTestToolLister, *assistantTestToolLister) {
 	system := &assistantTestToolLister{definitions: []map[string]any{{"name": "system.first"}, {"name": "system.second"}}}
 	files := &assistantTestToolLister{definitions: []map[string]any{{"name": "files.read"}}}
