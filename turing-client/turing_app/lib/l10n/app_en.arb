@@ -1968,6 +1968,8 @@
   "memoryTraceReasonMemoryRead": "Belief read via memory.read",
   "memoryTraceReasonConversationRecall": "Matched earlier conversation during recall",
   "memoryTraceReasonToolEvidenceRecall": "Matched attributed external tool evidence during recall",
+  "memoryTraceReasonSessionSummary": "Earlier conversation summary injected for trimmed history",
+  "memoryTraceReasonSessionSummaryOmitted": "Earlier conversation summary omitted because the model context budget was full",
   "memoryTraceReasonMemoryDisabled": "Suppressed because memory is turned off globally",
   "memoryTraceReasonTierDisabled": "Suppressed because this memory tier is turned off",
   "memoryTraceReasonSessionControlOff": "Suppressed by this conversation's memory settings",

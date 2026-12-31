@@ -72,20 +72,21 @@ type Config struct {
 	// This is the only place a third-party key exists in the whole system: it
 	// is never written to SQLite, never crosses the orchestrator, and never
 	// reaches a client.
-	AgentAPIKeys       map[string]string
-	MCPSystemBaseURL   string
-	MCPFilesBaseURL    string
-	MCPSystemToken     string
-	MCPFilesToken      string
-	MCPClientEra       mcpwire.ClientEra
-	MaxConcurrentRuns  int
-	MaxToolCallsPerRun int
-	MaxToolIterations  int
-	HeartbeatInterval  time.Duration
-	ModelTimeout       time.Duration
-	ToolTimeout        time.Duration
-	ApprovalTimeout    time.Duration
-	TotalToolTimeout   time.Duration
+	AgentAPIKeys            map[string]string
+	MCPSystemBaseURL        string
+	MCPFilesBaseURL         string
+	MCPSystemToken          string
+	MCPFilesToken           string
+	MCPClientEra            mcpwire.ClientEra
+	SessionSummariesEnabled bool
+	MaxConcurrentRuns       int
+	MaxToolCallsPerRun      int
+	MaxToolIterations       int
+	HeartbeatInterval       time.Duration
+	ModelTimeout            time.Duration
+	ToolTimeout             time.Duration
+	ApprovalTimeout         time.Duration
+	TotalToolTimeout        time.Duration
 }
 
 func Load() (Config, error) {
@@ -203,6 +204,10 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	sessionSummariesEnabled, err := boolValue(getenv, "TURING_SESSION_SUMMARIES_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
 	agentAPIKeys, err := parseAgentAPIKeys(getenv(agentAPIKeysVar))
 	if err != nil {
 		return Config{}, err
@@ -233,6 +238,7 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		MCPSystemToken:            getenv("MCP_SYSTEM_TOKEN_GENERAL"),
 		MCPFilesToken:             getenv("MCP_FILES_TOKEN_GENERAL"),
 		MCPClientEra:              mcpClientEra,
+		SessionSummariesEnabled:   sessionSummariesEnabled,
 		MaxConcurrentRuns:         maxConcurrentRuns,
 		MaxToolCallsPerRun:        maxToolCalls,
 		MaxToolIterations:         maxToolIterations,

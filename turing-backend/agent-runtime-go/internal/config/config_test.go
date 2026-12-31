@@ -752,3 +752,16 @@ func TestLoadFromEnvMCPClientEra(t *testing.T) {
 		wantConfigError(t, map[string]string{"TURING_MCP_CLIENT_ERA": invalid}, "TURING_MCP_CLIENT_ERA")
 	}
 }
+
+func TestLoadFromEnvSessionSummariesEnabled(t *testing.T) {
+	if cfg := loadLocal(t, map[string]string{}); cfg.SessionSummariesEnabled {
+		t.Fatal("default SessionSummariesEnabled must be false")
+	}
+	if cfg := loadLocal(t, map[string]string{"TURING_SESSION_SUMMARIES_ENABLED": "true"}); !cfg.SessionSummariesEnabled {
+		t.Fatal("explicit true SessionSummariesEnabled was not enabled")
+	}
+	if cfg := loadLocal(t, map[string]string{"TURING_SESSION_SUMMARIES_ENABLED": "false"}); cfg.SessionSummariesEnabled {
+		t.Fatal("explicit false SessionSummariesEnabled must be false")
+	}
+	wantConfigError(t, map[string]string{"TURING_SESSION_SUMMARIES_ENABLED": "yes"}, "TURING_SESSION_SUMMARIES_ENABLED")
+}

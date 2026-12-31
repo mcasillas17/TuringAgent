@@ -67,6 +67,9 @@ type WorkerConfig struct {
 	// on the models advertised by RunWorker / RunWorkerWithExecutor.
 	LocalSupportsVision  bool
 	OpenAISupportsVision bool
+	// EnableSessionSummaries opts into strictly local token-aware source-linked
+	// session summaries (MEM-014).
+	EnableSessionSummaries bool
 }
 
 type WorkerExecutor interface {
@@ -143,10 +146,12 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 		WebTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewWebClient(client), nil
 		},
-		Team:         client,
-		MemoryTraces: client,
-		ToolEvidence: client,
-		Attachments:  client,
+		Team:                    client,
+		MemoryTraces:            client,
+		ToolEvidence:            client,
+		Attachments:             client,
+		SessionSummariesEnabled: cfg.EnableSessionSummaries,
+		LocalModel:              cfg.localModel(),
 	}
 	// A test without an MCP server leaves it out rather than discovering
 	// tools from a server that is not there.
@@ -296,10 +301,7 @@ func (cfg WorkerConfig) models() []*turingv1.ModelCapability {
 		SupportsVision:   cfg.OpenAISupportsVision,
 	}}
 	if _, url := cfg.localEngine(); url != "" {
-		localModel := cfg.LocalModel
-		if localModel == "" {
-			localModel = "llama3.2"
-		}
+		localModel := cfg.localModel()
 		label := cfg.LocalEngineLabel
 		if label == "" {
 			label = "Ollama"
@@ -313,6 +315,13 @@ func (cfg WorkerConfig) models() []*turingv1.ModelCapability {
 		})
 	}
 	return models
+}
+
+func (cfg WorkerConfig) localModel() string {
+	if cfg.LocalModel != "" {
+		return cfg.LocalModel
+	}
+	return "llama3.2"
 }
 
 // localEngine is the local route's engine and address, or no address when the

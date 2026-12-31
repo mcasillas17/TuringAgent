@@ -803,6 +803,9 @@ func (s *Server) ListSessionSummaries(ctx context.Context, req *turingv1.ListSes
 	if req.GetLimit() < 0 || req.GetLimit() > 50 {
 		return nil, status.Error(codes.InvalidArgument, "limit must be between 0 and 50")
 	}
+	if !s.cfg.SessionSummariesEnabled {
+		return &turingv1.ListSessionSummariesResponse{}, nil
+	}
 	summaries, err := s.repo.ListSessionSummaries(ctx, req.GetSessionId(), req.GetBeforeMessageId(), int(req.GetLimit()))
 	if err != nil {
 		switch {
@@ -810,8 +813,8 @@ func (s *Server) ListSessionSummaries(ctx context.Context, req *turingv1.ListSes
 			return nil, status.Error(codes.NotFound, "session not found")
 		case errors.Is(err, repository.ErrMessageNotFound):
 			return nil, status.Error(codes.NotFound, "before_message_id not found in session")
-		case errors.Is(err, repository.ErrSessionDeleting):
-			return nil, status.Error(codes.FailedPrecondition, "session deletion is in progress")
+		case errors.Is(err, repository.ErrSessionDeleting), errors.Is(err, repository.ErrDelegationSessionReadOnly):
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		default:
 			return nil, status.Error(codes.Internal, "list session summaries failed")
 		}

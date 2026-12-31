@@ -466,6 +466,11 @@ message SaveSessionSummaryRequest {
   int32 estimated_tokens = 8;
   string model_provider = 9;
   string model_name = 10;
+  // Optional lowercase hex SHA-256 digests of the raw stored messages.content
+  // values parallel to source_message_ids (or keyed in order). When provided,
+  // SaveSessionSummary refuses the write if any cited message's body changed
+  // between fetch and save (for example 30-day watch excerpt expiry).
+  repeated string source_content_hashes = 11;
 }
 
 service RuntimeService {

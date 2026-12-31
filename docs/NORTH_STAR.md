@@ -220,13 +220,12 @@ contract) are shipped on the inspected baseline.
 
 | Capability | Honest status |
 |---|---|
-| Personal learning | Opt-in local candidate extraction (`MEM-009`), inline candidate editing, immutable belief revision/supersession/revert (`MEM-010`), single-fact & single-message forgetting (`MEM-011`), memory observability traces (`MEM-012`, #246), attributed external tool-result evidence (`MEM-015`, #246), read-only Flutter Learning & provenance timeline (`UX-001`), structured recall (`MEM-004`), CJK bigrams (`MEM-016`), and opt-in local embeddings (`MEM-013`) shipped; `MEM-014` token-aware session summaries remain pending. |
+| Personal learning | Opt-in local candidate extraction (`MEM-009`), inline candidate editing, immutable belief revision/supersession/revert (`MEM-010`), single-fact & single-message forgetting (`MEM-011`), memory observability traces (`MEM-012`, #246), attributed external tool-result evidence (`MEM-015`, #246), read-only Flutter Learning & provenance timeline (`UX-001`), opt-in strictly local token-aware source-linked session summaries (`MEM-014`), structured recall (`MEM-004`), CJK bigrams (`MEM-016`), and opt-in local embeddings (`MEM-013`) shipped; automated content-scanning sensitivity classifiers remain out of scope. |
 | Skills ecosystem | Standard Agent Skills metadata, fail-closed bundle validation, inert script diagnostics, untrusted `allowed-tools` display (`SKL-001`), confined quarantine import with diff/rollback/install-disabled (`SKL-002`), compare-and-set in-app skill editing (`OPS-003`), read-only digest-pinned curated MCP & Agent Skill registry discovery (`CON-REG-001`), model-callable quarantine-only self-authored skill candidates (`SKL-003`), and compare-and-set hash-bound skill improvement proposals with capability-change re-granting, side-by-side diff, Needs-you surfacing, and one-click rollback (`SKL-004`) are shipped. |
 | Multi-agent | Specialists are file-defined profiles under the one `AgentId` and run on the same general executor. Brokered specialist-to-specialist `team.ask` (`AGT-004`) with flow-taint enforcement and `AGT-000` SQLite/lease concurrency evidence + attended reserve slots shipped; delegation remains experimental and off by default (`TURING_AGENT_TEAM_ENABLED=false`) and default concurrency stays `1` until live-model evals and reference-machine parallel KV-cache measurements gate raising defaults. |
 
 ### Not implemented
 
-- token-aware session summaries (`MEM-014`) — memory observability (`MEM-012`) and attributed tool-result recall evidence (`MEM-015`) shipped in #246;
 - live-model evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a` and `AGT-000` SQLite/lease benchmarks are shipped);
 - Android release distribution signing keys, dedicated mobile CI builds, and manual physical-device hardware sign-off (`MOB-001` packaging/pairing, `SEC-001` device identity/TLS, and `MOB-002` Go relay/hub bridge + native Flutter/Dart blind-relay client transport are shipped while Compose stays loopback-only by default);
 - WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter in #244, and service-scoped Channel Gateway are shipped);
@@ -1390,21 +1389,31 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-014 - Token-aware summaries
 
-- **Status:** Shipped. Migration
-  `0060_provider_capabilities_summaries_and_reminders.sql` adds durable,
-  source-linked `session_summaries` and `session_summary_sources` tables plus
-  the `session_summaries_invalidate_on_message_delete` trigger. When
-  conversation history exceeds the model's `PROV-002` capability budget under
-  calibrated token accounting (`llm.EstimateWireTokens`), the runtime partitions
-  history into atomic protocol units (`completeHistoryUnits`, never splitting
-  user/assistant turns or tool-call/tool-result chains), compacts omitted
-  complete units into a framed `SESSION_SUMMARY` persisted via the internal-only
-  `RuntimeService.SaveSessionSummary` RPC (readable via
-  `SessionService.ListSessionSummaries`), and falls back safely to bounded
-  sliding-window truncation on any summary error, timeout, or budget overrun
-  without failing the run. Deleting a session (`ON DELETE CASCADE`) or
-  forgetting any source message (`MEM-011`, `DeleteMessage`) immediately
-  invalidates and removes every derived summary.
+- **Status:** Shipped (opt-in behind `TURING_SESSION_SUMMARIES_ENABLED=false`).
+  Migration `0060_provider_capabilities_summaries_and_reminders.sql` adds
+  cascade-owned, source-linked `session_summaries` and
+  `session_summary_sources` tables with `BEFORE DELETE` and `AFTER UPDATE OF
+  content` triggers on `messages`. When conversation history exceeds the
+  model's `PROV-002` capability budget under calibrated token accounting
+  (`llm.EstimateWireTokens`), the runtime partitions history into atomic
+  protocol units (`completeHistoryUnits`, never splitting user/assistant turns
+  or tool-call/tool-result chains) and compacts omitted complete units
+  strictly locally (using the local inference engine or deterministic
+  zero-network in-process extractive fallback — remote and `EgressProvider`
+  models are structurally refused for summarization), preserving distinct
+  speaker attribution for watch events and specialist joins. Stored summaries
+  are persisted via assignment-fenced internal `RuntimeService.SaveSessionSummary`
+  (serialized with `DeleteMessage` via `lockSessionDecision` and validating
+  `source_content_hashes`), injected strictly at `user` role inside
+  provenance-bearing `SESSION_SUMMARY` untrusted framing, excluded from
+  `delegation` child sessions and `MEM-009` extraction, gated by
+  `EGRESS_DATA_CATEGORY_CONVERSATION_HISTORY` on remote-model runs, fall back
+  safely to bounded sliding-window truncation on error/timeout/overrun without
+  failing the run, and record content-free `memory_traces` (`session_summary` /
+  `session_summary_omitted`) and `audit_logs` (`session.summary.saved` /
+  `session.summary.invalidated`). Deleting a session (`ON DELETE CASCADE`),
+  forgetting any source message (`MEM-011`, `DeleteMessage`), or expiring a
+  watch excerpt removes every derived summary transactionally.
 - **Outcome:** Long sessions fit model limits without losing live protocol or
   provenance.
 - **Scope:** Provider capability metadata, tokenizer-aware budgets, and
@@ -2636,8 +2645,7 @@ This is a dependency-aware recommendation, not a second immutable queue:
 2. Whole-run evidence: deterministic `EVAL-001` and `EVAL-001a` have shipped;
    opt-in live local-model runs gate default-on delegation and deferred MCP.
 3. Measurable learning: MEM-004, MEM-016, MEM-008, MEM-017, MEM-009, MEM-010,
-   MEM-011, MEM-012 (#246), MEM-013, and MEM-015 (#246) have shipped; MEM-014
-   (token-aware session summaries) follows.
+   MEM-011, MEM-012 (#246), MEM-013, MEM-014, and MEM-015 (#246) have shipped.
 4. Concurrency evidence and provider metadata: AGT-000 SQLite/lease benchmarks
    and attended reserve slots have shipped; PROV-002 and reference-machine
    parallel KV-cache measurement follow.

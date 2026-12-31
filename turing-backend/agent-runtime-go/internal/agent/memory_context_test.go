@@ -543,11 +543,12 @@ func TestEveryContextOmissionIsBothAnnouncedAndEmitted(t *testing.T) {
 // how a UI stops showing an omission it used to show.
 func TestContextOmissionPayloadKeysAreExact(t *testing.T) {
 	payload := contextOmissions{
-		HistoryMessages: 2, RecallOmitted: true, SkillIndexOmitted: true,
+		HistoryMessages: 2, SessionSummaryOmitted: true, RecallOmitted: true, SkillIndexOmitted: true,
 		MemoryOmitted: true, ToolDefinitions: 3, ToolResults: 4,
 	}.EventPayload()
 	want := map[string]any{
 		"historyMessagesOmitted": 2,
+		"sessionSummaryOmitted":  true,
 		"recallOmitted":          true,
 		"skillIndexOmitted":      true,
 		"memoryOmitted":          true,

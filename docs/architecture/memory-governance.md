@@ -187,6 +187,25 @@ table in the same change that created it:
   `tool_evidence.content` with `AFTER INSERT`, `AFTER DELETE`, and `AFTER
   UPDATE` triggers verified by the same behavioral delete guard as
   `messages_fts` and `memory_notes_fts`.
+- `session_summaries` and `session_summary_sources` — **cascade_owned**, source
+  `sessions` (migration `0060`, `MEM-014`, opt-in via
+  `TURING_SESSION_SUMMARIES_ENABLED=false`). Source-linked, strictly locally
+  generated summaries (local inference engine or zero-network deterministic
+  in-process extractive fallback — remote and `EgressProvider` models are
+  structurally refused for summarization) covering complete omitted protocol
+  units trimmed by the model context budget without splitting tool-call /
+  tool-result groups. Both tables cascade on `sessions(id)` and covered
+  `messages(id)`, and `BEFORE DELETE` / `AFTER UPDATE OF content` triggers plus
+  explicit `DeleteMessage` cleanup (serialized with `SaveSessionSummary` via
+  `lockSessionDecision` and `source_content_hashes`) remove every derived
+  summary transactionally on session deletion, single-message forgetting
+  (`MEM-011`), or watch-excerpt expiry. Injected summaries are framed at `user`
+  role through `internal/egress.FrameRetrievedContent` (`SESSION_SUMMARY` with
+  source span and untrusted guidance, preserving watch-event and specialist
+  speaker attribution), excluded from `delegation` child sessions and `MEM-009`
+  extraction, gated by `EGRESS_DATA_CATEGORY_CONVERSATION_HISTORY` on
+  remote-model runs, fall back safely to sliding-window truncation on error or
+  timeout, and emit content-free `memory_traces` and `audit_logs`.
 
 Two further boundaries, kept honest: `memory.remember` writes bounded
 distillations, refused legibly when over the limit rather than truncated, and

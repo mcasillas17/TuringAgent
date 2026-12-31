@@ -2,7 +2,10 @@ package repository
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"slices"
 	"sort"
@@ -24,6 +27,10 @@ const (
 
 var (
 	ErrSessionSummaryInvalid = errors.New("session summary is invalid")
+	// ErrSessionSummarySourceChanged reports that one or more cited source
+	// messages were deleted or modified in place (for example 30-day watch
+	// excerpt expiry) between fetch and persistence.
+	ErrSessionSummarySourceChanged = errors.New("session summary source messages changed")
 )
 
 // SessionSummary is a durable, source-linked token-aware conversation summary
@@ -51,14 +58,18 @@ type SaveSessionSummaryInput struct {
 	UpToMessageID       string
 	SummaryText         string
 	SourceMessageIDs    []string
+	SourceContentHashes []string
 	EstimatedTokens     int
 	ModelProvider       string
 	ModelName           string
 }
 
 // SaveSessionSummary persists one durable, source-linked session summary after
-// verifying session activity, optional live run assignment fencing, and exact
-// source message ownership and sequence bounds.
+// verifying active chat-session ownership (excluding delegation child
+// sessions), optional live run assignment fencing, exact source message
+// ownership/sequence bounds, and optional content hashes — serialized under
+// the per-session decision lock so concurrent DeleteMessage calls can never
+// race with summary creation.
 func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSummaryInput) (SessionSummary, error) {
 	sessionID := strings.TrimSpace(input.SessionID)
 	upToMsgID := strings.TrimSpace(input.UpToMessageID)
@@ -69,13 +80,32 @@ func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSu
 		len(input.SourceMessageIDs) == 0 || len(input.SourceMessageIDs) > MaxSessionSummarySources {
 		return SessionSummary{}, ErrSessionSummaryInvalid
 	}
+	if len(input.SourceContentHashes) != 0 && len(input.SourceContentHashes) != len(input.SourceMessageIDs) {
+		return SessionSummary{}, ErrSessionSummaryInvalid
+	}
 
 	uniqueIDs := make([]string, 0, len(input.SourceMessageIDs))
+	expectedHashes := make(map[string]string, len(input.SourceContentHashes))
+	inheritedIDs := make([]string, 0)
 	seen := make(map[string]struct{}, len(input.SourceMessageIDs))
-	for _, raw := range input.SourceMessageIDs {
+	for i, raw := range input.SourceMessageIDs {
 		id := strings.TrimSpace(raw)
 		if id == "" {
 			return SessionSummary{}, ErrSessionSummaryInvalid
+		}
+		if len(input.SourceContentHashes) > 0 {
+			h := strings.ToLower(strings.TrimSpace(input.SourceContentHashes[i]))
+			if h != "" {
+				if len(h) != 64 {
+					return SessionSummary{}, ErrSessionSummaryInvalid
+				}
+				if prev, exists := expectedHashes[id]; exists && prev != h {
+					return SessionSummary{}, ErrSessionSummaryInvalid
+				}
+				expectedHashes[id] = h
+			} else if _, dup := seen[id]; !dup {
+				inheritedIDs = append(inheritedIDs, id)
+			}
 		}
 		if _, dup := seen[id]; dup {
 			continue
@@ -83,9 +113,28 @@ func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSu
 		seen[id] = struct{}{}
 		uniqueIDs = append(uniqueIDs, id)
 	}
+	// If an ID appeared both with an empty hash and a concrete hash, the
+	// concrete hash wins.
+	if len(inheritedIDs) > 0 {
+		filtered := inheritedIDs[:0]
+		for _, id := range inheritedIDs {
+			if _, hasHash := expectedHashes[id]; !hasHash {
+				filtered = append(filtered, id)
+			}
+		}
+		inheritedIDs = filtered
+	}
 	if _, hasAnchor := seen[upToMsgID]; !hasAnchor {
 		return SessionSummary{}, ErrSessionSummaryInvalid
 	}
+
+	// Strictly serialize with DeleteMessage so a concurrently forgotten message
+	// can never be resurrected inside a summary whose generation was in flight.
+	unlockSession, err := lockSessionDecision(ctx, sessionID)
+	if err != nil {
+		return SessionSummary{}, err
+	}
+	defer unlockSession()
 
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -93,16 +142,31 @@ func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSu
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	// Verify active session (either chat or delegation).
-	var deletionState string
-	if err := tx.QueryRowContext(ctx, `SELECT deletion_state FROM sessions WHERE id = ?`, sessionID).Scan(&deletionState); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return SessionSummary{}, ErrSessionNotFound
-		}
+	// Strictly active chat sessions only — delegation child sessions are excluded.
+	if err := requireChatSessionTx(ctx, tx, sessionID); err != nil {
 		return SessionSummary{}, err
 	}
-	if deletionState != "active" {
-		return SessionSummary{}, ErrSessionDeleting
+
+	// When SourceContentHashes is supplied during a rolling extension, every
+	// inherited source ID (empty hash) MUST still be cited by a live
+	// session_summary_sources row for this session. If an earlier source was
+	// rewritten in place (e.g. 30-day watch excerpt expiry), the AFTER UPDATE
+	// trigger deleted the prior summary and its source rows, so this check
+	// closes the rolling-extension TOCTOU race cleanly.
+	if len(inheritedIDs) > 0 {
+		inhPlaceholders, inhArgs := sqlInClause(inheritedIDs)
+		inhQueryArgs := append([]any{sessionID}, inhArgs...)
+		var liveInherited int
+		if err := tx.QueryRowContext(ctx, `
+			SELECT COUNT(DISTINCT message_id)
+			FROM session_summary_sources
+			WHERE session_id = ? AND message_id IN (`+inhPlaceholders+`)
+		`, inhQueryArgs...).Scan(&liveInherited); err != nil {
+			return SessionSummary{}, err
+		}
+		if liveInherited != len(inheritedIDs) {
+			return SessionSummary{}, ErrSessionSummarySourceChanged
+		}
 	}
 
 	// Fence against stale worker attempts when run/attempt identity is supplied.
@@ -129,16 +193,18 @@ func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSu
 		}
 	}
 
-	// Verify every source message exists in this exact session and matches
-	// sequence <= up_to_sequence, with up_to_message_id at exact up_to_sequence.
+	// Verify every source message exists in this exact session, matches
+	// sequence <= up_to_sequence (with up_to_message_id at exact up_to_sequence),
+	// and matches any caller-supplied raw content SHA-256 hash.
 	type sourceRow struct {
 		messageID string
 		sequence  int64
+		content   string
 	}
 	placeholders, args := sqlInClause(uniqueIDs)
 	queryArgs := append([]any{sessionID}, args...)
 	rows, err := tx.QueryContext(ctx, `
-		SELECT id, sequence
+		SELECT id, sequence, content
 		FROM messages
 		WHERE session_id = ? AND id IN (`+placeholders+`)
 	`, queryArgs...)
@@ -149,13 +215,20 @@ func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSu
 	anchorMatched := false
 	for rows.Next() {
 		var item sourceRow
-		if err := rows.Scan(&item.messageID, &item.sequence); err != nil {
+		if err := rows.Scan(&item.messageID, &item.sequence, &item.content); err != nil {
 			_ = rows.Close()
 			return SessionSummary{}, err
 		}
 		if item.sequence < 1 || item.sequence > input.UpToSequence {
 			_ = rows.Close()
 			return SessionSummary{}, ErrSessionSummaryInvalid
+		}
+		if wantHash, checkHash := expectedHashes[item.messageID]; checkHash {
+			sum := sha256.Sum256([]byte(item.content))
+			if hex.EncodeToString(sum[:]) != wantHash {
+				_ = rows.Close()
+				return SessionSummary{}, ErrSessionSummarySourceChanged
+			}
 		}
 		if item.messageID == upToMsgID {
 			if item.sequence != input.UpToSequence {
@@ -185,14 +258,15 @@ func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSu
 
 	createdAt := now()
 	summaryID := ids.New("sum")
+	modelProvider := strings.TrimSpace(input.ModelProvider)
+	modelName := strings.TrimSpace(input.ModelName)
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO session_summaries (
 			id, session_id, up_to_sequence, up_to_message_id, summary_text,
 			source_count, estimated_tokens, model_provider, model_name, created_at
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, summaryID, sessionID, input.UpToSequence, upToMsgID, summaryText,
-		len(sources), input.EstimatedTokens, strings.TrimSpace(input.ModelProvider),
-		strings.TrimSpace(input.ModelName), createdAt); err != nil {
+		len(sources), input.EstimatedTokens, modelProvider, modelName, createdAt); err != nil {
 		return SessionSummary{}, err
 	}
 	orderedIDs := make([]string, 0, len(sources))
@@ -213,6 +287,19 @@ func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSu
 	`, sessionID, input.UpToSequence, summaryID); err != nil {
 		return SessionSummary{}, err
 	}
+	// Content-free audit record (never records summary prose or message bodies).
+	auditPayload, err := json.Marshal(map[string]any{
+		"summaryId":     summaryID,
+		"modelProvider": modelProvider,
+		"sourceCount":   len(sources),
+		"upToSequence":  input.UpToSequence,
+	})
+	if err != nil {
+		return SessionSummary{}, err
+	}
+	if err := recordAuditTx(ctx, tx, strings.TrimSpace(input.RunID), "runtime", "", "session.summary.saved", sessionID, string(auditPayload)); err != nil {
+		return SessionSummary{}, err
+	}
 	if err := tx.Commit(); err != nil {
 		return SessionSummary{}, err
 	}
@@ -224,8 +311,8 @@ func (r *Repository) SaveSessionSummary(ctx context.Context, input SaveSessionSu
 		SummaryText:      summaryText,
 		SourceMessageIDs: orderedIDs,
 		EstimatedTokens:  input.EstimatedTokens,
-		ModelProvider:    strings.TrimSpace(input.ModelProvider),
-		ModelName:        strings.TrimSpace(input.ModelName),
+		ModelProvider:    modelProvider,
+		ModelName:        modelName,
 		CreatedAt:        createdAt,
 	}, nil
 }
@@ -251,15 +338,8 @@ func (r *Repository) ListSessionSummaries(
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var deletionState string
-	if err := tx.QueryRowContext(ctx, `SELECT deletion_state FROM sessions WHERE id = ?`, sessionID).Scan(&deletionState); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrSessionNotFound
-		}
+	if err := requireChatSessionTx(ctx, tx, sessionID); err != nil {
 		return nil, err
-	}
-	if deletionState != "active" {
-		return nil, ErrSessionDeleting
 	}
 
 	var rows *sql.Rows
@@ -355,9 +435,20 @@ func (r *Repository) ListSessionSummaries(
 }
 
 // deleteDerivedSessionSummariesTx explicitly removes every MEM-014 summary
-// citing any deleted message in messageIDs, returning how many summary rows
-// were invalidated.
+// citing any deleted message in messageIDs, recording a content-free audit row
+// and returning how many summary rows were invalidated.
 func deleteDerivedSessionSummariesTx(ctx context.Context, tx *sql.Tx, sessionID string, messageIDs []string) (int, error) {
+	return deleteDerivedSessionSummariesWithAuditTx(ctx, tx, sessionID, messageIDs, "client", "message_deleted")
+}
+
+func deleteDerivedSessionSummariesWithAuditTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	sessionID string,
+	messageIDs []string,
+	actorType string,
+	reason string,
+) (int, error) {
 	if len(messageIDs) == 0 {
 		return 0, nil
 	}
@@ -380,5 +471,20 @@ func deleteDerivedSessionSummariesTx(ctx context.Context, tx *sql.Tx, sessionID 
 		return 0, err
 	}
 	n, err := res.RowsAffected()
-	return int(n), err
+	if err != nil {
+		return 0, err
+	}
+	if n > 0 {
+		payload, marshalErr := json.Marshal(map[string]any{
+			"count":  n,
+			"reason": reason,
+		})
+		if marshalErr != nil {
+			return 0, marshalErr
+		}
+		if err := recordAuditTx(ctx, tx, "", actorType, "", "session.summary.invalidated", sessionID, string(payload)); err != nil {
+			return 0, err
+		}
+	}
+	return int(n), nil
 }

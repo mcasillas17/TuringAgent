@@ -2,6 +2,8 @@ package orchestrator
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -454,6 +456,8 @@ func (c *Client) withAuth(ctx context.Context) context.Context {
 // other — a stop notice, or a type this worker does not know — is omitted, so
 // an unrecognized row fails closed. That mapping is part of team protocol 1.
 func historyMessage(message *turingv1.Message) (llm.ChatMessage, bool, error) {
+	rawSum := sha256.Sum256([]byte(message.GetContent()))
+	rawHash := hex.EncodeToString(rawSum[:])
 	if message.GetRole() == turingv1.MessageRole_MESSAGE_ROLE_SYSTEM {
 		if message.GetContentType() != backendegress.DelegationResultsContentType {
 			return llm.ChatMessage{}, false, nil
@@ -462,7 +466,7 @@ func historyMessage(message *turingv1.Message) (llm.ChatMessage, bool, error) {
 		if err != nil {
 			return llm.ChatMessage{}, false, fmt.Errorf("frame delegation results: %w", err)
 		}
-		return llm.ChatMessage{MessageID: message.GetMessageId(), Sequence: message.GetSequence(), Role: "user", Content: framed}, true, nil
+		return llm.ChatMessage{MessageID: message.GetMessageId(), Sequence: message.GetSequence(), RawContentSHA256: rawHash, Role: "user", Content: framed}, true, nil
 	}
 	role, ok := chatRole(message.GetRole())
 	if !ok {
@@ -492,7 +496,7 @@ func historyMessage(message *turingv1.Message) (llm.ChatMessage, bool, error) {
 			content = content + "\n" + suffix
 		}
 	}
-	return llm.ChatMessage{MessageID: message.GetMessageId(), Sequence: message.GetSequence(), Role: role, Content: content}, true, nil
+	return llm.ChatMessage{MessageID: message.GetMessageId(), Sequence: message.GetSequence(), RawContentSHA256: rawHash, Role: role, Content: content}, true, nil
 }
 
 func chatRole(role turingv1.MessageRole) (string, bool) {

@@ -25,14 +25,15 @@ type ImagePart struct {
 }
 
 type ChatMessage struct {
-	MessageID  string      `json:"-"`
-	Sequence   int64       `json:"-"`
-	Role       string      `json:"role"`
-	Content    string      `json:"content"`
-	Name       string      `json:"name,omitempty"`
-	ToolCallID string      `json:"tool_call_id,omitempty"`
-	ToolCalls  []ToolCall  `json:"tool_calls,omitempty"`
-	Images     []ImagePart `json:"-"`
+	MessageID        string      `json:"-"`
+	Sequence         int64       `json:"-"`
+	RawContentSHA256 string      `json:"-"`
+	Role             string      `json:"role"`
+	Content          string      `json:"content"`
+	Name             string      `json:"name,omitempty"`
+	ToolCallID       string      `json:"tool_call_id,omitempty"`
+	ToolCalls        []ToolCall  `json:"tool_calls,omitempty"`
+	Images           []ImagePart `json:"-"`
 }
 
 func countMessageImages(messages []ChatMessage) int {

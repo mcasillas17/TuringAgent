@@ -1025,6 +1025,19 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		}
 	case "message.deleted":
 		payload.DeletedMessages = auditInt64(object, "deletedMessages")
+	case "session.summary.saved":
+		payload.Provider = auditString(object, "modelProvider", maxAuditProviderBytes)
+		payload.RequestId = auditString(object, "summaryId", maxAuditRequestIDBytes)
+		if payload.Provider != nil || payload.RequestId != nil {
+			status := "saved"
+			payload.Status = &status
+		}
+	case "session.summary.invalidated":
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+		if payload.Reason != nil || auditInt64(object, "count") != nil {
+			status := "invalidated"
+			payload.Status = &status
+		}
 	case "mcp.operation.started", "mcp.operation.updated",
 		"mcp.operation.cancel_requested", "mcp.operation.finished":
 		payload.ServerName = auditString(object, "serverName", maxAuditServerNameBytes)

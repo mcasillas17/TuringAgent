@@ -216,6 +216,10 @@ String localizedMemoryTraceReasonCopy(AppLocalizations l10n, String reason) {
       return l10n.memoryTraceReasonConversationRecall;
     case 'tool_evidence_recall':
       return l10n.memoryTraceReasonToolEvidenceRecall;
+    case 'session_summary':
+      return l10n.memoryTraceReasonSessionSummary;
+    case 'session_summary_omitted':
+      return l10n.memoryTraceReasonSessionSummaryOmitted;
     case 'memory_disabled':
       return l10n.memoryTraceReasonMemoryDisabled;
     case 'tier_disabled':

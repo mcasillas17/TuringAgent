@@ -154,6 +154,7 @@ func stripNonUserAuthorBlocks(raw string) string {
 	kept := make([]string, 0, len(lines))
 	inCodeFence := false
 	inFrameBlock := false
+	exactFrameEnd := ""
 	for _, line := range lines {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "```") {
@@ -163,16 +164,30 @@ func stripNonUserAuthorBlocks(raw string) string {
 		if inCodeFence {
 			continue
 		}
-		if strings.HasPrefix(trimmed, "BEGIN ") && strings.Contains(trimmed, "UNTRUSTED") ||
+		if inFrameBlock {
+			if exactFrameEnd != "" {
+				if trimmed == exactFrameEnd {
+					inFrameBlock = false
+					exactFrameEnd = ""
+				}
+				continue
+			}
+			if strings.HasPrefix(trimmed, "END ") ||
+				strings.HasPrefix(trimmed, "-----END ") ||
+				strings.HasPrefix(trimmed, "<<<END ") {
+				inFrameBlock = false
+			}
+			continue
+		}
+		if strings.HasPrefix(trimmed, "BEGIN TURING_RETRIEVED_") {
+			inFrameBlock = true
+			exactFrameEnd = "END " + strings.TrimPrefix(trimmed, "BEGIN ")
+			continue
+		}
+		if (strings.HasPrefix(trimmed, "BEGIN ") && strings.Contains(trimmed, "UNTRUSTED")) ||
 			strings.HasPrefix(trimmed, "-----BEGIN ") ||
 			strings.HasPrefix(trimmed, "<<<BEGIN ") {
 			inFrameBlock = true
-			continue
-		}
-		if inFrameBlock {
-			if strings.HasPrefix(trimmed, "END ") || strings.HasPrefix(trimmed, "-----END ") || strings.HasPrefix(trimmed, "<<<END ") {
-				inFrameBlock = false
-			}
 			continue
 		}
 		if strings.HasPrefix(trimmed, ">") {

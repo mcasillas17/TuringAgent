@@ -2,9 +2,17 @@ package repository
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"reflect"
+	"strings"
+	"sync"
 	"testing"
+	"time"
+
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 )
 
 func TestSessionSummariesSaveListAndInvalidateOnForgettingAndSessionDelete(t *testing.T) {
@@ -201,6 +209,201 @@ func TestSessionSummaryFencingSupersessionPruningAndContentOverwriteInvalidation
 	}
 	if len(afterUpdate) != 0 {
 		t.Fatalf("expected summary invalidated after cited message content overwrite, got %+v", afterUpdate)
+	}
+}
+
+func TestSessionSummaryDelegationExclusionContentHashRaceAuditAndConcurrency(t *testing.T) {
+	ctx := context.Background()
+	database := openTestDB(t)
+	repo := New(database)
+
+	// 1. Delegation child sessions are strictly excluded from summaries.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO sessions (id, title, status, kind, created_at, updated_at)
+		VALUES ('sess_deleg_sum', 'Child', 'active', 'delegation', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z')
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at)
+		VALUES ('msg_ds1', 'sess_deleg_sum', 'user', 'Brief', 'delegation_brief', 1, '2026-12-31T00:00:01Z')
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SaveSessionSummary(ctx, SaveSessionSummaryInput{
+		SessionID: "sess_deleg_sum", UpToSequence: 1, UpToMessageID: "msg_ds1",
+		SummaryText: "Child summary", SourceMessageIDs: []string{"msg_ds1"},
+	}); !errors.Is(err, ErrDelegationSessionReadOnly) {
+		t.Fatalf("SaveSessionSummary on delegation = %v, want ErrDelegationSessionReadOnly", err)
+	}
+	if _, err := repo.ListSessionSummaries(ctx, "sess_deleg_sum", "", 5); !errors.Is(err, ErrDelegationSessionReadOnly) {
+		t.Fatalf("ListSessionSummaries on delegation = %v, want ErrDelegationSessionReadOnly", err)
+	}
+
+	// 2. Content-free audit rows & SourceContentHashes fetch-to-save race guard.
+	sess, err := repo.CreateSession(ctx, "Audit and hash race")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t1 := enqueueCompletedTurn(t, ctx, repo, sess.SessionID, "original text", "original reply")
+	origUserSum := sha256.Sum256([]byte("original text"))
+	origAssistantSum := sha256.Sum256([]byte("original reply"))
+	origUserHash := hex.EncodeToString(origUserSum[:])
+	origAssistantHash := hex.EncodeToString(origAssistantSum[:])
+
+	if _, err := repo.SaveSessionSummary(ctx, SaveSessionSummaryInput{
+		SessionID:           sess.SessionID,
+		UpToSequence:        t1.assistantSeq,
+		UpToMessageID:       t1.assistantID,
+		SummaryText:         "SENTINEL_SUMMARY_TEXT_NEVER_IN_AUDIT",
+		SourceMessageIDs:    []string{t1.userID, t1.assistantID},
+		SourceContentHashes: []string{origUserHash, origAssistantHash},
+		ModelProvider:       "ollama",
+	}); err != nil {
+		t.Fatalf("SaveSessionSummary with matching hashes: %v", err)
+	}
+
+	var savedAudit string
+	if err := database.QueryRowContext(ctx, `
+		SELECT payload_json FROM audit_logs WHERE action = 'session.summary.saved' AND target = ?
+	`, sess.SessionID).Scan(&savedAudit); err != nil {
+		t.Fatalf("read saved audit: %v", err)
+	}
+	if strings.Contains(savedAudit, "SENTINEL_SUMMARY_TEXT") {
+		t.Fatalf("session.summary.saved audit leaked prose: %s", savedAudit)
+	}
+
+	// Simulate in-place content rewrite (e.g. 30-day watch excerpt expiry) between
+	// fetch and SaveSessionSummary -> stale SourceContentHashes must be refused!
+	if _, err := database.ExecContext(ctx, `UPDATE messages SET content = '[removed: expired]' WHERE id = ?`, t1.userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SaveSessionSummary(ctx, SaveSessionSummaryInput{
+		SessionID:           sess.SessionID,
+		UpToSequence:        t1.assistantSeq,
+		UpToMessageID:       t1.assistantID,
+		SummaryText:         "Stale summary of expired text",
+		SourceMessageIDs:    []string{t1.userID, t1.assistantID},
+		SourceContentHashes: []string{origUserHash, origAssistantHash},
+		ModelProvider:       "ollama",
+	}); !errors.Is(err, ErrSessionSummarySourceChanged) {
+		t.Fatalf("SaveSessionSummary with stale hash = %v, want ErrSessionSummarySourceChanged", err)
+	}
+
+	// 2b. Rolling-extension TOCTOU guard: S1 cites watch message m1; watch sweep
+	// overwrites m1 (deleting S1 and auditing session.summary.invalidated with
+	// reason=watch_excerpt_expired); an in-flight rolling extension sending an
+	// empty inherited hash for m1 must be refused with ErrSessionSummarySourceChanged!
+	watchSess, err := repo.CreateSession(ctx, "Watch sweep audit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w1Enq, err := repo.EnqueueUserMessage(ctx, EnqueueUserMessageInput{
+		SessionID: watchSess.SessionID, Content: "Secret third-party watch comment",
+		ContentType: backendegress.WatchEventContentType, AgentID: "general_assistant",
+		ModelProvider: "ollama", Model: "qwen2.5:7b",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkRunRunning(ctx, w1Enq.RunID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CompleteRunCanonical(ctx, CompleteRunInput{
+		RunID: w1Enq.RunID, AssistantMessageID: w1Enq.AssistantMessageID,
+		Content: "Triaged.", ExpectedStateVersion: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	w2 := enqueueCompletedTurn(t, ctx, repo, watchSess.SessionID, "follow-up", "follow-up reply")
+	var watchJobID string
+	if err := database.QueryRowContext(ctx, `SELECT id FROM jobs WHERE run_id = ?`, w1Enq.RunID).Scan(&watchJobID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO watch_event_expiries (message_id, job_id, expires_at)
+		VALUES (?, ?, '2026-01-01T00:00:00Z')
+	`, w1Enq.UserMessageID, watchJobID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SaveSessionSummary(ctx, SaveSessionSummaryInput{
+		SessionID:        watchSess.SessionID,
+		UpToSequence:     2,
+		UpToMessageID:    w1Enq.AssistantMessageID,
+		SummaryText:      "Summary S1 citing watch comment.",
+		SourceMessageIDs: []string{w1Enq.UserMessageID, w1Enq.AssistantMessageID},
+		ModelProvider:    "ollama",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	swept, err := repo.SweepExpiredWatchEventCopies(ctx, time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC), 10)
+	if err != nil || swept != 1 {
+		t.Fatalf("SweepExpiredWatchEventCopies = (%d, %v), want (1, nil)", swept, err)
+	}
+	var sweepAuditPayload string
+	if err := database.QueryRowContext(ctx, `
+		SELECT payload_json FROM audit_logs
+		WHERE action = 'session.summary.invalidated' AND actor_type = 'system' AND target = ?
+	`, watchSess.SessionID).Scan(&sweepAuditPayload); err != nil {
+		t.Fatalf("expected system session.summary.invalidated audit on watch sweep: %v", err)
+	}
+	if !strings.Contains(sweepAuditPayload, `"watch_excerpt_expired"`) {
+		t.Fatalf("watch sweep audit payload = %q, want watch_excerpt_expired", sweepAuditPayload)
+	}
+	w2UserSum := sha256.Sum256([]byte("follow-up"))
+	w2AsstSum := sha256.Sum256([]byte("follow-up reply"))
+	if _, err := repo.SaveSessionSummary(ctx, SaveSessionSummaryInput{
+		SessionID:           watchSess.SessionID,
+		UpToSequence:        w2.assistantSeq,
+		UpToMessageID:       w2.assistantID,
+		SummaryText:         "Stale rolling S2 inheriting expired S1.",
+		SourceMessageIDs:    []string{w1Enq.UserMessageID, w1Enq.AssistantMessageID, w2.userID, w2.assistantID},
+		SourceContentHashes: []string{"", "", hex.EncodeToString(w2UserSum[:]), hex.EncodeToString(w2AsstSum[:])},
+		ModelProvider:       "ollama",
+	}); !errors.Is(err, ErrSessionSummarySourceChanged) {
+		t.Fatalf("rolling extension after watch sweep = %v, want ErrSessionSummarySourceChanged", err)
+	}
+
+	// 3. Concurrent DeleteMessage + SaveSessionSummary under -race must never
+	// leave a summary covering the deleted message!
+	for iter := range 10 {
+		rs, err := repo.CreateSession(ctx, fmt.Sprintf("Race %d", iter))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rt1 := enqueueCompletedTurn(t, ctx, repo, rs.SessionID, "turn one", "reply one")
+		rt2 := enqueueCompletedTurn(t, ctx, repo, rs.SessionID, "turn two", "reply two")
+
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, _ = repo.DeleteMessage(ctx, rs.SessionID, rt2.assistantID)
+		}()
+		go func() {
+			defer wg.Done()
+			<-start
+			_, _ = repo.SaveSessionSummary(ctx, SaveSessionSummaryInput{
+				SessionID:        rs.SessionID,
+				UpToSequence:     rt2.assistantSeq,
+				UpToMessageID:    rt2.assistantID,
+				SummaryText:      "Concurrent summary",
+				SourceMessageIDs: []string{rt1.userID, rt1.assistantID, rt2.userID, rt2.assistantID},
+				ModelProvider:    "ollama",
+			})
+		}()
+		close(start)
+		wg.Wait()
+
+		var surviving int
+		if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM session_summaries WHERE session_id = ?`, rs.SessionID).Scan(&surviving); err != nil {
+			t.Fatal(err)
+		}
+		if surviving != 0 {
+			t.Fatalf("iter %d: surviving summaries = %d after concurrent DeleteMessage + SaveSessionSummary, want 0", iter, surviving)
+		}
 	}
 }
 
