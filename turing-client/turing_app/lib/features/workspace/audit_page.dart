@@ -101,6 +101,10 @@ const List<String> _knownAuditActions = [
   'inbound_a2a.task.submitted',
   'inbound_a2a.task.read',
   'inbound_a2a.task.cancelled',
+  'blind_relay.connected',
+  'blind_relay.outage',
+  'blind_relay.envelope.rejected',
+  'blind_relay.peer.revoked',
   'channel.binding.created',
   'channel.binding.tokens_rotated',
   'channel.binding.revoked',
@@ -161,6 +165,8 @@ const List<String> _knownAuditActions = [
   'memory.sensitivity.override_used',
   'memory.session_settings.changed',
   'message.deleted',
+  'session.summary.saved',
+  'session.summary.invalidated',
   'session.deleted',
   'session.routed',
   'session.unrouted',
@@ -200,6 +206,8 @@ const Set<String> _dangerAuditActions = {
   'inbound_a2a.auth.failed',
   'inbound_a2a.rate_limited',
   'inbound_a2a.denied',
+  'blind_relay.outage',
+  'blind_relay.envelope.rejected',
   'channel.inbound.rejected',
   'channel.delivery.gone',
   'automation.tool.blocked',
@@ -232,6 +240,7 @@ const Set<String> _warningAuditActions = {
   'inbound_a2a.peer.revoked',
   'inbound_a2a.peer.deleted',
   'inbound_a2a.task.cancelled',
+  'blind_relay.peer.revoked',
   'channel.binding.revoked',
   'channel.binding.deleted',
   'channel.delivery.dropped',
@@ -253,6 +262,7 @@ const Set<String> _warningAuditActions = {
   'memory.candidate.expired',
   'memory.session_settings.changed',
   'message.deleted',
+  'session.summary.invalidated',
   'skill.import.discarded',
   'skill.import.rolled_back',
   'server.settings.updated',
@@ -294,11 +304,13 @@ const Set<String> _successAuditActions = {
   'inbound_a2a.card.read',
   'inbound_a2a.task.submitted',
   'inbound_a2a.task.read',
+  'blind_relay.connected',
   'channel.binding.created',
   'channel.binding.tokens_rotated',
   'channel.inbound.accepted',
   'channel.delivery.sent',
   'memory.candidate.extracted',
+  'session.summary.saved',
   'team.ask',
   'team.profile.saved',
   'skill.import.staged',
@@ -1526,6 +1538,7 @@ class _AuditEntryCard extends StatelessWidget {
     if (action.startsWith('inbound_mcp.oauth.')) return Icons.vpn_key_outlined;
     if (action.startsWith('inbound_mcp.')) return Icons.cable_outlined;
     if (action.startsWith('inbound_a2a.')) return Icons.swap_horiz_outlined;
+    if (action.startsWith('blind_relay.')) return Icons.vpn_lock_outlined;
     if (action.startsWith('channel.')) return Icons.chat_bubble_outline;
     if (action.startsWith('webhook.')) return Icons.webhook_outlined;
     if (action.startsWith('a2a.peer.') || action.startsWith('a2a.')) {
@@ -1549,6 +1562,7 @@ class _AuditEntryCard extends StatelessWidget {
       return Icons.shield_outlined;
     }
     if (action.startsWith('memory.')) return Icons.psychology_outlined;
+    if (action.startsWith('session.summary.')) return Icons.summarize_outlined;
     if (action.startsWith('message.') || action.startsWith('session.')) {
       return Icons.forum_outlined;
     }
@@ -1950,6 +1964,9 @@ class _AuditPayloadSection extends StatelessWidget {
   }
 
   String get _providerLabel {
+    if (action == 'session.summary.saved') {
+      return l10n.auditFieldSummaryProvider;
+    }
     if (action.startsWith('memory.sensitivity.')) {
       return l10n.auditFieldDestinationType;
     }
@@ -1963,6 +1980,9 @@ class _AuditPayloadSection extends StatelessWidget {
   }
 
   String get _methodLabel {
+    if (action == 'blind_relay.envelope.rejected') {
+      return l10n.auditFieldRelayStageOrTarget;
+    }
     if (action.startsWith('mcp.elicitation.')) {
       return l10n.auditFieldElicitationMode;
     }
@@ -1983,6 +2003,8 @@ class _AuditPayloadSection extends StatelessWidget {
     if (action == 'watch.suspended') return l10n.auditFieldSuspensionCause;
     if (action.startsWith('inbound_mcp.') ||
         action.startsWith('inbound_a2a.') ||
+        action.startsWith('blind_relay.') ||
+        action.startsWith('session.summary.') ||
         action.startsWith('channel.') ||
         action.startsWith('device.') ||
         action.startsWith('mcp.elicitation.') ||
@@ -2001,6 +2023,9 @@ class _AuditPayloadSection extends StatelessWidget {
   }
 
   String get _requestIdLabel {
+    if (action == 'session.summary.saved') {
+      return l10n.auditFieldSummaryId;
+    }
     if (action.startsWith('mcp.elicitation.')) {
       return l10n.auditFieldOperationId;
     }
@@ -2022,6 +2047,9 @@ class _AuditPayloadSection extends StatelessWidget {
   }
 
   String get _endpointHostLabel {
+    if (action.startsWith('blind_relay.')) {
+      return l10n.auditFieldRelayHost;
+    }
     if (action == 'watch.enabled' || action == 'watch.disabled') {
       return l10n.auditFieldWatchDestination;
     }

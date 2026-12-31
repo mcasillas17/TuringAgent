@@ -57,6 +57,10 @@ func allEvalScenarios() []evalScenario {
 		{id: "chntg001-telegram-dm-and-mob002-blind-relay", run: runScenarioCHNTG001TelegramDMAndMOB002BlindRelay},
 		// Domain 15: PRO-001 proactive GitHub watches, TUR-028b quiet gates, F17 sticky dismiss & F20 write-ahead hashes.
 		{id: "pro001-github-watches-quiet-and-f20-write-ahead", run: runScenarioPRO001GitHubWatchesQuietAndF20WriteAhead},
+		// Domain 16: MEM-014 strictly local session summaries, extractive fallback, delegation/MEM-009 exclusion & delete invalidation.
+		{id: "mem014-session-summary-hardening", run: runScenarioMEM014SessionSummaryHardening},
+		// Domain 17: MOB-002 native orchestrator relaybridge (inbound MCP MEM-017, inbound A2A, zero relay plaintext & peer revocation).
+		{id: "mob002-relaybridge-mcp-a2a-and-revocation", run: runScenarioMOB002RelayBridgeMCPA2AAndRevocation},
 	}
 }
 
@@ -154,6 +158,8 @@ func TestEvalReportReproducibility(t *testing.T) {
 		{id: "a2a002-inbound-isolation-and-sensitivity", run: runScenarioA2A002InboundIsolationAndSensitivity},
 		{id: "chntg001-telegram-dm-and-mob002-blind-relay", run: runScenarioCHNTG001TelegramDMAndMOB002BlindRelay},
 		{id: "pro001-github-watches-quiet-and-f20-write-ahead", run: runScenarioPRO001GitHubWatchesQuietAndF20WriteAhead},
+		{id: "mem014-session-summary-hardening", run: runScenarioMEM014SessionSummaryHardening},
+		{id: "mob002-relaybridge-mcp-a2a-and-revocation", run: runScenarioMOB002RelayBridgeMCPA2AAndRevocation},
 	}
 	var canonical [2][]byte
 	for i := range canonical {

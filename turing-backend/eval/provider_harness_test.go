@@ -28,6 +28,7 @@ type ScriptedReply struct {
 	ToolCalls    []ScriptedToolCall
 	InputTokens  int
 	OutputTokens int
+	HTTPStatus   int
 }
 
 // RequestResponder computes a deterministic reply from one captured request.
@@ -106,6 +107,14 @@ func (p *ScriptedProvider) handle(w http.ResponseWriter, r *http.Request) {
 	reply := ScriptedReply{Text: "Done.", InputTokens: 64, OutputTokens: 16}
 	if responder != nil {
 		reply = responder(captured)
+	}
+	if reply.HTTPStatus >= 400 {
+		msg := reply.Text
+		if msg == "" {
+			msg = http.StatusText(reply.HTTPStatus)
+		}
+		http.Error(w, msg, reply.HTTPStatus)
+		return
 	}
 	if len(reply.ToolCalls) > 0 {
 		p.toolCallsEmitted.Add(int32(len(reply.ToolCalls)))

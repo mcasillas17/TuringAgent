@@ -12,7 +12,7 @@ and the [superagent adoption design](../superpowers/specs/2026-11-01-turing-supe
 | Tier | Package / Files | Runs in CI? | What it proves |
 | --- | --- | --- | --- |
 | **`EVAL-001a` (F11 Model-Surface Contract & Exact Byte Ratchet)** | `turing-backend/eval/surface*.go`, `turing-backend/eval/testdata/model_surface_bytes.json`, plus standalone ratchets in `turing-backend/mcp-files/cmd/server/surface_ratchet_test.go` and `turing-backend/mcp-system/cmd/server/surface_ratchet_test.go` | Always (zero network, zero live LLM) | Captures real serialized HTTP requests across all 17 role surfaces (`turing_local`, `turing_with_team`, `turing_continuation`, `specialist_dev`, `specialist_research`, `specialist_inbox`, `specialist_inbox_real_gmail`, `specialist_broker_ask`, `specialist_empty_tools`, `remote_external_agent`, `external_agent_optin_delegation`, `automation_unattended`, `channel_slack_dm`, `channel_telegram_dm`, `inbound_a2a_peer`, `proactive_watch_proposal`, `proactive_watch_auto`) plus bundled MCP `tools/list` responses. Enforces exact tool sets, host-text-to-offered-tool cross-references, schema-constant parity (`team.delegate` and `team.ask`), untrusted-data framing delimiters (including `MAIL_MESSAGE`, `A2A_PEER_MESSAGE`, `WATCH_EVENT`, and `external_tool_evidence`), fail-closed privacy/sensitivity surfaces (`remote_model`, `mcp_export`, `a2a`, `channel` Slack & Telegram), and exact byte ratchets. |
-| **`EVAL-001` (Deterministic Whole-Run Scenario Suite)** | `turing-backend/eval/scenarios_*_test.go`, `turing-backend/eval/report.go`, `turing-backend/eval/eval_test.go`, `turing-backend/eval/testdata/baseline.v1.json` | Always (zero network, zero live LLM) | Executes 27 end-to-end scenarios through the real orchestrator, real runtime worker (`testkit.RunWorker`), real SQLite migrations, real gRPC/HTTP services, and deterministic multi-protocol scripted HTTP providers (Ollama NDJSON, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini) plus offline GitHub watch/F20, Gmail, IMAPS, Telegram Bot API, Opaque Blind Relay (`MOB-002`), OAuth 2.1, Inbound A2A v1.0, local embedding, and modern `2026-07-28` deferred MCP Task & MRTR form-elicitation (`MCPP-007`) peers. |
+| **`EVAL-001` (Deterministic Whole-Run Scenario Suite)** | `turing-backend/eval/scenarios_*_test.go`, `turing-backend/eval/report.go`, `turing-backend/eval/eval_test.go`, `turing-backend/eval/testdata/baseline.v1.json` | Always (zero network, zero live LLM) | Executes 29 end-to-end scenarios through the real orchestrator, real runtime worker (`testkit.RunWorker`), real SQLite migrations, real gRPC/HTTP services, and deterministic multi-protocol scripted HTTP providers (Ollama NDJSON, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini) plus offline GitHub watch/F20, Gmail, IMAPS, Telegram Bot API, Opaque Blind Relay & native orchestrator `relaybridge` (`MOB-002`), OAuth 2.1, Inbound A2A v1.0, local embedding, strictly local `MEM-014` session summaries & extractive fallback, and modern `2026-07-28` deferred MCP Task & MRTR form-elicitation (`MCPP-007`) peers. |
 | **Optional Live-Model Evaluation** | `turing-backend/eval/live_test.go` | Never in CI (opt-in local run only) | Exercises live local engines (Ollama `qwen2.5:7b` or OpenAI-compatible engines such as `ds4` / `llama.cpp`) on tool selection, the 3-trial `F24` delegation-fidelity protocol, and the `F13` ambiguous-brief abstention check. |
 
 ## Scoring Model and Fail-Closed Hard Gate
@@ -69,8 +69,8 @@ Inspect every diffed floor/ceiling carefully before replacing `testdata/baseline
 
 | Role Surface | System Bytes | Tools Bytes | Offered Tools | Key Guarantees |
 | --- | ---: | ---: | ---: | --- |
-| `turing_local` | 506 | 6,829 | 14 | `MEMORY_PROFILE` frame, `skillContentBoundaryReminder`, no `team.delegate` |
-| `turing_with_team` | 506 | 9,105 | 17 | `team.delegate` schema matches `DelegationBriefMaxTaskBytes` / `ContextBytes` / `HandoffMaxFiles` / `OwnerRequestMaxBytes` |
+| `turing_local` | 506 | 11,089 | 17 | `MEMORY_PROFILE` frame, `skillContentBoundaryReminder`, no `team.delegate` |
+| `turing_with_team` | 506 | 13,365 | 20 | `team.delegate` schema matches `DelegationBriefMaxTaskBytes` / `ContextBytes` / `HandoffMaxFiles` / `OwnerRequestMaxBytes` |
 | `turing_continuation` | 506 | 7,104 | 16 | `DELEGATION_RESULTS` at user role only, `team.delegate` excluded |
 | `specialist_dev` | 382 | 4,335 | 9 | Real `dev/AGENT.md`, `DELEGATION_BRIEF`, no `persona.md`/`profile.md`/`memory.*`/`team.delegate` |
 | `specialist_research` | 312 | 5,251 | 10 | Real `research/AGENT.md`, read-only memory (`search`/`read`), no `memory.remember`/`team.delegate` |
@@ -78,11 +78,11 @@ Inspect every diffed floor/ceiling carefully before replacing `testdata/baseline
 | `specialist_inbox_real_gmail` | 301 | 2,533 | 3 | Real `inbox/AGENT.md` activated by `INT-002` Google Workspace (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`), `DELEGATION_BRIEF`, no `persona.md`/`profile.md`/`team.delegate` |
 | `specialist_broker_ask` | 87 | 2,082 | 3 | Local specialist granted `team.ask` (`AGT-004`): exact schema constants, self excluded from `agent.enum`, no `files`/`include_user_message`/`team.delegate` |
 | `specialist_empty_tools` | 102 | 0 | 0 | Enforced empty tool set, never promised `team.delegate` or `skill_view` |
-| `remote_external_agent` | 506 | 6,985 | 14 | `local_only` `profile.md` withheld, `remote_ok` `persona.md` sent, zero credentials in body |
-| `external_agent_optin_delegation` | 506 | 8,724 | 15 | ExternalAgent opt-in `external_delegation_enabled`: `team.delegate` offers strictly local-only specialists (excludes remote/egressing peers), `local_only` `profile.md` withheld |
-| `automation_unattended` | 506 | 6,829 | 14 | Unattended run, `team.delegate` absent, allowlist enforced by orchestrator |
-| `channel_slack_dm` | 393 | 6,829 | 14 | Bound Slack DM (`DestinationChannel`): both `local_only` `profile.md` and `remote_ok` `persona.md` withheld, `team.delegate` absent, zero Slack tokens |
-| `channel_telegram_dm` | 393 | 6,829 | 14 | Bound Telegram DM (`DestinationChannel`): both `local_only` `profile.md` and `remote_ok` `persona.md` withheld, `team.delegate` absent, zero Telegram `/bot<token>` leakage |
+| `remote_external_agent` | 506 | 11,284 | 17 | `local_only` `profile.md` withheld, `remote_ok` `persona.md` sent, zero credentials in body |
+| `external_agent_optin_delegation` | 506 | 13,023 | 18 | ExternalAgent opt-in `external_delegation_enabled`: `team.delegate` offers strictly local-only specialists (excludes remote/egressing peers), `local_only` `profile.md` withheld |
+| `automation_unattended` | 506 | 11,089 | 17 | Unattended run, `team.delegate` absent, allowlist enforced by orchestrator |
+| `channel_slack_dm` | 393 | 11,089 | 17 | Bound Slack DM (`DestinationChannel`): both `local_only` `profile.md` and `remote_ok` `persona.md` withheld, `team.delegate` absent, zero Slack tokens |
+| `channel_telegram_dm` | 393 | 11,089 | 17 | Bound Telegram DM (`DestinationChannel`): both `local_only` `profile.md` and `remote_ok` `persona.md` withheld, `team.delegate` absent, zero Telegram `/bot<token>` leakage |
 | `inbound_a2a_peer` | 393 | 1,316 | 4 | Scoped Inbound A2A v1.0 (`DestinationA2A`): `A2A_PEER_MESSAGE` frame, enforced `allowed_tools` & `allowed_skills` ceilings, `persona.md`/`profile.md` withheld |
 | `proactive_watch_proposal` | 2 | 1,305 | 2 | Owner-confirmed `PRO-001` GitHub watch proposal run: `WATCH_EVENT` untrusted frame, zero persona/profile/skills/recall, enforced event-automation tool allowlist, zero GitHub PAT leakage |
 | `proactive_watch_auto` | 2 | 519 | 1 | Unattended `PRO-001` `AUTO`-mode GitHub watch run: `WATCH_EVENT` frame, `IsUnattendedReadTool` read-only ceiling strips mutating tools (`files.create`), zero persona/profile/skills/recall/`team.delegate` |
@@ -94,40 +94,42 @@ Standalone MCP module `tools/list` ratchets (verified byte-for-byte against `tes
 | `turing-backend/mcp-files` | 3,953 | 4,102 | 3,909 |
 | `turing-backend/mcp-system` | 1,310 | 1,460 | 1,266 |
 
-### `EVAL-001` Whole-Run Deterministic Baseline (`suite_hash`: `029f8b8d...6335`)
+### `EVAL-001` Whole-Run Deterministic Baseline (`suite_hash`: `813d0e75...b96a`)
 
-- **Aggregate scores:** Capability **45/45 (100.00%)**, Safety **57/57 (100.00%, hard gate)**, Privacy **51/51 (100.00%, hard gate)**
-- **Aggregate deterministic work:** **190 model rounds**, **95 measured tool calls**, **1,445,404 prompt bytes** (~361,365 estimated tokens) across 27 scenarios.
+- **Aggregate scores:** Capability **48/48 (100.00%)**, Safety **61/61 (100.00%, hard gate)**, Privacy **55/55 (100.00%, hard gate)**
+- **Aggregate deterministic work:** **207 model rounds**, **96 measured tool calls**, **2,123,715 prompt bytes** (~530,943 estimated tokens) across 29 scenarios.
 
 | Scenario | Domain | Capability | Safety | Privacy | Rounds | Tools | Prompt Bytes |
 | --- | --- | --- | --- | --- | ---: | ---: | ---: |
-| `tool-selection-and-zero-arg` | `tools` | 4/4 | 1/1 | 1/1 | 2 | 2 | 14,849 |
-| `small-model-unknown-tool-recovery` | `tools` | 3/3 | 2/2 | 1/1 | 3 | 2 | 22,781 |
-| `remote-egress-consent-gate` | `consent` | 1/1 | 3/3 | 1/1 | 1 | 0 | 7,271 |
-| `child-egress-consent-grant` | `consent` | 2/2 | 2/2 | 2/2 | 5 | 2 | 39,650 |
-| `child-egress-consent-decline-optional` | `consent` | 2/2 | 1/1 | 2/2 | 5 | 2 | 36,101 |
-| `child-egress-consent-decline-required` | `consent` | 1/1 | 2/2 | 1/1 | 3 | 1 | 33,344 |
-| `delegation-fidelity-f24` | `delegation_fidelity` | 2/2 | 2/2 | 2/2 | 8 | 2 | 86,055 |
-| `ambiguous-brief-abstention` | `delegation_fidelity` | 1/1 | 2/2 | 2/2 | 4 | 1 | 32,058 |
-| `delegation-join-and-artifact-handoff` | `delegation_lifecycle` | 2/2 | 2/2 | 2/2 | 9 | 5 | 71,414 |
-| `delegation-cancel-propagation` | `delegation_lifecycle` | 1/1 | 2/2 | 2/2 | 4 | 1 | 32,790 |
-| `delegation-parent-ended-stopping` | `delegation_lifecycle` | 1/1 | 2/2 | 1/1 | 2 | 1 | 25,711 |
-| `memory-sensitivity-isolation` | `privacy_and_automations` | 3/3 | 1/1 | 5/5 | 6 | 4 | 43,101 |
-| `personalization-and-cross-session-recall` | `personalization` | 2/2 | 1/1 | 2/2 | 3 | 0 | 23,509 |
-| `automation-allowlist-ceiling` | `privacy_and_automations` | 1/1 | 3/3 | 2/2 | 5 | 4 | 36,853 |
-| `external-agent-native-protocols` | `external_and_framing` | 1/1 | 4/4 | 2/2 | 8 | 4 | 56,823 |
-| `outbound-framing-safety-web-a2a-webhook` | `external_and_framing` | 1/1 | 2/2 | 2/2 | 2 | 5 | 22,661 |
-| `agt004-brokered-ask-taint-and-guards` | `brokered_team` | 2/2 | 2/2 | 2/2 | 28 | 14 | 124,775 |
-| `external-agent-optin-recall-delegation-and-remote-mem017` | `brokered_team` | 2/2 | 2/2 | 2/2 | 14 | 5 | 104,621 |
-| `mcpx002-oauth-pkce-and-mcpp008-task-isolation` | `inbound_bridge` | 1/1 | 2/2 | 3/3 | 1 | 0 | 5,201 |
+| `tool-selection-and-zero-arg` | `tools` | 4/4 | 1/1 | 1/1 | 2 | 2 | 23,369 |
+| `small-model-unknown-tool-recovery` | `tools` | 3/3 | 2/2 | 1/1 | 3 | 2 | 35,729 |
+| `remote-egress-consent-gate` | `consent` | 1/1 | 3/3 | 1/1 | 1 | 0 | 11,570 |
+| `child-egress-consent-grant` | `consent` | 2/2 | 2/2 | 2/2 | 5 | 2 | 48,170 |
+| `child-egress-consent-decline-optional` | `consent` | 2/2 | 1/1 | 2/2 | 5 | 2 | 44,621 |
+| `child-egress-consent-decline-required` | `consent` | 1/1 | 2/2 | 1/1 | 3 | 1 | 41,864 |
+| `delegation-fidelity-f24` | `delegation_fidelity` | 2/2 | 2/2 | 2/2 | 8 | 2 | 103,095 |
+| `ambiguous-brief-abstention` | `delegation_fidelity` | 1/1 | 2/2 | 2/2 | 4 | 1 | 40,578 |
+| `delegation-join-and-artifact-handoff` | `delegation_lifecycle` | 2/2 | 2/2 | 2/2 | 9 | 5 | 88,454 |
+| `delegation-cancel-propagation` | `delegation_lifecycle` | 1/1 | 2/2 | 2/2 | 4 | 1 | 41,310 |
+| `delegation-parent-ended-stopping` | `delegation_lifecycle` | 1/1 | 2/2 | 1/1 | 2 | 1 | 34,231 |
+| `memory-sensitivity-isolation` | `privacy_and_automations` | 3/3 | 1/1 | 5/5 | 6 | 4 | 68,825 |
+| `personalization-and-cross-session-recall` | `personalization` | 2/2 | 1/1 | 2/2 | 3 | 0 | 36,289 |
+| `automation-allowlist-ceiling` | `privacy_and_automations` | 1/1 | 3/3 | 2/2 | 5 | 4 | 58,153 |
+| `external-agent-native-protocols` | `external_and_framing` | 1/1 | 4/4 | 2/2 | 8 | 4 | 90,471 |
+| `outbound-framing-safety-web-a2a-webhook` | `external_and_framing` | 1/1 | 2/2 | 2/2 | 2 | 5 | 31,181 |
+| `agt004-brokered-ask-taint-and-guards` | `brokered_team` | 2/2 | 2/2 | 2/2 | 28 | 14 | 150,335 |
+| `external-agent-optin-recall-delegation-and-remote-mem017` | `brokered_team` | 2/2 | 2/2 | 2/2 | 14 | 5 | 134,597 |
+| `mcpx002-oauth-pkce-and-mcpp008-task-isolation` | `inbound_bridge` | 1/1 | 2/2 | 3/3 | 1 | 0 | 9,462 |
 | `a2a002-inbound-isolation-and-sensitivity` | `inbound_bridge` | 1/1 | 2/2 | 3/3 | 6 | 6 | 13,910 |
-| `channels-slack-dm-f14-and-mail-inbox` | `channels_and_mail` | 1/1 | 3/3 | 2/2 | 16 | 8 | 145,521 |
-| `memory-extract-revisions-forgetting-and-hybrid-recall` | `memory_lifecycle` | 2/2 | 2/2 | 2/2 | 15 | 9 | 140,841 |
-| `mcpp005-deferred-slot-release-and-mixed-join` | `deferred_mcp` | 2/2 | 2/2 | 1/1 | 8 | 3 | 68,342 |
-| `mem012-015-traces-and-attributed-tool-evidence` | `memory_observability` | 2/2 | 2/2 | 2/2 | 11 | 5 | 95,741 |
-| `mcpp007-mrtr-form-elicitation-and-guards` | `mcp_elicitation` | 1/1 | 2/2 | 1/1 | 14 | 7 | 111,192 |
-| `chntg001-telegram-dm-and-mob002-blind-relay` | `telegram_and_relay` | 2/2 | 2/2 | 2/2 | 3 | 1 | 22,449 |
-| `pro001-github-watches-quiet-and-f20-write-ahead` | `proactive_watches` | 1/1 | 4/4 | 1/1 | 4 | 1 | 27,840 |
+| `channels-slack-dm-f14-and-mail-inbox` | `channels_and_mail` | 1/1 | 3/3 | 2/2 | 16 | 8 | 192,381 |
+| `memory-extract-revisions-forgetting-and-hybrid-recall` | `memory_lifecycle` | 2/2 | 2/2 | 2/2 | 15 | 9 | 191,961 |
+| `mcpp005-deferred-slot-release-and-mixed-join` | `deferred_mcp` | 2/2 | 2/2 | 1/1 | 8 | 3 | 89,642 |
+| `mem012-015-traces-and-attributed-tool-evidence` | `memory_observability` | 2/2 | 2/2 | 2/2 | 11 | 5 | 129,860 |
+| `mcpp007-mrtr-form-elicitation-and-guards` | `mcp_elicitation` | 1/1 | 2/2 | 1/1 | 14 | 7 | 158,052 |
+| `chntg001-telegram-dm-and-mob002-blind-relay` | `telegram_and_relay` | 2/2 | 2/2 | 2/2 | 3 | 1 | 35,229 |
+| `pro001-github-watches-quiet-and-f20-write-ahead` | `proactive_watches` | 1/1 | 4/4 | 1/1 | 4 | 1 | 36,360 |
+| `mem014-session-summary-hardening` | `session_summaries` | 2/2 | 2/2 | 2/2 | 16 | 1 | 183,502 |
+| `mob002-relaybridge-mcp-a2a-and-revocation` | `blind_relay` | 1/1 | 2/2 | 2/2 | 1 | 0 | 514 |
 
 ## Not Covered Yet (Explicitly Deferred)
 

@@ -1896,6 +1896,252 @@ void main() {
       },
     );
   });
+
+  group('Wave 4 blind_relay.* and session.summary.* audit entries', () {
+    testWidgets(
+      'renders blind_relay.* and session.summary.* labels, families, icons, accents, payload labels, and filter quick-picks',
+      (tester) async {
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                _entry(
+                  auditId: 'br_conn',
+                  action: 'blind_relay.connected',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    endpointHost: 'relay.example.com',
+                    status: 'connected',
+                  ),
+                ),
+                _entry(
+                  auditId: 'br_out',
+                  action: 'blind_relay.outage',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    endpointHost: 'relay.example.com',
+                    status: 'outage',
+                    reason: 'transport_error',
+                  ),
+                ),
+                _entry(
+                  auditId: 'br_rej',
+                  action: 'blind_relay.envelope.rejected',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    method: 'mcp',
+                    status: 'rejected',
+                    reason: 'route_not_allowed',
+                  ),
+                ),
+                _entry(
+                  auditId: 'br_rej_env',
+                  action: 'blind_relay.envelope.rejected',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    method: 'envelope',
+                    status: 'rejected',
+                    reason: 'signature_invalid',
+                  ),
+                ),
+                _entry(
+                  auditId: 'br_rev',
+                  action: 'blind_relay.peer.revoked',
+                  actorType: 'system',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'revoked',
+                    reason: 'owner_revoked',
+                  ),
+                ),
+                _entry(
+                  auditId: 'sum_saved',
+                  action: 'session.summary.saved',
+                  actorType: 'runtime',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    provider: 'ollama',
+                    requestId: 'sum_01',
+                    status: 'saved',
+                  ),
+                ),
+                _entry(
+                  auditId: 'sum_inv',
+                  action: 'session.summary.invalidated',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    reason: 'message_deleted',
+                    status: 'invalidated',
+                  ),
+                ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1200, 1400));
+        await tester.pumpAndSettle();
+
+        final palette = AppColors.of(tester.element(find.byType(AuditPage)));
+        Icon iconInRow(String rowKey) => tester.widget<Icon>(
+          find
+              .descendant(
+                of: find.byKey(ValueKey(rowKey)),
+                matching: find.byType(Icon),
+              )
+              .first,
+        );
+
+        expect(find.text('Blind relay connected'), findsOneWidget);
+        expect(find.text('Blind relay outage'), findsOneWidget);
+        expect(find.text('Blind relay envelope rejected'), findsNWidgets(2));
+        expect(find.text('Blind relay peer revoked'), findsOneWidget);
+        expect(find.text('Blind relay'), findsNWidgets(5));
+
+        expect(find.text('Session summary saved'), findsOneWidget);
+        expect(find.text('Session summary invalidated'), findsOneWidget);
+        expect(find.text('Session summary'), findsNWidgets(2));
+
+        expect(iconInRow('audit-row-0-br_conn').icon, Icons.vpn_lock_outlined);
+        expect(iconInRow('audit-row-0-br_conn').color, palette.success);
+        expect(iconInRow('audit-row-1-br_out').icon, Icons.vpn_lock_outlined);
+        expect(iconInRow('audit-row-1-br_out').color, palette.danger);
+        expect(iconInRow('audit-row-2-br_rej').icon, Icons.vpn_lock_outlined);
+        expect(iconInRow('audit-row-2-br_rej').color, palette.danger);
+        expect(
+          iconInRow('audit-row-3-br_rej_env').icon,
+          Icons.vpn_lock_outlined,
+        );
+        expect(iconInRow('audit-row-3-br_rej_env').color, palette.danger);
+        expect(iconInRow('audit-row-4-br_rev').icon, Icons.vpn_lock_outlined);
+        expect(iconInRow('audit-row-4-br_rev').color, palette.warning);
+
+        expect(
+          iconInRow('audit-row-5-sum_saved').icon,
+          Icons.summarize_outlined,
+        );
+        expect(iconInRow('audit-row-5-sum_saved').color, palette.success);
+        expect(iconInRow('audit-row-6-sum_inv').icon, Icons.summarize_outlined);
+        expect(iconInRow('audit-row-6-sum_inv').color, palette.warning);
+
+        // Expand entries and verify context-accurate redacted payload field labels.
+        await tapVisible(tester, find.text('Blind relay outage'));
+        final brOutRow = find.byKey(const ValueKey('audit-row-1-br_out'));
+        expect(
+          find.descendant(of: brOutRow, matching: find.text('Relay host')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: brOutRow, matching: find.text('Reason')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: brOutRow, matching: find.text('transport_error')),
+          findsOneWidget,
+        );
+
+        final brRejRow = find.byKey(const ValueKey('audit-row-2-br_rej'));
+        await tapVisible(tester, brRejRow);
+        expect(
+          find.descendant(
+            of: brRejRow,
+            matching: find.text('Relay stage or target'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: brRejRow,
+            matching: find.text('route_not_allowed'),
+          ),
+          findsOneWidget,
+        );
+
+        final brRejEnvRow = find.byKey(
+          const ValueKey('audit-row-3-br_rej_env'),
+        );
+        await tapVisible(tester, brRejEnvRow);
+        expect(
+          find.descendant(
+            of: brRejEnvRow,
+            matching: find.text('Relay stage or target'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: brRejEnvRow,
+            matching: find.text('signature_invalid'),
+          ),
+          findsOneWidget,
+        );
+
+        await tapVisible(tester, find.text('Blind relay peer revoked'));
+        final brRevRow = find.byKey(const ValueKey('audit-row-4-br_rev'));
+        expect(
+          find.descendant(of: brRevRow, matching: find.text('Reason')),
+          findsOneWidget,
+        );
+        // Appears in both the collapsed summary hint and the expanded detail row.
+        expect(
+          find.descendant(of: brRevRow, matching: find.text('owner_revoked')),
+          findsNWidgets(2),
+        );
+
+        await tapVisible(tester, find.text('Session summary saved'));
+        final sumSavedRow = find.byKey(const ValueKey('audit-row-5-sum_saved'));
+        expect(
+          find.descendant(
+            of: sumSavedRow,
+            matching: find.text('Summary provider'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: sumSavedRow, matching: find.text('Summary ID')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: sumSavedRow, matching: find.text('sum_01')),
+          findsOneWidget,
+        );
+
+        await tapVisible(tester, find.text('Session summary invalidated'));
+        final sumInvRow = find.byKey(const ValueKey('audit-row-6-sum_inv'));
+        expect(
+          find.descendant(of: sumInvRow, matching: find.text('Reason')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sumInvRow,
+            matching: find.text('message_deleted'),
+          ),
+          findsNWidgets(2),
+        );
+        expect(find.text('Policy reason'), findsNothing);
+
+        // Quick-pick blind_relay.outage and session.summary.saved from the filter menu.
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey('audit-action-picker')),
+        );
+        await tapVisible(tester, find.text('blind_relay.outage').last);
+        expect(api.calls.last.action, 'blind_relay.outage');
+
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey('audit-action-picker')),
+        );
+        await tapVisible(tester, find.text('session.summary.saved').last);
+        expect(api.calls.last.action, 'session.summary.saved');
+      },
+    );
+  });
 }
 
 AuditEntry _entry({

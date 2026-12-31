@@ -992,6 +992,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActionFamilyInboundA2a => 'Inbound A2A';
 
   @override
+  String get auditActionFamilyBlindRelay => 'Blind relay';
+
+  @override
   String get auditActionFamilyChannel => 'Channel gateway';
 
   @override
@@ -1056,6 +1059,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditActionFamilyIntegration => 'Integration';
+
+  @override
+  String get auditActionFamilySessionSummary => 'Session summary';
 
   @override
   String get auditActionFamilySession => 'Conversation';
@@ -1449,6 +1455,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActionDeviceRevoked => 'Device revoked';
 
   @override
+  String get auditActionBlindRelayConnected => 'Blind relay connected';
+
+  @override
+  String get auditActionBlindRelayOutage => 'Blind relay outage';
+
+  @override
+  String get auditActionBlindRelayEnvelopeRejected =>
+      'Blind relay envelope rejected';
+
+  @override
+  String get auditActionBlindRelayPeerRevoked => 'Blind relay peer revoked';
+
+  @override
+  String get auditActionSessionSummarySaved => 'Session summary saved';
+
+  @override
+  String get auditActionSessionSummaryInvalidated =>
+      'Session summary invalidated';
+
+  @override
   String get auditPayloadStateUnspecifiedLabel => 'State unknown';
 
   @override
@@ -1586,6 +1612,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldProvider => 'Provider';
 
   @override
+  String get auditFieldSummaryProvider => 'Summary provider';
+
+  @override
   String get auditFieldPlatform => 'Platform';
 
   @override
@@ -1619,6 +1648,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldMethod => 'Method';
 
   @override
+  String get auditFieldRelayStageOrTarget => 'Relay stage or target';
+
+  @override
   String get auditFieldElicitationMode => 'Elicitation mode';
 
   @override
@@ -1632,6 +1664,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldRequestId => 'Request ID';
+
+  @override
+  String get auditFieldSummaryId => 'Summary ID';
 
   @override
   String get auditFieldOperationId => 'Operation ID';
@@ -1674,6 +1709,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldEndpointHost => 'Endpoint host';
+
+  @override
+  String get auditFieldRelayHost => 'Relay host';
 
   @override
   String get auditFieldWatchDestination => 'Destination';

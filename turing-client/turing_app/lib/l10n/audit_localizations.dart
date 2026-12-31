@@ -91,6 +91,9 @@ String? localizedAuditActionFamilyLabel(
   if (action.startsWith('inbound_a2a.')) {
     return l10n.auditActionFamilyInboundA2a;
   }
+  if (action.startsWith('blind_relay.')) {
+    return l10n.auditActionFamilyBlindRelay;
+  }
   if (action.startsWith('channel.')) {
     return l10n.auditActionFamilyChannel;
   }
@@ -161,6 +164,9 @@ String? localizedAuditActionFamilyLabel(
   }
   if (action.startsWith('integration.')) {
     return l10n.auditActionFamilyIntegration;
+  }
+  if (action.startsWith('session.summary.')) {
+    return l10n.auditActionFamilySessionSummary;
   }
   if (action.startsWith('session.')) {
     return l10n.auditActionFamilySession;
@@ -406,6 +412,18 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionDeviceTokenIssued;
     case 'device.revoked':
       return l10n.auditActionDeviceRevoked;
+    case 'blind_relay.connected':
+      return l10n.auditActionBlindRelayConnected;
+    case 'blind_relay.outage':
+      return l10n.auditActionBlindRelayOutage;
+    case 'blind_relay.envelope.rejected':
+      return l10n.auditActionBlindRelayEnvelopeRejected;
+    case 'blind_relay.peer.revoked':
+      return l10n.auditActionBlindRelayPeerRevoked;
+    case 'session.summary.saved':
+      return l10n.auditActionSessionSummarySaved;
+    case 'session.summary.invalidated':
+      return l10n.auditActionSessionSummaryInvalidated;
     default:
       return null;
   }

@@ -60,41 +60,51 @@ func allEvalSecrets(extra ...string) []string {
 }
 
 type harnessOptions struct {
-	agentTeamEnabled            bool
-	profiles                    map[string]string // profileID -> AGENT.md contents
-	persona                     string
-	profile                     string
-	skills                      map[string]string // "category/slug" -> SKILL.md contents
-	enableMemory                bool
-	webEnabled                  bool
-	webSearchEndpoint           string
-	webAllowedDomains           []string
-	enableRecall                bool
-	withStubGmail               bool
-	maxDelegations              int
-	channelGatewayEnabled       bool
-	mcpClientEra                mcpwire.ClientEra
-	mcpTasksEnabled             bool
-	mcpDeferredResultsEnabled   bool
-	mcpDeferredTimeoutMS        int
-	mcpElicitationEnabled       bool
-	proactiveAutoEnabled        bool
-	toolEvidenceAllowlist       []string
-	toolEvidenceMaxBytes        int
-	mcpServerAllowedOrigins     []string
-	mcpServerPublicURL          string
-	mcpOAuthEnabled             bool
-	mcpOAuthDCREnabled          bool
-	mcpOAuthAllowedRedirectURIs []string
-	inboundA2AEnabled           bool
-	inboundA2APublicURL         string
-	inboundA2AAllowedOrigins    []string
-	localEmbeddingsEnabled      bool
-	localEmbeddingsEngine       string
-	localEmbeddingsURL          string
-	localEmbeddingsModel        string
-	maxConcurrentRuns           int
-	maxToolCallsPerRun          int
+	agentTeamEnabled                bool
+	profiles                        map[string]string // profileID -> AGENT.md contents
+	persona                         string
+	profile                         string
+	skills                          map[string]string // "category/slug" -> SKILL.md contents
+	enableMemory                    bool
+	webEnabled                      bool
+	webSearchEndpoint               string
+	webAllowedDomains               []string
+	enableRecall                    bool
+	withStubGmail                   bool
+	maxDelegations                  int
+	channelGatewayEnabled           bool
+	mcpClientEra                    mcpwire.ClientEra
+	mcpTasksEnabled                 bool
+	mcpDeferredResultsEnabled       bool
+	mcpDeferredTimeoutMS            int
+	mcpElicitationEnabled           bool
+	proactiveAutoEnabled            bool
+	toolEvidenceAllowlist           []string
+	toolEvidenceMaxBytes            int
+	mcpServerAllowedOrigins         []string
+	mcpServerPublicURL              string
+	mcpOAuthEnabled                 bool
+	mcpOAuthDCREnabled              bool
+	mcpOAuthAllowedRedirectURIs     []string
+	inboundA2AEnabled               bool
+	inboundA2APublicURL             string
+	inboundA2AAllowedOrigins        []string
+	localEmbeddingsEnabled          bool
+	localEmbeddingsEngine           string
+	localEmbeddingsURL              string
+	localEmbeddingsModel            string
+	maxConcurrentRuns               int
+	maxToolCallsPerRun              int
+	sessionSummariesEnabled         bool
+	contextWindowTokens             int
+	maxOutputTokens                 int
+	mcpServerEnabled                bool
+	blindRelayEnabled               bool
+	blindRelayURL                   string
+	blindRelayHubKeyFile            string
+	blindRelayPeersFile             string
+	blindRelayPollIntervalMS        int
+	blindRelayAllowInsecureLoopback bool
 }
 
 type evalHarness struct {
@@ -124,12 +134,14 @@ type evalHarness struct {
 	automations      turingv1.AutomationServiceClient
 	audit            turingv1.AuditServiceClient
 	events           turingv1.EventServiceClient
+	health           turingv1.HealthServiceClient
 	watches          turingv1.WatchServiceClient
 	mcpRegistry      turingv1.McpRegistryServiceClient
 	inboundMCP       turingv1.InboundMcpServiceClient
 	inboundA2A       turingv1.InboundA2AServiceClient
 	channels         turingv1.ChannelServiceClient
 	internalChannels turingv1.ChannelServiceClient
+	internalRuntime  turingv1.RuntimeServiceClient
 
 	memoryRoot string
 	teamRoot   string
@@ -209,6 +221,14 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 	if maxToolCalls <= 0 {
 		maxToolCalls = 10
 	}
+	contextWindow := opts.contextWindowTokens
+	if contextWindow <= 0 {
+		contextWindow = 32768
+	}
+	maxOutput := opts.maxOutputTokens
+	if maxOutput <= 0 {
+		maxOutput = 2048
+	}
 	queueWait := 0
 	reaperMS := 0
 	if opts.agentTeamEnabled {
@@ -230,64 +250,76 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 	}
 
 	app, err := orchestratortestkit.NewApp(orchestratortestkit.Config{
-		ClientAPIKey:                evalClientKey,
-		RuntimeToken:                evalRuntimeToken,
-		ApprovalConsumerToken:       evalApprovalConsumerToken,
-		ChannelGatewayToken:         channelToken,
-		ApprovalJWTSecret:           evalApprovalJWTSecret,
-		EgressSigningSecret:         evalEgressSecret,
-		IntegrationKey:              strings.Repeat("ab", 32),
-		DatabasePath:                filepath.Join(t.TempDir(), "eval.db"),
-		SkillsRoot:                  skillsRoot,
-		MemoryRoot:                  memoryRoot,
-		MemoryDisplayRoot:           memoryRoot,
-		ToolEvidenceAllowlist:       opts.toolEvidenceAllowlist,
-		ToolEvidenceMaxBytes:        opts.toolEvidenceMaxBytes,
-		TeamRoot:                    teamRoot,
-		LocalModel:                  evalLocalModel,
-		LocalEmbeddingsEnabled:      opts.localEmbeddingsEnabled,
-		LocalEmbeddingsEngine:       opts.localEmbeddingsEngine,
-		LocalEmbeddingsURL:          opts.localEmbeddingsURL,
-		LocalEmbeddingsModel:        opts.localEmbeddingsModel,
-		LocalEmbeddingsTimeoutMS:    5000,
-		OpenAIBaseURL:               provider.URL() + "/v1",
-		OpenAIModel:                 evalOpenAIModel,
-		OpenAIEnabled:               true,
-		AgentCredentialNames:        credNames,
-		FilesMCPEnabled:             true,
-		MCPFilesBaseURL:             filesMCP.BaseURL(),
-		MCPFilesCleanupToken:        evalFilesCleanupToken,
-		MCPClientEra:                opts.mcpClientEra,
-		MCPTasksEnabled:             opts.mcpTasksEnabled,
-		MCPDeferredResultsEnabled:   opts.mcpDeferredResultsEnabled,
-		MCPDeferredTimeoutMS:        opts.mcpDeferredTimeoutMS,
-		MCPElicitationEnabled:       opts.mcpElicitationEnabled,
-		AgentTeamEnabled:            opts.agentTeamEnabled,
-		ProactiveAutoEnabled:        opts.proactiveAutoEnabled,
-		MaxDelegationsPerRun:        maxDelegations,
-		DelegationResultMaxBytes:    8192,
-		QueueMaxWaitMS:              queueWait,
-		JobReaperIntervalMS:         reaperMS,
-		JobTimeoutMS:                30000,
-		JobMaxAttempts:              1,
-		MaxConcurrentRunsGeneral:    maxConcurrent,
-		MaxToolCallsPerRun:          maxToolCalls,
-		ApprovalTTLMS:               30000,
-		WebEnabled:                  opts.webEnabled,
-		WebSearchProvider:           webSearchProvider,
-		WebSearchEndpoint:           webSearchEndpoint,
-		WebSearchAPIKey:             webSearchKey,
-		WebAllowedDomains:           opts.webAllowedDomains,
-		WebMaxResponseBytes:         64 * 1024,
-		WebTimeoutMS:                5000,
-		MCPServerAllowedOrigins:     opts.mcpServerAllowedOrigins,
-		MCPServerPublicURL:          opts.mcpServerPublicURL,
-		MCPOAuthEnabled:             opts.mcpOAuthEnabled,
-		MCPOAuthDCREnabled:          opts.mcpOAuthDCREnabled,
-		MCPOAuthAllowedRedirectURIs: opts.mcpOAuthAllowedRedirectURIs,
-		InboundA2AEnabled:           opts.inboundA2AEnabled,
-		InboundA2APublicURL:         opts.inboundA2APublicURL,
-		InboundA2AAllowedOrigins:    opts.inboundA2AAllowedOrigins,
+		ClientAPIKey:                    evalClientKey,
+		RuntimeToken:                    evalRuntimeToken,
+		ApprovalConsumerToken:           evalApprovalConsumerToken,
+		ChannelGatewayToken:             channelToken,
+		ApprovalJWTSecret:               evalApprovalJWTSecret,
+		EgressSigningSecret:             evalEgressSecret,
+		IntegrationKey:                  strings.Repeat("ab", 32),
+		DatabasePath:                    filepath.Join(t.TempDir(), "eval.db"),
+		SkillsRoot:                      skillsRoot,
+		MemoryRoot:                      memoryRoot,
+		MemoryDisplayRoot:               memoryRoot,
+		ToolEvidenceAllowlist:           opts.toolEvidenceAllowlist,
+		ToolEvidenceMaxBytes:            opts.toolEvidenceMaxBytes,
+		TeamRoot:                        teamRoot,
+		LocalModel:                      evalLocalModel,
+		LocalContextWindowTokens:        contextWindow,
+		LocalEmbeddingsEnabled:          opts.localEmbeddingsEnabled,
+		LocalEmbeddingsEngine:           opts.localEmbeddingsEngine,
+		LocalEmbeddingsURL:              opts.localEmbeddingsURL,
+		LocalEmbeddingsModel:            opts.localEmbeddingsModel,
+		LocalEmbeddingsTimeoutMS:        5000,
+		OpenAIBaseURL:                   provider.URL() + "/v1",
+		OpenAIModel:                     evalOpenAIModel,
+		OpenAIEnabled:                   true,
+		OpenAIContextWindowTokens:       contextWindow,
+		SessionSummariesEnabled:         opts.sessionSummariesEnabled,
+		AgentCredentialNames:            credNames,
+		FilesMCPEnabled:                 true,
+		MCPFilesBaseURL:                 filesMCP.BaseURL(),
+		MCPFilesCleanupToken:            evalFilesCleanupToken,
+		MCPClientEra:                    opts.mcpClientEra,
+		MCPTasksEnabled:                 opts.mcpTasksEnabled,
+		MCPDeferredResultsEnabled:       opts.mcpDeferredResultsEnabled,
+		MCPDeferredTimeoutMS:            opts.mcpDeferredTimeoutMS,
+		MCPElicitationEnabled:           opts.mcpElicitationEnabled,
+		AgentTeamEnabled:                opts.agentTeamEnabled,
+		ProactiveAutoEnabled:            opts.proactiveAutoEnabled,
+		MaxDelegationsPerRun:            maxDelegations,
+		DelegationResultMaxBytes:        8192,
+		QueueMaxWaitMS:                  queueWait,
+		JobReaperIntervalMS:             reaperMS,
+		JobTimeoutMS:                    30000,
+		JobMaxAttempts:                  1,
+		MaxConcurrentRunsGeneral:        maxConcurrent,
+		MaxToolCallsPerRun:              maxToolCalls,
+		ApprovalTTLMS:                   30000,
+		WebEnabled:                      opts.webEnabled,
+		WebSearchProvider:               webSearchProvider,
+		WebSearchEndpoint:               webSearchEndpoint,
+		WebSearchAPIKey:                 webSearchKey,
+		WebAllowedDomains:               opts.webAllowedDomains,
+		WebMaxResponseBytes:             64 * 1024,
+		WebTimeoutMS:                    5000,
+		MCPServerEnabled:                opts.mcpServerEnabled,
+		MCPServerAllowedOrigins:         opts.mcpServerAllowedOrigins,
+		MCPServerPublicURL:              opts.mcpServerPublicURL,
+		MCPOAuthEnabled:                 opts.mcpOAuthEnabled,
+		MCPOAuthDCREnabled:              opts.mcpOAuthDCREnabled,
+		MCPOAuthAllowedRedirectURIs:     opts.mcpOAuthAllowedRedirectURIs,
+		InboundA2AEnabled:               opts.inboundA2AEnabled,
+		InboundA2APublicURL:             opts.inboundA2APublicURL,
+		InboundA2AAllowedOrigins:        opts.inboundA2AAllowedOrigins,
+		BlindRelayEnabled:               opts.blindRelayEnabled,
+		BlindRelayURL:                   opts.blindRelayURL,
+		BlindRelayHubKeyFile:            opts.blindRelayHubKeyFile,
+		BlindRelayPeersFile:             opts.blindRelayPeersFile,
+		BlindRelayPollIntervalMS:        opts.blindRelayPollIntervalMS,
+		BlindRelayRequestTimeoutMS:      10000,
+		BlindRelayEnvelopeTTLMS:         30000,
+		BlindRelayAllowInsecureLoopback: opts.blindRelayAllowInsecureLoopback,
 	})
 	if err != nil {
 		t.Fatalf("orchestratortestkit.NewApp: %v", err)
@@ -336,12 +368,14 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		automations:       turingv1.NewAutomationServiceClient(publicConn),
 		audit:             turingv1.NewAuditServiceClient(publicConn),
 		events:            turingv1.NewEventServiceClient(publicConn),
+		health:            turingv1.NewHealthServiceClient(publicConn),
 		watches:           turingv1.NewWatchServiceClient(publicConn),
 		mcpRegistry:       turingv1.NewMcpRegistryServiceClient(publicConn),
 		inboundMCP:        turingv1.NewInboundMcpServiceClient(publicConn),
 		inboundA2A:        turingv1.NewInboundA2AServiceClient(publicConn),
 		channels:          turingv1.NewChannelServiceClient(publicConn),
 		internalChannels:  turingv1.NewChannelServiceClient(internalConn),
+		internalRuntime:   turingv1.NewRuntimeServiceClient(internalConn),
 		memoryRoot:        memoryRoot,
 		teamRoot:          teamRoot,
 		skillsRoot:        skillsRoot,
@@ -380,8 +414,8 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 			OpenAIModel:             evalOpenAIModel,
 			OllamaBaseURL:           provider.URL(),
 			LocalModel:              evalLocalModel,
-			ContextWindowTokens:     32768,
-			MaxOutputTokens:         2048,
+			ContextWindowTokens:     contextWindow,
+			MaxOutputTokens:         maxOutput,
 			MCPSystemBaseURL:        systemMCP.URL(),
 			MCPSystemToken:          "sys-token",
 			MCPFilesBaseURL:         filesMCP.MCPURL(),
@@ -389,6 +423,7 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 			ExternalAgentAPIKeys:    extKeys,
 			ExternalAgentHTTPClient: provider.Client(),
 			EnableRecall:            opts.enableRecall,
+			EnableSessionSummaries:  opts.sessionSummariesEnabled,
 		})
 	}()
 	h.stopWorker = stopWorker
