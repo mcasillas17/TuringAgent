@@ -2050,6 +2050,28 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-017 - Bounded retention
 
+- **Status:** Shipped.
+  - Migration `0059_bounded_retention_and_replay_watermarks.sql` adds per-session
+    `event_sequence_high_water` and `events_pruned_through_sequence` columns on
+    `sessions` plus bounded retention sweep indexes.
+  - `SettingsService` (`SERVER_SETTINGS_GROUP_RETENTION = 5`, OPS-002 compare-and-set)
+    exposes default-safe policies (`0` days = preserve indefinitely across all
+    six categories: events, operational audit, tool results, rejected memory
+    candidates, channel envelopes, and trash/receipts) plus content-free
+    `RetentionSweepSummary` observability counters.
+  - `service/retention.Service.SweepDuty` runs on `maintenance.Loop` (never
+    blocking the job reaper) in bounded per-category batches (`10..1000`,
+    default `200`), strictly excluding active/queued/waiting_approval/recovering
+    runs, pending approvals, unjoined delegations, active deferred MCP
+    operations, and deleting sessions; audit pruning uses a closed allowlist of
+    high-volume operational actions so all security, consent, approval, device,
+    deletion, settings, retention, and key-custody evidence remains immutable.
+  - Contiguous oldest-prefix event pruning advances `events_pruned_through_sequence`
+    and `event_sequence_high_water` atomically (preserving latest
+    `session.updated` and preventing sequence reuse); `EventService.ListEvents`
+    returns `resync_required=true` + `pruned_through_sequence`, and
+    `SubscribeSessionEvents` fails with `FailedPrecondition` (`resync required`)
+    instead of silently omitting pruned history.
 - **Outcome:** Events, audit, tool results, rejected candidates, channel
   envelopes, and trash cannot grow forever.
 - **Scope:** Default-safe policies, bounded sweeps, active-run exclusions,
@@ -2060,6 +2082,46 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-022 - Encrypted database and retirement
 
+- **Status:** Shipped (per approved design
+  `docs/architecture/tur-022-encrypted-database-retirement-design.md`; OS
+  secure-storage host keystore custody ships wired in the desktop app as
+  `encryption_only`, while native hardware-bound non-exportable Secure Enclave
+  / TPM `retirement_eligible` custody and the launchd auto-unlock broker remain
+  explicitly deferred as documented).
+  - Pinned SQLCipher `4.22.0` (SQLite `3.55.0` baseline, FTS5 + memory temp
+    store, SHA-256 verified in `tools/sqlcipher/build.sh`) built in
+    `orchestrator-go/Dockerfile` (`-tags=sqlite_fts5,libsqlite3`) and proved on
+    every PR by CI's `go-sqlcipher` job. Per-connection keying runs inside
+    `sqlite3_open_v2` via a thread-bound `sqlite3_auto_extension` (`sqlite3_key`
+    with immediate volatile wipe) ahead of `mattn/go-sqlite3`'s pre-hook
+    PRAGMAs, keeping `_locking_mode=EXCLUSIVE` in the key-free DSN (zero `-shm`
+    wal-index), `PRAGMA cipher_version` + `SELECT count(*) FROM sqlite_master`
+    probes, `PRAGMA temp_store=MEMORY`, and `mode=rw` (never `O_CREAT`) on
+    existing encrypted opens.
+  - Distinct key domains (`turing-backend/internal/dbkey` stdlib-only vs
+    `TURING_INTEGRATION_KEY` `secretbox`, actively refusing domain collision);
+    configuration adds only `DATABASE_ENCRYPTION` (`off` | `keystore`), never
+    key material.
+  - Public-only `DatabaseSecurityService` (`proto/turing/v1/database_security.proto`)
+    and lifecycle gate interceptors enforce `LOCKED` / `MIGRATING` / `OPEN` /
+    `RETIRING` / `RETIRED` states, loopback-only `UnlockDatabase`, durable
+    automation lock failure recording (`data/automation-locked-failures.jsonl`,
+    zero buffering/replay), deterministic restart sentinels, staged
+    adaptive-budget (`≤ 250 ms` batch, `≤ 1000` rows / `≤ 4 MiB`, adaptive
+    halving to floor 16, `≤ 500 ms` cancel, resume `≤ 1` batch) encrypt /
+    DEK-rotate / rollback with order-checked `turing.db.swap-intent` recovery
+    and ULID-archived superseded predecessors, KEK wrapper rotation without
+    modifying `turing.db`, encrypted online backups + separate
+    `TURING_INTEGRATION_KEY` credential-domain restore reporting, checked
+    managed-artifact inventory (`skills/imported/*/SKILL.md` disclosed, never
+    retired), amended in-process verified `legacy_skill_export_recovery` drop
+    ceremony, fail-closed 6-step whole-database retirement ceremony, and Flutter
+    `DatabaseUnlockAgent` (zeroized transient DEK buffers) + 3-state
+    non-destructive recovery & honest-disclosure UI.
+  - Offline `stdin` key channel (`--key-stdin` on `./turing rehearse`, `backup`,
+    `restore`, `export` piping one 64-hex DEK frame over `docker run -i` stdin
+    with zero argv/env/file secrets and zero SQLite imports in `cmd/turing`,
+    preserving `TUR-016c`'s exact two-env-var isolation).
 - **Outcome:** Managed SQLite state and backups are protected at rest and an
   entire managed database can be retired cryptographically where custody
   qualifies.

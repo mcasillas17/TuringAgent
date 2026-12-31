@@ -15,6 +15,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
+	retentionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/retention"
 	runtimesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/runtime"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -36,21 +37,34 @@ type RuntimeApplier interface {
 	ApplyQueueSettings(policy runtimesvc.QueueWaitPolicy, maxAttempts int)
 }
 
+// RetentionApplier receives live TUR-017 bounded retention updates.
+type RetentionApplier interface {
+	ApplyRetentionSettings(policy repository.RetentionServerSettings)
+}
+
+// RetentionSummaryProvider surfaces content-free TUR-017 sweep counters.
+type RetentionSummaryProvider interface {
+	RetentionSummary() retentionsvc.Summary
+}
+
 // HostOwnedCategories explains which configuration stays on the host in `.env`
 // and `./turing config`, without ever disclosing values or secrets.
 var HostOwnedCategories = []string{
 	"Secrets, client API key, signing keys, and provider API keys (.env / ./turing connect)",
 	"Local inference engine, URL, model, and context limits (./turing engine)",
 	"Ports, TLS/mTLS certificates, worker concurrency, and background tick intervals (./turing config)",
+	"Database at-rest encryption selector DATABASE_ENCRYPTION (.env / ./turing config; key material never lives in config)",
 }
 
 type Server struct {
 	turingv1.UnimplementedSettingsServiceServer
-	repo       *repository.Repository
-	defaults   repository.ServerSettingsDefaults
-	delegation DelegationApplier
-	approvals  ApprovalsApplier
-	runtime    RuntimeApplier
+	repo             *repository.Repository
+	defaults         repository.ServerSettingsDefaults
+	delegation       DelegationApplier
+	approvals        ApprovalsApplier
+	runtime          RuntimeApplier
+	retention        RetentionApplier
+	retentionSummary RetentionSummaryProvider
 
 	applyMu        sync.Mutex
 	lastAppliedRev map[string]int64
@@ -59,6 +73,14 @@ type Server struct {
 	// opening the write transaction, to deterministically exercise overlapping
 	// slow validation vs concurrent commit (F22).
 	beforeCommit func()
+}
+
+// SetRetention wires the live TUR-017 retention policy applier and metrics reader.
+func (s *Server) SetRetention(applier RetentionApplier, summary RetentionSummaryProvider) {
+	s.applyMu.Lock()
+	defer s.applyMu.Unlock()
+	s.retention = applier
+	s.retentionSummary = summary
 }
 
 func DefaultsFromConfig(cfg config.Config) repository.ServerSettingsDefaults {
@@ -80,6 +102,10 @@ func DefaultsFromConfig(cfg config.Config) repository.ServerSettingsDefaults {
 			QueueNoWorkerTimeoutMS: int64(cfg.QueueNoWorkerTimeoutMS),
 			QueueTimeoutPolicy:     cfg.QueueTimeoutPolicy,
 			JobMaxAttempts:         cfg.JobMaxAttempts,
+		},
+		Retention: repository.RetentionServerSettings{
+			// Default-safe: 0 preserves data indefinitely across every category.
+			BatchLimit: repository.DefaultRetentionBatchLimit,
 		},
 		JobReaperEnabled: cfg.JobReaperIntervalMS > 0,
 	}
@@ -143,6 +169,7 @@ func (s *Server) SeedAppliedRevisions(snapshot repository.ServerSettingsSnapshot
 	s.lastAppliedRev[repository.ServerSettingsGroupApprovals] = snapshot.Approvals.Revision
 	s.lastAppliedRev[repository.ServerSettingsGroupStreaming] = snapshot.Streaming.Revision
 	s.lastAppliedRev[repository.ServerSettingsGroupQueue] = snapshot.Queue.Revision
+	s.lastAppliedRev[repository.ServerSettingsGroupRetention] = snapshot.Retention.Revision
 }
 
 // ApplyStoredSettings loads any persisted orchestrator-owned settings groups
@@ -167,6 +194,9 @@ func (s *Server) ApplyStoredSettings(ctx context.Context) error {
 	if snapshot.Delegation.Revision > 0 && !snapshot.Delegation.Unavailable {
 		s.applyDelegationLocked(snapshot.Delegation)
 	}
+	if snapshot.Retention.Revision > 0 && !snapshot.Retention.Unavailable {
+		s.applyRetentionLocked(snapshot.Retention)
+	}
 	return nil
 }
 
@@ -175,7 +205,7 @@ func (s *Server) GetServerSettings(ctx context.Context, _ *turingv1.GetServerSet
 	if err != nil {
 		return nil, status.Error(codes.Internal, "read server settings failed")
 	}
-	return snapshotToProto(enforceEffectiveSafety(snapshot, false)), nil
+	return s.snapshotToProto(enforceEffectiveSafety(snapshot, false)), nil
 }
 
 func (s *Server) UpdateServerSettingsGroup(ctx context.Context, req *turingv1.UpdateServerSettingsGroupRequest) (*turingv1.UpdateServerSettingsGroupResponse, error) {
@@ -198,7 +228,7 @@ func (s *Server) UpdateServerSettingsGroup(ctx context.Context, req *turingv1.Up
 	switch {
 	case errors.Is(err, repository.ErrServerSettingsStale):
 		return &turingv1.UpdateServerSettingsGroupResponse{
-			Snapshot:     snapshotToProto(enforceEffectiveSafety(result.Snapshot, false)),
+			Snapshot:     s.snapshotToProto(enforceEffectiveSafety(result.Snapshot, false)),
 			Stale:        true,
 			Changed:      false,
 			AppliedLive:  false,
@@ -213,7 +243,7 @@ func (s *Server) UpdateServerSettingsGroup(ctx context.Context, req *turingv1.Up
 	effectiveSnap := enforceEffectiveSafety(result.Snapshot, false)
 	if !result.Changed {
 		return &turingv1.UpdateServerSettingsGroupResponse{
-			Snapshot:     snapshotToProto(effectiveSnap),
+			Snapshot:     s.snapshotToProto(effectiveSnap),
 			Stale:        false,
 			Changed:      false,
 			AppliedLive:  true,
@@ -238,7 +268,7 @@ func (s *Server) UpdateServerSettingsGroup(ctx context.Context, req *turingv1.Up
 	}
 
 	return &turingv1.UpdateServerSettingsGroupResponse{
-		Snapshot:     snapshotToProto(effectiveSnap),
+		Snapshot:     s.snapshotToProto(effectiveSnap),
 		Stale:        false,
 		Changed:      true,
 		AppliedLive:  appliedLive,
@@ -265,6 +295,10 @@ func (s *Server) applyGroup(ctx context.Context, group string, snapshot reposito
 	case repository.ServerSettingsGroupQueue:
 		if snapshot.Queue.Revision >= s.lastAppliedRev[group] {
 			s.applyQueueLocked(snapshot.Queue)
+		}
+	case repository.ServerSettingsGroupRetention:
+		if snapshot.Retention.Revision >= s.lastAppliedRev[group] {
+			s.applyRetentionLocked(snapshot.Retention)
 		}
 	}
 }
@@ -301,6 +335,13 @@ func (s *Server) applyQueueLocked(v repository.QueueServerSettings) {
 			NoWorkerTimeout: time.Duration(v.QueueNoWorkerTimeoutMS) * time.Millisecond,
 			Policy:          runoutcome.QueueTimeoutPolicy(v.QueueTimeoutPolicy),
 		}, v.JobMaxAttempts)
+	}
+}
+
+func (s *Server) applyRetentionLocked(v repository.RetentionServerSettings) {
+	s.lastAppliedRev[repository.ServerSettingsGroupRetention] = v.Revision
+	if s.retention != nil {
+		s.retention.ApplyRetentionSettings(v)
 	}
 }
 
@@ -357,41 +398,90 @@ func requestToInput(req *turingv1.UpdateServerSettingsGroupRequest) (repository.
 			QueueTimeoutPolicy:     payload.GetQueueTimeoutPolicy(),
 			JobMaxAttempts:         int(payload.GetJobMaxAttempts()),
 		}
+	case turingv1.ServerSettingsGroup_SERVER_SETTINGS_GROUP_RETENTION:
+		payload := req.GetRetention()
+		if payload == nil {
+			return repository.UpdateServerSettingsInput{}, errors.New("retention settings payload is required")
+		}
+		input.Group = repository.ServerSettingsGroupRetention
+		input.Retention = &repository.RetentionServerSettings{
+			EventsDays:             int(payload.GetEventsDays()),
+			AuditDays:              int(payload.GetAuditDays()),
+			ToolResultsDays:        int(payload.GetToolResultsDays()),
+			RejectedCandidatesDays: int(payload.GetRejectedCandidatesDays()),
+			ChannelEnvelopesDays:   int(payload.GetChannelEnvelopesDays()),
+			TrashDays:              int(payload.GetTrashDays()),
+			BatchLimit:             int(payload.GetBatchLimit()),
+		}
 	default:
 		return repository.UpdateServerSettingsInput{}, errors.New("settings group is required")
 	}
 	return input, nil
 }
 
-func snapshotToProto(s repository.ServerSettingsSnapshot) *turingv1.ServerSettingsSnapshot {
+func (s *Server) snapshotToProto(snap repository.ServerSettingsSnapshot) *turingv1.ServerSettingsSnapshot {
+	s.applyMu.Lock()
+	summaryProvider := s.retentionSummary
+	s.applyMu.Unlock()
+
+	var summaryProto *turingv1.RetentionSweepSummary
+	if summaryProvider != nil {
+		sum := summaryProvider.RetentionSummary()
+		summaryProto = &turingv1.RetentionSweepSummary{
+			TotalSweeps:              sum.TotalSweeps,
+			EventsPruned:             sum.EventsPruned,
+			AuditPruned:              sum.AuditPruned,
+			ToolResultsCompacted:     sum.ToolResultsCompacted,
+			RejectedCandidatesPruned: sum.RejectedCandidatesPruned,
+			ChannelEnvelopesPruned:   sum.ChannelEnvelopesPruned,
+			TrashPruned:              sum.TrashPruned,
+			LastSweepAt:              sum.LastSweepAt,
+			LastSweepDurationMs:      sum.LastSweepDurationMS,
+		}
+	} else {
+		summaryProto = &turingv1.RetentionSweepSummary{}
+	}
+
 	return &turingv1.ServerSettingsSnapshot{
 		Delegation: &turingv1.DelegationServerSettings{
-			AgentTeamEnabled:         s.Delegation.AgentTeamEnabled,
-			MaxDelegationsPerRun:     int32(s.Delegation.MaxDelegationsPerRun),
-			DelegationResultMaxBytes: int32(s.Delegation.DelegationResultMaxBytes),
-			Revision:                 s.Delegation.Revision,
-			Unavailable:              s.Delegation.Unavailable,
+			AgentTeamEnabled:         snap.Delegation.AgentTeamEnabled,
+			MaxDelegationsPerRun:     int32(snap.Delegation.MaxDelegationsPerRun),
+			DelegationResultMaxBytes: int32(snap.Delegation.DelegationResultMaxBytes),
+			Revision:                 snap.Delegation.Revision,
+			Unavailable:              snap.Delegation.Unavailable,
 		},
 		Approvals: &turingv1.ApprovalsServerSettings{
-			ApprovalTimeoutMs: int32(s.Approvals.ApprovalTimeoutMS),
-			Revision:          s.Approvals.Revision,
-			Unavailable:       s.Approvals.Unavailable,
+			ApprovalTimeoutMs: int32(snap.Approvals.ApprovalTimeoutMS),
+			Revision:          snap.Approvals.Revision,
+			Unavailable:       snap.Approvals.Unavailable,
 		},
 		Streaming: &turingv1.StreamingServerSettings{
-			DeltaFlushIntervalMs: int32(s.Streaming.DeltaFlushIntervalMS),
-			DeltaFlushMaxBytes:   int32(s.Streaming.DeltaFlushMaxBytes),
-			Revision:             s.Streaming.Revision,
-			Unavailable:          s.Streaming.Unavailable,
+			DeltaFlushIntervalMs: int32(snap.Streaming.DeltaFlushIntervalMS),
+			DeltaFlushMaxBytes:   int32(snap.Streaming.DeltaFlushMaxBytes),
+			Revision:             snap.Streaming.Revision,
+			Unavailable:          snap.Streaming.Unavailable,
 		},
 		Queue: &turingv1.QueueServerSettings{
-			QueueMaxWaitMs:         s.Queue.QueueMaxWaitMS,
-			QueueNoWorkerTimeoutMs: s.Queue.QueueNoWorkerTimeoutMS,
-			QueueTimeoutPolicy:     s.Queue.QueueTimeoutPolicy,
-			JobMaxAttempts:         int32(s.Queue.JobMaxAttempts),
-			Revision:               s.Queue.Revision,
-			Unavailable:            s.Queue.Unavailable,
+			QueueMaxWaitMs:         snap.Queue.QueueMaxWaitMS,
+			QueueNoWorkerTimeoutMs: snap.Queue.QueueNoWorkerTimeoutMS,
+			QueueTimeoutPolicy:     snap.Queue.QueueTimeoutPolicy,
+			JobMaxAttempts:         int32(snap.Queue.JobMaxAttempts),
+			Revision:               snap.Queue.Revision,
+			Unavailable:            snap.Queue.Unavailable,
 		},
+		Retention: &turingv1.RetentionServerSettings{
+			EventsDays:             int32(snap.Retention.EventsDays),
+			AuditDays:              int32(snap.Retention.AuditDays),
+			ToolResultsDays:        int32(snap.Retention.ToolResultsDays),
+			RejectedCandidatesDays: int32(snap.Retention.RejectedCandidatesDays),
+			ChannelEnvelopesDays:   int32(snap.Retention.ChannelEnvelopesDays),
+			TrashDays:              int32(snap.Retention.TrashDays),
+			BatchLimit:             int32(snap.Retention.BatchLimit),
+			Revision:               snap.Retention.Revision,
+			Unavailable:            snap.Retention.Unavailable,
+		},
+		RetentionSummary:    summaryProto,
 		HostOwnedCategories: append([]string(nil), HostOwnedCategories...),
-		JobReaperEnabled:    s.JobReaperEnabled,
+		JobReaperEnabled:    snap.JobReaperEnabled,
 	}
 }

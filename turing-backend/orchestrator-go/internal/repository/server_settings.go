@@ -25,12 +25,14 @@ const (
 	ServerSettingsGroupApprovals  = "approvals"
 	ServerSettingsGroupStreaming  = "streaming"
 	ServerSettingsGroupQueue      = "queue"
+	ServerSettingsGroupRetention  = "retention"
 
 	serverSettingsKeyPrefix     = "ops_settings."
 	serverSettingsKeyDelegation = serverSettingsKeyPrefix + ServerSettingsGroupDelegation
 	serverSettingsKeyApprovals  = serverSettingsKeyPrefix + ServerSettingsGroupApprovals
 	serverSettingsKeyStreaming  = serverSettingsKeyPrefix + ServerSettingsGroupStreaming
 	serverSettingsKeyQueue      = serverSettingsKeyPrefix + ServerSettingsGroupQueue
+	serverSettingsKeyRetention  = serverSettingsKeyPrefix + ServerSettingsGroupRetention
 
 	MaxServerApprovalTTLMS       = 24 * 60 * 60 * 1000
 	MaxServerDeltaFlushInterval  = 5000
@@ -162,6 +164,7 @@ type ServerSettingsDefaults struct {
 	Approvals        ApprovalsServerSettings
 	Streaming        StreamingServerSettings
 	Queue            QueueServerSettings
+	Retention        RetentionServerSettings
 	JobReaperEnabled bool
 }
 
@@ -170,6 +173,7 @@ type ServerSettingsSnapshot struct {
 	Approvals        ApprovalsServerSettings
 	Streaming        StreamingServerSettings
 	Queue            QueueServerSettings
+	Retention        RetentionServerSettings
 	JobReaperEnabled bool
 }
 
@@ -183,6 +187,8 @@ func (s ServerSettingsSnapshot) groupRevision(group string) (int64, bool) {
 		return s.Streaming.Revision, true
 	case ServerSettingsGroupQueue:
 		return s.Queue.Revision, true
+	case ServerSettingsGroupRetention:
+		return s.Retention.Revision, true
 	default:
 		return 0, false
 	}
@@ -196,6 +202,7 @@ type UpdateServerSettingsInput struct {
 	Approvals           *ApprovalsServerSettings
 	Streaming           *StreamingServerSettings
 	Queue               *QueueServerSettings
+	Retention           *RetentionServerSettings
 }
 
 type UpdateServerSettingsResult struct {
@@ -294,6 +301,11 @@ func ValidateServerSettingsInput(input UpdateServerSettingsInput) error {
 			return fmt.Errorf("%w: queue settings payload is required", ErrServerSettingsInvalid)
 		}
 		return ValidateQueueServerSettings(*input.Queue)
+	case ServerSettingsGroupRetention:
+		if input.Retention == nil {
+			return fmt.Errorf("%w: retention settings payload is required", ErrServerSettingsInvalid)
+		}
+		return ValidateRetentionServerSettings(*input.Retention)
 	default:
 		return fmt.Errorf("%w: unknown settings group %q", ErrServerSettingsInvalid, input.Group)
 	}
@@ -301,7 +313,7 @@ func ValidateServerSettingsInput(input UpdateServerSettingsInput) error {
 
 func isKnownServerSettingsGroup(group string) bool {
 	switch group {
-	case ServerSettingsGroupDelegation, ServerSettingsGroupApprovals, ServerSettingsGroupStreaming, ServerSettingsGroupQueue:
+	case ServerSettingsGroupDelegation, ServerSettingsGroupApprovals, ServerSettingsGroupStreaming, ServerSettingsGroupQueue, ServerSettingsGroupRetention:
 		return true
 	default:
 		return false
@@ -323,6 +335,9 @@ func normalizeServerSettingsDefaults(defaults ServerSettingsDefaults) ServerSett
 	}
 	if defaults.Queue.JobMaxAttempts <= 0 {
 		defaults.Queue.JobMaxAttempts = DefaultServerJobMaxAttempts
+	}
+	if defaults.Retention.BatchLimit <= 0 {
+		defaults.Retention.BatchLimit = DefaultRetentionBatchLimit
 	}
 	return defaults
 }
@@ -520,6 +535,23 @@ func (r *Repository) UpdateServerSettingsGroup(
 		}
 		next.Revision = nextRev
 		updated.Queue = next
+	case ServerSettingsGroupRetention:
+		storageKey = serverSettingsKeyRetention
+		next := *input.Retention
+		if !current.Retention.Unavailable && current.Retention.equalValues(next) {
+			noOp = true
+			break
+		}
+		changedFields = current.Retention.changedFields(next)
+		if current.Retention.Unavailable && len(changedFields) == 0 {
+			changedFields = []string{"repaired"}
+		}
+		payloadBytes, err = json.Marshal(next)
+		if err != nil {
+			return UpdateServerSettingsResult{}, err
+		}
+		next.Revision = nextRev
+		updated.Retention = next
 	}
 
 	if noOp {
@@ -567,8 +599,8 @@ func readServerSettingsTx(ctx context.Context, tx *sql.Tx, defaults ServerSettin
 	rows, err := tx.QueryContext(ctx, `
 		SELECT key, value_json, revision
 		FROM settings
-		WHERE key IN (?, ?, ?, ?)
-	`, serverSettingsKeyDelegation, serverSettingsKeyApprovals, serverSettingsKeyStreaming, serverSettingsKeyQueue)
+		WHERE key IN (?, ?, ?, ?, ?)
+	`, serverSettingsKeyDelegation, serverSettingsKeyApprovals, serverSettingsKeyStreaming, serverSettingsKeyQueue, serverSettingsKeyRetention)
 	if err != nil {
 		return ServerSettingsSnapshot{}, err
 	}
@@ -621,6 +653,16 @@ func readServerSettingsTx(ctx context.Context, tx *sql.Tx, defaults ServerSettin
 			}
 			parsed.Revision = revision
 			snapshot.Queue = parsed
+		case serverSettingsKeyRetention:
+			var parsed RetentionServerSettings
+			if decodeStrictJSON(valueJSON, &parsed) != nil || ValidateRetentionServerSettings(parsed) != nil {
+				snapshot.Retention = defaults.Retention
+				snapshot.Retention.Revision = revision
+				snapshot.Retention.Unavailable = true
+				continue
+			}
+			parsed.Revision = revision
+			snapshot.Retention = parsed
 		}
 	}
 	if err := rows.Err(); err != nil {

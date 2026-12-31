@@ -570,8 +570,8 @@ func insertSessionMessageTx(ctx context.Context, tx *sql.Tx, sessionID, role, co
 	if err != nil {
 		return err
 	}
-	var eventSequence int64
-	if err := tx.QueryRowContext(ctx, `SELECT COALESCE(MAX(sequence), 0) FROM events WHERE session_id = ?`, sessionID).Scan(&eventSequence); err != nil {
+	eventSequence, err := latestEventSequenceTx(ctx, tx, sessionID)
+	if err != nil {
 		return err
 	}
 	createdAt := FormatTimestamp(created)

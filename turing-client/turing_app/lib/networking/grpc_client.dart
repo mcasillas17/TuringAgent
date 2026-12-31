@@ -25,6 +25,8 @@ import '../generated/turing/v1/channels.pbgrpc.dart' as channelgrpc;
 import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/chat.pbgrpc.dart' as chatgrpc;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
+import '../generated/turing/v1/database_security.pb.dart' as dbsecpb;
+import '../generated/turing/v1/database_security.pbgrpc.dart' as dbsecgrpc;
 import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/devices.pbgrpc.dart' as devicegrpc;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
@@ -59,6 +61,7 @@ import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
 import '../models/agent_profile.dart';
 import '../models/channel.dart';
+import '../models/database_security.dart';
 import '../models/delegation.dart';
 import '../models/device.dart';
 import '../models/mcp_elicitation.dart';
@@ -207,6 +210,10 @@ class TuringGrpcApi
     _channels = channelgrpc.ChannelServiceClient(_channel, options: options);
     _webhooks = webhookgrpc.WebhookServiceClient(_channel, options: options);
     _settings = settingsgrpc.SettingsServiceClient(_channel, options: options);
+    _dbSecurity = dbsecgrpc.DatabaseSecurityServiceClient(
+      _channel,
+      options: options,
+    );
     _watches = watchgrpc.WatchServiceClient(_channel, options: options);
     _attachments = attachmentgrpc.AttachmentServiceClient(
       _channel,
@@ -241,6 +248,7 @@ class TuringGrpcApi
   late final channelgrpc.ChannelServiceClient _channels;
   late final webhookgrpc.WebhookServiceClient _webhooks;
   late final settingsgrpc.SettingsServiceClient _settings;
+  late final dbsecgrpc.DatabaseSecurityServiceClient _dbSecurity;
   late final watchgrpc.WatchServiceClient _watches;
   late final attachmentgrpc.AttachmentServiceClient _attachments;
   bool _skillsRootWritable = true;
@@ -584,6 +592,8 @@ class TuringGrpcApi
           .map(GrpcMappers.turingEventToTuringEvent)
           .toList(),
       latestSequence: response.latestSequence.toInt(),
+      resyncRequired: response.resyncRequired,
+      prunedThroughSequence: response.prunedThroughSequence.toInt(),
     );
   }
 
@@ -2241,6 +2251,7 @@ class TuringGrpcApi
     ApprovalsServerSettings? approvals,
     StreamingServerSettings? streaming,
     QueueServerSettings? queue,
+    RetentionServerSettings? retention,
   }) {
     return _statusCall('settings', () async {
       final request = settingspb.UpdateServerSettingsGroupRequest(
@@ -2288,9 +2299,230 @@ class TuringGrpcApi
               jobMaxAttempts: queue.jobMaxAttempts,
             );
           }
+        case ServerSettingsGroup.retention:
+          request.group =
+              settingspb.ServerSettingsGroup.SERVER_SETTINGS_GROUP_RETENTION;
+          if (retention != null) {
+            request.retention = settingspb.RetentionServerSettings(
+              eventsDays: retention.eventsDays,
+              auditDays: retention.auditDays,
+              toolResultsDays: retention.toolResultsDays,
+              rejectedCandidatesDays: retention.rejectedCandidatesDays,
+              channelEnvelopesDays: retention.channelEnvelopesDays,
+              trashDays: retention.trashDays,
+              batchLimit: retention.batchLimit,
+            );
+          }
       }
       final response = await _settings.updateServerSettingsGroup(request);
       return GrpcMappers.serverSettingsUpdateResultToModel(response);
+    });
+  }
+
+  @override
+  Future<DatabaseSecurityStatus> getDatabaseSecurityStatus() {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.getDatabaseSecurityStatus(
+        dbsecpb.GetDatabaseSecurityStatusRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.databaseSecurityStatusToModel(response);
+    });
+  }
+
+  @override
+  Future<WrappedKeyEnvelope?> fetchDatabaseKeyWrapper() {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.fetchWrapper(
+        dbsecpb.FetchWrapperRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      if (!response.present || !response.hasEnvelope()) return null;
+      return GrpcMappers.wrappedKeyEnvelopeToModel(response.envelope);
+    });
+  }
+
+  @override
+  Future<void> storeDatabaseKeyWrapper({
+    WrappedKeyEnvelope? envelope,
+    bool stagingRotation = false,
+    bool commitRotation = false,
+  }) {
+    return _statusCall('database_security', () async {
+      final req = dbsecpb.StoreWrapperRequest(
+        stagingRotation: stagingRotation,
+        commitRotation: commitRotation,
+      );
+      if (envelope != null) {
+        req.envelope = GrpcMappers.wrappedKeyEnvelopeToProto(envelope);
+      }
+      await _dbSecurity.storeWrapper(req);
+    });
+  }
+
+  @override
+  Future<DatabaseSecurityStatus> unlockDatabase({required List<int> dek}) {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.unlockDatabase(
+        dbsecpb.UnlockDatabaseRequest(dek: dek),
+      );
+      return GrpcMappers.databaseSecurityStatusToModel(response.status);
+    });
+  }
+
+  @override
+  Future<DatabaseSecurityStatus> startEncryptionMigration({
+    required EncryptionMigrationDirection direction,
+    List<int>? newDek,
+    WrappedKeyEnvelope? newWrapper,
+    bool acknowledgeExistingEncryptedBackups = false,
+  }) {
+    return _statusCall('database_security', () async {
+      final req = dbsecpb.StartEncryptionMigrationRequest(
+        direction: switch (direction) {
+          EncryptionMigrationDirection.encrypt =>
+            dbsecpb.EncryptionMigrationDirection
+                .ENCRYPTION_MIGRATION_DIRECTION_ENCRYPT,
+          EncryptionMigrationDirection.rotateDek =>
+            dbsecpb.EncryptionMigrationDirection
+                .ENCRYPTION_MIGRATION_DIRECTION_ROTATE_DEK,
+          EncryptionMigrationDirection.rollback =>
+            dbsecpb.EncryptionMigrationDirection
+                .ENCRYPTION_MIGRATION_DIRECTION_ROLLBACK,
+        },
+        newDek: newDek ?? const [],
+        acknowledgeExistingEncryptedBackups:
+            acknowledgeExistingEncryptedBackups,
+      );
+      if (newWrapper != null) {
+        req.newWrapper = GrpcMappers.wrappedKeyEnvelopeToProto(newWrapper);
+      }
+      final response = await _dbSecurity.startEncryptionMigration(req);
+      return GrpcMappers.databaseSecurityStatusToModel(response.status);
+    });
+  }
+
+  @override
+  Future<DatabaseSecurityStatus> cancelEncryptionMigration() {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.cancelEncryptionMigration(
+        dbsecpb.CancelEncryptionMigrationRequest(),
+      );
+      return GrpcMappers.databaseSecurityStatusToModel(response.status);
+    });
+  }
+
+  @override
+  Future<ArtifactInventorySnapshot> getArtifactInventory() {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.getArtifactInventory(
+        dbsecpb.GetArtifactInventoryRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.artifactInventoryToModel(response);
+    });
+  }
+
+  @override
+  Future<LegacySkillRecoveryDropResult> dropLegacySkillRecovery({
+    required int expectedRowCount,
+    required bool confirmed,
+  }) {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.dropLegacySkillRecovery(
+        dbsecpb.DropLegacySkillRecoveryRequest(
+          expectedRowCount: expectedRowCount,
+          confirmed: confirmed,
+        ),
+      );
+      return LegacySkillRecoveryDropResult(
+        droppedRows: response.droppedRows,
+        verifiedBackupId: response.verifiedBackupId,
+      );
+    });
+  }
+
+  @override
+  Future<KeyLossRecoveryResult> recoverFromKeyLoss({
+    required KeyLossRecoveryAction action,
+    required bool confirmed,
+    bool acknowledgedDataLossWindow = false,
+  }) {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.recoverFromKeyLoss(
+        dbsecpb.RecoverFromKeyLossRequest(
+          action: switch (action) {
+            KeyLossRecoveryAction.promotePredecessor =>
+              dbsecpb.KeyLossRecoveryAction
+                  .KEY_LOSS_RECOVERY_ACTION_PROMOTE_PREDECESSOR,
+            KeyLossRecoveryAction.createFreshDatabase =>
+              dbsecpb.KeyLossRecoveryAction
+                  .KEY_LOSS_RECOVERY_ACTION_CREATE_FRESH_DATABASE,
+          },
+          confirmed: confirmed,
+          acknowledgedDataLossWindow: acknowledgedDataLossWindow,
+        ),
+      );
+      return KeyLossRecoveryResult(
+        archivedUnreadablePath: response.archivedUnreadablePath,
+        status: GrpcMappers.databaseSecurityStatusToModel(response.status),
+      );
+    });
+  }
+
+  @override
+  Future<RetireDatabaseResult> retireDatabase({
+    required bool confirmed,
+    required bool clientKeyHolderQuiesced,
+    required bool kekDestroyedInKeystore,
+    bool removeEncryptedFiles = false,
+    bool prepareOnly = false,
+  }) {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.retireDatabase(
+        dbsecpb.RetireDatabaseRequest(
+          confirmed: confirmed,
+          clientKeyHolderQuiesced: clientKeyHolderQuiesced,
+          kekDestroyedInKeystore: kekDestroyedInKeystore,
+          removeEncryptedFiles: removeEncryptedFiles,
+          prepareOnly: prepareOnly,
+        ),
+      );
+      return RetireDatabaseResult(
+        receipt: GrpcMappers.databaseRetirementReceiptToModel(response.receipt),
+        status: GrpcMappers.databaseSecurityStatusToModel(response.status),
+      );
+    });
+  }
+
+  @override
+  Future<ManagedBackupResult> createManagedBackup() {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.createManagedBackup(
+        dbsecpb.CreateManagedBackupRequest(),
+      );
+      return ManagedBackupResult(
+        backupId: response.backupId,
+        encrypted: response.encrypted,
+        databaseSizeBytes: response.databaseSizeBytes.toInt(),
+        databaseSha256: response.databaseSha256,
+        schemaVersion: response.schemaVersion,
+      );
+    });
+  }
+
+  @override
+  Future<DestroyPredecessorsResult> destroyPlaintextPredecessors({
+    required bool confirmed,
+  }) {
+    return _statusCall('database_security', () async {
+      final response = await _dbSecurity.destroyPlaintextPredecessors(
+        dbsecpb.DestroyPlaintextPredecessorsRequest(confirmed: confirmed),
+      );
+      return DestroyPredecessorsResult(
+        removedPaths: List<String>.from(response.removedPaths),
+        status: GrpcMappers.databaseSecurityStatusToModel(response.status),
+      );
     });
   }
 

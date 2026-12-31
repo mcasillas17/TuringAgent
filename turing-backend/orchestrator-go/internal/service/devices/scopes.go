@@ -188,9 +188,25 @@ var publicMethodScopes = map[string][]string{
 	turingv1.TeamService_PrepareDelegationEgress_FullMethodName:  {repository.DeviceScopeApprovals},
 	turingv1.TeamService_DecideDelegationEgress_FullMethodName:   {repository.DeviceScopeApprovals},
 
-	// SettingsService (public-only orchestrator settings, OPS-002)
+	// SettingsService (public-only orchestrator settings, OPS-002 / TUR-017)
 	turingv1.SettingsService_GetServerSettings_FullMethodName:         {repository.DeviceScopeRead},
 	turingv1.SettingsService_UpdateServerSettingsGroup_FullMethodName: {repository.DeviceScopeWorkspace},
+
+	// DatabaseSecurityService (public-only TUR-022 encryption, unlock, inventory,
+	// recovery, and retirement surface; UnlockDatabase additionally enforces
+	// loopback-only peer verification).
+	turingv1.DatabaseSecurityService_GetDatabaseSecurityStatus_FullMethodName:    {repository.DeviceScopeRead},
+	turingv1.DatabaseSecurityService_GetArtifactInventory_FullMethodName:         {repository.DeviceScopeRead},
+	turingv1.DatabaseSecurityService_FetchWrapper_FullMethodName:                 {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_StoreWrapper_FullMethodName:                 {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_UnlockDatabase_FullMethodName:               {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_StartEncryptionMigration_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_CancelEncryptionMigration_FullMethodName:    {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_DropLegacySkillRecovery_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_RecoverFromKeyLoss_FullMethodName:           {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_RetireDatabase_FullMethodName:               {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_CreateManagedBackup_FullMethodName:          {repository.DeviceScopeWorkspace},
+	turingv1.DatabaseSecurityService_DestroyPlaintextPredecessors_FullMethodName: {repository.DeviceScopeWorkspace},
 
 	// AuditService
 	turingv1.AuditService_ListAuditEntries_FullMethodName: {repository.DeviceScopeRead},

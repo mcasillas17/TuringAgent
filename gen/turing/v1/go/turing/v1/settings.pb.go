@@ -32,6 +32,7 @@ const (
 	ServerSettingsGroup_SERVER_SETTINGS_GROUP_APPROVALS   ServerSettingsGroup = 2
 	ServerSettingsGroup_SERVER_SETTINGS_GROUP_STREAMING   ServerSettingsGroup = 3
 	ServerSettingsGroup_SERVER_SETTINGS_GROUP_QUEUE       ServerSettingsGroup = 4
+	ServerSettingsGroup_SERVER_SETTINGS_GROUP_RETENTION   ServerSettingsGroup = 5
 )
 
 // Enum value maps for ServerSettingsGroup.
@@ -42,6 +43,7 @@ var (
 		2: "SERVER_SETTINGS_GROUP_APPROVALS",
 		3: "SERVER_SETTINGS_GROUP_STREAMING",
 		4: "SERVER_SETTINGS_GROUP_QUEUE",
+		5: "SERVER_SETTINGS_GROUP_RETENTION",
 	}
 	ServerSettingsGroup_value = map[string]int32{
 		"SERVER_SETTINGS_GROUP_UNSPECIFIED": 0,
@@ -49,6 +51,7 @@ var (
 		"SERVER_SETTINGS_GROUP_APPROVALS":   2,
 		"SERVER_SETTINGS_GROUP_STREAMING":   3,
 		"SERVER_SETTINGS_GROUP_QUEUE":       4,
+		"SERVER_SETTINGS_GROUP_RETENTION":   5,
 	}
 )
 
@@ -375,6 +378,227 @@ func (x *QueueServerSettings) GetUnavailable() bool {
 	return false
 }
 
+// Bounded retention policies (TUR-017). Zero on any day limit preserves data
+// indefinitely (the default for every category). Audit pruning removes only
+// high-volume operational trace actions and always preserves immutable
+// security, consent, approval, deletion, settings, and key-custody evidence.
+type RetentionServerSettings struct {
+	state                  protoimpl.MessageState `protogen:"open.v1"`
+	EventsDays             int32                  `protobuf:"varint,1,opt,name=events_days,json=eventsDays,proto3" json:"events_days,omitempty"`
+	AuditDays              int32                  `protobuf:"varint,2,opt,name=audit_days,json=auditDays,proto3" json:"audit_days,omitempty"`
+	ToolResultsDays        int32                  `protobuf:"varint,3,opt,name=tool_results_days,json=toolResultsDays,proto3" json:"tool_results_days,omitempty"`
+	RejectedCandidatesDays int32                  `protobuf:"varint,4,opt,name=rejected_candidates_days,json=rejectedCandidatesDays,proto3" json:"rejected_candidates_days,omitempty"`
+	ChannelEnvelopesDays   int32                  `protobuf:"varint,5,opt,name=channel_envelopes_days,json=channelEnvelopesDays,proto3" json:"channel_envelopes_days,omitempty"`
+	TrashDays              int32                  `protobuf:"varint,6,opt,name=trash_days,json=trashDays,proto3" json:"trash_days,omitempty"`
+	BatchLimit             int32                  `protobuf:"varint,7,opt,name=batch_limit,json=batchLimit,proto3" json:"batch_limit,omitempty"`
+	Revision               int64                  `protobuf:"varint,8,opt,name=revision,proto3" json:"revision,omitempty"`
+	Unavailable            bool                   `protobuf:"varint,9,opt,name=unavailable,proto3" json:"unavailable,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *RetentionServerSettings) Reset() {
+	*x = RetentionServerSettings{}
+	mi := &file_turing_v1_settings_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetentionServerSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetentionServerSettings) ProtoMessage() {}
+
+func (x *RetentionServerSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_settings_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetentionServerSettings.ProtoReflect.Descriptor instead.
+func (*RetentionServerSettings) Descriptor() ([]byte, []int) {
+	return file_turing_v1_settings_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RetentionServerSettings) GetEventsDays() int32 {
+	if x != nil {
+		return x.EventsDays
+	}
+	return 0
+}
+
+func (x *RetentionServerSettings) GetAuditDays() int32 {
+	if x != nil {
+		return x.AuditDays
+	}
+	return 0
+}
+
+func (x *RetentionServerSettings) GetToolResultsDays() int32 {
+	if x != nil {
+		return x.ToolResultsDays
+	}
+	return 0
+}
+
+func (x *RetentionServerSettings) GetRejectedCandidatesDays() int32 {
+	if x != nil {
+		return x.RejectedCandidatesDays
+	}
+	return 0
+}
+
+func (x *RetentionServerSettings) GetChannelEnvelopesDays() int32 {
+	if x != nil {
+		return x.ChannelEnvelopesDays
+	}
+	return 0
+}
+
+func (x *RetentionServerSettings) GetTrashDays() int32 {
+	if x != nil {
+		return x.TrashDays
+	}
+	return 0
+}
+
+func (x *RetentionServerSettings) GetBatchLimit() int32 {
+	if x != nil {
+		return x.BatchLimit
+	}
+	return 0
+}
+
+func (x *RetentionServerSettings) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *RetentionServerSettings) GetUnavailable() bool {
+	if x != nil {
+		return x.Unavailable
+	}
+	return false
+}
+
+// Content-free observability summary for bounded retention sweeps (TUR-017).
+type RetentionSweepSummary struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	TotalSweeps              int64                  `protobuf:"varint,1,opt,name=total_sweeps,json=totalSweeps,proto3" json:"total_sweeps,omitempty"`
+	EventsPruned             int64                  `protobuf:"varint,2,opt,name=events_pruned,json=eventsPruned,proto3" json:"events_pruned,omitempty"`
+	AuditPruned              int64                  `protobuf:"varint,3,opt,name=audit_pruned,json=auditPruned,proto3" json:"audit_pruned,omitempty"`
+	ToolResultsCompacted     int64                  `protobuf:"varint,4,opt,name=tool_results_compacted,json=toolResultsCompacted,proto3" json:"tool_results_compacted,omitempty"`
+	RejectedCandidatesPruned int64                  `protobuf:"varint,5,opt,name=rejected_candidates_pruned,json=rejectedCandidatesPruned,proto3" json:"rejected_candidates_pruned,omitempty"`
+	ChannelEnvelopesPruned   int64                  `protobuf:"varint,6,opt,name=channel_envelopes_pruned,json=channelEnvelopesPruned,proto3" json:"channel_envelopes_pruned,omitempty"`
+	TrashPruned              int64                  `protobuf:"varint,7,opt,name=trash_pruned,json=trashPruned,proto3" json:"trash_pruned,omitempty"`
+	LastSweepAt              string                 `protobuf:"bytes,8,opt,name=last_sweep_at,json=lastSweepAt,proto3" json:"last_sweep_at,omitempty"`
+	LastSweepDurationMs      int64                  `protobuf:"varint,9,opt,name=last_sweep_duration_ms,json=lastSweepDurationMs,proto3" json:"last_sweep_duration_ms,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *RetentionSweepSummary) Reset() {
+	*x = RetentionSweepSummary{}
+	mi := &file_turing_v1_settings_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetentionSweepSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetentionSweepSummary) ProtoMessage() {}
+
+func (x *RetentionSweepSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_settings_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetentionSweepSummary.ProtoReflect.Descriptor instead.
+func (*RetentionSweepSummary) Descriptor() ([]byte, []int) {
+	return file_turing_v1_settings_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RetentionSweepSummary) GetTotalSweeps() int64 {
+	if x != nil {
+		return x.TotalSweeps
+	}
+	return 0
+}
+
+func (x *RetentionSweepSummary) GetEventsPruned() int64 {
+	if x != nil {
+		return x.EventsPruned
+	}
+	return 0
+}
+
+func (x *RetentionSweepSummary) GetAuditPruned() int64 {
+	if x != nil {
+		return x.AuditPruned
+	}
+	return 0
+}
+
+func (x *RetentionSweepSummary) GetToolResultsCompacted() int64 {
+	if x != nil {
+		return x.ToolResultsCompacted
+	}
+	return 0
+}
+
+func (x *RetentionSweepSummary) GetRejectedCandidatesPruned() int64 {
+	if x != nil {
+		return x.RejectedCandidatesPruned
+	}
+	return 0
+}
+
+func (x *RetentionSweepSummary) GetChannelEnvelopesPruned() int64 {
+	if x != nil {
+		return x.ChannelEnvelopesPruned
+	}
+	return 0
+}
+
+func (x *RetentionSweepSummary) GetTrashPruned() int64 {
+	if x != nil {
+		return x.TrashPruned
+	}
+	return 0
+}
+
+func (x *RetentionSweepSummary) GetLastSweepAt() string {
+	if x != nil {
+		return x.LastSweepAt
+	}
+	return ""
+}
+
+func (x *RetentionSweepSummary) GetLastSweepDurationMs() int64 {
+	if x != nil {
+		return x.LastSweepDurationMs
+	}
+	return 0
+}
+
 type ServerSettingsSnapshot struct {
 	state      protoimpl.MessageState    `protogen:"open.v1"`
 	Delegation *DelegationServerSettings `protobuf:"bytes,1,opt,name=delegation,proto3" json:"delegation,omitempty"`
@@ -387,13 +611,17 @@ type ServerSettingsSnapshot struct {
 	// Whether TURING_JOB_REAPER_INTERVAL_MS > 0 on the host; enabling specialist
 	// delegation requires both the job reaper and queue_max_wait_ms > 0.
 	JobReaperEnabled bool `protobuf:"varint,6,opt,name=job_reaper_enabled,json=jobReaperEnabled,proto3" json:"job_reaper_enabled,omitempty"`
+	// Bounded retention policies (TUR-017); defaults preserve all data.
+	Retention *RetentionServerSettings `protobuf:"bytes,7,opt,name=retention,proto3" json:"retention,omitempty"`
+	// Content-free observability counters from maintenance retention sweeps.
+	RetentionSummary *RetentionSweepSummary `protobuf:"bytes,8,opt,name=retention_summary,json=retentionSummary,proto3" json:"retention_summary,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ServerSettingsSnapshot) Reset() {
 	*x = ServerSettingsSnapshot{}
-	mi := &file_turing_v1_settings_proto_msgTypes[4]
+	mi := &file_turing_v1_settings_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -405,7 +633,7 @@ func (x *ServerSettingsSnapshot) String() string {
 func (*ServerSettingsSnapshot) ProtoMessage() {}
 
 func (x *ServerSettingsSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_settings_proto_msgTypes[4]
+	mi := &file_turing_v1_settings_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -418,7 +646,7 @@ func (x *ServerSettingsSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerSettingsSnapshot.ProtoReflect.Descriptor instead.
 func (*ServerSettingsSnapshot) Descriptor() ([]byte, []int) {
-	return file_turing_v1_settings_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_settings_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ServerSettingsSnapshot) GetDelegation() *DelegationServerSettings {
@@ -463,6 +691,20 @@ func (x *ServerSettingsSnapshot) GetJobReaperEnabled() bool {
 	return false
 }
 
+func (x *ServerSettingsSnapshot) GetRetention() *RetentionServerSettings {
+	if x != nil {
+		return x.Retention
+	}
+	return nil
+}
+
+func (x *ServerSettingsSnapshot) GetRetentionSummary() *RetentionSweepSummary {
+	if x != nil {
+		return x.RetentionSummary
+	}
+	return nil
+}
+
 type GetServerSettingsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -471,7 +713,7 @@ type GetServerSettingsRequest struct {
 
 func (x *GetServerSettingsRequest) Reset() {
 	*x = GetServerSettingsRequest{}
-	mi := &file_turing_v1_settings_proto_msgTypes[5]
+	mi := &file_turing_v1_settings_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -483,7 +725,7 @@ func (x *GetServerSettingsRequest) String() string {
 func (*GetServerSettingsRequest) ProtoMessage() {}
 
 func (x *GetServerSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_settings_proto_msgTypes[5]
+	mi := &file_turing_v1_settings_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -496,7 +738,7 @@ func (x *GetServerSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServerSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetServerSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_settings_proto_rawDescGZIP(), []int{5}
+	return file_turing_v1_settings_proto_rawDescGZIP(), []int{7}
 }
 
 type UpdateServerSettingsGroupRequest struct {
@@ -505,8 +747,9 @@ type UpdateServerSettingsGroupRequest struct {
 	// Compare-and-set base revision read from ServerSettingsSnapshot.
 	ExpectedRevision int64 `protobuf:"varint,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
 	// Optional cross-group revision guards (F22). Keys are canonical group names:
-	// "delegation", "approvals", "streaming", "queue". If any named group moved
-	// since validation, the write is refused as stale without mutating state.
+	// "delegation", "approvals", "streaming", "queue", "retention". If any named
+	// group moved since validation, the write is refused as stale without
+	// mutating state.
 	DependencyRevisions map[string]int64 `protobuf:"bytes,3,rep,name=dependency_revisions,json=dependencyRevisions,proto3" json:"dependency_revisions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
 	// Types that are valid to be assigned to Settings:
 	//
@@ -514,6 +757,7 @@ type UpdateServerSettingsGroupRequest struct {
 	//	*UpdateServerSettingsGroupRequest_Approvals
 	//	*UpdateServerSettingsGroupRequest_Streaming
 	//	*UpdateServerSettingsGroupRequest_Queue
+	//	*UpdateServerSettingsGroupRequest_Retention
 	Settings      isUpdateServerSettingsGroupRequest_Settings `protobuf_oneof:"settings"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -521,7 +765,7 @@ type UpdateServerSettingsGroupRequest struct {
 
 func (x *UpdateServerSettingsGroupRequest) Reset() {
 	*x = UpdateServerSettingsGroupRequest{}
-	mi := &file_turing_v1_settings_proto_msgTypes[6]
+	mi := &file_turing_v1_settings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -533,7 +777,7 @@ func (x *UpdateServerSettingsGroupRequest) String() string {
 func (*UpdateServerSettingsGroupRequest) ProtoMessage() {}
 
 func (x *UpdateServerSettingsGroupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_settings_proto_msgTypes[6]
+	mi := &file_turing_v1_settings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -546,7 +790,7 @@ func (x *UpdateServerSettingsGroupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateServerSettingsGroupRequest.ProtoReflect.Descriptor instead.
 func (*UpdateServerSettingsGroupRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_settings_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_settings_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateServerSettingsGroupRequest) GetGroup() ServerSettingsGroup {
@@ -613,6 +857,15 @@ func (x *UpdateServerSettingsGroupRequest) GetQueue() *QueueServerSettings {
 	return nil
 }
 
+func (x *UpdateServerSettingsGroupRequest) GetRetention() *RetentionServerSettings {
+	if x != nil {
+		if x, ok := x.Settings.(*UpdateServerSettingsGroupRequest_Retention); ok {
+			return x.Retention
+		}
+	}
+	return nil
+}
+
 type isUpdateServerSettingsGroupRequest_Settings interface {
 	isUpdateServerSettingsGroupRequest_Settings()
 }
@@ -633,6 +886,10 @@ type UpdateServerSettingsGroupRequest_Queue struct {
 	Queue *QueueServerSettings `protobuf:"bytes,7,opt,name=queue,proto3,oneof"`
 }
 
+type UpdateServerSettingsGroupRequest_Retention struct {
+	Retention *RetentionServerSettings `protobuf:"bytes,8,opt,name=retention,proto3,oneof"`
+}
+
 func (*UpdateServerSettingsGroupRequest_Delegation) isUpdateServerSettingsGroupRequest_Settings() {}
 
 func (*UpdateServerSettingsGroupRequest_Approvals) isUpdateServerSettingsGroupRequest_Settings() {}
@@ -640,6 +897,8 @@ func (*UpdateServerSettingsGroupRequest_Approvals) isUpdateServerSettingsGroupRe
 func (*UpdateServerSettingsGroupRequest_Streaming) isUpdateServerSettingsGroupRequest_Settings() {}
 
 func (*UpdateServerSettingsGroupRequest_Queue) isUpdateServerSettingsGroupRequest_Settings() {}
+
+func (*UpdateServerSettingsGroupRequest_Retention) isUpdateServerSettingsGroupRequest_Settings() {}
 
 type UpdateServerSettingsGroupResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -662,7 +921,7 @@ type UpdateServerSettingsGroupResponse struct {
 
 func (x *UpdateServerSettingsGroupResponse) Reset() {
 	*x = UpdateServerSettingsGroupResponse{}
-	mi := &file_turing_v1_settings_proto_msgTypes[7]
+	mi := &file_turing_v1_settings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -674,7 +933,7 @@ func (x *UpdateServerSettingsGroupResponse) String() string {
 func (*UpdateServerSettingsGroupResponse) ProtoMessage() {}
 
 func (x *UpdateServerSettingsGroupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_settings_proto_msgTypes[7]
+	mi := &file_turing_v1_settings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -687,7 +946,7 @@ func (x *UpdateServerSettingsGroupResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use UpdateServerSettingsGroupResponse.ProtoReflect.Descriptor instead.
 func (*UpdateServerSettingsGroupResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_settings_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_settings_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateServerSettingsGroupResponse) GetSnapshot() *ServerSettingsSnapshot {
@@ -751,7 +1010,31 @@ const file_turing_v1_settings_proto_rawDesc = "" +
 	"\x14queue_timeout_policy\x18\x03 \x01(\tR\x12queueTimeoutPolicy\x12(\n" +
 	"\x10job_max_attempts\x18\x04 \x01(\x05R\x0ejobMaxAttempts\x12\x1a\n" +
 	"\brevision\x18\x05 \x01(\x03R\brevision\x12 \n" +
-	"\vunavailable\x18\x06 \x01(\bR\vunavailable\"\xf9\x02\n" +
+	"\vunavailable\x18\x06 \x01(\bR\vunavailable\"\xf3\x02\n" +
+	"\x17RetentionServerSettings\x12\x1f\n" +
+	"\vevents_days\x18\x01 \x01(\x05R\n" +
+	"eventsDays\x12\x1d\n" +
+	"\n" +
+	"audit_days\x18\x02 \x01(\x05R\tauditDays\x12*\n" +
+	"\x11tool_results_days\x18\x03 \x01(\x05R\x0ftoolResultsDays\x128\n" +
+	"\x18rejected_candidates_days\x18\x04 \x01(\x05R\x16rejectedCandidatesDays\x124\n" +
+	"\x16channel_envelopes_days\x18\x05 \x01(\x05R\x14channelEnvelopesDays\x12\x1d\n" +
+	"\n" +
+	"trash_days\x18\x06 \x01(\x05R\ttrashDays\x12\x1f\n" +
+	"\vbatch_limit\x18\a \x01(\x05R\n" +
+	"batchLimit\x12\x1a\n" +
+	"\brevision\x18\b \x01(\x03R\brevision\x12 \n" +
+	"\vunavailable\x18\t \x01(\bR\vunavailable\"\xac\x03\n" +
+	"\x15RetentionSweepSummary\x12!\n" +
+	"\ftotal_sweeps\x18\x01 \x01(\x03R\vtotalSweeps\x12#\n" +
+	"\revents_pruned\x18\x02 \x01(\x03R\feventsPruned\x12!\n" +
+	"\faudit_pruned\x18\x03 \x01(\x03R\vauditPruned\x124\n" +
+	"\x16tool_results_compacted\x18\x04 \x01(\x03R\x14toolResultsCompacted\x12<\n" +
+	"\x1arejected_candidates_pruned\x18\x05 \x01(\x03R\x18rejectedCandidatesPruned\x128\n" +
+	"\x18channel_envelopes_pruned\x18\x06 \x01(\x03R\x16channelEnvelopesPruned\x12!\n" +
+	"\ftrash_pruned\x18\a \x01(\x03R\vtrashPruned\x12\"\n" +
+	"\rlast_sweep_at\x18\b \x01(\tR\vlastSweepAt\x123\n" +
+	"\x16last_sweep_duration_ms\x18\t \x01(\x03R\x13lastSweepDurationMs\"\x8a\x04\n" +
 	"\x16ServerSettingsSnapshot\x12C\n" +
 	"\n" +
 	"delegation\x18\x01 \x01(\v2#.turing.v1.DelegationServerSettingsR\n" +
@@ -760,8 +1043,10 @@ const file_turing_v1_settings_proto_rawDesc = "" +
 	"\tstreaming\x18\x03 \x01(\v2\".turing.v1.StreamingServerSettingsR\tstreaming\x124\n" +
 	"\x05queue\x18\x04 \x01(\v2\x1e.turing.v1.QueueServerSettingsR\x05queue\x122\n" +
 	"\x15host_owned_categories\x18\x05 \x03(\tR\x13hostOwnedCategories\x12,\n" +
-	"\x12job_reaper_enabled\x18\x06 \x01(\bR\x10jobReaperEnabled\"\x1a\n" +
-	"\x18GetServerSettingsRequest\"\xd9\x04\n" +
+	"\x12job_reaper_enabled\x18\x06 \x01(\bR\x10jobReaperEnabled\x12@\n" +
+	"\tretention\x18\a \x01(\v2\".turing.v1.RetentionServerSettingsR\tretention\x12M\n" +
+	"\x11retention_summary\x18\b \x01(\v2 .turing.v1.RetentionSweepSummaryR\x10retentionSummary\"\x1a\n" +
+	"\x18GetServerSettingsRequest\"\x9d\x05\n" +
 	" UpdateServerSettingsGroupRequest\x124\n" +
 	"\x05group\x18\x01 \x01(\x0e2\x1e.turing.v1.ServerSettingsGroupR\x05group\x12+\n" +
 	"\x11expected_revision\x18\x02 \x01(\x03R\x10expectedRevision\x12w\n" +
@@ -771,7 +1056,8 @@ const file_turing_v1_settings_proto_rawDesc = "" +
 	"delegation\x12B\n" +
 	"\tapprovals\x18\x05 \x01(\v2\".turing.v1.ApprovalsServerSettingsH\x00R\tapprovals\x12B\n" +
 	"\tstreaming\x18\x06 \x01(\v2\".turing.v1.StreamingServerSettingsH\x00R\tstreaming\x126\n" +
-	"\x05queue\x18\a \x01(\v2\x1e.turing.v1.QueueServerSettingsH\x00R\x05queue\x1aF\n" +
+	"\x05queue\x18\a \x01(\v2\x1e.turing.v1.QueueServerSettingsH\x00R\x05queue\x12B\n" +
+	"\tretention\x18\b \x01(\v2\".turing.v1.RetentionServerSettingsH\x00R\tretention\x1aF\n" +
 	"\x18DependencyRevisionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01B\n" +
@@ -782,13 +1068,14 @@ const file_turing_v1_settings_proto_rawDesc = "" +
 	"\x05stale\x18\x02 \x01(\bR\x05stale\x12\x18\n" +
 	"\achanged\x18\x03 \x01(\bR\achanged\x12!\n" +
 	"\fapplied_live\x18\x04 \x01(\bR\vappliedLive\x12#\n" +
-	"\rapply_message\x18\x05 \x01(\tR\fapplyMessage*\xcd\x01\n" +
+	"\rapply_message\x18\x05 \x01(\tR\fapplyMessage*\xf2\x01\n" +
 	"\x13ServerSettingsGroup\x12%\n" +
 	"!SERVER_SETTINGS_GROUP_UNSPECIFIED\x10\x00\x12$\n" +
 	" SERVER_SETTINGS_GROUP_DELEGATION\x10\x01\x12#\n" +
 	"\x1fSERVER_SETTINGS_GROUP_APPROVALS\x10\x02\x12#\n" +
 	"\x1fSERVER_SETTINGS_GROUP_STREAMING\x10\x03\x12\x1f\n" +
-	"\x1bSERVER_SETTINGS_GROUP_QUEUE\x10\x042\xe6\x01\n" +
+	"\x1bSERVER_SETTINGS_GROUP_QUEUE\x10\x04\x12#\n" +
+	"\x1fSERVER_SETTINGS_GROUP_RETENTION\x10\x052\xe6\x01\n" +
 	"\x0fSettingsService\x12[\n" +
 	"\x11GetServerSettings\x12#.turing.v1.GetServerSettingsRequest\x1a!.turing.v1.ServerSettingsSnapshot\x12v\n" +
 	"\x19UpdateServerSettingsGroup\x12+.turing.v1.UpdateServerSettingsGroupRequest\x1a,.turing.v1.UpdateServerSettingsGroupResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
@@ -806,40 +1093,45 @@ func file_turing_v1_settings_proto_rawDescGZIP() []byte {
 }
 
 var file_turing_v1_settings_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_turing_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_turing_v1_settings_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_turing_v1_settings_proto_goTypes = []any{
 	(ServerSettingsGroup)(0),                  // 0: turing.v1.ServerSettingsGroup
 	(*DelegationServerSettings)(nil),          // 1: turing.v1.DelegationServerSettings
 	(*ApprovalsServerSettings)(nil),           // 2: turing.v1.ApprovalsServerSettings
 	(*StreamingServerSettings)(nil),           // 3: turing.v1.StreamingServerSettings
 	(*QueueServerSettings)(nil),               // 4: turing.v1.QueueServerSettings
-	(*ServerSettingsSnapshot)(nil),            // 5: turing.v1.ServerSettingsSnapshot
-	(*GetServerSettingsRequest)(nil),          // 6: turing.v1.GetServerSettingsRequest
-	(*UpdateServerSettingsGroupRequest)(nil),  // 7: turing.v1.UpdateServerSettingsGroupRequest
-	(*UpdateServerSettingsGroupResponse)(nil), // 8: turing.v1.UpdateServerSettingsGroupResponse
-	nil, // 9: turing.v1.UpdateServerSettingsGroupRequest.DependencyRevisionsEntry
+	(*RetentionServerSettings)(nil),           // 5: turing.v1.RetentionServerSettings
+	(*RetentionSweepSummary)(nil),             // 6: turing.v1.RetentionSweepSummary
+	(*ServerSettingsSnapshot)(nil),            // 7: turing.v1.ServerSettingsSnapshot
+	(*GetServerSettingsRequest)(nil),          // 8: turing.v1.GetServerSettingsRequest
+	(*UpdateServerSettingsGroupRequest)(nil),  // 9: turing.v1.UpdateServerSettingsGroupRequest
+	(*UpdateServerSettingsGroupResponse)(nil), // 10: turing.v1.UpdateServerSettingsGroupResponse
+	nil, // 11: turing.v1.UpdateServerSettingsGroupRequest.DependencyRevisionsEntry
 }
 var file_turing_v1_settings_proto_depIdxs = []int32{
 	1,  // 0: turing.v1.ServerSettingsSnapshot.delegation:type_name -> turing.v1.DelegationServerSettings
 	2,  // 1: turing.v1.ServerSettingsSnapshot.approvals:type_name -> turing.v1.ApprovalsServerSettings
 	3,  // 2: turing.v1.ServerSettingsSnapshot.streaming:type_name -> turing.v1.StreamingServerSettings
 	4,  // 3: turing.v1.ServerSettingsSnapshot.queue:type_name -> turing.v1.QueueServerSettings
-	0,  // 4: turing.v1.UpdateServerSettingsGroupRequest.group:type_name -> turing.v1.ServerSettingsGroup
-	9,  // 5: turing.v1.UpdateServerSettingsGroupRequest.dependency_revisions:type_name -> turing.v1.UpdateServerSettingsGroupRequest.DependencyRevisionsEntry
-	1,  // 6: turing.v1.UpdateServerSettingsGroupRequest.delegation:type_name -> turing.v1.DelegationServerSettings
-	2,  // 7: turing.v1.UpdateServerSettingsGroupRequest.approvals:type_name -> turing.v1.ApprovalsServerSettings
-	3,  // 8: turing.v1.UpdateServerSettingsGroupRequest.streaming:type_name -> turing.v1.StreamingServerSettings
-	4,  // 9: turing.v1.UpdateServerSettingsGroupRequest.queue:type_name -> turing.v1.QueueServerSettings
-	5,  // 10: turing.v1.UpdateServerSettingsGroupResponse.snapshot:type_name -> turing.v1.ServerSettingsSnapshot
-	6,  // 11: turing.v1.SettingsService.GetServerSettings:input_type -> turing.v1.GetServerSettingsRequest
-	7,  // 12: turing.v1.SettingsService.UpdateServerSettingsGroup:input_type -> turing.v1.UpdateServerSettingsGroupRequest
-	5,  // 13: turing.v1.SettingsService.GetServerSettings:output_type -> turing.v1.ServerSettingsSnapshot
-	8,  // 14: turing.v1.SettingsService.UpdateServerSettingsGroup:output_type -> turing.v1.UpdateServerSettingsGroupResponse
-	13, // [13:15] is the sub-list for method output_type
-	11, // [11:13] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	5,  // 4: turing.v1.ServerSettingsSnapshot.retention:type_name -> turing.v1.RetentionServerSettings
+	6,  // 5: turing.v1.ServerSettingsSnapshot.retention_summary:type_name -> turing.v1.RetentionSweepSummary
+	0,  // 6: turing.v1.UpdateServerSettingsGroupRequest.group:type_name -> turing.v1.ServerSettingsGroup
+	11, // 7: turing.v1.UpdateServerSettingsGroupRequest.dependency_revisions:type_name -> turing.v1.UpdateServerSettingsGroupRequest.DependencyRevisionsEntry
+	1,  // 8: turing.v1.UpdateServerSettingsGroupRequest.delegation:type_name -> turing.v1.DelegationServerSettings
+	2,  // 9: turing.v1.UpdateServerSettingsGroupRequest.approvals:type_name -> turing.v1.ApprovalsServerSettings
+	3,  // 10: turing.v1.UpdateServerSettingsGroupRequest.streaming:type_name -> turing.v1.StreamingServerSettings
+	4,  // 11: turing.v1.UpdateServerSettingsGroupRequest.queue:type_name -> turing.v1.QueueServerSettings
+	5,  // 12: turing.v1.UpdateServerSettingsGroupRequest.retention:type_name -> turing.v1.RetentionServerSettings
+	7,  // 13: turing.v1.UpdateServerSettingsGroupResponse.snapshot:type_name -> turing.v1.ServerSettingsSnapshot
+	8,  // 14: turing.v1.SettingsService.GetServerSettings:input_type -> turing.v1.GetServerSettingsRequest
+	9,  // 15: turing.v1.SettingsService.UpdateServerSettingsGroup:input_type -> turing.v1.UpdateServerSettingsGroupRequest
+	7,  // 16: turing.v1.SettingsService.GetServerSettings:output_type -> turing.v1.ServerSettingsSnapshot
+	10, // 17: turing.v1.SettingsService.UpdateServerSettingsGroup:output_type -> turing.v1.UpdateServerSettingsGroupResponse
+	16, // [16:18] is the sub-list for method output_type
+	14, // [14:16] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_settings_proto_init() }
@@ -847,11 +1139,12 @@ func file_turing_v1_settings_proto_init() {
 	if File_turing_v1_settings_proto != nil {
 		return
 	}
-	file_turing_v1_settings_proto_msgTypes[6].OneofWrappers = []any{
+	file_turing_v1_settings_proto_msgTypes[8].OneofWrappers = []any{
 		(*UpdateServerSettingsGroupRequest_Delegation)(nil),
 		(*UpdateServerSettingsGroupRequest_Approvals)(nil),
 		(*UpdateServerSettingsGroupRequest_Streaming)(nil),
 		(*UpdateServerSettingsGroupRequest_Queue)(nil),
+		(*UpdateServerSettingsGroupRequest_Retention)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -859,7 +1152,7 @@ func file_turing_v1_settings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_settings_proto_rawDesc), len(file_turing_v1_settings_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

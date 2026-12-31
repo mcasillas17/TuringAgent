@@ -93,6 +93,7 @@ var table = []Key{
 	wiring("TURING_PUBLIC_TLS_KEY_FILE", Text),
 	wiring("TURING_PUBLIC_TLS_CLIENT_CA_FILE", Text),
 	wiring("DATABASE_PATH", Text),
+	wiring("DATABASE_ENCRYPTION", Choice).withChoices("off", "keystore"),
 	wiring("MCP_CONFIG_ROOT", Text),
 	wiring("FILES_SANDBOX_ROOT", Text),
 	wiring("MEMORY_DISPLAY_ROOT", Text),

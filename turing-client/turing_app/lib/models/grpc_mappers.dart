@@ -18,6 +18,7 @@ import '../generated/turing/v1/automations.pb.dart' as automationpb;
 import '../generated/turing/v1/channels.pb.dart' as channelpb;
 import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
+import '../generated/turing/v1/database_security.pb.dart' as dbsecpb;
 import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/health.pb.dart' as healthpb;
@@ -44,6 +45,7 @@ import 'attention.dart' as model_attention;
 import 'audit.dart' as model_audit;
 import 'backend_health.dart' as model_health;
 import 'channel.dart' as model_channel;
+import 'database_security.dart' as model_dbsec;
 import 'delegation.dart' as model_delegation;
 import 'device.dart' as model_device;
 import 'external_agent.dart' as model_external_agent;
@@ -538,9 +540,246 @@ class GrpcMappers {
         revision: snap.queue.revision.toInt(),
         unavailable: snap.queue.unavailable,
       ),
+      retention: snap.hasRetention()
+          ? model_server_settings.RetentionServerSettings(
+              eventsDays: snap.retention.eventsDays,
+              auditDays: snap.retention.auditDays,
+              toolResultsDays: snap.retention.toolResultsDays,
+              rejectedCandidatesDays: snap.retention.rejectedCandidatesDays,
+              channelEnvelopesDays: snap.retention.channelEnvelopesDays,
+              trashDays: snap.retention.trashDays,
+              batchLimit: snap.retention.batchLimit > 0
+                  ? snap.retention.batchLimit
+                  : 200,
+              revision: snap.retention.revision.toInt(),
+              unavailable: snap.retention.unavailable,
+            )
+          : const model_server_settings.RetentionServerSettings(),
+      retentionSummary: snap.hasRetentionSummary()
+          ? model_server_settings.RetentionSweepSummary(
+              totalSweeps: snap.retentionSummary.totalSweeps.toInt(),
+              eventsPruned: snap.retentionSummary.eventsPruned.toInt(),
+              auditPruned: snap.retentionSummary.auditPruned.toInt(),
+              toolResultsCompacted:
+                  snap.retentionSummary.toolResultsCompacted.toInt(),
+              rejectedCandidatesPruned:
+                  snap.retentionSummary.rejectedCandidatesPruned.toInt(),
+              channelEnvelopesPruned:
+                  snap.retentionSummary.channelEnvelopesPruned.toInt(),
+              trashPruned: snap.retentionSummary.trashPruned.toInt(),
+              lastSweepAt: snap.retentionSummary.lastSweepAt,
+              lastSweepDurationMs:
+                  snap.retentionSummary.lastSweepDurationMs.toInt(),
+            )
+          : const model_server_settings.RetentionSweepSummary(),
       hostOwnedCategories: List.unmodifiable(snap.hostOwnedCategories),
       jobReaperEnabled: snap.jobReaperEnabled,
     );
+  }
+
+  static model_dbsec.DatabaseSecurityStatus databaseSecurityStatusToModel(
+    dbsecpb.DatabaseSecurityStatus s,
+  ) {
+    return model_dbsec.DatabaseSecurityStatus(
+      lifecycleState: _lifecycleStateToModel(s.lifecycleState),
+      encryptionMode: s.encryptionMode,
+      lockedReason: _lockedReasonToModel(s.lockedReason),
+      custodyClass: _custodyClassToModel(s.custodyClass),
+      externalWrapperState: _externalWrapperStateToModel(
+        s.externalWrapperState,
+      ),
+      retirementEligible: s.retirementEligible,
+      retirementBlockers: List.unmodifiable(s.retirementBlockers),
+      hasPlaintextPredecessor: s.hasPlaintextPredecessor,
+      predecessorDisplayName: s.predecessorDisplayName,
+      cipherVersion: s.cipherVersion,
+      migrationProgress: s.hasMigrationProgress()
+          ? model_dbsec.EncryptionMigrationProgress(
+              active: s.migrationProgress.active,
+              direction: _migrationDirectionToModel(
+                s.migrationProgress.direction,
+              ),
+              currentTable: s.migrationProgress.currentTable,
+              tablesCompleted: s.migrationProgress.tablesCompleted,
+              tablesTotal: s.migrationProgress.tablesTotal,
+              rowsCopied: s.migrationProgress.rowsCopied.toInt(),
+              batchesCompleted: s.migrationProgress.batchesCompleted.toInt(),
+              adaptiveHalvings: s.migrationProgress.adaptiveHalvings.toInt(),
+              lastError: s.migrationProgress.lastError,
+            )
+          : null,
+      legacySkillRecoveryRowCount: s.legacySkillRecoveryRowCount,
+      lockedAutomationFailures: s.lockedAutomationFailures.toInt(),
+      honestyNotice: s.honestyNotice.isNotEmpty
+          ? s.honestyNotice
+          : model_dbsec.DatabaseSecurityStatus.defaultHonestyNotice,
+    );
+  }
+
+  static model_dbsec.WrappedKeyEnvelope wrappedKeyEnvelopeToModel(
+    dbsecpb.WrappedKeyEnvelope e,
+  ) {
+    return model_dbsec.WrappedKeyEnvelope(
+      formatVersion: e.formatVersion,
+      kekId: e.kekId,
+      custodyClass: _custodyClassToModel(e.custodyClass),
+      externalWrapperState: _externalWrapperStateToModel(
+        e.externalWrapperState,
+      ),
+      algorithm: e.algorithm,
+      wrappedDekB64: e.wrappedDekB64,
+      dekFingerprint: e.dekFingerprint,
+      createdAt: e.createdAt,
+      rotatedAt: e.rotatedAt,
+    );
+  }
+
+  static dbsecpb.WrappedKeyEnvelope wrappedKeyEnvelopeToProto(
+    model_dbsec.WrappedKeyEnvelope e,
+  ) {
+    return dbsecpb.WrappedKeyEnvelope(
+      formatVersion: e.formatVersion,
+      kekId: e.kekId,
+      custodyClass: e.custodyClass == model_dbsec.KeyCustodyClass.retirementEligible
+          ? dbsecpb.KeyCustodyClass.KEY_CUSTODY_CLASS_RETIREMENT_ELIGIBLE
+          : dbsecpb.KeyCustodyClass.KEY_CUSTODY_CLASS_ENCRYPTION_ONLY,
+      externalWrapperState: switch (e.externalWrapperState) {
+        model_dbsec.ExternalWrapperState.noneConfirmed =>
+          dbsecpb.ExternalWrapperState.EXTERNAL_WRAPPER_STATE_NONE_CONFIRMED,
+        model_dbsec.ExternalWrapperState.recoverableExternalExists =>
+          dbsecpb.ExternalWrapperState
+              .EXTERNAL_WRAPPER_STATE_RECOVERABLE_EXTERNAL_EXISTS,
+        model_dbsec.ExternalWrapperState.unknown =>
+          dbsecpb.ExternalWrapperState.EXTERNAL_WRAPPER_STATE_UNKNOWN,
+      },
+      algorithm: e.algorithm,
+      wrappedDekB64: e.wrappedDekB64,
+      dekFingerprint: e.dekFingerprint,
+      createdAt: e.createdAt,
+      rotatedAt: e.rotatedAt,
+    );
+  }
+
+  static model_dbsec.ArtifactInventorySnapshot artifactInventoryToModel(
+    dbsecpb.GetArtifactInventoryResponse r,
+  ) {
+    return model_dbsec.ArtifactInventorySnapshot(
+      entries: r.entries
+          .map(
+            (e) => model_dbsec.ManagedArtifactEntry(
+              artifactClass: switch (e.artifactClass) {
+                dbsecpb.ArtifactInventoryClass
+                    .ARTIFACT_INVENTORY_CLASS_MANAGED_WRAPPER =>
+                  model_dbsec.ArtifactInventoryClass.managedWrapper,
+                dbsecpb.ArtifactInventoryClass
+                    .ARTIFACT_INVENTORY_CLASS_DISCLOSED_EXTERNAL =>
+                  model_dbsec.ArtifactInventoryClass.disclosedExternal,
+                _ => model_dbsec.ArtifactInventoryClass.managedDatabase,
+              },
+              category: e.category,
+              displayPath: e.displayPath,
+              sizeBytes: e.sizeBytes.toInt(),
+              encrypted: e.encrypted,
+              plaintextReadable: e.plaintextReadable,
+              retiresWithDek: e.retiresWithDek,
+              note: e.note,
+            ),
+          )
+          .toList(growable: false),
+      disclosures: List.unmodifiable(r.disclosures),
+      legacySkillRecoveryRows: r.legacySkillRecoveryRows,
+      hasReadablePlaintextPredecessor: r.hasReadablePlaintextPredecessor,
+    );
+  }
+
+  static model_dbsec.DatabaseRetirementReceipt databaseRetirementReceiptToModel(
+    dbsecpb.DatabaseRetirementReceipt r,
+  ) {
+    return model_dbsec.DatabaseRetirementReceipt(
+      retiredAt: r.retiredAt,
+      custodyClass: _custodyClassToModel(r.custodyClass),
+      zeroLiveKeyHolders: r.zeroLiveKeyHolders,
+      clientKeyHolderQuiesced: r.clientKeyHolderQuiesced,
+      destroyedWrappers: List.unmodifiable(r.destroyedWrappers),
+      retiredManagedArtifacts: List.unmodifiable(r.retiredManagedArtifacts),
+      disclosedExternalArtifacts: List.unmodifiable(
+        r.disclosedExternalArtifacts,
+      ),
+      residualStorageBytes: r.residualStorageBytes.toInt(),
+      honestyNotice: r.honestyNotice.isNotEmpty
+          ? r.honestyNotice
+          : model_dbsec.DatabaseSecurityStatus.defaultHonestyNotice,
+    );
+  }
+
+  static model_dbsec.DatabaseLifecycleState _lifecycleStateToModel(
+    dbsecpb.DatabaseLifecycleState state,
+  ) {
+    return switch (state) {
+      dbsecpb.DatabaseLifecycleState.DATABASE_LIFECYCLE_STATE_LOCKED =>
+        model_dbsec.DatabaseLifecycleState.locked,
+      dbsecpb.DatabaseLifecycleState.DATABASE_LIFECYCLE_STATE_MIGRATING =>
+        model_dbsec.DatabaseLifecycleState.migrating,
+      dbsecpb.DatabaseLifecycleState.DATABASE_LIFECYCLE_STATE_RETIRING =>
+        model_dbsec.DatabaseLifecycleState.retiring,
+      dbsecpb.DatabaseLifecycleState.DATABASE_LIFECYCLE_STATE_RETIRED =>
+        model_dbsec.DatabaseLifecycleState.retired,
+      _ => model_dbsec.DatabaseLifecycleState.open,
+    };
+  }
+
+  static model_dbsec.DatabaseLockedReason _lockedReasonToModel(
+    dbsecpb.DatabaseLockedReason reason,
+  ) {
+    return switch (reason) {
+      dbsecpb.DatabaseLockedReason.DATABASE_LOCKED_REASON_AWAITING_UNLOCK =>
+        model_dbsec.DatabaseLockedReason.awaitingUnlock,
+      dbsecpb.DatabaseLockedReason.DATABASE_LOCKED_REASON_KEYSTORE_UNAVAILABLE =>
+        model_dbsec.DatabaseLockedReason.keystoreUnavailable,
+      dbsecpb.DatabaseLockedReason.DATABASE_LOCKED_REASON_KEY_LOSS =>
+        model_dbsec.DatabaseLockedReason.keyLoss,
+      dbsecpb.DatabaseLockedReason.DATABASE_LOCKED_REASON_WRONG_KEY =>
+        model_dbsec.DatabaseLockedReason.wrongKey,
+      dbsecpb.DatabaseLockedReason.DATABASE_LOCKED_REASON_WRAPPER_CORRUPT =>
+        model_dbsec.DatabaseLockedReason.wrapperCorrupt,
+      _ => model_dbsec.DatabaseLockedReason.none,
+    };
+  }
+
+  static model_dbsec.KeyCustodyClass _custodyClassToModel(
+    dbsecpb.KeyCustodyClass custody,
+  ) {
+    return custody ==
+            dbsecpb.KeyCustodyClass.KEY_CUSTODY_CLASS_RETIREMENT_ELIGIBLE
+        ? model_dbsec.KeyCustodyClass.retirementEligible
+        : model_dbsec.KeyCustodyClass.encryptionOnly;
+  }
+
+  static model_dbsec.ExternalWrapperState _externalWrapperStateToModel(
+    dbsecpb.ExternalWrapperState state,
+  ) {
+    return switch (state) {
+      dbsecpb.ExternalWrapperState.EXTERNAL_WRAPPER_STATE_NONE_CONFIRMED =>
+        model_dbsec.ExternalWrapperState.noneConfirmed,
+      dbsecpb.ExternalWrapperState
+          .EXTERNAL_WRAPPER_STATE_RECOVERABLE_EXTERNAL_EXISTS =>
+        model_dbsec.ExternalWrapperState.recoverableExternalExists,
+      _ => model_dbsec.ExternalWrapperState.unknown,
+    };
+  }
+
+  static model_dbsec.EncryptionMigrationDirection _migrationDirectionToModel(
+    dbsecpb.EncryptionMigrationDirection dir,
+  ) {
+    return switch (dir) {
+      dbsecpb.EncryptionMigrationDirection
+          .ENCRYPTION_MIGRATION_DIRECTION_ROTATE_DEK =>
+        model_dbsec.EncryptionMigrationDirection.rotateDek,
+      dbsecpb.EncryptionMigrationDirection
+          .ENCRYPTION_MIGRATION_DIRECTION_ROLLBACK =>
+        model_dbsec.EncryptionMigrationDirection.rollback,
+      _ => model_dbsec.EncryptionMigrationDirection.encrypt,
+    };
   }
 
   static model_server_settings.ServerSettingsUpdateResult

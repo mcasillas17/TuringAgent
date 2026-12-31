@@ -150,7 +150,11 @@ type AuditRecord struct {
 }
 
 func (r *Repository) RecordAudit(ctx context.Context, correlationID string, actorType string, actorID string, action string, target string, payloadJSON string) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	curDB := r.CurrentDB()
+	if curDB == nil {
+		return ErrDatabaseUnavailable
+	}
+	tx, err := curDB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}

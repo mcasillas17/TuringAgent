@@ -35,6 +35,12 @@ func TestCIWorkflowCoversCoreChecks(t *testing.T) {
 	requireContains(t, goJob, "go test -tags sqlite_fts5 -race ./... -count=1")
 	requireContains(t, goJob, "go vet -tags sqlite_fts5 ./...")
 	requireContains(t, workflow, "go build -tags sqlite_fts5 ./...")
+
+	sqlcipherJob := requireIndentedBlock(t, workflow, "  go-sqlcipher:", 2)
+	requireContains(t, sqlcipherJob, "tools/sqlcipher/build.sh")
+	requireContains(t, sqlcipherJob, "sqlcipher-${{ runner.os }}-${{ runner.arch }}-4.22.0-")
+	requireContains(t, sqlcipherJob, "go test -tags sqlite_fts5,libsqlite3 -race ./turing-backend/orchestrator-go/... -count=1")
+	requireContains(t, sqlcipherJob, "go build -tags sqlite_fts5,libsqlite3 ./turing-backend/orchestrator-go/...")
 	// The per-module commands below are asserted as `cd <dir>` + the command on
 	// the next line, not as two independent substrings. The modules share command
 	// text ("go test ./... -count=1" is identical in mcp-files and mcp-system), so
@@ -69,6 +75,7 @@ func TestCIWorkflowCoversCoreChecks(t *testing.T) {
 	requireContains(t, protoJob, `bash -n "$script"`)
 	for _, script := range []string{
 		"tools/proto/breaking.sh",
+		"tools/sqlcipher/build.sh",
 		"turing-backend/scripts/compose.sh",
 		"turing-backend/scripts/dev.sh",
 		"turing-backend/scripts/init.sh",
@@ -126,7 +133,7 @@ func TestCIWorkflowRunsPinnedLintInRootAndNestedModules(t *testing.T) {
 	// GOTOOLCHAIN=auto it would silently switch toolchains and pass, which is
 	// exactly how the pins fell out of step before #92 and #115 repaired them.
 	// Only this assertion makes that drift visible.
-	for _, job := range []string{"  go:", "  mcp-files:", "  mcp-system:", "  proto-and-scripts:"} {
+	for _, job := range []string{"  go:", "  go-sqlcipher:", "  mcp-files:", "  mcp-system:", "  proto-and-scripts:"} {
 		requireContains(t, requireIndentedBlock(t, workflow, job, 2), `go-version: "1.26.x"`)
 	}
 	requireContains(t, lintJob, "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2")

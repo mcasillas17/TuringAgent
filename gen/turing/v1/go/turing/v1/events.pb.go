@@ -375,8 +375,13 @@ type ListEventsResponse struct {
 	Events         []*TuringEvent         `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
 	LatestSequence int64                  `protobuf:"varint,2,opt,name=latest_sequence,json=latestSequence,proto3" json:"latest_sequence,omitempty"`
 	ResyncRequired bool                   `protobuf:"varint,3,opt,name=resync_required,json=resyncRequired,proto3" json:"resync_required,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Highest contiguous event sequence pruned by bounded retention (TUR-017).
+	// Zero when no historical events have been pruned for this session. Any
+	// replay request with after_sequence < pruned_through_sequence (when > 0)
+	// sets resync_required=true instead of silently omitting pruned history.
+	PrunedThroughSequence int64 `protobuf:"varint,4,opt,name=pruned_through_sequence,json=prunedThroughSequence,proto3" json:"pruned_through_sequence,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ListEventsResponse) Reset() {
@@ -428,6 +433,13 @@ func (x *ListEventsResponse) GetResyncRequired() bool {
 		return x.ResyncRequired
 	}
 	return false
+}
+
+func (x *ListEventsResponse) GetPrunedThroughSequence() int64 {
+	if x != nil {
+		return x.PrunedThroughSequence
+	}
+	return 0
 }
 
 type SubscribeSessionEventsRequest struct {
@@ -539,11 +551,12 @@ const file_turing_v1_events_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12%\n" +
 	"\x0eafter_sequence\x18\x02 \x01(\x03R\rafterSequence\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\x96\x01\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\xce\x01\n" +
 	"\x12ListEventsResponse\x12.\n" +
 	"\x06events\x18\x01 \x03(\v2\x16.turing.v1.TuringEventR\x06events\x12'\n" +
 	"\x0flatest_sequence\x18\x02 \x01(\x03R\x0elatestSequence\x12'\n" +
-	"\x0fresync_required\x18\x03 \x01(\bR\x0eresyncRequired\"e\n" +
+	"\x0fresync_required\x18\x03 \x01(\bR\x0eresyncRequired\x126\n" +
+	"\x17pruned_through_sequence\x18\x04 \x01(\x03R\x15prunedThroughSequence\"e\n" +
 	"\x1dSubscribeSessionEventsRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12%\n" +

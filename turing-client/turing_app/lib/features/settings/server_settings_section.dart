@@ -48,6 +48,15 @@ class _ServerSettingsSectionState extends State<ServerSettingsSection> {
   final _jobMaxAttemptsCtrl = TextEditingController();
   String _queueTimeoutPolicy = 'fail';
 
+  // Bounded retention draft (TUR-017; 0 = preserve indefinitely)
+  final _retentionEventsDaysCtrl = TextEditingController();
+  final _retentionAuditDaysCtrl = TextEditingController();
+  final _retentionToolResultsDaysCtrl = TextEditingController();
+  final _retentionRejectedCandidatesDaysCtrl = TextEditingController();
+  final _retentionChannelEnvelopesDaysCtrl = TextEditingController();
+  final _retentionTrashDaysCtrl = TextEditingController();
+  final _retentionBatchLimitCtrl = TextEditingController();
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +73,13 @@ class _ServerSettingsSectionState extends State<ServerSettingsSection> {
     _queueMaxWaitCtrl.dispose();
     _queueNoWorkerCtrl.dispose();
     _jobMaxAttemptsCtrl.dispose();
+    _retentionEventsDaysCtrl.dispose();
+    _retentionAuditDaysCtrl.dispose();
+    _retentionToolResultsDaysCtrl.dispose();
+    _retentionRejectedCandidatesDaysCtrl.dispose();
+    _retentionChannelEnvelopesDaysCtrl.dispose();
+    _retentionTrashDaysCtrl.dispose();
+    _retentionBatchLimitCtrl.dispose();
     super.dispose();
   }
 
@@ -110,6 +126,7 @@ class _ServerSettingsSectionState extends State<ServerSettingsSection> {
     _applyGroupDraft(ServerSettingsGroup.approvals, snap);
     _applyGroupDraft(ServerSettingsGroup.streaming, snap);
     _applyGroupDraft(ServerSettingsGroup.queue, snap);
+    _applyGroupDraft(ServerSettingsGroup.retention, snap);
   }
 
   void _applyGroupDraft(
@@ -138,6 +155,18 @@ class _ServerSettingsSectionState extends State<ServerSettingsSection> {
         _queueTimeoutPolicy = snap.queue.queueTimeoutPolicy == 'cancel'
             ? 'cancel'
             : 'fail';
+      case ServerSettingsGroup.retention:
+        _draftRevisions[group] = snap.retention.revision;
+        _retentionEventsDaysCtrl.text = '${snap.retention.eventsDays}';
+        _retentionAuditDaysCtrl.text = '${snap.retention.auditDays}';
+        _retentionToolResultsDaysCtrl.text =
+            '${snap.retention.toolResultsDays}';
+        _retentionRejectedCandidatesDaysCtrl.text =
+            '${snap.retention.rejectedCandidatesDays}';
+        _retentionChannelEnvelopesDaysCtrl.text =
+            '${snap.retention.channelEnvelopesDays}';
+        _retentionTrashDaysCtrl.text = '${snap.retention.trashDays}';
+        _retentionBatchLimitCtrl.text = '${snap.retention.batchLimit}';
     }
   }
 
@@ -164,6 +193,7 @@ class _ServerSettingsSectionState extends State<ServerSettingsSection> {
     ApprovalsServerSettings? approvals;
     StreamingServerSettings? streaming;
     QueueServerSettings? queue;
+    RetentionServerSettings? retention;
     // Issue 2 (F22): Always send the revision THIS group's draft was composed
     // against, never a newer server revision learned from another group's save.
     final expectedRev = _draftRevisions[group] ?? 0;
@@ -232,6 +262,54 @@ class _ServerSettingsSectionState extends State<ServerSettingsSection> {
           jobMaxAttempts: attempts,
           revision: expectedRev,
         );
+      case ServerSettingsGroup.retention:
+        final eventsDays = _parseIntField(
+          _retentionEventsDaysCtrl,
+          'Events retention (days)',
+        );
+        final auditDays = _parseIntField(
+          _retentionAuditDaysCtrl,
+          'Operational audit retention (days)',
+        );
+        final toolDays = _parseIntField(
+          _retentionToolResultsDaysCtrl,
+          'Tool results retention (days)',
+        );
+        final rejectedDays = _parseIntField(
+          _retentionRejectedCandidatesDaysCtrl,
+          'Rejected candidates retention (days)',
+        );
+        final channelDays = _parseIntField(
+          _retentionChannelEnvelopesDaysCtrl,
+          'Channel envelopes retention (days)',
+        );
+        final trashDays = _parseIntField(
+          _retentionTrashDaysCtrl,
+          'Trash & receipts retention (days)',
+        );
+        final batchLimit = _parseIntField(
+          _retentionBatchLimitCtrl,
+          'Batch limit',
+        );
+        if (eventsDays == null ||
+            auditDays == null ||
+            toolDays == null ||
+            rejectedDays == null ||
+            channelDays == null ||
+            trashDays == null ||
+            batchLimit == null) {
+          return;
+        }
+        retention = RetentionServerSettings(
+          eventsDays: eventsDays,
+          auditDays: auditDays,
+          toolResultsDays: toolDays,
+          rejectedCandidatesDays: rejectedDays,
+          channelEnvelopesDays: channelDays,
+          trashDays: trashDays,
+          batchLimit: batchLimit,
+          revision: expectedRev,
+        );
     }
 
     setState(() {
@@ -250,6 +328,7 @@ class _ServerSettingsSectionState extends State<ServerSettingsSection> {
         approvals: approvals,
         streaming: streaming,
         queue: queue,
+        retention: retention,
       );
       if (!mounted) return;
       if (result.stale) {
@@ -542,6 +621,135 @@ class _ServerSettingsSectionState extends State<ServerSettingsSection> {
                       ),
                     ],
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildGroupCard(
+              palette: palette,
+              group: ServerSettingsGroup.retention,
+              title: 'Bounded retention (0 = preserve forever)',
+              revision: _snapshot!.retention.revision,
+              unavailable: _snapshot!.retention.unavailable,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Defaults preserve all data. Enabled pruning runs in '
+                    'bounded maintenance batches, skips active runs, pending '
+                    'approvals, and live delegations, and always keeps '
+                    'immutable security/consent audit evidence.',
+                    style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('server-settings-retention-events'),
+                          controller: _retentionEventsDaysCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Events (days)',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('server-settings-retention-audit'),
+                          controller: _retentionAuditDaysCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Operational audit (days)',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key(
+                            'server-settings-retention-tool-results',
+                          ),
+                          controller: _retentionToolResultsDaysCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Tool results (days)',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          key: const Key(
+                            'server-settings-retention-rejected-candidates',
+                          ),
+                          controller: _retentionRejectedCandidatesDaysCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Rejected candidates (days)',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key(
+                            'server-settings-retention-channel-envelopes',
+                          ),
+                          controller: _retentionChannelEnvelopesDaysCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Channel envelopes (days)',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          key: const Key('server-settings-retention-trash'),
+                          controller: _retentionTrashDaysCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Trash & receipts (days)',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    key: const Key('server-settings-retention-batch-limit'),
+                    controller: _retentionBatchLimitCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Batch limit per maintenance tick (10–1000)',
+                    ),
+                  ),
+                  if (_snapshot!.retentionSummary.totalSweeps > 0) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Sweeps: ${_snapshot!.retentionSummary.totalSweeps} · '
+                      'Events: ${_snapshot!.retentionSummary.eventsPruned} · '
+                      'Audit: ${_snapshot!.retentionSummary.auditPruned} · '
+                      'Tools: ${_snapshot!.retentionSummary.toolResultsCompacted} · '
+                      'Candidates: ${_snapshot!.retentionSummary.rejectedCandidatesPruned} · '
+                      'Channels: ${_snapshot!.retentionSummary.channelEnvelopesPruned} · '
+                      'Trash: ${_snapshot!.retentionSummary.trashPruned}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

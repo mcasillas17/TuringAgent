@@ -3,17 +3,24 @@
 # (trixie) produces a binary the runtime image cannot load. Enforced by
 # TestContainerGoBuildersMatchTheirRuntimeDistroAndModuleFloor.
 FROM golang:1.27-bookworm AS build
-ARG GOFLAGS=-tags=sqlite_fts5
+ARG GOFLAGS=-tags=sqlite_fts5,libsqlite3
 WORKDIR /src
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev sqlite3 libsqlite3-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev make curl ca-certificates libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY tools/sqlcipher/build.sh /tmp/build-sqlcipher.sh
+RUN bash /tmp/build-sqlcipher.sh /usr/local && rm -f /tmp/build-sqlcipher.sh && ldconfig
 COPY go.mod go.sum ./
 RUN go mod download
 COPY gen ./gen
 COPY turing-backend ./turing-backend
-RUN CGO_ENABLED=1 go build $GOFLAGS -o /out/turing-orchestrator-go ./turing-backend/orchestrator-go/cmd/server
+RUN CGO_ENABLED=1 CGO_CFLAGS="-I/usr/local/include" CGO_LDFLAGS="-L/usr/local/lib -Wl,-rpath,/usr/local/lib" \
+    go build $GOFLAGS -o /out/turing-orchestrator-go ./turing-backend/orchestrator-go/cmd/server
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates sqlite3 libsqlite3-0 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libssl3 && rm -rf /var/lib/apt/lists/*
+COPY --from=build /usr/local/lib/libsqlite3.so* /usr/local/lib/
+RUN ldconfig
 WORKDIR /app
 RUN groupadd --gid 1000 turing-orchestrator \
     && useradd --uid 1000 --gid 1000 --no-create-home --home-dir /app --shell /usr/sbin/nologin turing-orchestrator \

@@ -21,6 +21,7 @@ import '../models/integration.dart';
 import '../models/automation.dart';
 import '../models/memory.dart';
 import '../models/message.dart';
+import '../models/database_security.dart';
 import '../models/mcp_elicitation.dart';
 import '../models/mcp_server.dart';
 import '../models/model_provider.dart';
@@ -579,7 +580,7 @@ abstract class TuringApi implements RemoteEgressApi {
   }
 
   /// Saves one orchestrator-owned settings group compare-and-set on its
-  /// [expectedRevision] and optional [dependencyRevisions] (OPS-002 / F22).
+  /// [expectedRevision] and optional [dependencyRevisions] (OPS-002 / F22 / TUR-017).
   Future<ServerSettingsUpdateResult> updateServerSettingsGroup({
     required ServerSettingsGroup group,
     required int expectedRevision,
@@ -588,10 +589,133 @@ abstract class TuringApi implements RemoteEgressApi {
     ApprovalsServerSettings? approvals,
     StreamingServerSettings? streaming,
     QueueServerSettings? queue,
+    RetentionServerSettings? retention,
   }) {
     throw const TuringApiException(
       code: 'server_settings_unsupported',
       message: 'This client cannot update server settings',
+    );
+  }
+
+  /// Reads TUR-022 database encryption lifecycle, custody, and retirement state.
+  Future<DatabaseSecurityStatus> getDatabaseSecurityStatus() {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot read database security status',
+    );
+  }
+
+  /// Fetches the primary KEK-sealed DEK wrapper from the orchestrator.
+  Future<WrappedKeyEnvelope?> fetchDatabaseKeyWrapper() {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot fetch database key wrappers',
+    );
+  }
+
+  /// Persists or atomically commits a KEK-sealed DEK wrapper.
+  Future<void> storeDatabaseKeyWrapper({
+    WrappedKeyEnvelope? envelope,
+    bool stagingRotation = false,
+    bool commitRotation = false,
+  }) {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot store database key wrappers',
+    );
+  }
+
+  /// Delivers a transient 32-byte DEK once per boot over loopback gRPC.
+  Future<DatabaseSecurityStatus> unlockDatabase({required List<int> dek}) {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot unlock the database',
+    );
+  }
+
+  /// Starts staged plaintext↔encrypted migration or DEK rotation.
+  Future<DatabaseSecurityStatus> startEncryptionMigration({
+    required EncryptionMigrationDirection direction,
+    List<int>? newDek,
+    WrappedKeyEnvelope? newWrapper,
+    bool acknowledgeExistingEncryptedBackups = false,
+  }) {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot run database encryption migration',
+    );
+  }
+
+  /// Cancels an in-flight encryption migration before finalize.
+  Future<DatabaseSecurityStatus> cancelEncryptionMigration() {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot cancel database encryption migration',
+    );
+  }
+
+  /// Reads the checked TUR-022 managed-artifact inventory (G10).
+  Future<ArtifactInventorySnapshot> getArtifactInventory() {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot read the managed artifact inventory',
+    );
+  }
+
+  /// Executes the verified in-process legacy_skill_export_recovery drop (G13).
+  Future<LegacySkillRecoveryDropResult> dropLegacySkillRecovery({
+    required int expectedRowCount,
+    required bool confirmed,
+  }) {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot run legacy skill recovery cleanup',
+    );
+  }
+
+  /// Executes an explicit non-destructive key-loss recovery action (G5).
+  Future<KeyLossRecoveryResult> recoverFromKeyLoss({
+    required KeyLossRecoveryAction action,
+    required bool confirmed,
+    bool acknowledgedDataLossWindow = false,
+  }) {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot recover from database key loss',
+    );
+  }
+
+  /// Executes the fail-closed cryptographic database retirement ceremony (G11).
+  Future<RetireDatabaseResult> retireDatabase({
+    required bool confirmed,
+    required bool clientKeyHolderQuiesced,
+    required bool kekDestroyedInKeystore,
+    bool removeEncryptedFiles = false,
+    bool prepareOnly = false,
+  }) {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot retire the database',
+    );
+  }
+
+  /// Creates an in-process managed backup (encrypted when the live DB is
+  /// encrypted) using the active connection (TUR-022).
+  Future<ManagedBackupResult> createManagedBackup() {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot create a managed database backup',
+    );
+  }
+
+  /// Destroys legacy plaintext predecessor files once the live DB is verified
+  /// encrypted (TUR-022).
+  Future<DestroyPredecessorsResult> destroyPlaintextPredecessors({
+    required bool confirmed,
+  }) {
+    throw const TuringApiException(
+      code: 'database_security_unsupported',
+      message: 'This client cannot remove plaintext predecessors',
     );
   }
 

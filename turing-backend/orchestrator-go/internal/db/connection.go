@@ -18,6 +18,29 @@ const (
 
 type DB struct {
 	*sql.DB
+	closeHook func()
+	encrypted bool
+}
+
+// Close closes the underlying SQLite connection pool and zeroes any in-memory
+// encryption key owned by this handle.
+func (d *DB) Close() error {
+	if d == nil {
+		return nil
+	}
+	var err error
+	if d.DB != nil {
+		err = d.DB.Close()
+	}
+	if d.closeHook != nil {
+		d.closeHook()
+	}
+	return err
+}
+
+// Encrypted reports whether this handle was opened with a SQLCipher DEK.
+func (d *DB) Encrypted() bool {
+	return d != nil && d.encrypted
 }
 
 func init() {

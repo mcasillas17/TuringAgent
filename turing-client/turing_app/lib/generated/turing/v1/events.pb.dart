@@ -283,11 +283,14 @@ class ListEventsResponse extends $pb.GeneratedMessage {
     $core.Iterable<TuringEvent>? events,
     $fixnum.Int64? latestSequence,
     $core.bool? resyncRequired,
+    $fixnum.Int64? prunedThroughSequence,
   }) {
     final result = ListEventsResponse._();
     if (events != null) result.events.addAll(events);
     if (latestSequence != null) result.latestSequence = latestSequence;
     if (resyncRequired != null) result.resyncRequired = resyncRequired;
+    if (prunedThroughSequence != null)
+      result.prunedThroughSequence = prunedThroughSequence;
     return result;
   }
 
@@ -308,6 +311,7 @@ class ListEventsResponse extends $pb.GeneratedMessage {
         subBuilder: TuringEvent.$_createMessage)
     ..aInt64(2, _omitFieldNames ? '' : 'latestSequence')
     ..aOB(3, _omitFieldNames ? '' : 'resyncRequired')
+    ..aInt64(4, _omitFieldNames ? '' : 'prunedThroughSequence')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -352,6 +356,19 @@ class ListEventsResponse extends $pb.GeneratedMessage {
   $core.bool hasResyncRequired() => $_has(2);
   @$pb.TagNumber(3)
   void clearResyncRequired() => $_clearField(3);
+
+  /// Highest contiguous event sequence pruned by bounded retention (TUR-017).
+  /// Zero when no historical events have been pruned for this session. Any
+  /// replay request with after_sequence < pruned_through_sequence (when > 0)
+  /// sets resync_required=true instead of silently omitting pruned history.
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get prunedThroughSequence => $_getI64(3);
+  @$pb.TagNumber(4)
+  set prunedThroughSequence($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPrunedThroughSequence() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPrunedThroughSequence() => $_clearField(4);
 }
 
 class SubscribeSessionEventsRequest extends $pb.GeneratedMessage {

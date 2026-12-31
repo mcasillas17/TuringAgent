@@ -39,8 +39,15 @@ class TuringEvent {
 }
 
 class TuringEventPage {
-  const TuringEventPage({required this.events, required this.latestSequence});
+  const TuringEventPage({
+    required this.events,
+    required this.latestSequence,
+    this.resyncRequired = false,
+    this.prunedThroughSequence = 0,
+  });
 
   final List<TuringEvent> events;
   final int latestSequence;
+  final bool resyncRequired;
+  final int prunedThroughSequence;
 }

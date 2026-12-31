@@ -87,6 +87,7 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		"TURING_APPROVAL_JWT_SECRET:",
 		"TURING_EGRESS_SIGNING_SECRET:",
 		"DATABASE_PATH:",
+		"DATABASE_ENCRYPTION:",
 		"SKILLS_ROOT:",
 		"MEMORY_ROOT: /memory",
 		// Display only: the host directory the vault is bound from, so the
@@ -278,6 +279,7 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_PUBLIC_TLS_KEY_FILE",
 			"TURING_PUBLIC_TLS_CLIENT_CA_FILE",
 			"DATABASE_PATH",
+			"DATABASE_ENCRYPTION",
 			"SKILLS_ROOT",
 			"MEMORY_ROOT",
 			"MEMORY_DISPLAY_ROOT",
@@ -1401,7 +1403,7 @@ func validateComposeBuildArgs(args yaml.Node) error {
 	for index := 0; index < len(args.Content); index += 2 {
 		name := args.Content[index].Value
 		value := args.Content[index+1]
-		if name != "GOFLAGS" || value.Kind != yaml.ScalarNode || value.Value != "-tags=sqlite_fts5" {
+		if name != "GOFLAGS" || value.Kind != yaml.ScalarNode || value.Value != "-tags=sqlite_fts5,libsqlite3" {
 			return fmt.Errorf("unapproved build argument %q", name)
 		}
 	}

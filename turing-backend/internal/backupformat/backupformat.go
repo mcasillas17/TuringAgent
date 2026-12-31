@@ -58,6 +58,7 @@ type Manifest struct {
 	BackupID          string `json:"backup_id"`
 	CreatedAt         string `json:"created_at"`
 	Encrypted         bool   `json:"encrypted"`
+	KeyFingerprint    string `json:"key_fingerprint,omitempty"`
 	DatabaseFile      string `json:"database_file"`
 	DatabaseSizeBytes int64  `json:"database_size_bytes"`
 	DatabaseSHA256    string `json:"database_sha256"`
@@ -164,6 +165,22 @@ func InspectBackupDir(dir string) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("%w: manifest database_size_bytes must be positive", ErrBackupInvalid)
 	}
 	return manifest, nil
+}
+
+// IsEncrypted reports whether backupDir contains an encrypted database
+// (either declared in manifest.json or lacking SQLite's plaintext header).
+func IsEncrypted(dir string, manifest Manifest) (bool, error) {
+	if manifest.Encrypted {
+		return true, nil
+	}
+	err := CheckPlaintextSQLiteHeader(filepath.Join(dir, DatabaseFileName))
+	if err == nil {
+		return false, nil
+	}
+	if errors.Is(err, ErrEncryptedBackup) {
+		return true, nil
+	}
+	return false, err
 }
 
 // CheckEncrypted refuses backups marked encrypted in their manifest OR whose

@@ -1,0 +1,277 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+// Orchestrator database encryption lifecycle state (TUR-022).
+enum DatabaseLifecycleState {
+  DATABASE_LIFECYCLE_STATE_UNSPECIFIED = 0;
+  DATABASE_LIFECYCLE_STATE_OPEN = 1;
+  DATABASE_LIFECYCLE_STATE_LOCKED = 2;
+  DATABASE_LIFECYCLE_STATE_MIGRATING = 3;
+  DATABASE_LIFECYCLE_STATE_RETIRING = 4;
+  DATABASE_LIFECYCLE_STATE_RETIRED = 5;
+}
+
+// Explicit non-destructive lock/recovery classification (TUR-022 G5).
+enum DatabaseLockedReason {
+  DATABASE_LOCKED_REASON_UNSPECIFIED = 0;
+  DATABASE_LOCKED_REASON_NONE = 1;
+  DATABASE_LOCKED_REASON_AWAITING_UNLOCK = 2;
+  DATABASE_LOCKED_REASON_KEYSTORE_UNAVAILABLE = 3;
+  DATABASE_LOCKED_REASON_KEY_LOSS = 4;
+  DATABASE_LOCKED_REASON_WRONG_KEY = 5;
+  DATABASE_LOCKED_REASON_WRAPPER_CORRUPT = 6;
+}
+
+// Platform key-encryption-key (KEK) custody class. Defaults closed to
+// ENCRYPTION_ONLY when unknown, synced, escrowed, exportable, or unproved.
+enum KeyCustodyClass {
+  KEY_CUSTODY_CLASS_UNSPECIFIED = 0;
+  KEY_CUSTODY_CLASS_ENCRYPTION_ONLY = 1;
+  KEY_CUSTODY_CLASS_RETIREMENT_ELIGIBLE = 2;
+}
+
+// Whether external/synced/escrowed wrapper copies are known not to exist.
+// UNKNOWN blocks cryptographic retirement fail-closed.
+enum ExternalWrapperState {
+  EXTERNAL_WRAPPER_STATE_UNSPECIFIED = 0;
+  EXTERNAL_WRAPPER_STATE_UNKNOWN = 1;
+  EXTERNAL_WRAPPER_STATE_NONE_CONFIRMED = 2;
+  EXTERNAL_WRAPPER_STATE_RECOVERABLE_EXTERNAL_EXISTS = 3;
+}
+
+enum EncryptionMigrationDirection {
+  ENCRYPTION_MIGRATION_DIRECTION_UNSPECIFIED = 0;
+  ENCRYPTION_MIGRATION_DIRECTION_ENCRYPT = 1;
+  ENCRYPTION_MIGRATION_DIRECTION_ROTATE_DEK = 2;
+  ENCRYPTION_MIGRATION_DIRECTION_ROLLBACK = 3;
+}
+
+enum ArtifactInventoryClass {
+  ARTIFACT_INVENTORY_CLASS_UNSPECIFIED = 0;
+  ARTIFACT_INVENTORY_CLASS_MANAGED_DATABASE = 1;
+  ARTIFACT_INVENTORY_CLASS_MANAGED_WRAPPER = 2;
+  ARTIFACT_INVENTORY_CLASS_DISCLOSED_EXTERNAL = 3;
+}
+
+enum KeyLossRecoveryAction {
+  KEY_LOSS_RECOVERY_ACTION_UNSPECIFIED = 0;
+  KEY_LOSS_RECOVERY_ACTION_PROMOTE_PREDECESSOR = 1;
+  KEY_LOSS_RECOVERY_ACTION_CREATE_FRESH_DATABASE = 2;
+}
+
+message EncryptionMigrationProgress {
+  bool active = 1;
+  EncryptionMigrationDirection direction = 2;
+  string current_table = 3;
+  int32 tables_completed = 4;
+  int32 tables_total = 5;
+  int64 rows_copied = 6;
+  int64 batches_completed = 7;
+  int64 adaptive_halvings = 8;
+  string last_error = 9;
+}
+
+message DatabaseSecurityStatus {
+  DatabaseLifecycleState lifecycle_state = 1;
+  string encryption_mode = 2;
+  DatabaseLockedReason locked_reason = 3;
+  KeyCustodyClass custody_class = 4;
+  ExternalWrapperState external_wrapper_state = 5;
+  bool retirement_eligible = 6;
+  repeated string retirement_blockers = 7;
+  bool has_plaintext_predecessor = 8;
+  string predecessor_display_name = 9;
+  string cipher_version = 10;
+  EncryptionMigrationProgress migration_progress = 11;
+  int32 legacy_skill_recovery_row_count = 12;
+  int64 locked_automation_failures = 13;
+  string honesty_notice = 14;
+}
+
+// KEK-sealed database DEK envelope stored at data/keys/turing.db.dek.
+// Contains ciphertext and metadata only; never plaintext key bytes.
+message WrappedKeyEnvelope {
+  int32 format_version = 1;
+  string kek_id = 2;
+  KeyCustodyClass custody_class = 3;
+  ExternalWrapperState external_wrapper_state = 4;
+  string algorithm = 5;
+  string wrapped_dek_b64 = 6;
+  string dek_fingerprint = 7;
+  string created_at = 8;
+  string rotated_at = 9;
+}
+
+message GetDatabaseSecurityStatusRequest {}
+
+message FetchWrapperRequest {}
+
+message FetchWrapperResponse {
+  bool present = 1;
+  WrappedKeyEnvelope envelope = 2;
+}
+
+message StoreWrapperRequest {
+  WrappedKeyEnvelope envelope = 1;
+  // When true, writes to data/keys/turing.db.dek.next for atomic KEK rotation.
+  bool staging_rotation = 2;
+  // When true, atomically commits data/keys/turing.db.dek.next over the primary
+  // wrapper without touching turing.db (TUR-022 G9).
+  bool commit_rotation = 3;
+}
+
+message StoreWrapperResponse {
+  bool stored = 1;
+  bool committed = 2;
+}
+
+message UnlockDatabaseRequest {
+  // Raw 32-byte database DEK delivered once per boot over authenticated
+  // loopback gRPC. Never logged, persisted, or echoed in errors.
+  bytes dek = 1;
+}
+
+message UnlockDatabaseResponse {
+  DatabaseSecurityStatus status = 1;
+}
+
+message StartEncryptionMigrationRequest {
+  EncryptionMigrationDirection direction = 1;
+  // New 32-byte DEK for ENCRYPT or ROTATE_DEK; empty for ROLLBACK.
+  bytes new_dek = 2;
+  // KEK-sealed wrapper for new_dek (required for ENCRYPT and ROTATE_DEK).
+  WrappedKeyEnvelope new_wrapper = 3;
+  // Required for ROTATE_DEK and ROLLBACK when existing encrypted managed
+  // backups under the previous DEK are present (acknowledging those older
+  // backups become unreadable once the previous DEK wrapper is replaced).
+  bool acknowledge_existing_encrypted_backups = 4;
+}
+
+message StartEncryptionMigrationResponse {
+  DatabaseSecurityStatus status = 1;
+}
+
+message CancelEncryptionMigrationRequest {}
+
+message CancelEncryptionMigrationResponse {
+  bool cancelled = 1;
+  DatabaseSecurityStatus status = 2;
+}
+
+message ManagedArtifactEntry {
+  ArtifactInventoryClass artifact_class = 1;
+  string category = 2;
+  string display_path = 3;
+  int64 size_bytes = 4;
+  bool encrypted = 5;
+  bool plaintext_readable = 6;
+  bool retires_with_dek = 7;
+  string note = 8;
+}
+
+message GetArtifactInventoryRequest {}
+
+message GetArtifactInventoryResponse {
+  repeated ManagedArtifactEntry entries = 1;
+  repeated string disclosures = 2;
+  int32 legacy_skill_recovery_rows = 3;
+  bool has_readable_plaintext_predecessor = 4;
+}
+
+message DropLegacySkillRecoveryRequest {
+  // Explicit operator confirmation naming the exact verified row count (G13).
+  int32 expected_row_count = 1;
+  bool confirmed = 2;
+}
+
+message DropLegacySkillRecoveryResponse {
+  int32 dropped_rows = 1;
+  string verified_backup_id = 2;
+}
+
+message RecoverFromKeyLossRequest {
+  KeyLossRecoveryAction action = 1;
+  bool confirmed = 2;
+  // Required for PROMOTE_PREDECESSOR: acknowledges everything written since the
+  // encryption swap is absent from the retained predecessor.
+  bool acknowledged_data_loss_window = 3;
+}
+
+message RecoverFromKeyLossResponse {
+  string archived_unreadable_path = 1;
+  DatabaseSecurityStatus status = 2;
+}
+
+message RetireDatabaseRequest {
+  bool confirmed = 1;
+  // Attestation that the desktop unlock agent has zeroed its transient DEK
+  // buffer and has no unlock in flight (zero live key holders, G11).
+  bool client_key_holder_quiesced = 2;
+  // Attestation that the hardware/keystore KEK has been destroyed on the host
+  // (required when prepare_only is false).
+  bool kek_destroyed_in_keystore = 3;
+  bool remove_encrypted_files = 4;
+  // Two-phase retirement (TUR-022): when true, verifies every eligibility and
+  // predecessor gate, fences the server into RETIRING with a durable sentinel,
+  // quiesces streams/loops, closes DB handles, and zeroes the orchestrator DEK
+  // BEFORE the client destroys the host KEK. When false, destroys managed
+  // wrappers and writes the durable retirement receipt.
+  bool prepare_only = 5;
+}
+
+message CreateManagedBackupRequest {}
+
+message CreateManagedBackupResponse {
+  string backup_id = 1;
+  bool encrypted = 2;
+  int64 database_size_bytes = 3;
+  string database_sha256 = 4;
+  string schema_version = 5;
+}
+
+message DestroyPlaintextPredecessorsRequest {
+  bool confirmed = 1;
+}
+
+message DestroyPlaintextPredecessorsResponse {
+  repeated string removed_paths = 1;
+  DatabaseSecurityStatus status = 2;
+}
+
+message DatabaseRetirementReceipt {
+  string retired_at = 1;
+  KeyCustodyClass custody_class = 2;
+  bool zero_live_key_holders = 3;
+  bool client_key_holder_quiesced = 4;
+  repeated string destroyed_wrappers = 5;
+  repeated string retired_managed_artifacts = 6;
+  repeated string disclosed_external_artifacts = 7;
+  int64 residual_storage_bytes = 8;
+  string honesty_notice = 9;
+}
+
+message RetireDatabaseResponse {
+  DatabaseRetirementReceipt receipt = 1;
+  DatabaseSecurityStatus status = 2;
+}
+
+// Public-only database encryption lifecycle, unlock, inventory, recovery, and
+// cryptographic retirement surface (TUR-022). Never registered on the internal
+// server.
+service DatabaseSecurityService {
+  rpc GetDatabaseSecurityStatus(GetDatabaseSecurityStatusRequest) returns (DatabaseSecurityStatus);
+  rpc FetchWrapper(FetchWrapperRequest) returns (FetchWrapperResponse);
+  rpc StoreWrapper(StoreWrapperRequest) returns (StoreWrapperResponse);
+  rpc UnlockDatabase(UnlockDatabaseRequest) returns (UnlockDatabaseResponse);
+  rpc StartEncryptionMigration(StartEncryptionMigrationRequest) returns (StartEncryptionMigrationResponse);
+  rpc CancelEncryptionMigration(CancelEncryptionMigrationRequest) returns (CancelEncryptionMigrationResponse);
+  rpc GetArtifactInventory(GetArtifactInventoryRequest) returns (GetArtifactInventoryResponse);
+  rpc DropLegacySkillRecovery(DropLegacySkillRecoveryRequest) returns (DropLegacySkillRecoveryResponse);
+  rpc RecoverFromKeyLoss(RecoverFromKeyLossRequest) returns (RecoverFromKeyLossResponse);
+  rpc RetireDatabase(RetireDatabaseRequest) returns (RetireDatabaseResponse);
+  rpc CreateManagedBackup(CreateManagedBackupRequest) returns (CreateManagedBackupResponse);
+  rpc DestroyPlaintextPredecessors(DestroyPlaintextPredecessorsRequest) returns (DestroyPlaintextPredecessorsResponse);
+}

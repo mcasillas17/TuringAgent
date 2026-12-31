@@ -31,14 +31,16 @@ var ErrUsage = errors.New("invalid invocation")
 
 // Check is one check subcommand. Run receives the process environment as
 // os.Environ returns it and the writer for progress lines (standard output,
-// ahead of the success line; a check with nothing to report ignores it). It
-// returns notices to print as warnings, or the error that refuses the
-// configuration. Success is the line printed when Run passes; empty means
-// DefaultSuccess.
+// ahead of the success line; a check with nothing to report ignores it).
+// RunWithIO additionally receives stdin (used by TUR-022's offline stdin key
+// channel for encrypted database checks without putting secrets on argv or in
+// environment variables). Success is the line printed when Run passes; empty
+// means DefaultSuccess.
 type Check struct {
-	Name    string
-	Success string
-	Run     func(environ []string, progress io.Writer) (warnings []string, err error)
+	Name      string
+	Success   string
+	Run       func(environ []string, progress io.Writer) (warnings []string, err error)
+	RunWithIO func(environ []string, stdin io.Reader, progress io.Writer) (warnings []string, err error)
 }
 
 // Subcommand is the argument that runs the check called name.
@@ -73,6 +75,12 @@ func EnvMap(environ []string) map[string]string {
 // the service or check succeeded, 1 when it failed, 2 for an argument it does
 // not know.
 func Main(args, environ []string, checks []Check, serve func() error, stdout, stderr io.Writer) int {
+	return MainWithIO(args, environ, checks, serve, nil, stdout, stderr)
+}
+
+// MainWithIO dispatches the command line with an explicit stdin reader (used by
+// offline checks that accept an encrypted database key over stdin).
+func MainWithIO(args, environ []string, checks []Check, serve func() error, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
 		if err := serve(); err != nil {
 			log.New(stderr, "", log.LstdFlags).Print(err)
@@ -87,13 +95,21 @@ func Main(args, environ []string, checks []Check, serve func() error, stdout, st
 		if len(args) > 1 {
 			return refuse(args[1], checks, stderr)
 		}
-		return runCheck(check, environ, stdout, stderr)
+		return runCheck(check, environ, stdin, stdout, stderr)
 	}
 	return refuse(args[0], checks, stderr)
 }
 
-func runCheck(check Check, environ []string, stdout, stderr io.Writer) int {
-	warnings, err := check.Run(environ, stdout)
+func runCheck(check Check, environ []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	var (
+		warnings []string
+		err      error
+	)
+	if check.RunWithIO != nil {
+		warnings, err = check.RunWithIO(environ, stdin, stdout)
+	} else {
+		warnings, err = check.Run(environ, stdout)
+	}
 	for _, warning := range warnings {
 		_, _ = fmt.Fprintf(stderr, "warning: %s\n", warning)
 	}

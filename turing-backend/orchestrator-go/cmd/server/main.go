@@ -24,14 +24,14 @@ import (
 // a test enforces it.
 var checks = []servicecmd.Check{
 	{Name: "config", Run: checkConfig},
-	{Name: "database", Success: "database check passed", Run: checkDatabase},
-	{Name: "backup", Success: "backup operation completed", Run: checkBackup},
-	{Name: "restore", Success: "database restored and verified", Run: checkRestore},
-	{Name: "export", Success: "export completed", Run: checkExport},
+	{Name: "database", Success: "database check passed", RunWithIO: checkDatabase},
+	{Name: "backup", Success: "backup operation completed", RunWithIO: checkBackup},
+	{Name: "restore", Success: "database restored and verified", RunWithIO: checkRestore},
+	{Name: "export", Success: "export completed", RunWithIO: checkExport},
 }
 
 func main() {
-	os.Exit(servicecmd.Main(os.Args[1:], os.Environ(), checks, run, os.Stdout, os.Stderr))
+	os.Exit(servicecmd.MainWithIO(os.Args[1:], os.Environ(), checks, run, os.Stdin, os.Stdout, os.Stderr))
 }
 
 // checkConfig is the configuration validation half of startup: the same loader
@@ -86,7 +86,7 @@ func run() error {
 			return fmt.Errorf("listen inbound mcp: %w", err)
 		}
 		mcpHTTPServer = &http.Server{
-			Handler:           orchestrator.InboundMCPService.Handler(),
+			Handler:           orchestrator.DatabaseSecurityService.HTTPGateMiddleware(orchestrator.InboundMCPService.Handler()),
 			ReadHeaderTimeout: 10 * time.Second,
 			ReadTimeout:       30 * time.Second,
 			WriteTimeout:      30 * time.Second,
@@ -114,7 +114,7 @@ func run() error {
 			return fmt.Errorf("listen inbound a2a: %w", err)
 		}
 		a2aHTTPServer = &http.Server{
-			Handler:           orchestrator.InboundA2AService.Handler(),
+			Handler:           orchestrator.DatabaseSecurityService.HTTPGateMiddleware(orchestrator.InboundA2AService.Handler()),
 			ReadHeaderTimeout: 10 * time.Second,
 			ReadTimeout:       30 * time.Second,
 			WriteTimeout:      30 * time.Second,

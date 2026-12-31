@@ -33,6 +33,9 @@ class ServerSettingsGroup extends $pb.ProtobufEnum {
   static const ServerSettingsGroup SERVER_SETTINGS_GROUP_QUEUE =
       ServerSettingsGroup._(
           4, _omitEnumNames ? '' : 'SERVER_SETTINGS_GROUP_QUEUE');
+  static const ServerSettingsGroup SERVER_SETTINGS_GROUP_RETENTION =
+      ServerSettingsGroup._(
+          5, _omitEnumNames ? '' : 'SERVER_SETTINGS_GROUP_RETENTION');
 
   static const $core.List<ServerSettingsGroup> values = <ServerSettingsGroup>[
     SERVER_SETTINGS_GROUP_UNSPECIFIED,
@@ -40,10 +43,11 @@ class ServerSettingsGroup extends $pb.ProtobufEnum {
     SERVER_SETTINGS_GROUP_APPROVALS,
     SERVER_SETTINGS_GROUP_STREAMING,
     SERVER_SETTINGS_GROUP_QUEUE,
+    SERVER_SETTINGS_GROUP_RETENTION,
   ];
 
   static final $core.List<ServerSettingsGroup?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 4);
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
   static ServerSettingsGroup? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

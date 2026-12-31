@@ -439,6 +439,327 @@ class QueueServerSettings extends $pb.GeneratedMessage {
   void clearUnavailable() => $_clearField(6);
 }
 
+/// Bounded retention policies (TUR-017). Zero on any day limit preserves data
+/// indefinitely (the default for every category). Audit pruning removes only
+/// high-volume operational trace actions and always preserves immutable
+/// security, consent, approval, deletion, settings, and key-custody evidence.
+class RetentionServerSettings extends $pb.GeneratedMessage {
+  factory RetentionServerSettings({
+    $core.int? eventsDays,
+    $core.int? auditDays,
+    $core.int? toolResultsDays,
+    $core.int? rejectedCandidatesDays,
+    $core.int? channelEnvelopesDays,
+    $core.int? trashDays,
+    $core.int? batchLimit,
+    $fixnum.Int64? revision,
+    $core.bool? unavailable,
+  }) {
+    final result = RetentionServerSettings._();
+    if (eventsDays != null) result.eventsDays = eventsDays;
+    if (auditDays != null) result.auditDays = auditDays;
+    if (toolResultsDays != null) result.toolResultsDays = toolResultsDays;
+    if (rejectedCandidatesDays != null)
+      result.rejectedCandidatesDays = rejectedCandidatesDays;
+    if (channelEnvelopesDays != null)
+      result.channelEnvelopesDays = channelEnvelopesDays;
+    if (trashDays != null) result.trashDays = trashDays;
+    if (batchLimit != null) result.batchLimit = batchLimit;
+    if (revision != null) result.revision = revision;
+    if (unavailable != null) result.unavailable = unavailable;
+    return result;
+  }
+
+  RetentionServerSettings._();
+
+  factory RetentionServerSettings.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RetentionServerSettings()..mergeFromBuffer(data, registry);
+  factory RetentionServerSettings.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RetentionServerSettings()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RetentionServerSettings',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RetentionServerSettings.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'eventsDays')
+    ..aI(2, _omitFieldNames ? '' : 'auditDays')
+    ..aI(3, _omitFieldNames ? '' : 'toolResultsDays')
+    ..aI(4, _omitFieldNames ? '' : 'rejectedCandidatesDays')
+    ..aI(5, _omitFieldNames ? '' : 'channelEnvelopesDays')
+    ..aI(6, _omitFieldNames ? '' : 'trashDays')
+    ..aI(7, _omitFieldNames ? '' : 'batchLimit')
+    ..aInt64(8, _omitFieldNames ? '' : 'revision')
+    ..aOB(9, _omitFieldNames ? '' : 'unavailable')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RetentionServerSettings clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RetentionServerSettings copyWith(
+          void Function(RetentionServerSettings) updates) =>
+      super.copyWith((message) => updates(message as RetentionServerSettings))
+          as RetentionServerSettings;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RetentionServerSettings() / RetentionServerSettings.new instead')
+  static RetentionServerSettings create() => RetentionServerSettings._();
+  static $pb.GeneratedMessage $_createMessage() => RetentionServerSettings._();
+  @$core.override
+  RetentionServerSettings createEmptyInstance() => RetentionServerSettings._();
+  @$core.pragma('dart2js:noInline')
+  static RetentionServerSettings getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RetentionServerSettings>(
+          RetentionServerSettings.$_createMessage);
+  static RetentionServerSettings? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get eventsDays => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set eventsDays($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEventsDays() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEventsDays() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.int get auditDays => $_getIZ(1);
+  @$pb.TagNumber(2)
+  set auditDays($core.int value) => $_setSignedInt32(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAuditDays() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAuditDays() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get toolResultsDays => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set toolResultsDays($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasToolResultsDays() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearToolResultsDays() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get rejectedCandidatesDays => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set rejectedCandidatesDays($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRejectedCandidatesDays() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRejectedCandidatesDays() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get channelEnvelopesDays => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set channelEnvelopesDays($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasChannelEnvelopesDays() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearChannelEnvelopesDays() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get trashDays => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set trashDays($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTrashDays() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTrashDays() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get batchLimit => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set batchLimit($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBatchLimit() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBatchLimit() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get revision => $_getI64(7);
+  @$pb.TagNumber(8)
+  set revision($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasRevision() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearRevision() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get unavailable => $_getBF(8);
+  @$pb.TagNumber(9)
+  set unavailable($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasUnavailable() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearUnavailable() => $_clearField(9);
+}
+
+/// Content-free observability summary for bounded retention sweeps (TUR-017).
+class RetentionSweepSummary extends $pb.GeneratedMessage {
+  factory RetentionSweepSummary({
+    $fixnum.Int64? totalSweeps,
+    $fixnum.Int64? eventsPruned,
+    $fixnum.Int64? auditPruned,
+    $fixnum.Int64? toolResultsCompacted,
+    $fixnum.Int64? rejectedCandidatesPruned,
+    $fixnum.Int64? channelEnvelopesPruned,
+    $fixnum.Int64? trashPruned,
+    $core.String? lastSweepAt,
+    $fixnum.Int64? lastSweepDurationMs,
+  }) {
+    final result = RetentionSweepSummary._();
+    if (totalSweeps != null) result.totalSweeps = totalSweeps;
+    if (eventsPruned != null) result.eventsPruned = eventsPruned;
+    if (auditPruned != null) result.auditPruned = auditPruned;
+    if (toolResultsCompacted != null)
+      result.toolResultsCompacted = toolResultsCompacted;
+    if (rejectedCandidatesPruned != null)
+      result.rejectedCandidatesPruned = rejectedCandidatesPruned;
+    if (channelEnvelopesPruned != null)
+      result.channelEnvelopesPruned = channelEnvelopesPruned;
+    if (trashPruned != null) result.trashPruned = trashPruned;
+    if (lastSweepAt != null) result.lastSweepAt = lastSweepAt;
+    if (lastSweepDurationMs != null)
+      result.lastSweepDurationMs = lastSweepDurationMs;
+    return result;
+  }
+
+  RetentionSweepSummary._();
+
+  factory RetentionSweepSummary.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RetentionSweepSummary()..mergeFromBuffer(data, registry);
+  factory RetentionSweepSummary.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RetentionSweepSummary()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RetentionSweepSummary',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RetentionSweepSummary.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'totalSweeps')
+    ..aInt64(2, _omitFieldNames ? '' : 'eventsPruned')
+    ..aInt64(3, _omitFieldNames ? '' : 'auditPruned')
+    ..aInt64(4, _omitFieldNames ? '' : 'toolResultsCompacted')
+    ..aInt64(5, _omitFieldNames ? '' : 'rejectedCandidatesPruned')
+    ..aInt64(6, _omitFieldNames ? '' : 'channelEnvelopesPruned')
+    ..aInt64(7, _omitFieldNames ? '' : 'trashPruned')
+    ..aOS(8, _omitFieldNames ? '' : 'lastSweepAt')
+    ..aInt64(9, _omitFieldNames ? '' : 'lastSweepDurationMs')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RetentionSweepSummary clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RetentionSweepSummary copyWith(
+          void Function(RetentionSweepSummary) updates) =>
+      super.copyWith((message) => updates(message as RetentionSweepSummary))
+          as RetentionSweepSummary;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RetentionSweepSummary() / RetentionSweepSummary.new instead')
+  static RetentionSweepSummary create() => RetentionSweepSummary._();
+  static $pb.GeneratedMessage $_createMessage() => RetentionSweepSummary._();
+  @$core.override
+  RetentionSweepSummary createEmptyInstance() => RetentionSweepSummary._();
+  @$core.pragma('dart2js:noInline')
+  static RetentionSweepSummary getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RetentionSweepSummary>(
+          RetentionSweepSummary.$_createMessage);
+  static RetentionSweepSummary? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get totalSweeps => $_getI64(0);
+  @$pb.TagNumber(1)
+  set totalSweeps($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTotalSweeps() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTotalSweeps() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get eventsPruned => $_getI64(1);
+  @$pb.TagNumber(2)
+  set eventsPruned($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasEventsPruned() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearEventsPruned() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get auditPruned => $_getI64(2);
+  @$pb.TagNumber(3)
+  set auditPruned($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAuditPruned() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAuditPruned() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get toolResultsCompacted => $_getI64(3);
+  @$pb.TagNumber(4)
+  set toolResultsCompacted($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasToolResultsCompacted() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearToolResultsCompacted() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get rejectedCandidatesPruned => $_getI64(4);
+  @$pb.TagNumber(5)
+  set rejectedCandidatesPruned($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRejectedCandidatesPruned() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRejectedCandidatesPruned() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get channelEnvelopesPruned => $_getI64(5);
+  @$pb.TagNumber(6)
+  set channelEnvelopesPruned($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasChannelEnvelopesPruned() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearChannelEnvelopesPruned() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get trashPruned => $_getI64(6);
+  @$pb.TagNumber(7)
+  set trashPruned($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasTrashPruned() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearTrashPruned() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get lastSweepAt => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set lastSweepAt($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasLastSweepAt() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearLastSweepAt() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get lastSweepDurationMs => $_getI64(8);
+  @$pb.TagNumber(9)
+  set lastSweepDurationMs($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasLastSweepDurationMs() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearLastSweepDurationMs() => $_clearField(9);
+}
+
 class ServerSettingsSnapshot extends $pb.GeneratedMessage {
   factory ServerSettingsSnapshot({
     DelegationServerSettings? delegation,
@@ -447,6 +768,8 @@ class ServerSettingsSnapshot extends $pb.GeneratedMessage {
     QueueServerSettings? queue,
     $core.Iterable<$core.String>? hostOwnedCategories,
     $core.bool? jobReaperEnabled,
+    RetentionServerSettings? retention,
+    RetentionSweepSummary? retentionSummary,
   }) {
     final result = ServerSettingsSnapshot._();
     if (delegation != null) result.delegation = delegation;
@@ -456,6 +779,8 @@ class ServerSettingsSnapshot extends $pb.GeneratedMessage {
     if (hostOwnedCategories != null)
       result.hostOwnedCategories.addAll(hostOwnedCategories);
     if (jobReaperEnabled != null) result.jobReaperEnabled = jobReaperEnabled;
+    if (retention != null) result.retention = retention;
+    if (retentionSummary != null) result.retentionSummary = retentionSummary;
     return result;
   }
 
@@ -482,6 +807,10 @@ class ServerSettingsSnapshot extends $pb.GeneratedMessage {
         subBuilder: QueueServerSettings.$_createMessage)
     ..pPS(5, _omitFieldNames ? '' : 'hostOwnedCategories')
     ..aOB(6, _omitFieldNames ? '' : 'jobReaperEnabled')
+    ..aOM<RetentionServerSettings>(7, _omitFieldNames ? '' : 'retention',
+        subBuilder: RetentionServerSettings.$_createMessage)
+    ..aOM<RetentionSweepSummary>(8, _omitFieldNames ? '' : 'retentionSummary',
+        subBuilder: RetentionSweepSummary.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -567,6 +896,30 @@ class ServerSettingsSnapshot extends $pb.GeneratedMessage {
   $core.bool hasJobReaperEnabled() => $_has(5);
   @$pb.TagNumber(6)
   void clearJobReaperEnabled() => $_clearField(6);
+
+  /// Bounded retention policies (TUR-017); defaults preserve all data.
+  @$pb.TagNumber(7)
+  RetentionServerSettings get retention => $_getN(6);
+  @$pb.TagNumber(7)
+  set retention(RetentionServerSettings value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasRetention() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearRetention() => $_clearField(7);
+  @$pb.TagNumber(7)
+  RetentionServerSettings ensureRetention() => $_ensure(6);
+
+  /// Content-free observability counters from maintenance retention sweeps.
+  @$pb.TagNumber(8)
+  RetentionSweepSummary get retentionSummary => $_getN(7);
+  @$pb.TagNumber(8)
+  set retentionSummary(RetentionSweepSummary value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasRetentionSummary() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearRetentionSummary() => $_clearField(8);
+  @$pb.TagNumber(8)
+  RetentionSweepSummary ensureRetentionSummary() => $_ensure(7);
 }
 
 class GetServerSettingsRequest extends $pb.GeneratedMessage {
@@ -618,6 +971,7 @@ enum UpdateServerSettingsGroupRequest_Settings {
   approvals,
   streaming,
   queue,
+  retention,
   notSet
 }
 
@@ -631,6 +985,7 @@ class UpdateServerSettingsGroupRequest extends $pb.GeneratedMessage {
     ApprovalsServerSettings? approvals,
     StreamingServerSettings? streaming,
     QueueServerSettings? queue,
+    RetentionServerSettings? retention,
   }) {
     final result = UpdateServerSettingsGroupRequest._();
     if (group != null) result.group = group;
@@ -641,6 +996,7 @@ class UpdateServerSettingsGroupRequest extends $pb.GeneratedMessage {
     if (approvals != null) result.approvals = approvals;
     if (streaming != null) result.streaming = streaming;
     if (queue != null) result.queue = queue;
+    if (retention != null) result.retention = retention;
     return result;
   }
 
@@ -660,13 +1016,14 @@ class UpdateServerSettingsGroupRequest extends $pb.GeneratedMessage {
     5: UpdateServerSettingsGroupRequest_Settings.approvals,
     6: UpdateServerSettingsGroupRequest_Settings.streaming,
     7: UpdateServerSettingsGroupRequest_Settings.queue,
+    8: UpdateServerSettingsGroupRequest_Settings.retention,
     0: UpdateServerSettingsGroupRequest_Settings.notSet
   };
   static final $pb.BuilderInfo _i = $pb.BuilderInfo(
       _omitMessageNames ? '' : 'UpdateServerSettingsGroupRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
       createEmptyInstance: UpdateServerSettingsGroupRequest.$_createMessage)
-    ..oo(0, [4, 5, 6, 7])
+    ..oo(0, [4, 5, 6, 7, 8])
     ..aE<ServerSettingsGroup>(1, _omitFieldNames ? '' : 'group',
         enumValues: ServerSettingsGroup.values)
     ..aInt64(2, _omitFieldNames ? '' : 'expectedRevision')
@@ -685,6 +1042,8 @@ class UpdateServerSettingsGroupRequest extends $pb.GeneratedMessage {
         subBuilder: StreamingServerSettings.$_createMessage)
     ..aOM<QueueServerSettings>(7, _omitFieldNames ? '' : 'queue',
         subBuilder: QueueServerSettings.$_createMessage)
+    ..aOM<RetentionServerSettings>(8, _omitFieldNames ? '' : 'retention',
+        subBuilder: RetentionServerSettings.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -719,12 +1078,14 @@ class UpdateServerSettingsGroupRequest extends $pb.GeneratedMessage {
   @$pb.TagNumber(5)
   @$pb.TagNumber(6)
   @$pb.TagNumber(7)
+  @$pb.TagNumber(8)
   UpdateServerSettingsGroupRequest_Settings whichSettings() =>
       _UpdateServerSettingsGroupRequest_SettingsByTag[$_whichOneof(0)]!;
   @$pb.TagNumber(4)
   @$pb.TagNumber(5)
   @$pb.TagNumber(6)
   @$pb.TagNumber(7)
+  @$pb.TagNumber(8)
   void clearSettings() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
@@ -747,8 +1108,9 @@ class UpdateServerSettingsGroupRequest extends $pb.GeneratedMessage {
   void clearExpectedRevision() => $_clearField(2);
 
   /// Optional cross-group revision guards (F22). Keys are canonical group names:
-  /// "delegation", "approvals", "streaming", "queue". If any named group moved
-  /// since validation, the write is refused as stale without mutating state.
+  /// "delegation", "approvals", "streaming", "queue", "retention". If any named
+  /// group moved since validation, the write is refused as stale without
+  /// mutating state.
   @$pb.TagNumber(3)
   $pb.PbMap<$core.String, $fixnum.Int64> get dependencyRevisions => $_getMap(2);
 
@@ -795,6 +1157,17 @@ class UpdateServerSettingsGroupRequest extends $pb.GeneratedMessage {
   void clearQueue() => $_clearField(7);
   @$pb.TagNumber(7)
   QueueServerSettings ensureQueue() => $_ensure(6);
+
+  @$pb.TagNumber(8)
+  RetentionServerSettings get retention => $_getN(7);
+  @$pb.TagNumber(8)
+  set retention(RetentionServerSettings value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasRetention() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearRetention() => $_clearField(8);
+  @$pb.TagNumber(8)
+  RetentionServerSettings ensureRetention() => $_ensure(7);
 }
 
 class UpdateServerSettingsGroupResponse extends $pb.GeneratedMessage {

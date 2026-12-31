@@ -1,9 +1,10 @@
-/// Orchestrator-owned live runtime settings groups (OPS-002 / F22).
+/// Orchestrator-owned live runtime settings groups (OPS-002 / F22 / TUR-017).
 enum ServerSettingsGroup {
   delegation,
   approvals,
   streaming,
-  queue;
+  queue,
+  retention;
 
   String get wireName => name;
 }
@@ -68,12 +69,62 @@ class QueueServerSettings {
   final bool unavailable;
 }
 
+class RetentionServerSettings {
+  const RetentionServerSettings({
+    this.eventsDays = 0,
+    this.auditDays = 0,
+    this.toolResultsDays = 0,
+    this.rejectedCandidatesDays = 0,
+    this.channelEnvelopesDays = 0,
+    this.trashDays = 0,
+    this.batchLimit = 200,
+    this.revision = 0,
+    this.unavailable = false,
+  });
+
+  final int eventsDays;
+  final int auditDays;
+  final int toolResultsDays;
+  final int rejectedCandidatesDays;
+  final int channelEnvelopesDays;
+  final int trashDays;
+  final int batchLimit;
+  final int revision;
+  final bool unavailable;
+}
+
+class RetentionSweepSummary {
+  const RetentionSweepSummary({
+    this.totalSweeps = 0,
+    this.eventsPruned = 0,
+    this.auditPruned = 0,
+    this.toolResultsCompacted = 0,
+    this.rejectedCandidatesPruned = 0,
+    this.channelEnvelopesPruned = 0,
+    this.trashPruned = 0,
+    this.lastSweepAt = '',
+    this.lastSweepDurationMs = 0,
+  });
+
+  final int totalSweeps;
+  final int eventsPruned;
+  final int auditPruned;
+  final int toolResultsCompacted;
+  final int rejectedCandidatesPruned;
+  final int channelEnvelopesPruned;
+  final int trashPruned;
+  final String lastSweepAt;
+  final int lastSweepDurationMs;
+}
+
 class ServerSettingsSnapshot {
   const ServerSettingsSnapshot({
     required this.delegation,
     required this.approvals,
     required this.streaming,
     required this.queue,
+    this.retention = const RetentionServerSettings(),
+    this.retentionSummary = const RetentionSweepSummary(),
     this.hostOwnedCategories = const [],
     this.jobReaperEnabled = true,
   });
@@ -82,6 +133,8 @@ class ServerSettingsSnapshot {
   final ApprovalsServerSettings approvals;
   final StreamingServerSettings streaming;
   final QueueServerSettings queue;
+  final RetentionServerSettings retention;
+  final RetentionSweepSummary retentionSummary;
   final List<String> hostOwnedCategories;
   final bool jobReaperEnabled;
 }

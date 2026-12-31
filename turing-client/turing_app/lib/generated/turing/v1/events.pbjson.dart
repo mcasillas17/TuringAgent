@@ -166,6 +166,13 @@ const ListEventsResponse$json = {
     },
     {'1': 'latest_sequence', '3': 2, '4': 1, '5': 3, '10': 'latestSequence'},
     {'1': 'resync_required', '3': 3, '4': 1, '5': 8, '10': 'resyncRequired'},
+    {
+      '1': 'pruned_through_sequence',
+      '3': 4,
+      '4': 1,
+      '5': 3,
+      '10': 'prunedThroughSequence'
+    },
   ],
 };
 
@@ -173,7 +180,8 @@ const ListEventsResponse$json = {
 final $typed_data.Uint8List listEventsResponseDescriptor = $convert.base64Decode(
     'ChJMaXN0RXZlbnRzUmVzcG9uc2USLgoGZXZlbnRzGAEgAygLMhYudHVyaW5nLnYxLlR1cmluZ0'
     'V2ZW50UgZldmVudHMSJwoPbGF0ZXN0X3NlcXVlbmNlGAIgASgDUg5sYXRlc3RTZXF1ZW5jZRIn'
-    'Cg9yZXN5bmNfcmVxdWlyZWQYAyABKAhSDnJlc3luY1JlcXVpcmVk');
+    'Cg9yZXN5bmNfcmVxdWlyZWQYAyABKAhSDnJlc3luY1JlcXVpcmVkEjYKF3BydW5lZF90aHJvdW'
+    'doX3NlcXVlbmNlGAQgASgDUhVwcnVuZWRUaHJvdWdoU2VxdWVuY2U=');
 
 @$core.Deprecated('Use subscribeSessionEventsRequestDescriptor instead')
 const SubscribeSessionEventsRequest$json = {

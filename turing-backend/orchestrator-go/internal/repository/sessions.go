@@ -23,6 +23,7 @@ import (
 )
 
 type Repository struct {
+	dbMu       sync.RWMutex
 	db         *db.DB
 	skillStore *skillfiles.Store
 	// teamStore holds the specialist profiles. Nil means an empty team.
@@ -144,6 +145,36 @@ func New(database *db.DB) *Repository {
 		toolEvidenceAllowlist: backendegress.DefaultToolEvidenceAllowlist(),
 		toolEvidenceMaxBytes:  backendegress.DefaultToolEvidenceMaxBytes,
 	}
+}
+
+// AttachDB binds an opened database handle to this repository. Callers must
+// hold the database lifecycle gate write lock (quiescing all data RPCs).
+func (r *Repository) AttachDB(database *db.DB) {
+	r.dbMu.Lock()
+	r.db = database
+	r.dbMu.Unlock()
+}
+
+// DetachDB detaches and returns the current database handle without closing
+// it. Callers must hold the database lifecycle gate write lock.
+func (r *Repository) DetachDB() *db.DB {
+	r.dbMu.Lock()
+	prev := r.db
+	r.db = nil
+	r.dbMu.Unlock()
+	return prev
+}
+
+// CurrentDB returns the currently attached database handle, or nil while
+// LOCKED, MIGRATING, RETIRING, or RETIRED.
+func (r *Repository) CurrentDB() *db.DB {
+	if r == nil {
+		return nil
+	}
+	r.dbMu.RLock()
+	d := r.db
+	r.dbMu.RUnlock()
+	return d
 }
 
 func (r *Repository) SetSkillStore(store *skillfiles.Store) {

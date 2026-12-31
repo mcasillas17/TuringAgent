@@ -263,6 +263,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   /// below this sequence is a REPLAY of business that finished before the
   /// screen existed — see [_applyToolCall]. Null until the boundary is loaded.
   int? _replayWatermarkSequence;
+  int _prunedThroughSequence = 0;
   int _lastSeenEventSequence = 0;
   bool _reconnecting = false;
   bool _pendingReconnectAfterSwap = false;
@@ -724,10 +725,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       _subscription = _eventSource
           .connect(
             sessionId: widget.sessionId,
-            // Replay approval lifecycle events on initial mount (`0`) so an
-            // unresolved request is reconstructed after reopening; resume
-            // reconnects pass `_lastSeenEventSequence` to avoid duplicate replay.
-            lastSequence: lastSequence,
+            // Replay approval lifecycle events from the earliest unpruned
+            // sequence on initial mount so an unresolved request is
+            // reconstructed without hitting a TUR-017 retention replay gap;
+            // resume reconnects pass `_lastSeenEventSequence` (clamped to the
+            // pruned watermark floor) to avoid duplicate replay.
+            lastSequence: lastSequence < _prunedThroughSequence
+                ? _prunedThroughSequence
+                : lastSequence,
           )
           .listen(
             _applyEvent,
@@ -972,6 +977,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       if (event.sequence > watermark) watermark = event.sequence;
     }
     _replayWatermarkSequence = watermark;
+    _prunedThroughSequence = page.prunedThroughSequence;
     return true;
   }
 

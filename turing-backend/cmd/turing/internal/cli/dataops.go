@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/cmd/turing/internal/host"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/backupformat"
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/dbkey"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/servicecmd"
 )
 
@@ -52,21 +55,25 @@ func (e Env) configuredContainerDatabasePath() (string, error) {
 	return raw, nil
 }
 
-// runHardenedOrchestratorCheck runs one offline orchestrator check inside a
-// network-less, read-only, dropped-capability one-off container with explicit
-// mounts and injected env vars (no .env, no --env-file, no host credentials).
-func (e Env) runHardenedOrchestratorCheck(ctx context.Context, image, checkName string, mounts []string, envVars []string) int {
+// runHardenedOrchestratorCheckWithStdin runs one offline orchestrator check
+// inside a network-less, read-only, dropped-capability one-off container with
+// explicit mounts, injected env vars, and optional stdin (no .env, no
+// --env-file, no host credentials).
+func (e Env) runHardenedOrchestratorCheckWithStdin(ctx context.Context, image, checkName string, mounts []string, envVars []string, stdin io.Reader) int {
 	uid := e.Geteuid()
 	gid := e.effectiveGID()
-	dockerArgs := []string{
-		"run",
+	dockerArgs := []string{"run"}
+	if stdin != nil {
+		dockerArgs = append(dockerArgs, "-i")
+	}
+	dockerArgs = append(dockerArgs,
 		"--rm",
 		"--network", "none",
 		"--read-only",
 		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
 		"--user", fmt.Sprintf("%d:%d", uid, gid),
-	}
+	)
 	for _, mount := range mounts {
 		dockerArgs = append(dockerArgs, "-v", mount)
 	}
@@ -80,6 +87,7 @@ func (e Env) runHardenedOrchestratorCheck(ctx context.Context, image, checkName 
 		Name:   "docker",
 		Args:   dockerArgs,
 		Env:    e.dockerClientEnv(),
+		Stdin:  stdin,
 		Stdout: e.Stdout,
 		Stderr: e.Stderr,
 	})
@@ -89,7 +97,7 @@ func (e Env) runHardenedOrchestratorCheck(ctx context.Context, image, checkName 
 	return code
 }
 
-// backupCommand implements `./turing backup [create|list|verify [BACKUP]]`.
+// backupCommand implements `./turing backup [create [--key-stdin]|list|verify [BACKUP] [--key-stdin]]`.
 func (e Env) backupCommand(ctx context.Context, args []string) int {
 	sub := "create"
 	rest := args
@@ -99,10 +107,12 @@ func (e Env) backupCommand(ctx context.Context, args []string) int {
 	}
 	switch sub {
 	case "create":
-		if code, ok := e.parseFlags(e.flagSet("backup create"), rest); !ok {
+		set := e.flagSet("backup create")
+		keyStdin := set.Bool("key-stdin", false, "")
+		if code, ok := e.parseFlags(set, rest); !ok {
 			return code
 		}
-		return e.backupCreate(ctx)
+		return e.backupCreate(ctx, *keyStdin)
 	case "list":
 		if code, ok := e.parseFlags(e.flagSet("backup list"), rest); !ok {
 			return code
@@ -110,23 +120,29 @@ func (e Env) backupCommand(ctx context.Context, args []string) int {
 		return e.backupList()
 	case "verify":
 		set := e.flagSet("backup verify")
-		if err := set.Parse(rest); err != nil {
+		keyStdin := set.Bool("key-stdin", false, "")
+		var target string
+		var flagArgs []string
+		for _, arg := range rest {
+			if !strings.HasPrefix(arg, "-") && target == "" {
+				target = arg
+				continue
+			}
+			flagArgs = append(flagArgs, arg)
+		}
+		if err := set.Parse(flagArgs); err != nil {
 			return e.flagError(set, err)
 		}
-		if set.NArg() > 1 {
+		if set.NArg() > 0 {
 			return e.usageError("turing backup verify takes at most one backup ID or directory; run ./turing help")
 		}
-		target := ""
-		if set.NArg() == 1 {
-			target = set.Arg(0)
-		}
-		return e.backupVerify(ctx, target)
+		return e.backupVerify(ctx, target, *keyStdin)
 	default:
 		return e.usageError("unknown backup command; run ./turing help")
 	}
 }
 
-func (e Env) backupCreate(ctx context.Context) int {
+func (e Env) backupCreate(ctx context.Context, keyStdin bool) int {
 	dbPath, err := e.configuredContainerDatabasePath()
 	if err != nil {
 		return e.fail("%v", err)
@@ -147,7 +163,24 @@ func (e Env) backupCreate(ctx context.Context) int {
 		return e.fail("backups directory is not ready: %v", err)
 	}
 
-	return e.runHardenedOrchestratorCheck(
+	var stdinReader io.Reader
+	var keyFrame []byte
+	defer func() { dbkey.ZeroBytes(keyFrame) }()
+	if keyStdin {
+		// Encrypted databases run under EXCLUSIVE locking while the
+		// orchestrator is running; require stopping Turing for offline CLI
+		// backup (online backups while running use DatabaseSecurityService.CreateManagedBackup).
+		if err := e.ensureOrchestratorStoppedForExclusiveOp(ctx, "backup"); err != nil {
+			return e.fail("%v", err)
+		}
+		keyFrame, err = e.readKeyFrameFromStdin()
+		if err != nil {
+			return e.fail("%v", err)
+		}
+		stdinReader = bytes.NewReader(keyFrame)
+	}
+
+	return e.runHardenedOrchestratorCheckWithStdin(
 		ctx,
 		image,
 		backupCheckName,
@@ -157,6 +190,7 @@ func (e Env) backupCreate(ctx context.Context) int {
 			"DATABASE_PATH=" + dbPath,
 			"BACKUP_ROOT=/app/data/backups",
 		},
+		stdinReader,
 	)
 }
 
@@ -189,7 +223,7 @@ func (e Env) backupList() int {
 	return 0
 }
 
-func (e Env) backupVerify(ctx context.Context, explicit string) int {
+func (e Env) backupVerify(ctx context.Context, explicit string, keyStdin bool) int {
 	if !e.dockerRunning(ctx) {
 		return e.fail("Docker is not running; %s, then run ./turing backup verify", e.startDockerHint())
 	}
@@ -197,15 +231,31 @@ func (e Env) backupVerify(ctx context.Context, explicit string) int {
 	if err != nil {
 		return e.fail("%v", err)
 	}
-	if err := backupformat.CheckEncrypted(backupDir, manifest); err != nil {
+	encrypted, err := backupformat.IsEncrypted(backupDir, manifest)
+	if err != nil {
 		return e.fail("%v", err)
+	}
+	var stdinReader io.Reader
+	var keyFrame []byte
+	defer func() { dbkey.ZeroBytes(keyFrame) }()
+	if encrypted {
+		if !keyStdin {
+			return e.fail("%v (pass --key-stdin to supply the 64-hex database key over stdin)", backupformat.ErrEncryptedBackup)
+		}
+		keyFrame, err = e.readKeyFrameFromStdin()
+		if err != nil {
+			return e.fail("%v", err)
+		}
+		stdinReader = bytes.NewReader(keyFrame)
+	} else if keyStdin {
+		return e.fail("--key-stdin cannot be used with a plaintext backup")
 	}
 	image, code, ok := e.resolveOrchestratorImageWithCheck(ctx, "", backupCheckName)
 	if !ok {
 		return code
 	}
 	// Mount the backup strictly READ-ONLY so verification can never mutate it.
-	return e.runHardenedOrchestratorCheck(
+	return e.runHardenedOrchestratorCheckWithStdin(
 		ctx,
 		image,
 		backupCheckName,
@@ -214,14 +264,16 @@ func (e Env) backupVerify(ctx context.Context, explicit string) int {
 			"BACKUP_ACTION=verify",
 			"BACKUP_DIR=/backup",
 		},
+		stdinReader,
 	)
 }
 
-// restoreCommand implements `./turing restore <BACKUP> [--yes]`.
+// restoreCommand implements `./turing restore <BACKUP> [--yes] [--key-stdin]`.
 func (e Env) restoreCommand(ctx context.Context, args []string) int {
 	set := e.flagSet("restore")
 	yes := set.Bool("yes", false, "")
-	// Support `--yes` before or after the positional backup argument.
+	keyStdin := set.Bool("key-stdin", false, "")
+	// Support flags before or after the positional backup argument.
 	var backupArg string
 	var flagArgs []string
 	for _, arg := range args {
@@ -237,6 +289,9 @@ func (e Env) restoreCommand(ctx context.Context, args []string) int {
 	if set.NArg() > 0 || backupArg == "" {
 		return e.usageError("turing restore requires exactly one backup ID or directory; run ./turing help")
 	}
+	if *keyStdin && !*yes {
+		return e.usageError("turing restore --key-stdin requires --yes because stdin carries the database key")
+	}
 
 	dbPath, err := e.configuredContainerDatabasePath()
 	if err != nil {
@@ -246,8 +301,24 @@ func (e Env) restoreCommand(ctx context.Context, args []string) int {
 	if err != nil {
 		return e.fail("%v", err)
 	}
-	if err := backupformat.CheckEncrypted(backupDir, manifest); err != nil {
+	encrypted, err := backupformat.IsEncrypted(backupDir, manifest)
+	if err != nil {
 		return e.fail("%v", err)
+	}
+	var stdinReader io.Reader
+	var keyFrame []byte
+	defer func() { dbkey.ZeroBytes(keyFrame) }()
+	if encrypted {
+		if !*keyStdin {
+			return e.fail("%v (pass --yes --key-stdin to supply the 64-hex database key over stdin)", backupformat.ErrEncryptedBackup)
+		}
+		keyFrame, err = e.readKeyFrameFromStdin()
+		if err != nil {
+			return e.fail("%v", err)
+		}
+		stdinReader = bytes.NewReader(keyFrame)
+	} else if *keyStdin {
+		return e.fail("--key-stdin cannot be used with a plaintext backup")
 	}
 	if !e.dockerRunning(ctx) {
 		return e.fail("Docker is not running; %s, then run ./turing restore", e.startDockerHint())
@@ -288,7 +359,23 @@ func (e Env) restoreCommand(ctx context.Context, args []string) int {
 		return e.fail("skills directory is not ready for restore: %v", err)
 	}
 
-	return e.runHardenedOrchestratorCheck(
+	restoreEnv := []string{
+		"BACKUP_DIR=/backup",
+		"DATABASE_PATH=" + dbPath,
+		"SKILLS_ROOT=/skills",
+	}
+	// Pass ONLY the non-secret 4-byte hex fingerprint of TURING_INTEGRATION_KEY
+	// (never the key itself) so check-restore accurately reports whether sealed
+	// integration credentials match the current .env key without false warnings.
+	if dotEnv, envErr := e.readDotEnv(); envErr == nil {
+		if intKey, ok := dotEnv.Get("TURING_INTEGRATION_KEY"); ok {
+			if fp, valid := dbkey.IntegrationKeyFingerprintHex(intKey); valid {
+				restoreEnv = append(restoreEnv, "INTEGRATION_KEY_FINGERPRINT="+fp)
+			}
+		}
+	}
+
+	return e.runHardenedOrchestratorCheckWithStdin(
 		ctx,
 		image,
 		restoreCheckName,
@@ -297,15 +384,12 @@ func (e Env) restoreCommand(ctx context.Context, args []string) int {
 			dataDir + ":/app/data:rw",
 			skillsDir + ":/skills:rw",
 		},
-		[]string{
-			"BACKUP_DIR=/backup",
-			"DATABASE_PATH=" + dbPath,
-			"SKILLS_ROOT=/skills",
-		},
+		restoreEnv,
+		stdinReader,
 	)
 }
 
-// exportCommand implements `./turing export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox]`.
+// exportCommand implements `./turing export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox] [--key-stdin]`.
 func (e Env) exportCommand(ctx context.Context, args []string) int {
 	set := e.flagSet("export")
 	outPath := set.String("out", "", "")
@@ -313,6 +397,7 @@ func (e Env) exportCommand(ctx context.Context, args []string) int {
 	noSessions := set.Bool("no-sessions", false, "")
 	noMemory := set.Bool("no-memory", false, "")
 	includeInbox := set.Bool("include-inbox", false, "")
+	keyStdin := set.Bool("key-stdin", false, "")
 	if code, ok := e.parseFlags(set, args); !ok {
 		return code
 	}
@@ -387,7 +472,42 @@ func (e Env) exportCommand(ctx context.Context, args []string) int {
 		envVars = append(envVars, "MEMORY_ROOT=/memory")
 	}
 
-	return e.runHardenedOrchestratorCheck(ctx, image, exportCheckName, mounts, envVars)
+	var stdinReader io.Reader
+	var keyFrame []byte
+	defer func() { dbkey.ZeroBytes(keyFrame) }()
+	if *keyStdin {
+		if includeSessions {
+			if err := e.ensureOrchestratorStoppedForExclusiveOp(ctx, "export"); err != nil {
+				return e.fail("%v", err)
+			}
+		}
+		keyFrame, err = e.readKeyFrameFromStdin()
+		if err != nil {
+			return e.fail("%v", err)
+		}
+		stdinReader = bytes.NewReader(keyFrame)
+	}
+
+	return e.runHardenedOrchestratorCheckWithStdin(ctx, image, exportCheckName, mounts, envVars, stdinReader)
+}
+
+func (e Env) ensureOrchestratorStoppedForExclusiveOp(ctx context.Context, opName string) error {
+	states, err := host.Ps(ctx, e.compose())
+	if err != nil {
+		return fmt.Errorf("could not verify whether Turing is stopped before encrypted %s: %v; run ./turing stop first", opName, err)
+	}
+	for _, s := range states {
+		if s.Service != orchestratorService {
+			continue
+		}
+		switch strings.ToLower(strings.TrimSpace(s.State)) {
+		case "exited", "created", "dead":
+			continue
+		default:
+			return fmt.Errorf("cannot run offline encrypted %s while Turing orchestrator is %s (encrypted databases use EXCLUSIVE locking); run ./turing stop first or trigger an in-process backup from the app", opName, s.State)
+		}
+	}
+	return nil
 }
 
 func (e Env) resolveBackupForVerifyOrRestore(explicit string) (string, backupformat.Manifest, error) {
