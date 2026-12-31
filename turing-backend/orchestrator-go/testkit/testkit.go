@@ -34,6 +34,7 @@ type Config struct {
 	QueueMaxWaitMS           int
 	JobReaperIntervalMS      int
 	MaxConcurrentRunsGeneral int
+	AttendedReserveSlots     int
 	MaxToolCallsPerRun       int
 	ApprovalTTLMS            int
 	PublicTLSCertFile        string
@@ -92,6 +93,7 @@ func NewApp(cfg Config) (*App, error) {
 		QueueMaxWaitMS:           cfg.QueueMaxWaitMS,
 		JobReaperIntervalMS:      cfg.JobReaperIntervalMS,
 		MaxConcurrentRunsGeneral: cfg.MaxConcurrentRunsGeneral,
+		AttendedReserveSlots:     cfg.AttendedReserveSlots,
 		MaxToolCallsPerRun:       cfg.MaxToolCallsPerRun,
 		ApprovalTTLMS:            cfg.ApprovalTTLMS,
 		PublicTLSCertFile:        cfg.PublicTLSCertFile,

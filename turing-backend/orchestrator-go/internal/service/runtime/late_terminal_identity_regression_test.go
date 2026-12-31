@@ -32,7 +32,7 @@ func claimLateTerminalAssignment(t *testing.T, h *harness, content string) (repo
 
 func requireLateTerminalFence(t *testing.T, h *harness, runID string, connected *worker, update *turingv1.RuntimeUpdate) {
 	t.Helper()
-	handled, err := h.service.reconcileLateAssignedUpdate(context.Background(), connected, "worker-terminal-fence", update)
+	handled, _, err := h.service.reconcileLateAssignedUpdate(context.Background(), connected, "worker-terminal-fence", update)
 	if err != nil {
 		t.Fatal(err)
 	}

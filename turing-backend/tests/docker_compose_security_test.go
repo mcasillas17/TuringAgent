@@ -296,6 +296,7 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_AUTOMATION_TICK_MS",
 			"TURING_JOB_MAX_ATTEMPTS",
 			"TURING_MAX_CONCURRENT_RUNS_GENERAL",
+			"TURING_ATTENDED_RESERVE_SLOTS",
 			"TURING_MAX_TOOL_CALLS_PER_RUN",
 			"TURING_APPROVAL_TIMEOUT_MS",
 			// Delegation is the orchestrator's decision alone: it builds the

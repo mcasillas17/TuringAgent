@@ -117,6 +117,29 @@ func TestOpenReappliesInMemoryTemporaryStorageAfterReconnect(t *testing.T) {
 	if tempStore != 2 {
 		t.Fatalf("PRAGMA temp_store after reconnect = %d, want 2 (MEMORY)", tempStore)
 	}
+	var busyTimeout int
+	if err := database.QueryRow(`PRAGMA busy_timeout`).Scan(&busyTimeout); err != nil {
+		t.Fatal(err)
+	}
+	if busyTimeout != sqliteBusyTimeoutMS {
+		t.Fatalf("PRAGMA busy_timeout after reconnect = %d, want %d", busyTimeout, sqliteBusyTimeoutMS)
+	}
+}
+
+func TestOpenConfiguresSQLiteBusyTimeout(t *testing.T) {
+	database, err := Open(filepath.Join(t.TempDir(), "turing.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = database.Close() })
+
+	var busyTimeout int
+	if err := database.QueryRow(`PRAGMA busy_timeout`).Scan(&busyTimeout); err != nil {
+		t.Fatal(err)
+	}
+	if busyTimeout != sqliteBusyTimeoutMS {
+		t.Fatalf("PRAGMA busy_timeout = %d, want %d", busyTimeout, sqliteBusyTimeoutMS)
+	}
 }
 
 func TestOpenRestrictsExistingSQLiteFileMode(t *testing.T) {

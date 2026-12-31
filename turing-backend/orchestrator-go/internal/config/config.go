@@ -127,8 +127,14 @@ type Config struct {
 	AutomationTickMS         int
 	JobMaxAttempts           int
 	MaxConcurrentRunsGeneral int
-	MaxToolCallsPerRun       int
-	ApprovalTTLMS            int
+	// AttendedReserveSlots reserves this many slots exclusively for attended
+	// work (owner chat turns, specialist delegations, and continuations) when
+	// MaxConcurrentRunsGeneral > 1, capping concurrent unattended runs at
+	// MaxConcurrentRunsGeneral - AttendedReserveSlots. Defaults to 1 when
+	// MaxConcurrentRunsGeneral >= 2 and 0 when MaxConcurrentRunsGeneral == 1.
+	AttendedReserveSlots int
+	MaxToolCallsPerRun   int
+	ApprovalTTLMS        int
 	// QueueMaxWaitMS bounds the TOTAL time an accepted run may spend queued,
 	// accumulated across every queued interval so a requeue cannot restart it.
 	// It is the outer bound and applies whatever the run is waiting for,
@@ -457,6 +463,16 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if maxRuns < 1 || maxRuns > maxConcurrentRunsLimit {
 		return Config{}, fmt.Errorf("TURING_MAX_CONCURRENT_RUNS_GENERAL must be between 1 and %d", maxConcurrentRunsLimit)
 	}
+	attendedReserveSlots, err := intValue("TURING_ATTENDED_RESERVE_SLOTS", min(maxRuns-1, 1))
+	if err != nil {
+		return Config{}, err
+	}
+	if attendedReserveSlots >= maxRuns {
+		if maxRuns == 1 {
+			return Config{}, errors.New("TURING_ATTENDED_RESERVE_SLOTS must be 0 when TURING_MAX_CONCURRENT_RUNS_GENERAL is 1")
+		}
+		return Config{}, fmt.Errorf("TURING_ATTENDED_RESERVE_SLOTS must be between 0 and %d (less than TURING_MAX_CONCURRENT_RUNS_GENERAL)", maxRuns-1)
+	}
 	// Each TURING_LOCAL_* key wins over the OLLAMA_* name it replaces; the old
 	// name is read only when the new one is empty.
 	var deprecated []string
@@ -618,6 +634,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		AutomationTickMS:          automationTick,
 		JobMaxAttempts:            maxAttempts,
 		MaxConcurrentRunsGeneral:  maxRuns,
+		AttendedReserveSlots:      attendedReserveSlots,
 		MaxToolCallsPerRun:        maxTools,
 		ApprovalTTLMS:             approvalTTL,
 		QueueMaxWaitMS:            queueMaxWait,

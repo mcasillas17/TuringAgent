@@ -1206,6 +1206,16 @@ separate lifecycle, visibility and evaluation gates.
 
 #### AGT-000 - Concurrency evidence
 
+- **Status:** SQLite + lease multi-slot hardening, attended reserve slot
+  enforcement (`TURING_ATTENDED_RESERVE_SLOTS`, default `1` when concurrency ≥ 2
+  and `0` at concurrency `1`), and deterministic `-race` load fixtures +
+  benchmarks at concurrency `2`, `4`, and `8` are shipped and documented in
+  [worker concurrency](architecture/worker-concurrency.md) (zero unhandled
+  `SQLITE_BUSY` errors, measured p50 claim/heartbeat under 5 ms and idle-host
+  p95 under 10 ms against `p50 ≤ 100 ms` / `p95 ≤ 3 s` CI `-race` budgets,
+  no external broker warranted). `TURING_MAX_CONCURRENT_RUNS_GENERAL`
+  stays at default `1` until local-inference KV-cache memory and engine
+  parallelism are measured on the reference 24 GB machine.
 - **Outcome:** Multi-agent design is based on measured SQLite and lease
   behavior.
 - **Scope:** Raise concurrency above one in deterministic load fixtures and

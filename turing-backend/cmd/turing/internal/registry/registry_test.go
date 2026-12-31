@@ -176,7 +176,7 @@ func TestEditableKeysReachOnlyTheOrchestratorAndRuntime(t *testing.T) {
 }
 
 func TestConcurrencyIsNotEditable(t *testing.T) {
-	for _, name := range []string{"TURING_MAX_CONCURRENT_RUNS_GENERAL", "TURING_WORKER_ID"} {
+	for _, name := range []string{"TURING_MAX_CONCURRENT_RUNS_GENERAL", "TURING_ATTENDED_RESERVE_SLOTS", "TURING_WORKER_ID"} {
 		key, ok := Lookup(name)
 		if !ok {
 			t.Fatalf("%s is not in the registry", name)

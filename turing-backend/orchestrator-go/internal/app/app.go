@@ -175,6 +175,13 @@ func New(cfg config.Config) (*App, error) {
 	if maxConcurrentRuns <= 0 {
 		maxConcurrentRuns = 1
 	}
+	if cfg.AttendedReserveSlots < 0 || cfg.AttendedReserveSlots >= maxConcurrentRuns {
+		_ = database.Close()
+		if maxConcurrentRuns == 1 {
+			return nil, errors.New("TURING_ATTENDED_RESERVE_SLOTS must be 0 when TURING_MAX_CONCURRENT_RUNS_GENERAL is 1")
+		}
+		return nil, fmt.Errorf("TURING_ATTENDED_RESERVE_SLOTS must be between 0 and %d (less than TURING_MAX_CONCURRENT_RUNS_GENERAL)", maxConcurrentRuns-1)
+	}
 	legacyModels := []*turingv1.ModelCapability{{
 		Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
 		Model:            cfg.LocalModel,
@@ -188,9 +195,10 @@ func New(cfg config.Config) (*App, error) {
 		})
 	}
 	runtimeService := runtimesvc.NewWithConfig(repo, eventBus, runtimesvc.DispatchConfig{
-		MaxConcurrentRuns: maxConcurrentRuns,
-		LeaseDuration:     time.Duration(cfg.JobTimeoutMS) * time.Millisecond,
-		MaxAttempts:       cfg.JobMaxAttempts,
+		MaxConcurrentRuns:    maxConcurrentRuns,
+		AttendedReserveSlots: cfg.AttendedReserveSlots,
+		LeaseDuration:        time.Duration(cfg.JobTimeoutMS) * time.Millisecond,
+		MaxAttempts:          cfg.JobMaxAttempts,
 		QueueWait: runtimesvc.QueueWaitPolicy{
 			MaxWait:         time.Duration(cfg.QueueMaxWaitMS) * time.Millisecond,
 			NoWorkerTimeout: time.Duration(cfg.QueueNoWorkerTimeoutMS) * time.Millisecond,
