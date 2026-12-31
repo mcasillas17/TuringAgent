@@ -765,6 +765,21 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-014 - Provider usage and actionable health
 
+- **Implementation status:** Shipped. `orchestrator-go/internal/health`
+  implements the single-writer per-component health tracker (`database`,
+  `worker`, `local_engine`, `mcp_files`, `mcp_system`, `scheduler`,
+  `maintenance`, and dynamic `watch:<id>` pollers) with F19's five states,
+  three-failure threshold plus immediate definitive failures (e.g. HTTP 401
+  auth failures and unexpected redirects), explicit remediation classes
+  (`restart_may_fix` vs `needs_person`), owner-pause vs error precedence, and
+  closed-vocabulary reason codes with bounded numeric metrics (never raw peer
+  or provider text). Provider-reported cache tokens (`cache_read_tokens`,
+  `cache_creation_tokens`) and measured provider timings
+  (`provider_duration_ms`, `first_token_ms`, `model_turns`) persist in
+  migration `0049` strictly distinct from local estimates and cost, and
+  structured readiness plus live queue pressure are surfaced through
+  `HealthService.Check`, `TelemetryService.GetTelemetrySummary`,
+  `./turing status`, and the Flutter Settings and Telemetry screens.
 - **Outcome:** Operators can explain latency, usage, queue pressure, and
   dependency readiness.
 - **Scope:** Provider timing/usage, structured readiness, and local metrics with

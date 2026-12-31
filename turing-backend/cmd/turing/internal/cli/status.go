@@ -205,19 +205,143 @@ func (e Env) checkAppPort(ctx context.Context, r *statusReport, file *envfile.Fi
 		r.fail("App port", oneLine(err.Error()))
 		return
 	}
-	err = e.Health(ctx, port, key)
+	if e.HealthReport == nil {
+		err = e.Health(ctx, port, key)
+		switch {
+		case err == nil:
+			r.ok("App port", fmt.Sprintf("the orchestrator answers on 127.0.0.1:%d with the key in .env", port))
+		case errors.Is(err, host.ErrUnauthenticated):
+			r.fail("App port", keyRefusedMessage)
+		default:
+			next := "./turing start"
+			if servicesOK {
+				next = "./turing logs orchestrator"
+			}
+			r.fail("App port", fmt.Sprintf("the orchestrator did not answer on 127.0.0.1:%d (%s); run %s", port, oneLine(err.Error()), next))
+		}
+		return
+	}
+
+	report, err := e.HealthReport(ctx, port, key)
 	switch {
-	case err == nil:
-		r.ok("App port", fmt.Sprintf("the orchestrator answers on 127.0.0.1:%d with the key in .env", port))
 	case errors.Is(err, host.ErrUnauthenticated):
 		r.fail("App port", keyRefusedMessage)
-	default:
+		return
+	case err != nil:
 		next := "./turing start"
 		if servicesOK {
 			next = "./turing logs orchestrator"
 		}
 		r.fail("App port", fmt.Sprintf("the orchestrator did not answer on 127.0.0.1:%d (%s); run %s", port, oneLine(err.Error()), next))
+		return
 	}
+
+	if report.OK {
+		r.ok("App port", fmt.Sprintf("the orchestrator answers on 127.0.0.1:%d with the key in .env", port))
+	} else {
+		r.fail("App port", fmt.Sprintf("the orchestrator on 127.0.0.1:%d reports %s", port, cmp.Or(report.Readiness, "unhealthy")))
+	}
+	renderReadiness(r, report)
+	renderQueuePressure(r, report.Queue)
+}
+
+func renderReadiness(r *statusReport, report host.HealthReport) {
+	if len(report.Components) == 0 && report.Readiness == "" {
+		return
+	}
+	parts := make([]string, 0, len(report.Components))
+	var failing []host.ComponentHealth
+	hasError := false
+	for _, comp := range report.Components {
+		entry := comp.ID + " " + comp.State
+		if comp.State == "paused" && comp.ReasonCode != "" {
+			entry += " (" + comp.ReasonCode + ")"
+		}
+		parts = append(parts, entry)
+		if comp.State == "error" || comp.State == "degraded" {
+			failing = append(failing, comp)
+			if comp.State == "error" {
+				hasError = true
+			}
+		}
+	}
+	headline := cmp.Or(report.Readiness, "ready")
+	if len(parts) > 0 {
+		headline += " (" + strings.Join(parts, ", ") + ")"
+	}
+	if !report.OK || hasError {
+		r.fail("Readiness", headline)
+	} else {
+		r.ok("Readiness", headline)
+		if report.Readiness == "starting" {
+			r.warn("some required dependencies are still starting; rerun ./turing status in a few seconds")
+		} else if len(failing) > 0 {
+			r.warn("optional component(s) are degraded; see Readiness details above")
+		}
+	}
+	for _, comp := range failing {
+		action := formatRemediationAction(comp.Remediation)
+		summary := cmp.Or(comp.Summary, comp.ReasonCode)
+		_, _ = fmt.Fprintf(r.out, "            - %s [%s]: %s (%s)\n", comp.ID, comp.State, summary, action)
+	}
+}
+
+func formatRemediationAction(remediation string) string {
+	switch remediation {
+	case "restart_may_fix":
+		return "restart may fix: try ./turing restart"
+	case "needs_person":
+		return "person must fix: check configuration or credentials"
+	default:
+		return "inspect ./turing logs orchestrator"
+	}
+}
+
+func renderQueuePressure(r *statusReport, queue *host.QueuePressure) {
+	if queue == nil {
+		return
+	}
+	queuedDesc := fmt.Sprintf("%d queued", queue.QueuedTotal)
+	if queue.QueuedTotal > 0 {
+		details := []string{
+			fmt.Sprintf("%d attended", queue.QueuedAttended),
+			fmt.Sprintf("%d unattended", queue.QueuedUnattended),
+		}
+		if queue.OldestQueuedAgeMs != nil {
+			details = append(details, "oldest "+formatStatusDurationMs(*queue.OldestQueuedAgeMs))
+		}
+		queuedDesc += " (" + strings.Join(details, ", ") + ")"
+	}
+	workerWord := "workers"
+	if queue.ConnectedWorkers == 1 {
+		workerWord = "worker"
+	}
+	text := fmt.Sprintf("%s, %d running", queuedDesc, queue.InFlightRuns)
+	if queue.MaxConcurrentRuns > 0 {
+		text += fmt.Sprintf("/%d limit", queue.MaxConcurrentRuns)
+		if queue.AttendedReserveSlots > 0 {
+			text += fmt.Sprintf(" (%d attended reserve)", queue.AttendedReserveSlots)
+		}
+	}
+	if queue.WaitingApprovalRuns > 0 {
+		text += fmt.Sprintf(", %d waiting approval", queue.WaitingApprovalRuns)
+	}
+	text += fmt.Sprintf(", %d %s connected", queue.ConnectedWorkers, workerWord)
+	r.line("Queue", text)
+	if queue.UnroutableQueued > 0 {
+		r.warn("%d queued run(s) have no compatible connected worker right now", queue.UnroutableQueued)
+	}
+}
+
+func formatStatusDurationMs(ms int64) string {
+	if ms < 1000 {
+		return fmt.Sprintf("%d ms", ms)
+	}
+	seconds := ms / 1000
+	if seconds < 60 {
+		return fmt.Sprintf("%d s", seconds)
+	}
+	return fmt.Sprintf("%d min %d s", seconds/60, seconds%60)
 }
 
 func (e Env) checkEngine(ctx context.Context, r *statusReport, file *envfile.File, fileErr error) {

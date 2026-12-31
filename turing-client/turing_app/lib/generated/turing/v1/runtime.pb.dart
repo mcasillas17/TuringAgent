@@ -1850,6 +1850,92 @@ class RunTokenUsage extends $pb.GeneratedMessage {
   void clearCacheCreationTokens() => $_clearField(4);
 }
 
+/// Measured provider wall-clock timings for one run, strictly separate from
+/// queue wait, approval waits, and tool execution time. Every field is
+/// optional: unset means not measured (for example an older worker or a run
+/// that completed without invoking a model provider).
+class RunProviderTiming extends $pb.GeneratedMessage {
+  factory RunProviderTiming({
+    $fixnum.Int64? providerDurationMs,
+    $fixnum.Int64? firstTokenMs,
+    $core.int? modelTurns,
+  }) {
+    final result = RunProviderTiming._();
+    if (providerDurationMs != null)
+      result.providerDurationMs = providerDurationMs;
+    if (firstTokenMs != null) result.firstTokenMs = firstTokenMs;
+    if (modelTurns != null) result.modelTurns = modelTurns;
+    return result;
+  }
+
+  RunProviderTiming._();
+
+  factory RunProviderTiming.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunProviderTiming()..mergeFromBuffer(data, registry);
+  factory RunProviderTiming.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RunProviderTiming()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RunProviderTiming',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RunProviderTiming.$_createMessage)
+    ..aInt64(1, _omitFieldNames ? '' : 'providerDurationMs')
+    ..aInt64(2, _omitFieldNames ? '' : 'firstTokenMs')
+    ..aI(3, _omitFieldNames ? '' : 'modelTurns')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunProviderTiming clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RunProviderTiming copyWith(void Function(RunProviderTiming) updates) =>
+      super.copyWith((message) => updates(message as RunProviderTiming))
+          as RunProviderTiming;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use RunProviderTiming() / RunProviderTiming.new instead')
+  static RunProviderTiming create() => RunProviderTiming._();
+  static $pb.GeneratedMessage $_createMessage() => RunProviderTiming._();
+  @$core.override
+  RunProviderTiming createEmptyInstance() => RunProviderTiming._();
+  @$core.pragma('dart2js:noInline')
+  static RunProviderTiming getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<RunProviderTiming>(
+          RunProviderTiming.$_createMessage);
+  static RunProviderTiming? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $fixnum.Int64 get providerDurationMs => $_getI64(0);
+  @$pb.TagNumber(1)
+  set providerDurationMs($fixnum.Int64 value) => $_setInt64(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProviderDurationMs() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProviderDurationMs() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $fixnum.Int64 get firstTokenMs => $_getI64(1);
+  @$pb.TagNumber(2)
+  set firstTokenMs($fixnum.Int64 value) => $_setInt64(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFirstTokenMs() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFirstTokenMs() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get modelTurns => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set modelTurns($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasModelTurns() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearModelTurns() => $_clearField(3);
+}
+
 class RuntimeRunCompleted extends $pb.GeneratedMessage {
   factory RuntimeRunCompleted({
     $core.String? runId,
@@ -1858,6 +1944,7 @@ class RuntimeRunCompleted extends $pb.GeneratedMessage {
     $2.Struct? usage,
     RunTokenUsage? tokenUsage,
     $fixnum.Int64? expectedStateVersion,
+    RunProviderTiming? providerTiming,
   }) {
     final result = RuntimeRunCompleted._();
     if (runId != null) result.runId = runId;
@@ -1868,6 +1955,7 @@ class RuntimeRunCompleted extends $pb.GeneratedMessage {
     if (tokenUsage != null) result.tokenUsage = tokenUsage;
     if (expectedStateVersion != null)
       result.expectedStateVersion = expectedStateVersion;
+    if (providerTiming != null) result.providerTiming = providerTiming;
     return result;
   }
 
@@ -1892,6 +1980,8 @@ class RuntimeRunCompleted extends $pb.GeneratedMessage {
     ..aOM<RunTokenUsage>(5, _omitFieldNames ? '' : 'tokenUsage',
         subBuilder: RunTokenUsage.$_createMessage)
     ..aInt64(6, _omitFieldNames ? '' : 'expectedStateVersion')
+    ..aOM<RunProviderTiming>(7, _omitFieldNames ? '' : 'providerTiming',
+        subBuilder: RunProviderTiming.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1980,6 +2070,17 @@ class RuntimeRunCompleted extends $pb.GeneratedMessage {
   $core.bool hasExpectedStateVersion() => $_has(5);
   @$pb.TagNumber(6)
   void clearExpectedStateVersion() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  RunProviderTiming get providerTiming => $_getN(6);
+  @$pb.TagNumber(7)
+  set providerTiming(RunProviderTiming value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasProviderTiming() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearProviderTiming() => $_clearField(7);
+  @$pb.TagNumber(7)
+  RunProviderTiming ensureProviderTiming() => $_ensure(6);
 }
 
 class RuntimeRunFailed extends $pb.GeneratedMessage {

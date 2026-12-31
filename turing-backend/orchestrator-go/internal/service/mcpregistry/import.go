@@ -24,6 +24,7 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/secretbox"
 	toolpolicy "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/tools"
@@ -304,6 +305,12 @@ type Server struct {
 	// Test-injectable clock and sleep hooks (nil in production).
 	nowFunc       func() time.Time
 	taskSleepFunc func(context.Context, time.Duration) error
+	// Single-writer health handles for bundled mcp_files and mcp_system.
+	healthMu        sync.Mutex
+	filesHealth     *health.Writer
+	systemHealth    *health.Writer
+	filesConfigured bool
+	seenWorker      bool
 }
 
 // credentialLock returns the one *sync.RWMutex that fences reading/using

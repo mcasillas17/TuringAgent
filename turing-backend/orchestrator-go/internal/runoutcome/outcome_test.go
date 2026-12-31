@@ -96,6 +96,7 @@ func approvedFailureMappings() []failureMappingCase {
 		{name: "tool_policy_decision_invalid", origin: OriginToolPolicy, code: "tool_policy_decision_invalid", wantReason: ReasonPolicyDenied},
 		{name: "approval_wait_failed", origin: OriginApprovalTransport, code: "approval_wait_failed", wantReason: ReasonApprovalDeliveryFailed},
 		{name: "mcp_call_failed", origin: OriginToolExecution, code: "mcp_call_failed", wantReason: ReasonToolFailure},
+		{name: "mcp_transport_failed", origin: OriginToolInfrastructure, code: "mcp_transport_failed", wantReason: ReasonToolFailure},
 		{name: "unknown_tool_from_infrastructure", origin: OriginToolInfrastructure, code: "unknown_tool", wantReason: ReasonToolFailure},
 		{name: "unknown_tool_from_policy", origin: OriginToolPolicy, code: "unknown_tool", wantReason: ReasonPolicyDenied},
 		{name: "tool_runner_unavailable", origin: OriginToolInfrastructure, code: "tool_runner_unavailable", wantReason: ReasonToolFailure},

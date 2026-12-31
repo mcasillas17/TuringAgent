@@ -50,6 +50,8 @@ type Run struct {
 	ContentSHA256 string
 	// CancellationReason is the code a cancelled run was cancelled with.
 	CancellationReason string
+	ModelProvider      string
+	ExternalAgentName  string
 }
 
 // HasDisplayableContent reports whether this run's assistant message would
@@ -88,8 +90,26 @@ func (r *Repository) MarkRunRunning(ctx context.Context, runID string) error {
 // reported nothing, which is stored as NULL and read back as unknown. Nothing
 // in this package computes, estimates or defaults these.
 type RunTokenUsage struct {
-	InputTokens  *int64
-	OutputTokens *int64
+	InputTokens         *int64
+	OutputTokens        *int64
+	CacheReadTokens     *int64
+	CacheCreationTokens *int64
+}
+
+// RunProviderTiming is measured provider wall-clock timing for one run,
+// strictly separate from queue wait, approval waits, and tool execution time.
+// Nil fields mean not measured (never defaulted to zero).
+type RunProviderTiming struct {
+	ProviderDurationMs *int64
+	FirstTokenMs       *int64
+	ModelTurns         *int32
+}
+
+func positiveNullInt32(value *int32) sql.NullInt64 {
+	if value == nil || *value <= 0 {
+		return sql.NullInt64{}
+	}
+	return sql.NullInt64{Int64: int64(*value), Valid: true}
 }
 
 // nonNegativeNullInt64 turns a count into what SQLite stores. Absent becomes
@@ -160,6 +180,7 @@ func (r *Repository) GetRun(ctx context.Context, runID string) (Run, error) {
 			), ''),
 			r.execution_active, COALESCE(r.worker_id, ''), COALESCE(r.execution_attempt_id, ''), r.execution_state,
 			r.state_version, r.outcome_reason, r.assistant_content_sha256, COALESCE(r.cancellation_reason, ''),
+			COALESCE(r.model_provider, ''), COALESCE(r.external_agent_name, ''),
 			(SELECT CASE WHEN COUNT(*) = 1 THEN MAX(j.attempt) ELSE 0 END
 				FROM jobs j
 				WHERE j.run_id = r.id AND j.assignment_attempt_id = r.execution_attempt_id)
@@ -184,6 +205,8 @@ func (r *Repository) GetRun(ctx context.Context, runID string) (Run, error) {
 		&run.OutcomeReason,
 		&run.ContentSHA256,
 		&run.CancellationReason,
+		&run.ModelProvider,
+		&run.ExternalAgentName,
 		&run.ExecutionAttemptNumber,
 	)
 	return run, err

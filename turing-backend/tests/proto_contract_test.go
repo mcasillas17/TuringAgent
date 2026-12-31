@@ -32,9 +32,18 @@ func TestProtoContractsDefineRequiredServices(t *testing.T) {
 			"rpc ClearSessionAgent", "message ExternalAgent", "string credential_ref",
 			"bool credential_available",
 		},
-		"mcp.proto":    {"message McpRequest", "message McpResult"},
-		"health.proto": {"service HealthService", "rpc Check", "rpc Version"},
-		"web.proto":    {"service WebService", "rpc ListWebTools", "rpc CallWebTool", "message WebToolDescriptor"},
+		"mcp.proto": {"message McpRequest", "message McpResult"},
+		"health.proto": {
+			"service HealthService", "rpc Check", "rpc Version",
+			"enum ReadinessStatus", "enum ComponentHealthState", "enum HealthRemediation",
+			"message ComponentHealth", "message QueuePressure",
+		},
+		"telemetry.proto": {
+			"service TelemetryService", "rpc GetTelemetrySummary",
+			"enum UsageProvenance", "cache_read_tokens", "average_provider_duration_ms",
+			"average_first_token_ms", "average_queue_wait_ms", "QueuePressure queue_pressure",
+		},
+		"web.proto": {"service WebService", "rpc ListWebTools", "rpc CallWebTool", "message WebToolDescriptor"},
 		// Memory is a vault the user can open. The public surface lists state
 		// and tiers, toggles memory, promotes or rejects a candidate, applies a
 		// profile edit, and saves the two pinned documents the user authors by
@@ -522,6 +531,7 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 	assertProtoField(t, runtime.Messages().ByName("AgentJob"), "expected_state_version", 19, protoreflect.Int64Kind, false, "")
 	assertProtoField(t, runtime.Messages().ByName("AgentJob"), "assignment_attempt_id", 20, protoreflect.StringKind, false, "")
 	assertProtoField(t, runtime.Messages().ByName("RuntimeRunCompleted"), "expected_state_version", 6, protoreflect.Int64Kind, false, "")
+	assertProtoField(t, runtime.Messages().ByName("RuntimeRunCompleted"), "provider_timing", 7, protoreflect.MessageKind, false, "turing.v1.RunProviderTiming")
 	assertProtoField(t, runtime.Messages().ByName("RuntimeRunFailed"), "failure_origin", 5, protoreflect.EnumKind, false, "")
 	assertProtoField(t, runtime.Messages().ByName("RuntimeRunFailed"), "automatic_retry_class", 6, protoreflect.EnumKind, false, "")
 	assertProtoField(t, runtime.Messages().ByName("RuntimeRunFailed"), "expected_state_version", 7, protoreflect.Int64Kind, false, "")
@@ -536,7 +546,7 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 		"memory_policy": 27,
 	})
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunCompleted"), map[protoreflect.Name]protoreflect.FieldNumber{
-		"run_id": 1, "assistant_message_id": 2, "content": 3, "usage": 4, "token_usage": 5, "expected_state_version": 6,
+		"run_id": 1, "assistant_message_id": 2, "content": 3, "usage": 4, "token_usage": 5, "expected_state_version": 6, "provider_timing": 7,
 	})
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunFailed"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "code": 2, "message": 3, "retryable": 4, "failure_origin": 5, "automatic_retry_class": 6, "expected_state_version": 7,

@@ -17,7 +17,12 @@ import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $1;
 
+import 'health.pb.dart' as $2;
+import 'telemetry.pbenum.dart';
+
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
+
+export 'telemetry.pbenum.dart';
 
 /// A closed window of time the report covers. Sent back with the report so a
 /// client renders the window the server actually used rather than the one it
@@ -127,6 +132,9 @@ class RunTotals extends $pb.GeneratedMessage {
     $fixnum.Int64? cancelled,
     $fixnum.Int64? inFlight,
     $fixnum.Int64? averageDurationMs,
+    $fixnum.Int64? averageQueueWaitMs,
+    $fixnum.Int64? averageProviderDurationMs,
+    $fixnum.Int64? averageFirstTokenMs,
   }) {
     final result = RunTotals._();
     if (total != null) result.total = total;
@@ -135,6 +143,12 @@ class RunTotals extends $pb.GeneratedMessage {
     if (cancelled != null) result.cancelled = cancelled;
     if (inFlight != null) result.inFlight = inFlight;
     if (averageDurationMs != null) result.averageDurationMs = averageDurationMs;
+    if (averageQueueWaitMs != null)
+      result.averageQueueWaitMs = averageQueueWaitMs;
+    if (averageProviderDurationMs != null)
+      result.averageProviderDurationMs = averageProviderDurationMs;
+    if (averageFirstTokenMs != null)
+      result.averageFirstTokenMs = averageFirstTokenMs;
     return result;
   }
 
@@ -157,6 +171,9 @@ class RunTotals extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'cancelled')
     ..aInt64(5, _omitFieldNames ? '' : 'inFlight')
     ..aInt64(6, _omitFieldNames ? '' : 'averageDurationMs')
+    ..aInt64(7, _omitFieldNames ? '' : 'averageQueueWaitMs')
+    ..aInt64(8, _omitFieldNames ? '' : 'averageProviderDurationMs')
+    ..aInt64(9, _omitFieldNames ? '' : 'averageFirstTokenMs')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -235,6 +252,37 @@ class RunTotals extends $pb.GeneratedMessage {
   $core.bool hasAverageDurationMs() => $_has(5);
   @$pb.TagNumber(6)
   void clearAverageDurationMs() => $_clearField(6);
+
+  /// DERIVED: mean queue wait time over runs in the window that left the queue.
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get averageQueueWaitMs => $_getI64(6);
+  @$pb.TagNumber(7)
+  set averageQueueWaitMs($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasAverageQueueWaitMs() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearAverageQueueWaitMs() => $_clearField(7);
+
+  /// MEASURED: mean provider wall-clock duration over runs in the window that
+  /// recorded provider timing (excludes queue, tool, and approval time).
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get averageProviderDurationMs => $_getI64(7);
+  @$pb.TagNumber(8)
+  set averageProviderDurationMs($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasAverageProviderDurationMs() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearAverageProviderDurationMs() => $_clearField(8);
+
+  /// MEASURED: mean time to first token over runs in the window that recorded it.
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get averageFirstTokenMs => $_getI64(8);
+  @$pb.TagNumber(9)
+  set averageFirstTokenMs($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAverageFirstTokenMs() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearAverageFirstTokenMs() => $_clearField(9);
 }
 
 /// Token usage, and how much of the work it actually describes.
@@ -249,12 +297,19 @@ class TokenTotals extends $pb.GeneratedMessage {
     $fixnum.Int64? outputTokens,
     $fixnum.Int64? runsWithUsage,
     $fixnum.Int64? runsWithoutUsage,
+    $fixnum.Int64? cacheReadTokens,
+    $fixnum.Int64? cacheCreationTokens,
+    UsageProvenance? provenance,
   }) {
     final result = TokenTotals._();
     if (inputTokens != null) result.inputTokens = inputTokens;
     if (outputTokens != null) result.outputTokens = outputTokens;
     if (runsWithUsage != null) result.runsWithUsage = runsWithUsage;
     if (runsWithoutUsage != null) result.runsWithoutUsage = runsWithoutUsage;
+    if (cacheReadTokens != null) result.cacheReadTokens = cacheReadTokens;
+    if (cacheCreationTokens != null)
+      result.cacheCreationTokens = cacheCreationTokens;
+    if (provenance != null) result.provenance = provenance;
     return result;
   }
 
@@ -275,6 +330,10 @@ class TokenTotals extends $pb.GeneratedMessage {
     ..aInt64(2, _omitFieldNames ? '' : 'outputTokens')
     ..aInt64(3, _omitFieldNames ? '' : 'runsWithUsage')
     ..aInt64(4, _omitFieldNames ? '' : 'runsWithoutUsage')
+    ..aInt64(5, _omitFieldNames ? '' : 'cacheReadTokens')
+    ..aInt64(6, _omitFieldNames ? '' : 'cacheCreationTokens')
+    ..aE<UsageProvenance>(7, _omitFieldNames ? '' : 'provenance',
+        enumValues: UsageProvenance.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -339,6 +398,37 @@ class TokenTotals extends $pb.GeneratedMessage {
   $core.bool hasRunsWithoutUsage() => $_has(3);
   @$pb.TagNumber(4)
   void clearRunsWithoutUsage() => $_clearField(4);
+
+  /// MEASURED, provider-reported cached prompt tokens summed over completed
+  /// runs in the window. Absent when no run reported cache tokens.
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get cacheReadTokens => $_getI64(4);
+  @$pb.TagNumber(5)
+  set cacheReadTokens($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCacheReadTokens() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCacheReadTokens() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $fixnum.Int64 get cacheCreationTokens => $_getI64(5);
+  @$pb.TagNumber(6)
+  set cacheCreationTokens($fixnum.Int64 value) => $_setInt64(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCacheCreationTokens() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCacheCreationTokens() => $_clearField(6);
+
+  /// Always USAGE_PROVENANCE_PROVIDER_REPORTED: strictly provider-reported
+  /// counts, never local estimates and never inferred cost.
+  @$pb.TagNumber(7)
+  UsageProvenance get provenance => $_getN(6);
+  @$pb.TagNumber(7)
+  set provenance(UsageProvenance value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasProvenance() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearProvenance() => $_clearField(7);
 }
 
 /// One tool, and how it was used. Keyed by (server, tool) to match the
@@ -473,6 +563,10 @@ class ModelUsage extends $pb.GeneratedMessage {
     $fixnum.Int64? inputTokens,
     $fixnum.Int64? outputTokens,
     $fixnum.Int64? runsWithoutUsage,
+    $fixnum.Int64? cacheReadTokens,
+    $fixnum.Int64? cacheCreationTokens,
+    $fixnum.Int64? averageProviderDurationMs,
+    $fixnum.Int64? averageFirstTokenMs,
   }) {
     final result = ModelUsage._();
     if (provider != null) result.provider = provider;
@@ -481,6 +575,13 @@ class ModelUsage extends $pb.GeneratedMessage {
     if (inputTokens != null) result.inputTokens = inputTokens;
     if (outputTokens != null) result.outputTokens = outputTokens;
     if (runsWithoutUsage != null) result.runsWithoutUsage = runsWithoutUsage;
+    if (cacheReadTokens != null) result.cacheReadTokens = cacheReadTokens;
+    if (cacheCreationTokens != null)
+      result.cacheCreationTokens = cacheCreationTokens;
+    if (averageProviderDurationMs != null)
+      result.averageProviderDurationMs = averageProviderDurationMs;
+    if (averageFirstTokenMs != null)
+      result.averageFirstTokenMs = averageFirstTokenMs;
     return result;
   }
 
@@ -503,6 +604,10 @@ class ModelUsage extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'inputTokens')
     ..aInt64(5, _omitFieldNames ? '' : 'outputTokens')
     ..aInt64(6, _omitFieldNames ? '' : 'runsWithoutUsage')
+    ..aInt64(7, _omitFieldNames ? '' : 'cacheReadTokens')
+    ..aInt64(8, _omitFieldNames ? '' : 'cacheCreationTokens')
+    ..aInt64(9, _omitFieldNames ? '' : 'averageProviderDurationMs')
+    ..aInt64(10, _omitFieldNames ? '' : 'averageFirstTokenMs')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -582,6 +687,42 @@ class ModelUsage extends $pb.GeneratedMessage {
   $core.bool hasRunsWithoutUsage() => $_has(5);
   @$pb.TagNumber(6)
   void clearRunsWithoutUsage() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get cacheReadTokens => $_getI64(6);
+  @$pb.TagNumber(7)
+  set cacheReadTokens($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCacheReadTokens() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCacheReadTokens() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get cacheCreationTokens => $_getI64(7);
+  @$pb.TagNumber(8)
+  set cacheCreationTokens($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasCacheCreationTokens() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearCacheCreationTokens() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get averageProviderDurationMs => $_getI64(8);
+  @$pb.TagNumber(9)
+  set averageProviderDurationMs($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAverageProviderDurationMs() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearAverageProviderDurationMs() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get averageFirstTokenMs => $_getI64(9);
+  @$pb.TagNumber(10)
+  set averageFirstTokenMs($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAverageFirstTokenMs() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAverageFirstTokenMs() => $_clearField(10);
 }
 
 /// What left the machine, and where it went.
@@ -597,6 +738,10 @@ class ExternalAgentUsage extends $pb.GeneratedMessage {
     $fixnum.Int64? inputTokens,
     $fixnum.Int64? outputTokens,
     $fixnum.Int64? runsWithoutUsage,
+    $fixnum.Int64? cacheReadTokens,
+    $fixnum.Int64? cacheCreationTokens,
+    $fixnum.Int64? averageProviderDurationMs,
+    $fixnum.Int64? averageFirstTokenMs,
   }) {
     final result = ExternalAgentUsage._();
     if (displayName != null) result.displayName = displayName;
@@ -605,6 +750,13 @@ class ExternalAgentUsage extends $pb.GeneratedMessage {
     if (inputTokens != null) result.inputTokens = inputTokens;
     if (outputTokens != null) result.outputTokens = outputTokens;
     if (runsWithoutUsage != null) result.runsWithoutUsage = runsWithoutUsage;
+    if (cacheReadTokens != null) result.cacheReadTokens = cacheReadTokens;
+    if (cacheCreationTokens != null)
+      result.cacheCreationTokens = cacheCreationTokens;
+    if (averageProviderDurationMs != null)
+      result.averageProviderDurationMs = averageProviderDurationMs;
+    if (averageFirstTokenMs != null)
+      result.averageFirstTokenMs = averageFirstTokenMs;
     return result;
   }
 
@@ -627,6 +779,10 @@ class ExternalAgentUsage extends $pb.GeneratedMessage {
     ..aInt64(4, _omitFieldNames ? '' : 'inputTokens')
     ..aInt64(5, _omitFieldNames ? '' : 'outputTokens')
     ..aInt64(6, _omitFieldNames ? '' : 'runsWithoutUsage')
+    ..aInt64(7, _omitFieldNames ? '' : 'cacheReadTokens')
+    ..aInt64(8, _omitFieldNames ? '' : 'cacheCreationTokens')
+    ..aInt64(9, _omitFieldNames ? '' : 'averageProviderDurationMs')
+    ..aInt64(10, _omitFieldNames ? '' : 'averageFirstTokenMs')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -709,6 +865,42 @@ class ExternalAgentUsage extends $pb.GeneratedMessage {
   $core.bool hasRunsWithoutUsage() => $_has(5);
   @$pb.TagNumber(6)
   void clearRunsWithoutUsage() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get cacheReadTokens => $_getI64(6);
+  @$pb.TagNumber(7)
+  set cacheReadTokens($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCacheReadTokens() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCacheReadTokens() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get cacheCreationTokens => $_getI64(7);
+  @$pb.TagNumber(8)
+  set cacheCreationTokens($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasCacheCreationTokens() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearCacheCreationTokens() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get averageProviderDurationMs => $_getI64(8);
+  @$pb.TagNumber(9)
+  set averageProviderDurationMs($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasAverageProviderDurationMs() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearAverageProviderDurationMs() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get averageFirstTokenMs => $_getI64(9);
+  @$pb.TagNumber(10)
+  set averageFirstTokenMs($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasAverageFirstTokenMs() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearAverageFirstTokenMs() => $_clearField(10);
 }
 
 /// Runs nobody was present for, and the approvals they granted themselves.
@@ -1074,6 +1266,7 @@ class GetTelemetrySummaryResponse extends $pb.GeneratedMessage {
     AutomationTotals? automations,
     IntegrationTotals? integrations,
     $core.Iterable<DailyActivity>? daily,
+    $2.QueuePressure? queuePressure,
   }) {
     final result = GetTelemetrySummaryResponse._();
     if (window != null) result.window = window;
@@ -1085,6 +1278,7 @@ class GetTelemetrySummaryResponse extends $pb.GeneratedMessage {
     if (automations != null) result.automations = automations;
     if (integrations != null) result.integrations = integrations;
     if (daily != null) result.daily.addAll(daily);
+    if (queuePressure != null) result.queuePressure = queuePressure;
     return result;
   }
 
@@ -1119,6 +1313,8 @@ class GetTelemetrySummaryResponse extends $pb.GeneratedMessage {
         subBuilder: IntegrationTotals.$_createMessage)
     ..pPM<DailyActivity>(9, _omitFieldNames ? '' : 'daily',
         subBuilder: DailyActivity.$_createMessage)
+    ..aOM<$2.QueuePressure>(10, _omitFieldNames ? '' : 'queuePressure',
+        subBuilder: $2.QueuePressure.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1217,6 +1413,18 @@ class GetTelemetrySummaryResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(9)
   $pb.PbList<DailyActivity> get daily => $_getList(8);
+
+  /// Current live queue and concurrency pressure (NOT windowed).
+  @$pb.TagNumber(10)
+  $2.QueuePressure get queuePressure => $_getN(9);
+  @$pb.TagNumber(10)
+  set queuePressure($2.QueuePressure value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasQueuePressure() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearQueuePressure() => $_clearField(10);
+  @$pb.TagNumber(10)
+  $2.QueuePressure ensureQueuePressure() => $_ensure(9);
 }
 
 const $core.bool _omitFieldNames =

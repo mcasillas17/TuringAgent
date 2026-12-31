@@ -22,6 +22,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Where reported token counts come from. Turing records only counts the
+// provider itself returned; local context-budget estimates and inferred dollar
+// costs are strictly excluded.
+type UsageProvenance int32
+
+const (
+	UsageProvenance_USAGE_PROVENANCE_UNSPECIFIED       UsageProvenance = 0
+	UsageProvenance_USAGE_PROVENANCE_PROVIDER_REPORTED UsageProvenance = 1
+)
+
+// Enum value maps for UsageProvenance.
+var (
+	UsageProvenance_name = map[int32]string{
+		0: "USAGE_PROVENANCE_UNSPECIFIED",
+		1: "USAGE_PROVENANCE_PROVIDER_REPORTED",
+	}
+	UsageProvenance_value = map[string]int32{
+		"USAGE_PROVENANCE_UNSPECIFIED":       0,
+		"USAGE_PROVENANCE_PROVIDER_REPORTED": 1,
+	}
+)
+
+func (x UsageProvenance) Enum() *UsageProvenance {
+	p := new(UsageProvenance)
+	*p = x
+	return p
+}
+
+func (x UsageProvenance) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UsageProvenance) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_telemetry_proto_enumTypes[0].Descriptor()
+}
+
+func (UsageProvenance) Type() protoreflect.EnumType {
+	return &file_turing_v1_telemetry_proto_enumTypes[0]
+}
+
+func (x UsageProvenance) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UsageProvenance.Descriptor instead.
+func (UsageProvenance) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_telemetry_proto_rawDescGZIP(), []int{0}
+}
+
 // A closed window of time the report covers. Sent back with the report so a
 // client renders the window the server actually used rather than the one it
 // asked for, and so a screenshot of the numbers still says what they cover.
@@ -106,8 +155,15 @@ type RunTotals struct {
 	// recorded both. Absent when no run in the window did, which is not the same
 	// as a mean of zero.
 	AverageDurationMs *int64 `protobuf:"varint,6,opt,name=average_duration_ms,json=averageDurationMs,proto3,oneof" json:"average_duration_ms,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// DERIVED: mean queue wait time over runs in the window that left the queue.
+	AverageQueueWaitMs *int64 `protobuf:"varint,7,opt,name=average_queue_wait_ms,json=averageQueueWaitMs,proto3,oneof" json:"average_queue_wait_ms,omitempty"`
+	// MEASURED: mean provider wall-clock duration over runs in the window that
+	// recorded provider timing (excludes queue, tool, and approval time).
+	AverageProviderDurationMs *int64 `protobuf:"varint,8,opt,name=average_provider_duration_ms,json=averageProviderDurationMs,proto3,oneof" json:"average_provider_duration_ms,omitempty"`
+	// MEASURED: mean time to first token over runs in the window that recorded it.
+	AverageFirstTokenMs *int64 `protobuf:"varint,9,opt,name=average_first_token_ms,json=averageFirstTokenMs,proto3,oneof" json:"average_first_token_ms,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RunTotals) Reset() {
@@ -182,6 +238,27 @@ func (x *RunTotals) GetAverageDurationMs() int64 {
 	return 0
 }
 
+func (x *RunTotals) GetAverageQueueWaitMs() int64 {
+	if x != nil && x.AverageQueueWaitMs != nil {
+		return *x.AverageQueueWaitMs
+	}
+	return 0
+}
+
+func (x *RunTotals) GetAverageProviderDurationMs() int64 {
+	if x != nil && x.AverageProviderDurationMs != nil {
+		return *x.AverageProviderDurationMs
+	}
+	return 0
+}
+
+func (x *RunTotals) GetAverageFirstTokenMs() int64 {
+	if x != nil && x.AverageFirstTokenMs != nil {
+		return *x.AverageFirstTokenMs
+	}
+	return 0
+}
+
 // Token usage, and how much of the work it actually describes.
 //
 // The two counters exist because the totals are honest only alongside them. A
@@ -199,8 +276,15 @@ type TokenTotals struct {
 	// Finished runs in the window whose provider reported none. Their token
 	// count is unknown; it is never estimated.
 	RunsWithoutUsage int64 `protobuf:"varint,4,opt,name=runs_without_usage,json=runsWithoutUsage,proto3" json:"runs_without_usage,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// MEASURED, provider-reported cached prompt tokens summed over completed
+	// runs in the window. Absent when no run reported cache tokens.
+	CacheReadTokens     *int64 `protobuf:"varint,5,opt,name=cache_read_tokens,json=cacheReadTokens,proto3,oneof" json:"cache_read_tokens,omitempty"`
+	CacheCreationTokens *int64 `protobuf:"varint,6,opt,name=cache_creation_tokens,json=cacheCreationTokens,proto3,oneof" json:"cache_creation_tokens,omitempty"`
+	// Always USAGE_PROVENANCE_PROVIDER_REPORTED: strictly provider-reported
+	// counts, never local estimates and never inferred cost.
+	Provenance    UsageProvenance `protobuf:"varint,7,opt,name=provenance,proto3,enum=turing.v1.UsageProvenance" json:"provenance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TokenTotals) Reset() {
@@ -259,6 +343,27 @@ func (x *TokenTotals) GetRunsWithoutUsage() int64 {
 		return x.RunsWithoutUsage
 	}
 	return 0
+}
+
+func (x *TokenTotals) GetCacheReadTokens() int64 {
+	if x != nil && x.CacheReadTokens != nil {
+		return *x.CacheReadTokens
+	}
+	return 0
+}
+
+func (x *TokenTotals) GetCacheCreationTokens() int64 {
+	if x != nil && x.CacheCreationTokens != nil {
+		return *x.CacheCreationTokens
+	}
+	return 0
+}
+
+func (x *TokenTotals) GetProvenance() UsageProvenance {
+	if x != nil {
+		return x.Provenance
+	}
+	return UsageProvenance_USAGE_PROVENANCE_UNSPECIFIED
 }
 
 // One tool, and how it was used. Keyed by (server, tool) to match the
@@ -365,9 +470,13 @@ type ModelUsage struct {
 	// `runs`, whatever their status. Counting only completed ones would let a
 	// group of 40 runs where 12 failed report a token total covering 28 and
 	// nothing without usage, which reads as a complete measurement of all 40.
-	RunsWithoutUsage int64 `protobuf:"varint,6,opt,name=runs_without_usage,json=runsWithoutUsage,proto3" json:"runs_without_usage,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	RunsWithoutUsage          int64  `protobuf:"varint,6,opt,name=runs_without_usage,json=runsWithoutUsage,proto3" json:"runs_without_usage,omitempty"`
+	CacheReadTokens           *int64 `protobuf:"varint,7,opt,name=cache_read_tokens,json=cacheReadTokens,proto3,oneof" json:"cache_read_tokens,omitempty"`
+	CacheCreationTokens       *int64 `protobuf:"varint,8,opt,name=cache_creation_tokens,json=cacheCreationTokens,proto3,oneof" json:"cache_creation_tokens,omitempty"`
+	AverageProviderDurationMs *int64 `protobuf:"varint,9,opt,name=average_provider_duration_ms,json=averageProviderDurationMs,proto3,oneof" json:"average_provider_duration_ms,omitempty"`
+	AverageFirstTokenMs       *int64 `protobuf:"varint,10,opt,name=average_first_token_ms,json=averageFirstTokenMs,proto3,oneof" json:"average_first_token_ms,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *ModelUsage) Reset() {
@@ -442,6 +551,34 @@ func (x *ModelUsage) GetRunsWithoutUsage() int64 {
 	return 0
 }
 
+func (x *ModelUsage) GetCacheReadTokens() int64 {
+	if x != nil && x.CacheReadTokens != nil {
+		return *x.CacheReadTokens
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetCacheCreationTokens() int64 {
+	if x != nil && x.CacheCreationTokens != nil {
+		return *x.CacheCreationTokens
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetAverageProviderDurationMs() int64 {
+	if x != nil && x.AverageProviderDurationMs != nil {
+		return *x.AverageProviderDurationMs
+	}
+	return 0
+}
+
+func (x *ModelUsage) GetAverageFirstTokenMs() int64 {
+	if x != nil && x.AverageFirstTokenMs != nil {
+		return *x.AverageFirstTokenMs
+	}
+	return 0
+}
+
 // What left the machine, and where it went.
 //
 // Recorded per run at the moment the message was accepted, not looked up from
@@ -459,9 +596,13 @@ type ExternalAgentUsage struct {
 	// `runs`, whatever their status. Counting only completed ones would let a
 	// group of 40 runs where 12 failed report a token total covering 28 and
 	// nothing without usage, which reads as a complete measurement of all 40.
-	RunsWithoutUsage int64 `protobuf:"varint,6,opt,name=runs_without_usage,json=runsWithoutUsage,proto3" json:"runs_without_usage,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	RunsWithoutUsage          int64  `protobuf:"varint,6,opt,name=runs_without_usage,json=runsWithoutUsage,proto3" json:"runs_without_usage,omitempty"`
+	CacheReadTokens           *int64 `protobuf:"varint,7,opt,name=cache_read_tokens,json=cacheReadTokens,proto3,oneof" json:"cache_read_tokens,omitempty"`
+	CacheCreationTokens       *int64 `protobuf:"varint,8,opt,name=cache_creation_tokens,json=cacheCreationTokens,proto3,oneof" json:"cache_creation_tokens,omitempty"`
+	AverageProviderDurationMs *int64 `protobuf:"varint,9,opt,name=average_provider_duration_ms,json=averageProviderDurationMs,proto3,oneof" json:"average_provider_duration_ms,omitempty"`
+	AverageFirstTokenMs       *int64 `protobuf:"varint,10,opt,name=average_first_token_ms,json=averageFirstTokenMs,proto3,oneof" json:"average_first_token_ms,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *ExternalAgentUsage) Reset() {
@@ -532,6 +673,34 @@ func (x *ExternalAgentUsage) GetOutputTokens() int64 {
 func (x *ExternalAgentUsage) GetRunsWithoutUsage() int64 {
 	if x != nil {
 		return x.RunsWithoutUsage
+	}
+	return 0
+}
+
+func (x *ExternalAgentUsage) GetCacheReadTokens() int64 {
+	if x != nil && x.CacheReadTokens != nil {
+		return *x.CacheReadTokens
+	}
+	return 0
+}
+
+func (x *ExternalAgentUsage) GetCacheCreationTokens() int64 {
+	if x != nil && x.CacheCreationTokens != nil {
+		return *x.CacheCreationTokens
+	}
+	return 0
+}
+
+func (x *ExternalAgentUsage) GetAverageProviderDurationMs() int64 {
+	if x != nil && x.AverageProviderDurationMs != nil {
+		return *x.AverageProviderDurationMs
+	}
+	return 0
+}
+
+func (x *ExternalAgentUsage) GetAverageFirstTokenMs() int64 {
+	if x != nil && x.AverageFirstTokenMs != nil {
+		return *x.AverageFirstTokenMs
 	}
 	return 0
 }
@@ -811,8 +980,10 @@ type GetTelemetrySummaryResponse struct {
 	Automations    *AutomationTotals     `protobuf:"bytes,7,opt,name=automations,proto3" json:"automations,omitempty"`
 	Integrations   *IntegrationTotals    `protobuf:"bytes,8,opt,name=integrations,proto3" json:"integrations,omitempty"`
 	Daily          []*DailyActivity      `protobuf:"bytes,9,rep,name=daily,proto3" json:"daily,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Current live queue and concurrency pressure (NOT windowed).
+	QueuePressure *QueuePressure `protobuf:"bytes,10,opt,name=queue_pressure,json=queuePressure,proto3" json:"queue_pressure,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetTelemetrySummaryResponse) Reset() {
@@ -908,30 +1079,50 @@ func (x *GetTelemetrySummaryResponse) GetDaily() []*DailyActivity {
 	return nil
 }
 
+func (x *GetTelemetrySummaryResponse) GetQueuePressure() *QueuePressure {
+	if x != nil {
+		return x.QueuePressure
+	}
+	return nil
+}
+
 var File_turing_v1_telemetry_proto protoreflect.FileDescriptor
 
 const file_turing_v1_telemetry_proto_rawDesc = "" +
 	"\n" +
-	"\x19turing/v1/telemetry.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x85\x01\n" +
+	"\x19turing/v1/telemetry.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/health.proto\"\x85\x01\n" +
 	"\x0fTelemetryWindow\x12\x12\n" +
 	"\x04days\x18\x01 \x01(\x05R\x04days\x120\n" +
 	"\x05start\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05start\x12,\n" +
-	"\x03end\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x03end\"\xdf\x01\n" +
+	"\x03end\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x03end\"\xed\x03\n" +
 	"\tRunTotals\x12\x14\n" +
 	"\x05total\x18\x01 \x01(\x03R\x05total\x12\x1c\n" +
 	"\tcompleted\x18\x02 \x01(\x03R\tcompleted\x12\x16\n" +
 	"\x06failed\x18\x03 \x01(\x03R\x06failed\x12\x1c\n" +
 	"\tcancelled\x18\x04 \x01(\x03R\tcancelled\x12\x1b\n" +
 	"\tin_flight\x18\x05 \x01(\x03R\binFlight\x123\n" +
-	"\x13average_duration_ms\x18\x06 \x01(\x03H\x00R\x11averageDurationMs\x88\x01\x01B\x16\n" +
-	"\x14_average_duration_ms\"\xd8\x01\n" +
+	"\x13average_duration_ms\x18\x06 \x01(\x03H\x00R\x11averageDurationMs\x88\x01\x01\x126\n" +
+	"\x15average_queue_wait_ms\x18\a \x01(\x03H\x01R\x12averageQueueWaitMs\x88\x01\x01\x12D\n" +
+	"\x1caverage_provider_duration_ms\x18\b \x01(\x03H\x02R\x19averageProviderDurationMs\x88\x01\x01\x128\n" +
+	"\x16average_first_token_ms\x18\t \x01(\x03H\x03R\x13averageFirstTokenMs\x88\x01\x01B\x16\n" +
+	"\x14_average_duration_msB\x18\n" +
+	"\x16_average_queue_wait_msB\x1f\n" +
+	"\x1d_average_provider_duration_msB\x19\n" +
+	"\x17_average_first_token_ms\"\xae\x03\n" +
 	"\vTokenTotals\x12&\n" +
 	"\finput_tokens\x18\x01 \x01(\x03H\x00R\vinputTokens\x88\x01\x01\x12(\n" +
 	"\routput_tokens\x18\x02 \x01(\x03H\x01R\foutputTokens\x88\x01\x01\x12&\n" +
 	"\x0fruns_with_usage\x18\x03 \x01(\x03R\rrunsWithUsage\x12,\n" +
-	"\x12runs_without_usage\x18\x04 \x01(\x03R\x10runsWithoutUsageB\x0f\n" +
+	"\x12runs_without_usage\x18\x04 \x01(\x03R\x10runsWithoutUsage\x12/\n" +
+	"\x11cache_read_tokens\x18\x05 \x01(\x03H\x02R\x0fcacheReadTokens\x88\x01\x01\x127\n" +
+	"\x15cache_creation_tokens\x18\x06 \x01(\x03H\x03R\x13cacheCreationTokens\x88\x01\x01\x12:\n" +
+	"\n" +
+	"provenance\x18\a \x01(\x0e2\x1a.turing.v1.UsageProvenanceR\n" +
+	"provenanceB\x0f\n" +
 	"\r_input_tokensB\x10\n" +
-	"\x0e_output_tokens\"\xdc\x01\n" +
+	"\x0e_output_tokensB\x14\n" +
+	"\x12_cache_read_tokensB\x18\n" +
+	"\x16_cache_creation_tokens\"\xdc\x01\n" +
 	"\tToolUsage\x12\x1f\n" +
 	"\vserver_name\x18\x01 \x01(\tR\n" +
 	"serverName\x12\x1b\n" +
@@ -940,7 +1131,7 @@ const file_turing_v1_telemetry_proto_rawDesc = "" +
 	"\x06failed\x18\x04 \x01(\x03R\x06failed\x12\x16\n" +
 	"\x06denied\x18\x05 \x01(\x03R\x06denied\x123\n" +
 	"\x13average_duration_ms\x18\x06 \x01(\x03H\x00R\x11averageDurationMs\x88\x01\x01B\x16\n" +
-	"\x14_average_duration_ms\"\xf5\x01\n" +
+	"\x14_average_duration_ms\"\xcb\x04\n" +
 	"\n" +
 	"ModelUsage\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x14\n" +
@@ -948,18 +1139,36 @@ const file_turing_v1_telemetry_proto_rawDesc = "" +
 	"\x04runs\x18\x03 \x01(\x03R\x04runs\x12&\n" +
 	"\finput_tokens\x18\x04 \x01(\x03H\x00R\vinputTokens\x88\x01\x01\x12(\n" +
 	"\routput_tokens\x18\x05 \x01(\x03H\x01R\foutputTokens\x88\x01\x01\x12,\n" +
-	"\x12runs_without_usage\x18\x06 \x01(\x03R\x10runsWithoutUsageB\x0f\n" +
+	"\x12runs_without_usage\x18\x06 \x01(\x03R\x10runsWithoutUsage\x12/\n" +
+	"\x11cache_read_tokens\x18\a \x01(\x03H\x02R\x0fcacheReadTokens\x88\x01\x01\x127\n" +
+	"\x15cache_creation_tokens\x18\b \x01(\x03H\x03R\x13cacheCreationTokens\x88\x01\x01\x12D\n" +
+	"\x1caverage_provider_duration_ms\x18\t \x01(\x03H\x04R\x19averageProviderDurationMs\x88\x01\x01\x128\n" +
+	"\x16average_first_token_ms\x18\n" +
+	" \x01(\x03H\x05R\x13averageFirstTokenMs\x88\x01\x01B\x0f\n" +
 	"\r_input_tokensB\x10\n" +
-	"\x0e_output_tokens\"\x93\x02\n" +
+	"\x0e_output_tokensB\x14\n" +
+	"\x12_cache_read_tokensB\x18\n" +
+	"\x16_cache_creation_tokensB\x1f\n" +
+	"\x1d_average_provider_duration_msB\x19\n" +
+	"\x17_average_first_token_ms\"\xe9\x04\n" +
 	"\x12ExternalAgentUsage\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12#\n" +
 	"\rendpoint_host\x18\x02 \x01(\tR\fendpointHost\x12\x12\n" +
 	"\x04runs\x18\x03 \x01(\x03R\x04runs\x12&\n" +
 	"\finput_tokens\x18\x04 \x01(\x03H\x00R\vinputTokens\x88\x01\x01\x12(\n" +
 	"\routput_tokens\x18\x05 \x01(\x03H\x01R\foutputTokens\x88\x01\x01\x12,\n" +
-	"\x12runs_without_usage\x18\x06 \x01(\x03R\x10runsWithoutUsageB\x0f\n" +
+	"\x12runs_without_usage\x18\x06 \x01(\x03R\x10runsWithoutUsage\x12/\n" +
+	"\x11cache_read_tokens\x18\a \x01(\x03H\x02R\x0fcacheReadTokens\x88\x01\x01\x127\n" +
+	"\x15cache_creation_tokens\x18\b \x01(\x03H\x03R\x13cacheCreationTokens\x88\x01\x01\x12D\n" +
+	"\x1caverage_provider_duration_ms\x18\t \x01(\x03H\x04R\x19averageProviderDurationMs\x88\x01\x01\x128\n" +
+	"\x16average_first_token_ms\x18\n" +
+	" \x01(\x03H\x05R\x13averageFirstTokenMs\x88\x01\x01B\x0f\n" +
 	"\r_input_tokensB\x10\n" +
-	"\x0e_output_tokens\"\x8f\x01\n" +
+	"\x0e_output_tokensB\x14\n" +
+	"\x12_cache_read_tokensB\x18\n" +
+	"\x16_cache_creation_tokensB\x1f\n" +
+	"\x1d_average_provider_duration_msB\x19\n" +
+	"\x17_average_first_token_ms\"\x8f\x01\n" +
 	"\x10AutomationTotals\x12\x12\n" +
 	"\x04runs\x18\x01 \x01(\x03R\x04runs\x12\x1c\n" +
 	"\tcompleted\x18\x02 \x01(\x03R\tcompleted\x12\x16\n" +
@@ -979,7 +1188,7 @@ const file_turing_v1_telemetry_proto_rawDesc = "" +
 	"\x0e_output_tokens\"=\n" +
 	"\x1aGetTelemetrySummaryRequest\x12\x1f\n" +
 	"\vwindow_days\x18\x01 \x01(\x05R\n" +
-	"windowDays\"\xff\x03\n" +
+	"windowDays\"\xc0\x04\n" +
 	"\x1bGetTelemetrySummaryResponse\x122\n" +
 	"\x06window\x18\x01 \x01(\v2\x1a.turing.v1.TelemetryWindowR\x06window\x12(\n" +
 	"\x04runs\x18\x02 \x01(\v2\x14.turing.v1.RunTotalsR\x04runs\x12.\n" +
@@ -989,7 +1198,12 @@ const file_turing_v1_telemetry_proto_rawDesc = "" +
 	"\x0fexternal_agents\x18\x06 \x03(\v2\x1d.turing.v1.ExternalAgentUsageR\x0eexternalAgents\x12=\n" +
 	"\vautomations\x18\a \x01(\v2\x1b.turing.v1.AutomationTotalsR\vautomations\x12@\n" +
 	"\fintegrations\x18\b \x01(\v2\x1c.turing.v1.IntegrationTotalsR\fintegrations\x12.\n" +
-	"\x05daily\x18\t \x03(\v2\x18.turing.v1.DailyActivityR\x05daily2x\n" +
+	"\x05daily\x18\t \x03(\v2\x18.turing.v1.DailyActivityR\x05daily\x12?\n" +
+	"\x0equeue_pressure\x18\n" +
+	" \x01(\v2\x18.turing.v1.QueuePressureR\rqueuePressure*[\n" +
+	"\x0fUsageProvenance\x12 \n" +
+	"\x1cUSAGE_PROVENANCE_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"USAGE_PROVENANCE_PROVIDER_REPORTED\x10\x012x\n" +
 	"\x10TelemetryService\x12d\n" +
 	"\x13GetTelemetrySummary\x12%.turing.v1.GetTelemetrySummaryRequest\x1a&.turing.v1.GetTelemetrySummaryResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
@@ -1005,40 +1219,45 @@ func file_turing_v1_telemetry_proto_rawDescGZIP() []byte {
 	return file_turing_v1_telemetry_proto_rawDescData
 }
 
+var file_turing_v1_telemetry_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_turing_v1_telemetry_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_turing_v1_telemetry_proto_goTypes = []any{
-	(*TelemetryWindow)(nil),             // 0: turing.v1.TelemetryWindow
-	(*RunTotals)(nil),                   // 1: turing.v1.RunTotals
-	(*TokenTotals)(nil),                 // 2: turing.v1.TokenTotals
-	(*ToolUsage)(nil),                   // 3: turing.v1.ToolUsage
-	(*ModelUsage)(nil),                  // 4: turing.v1.ModelUsage
-	(*ExternalAgentUsage)(nil),          // 5: turing.v1.ExternalAgentUsage
-	(*AutomationTotals)(nil),            // 6: turing.v1.AutomationTotals
-	(*IntegrationTotals)(nil),           // 7: turing.v1.IntegrationTotals
-	(*DailyActivity)(nil),               // 8: turing.v1.DailyActivity
-	(*GetTelemetrySummaryRequest)(nil),  // 9: turing.v1.GetTelemetrySummaryRequest
-	(*GetTelemetrySummaryResponse)(nil), // 10: turing.v1.GetTelemetrySummaryResponse
-	(*timestamppb.Timestamp)(nil),       // 11: google.protobuf.Timestamp
+	(UsageProvenance)(0),                // 0: turing.v1.UsageProvenance
+	(*TelemetryWindow)(nil),             // 1: turing.v1.TelemetryWindow
+	(*RunTotals)(nil),                   // 2: turing.v1.RunTotals
+	(*TokenTotals)(nil),                 // 3: turing.v1.TokenTotals
+	(*ToolUsage)(nil),                   // 4: turing.v1.ToolUsage
+	(*ModelUsage)(nil),                  // 5: turing.v1.ModelUsage
+	(*ExternalAgentUsage)(nil),          // 6: turing.v1.ExternalAgentUsage
+	(*AutomationTotals)(nil),            // 7: turing.v1.AutomationTotals
+	(*IntegrationTotals)(nil),           // 8: turing.v1.IntegrationTotals
+	(*DailyActivity)(nil),               // 9: turing.v1.DailyActivity
+	(*GetTelemetrySummaryRequest)(nil),  // 10: turing.v1.GetTelemetrySummaryRequest
+	(*GetTelemetrySummaryResponse)(nil), // 11: turing.v1.GetTelemetrySummaryResponse
+	(*timestamppb.Timestamp)(nil),       // 12: google.protobuf.Timestamp
+	(*QueuePressure)(nil),               // 13: turing.v1.QueuePressure
 }
 var file_turing_v1_telemetry_proto_depIdxs = []int32{
-	11, // 0: turing.v1.TelemetryWindow.start:type_name -> google.protobuf.Timestamp
-	11, // 1: turing.v1.TelemetryWindow.end:type_name -> google.protobuf.Timestamp
-	0,  // 2: turing.v1.GetTelemetrySummaryResponse.window:type_name -> turing.v1.TelemetryWindow
-	1,  // 3: turing.v1.GetTelemetrySummaryResponse.runs:type_name -> turing.v1.RunTotals
-	2,  // 4: turing.v1.GetTelemetrySummaryResponse.tokens:type_name -> turing.v1.TokenTotals
-	3,  // 5: turing.v1.GetTelemetrySummaryResponse.tools:type_name -> turing.v1.ToolUsage
-	4,  // 6: turing.v1.GetTelemetrySummaryResponse.models:type_name -> turing.v1.ModelUsage
-	5,  // 7: turing.v1.GetTelemetrySummaryResponse.external_agents:type_name -> turing.v1.ExternalAgentUsage
-	6,  // 8: turing.v1.GetTelemetrySummaryResponse.automations:type_name -> turing.v1.AutomationTotals
-	7,  // 9: turing.v1.GetTelemetrySummaryResponse.integrations:type_name -> turing.v1.IntegrationTotals
-	8,  // 10: turing.v1.GetTelemetrySummaryResponse.daily:type_name -> turing.v1.DailyActivity
-	9,  // 11: turing.v1.TelemetryService.GetTelemetrySummary:input_type -> turing.v1.GetTelemetrySummaryRequest
-	10, // 12: turing.v1.TelemetryService.GetTelemetrySummary:output_type -> turing.v1.GetTelemetrySummaryResponse
-	12, // [12:13] is the sub-list for method output_type
-	11, // [11:12] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	12, // 0: turing.v1.TelemetryWindow.start:type_name -> google.protobuf.Timestamp
+	12, // 1: turing.v1.TelemetryWindow.end:type_name -> google.protobuf.Timestamp
+	0,  // 2: turing.v1.TokenTotals.provenance:type_name -> turing.v1.UsageProvenance
+	1,  // 3: turing.v1.GetTelemetrySummaryResponse.window:type_name -> turing.v1.TelemetryWindow
+	2,  // 4: turing.v1.GetTelemetrySummaryResponse.runs:type_name -> turing.v1.RunTotals
+	3,  // 5: turing.v1.GetTelemetrySummaryResponse.tokens:type_name -> turing.v1.TokenTotals
+	4,  // 6: turing.v1.GetTelemetrySummaryResponse.tools:type_name -> turing.v1.ToolUsage
+	5,  // 7: turing.v1.GetTelemetrySummaryResponse.models:type_name -> turing.v1.ModelUsage
+	6,  // 8: turing.v1.GetTelemetrySummaryResponse.external_agents:type_name -> turing.v1.ExternalAgentUsage
+	7,  // 9: turing.v1.GetTelemetrySummaryResponse.automations:type_name -> turing.v1.AutomationTotals
+	8,  // 10: turing.v1.GetTelemetrySummaryResponse.integrations:type_name -> turing.v1.IntegrationTotals
+	9,  // 11: turing.v1.GetTelemetrySummaryResponse.daily:type_name -> turing.v1.DailyActivity
+	13, // 12: turing.v1.GetTelemetrySummaryResponse.queue_pressure:type_name -> turing.v1.QueuePressure
+	10, // 13: turing.v1.TelemetryService.GetTelemetrySummary:input_type -> turing.v1.GetTelemetrySummaryRequest
+	11, // 14: turing.v1.TelemetryService.GetTelemetrySummary:output_type -> turing.v1.GetTelemetrySummaryResponse
+	14, // [14:15] is the sub-list for method output_type
+	13, // [13:14] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_telemetry_proto_init() }
@@ -1046,6 +1265,7 @@ func file_turing_v1_telemetry_proto_init() {
 	if File_turing_v1_telemetry_proto != nil {
 		return
 	}
+	file_turing_v1_health_proto_init()
 	file_turing_v1_telemetry_proto_msgTypes[1].OneofWrappers = []any{}
 	file_turing_v1_telemetry_proto_msgTypes[2].OneofWrappers = []any{}
 	file_turing_v1_telemetry_proto_msgTypes[3].OneofWrappers = []any{}
@@ -1057,13 +1277,14 @@ func file_turing_v1_telemetry_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_telemetry_proto_rawDesc), len(file_turing_v1_telemetry_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_turing_v1_telemetry_proto_goTypes,
 		DependencyIndexes: file_turing_v1_telemetry_proto_depIdxs,
+		EnumInfos:         file_turing_v1_telemetry_proto_enumTypes,
 		MessageInfos:      file_turing_v1_telemetry_proto_msgTypes,
 	}.Build()
 	File_turing_v1_telemetry_proto = out.File

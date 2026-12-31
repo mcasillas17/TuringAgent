@@ -16,6 +16,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/maintenance"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
@@ -32,6 +33,7 @@ import (
 	chatsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/chat"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
+	healthsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/health"
 	inbounda2asvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/inbounda2a"
 	inboundmcpsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/inboundmcp"
 	integrationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/integrations"
@@ -92,7 +94,8 @@ type App struct {
 	MCPRegistryService *mcpregistrysvc.Server
 	MemoryService      *memorysvc.Server
 	WebService         *websvc.Server
-	HealthService      *HealthServer
+	HealthService      *healthsvc.Server
+	HealthTracker      *health.Tracker
 	// InternalIdentityNames is the exact set of least-privilege identity
 	// names wired into InternalServer's authorization interceptors — names
 	// only, never the bearer tokens or the live, mutable allowlists those
@@ -325,6 +328,7 @@ func New(cfg config.Config) (*App, error) {
 	// auditsvc.New never returns or logs the derived key.
 	auditService := auditsvc.New(repo, cfg.ApprovalJWTSecret)
 	telemetryService := telemetrysvc.New(repo)
+	telemetryService.SetQueueCapacity(runtimeService)
 	// A missing key is not fatal: everything else still works, and the
 	// integrations service says so on its catalogue and refuses to connect an
 	// account, rather than storing a credential in the clear. A malformed key
@@ -472,7 +476,41 @@ func New(cfg config.Config) (*App, error) {
 		_ = database.Close()
 		return nil, err
 	}
-	healthService := &HealthServer{schemaVersion: schemaVersion}
+	healthTracker := health.NewTracker()
+	if err := repo.ClaimDatabaseHealth(healthTracker); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("claim database health: %w", err)
+	}
+	if err := repo.ProbeDatabaseHealth(context.Background()); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("initial database health probe: %w", err)
+	}
+	if err := runtimeService.AttachHealth(healthTracker); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("claim runtime health: %w", err)
+	}
+	if err := mcpRegistryService.AttachHealth(healthTracker, cfg.FilesMCPEnabled); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("claim mcp registry health: %w", err)
+	}
+	runtimeService.SetBundledMCPHealthObserver(mcpRegistryService)
+	scheduler := automationsvc.NewScheduler(repo, eventBus, runtimeService, repository.AutomationRunDefaults{
+		AgentID:         "general_assistant",
+		ModelProvider:   backendegress.LocalProvider,
+		Model:           cfg.LocalModel,
+		ValidateRouting: runtimeService.ValidateRouting,
+	})
+	if err := scheduler.AttachHealth(context.Background(), healthTracker, cfg.AutomationTickMS > 0); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("claim scheduler health: %w", err)
+	}
+	automationService.SetQuietHealthNotifier(scheduler.RefreshQuietHealth)
+	maintenanceLoop := maintenance.New()
+	if err := maintenanceLoop.AttachHealth(healthTracker); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("claim maintenance health: %w", err)
+	}
+	healthService := healthsvc.New(healthTracker, repo, runtimeService, schemaVersion)
 	persistAuthFailure := func(ctx context.Context, failure auth.Failure) error {
 		payload := map[string]any{
 			"method":    failure.Method,
@@ -689,6 +727,7 @@ func New(cfg config.Config) (*App, error) {
 		MemoryService:         memoryService,
 		WebService:            webService,
 		HealthService:         healthService,
+		HealthTracker:         healthTracker,
 		InternalIdentityNames: internalIdentityNames,
 		database:              database,
 		authFailures:          authFailures,
@@ -708,12 +747,6 @@ func New(cfg config.Config) (*App, error) {
 		reaperCancel()
 		close(application.reaperDone)
 	}
-	scheduler := automationsvc.NewScheduler(repo, eventBus, runtimeService, repository.AutomationRunDefaults{
-		AgentID:         "general_assistant",
-		ModelProvider:   backendegress.LocalProvider,
-		Model:           cfg.LocalModel,
-		ValidateRouting: runtimeService.ValidateRouting,
-	})
 	schedulerCtx, schedulerCancel := context.WithCancel(context.Background())
 	application.schedulerCancel = schedulerCancel
 	if cfg.AutomationTickMS > 0 {
@@ -751,7 +784,7 @@ func New(cfg config.Config) (*App, error) {
 	// One goroutine for every background duty, at the reaper's interval or a
 	// minute, whichever is shorter, and a minute with the reaper off. Later
 	// duties register here rather than starting a loop of their own.
-	maintenanceLoop := maintenance.New()
+	maintenanceLoop.Register("probe database health", repo.ProbeDatabaseHealth)
 	maintenanceLoop.Register("withdraw tasks of revoked specialists", teamService.CancelRevokedDelegations)
 	maintenanceLoop.Register("fail stale pending delegation handoffs", teamService.FailStalePendingHandoffs)
 	// The owner's quiet switch: turning it on kicks the loop so its drain
@@ -949,18 +982,4 @@ func stopGRPCServer(server *grpc.Server) {
 		server.Stop()
 		<-done
 	}
-}
-
-type HealthServer struct {
-	turingv1.UnimplementedHealthServiceServer
-
-	schemaVersion string
-}
-
-func (s *HealthServer) Check(context.Context, *turingv1.HealthCheckRequest) (*turingv1.HealthCheckResponse, error) {
-	return &turingv1.HealthCheckResponse{Ok: true}, nil
-}
-
-func (s *HealthServer) Version(context.Context, *turingv1.VersionRequest) (*turingv1.VersionResponse, error) {
-	return &turingv1.VersionResponse{Version: "1.0.0-go", SchemaVersion: s.schemaVersion}, nil
 }

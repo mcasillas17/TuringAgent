@@ -60,16 +60,27 @@ type TelemetryRunTotals struct {
 	// AverageDurationMs is DERIVED from started_at and finished_at, over the
 	// runs that recorded both. nil when none did.
 	AverageDurationMs *int64
+	// AverageQueueWaitMs is DERIVED from queue_waited_ns over runs that left
+	// the queue (started). nil when none did.
+	AverageQueueWaitMs *int64
+	// AverageProviderDurationMs is MEASURED provider wall-clock duration over
+	// completed runs that recorded provider timing. nil when none did.
+	AverageProviderDurationMs *int64
+	// AverageFirstTokenMs is MEASURED time to first token over completed runs
+	// that recorded provider timing. nil when none did.
+	AverageFirstTokenMs *int64
 }
 
 // TelemetryTokenTotals is the measured token usage and the provenance that
 // makes it readable. The totals cover only RunsWithUsage; the runs in
 // RunsWithoutUsage contributed nothing and were not estimated.
 type TelemetryTokenTotals struct {
-	InputTokens      *int64
-	OutputTokens     *int64
-	RunsWithUsage    int64
-	RunsWithoutUsage int64
+	InputTokens         *int64
+	OutputTokens        *int64
+	CacheReadTokens     *int64
+	CacheCreationTokens *int64
+	RunsWithUsage       int64
+	RunsWithoutUsage    int64
 }
 
 type TelemetryToolUsage struct {
@@ -84,11 +95,15 @@ type TelemetryToolUsage struct {
 }
 
 type TelemetryModelUsage struct {
-	Provider     string
-	Model        string
-	Runs         int64
-	InputTokens  *int64
-	OutputTokens *int64
+	Provider                  string
+	Model                     string
+	Runs                      int64
+	InputTokens               *int64
+	OutputTokens              *int64
+	CacheReadTokens           *int64
+	CacheCreationTokens       *int64
+	AverageProviderDurationMs *int64
+	AverageFirstTokenMs       *int64
 	// RunsWithoutUsage shares Runs' denominator: it counts every run in this
 	// group with no recorded token usage, whatever its status. Counting only
 	// completed ones would let a group of 40 runs where 12 failed report 40
@@ -101,11 +116,15 @@ type TelemetryModelUsage struct {
 // attribution frozen onto each run rather than from where the conversation
 // currently points.
 type TelemetryExternalAgentUsage struct {
-	DisplayName  string
-	EndpointHost string
-	Runs         int64
-	InputTokens  *int64
-	OutputTokens *int64
+	DisplayName               string
+	EndpointHost              string
+	Runs                      int64
+	InputTokens               *int64
+	OutputTokens              *int64
+	CacheReadTokens           *int64
+	CacheCreationTokens       *int64
+	AverageProviderDurationMs *int64
+	AverageFirstTokenMs       *int64
 	// Same denominator as Runs — see TelemetryModelUsage.RunsWithoutUsage.
 	RunsWithoutUsage int64
 }
@@ -239,15 +258,28 @@ func (r *Repository) telemetryRunTotals(ctx context.Context, window TelemetryWin
 				WHEN started_at IS NOT NULL AND finished_at IS NOT NULL
 					AND ` + sqliteTimestampNanos("finished_at") + ` >= ` + sqliteTimestampNanos("started_at") + `
 				THEN (` + sqliteTimestampNanos("finished_at") + ` - ` + sqliteTimestampNanos("started_at") + `) / 1000000.0
+			END),
+			AVG(CASE
+				WHEN started_at IS NOT NULL AND queue_waited_ns >= 0
+				THEN queue_waited_ns / 1000000.0
+			END),
+			AVG(CASE
+				WHEN provider_duration_ms IS NOT NULL AND provider_duration_ms >= 0
+				THEN provider_duration_ms
+			END),
+			AVG(CASE
+				WHEN first_token_ms IS NOT NULL AND first_token_ms >= 0
+				THEN first_token_ms
 			END)
 		FROM agent_runs
 		WHERE ` + telemetryWindowPredicate("created_at")
 
 	var totals TelemetryRunTotals
 	var completed, failed, cancelled, inFlight sql.NullInt64
-	var averageMs sql.NullFloat64
+	var averageMs, avgQueueMs, avgProviderMs, avgFirstTokenMs sql.NullFloat64
 	if err := r.db.QueryRowContext(ctx, query, start, end).Scan(
-		&totals.Total, &completed, &failed, &cancelled, &inFlight, &averageMs); err != nil {
+		&totals.Total, &completed, &failed, &cancelled, &inFlight,
+		&averageMs, &avgQueueMs, &avgProviderMs, &avgFirstTokenMs); err != nil {
 		return TelemetryRunTotals{}, err
 	}
 	totals.Completed = completed.Int64
@@ -255,6 +287,9 @@ func (r *Repository) telemetryRunTotals(ctx context.Context, window TelemetryWin
 	totals.Cancelled = cancelled.Int64
 	totals.InFlight = inFlight.Int64
 	totals.AverageDurationMs = roundedMilliseconds(averageMs)
+	totals.AverageQueueWaitMs = roundedMilliseconds(avgQueueMs)
+	totals.AverageProviderDurationMs = roundedMilliseconds(avgProviderMs)
+	totals.AverageFirstTokenMs = roundedMilliseconds(avgFirstTokenMs)
 	return totals, nil
 }
 
@@ -268,20 +303,25 @@ func (r *Repository) telemetryTokenTotals(ctx context.Context, window TelemetryW
 		SELECT
 			SUM(input_tokens),
 			SUM(output_tokens),
-			SUM(CASE WHEN input_tokens IS NOT NULL OR output_tokens IS NOT NULL THEN 1 ELSE 0 END),
-			SUM(CASE WHEN input_tokens IS NULL AND output_tokens IS NULL THEN 1 ELSE 0 END)
+			SUM(cache_read_tokens),
+			SUM(cache_creation_tokens),
+			SUM(CASE WHEN input_tokens IS NOT NULL OR output_tokens IS NOT NULL OR cache_read_tokens IS NOT NULL OR cache_creation_tokens IS NOT NULL THEN 1 ELSE 0 END),
+			SUM(CASE WHEN input_tokens IS NULL AND output_tokens IS NULL AND cache_read_tokens IS NULL AND cache_creation_tokens IS NULL THEN 1 ELSE 0 END)
 		FROM agent_runs
 		WHERE status = 'completed' AND ` + telemetryWindowPredicate("created_at")
 
-	var input, output, with, without sql.NullInt64
-	if err := r.db.QueryRowContext(ctx, query, start, end).Scan(&input, &output, &with, &without); err != nil {
+	var input, output, cacheRead, cacheCreation, with, without sql.NullInt64
+	if err := r.db.QueryRowContext(ctx, query, start, end).Scan(
+		&input, &output, &cacheRead, &cacheCreation, &with, &without); err != nil {
 		return TelemetryTokenTotals{}, err
 	}
 	return TelemetryTokenTotals{
-		InputTokens:      int64OrNil(input),
-		OutputTokens:     int64OrNil(output),
-		RunsWithUsage:    with.Int64,
-		RunsWithoutUsage: without.Int64,
+		InputTokens:         int64OrNil(input),
+		OutputTokens:        int64OrNil(output),
+		CacheReadTokens:     int64OrNil(cacheRead),
+		CacheCreationTokens: int64OrNil(cacheCreation),
+		RunsWithUsage:       with.Int64,
+		RunsWithoutUsage:    without.Int64,
 	}, nil
 }
 
@@ -336,7 +376,11 @@ func (r *Repository) telemetryModelUsage(ctx context.Context, window TelemetryWi
 			COUNT(*),
 			SUM(input_tokens),
 			SUM(output_tokens),
-			SUM(CASE WHEN input_tokens IS NULL AND output_tokens IS NULL THEN 1 ELSE 0 END)
+			SUM(cache_read_tokens),
+			SUM(cache_creation_tokens),
+			AVG(CASE WHEN provider_duration_ms IS NOT NULL AND provider_duration_ms >= 0 THEN provider_duration_ms END),
+			AVG(CASE WHEN first_token_ms IS NOT NULL AND first_token_ms >= 0 THEN first_token_ms END),
+			SUM(CASE WHEN input_tokens IS NULL AND output_tokens IS NULL AND cache_read_tokens IS NULL AND cache_creation_tokens IS NULL THEN 1 ELSE 0 END)
 		FROM agent_runs
 		WHERE ` + telemetryWindowPredicate("created_at") + `
 		GROUP BY model_provider, model_name
@@ -352,12 +396,20 @@ func (r *Repository) telemetryModelUsage(ctx context.Context, window TelemetryWi
 	usage := make([]TelemetryModelUsage, 0)
 	for rows.Next() {
 		var entry TelemetryModelUsage
-		var input, output, without sql.NullInt64
-		if err := rows.Scan(&entry.Provider, &entry.Model, &entry.Runs, &input, &output, &without); err != nil {
+		var input, output, cacheRead, cacheCreation, without sql.NullInt64
+		var avgProviderMs, avgFirstTokenMs sql.NullFloat64
+		if err := rows.Scan(
+			&entry.Provider, &entry.Model, &entry.Runs,
+			&input, &output, &cacheRead, &cacheCreation,
+			&avgProviderMs, &avgFirstTokenMs, &without); err != nil {
 			return nil, err
 		}
 		entry.InputTokens = int64OrNil(input)
 		entry.OutputTokens = int64OrNil(output)
+		entry.CacheReadTokens = int64OrNil(cacheRead)
+		entry.CacheCreationTokens = int64OrNil(cacheCreation)
+		entry.AverageProviderDurationMs = roundedMilliseconds(avgProviderMs)
+		entry.AverageFirstTokenMs = roundedMilliseconds(avgFirstTokenMs)
 		entry.RunsWithoutUsage = without.Int64
 		usage = append(usage, entry)
 	}
@@ -373,7 +425,11 @@ func (r *Repository) telemetryExternalAgentUsage(ctx context.Context, window Tel
 			COUNT(*),
 			SUM(input_tokens),
 			SUM(output_tokens),
-			SUM(CASE WHEN input_tokens IS NULL AND output_tokens IS NULL THEN 1 ELSE 0 END)
+			SUM(cache_read_tokens),
+			SUM(cache_creation_tokens),
+			AVG(CASE WHEN provider_duration_ms IS NOT NULL AND provider_duration_ms >= 0 THEN provider_duration_ms END),
+			AVG(CASE WHEN first_token_ms IS NOT NULL AND first_token_ms >= 0 THEN first_token_ms END),
+			SUM(CASE WHEN input_tokens IS NULL AND output_tokens IS NULL AND cache_read_tokens IS NULL AND cache_creation_tokens IS NULL THEN 1 ELSE 0 END)
 		FROM agent_runs
 		WHERE external_agent_name IS NOT NULL AND ` + telemetryWindowPredicate("created_at") + `
 		GROUP BY external_agent_name, external_agent_host
@@ -389,12 +445,20 @@ func (r *Repository) telemetryExternalAgentUsage(ctx context.Context, window Tel
 	usage := make([]TelemetryExternalAgentUsage, 0)
 	for rows.Next() {
 		var entry TelemetryExternalAgentUsage
-		var input, output, without sql.NullInt64
-		if err := rows.Scan(&entry.DisplayName, &entry.EndpointHost, &entry.Runs, &input, &output, &without); err != nil {
+		var input, output, cacheRead, cacheCreation, without sql.NullInt64
+		var avgProviderMs, avgFirstTokenMs sql.NullFloat64
+		if err := rows.Scan(
+			&entry.DisplayName, &entry.EndpointHost, &entry.Runs,
+			&input, &output, &cacheRead, &cacheCreation,
+			&avgProviderMs, &avgFirstTokenMs, &without); err != nil {
 			return nil, err
 		}
 		entry.InputTokens = int64OrNil(input)
 		entry.OutputTokens = int64OrNil(output)
+		entry.CacheReadTokens = int64OrNil(cacheRead)
+		entry.CacheCreationTokens = int64OrNil(cacheCreation)
+		entry.AverageProviderDurationMs = roundedMilliseconds(avgProviderMs)
+		entry.AverageFirstTokenMs = roundedMilliseconds(avgFirstTokenMs)
 		entry.RunsWithoutUsage = without.Int64
 		usage = append(usage, entry)
 	}

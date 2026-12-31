@@ -17,6 +17,7 @@ import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
 import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
+import '../generated/turing/v1/health.pb.dart' as healthpb;
 import '../generated/turing/v1/inbound_mcp.pb.dart' as inboundmcppb;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
 import '../generated/turing/v1/mcp.pb.dart' as mcppb;
@@ -34,6 +35,7 @@ import 'agent_profile.dart' as model_agent_profile;
 import 'approval.dart' as model_approval;
 import 'attention.dart' as model_attention;
 import 'audit.dart' as model_audit;
+import 'backend_health.dart' as model_health;
 import 'delegation.dart' as model_delegation;
 import 'device.dart' as model_device;
 import 'external_agent.dart' as model_external_agent;
@@ -1915,6 +1917,114 @@ class GrpcMappers {
     return state == null ? null : runStateToModel(state);
   }
 
+  static model_health.QueuePressure queuePressureToModel(
+    healthpb.QueuePressure qp,
+  ) {
+    return model_health.QueuePressure(
+      queuedTotal: qp.queuedTotal.toInt(),
+      queuedAttended: qp.queuedAttended.toInt(),
+      queuedUnattended: qp.queuedUnattended.toInt(),
+      inFlightRuns: qp.inFlightRuns.toInt(),
+      waitingApprovalRuns: qp.waitingApprovalRuns.toInt(),
+      unroutableQueued: qp.unroutableQueued.toInt(),
+      oldestQueuedAgeMs: qp.hasOldestQueuedAgeMs()
+          ? qp.oldestQueuedAgeMs.toInt()
+          : null,
+      maxConcurrentRuns: qp.maxConcurrentRuns,
+      attendedReserveSlots: qp.attendedReserveSlots,
+      connectedWorkers: qp.connectedWorkers,
+    );
+  }
+
+  static model_health.BackendHealth backendHealthToModel(
+    healthpb.HealthCheckResponse response, {
+    String version = '',
+    String schemaVersion = '',
+  }) {
+    final readiness = decodeClosedEnum(
+      message: response,
+      fieldNumber: 2,
+      unknownValue: model_health.BackendReadinessStatus.unspecified,
+      readValue: () => switch (response.readiness) {
+        healthpb.ReadinessStatus.READINESS_STATUS_READY =>
+          model_health.BackendReadinessStatus.ready,
+        healthpb.ReadinessStatus.READINESS_STATUS_STARTING =>
+          model_health.BackendReadinessStatus.starting,
+        healthpb.ReadinessStatus.READINESS_STATUS_DEGRADED =>
+          model_health.BackendReadinessStatus.degraded,
+        healthpb.ReadinessStatus.READINESS_STATUS_UNHEALTHY =>
+          model_health.BackendReadinessStatus.unhealthy,
+        _ => model_health.BackendReadinessStatus.unspecified,
+      },
+    );
+    final components = response.components
+        .map((comp) {
+          final state = decodeClosedEnum(
+            message: comp,
+            fieldNumber: 3,
+            unknownValue: model_health.ComponentHealthState.unspecified,
+            readValue: () => switch (comp.state) {
+              healthpb.ComponentHealthState.COMPONENT_HEALTH_STATE_STARTING =>
+                model_health.ComponentHealthState.starting,
+              healthpb.ComponentHealthState.COMPONENT_HEALTH_STATE_READY =>
+                model_health.ComponentHealthState.ready,
+              healthpb.ComponentHealthState.COMPONENT_HEALTH_STATE_PAUSED =>
+                model_health.ComponentHealthState.paused,
+              healthpb.ComponentHealthState.COMPONENT_HEALTH_STATE_DEGRADED =>
+                model_health.ComponentHealthState.degraded,
+              healthpb.ComponentHealthState.COMPONENT_HEALTH_STATE_ERROR =>
+                model_health.ComponentHealthState.error,
+              _ => model_health.ComponentHealthState.unspecified,
+            },
+          );
+          final remediation = decodeClosedEnum(
+            message: comp,
+            fieldNumber: 4,
+            unknownValue: model_health.HealthRemediation.unspecified,
+            readValue: () => switch (comp.remediation) {
+              healthpb.HealthRemediation.HEALTH_REMEDIATION_NONE =>
+                model_health.HealthRemediation.none,
+              healthpb.HealthRemediation.HEALTH_REMEDIATION_RESTART_MAY_FIX =>
+                model_health.HealthRemediation.restartMayFix,
+              healthpb.HealthRemediation.HEALTH_REMEDIATION_NEEDS_PERSON =>
+                model_health.HealthRemediation.needsPerson,
+              _ => model_health.HealthRemediation.unspecified,
+            },
+          );
+          final metrics = <String, int>{
+            for (final metric in comp.metrics) metric.key: metric.value.toInt(),
+          };
+          return model_health.ComponentHealth(
+            id: comp.id,
+            required: comp.required,
+            state: state,
+            remediation: remediation,
+            reasonCode: comp.reasonCode,
+            summary: comp.summary,
+            consecutiveFailures: comp.consecutiveFailures,
+            metrics: metrics,
+            updatedAt: comp.hasUpdatedAt()
+                ? comp.updatedAt.toDateTime().toUtc()
+                : null,
+          );
+        })
+        .toList(growable: false);
+
+    return model_health.BackendHealth(
+      ok: response.ok,
+      version: version,
+      schemaVersion: schemaVersion,
+      readiness: readiness,
+      components: components,
+      queuePressure: response.hasQueuePressure()
+          ? queuePressureToModel(response.queuePressure)
+          : null,
+      checkedAt: response.hasCheckedAt()
+          ? response.checkedAt.toDateTime().toUtc()
+          : null,
+    );
+  }
+
   /// Telemetry, where the interesting part of the mapping is what does NOT
   /// happen: an unset int64 stays null all the way to the widget instead of
   /// collapsing to protobuf's zero default. `hasX()` is the whole difference
@@ -1923,6 +2033,16 @@ class GrpcMappers {
   static model_telemetry.TelemetrySummary telemetrySummaryToModel(
     telemetrypb.GetTelemetrySummaryResponse response,
   ) {
+    final provenance = decodeClosedEnum(
+      message: response.tokens,
+      fieldNumber: 7,
+      unknownValue: model_telemetry.UsageProvenance.unspecified,
+      readValue: () => switch (response.tokens.provenance) {
+        telemetrypb.UsageProvenance.USAGE_PROVENANCE_PROVIDER_REPORTED =>
+          model_telemetry.UsageProvenance.providerReported,
+        _ => model_telemetry.UsageProvenance.unspecified,
+      },
+    );
     return model_telemetry.TelemetrySummary(
       window: model_telemetry.TelemetryWindow(
         days: response.window.days,
@@ -1938,6 +2058,15 @@ class GrpcMappers {
         averageDurationMs: response.runs.hasAverageDurationMs()
             ? response.runs.averageDurationMs.toInt()
             : null,
+        averageQueueWaitMs: response.runs.hasAverageQueueWaitMs()
+            ? response.runs.averageQueueWaitMs.toInt()
+            : null,
+        averageProviderDurationMs: response.runs.hasAverageProviderDurationMs()
+            ? response.runs.averageProviderDurationMs.toInt()
+            : null,
+        averageFirstTokenMs: response.runs.hasAverageFirstTokenMs()
+            ? response.runs.averageFirstTokenMs.toInt()
+            : null,
       ),
       tokens: model_telemetry.TelemetryTokenTotals(
         inputTokens: response.tokens.hasInputTokens()
@@ -1946,8 +2075,15 @@ class GrpcMappers {
         outputTokens: response.tokens.hasOutputTokens()
             ? response.tokens.outputTokens.toInt()
             : null,
+        cacheReadTokens: response.tokens.hasCacheReadTokens()
+            ? response.tokens.cacheReadTokens.toInt()
+            : null,
+        cacheCreationTokens: response.tokens.hasCacheCreationTokens()
+            ? response.tokens.cacheCreationTokens.toInt()
+            : null,
         runsWithUsage: response.tokens.runsWithUsage.toInt(),
         runsWithoutUsage: response.tokens.runsWithoutUsage.toInt(),
+        provenance: provenance,
       ),
       tools: response.tools
           .map(
@@ -1975,6 +2111,18 @@ class GrpcMappers {
               outputTokens: model.hasOutputTokens()
                   ? model.outputTokens.toInt()
                   : null,
+              cacheReadTokens: model.hasCacheReadTokens()
+                  ? model.cacheReadTokens.toInt()
+                  : null,
+              cacheCreationTokens: model.hasCacheCreationTokens()
+                  ? model.cacheCreationTokens.toInt()
+                  : null,
+              averageProviderDurationMs: model.hasAverageProviderDurationMs()
+                  ? model.averageProviderDurationMs.toInt()
+                  : null,
+              averageFirstTokenMs: model.hasAverageFirstTokenMs()
+                  ? model.averageFirstTokenMs.toInt()
+                  : null,
               runsWithoutUsage: model.runsWithoutUsage.toInt(),
             ),
           )
@@ -1990,6 +2138,18 @@ class GrpcMappers {
                   : null,
               outputTokens: agent.hasOutputTokens()
                   ? agent.outputTokens.toInt()
+                  : null,
+              cacheReadTokens: agent.hasCacheReadTokens()
+                  ? agent.cacheReadTokens.toInt()
+                  : null,
+              cacheCreationTokens: agent.hasCacheCreationTokens()
+                  ? agent.cacheCreationTokens.toInt()
+                  : null,
+              averageProviderDurationMs: agent.hasAverageProviderDurationMs()
+                  ? agent.averageProviderDurationMs.toInt()
+                  : null,
+              averageFirstTokenMs: agent.hasAverageFirstTokenMs()
+                  ? agent.averageFirstTokenMs.toInt()
                   : null,
               runsWithoutUsage: agent.runsWithoutUsage.toInt(),
             ),
@@ -2020,6 +2180,9 @@ class GrpcMappers {
             ),
           )
           .toList(growable: false),
+      queuePressure: response.hasQueuePressure()
+          ? queuePressureToModel(response.queuePressure)
+          : null,
     );
   }
 

@@ -9,6 +9,7 @@ package turingv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -21,6 +22,458 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Overall readiness derived from component health states (TUR-014 / F19).
+type ReadinessStatus int32
+
+const (
+	ReadinessStatus_READINESS_STATUS_UNSPECIFIED ReadinessStatus = 0
+	ReadinessStatus_READINESS_STATUS_READY       ReadinessStatus = 1
+	ReadinessStatus_READINESS_STATUS_STARTING    ReadinessStatus = 2
+	ReadinessStatus_READINESS_STATUS_DEGRADED    ReadinessStatus = 3
+	ReadinessStatus_READINESS_STATUS_UNHEALTHY   ReadinessStatus = 4
+)
+
+// Enum value maps for ReadinessStatus.
+var (
+	ReadinessStatus_name = map[int32]string{
+		0: "READINESS_STATUS_UNSPECIFIED",
+		1: "READINESS_STATUS_READY",
+		2: "READINESS_STATUS_STARTING",
+		3: "READINESS_STATUS_DEGRADED",
+		4: "READINESS_STATUS_UNHEALTHY",
+	}
+	ReadinessStatus_value = map[string]int32{
+		"READINESS_STATUS_UNSPECIFIED": 0,
+		"READINESS_STATUS_READY":       1,
+		"READINESS_STATUS_STARTING":    2,
+		"READINESS_STATUS_DEGRADED":    3,
+		"READINESS_STATUS_UNHEALTHY":   4,
+	}
+)
+
+func (x ReadinessStatus) Enum() *ReadinessStatus {
+	p := new(ReadinessStatus)
+	*p = x
+	return p
+}
+
+func (x ReadinessStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReadinessStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_health_proto_enumTypes[0].Descriptor()
+}
+
+func (ReadinessStatus) Type() protoreflect.EnumType {
+	return &file_turing_v1_health_proto_enumTypes[0]
+}
+
+func (x ReadinessStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReadinessStatus.Descriptor instead.
+func (ReadinessStatus) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{0}
+}
+
+// Per-component health state (F19: five closed states).
+// PAUSED is reserved strictly for the owner's own acts (quiet switch or
+// disabling a component), never for a dependency or source failure.
+type ComponentHealthState int32
+
+const (
+	ComponentHealthState_COMPONENT_HEALTH_STATE_UNSPECIFIED ComponentHealthState = 0
+	ComponentHealthState_COMPONENT_HEALTH_STATE_STARTING    ComponentHealthState = 1
+	ComponentHealthState_COMPONENT_HEALTH_STATE_READY       ComponentHealthState = 2
+	ComponentHealthState_COMPONENT_HEALTH_STATE_PAUSED      ComponentHealthState = 3
+	ComponentHealthState_COMPONENT_HEALTH_STATE_DEGRADED    ComponentHealthState = 4
+	ComponentHealthState_COMPONENT_HEALTH_STATE_ERROR       ComponentHealthState = 5
+)
+
+// Enum value maps for ComponentHealthState.
+var (
+	ComponentHealthState_name = map[int32]string{
+		0: "COMPONENT_HEALTH_STATE_UNSPECIFIED",
+		1: "COMPONENT_HEALTH_STATE_STARTING",
+		2: "COMPONENT_HEALTH_STATE_READY",
+		3: "COMPONENT_HEALTH_STATE_PAUSED",
+		4: "COMPONENT_HEALTH_STATE_DEGRADED",
+		5: "COMPONENT_HEALTH_STATE_ERROR",
+	}
+	ComponentHealthState_value = map[string]int32{
+		"COMPONENT_HEALTH_STATE_UNSPECIFIED": 0,
+		"COMPONENT_HEALTH_STATE_STARTING":    1,
+		"COMPONENT_HEALTH_STATE_READY":       2,
+		"COMPONENT_HEALTH_STATE_PAUSED":      3,
+		"COMPONENT_HEALTH_STATE_DEGRADED":    4,
+		"COMPONENT_HEALTH_STATE_ERROR":       5,
+	}
+)
+
+func (x ComponentHealthState) Enum() *ComponentHealthState {
+	p := new(ComponentHealthState)
+	*p = x
+	return p
+}
+
+func (x ComponentHealthState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ComponentHealthState) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_health_proto_enumTypes[1].Descriptor()
+}
+
+func (ComponentHealthState) Type() protoreflect.EnumType {
+	return &file_turing_v1_health_proto_enumTypes[1]
+}
+
+func (x ComponentHealthState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ComponentHealthState.Descriptor instead.
+func (ComponentHealthState) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{1}
+}
+
+// Who can resolve a degraded or failing component (F19).
+type HealthRemediation int32
+
+const (
+	HealthRemediation_HEALTH_REMEDIATION_UNSPECIFIED     HealthRemediation = 0
+	HealthRemediation_HEALTH_REMEDIATION_NONE            HealthRemediation = 1
+	HealthRemediation_HEALTH_REMEDIATION_RESTART_MAY_FIX HealthRemediation = 2
+	HealthRemediation_HEALTH_REMEDIATION_NEEDS_PERSON    HealthRemediation = 3
+)
+
+// Enum value maps for HealthRemediation.
+var (
+	HealthRemediation_name = map[int32]string{
+		0: "HEALTH_REMEDIATION_UNSPECIFIED",
+		1: "HEALTH_REMEDIATION_NONE",
+		2: "HEALTH_REMEDIATION_RESTART_MAY_FIX",
+		3: "HEALTH_REMEDIATION_NEEDS_PERSON",
+	}
+	HealthRemediation_value = map[string]int32{
+		"HEALTH_REMEDIATION_UNSPECIFIED":     0,
+		"HEALTH_REMEDIATION_NONE":            1,
+		"HEALTH_REMEDIATION_RESTART_MAY_FIX": 2,
+		"HEALTH_REMEDIATION_NEEDS_PERSON":    3,
+	}
+)
+
+func (x HealthRemediation) Enum() *HealthRemediation {
+	p := new(HealthRemediation)
+	*p = x
+	return p
+}
+
+func (x HealthRemediation) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (HealthRemediation) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_health_proto_enumTypes[2].Descriptor()
+}
+
+func (HealthRemediation) Type() protoreflect.EnumType {
+	return &file_turing_v1_health_proto_enumTypes[2]
+}
+
+func (x HealthRemediation) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use HealthRemediation.Descriptor instead.
+func (HealthRemediation) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{2}
+}
+
+// One bounded numeric detail on a component health entry. Never carries freeform
+// text, error messages, or peer/provider content.
+type ComponentMetric struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	Value         int64                  `protobuf:"varint,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ComponentMetric) Reset() {
+	*x = ComponentMetric{}
+	mi := &file_turing_v1_health_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComponentMetric) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComponentMetric) ProtoMessage() {}
+
+func (x *ComponentMetric) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_health_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComponentMetric.ProtoReflect.Descriptor instead.
+func (*ComponentMetric) Descriptor() ([]byte, []int) {
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ComponentMetric) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *ComponentMetric) GetValue() int64 {
+	if x != nil {
+		return x.Value
+	}
+	return 0
+}
+
+// Structured health state of one named dependency or subsystem.
+type ComponentHealth struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Required    bool                   `protobuf:"varint,2,opt,name=required,proto3" json:"required,omitempty"`
+	State       ComponentHealthState   `protobuf:"varint,3,opt,name=state,proto3,enum=turing.v1.ComponentHealthState" json:"state,omitempty"`
+	Remediation HealthRemediation      `protobuf:"varint,4,opt,name=remediation,proto3,enum=turing.v1.HealthRemediation" json:"remediation,omitempty"`
+	// Fixed closed-vocabulary reason code (never peer or provider text).
+	ReasonCode string `protobuf:"bytes,5,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	// Static human-readable summary looked up strictly from reason_code.
+	Summary             string                 `protobuf:"bytes,6,opt,name=summary,proto3" json:"summary,omitempty"`
+	ConsecutiveFailures int32                  `protobuf:"varint,7,opt,name=consecutive_failures,json=consecutiveFailures,proto3" json:"consecutive_failures,omitempty"`
+	Metrics             []*ComponentMetric     `protobuf:"bytes,8,rep,name=metrics,proto3" json:"metrics,omitempty"`
+	UpdatedAt           *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ComponentHealth) Reset() {
+	*x = ComponentHealth{}
+	mi := &file_turing_v1_health_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComponentHealth) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComponentHealth) ProtoMessage() {}
+
+func (x *ComponentHealth) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_health_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComponentHealth.ProtoReflect.Descriptor instead.
+func (*ComponentHealth) Descriptor() ([]byte, []int) {
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ComponentHealth) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ComponentHealth) GetRequired() bool {
+	if x != nil {
+		return x.Required
+	}
+	return false
+}
+
+func (x *ComponentHealth) GetState() ComponentHealthState {
+	if x != nil {
+		return x.State
+	}
+	return ComponentHealthState_COMPONENT_HEALTH_STATE_UNSPECIFIED
+}
+
+func (x *ComponentHealth) GetRemediation() HealthRemediation {
+	if x != nil {
+		return x.Remediation
+	}
+	return HealthRemediation_HEALTH_REMEDIATION_UNSPECIFIED
+}
+
+func (x *ComponentHealth) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *ComponentHealth) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *ComponentHealth) GetConsecutiveFailures() int32 {
+	if x != nil {
+		return x.ConsecutiveFailures
+	}
+	return 0
+}
+
+func (x *ComponentHealth) GetMetrics() []*ComponentMetric {
+	if x != nil {
+		return x.Metrics
+	}
+	return nil
+}
+
+func (x *ComponentHealth) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+// Live local queue and concurrency pressure snapshot (no sensitive content).
+type QueuePressure struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	QueuedTotal          int64                  `protobuf:"varint,1,opt,name=queued_total,json=queuedTotal,proto3" json:"queued_total,omitempty"`
+	QueuedAttended       int64                  `protobuf:"varint,2,opt,name=queued_attended,json=queuedAttended,proto3" json:"queued_attended,omitempty"`
+	QueuedUnattended     int64                  `protobuf:"varint,3,opt,name=queued_unattended,json=queuedUnattended,proto3" json:"queued_unattended,omitempty"`
+	InFlightRuns         int64                  `protobuf:"varint,4,opt,name=in_flight_runs,json=inFlightRuns,proto3" json:"in_flight_runs,omitempty"`
+	WaitingApprovalRuns  int64                  `protobuf:"varint,5,opt,name=waiting_approval_runs,json=waitingApprovalRuns,proto3" json:"waiting_approval_runs,omitempty"`
+	UnroutableQueued     int64                  `protobuf:"varint,6,opt,name=unroutable_queued,json=unroutableQueued,proto3" json:"unroutable_queued,omitempty"`
+	OldestQueuedAgeMs    *int64                 `protobuf:"varint,7,opt,name=oldest_queued_age_ms,json=oldestQueuedAgeMs,proto3,oneof" json:"oldest_queued_age_ms,omitempty"`
+	MaxConcurrentRuns    int32                  `protobuf:"varint,8,opt,name=max_concurrent_runs,json=maxConcurrentRuns,proto3" json:"max_concurrent_runs,omitempty"`
+	AttendedReserveSlots int32                  `protobuf:"varint,9,opt,name=attended_reserve_slots,json=attendedReserveSlots,proto3" json:"attended_reserve_slots,omitempty"`
+	ConnectedWorkers     int32                  `protobuf:"varint,10,opt,name=connected_workers,json=connectedWorkers,proto3" json:"connected_workers,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *QueuePressure) Reset() {
+	*x = QueuePressure{}
+	mi := &file_turing_v1_health_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueuePressure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueuePressure) ProtoMessage() {}
+
+func (x *QueuePressure) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_health_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueuePressure.ProtoReflect.Descriptor instead.
+func (*QueuePressure) Descriptor() ([]byte, []int) {
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *QueuePressure) GetQueuedTotal() int64 {
+	if x != nil {
+		return x.QueuedTotal
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetQueuedAttended() int64 {
+	if x != nil {
+		return x.QueuedAttended
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetQueuedUnattended() int64 {
+	if x != nil {
+		return x.QueuedUnattended
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetInFlightRuns() int64 {
+	if x != nil {
+		return x.InFlightRuns
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetWaitingApprovalRuns() int64 {
+	if x != nil {
+		return x.WaitingApprovalRuns
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetUnroutableQueued() int64 {
+	if x != nil {
+		return x.UnroutableQueued
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetOldestQueuedAgeMs() int64 {
+	if x != nil && x.OldestQueuedAgeMs != nil {
+		return *x.OldestQueuedAgeMs
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetMaxConcurrentRuns() int32 {
+	if x != nil {
+		return x.MaxConcurrentRuns
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetAttendedReserveSlots() int32 {
+	if x != nil {
+		return x.AttendedReserveSlots
+	}
+	return 0
+}
+
+func (x *QueuePressure) GetConnectedWorkers() int32 {
+	if x != nil {
+		return x.ConnectedWorkers
+	}
+	return 0
+}
+
 type HealthCheckRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -29,7 +482,7 @@ type HealthCheckRequest struct {
 
 func (x *HealthCheckRequest) Reset() {
 	*x = HealthCheckRequest{}
-	mi := &file_turing_v1_health_proto_msgTypes[0]
+	mi := &file_turing_v1_health_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -41,7 +494,7 @@ func (x *HealthCheckRequest) String() string {
 func (*HealthCheckRequest) ProtoMessage() {}
 
 func (x *HealthCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_health_proto_msgTypes[0]
+	mi := &file_turing_v1_health_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -54,19 +507,24 @@ func (x *HealthCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HealthCheckRequest.ProtoReflect.Descriptor instead.
 func (*HealthCheckRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_health_proto_rawDescGZIP(), []int{0}
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{3}
 }
 
 type HealthCheckResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True when no required dependency is degraded or in error.
 	Ok            bool                   `protobuf:"varint,1,opt,name=ok,proto3" json:"ok,omitempty"`
+	Readiness     ReadinessStatus        `protobuf:"varint,2,opt,name=readiness,proto3,enum=turing.v1.ReadinessStatus" json:"readiness,omitempty"`
+	Components    []*ComponentHealth     `protobuf:"bytes,3,rep,name=components,proto3" json:"components,omitempty"`
+	QueuePressure *QueuePressure         `protobuf:"bytes,4,opt,name=queue_pressure,json=queuePressure,proto3" json:"queue_pressure,omitempty"`
+	CheckedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HealthCheckResponse) Reset() {
 	*x = HealthCheckResponse{}
-	mi := &file_turing_v1_health_proto_msgTypes[1]
+	mi := &file_turing_v1_health_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -78,7 +536,7 @@ func (x *HealthCheckResponse) String() string {
 func (*HealthCheckResponse) ProtoMessage() {}
 
 func (x *HealthCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_health_proto_msgTypes[1]
+	mi := &file_turing_v1_health_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -91,7 +549,7 @@ func (x *HealthCheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HealthCheckResponse.ProtoReflect.Descriptor instead.
 func (*HealthCheckResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_health_proto_rawDescGZIP(), []int{1}
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *HealthCheckResponse) GetOk() bool {
@@ -99,6 +557,34 @@ func (x *HealthCheckResponse) GetOk() bool {
 		return x.Ok
 	}
 	return false
+}
+
+func (x *HealthCheckResponse) GetReadiness() ReadinessStatus {
+	if x != nil {
+		return x.Readiness
+	}
+	return ReadinessStatus_READINESS_STATUS_UNSPECIFIED
+}
+
+func (x *HealthCheckResponse) GetComponents() []*ComponentHealth {
+	if x != nil {
+		return x.Components
+	}
+	return nil
+}
+
+func (x *HealthCheckResponse) GetQueuePressure() *QueuePressure {
+	if x != nil {
+		return x.QueuePressure
+	}
+	return nil
+}
+
+func (x *HealthCheckResponse) GetCheckedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CheckedAt
+	}
+	return nil
 }
 
 type VersionRequest struct {
@@ -109,7 +595,7 @@ type VersionRequest struct {
 
 func (x *VersionRequest) Reset() {
 	*x = VersionRequest{}
-	mi := &file_turing_v1_health_proto_msgTypes[2]
+	mi := &file_turing_v1_health_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -121,7 +607,7 @@ func (x *VersionRequest) String() string {
 func (*VersionRequest) ProtoMessage() {}
 
 func (x *VersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_health_proto_msgTypes[2]
+	mi := &file_turing_v1_health_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -134,7 +620,7 @@ func (x *VersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VersionRequest.ProtoReflect.Descriptor instead.
 func (*VersionRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_health_proto_rawDescGZIP(), []int{2}
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{5}
 }
 
 type VersionResponse struct {
@@ -147,7 +633,7 @@ type VersionResponse struct {
 
 func (x *VersionResponse) Reset() {
 	*x = VersionResponse{}
-	mi := &file_turing_v1_health_proto_msgTypes[3]
+	mi := &file_turing_v1_health_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -159,7 +645,7 @@ func (x *VersionResponse) String() string {
 func (*VersionResponse) ProtoMessage() {}
 
 func (x *VersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_health_proto_msgTypes[3]
+	mi := &file_turing_v1_health_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -172,7 +658,7 @@ func (x *VersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VersionResponse.ProtoReflect.Descriptor instead.
 func (*VersionResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_health_proto_rawDescGZIP(), []int{3}
+	return file_turing_v1_health_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *VersionResponse) GetVersion() string {
@@ -193,14 +679,67 @@ var File_turing_v1_health_proto protoreflect.FileDescriptor
 
 const file_turing_v1_health_proto_rawDesc = "" +
 	"\n" +
-	"\x16turing/v1/health.proto\x12\tturing.v1\"\x14\n" +
-	"\x12HealthCheckRequest\"%\n" +
+	"\x16turing/v1/health.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"9\n" +
+	"\x0fComponentMetric\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value\"\x93\x03\n" +
+	"\x0fComponentHealth\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\brequired\x18\x02 \x01(\bR\brequired\x125\n" +
+	"\x05state\x18\x03 \x01(\x0e2\x1f.turing.v1.ComponentHealthStateR\x05state\x12>\n" +
+	"\vremediation\x18\x04 \x01(\x0e2\x1c.turing.v1.HealthRemediationR\vremediation\x12\x1f\n" +
+	"\vreason_code\x18\x05 \x01(\tR\n" +
+	"reasonCode\x12\x18\n" +
+	"\asummary\x18\x06 \x01(\tR\asummary\x121\n" +
+	"\x14consecutive_failures\x18\a \x01(\x05R\x13consecutiveFailures\x124\n" +
+	"\ametrics\x18\b \x03(\v2\x1a.turing.v1.ComponentMetricR\ametrics\x129\n" +
+	"\n" +
+	"updated_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xf1\x03\n" +
+	"\rQueuePressure\x12!\n" +
+	"\fqueued_total\x18\x01 \x01(\x03R\vqueuedTotal\x12'\n" +
+	"\x0fqueued_attended\x18\x02 \x01(\x03R\x0equeuedAttended\x12+\n" +
+	"\x11queued_unattended\x18\x03 \x01(\x03R\x10queuedUnattended\x12$\n" +
+	"\x0ein_flight_runs\x18\x04 \x01(\x03R\finFlightRuns\x122\n" +
+	"\x15waiting_approval_runs\x18\x05 \x01(\x03R\x13waitingApprovalRuns\x12+\n" +
+	"\x11unroutable_queued\x18\x06 \x01(\x03R\x10unroutableQueued\x124\n" +
+	"\x14oldest_queued_age_ms\x18\a \x01(\x03H\x00R\x11oldestQueuedAgeMs\x88\x01\x01\x12.\n" +
+	"\x13max_concurrent_runs\x18\b \x01(\x05R\x11maxConcurrentRuns\x124\n" +
+	"\x16attended_reserve_slots\x18\t \x01(\x05R\x14attendedReserveSlots\x12+\n" +
+	"\x11connected_workers\x18\n" +
+	" \x01(\x05R\x10connectedWorkersB\x17\n" +
+	"\x15_oldest_queued_age_ms\"\x14\n" +
+	"\x12HealthCheckRequest\"\x97\x02\n" +
 	"\x13HealthCheckResponse\x12\x0e\n" +
-	"\x02ok\x18\x01 \x01(\bR\x02ok\"\x10\n" +
+	"\x02ok\x18\x01 \x01(\bR\x02ok\x128\n" +
+	"\treadiness\x18\x02 \x01(\x0e2\x1a.turing.v1.ReadinessStatusR\treadiness\x12:\n" +
+	"\n" +
+	"components\x18\x03 \x03(\v2\x1a.turing.v1.ComponentHealthR\n" +
+	"components\x12?\n" +
+	"\x0equeue_pressure\x18\x04 \x01(\v2\x18.turing.v1.QueuePressureR\rqueuePressure\x129\n" +
+	"\n" +
+	"checked_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\"\x10\n" +
 	"\x0eVersionRequest\"R\n" +
 	"\x0fVersionResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12%\n" +
-	"\x0eschema_version\x18\x02 \x01(\tR\rschemaVersion2\x99\x01\n" +
+	"\x0eschema_version\x18\x02 \x01(\tR\rschemaVersion*\xad\x01\n" +
+	"\x0fReadinessStatus\x12 \n" +
+	"\x1cREADINESS_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16READINESS_STATUS_READY\x10\x01\x12\x1d\n" +
+	"\x19READINESS_STATUS_STARTING\x10\x02\x12\x1d\n" +
+	"\x19READINESS_STATUS_DEGRADED\x10\x03\x12\x1e\n" +
+	"\x1aREADINESS_STATUS_UNHEALTHY\x10\x04*\xef\x01\n" +
+	"\x14ComponentHealthState\x12&\n" +
+	"\"COMPONENT_HEALTH_STATE_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fCOMPONENT_HEALTH_STATE_STARTING\x10\x01\x12 \n" +
+	"\x1cCOMPONENT_HEALTH_STATE_READY\x10\x02\x12!\n" +
+	"\x1dCOMPONENT_HEALTH_STATE_PAUSED\x10\x03\x12#\n" +
+	"\x1fCOMPONENT_HEALTH_STATE_DEGRADED\x10\x04\x12 \n" +
+	"\x1cCOMPONENT_HEALTH_STATE_ERROR\x10\x05*\xa1\x01\n" +
+	"\x11HealthRemediation\x12\"\n" +
+	"\x1eHEALTH_REMEDIATION_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17HEALTH_REMEDIATION_NONE\x10\x01\x12&\n" +
+	"\"HEALTH_REMEDIATION_RESTART_MAY_FIX\x10\x02\x12#\n" +
+	"\x1fHEALTH_REMEDIATION_NEEDS_PERSON\x10\x032\x99\x01\n" +
 	"\rHealthService\x12F\n" +
 	"\x05Check\x12\x1d.turing.v1.HealthCheckRequest\x1a\x1e.turing.v1.HealthCheckResponse\x12@\n" +
 	"\aVersion\x12\x19.turing.v1.VersionRequest\x1a\x1a.turing.v1.VersionResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
@@ -217,23 +756,39 @@ func file_turing_v1_health_proto_rawDescGZIP() []byte {
 	return file_turing_v1_health_proto_rawDescData
 }
 
-var file_turing_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_turing_v1_health_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_turing_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_turing_v1_health_proto_goTypes = []any{
-	(*HealthCheckRequest)(nil),  // 0: turing.v1.HealthCheckRequest
-	(*HealthCheckResponse)(nil), // 1: turing.v1.HealthCheckResponse
-	(*VersionRequest)(nil),      // 2: turing.v1.VersionRequest
-	(*VersionResponse)(nil),     // 3: turing.v1.VersionResponse
+	(ReadinessStatus)(0),          // 0: turing.v1.ReadinessStatus
+	(ComponentHealthState)(0),     // 1: turing.v1.ComponentHealthState
+	(HealthRemediation)(0),        // 2: turing.v1.HealthRemediation
+	(*ComponentMetric)(nil),       // 3: turing.v1.ComponentMetric
+	(*ComponentHealth)(nil),       // 4: turing.v1.ComponentHealth
+	(*QueuePressure)(nil),         // 5: turing.v1.QueuePressure
+	(*HealthCheckRequest)(nil),    // 6: turing.v1.HealthCheckRequest
+	(*HealthCheckResponse)(nil),   // 7: turing.v1.HealthCheckResponse
+	(*VersionRequest)(nil),        // 8: turing.v1.VersionRequest
+	(*VersionResponse)(nil),       // 9: turing.v1.VersionResponse
+	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
 }
 var file_turing_v1_health_proto_depIdxs = []int32{
-	0, // 0: turing.v1.HealthService.Check:input_type -> turing.v1.HealthCheckRequest
-	2, // 1: turing.v1.HealthService.Version:input_type -> turing.v1.VersionRequest
-	1, // 2: turing.v1.HealthService.Check:output_type -> turing.v1.HealthCheckResponse
-	3, // 3: turing.v1.HealthService.Version:output_type -> turing.v1.VersionResponse
-	2, // [2:4] is the sub-list for method output_type
-	0, // [0:2] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	1,  // 0: turing.v1.ComponentHealth.state:type_name -> turing.v1.ComponentHealthState
+	2,  // 1: turing.v1.ComponentHealth.remediation:type_name -> turing.v1.HealthRemediation
+	3,  // 2: turing.v1.ComponentHealth.metrics:type_name -> turing.v1.ComponentMetric
+	10, // 3: turing.v1.ComponentHealth.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: turing.v1.HealthCheckResponse.readiness:type_name -> turing.v1.ReadinessStatus
+	4,  // 5: turing.v1.HealthCheckResponse.components:type_name -> turing.v1.ComponentHealth
+	5,  // 6: turing.v1.HealthCheckResponse.queue_pressure:type_name -> turing.v1.QueuePressure
+	10, // 7: turing.v1.HealthCheckResponse.checked_at:type_name -> google.protobuf.Timestamp
+	6,  // 8: turing.v1.HealthService.Check:input_type -> turing.v1.HealthCheckRequest
+	8,  // 9: turing.v1.HealthService.Version:input_type -> turing.v1.VersionRequest
+	7,  // 10: turing.v1.HealthService.Check:output_type -> turing.v1.HealthCheckResponse
+	9,  // 11: turing.v1.HealthService.Version:output_type -> turing.v1.VersionResponse
+	10, // [10:12] is the sub-list for method output_type
+	8,  // [8:10] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_health_proto_init() }
@@ -241,18 +796,20 @@ func file_turing_v1_health_proto_init() {
 	if File_turing_v1_health_proto != nil {
 		return
 	}
+	file_turing_v1_health_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_health_proto_rawDesc), len(file_turing_v1_health_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   4,
+			NumEnums:      3,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_turing_v1_health_proto_goTypes,
 		DependencyIndexes: file_turing_v1_health_proto_depIdxs,
+		EnumInfos:         file_turing_v1_health_proto_enumTypes,
 		MessageInfos:      file_turing_v1_health_proto_msgTypes,
 	}.Build()
 	File_turing_v1_health_proto = out.File

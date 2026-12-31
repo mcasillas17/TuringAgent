@@ -121,6 +121,9 @@ type Env struct {
 	Runner  host.Runner
 	// Health asks the orchestrator on 127.0.0.1:port whether it is healthy.
 	Health func(ctx context.Context, port int, key string) error
+	// HealthReport, when set, fetches the full structured readiness and queue
+	// pressure report for ./turing status. When nil, status falls back to Health.
+	HealthReport func(ctx context.Context, port int, key string) (host.HealthReport, error)
 	// IsTerminal is true when a person can be asked: stdin and stdout are both
 	// terminals.
 	IsTerminal bool
@@ -148,18 +151,19 @@ type Env struct {
 func OSEnv(backendDir string) Env {
 	terminal := term.IsTerminal(int(os.Stdin.Fd())) && term.IsTerminal(int(os.Stdout.Fd()))
 	return Env{
-		BackendDir: backendDir,
-		Stdin:      os.Stdin,
-		Stdout:     os.Stdout,
-		Stderr:     os.Stderr,
-		Environ:    os.Environ(),
-		Getenv:     os.Getenv,
-		Geteuid:    os.Geteuid,
-		Getegid:    os.Getegid,
-		GOOS:       runtime.GOOS,
-		Runner:     host.ExecRunner{},
-		Health:     host.CheckHealth,
-		IsTerminal: terminal,
+		BackendDir:   backendDir,
+		Stdin:        os.Stdin,
+		Stdout:       os.Stdout,
+		Stderr:       os.Stderr,
+		Environ:      os.Environ(),
+		Getenv:       os.Getenv,
+		Geteuid:      os.Geteuid,
+		Getegid:      os.Getegid,
+		GOOS:         runtime.GOOS,
+		Runner:       host.ExecRunner{},
+		Health:       host.CheckOrchestratorReachable,
+		HealthReport: host.FetchHealth,
+		IsTerminal:   terminal,
 		ReadSecret: func(prompt string) (string, error) {
 			if !terminal {
 				return "", errors.New("a secret can be typed only at a terminal")

@@ -79,6 +79,9 @@ func (s *Server) SetUnattendedQuiet(ctx context.Context, req *turingv1.SetUnatte
 	case err != nil:
 		return nil, status.Error(codes.Internal, "set the quiet setting failed")
 	}
+	if changed && s.quietHealthNotifier != nil {
+		s.quietHealthNotifier(setting.Quiet)
+	}
 	switch {
 	case changed && setting.Quiet && s.quietDrainTrigger != nil:
 		s.quietDrainTrigger()
@@ -86,6 +89,12 @@ func (s *Server) SetUnattendedQuiet(ctx context.Context, req *turingv1.SetUnatte
 		s.dispatchPending(ctx, "turning quiet off")
 	}
 	return &turingv1.SetUnattendedQuietResponse{Setting: unattendedQuietToProto(setting)}, nil
+}
+
+// SetQuietHealthNotifier registers a callback notified after a quiet toggle
+// commits so scheduler health reflects the owner's quiet switch immediately.
+func (s *Server) SetQuietHealthNotifier(notify func(bool)) {
+	s.quietHealthNotifier = notify
 }
 
 // DrainUnattendedQuiet is the maintenance tick's duty for the quiet switch.

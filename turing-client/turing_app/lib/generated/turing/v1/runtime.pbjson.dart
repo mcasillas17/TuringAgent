@@ -746,6 +746,52 @@ final $typed_data.Uint8List runTokenUsageDescriptor = $convert.base64Decode(
     'Cg5fb3V0cHV0X3Rva2Vuc0IUChJfY2FjaGVfcmVhZF90b2tlbnNCGAoWX2NhY2hlX2NyZWF0aW'
     '9uX3Rva2Vucw==');
 
+@$core.Deprecated('Use runProviderTimingDescriptor instead')
+const RunProviderTiming$json = {
+  '1': 'RunProviderTiming',
+  '2': [
+    {
+      '1': 'provider_duration_ms',
+      '3': 1,
+      '4': 1,
+      '5': 3,
+      '9': 0,
+      '10': 'providerDurationMs',
+      '17': true
+    },
+    {
+      '1': 'first_token_ms',
+      '3': 2,
+      '4': 1,
+      '5': 3,
+      '9': 1,
+      '10': 'firstTokenMs',
+      '17': true
+    },
+    {
+      '1': 'model_turns',
+      '3': 3,
+      '4': 1,
+      '5': 5,
+      '9': 2,
+      '10': 'modelTurns',
+      '17': true
+    },
+  ],
+  '8': [
+    {'1': '_provider_duration_ms'},
+    {'1': '_first_token_ms'},
+    {'1': '_model_turns'},
+  ],
+};
+
+/// Descriptor for `RunProviderTiming`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runProviderTimingDescriptor = $convert.base64Decode(
+    'ChFSdW5Qcm92aWRlclRpbWluZxI1ChRwcm92aWRlcl9kdXJhdGlvbl9tcxgBIAEoA0gAUhJwcm'
+    '92aWRlckR1cmF0aW9uTXOIAQESKQoOZmlyc3RfdG9rZW5fbXMYAiABKANIAVIMZmlyc3RUb2tl'
+    'bk1ziAEBEiQKC21vZGVsX3R1cm5zGAMgASgFSAJSCm1vZGVsVHVybnOIAQFCFwoVX3Byb3ZpZG'
+    'VyX2R1cmF0aW9uX21zQhEKD19maXJzdF90b2tlbl9tc0IOCgxfbW9kZWxfdHVybnM=');
+
 @$core.Deprecated('Use runtimeRunCompletedDescriptor instead')
 const RuntimeRunCompleted$json = {
   '1': 'RuntimeRunCompleted',
@@ -782,6 +828,14 @@ const RuntimeRunCompleted$json = {
       '5': 3,
       '10': 'expectedStateVersion'
     },
+    {
+      '1': 'provider_timing',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.RunProviderTiming',
+      '10': 'providerTiming'
+    },
   ],
 };
 
@@ -792,7 +846,8 @@ final $typed_data.Uint8List runtimeRunCompletedDescriptor = $convert.base64Decod
     'Ugdjb250ZW50Ei0KBXVzYWdlGAQgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdFIFdXNhZ2'
     'USOQoLdG9rZW5fdXNhZ2UYBSABKAsyGC50dXJpbmcudjEuUnVuVG9rZW5Vc2FnZVIKdG9rZW5V'
     'c2FnZRI0ChZleHBlY3RlZF9zdGF0ZV92ZXJzaW9uGAYgASgDUhRleHBlY3RlZFN0YXRlVmVyc2'
-    'lvbg==');
+    'lvbhJFCg9wcm92aWRlcl90aW1pbmcYByABKAsyHC50dXJpbmcudjEuUnVuUHJvdmlkZXJUaW1p'
+    'bmdSDnByb3ZpZGVyVGltaW5n');
 
 @$core.Deprecated('Use runtimeRunFailedDescriptor instead')
 const RuntimeRunFailed$json = {

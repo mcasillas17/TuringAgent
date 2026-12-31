@@ -1320,15 +1320,21 @@ func TestRunOutcomeMigrationPreservesEveryExistingRunColumnAndForeignKey(t *test
 		}
 	}
 	sort.Strings(added)
-	// 0020 appends TUR-010's queue-wait columns after this migration runs, and
-	// 0028 the continuation link, so the harness that applies every embedded
-	// migration sees them here too. They are listed rather than filtered out:
-	// this assertion exists to make any new agent_runs column a deliberate
-	// edit, and filtering would let the next one in unnoticed.
+	// 0020 appends TUR-010's queue-wait columns after this migration runs,
+	// 0028 the continuation link, and 0049 TUR-014's provider cache-token and
+	// timing columns, so the harness that applies every embedded migration sees
+	// them here too. They are listed rather than filtered out: this assertion
+	// exists to make any new agent_runs column a deliberate edit, and filtering
+	// would let the next one in unnoticed.
 	wantAdded := []string{
 		"assistant_content_sha256",
+		"cache_creation_tokens",
+		"cache_read_tokens",
 		"continues_run_id",
+		"first_token_ms",
+		"model_turns",
 		"outcome_reason",
+		"provider_duration_ms",
 		"queue_unroutable_since_ns",
 		"queue_wait_reason",
 		"queue_waited_ns",

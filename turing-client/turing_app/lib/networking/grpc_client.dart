@@ -2252,8 +2252,8 @@ class TuringGrpcApi
       } on grpc.GrpcError {
         // Older backends or partial proxies may expose Check without Version.
       }
-      return BackendHealth(
-        ok: check.ok,
+      return GrpcMappers.backendHealthToModel(
+        check,
         version: version,
         schemaVersion: schemaVersion,
       );

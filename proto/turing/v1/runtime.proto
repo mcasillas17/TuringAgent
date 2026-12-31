@@ -274,6 +274,16 @@ message RunTokenUsage {
   optional int64 cache_creation_tokens = 4;
 }
 
+// Measured provider wall-clock timings for one run, strictly separate from
+// queue wait, approval waits, and tool execution time. Every field is
+// optional: unset means not measured (for example an older worker or a run
+// that completed without invoking a model provider).
+message RunProviderTiming {
+  optional int64 provider_duration_ms = 1;
+  optional int64 first_token_ms = 2;
+  optional int32 model_turns = 3;
+}
+
 message RuntimeRunCompleted {
   string run_id = 1;
   string assistant_message_id = 2;
@@ -287,6 +297,7 @@ message RuntimeRunCompleted {
   // The state version this report was computed against; the terminal
   // transition commits only from that exact version.
   int64 expected_state_version = 6;
+  RunProviderTiming provider_timing = 7;
 }
 
 message RuntimeRunFailed {

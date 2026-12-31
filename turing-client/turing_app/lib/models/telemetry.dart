@@ -10,6 +10,10 @@
 /// a measurement and someone would spend a decision on it.
 library;
 
+import 'backend_health.dart';
+
+enum UsageProvenance { unspecified, providerReported }
+
 class TelemetrySummary {
   const TelemetrySummary({
     required this.window,
@@ -21,6 +25,7 @@ class TelemetrySummary {
     required this.automations,
     required this.integrations,
     required this.daily,
+    this.queuePressure,
   });
 
   final TelemetryWindow window;
@@ -32,6 +37,9 @@ class TelemetrySummary {
   final TelemetryAutomationTotals automations;
   final TelemetryIntegrationTotals integrations;
   final List<TelemetryDailyActivity> daily;
+
+  /// Current live queue and worker concurrency snapshot (NOT windowed).
+  final QueuePressure? queuePressure;
 
   /// Whether anything at all happened in this window. Used to say "nothing
   /// yet" once rather than repeating an empty state in every section.
@@ -59,6 +67,9 @@ class TelemetryRunTotals {
     required this.cancelled,
     required this.inFlight,
     this.averageDurationMs,
+    this.averageQueueWaitMs,
+    this.averageProviderDurationMs,
+    this.averageFirstTokenMs,
   });
 
   final int total;
@@ -72,18 +83,32 @@ class TelemetryRunTotals {
   /// Derived from each run's own start and finish. Null when no run in the
   /// window recorded both.
   final int? averageDurationMs;
+
+  /// Derived mean queue wait time over runs that left the queue.
+  final int? averageQueueWaitMs;
+
+  /// Measured mean provider wall-clock duration (excluding queue, tools, and approvals).
+  final int? averageProviderDurationMs;
+
+  /// Measured mean time to first token.
+  final int? averageFirstTokenMs;
 }
 
 class TelemetryTokenTotals {
   const TelemetryTokenTotals({
     this.inputTokens,
     this.outputTokens,
+    this.cacheReadTokens,
+    this.cacheCreationTokens,
     required this.runsWithUsage,
     required this.runsWithoutUsage,
+    this.provenance = UsageProvenance.providerReported,
   });
 
   final int? inputTokens;
   final int? outputTokens;
+  final int? cacheReadTokens;
+  final int? cacheCreationTokens;
 
   /// Completed runs whose provider reported counts, and those whose provider
   /// did not. The totals above describe only the first group, which is why
@@ -91,7 +116,14 @@ class TelemetryTokenTotals {
   final int runsWithUsage;
   final int runsWithoutUsage;
 
-  bool get reported => inputTokens != null || outputTokens != null;
+  /// Strictly provider-reported counts, never local estimates or inferred cost.
+  final UsageProvenance provenance;
+
+  bool get reported =>
+      inputTokens != null ||
+      outputTokens != null ||
+      cacheReadTokens != null ||
+      cacheCreationTokens != null;
 
   /// True when some runs reported and others did not, which is the case where
   /// the totals are real but incomplete and have to say so.
@@ -126,6 +158,10 @@ class TelemetryModelUsage {
     required this.runs,
     this.inputTokens,
     this.outputTokens,
+    this.cacheReadTokens,
+    this.cacheCreationTokens,
+    this.averageProviderDurationMs,
+    this.averageFirstTokenMs,
     required this.runsWithoutUsage,
   });
 
@@ -134,6 +170,10 @@ class TelemetryModelUsage {
   final int runs;
   final int? inputTokens;
   final int? outputTokens;
+  final int? cacheReadTokens;
+  final int? cacheCreationTokens;
+  final int? averageProviderDurationMs;
+  final int? averageFirstTokenMs;
   final int runsWithoutUsage;
 }
 
@@ -144,6 +184,10 @@ class TelemetryExternalAgentUsage {
     required this.runs,
     this.inputTokens,
     this.outputTokens,
+    this.cacheReadTokens,
+    this.cacheCreationTokens,
+    this.averageProviderDurationMs,
+    this.averageFirstTokenMs,
     required this.runsWithoutUsage,
   });
 
@@ -154,6 +198,10 @@ class TelemetryExternalAgentUsage {
   final int runs;
   final int? inputTokens;
   final int? outputTokens;
+  final int? cacheReadTokens;
+  final int? cacheCreationTokens;
+  final int? averageProviderDurationMs;
+  final int? averageFirstTokenMs;
   final int runsWithoutUsage;
 }
 

@@ -1545,6 +1545,70 @@ func (x *RunTokenUsage) GetCacheCreationTokens() int64 {
 	return 0
 }
 
+// Measured provider wall-clock timings for one run, strictly separate from
+// queue wait, approval waits, and tool execution time. Every field is
+// optional: unset means not measured (for example an older worker or a run
+// that completed without invoking a model provider).
+type RunProviderTiming struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ProviderDurationMs *int64                 `protobuf:"varint,1,opt,name=provider_duration_ms,json=providerDurationMs,proto3,oneof" json:"provider_duration_ms,omitempty"`
+	FirstTokenMs       *int64                 `protobuf:"varint,2,opt,name=first_token_ms,json=firstTokenMs,proto3,oneof" json:"first_token_ms,omitempty"`
+	ModelTurns         *int32                 `protobuf:"varint,3,opt,name=model_turns,json=modelTurns,proto3,oneof" json:"model_turns,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *RunProviderTiming) Reset() {
+	*x = RunProviderTiming{}
+	mi := &file_turing_v1_runtime_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunProviderTiming) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunProviderTiming) ProtoMessage() {}
+
+func (x *RunProviderTiming) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_runtime_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunProviderTiming.ProtoReflect.Descriptor instead.
+func (*RunProviderTiming) Descriptor() ([]byte, []int) {
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RunProviderTiming) GetProviderDurationMs() int64 {
+	if x != nil && x.ProviderDurationMs != nil {
+		return *x.ProviderDurationMs
+	}
+	return 0
+}
+
+func (x *RunProviderTiming) GetFirstTokenMs() int64 {
+	if x != nil && x.FirstTokenMs != nil {
+		return *x.FirstTokenMs
+	}
+	return 0
+}
+
+func (x *RunProviderTiming) GetModelTurns() int32 {
+	if x != nil && x.ModelTurns != nil {
+		return *x.ModelTurns
+	}
+	return 0
+}
+
 type RuntimeRunCompleted struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	RunId              string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -1558,14 +1622,15 @@ type RuntimeRunCompleted struct {
 	TokenUsage *RunTokenUsage   `protobuf:"bytes,5,opt,name=token_usage,json=tokenUsage,proto3" json:"token_usage,omitempty"`
 	// The state version this report was computed against; the terminal
 	// transition commits only from that exact version.
-	ExpectedStateVersion int64 `protobuf:"varint,6,opt,name=expected_state_version,json=expectedStateVersion,proto3" json:"expected_state_version,omitempty"`
+	ExpectedStateVersion int64              `protobuf:"varint,6,opt,name=expected_state_version,json=expectedStateVersion,proto3" json:"expected_state_version,omitempty"`
+	ProviderTiming       *RunProviderTiming `protobuf:"bytes,7,opt,name=provider_timing,json=providerTiming,proto3" json:"provider_timing,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
 
 func (x *RuntimeRunCompleted) Reset() {
 	*x = RuntimeRunCompleted{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[13]
+	mi := &file_turing_v1_runtime_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1577,7 +1642,7 @@ func (x *RuntimeRunCompleted) String() string {
 func (*RuntimeRunCompleted) ProtoMessage() {}
 
 func (x *RuntimeRunCompleted) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[13]
+	mi := &file_turing_v1_runtime_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1590,7 +1655,7 @@ func (x *RuntimeRunCompleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeRunCompleted.ProtoReflect.Descriptor instead.
 func (*RuntimeRunCompleted) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RuntimeRunCompleted) GetRunId() string {
@@ -1635,6 +1700,13 @@ func (x *RuntimeRunCompleted) GetExpectedStateVersion() int64 {
 	return 0
 }
 
+func (x *RuntimeRunCompleted) GetProviderTiming() *RunProviderTiming {
+	if x != nil {
+		return x.ProviderTiming
+	}
+	return nil
+}
+
 type RuntimeRunFailed struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	RunId   string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
@@ -1657,7 +1729,7 @@ type RuntimeRunFailed struct {
 
 func (x *RuntimeRunFailed) Reset() {
 	*x = RuntimeRunFailed{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[14]
+	mi := &file_turing_v1_runtime_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1669,7 +1741,7 @@ func (x *RuntimeRunFailed) String() string {
 func (*RuntimeRunFailed) ProtoMessage() {}
 
 func (x *RuntimeRunFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[14]
+	mi := &file_turing_v1_runtime_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1682,7 +1754,7 @@ func (x *RuntimeRunFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeRunFailed.ProtoReflect.Descriptor instead.
 func (*RuntimeRunFailed) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RuntimeRunFailed) GetRunId() string {
@@ -1746,7 +1818,7 @@ type RuntimeCancelledAck struct {
 
 func (x *RuntimeCancelledAck) Reset() {
 	*x = RuntimeCancelledAck{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[15]
+	mi := &file_turing_v1_runtime_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1758,7 +1830,7 @@ func (x *RuntimeCancelledAck) String() string {
 func (*RuntimeCancelledAck) ProtoMessage() {}
 
 func (x *RuntimeCancelledAck) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[15]
+	mi := &file_turing_v1_runtime_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1771,7 +1843,7 @@ func (x *RuntimeCancelledAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeCancelledAck.ProtoReflect.Descriptor instead.
 func (*RuntimeCancelledAck) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RuntimeCancelledAck) GetRunId() string {
@@ -1807,7 +1879,7 @@ type RuntimeApprovalResumeReady struct {
 
 func (x *RuntimeApprovalResumeReady) Reset() {
 	*x = RuntimeApprovalResumeReady{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[16]
+	mi := &file_turing_v1_runtime_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1819,7 +1891,7 @@ func (x *RuntimeApprovalResumeReady) String() string {
 func (*RuntimeApprovalResumeReady) ProtoMessage() {}
 
 func (x *RuntimeApprovalResumeReady) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[16]
+	mi := &file_turing_v1_runtime_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1832,7 +1904,7 @@ func (x *RuntimeApprovalResumeReady) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeApprovalResumeReady.ProtoReflect.Descriptor instead.
 func (*RuntimeApprovalResumeReady) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RuntimeApprovalResumeReady) GetRunId() string {
@@ -1883,7 +1955,7 @@ type RuntimeUpdate struct {
 
 func (x *RuntimeUpdate) Reset() {
 	*x = RuntimeUpdate{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[17]
+	mi := &file_turing_v1_runtime_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1895,7 +1967,7 @@ func (x *RuntimeUpdate) String() string {
 func (*RuntimeUpdate) ProtoMessage() {}
 
 func (x *RuntimeUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[17]
+	mi := &file_turing_v1_runtime_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1908,7 +1980,7 @@ func (x *RuntimeUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeUpdate.ProtoReflect.Descriptor instead.
 func (*RuntimeUpdate) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{17}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RuntimeUpdate) GetUpdate() isRuntimeUpdate_Update {
@@ -2067,7 +2139,7 @@ type RuntimeWorkerAccepted struct {
 
 func (x *RuntimeWorkerAccepted) Reset() {
 	*x = RuntimeWorkerAccepted{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[18]
+	mi := &file_turing_v1_runtime_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2079,7 +2151,7 @@ func (x *RuntimeWorkerAccepted) String() string {
 func (*RuntimeWorkerAccepted) ProtoMessage() {}
 
 func (x *RuntimeWorkerAccepted) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[18]
+	mi := &file_turing_v1_runtime_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2092,7 +2164,7 @@ func (x *RuntimeWorkerAccepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeWorkerAccepted.ProtoReflect.Descriptor instead.
 func (*RuntimeWorkerAccepted) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{18}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RuntimeWorkerAccepted) GetWorkerId() string {
@@ -2122,7 +2194,7 @@ type RuntimeRunCancelled struct {
 
 func (x *RuntimeRunCancelled) Reset() {
 	*x = RuntimeRunCancelled{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[19]
+	mi := &file_turing_v1_runtime_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2134,7 +2206,7 @@ func (x *RuntimeRunCancelled) String() string {
 func (*RuntimeRunCancelled) ProtoMessage() {}
 
 func (x *RuntimeRunCancelled) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[19]
+	mi := &file_turing_v1_runtime_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2147,7 +2219,7 @@ func (x *RuntimeRunCancelled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeRunCancelled.ProtoReflect.Descriptor instead.
 func (*RuntimeRunCancelled) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{19}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RuntimeRunCancelled) GetRunId() string {
@@ -2185,7 +2257,7 @@ type RuntimeApprovalUpdated struct {
 
 func (x *RuntimeApprovalUpdated) Reset() {
 	*x = RuntimeApprovalUpdated{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[20]
+	mi := &file_turing_v1_runtime_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2197,7 +2269,7 @@ func (x *RuntimeApprovalUpdated) String() string {
 func (*RuntimeApprovalUpdated) ProtoMessage() {}
 
 func (x *RuntimeApprovalUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[20]
+	mi := &file_turing_v1_runtime_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2210,7 +2282,7 @@ func (x *RuntimeApprovalUpdated) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeApprovalUpdated.ProtoReflect.Descriptor instead.
 func (*RuntimeApprovalUpdated) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{20}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RuntimeApprovalUpdated) GetApprovalId() string {
@@ -2258,7 +2330,7 @@ type RuntimeApprovalResumeAccepted struct {
 
 func (x *RuntimeApprovalResumeAccepted) Reset() {
 	*x = RuntimeApprovalResumeAccepted{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[21]
+	mi := &file_turing_v1_runtime_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2270,7 +2342,7 @@ func (x *RuntimeApprovalResumeAccepted) String() string {
 func (*RuntimeApprovalResumeAccepted) ProtoMessage() {}
 
 func (x *RuntimeApprovalResumeAccepted) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[21]
+	mi := &file_turing_v1_runtime_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2283,7 +2355,7 @@ func (x *RuntimeApprovalResumeAccepted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeApprovalResumeAccepted.ProtoReflect.Descriptor instead.
 func (*RuntimeApprovalResumeAccepted) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{21}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RuntimeApprovalResumeAccepted) GetRunId() string {
@@ -2323,7 +2395,7 @@ type RuntimeShutdownRequested struct {
 
 func (x *RuntimeShutdownRequested) Reset() {
 	*x = RuntimeShutdownRequested{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[22]
+	mi := &file_turing_v1_runtime_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2335,7 +2407,7 @@ func (x *RuntimeShutdownRequested) String() string {
 func (*RuntimeShutdownRequested) ProtoMessage() {}
 
 func (x *RuntimeShutdownRequested) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[22]
+	mi := &file_turing_v1_runtime_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2348,7 +2420,7 @@ func (x *RuntimeShutdownRequested) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeShutdownRequested.ProtoReflect.Descriptor instead.
 func (*RuntimeShutdownRequested) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{22}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RuntimeShutdownRequested) GetReason() string {
@@ -2367,7 +2439,7 @@ type RuntimeMcpRegistryChanged struct {
 
 func (x *RuntimeMcpRegistryChanged) Reset() {
 	*x = RuntimeMcpRegistryChanged{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[23]
+	mi := &file_turing_v1_runtime_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2379,7 +2451,7 @@ func (x *RuntimeMcpRegistryChanged) String() string {
 func (*RuntimeMcpRegistryChanged) ProtoMessage() {}
 
 func (x *RuntimeMcpRegistryChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[23]
+	mi := &file_turing_v1_runtime_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2392,7 +2464,7 @@ func (x *RuntimeMcpRegistryChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeMcpRegistryChanged.ProtoReflect.Descriptor instead.
 func (*RuntimeMcpRegistryChanged) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{23}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RuntimeMcpRegistryChanged) GetRegistrationId() string {
@@ -2421,7 +2493,7 @@ type RuntimeCommand struct {
 
 func (x *RuntimeCommand) Reset() {
 	*x = RuntimeCommand{}
-	mi := &file_turing_v1_runtime_proto_msgTypes[24]
+	mi := &file_turing_v1_runtime_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2433,7 +2505,7 @@ func (x *RuntimeCommand) String() string {
 func (*RuntimeCommand) ProtoMessage() {}
 
 func (x *RuntimeCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_runtime_proto_msgTypes[24]
+	mi := &file_turing_v1_runtime_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2446,7 +2518,7 @@ func (x *RuntimeCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeCommand.ProtoReflect.Descriptor instead.
 func (*RuntimeCommand) Descriptor() ([]byte, []int) {
-	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{24}
+	return file_turing_v1_runtime_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RuntimeCommand) GetCommand() isRuntimeCommand_Command {
@@ -2709,7 +2781,15 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\r_input_tokensB\x10\n" +
 	"\x0e_output_tokensB\x14\n" +
 	"\x12_cache_read_tokensB\x18\n" +
-	"\x16_cache_creation_tokens\"\x98\x02\n" +
+	"\x16_cache_creation_tokens\"\xd7\x01\n" +
+	"\x11RunProviderTiming\x125\n" +
+	"\x14provider_duration_ms\x18\x01 \x01(\x03H\x00R\x12providerDurationMs\x88\x01\x01\x12)\n" +
+	"\x0efirst_token_ms\x18\x02 \x01(\x03H\x01R\ffirstTokenMs\x88\x01\x01\x12$\n" +
+	"\vmodel_turns\x18\x03 \x01(\x05H\x02R\n" +
+	"modelTurns\x88\x01\x01B\x17\n" +
+	"\x15_provider_duration_msB\x11\n" +
+	"\x0f_first_token_msB\x0e\n" +
+	"\f_model_turns\"\xdf\x02\n" +
 	"\x13RuntimeRunCompleted\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x120\n" +
 	"\x14assistant_message_id\x18\x02 \x01(\tR\x12assistantMessageId\x12\x18\n" +
@@ -2717,7 +2797,8 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x05usage\x18\x04 \x01(\v2\x17.google.protobuf.StructR\x05usage\x129\n" +
 	"\vtoken_usage\x18\x05 \x01(\v2\x18.turing.v1.RunTokenUsageR\n" +
 	"tokenUsage\x124\n" +
-	"\x16expected_state_version\x18\x06 \x01(\x03R\x14expectedStateVersion\"\xc0\x02\n" +
+	"\x16expected_state_version\x18\x06 \x01(\x03R\x14expectedStateVersion\x12E\n" +
+	"\x0fprovider_timing\x18\a \x01(\v2\x1c.turing.v1.RunProviderTimingR\x0eproviderTiming\"\xc0\x02\n" +
 	"\x10RuntimeRunFailed\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x18\n" +
@@ -2828,7 +2909,7 @@ func file_turing_v1_runtime_proto_rawDescGZIP() []byte {
 }
 
 var file_turing_v1_runtime_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_turing_v1_runtime_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_turing_v1_runtime_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_turing_v1_runtime_proto_goTypes = []any{
 	(FailureOrigin)(0),                       // 0: turing.v1.FailureOrigin
 	(AutomaticRetryClass)(0),                 // 1: turing.v1.AutomaticRetryClass
@@ -2846,83 +2927,85 @@ var file_turing_v1_runtime_proto_goTypes = []any{
 	(*RuntimeWorkerCapabilitiesUpdated)(nil), // 13: turing.v1.RuntimeWorkerCapabilitiesUpdated
 	(*RuntimeHeartbeat)(nil),                 // 14: turing.v1.RuntimeHeartbeat
 	(*RunTokenUsage)(nil),                    // 15: turing.v1.RunTokenUsage
-	(*RuntimeRunCompleted)(nil),              // 16: turing.v1.RuntimeRunCompleted
-	(*RuntimeRunFailed)(nil),                 // 17: turing.v1.RuntimeRunFailed
-	(*RuntimeCancelledAck)(nil),              // 18: turing.v1.RuntimeCancelledAck
-	(*RuntimeApprovalResumeReady)(nil),       // 19: turing.v1.RuntimeApprovalResumeReady
-	(*RuntimeUpdate)(nil),                    // 20: turing.v1.RuntimeUpdate
-	(*RuntimeWorkerAccepted)(nil),            // 21: turing.v1.RuntimeWorkerAccepted
-	(*RuntimeRunCancelled)(nil),              // 22: turing.v1.RuntimeRunCancelled
-	(*RuntimeApprovalUpdated)(nil),           // 23: turing.v1.RuntimeApprovalUpdated
-	(*RuntimeApprovalResumeAccepted)(nil),    // 24: turing.v1.RuntimeApprovalResumeAccepted
-	(*RuntimeShutdownRequested)(nil),         // 25: turing.v1.RuntimeShutdownRequested
-	(*RuntimeMcpRegistryChanged)(nil),        // 26: turing.v1.RuntimeMcpRegistryChanged
-	(*RuntimeCommand)(nil),                   // 27: turing.v1.RuntimeCommand
-	nil,                                      // 28: turing.v1.SkillSnapshot.ReferencesEntry
-	(AgentId)(0),                             // 29: turing.v1.AgentId
-	(ModelProvider)(0),                       // 30: turing.v1.ModelProvider
-	(*RunEgressDecision)(nil),                // 31: turing.v1.RunEgressDecision
-	(MemorySensitivity)(0),                   // 32: turing.v1.MemorySensitivity
-	(ExternalAgentProvider)(0),               // 33: turing.v1.ExternalAgentProvider
-	(ExternalAgentWireProtocol)(0),           // 34: turing.v1.ExternalAgentWireProtocol
-	(*structpb.Struct)(nil),                  // 35: google.protobuf.Struct
-	(*ModelCapability)(nil),                  // 36: turing.v1.ModelCapability
-	(*TuringEvent)(nil),                      // 37: turing.v1.TuringEvent
-	(*ToolCallBeacon)(nil),                   // 38: turing.v1.ToolCallBeacon
-	(*ToolPolicyDecision)(nil),               // 39: turing.v1.ToolPolicyDecision
+	(*RunProviderTiming)(nil),                // 16: turing.v1.RunProviderTiming
+	(*RuntimeRunCompleted)(nil),              // 17: turing.v1.RuntimeRunCompleted
+	(*RuntimeRunFailed)(nil),                 // 18: turing.v1.RuntimeRunFailed
+	(*RuntimeCancelledAck)(nil),              // 19: turing.v1.RuntimeCancelledAck
+	(*RuntimeApprovalResumeReady)(nil),       // 20: turing.v1.RuntimeApprovalResumeReady
+	(*RuntimeUpdate)(nil),                    // 21: turing.v1.RuntimeUpdate
+	(*RuntimeWorkerAccepted)(nil),            // 22: turing.v1.RuntimeWorkerAccepted
+	(*RuntimeRunCancelled)(nil),              // 23: turing.v1.RuntimeRunCancelled
+	(*RuntimeApprovalUpdated)(nil),           // 24: turing.v1.RuntimeApprovalUpdated
+	(*RuntimeApprovalResumeAccepted)(nil),    // 25: turing.v1.RuntimeApprovalResumeAccepted
+	(*RuntimeShutdownRequested)(nil),         // 26: turing.v1.RuntimeShutdownRequested
+	(*RuntimeMcpRegistryChanged)(nil),        // 27: turing.v1.RuntimeMcpRegistryChanged
+	(*RuntimeCommand)(nil),                   // 28: turing.v1.RuntimeCommand
+	nil,                                      // 29: turing.v1.SkillSnapshot.ReferencesEntry
+	(AgentId)(0),                             // 30: turing.v1.AgentId
+	(ModelProvider)(0),                       // 31: turing.v1.ModelProvider
+	(*RunEgressDecision)(nil),                // 32: turing.v1.RunEgressDecision
+	(MemorySensitivity)(0),                   // 33: turing.v1.MemorySensitivity
+	(ExternalAgentProvider)(0),               // 34: turing.v1.ExternalAgentProvider
+	(ExternalAgentWireProtocol)(0),           // 35: turing.v1.ExternalAgentWireProtocol
+	(*structpb.Struct)(nil),                  // 36: google.protobuf.Struct
+	(*ModelCapability)(nil),                  // 37: turing.v1.ModelCapability
+	(*TuringEvent)(nil),                      // 38: turing.v1.TuringEvent
+	(*ToolCallBeacon)(nil),                   // 39: turing.v1.ToolCallBeacon
+	(*ToolPolicyDecision)(nil),               // 40: turing.v1.ToolPolicyDecision
 }
 var file_turing_v1_runtime_proto_depIdxs = []int32{
-	29, // 0: turing.v1.AgentJob.agent_id:type_name -> turing.v1.AgentId
-	30, // 1: turing.v1.AgentJob.model_provider:type_name -> turing.v1.ModelProvider
+	30, // 0: turing.v1.AgentJob.agent_id:type_name -> turing.v1.AgentId
+	31, // 1: turing.v1.AgentJob.model_provider:type_name -> turing.v1.ModelProvider
 	9,  // 2: turing.v1.AgentJob.skills:type_name -> turing.v1.SkillSnapshot
 	8,  // 3: turing.v1.AgentJob.external_agent:type_name -> turing.v1.ExternalAgentTarget
-	31, // 4: turing.v1.AgentJob.egress_decision:type_name -> turing.v1.RunEgressDecision
+	32, // 4: turing.v1.AgentJob.egress_decision:type_name -> turing.v1.RunEgressDecision
 	6,  // 5: turing.v1.AgentJob.pinned_persona:type_name -> turing.v1.PinnedPersonaSnapshot
 	7,  // 6: turing.v1.AgentJob.pinned_profile:type_name -> turing.v1.PinnedProfileSnapshot
 	5,  // 7: turing.v1.AgentJob.agent_profile:type_name -> turing.v1.AgentProfileSnapshot
 	4,  // 8: turing.v1.AgentJob.memory_policy:type_name -> turing.v1.RunMemoryPolicy
-	32, // 9: turing.v1.PinnedPersonaSnapshot.sensitivity:type_name -> turing.v1.MemorySensitivity
-	32, // 10: turing.v1.PinnedProfileSnapshot.sensitivity:type_name -> turing.v1.MemorySensitivity
-	33, // 11: turing.v1.ExternalAgentTarget.provider:type_name -> turing.v1.ExternalAgentProvider
-	34, // 12: turing.v1.ExternalAgentTarget.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
-	28, // 13: turing.v1.SkillSnapshot.references:type_name -> turing.v1.SkillSnapshot.ReferencesEntry
-	35, // 14: turing.v1.DiscoveredTool.schema:type_name -> google.protobuf.Struct
-	36, // 15: turing.v1.WorkerCapabilities.models:type_name -> turing.v1.ModelCapability
-	29, // 16: turing.v1.WorkerCapabilities.agent_ids:type_name -> turing.v1.AgentId
+	33, // 9: turing.v1.PinnedPersonaSnapshot.sensitivity:type_name -> turing.v1.MemorySensitivity
+	33, // 10: turing.v1.PinnedProfileSnapshot.sensitivity:type_name -> turing.v1.MemorySensitivity
+	34, // 11: turing.v1.ExternalAgentTarget.provider:type_name -> turing.v1.ExternalAgentProvider
+	35, // 12: turing.v1.ExternalAgentTarget.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
+	29, // 13: turing.v1.SkillSnapshot.references:type_name -> turing.v1.SkillSnapshot.ReferencesEntry
+	36, // 14: turing.v1.DiscoveredTool.schema:type_name -> google.protobuf.Struct
+	37, // 15: turing.v1.WorkerCapabilities.models:type_name -> turing.v1.ModelCapability
+	30, // 16: turing.v1.WorkerCapabilities.agent_ids:type_name -> turing.v1.AgentId
 	10, // 17: turing.v1.WorkerCapabilities.tools:type_name -> turing.v1.DiscoveredTool
-	29, // 18: turing.v1.RuntimeWorkerReady.agent_id:type_name -> turing.v1.AgentId
+	30, // 18: turing.v1.RuntimeWorkerReady.agent_id:type_name -> turing.v1.AgentId
 	10, // 19: turing.v1.RuntimeWorkerReady.tools:type_name -> turing.v1.DiscoveredTool
 	2,  // 20: turing.v1.RuntimeWorkerReady.tool_discovery_status:type_name -> turing.v1.ToolDiscoveryStatus
 	11, // 21: turing.v1.RuntimeWorkerReady.capabilities:type_name -> turing.v1.WorkerCapabilities
 	11, // 22: turing.v1.RuntimeWorkerCapabilitiesUpdated.capabilities:type_name -> turing.v1.WorkerCapabilities
-	35, // 23: turing.v1.RuntimeRunCompleted.usage:type_name -> google.protobuf.Struct
+	36, // 23: turing.v1.RuntimeRunCompleted.usage:type_name -> google.protobuf.Struct
 	15, // 24: turing.v1.RuntimeRunCompleted.token_usage:type_name -> turing.v1.RunTokenUsage
-	0,  // 25: turing.v1.RuntimeRunFailed.failure_origin:type_name -> turing.v1.FailureOrigin
-	1,  // 26: turing.v1.RuntimeRunFailed.automatic_retry_class:type_name -> turing.v1.AutomaticRetryClass
-	12, // 27: turing.v1.RuntimeUpdate.worker_ready:type_name -> turing.v1.RuntimeWorkerReady
-	14, // 28: turing.v1.RuntimeUpdate.heartbeat:type_name -> turing.v1.RuntimeHeartbeat
-	37, // 29: turing.v1.RuntimeUpdate.event:type_name -> turing.v1.TuringEvent
-	38, // 30: turing.v1.RuntimeUpdate.tool_beacon:type_name -> turing.v1.ToolCallBeacon
-	16, // 31: turing.v1.RuntimeUpdate.run_completed:type_name -> turing.v1.RuntimeRunCompleted
-	17, // 32: turing.v1.RuntimeUpdate.run_failed:type_name -> turing.v1.RuntimeRunFailed
-	18, // 33: turing.v1.RuntimeUpdate.run_cancelled_ack:type_name -> turing.v1.RuntimeCancelledAck
-	13, // 34: turing.v1.RuntimeUpdate.worker_capabilities_updated:type_name -> turing.v1.RuntimeWorkerCapabilitiesUpdated
-	19, // 35: turing.v1.RuntimeUpdate.approval_resume_ready:type_name -> turing.v1.RuntimeApprovalResumeReady
-	21, // 36: turing.v1.RuntimeCommand.worker_accepted:type_name -> turing.v1.RuntimeWorkerAccepted
-	3,  // 37: turing.v1.RuntimeCommand.run_assigned:type_name -> turing.v1.AgentJob
-	22, // 38: turing.v1.RuntimeCommand.run_cancelled:type_name -> turing.v1.RuntimeRunCancelled
-	23, // 39: turing.v1.RuntimeCommand.approval_updated:type_name -> turing.v1.RuntimeApprovalUpdated
-	25, // 40: turing.v1.RuntimeCommand.shutdown_requested:type_name -> turing.v1.RuntimeShutdownRequested
-	39, // 41: turing.v1.RuntimeCommand.tool_policy_decision:type_name -> turing.v1.ToolPolicyDecision
-	26, // 42: turing.v1.RuntimeCommand.mcp_registry_changed:type_name -> turing.v1.RuntimeMcpRegistryChanged
-	24, // 43: turing.v1.RuntimeCommand.approval_resume_accepted:type_name -> turing.v1.RuntimeApprovalResumeAccepted
-	20, // 44: turing.v1.RuntimeService.ConnectWorker:input_type -> turing.v1.RuntimeUpdate
-	27, // 45: turing.v1.RuntimeService.ConnectWorker:output_type -> turing.v1.RuntimeCommand
-	45, // [45:46] is the sub-list for method output_type
-	44, // [44:45] is the sub-list for method input_type
-	44, // [44:44] is the sub-list for extension type_name
-	44, // [44:44] is the sub-list for extension extendee
-	0,  // [0:44] is the sub-list for field type_name
+	16, // 25: turing.v1.RuntimeRunCompleted.provider_timing:type_name -> turing.v1.RunProviderTiming
+	0,  // 26: turing.v1.RuntimeRunFailed.failure_origin:type_name -> turing.v1.FailureOrigin
+	1,  // 27: turing.v1.RuntimeRunFailed.automatic_retry_class:type_name -> turing.v1.AutomaticRetryClass
+	12, // 28: turing.v1.RuntimeUpdate.worker_ready:type_name -> turing.v1.RuntimeWorkerReady
+	14, // 29: turing.v1.RuntimeUpdate.heartbeat:type_name -> turing.v1.RuntimeHeartbeat
+	38, // 30: turing.v1.RuntimeUpdate.event:type_name -> turing.v1.TuringEvent
+	39, // 31: turing.v1.RuntimeUpdate.tool_beacon:type_name -> turing.v1.ToolCallBeacon
+	17, // 32: turing.v1.RuntimeUpdate.run_completed:type_name -> turing.v1.RuntimeRunCompleted
+	18, // 33: turing.v1.RuntimeUpdate.run_failed:type_name -> turing.v1.RuntimeRunFailed
+	19, // 34: turing.v1.RuntimeUpdate.run_cancelled_ack:type_name -> turing.v1.RuntimeCancelledAck
+	13, // 35: turing.v1.RuntimeUpdate.worker_capabilities_updated:type_name -> turing.v1.RuntimeWorkerCapabilitiesUpdated
+	20, // 36: turing.v1.RuntimeUpdate.approval_resume_ready:type_name -> turing.v1.RuntimeApprovalResumeReady
+	22, // 37: turing.v1.RuntimeCommand.worker_accepted:type_name -> turing.v1.RuntimeWorkerAccepted
+	3,  // 38: turing.v1.RuntimeCommand.run_assigned:type_name -> turing.v1.AgentJob
+	23, // 39: turing.v1.RuntimeCommand.run_cancelled:type_name -> turing.v1.RuntimeRunCancelled
+	24, // 40: turing.v1.RuntimeCommand.approval_updated:type_name -> turing.v1.RuntimeApprovalUpdated
+	26, // 41: turing.v1.RuntimeCommand.shutdown_requested:type_name -> turing.v1.RuntimeShutdownRequested
+	40, // 42: turing.v1.RuntimeCommand.tool_policy_decision:type_name -> turing.v1.ToolPolicyDecision
+	27, // 43: turing.v1.RuntimeCommand.mcp_registry_changed:type_name -> turing.v1.RuntimeMcpRegistryChanged
+	25, // 44: turing.v1.RuntimeCommand.approval_resume_accepted:type_name -> turing.v1.RuntimeApprovalResumeAccepted
+	21, // 45: turing.v1.RuntimeService.ConnectWorker:input_type -> turing.v1.RuntimeUpdate
+	28, // 46: turing.v1.RuntimeService.ConnectWorker:output_type -> turing.v1.RuntimeCommand
+	46, // [46:47] is the sub-list for method output_type
+	45, // [45:46] is the sub-list for method input_type
+	45, // [45:45] is the sub-list for extension type_name
+	45, // [45:45] is the sub-list for extension extendee
+	0,  // [0:45] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_runtime_proto_init() }
@@ -2935,7 +3018,8 @@ func file_turing_v1_runtime_proto_init() {
 	file_turing_v1_events_proto_init()
 	file_turing_v1_tools_proto_init()
 	file_turing_v1_runtime_proto_msgTypes[12].OneofWrappers = []any{}
-	file_turing_v1_runtime_proto_msgTypes[17].OneofWrappers = []any{
+	file_turing_v1_runtime_proto_msgTypes[13].OneofWrappers = []any{}
+	file_turing_v1_runtime_proto_msgTypes[18].OneofWrappers = []any{
 		(*RuntimeUpdate_WorkerReady)(nil),
 		(*RuntimeUpdate_Heartbeat)(nil),
 		(*RuntimeUpdate_Event)(nil),
@@ -2946,7 +3030,7 @@ func file_turing_v1_runtime_proto_init() {
 		(*RuntimeUpdate_WorkerCapabilitiesUpdated)(nil),
 		(*RuntimeUpdate_ApprovalResumeReady)(nil),
 	}
-	file_turing_v1_runtime_proto_msgTypes[24].OneofWrappers = []any{
+	file_turing_v1_runtime_proto_msgTypes[25].OneofWrappers = []any{
 		(*RuntimeCommand_WorkerAccepted)(nil),
 		(*RuntimeCommand_RunAssigned)(nil),
 		(*RuntimeCommand_RunCancelled)(nil),
@@ -2962,7 +3046,7 @@ func file_turing_v1_runtime_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_runtime_proto_rawDesc), len(file_turing_v1_runtime_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   26,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

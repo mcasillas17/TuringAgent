@@ -2,6 +2,9 @@ import 'dart:async';
 
 import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
+import '../models/backend_health.dart';
+
+export '../models/backend_health.dart';
 import '../models/agent_profile.dart';
 import '../models/delegation.dart';
 import '../models/approval.dart';
@@ -1207,22 +1210,9 @@ abstract interface class PseudoServerPolicyApi {
   });
 }
 
-/// Snapshot returned by the backend's `HealthService.Check` and `Version`
-/// RPCs, used by Settings to verify connectivity and display the server build.
-class BackendHealth {
-  const BackendHealth({
-    required this.ok,
-    this.version = '',
-    this.schemaVersion = '',
-  });
-
-  final bool ok;
-  final String version;
-  final String schemaVersion;
-}
-
-/// Opt-in health probe interface so Settings can verify a backend URL and API
-/// key without breaking test fakes that implement [TuringApi].
+/// Opt-in health probe interface so Settings and Telemetry can verify a
+/// backend URL/API key and inspect structured readiness without breaking test
+/// fakes that implement [TuringApi].
 abstract interface class BackendHealthApi {
   Future<BackendHealth> checkHealth();
 }
