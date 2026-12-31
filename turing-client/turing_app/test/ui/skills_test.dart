@@ -98,6 +98,60 @@ void main() {
     expect(find.text('Try again'), findsOneWidget);
   });
 
+  testWidgets(
+    'shows compatibility metadata, untrusted allowed-tools, and inert executable warnings',
+    (tester) async {
+      final api = _SkillApi()
+        ..skills.add(
+          _skill(
+            id: 'docs/pdf-processing',
+            name: 'pdf-processing',
+            description: 'Extracts text and tables from PDFs.',
+            body: 'Use references before editing.',
+            version: '1.0',
+            author: 'example-org',
+            license: 'Apache-2.0',
+            compatibility: 'Designed for Claude Code and TuringAgent',
+            metadata: const {'domain': 'documents', 'tier': 'portable'},
+            allowedTools: const ['Bash(git:*)', 'Read'],
+            unsupportedContent: const [
+              SkillUnsupportedContent(
+                path: 'scripts/extract.py',
+                reason:
+                    'script in scripts/ directory (inert; Turing never executes skill scripts)',
+              ),
+            ],
+          ),
+        );
+      await _pumpSkills(tester, api, brightness: Brightness.dark);
+
+      expect(
+        find.textContaining('Compatibility: Designed for Claude Code'),
+        findsOneWidget,
+      );
+      expect(find.text('domain: documents'), findsOneWidget);
+      expect(find.text('tier: portable'), findsOneWidget);
+      expect(
+        find.text('Requested tools (untrusted — not honored)'),
+        findsOneWidget,
+      );
+      expect(find.text('Bash(git:*)'), findsOneWidget);
+      expect(find.text('Read'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(
+        find.text('Unsupported executable content (inert)'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('scripts/extract.py'), findsOneWidget);
+
+      // Tapping an allowed-tools chip must never grant a capability or enable the skill.
+      await tester.tap(find.text('Bash(git:*)'));
+      await tester.pumpAndSettle();
+      expect(api.grantCalls, isEmpty);
+      expect(api.enableCalls, isEmpty);
+    },
+  );
+
   testWidgets('browser does not overflow compact landscape layouts', (
     tester,
   ) async {
@@ -108,6 +162,15 @@ void main() {
             id: 'category/skill-$index',
             name: 'Skill $index',
             body: 'A body that remains readable in compact layouts.',
+            compatibility: 'Requires git and jq on host',
+            metadata: const {'domain': 'ops', 'tier': 'portable'},
+            allowedTools: const ['Bash(git:*)', 'Read', 'Grep'],
+            unsupportedContent: const [
+              SkillUnsupportedContent(
+                path: 'scripts/check.sh',
+                reason: 'script in scripts/ directory (inert)',
+              ),
+            ],
             requires: const ['files.read', 'files.update'],
             missing: const ['files.read', 'files.update'],
           ),
@@ -125,11 +188,16 @@ Skill _skill({
   String body = '',
   String version = '',
   String author = '',
+  String license = '',
   bool enabled = false,
   List<String> requires = const [],
   List<String> granted = const [],
   List<String> missing = const [],
   String parseError = '',
+  String compatibility = '',
+  Map<String, String> metadata = const {},
+  List<String> allowedTools = const [],
+  List<SkillUnsupportedContent> unsupportedContent = const [],
 }) => Skill(
   skillId: id,
   name: name,
@@ -138,19 +206,24 @@ Skill _skill({
   category: id.split('/').first,
   version: version,
   author: author,
-  license: '',
+  license: license,
   requires: requires,
   grantedCapabilities: granted,
   missingCapabilities: missing,
   enabled: enabled,
   parseError: parseError,
   folderPath: '/skills/$id',
+  compatibility: compatibility,
+  metadata: metadata,
+  allowedTools: allowedTools,
+  unsupportedContent: unsupportedContent,
 );
 
 Future<void> _pumpSkills(
   WidgetTester tester,
   _SkillApi api, {
   Size size = const Size(1200, 900),
+  Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -158,6 +231,7 @@ Future<void> _pumpSkills(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
+      theme: ThemeData(brightness: brightness),
       home: Scaffold(body: SkillsPage(apiClient: api)),
     ),
   );

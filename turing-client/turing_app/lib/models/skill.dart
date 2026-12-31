@@ -1,3 +1,14 @@
+/// An unsupported executable or script file detected inside a skill bundle.
+///
+/// TuringAgent never executes skill bundle files; scripts and non-reference
+/// files are also excluded from prompts.
+class SkillUnsupportedContent {
+  const SkillUnsupportedContent({required this.path, required this.reason});
+
+  final String path;
+  final String reason;
+}
+
 /// A file-backed skill and the local decisions that control whether it loads.
 ///
 /// The descriptive fields and body are read from `SKILL.md`. Only [enabled]
@@ -18,6 +29,10 @@ class Skill {
     required this.enabled,
     required this.parseError,
     required this.folderPath,
+    this.compatibility = '',
+    this.metadata = const {},
+    this.allowedTools = const [],
+    this.unsupportedContent = const [],
   });
 
   final String skillId;
@@ -34,6 +49,10 @@ class Skill {
   final bool enabled;
   final String parseError;
   final String folderPath;
+  final String compatibility;
+  final Map<String, String> metadata;
+  final List<String> allowedTools;
+  final List<SkillUnsupportedContent> unsupportedContent;
 
   Skill copyWith({
     String? skillId,
@@ -50,6 +69,10 @@ class Skill {
     bool? enabled,
     String? parseError,
     String? folderPath,
+    String? compatibility,
+    Map<String, String>? metadata,
+    List<String>? allowedTools,
+    List<SkillUnsupportedContent>? unsupportedContent,
   }) => Skill(
     skillId: skillId ?? this.skillId,
     name: name ?? this.name,
@@ -65,5 +88,9 @@ class Skill {
     enabled: enabled ?? this.enabled,
     parseError: parseError ?? this.parseError,
     folderPath: folderPath ?? this.folderPath,
+    compatibility: compatibility ?? this.compatibility,
+    metadata: metadata ?? this.metadata,
+    allowedTools: allowedTools ?? this.allowedTools,
+    unsupportedContent: unsupportedContent ?? this.unsupportedContent,
   );
 }

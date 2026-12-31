@@ -15,6 +15,21 @@ import 'dart:convert' as $convert;
 import 'dart:core' as $core;
 import 'dart:typed_data' as $typed_data;
 
+@$core.Deprecated('Use skillUnsupportedContentDescriptor instead')
+const SkillUnsupportedContent$json = {
+  '1': 'SkillUnsupportedContent',
+  '2': [
+    {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'reason', '3': 2, '4': 1, '5': 9, '10': 'reason'},
+  ],
+};
+
+/// Descriptor for `SkillUnsupportedContent`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List skillUnsupportedContentDescriptor =
+    $convert.base64Decode(
+        'ChdTa2lsbFVuc3VwcG9ydGVkQ29udGVudBISCgRwYXRoGAEgASgJUgRwYXRoEhYKBnJlYXNvbh'
+        'gCIAEoCVIGcmVhc29u');
+
 @$core.Deprecated('Use skillDescriptor instead')
 const Skill$json = {
   '1': 'Skill',
@@ -45,7 +60,36 @@ const Skill$json = {
     {'1': 'enabled', '3': 12, '4': 1, '5': 8, '10': 'enabled'},
     {'1': 'parse_error', '3': 13, '4': 1, '5': 9, '10': 'parseError'},
     {'1': 'folder_path', '3': 14, '4': 1, '5': 9, '10': 'folderPath'},
+    {'1': 'compatibility', '3': 15, '4': 1, '5': 9, '10': 'compatibility'},
+    {
+      '1': 'metadata',
+      '3': 16,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.Skill.MetadataEntry',
+      '10': 'metadata'
+    },
+    {'1': 'allowed_tools', '3': 17, '4': 3, '5': 9, '10': 'allowedTools'},
+    {
+      '1': 'unsupported_content',
+      '3': 18,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.SkillUnsupportedContent',
+      '10': 'unsupportedContent'
+    },
   ],
+  '3': [Skill_MetadataEntry$json],
+};
+
+@$core.Deprecated('Use skillDescriptor instead')
+const Skill_MetadataEntry$json = {
+  '1': 'MetadataEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
 };
 
 /// Descriptor for `Skill`. Decode as a `google.protobuf.DescriptorProto`.
@@ -57,7 +101,12 @@ final $typed_data.Uint8List skillDescriptor = $convert.base64Decode(
     'ZXMYCSADKAlSCHJlcXVpcmVzEjEKFGdyYW50ZWRfY2FwYWJpbGl0aWVzGAogAygJUhNncmFudG'
     'VkQ2FwYWJpbGl0aWVzEjEKFG1pc3NpbmdfY2FwYWJpbGl0aWVzGAsgAygJUhNtaXNzaW5nQ2Fw'
     'YWJpbGl0aWVzEhgKB2VuYWJsZWQYDCABKAhSB2VuYWJsZWQSHwoLcGFyc2VfZXJyb3IYDSABKA'
-    'lSCnBhcnNlRXJyb3ISHwoLZm9sZGVyX3BhdGgYDiABKAlSCmZvbGRlclBhdGg=');
+    'lSCnBhcnNlRXJyb3ISHwoLZm9sZGVyX3BhdGgYDiABKAlSCmZvbGRlclBhdGgSJAoNY29tcGF0'
+    'aWJpbGl0eRgPIAEoCVINY29tcGF0aWJpbGl0eRI6CghtZXRhZGF0YRgQIAMoCzIeLnR1cmluZy'
+    '52MS5Ta2lsbC5NZXRhZGF0YUVudHJ5UghtZXRhZGF0YRIjCg1hbGxvd2VkX3Rvb2xzGBEgAygJ'
+    'UgxhbGxvd2VkVG9vbHMSUwoTdW5zdXBwb3J0ZWRfY29udGVudBgSIAMoCzIiLnR1cmluZy52MS'
+    '5Ta2lsbFVuc3VwcG9ydGVkQ29udGVudFISdW5zdXBwb3J0ZWRDb250ZW50GjsKDU1ldGFkYXRh'
+    'RW50cnkSEAoDa2V5GAEgASgJUgNrZXkSFAoFdmFsdWUYAiABKAlSBXZhbHVlOgI4AQ==');
 
 @$core.Deprecated('Use listSkillsRequestDescriptor instead')
 const ListSkillsRequest$json = {

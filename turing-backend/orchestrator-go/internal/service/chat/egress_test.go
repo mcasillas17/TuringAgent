@@ -173,12 +173,15 @@ func TestDisclosureKeepsAllTwelveSkillsWhileSameRunNoticeNamesEight(t *testing.T
 
 func TestSkillDisplayNamesAreSanitizedOnDisclosureAndNotice(t *testing.T) {
 	h := newHarness(t)
-	longName := "Line\\n" + strings.Repeat("界", 90)
+	longName := "Line " + strings.Repeat("界", 90)
 	writeRawChatSkill(t, h, "alpha/long", "---\nname: \""+longName+"\"\ndescription: Long\n---\nBody.\n")
+	// SKL-001 fails closed on control/bidi names and invalid folder paths so
+	// hostile skills never enter egress disclosures or run notices.
+	writeRawChatSkill(t, h, "alpha/newline", "---\nname: \"Line\\nInjected\"\ndescription: Newline\n---\nBody.\n")
 	writeRawChatSkill(t, h, "beta/invisible", "---\nname: \u200b\u202e\u2066\ndescription: Invisible\n---\nBody.\n")
 	hostileSkillID := "\u200b/\u2066"
 	writeRawChatSkill(t, h, hostileSkillID, "---\nname: \u200b\u202e\u2066\ndescription: Invisible folder\n---\nBody.\n")
-	for _, id := range []string{"alpha/long", "beta/invisible", hostileSkillID} {
+	for _, id := range []string{"alpha/long", "alpha/newline", "beta/invisible", hostileSkillID} {
 		if _, err := h.repo.SetSkillEnabled(context.Background(), id, true); err != nil {
 			t.Fatal(err)
 		}
@@ -196,11 +199,9 @@ func TestSkillDisplayNamesAreSanitizedOnDisclosureAndNotice(t *testing.T) {
 	}
 	disclosure := prepared.GetDisclosure()
 	wantLong := "Line " + strings.Repeat("界", 74) + "…"
-	if len(disclosure.GetSkills()) != 3 ||
-		disclosure.GetSkills()[0].GetDisplayName() != wantLong ||
-		disclosure.GetSkills()[1].GetDisplayName() != "beta/invisible" ||
-		disclosure.GetSkills()[2].GetSkillId() != hostileSkillID ||
-		disclosure.GetSkills()[2].GetDisplayName() != "(unnamed)" {
+	if len(disclosure.GetSkills()) != 1 ||
+		disclosure.GetSkills()[0].GetSkillId() != "alpha/long" ||
+		disclosure.GetSkills()[0].GetDisplayName() != wantLong {
 		t.Fatalf("sanitized disclosures = %+v", disclosure.GetSkills())
 	}
 	request.RemoteEgressConsent = &turingv1.RemoteEgressConsent{
@@ -216,7 +217,7 @@ func TestSkillDisplayNamesAreSanitizedOnDisclosureAndNotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := replayRunNoticeNote(t, h, request.GetSessionId(), queued.GetRunQueued().GetRunId())
-	if !strings.Contains(note, wantLong) || !strings.Contains(note, "beta/invisible") || !strings.Contains(note, "(unnamed)") ||
+	if !strings.Contains(note, wantLong) || strings.Contains(note, "Injected") ||
 		strings.ContainsAny(note, "\n\r") || strings.ContainsFunc(note, func(current rune) bool {
 		return current == '\u200b' || current == '\u202e' || current == '\u2066'
 	}) {

@@ -171,6 +171,8 @@ class _SkillCard extends StatelessWidget {
       if (skill.author.isNotEmpty) 'Author ${skill.author}',
       if (skill.license.isNotEmpty) 'License ${skill.license}',
     ];
+    final metadataEntries = skill.metadata.entries.toList()
+      ..sort((left, right) => left.key.compareTo(right.key));
     return Material(
       color: palette.surface,
       shape: RoundedRectangleBorder(
@@ -229,12 +231,32 @@ class _SkillCard extends StatelessWidget {
             ],
             if (skill.parseError.isNotEmpty) ...[
               const SizedBox(height: 12),
-              _StatusBox(
-                icon: Icons.warning_amber_rounded,
+              _ParseErrorBanner(
+                palette: palette,
                 text: 'SKILL.md could not be parsed: ${skill.parseError}',
-                color: AppColors.danger,
               ),
             ] else ...[
+              if (skill.compatibility.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                _CompatibilityBox(
+                  palette: palette,
+                  compatibility: skill.compatibility,
+                ),
+              ],
+              if (metadataEntries.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final entry in metadataEntries)
+                      _MetadataPill(
+                        palette: palette,
+                        label: '${entry.key}: ${entry.value}',
+                      ),
+                  ],
+                ),
+              ],
               if (skill.description.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -251,6 +273,20 @@ class _SkillCard extends StatelessWidget {
                     height: 1.5,
                     color: palette.text,
                   ),
+                ),
+              ],
+              if (skill.allowedTools.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _AllowedToolsNotice(
+                  palette: palette,
+                  allowedTools: skill.allowedTools,
+                ),
+              ],
+              if (skill.unsupportedContent.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _UnsupportedContentNotice(
+                  palette: palette,
+                  entries: skill.unsupportedContent,
                 ),
               ],
               const SizedBox(height: 12),
@@ -308,6 +344,276 @@ class _SkillCard extends StatelessWidget {
       return AppColors.warning;
     }
     return AppColors.success;
+  }
+}
+
+class _ParseErrorBanner extends StatelessWidget {
+  const _ParseErrorBanner({required this.palette, required this.text});
+
+  final AppPalette palette;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.errorContainer,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: palette.danger.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 16, color: palette.danger),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SelectableText(
+              text,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: palette.onErrorContainer,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompatibilityBox extends StatelessWidget {
+  const _CompatibilityBox({required this.palette, required this.compatibility});
+
+  final AppPalette palette;
+  final String compatibility;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: palette.violet.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.tune_rounded, size: 15, color: palette.violet),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              'Compatibility: $compatibility',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.35,
+                color: palette.textMuted,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetadataPill extends StatelessWidget {
+  const _MetadataPill({required this.palette, required this.label});
+
+  final AppPalette palette;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(9999),
+        border: Border.all(color: palette.border),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
+          color: palette.textMuted,
+        ),
+      ),
+    );
+  }
+}
+
+class _AllowedToolsNotice extends StatelessWidget {
+  const _AllowedToolsNotice({
+    required this.palette,
+    required this.allowedTools,
+  });
+
+  final AppPalette palette;
+  final List<String> allowedTools;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: palette.warning.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.shield_outlined, size: 16, color: palette.warning),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Requested tools (untrusted — not honored)',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.warning,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Listed by SKILL.md allowed-tools for inspection only. Turing '
+            'never uses allowed-tools to enable tools, grant capabilities, or '
+            'authorize calls.',
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.4,
+              color: palette.textMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final tool in allowedTools)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.surface,
+                    borderRadius: BorderRadius.circular(9999),
+                    border: Border.all(color: palette.border),
+                  ),
+                  child: Text(
+                    tool,
+                    style: TextStyle(
+                      fontFamily: 'Menlo',
+                      fontSize: 12,
+                      color: palette.text,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnsupportedContentNotice extends StatelessWidget {
+  const _UnsupportedContentNotice({
+    required this.palette,
+    required this.entries,
+  });
+
+  final AppPalette palette;
+  final List<SkillUnsupportedContent> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: palette.warning.withValues(alpha: 0.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 16,
+                color: palette.warning,
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Unsupported executable content (inert)',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.warning,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Turing never executes skill bundle files. Scripts and '
+            'non-reference files are also excluded from prompts.',
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.4,
+              color: palette.textMuted,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (var index = 0; index < entries.length; index++) ...[
+            if (index > 0) const SizedBox(height: 6),
+            SelectableText.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: entries[index].path,
+                    style: TextStyle(
+                      fontFamily: 'Menlo',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: palette.text,
+                    ),
+                  ),
+                  TextSpan(
+                    text: ' — ${entries[index].reason}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 }
 

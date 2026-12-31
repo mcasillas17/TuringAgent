@@ -21,6 +21,61 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// An unsupported executable or script file detected inside a skill bundle.
+// TuringAgent never executes files from a skill bundle; scripts and
+// non-reference files are also excluded from prompts.
+type SkillUnsupportedContent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SkillUnsupportedContent) Reset() {
+	*x = SkillUnsupportedContent{}
+	mi := &file_turing_v1_skills_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SkillUnsupportedContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SkillUnsupportedContent) ProtoMessage() {}
+
+func (x *SkillUnsupportedContent) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_skills_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SkillUnsupportedContent.ProtoReflect.Descriptor instead.
+func (*SkillUnsupportedContent) Descriptor() ([]byte, []int) {
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *SkillUnsupportedContent) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SkillUnsupportedContent) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 // A SKILL.md file and the user's decisions about whether it may load.
 // Metadata and body come from disk on every read; only enabled and capability
 // grants are persisted in SQLite.
@@ -40,13 +95,24 @@ type Skill struct {
 	Enabled             bool                   `protobuf:"varint,12,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	ParseError          string                 `protobuf:"bytes,13,opt,name=parse_error,json=parseError,proto3" json:"parse_error,omitempty"`
 	FolderPath          string                 `protobuf:"bytes,14,opt,name=folder_path,json=folderPath,proto3" json:"folder_path,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Standard Agent Skills compatibility note (untrusted informational metadata).
+	Compatibility string `protobuf:"bytes,15,opt,name=compatibility,proto3" json:"compatibility,omitempty"`
+	// Standard Agent Skills arbitrary string metadata map (untrusted metadata).
+	Metadata map[string]string `protobuf:"bytes,16,rep,name=metadata,proto3" json:"metadata,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Standard Agent Skills `allowed-tools` entries parsed from SKILL.md.
+	// Strictly untrusted requested metadata for owner inspection; never enables
+	// a tool, grants a capability, modifies tool policy, or authorizes a call.
+	AllowedTools []string `protobuf:"bytes,17,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"`
+	// Unsupported executable or script files detected inside the skill bundle.
+	// Never executed; scripts and non-reference files are excluded from prompts.
+	UnsupportedContent []*SkillUnsupportedContent `protobuf:"bytes,18,rep,name=unsupported_content,json=unsupportedContent,proto3" json:"unsupported_content,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Skill) Reset() {
 	*x = Skill{}
-	mi := &file_turing_v1_skills_proto_msgTypes[0]
+	mi := &file_turing_v1_skills_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -58,7 +124,7 @@ func (x *Skill) String() string {
 func (*Skill) ProtoMessage() {}
 
 func (x *Skill) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_skills_proto_msgTypes[0]
+	mi := &file_turing_v1_skills_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -71,7 +137,7 @@ func (x *Skill) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Skill.ProtoReflect.Descriptor instead.
 func (*Skill) Descriptor() ([]byte, []int) {
-	return file_turing_v1_skills_proto_rawDescGZIP(), []int{0}
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Skill) GetSkillId() string {
@@ -172,6 +238,34 @@ func (x *Skill) GetFolderPath() string {
 	return ""
 }
 
+func (x *Skill) GetCompatibility() string {
+	if x != nil {
+		return x.Compatibility
+	}
+	return ""
+}
+
+func (x *Skill) GetMetadata() map[string]string {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *Skill) GetAllowedTools() []string {
+	if x != nil {
+		return x.AllowedTools
+	}
+	return nil
+}
+
+func (x *Skill) GetUnsupportedContent() []*SkillUnsupportedContent {
+	if x != nil {
+		return x.UnsupportedContent
+	}
+	return nil
+}
+
 type ListSkillsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -180,7 +274,7 @@ type ListSkillsRequest struct {
 
 func (x *ListSkillsRequest) Reset() {
 	*x = ListSkillsRequest{}
-	mi := &file_turing_v1_skills_proto_msgTypes[1]
+	mi := &file_turing_v1_skills_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -192,7 +286,7 @@ func (x *ListSkillsRequest) String() string {
 func (*ListSkillsRequest) ProtoMessage() {}
 
 func (x *ListSkillsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_skills_proto_msgTypes[1]
+	mi := &file_turing_v1_skills_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -205,7 +299,7 @@ func (x *ListSkillsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillsRequest.ProtoReflect.Descriptor instead.
 func (*ListSkillsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_skills_proto_rawDescGZIP(), []int{1}
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{2}
 }
 
 type ListSkillsResponse struct {
@@ -217,7 +311,7 @@ type ListSkillsResponse struct {
 
 func (x *ListSkillsResponse) Reset() {
 	*x = ListSkillsResponse{}
-	mi := &file_turing_v1_skills_proto_msgTypes[2]
+	mi := &file_turing_v1_skills_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -229,7 +323,7 @@ func (x *ListSkillsResponse) String() string {
 func (*ListSkillsResponse) ProtoMessage() {}
 
 func (x *ListSkillsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_skills_proto_msgTypes[2]
+	mi := &file_turing_v1_skills_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -242,7 +336,7 @@ func (x *ListSkillsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSkillsResponse.ProtoReflect.Descriptor instead.
 func (*ListSkillsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_skills_proto_rawDescGZIP(), []int{2}
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListSkillsResponse) GetSkills() []*Skill {
@@ -261,7 +355,7 @@ type GetSkillRequest struct {
 
 func (x *GetSkillRequest) Reset() {
 	*x = GetSkillRequest{}
-	mi := &file_turing_v1_skills_proto_msgTypes[3]
+	mi := &file_turing_v1_skills_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -273,7 +367,7 @@ func (x *GetSkillRequest) String() string {
 func (*GetSkillRequest) ProtoMessage() {}
 
 func (x *GetSkillRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_skills_proto_msgTypes[3]
+	mi := &file_turing_v1_skills_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -286,7 +380,7 @@ func (x *GetSkillRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillRequest.ProtoReflect.Descriptor instead.
 func (*GetSkillRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_skills_proto_rawDescGZIP(), []int{3}
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetSkillRequest) GetSkillId() string {
@@ -306,7 +400,7 @@ type SetSkillEnabledRequest struct {
 
 func (x *SetSkillEnabledRequest) Reset() {
 	*x = SetSkillEnabledRequest{}
-	mi := &file_turing_v1_skills_proto_msgTypes[4]
+	mi := &file_turing_v1_skills_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -318,7 +412,7 @@ func (x *SetSkillEnabledRequest) String() string {
 func (*SetSkillEnabledRequest) ProtoMessage() {}
 
 func (x *SetSkillEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_skills_proto_msgTypes[4]
+	mi := &file_turing_v1_skills_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -331,7 +425,7 @@ func (x *SetSkillEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSkillEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetSkillEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_skills_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SetSkillEnabledRequest) GetSkillId() string {
@@ -359,7 +453,7 @@ type SetSkillCapabilityGrantRequest struct {
 
 func (x *SetSkillCapabilityGrantRequest) Reset() {
 	*x = SetSkillCapabilityGrantRequest{}
-	mi := &file_turing_v1_skills_proto_msgTypes[5]
+	mi := &file_turing_v1_skills_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -371,7 +465,7 @@ func (x *SetSkillCapabilityGrantRequest) String() string {
 func (*SetSkillCapabilityGrantRequest) ProtoMessage() {}
 
 func (x *SetSkillCapabilityGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_skills_proto_msgTypes[5]
+	mi := &file_turing_v1_skills_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -384,7 +478,7 @@ func (x *SetSkillCapabilityGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSkillCapabilityGrantRequest.ProtoReflect.Descriptor instead.
 func (*SetSkillCapabilityGrantRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_skills_proto_rawDescGZIP(), []int{5}
+	return file_turing_v1_skills_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SetSkillCapabilityGrantRequest) GetSkillId() string {
@@ -412,7 +506,10 @@ var File_turing_v1_skills_proto protoreflect.FileDescriptor
 
 const file_turing_v1_skills_proto_rawDesc = "" +
 	"\n" +
-	"\x16turing/v1/skills.proto\x12\tturing.v1\"\xb2\x03\n" +
+	"\x16turing/v1/skills.proto\x12\tturing.v1\"E\n" +
+	"\x17SkillUnsupportedContent\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xcb\x05\n" +
 	"\x05Skill\x12\x19\n" +
 	"\bskill_id\x18\x01 \x01(\tR\askillId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -430,7 +527,14 @@ const file_turing_v1_skills_proto_rawDesc = "" +
 	"\vparse_error\x18\r \x01(\tR\n" +
 	"parseError\x12\x1f\n" +
 	"\vfolder_path\x18\x0e \x01(\tR\n" +
-	"folderPath\"\x13\n" +
+	"folderPath\x12$\n" +
+	"\rcompatibility\x18\x0f \x01(\tR\rcompatibility\x12:\n" +
+	"\bmetadata\x18\x10 \x03(\v2\x1e.turing.v1.Skill.MetadataEntryR\bmetadata\x12#\n" +
+	"\rallowed_tools\x18\x11 \x03(\tR\fallowedTools\x12S\n" +
+	"\x13unsupported_content\x18\x12 \x03(\v2\".turing.v1.SkillUnsupportedContentR\x12unsupportedContent\x1a;\n" +
+	"\rMetadataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x13\n" +
 	"\x11ListSkillsRequest\">\n" +
 	"\x12ListSkillsResponse\x12(\n" +
 	"\x06skills\x18\x01 \x03(\v2\x10.turing.v1.SkillR\x06skills\",\n" +
@@ -464,30 +568,34 @@ func file_turing_v1_skills_proto_rawDescGZIP() []byte {
 	return file_turing_v1_skills_proto_rawDescData
 }
 
-var file_turing_v1_skills_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_turing_v1_skills_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_turing_v1_skills_proto_goTypes = []any{
-	(*Skill)(nil),                          // 0: turing.v1.Skill
-	(*ListSkillsRequest)(nil),              // 1: turing.v1.ListSkillsRequest
-	(*ListSkillsResponse)(nil),             // 2: turing.v1.ListSkillsResponse
-	(*GetSkillRequest)(nil),                // 3: turing.v1.GetSkillRequest
-	(*SetSkillEnabledRequest)(nil),         // 4: turing.v1.SetSkillEnabledRequest
-	(*SetSkillCapabilityGrantRequest)(nil), // 5: turing.v1.SetSkillCapabilityGrantRequest
+	(*SkillUnsupportedContent)(nil),        // 0: turing.v1.SkillUnsupportedContent
+	(*Skill)(nil),                          // 1: turing.v1.Skill
+	(*ListSkillsRequest)(nil),              // 2: turing.v1.ListSkillsRequest
+	(*ListSkillsResponse)(nil),             // 3: turing.v1.ListSkillsResponse
+	(*GetSkillRequest)(nil),                // 4: turing.v1.GetSkillRequest
+	(*SetSkillEnabledRequest)(nil),         // 5: turing.v1.SetSkillEnabledRequest
+	(*SetSkillCapabilityGrantRequest)(nil), // 6: turing.v1.SetSkillCapabilityGrantRequest
+	nil,                                    // 7: turing.v1.Skill.MetadataEntry
 }
 var file_turing_v1_skills_proto_depIdxs = []int32{
-	0, // 0: turing.v1.ListSkillsResponse.skills:type_name -> turing.v1.Skill
-	1, // 1: turing.v1.SkillService.ListSkills:input_type -> turing.v1.ListSkillsRequest
-	3, // 2: turing.v1.SkillService.GetSkill:input_type -> turing.v1.GetSkillRequest
-	4, // 3: turing.v1.SkillService.SetSkillEnabled:input_type -> turing.v1.SetSkillEnabledRequest
-	5, // 4: turing.v1.SkillService.SetSkillCapabilityGrant:input_type -> turing.v1.SetSkillCapabilityGrantRequest
-	2, // 5: turing.v1.SkillService.ListSkills:output_type -> turing.v1.ListSkillsResponse
-	0, // 6: turing.v1.SkillService.GetSkill:output_type -> turing.v1.Skill
-	0, // 7: turing.v1.SkillService.SetSkillEnabled:output_type -> turing.v1.Skill
-	0, // 8: turing.v1.SkillService.SetSkillCapabilityGrant:output_type -> turing.v1.Skill
-	5, // [5:9] is the sub-list for method output_type
-	1, // [1:5] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	7, // 0: turing.v1.Skill.metadata:type_name -> turing.v1.Skill.MetadataEntry
+	0, // 1: turing.v1.Skill.unsupported_content:type_name -> turing.v1.SkillUnsupportedContent
+	1, // 2: turing.v1.ListSkillsResponse.skills:type_name -> turing.v1.Skill
+	2, // 3: turing.v1.SkillService.ListSkills:input_type -> turing.v1.ListSkillsRequest
+	4, // 4: turing.v1.SkillService.GetSkill:input_type -> turing.v1.GetSkillRequest
+	5, // 5: turing.v1.SkillService.SetSkillEnabled:input_type -> turing.v1.SetSkillEnabledRequest
+	6, // 6: turing.v1.SkillService.SetSkillCapabilityGrant:input_type -> turing.v1.SetSkillCapabilityGrantRequest
+	3, // 7: turing.v1.SkillService.ListSkills:output_type -> turing.v1.ListSkillsResponse
+	1, // 8: turing.v1.SkillService.GetSkill:output_type -> turing.v1.Skill
+	1, // 9: turing.v1.SkillService.SetSkillEnabled:output_type -> turing.v1.Skill
+	1, // 10: turing.v1.SkillService.SetSkillCapabilityGrant:output_type -> turing.v1.Skill
+	7, // [7:11] is the sub-list for method output_type
+	3, // [3:7] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_skills_proto_init() }
@@ -501,7 +609,7 @@ func file_turing_v1_skills_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_skills_proto_rawDesc), len(file_turing_v1_skills_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

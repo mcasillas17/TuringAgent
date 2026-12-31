@@ -86,6 +86,23 @@ func toProtoList(skills []repository.Skill) []*turingv1.Skill {
 }
 
 func toProto(skill repository.Skill) *turingv1.Skill {
+	var metadata map[string]string
+	if len(skill.Metadata) > 0 {
+		metadata = make(map[string]string, len(skill.Metadata))
+		for key, value := range skill.Metadata {
+			metadata[key] = value
+		}
+	}
+	var unsupported []*turingv1.SkillUnsupportedContent
+	if len(skill.UnsupportedContent) > 0 {
+		unsupported = make([]*turingv1.SkillUnsupportedContent, len(skill.UnsupportedContent))
+		for index, item := range skill.UnsupportedContent {
+			unsupported[index] = &turingv1.SkillUnsupportedContent{
+				Path:   item.Path,
+				Reason: item.Reason,
+			}
+		}
+	}
 	return &turingv1.Skill{
 		SkillId:             skill.SkillID,
 		Name:                skill.Name,
@@ -101,5 +118,9 @@ func toProto(skill repository.Skill) *turingv1.Skill {
 		Enabled:             skill.Enabled,
 		ParseError:          skill.ParseError,
 		FolderPath:          skill.FolderPath,
+		Compatibility:       skill.Compatibility,
+		Metadata:            metadata,
+		AllowedTools:        append([]string(nil), skill.AllowedTools...),
+		UnsupportedContent:  unsupported,
 	}
 }

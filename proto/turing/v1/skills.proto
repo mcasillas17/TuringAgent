@@ -4,6 +4,14 @@ package turing.v1;
 
 option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
 
+// An unsupported executable or script file detected inside a skill bundle.
+// TuringAgent never executes files from a skill bundle; scripts and
+// non-reference files are also excluded from prompts.
+message SkillUnsupportedContent {
+  string path = 1;
+  string reason = 2;
+}
+
 // A SKILL.md file and the user's decisions about whether it may load.
 // Metadata and body come from disk on every read; only enabled and capability
 // grants are persisted in SQLite.
@@ -22,6 +30,17 @@ message Skill {
   bool enabled = 12;
   string parse_error = 13;
   string folder_path = 14;
+  // Standard Agent Skills compatibility note (untrusted informational metadata).
+  string compatibility = 15;
+  // Standard Agent Skills arbitrary string metadata map (untrusted metadata).
+  map<string, string> metadata = 16;
+  // Standard Agent Skills `allowed-tools` entries parsed from SKILL.md.
+  // Strictly untrusted requested metadata for owner inspection; never enables
+  // a tool, grants a capability, modifies tool policy, or authorizes a call.
+  repeated string allowed_tools = 17;
+  // Unsupported executable or script files detected inside the skill bundle.
+  // Never executed; scripts and non-reference files are excluded from prompts.
+  repeated SkillUnsupportedContent unsupported_content = 18;
 }
 
 message ListSkillsRequest {}
