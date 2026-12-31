@@ -246,13 +246,13 @@ func (a *GeneralAssistant) AdvertisedTools(ctx context.Context) ([]*turingv1.Dis
 	if err != nil {
 		return nil, err
 	}
-	out := make([]*turingv1.DiscoveredTool, 0, len(discovered)+1)
+	out := make([]*turingv1.DiscoveredTool, 0, len(discovered)+2)
 	if a.tools != nil && a.tools.Team != nil {
-		team, err := advertisedTeamTool()
+		teamTools, err := advertisedTeamTools()
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, team)
+		out = append(out, teamTools...)
 	}
 	for _, tool := range discovered {
 		schema, err := structpb.NewStruct(tool.Schema)
@@ -385,8 +385,8 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 	if err != nil {
 		return emitRunFailed(emit, job, "egress_decision_invalid", turingv1.FailureOrigin_FAILURE_ORIGIN_TOOL_POLICY, retryClass(false))
 	}
-	if team, offered := a.teamDefinition(ctx, job, registry); offered {
-		toolDefinitions = append(toolDefinitions, team)
+	if teamTools := a.teamDefinitions(ctx, job, registry); len(teamTools) > 0 {
+		toolDefinitions = append(toolDefinitions, teamTools...)
 	}
 	recallForContext := a.prepareRecallForRun(ctx, job)
 	// A specialist's instructions and an enforcing job's tools are mandatory,
@@ -944,16 +944,23 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 	return final, recallMessage, err
 }
 
-// prepareRecallForRun returns nil for a job that must not recall: an external
-// agent's, and a specialist's or continuation's, which skip it because recall
-// searches every conversation the user has. A specialist never recalls even
-// if its job omits the flag, the same way it never gets the persona.
+// prepareRecallForRun returns nil for a job that must not recall: a
+// specialist's or continuation's (which skip it because recall searches every
+// conversation the user has), and any external-agent job unless the user
+// explicitly opted into cross-session recall AND acknowledged it in the run's
+// frozen egress decision. A specialist never recalls even if its job omits the
+// flag, the same way it never gets the persona.
 func (a *GeneralAssistant) prepareRecallForRun(
 	ctx context.Context,
 	job *turingv1.AgentJob,
 ) func(context.Context, []llm.ChatMessage) (llm.ChatMessage, bool) {
-	if a.recall == nil || job.GetExternalAgent() != nil || job.GetSkipAutomaticRecall() || job.GetAgentProfile() != nil {
+	if a.recall == nil || job.GetSkipAutomaticRecall() || job.GetAgentProfile() != nil {
 		return nil
+	}
+	if job.GetExternalAgent() != nil {
+		if !job.GetAllowExternalAgentRecall() || job.GetEgressDecision() == nil || !job.GetEgressDecision().GetRecallApplicable() {
+			return nil
+		}
 	}
 	return a.recall.PrepareRecall(ctx, job.GetSessionId(), job.GetUserText())
 }
@@ -1180,9 +1187,10 @@ func (a *GeneralAssistant) executeToolCall(
 		return toolCallOutcome{}, err
 	}
 	entry, found := registry.Lookup(call.Name)
-	if !found && call.Name == teamDelegateName && a.tools != nil && a.tools.Team != nil {
+	if !found && isTeamToolName(call.Name) && a.tools != nil && a.tools.Team != nil {
 		// Only a run whose own definitions include the team tool gets past
-		// the check below; every other team.delegate is an unknown tool.
+		// the check below; every other team.delegate or team.ask is an unknown
+		// tool.
 		entry, found = ToolEntry{
 			ServerName: teamServerName,
 			Client:     mcp.NewTeamCallClient(a.tools.Team, job.GetAssignmentAttemptId(), call.ID),

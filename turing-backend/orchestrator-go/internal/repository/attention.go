@@ -245,7 +245,7 @@ func approvalAttentionRead(now int64) (string, []any) {
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, '' AS cause
 		FROM approvals a
 		JOIN agent_runs run ON run.id = a.run_id
-		LEFT JOIN delegations d ON d.child_run_id = a.run_id
+		LEFT JOIN delegations d ON d.child_run_id = a.run_id OR d.result_run_id = a.run_id
 		JOIN sessions s ON s.id = COALESCE(d.parent_session_id, run.session_id)
 		WHERE a.status = 'pending'
 			AND s.deletion_state = 'active'

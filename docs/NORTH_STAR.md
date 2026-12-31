@@ -1358,6 +1358,10 @@ separate lifecycle, visibility and evaluation gates.
 - **Acceptance:** A request never widens the asking specialist's tools, egress,
   memory or approvals; cycles and over-budget chains are refused before any
   run starts; the user can see who asked whom.
+- **Status:** Shipped: orchestrator-brokered `team.ask` with fail-closed
+  private-to-egress flow taint labels, cycle/depth/tree-budget guards,
+  specialist continuations without Turing relay calls, recursive cancellation
+  and session-deletion withdrawal, and Flutter who-asked-whom provenance.
 - **Dependencies:** AGT-002, with AGT-000 evidence before requests run in
   parallel.
 

@@ -15,6 +15,14 @@ type teamRosterSource interface {
 	Continuation(context.Context, repository.RoutingRequirements) (repository.TeamContinuation, error)
 }
 
+// localOnlyTeamRosterSource is optionally implemented by team.Server to serve
+// strictly local-only specialists and a local-only continuation for
+// ExternalAgent-routed conversations that explicitly opt into delegation.
+type localOnlyTeamRosterSource interface {
+	LocalOnlyRoster(context.Context) ([]repository.TeamRosterEntry, error)
+	LocalContinuation(context.Context) (repository.TeamContinuation, error)
+}
+
 // SetTeamRoster gives attended Turing runs the team to delegate to (and
 // computes frozen continuations for MCPP-005 deferred remote MCP operations).
 func (s *Server) SetTeamRoster(source teamRosterSource) {
@@ -27,25 +35,23 @@ func (s *Server) SetDeferredMCPResultsEnabled(enabled bool) {
 	s.deferredMCPResultsEnabled = enabled
 }
 
-// teamRosterFor is the team an attended run is offered: only a run on a local
-// model, in a conversation not routed to an external agent, that a
-// team-protocol worker can serve whole — model, requested tools, context and
-// capacity, the route the enqueue will validate with the team's minimum.
-// Chat runs only Turing, the general assistant, so every run that passes is
-// Turing's. Every other run gets nil and is enqueued exactly as before. The
-// team is optional, so failing to read it leaves the run without it rather
-// than refusing the message. The run's continuation is frozen with it, and a
-// team whose continuation cannot be worked out is not offered either: its
-// results would have nowhere to go. When MCPP-005 deferred MCP results are
-// enabled, a local attended turn also freezes its continuation even if no
-// specialist profile is active.
 type enabledTeamRosterSource interface {
 	Enabled() bool
 }
 
+// teamRosterFor is the team an attended run is offered:
+//   - A local-model run (not routed to an ExternalAgent) gets the active team
+//     whenever a team-protocol worker can serve its route, plus deferred MCP
+//     continuation preparation when MCPP-005 is enabled.
+//   - An ExternalAgent-routed run gets nil by default. Only when the session or
+//     turn explicitly opts into external_delegation_enabled does it receive the
+//     strictly local-only roster paired with a strictly local continuation
+//     (so specialist work and results stay on-machine and never leave without
+//     explicit consent).
+//   - A direct OpenAI-compatible run gets nil.
 func (s *Server) teamRosterFor(ctx context.Context, input repository.EnqueueUserMessageInput) ([]repository.TeamRosterEntry, repository.TeamContinuation, bool, error) {
 	none := repository.TeamContinuation{}
-	if s.team == nil || s.runtime == nil || input.ModelProvider == "openai_compatible" {
+	if s.team == nil || s.runtime == nil {
 		return nil, none, false, nil
 	}
 	if !s.deferredMCPResultsEnabled {
@@ -53,9 +59,59 @@ func (s *Server) teamRosterFor(ctx context.Context, input repository.EnqueueUser
 			return nil, none, false, nil
 		}
 	}
-	if _, routed, err := s.repo.GetSessionAgent(ctx, input.SessionID); err != nil {
+	extAgent, routed, err := s.repo.GetSessionAgent(ctx, input.SessionID)
+	if err != nil {
 		return nil, none, false, mapSessionError(ctx, err)
-	} else if routed {
+	}
+	if routed {
+		if checker, ok := s.team.(enabledTeamRosterSource); ok && !checker.Enabled() {
+			return nil, none, false, nil
+		}
+		memoryPolicy, err := s.repo.ResolveSessionMemoryPolicy(ctx, input.SessionID, input.MemoryControl)
+		if err != nil {
+			return nil, none, false, err
+		}
+		if !memoryPolicy.ExternalDelegation {
+			return nil, none, false, nil
+		}
+		localSource, ok := s.team.(localOnlyTeamRosterSource)
+		if !ok {
+			return nil, none, false, nil
+		}
+		route := repository.RoutingRequirements{
+			AgentID:                        input.AgentID,
+			ModelProvider:                  "openai_compatible",
+			Model:                          extAgent.Model,
+			RequestedTools:                 input.RequestedTools,
+			RequiredContextTokens:          input.RequiredContextTokens,
+			MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
+			ExternalAgent:                  true,
+			ExternalAgentCredentialRef:     extAgent.CredentialRef,
+			RemoteEgressDecision:           true,
+			MinimumTeamProtocolVersion:     1,
+		}
+		if s.runtime.ValidateRouting(ctx, route) != nil {
+			return nil, none, false, nil
+		}
+		roster, err := localSource.LocalOnlyRoster(ctx)
+		if err != nil {
+			log.Printf("chat: reading local-only team failed; the run is not offered it: %v", err)
+			return nil, none, false, nil
+		}
+		if len(roster) == 0 {
+			return nil, none, false, nil
+		}
+		continuation, err := localSource.LocalContinuation(ctx)
+		if err != nil {
+			log.Printf("chat: working out local continuation failed; the run is not offered the team: %v", err)
+			return nil, none, false, nil
+		}
+		if continuation.ModelProvider != "ollama" || continuation.Model == "" {
+			return nil, none, false, nil
+		}
+		return roster, continuation, false, nil
+	}
+	if input.ModelProvider == "openai_compatible" {
 		return nil, none, false, nil
 	}
 	route := repository.EnqueueRoutingRequirements(input)

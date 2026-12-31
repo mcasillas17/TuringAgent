@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"strings"
 )
 
@@ -117,19 +118,42 @@ func (r *Repository) ResolveMemoryProvenanceSessions(ctx context.Context, sessio
 	return resolved, nil
 }
 
+// RemoteNoteOverrideSnapshot freezes the exact set of belief note IDs that
+// carried an explicit allow override when a remote run's egress consent was
+// recorded. Revoking an override afterwards still blocks immediately via the
+// live table; adding a new override afterwards cannot widen an already
+// consented run.
+type RemoteNoteOverrideSnapshot struct {
+	Bound   bool     `json:"bound"`
+	NoteIDs []string `json:"noteIds"`
+}
+
 // RunMemoryDestination reports where a run's memory reads and pinned context
 // may travel (local, remote_model, mcp_export, or a2a) together with its
-// destination identity for MEM-017 sensitivity evaluation.
+// destination identity and any consented note-override binding for MEM-017
+// sensitivity evaluation.
 type RunMemoryDestination struct {
-	DestinationKind string `json:"destinationKind"`
-	Destination     string `json:"destination"`
+	DestinationKind      string   `json:"destinationKind"`
+	Destination          string   `json:"destination"`
+	NoteOverridesBound   bool     `json:"noteOverridesBound,omitempty"`
+	AllowedNoteOverrides []string `json:"allowedNoteOverrides,omitempty"`
+}
+
+// SearchScope converts a RunMemoryDestination into the MemorySearchScope used
+// by SearchMemoryNotesScoped and ReadMemoryBeliefScoped.
+func (d RunMemoryDestination) SearchScope() MemorySearchScope {
+	return MemorySearchScope(d)
 }
 
 // RunMemoryDestination reads a run's execution destination from the
 // orchestrator's own tables. Runs with an explicit persisted memoryDestination
 // (such as inbound MCP tasks -> mcp_export or inbound A2A tasks -> a2a) honor
 // that boundary; remote-model runs return DestinationRemoteModel with their
-// canonical endpoint host; ordinary local runs return DestinationLocal.
+// canonical endpoint host and any consented note-override snapshot; local runs
+// return DestinationLocal unless delegated under a remote ExternalAgent or
+// external-destination root turn, in which case the root turn's boundary and
+// fail-closed override binding apply so local_only beliefs cannot be laundered
+// into the parent conversation's history on the next turn (MEM-017).
 func (r *Repository) RunMemoryDestination(ctx context.Context, runID string) (RunMemoryDestination, error) {
 	var provider string
 	var externalHost sql.NullString
@@ -137,6 +161,14 @@ func (r *Repository) RunMemoryDestination(ctx context.Context, runID string) (Ru
 	var decisionHost sql.NullString
 	var jobDestKind sql.NullString
 	var jobDest sql.NullString
+	var overridesRaw sql.NullString
+	var rootProvider sql.NullString
+	var rootExternalHost sql.NullString
+	var rootDecisionProvider sql.NullString
+	var rootDecisionHost sql.NullString
+	var rootJobDestKind sql.NullString
+	var rootJobDest sql.NullString
+	var rootOverridesRaw sql.NullString
 	err := r.db.QueryRowContext(ctx, `
 		SELECT
 			run.model_provider,
@@ -144,12 +176,29 @@ func (r *Repository) RunMemoryDestination(ctx context.Context, runID string) (Ru
 			decision.provider,
 			decision.endpoint_host,
 			json_extract(job.payload_json, '$.memoryDestination.destinationKind'),
-			json_extract(job.payload_json, '$.memoryDestination.destination')
+			json_extract(job.payload_json, '$.memoryDestination.destination'),
+			json_extract(job.payload_json, '$.remoteNoteOverrides'),
+			root_run.model_provider,
+			root_run.external_agent_host,
+			root_dec.provider,
+			root_dec.endpoint_host,
+			json_extract(root_job.payload_json, '$.memoryDestination.destinationKind'),
+			json_extract(root_job.payload_json, '$.memoryDestination.destination'),
+			json_extract(root_job.payload_json, '$.remoteNoteOverrides')
 		FROM agent_runs run
 		LEFT JOIN run_egress_decisions decision ON decision.run_id = run.id
 		LEFT JOIN jobs job ON job.run_id = run.id
+		LEFT JOIN delegations d ON d.child_run_id = run.id OR d.result_run_id = run.id
+		LEFT JOIN agent_runs root_run ON root_run.id = d.root_run_id
+		LEFT JOIN run_egress_decisions root_dec ON root_dec.run_id = root_run.id
+		LEFT JOIN jobs root_job ON root_job.run_id = root_run.id
 		WHERE run.id = ?
-	`, runID).Scan(&provider, &externalHost, &decisionProvider, &decisionHost, &jobDestKind, &jobDest)
+	`, runID).Scan(
+		&provider, &externalHost, &decisionProvider, &decisionHost,
+		&jobDestKind, &jobDest, &overridesRaw,
+		&rootProvider, &rootExternalHost, &rootDecisionProvider, &rootDecisionHost,
+		&rootJobDestKind, &rootJobDest, &rootOverridesRaw,
+	)
 	if err != nil {
 		return RunMemoryDestination{}, err
 	}
@@ -172,17 +221,76 @@ func (r *Repository) RunMemoryDestination(ctx context.Context, runID string) (Ru
 	remote := provider == "openai_compatible" ||
 		(externalHost.Valid && strings.TrimSpace(externalHost.String) != "") ||
 		(decisionProvider.Valid && decisionProvider.String == "openai_compatible")
-	if !remote {
-		return RunMemoryDestination{DestinationKind: "local"}, nil
+	if remote {
+		host := ""
+		if decisionHost.Valid && strings.TrimSpace(decisionHost.String) != "" {
+			host = strings.ToLower(strings.TrimSpace(decisionHost.String))
+		} else if externalHost.Valid && strings.TrimSpace(externalHost.String) != "" {
+			host = strings.ToLower(strings.TrimSpace(externalHost.String))
+		}
+		out := RunMemoryDestination{
+			DestinationKind: "remote_model",
+			Destination:     host,
+		}
+		if overridesRaw.Valid && overridesRaw.String != "" && overridesRaw.String != "null" {
+			var snapshot RemoteNoteOverrideSnapshot
+			if err := json.Unmarshal([]byte(overridesRaw.String), &snapshot); err != nil {
+				return RunMemoryDestination{}, err
+			}
+			if snapshot.Bound {
+				out.NoteOverridesBound = true
+				out.AllowedNoteOverrides = snapshot.NoteIDs
+			}
+		}
+		return out, nil
 	}
-	host := ""
-	if decisionHost.Valid && strings.TrimSpace(decisionHost.String) != "" {
-		host = strings.ToLower(strings.TrimSpace(decisionHost.String))
-	} else if externalHost.Valid && strings.TrimSpace(externalHost.String) != "" {
-		host = strings.ToLower(strings.TrimSpace(externalHost.String))
+	// If this is a local specialist delegated inside an ExternalAgent-routed or
+	// external-destination conversation (e.g. inbound MCP/A2A), inherit the root
+	// turn's sensitivity scope and fail-closed override binding so local_only
+	// beliefs cannot enter the parent conversation's history through
+	// delegation_results.
+	if rootJobDestKind.Valid {
+		kind := strings.TrimSpace(rootJobDestKind.String)
+		if kind != "" && kind != "local" {
+			dest := ""
+			if rootJobDest.Valid {
+				dest = strings.TrimSpace(rootJobDest.String)
+				if kind == "remote_model" {
+					dest = strings.ToLower(dest)
+				}
+			}
+			return RunMemoryDestination{
+				DestinationKind:    kind,
+				Destination:        dest,
+				NoteOverridesBound: true,
+			}, nil
+		}
 	}
-	return RunMemoryDestination{
-		DestinationKind: "remote_model",
-		Destination:     host,
-	}, nil
+	rootRemote := (rootProvider.Valid && rootProvider.String == "openai_compatible") ||
+		(rootExternalHost.Valid && strings.TrimSpace(rootExternalHost.String) != "") ||
+		(rootDecisionProvider.Valid && rootDecisionProvider.String == "openai_compatible")
+	if rootRemote {
+		host := ""
+		if rootDecisionHost.Valid && strings.TrimSpace(rootDecisionHost.String) != "" {
+			host = strings.ToLower(strings.TrimSpace(rootDecisionHost.String))
+		} else if rootExternalHost.Valid && strings.TrimSpace(rootExternalHost.String) != "" {
+			host = strings.ToLower(strings.TrimSpace(rootExternalHost.String))
+		}
+		out := RunMemoryDestination{
+			DestinationKind:    "remote_model",
+			Destination:        host,
+			NoteOverridesBound: true,
+		}
+		if rootOverridesRaw.Valid && rootOverridesRaw.String != "" && rootOverridesRaw.String != "null" {
+			var snapshot RemoteNoteOverrideSnapshot
+			if err := json.Unmarshal([]byte(rootOverridesRaw.String), &snapshot); err != nil {
+				return RunMemoryDestination{}, err
+			}
+			if snapshot.Bound {
+				out.AllowedNoteOverrides = snapshot.NoteIDs
+			}
+		}
+		return out, nil
+	}
+	return RunMemoryDestination{DestinationKind: "local"}, nil
 }

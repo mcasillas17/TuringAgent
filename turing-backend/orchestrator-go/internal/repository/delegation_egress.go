@@ -203,19 +203,44 @@ func (r *Repository) GrantDelegationEgress(ctx context.Context, delegationID str
 	if decision.MemorySnapshotFingerprint != egress.MemorySnapshotFingerprint {
 		return DelegationEgressResult{}, ErrEgressMemorySnapshotChanged
 	}
+	var remoteNoteOverrides *RemoteNoteOverrideSnapshot
+	if egress.ExternalAgent != nil {
+		if decision.MemoryProfileApplicable && decision.RemoteNoteOverrideFingerprint != "" {
+			overrideIDs, err := allowedRemoteNoteOverrideIDsTx(ctx, tx, decision.EndpointHost)
+			if err != nil {
+				return DelegationEgressResult{}, err
+			}
+			if backendegress.RemoteNoteOverrideFingerprint(overrideIDs) != decision.RemoteNoteOverrideFingerprint {
+				return DelegationEgressResult{}, ErrEgressMemorySnapshotChanged
+			}
+			remoteNoteOverrides = &RemoteNoteOverrideSnapshot{
+				Bound:   true,
+				NoteIDs: overrideIDs,
+			}
+		} else if !decision.MemoryProfileApplicable {
+			remoteNoteOverrides = &RemoteNoteOverrideSnapshot{
+				Bound:   true,
+				NoteIDs: []string{},
+			}
+		}
+	}
 	stored, err := insertRunEgressDecisionTx(ctx, tx, egress.ChildRunID, decision)
 	if err != nil {
 		return DelegationEgressResult{}, err
 	}
 	preimage := MemoryEgressSnapshot{}.Preimage(egress.SelectedTools)
-	for key, value := range map[string]any{
+	updates := map[string]any{
 		"selectedTools":             egress.SelectedTools,
 		"requestedTools":            egress.SelectedTools,
 		"egressDecision":            stored,
 		"pinnedPersona":             pinnedPersonaSnapshot(preimage),
 		"pinnedProfile":             pinnedProfileSnapshot(preimage),
 		"memorySnapshotFingerprint": egress.MemorySnapshotFingerprint,
-	} {
+	}
+	if remoteNoteOverrides != nil {
+		updates["remoteNoteOverrides"] = remoteNoteOverrides
+	}
+	for key, value := range updates {
 		if raw[key], err = json.Marshal(value); err != nil {
 			return DelegationEgressResult{}, err
 		}

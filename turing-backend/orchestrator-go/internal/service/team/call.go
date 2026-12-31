@@ -41,13 +41,27 @@ func (s *Server) SetMaxDelegationsPerRun(limit int) {
 	s.maxDelegationsPerRun = limit
 	s.settingsMu.Unlock()
 }
+
+func (s *Server) SetMaxDelegationDepth(limit int) {
+	s.settingsMu.Lock()
+	s.maxDelegationDepth = limit
+	s.settingsMu.Unlock()
+}
+
+func (s *Server) SetMaxDelegationsPerTree(limit int) {
+	s.settingsMu.Lock()
+	s.maxDelegationsPerTree = limit
+	s.settingsMu.Unlock()
+}
+
 func (s *Server) SetDelegationResultMaxBytes(limit int) {
 	s.settingsMu.Lock()
 	s.delegationResultMaxBytes = limit
 	s.settingsMu.Unlock()
 }
 
-// CallTeamTool delegates one task for the run executing it.
+// CallTeamTool delegates one task (team.delegate from Turing, or brokered
+// team.ask from an active local specialist) for the run executing it.
 //
 // The gates run in the order of CallMemoryTool: who is calling, then whether
 // this call already delegated, then what the run and the specialist allow,
@@ -59,7 +73,8 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 	if req.GetRunId() == "" || req.GetAssignmentAttemptId() == "" || req.GetToolCallId() == "" || req.GetArgs() == nil {
 		return nil, status.Error(codes.InvalidArgument, "run_id, assignment_attempt_id, tool_call_id and args are required")
 	}
-	if req.GetToolName() != delegateToolName {
+	toolName := req.GetToolName()
+	if toolName != delegateToolName && toolName != askToolName {
 		return nil, status.Error(codes.NotFound, "team tool not found")
 	}
 	runID, args := req.GetRunId(), req.GetArgs().AsMap()
@@ -67,7 +82,7 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 	// canonical form an approval was granted over.
 	argsHash, err := approvals.ArgumentsHash(args)
 	if err != nil {
-		return nil, status.Error(codes.InvalidArgument, "team.delegate arguments are not valid JSON")
+		return nil, status.Errorf(codes.InvalidArgument, "%s arguments are not valid JSON", toolName)
 	}
 
 	current, err := s.repo.DelegationAssignmentCurrent(ctx, runID, req.GetAssignmentAttemptId())
@@ -103,16 +118,20 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 		return delegationResult(existing)
 	}
 
-	child, err := s.admitDelegation(ctx, runID, args)
+	admit := s.admitDelegation
+	if toolName == askToolName {
+		admit = s.admitAsk
+	}
+	child, err := admit(ctx, runID, args)
 	if err != nil {
 		return nil, err
 	}
 
 	// An unregistered tool reads as no policy, and is refused with a
 	// disabled one.
-	policy, _, err := s.repo.PseudoServerToolPolicy(ctx, serverName, delegateToolName)
+	policy, _, err := s.repo.PseudoServerToolPolicy(ctx, serverName, toolName)
 	if err != nil {
-		return nil, status.Error(codes.Internal, "read team.delegate policy failed")
+		return nil, status.Errorf(codes.Internal, "read %s policy failed", toolName)
 	}
 	switch policy {
 	case "safe":
@@ -123,21 +142,22 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 		// "team" is a pseudo-server with no mcp_servers row, so its tool
 		// calls record no server ID and the empty one is the one that
 		// matches.
-		if err := s.approvals.ConsumeApprovalForThirdParty(ctx, req.GetApprovalId(), runID, serverName, "", delegateToolName, args); err != nil {
+		if err := s.approvals.ConsumeApprovalForThirdParty(ctx, req.GetApprovalId(), runID, serverName, "", toolName, args); err != nil {
 			return nil, err
 		}
 	default:
-		return nil, status.Error(codes.FailedPrecondition, "team.delegate is disabled or unregistered")
+		return nil, status.Errorf(codes.FailedPrecondition, "%s is disabled or unregistered", toolName)
 	}
 
 	// Resolved again now: the profile file and the live workers are not in
 	// the database, so the creating transaction cannot read them. What the
 	// database holds it reads again itself.
-	if child, err = s.admitDelegation(ctx, runID, args); err != nil {
+	if child, err = admit(ctx, runID, args); err != nil {
 		return nil, err
 	}
 	child.AssignmentAttemptID = req.GetAssignmentAttemptId()
 	child.ToolCallID = req.GetToolCallId()
+	child.ToolName = toolName
 	child.ArgsHash = argsHash
 	child.Policy = policy
 	created, err := s.repo.CreateDelegation(ctx, child)
@@ -146,6 +166,9 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 		return nil, status.Error(codes.FailedPrecondition, "this run no longer holds its assignment")
 	case errors.Is(err, repository.ErrDelegationArgumentsChanged), errors.Is(err, repository.ErrDelegationPolicyChanged),
 		errors.Is(err, repository.ErrDelegationProfileChanged), errors.Is(err, repository.ErrDelegationCapReached),
+		errors.Is(err, repository.ErrDelegationCycleDetected), errors.Is(err, repository.ErrDelegationDepthExceeded),
+		errors.Is(err, repository.ErrDelegationBudgetExceeded), errors.Is(err, repository.ErrDelegationFlowTaintBlocked),
+		errors.Is(err, repository.ErrDelegationExternalLocalOnly),
 		errors.Is(err, repository.ErrTeamNameCollision), errors.Is(err, repository.ErrDelegationHandoffArtifactNotFound):
 		return nil, status.Error(codes.FailedPrecondition, err.Error())
 	case err != nil:
@@ -277,12 +300,115 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 	if err != nil {
 		return repository.CreateDelegationInput{}, status.Error(codes.InvalidArgument, err.Error())
 	}
-	agent, task, briefContext := parsed.agent, parsed.task, parsed.briefContext
-	// The repository freezes a roster only onto an attended run on a local
-	// model, never an external agent's, and, when a decision froze the run's
-	// tools, only if that set names team.delegate. The run's roster therefore
-	// carries those gates: a run that was not offered the team has no one on
-	// it to delegate to.
+	parentInfo, err := s.repo.ParentDelegationContext(ctx, runID)
+	if err != nil {
+		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read parent delegation context failed")
+	}
+	if parentInfo.IsDelegation {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, "specialists must use team.ask rather than team.delegate")
+	}
+	child, err := s.resolveChild(ctx, runID, parentInfo, parsed.agent, 1, nil, parsed.files, false)
+	if err != nil {
+		return repository.CreateDelegationInput{}, err
+	}
+	brief, err := backendegress.FrameDelegationBriefWithFiles(parsed.task, parsed.briefContext, parsed.files)
+	if err != nil {
+		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "frame the brief failed")
+	}
+	child.ToolName = delegateToolName
+	child.Brief = brief
+	child.Task = parsed.task
+	child.IncludeUserMessage = parsed.includeUserMessage
+	child.HandoffFiles = parsed.files
+	return child, nil
+}
+
+// admitAsk enforces AGT-004 invariants for a brokered team.ask call from one
+// active local specialist to another active specialist: no self-calls or
+// ancestor cycles, bounded depth and tree budget, fail-closed private-to-egress
+// flow taint enforcement, and strict zero privilege widening.
+func (s *Server) admitAsk(ctx context.Context, runID string, args map[string]any) (repository.CreateDelegationInput, error) {
+	if !s.Enabled() {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, "the team is turned off")
+	}
+	parsed, err := askArguments(args)
+	if err != nil {
+		return repository.CreateDelegationInput{}, status.Error(codes.InvalidArgument, err.Error())
+	}
+	parentInfo, err := s.repo.ParentDelegationContext(ctx, runID)
+	if err != nil {
+		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read specialist delegation context failed")
+	}
+	if !parentInfo.IsDelegation {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, "team.ask is available only to active specialists")
+	}
+	if parentInfo.IsRemote {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, "remote specialists cannot broker peer requests")
+	}
+	selection, err := s.repo.RunToolSelection(ctx, runID)
+	if err != nil {
+		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read run tool selection failed")
+	}
+	if !selection.Allows(repository.TeamAskTool) {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, "team.ask is not selected for this specialist run")
+	}
+	// Cycle checks run before roster lookup so self-calls and ancestor cycles
+	// always produce a clear cycle refusal.
+	if parsed.agent == parentInfo.ProfileID {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, "a specialist cannot ask itself: "+repository.ErrDelegationCycleDetected.Error())
+	}
+	if slices.Contains(parentInfo.AncestorProfileIDs, parsed.agent) {
+		return repository.CreateDelegationInput{}, status.Errorf(codes.FailedPrecondition, "cannot ask %s: %s", parsed.agent, repository.ErrDelegationCycleDetected.Error())
+	}
+	nextDepth := parentInfo.Depth + 1
+	if nextDepth > s.effectiveMaxDelegationDepth() {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, repository.ErrDelegationDepthExceeded.Error())
+	}
+	child, err := s.resolveChild(ctx, runID, parentInfo, parsed.agent, nextDepth, parentInfo.AncestorProfileIDs, nil, true)
+	if err != nil {
+		return repository.CreateDelegationInput{}, err
+	}
+	requesterName := strings.TrimSpace(parentInfo.Emoji + " " + parentInfo.DisplayName)
+	brief, err := backendegress.FrameBrokeredRequestBrief(requesterName, parsed.task, parsed.briefContext)
+	if err != nil {
+		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "frame the brokered request brief failed")
+	}
+	child.ToolName = askToolName
+	child.Brief = brief
+	child.Task = parsed.task
+	return child, nil
+}
+
+// resolveChild validates the per-run cap, tree budget, frozen roster entry,
+// live profile revision, flow-taint and ExternalAgent local-only bounds,
+// child peer roster, and child route shared by team.delegate and team.ask.
+func (s *Server) resolveChild(
+	ctx context.Context,
+	runID string,
+	parentInfo repository.ParentDelegationInfo,
+	agent string,
+	nextDepth int,
+	ancestors []string,
+	handoffFiles []string,
+	enforceFlowTaint bool,
+) (repository.CreateDelegationInput, error) {
+	delegated, err := s.repo.DelegationCount(ctx, runID)
+	if err != nil {
+		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read delegations failed")
+	}
+	maxDelegations := s.MaxDelegationsPerRun()
+	if delegated >= maxDelegations {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, repository.ErrDelegationCapReached.Error())
+	}
+	maxPerTree := s.effectiveMaxDelegationsPerTree()
+	treeCount, err := s.repo.TreeDelegationCount(ctx, parentInfo.RootRunID)
+	if err != nil {
+		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read delegation tree count failed")
+	}
+	if treeCount >= maxPerTree {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, repository.ErrDelegationBudgetExceeded.Error())
+	}
+
 	roster, err := s.repo.RunTeamRoster(ctx, runID)
 	if err != nil {
 		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read run roster failed")
@@ -311,21 +437,52 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 	if resolved.GetRevision() != entry.Revision {
 		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, fmt.Sprintf("%s changed since this run was offered it", entry.Name))
 	}
-	delegated, err := s.repo.DelegationCount(ctx, runID)
-	if err != nil {
-		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read delegations failed")
+
+	consentTools := resolved.GetConsentTools()
+	targetHasEgress := profile.ExternalAgent != "" || len(consentTools) > 0 || entry.HasEgress
+	if parentInfo.RootExternalAgent && targetHasEgress {
+		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, repository.ErrDelegationExternalLocalOnly.Error())
 	}
-	maxDelegations := s.MaxDelegationsPerRun()
-	if delegated >= maxDelegations {
-		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, repository.ErrDelegationCapReached.Error())
+	if enforceFlowTaint {
+		// Fail-closed flow/taint gate: a specialist holding local_only memory
+		// or sensitive local context (direct or inherited from an ancestor)
+		// may never broker a request to an egress-capable specialist.
+		taints, err := s.repo.EffectiveRunFlowTaints(ctx, runID)
+		if err != nil {
+			return repository.CreateDelegationInput{}, status.Error(codes.Internal, "read specialist flow taint failed")
+		}
+		if len(taints) > 0 && targetHasEgress {
+			return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, repository.ErrDelegationFlowTaintBlocked.Error())
+		}
 	}
-	tools := resolved.GetResolvedTools()
-	if len(parsed.files) > 0 {
-		if err := s.validateFileHandoff(ctx, runID, entry.Name, tools, parsed.files); err != nil {
+
+	tools := slices.Clone(resolved.GetResolvedTools())
+	if len(handoffFiles) > 0 {
+		if err := s.validateFileHandoff(ctx, runID, entry.Name, tools, handoffFiles); err != nil {
 			return repository.CreateDelegationInput{}, err
 		}
 	}
-	consentTools := resolved.GetConsentTools()
+	maxDepth := s.effectiveMaxDelegationDepth()
+	var childRoster []repository.TeamRosterEntry
+	var childContinuation repository.TeamContinuation
+	if profile.ExternalAgent == "" && slices.Contains(tools, repository.TeamAskTool) {
+		if nextDepth < maxDepth {
+			excluded := append(slices.Clone(ancestors), profile.ID)
+			peers, err := s.peerRosterExcluding(ctx, excluded, parentInfo.RootExternalAgent)
+			if err != nil {
+				return repository.CreateDelegationInput{}, status.Error(codes.Internal, "resolve peer roster failed")
+			}
+			if len(peers) > 0 {
+				childRoster = peers
+				childContinuation = repository.TeamContinuation{ResultMaxBytes: s.DelegationResultMaxBytes()}
+			} else {
+				tools = slices.DeleteFunc(tools, func(t string) bool { return t == repository.TeamAskTool })
+			}
+		} else {
+			tools = slices.DeleteFunc(tools, func(t string) bool { return t == repository.TeamAskTool })
+		}
+	}
+
 	// The profile is active, so each requires pattern is met; one met only by
 	// a tool behind consent is one declining leaves the task without.
 	required := false
@@ -387,30 +544,57 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 			return repository.CreateDelegationInput{}, err
 		}
 	}
-	brief, err := backendegress.FrameDelegationBriefWithFiles(task, briefContext, parsed.files)
-	if err != nil {
-		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "frame the brief failed")
-	}
 	return repository.CreateDelegationInput{
 		ParentRunID: runID,
 		MaxPerRun:   maxDelegations,
+		MaxDepth:    maxDepth,
+		MaxPerTree:  maxPerTree,
 		Profile: repository.AgentProfileSnapshot{
 			ProfileID: profile.ID, Revision: entry.Revision, DisplayName: profile.Name, Emoji: profile.Emoji,
 			Instructions: profile.Instructions, MaxToolCalls: profile.MaxToolCalls,
 			MaxToolIterations: profile.MaxToolIterations,
 		},
-		SkillPatterns:      profile.Skills,
-		ModelProvider:      modelProvider,
-		Model:              modelName,
-		ExternalAgent:      externalTarget,
-		SelectedTools:      tools,
-		Brief:              brief,
-		Task:               task,
-		EgressTools:        consentTools,
-		EgressRequired:     required,
-		IncludeUserMessage: parsed.includeUserMessage,
-		HandoffFiles:       parsed.files,
+		SkillPatterns:         profile.Skills,
+		ModelProvider:         modelProvider,
+		Model:                 modelName,
+		ExternalAgent:         externalTarget,
+		SelectedTools:         tools,
+		ChildTeamRoster:       childRoster,
+		ChildTeamContinuation: childContinuation,
+		EgressTools:           consentTools,
+		EgressRequired:        required,
 	}, nil
+}
+
+func askArguments(args map[string]any) (parsedDelegationArgs, error) {
+	for name := range args {
+		switch name {
+		case "agent", "task", "context":
+		default:
+			return parsedDelegationArgs{}, errors.New("team.ask takes only these arguments: agent, task, context")
+		}
+	}
+	agent, ok := args["agent"].(string)
+	if !ok || agent == "" {
+		return parsedDelegationArgs{}, errors.New("agent must name a peer specialist on the team")
+	}
+	task, ok := args["task"].(string)
+	if !ok || strings.TrimSpace(task) == "" {
+		return parsedDelegationArgs{}, errors.New("task is required")
+	}
+	if len(task) > backendegress.DelegationBriefMaxTaskBytes {
+		return parsedDelegationArgs{}, fmt.Errorf("task is at most %d bytes of UTF-8", backendegress.DelegationBriefMaxTaskBytes)
+	}
+	var briefContext string
+	if raw, present := args["context"]; present {
+		if briefContext, ok = raw.(string); !ok {
+			return parsedDelegationArgs{}, errors.New("context must be text")
+		}
+	}
+	if len(briefContext) > backendegress.DelegationBriefMaxContextBytes {
+		return parsedDelegationArgs{}, fmt.Errorf("context is at most %d bytes of UTF-8", backendegress.DelegationBriefMaxContextBytes)
+	}
+	return parsedDelegationArgs{agent: agent, task: task, briefContext: briefContext}, nil
 }
 
 func (s *Server) validateFileHandoff(ctx context.Context, runID, specialistName string, specialistTools, files []string) error {

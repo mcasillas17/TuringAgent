@@ -17,7 +17,28 @@ import (
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/webhooksign"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 )
+
+// BeliefToolEgressDisclosure builds the canonical MEM-017 disclosure row for
+// accepted beliefs reachable via memory tools, shared by direct remote chats
+// and remote-model specialist tasks so both present the exact same contract.
+func BeliefToolEgressDisclosure(hasRemoteNoteOverride bool) *turingv1.MemoryEgressDisclosure {
+	title := "Accepted memory reachable by the memory tools"
+	sensitivity := turingv1.MemorySensitivity_MEMORY_SENSITIVITY_REMOTE_OK
+	if hasRemoteNoteOverride {
+		title = "Accepted memory reachable by the memory tools (includes local_only override)"
+		sensitivity = turingv1.MemorySensitivity_MEMORY_SENSITIVITY_LOCAL_ONLY
+	}
+	return &turingv1.MemoryEgressDisclosure{
+		NoteId:        memoryfiles.BeliefsDirName,
+		Title:         title,
+		VaultPath:     memoryfiles.BeliefsDirName,
+		Tier:          turingv1.MemoryTier_MEMORY_TIER_BELIEF,
+		BodyMayBeSent: true,
+		Sensitivity:   sensitivity,
+	}
+}
 
 const (
 	GitHubIntegrationEndpoint        = "https://api.github.com"
@@ -111,29 +132,30 @@ var validEgressDataCategories = map[string]int{
 }
 
 type PendingEgressDecision struct {
-	Version                   int
-	ChallengeNonce            string
-	ChallengeFingerprint      string
-	RequestDigest             string
-	Provider                  string
-	Model                     string
-	ExternalAgentID           string
-	ExternalCredentialRefHash string
-	Endpoint                  string
-	EndpointHost              string
-	DataCategories            []string
-	SelectedTools             []string
-	SkillSnapshotFingerprint  string
-	RecallApplicable          bool
-	MemoryProfileApplicable   bool
-	MemorySnapshotFingerprint string
-	ConsentGrantedAt          string
-	RemoteMCPServers          []RemoteMCPServerEgress
-	RemoteMCPDeferredPolling  bool
-	IntegrationEndpoints      []IntegrationEndpointEgress
-	WebDestinations           []WebEgressDestination
-	WebhookEndpoints          []WebhookEndpointEgress
-	A2APeers                  []A2APeerEgress
+	Version                       int
+	ChallengeNonce                string
+	ChallengeFingerprint          string
+	RequestDigest                 string
+	Provider                      string
+	Model                         string
+	ExternalAgentID               string
+	ExternalCredentialRefHash     string
+	Endpoint                      string
+	EndpointHost                  string
+	DataCategories                []string
+	SelectedTools                 []string
+	SkillSnapshotFingerprint      string
+	RecallApplicable              bool
+	MemoryProfileApplicable       bool
+	MemorySnapshotFingerprint     string
+	RemoteNoteOverrideFingerprint string
+	ConsentGrantedAt              string
+	RemoteMCPServers              []RemoteMCPServerEgress
+	RemoteMCPDeferredPolling      bool
+	IntegrationEndpoints          []IntegrationEndpointEgress
+	WebDestinations               []WebEgressDestination
+	WebhookEndpoints              []WebhookEndpointEgress
+	A2APeers                      []A2APeerEgress
 }
 
 type RunEgressDecision struct {

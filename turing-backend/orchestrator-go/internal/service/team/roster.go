@@ -34,11 +34,73 @@ func (s *Server) Roster(ctx context.Context) ([]repository.TeamRosterEntry, erro
 		roster = append(roster, repository.TeamRosterEntry{
 			ProfileID: resolved.GetProfileId(), Revision: resolved.GetRevision(),
 			Name: resolved.GetName(), Emoji: resolved.GetEmoji(), Description: resolved.GetDescription(),
-			Tools: resolved.GetResolvedTools(),
+			Tools:     resolved.GetResolvedTools(),
+			HasEgress: resolved.GetExternalAgent() != "" || len(resolved.GetConsentTools()) > 0,
 		})
 	}
 	slices.SortFunc(roster, func(a, b repository.TeamRosterEntry) int { return strings.Compare(a.ProfileID, b.ProfileID) })
 	return roster, nil
+}
+
+// LocalOnlyRoster returns active specialists that neither target a remote
+// ExternalAgent nor declare any egressing tool. Used when an ExternalAgent
+// conversation explicitly opts into local-only specialist delegation.
+func (s *Server) LocalOnlyRoster(ctx context.Context) ([]repository.TeamRosterEntry, error) {
+	roster, err := s.Roster(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var local []repository.TeamRosterEntry
+	for _, entry := range roster {
+		if !entry.HasEgress {
+			local = append(local, entry)
+		}
+	}
+	return local, nil
+}
+
+// LocalContinuation resolves a strictly local continuation route for an
+// ExternalAgent-routed conversation that opted into local-only delegation, so
+// specialist results are synthesized on-machine and never sent off-machine
+// without explicit user acknowledgment. Returns an empty Model when no
+// team-protocol worker serves a local model.
+func (s *Server) LocalContinuation(ctx context.Context) (repository.TeamContinuation, error) {
+	resolver, err := s.newResolver(ctx)
+	if err != nil {
+		return repository.TeamContinuation{}, err
+	}
+	if resolver.defaultModel == "" {
+		return repository.TeamContinuation{}, nil
+	}
+	cont, err := s.Continuation(ctx, childRoute(resolver.defaultModel))
+	if err != nil {
+		return repository.TeamContinuation{}, err
+	}
+	cont.ModelProvider = childProvider
+	cont.Model = resolver.defaultModel
+	return cont, nil
+}
+
+// peerRosterExcluding returns active specialists other than excluded profile
+// IDs (self and ancestors in the brokered request chain). When localOnly is
+// true (inside an ExternalAgent-routed conversation tree), egressing peers are
+// excluded as well so every transitive specialist stays on-machine.
+func (s *Server) peerRosterExcluding(ctx context.Context, excluded []string, localOnly bool) ([]repository.TeamRosterEntry, error) {
+	roster, err := s.Roster(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var peers []repository.TeamRosterEntry
+	for _, entry := range roster {
+		if slices.Contains(excluded, entry.ProfileID) {
+			continue
+		}
+		if localOnly && entry.HasEgress {
+			continue
+		}
+		peers = append(peers, entry)
+	}
+	return peers, nil
 }
 
 // Continuation is what the continuation of a Turing run on route may use if

@@ -26,9 +26,14 @@ const (
 
 var (
 	ErrDelegationArgumentsChanged        = errors.New("this tool call already delegated a task with other arguments")
-	ErrDelegationPolicyChanged           = errors.New("the team.delegate policy changed before the delegation was created")
+	ErrDelegationPolicyChanged           = errors.New("the team tool policy changed before the delegation was created")
 	ErrDelegationProfileChanged          = errors.New("the specialist was disabled or regranted before the delegation was created")
 	ErrDelegationCapReached              = errors.New("this run has delegated as many tasks as it may")
+	ErrDelegationCycleDetected           = errors.New("this request would form a specialist cycle")
+	ErrDelegationDepthExceeded           = errors.New("brokered specialist request depth limit reached")
+	ErrDelegationBudgetExceeded          = errors.New("this conversation turn has reached its specialist request budget")
+	ErrDelegationFlowTaintBlocked        = errors.New("private-to-egress flow denied: this specialist holds sensitive local context and cannot ask an egress-capable specialist")
+	ErrDelegationExternalLocalOnly       = errors.New("external-agent conversations may delegate only to local-only specialists")
 	ErrTeamNameCollision                 = errors.New("the team name is taken")
 	ErrDelegationHandoffArtifactNotFound = errors.New("sandbox file was not created in this conversation")
 )
@@ -44,14 +49,18 @@ type DelegationArtifactCopy struct {
 	TargetPhysicalPath string
 }
 
-// Delegation is one task a Turing run handed to a specialist.
+// Delegation is one task a Turing run (or a peer specialist via team.ask)
+// handed to a specialist.
 type Delegation struct {
-	ID              string
-	ParentSessionID string
-	ParentRunID     string
-	ChildSessionID  string
-	ChildRunID      string
-	ProfileID       string
+	ID                  string
+	ParentSessionID     string
+	ParentRunID         string
+	ChildSessionID      string
+	ChildRunID          string
+	ProfileID           string
+	AskedByDelegationID string
+	RootRunID           string
+	Depth               int
 	// ArgsHash is the approvals' hash of the call's arguments; a retried call
 	// must match it.
 	ArgsHash string
@@ -60,6 +69,146 @@ type Delegation struct {
 	State string
 	// HandoffState is '', 'pending', 'ready', or 'failed'.
 	HandoffState string
+}
+
+// ParentDelegationInfo describes the calling run's position in a delegation
+// tree (or whether it is a root chat turn).
+type ParentDelegationInfo struct {
+	IsDelegation       bool
+	DelegationID       string
+	ProfileID          string
+	DisplayName        string
+	Emoji              string
+	RootSessionID      string
+	RootRunID          string
+	Depth              int
+	AncestorProfileIDs []string
+	IsRemote           bool
+	// RootExternalAgent is true when the root chat turn owning this delegation
+	// tree is routed to a remote ExternalAgent. Both team.delegate and any
+	// transitive team.ask inside such a tree must stay strictly local-only.
+	RootExternalAgent bool
+}
+
+// ParentDelegationContext inspects runID to determine whether it is a root chat
+// turn or a specialist delegation run, along with its root session/run, depth,
+// and ancestor profile chain (for cycle detection).
+func (r *Repository) ParentDelegationContext(ctx context.Context, runID string) (ParentDelegationInfo, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return ParentDelegationInfo{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	info, err := parentDelegationContextTx(ctx, tx, runID)
+	if err != nil {
+		return ParentDelegationInfo{}, err
+	}
+	return info, tx.Commit()
+}
+
+func parentDelegationContextTx(ctx context.Context, q txQuerier, runID string) (ParentDelegationInfo, error) {
+	var sessionID, sessionKind, provider, externalHost string
+	var hasExternalJob bool
+	err := q.QueryRowContext(ctx, `
+		SELECT r.session_id, s.kind, r.model_provider, COALESCE(r.external_agent_host, ''),
+			COALESCE(json_type(j.payload_json, '$.externalAgent'), 'null') = 'object'
+		FROM agent_runs r
+		JOIN sessions s ON s.id = r.session_id
+		LEFT JOIN jobs j ON j.run_id = r.id
+		WHERE r.id = ?`, runID).Scan(&sessionID, &sessionKind, &provider, &externalHost, &hasExternalJob)
+	if err != nil {
+		return ParentDelegationInfo{}, err
+	}
+	isRemote := provider == "openai_compatible" || strings.TrimSpace(externalHost) != "" || hasExternalJob
+	isExtAgent := hasExternalJob || strings.TrimSpace(externalHost) != ""
+	if sessionKind == "chat" {
+		return ParentDelegationInfo{
+			IsDelegation:      false,
+			RootSessionID:     sessionID,
+			RootRunID:         runID,
+			Depth:             0,
+			IsRemote:          isRemote,
+			RootExternalAgent: isExtAgent,
+		}, nil
+	}
+	// Only an initial specialist run (d.child_run_id = runID) can broker
+	// team.ask; a specialist continuation run (d.result_run_id = runID) cannot.
+	var info ParentDelegationInfo
+	var rootExtHost string
+	var rootHasExtJob bool
+	err = q.QueryRowContext(ctx, `
+		SELECT d.id, d.profile_id,
+			COALESCE(json_extract(j.payload_json, '$.agentProfile.displayName'), d.profile_id),
+			COALESCE(json_extract(j.payload_json, '$.agentProfile.emoji'), ''),
+			d.parent_session_id,
+			d.root_run_id,
+			d.depth,
+			COALESCE(root_run.external_agent_host, ''),
+			COALESCE(json_type(root_job.payload_json, '$.externalAgent'), 'null') = 'object'
+		FROM delegations d
+		LEFT JOIN jobs j ON j.run_id = d.child_run_id
+		LEFT JOIN agent_runs root_run ON root_run.id = d.root_run_id
+		LEFT JOIN jobs root_job ON root_job.run_id = d.root_run_id
+		WHERE d.child_run_id = ?`, runID).Scan(
+		&info.DelegationID, &info.ProfileID, &info.DisplayName, &info.Emoji,
+		&info.RootSessionID, &info.RootRunID, &info.Depth,
+		&rootExtHost, &rootHasExtJob,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ParentDelegationInfo{
+			IsDelegation:      false,
+			RootSessionID:     sessionID,
+			RootRunID:         runID,
+			Depth:             0,
+			IsRemote:          isRemote,
+			RootExternalAgent: isExtAgent,
+		}, nil
+	}
+	if err != nil {
+		return ParentDelegationInfo{}, err
+	}
+	info.IsDelegation = true
+	info.IsRemote = isRemote
+	info.RootExternalAgent = rootHasExtJob || strings.TrimSpace(rootExtHost) != ""
+
+	rows, err := q.QueryContext(ctx, `
+		WITH RECURSIVE anc(id, asked_by_delegation_id, profile_id) AS (
+			SELECT id, asked_by_delegation_id, profile_id
+			FROM delegations WHERE id = ?
+			UNION ALL
+			SELECT d.id, d.asked_by_delegation_id, d.profile_id
+			FROM delegations d JOIN anc ON d.id = anc.asked_by_delegation_id
+		)
+		SELECT profile_id FROM anc`, info.DelegationID)
+	if err != nil {
+		return ParentDelegationInfo{}, err
+	}
+	for rows.Next() {
+		var pid string
+		if err := rows.Scan(&pid); err != nil {
+			return ParentDelegationInfo{}, errors.Join(err, rows.Close())
+		}
+		if pid != "" && !slices.Contains(info.AncestorProfileIDs, pid) {
+			info.AncestorProfileIDs = append(info.AncestorProfileIDs, pid)
+		}
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return ParentDelegationInfo{}, err
+	}
+	return info, nil
+}
+
+// TreeDelegationCount is the total number of delegations across one root chat
+// turn's entire delegation tree (team.delegate + all brokered team.ask hops).
+// Uses idx_delegations_root_run directly.
+func (r *Repository) TreeDelegationCount(ctx context.Context, rootRunID string) (int, error) {
+	return treeDelegationCount(ctx, r.db, rootRunID)
+}
+
+func treeDelegationCount(ctx context.Context, q rowQuerier, rootRunID string) (int, error) {
+	var count int
+	err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM delegations WHERE root_run_id = ?`, rootRunID).Scan(&count)
+	return count, err
 }
 
 // ParentSessionForRun returns the session_id owning runID.
@@ -94,11 +243,13 @@ func delegationAssignmentCurrent(ctx context.Context, q rowQuerier, runID, attem
 		SELECT EXISTS(
 			SELECT 1 FROM agent_runs run
 			JOIN sessions session ON session.id = run.session_id
+			LEFT JOIN sessions root_session ON root_session.id = session.parent_session_id
 			JOIN jobs job ON job.run_id = run.id
 			WHERE run.id = ? AND ? <> '' AND run.execution_attempt_id = ?
 				AND run.execution_active = 1 AND run.status = 'running'
 				AND job.status = 'in_progress' AND job.assignment_attempt_id = ?
 				AND session.deletion_state = 'active'
+				AND (root_session.id IS NULL OR root_session.deletion_state = 'active')
 		)`, runID, attemptID, attemptID, attemptID).Scan(&current)
 	return current, err
 }
@@ -111,13 +262,16 @@ func (r *Repository) DelegationForToolCall(ctx context.Context, parentRunID, too
 func delegationForToolCall(ctx context.Context, q rowQuerier, parentRunID, toolCallID string) (Delegation, bool, error) {
 	var delegation Delegation
 	var consent string
+	var askedBy sql.NullString
 	err := q.QueryRowContext(ctx, `
 		SELECT d.id, d.parent_session_id, d.parent_run_id, d.child_session_id, d.child_run_id,
-			d.profile_id, d.args_hash, run.status, d.egress_consent, d.handoff_state
-		FROM delegations d JOIN agent_runs run ON run.id = d.child_run_id
+			d.profile_id, d.asked_by_delegation_id, d.root_run_id,
+			d.depth, d.args_hash, run.status, d.egress_consent, d.handoff_state
+		FROM delegations d JOIN agent_runs run ON run.id = COALESCE(d.result_run_id, d.child_run_id)
 		WHERE d.parent_run_id = ? AND d.parent_tool_call_id = ?`, parentRunID, toolCallID,
 	).Scan(&delegation.ID, &delegation.ParentSessionID, &delegation.ParentRunID, &delegation.ChildSessionID,
-		&delegation.ChildRunID, &delegation.ProfileID, &delegation.ArgsHash, &delegation.State,
+		&delegation.ChildRunID, &delegation.ProfileID, &askedBy, &delegation.RootRunID,
+		&delegation.Depth, &delegation.ArgsHash, &delegation.State,
 		&consent, &delegation.HandoffState)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Delegation{}, false, nil
@@ -125,20 +279,27 @@ func delegationForToolCall(ctx context.Context, q rowQuerier, parentRunID, toolC
 	if err != nil {
 		return Delegation{}, false, err
 	}
+	if askedBy.Valid {
+		delegation.AskedByDelegationID = askedBy.String
+	}
 	delegation.State = displayedState(delegation.State, consent)
 	return delegation, true, nil
 }
 
-// CreateDelegationInput is one admitted team.delegate call, with the child
-// the service resolved for it.
+// CreateDelegationInput is one admitted team.delegate or team.ask call, with
+// the child the service resolved for it.
 type CreateDelegationInput struct {
 	ParentRunID         string
 	AssignmentAttemptID string
 	ToolCallID          string
-	ArgsHash            string
-	// Policy is the team.delegate policy the call was admitted under.
-	Policy    string
-	MaxPerRun int
+	// ToolName is "team.delegate" (default when empty) or "team.ask".
+	ToolName string
+	ArgsHash string
+	// Policy is the team tool policy the call was admitted under.
+	Policy     string
+	MaxPerRun  int
+	MaxDepth   int
+	MaxPerTree int
 	// Profile is the specialist as the child will run, at the roster's
 	// revision.
 	Profile       AgentProfileSnapshot
@@ -151,6 +312,11 @@ type CreateDelegationInput struct {
 	Model         string
 	ExternalAgent *ExternalAgentTarget
 	SelectedTools []string
+	// ChildTeamRoster and ChildTeamContinuation are frozen onto the child job
+	// when the child is a local specialist whose profile declares team.ask and
+	// depth < MaxDepth. Empty for every other child.
+	ChildTeamRoster       []TeamRosterEntry
+	ChildTeamContinuation TeamContinuation
 	// Brief is the framed task: the child's first message and its live turn.
 	Brief string
 	// Task is the task as the model wrote it, kept for the delegation's card.
@@ -210,7 +376,19 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		}
 		return CreateDelegationResult{Delegation: existing, Replayed: true}, nil
 	}
-	if active, err := pseudoServerDispatchActive(ctx, tx, "team", input.ParentRunID, "team.delegate", input.Policy); err != nil {
+	toolName := input.ToolName
+	if toolName == "" {
+		toolName = "team.delegate"
+	}
+	maxDepth := input.MaxDepth
+	if maxDepth <= 0 {
+		maxDepth = backendegress.DefaultMaxDelegationDepth
+	}
+	maxPerTree := input.MaxPerTree
+	if maxPerTree <= 0 {
+		maxPerTree = max(backendegress.DefaultMaxDelegationsPerTree, input.MaxPerRun)
+	}
+	if active, err := pseudoServerDispatchActive(ctx, tx, "team", input.ParentRunID, toolName, input.Policy); err != nil {
 		return CreateDelegationResult{}, err
 	} else if !active {
 		return CreateDelegationResult{}, ErrDelegationPolicyChanged
@@ -235,13 +413,46 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 	} else if delegated >= input.MaxPerRun {
 		return CreateDelegationResult{}, ErrDelegationCapReached
 	}
-	var parentSessionID, parentTraceID string
-	if err := tx.QueryRowContext(ctx, `SELECT session_id, trace_id FROM agent_runs WHERE id = ?`, input.ParentRunID).
-		Scan(&parentSessionID, &parentTraceID); err != nil {
+
+	parentInfo, err := parentDelegationContextTx(ctx, tx, input.ParentRunID)
+	if err != nil {
+		return CreateDelegationResult{}, err
+	}
+	parentSessionID := parentInfo.RootSessionID
+	rootRunID := parentInfo.RootRunID
+	depth := 1
+	askedByDelegationID := ""
+	if toolName == "team.ask" {
+		if !parentInfo.IsDelegation || parentInfo.IsRemote {
+			return CreateDelegationResult{}, ErrDelegationPolicyChanged
+		}
+		if slices.Contains(parentInfo.AncestorProfileIDs, input.Profile.ProfileID) {
+			return CreateDelegationResult{}, ErrDelegationCycleDetected
+		}
+		depth = parentInfo.Depth + 1
+		if depth > maxDepth {
+			return CreateDelegationResult{}, ErrDelegationDepthExceeded
+		}
+		askedByDelegationID = parentInfo.DelegationID
+	} else if parentInfo.IsDelegation {
+		return CreateDelegationResult{}, ErrDelegationPolicyChanged
+	}
+	if treeCount, err := treeDelegationCount(ctx, tx, rootRunID); err != nil {
+		return CreateDelegationResult{}, err
+	} else if treeCount >= maxPerTree {
+		return CreateDelegationResult{}, ErrDelegationBudgetExceeded
+	}
+	var rootTraceID string
+	if err := tx.QueryRowContext(ctx, `SELECT trace_id FROM agent_runs WHERE id = ?`, rootRunID).
+		Scan(&rootTraceID); err != nil {
+		return CreateDelegationResult{}, err
+	}
+	parentTaints, err := effectiveRunFlowTaintsTx(ctx, tx, input.ParentRunID)
+	if err != nil {
 		return CreateDelegationResult{}, err
 	}
 	brief := input.Brief
-	if input.IncludeUserMessage {
+	if input.IncludeUserMessage && toolName == "team.delegate" {
 		ownerMessage, ok, err := parentOwnerTriggerMessageTx(ctx, tx, input.ParentRunID)
 		if err != nil {
 			return CreateDelegationResult{}, err
@@ -311,22 +522,44 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		externalAgentName = copied.DisplayName
 		externalAgentHost = ExternalAgentEndpointHost(copied.BaseURL)
 	}
-	needsConsent := len(egressTools) > 0 || externalTarget != nil
+	targetHasEgress := len(egressTools) > 0 || externalTarget != nil
+	if toolName == "team.ask" && len(parentTaints) > 0 && targetHasEgress {
+		return CreateDelegationResult{}, ErrDelegationFlowTaintBlocked
+	}
+	if parentInfo.RootExternalAgent && targetHasEgress {
+		return CreateDelegationResult{}, ErrDelegationExternalLocalOnly
+	}
+	childTaints := slices.Clone(parentTaints)
+	if len(handoffFiles) > 0 {
+		childTaints = append(childTaints, backendegress.FlowTaintLocalSandboxFiles)
+	}
+	childTaints = normalizeFlowTaintLabels(childTaints)
+	if childTaints == nil {
+		childTaints = []string{}
+	}
+	childTaintsJSON, err := json.Marshal(childTaints)
+	if err != nil {
+		return CreateDelegationResult{}, err
+	}
+	needsConsent := targetHasEgress
 	egressRequired := externalTarget != nil || (len(egressTools) > 0 && input.EgressRequired)
 	consent, state := "", lifecycleQueued
 	if needsConsent {
 		consent, state = egressConsentPending, DelegationWaitingConsent
 	}
 	delegation := Delegation{
-		ID:              ids.New("dlg"),
-		ParentSessionID: parentSessionID,
-		ParentRunID:     input.ParentRunID,
-		ChildSessionID:  ids.New("sess"),
-		ChildRunID:      ids.New("run"),
-		ProfileID:       input.Profile.ProfileID,
-		ArgsHash:        input.ArgsHash,
-		State:           state,
-		HandoffState:    handoffState,
+		ID:                  ids.New("dlg"),
+		ParentSessionID:     parentSessionID,
+		ParentRunID:         input.ParentRunID,
+		ChildSessionID:      ids.New("sess"),
+		ChildRunID:          ids.New("run"),
+		ProfileID:           input.Profile.ProfileID,
+		AskedByDelegationID: askedByDelegationID,
+		RootRunID:           rootRunID,
+		Depth:               depth,
+		ArgsHash:            input.ArgsHash,
+		State:               state,
+		HandoffState:        handoffState,
 	}
 	sessionCreatedAt := now()
 	title := strings.TrimSpace(input.Profile.Emoji + " " + input.Profile.DisplayName)
@@ -379,6 +612,11 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		}
 		childSelectedTools = filtered
 	}
+	// Specialists at max depth or on a remote ExternalAgent cannot broker
+	// team.ask; strip it fail-closed before freezing selectedTools.
+	if externalTarget != nil || depth >= maxDepth || len(input.ChildTeamRoster) == 0 {
+		childSelectedTools = slices.DeleteFunc(childSelectedTools, func(t string) bool { return t == TeamAskTool })
+	}
 	// A specialist never receives the user's persona or profile: Turing owns
 	// their identity and voice. Both are frozen as withheld.
 	memoryPreimage := MemoryEgressSnapshot{}.Preimage(childSelectedTools)
@@ -409,6 +647,21 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 	if childMemoryPolicy != nil {
 		childPayload["memoryPolicy"] = *childMemoryPolicy
 	}
+	if externalTarget == nil && depth < maxDepth && len(input.ChildTeamRoster) > 0 && slices.Contains(childSelectedTools, TeamAskTool) {
+		childPayload["teamRoster"] = input.ChildTeamRoster
+		// Freeze the specialist's own local non-team, non-egress continuation
+		// tools so its continuation after peer asks never widens authority.
+		contTools := make([]string, 0, len(childSelectedTools))
+		for _, tool := range childSelectedTools {
+			if tool == TeamAskTool || tool == TeamDelegateTool {
+				continue
+			}
+			contTools = append(contTools, tool)
+		}
+		cont := input.ChildTeamContinuation
+		cont.Tools = contTools
+		childPayload["teamContinuation"] = cont
+	}
 	queuedEvent, err := insertQueuedRunTx(ctx, tx, queuedRun{
 		runID: delegation.ChildRunID, sessionID: delegation.ChildSessionID, anchor: anchor,
 		modelProvider: input.ModelProvider, model: input.Model,
@@ -423,12 +676,14 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 			id, parent_session_id, parent_run_id, parent_tool_call_id, child_session_id, child_run_id,
 			profile_id, profile_revision, args_hash, created_at, task,
 			egress_tools_json, egress_consent, egress_required,
-			handoff_files_json, handoff_state
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			handoff_files_json, handoff_state,
+			asked_by_delegation_id, root_run_id, depth, taint_labels_json
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		delegation.ID, parentSessionID, input.ParentRunID, input.ToolCallID, delegation.ChildSessionID,
 		delegation.ChildRunID, profile.ProfileID, profile.Revision, input.ArgsHash, anchor.CreatedAt, input.Task,
 		string(egressToolsJSON), consent, egressRequired,
-		string(handoffFilesJSON), handoffState); err != nil {
+		string(handoffFilesJSON), handoffState,
+		nullableText(askedByDelegationID), rootRunID, depth, string(childTaintsJSON)); err != nil {
 		return CreateDelegationResult{}, err
 	}
 	handoffCopies := make([]DelegationArtifactCopy, 0, len(resolvedHandoffs))
@@ -453,21 +708,34 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 			TargetPhysicalPath: targetPhysical,
 		})
 	}
+	summary := "Asked " + title
+	if askedByDelegationID != "" {
+		summary = specialistName(parentInfo.Emoji, parentInfo.DisplayName) + " asked " + title
+	}
 	startedMap := map[string]any{
 		"delegationId":   delegation.ID,
 		"parentRunId":    input.ParentRunID,
+		"rootRunId":      rootRunID,
 		"childRunId":     delegation.ChildRunID,
+		"activeRunId":    delegation.ChildRunID,
 		"childSessionId": delegation.ChildSessionID,
 		"profileId":      profile.ProfileID,
 		"displayName":    profile.DisplayName,
 		"emoji":          profile.Emoji,
 		"state":          delegation.State,
-		"summary":        "Asked " + title,
+		"summary":        summary,
 		"task":           input.Task,
 		"egressTools":    append([]string{}, egressTools...),
 		"egressConsent":  consent,
 		"egressRequired": egressRequired,
 		"model":          input.Model,
+		"depth":          depth,
+	}
+	if askedByDelegationID != "" {
+		startedMap["askedByDelegationId"] = askedByDelegationID
+		startedMap["askedByProfileId"] = parentInfo.ProfileID
+		startedMap["askedByDisplayName"] = parentInfo.DisplayName
+		startedMap["askedByEmoji"] = parentInfo.Emoji
 	}
 	if externalTarget != nil {
 		startedMap["externalAgentId"] = externalTarget.AgentID
@@ -478,7 +746,7 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 	if err != nil {
 		return CreateDelegationResult{}, err
 	}
-	started, err := appendRunEventTx(ctx, tx, parentSessionID, input.ParentRunID, parentTraceID,
+	started, err := appendRunEventTx(ctx, tx, parentSessionID, rootRunID, rootTraceID,
 		"delegation.started", string(startedPayload), anchor.CreatedAt)
 	if err != nil {
 		return CreateDelegationResult{}, err

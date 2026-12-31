@@ -24,10 +24,13 @@ const (
 
 // joinedDelegation is one finished task as its join reports it.
 type joinedDelegation struct {
-	id, childSessionID, childRunID, profileID string
-	displayName, emoji, externalAgentName     string
-	state, outcomeReason, errorCode           string
-	cancellationCode, finishedAt, result      string
+	id, childSessionID, childRunID, resultRunID, profileID string
+	displayName, emoji, externalAgentName                  string
+	askedByDelegationID, askedByProfileID                  string
+	askedByDisplayName, askedByEmoji, rootRunID            string
+	depth                                                  int
+	state, outcomeReason, errorCode                        string
+	cancellationCode, finishedAt, result                   string
 	// egressConsent and egressTools are the consent the task asked for, if
 	// any, and the tools it covered.
 	egressConsent, egressToolsJSON string
@@ -37,31 +40,56 @@ type joinedDelegation struct {
 }
 
 // maybeJoinTx is the join, run inside the transaction that terminalizes
-// runID, whether runID is a child or the parent that delegated. It acts only
-// once the parent's conversation is active, the parent has completed, it has
-// a delegation not yet joined, and every one of its delegations has finished;
-// otherwise it writes nothing and returns no error, so the terminalization
-// that called it still commits.
-//
-// When it acts it writes, in this transaction: the results in the parent's
-// conversation as a role-system delegation_results message, unframed; one
-// delegation.finished per delegation; the continuation run that answers for
-// Turing from the results; and every delegation marked joined, so it cannot
-// run twice. It returns the continuation's run ID and the events to publish.
-//
-// Everything it reads is in the database. What the continuation may use was
-// frozen onto the parent beside its roster, and it pins what the parent
-// pinned, because it finishes the parent's turn.
+// runID, whether runID is a child, a specialist continuation, or the parent
+// that delegated. It supports both Turing -> specialist joins and brokered
+// specialist -> peer specialist joins (AGT-004) without Turing spending a
+// relay model call.
 func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event, error) {
-	parentRunID := runID
-	var parent sql.NullString
-	err := tx.QueryRowContext(ctx, `SELECT parent_run_id FROM delegations WHERE child_run_id = ?`, runID).Scan(&parent)
-	switch {
-	case err == nil:
-		parentRunID = parent.String
-	case !errors.Is(err, sql.ErrNoRows):
+	// 1. Check once whether runID itself owns unjoined delegations or deferred
+	// MCP operations (O(1) via indexed parent_run_id lookups). Only a completed
+	// run can join its own children; a failed or cancelled specialist run
+	// settles its stopped children and must still join upward to its own parent!
+	var hasOwnUnjoined bool
+	if err := tx.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM delegations WHERE parent_run_id = ? AND joined = 0)
+			OR EXISTS(SELECT 1 FROM mcp_deferred_operations WHERE parent_run_id = ? AND joined = 0)`,
+		runID, runID).Scan(&hasOwnUnjoined); err != nil {
 		return "", nil, err
 	}
+	if hasOwnUnjoined {
+		var ownStatus string
+		if err := tx.QueryRowContext(ctx, `SELECT status FROM agent_runs WHERE id = ?`, runID).Scan(&ownStatus); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return "", nil, nil
+			}
+			return "", nil, err
+		}
+		if ownStatus == lifecycleCompleted {
+			return tryJoinParentTx(ctx, tx, runID)
+		}
+	}
+	// 2. Otherwise, check via indexed unique keys whether runID is the active
+	// run (child_run_id with no result_run_id yet, or result_run_id) of an
+	// unjoined delegation, and try joining its parent run.
+	var parentRunID string
+	err := tx.QueryRowContext(ctx, `
+		SELECT parent_run_id FROM delegations
+		WHERE child_run_id = ? AND result_run_id IS NULL AND joined = 0`, runID).Scan(&parentRunID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = tx.QueryRowContext(ctx, `
+			SELECT parent_run_id FROM delegations
+			WHERE result_run_id = ? AND joined = 0`, runID).Scan(&parentRunID)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil, nil
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	return tryJoinParentTx(ctx, tx, parentRunID)
+}
+
+func tryJoinParentTx(ctx context.Context, tx *sql.Tx, parentRunID string) (string, []Event, error) {
 	// A run that neither delegated nor started deferred MCP operations stops
 	// at one indexed check.
 	var unjoined bool
@@ -74,16 +102,25 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	if !unjoined {
 		return "", nil, nil
 	}
-	var status, sessionID, traceID, provider, model, deletionState string
+	var status, sessionID, sessionKind, traceID, provider, model, deletionState string
 	var outstanding bool
-	err = tx.QueryRowContext(ctx, `
-		SELECT run.status, run.session_id, run.trace_id, run.model_provider, run.model_name, session.deletion_state,
-			(EXISTS(SELECT 1 FROM delegations d JOIN agent_runs child ON child.id = d.child_run_id
-				WHERE d.parent_run_id = run.id AND child.status NOT IN ('completed', 'failed', 'cancelled'))
+	err := tx.QueryRowContext(ctx, `
+		SELECT run.status, run.session_id, session.kind, run.trace_id, run.model_provider, run.model_name, session.deletion_state,
+			(EXISTS(
+				SELECT 1 FROM delegations d
+				JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
+				WHERE d.parent_run_id = run.id
+					AND (
+						eff.status NOT IN ('completed', 'failed', 'cancelled')
+						OR (d.result_run_id IS NULL AND eff.status = 'completed' AND EXISTS (
+							SELECT 1 FROM delegations sub WHERE sub.parent_run_id = d.child_run_id AND sub.joined = 0
+						))
+					)
+			)
 			OR EXISTS(SELECT 1 FROM mcp_deferred_operations op
 				WHERE op.parent_run_id = run.id AND op.status IN ('pending', 'working', 'cancel_requested')))
 		FROM agent_runs run JOIN sessions session ON session.id = run.session_id
-		WHERE run.id = ?`, parentRunID).Scan(&status, &sessionID, &traceID, &provider, &model, &deletionState, &outstanding)
+		WHERE run.id = ?`, parentRunID).Scan(&status, &sessionID, &sessionKind, &traceID, &provider, &model, &deletionState, &outstanding)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil, nil
 	}
@@ -93,10 +130,56 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	if deletionState != "active" || status != lifecycleCompleted || outstanding {
 		return "", nil, nil
 	}
-	// MCPP-005 and agent-team continuations are local-model only: neither
-	// original consent nor child consent authorizes a new remote-provider run.
-	if provider != backendegress.LocalProvider {
-		return "", nil, nil
+
+	// Determine whether parentRunID is a specialist run (joining brokered
+	// team.ask results into its own delegation session) or a root chat turn.
+	var parentDelegationID string
+	eventSessionID := sessionID
+	eventRunID := parentRunID
+	eventTraceID := traceID
+	isSpecialistParent := sessionKind == "delegation"
+	if isSpecialistParent {
+		var rootSessionID, rootRunID, parentErrCode string
+		err := tx.QueryRowContext(ctx, `
+			SELECT id, parent_session_id, root_run_id, COALESCE(error_code, '')
+			FROM delegations WHERE child_run_id = ?`, parentRunID).
+			Scan(&parentDelegationID, &rootSessionID, &rootRunID, &parentErrCode)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", nil, nil
+		}
+		if err != nil {
+			return "", nil, err
+		}
+		// Never queue a specialist continuation if this delegation itself was
+		// already stopped (for example while waiting on peers).
+		if parentErrCode != "" {
+			return "", nil, nil
+		}
+		var rootDeletionState, rootTraceID string
+		if err := tx.QueryRowContext(ctx, `
+			SELECT s.deletion_state, r.trace_id
+			FROM agent_runs r JOIN sessions s ON s.id = r.session_id
+			WHERE r.id = ?`, rootRunID).Scan(&rootDeletionState, &rootTraceID); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return "", nil, nil
+			}
+			return "", nil, err
+		}
+		if rootDeletionState != "active" {
+			return "", nil, nil
+		}
+		// Never queue a specialist continuation after any ancestor run in the
+		// chain has failed or been cancelled.
+		ancestorEnded, err := hasEndedAncestorTx(ctx, tx, parentDelegationID)
+		if err != nil {
+			return "", nil, err
+		}
+		if ancestorEnded {
+			return "", nil, nil
+		}
+		eventSessionID = rootSessionID
+		eventRunID = rootRunID
+		eventTraceID = rootTraceID
 	}
 
 	delegations, err := joinedDelegationsTx(ctx, tx, parentRunID)
@@ -129,43 +212,69 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	if tools == nil {
 		tools = []string{}
 	}
-	continuationRunID := ids.New("run")
-	remainingReturn := backendegress.DelegationReturnMaxFiles
-	for i := range delegations {
-		if delegations[i].state != lifecycleCompleted {
-			continue
+	contProvider, contModel := provider, model
+	if !isSpecialistParent && continuation.ModelProvider != "" && continuation.Model != "" {
+		contProvider, contModel = continuation.ModelProvider, continuation.Model
+	}
+	// Continuations carry no egress decision and must never send specialist
+	// results off-machine to a remote model. If a non-local provider ever
+	// reaches this backstop, settle the join without queuing a continuation
+	// rather than rolling back the child run's terminal transition.
+	queueContinuation := contProvider == backendegress.LocalProvider
+	continuationRunID := ""
+	if queueContinuation {
+		continuationRunID = ids.New("run")
+	}
+	if !isSpecialistParent && queueContinuation {
+		remainingReturn := backendegress.DelegationReturnMaxFiles
+		for i := range delegations {
+			if delegations[i].state != lifecycleCompleted {
+				continue
+			}
+			authored, omitted, err := childAuthoredSandboxArtifactsForDelegationTx(
+				ctx, tx,
+				delegations[i].childSessionID,
+				delegations[i].childRunID,
+				delegations[i].resultRunID,
+				handoffPathSet(delegations[i].handoffFilesJSON),
+				remainingReturn,
+			)
+			if err != nil {
+				return "", nil, err
+			}
+			delegations[i].omittedReturnFiles = omitted
+			for _, art := range authored {
+				targetLogical := path.Join(backendegress.DelegationReturnDirPrefix, delegations[i].id, art.LogicalPath)
+				if !returnArtifactFits(sessionID, continuationRunID, targetLogical) {
+					delegations[i].omittedReturnFiles++
+					continue
+				}
+				delegations[i].returnFiles = append(delegations[i].returnFiles, targetLogical)
+				remainingReturn--
+			}
 		}
-		authored, omitted, err := childAuthoredSandboxArtifactsTx(
-			ctx, tx,
-			delegations[i].childSessionID,
-			delegations[i].childRunID,
-			handoffPathSet(delegations[i].handoffFilesJSON),
-			remainingReturn,
-		)
+	}
+	var content string
+	if len(deferredOps) > 0 {
+		content = joinedResultsContent(delegations, deferredOps, resultMaxBytes)
+	} else {
+		content = delegationResultsContentFor(delegations, resultMaxBytes, isSpecialistParent)
+	}
+	var anchorCreatedAt string
+	var anchor sessionAnchor
+	if queueContinuation {
+		anchor, err = insertSessionAnchorTx(ctx, tx, sessionID, continuationRunID,
+			"system", backendegress.DelegationResultsContentType, content)
 		if err != nil {
 			return "", nil, err
 		}
-		delegations[i].omittedReturnFiles = omitted
-		for _, art := range authored {
-			targetLogical := path.Join(backendegress.DelegationReturnDirPrefix, delegations[i].id, art.LogicalPath)
-			if !returnArtifactFits(sessionID, continuationRunID, targetLogical) {
-				delegations[i].omittedReturnFiles++
-				continue
-			}
-			delegations[i].returnFiles = append(delegations[i].returnFiles, targetLogical)
-			remainingReturn--
+		anchorCreatedAt = anchor.CreatedAt
+	} else {
+		if err := insertSessionMessageTx(ctx, tx, sessionID, "system",
+			backendegress.DelegationResultsContentType, content); err != nil {
+			return "", nil, err
 		}
-	}
-	content := joinedResultsContent(delegations, deferredOps, resultMaxBytes)
-	userText, err := backendegress.FrameRetrievedContent(backendegress.DelegationResultsFraming(), []byte(content))
-	if err != nil {
-		return "", nil, err
-	}
-
-	anchor, err := insertSessionAnchorTx(ctx, tx, sessionID, continuationRunID,
-		"system", backendegress.DelegationResultsContentType, content)
-	if err != nil {
-		return "", nil, err
+		anchorCreatedAt = now()
 	}
 	var events []Event
 	for _, delegation := range delegations {
@@ -174,10 +283,12 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 			nullableText(delegation.finishedAt), len(delegation.result), nullableText(delegation.code()), delegation.id); err != nil {
 			return "", nil, err
 		}
-		payload, err := json.Marshal(map[string]any{
+		finishedMap := map[string]any{
 			"delegationId":      delegation.id,
 			"parentRunId":       parentRunID,
+			"rootRunId":         eventRunID,
 			"childRunId":        delegation.childRunID,
+			"activeRunId":       effectiveRunIDFor(delegation.childRunID, delegation.resultRunID),
 			"childSessionId":    delegation.childSessionID,
 			"profileId":         delegation.profileID,
 			"displayName":       delegation.displayName,
@@ -185,12 +296,20 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 			"state":             delegation.state,
 			"summary":           specialistName(delegation.emoji, delegation.displayName) + " " + delegation.outcome(),
 			"continuationRunId": continuationRunID,
-		})
+			"depth":             delegation.depth,
+		}
+		if delegation.askedByDelegationID != "" {
+			finishedMap["askedByDelegationId"] = delegation.askedByDelegationID
+			finishedMap["askedByProfileId"] = delegation.askedByProfileID
+			finishedMap["askedByDisplayName"] = delegation.askedByDisplayName
+			finishedMap["askedByEmoji"] = delegation.askedByEmoji
+		}
+		payload, err := json.Marshal(finishedMap)
 		if err != nil {
 			return "", nil, err
 		}
-		finished, err := appendRunEventTx(ctx, tx, sessionID, parentRunID, traceID,
-			"delegation.finished", string(payload), anchor.CreatedAt)
+		finished, err := appendRunEventTx(ctx, tx, eventSessionID, eventRunID, eventTraceID,
+			"delegation.finished", string(payload), anchorCreatedAt)
 		if err != nil {
 			return "", nil, err
 		}
@@ -199,22 +318,29 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 	for _, op := range deferredOps {
 		if _, err := tx.ExecContext(ctx, `
 			UPDATE mcp_deferred_operations SET joined = 1, updated_at = ? WHERE id = ?`,
-			anchor.CreatedAt, op.ID); err != nil {
+			anchorCreatedAt, op.ID); err != nil {
 			return "", nil, err
 		}
 		op.Joined = true
 		op.ContinuationRunID = continuationRunID
-		op.UpdatedAt = anchor.CreatedAt
+		op.UpdatedAt = anchorCreatedAt
 		payload, err := json.Marshal(mcpOperationEventPayload(op))
 		if err != nil {
 			return "", nil, err
 		}
 		finished, err := appendRunEventTx(ctx, tx, sessionID, parentRunID, traceID,
-			"mcp.operation.finished", string(payload), anchor.CreatedAt)
+			"mcp.operation.finished", string(payload), anchorCreatedAt)
 		if err != nil {
 			return "", nil, err
 		}
 		events = append(events, finished)
+	}
+	if !queueContinuation {
+		return "", events, nil
+	}
+	userText, err := backendegress.FrameRetrievedContent(backendegress.DelegationResultsFraming(), []byte(content))
+	if err != nil {
+		return "", nil, err
 	}
 
 	inherited, err := continuationInheritanceTx(ctx, tx, parentRunID, tools)
@@ -242,35 +368,86 @@ func maybeJoinTx(ctx context.Context, tx *sql.Tx, runID string) (string, []Event
 		// Only a worker that frames a join as data may replay one.
 		"minimumTeamProtocolVersion": 1,
 	}
+	if isSpecialistParent && len(inherited.agentProfile) > 0 {
+		continuationPayload["agentProfile"] = inherited.agentProfile
+	}
 	if inherited.memoryPolicy != nil {
 		policy := *inherited.memoryPolicy
 		policy.Recall = false
+		policy.ExternalRecall = false
+		policy.ExternalDelegation = false
 		continuationPayload["memoryPolicy"] = policy
 	}
 	queued, err := insertQueuedRunTx(ctx, tx, queuedRun{
 		runID: continuationRunID, sessionID: sessionID, anchor: anchor, continuesRunID: parentRunID,
-		modelProvider: provider, model: model,
+		modelProvider: contProvider, model: contModel,
 		payload: continuationPayload,
 	})
 	if err != nil {
 		return "", nil, err
 	}
-	return continuationRunID, append(events, queued), nil
+	events = append(events, queued)
+	if isSpecialistParent {
+		if _, err := tx.ExecContext(ctx, `UPDATE delegations SET result_run_id = ? WHERE id = ?`,
+			continuationRunID, parentDelegationID); err != nil {
+			return "", nil, err
+		}
+		updated, err := reportDelegationTx(ctx, tx, continuationRunID, anchor.CreatedAt)
+		if err != nil {
+			return "", nil, err
+		}
+		events = append(events, updated...)
+	}
+	return continuationRunID, events, nil
+}
+
+func effectiveRunIDFor(childRunID, resultRunID string) string {
+	if resultRunID != "" {
+		return resultRunID
+	}
+	return childRunID
+}
+
+func hasEndedAncestorTx(ctx context.Context, tx *sql.Tx, delegationID string) (bool, error) {
+	var ended bool
+	err := tx.QueryRowContext(ctx, `
+		WITH RECURSIVE anc(id, asked_by_delegation_id, parent_run_id, root_run_id) AS (
+			SELECT id, asked_by_delegation_id, parent_run_id, root_run_id
+			FROM delegations WHERE id = ?
+			UNION ALL
+			SELECT d.id, d.asked_by_delegation_id, d.parent_run_id, d.root_run_id
+			FROM delegations d JOIN anc ON d.id = anc.asked_by_delegation_id
+		)
+		SELECT EXISTS(
+			SELECT 1 FROM anc
+			JOIN agent_runs r ON r.id = anc.parent_run_id OR r.id = anc.root_run_id
+			WHERE r.status IN ('failed', 'cancelled')
+		)`, delegationID).Scan(&ended)
+	return ended, err
 }
 
 func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([]joinedDelegation, error) {
 	rows, err := tx.QueryContext(ctx, `
-		SELECT d.id, d.child_session_id, d.child_run_id, d.profile_id,
+		SELECT d.id, d.child_session_id, d.child_run_id, COALESCE(d.result_run_id, ''), d.profile_id,
 			COALESCE(json_extract(job.payload_json, '$.agentProfile.displayName'), d.profile_id),
 			COALESCE(json_extract(job.payload_json, '$.agentProfile.emoji'), ''),
 			COALESCE(json_extract(job.payload_json, '$.externalAgent.displayName'), ''),
-			child.status, child.outcome_reason, COALESCE(child.error_code, ''),
-			COALESCE(child.cancellation_reason, ''), COALESCE(child.finished_at, ''), COALESCE(reply.content, ''),
+			COALESCE(d.asked_by_delegation_id, ''),
+			COALESCE(asker.profile_id, ''),
+			COALESCE(json_extract(asker_job.payload_json, '$.agentProfile.displayName'), COALESCE(asker.profile_id, '')),
+			COALESCE(json_extract(asker_job.payload_json, '$.agentProfile.emoji'), ''),
+			d.root_run_id,
+			d.depth,
+			eff.status, eff.outcome_reason, COALESCE(eff.error_code, ''),
+			COALESCE(eff.cancellation_reason, ''), COALESCE(d.error_code, ''),
+			COALESCE(eff.finished_at, COALESCE(d.finished_at, '')), COALESCE(reply.content, ''),
 			d.egress_consent, d.egress_tools_json, d.handoff_files_json
 		FROM delegations d
-		JOIN agent_runs child ON child.id = d.child_run_id
-		LEFT JOIN jobs job ON job.run_id = child.id
-		LEFT JOIN messages reply ON reply.id = child.assistant_message_id
+		JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
+		LEFT JOIN jobs job ON job.run_id = d.child_run_id
+		LEFT JOIN delegations asker ON asker.id = d.asked_by_delegation_id
+		LEFT JOIN jobs asker_job ON asker_job.run_id = asker.child_run_id
+		LEFT JOIN messages reply ON reply.id = eff.assistant_message_id
 		WHERE d.parent_run_id = ? AND d.joined = 0
 		ORDER BY d.created_at, d.id`, parentRunID)
 	if err != nil {
@@ -280,14 +457,44 @@ func joinedDelegationsTx(ctx context.Context, tx *sql.Tx, parentRunID string) ([
 	var delegations []joinedDelegation
 	for rows.Next() {
 		var d joinedDelegation
-		if err := rows.Scan(&d.id, &d.childSessionID, &d.childRunID, &d.profileID, &d.displayName, &d.emoji,
-			&d.externalAgentName, &d.state, &d.outcomeReason, &d.errorCode, &d.cancellationCode, &d.finishedAt,
+		var delegationErrCode string
+		if err := rows.Scan(&d.id, &d.childSessionID, &d.childRunID, &d.resultRunID, &d.profileID, &d.displayName, &d.emoji,
+			&d.externalAgentName, &d.askedByDelegationID, &d.askedByProfileID, &d.askedByDisplayName, &d.askedByEmoji,
+			&d.rootRunID, &d.depth, &d.state, &d.outcomeReason, &d.errorCode, &d.cancellationCode, &delegationErrCode, &d.finishedAt,
 			&d.result, &d.egressConsent, &d.egressToolsJSON, &d.handoffFilesJSON); err != nil {
 			return nil, err
+		}
+		if stoppedState, stoppedReason, stoppedCode, ok := stoppedWaitingDelegationOutcome(d.state, delegationErrCode); ok {
+			d.state = stoppedState
+			d.outcomeReason = stoppedReason
+			d.cancellationCode = stoppedCode
 		}
 		delegations = append(delegations, d)
 	}
 	return delegations, rows.Err()
+}
+
+func childAuthoredSandboxArtifactsForDelegationTx(
+	ctx context.Context,
+	tx *sql.Tx,
+	childSessionID, childRunID, resultRunID string,
+	handoffPaths map[string]struct{},
+	limit int,
+) ([]ChildAuthoredArtifact, int, error) {
+	first, omitted, err := childAuthoredSandboxArtifactsTx(ctx, tx, childSessionID, childRunID, handoffPaths, limit)
+	if err != nil || resultRunID == "" || resultRunID == childRunID {
+		return first, omitted, err
+	}
+	remaining := limit - len(first)
+	if remaining <= 0 {
+		extra, extraOmitted, err := childAuthoredSandboxArtifactsTx(ctx, tx, childSessionID, resultRunID, handoffPaths, 0)
+		return first, omitted + len(extra) + extraOmitted, err
+	}
+	second, secondOmitted, err := childAuthoredSandboxArtifactsTx(ctx, tx, childSessionID, resultRunID, handoffPaths, remaining)
+	if err != nil {
+		return nil, 0, err
+	}
+	return append(first, second...), omitted + secondOmitted, nil
 }
 
 // code is the error code a finished delegation records: the failure's, or
@@ -394,8 +601,16 @@ func deferredOperationOutcomePhrase(op MCPDeferredOperation) string {
 // header and the cut notice fit DelegationResultHeaderBytes, so the whole
 // fits the one frame configuration validated it against.
 func delegationResultsContent(delegations []joinedDelegation, resultMaxBytes int) string {
+	return delegationResultsContentFor(delegations, resultMaxBytes, false)
+}
+
+func delegationResultsContentFor(delegations []joinedDelegation, resultMaxBytes int, forSpecialist bool) string {
 	var content strings.Builder
-	fmt.Fprintf(&content, "Results of the %d task(s) Turing delegated, in the order they were asked for.", len(delegations))
+	if forSpecialist {
+		fmt.Fprintf(&content, "Results of the %d peer request(s) you asked, in the order they were requested.", len(delegations))
+	} else {
+		fmt.Fprintf(&content, "Results of the %d task(s) Turing delegated, in the order they were asked for.", len(delegations))
+	}
 	for _, d := range delegations {
 		appendDelegationResultSection(&content, d, resultMaxBytes)
 	}
@@ -475,21 +690,21 @@ func (r *Repository) ContinuationReturnHandoffs(
 	defer func() { _ = tx.Rollback() }()
 
 	rows, err := tx.QueryContext(ctx, `
-		SELECT d.id, d.child_session_id, d.child_run_id, d.handoff_files_json
+		SELECT d.id, d.child_session_id, d.child_run_id, COALESCE(d.result_run_id, ''), d.handoff_files_json
 		FROM delegations d
-		JOIN agent_runs child ON child.id = d.child_run_id
-		WHERE d.parent_run_id = ? AND d.joined = 1 AND child.status = 'completed'
+		JOIN agent_runs eff ON eff.id = COALESCE(d.result_run_id, d.child_run_id)
+		WHERE d.parent_run_id = ? AND d.joined = 1 AND eff.status = 'completed'
 		ORDER BY d.created_at, d.id`, continuesRunID)
 	if err != nil {
 		return nil, 0, err
 	}
 	type childInfo struct {
-		id, sessionID, runID, handoffJSON string
+		id, sessionID, runID, resultRunID, handoffJSON string
 	}
 	var children []childInfo
 	for rows.Next() {
 		var c childInfo
-		if err := rows.Scan(&c.id, &c.sessionID, &c.runID, &c.handoffJSON); err != nil {
+		if err := rows.Scan(&c.id, &c.sessionID, &c.runID, &c.resultRunID, &c.handoffJSON); err != nil {
 			return nil, 0, errors.Join(err, rows.Close())
 		}
 		children = append(children, c)
@@ -511,8 +726,8 @@ func (r *Repository) ContinuationReturnHandoffs(
 		if remaining <= 0 {
 			break
 		}
-		authored, _, err := childAuthoredSandboxArtifactsTx(
-			ctx, tx, child.sessionID, child.runID, handoffPathSet(child.handoffJSON), remaining,
+		authored, _, err := childAuthoredSandboxArtifactsForDelegationTx(
+			ctx, tx, child.sessionID, child.runID, child.resultRunID, handoffPathSet(child.handoffJSON), remaining,
 		)
 		if err != nil {
 			return nil, 0, err
@@ -629,6 +844,7 @@ func utf8Prefix(value string, maxBytes int) string {
 // continuationInheritance is what a continuation takes from its parent's job.
 type continuationInheritance struct {
 	skills                json.RawMessage
+	agentProfile          json.RawMessage
 	persona               PinnedPersonaSnapshot
 	profile               PinnedProfileSnapshot
 	memoryPolicy          *EffectiveMemoryPolicy
@@ -637,22 +853,26 @@ type continuationInheritance struct {
 }
 
 // continuationInheritanceTx reads the parent's frozen skills, pinned persona
-// and profile, and context requirement, and fingerprints the pins against the
-// continuation's own tools.
+// and profile, optional specialist profile, and context requirement, and
+// fingerprints the pins against the continuation's own tools.
 func continuationInheritanceTx(ctx context.Context, tx *sql.Tx, parentRunID string, tools []string) (continuationInheritance, error) {
-	var skills, persona, profile, memoryPolicy sql.NullString
+	var skills, agentProfile, persona, profile, memoryPolicy sql.NullString
 	var inherited continuationInheritance
 	if err := tx.QueryRowContext(ctx, `
-		SELECT json_extract(payload_json, '$.skills'), json_extract(payload_json, '$.pinnedPersona'),
-			json_extract(payload_json, '$.pinnedProfile'), json_extract(payload_json, '$.memoryPolicy'),
+		SELECT json_extract(payload_json, '$.skills'), json_extract(payload_json, '$.agentProfile'),
+			json_extract(payload_json, '$.pinnedPersona'), json_extract(payload_json, '$.pinnedProfile'),
+			json_extract(payload_json, '$.memoryPolicy'),
 			COALESCE(json_extract(payload_json, '$.requiredContextTokens'), 0)
-		FROM jobs WHERE run_id = ?`, parentRunID).Scan(&skills, &persona, &profile, &memoryPolicy, &inherited.requiredContextTokens); err != nil {
+		FROM jobs WHERE run_id = ?`, parentRunID).Scan(&skills, &agentProfile, &persona, &profile, &memoryPolicy, &inherited.requiredContextTokens); err != nil {
 		return continuationInheritance{}, err
 	}
 	// The parent's skills exactly as frozen; a parent with none carries null,
 	// and so does its continuation.
 	if skills.Valid {
 		inherited.skills = json.RawMessage(skills.String)
+	}
+	if agentProfile.Valid && agentProfile.String != "" && agentProfile.String != "null" {
+		inherited.agentProfile = json.RawMessage(agentProfile.String)
 	}
 	// A pin the parent did not carry is withheld, never invented.
 	inherited.persona = PinnedPersonaSnapshot{Withheld: true}

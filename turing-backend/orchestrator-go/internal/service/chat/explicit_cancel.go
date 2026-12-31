@@ -46,6 +46,9 @@ func (s *Server) CancelRun(ctx context.Context, req *turingv1.CancelRunRequest) 
 		for _, runID := range result.StoppedTasks {
 			s.runtime.CancelRun(notifyCtx, runID, runoutcome.CodeParentRunEnded)
 		}
+		if result.ContinuationRunID != "" {
+			_ = s.runtime.DispatchPending(notifyCtx)
+		}
 		cancel()
 	}
 	current, err := s.repo.ReadRunCancellation(ctx, req.SessionId, req.RunId)

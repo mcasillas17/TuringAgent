@@ -106,6 +106,10 @@ message AgentJob {
   // Resolved per-run memory policy frozen at enqueue (global + session + turn).
   // Absent on legacy jobs, where defaults apply.
   RunMemoryPolicy memory_policy = 27;
+  // Set only when an ExternalAgent-routed run explicitly opted into
+  // cross-session recall and its RunEgressDecision discloses and acknowledges
+  // EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL.
+  bool allow_external_agent_recall = 28;
 }
 
 // Effective memory channels allowed for one run, frozen at enqueue.
@@ -114,6 +118,8 @@ message RunMemoryPolicy {
   bool profile_enabled = 2;
   bool belief_enabled = 3;
   bool recall_enabled = 4;
+  bool external_recall_enabled = 5;
+  bool external_delegation_enabled = 6;
 }
 
 // A specialist profile as it read when its delegation was created. revision

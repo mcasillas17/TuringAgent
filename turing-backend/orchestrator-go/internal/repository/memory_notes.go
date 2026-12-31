@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -88,10 +89,14 @@ func (n MemoryNote) IsSuperseded() bool {
 }
 
 // MemorySearchScope identifies where search/read results may travel. Empty
-// DestinationKind defaults to local.
+// DestinationKind defaults to local. When NoteOverridesBound is true, an
+// explicit destination override may widen access only for note IDs present in
+// AllowedNoteOverrides (the exact set frozen when egress consent was granted).
 type MemorySearchScope struct {
-	DestinationKind string
-	Destination     string
+	DestinationKind      string
+	Destination          string
+	NoteOverridesBound   bool
+	AllowedNoteOverrides []string
 }
 
 // MemorySearchHit pairs a matched note with whether an explicit destination
@@ -158,7 +163,7 @@ func (r *Repository) SearchMemoryNotesHybrid(
 		normDest = strings.ToLower(normDest)
 	}
 
-	hits, err := r.searchMemoryNotesFTS(ctx, sanitized, limit, destKind, normDest)
+	hits, err := r.searchMemoryNotesFTS(ctx, sanitized, limit, destKind, normDest, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +173,7 @@ func (r *Repository) SearchMemoryNotesHybrid(
 	}
 
 	if containsCJK(sanitized) && len(hits) < limit {
-		cjkHits, err := r.searchMemoryNotesCJK(ctx, sanitized, limit-len(hits), destKind, normDest, seen)
+		cjkHits, err := r.searchMemoryNotesCJK(ctx, sanitized, limit-len(hits), destKind, normDest, scope, seen)
 		if err != nil {
 			return nil, err
 		}
@@ -179,7 +184,7 @@ func (r *Repository) SearchMemoryNotesHybrid(
 	}
 
 	if embedder != nil && len(hits) < limit {
-		semanticHits := r.searchMemoryNotesSemantic(ctx, sanitized, limit-len(hits), destKind, normDest, seen, embedder)
+		semanticHits := r.searchMemoryNotesSemantic(ctx, sanitized, limit-len(hits), destKind, normDest, scope, seen, embedder)
 		hits = append(hits, semanticHits...)
 	}
 
@@ -189,12 +194,32 @@ func (r *Repository) SearchMemoryNotesHybrid(
 	return hits, nil
 }
 
+func noteSensitivityClause(destKind string, scope MemorySearchScope) (string, []any, error) {
+	sensitivityPredicate := `n.sensitivity = 'agent_shareable'`
+	if destKind == backendegress.DestinationRemoteModel {
+		sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
+	}
+	if !scope.NoteOverridesBound {
+		return `(ov.allowed = 1 OR (ov.allowed IS NULL AND ` + sensitivityPredicate + `))`, nil, nil
+	}
+	allowed := scope.AllowedNoteOverrides
+	if allowed == nil {
+		allowed = []string{}
+	}
+	allowedJSON, err := json.Marshal(allowed)
+	if err != nil {
+		return "", nil, err
+	}
+	return `((ov.allowed = 1 AND n.id IN (SELECT value FROM json_each(?))) OR ((ov.allowed IS NULL OR ov.allowed = 1) AND ` + sensitivityPredicate + `))`, []any{string(allowedJSON)}, nil
+}
+
 func (r *Repository) searchMemoryNotesFTS(
 	ctx context.Context,
 	sanitized string,
 	limit int,
 	destKind string,
 	normDest string,
+	scope MemorySearchScope,
 ) ([]MemorySearchHit, error) {
 	if destKind == backendegress.DestinationLocal {
 		rows, err := r.db.QueryContext(ctx, `
@@ -232,11 +257,11 @@ func (r *Repository) searchMemoryNotesFTS(
 		return hits, rows.Err()
 	}
 
-	sensitivityPredicate := `n.sensitivity = 'agent_shareable'`
-	if destKind == backendegress.DestinationRemoteModel {
-		sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
+	clause, clauseArgs, err := noteSensitivityClause(destKind, scope)
+	if err != nil {
+		return nil, err
 	}
-	rows, err := r.db.QueryContext(ctx, `
+	querySQL := `
 		SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
 		       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
 		       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at,
@@ -254,19 +279,22 @@ func (r *Repository) searchMemoryNotesFTS(
 		  AND n.superseded_at IS NULL
 		  AND n.superseded_by_note_id IS NULL
 		  AND n.path LIKE ? ESCAPE '\'
-		  AND (ov.allowed = 1 OR (ov.allowed IS NULL AND `+sensitivityPredicate+`))
+		  AND ` + clause + `
 		ORDER BY bm25(memory_notes_fts), n.id
 		LIMIT ?
-	`,
+	`
+	queryArgs := []any{
 		destKind,
 		normDest,
 		normDest,
 		fts5Phrase(sanitized),
 		MemoryNoteStatusManaged,
 		MemoryNoteStatusUnmanaged,
-		memoryfiles.BeliefsDirName+"/%",
-		limit,
-	)
+		memoryfiles.BeliefsDirName + "/%",
+	}
+	queryArgs = append(queryArgs, clauseArgs...)
+	queryArgs = append(queryArgs, limit)
+	rows, err := r.db.QueryContext(ctx, querySQL, queryArgs...)
 	if err != nil {
 		return nil, err
 	}
@@ -296,6 +324,7 @@ func (r *Repository) searchMemoryNotesCJK(
 	remaining int,
 	destKind string,
 	normDest string,
+	scope MemorySearchScope,
 	seen map[string]struct{},
 ) ([]MemorySearchHit, error) {
 	grams := cjkBigrams(sanitized)
@@ -324,9 +353,9 @@ func (r *Repository) searchMemoryNotesCJK(
 			  AND n.path LIKE ? ESCAPE '\'`)
 		args = append(args, MemoryNoteStatusManaged, MemoryNoteStatusUnmanaged, memoryfiles.BeliefsDirName+"/%")
 	} else {
-		sensitivityPredicate := `n.sensitivity = 'agent_shareable'`
-		if destKind == backendegress.DestinationRemoteModel {
-			sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
+		clause, clauseArgs, err := noteSensitivityClause(destKind, scope)
+		if err != nil {
+			return nil, err
 		}
 		sb.WriteString(`
 			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
@@ -346,11 +375,12 @@ func (r *Repository) searchMemoryNotesCJK(
 			  AND n.superseded_at IS NULL
 			  AND n.superseded_by_note_id IS NULL
 			  AND n.path LIKE ? ESCAPE '\'
-			  AND (ov.allowed = 1 OR (ov.allowed IS NULL AND ` + sensitivityPredicate + `))`)
+			  AND ` + clause)
 		// Prepend override join args before the WHERE IN placeholders.
 		joinArgs := []any{destKind, normDest, normDest}
 		args = append(joinArgs, args...)
 		args = append(args, MemoryNoteStatusManaged, MemoryNoteStatusUnmanaged, memoryfiles.BeliefsDirName+"/%")
+		args = append(args, clauseArgs...)
 	}
 	for _, tok := range nonCJKTokens(sanitized) {
 		sb.WriteString(` AND instr(lower(n.content), lower(?)) > 0`)
@@ -404,6 +434,7 @@ func (r *Repository) searchMemoryNotesSemantic(
 	remaining int,
 	destKind string,
 	normDest string,
+	scope MemorySearchScope,
 	seen map[string]struct{},
 	embedder embeddings.Embedder,
 ) []MemorySearchHit {
@@ -446,9 +477,9 @@ func (r *Repository) searchMemoryNotesSemantic(
 			LIMIT ?`
 		args = []any{model, MemoryNoteStatusManaged, MemoryNoteStatusUnmanaged, memoryfiles.BeliefsDirName + "/%", maxSemanticScanRows}
 	} else {
-		sensitivityPredicate := `n.sensitivity = 'agent_shareable'`
-		if destKind == backendegress.DestinationRemoteModel {
-			sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
+		clause, clauseArgs, err := noteSensitivityClause(destKind, scope)
+		if err != nil {
+			return nil
 		}
 		sqlQuery = `
 			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
@@ -468,14 +499,16 @@ func (r *Repository) searchMemoryNotesSemantic(
 			  AND n.superseded_at IS NULL
 			  AND n.superseded_by_note_id IS NULL
 			  AND n.path LIKE ? ESCAPE '\'
-			  AND (ov.allowed = 1 OR (ov.allowed IS NULL AND ` + sensitivityPredicate + `))
+			  AND ` + clause + `
 			ORDER BY n.updated_at DESC, n.id ASC
 			LIMIT ?`
 		args = []any{
 			destKind, normDest, normDest,
 			model, MemoryNoteStatusManaged, MemoryNoteStatusUnmanaged,
-			memoryfiles.BeliefsDirName + "/%", maxSemanticScanRows,
+			memoryfiles.BeliefsDirName + "/%",
 		}
+		args = append(args, clauseArgs...)
+		args = append(args, maxSemanticScanRows)
 	}
 
 	rows, err := r.db.QueryContext(ctx, sqlQuery, args...)
@@ -612,6 +645,9 @@ func (r *Repository) ReadMemoryBeliefScoped(ctx context.Context, noteID string, 
 	}
 	if !allowed {
 		return memoryfiles.BeliefDocument{}, false, fmt.Errorf("%w: %s", ErrMemorySensitivityBlocked, effective)
+	}
+	if overrideUsed && scope.NoteOverridesBound && !slices.Contains(scope.AllowedNoteOverrides, noteID) {
+		return memoryfiles.BeliefDocument{}, false, fmt.Errorf("%w: override not bound to run consent", ErrMemorySensitivityBlocked)
 	}
 	return doc, overrideUsed, nil
 }

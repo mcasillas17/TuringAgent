@@ -1555,8 +1555,22 @@ type Delegation struct {
 	ExternalAgentName         string `protobuf:"bytes,22,opt,name=external_agent_name,json=externalAgentName,proto3" json:"external_agent_name,omitempty"`
 	ExternalAgentEndpointHost string `protobuf:"bytes,23,opt,name=external_agent_endpoint_host,json=externalAgentEndpointHost,proto3" json:"external_agent_endpoint_host,omitempty"`
 	Model                     string `protobuf:"bytes,24,opt,name=model,proto3" json:"model,omitempty"`
-	unknownFields             protoimpl.UnknownFields
-	sizeCache                 protoimpl.SizeCache
+	// Set when another specialist brokered this request via team.ask rather than
+	// Turing delegating directly via team.delegate.
+	AskedByDelegationId string `protobuf:"bytes,25,opt,name=asked_by_delegation_id,json=askedByDelegationId,proto3" json:"asked_by_delegation_id,omitempty"`
+	AskedByProfileId    string `protobuf:"bytes,26,opt,name=asked_by_profile_id,json=askedByProfileId,proto3" json:"asked_by_profile_id,omitempty"`
+	AskedByDisplayName  string `protobuf:"bytes,27,opt,name=asked_by_display_name,json=askedByDisplayName,proto3" json:"asked_by_display_name,omitempty"`
+	AskedByEmoji        string `protobuf:"bytes,28,opt,name=asked_by_emoji,json=askedByEmoji,proto3" json:"asked_by_emoji,omitempty"`
+	// The root chat turn run ID owning this delegation tree (equals
+	// parent_run_id for direct Turing delegations).
+	RootRunId string `protobuf:"bytes,29,opt,name=root_run_id,json=rootRunId,proto3" json:"root_run_id,omitempty"`
+	// Nesting depth: 1 for Turing's team.delegate, >= 2 for brokered team.ask.
+	Depth int32 `protobuf:"varint,30,opt,name=depth,proto3" json:"depth,omitempty"`
+	// The active specialist run (result_run_id once a specialist continuation is
+	// queued to synthesize peer results, otherwise child_run_id).
+	ActiveRunId   string `protobuf:"bytes,31,opt,name=active_run_id,json=activeRunId,proto3" json:"active_run_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Delegation) Reset() {
@@ -1753,6 +1767,55 @@ func (x *Delegation) GetExternalAgentEndpointHost() string {
 func (x *Delegation) GetModel() string {
 	if x != nil {
 		return x.Model
+	}
+	return ""
+}
+
+func (x *Delegation) GetAskedByDelegationId() string {
+	if x != nil {
+		return x.AskedByDelegationId
+	}
+	return ""
+}
+
+func (x *Delegation) GetAskedByProfileId() string {
+	if x != nil {
+		return x.AskedByProfileId
+	}
+	return ""
+}
+
+func (x *Delegation) GetAskedByDisplayName() string {
+	if x != nil {
+		return x.AskedByDisplayName
+	}
+	return ""
+}
+
+func (x *Delegation) GetAskedByEmoji() string {
+	if x != nil {
+		return x.AskedByEmoji
+	}
+	return ""
+}
+
+func (x *Delegation) GetRootRunId() string {
+	if x != nil {
+		return x.RootRunId
+	}
+	return ""
+}
+
+func (x *Delegation) GetDepth() int32 {
+	if x != nil {
+		return x.Depth
+	}
+	return 0
+}
+
+func (x *Delegation) GetActiveRunId() string {
+	if x != nil {
+		return x.ActiveRunId
 	}
 	return ""
 }
@@ -2150,7 +2213,7 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\ttool_name\x18\x05 \x01(\tR\btoolName\x12+\n" +
 	"\x04args\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x04args\"G\n" +
 	"\x14CallTeamToolResponse\x12/\n" +
-	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\x8f\a\n" +
+	"\x06result\x18\x01 \x01(\v2\x17.google.protobuf.StructR\x06result\"\xa6\t\n" +
 	"\n" +
 	"Delegation\x12#\n" +
 	"\rdelegation_id\x18\x01 \x01(\tR\fdelegationId\x12*\n" +
@@ -2183,7 +2246,14 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\x11external_agent_id\x18\x15 \x01(\tR\x0fexternalAgentId\x12.\n" +
 	"\x13external_agent_name\x18\x16 \x01(\tR\x11externalAgentName\x12?\n" +
 	"\x1cexternal_agent_endpoint_host\x18\x17 \x01(\tR\x19externalAgentEndpointHost\x12\x14\n" +
-	"\x05model\x18\x18 \x01(\tR\x05model\"D\n" +
+	"\x05model\x18\x18 \x01(\tR\x05model\x123\n" +
+	"\x16asked_by_delegation_id\x18\x19 \x01(\tR\x13askedByDelegationId\x12-\n" +
+	"\x13asked_by_profile_id\x18\x1a \x01(\tR\x10askedByProfileId\x121\n" +
+	"\x15asked_by_display_name\x18\x1b \x01(\tR\x12askedByDisplayName\x12$\n" +
+	"\x0easked_by_emoji\x18\x1c \x01(\tR\faskedByEmoji\x12\x1e\n" +
+	"\vroot_run_id\x18\x1d \x01(\tR\trootRunId\x12\x14\n" +
+	"\x05depth\x18\x1e \x01(\x05R\x05depth\x12\"\n" +
+	"\ractive_run_id\x18\x1f \x01(\tR\vactiveRunId\"D\n" +
 	"\x16ListDelegationsRequest\x12*\n" +
 	"\x11parent_session_id\x18\x01 \x01(\tR\x0fparentSessionId\"R\n" +
 	"\x17ListDelegationsResponse\x127\n" +

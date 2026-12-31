@@ -98,6 +98,15 @@ class _DelegationTranscriptScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Task', style: theme.textTheme.labelMedium),
+                      if (delegation.isBrokered) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Asked by ${delegation.askedBySpecialist}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: palette.textMuted,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       Text(
                         delegation.task.isEmpty
@@ -134,11 +143,38 @@ class _DelegationTranscriptScreenState
                   for (final message in messages)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 14),
-                      child: MarkdownBody(
-                        data: message.content,
-                        selectable: true,
-                        styleSheet: markdownStyleSheetFromTheme(theme),
-                      ),
+                      child: message.contentType == 'delegation_results'
+                          ? Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: palette.surface,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: palette.border),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Peer specialist results',
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(color: palette.textMuted),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  MarkdownBody(
+                                    data: message.content,
+                                    selectable: true,
+                                    styleSheet: markdownStyleSheetFromTheme(
+                                      theme,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : MarkdownBody(
+                              data: message.content,
+                              selectable: true,
+                              styleSheet: markdownStyleSheetFromTheme(theme),
+                            ),
                     ),
               ],
             ),

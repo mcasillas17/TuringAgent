@@ -28,6 +28,10 @@ export 'common.pbenum.dart';
 /// inherits the enclosing scope (turn inherits session, session inherits global
 /// memory settings). Setting a field to false disables that channel; global
 /// settings remain a hard ceiling that no session or turn control can widen.
+///
+/// external_recall_enabled and external_delegation_enabled default to false on
+/// ExternalAgent-routed conversations and require explicit opt-in plus per-run
+/// PrepareRemoteEgress acknowledgment.
 class MemoryControl extends $pb.GeneratedMessage {
   factory MemoryControl({
     $core.bool? enabled,
@@ -35,6 +39,8 @@ class MemoryControl extends $pb.GeneratedMessage {
     $core.bool? profileEnabled,
     $core.bool? beliefEnabled,
     $core.bool? recallEnabled,
+    $core.bool? externalRecallEnabled,
+    $core.bool? externalDelegationEnabled,
   }) {
     final result = MemoryControl._();
     if (enabled != null) result.enabled = enabled;
@@ -42,6 +48,10 @@ class MemoryControl extends $pb.GeneratedMessage {
     if (profileEnabled != null) result.profileEnabled = profileEnabled;
     if (beliefEnabled != null) result.beliefEnabled = beliefEnabled;
     if (recallEnabled != null) result.recallEnabled = recallEnabled;
+    if (externalRecallEnabled != null)
+      result.externalRecallEnabled = externalRecallEnabled;
+    if (externalDelegationEnabled != null)
+      result.externalDelegationEnabled = externalDelegationEnabled;
     return result;
   }
 
@@ -63,6 +73,8 @@ class MemoryControl extends $pb.GeneratedMessage {
     ..aOB(3, _omitFieldNames ? '' : 'profileEnabled')
     ..aOB(4, _omitFieldNames ? '' : 'beliefEnabled')
     ..aOB(5, _omitFieldNames ? '' : 'recallEnabled')
+    ..aOB(6, _omitFieldNames ? '' : 'externalRecallEnabled')
+    ..aOB(7, _omitFieldNames ? '' : 'externalDelegationEnabled')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -131,6 +143,24 @@ class MemoryControl extends $pb.GeneratedMessage {
   $core.bool hasRecallEnabled() => $_has(4);
   @$pb.TagNumber(5)
   void clearRecallEnabled() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get externalRecallEnabled => $_getBF(5);
+  @$pb.TagNumber(6)
+  set externalRecallEnabled($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExternalRecallEnabled() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExternalRecallEnabled() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get externalDelegationEnabled => $_getBF(6);
+  @$pb.TagNumber(7)
+  set externalDelegationEnabled($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasExternalDelegationEnabled() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearExternalDelegationEnabled() => $_clearField(7);
 }
 
 /// The durable, self-contained answer to "what happened to this run", carried on

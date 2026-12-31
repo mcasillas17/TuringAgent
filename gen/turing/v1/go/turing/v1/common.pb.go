@@ -794,15 +794,21 @@ func (QueueWaitReason) EnumDescriptor() ([]byte, []int) {
 // inherits the enclosing scope (turn inherits session, session inherits global
 // memory settings). Setting a field to false disables that channel; global
 // settings remain a hard ceiling that no session or turn control can widen.
+//
+// external_recall_enabled and external_delegation_enabled default to false on
+// ExternalAgent-routed conversations and require explicit opt-in plus per-run
+// PrepareRemoteEgress acknowledgment.
 type MemoryControl struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Enabled        *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
-	PersonaEnabled *bool                  `protobuf:"varint,2,opt,name=persona_enabled,json=personaEnabled,proto3,oneof" json:"persona_enabled,omitempty"`
-	ProfileEnabled *bool                  `protobuf:"varint,3,opt,name=profile_enabled,json=profileEnabled,proto3,oneof" json:"profile_enabled,omitempty"`
-	BeliefEnabled  *bool                  `protobuf:"varint,4,opt,name=belief_enabled,json=beliefEnabled,proto3,oneof" json:"belief_enabled,omitempty"`
-	RecallEnabled  *bool                  `protobuf:"varint,5,opt,name=recall_enabled,json=recallEnabled,proto3,oneof" json:"recall_enabled,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	Enabled                   *bool                  `protobuf:"varint,1,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	PersonaEnabled            *bool                  `protobuf:"varint,2,opt,name=persona_enabled,json=personaEnabled,proto3,oneof" json:"persona_enabled,omitempty"`
+	ProfileEnabled            *bool                  `protobuf:"varint,3,opt,name=profile_enabled,json=profileEnabled,proto3,oneof" json:"profile_enabled,omitempty"`
+	BeliefEnabled             *bool                  `protobuf:"varint,4,opt,name=belief_enabled,json=beliefEnabled,proto3,oneof" json:"belief_enabled,omitempty"`
+	RecallEnabled             *bool                  `protobuf:"varint,5,opt,name=recall_enabled,json=recallEnabled,proto3,oneof" json:"recall_enabled,omitempty"`
+	ExternalRecallEnabled     *bool                  `protobuf:"varint,6,opt,name=external_recall_enabled,json=externalRecallEnabled,proto3,oneof" json:"external_recall_enabled,omitempty"`
+	ExternalDelegationEnabled *bool                  `protobuf:"varint,7,opt,name=external_delegation_enabled,json=externalDelegationEnabled,proto3,oneof" json:"external_delegation_enabled,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *MemoryControl) Reset() {
@@ -866,6 +872,20 @@ func (x *MemoryControl) GetBeliefEnabled() bool {
 func (x *MemoryControl) GetRecallEnabled() bool {
 	if x != nil && x.RecallEnabled != nil {
 		return *x.RecallEnabled
+	}
+	return false
+}
+
+func (x *MemoryControl) GetExternalRecallEnabled() bool {
+	if x != nil && x.ExternalRecallEnabled != nil {
+		return *x.ExternalRecallEnabled
+	}
+	return false
+}
+
+func (x *MemoryControl) GetExternalDelegationEnabled() bool {
+	if x != nil && x.ExternalDelegationEnabled != nil {
+		return *x.ExternalDelegationEnabled
 	}
 	return false
 }
@@ -2618,19 +2638,23 @@ var File_turing_v1_common_proto protoreflect.FileDescriptor
 
 const file_turing_v1_common_proto_rawDesc = "" +
 	"\n" +
-	"\x16turing/v1/common.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbc\x02\n" +
+	"\x16turing/v1/common.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfa\x03\n" +
 	"\rMemoryControl\x12\x1d\n" +
 	"\aenabled\x18\x01 \x01(\bH\x00R\aenabled\x88\x01\x01\x12,\n" +
 	"\x0fpersona_enabled\x18\x02 \x01(\bH\x01R\x0epersonaEnabled\x88\x01\x01\x12,\n" +
 	"\x0fprofile_enabled\x18\x03 \x01(\bH\x02R\x0eprofileEnabled\x88\x01\x01\x12*\n" +
 	"\x0ebelief_enabled\x18\x04 \x01(\bH\x03R\rbeliefEnabled\x88\x01\x01\x12*\n" +
-	"\x0erecall_enabled\x18\x05 \x01(\bH\x04R\rrecallEnabled\x88\x01\x01B\n" +
+	"\x0erecall_enabled\x18\x05 \x01(\bH\x04R\rrecallEnabled\x88\x01\x01\x12;\n" +
+	"\x17external_recall_enabled\x18\x06 \x01(\bH\x05R\x15externalRecallEnabled\x88\x01\x01\x12C\n" +
+	"\x1bexternal_delegation_enabled\x18\a \x01(\bH\x06R\x19externalDelegationEnabled\x88\x01\x01B\n" +
 	"\n" +
 	"\b_enabledB\x12\n" +
 	"\x10_persona_enabledB\x12\n" +
 	"\x10_profile_enabledB\x11\n" +
 	"\x0f_belief_enabledB\x11\n" +
-	"\x0f_recall_enabled\"\x9e\x04\n" +
+	"\x0f_recall_enabledB\x1a\n" +
+	"\x18_external_recall_enabledB\x1e\n" +
+	"\x1c_external_delegation_enabled\"\x9e\x04\n" +
 	"\bRunState\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12&\n" +
 	"\x0fuser_message_id\x18\x02 \x01(\tR\ruserMessageId\x120\n" +

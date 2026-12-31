@@ -1858,6 +1858,13 @@ class Delegation extends $pb.GeneratedMessage {
     $core.String? externalAgentName,
     $core.String? externalAgentEndpointHost,
     $core.String? model,
+    $core.String? askedByDelegationId,
+    $core.String? askedByProfileId,
+    $core.String? askedByDisplayName,
+    $core.String? askedByEmoji,
+    $core.String? rootRunId,
+    $core.int? depth,
+    $core.String? activeRunId,
   }) {
     final result = Delegation._();
     if (delegationId != null) result.delegationId = delegationId;
@@ -1885,6 +1892,15 @@ class Delegation extends $pb.GeneratedMessage {
     if (externalAgentEndpointHost != null)
       result.externalAgentEndpointHost = externalAgentEndpointHost;
     if (model != null) result.model = model;
+    if (askedByDelegationId != null)
+      result.askedByDelegationId = askedByDelegationId;
+    if (askedByProfileId != null) result.askedByProfileId = askedByProfileId;
+    if (askedByDisplayName != null)
+      result.askedByDisplayName = askedByDisplayName;
+    if (askedByEmoji != null) result.askedByEmoji = askedByEmoji;
+    if (rootRunId != null) result.rootRunId = rootRunId;
+    if (depth != null) result.depth = depth;
+    if (activeRunId != null) result.activeRunId = activeRunId;
     return result;
   }
 
@@ -1927,6 +1943,13 @@ class Delegation extends $pb.GeneratedMessage {
     ..aOS(22, _omitFieldNames ? '' : 'externalAgentName')
     ..aOS(23, _omitFieldNames ? '' : 'externalAgentEndpointHost')
     ..aOS(24, _omitFieldNames ? '' : 'model')
+    ..aOS(25, _omitFieldNames ? '' : 'askedByDelegationId')
+    ..aOS(26, _omitFieldNames ? '' : 'askedByProfileId')
+    ..aOS(27, _omitFieldNames ? '' : 'askedByDisplayName')
+    ..aOS(28, _omitFieldNames ? '' : 'askedByEmoji')
+    ..aOS(29, _omitFieldNames ? '' : 'rootRunId')
+    ..aI(30, _omitFieldNames ? '' : 'depth')
+    ..aOS(31, _omitFieldNames ? '' : 'activeRunId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2186,6 +2209,76 @@ class Delegation extends $pb.GeneratedMessage {
   $core.bool hasModel() => $_has(23);
   @$pb.TagNumber(24)
   void clearModel() => $_clearField(24);
+
+  /// Set when another specialist brokered this request via team.ask rather than
+  /// Turing delegating directly via team.delegate.
+  @$pb.TagNumber(25)
+  $core.String get askedByDelegationId => $_getSZ(24);
+  @$pb.TagNumber(25)
+  set askedByDelegationId($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasAskedByDelegationId() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearAskedByDelegationId() => $_clearField(25);
+
+  @$pb.TagNumber(26)
+  $core.String get askedByProfileId => $_getSZ(25);
+  @$pb.TagNumber(26)
+  set askedByProfileId($core.String value) => $_setString(25, value);
+  @$pb.TagNumber(26)
+  $core.bool hasAskedByProfileId() => $_has(25);
+  @$pb.TagNumber(26)
+  void clearAskedByProfileId() => $_clearField(26);
+
+  @$pb.TagNumber(27)
+  $core.String get askedByDisplayName => $_getSZ(26);
+  @$pb.TagNumber(27)
+  set askedByDisplayName($core.String value) => $_setString(26, value);
+  @$pb.TagNumber(27)
+  $core.bool hasAskedByDisplayName() => $_has(26);
+  @$pb.TagNumber(27)
+  void clearAskedByDisplayName() => $_clearField(27);
+
+  @$pb.TagNumber(28)
+  $core.String get askedByEmoji => $_getSZ(27);
+  @$pb.TagNumber(28)
+  set askedByEmoji($core.String value) => $_setString(27, value);
+  @$pb.TagNumber(28)
+  $core.bool hasAskedByEmoji() => $_has(27);
+  @$pb.TagNumber(28)
+  void clearAskedByEmoji() => $_clearField(28);
+
+  /// The root chat turn run ID owning this delegation tree (equals
+  /// parent_run_id for direct Turing delegations).
+  @$pb.TagNumber(29)
+  $core.String get rootRunId => $_getSZ(28);
+  @$pb.TagNumber(29)
+  set rootRunId($core.String value) => $_setString(28, value);
+  @$pb.TagNumber(29)
+  $core.bool hasRootRunId() => $_has(28);
+  @$pb.TagNumber(29)
+  void clearRootRunId() => $_clearField(29);
+
+  /// Nesting depth: 1 for Turing's team.delegate, >= 2 for brokered team.ask.
+  @$pb.TagNumber(30)
+  $core.int get depth => $_getIZ(29);
+  @$pb.TagNumber(30)
+  set depth($core.int value) => $_setSignedInt32(29, value);
+  @$pb.TagNumber(30)
+  $core.bool hasDepth() => $_has(29);
+  @$pb.TagNumber(30)
+  void clearDepth() => $_clearField(30);
+
+  /// The active specialist run (result_run_id once a specialist continuation is
+  /// queued to synthesize peer results, otherwise child_run_id).
+  @$pb.TagNumber(31)
+  $core.String get activeRunId => $_getSZ(30);
+  @$pb.TagNumber(31)
+  set activeRunId($core.String value) => $_setString(30, value);
+  @$pb.TagNumber(31)
+  $core.bool hasActiveRunId() => $_has(30);
+  @$pb.TagNumber(31)
+  void clearActiveRunId() => $_clearField(31);
 }
 
 class ListDelegationsRequest extends $pb.GeneratedMessage {

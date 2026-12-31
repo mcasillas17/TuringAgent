@@ -217,6 +217,10 @@ type Job struct {
 	// MemoryPolicy is the resolved per-run memory channel policy frozen at
 	// enqueue (global + session + turn). Nil on legacy jobs.
 	MemoryPolicy *EffectiveMemoryPolicy
+	// AllowExternalAgentRecall is true only when an ExternalAgent-routed run
+	// explicitly opted into cross-session recall and its RunEgressDecision
+	// discloses and acknowledges CROSS_SESSION_RECALL.
+	AllowExternalAgentRecall bool
 	// DelegationProfileID and DelegationProfileRevision name the specialist
 	// a delegated task was created for, from its delegation row, so the
 	// dispatcher can check that profile file is still active at that
@@ -285,6 +289,7 @@ type queuedJobPayload struct {
 	EnforceSelectedTools       bool                   `json:"enforceSelectedTools"`
 	SkipAutomaticRecall        bool                   `json:"skipAutomaticRecall"`
 	MemoryPolicy               *EffectiveMemoryPolicy `json:"memoryPolicy,omitempty"`
+	AllowExternalAgentRecall   bool                   `json:"allowExternalAgentRecall,omitempty"`
 }
 
 type Assignment struct {
@@ -1145,7 +1150,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	// A roster or deferred MCP support binds the job to a team-protocol worker:
 	// an older one would run the parent without framing join replays safely, so
 	// enqueue checks the route the claim will enforce.
-	teamRoster := teamRosterForRoute(input, resolvedRoute.requirements)
+	teamRoster := teamRosterForRoute(input, resolvedRoute.requirements, memoryPolicy)
 	deferredMCPAllowed := input.DeferredMCPAllowed &&
 		!input.Unattended &&
 		resolvedRoute.requirements.ModelProvider == backendegress.LocalProvider &&
@@ -1194,9 +1199,17 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 				egressDecision.Endpoint != resolvedRoute.externalTarget.BaseURL {
 				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
 			}
-		} else if egressDecision.ExternalAgentID != "" ||
-			egressDecision.ExternalCredentialRefHash != "" {
-			return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			if egressDecision.RecallApplicable != memoryPolicy.ExternalRecall {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
+		} else {
+			if egressDecision.ExternalAgentID != "" ||
+				egressDecision.ExternalCredentialRefHash != "" {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
+			if egressDecision.RecallApplicable && (modelProvider != "openai_compatible" || !memoryPolicy.Recall) {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
 		}
 	}
 
@@ -1393,6 +1406,27 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if egressDecision != nil && memoryFingerprint != egressDecision.MemorySnapshotFingerprint {
 		return EnqueueUserMessageResult{}, ErrEgressMemorySnapshotChanged
 	}
+	var remoteNoteOverrides *RemoteNoteOverrideSnapshot
+	if remoteModel && egressDecision != nil {
+		if egressDecision.RemoteNoteOverrideFingerprint != "" && backendegress.SelectedToolsIncludeMemory(selectedTools) {
+			overrideIDs, ovErr := allowedRemoteNoteOverrideIDsTx(ctx, tx, remoteDestination)
+			if ovErr != nil {
+				return EnqueueUserMessageResult{}, ovErr
+			}
+			if backendegress.RemoteNoteOverrideFingerprint(overrideIDs) != egressDecision.RemoteNoteOverrideFingerprint {
+				return EnqueueUserMessageResult{}, ErrEgressMemorySnapshotChanged
+			}
+			remoteNoteOverrides = &RemoteNoteOverrideSnapshot{
+				Bound:   true,
+				NoteIDs: overrideIDs,
+			}
+		} else if !backendegress.SelectedToolsIncludeMemory(selectedTools) {
+			remoteNoteOverrides = &RemoteNoteOverrideSnapshot{
+				Bound:   true,
+				NoteIDs: []string{},
+			}
+		}
+	}
 	if memDestKind != "" && memDestKind != backendegress.DestinationLocal {
 		for _, pinned := range []struct {
 			kind string
@@ -1456,6 +1490,12 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if !memoryPolicy.Recall {
 		payload["skipAutomaticRecall"] = true
+	}
+	if resolvedRoute.requirements.ExternalAgent && memoryPolicy.ExternalRecall {
+		payload["allowExternalAgentRecall"] = true
+	}
+	if remoteNoteOverrides != nil {
+		payload["remoteNoteOverrides"] = remoteNoteOverrides
 	}
 	// Absent rather than empty on every other run, so a job that is not
 	// offered the team is byte-for-byte the job it always was.
@@ -1760,6 +1800,7 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		candidate.EnforceSelectedTools = payload.EnforceSelectedTools
 		candidate.SkipAutomaticRecall = payload.SkipAutomaticRecall
 		candidate.MemoryPolicy = payload.MemoryPolicy
+		candidate.AllowExternalAgentRecall = payload.AllowExternalAgentRecall
 		externalAgentCredentialRef := ""
 		if candidate.ExternalAgent != nil {
 			externalAgentCredentialRef = candidate.ExternalAgent.CredentialRef

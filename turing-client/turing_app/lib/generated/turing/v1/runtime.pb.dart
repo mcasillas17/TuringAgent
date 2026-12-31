@@ -55,6 +55,7 @@ class AgentJob extends $pb.GeneratedMessage {
     $core.bool? enforceSelectedTools,
     $core.bool? skipAutomaticRecall,
     RunMemoryPolicy? memoryPolicy,
+    $core.bool? allowExternalAgentRecall,
   }) {
     final result = AgentJob._();
     if (jobId != null) result.jobId = jobId;
@@ -92,6 +93,8 @@ class AgentJob extends $pb.GeneratedMessage {
     if (skipAutomaticRecall != null)
       result.skipAutomaticRecall = skipAutomaticRecall;
     if (memoryPolicy != null) result.memoryPolicy = memoryPolicy;
+    if (allowExternalAgentRecall != null)
+      result.allowExternalAgentRecall = allowExternalAgentRecall;
     return result;
   }
 
@@ -144,6 +147,7 @@ class AgentJob extends $pb.GeneratedMessage {
     ..aOB(26, _omitFieldNames ? '' : 'skipAutomaticRecall')
     ..aOM<RunMemoryPolicy>(27, _omitFieldNames ? '' : 'memoryPolicy',
         subBuilder: RunMemoryPolicy.$_createMessage)
+    ..aOB(28, _omitFieldNames ? '' : 'allowExternalAgentRecall')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -431,6 +435,18 @@ class AgentJob extends $pb.GeneratedMessage {
   void clearMemoryPolicy() => $_clearField(27);
   @$pb.TagNumber(27)
   RunMemoryPolicy ensureMemoryPolicy() => $_ensure(26);
+
+  /// Set only when an ExternalAgent-routed run explicitly opted into
+  /// cross-session recall and its RunEgressDecision discloses and acknowledges
+  /// EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL.
+  @$pb.TagNumber(28)
+  $core.bool get allowExternalAgentRecall => $_getBF(27);
+  @$pb.TagNumber(28)
+  set allowExternalAgentRecall($core.bool value) => $_setBool(27, value);
+  @$pb.TagNumber(28)
+  $core.bool hasAllowExternalAgentRecall() => $_has(27);
+  @$pb.TagNumber(28)
+  void clearAllowExternalAgentRecall() => $_clearField(28);
 }
 
 /// Effective memory channels allowed for one run, frozen at enqueue.
@@ -440,12 +456,18 @@ class RunMemoryPolicy extends $pb.GeneratedMessage {
     $core.bool? profileEnabled,
     $core.bool? beliefEnabled,
     $core.bool? recallEnabled,
+    $core.bool? externalRecallEnabled,
+    $core.bool? externalDelegationEnabled,
   }) {
     final result = RunMemoryPolicy._();
     if (personaEnabled != null) result.personaEnabled = personaEnabled;
     if (profileEnabled != null) result.profileEnabled = profileEnabled;
     if (beliefEnabled != null) result.beliefEnabled = beliefEnabled;
     if (recallEnabled != null) result.recallEnabled = recallEnabled;
+    if (externalRecallEnabled != null)
+      result.externalRecallEnabled = externalRecallEnabled;
+    if (externalDelegationEnabled != null)
+      result.externalDelegationEnabled = externalDelegationEnabled;
     return result;
   }
 
@@ -466,6 +488,8 @@ class RunMemoryPolicy extends $pb.GeneratedMessage {
     ..aOB(2, _omitFieldNames ? '' : 'profileEnabled')
     ..aOB(3, _omitFieldNames ? '' : 'beliefEnabled')
     ..aOB(4, _omitFieldNames ? '' : 'recallEnabled')
+    ..aOB(5, _omitFieldNames ? '' : 'externalRecallEnabled')
+    ..aOB(6, _omitFieldNames ? '' : 'externalDelegationEnabled')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -525,6 +549,24 @@ class RunMemoryPolicy extends $pb.GeneratedMessage {
   $core.bool hasRecallEnabled() => $_has(3);
   @$pb.TagNumber(4)
   void clearRecallEnabled() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get externalRecallEnabled => $_getBF(4);
+  @$pb.TagNumber(5)
+  set externalRecallEnabled($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasExternalRecallEnabled() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearExternalRecallEnabled() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get externalDelegationEnabled => $_getBF(5);
+  @$pb.TagNumber(6)
+  set externalDelegationEnabled($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasExternalDelegationEnabled() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearExternalDelegationEnabled() => $_clearField(6);
 }
 
 /// A specialist profile as it read when its delegation was created. revision

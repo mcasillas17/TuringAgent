@@ -31,6 +31,8 @@ class MemoryControl {
     this.profileEnabled,
     this.beliefEnabled,
     this.recallEnabled,
+    this.externalRecallEnabled,
+    this.externalDelegationEnabled,
   });
 
   final bool? enabled;
@@ -38,13 +40,17 @@ class MemoryControl {
   final bool? profileEnabled;
   final bool? beliefEnabled;
   final bool? recallEnabled;
+  final bool? externalRecallEnabled;
+  final bool? externalDelegationEnabled;
 
   bool get isEmpty =>
       enabled == null &&
       personaEnabled == null &&
       profileEnabled == null &&
       beliefEnabled == null &&
-      recallEnabled == null;
+      recallEnabled == null &&
+      externalRecallEnabled == null &&
+      externalDelegationEnabled == null;
 
   @override
   bool operator ==(Object other) =>
@@ -53,7 +59,9 @@ class MemoryControl {
       other.personaEnabled == personaEnabled &&
       other.profileEnabled == profileEnabled &&
       other.beliefEnabled == beliefEnabled &&
-      other.recallEnabled == recallEnabled;
+      other.recallEnabled == recallEnabled &&
+      other.externalRecallEnabled == externalRecallEnabled &&
+      other.externalDelegationEnabled == externalDelegationEnabled;
 
   @override
   int get hashCode => Object.hash(
@@ -62,6 +70,8 @@ class MemoryControl {
     profileEnabled,
     beliefEnabled,
     recallEnabled,
+    externalRecallEnabled,
+    externalDelegationEnabled,
   );
 }
 

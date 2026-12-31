@@ -292,9 +292,13 @@ type AgentJob struct {
 	SkipAutomaticRecall bool `protobuf:"varint,26,opt,name=skip_automatic_recall,json=skipAutomaticRecall,proto3" json:"skip_automatic_recall,omitempty"`
 	// Resolved per-run memory policy frozen at enqueue (global + session + turn).
 	// Absent on legacy jobs, where defaults apply.
-	MemoryPolicy  *RunMemoryPolicy `protobuf:"bytes,27,opt,name=memory_policy,json=memoryPolicy,proto3" json:"memory_policy,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	MemoryPolicy *RunMemoryPolicy `protobuf:"bytes,27,opt,name=memory_policy,json=memoryPolicy,proto3" json:"memory_policy,omitempty"`
+	// Set only when an ExternalAgent-routed run explicitly opted into
+	// cross-session recall and its RunEgressDecision discloses and acknowledges
+	// EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL.
+	AllowExternalAgentRecall bool `protobuf:"varint,28,opt,name=allow_external_agent_recall,json=allowExternalAgentRecall,proto3" json:"allow_external_agent_recall,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *AgentJob) Reset() {
@@ -516,15 +520,24 @@ func (x *AgentJob) GetMemoryPolicy() *RunMemoryPolicy {
 	return nil
 }
 
+func (x *AgentJob) GetAllowExternalAgentRecall() bool {
+	if x != nil {
+		return x.AllowExternalAgentRecall
+	}
+	return false
+}
+
 // Effective memory channels allowed for one run, frozen at enqueue.
 type RunMemoryPolicy struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	PersonaEnabled bool                   `protobuf:"varint,1,opt,name=persona_enabled,json=personaEnabled,proto3" json:"persona_enabled,omitempty"`
-	ProfileEnabled bool                   `protobuf:"varint,2,opt,name=profile_enabled,json=profileEnabled,proto3" json:"profile_enabled,omitempty"`
-	BeliefEnabled  bool                   `protobuf:"varint,3,opt,name=belief_enabled,json=beliefEnabled,proto3" json:"belief_enabled,omitempty"`
-	RecallEnabled  bool                   `protobuf:"varint,4,opt,name=recall_enabled,json=recallEnabled,proto3" json:"recall_enabled,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state                     protoimpl.MessageState `protogen:"open.v1"`
+	PersonaEnabled            bool                   `protobuf:"varint,1,opt,name=persona_enabled,json=personaEnabled,proto3" json:"persona_enabled,omitempty"`
+	ProfileEnabled            bool                   `protobuf:"varint,2,opt,name=profile_enabled,json=profileEnabled,proto3" json:"profile_enabled,omitempty"`
+	BeliefEnabled             bool                   `protobuf:"varint,3,opt,name=belief_enabled,json=beliefEnabled,proto3" json:"belief_enabled,omitempty"`
+	RecallEnabled             bool                   `protobuf:"varint,4,opt,name=recall_enabled,json=recallEnabled,proto3" json:"recall_enabled,omitempty"`
+	ExternalRecallEnabled     bool                   `protobuf:"varint,5,opt,name=external_recall_enabled,json=externalRecallEnabled,proto3" json:"external_recall_enabled,omitempty"`
+	ExternalDelegationEnabled bool                   `protobuf:"varint,6,opt,name=external_delegation_enabled,json=externalDelegationEnabled,proto3" json:"external_delegation_enabled,omitempty"`
+	unknownFields             protoimpl.UnknownFields
+	sizeCache                 protoimpl.SizeCache
 }
 
 func (x *RunMemoryPolicy) Reset() {
@@ -581,6 +594,20 @@ func (x *RunMemoryPolicy) GetBeliefEnabled() bool {
 func (x *RunMemoryPolicy) GetRecallEnabled() bool {
 	if x != nil {
 		return x.RecallEnabled
+	}
+	return false
+}
+
+func (x *RunMemoryPolicy) GetExternalRecallEnabled() bool {
+	if x != nil {
+		return x.ExternalRecallEnabled
+	}
+	return false
+}
+
+func (x *RunMemoryPolicy) GetExternalDelegationEnabled() bool {
+	if x != nil {
+		return x.ExternalDelegationEnabled
 	}
 	return false
 }
@@ -2683,8 +2710,7 @@ var File_turing_v1_runtime_proto protoreflect.FileDescriptor
 
 const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\n" +
-	"\x17turing/v1/runtime.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/agents.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\x1a\x15turing/v1/tools.proto\"\xca\n" +
-	"\n" +
+	"\x17turing/v1/runtime.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/agents.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\x1a\x15turing/v1/tools.proto\"\x89\v\n" +
 	"\bAgentJob\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1d\n" +
@@ -2714,12 +2740,15 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\ragent_profile\x18\x18 \x01(\v2\x1f.turing.v1.AgentProfileSnapshotR\fagentProfile\x124\n" +
 	"\x16enforce_selected_tools\x18\x19 \x01(\bR\x14enforceSelectedTools\x122\n" +
 	"\x15skip_automatic_recall\x18\x1a \x01(\bR\x13skipAutomaticRecall\x12?\n" +
-	"\rmemory_policy\x18\x1b \x01(\v2\x1a.turing.v1.RunMemoryPolicyR\fmemoryPolicy\"\xb1\x01\n" +
+	"\rmemory_policy\x18\x1b \x01(\v2\x1a.turing.v1.RunMemoryPolicyR\fmemoryPolicy\x12=\n" +
+	"\x1ballow_external_agent_recall\x18\x1c \x01(\bR\x18allowExternalAgentRecall\"\xa9\x02\n" +
 	"\x0fRunMemoryPolicy\x12'\n" +
 	"\x0fpersona_enabled\x18\x01 \x01(\bR\x0epersonaEnabled\x12'\n" +
 	"\x0fprofile_enabled\x18\x02 \x01(\bR\x0eprofileEnabled\x12%\n" +
 	"\x0ebelief_enabled\x18\x03 \x01(\bR\rbeliefEnabled\x12%\n" +
-	"\x0erecall_enabled\x18\x04 \x01(\bR\rrecallEnabled\"\x84\x02\n" +
+	"\x0erecall_enabled\x18\x04 \x01(\bR\rrecallEnabled\x126\n" +
+	"\x17external_recall_enabled\x18\x05 \x01(\bR\x15externalRecallEnabled\x12>\n" +
+	"\x1bexternal_delegation_enabled\x18\x06 \x01(\bR\x19externalDelegationEnabled\"\x84\x02\n" +
 	"\x14AgentProfileSnapshot\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x1a\n" +

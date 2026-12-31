@@ -48,9 +48,12 @@ class DelegationCard extends StatelessWidget {
     final title = delegation.task.isEmpty
         ? delegation.specialist
         : '${delegation.specialist} · working on: ${delegation.task}';
+    final indent = delegation.isBrokered
+        ? ((delegation.depth > 1 ? delegation.depth - 1 : 1).clamp(1, 3)) * 16.0
+        : 0.0;
     return Card(
       color: palette.surface,
-      margin: const EdgeInsets.symmetric(vertical: 6),
+      margin: EdgeInsets.fromLTRB(indent, 6, 0, 6),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(
@@ -64,6 +67,32 @@ class DelegationCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (delegation.isBrokered) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.subdirectory_arrow_right,
+                      size: 14,
+                      color: palette.textMuted,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        'Asked by ${delegation.askedBySpecialist}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

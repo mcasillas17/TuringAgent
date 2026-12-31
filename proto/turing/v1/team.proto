@@ -290,6 +290,20 @@ message Delegation {
   string external_agent_name = 22;
   string external_agent_endpoint_host = 23;
   string model = 24;
+  // Set when another specialist brokered this request via team.ask rather than
+  // Turing delegating directly via team.delegate.
+  string asked_by_delegation_id = 25;
+  string asked_by_profile_id = 26;
+  string asked_by_display_name = 27;
+  string asked_by_emoji = 28;
+  // The root chat turn run ID owning this delegation tree (equals
+  // parent_run_id for direct Turing delegations).
+  string root_run_id = 29;
+  // Nesting depth: 1 for Turing's team.delegate, >= 2 for brokered team.ask.
+  int32 depth = 30;
+  // The active specialist run (result_run_id once a specialist continuation is
+  // queued to synthesize peer results, otherwise child_run_id).
+  string active_run_id = 31;
 }
 
 message ListDelegationsRequest {

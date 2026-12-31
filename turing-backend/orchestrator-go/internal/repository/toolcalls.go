@@ -205,6 +205,11 @@ func recordToolCallBeforeTx(ctx context.Context, tx *sql.Tx, record ToolCallReco
 	if _, err := tx.ExecContext(ctx, `INSERT INTO tool_calls (id, run_id, agent_id, server_name, tool_name, model_tool_call_id, args_json, args_hash, status, approval_id, mcp_server_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, record.ToolCallID, record.RunID, agentID, serverName, toolName, nullableText(record.ModelToolCallID), argsJSON, argsHash, status, approvalID, mcpServerID, now()); err != nil {
 		return ToolCallBeforeResult{}, err
 	}
+	if status == "allowed" {
+		if err := recordToolCallFlowTaintTx(ctx, tx, record.RunID, serverName, toolName, mcpServerID); err != nil {
+			return ToolCallBeforeResult{}, err
+		}
+	}
 	record.Status = status
 	return ToolCallBeforeResult{Record: record, Inserted: true}, nil
 }
@@ -268,18 +273,18 @@ func (r *Repository) RecordToolCallAfterWithEvent(ctx context.Context, record To
 	defer func() { _ = tx.Rollback() }()
 	var serverName, toolName, argsHash, currentStatus, resultSummary, errorCode, errorMessage, runStatus, sessionID, traceID, workerID string
 	var toolCompletedAt, runFinishedAt string
-	var modelToolCallID, approvalID sql.NullString
+	var modelToolCallID, approvalID, mcpServerID sql.NullString
 	var durationMS int64
 	err = tx.QueryRowContext(ctx, `
 		SELECT tc.server_name, tc.tool_name, tc.args_hash, tc.model_tool_call_id, tc.status,
-			tc.approval_id, COALESCE(tc.result_summary, ''), COALESCE(tc.error_code, ''), COALESCE(tc.error_message, ''), COALESCE(tc.duration_ms, 0),
+			tc.approval_id, tc.mcp_server_id, COALESCE(tc.result_summary, ''), COALESCE(tc.error_code, ''), COALESCE(tc.error_message, ''), COALESCE(tc.duration_ms, 0),
 			ar.status, ar.session_id, ar.trace_id, COALESCE(ar.worker_id, ''),
 			COALESCE(tc.completed_at, ''), COALESCE(ar.finished_at, '')
 		FROM tool_calls tc
 		JOIN agent_runs ar ON ar.id = tc.run_id
 		WHERE tc.id = ? AND tc.run_id = ?
 	`, record.ToolCallID, record.RunID).Scan(
-		&serverName, &toolName, &argsHash, &modelToolCallID, &currentStatus, &approvalID,
+		&serverName, &toolName, &argsHash, &modelToolCallID, &currentStatus, &approvalID, &mcpServerID,
 		&resultSummary, &errorCode, &errorMessage, &durationMS,
 		&runStatus, &sessionID, &traceID, &workerID, &toolCompletedAt, &runFinishedAt,
 	)
@@ -378,6 +383,15 @@ func (r *Repository) RecordToolCallAfterWithEvent(ctx context.Context, record To
 	}
 	if err := expectOneRowErr(result, ErrToolCallInvalidTransition); err != nil {
 		return false, Event{}, err
+	}
+	if record.Status == "completed" {
+		var srvID any
+		if mcpServerID.Valid {
+			srvID = mcpServerID.String
+		}
+		if err := recordToolCallFlowTaintTx(ctx, tx, record.RunID, serverName, toolName, srvID); err != nil {
+			return false, Event{}, err
+		}
 	}
 	event, err := appendRunEventTx(ctx, tx, sessionID, record.RunID, traceID, eventType, payloadJSON, now())
 	if err != nil {

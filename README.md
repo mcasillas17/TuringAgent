@@ -180,11 +180,18 @@ without an `AGENT.md` is not a profile.
 **Delegation is off by default, and experimental.** With
 `TURING_AGENT_TEAM_ENABLED=true` (in `.env`, default `false`), each Turing turn
 on a local model that a team-protocol worker can serve records the Active team,
-only such a worker takes that turn, and Turing is offered `team.delegate`. A
-call to it queues the specialist's task in a hidden conversation that the
-specialist then works on. The tool is safe by default. The app has no control
-for its policy yet; `McpRegistryService.UpdateToolPolicyByName` (server `team`)
-can make it require approval or disable it.
+only such a worker takes that turn, and Turing is offered `team.delegate`
+(routed external-agent conversations stay off by default and may explicitly opt
+into local-only specialist delegation and/or cross-session recall under
+Conversation memory, bound into per-run remote egress consent with a local
+continuation). A local specialist whose profile declares `team.ask` may also
+broker bounded peer requests (`AGT-004`) to other active specialists without
+Turing spending a relay model call, subject to cycle, depth, tree-budget, and
+fail-closed private-to-egress flow-taint enforcement. A call to `team.delegate`
+or `team.ask` queues the specialist's task in a hidden conversation that the
+specialist then works on. Both tools are safe by default;
+`McpRegistryService.UpdateToolPolicyByName` (server `team`) can make either
+require approval or disable it.
 When the turn and every task it delegated have finished, the results are added
 to the conversation and Turing answers from them in a follow-up reply. Each
 result is cut to `TURING_DELEGATION_RESULT_MAX_BYTES` (default 8192), and the

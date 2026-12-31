@@ -3608,6 +3608,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deleting this reply removes it from the conversation and search index while keeping your prompt.'**
   String get chatDeleteAssistantMessageDialogBody;
+
+  /// No description provided for @egressDialogLocalDelegationHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Local specialist delegation'**
+  String get egressDialogLocalDelegationHeading;
+
+  /// No description provided for @egressDialogLocalDelegationDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'team/team.delegate is enabled for local-only specialists. Specialist work and joined results stay on this machine.'**
+  String get egressDialogLocalDelegationDetail;
 }
 
 class _AppLocalizationsDelegate
