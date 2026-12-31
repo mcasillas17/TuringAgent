@@ -55,6 +55,9 @@ func TestEveryPublicRPCMethodIsClassifiedForDeviceScopes(t *testing.T) {
 		turingv1.TeamService_CallTeamTool_FullMethodName:                 {},
 		turingv1.A2AService_ListA2ATools_FullMethodName:                  {},
 		turingv1.A2AService_CallA2ATool_FullMethodName:                   {},
+		turingv1.ChannelService_IngestChannelEvent_FullMethodName:        {},
+		turingv1.ChannelService_PollOutboundDeliveries_FullMethodName:    {},
+		turingv1.ChannelService_ReportDeliveryOutcome_FullMethodName:     {},
 	}
 
 	for serviceName, info := range app.PublicServer.GetServiceInfo() {

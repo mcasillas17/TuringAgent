@@ -76,21 +76,26 @@ type SealedConnectionCredential struct {
 	ConnectionID string
 	Provider     string
 	DisplayName  string
+	AccountLabel string
+	Endpoint     string
 	Status       string
 	Ciphertext   []byte
 }
 
-// GetSealedGitHubCredential reads the full sealed value and status in one
-// statement so revocation can never be observed separately from the secret.
-// Filtering by provider before reading ciphertext keeps descriptor-only
-// providers out of dispatch, including when a caller names a legacy row.
-func (r *Repository) GetSealedGitHubCredential(ctx context.Context, connectionID string) (SealedConnectionCredential, error) {
+// GetSealedIntegrationCredential reads the full sealed value and status for
+// one exact provider in a single statement so revocation can never be observed
+// separately from the secret, and legacy or cross-provider rows can never be
+// read or unsealed by another provider's tools.
+func (r *Repository) GetSealedIntegrationCredential(ctx context.Context, connectionID, provider string) (SealedConnectionCredential, error) {
 	var result SealedConnectionCredential
 	var ciphertext []byte
 	err := r.db.QueryRowContext(ctx, `
-		SELECT id, provider, display_name, status, credential_ciphertext
-		FROM integration_connections WHERE id = ? AND provider = 'github'
-	`, connectionID).Scan(&result.ConnectionID, &result.Provider, &result.DisplayName, &result.Status, &ciphertext)
+		SELECT id, provider, display_name, account_label, endpoint, status, credential_ciphertext
+		FROM integration_connections WHERE id = ? AND provider = ?
+	`, connectionID, provider).Scan(
+		&result.ConnectionID, &result.Provider, &result.DisplayName,
+		&result.AccountLabel, &result.Endpoint, &result.Status, &ciphertext,
+	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return SealedConnectionCredential{}, ErrConnectionNotFound
 	}
@@ -102,6 +107,12 @@ func (r *Repository) GetSealedGitHubCredential(ctx context.Context, connectionID
 	}
 	result.Ciphertext = append([]byte(nil), ciphertext...)
 	return result, nil
+}
+
+// GetSealedGitHubCredential reads the full sealed value and status for one
+// live GitHub connection.
+func (r *Repository) GetSealedGitHubCredential(ctx context.Context, connectionID string) (SealedConnectionCredential, error) {
+	return r.GetSealedIntegrationCredential(ctx, connectionID, "github")
 }
 
 // NewConnection is the write side. The credential arrives already sealed —

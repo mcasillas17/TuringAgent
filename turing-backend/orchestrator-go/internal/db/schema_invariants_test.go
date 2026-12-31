@@ -279,6 +279,12 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	{table: "memory_note_cjk_bigrams", kind: schemaTableCascadeOwned, sourceTable: "memory_notes"},
 	{table: "message_embeddings", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 	{table: "memory_embeddings", kind: schemaTableCascadeOwned, sourceTable: "memory_notes"},
+	// Exact owner DM channel bindings and their inbound dedup + outbound
+	// delivery ledger records belong to their bound chat session and cascade
+	// away completely when that conversation is deleted.
+	{table: "channel_bindings", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{table: "channel_inbound_events", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{table: "channel_deliveries", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

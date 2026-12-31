@@ -29,7 +29,6 @@ import (
 )
 
 var powerlessProviders = []turingv1.IntegrationProvider{
-	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP,
 	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV,
 	turingv1.IntegrationProvider_INTEGRATION_PROVIDER_NOTION,
 }
@@ -359,7 +358,7 @@ func TestLegacyPowerlessRowsCannotDispatchTools(t *testing.T) {
 			// db.Open keeps one pooled connection, so both dispatch reads use
 			// this view. No production table or saved credential is changed.
 			if _, err := database.ExecContext(ctx, `CREATE TEMP VIEW integration_connections AS
-				SELECT id, provider, display_name, status,
+				SELECT id, provider, display_name, account_label, endpoint, status,
 					CASE WHEN provider = 'github' THEN credential_ciphertext
 					ELSE observe_legacy_credential(credential_ciphertext) END AS credential_ciphertext
 				FROM main.integration_connections`); err != nil {
@@ -384,7 +383,7 @@ func TestLegacyPowerlessRowsCannotDispatchTools(t *testing.T) {
 					t.Fatal("legacy credential leaked in dispatch error")
 				}
 			}
-			if err := server.validateImmediatelyBeforeIntegrationDispatch(ctx, runID, id, "github.list_issues", "safe", sealed); status.Code(err) != codes.FailedPrecondition {
+			if err := server.validateImmediatelyBeforeProviderDispatch(ctx, runID, "github", repository.GitHubIntegrationEndpoint, id, "github.list_issues", "safe", sealed); status.Code(err) != codes.FailedPrecondition {
 				t.Fatalf("immediate dispatch recheck error=%v, want FailedPrecondition", err)
 			}
 			if credentialReads.Load() != 0 || spy.opens.Load() != 0 || spy.seals.Load() != 0 {

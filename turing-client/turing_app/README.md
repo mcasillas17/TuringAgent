@@ -33,7 +33,7 @@ or production mobile support.
 | remote-model-routing | shipped | Agents manages endpoint records with native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible wire protocols and per-agent token budgets (`PROV-001`); the destination bar selects the route under per-run disclosure. |
 | agent-delegation | shipped | Outbound A2A v1.0 client (A2A-001) manages HTTPS peers with Agent Card validation, sealed credentials, per-run egress disclosure, approval policy, and framed untrusted results; specialist profiles may target a configured ExternalAgent under per-task child egress consent. |
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
-| other-integration-tools | pending | IMAP, CalDAV and Notion have no functional tools and refuse new credentials. Earlier-release accounts remain available for explicit local revoke/remove. |
+| other-integration-tools | pending | Google (Gmail) read/triage/draft and read-only Mail (IMAP over TLS) tools are implemented; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local revoke/remove. |
 | mobile-client | pending | Responsive layouts and iOS/Android scaffolding are not a production mobile client; the main Android manifest lacks INTERNET permission while debug/profile grant it. |
 | mobile-reachability | pending | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS shipped, but Compose still publishes loopback `127.0.0.1` by default and private mobile reachability/relay (`MOB-002`) and production mobile packaging (`MOB-001`) remain pending. |
 <!-- status-guard:end -->
@@ -88,10 +88,11 @@ Runtime prerequisites and limits:
   clients cannot approve without binding; a new client never falls back to
   unbound approval when the backend lacks previews. Denial remains available.
 - A functional management page does not imply every connector or protocol it
-  names works. GitHub has tool consumers; IMAP, CalDAV and Notion refuse new
-  connections because their tools are not implemented. Google, Microsoft and
-  Slack account connections are also unavailable. Saved accounts remain
-  manageable as described below; INT-001 shipped these boundaries.
+  names works. GitHub, Google (Gmail), and Mail (IMAP) have tool consumers;
+  CalDAV, Notion, Microsoft 365, and Slack account connectors remain
+  unimplemented and refuse new connections. Earlier-release saved accounts
+  (including legacy IMAP rows without current IMAP tool consent) remain
+  manageable for explicit local cleanup without automatic use.
 
 ## Run Locally
 
@@ -244,17 +245,17 @@ mobile networking.
 
 GitHub is the only connectable account provider with functional tools. Open
 **Integrations → Connect an account**, create a personal access token at
-GitHub, paste it, review the grants, and explicitly acknowledge consent. Its
-four tools list issues, read an issue, read a repository file, and create an
-issue comment. They default to **Asks first**, including reads; enabled tools
-also require the existing per-run egress consent. Tool policies appear on
-usable GitHub account cards.
+GitHub, Google (Gmail), or Mail (IMAP), paste the credential, review the
+grants, and explicitly acknowledge consent. Their tools default to **Asks
+first**, including reads; enabled tools also require the existing per-run
+egress consent. Tool policies appear on usable account cards for their own
+provider's tools.
 
-**Mail (IMAP)**, **Calendar (CalDAV)**, and **Notion** are descriptor-only:
-their tools are not implemented, so there is no credential-entry form and
-the backend refuses new connections. Adding a key or changing the credential
-cannot enable these providers. Google, Microsoft, and Slack account
-connections and tools are also unimplemented.
+**Calendar (CalDAV)** and **Notion** remain descriptor-only: their tools are
+not implemented, so there is no credential-entry form and the backend refuses
+new connections. Adding a key or changing the credential cannot enable these
+providers. Microsoft 365 and Slack account integration connectors are also
+unimplemented.
 
 Earlier-release accounts stay visible. **Stored: connected** describes the
 saved row, and **Recorded consent** preserves the grants accepted when it was

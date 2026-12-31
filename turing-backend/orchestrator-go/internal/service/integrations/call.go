@@ -16,7 +16,8 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	if req == nil || req.GetRunId() == "" || req.GetToolName() == "" || req.GetArgs() == nil {
 		return nil, status.Error(codes.InvalidArgument, "run_id, tool_name, and args are required")
 	}
-	if _, ok := lookupIntegrationTool(req.GetToolName()); !ok {
+	tool, ok := lookupIntegrationTool(req.GetToolName())
+	if !ok {
 		return nil, status.Error(codes.NotFound, "integration tool not found")
 	}
 	args := req.GetArgs().AsMap()
@@ -24,7 +25,11 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	if err := s.validateIntegrationDecision(ctx, req.GetRunId(), connectionID, req.GetToolName(), "not covered by the run egress decision"); err != nil {
+	expectedEndpoint, err := s.expectedEndpointForTool(ctx, tool.provider, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.validateIntegrationDecisionForEndpoint(ctx, req.GetRunId(), expectedEndpoint, connectionID, req.GetToolName(), "not covered by the run egress decision"); err != nil {
 		return nil, err
 	}
 	// A job that enforces its frozen set may use nothing outside it, even a
@@ -69,7 +74,7 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	default:
 		return nil, status.Error(codes.FailedPrecondition, "integration tool policy is unsupported")
 	}
-	if err := s.validateIntegrationDecision(ctx, req.GetRunId(), connectionID, req.GetToolName(), "egress consent changed before dispatch"); err != nil {
+	if err := s.validateIntegrationDecisionForEndpoint(ctx, req.GetRunId(), expectedEndpoint, connectionID, req.GetToolName(), "egress consent changed before dispatch"); err != nil {
 		return nil, err
 	}
 	active, err := s.repo.IntegrationDispatchActive(ctx, req.GetRunId(), req.GetToolName(), policy)
@@ -79,7 +84,7 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	if !active {
 		return nil, status.Error(codes.FailedPrecondition, "integration call was revoked before dispatch")
 	}
-	sealed, err := s.repo.GetSealedGitHubCredential(ctx, connectionID)
+	sealed, err := s.repo.GetSealedIntegrationCredential(ctx, connectionID, tool.provider)
 	if err != nil {
 		if errors.Is(err, repository.ErrConnectionNotFound) || errors.Is(err, repository.ErrConnectionNotUsable) {
 			return nil, status.Error(codes.FailedPrecondition, "integration connection is unavailable")
@@ -105,12 +110,23 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 		}
 	}()
 	var dispatchGateErr error
-	content, err := s.callGitHubGuarded(ctx, req.GetToolName(), args, credential, func(dispatchCtx context.Context) error {
-		dispatchGateErr = s.validateImmediatelyBeforeIntegrationDispatch(
-			dispatchCtx, req.GetRunId(), connectionID, req.GetToolName(), policy, sealed.Ciphertext,
+	guard := func(dispatchCtx context.Context) error {
+		dispatchGateErr = s.validateImmediatelyBeforeProviderDispatch(
+			dispatchCtx, req.GetRunId(), tool.provider, expectedEndpoint, connectionID, req.GetToolName(), policy, sealed.Ciphertext,
 		)
 		return dispatchGateErr
-	})
+	}
+	var content string
+	switch tool.provider {
+	case "github":
+		content, err = s.callGitHubGuarded(ctx, req.GetToolName(), args, credential, guard)
+	case "google_workspace":
+		content, err = s.callGmailGuarded(ctx, req.GetToolName(), args, credential, guard)
+	case "imap":
+		content, err = s.callIMAPGuarded(ctx, req.GetToolName(), args, sealed.AccountLabel, sealed.Endpoint, credential, guard)
+	default:
+		return nil, status.Error(codes.FailedPrecondition, "integration provider is unsupported")
+	}
 	if dispatchGateErr != nil {
 		return nil, dispatchGateErr
 	}
@@ -127,12 +143,41 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	return &turingv1.CallIntegrationToolResponse{Result: result}, nil
 }
 
-func (s *Server) validateImmediatelyBeforeIntegrationDispatch(
+func (s *Server) expectedEndpointForTool(ctx context.Context, provider, connectionID string) (string, error) {
+	switch provider {
+	case "github":
+		return repository.GitHubIntegrationEndpoint, nil
+	case "google_workspace":
+		return repository.GmailIntegrationEndpoint, nil
+	case "imap":
+		// Read metadata only (never touches full credential_ciphertext before
+		// egress consent and approval gates run).
+		meta, err := s.repo.GetConnection(ctx, connectionID)
+		if err != nil {
+			if errors.Is(err, repository.ErrConnectionNotFound) {
+				return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+			}
+			return "", status.Error(codes.Internal, "read integration connection failed")
+		}
+		if meta.Provider != "imap" || meta.Status != repository.ConnectionStatusConnected || !repository.IMAPConnectionHasToolConsent(meta.GrantedScopes) {
+			return "", status.Error(codes.FailedPrecondition, "integration connection is unavailable")
+		}
+		canonical, _, _, epErr := repository.CanonicalIMAPEndpoint(meta.Endpoint)
+		if epErr != nil {
+			return "", status.Error(codes.FailedPrecondition, "IMAP connection endpoint is invalid")
+		}
+		return canonical, nil
+	default:
+		return "", status.Error(codes.FailedPrecondition, "integration provider is unsupported")
+	}
+}
+
+func (s *Server) validateImmediatelyBeforeProviderDispatch(
 	ctx context.Context,
-	runID, connectionID, toolName, policy string,
+	runID, provider, expectedEndpoint, connectionID, toolName, policy string,
 	expectedCiphertext []byte,
 ) error {
-	if err := s.validateIntegrationDecision(ctx, runID, connectionID, toolName, "egress consent changed before dispatch"); err != nil {
+	if err := s.validateIntegrationDecisionForEndpoint(ctx, runID, expectedEndpoint, connectionID, toolName, "egress consent changed before dispatch"); err != nil {
 		return err
 	}
 	active, err := s.repo.IntegrationDispatchActive(ctx, runID, toolName, policy)
@@ -142,12 +187,18 @@ func (s *Server) validateImmediatelyBeforeIntegrationDispatch(
 	if !active {
 		return status.Error(codes.FailedPrecondition, "integration call was revoked before dispatch")
 	}
-	current, err := s.repo.GetSealedGitHubCredential(ctx, connectionID)
+	current, err := s.repo.GetSealedIntegrationCredential(ctx, connectionID, provider)
 	if err != nil {
 		if errors.Is(err, repository.ErrConnectionNotFound) || errors.Is(err, repository.ErrConnectionNotUsable) {
 			return status.Error(codes.FailedPrecondition, "integration connection is unavailable")
 		}
 		return status.Error(codes.Internal, "read integration connection failed")
+	}
+	if provider == "imap" {
+		canonical, _, _, epErr := repository.CanonicalIMAPEndpoint(current.Endpoint)
+		if epErr != nil || canonical != expectedEndpoint {
+			return status.Error(codes.FailedPrecondition, "integration connection changed before dispatch")
+		}
 	}
 	if !bytes.Equal(current.Ciphertext, expectedCiphertext) {
 		return status.Error(codes.FailedPrecondition, "integration connection changed before dispatch")
@@ -155,8 +206,8 @@ func (s *Server) validateImmediatelyBeforeIntegrationDispatch(
 	return nil
 }
 
-func (s *Server) validateIntegrationDecision(ctx context.Context, runID, connectionID, toolName, message string) error {
-	allowed, err := s.repo.RunAllowsIntegration(ctx, runID, repository.GitHubIntegrationEndpoint, connectionID, toolName)
+func (s *Server) validateIntegrationDecisionForEndpoint(ctx context.Context, runID, endpoint, connectionID, toolName, message string) error {
+	allowed, err := s.repo.RunAllowsIntegration(ctx, runID, endpoint, connectionID, toolName)
 	if err != nil {
 		return status.Error(codes.Internal, "validate integration egress decision failed")
 	}

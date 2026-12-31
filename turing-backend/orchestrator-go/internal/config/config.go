@@ -60,9 +60,14 @@ type Config struct {
 	// compromised approval consumer would gain the runtime's privileges.
 	RuntimeToken          string
 	ApprovalConsumerToken string
-	ApprovalJWTSecret     string
-	CursorHMACKey         [32]byte
-	MCPFilesCleanupToken  string
+	// ChannelGatewayToken is the optional least-privilege internal identity for
+	// channel adapters (`channel-gateway`). When set, it must differ from every
+	// other internal/client token and may invoke only the three narrow internal
+	// ChannelService RPCs.
+	ChannelGatewayToken  string
+	ApprovalJWTSecret    string
+	CursorHMACKey        [32]byte
+	MCPFilesCleanupToken string
 	// MCPFilesBaseURL is a non-secret internal endpoint for read-only signed
 	// approval previews and session-namespace cleanup. The orchestrator never
 	// receives the normal mcp-files bearer token.
@@ -256,6 +261,10 @@ type Config struct {
 	// InboundA2AAllowedOrigins is the explicit allowlist of HTTP Origin headers
 	// accepted by the inbound A2A server. Empty refuses every Origin header.
 	InboundA2AAllowedOrigins []string
+	// SlackSocketModeEnabled starts the opt-in outbound-only Slack Socket Mode
+	// DM adapter inside the orchestrator (CHN-SL-001; default false; no inbound
+	// HTTP listener). Requires TURING_INTEGRATION_KEY to unseal binding tokens.
+	SlackSocketModeEnabled bool
 }
 
 func Load() (Config, error) {
@@ -349,9 +358,18 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if runtimeToken == approvalConsumerToken {
 		return Config{}, errors.New("TURING_RUNTIME_TOKEN and TURING_APPROVAL_CONSUMER_TOKEN must differ")
 	}
+	channelGatewayToken := env["TURING_CHANNEL_GATEWAY_TOKEN"]
+	if channelGatewayToken != "" &&
+		(channelGatewayToken == runtimeToken ||
+			channelGatewayToken == approvalConsumerToken ||
+			channelGatewayToken == clientKey) {
+		return Config{}, errors.New("TURING_CHANNEL_GATEWAY_TOKEN must differ from other service and client tokens")
+	}
 	mcpFilesCleanupToken := env["TURING_MCP_FILES_CLEANUP_TOKEN"]
 	if mcpFilesCleanupToken != "" &&
-		(mcpFilesCleanupToken == runtimeToken || mcpFilesCleanupToken == approvalConsumerToken) {
+		(mcpFilesCleanupToken == runtimeToken ||
+			mcpFilesCleanupToken == approvalConsumerToken ||
+			(channelGatewayToken != "" && mcpFilesCleanupToken == channelGatewayToken)) {
 		return Config{}, errors.New("TURING_MCP_FILES_CLEANUP_TOKEN must differ from internal service tokens")
 	}
 	// FilesMCPEnabled has no default: this install must say explicitly
@@ -445,6 +463,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	slackSocketModeEnabled, err := boolValue("TURING_SLACK_SOCKET_MODE_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
 	approvalSecret, err := required("TURING_APPROVAL_JWT_SECRET")
 	if err != nil {
 		return Config{}, err
@@ -465,6 +487,9 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	// that is present but malformed is a misconfiguration, and finding out
 	// about it while pasting a token is finding out too late.
 	integrationKey := env["TURING_INTEGRATION_KEY"]
+	if slackSocketModeEnabled && integrationKey == "" {
+		return Config{}, errors.New("TURING_SLACK_SOCKET_MODE_ENABLED requires TURING_INTEGRATION_KEY")
+	}
 	if integrationKey != "" {
 		if _, err := secretbox.ParseKey(integrationKey); err != nil {
 			return Config{}, fmt.Errorf("invalid TURING_INTEGRATION_KEY: %w", err)
@@ -771,6 +796,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		ClientAPIKey:                clientKey,
 		RuntimeToken:                runtimeToken,
 		ApprovalConsumerToken:       approvalConsumerToken,
+		ChannelGatewayToken:         channelGatewayToken,
 		MCPFilesCleanupToken:        mcpFilesCleanupToken,
 		MCPFilesBaseURL:             stringValue("MCP_FILES_BASE_URL", "http://turing-mcp-files:7110/mcp"),
 		ApprovalJWTSecret:           approvalSecret,
@@ -841,6 +867,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		InboundA2APort:              inboundA2APort,
 		InboundA2APublicURL:         inboundA2APublicURL,
 		InboundA2AAllowedOrigins:    inboundA2AAllowedOrigins,
+		SlackSocketModeEnabled:      slackSocketModeEnabled,
 	}, nil
 }
 

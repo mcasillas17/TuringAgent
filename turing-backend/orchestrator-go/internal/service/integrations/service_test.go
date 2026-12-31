@@ -281,7 +281,6 @@ func TestConnectAccountRefusesOtherUnimplementedProvidersWithTheReason(t *testin
 	server, database, ctx := newIntegrationServer(t)
 
 	for _, kind := range []turingv1.IntegrationProvider{
-		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE,
 		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
 		turingv1.IntegrationProvider_INTEGRATION_PROVIDER_SLACK,
 	} {
@@ -559,8 +558,11 @@ func TestListProvidersDescribesEveryEntryHonestly(t *testing.T) {
 		}
 	}
 
-	if len(supported) != 1 || !supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GITHUB] {
-		t.Fatalf("connectable providers = %v, want only GitHub", supported)
+	if len(supported) != 3 ||
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GITHUB] ||
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE] ||
+		!supported[turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP] {
+		t.Fatalf("connectable providers = %v, want GitHub, Google Workspace, and IMAP", supported)
 	}
 }
 

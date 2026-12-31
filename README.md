@@ -77,23 +77,34 @@ upgrade behavior](docs/architecture/run-outcomes.md#explicit-cancellation).
 
 ## Account integrations
 
-GitHub is the only account integration with functional tools: list issues,
-read an issue, read a repository file, and create an issue comment. In
-**Integrations → Connect an account**, paste a personal access token and
-acknowledge its grants. Credentials are sealed at rest with
-`TURING_INTEGRATION_KEY`; tool calls retain the existing approval and per-run
-egress requirements.
+GitHub, Google (Gmail), and Mail (IMAP) have functional tools:
 
-IMAP, CalDAV, and Notion remain visible as unsupported because their tools
-are not implemented. New connection requests, including requests from older
-clients, are rejected before credential sealing or storage. Google, Microsoft,
-and Slack account connections and tools are also unavailable.
+- **GitHub:** list issues, read an issue (bounded navigable slices), read a
+  repository file, and create an issue comment.
+- **Google (Gmail):** list messages, read a message, and create a draft (never
+  auto-sending; draft creation requires explicit approval). Paste a Gmail OAuth
+  access token or a user-owned Google Cloud OAuth JSON credential
+  (`{"client_id","client_secret","refresh_token"}`).
+- **Mail (IMAP):** read-only mailbox listing and message reading over implicit
+  TLS (`EXAMINE` and `BODY.PEEK[]`).
 
-Accounts saved by earlier releases remain visible with their original stored
-status and recorded consent. Turing does not automatically revoke, delete,
-decrypt, or use the credentials for those unsupported providers. Choose
-**Revoke access** to delete a connection's local credential while retaining its
-record, or **Remove** to delete the saved connection row and credential.
+In **Integrations → Connect an account**, select a supported provider, paste
+your credential, and acknowledge its grants. Credentials are sealed at rest
+with `TURING_INTEGRATION_KEY`; tool calls retain the existing approval and
+per-run egress requirements.
+
+CalDAV and Notion remain visible as unsupported because their tools are not
+implemented. New connection requests for those providers, including requests
+from older clients, are rejected before credential sealing or storage.
+Microsoft 365 and Slack account integration connectors are also unavailable
+(Slack direct-message chat uses the separate Channel Gateway).
+
+Accounts saved by earlier releases (including earlier-release IMAP rows whose
+recorded consent predates the shipped IMAP tools, plus CalDAV and Notion rows)
+remain visible with their original stored status and recorded consent. Turing
+does not automatically revoke, delete, decrypt, or use those legacy
+credentials; reconnect an IMAP account with the new grants to enable IMAP
+tools, or choose **Revoke access** / **Remove** for explicit local cleanup.
 Cleanup remains available without the sealing key or when the provider catalog
 fails to load. Audit records remain. Local cleanup does not revoke a token or
 app password at its vendor or destroy copies elsewhere; revoke it at the
@@ -118,9 +129,11 @@ reference format to copy. A fresh install gets three, from
   machine, so once GitHub is connected its card says it asks you before each
   task, and each task it is given waits for you to allow those tools or run
   without them.
-- 📨 **Inbox** — `gmail.*` only, and it requires it. No Gmail tools exist yet:
-  its card says why from the start, and once you turn it on and grant it, it
-  shows Unavailable.
+- 📨 **Inbox** — `gmail.*` only, and it requires it. Until you connect a Google
+  (Gmail) account, its card explains why it is unavailable; once connected,
+  enabled, and granted, it becomes Active with `gmail.list_messages`,
+  `gmail.get_message`, and `gmail.create_draft` under per-task egress consent
+  (drafts require approval and never auto-send).
 - 🔬 **Research** — memory search and read, `files.*`, skills, the time, and
   optional `web.*`, and asks for up to 12 tool calls per task (the worker's own
   per-run limit still applies). When `TURING_WEB_ENABLED=true`, web calls leave

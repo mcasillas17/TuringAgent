@@ -27,6 +27,8 @@ import (
 	attentionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/attention"
 	auditsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/audit"
 	automationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/automations"
+	channelsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels"
+	slackadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/slack"
 	chatsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/chat"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
@@ -78,6 +80,8 @@ type App struct {
 	WebhookService     *webhooksvc.Server
 	InboundMCPService  *inboundmcpsvc.Server
 	InboundA2AService  *inbounda2asvc.Server
+	ChannelService     *channelsvc.Server
+	SlackAdapter       *slackadapter.Adapter
 	A2AService         *a2asvc.Server
 	SessionService     *sessionsvc.Server
 	EventService       *eventsvc.Server
@@ -360,6 +364,17 @@ func New(cfg config.Config) (*App, error) {
 		PublicURL:      inboundA2APublicURL,
 		AllowedOrigins: cfg.InboundA2AAllowedOrigins,
 	})
+	channelService := channelsvc.New(repo, integrationSealer, eventBus, runtimeService, auditService, channelsvc.Options{
+		LocalModel: cfg.LocalModel,
+	})
+	if err := channelService.RecoverExpiredDeliveries(context.Background()); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("recover expired channel deliveries: %w", err)
+	}
+	if err := channelService.ReconcileCompletedChannelRuns(context.Background()); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("reconcile completed channel runs: %w", err)
+	}
 	a2aService := a2asvc.New(repo, integrationSealer, auditService)
 	a2aService.SetApprovalEnforcer(approvalService)
 	a2aService.SetRegistryChangeNotifier(runtimeService)
@@ -491,7 +506,7 @@ func New(cfg config.Config) (*App, error) {
 	// grants the other's methods, so a compromised mcp-files cannot claim a
 	// job or read conversation history, and a compromised runtime cannot be
 	// swapped in as the approval consumer for a different tool server.
-	internalIdentities, err := auth.NewInternalIdentities([]auth.ServiceIdentity{
+	configuredIdentities := []auth.ServiceIdentity{
 		auth.NewServiceIdentity("runtime", cfg.RuntimeToken,
 			turingv1.RuntimeService_ConnectWorker_FullMethodName,
 			turingv1.SessionService_ListMessages_FullMethodName,
@@ -519,7 +534,18 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.ApprovalService_FinalizeSandboxArtifact_FullMethodName,
 			turingv1.ApprovalService_CheckSessionCapability_FullMethodName,
 		),
-	})
+	}
+	if cfg.ChannelGatewayToken != "" {
+		// Service-scoped channel gateway identity (CHN-001): may invoke only
+		// the three narrow internal ChannelService RPCs and can never
+		// impersonate runtime, approval-consumer, or desktop client.
+		configuredIdentities = append(configuredIdentities, auth.NewServiceIdentity("channel-gateway", cfg.ChannelGatewayToken,
+			turingv1.ChannelService_IngestChannelEvent_FullMethodName,
+			turingv1.ChannelService_PollOutboundDeliveries_FullMethodName,
+			turingv1.ChannelService_ReportDeliveryOutcome_FullMethodName,
+		))
+	}
+	internalIdentities, err := auth.NewInternalIdentities(configuredIdentities)
 	if err != nil {
 		_ = database.Close()
 		return nil, err
@@ -598,6 +624,10 @@ func New(cfg config.Config) (*App, error) {
 	// are owner actions.
 	turingv1.RegisterInboundMcpServiceServer(publicServer, inboundMCPService)
 	turingv1.RegisterInboundA2AServiceServer(publicServer, inboundA2AService)
+	// Split public/internal facets for CHN-001: owner manages channel bindings
+	// and reads delivery state on publicServer; only `channel-gateway` invokes
+	// ingest/poll/report on internalServer.
+	turingv1.RegisterChannelServiceServer(publicServer, channelsvc.NewPublicServer(channelService))
 	turingv1.RegisterA2AServiceServer(publicServer, a2asvc.NewPublicServer(a2aService))
 	turingv1.RegisterMcpRegistryServiceServer(publicServer, mcpregistrysvc.NewPublicServer(mcpRegistryService))
 	// Split the same way, and for the same reason: reading the vault and
@@ -631,6 +661,7 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterMcpRegistryServiceServer(internalServer, mcpregistrysvc.NewInternalServer(mcpRegistryService))
 	turingv1.RegisterIntegrationServiceServer(internalServer, integrationsvc.NewInternalServer(integrationService))
 	turingv1.RegisterWebhookServiceServer(internalServer, webhooksvc.NewInternalServer(webhookService))
+	turingv1.RegisterChannelServiceServer(internalServer, channelsvc.NewInternalServer(channelService))
 	turingv1.RegisterA2AServiceServer(internalServer, a2asvc.NewInternalServer(a2aService))
 	turingv1.RegisterMemoryServiceServer(internalServer, memorysvc.NewInternalServer(memoryService))
 	turingv1.RegisterTeamServiceServer(internalServer, teamsvc.NewInternalServer(teamService))
@@ -646,6 +677,7 @@ func New(cfg config.Config) (*App, error) {
 		WebhookService:        webhookService,
 		InboundMCPService:     inboundMCPService,
 		InboundA2AService:     inboundA2AService,
+		ChannelService:        channelService,
 		A2AService:            a2aService,
 		SessionService:        sessionService,
 		EventService:          eventService,
@@ -760,6 +792,10 @@ func New(cfg config.Config) (*App, error) {
 			return err
 		})
 	}
+	// CHN-000/CHN-002: recover expired in-flight deliveries as uncertain, reconcile completed runs, and prune bounded retention.
+	maintenanceLoop.Register("recover expired channel deliveries", channelService.RecoverExpiredDeliveries)
+	maintenanceLoop.Register("reconcile completed channel runs", channelService.ReconcileCompletedChannelRuns)
+	maintenanceLoop.Register("prune expired channel records", channelService.PruneExpiredRecords)
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel
@@ -778,6 +814,14 @@ func New(cfg config.Config) (*App, error) {
 	if startDeferredPoller {
 		mcpRegistryService.StartDeferredPoller(context.Background())
 	}
+	channelService.StartWatcher()
+	if cfg.SlackSocketModeEnabled {
+		slackAdapter := slackadapter.NewAdapter(repo, integrationSealer, channelsvc.NewInternalServer(channelService), slackadapter.Options{})
+		channelService.SetOnBindingChanged(slackAdapter.Refresh)
+		channelService.SetOnDeliveryEnqueued(slackAdapter.Refresh)
+		application.SlackAdapter = slackAdapter
+		slackAdapter.Start(context.Background())
+	}
 	if cfg.MCPServerEnabled {
 		inboundMCPService.StartPublisher(context.Background())
 	}
@@ -791,6 +835,12 @@ func (a *App) Stop() {
 	a.stopOnce.Do(func() {
 		if a.MCPRegistryService != nil {
 			a.MCPRegistryService.StopDeferredPoller()
+		}
+		if a.SlackAdapter != nil {
+			a.SlackAdapter.Stop()
+		}
+		if a.ChannelService != nil {
+			a.ChannelService.StopWatcher()
 		}
 		if a.InboundMCPService != nil {
 			a.InboundMCPService.StopPublisher()

@@ -343,6 +343,10 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_INBOUND_A2A_PORT",
 			"TURING_INBOUND_A2A_PUBLIC_URL",
 			"TURING_INBOUND_A2A_ALLOWED_ORIGINS",
+			// Channel gateway identity and opt-in Slack Socket Mode adapter
+			// (CHN-001, CHN-SL-001) stay strictly in the orchestrator.
+			"TURING_CHANNEL_GATEWAY_TOKEN",
+			"TURING_SLACK_SOCKET_MODE_ENABLED",
 		},
 		"turing-agent-runtime-general": {
 			"TURING_RUNTIME_TOKEN",

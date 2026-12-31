@@ -192,25 +192,25 @@ func featureStatusClaims() []statusClaim {
 		}},
 		{"github-tools", true, []statusEvidence{
 			{path: integrations + "providers.go", pattern: `(?s)kind:\s+turingv1\.IntegrationProvider_INTEGRATION_PROVIDER_GITHUB,\s+storageKey:[^}]+?supported:\s+true,`},
-			function(integrations+"tools.go", "ListIntegrationTools", `connection.Provider == "github"`),
+			function(integrations+"tools.go", "ListIntegrationTools", `liveByProvider[set.provider]`),
 			function(integrations+"call.go", "CallIntegrationTool", "s.callGitHubGuarded("),
 			has("proto/turing/v1/integrations.proto", "rpc CallIntegrationTool("),
 			has(orchestrator+"app/app.go", "turingv1.RegisterIntegrationServiceServer(internalServer, integrationsvc.NewInternalServer(integrationService))"),
 			function(integrations+"consumer_test.go", "TestGitHubCredentialTravelsOnlyInAuthorizationHeader", "server.callGitHub("),
 			function(integrations+"consumer_test.go", "TestZeroConnectionsZeroToolsThenConnectRevokeReconnect", "server.ListIntegrationTools("),
 			function(integrations+"call.go", "CallIntegrationTool", "s.approvals.ConsumeApprovalForThirdParty("),
-			function(integrations+"call.go", "CallIntegrationTool", "s.validateIntegrationDecision("),
-			function(integrations+"call.go", "validateIntegrationDecision", "s.repo.RunAllowsIntegration("),
+			function(integrations+"call.go", "CallIntegrationTool", "s.validateIntegrationDecisionForEndpoint("),
+			function(integrations+"call.go", "validateIntegrationDecisionForEndpoint", "s.repo.RunAllowsIntegration("),
 			function(integrations+"consumer_test.go", "TestIntegrationDispatchRequiresAllFourDecisionLegsBeforeNetwork", "server.CallIntegrationTool("),
 			function(integrations+"consumer_test.go", "TestIntegrationWriteRequiresOneArgumentBoundApprovalIncludingConnectionID", "CallIntegrationTool("),
 			has(registry+"service.go", `if req.GetServerName() == "integrations" && policy == "safe" && !toolpolicy.ToolReadOnly(req.GetServerName(), req.GetToolName())`),
 			function(registry+"pseudo_policy_test.go", "TestUpdateToolPolicyByNameGuardsRoundTripsAndNotifies", "UpdateToolPolicyByName("),
 		}},
 		{"other-integration-tools", true, []statusEvidence{
-			{path: integrations + "tools.go", symbol: "lookupIntegrationTool", require: "range githubTools", rejectPattern: `(?s)\brange\b.*\brange\b`, limitation: "the consumer lookup only exposes GitHub tools"},
-			{path: integrations + "tools.go", rejectPattern: `name:\s*"(?:imap|caldav|notion)\.`},
-			function(integrations+"call.go", "CallIntegrationTool", "s.repo.GetSealedGitHubCredential("),
-			{path: orchestrator + "repository/integrations.go", symbol: "GetSealedGitHubCredential", pattern: `\bprovider\s*=\s*'github'`},
+			{path: integrations + "tools.go", symbol: "lookupIntegrationTool", require: "range providerToolSets"},
+			{path: integrations + "tools.go", rejectPattern: `name:\s*"(?:caldav|notion)\.`},
+			function(integrations+"call.go", "CallIntegrationTool", "s.repo.GetSealedIntegrationCredential("),
+			{path: orchestrator + "repository/integrations.go", symbol: "GetSealedIntegrationCredential", pattern: `\bprovider\s*=\s*\?`},
 			function(integrations+"service.go", "ConnectAccount", "if !entry.supported { return nil, status.Errorf(codes.FailedPrecondition,"),
 			function(integrations+"powerless_test.go", "TestPowerlessConnectionsRefusedBeforeSideEffectsIncludingDirectRPC", "client.ConnectAccount("),
 			function(integrations+"powerless_test.go", "TestLegacyPowerlessConnectionsSurviveReopenAndExplicitCleanup", "server.RevokeConnection("),
@@ -340,10 +340,23 @@ func featureStatusClaims() []statusClaim {
 			function(integrations+"github.go", "githubRequest", `case "`+tool+`":`),
 		)
 	}
-	for _, provider := range []string{"IMAP", "CALDAV", "NOTION", "GOOGLE_WORKSPACE", "MICROSOFT_365", "SLACK"} {
+	for _, tool := range []string{"gmail.list_messages", "gmail.get_message", "gmail.create_draft"} {
+		addEvidence("other-integration-tools",
+			has(integrations+"tools.go", `name: "`+tool+`"`),
+			function(integrations+"gmail.go", "callGmailGuarded", `case "`+tool+`":`),
+		)
+	}
+	for _, tool := range []string{"imap.list_messages", "imap.get_message"} {
+		addEvidence("other-integration-tools",
+			has(integrations+"tools.go", `name: "`+tool+`"`),
+			function(integrations+"imap.go", "callIMAPGuarded", `case "`+tool+`":`),
+		)
+	}
+	for _, provider := range []string{"CALDAV", "NOTION", "MICROSOFT_365", "SLACK"} {
 		addEvidence("other-integration-tools", statusEvidence{
-			path:    integrations + "providers.go",
-			pattern: `(?s)kind:\s+turingv1\.IntegrationProvider_INTEGRATION_PROVIDER_` + provider + `,\s+storageKey:[^}]+?supported:\s+false,`,
+			path:       integrations + "providers.go",
+			pattern:    `(?s)kind:\s+turingv1\.IntegrationProvider_INTEGRATION_PROVIDER_` + provider + `,\s+storageKey:[^}]+?supported:\s+false,`,
+			limitation: provider + " account integration tools remain unimplemented",
 		})
 	}
 	return claims

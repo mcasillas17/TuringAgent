@@ -141,7 +141,7 @@ probe are not live end-to-end product proof; see
 | remote-model-routing | shipped | PROV-001 (#211): the conversation's destination bar selects a route through ExternalAgentService; the runtime dispatches native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible endpoints with per-agent context/output token budgets under per-run disclosure. |
 | agent-delegation | shipped | Outbound A2A v1.0 client (A2A-001) registers HTTPS peers with Agent Card validation, sealed credentials, per-run egress disclosure, approval policy, and framed untrusted results; remote-model specialists run under per-task child egress consent. Inbound A2A (A2A-002) and vendor product-conversation access remain separate. |
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
-| other-integration-tools | pending | IMAP, CalDAV and Notion have no tool consumers and refuse new credentials; earlier-release rows remain for explicit local cleanup. INT-001 shipped this boundary. Google, Microsoft and Slack account connections are not implemented. |
+| other-integration-tools | pending | Google (Gmail) read/triage/draft (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`) and read-only Mail (IMAP over TLS) (`imap.list_messages`, `imap.get_message`) tools are shipped under egress and approval policy; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local cleanup. |
 | mobile-client | pending | iOS/Android scaffolding and responsive layouts are not production mobile support; the main Android manifest lacks INTERNET permission, while debug/profile manifests grant it. |
 | mobile-reachability | pending | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active), but Compose still publishes on 127.0.0.1 by default and private mobile reachability / optional blind relay (MOB-002) and production mobile packaging (MOB-001) remain pending. |
 <!-- status-guard:end -->
@@ -199,7 +199,7 @@ contract) are shipped on the inspected baseline.
 - message-level deletion and single-fact withdrawal;
 - a model-answer and whole-personal-agent evaluation suite (EVAL-001);
 - private mobile reachability, optional blind relay (`MOB-002`), and production mobile client packaging (`MOB-001`) — `SEC-001` device identity and opt-in public TLS/mTLS shipped in #210, while Compose remains loopback-only by default;
-- Telegram, Slack, WhatsApp, or Teams channels;
+- Telegram, WhatsApp, or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter and service-scoped Channel Gateway are shipped);
 - remote (non-loopback) MCP host bridge (`MCPX-002`) — opt-in loopback `MCPX-001` inbound MCP server and OpenAI MCP Events shipped in #216;
 - inbound A2A server (A2A-002) or ACP editor integration;
 - agent-authored skills or tools;
@@ -226,7 +226,7 @@ inventory; the example wording itself is not machine-checked.
 | "Ask Claude/Gemini/ChatGPT instead." | Partial | Native Anthropic Messages, Google Gemini, OpenAI Responses, and OpenAI-compatible remote model endpoints answer under per-run disclosure with per-agent budgets; this is model inference, not a conversation with another agent product. |
 | "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`) and remote-model specialists work under per-run/per-task egress consent, while vendor product-conversation adapters and inbound A2A (`A2A-002`) do not exist. |
 | "Use Turing from my phone." | Does not work safely | `SEC-001` device identity and opt-in TLS/mTLS exist, but Compose publishes loopback `127.0.0.1` by default and production mobile packaging (`MOB-001`) and private reachability/relay (`MOB-002`) are not shipped. |
-| "Message Turing in Slack or Telegram." | Does not work | No channel gateway exists. |
+| "Message Turing in Slack or Telegram." | Partial | Opt-in outbound-only Slack Socket Mode DM channel gateway (`CHN-000`–`CHN-002`, `CHN-SL-001`) works for an exact paired owner DM with durable delivery ledger and native-app approvals; Telegram, WhatsApp, and Teams remain unimplemented. |
 | "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent. |
 | "Build a new tool for yourself." | Does not work | No generated-code quarantine or executable sandbox exists. |
 
