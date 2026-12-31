@@ -6,9 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -41,11 +39,10 @@ func BeliefToolEgressDisclosure(hasRemoteNoteOverride bool) *turingv1.MemoryEgre
 }
 
 const (
-	GitHubIntegrationEndpoint        = "https://api.github.com"
-	GitHubIntegrationEndpointHost    = "api.github.com"
-	GmailIntegrationEndpoint         = "https://gmail.googleapis.com"
-	GmailIntegrationEndpointHost     = "gmail.googleapis.com"
-	DefaultIMAPTLSPort               = 993
+	GitHubIntegrationEndpoint        = backendegress.GitHubIntegrationEndpoint
+	GitHubIntegrationEndpointHost    = backendegress.GitHubIntegrationEndpointHost
+	GmailIntegrationEndpoint         = backendegress.GmailIntegrationEndpoint
+	GmailIntegrationEndpointHost     = backendegress.GmailIntegrationEndpointHost
 	MaxIntegrationEndpoints          = 16
 	MaxIntegrationEndpointEntryBytes = 768
 	maxIntegrationDisplayNameRunes   = 64
@@ -672,30 +669,11 @@ func (r *Repository) RunAllowsMemory(ctx context.Context, runID, toolName string
 // host:port to canonical IMAPS TLS form ("imaps://<host>:<port>", "<host>",
 // "<host>:<port>"). Implicit TLS (port 993 by default) is mandatory.
 func CanonicalIMAPEndpoint(raw string) (canonicalURL string, host string, hostPort string, err error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || !isPlausibleHost(trimmed) {
+	canonicalURL, host, hostPort, err = backendegress.CanonicalIMAPEndpoint(raw)
+	if err != nil {
 		return "", "", "", ErrConnectionEndpointInvalid
 	}
-	port := DefaultIMAPTLSPort
-	h := trimmed
-	if strings.Contains(trimmed, ":") {
-		parsedHost, parsedPort, splitErr := net.SplitHostPort(trimmed)
-		if splitErr != nil || parsedHost == "" || parsedPort == "" {
-			return "", "", "", ErrConnectionEndpointInvalid
-		}
-		p, convErr := strconv.Atoi(parsedPort)
-		if convErr != nil || p < 1 || p > 65535 {
-			return "", "", "", ErrConnectionEndpointInvalid
-		}
-		h = parsedHost
-		port = p
-	}
-	h = strings.ToLower(strings.TrimSpace(h))
-	if h == "" || strings.HasPrefix(h, ".") || strings.HasSuffix(h, ".") || strings.Contains(h, "..") || !isPlausibleHost(h) {
-		return "", "", "", ErrConnectionEndpointInvalid
-	}
-	hp := net.JoinHostPort(h, strconv.Itoa(port))
-	return "imaps://" + hp, h, hp, nil
+	return canonicalURL, host, hostPort, nil
 }
 
 func integrationProviderForTool(toolName string) string {
@@ -950,18 +928,7 @@ func compareIntegrationEndpoint(left, right IntegrationEndpointEgress) int {
 // names one canonical, supported integration endpoint (GitHub HTTPS, Gmail
 // HTTPS, or IMAPS TLS).
 func ValidIntegrationEndpointAddress(endpoint, endpointHost string) bool {
-	switch {
-	case endpoint == GitHubIntegrationEndpoint && endpointHost == GitHubIntegrationEndpointHost:
-		return true
-	case endpoint == GmailIntegrationEndpoint && endpointHost == GmailIntegrationEndpointHost:
-		return true
-	case strings.HasPrefix(endpoint, "imaps://"):
-		raw := strings.TrimPrefix(endpoint, "imaps://")
-		canonical, host, _, err := CanonicalIMAPEndpoint(raw)
-		return err == nil && canonical == endpoint && host == endpointHost
-	default:
-		return false
-	}
+	return backendegress.ValidIntegrationEndpointAddress(endpoint, endpointHost)
 }
 
 func validIntegrationEndpoint(destination IntegrationEndpointEgress) bool {

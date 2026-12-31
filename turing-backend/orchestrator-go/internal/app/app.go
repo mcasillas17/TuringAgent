@@ -126,6 +126,15 @@ type App struct {
 	maintenanceCancel context.CancelFunc
 	maintenanceDone   chan struct{}
 	authFailures      *auth.AsyncFailureRecorder
+	localEmbedder     embeddings.Embedder
+}
+
+// SyncLocalEmbeddings runs one bounded local semantic embedding sync pass.
+func (a *App) SyncLocalEmbeddings(ctx context.Context) (int, error) {
+	if a == nil || a.Repository == nil || a.localEmbedder == nil {
+		return 0, nil
+	}
+	return a.Repository.SyncPendingEmbeddings(ctx, a.localEmbedder, repository.DefaultEmbeddingSyncBatchLimit)
 }
 
 func New(cfg config.Config) (*App, error) {
@@ -782,6 +791,7 @@ func New(cfg config.Config) (*App, error) {
 		InternalIdentityNames: internalIdentityNames,
 		database:              database,
 		authFailures:          authFailures,
+		localEmbedder:         localEmbedder,
 		reaperDone:            make(chan struct{}),
 		schedulerDone:         make(chan struct{}),
 		deletionReconcileDone: make(chan struct{}),

@@ -424,3 +424,29 @@ func (r *Repository) commitMemoryEmbeddings(
 	}
 	return written, nil
 }
+
+// MessageDerivedIndexCounts reports how many CJK bigram and semantic embedding
+// rows exist for messageID (exposed for forgetting/cascade verification).
+func (r *Repository) MessageDerivedIndexCounts(ctx context.Context, messageID string) (int, int, error) {
+	var cjkCount, embedCount int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM message_cjk_bigrams WHERE message_id = ?`, messageID).Scan(&cjkCount); err != nil {
+		return 0, 0, err
+	}
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM message_embeddings WHERE message_id = ?`, messageID).Scan(&embedCount); err != nil {
+		return 0, 0, err
+	}
+	return cjkCount, embedCount, nil
+}
+
+// MemoryNoteDerivedIndexCounts reports how many CJK bigram and semantic
+// embedding rows exist for noteID (exposed for forgetting/cascade verification).
+func (r *Repository) MemoryNoteDerivedIndexCounts(ctx context.Context, noteID string) (int, int, error) {
+	var cjkCount, embedCount int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM memory_note_cjk_bigrams WHERE note_id = ?`, noteID).Scan(&cjkCount); err != nil {
+		return 0, 0, err
+	}
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM memory_embeddings WHERE note_id = ?`, noteID).Scan(&embedCount); err != nil {
+		return 0, 0, err
+	}
+	return cjkCount, embedCount, nil
+}

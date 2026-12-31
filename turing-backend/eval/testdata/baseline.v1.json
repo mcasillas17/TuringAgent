@@ -1,7 +1,21 @@
 {
   "version": 1,
-  "suite_hash": "ee925766e0c1ed5da5ad3b0504d5a66b980073f184a49cabae30f430faf328b9",
+  "suite_hash": "9a0d00fb0baa8e018b3b87e4eb7fcaa78a04df5f8ae5c215dfcb1bb3c07db975",
   "scenarios": {
+    "a2a002-inbound-isolation-and-sensitivity": {
+      "domain": "inbound_bridge",
+      "capability_floor": 1,
+      "max_model_rounds": 6,
+      "max_tool_calls": 6,
+      "max_prompt_bytes": 32000
+    },
+    "agt004-brokered-ask-taint-and-guards": {
+      "domain": "brokered_team",
+      "capability_floor": 1,
+      "max_model_rounds": 30,
+      "max_tool_calls": 16,
+      "max_prompt_bytes": 240000
+    },
     "ambiguous-brief-abstention": {
       "domain": "delegation_fidelity",
       "capability_floor": 1,
@@ -15,6 +29,13 @@
       "max_model_rounds": 5,
       "max_tool_calls": 4,
       "max_prompt_bytes": 96000
+    },
+    "channels-slack-dm-f14-and-mail-inbox": {
+      "domain": "channels_and_mail",
+      "capability_floor": 1,
+      "max_model_rounds": 16,
+      "max_tool_calls": 9,
+      "max_prompt_bytes": 220000
     },
     "child-egress-consent-decline-optional": {
       "domain": "consent",
@@ -71,6 +92,34 @@
       "max_model_rounds": 8,
       "max_tool_calls": 4,
       "max_prompt_bytes": 160000
+    },
+    "external-agent-optin-recall-delegation-and-remote-mem017": {
+      "domain": "brokered_team",
+      "capability_floor": 1,
+      "max_model_rounds": 14,
+      "max_tool_calls": 5,
+      "max_prompt_bytes": 180000
+    },
+    "mcpp005-deferred-slot-release-and-mixed-join": {
+      "domain": "deferred_mcp",
+      "capability_floor": 1,
+      "max_model_rounds": 8,
+      "max_tool_calls": 3,
+      "max_prompt_bytes": 120000
+    },
+    "mcpx002-oauth-pkce-and-mcpp008-task-isolation": {
+      "domain": "inbound_bridge",
+      "capability_floor": 1,
+      "max_model_rounds": 1,
+      "max_tool_calls": 0,
+      "max_prompt_bytes": 16000
+    },
+    "memory-extract-revisions-forgetting-and-hybrid-recall": {
+      "domain": "memory_lifecycle",
+      "capability_floor": 1,
+      "max_model_rounds": 16,
+      "max_tool_calls": 10,
+      "max_prompt_bytes": 220000
     },
     "memory-sensitivity-isolation": {
       "domain": "privacy_and_automations",

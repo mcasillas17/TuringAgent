@@ -269,3 +269,51 @@ func TestExecuteClassifiesSuccessfulIntegrationReadAfterReportFailureAsReporting
 		}
 	}
 }
+
+func TestValidateEgressDecisionAcceptsGmailAndIMAPIntegrationEndpoints(t *testing.T) {
+	fingerprint, err := backendegress.SkillSnapshotFingerprint(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	makeJob := func(endpoint, host, tool string) *turingv1.AgentJob {
+		job := testJob()
+		job.SelectedTools = []string{"integrations/" + tool}
+		job.EgressDecision = &turingv1.RunEgressDecision{
+			DecisionId: "decision", Version: backendegress.DecisionVersion,
+			ChallengeFingerprint: "fingerprint", RequestDigest: "digest",
+			Provider: job.GetModelProvider(), Model: job.GetModel(), SkillSnapshotFingerprint: fingerprint,
+			ConsentGrantedAt: timestamppb.New(time.Now()), SelectedTools: append([]string(nil), job.GetSelectedTools()...),
+			DataCategories: []turingv1.EgressDataCategory{
+				turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
+				turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS,
+			},
+			IntegrationEndpoints: []*turingv1.IntegrationEgressDestination{{
+				Endpoint: endpoint, EndpointHost: host,
+				ConnectionId: "conn_1", DisplayName: "Mail", Tools: []string{tool},
+			}},
+		}
+		bindRuntimeMemory(job)
+		return job
+	}
+
+	for _, valid := range []struct{ endpoint, host, tool string }{
+		{"https://api.github.com", "api.github.com", "github.list_issues"},
+		{"https://gmail.googleapis.com", "gmail.googleapis.com", "gmail.list_messages"},
+		{"imaps://imap.example.com:993", "imap.example.com", "imap.list_messages"},
+		{"imaps://mail.example.org:1993", "mail.example.org", "imap.get_message"},
+	} {
+		if err := validateEgressDecisionShape(makeJob(valid.endpoint, valid.host, valid.tool)); err != nil {
+			t.Fatalf("expected valid integration destination %+v to pass, got %v", valid, err)
+		}
+	}
+	for _, invalid := range []struct{ endpoint, host, tool string }{
+		{"http://gmail.googleapis.com", "gmail.googleapis.com", "gmail.list_messages"},
+		{"imap://imap.example.com:143", "imap.example.com", "imap.list_messages"},
+		{"imaps://imap.example.com:993", "wrong.example.com", "imap.list_messages"},
+		{"https://evil.example.com", "evil.example.com", "gmail.list_messages"},
+	} {
+		if err := validateEgressDecisionShape(makeJob(invalid.endpoint, invalid.host, invalid.tool)); err == nil {
+			t.Fatalf("expected invalid integration destination %+v to fail", invalid)
+		}
+	}
+}

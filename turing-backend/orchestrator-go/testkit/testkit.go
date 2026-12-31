@@ -3,6 +3,7 @@ package testkit
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"slices"
 	"sync/atomic"
@@ -21,53 +22,67 @@ import (
 )
 
 type Config struct {
-	ClientAPIKey              string
-	RuntimeToken              string
-	ApprovalConsumerToken     string
-	ApprovalJWTSecret         string
-	EgressSigningSecret       string
-	IntegrationKey            string
-	DatabasePath              string
-	SkillsRoot                string
-	MemoryRoot                string
-	MemoryDisplayRoot         string
-	LocalModel                string
-	OpenAIBaseURL             string
-	OpenAIModel               string
-	OpenAIEnabled             bool
-	AgentCredentialNames      []string
-	FilesMCPEnabled           bool
-	MCPFilesBaseURL           string
-	MCPFilesCleanupToken      string
-	MCPClientEra              mcpwire.ClientEra
-	MCPTasksEnabled           bool
-	MCPDeferredResultsEnabled bool
-	MCPDeferredTimeoutMS      int
-	TeamRoot                  string
-	AgentTeamEnabled          bool
-	MaxDelegationsPerRun      int
-	DelegationResultMaxBytes  int
-	QueueMaxWaitMS            int
-	JobTimeoutMS              int
-	JobMaxAttempts            int
-	JobReaperIntervalMS       int
-	AutomationTickMS          int
-	MaxConcurrentRunsGeneral  int
-	AttendedReserveSlots      int
-	MaxToolCallsPerRun        int
-	ApprovalTTLMS             int
-	WebEnabled                bool
-	WebSearchProvider         string
-	WebSearchEndpoint         string
-	WebSearchAPIKey           string
-	WebAllowedDomains         []string
-	WebDeniedDomains          []string
-	WebMaxResponseBytes       int
-	WebTimeoutMS              int
-	MCPServerAllowedOrigins   []string
-	PublicTLSCertFile         string
-	PublicTLSKeyFile          string
-	PublicTLSClientCAFile     string
+	ClientAPIKey                string
+	RuntimeToken                string
+	ApprovalConsumerToken       string
+	ChannelGatewayToken         string
+	ApprovalJWTSecret           string
+	EgressSigningSecret         string
+	IntegrationKey              string
+	DatabasePath                string
+	SkillsRoot                  string
+	MemoryRoot                  string
+	MemoryDisplayRoot           string
+	LocalModel                  string
+	LocalEmbeddingsEnabled      bool
+	LocalEmbeddingsEngine       string
+	LocalEmbeddingsURL          string
+	LocalEmbeddingsModel        string
+	LocalEmbeddingsTimeoutMS    int
+	OpenAIBaseURL               string
+	OpenAIModel                 string
+	OpenAIEnabled               bool
+	AgentCredentialNames        []string
+	FilesMCPEnabled             bool
+	MCPFilesBaseURL             string
+	MCPFilesCleanupToken        string
+	MCPClientEra                mcpwire.ClientEra
+	MCPTasksEnabled             bool
+	MCPDeferredResultsEnabled   bool
+	MCPDeferredTimeoutMS        int
+	TeamRoot                    string
+	AgentTeamEnabled            bool
+	MaxDelegationsPerRun        int
+	DelegationResultMaxBytes    int
+	QueueMaxWaitMS              int
+	JobTimeoutMS                int
+	JobMaxAttempts              int
+	JobReaperIntervalMS         int
+	AutomationTickMS            int
+	MaxConcurrentRunsGeneral    int
+	AttendedReserveSlots        int
+	MaxToolCallsPerRun          int
+	ApprovalTTLMS               int
+	WebEnabled                  bool
+	WebSearchProvider           string
+	WebSearchEndpoint           string
+	WebSearchAPIKey             string
+	WebAllowedDomains           []string
+	WebDeniedDomains            []string
+	WebMaxResponseBytes         int
+	WebTimeoutMS                int
+	MCPServerEnabled            bool
+	MCPServerAllowedOrigins     []string
+	MCPServerPublicURL          string
+	MCPOAuthEnabled             bool
+	MCPOAuthDCREnabled          bool
+	MCPOAuthAllowedRedirectURIs []string
+	InboundA2AEnabled           bool
+	InboundA2APublicURL         string
+	InboundA2AAllowedOrigins    []string
+	PublicTLSCertFile           string
+	PublicTLSKeyFile            string
+	PublicTLSClientCAFile       string
 }
 
 type App struct {
@@ -116,53 +131,67 @@ func (r *Repository) RegisterLocalMCPServer(ctx context.Context, name string) er
 
 func NewApp(cfg Config) (*App, error) {
 	inner, err := app.New(config.Config{
-		ClientAPIKey:              cfg.ClientAPIKey,
-		RuntimeToken:              cfg.RuntimeToken,
-		ApprovalConsumerToken:     cfg.ApprovalConsumerToken,
-		ApprovalJWTSecret:         cfg.ApprovalJWTSecret,
-		EgressSigningSecret:       cfg.EgressSigningSecret,
-		IntegrationKey:            cfg.IntegrationKey,
-		DatabasePath:              cfg.DatabasePath,
-		SkillsRoot:                cfg.SkillsRoot,
-		MemoryRoot:                cfg.MemoryRoot,
-		MemoryDisplayRoot:         cfg.MemoryDisplayRoot,
-		LocalModel:                cfg.LocalModel,
-		OpenAIBaseURL:             cfg.OpenAIBaseURL,
-		OpenAIModel:               cfg.OpenAIModel,
-		OpenAIEnabled:             cfg.OpenAIEnabled,
-		AgentCredentialNames:      cfg.AgentCredentialNames,
-		FilesMCPEnabled:           cfg.FilesMCPEnabled,
-		MCPFilesBaseURL:           cfg.MCPFilesBaseURL,
-		MCPFilesCleanupToken:      cfg.MCPFilesCleanupToken,
-		MCPClientEra:              cfg.MCPClientEra,
-		MCPTasksEnabled:           cfg.MCPTasksEnabled,
-		MCPDeferredResultsEnabled: cfg.MCPDeferredResultsEnabled,
-		MCPDeferredTimeoutMS:      cfg.MCPDeferredTimeoutMS,
-		TeamRoot:                  cfg.TeamRoot,
-		AgentTeamEnabled:          cfg.AgentTeamEnabled,
-		MaxDelegationsPerRun:      cfg.MaxDelegationsPerRun,
-		DelegationResultMaxBytes:  cfg.DelegationResultMaxBytes,
-		QueueMaxWaitMS:            cfg.QueueMaxWaitMS,
-		JobTimeoutMS:              cfg.JobTimeoutMS,
-		JobMaxAttempts:            cfg.JobMaxAttempts,
-		JobReaperIntervalMS:       cfg.JobReaperIntervalMS,
-		AutomationTickMS:          cfg.AutomationTickMS,
-		MaxConcurrentRunsGeneral:  cfg.MaxConcurrentRunsGeneral,
-		AttendedReserveSlots:      cfg.AttendedReserveSlots,
-		MaxToolCallsPerRun:        cfg.MaxToolCallsPerRun,
-		ApprovalTTLMS:             cfg.ApprovalTTLMS,
-		WebEnabled:                cfg.WebEnabled,
-		WebSearchProvider:         cfg.WebSearchProvider,
-		WebSearchEndpoint:         cfg.WebSearchEndpoint,
-		WebSearchAPIKey:           cfg.WebSearchAPIKey,
-		WebAllowedDomains:         cfg.WebAllowedDomains,
-		WebDeniedDomains:          cfg.WebDeniedDomains,
-		WebMaxResponseBytes:       cfg.WebMaxResponseBytes,
-		WebTimeoutMS:              cfg.WebTimeoutMS,
-		MCPServerAllowedOrigins:   cfg.MCPServerAllowedOrigins,
-		PublicTLSCertFile:         cfg.PublicTLSCertFile,
-		PublicTLSKeyFile:          cfg.PublicTLSKeyFile,
-		PublicTLSClientCAFile:     cfg.PublicTLSClientCAFile,
+		ClientAPIKey:                cfg.ClientAPIKey,
+		RuntimeToken:                cfg.RuntimeToken,
+		ApprovalConsumerToken:       cfg.ApprovalConsumerToken,
+		ChannelGatewayToken:         cfg.ChannelGatewayToken,
+		ApprovalJWTSecret:           cfg.ApprovalJWTSecret,
+		EgressSigningSecret:         cfg.EgressSigningSecret,
+		IntegrationKey:              cfg.IntegrationKey,
+		DatabasePath:                cfg.DatabasePath,
+		SkillsRoot:                  cfg.SkillsRoot,
+		MemoryRoot:                  cfg.MemoryRoot,
+		MemoryDisplayRoot:           cfg.MemoryDisplayRoot,
+		LocalModel:                  cfg.LocalModel,
+		LocalEmbeddingsEnabled:      cfg.LocalEmbeddingsEnabled,
+		LocalEmbeddingsEngine:       cfg.LocalEmbeddingsEngine,
+		LocalEmbeddingsURL:          cfg.LocalEmbeddingsURL,
+		LocalEmbeddingsModel:        cfg.LocalEmbeddingsModel,
+		LocalEmbeddingsTimeoutMS:    cfg.LocalEmbeddingsTimeoutMS,
+		OpenAIBaseURL:               cfg.OpenAIBaseURL,
+		OpenAIModel:                 cfg.OpenAIModel,
+		OpenAIEnabled:               cfg.OpenAIEnabled,
+		AgentCredentialNames:        cfg.AgentCredentialNames,
+		FilesMCPEnabled:             cfg.FilesMCPEnabled,
+		MCPFilesBaseURL:             cfg.MCPFilesBaseURL,
+		MCPFilesCleanupToken:        cfg.MCPFilesCleanupToken,
+		MCPClientEra:                cfg.MCPClientEra,
+		MCPTasksEnabled:             cfg.MCPTasksEnabled,
+		MCPDeferredResultsEnabled:   cfg.MCPDeferredResultsEnabled,
+		MCPDeferredTimeoutMS:        cfg.MCPDeferredTimeoutMS,
+		TeamRoot:                    cfg.TeamRoot,
+		AgentTeamEnabled:            cfg.AgentTeamEnabled,
+		MaxDelegationsPerRun:        cfg.MaxDelegationsPerRun,
+		DelegationResultMaxBytes:    cfg.DelegationResultMaxBytes,
+		QueueMaxWaitMS:              cfg.QueueMaxWaitMS,
+		JobTimeoutMS:                cfg.JobTimeoutMS,
+		JobMaxAttempts:              cfg.JobMaxAttempts,
+		JobReaperIntervalMS:         cfg.JobReaperIntervalMS,
+		AutomationTickMS:            cfg.AutomationTickMS,
+		MaxConcurrentRunsGeneral:    cfg.MaxConcurrentRunsGeneral,
+		AttendedReserveSlots:        cfg.AttendedReserveSlots,
+		MaxToolCallsPerRun:          cfg.MaxToolCallsPerRun,
+		ApprovalTTLMS:               cfg.ApprovalTTLMS,
+		WebEnabled:                  cfg.WebEnabled,
+		WebSearchProvider:           cfg.WebSearchProvider,
+		WebSearchEndpoint:           cfg.WebSearchEndpoint,
+		WebSearchAPIKey:             cfg.WebSearchAPIKey,
+		WebAllowedDomains:           cfg.WebAllowedDomains,
+		WebDeniedDomains:            cfg.WebDeniedDomains,
+		WebMaxResponseBytes:         cfg.WebMaxResponseBytes,
+		WebTimeoutMS:                cfg.WebTimeoutMS,
+		MCPServerEnabled:            cfg.MCPServerEnabled,
+		MCPServerAllowedOrigins:     cfg.MCPServerAllowedOrigins,
+		MCPServerPublicURL:          cfg.MCPServerPublicURL,
+		MCPOAuthEnabled:             cfg.MCPOAuthEnabled,
+		MCPOAuthDCREnabled:          cfg.MCPOAuthDCREnabled,
+		MCPOAuthAllowedRedirectURIs: cfg.MCPOAuthAllowedRedirectURIs,
+		InboundA2AEnabled:           cfg.InboundA2AEnabled,
+		InboundA2APublicURL:         cfg.InboundA2APublicURL,
+		InboundA2AAllowedOrigins:    cfg.InboundA2AAllowedOrigins,
+		PublicTLSCertFile:           cfg.PublicTLSCertFile,
+		PublicTLSKeyFile:            cfg.PublicTLSKeyFile,
+		PublicTLSClientCAFile:       cfg.PublicTLSClientCAFile,
 	})
 	if err != nil {
 		return nil, err
@@ -344,6 +373,14 @@ func (a *App) SetIntegrationHTTPClient(client *http.Client) {
 	a.inner.IntegrationService.SetHTTPClient(client)
 }
 
+func (a *App) SetGmailEndpoints(apiBaseURL, tokenURL string) {
+	a.inner.IntegrationService.SetGmailEndpoints(apiBaseURL, tokenURL)
+}
+
+func (a *App) SetIMAPDialer(dialer func(ctx context.Context, hostPort, serverName string) (net.Conn, error)) {
+	a.inner.IntegrationService.SetIMAPDialer(dialer)
+}
+
 func (a *App) SetWebhookHTTPClient(client *http.Client) {
 	a.inner.WebhookService.SetHTTPClient(client)
 }
@@ -358,6 +395,39 @@ func (a *App) SetWebHTTPClient(client *http.Client) {
 
 func (a *App) InboundMCPHandler() http.Handler {
 	return a.inner.InboundMCPService.Handler()
+}
+
+func (a *App) InboundA2AHandler() http.Handler {
+	return a.inner.InboundA2AService.Handler()
+}
+
+func (a *App) ExtractMemoryForRun(ctx context.Context, runID string) (int, error) {
+	return a.inner.MemoryService.ExtractRunSync(ctx, runID)
+}
+
+func (a *App) SyncLocalEmbeddings(ctx context.Context) (int, error) {
+	return a.inner.SyncLocalEmbeddings(ctx)
+}
+
+func (a *App) KickDeferredPoller(ctx context.Context) error {
+	return a.inner.MCPRegistryService.KickOrPollDeferredOperations(ctx)
+}
+
+func (a *App) TryEnqueueChannelDeliverable(
+	ctx context.Context,
+	bindingID, runID, deliveryKey, subjectID, reason string,
+	stateVersion int64,
+	text string,
+) (string, bool, error) {
+	binding, err := a.inner.Repository.GetChannelBinding(ctx, bindingID)
+	if err != nil {
+		return "", false, err
+	}
+	delivery, err := a.inner.ChannelService.EnqueueDeliverable(ctx, binding, runID, deliveryKey, subjectID, reason, stateVersion, text)
+	if err != nil {
+		return "", false, err
+	}
+	return delivery.Status, delivery.IsPointerOnly, nil
 }
 
 // TickAutomationsAt runs one scheduler tick at the supplied simulated time so
@@ -386,6 +456,18 @@ func (r *Repository) GetRun(ctx context.Context, runID string) (Run, error) {
 		OutcomeReason:      run.OutcomeReason,
 		CancellationReason: run.CancellationReason,
 	}, nil
+}
+
+func (r *Repository) MessageDerivedIndexCounts(ctx context.Context, messageID string) (int, int, error) {
+	return r.inner.MessageDerivedIndexCounts(ctx, messageID)
+}
+
+func (r *Repository) MemoryNoteDerivedIndexCounts(ctx context.Context, noteID string) (int, int, error) {
+	return r.inner.MemoryNoteDerivedIndexCounts(ctx, noteID)
+}
+
+func (r *Repository) ChannelInboundEventCount(ctx context.Context) (int, error) {
+	return r.inner.ChannelInboundEventCount(ctx)
 }
 
 // RegisterLocalMCPServerWithTools registers and enables a local-container MCP

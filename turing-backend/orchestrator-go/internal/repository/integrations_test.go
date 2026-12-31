@@ -534,3 +534,37 @@ func TestReadingAConnectionExposesTheHeaderButNotTheCiphertext(t *testing.T) {
 		t.Fatalf("header = %v after revocation, want none", revoked.CredentialHeader)
 	}
 }
+
+func TestIntegrationApprovalRenderSupportsGmailDraftAndRejectsHeaderInjection(t *testing.T) {
+	repo, ctx := newConnectionTestRepo(t)
+	input := validConnection()
+	input.Provider = "google_workspace"
+	input.DisplayName = "Work Gmail"
+	input.Endpoint = ""
+	conn := mustCreateConnection(t, ctx, repo, input)
+
+	rendered, err := repo.IntegrationApprovalRender(ctx, "gmail.create_draft", map[string]any{
+		"connection_id": conn.ConnectionID,
+		"to":            "alice@example.com",
+		"cc":            "bob@example.com",
+		"subject":       "Re: Q4 Report",
+		"body":          "Looks good.",
+		"thread_id":     "thr_1",
+	})
+	if err != nil {
+		t.Fatalf("IntegrationApprovalRender(gmail.create_draft): %v", err)
+	}
+	for _, want := range []string{"Work Gmail", "gmail.googleapis.com", "draft only", "To: alice@example.com", "Cc: bob@example.com", "Subject: Re: Q4 Report", "Looks good."} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("rendered approval missing %q:\n%s", want, rendered)
+		}
+	}
+	if _, err := repo.IntegrationApprovalRender(ctx, "gmail.create_draft", map[string]any{
+		"connection_id": conn.ConnectionID,
+		"to":            "alice@example.com\r\nBcc: evil@example.com",
+		"subject":       "Hi",
+		"body":          "Body",
+	}); err == nil {
+		t.Fatal("expected CR/LF header injection in gmail.create_draft approval render to be rejected")
+	}
+}

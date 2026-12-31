@@ -561,6 +561,9 @@ func (r *Repository) SupersedeMemoryNote(ctx context.Context, input SupersedeMem
 		`, note.NoteID, updatedAt, updatedAt, supersedesNoteID); err != nil {
 			return MemoryNote{}, MemoryNoteRevision{}, err
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM memory_embeddings WHERE note_id = ?`, supersedesNoteID); err != nil {
+			return MemoryNote{}, MemoryNoteRevision{}, err
+		}
 		otherPayload, err := json.Marshal(map[string]any{
 			"supersededByNoteId": note.NoteID,
 			"revisionId":         rev.RevisionID,
@@ -620,6 +623,9 @@ func (r *Repository) SupersedeMemoryNote(ctx context.Context, input SupersedeMem
 		return MemoryNote{}, MemoryNoteRevision{}, err
 	}
 	committed = true
+	if r.memoryScanCache != nil {
+		r.memoryScanCache.Drop(note.Path)
+	}
 
 	if hasCandidate {
 		r.finalizeSupersededCandidateFile(ctx, vault, candidate, decidedCandidate.ContentHash)
@@ -825,6 +831,9 @@ func (r *Repository) RevertMemoryNoteRevision(ctx context.Context, input RevertM
 		return MemoryNote{}, MemoryNoteRevision{}, err
 	}
 	committed = true
+	if r.memoryScanCache != nil {
+		r.memoryScanCache.Drop(note.Path)
+	}
 	return updatedNote, rev, nil
 }
 
@@ -904,6 +913,12 @@ func (r *Repository) DeleteMemoryNote(ctx context.Context, noteID string, expect
 	}
 	if err := tx.Commit(); err != nil {
 		return false, err
+	}
+	if r.memoryScanCache != nil {
+		r.memoryScanCache.Drop(note.Path)
+		if targetPath != "" && targetPath != note.Path {
+			r.memoryScanCache.Drop(targetPath)
+		}
 	}
 	return true, nil
 }

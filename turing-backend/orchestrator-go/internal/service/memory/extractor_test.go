@@ -353,6 +353,58 @@ func TestPostRunExtractionExcludesAutomationAndDelegationRuns(t *testing.T) {
 	if n, err := service.ExtractRunSync(ctx, turnOptOut.RunID); err != nil || n != 0 {
 		t.Fatalf("ExtractRunSync with per-turn belief opt-out = (%d, %v), want (0, nil)", n, err)
 	}
+
+	// Channel DM turns (DestinationChannel, even with default trigger_origin='chat')
+	// must never be auto-extracted into the owner's memory inbox.
+	channelRun, err := repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
+		SessionID: sess.SessionID, Content: "I prefer Rust over C++. Remember that my timezone is UTC.",
+		ContentType: "text", AgentID: "general_assistant", ModelProvider: "ollama", Model: "qwen2.5:7b",
+		MemoryDestination: &repository.RunMemoryDestination{
+			DestinationKind: backendegress.DestinationChannel,
+			Destination:     "slack:T123:D456",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkRunRunning(ctx, channelRun.RunID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CompleteRunCanonical(ctx, repository.CompleteRunInput{
+		RunID: channelRun.RunID, AssistantMessageID: channelRun.AssistantMessageID,
+		Content: "Done.", ExpectedStateVersion: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := service.ExtractRunSync(ctx, channelRun.RunID); err != nil || n != 0 {
+		t.Fatalf("ExtractRunSync on channel DM run = (%d, %v), want (0, nil)", n, err)
+	}
+
+	// Inbound A2A turns (DestinationA2A + external trigger origin) must never be auto-extracted.
+	a2aRun, err := repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
+		SessionID: sess.SessionID, Content: "I prefer Erlang over Go. Remember that my timezone is Europe/Berlin.",
+		ContentType: "text", AgentID: "general_assistant", ModelProvider: "ollama", Model: "qwen2.5:7b",
+		TriggerOrigin: repository.RunTriggerOriginExternalMCP,
+		MemoryDestination: &repository.RunMemoryDestination{
+			DestinationKind: backendegress.DestinationA2A,
+			Destination:     "a2ain_peer_1",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.MarkRunRunning(ctx, a2aRun.RunID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CompleteRunCanonical(ctx, repository.CompleteRunInput{
+		RunID: a2aRun.RunID, AssistantMessageID: a2aRun.AssistantMessageID,
+		Content: "Done.", ExpectedStateVersion: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := service.ExtractRunSync(ctx, a2aRun.RunID); err != nil || n != 0 {
+		t.Fatalf("ExtractRunSync on inbound A2A run = (%d, %v), want (0, nil)", n, err)
+	}
 }
 
 func TestPurgeExpiredAutoExtractedCandidatesHonorsManifestHash(t *testing.T) {

@@ -4241,7 +4241,9 @@ func beaconServerName(beacon *turingv1.ToolCallBeacon) string {
 	if beacon.ServerName != "" {
 		return beacon.ServerName
 	}
-	if strings.HasPrefix(beacon.ToolName, "github.") {
+	if strings.HasPrefix(beacon.ToolName, "github.") ||
+		strings.HasPrefix(beacon.ToolName, "gmail.") ||
+		strings.HasPrefix(beacon.ToolName, "imap.") {
 		return "integrations"
 	}
 	for i, r := range beacon.ToolName {
