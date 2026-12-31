@@ -24,6 +24,29 @@ func TestOllamaReportsTokenUsageFromTerminalChunk(t *testing.T) {
 
 	assertEventTypes(t, got, "delta", "completed")
 	assertTokenUsage(t, got[1].Usage, 41, 7)
+	if got[1].Usage.CacheReadTokens != nil {
+		t.Fatalf("CacheReadTokens = %+v, want nil when omitted", got[1].Usage.CacheReadTokens)
+	}
+}
+
+func TestOllamaCapturesCachedPromptTokens(t *testing.T) {
+	got := streamOllamaEvents(t,
+		`{"done":true,"done_reason":"stop","prompt_eval_count":41,"prompt_eval_cached_count":30,"eval_count":7}`+"\n")
+
+	assertEventTypes(t, got, "completed")
+	assertTokenUsage(t, got[0].Usage, 41, 7)
+	if got[0].Usage.CacheReadTokens == nil || *got[0].Usage.CacheReadTokens != 30 {
+		t.Fatalf("CacheReadTokens = %+v, want 30", got[0].Usage.CacheReadTokens)
+	}
+
+	// An invalid cached count is dropped without discarding valid input/output counts.
+	invalid := streamOllamaEvents(t,
+		`{"done":true,"done_reason":"stop","prompt_eval_count":41,"prompt_eval_cached_count":-5,"eval_count":7}`+"\n")
+	assertEventTypes(t, invalid, "completed")
+	assertTokenUsage(t, invalid[0].Usage, 41, 7)
+	if invalid[0].Usage.CacheReadTokens != nil {
+		t.Fatalf("CacheReadTokens = %+v, want nil for negative count", invalid[0].Usage.CacheReadTokens)
+	}
 }
 
 func TestOllamaLeavesTokenUsageUnreportedWhenAbsent(t *testing.T) {
@@ -360,13 +383,27 @@ func TestOpenAIRequestAsksForStreamedUsage(t *testing.T) {
 func TestOpenAICapturesCachedPromptTokens(t *testing.T) {
 	got := streamOpenAIEvents(t,
 		"data: "+`{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`+"\n\n"+
-			"data: "+`{"choices":[],"usage":{"prompt_tokens":200,"completion_tokens":30,"prompt_tokens_details":{"cached_tokens":150}}}`+"\n\n"+
+			"data: "+`{"choices":[],"usage":{"prompt_tokens":200,"completion_tokens":30,"prompt_tokens_details":{"cached_tokens":150,"cache_write_tokens":45}}}`+"\n\n"+
 			"data: [DONE]\n\n")
 
 	assertEventTypes(t, got, "completed")
 	assertTokenUsage(t, got[0].Usage, 200, 30)
 	if got[0].Usage.CacheReadTokens == nil || *got[0].Usage.CacheReadTokens != 150 {
 		t.Fatalf("CacheReadTokens = %+v, want 150", got[0].Usage.CacheReadTokens)
+	}
+	if got[0].Usage.CacheCreationTokens == nil || *got[0].Usage.CacheCreationTokens != 45 {
+		t.Fatalf("CacheCreationTokens = %+v, want 45", got[0].Usage.CacheCreationTokens)
+	}
+
+	// Negative cache_write_tokens is ignored while valid counts stay intact.
+	invalid := streamOpenAIEvents(t,
+		"data: "+`{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`+"\n\n"+
+			"data: "+`{"choices":[],"usage":{"prompt_tokens":200,"completion_tokens":30,"prompt_tokens_details":{"cached_tokens":150,"cache_write_tokens":-3}}}`+"\n\n"+
+			"data: [DONE]\n\n")
+	assertEventTypes(t, invalid, "completed")
+	assertTokenUsage(t, invalid[0].Usage, 200, 30)
+	if invalid[0].Usage.CacheCreationTokens != nil {
+		t.Fatalf("CacheCreationTokens = %+v, want nil for negative count", invalid[0].Usage.CacheCreationTokens)
 	}
 }
 

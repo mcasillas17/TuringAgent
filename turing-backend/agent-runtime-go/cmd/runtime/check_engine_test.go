@@ -1026,3 +1026,166 @@ func TestToolCallFailureNamesWhatWentWrong(t *testing.T) {
 		t.Fatalf("toolCallFailure = %v, want a one-line failure naming the tool", err)
 	}
 }
+
+func TestCheckEngineNotesServerContextLengthBelowConfiguredWindow(t *testing.T) {
+	t.Run("listed model with smaller context_length", func(t *testing.T) {
+		f := newFakeEngine(t, llm.LocalEngineOpenAI)
+		f.listBody = `{"object":"list","data":[{"id":"deepseek-chat","object":"model","owned_by":"ds4.c","context_length":8192}]}`
+		code, stdout, stderr := runCheckEngine(t, f, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+		if code != 0 || stderr != "" {
+			t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+		}
+		wantNote := "2/4 model present: ok (server context_length is 8192, below TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768; lower TURING_LOCAL_CONTEXT_WINDOW_TOKENS or start the server with a larger context)\n"
+		if !strings.Contains(stdout, wantNote) {
+			t.Fatalf("stdout = %q, want %q", stdout, wantNote)
+		}
+	})
+
+	t.Run("unlisted alias combines alias note and unanimous ds4 context_length warning", func(t *testing.T) {
+		f := newFakeEngine(t, llm.LocalEngineOpenAI)
+		f.model = "deepseek-chat"
+		f.listBody = `{"object":"list","data":[` +
+			`{"id":"deepseek-v4-flash","object":"model","owned_by":"ds4.c","context_length":8192},` +
+			`{"id":"deepseek-v4-pro","object":"model","owned_by":"ds4.c","context_length":8192}]}`
+		code, stdout, stderr := runCheckEngine(t, f, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+		if code != 0 || stderr != "" {
+			t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+		}
+		wantLine := "2/4 model present: ok (" + aliasNote + "; server context_length is 8192, below TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768; lower TURING_LOCAL_CONTEXT_WINDOW_TOKENS or start the server with a larger context)\n"
+		if !strings.Contains(stdout, wantLine) {
+			t.Fatalf("stdout = %q, want %q", stdout, wantLine)
+		}
+	})
+
+	t.Run("listed model selects its own context_length among heterogeneous models", func(t *testing.T) {
+		f := newFakeEngine(t, llm.LocalEngineOpenAI)
+		f.model = "small-model"
+		f.listBody = `{"object":"list","data":[` +
+			`{"id":"large-model","context_length":65536},` +
+			`{"id":"small-model","context_length":8192}]}`
+		code, stdout, stderr := runCheckEngine(t, f, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+		if code != 0 || stderr != "" {
+			t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+		}
+		if !strings.Contains(stdout, "server context_length is 8192, below TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768") {
+			t.Fatalf("stdout = %q, want warning for small-model", stdout)
+		}
+	})
+
+	t.Run("server context_length equal to or exceeding window adds no warning", func(t *testing.T) {
+		for _, ctxLen := range []int{32768, 65536} {
+			f := newFakeEngine(t, llm.LocalEngineOpenAI)
+			f.listBody = fmt.Sprintf(`{"object":"list","data":[{"id":"deepseek-chat","object":"model","context_length":%d}]}`, ctxLen)
+			code, stdout, stderr := runCheckEngine(t, f, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+			if code != 0 || stdout != allFourSteps || stderr != "" {
+				t.Fatalf("ctx=%d: code = %d, stdout = %q, stderr = %q; want clean %q", ctxLen, code, stdout, stderr, allFourSteps)
+			}
+		}
+	})
+
+	t.Run("unlisted alias with all entries below window warns using largest reported length", func(t *testing.T) {
+		f := newFakeEngine(t, llm.LocalEngineOpenAI)
+		f.model = "deepseek-chat"
+		f.listBody = `{"object":"list","data":[{"id":"a","context_length":4096},{"id":"b","context_length":8192}]}`
+		code, stdout, stderr := runCheckEngine(t, f, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+		if code != 0 || stderr != "" {
+			t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+		}
+		if !strings.Contains(stdout, "server context_length is 8192, below TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768") {
+			t.Fatalf("stdout = %q, want warning using max context_length 8192", stdout)
+		}
+	})
+
+	t.Run("unlisted alias stays silent when any entry fits or omits context_length", func(t *testing.T) {
+		for name, body := range map[string]string{
+			"one entry large enough": `{"object":"list","data":[{"id":"a","context_length":4096},{"id":"b","context_length":65536}]}`,
+			"one entry omits length": `{"object":"list","data":[{"id":"a","context_length":4096},{"id":"b"}]}`,
+		} {
+			t.Run(name, func(t *testing.T) {
+				f := newFakeEngine(t, llm.LocalEngineOpenAI)
+				f.model = "deepseek-chat"
+				f.listBody = body
+				code, stdout, stderr := runCheckEngine(t, f, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+				if code != 0 || stderr != "" {
+					t.Fatalf("code = %d, stdout = %q, stderr = %q; want 0", code, stdout, stderr)
+				}
+				if strings.Contains(stdout, "server context_length") {
+					t.Fatalf("stdout = %q, want no context warning", stdout)
+				}
+			})
+		}
+	})
+
+	t.Run("malformed context_length and top_provider metadata are ignored leniently", func(t *testing.T) {
+		for name, body := range map[string]string{
+			"string length":       `{"object":"list","data":[{"id":"deepseek-chat","context_length":"32k"}]}`,
+			"null length":         `{"object":"list","data":[{"id":"deepseek-chat","context_length":null}]}`,
+			"zero length":         `{"object":"list","data":[{"id":"deepseek-chat","context_length":0}]}`,
+			"negative length":     `{"object":"list","data":[{"id":"deepseek-chat","context_length":-4096}]}`,
+			"fractional length":   `{"object":"list","data":[{"id":"deepseek-chat","context_length":8192.5}]}`,
+			"string top_provider": `{"object":"list","data":[{"id":"deepseek-chat","top_provider":"openai"}]}`,
+			"array top_provider":  `{"object":"list","data":[{"id":"deepseek-chat","top_provider":[]}]}`,
+		} {
+			t.Run(name, func(t *testing.T) {
+				f := newFakeEngine(t, llm.LocalEngineOpenAI)
+				f.listBody = body
+				code, stdout, stderr := runCheckEngine(t, f, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+				if code != 0 || stdout != allFourSteps || stderr != "" {
+					t.Fatalf("code = %d, stdout = %q, stderr = %q; want clean %q", code, stdout, stderr, allFourSteps)
+				}
+			})
+		}
+	})
+
+	t.Run("top-level context_length wins over top_provider and invalid top-level falls back", func(t *testing.T) {
+		f := newFakeEngine(t, llm.LocalEngineOpenAI)
+		f.listBody = `{"object":"list","data":[{"id":"deepseek-chat","context_length":8192,"top_provider":{"context_length":65536}}]}`
+		code, stdout, stderr := runCheckEngine(t, f, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+		if code != 0 || stderr != "" || !strings.Contains(stdout, "server context_length is 8192") {
+			t.Fatalf("top-level precedence: code=%d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+
+		fallback := newFakeEngine(t, llm.LocalEngineOpenAI)
+		fallback.listBody = `{"object":"list","data":[{"id":"deepseek-chat","context_length":"bad","top_provider":{"context_length":4096}}]}`
+		code, stdout, stderr = runCheckEngine(t, fallback, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS=32768")
+		if code != 0 || stderr != "" || !strings.Contains(stdout, "server context_length is 4096") {
+			t.Fatalf("fallback to top_provider: code=%d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+	})
+}
+
+func TestCheckEngineSurfacesOllamaHTTPErrorDetailAtStepFour(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/version":
+			_, _ = io.WriteString(w, `{"version":"0.6.0"}`)
+		case "/api/tags":
+			_, _ = io.WriteString(w, `{"models":[{"name":"qwen2.5:7b"}]}`)
+		case "/api/chat":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body["tools"] != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, `{"error":"registry.ollama.ai/library/qwen2.5:7b does not support tools"}`)
+				return
+			}
+			_, _ = io.WriteString(w, `{"message":{"role":"assistant","content":"ready"},"done":false}`+"\n"+`{"done":true,"done_reason":"stop"}`+"\n")
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = listener.Close() })
+	h := &offlineHarness{t: t, orchestrator: listener.(*net.TCPListener), engineURL: server.URL}
+	environ := append(h.environ(), "TURING_LOCAL_ENGINE=ollama", "TURING_LOCAL_MODEL=qwen2.5:7b")
+	var stdout, stderr bytes.Buffer
+	code := servicecmd.Main([]string{"check-engine"}, environ, checks, failServe(t), &stdout, &stderr)
+	h.assertNothingDialed()
+	requireStepFailure(t, code, stdout.String(), stderr.String(), 4, "tool calling",
+		"model_request_failed", "Ollama returned 400: registry.ollama.ai/library/qwen2.5:7b does not support tools")
+}

@@ -685,7 +685,8 @@ type openAIUsage struct {
 	PromptTokens        *int64 `json:"prompt_tokens"`
 	CompletionTokens    *int64 `json:"completion_tokens"`
 	PromptTokensDetails *struct {
-		CachedTokens *int64 `json:"cached_tokens"`
+		CachedTokens     *int64 `json:"cached_tokens"`
+		CacheWriteTokens *int64 `json:"cache_write_tokens"`
 	} `json:"prompt_tokens_details"`
 }
 
@@ -746,9 +747,10 @@ func (state *openAIStreamState) absorbUsage(raw json.RawMessage) {
 	}
 	input := nonNegativeTokenCount(reported.PromptTokens)
 	output := nonNegativeTokenCount(reported.CompletionTokens)
-	var cached *int64
+	var cached, cacheWrite *int64
 	if reported.PromptTokensDetails != nil {
 		cached = nonNegativeTokenCount(reported.PromptTokensDetails.CachedTokens)
+		cacheWrite = nonNegativeTokenCount(reported.PromptTokensDetails.CacheWriteTokens)
 	}
 	if input == nil && output == nil {
 		return
@@ -768,6 +770,9 @@ func (state *openAIStreamState) absorbUsage(raw json.RawMessage) {
 	}
 	if cached != nil {
 		state.usage.CacheReadTokens = cached
+	}
+	if cacheWrite != nil {
+		state.usage.CacheCreationTokens = cacheWrite
 	}
 }
 

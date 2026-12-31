@@ -1105,3 +1105,144 @@ func TestOllamaTypedFailureOriginAccompaniesEveryErrorCode(t *testing.T) {
 		})
 	}
 }
+
+func TestOllamaDropsThinkingChunks(t *testing.T) {
+	t.Run("thinking before answer yields only content", func(t *testing.T) {
+		got := streamOllamaEvents(t,
+			`{"message":{"role":"assistant","content":"","thinking":"step 1"},"done":false}`+"\n"+
+				`{"message":{"role":"assistant","content":"Hi","thinking":""},"done":false}`+"\n"+
+				`{"done":true,"done_reason":"stop"}`+"\n")
+		assertOllamaEventTypes(t, got, "delta", "completed")
+		if got[0].Text != "Hi" || got[1].FinishReason != "stop" {
+			t.Fatalf("events = %+v, want delta \"Hi\" and stop completion", got)
+		}
+	})
+
+	t.Run("thinking-only length stop finishes without error", func(t *testing.T) {
+		got := streamOllamaEvents(t,
+			`{"message":{"role":"assistant","content":"","thinking":"still reasoning"},"done":false}`+"\n"+
+				`{"done":true,"done_reason":"length"}`+"\n")
+		assertOllamaEventTypes(t, got, "completed")
+		if got[0].FinishReason != "length" {
+			t.Fatalf("event = %+v, want length completion", got[0])
+		}
+	})
+}
+
+func TestOllamaHTTPErrorIncludesBoundedReportedDetailWithoutChangingCode(t *testing.T) {
+	tests := []struct {
+		name           string
+		status         int
+		body           string
+		wantCode       string
+		wantOrigin     turingv1.FailureOrigin
+		wantMessage    string
+		wantNotContain string
+	}{
+		{
+			name:        "json error detail",
+			status:      http.StatusBadRequest,
+			body:        `{"error":"registry.ollama.ai/library/llama3:latest\ndoes not support tools"}`,
+			wantCode:    "model_request_failed",
+			wantOrigin:  turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL,
+			wantMessage: "Ollama returned 400: registry.ollama.ai/library/llama3:latest does not support tools",
+		},
+		{
+			name:        "oversized json error body falls back to status only",
+			status:      http.StatusBadRequest,
+			body:        `{"error":"` + strings.Repeat("x", maxOllamaHTTPErrorBodyBytes) + `"}`,
+			wantCode:    "model_request_failed",
+			wantOrigin:  turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL,
+			wantMessage: "Ollama returned 400",
+		},
+		{
+			name:           "long multi-byte error detail is truncated by runes",
+			status:         http.StatusInternalServerError,
+			body:           `{"error":"` + strings.Repeat("é", maxOllamaHTTPErrorDetailRunes+20) + `"}`,
+			wantCode:       "model_unavailable",
+			wantOrigin:     turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL,
+			wantMessage:    "Ollama returned 500: " + strings.Repeat("é", maxOllamaHTTPErrorDetailRunes) + "…",
+			wantNotContain: strings.Repeat("é", maxOllamaHTTPErrorDetailRunes+1),
+		},
+		{
+			name:        "empty json error string keeps status only",
+			status:      http.StatusBadRequest,
+			body:        `{"error":"   "}`,
+			wantCode:    "model_request_failed",
+			wantOrigin:  turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL,
+			wantMessage: "Ollama returned 400",
+		},
+		{
+			name:        "non-string json error field keeps status only",
+			status:      http.StatusBadRequest,
+			body:        `{"error":{"message":"nested"}}`,
+			wantCode:    "model_request_failed",
+			wantOrigin:  turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL,
+			wantMessage: "Ollama returned 400",
+		},
+		{
+			name:        "plain text body keeps status only",
+			status:      http.StatusNotFound,
+			body:        "not found",
+			wantCode:    "model_request_failed",
+			wantOrigin:  turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL,
+			wantMessage: "Ollama returned 404",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tt.status)
+				_, _ = io.WriteString(w, tt.body)
+			}))
+			t.Cleanup(server.Close)
+
+			provider := NewOllama(server.URL, server.Client())
+			events, err := provider.StreamChat(context.Background(), ChatRequest{Model: "llama3.2"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := collectEvents(events)
+			assertOllamaEventTypes(t, got, "error")
+			if got[0].Code != tt.wantCode || got[0].Origin != tt.wantOrigin || got[0].Message != tt.wantMessage {
+				t.Fatalf("event = %+v, want code=%q origin=%v message=%q", got[0], tt.wantCode, tt.wantOrigin, tt.wantMessage)
+			}
+			if tt.wantNotContain != "" && strings.Contains(got[0].Message, tt.wantNotContain) {
+				t.Fatalf("message = %q still contains %q", got[0].Message, tt.wantNotContain)
+			}
+		})
+	}
+}
+
+func TestOllamaStalledHTTPErrorBodyPreservesStatusCodeAndOrigin(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = io.WriteString(w, `{"error":"partial`)
+		if flusher, ok := w.(http.Flusher); ok {
+			flusher.Flush()
+		}
+		<-release
+	}))
+	t.Cleanup(func() {
+		close(release)
+		server.Close()
+	})
+
+	provider := NewOllama(server.URL, server.Client())
+	provider.httpErrorBodyTimeout = 50 * time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+
+	events, err := provider.StreamChat(ctx, ChatRequest{Model: "llama3.2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := collectEvents(events)
+	assertOllamaEventTypes(t, got, "error")
+	if got[0].Code != "model_request_failed" ||
+		got[0].Origin != turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_PROTOCOL ||
+		got[0].Message != "Ollama returned 400" {
+		t.Fatalf("event = %+v, want prompt status-only model_request_failed", got[0])
+	}
+}
