@@ -198,6 +198,16 @@ func (s *Server) handleEventsSubscribe(
 	if err := s.requireEventsScope(ctx, client, "events/subscribe", protocolVersion); err != nil {
 		return nil, err
 	}
+	if !client.EgressGranted {
+		s.record(ctx, "", "mcp", client.ClientID, "inbound_mcp.tool.denied", "events/subscribe", map[string]any{
+			"clientId":        client.ClientID,
+			"toolName":        "events/subscribe",
+			"status":          "denied",
+			"reason":          "egress_not_granted",
+			"protocolVersion": protocolVersion,
+		})
+		return nil, &rpcError{Code: rpcErrForbidden, Message: "client lacks explicit egress grant"}
+	}
 	if err := rejectUnknownKeys(params, "name", "arguments", "delivery", "ttlMs", "_meta"); err != nil {
 		rpcErr := &rpcError{Code: rpcErrInvalidParams, Message: err.Error()}
 		s.recordMethodAudit(ctx, client.ClientID, "events/subscribe", protocolVersion, rpcErr)

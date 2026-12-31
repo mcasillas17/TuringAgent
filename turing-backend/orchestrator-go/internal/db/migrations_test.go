@@ -229,6 +229,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0041_a2a_peers",
 		"0042_memory_governance_scoping",
 		"0043_active_execution_slot_index",
+		"0044_remote_mcp_oauth_and_inbound_a2a",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -761,8 +762,8 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0043" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0043", got)
+	if got != "0044" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0044", got)
 	}
 }
 

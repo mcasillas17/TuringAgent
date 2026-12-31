@@ -270,6 +270,44 @@ class _FakeInboundMcpService extends inboundmcpgrpc.InboundMcpServiceBase {
   }
 
   @override
+  Future<inboundmcpgrpc.InboundMcpClient> updateInboundMcpClientEgressPolicy(
+    grpc.ServiceCall call,
+    inboundmcpgrpc.UpdateInboundMcpClientEgressPolicyRequest request,
+  ) async {
+    _check(call);
+    return _sampleClient();
+  }
+
+  @override
+  Future<inboundmcpgrpc.ListInboundMcpOAuthRequestsResponse>
+  listInboundMcpOAuthRequests(
+    grpc.ServiceCall call,
+    inboundmcpgrpc.ListInboundMcpOAuthRequestsRequest request,
+  ) async {
+    _check(call);
+    return inboundmcpgrpc.ListInboundMcpOAuthRequestsResponse();
+  }
+
+  @override
+  Future<inboundmcpgrpc.ApproveInboundMcpOAuthRequestResponse>
+  approveInboundMcpOAuthRequest(
+    grpc.ServiceCall call,
+    inboundmcpgrpc.ApproveInboundMcpOAuthRequestRequest request,
+  ) async {
+    _check(call);
+    return inboundmcpgrpc.ApproveInboundMcpOAuthRequestResponse();
+  }
+
+  @override
+  Future<inboundmcpgrpc.InboundMcpOAuthRequest> denyInboundMcpOAuthRequest(
+    grpc.ServiceCall call,
+    inboundmcpgrpc.DenyInboundMcpOAuthRequestRequest request,
+  ) async {
+    _check(call);
+    return inboundmcpgrpc.InboundMcpOAuthRequest();
+  }
+
+  @override
   Future<inboundmcpgrpc.RotateInboundMcpClientTokenResponse>
   rotateInboundMcpClientToken(
     grpc.ServiceCall call,

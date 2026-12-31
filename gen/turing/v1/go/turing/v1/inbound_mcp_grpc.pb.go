@@ -19,15 +19,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	InboundMcpService_CreateInboundMcpClient_FullMethodName            = "/turing.v1.InboundMcpService/CreateInboundMcpClient"
-	InboundMcpService_ListInboundMcpClients_FullMethodName             = "/turing.v1.InboundMcpService/ListInboundMcpClients"
-	InboundMcpService_GetInboundMcpClient_FullMethodName               = "/turing.v1.InboundMcpService/GetInboundMcpClient"
-	InboundMcpService_UpdateInboundMcpClientScopes_FullMethodName      = "/turing.v1.InboundMcpService/UpdateInboundMcpClientScopes"
-	InboundMcpService_RotateInboundMcpClientToken_FullMethodName       = "/turing.v1.InboundMcpService/RotateInboundMcpClientToken"
-	InboundMcpService_RevokeInboundMcpClient_FullMethodName            = "/turing.v1.InboundMcpService/RevokeInboundMcpClient"
-	InboundMcpService_DeleteInboundMcpClient_FullMethodName            = "/turing.v1.InboundMcpService/DeleteInboundMcpClient"
-	InboundMcpService_ListInboundMcpEventSubscriptions_FullMethodName  = "/turing.v1.InboundMcpService/ListInboundMcpEventSubscriptions"
-	InboundMcpService_RevokeInboundMcpEventSubscription_FullMethodName = "/turing.v1.InboundMcpService/RevokeInboundMcpEventSubscription"
+	InboundMcpService_CreateInboundMcpClient_FullMethodName             = "/turing.v1.InboundMcpService/CreateInboundMcpClient"
+	InboundMcpService_ListInboundMcpClients_FullMethodName              = "/turing.v1.InboundMcpService/ListInboundMcpClients"
+	InboundMcpService_GetInboundMcpClient_FullMethodName                = "/turing.v1.InboundMcpService/GetInboundMcpClient"
+	InboundMcpService_UpdateInboundMcpClientScopes_FullMethodName       = "/turing.v1.InboundMcpService/UpdateInboundMcpClientScopes"
+	InboundMcpService_UpdateInboundMcpClientEgressPolicy_FullMethodName = "/turing.v1.InboundMcpService/UpdateInboundMcpClientEgressPolicy"
+	InboundMcpService_RotateInboundMcpClientToken_FullMethodName        = "/turing.v1.InboundMcpService/RotateInboundMcpClientToken"
+	InboundMcpService_RevokeInboundMcpClient_FullMethodName             = "/turing.v1.InboundMcpService/RevokeInboundMcpClient"
+	InboundMcpService_DeleteInboundMcpClient_FullMethodName             = "/turing.v1.InboundMcpService/DeleteInboundMcpClient"
+	InboundMcpService_ListInboundMcpEventSubscriptions_FullMethodName   = "/turing.v1.InboundMcpService/ListInboundMcpEventSubscriptions"
+	InboundMcpService_RevokeInboundMcpEventSubscription_FullMethodName  = "/turing.v1.InboundMcpService/RevokeInboundMcpEventSubscription"
+	InboundMcpService_ListInboundMcpOAuthRequests_FullMethodName        = "/turing.v1.InboundMcpService/ListInboundMcpOAuthRequests"
+	InboundMcpService_ApproveInboundMcpOAuthRequest_FullMethodName      = "/turing.v1.InboundMcpService/ApproveInboundMcpOAuthRequest"
+	InboundMcpService_DenyInboundMcpOAuthRequest_FullMethodName         = "/turing.v1.InboundMcpService/DenyInboundMcpOAuthRequest"
 )
 
 // InboundMcpServiceClient is the client API for InboundMcpService service.
@@ -35,17 +39,22 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // Public-only management surface for the opt-in loopback inbound Turing MCP
-// server (MCPX-001) and its OpenAI MCP Events subscriptions.
+// server (MCPX-001/MCPX-002), its OAuth 2.1 approvals, and its OpenAI MCP
+// Events subscriptions.
 type InboundMcpServiceClient interface {
 	CreateInboundMcpClient(ctx context.Context, in *CreateInboundMcpClientRequest, opts ...grpc.CallOption) (*CreateInboundMcpClientResponse, error)
 	ListInboundMcpClients(ctx context.Context, in *ListInboundMcpClientsRequest, opts ...grpc.CallOption) (*ListInboundMcpClientsResponse, error)
 	GetInboundMcpClient(ctx context.Context, in *GetInboundMcpClientRequest, opts ...grpc.CallOption) (*InboundMcpClient, error)
 	UpdateInboundMcpClientScopes(ctx context.Context, in *UpdateInboundMcpClientScopesRequest, opts ...grpc.CallOption) (*InboundMcpClient, error)
+	UpdateInboundMcpClientEgressPolicy(ctx context.Context, in *UpdateInboundMcpClientEgressPolicyRequest, opts ...grpc.CallOption) (*InboundMcpClient, error)
 	RotateInboundMcpClientToken(ctx context.Context, in *RotateInboundMcpClientTokenRequest, opts ...grpc.CallOption) (*RotateInboundMcpClientTokenResponse, error)
 	RevokeInboundMcpClient(ctx context.Context, in *RevokeInboundMcpClientRequest, opts ...grpc.CallOption) (*InboundMcpClient, error)
 	DeleteInboundMcpClient(ctx context.Context, in *DeleteInboundMcpClientRequest, opts ...grpc.CallOption) (*DeleteInboundMcpClientResponse, error)
 	ListInboundMcpEventSubscriptions(ctx context.Context, in *ListInboundMcpEventSubscriptionsRequest, opts ...grpc.CallOption) (*ListInboundMcpEventSubscriptionsResponse, error)
 	RevokeInboundMcpEventSubscription(ctx context.Context, in *RevokeInboundMcpEventSubscriptionRequest, opts ...grpc.CallOption) (*RevokeInboundMcpEventSubscriptionResponse, error)
+	ListInboundMcpOAuthRequests(ctx context.Context, in *ListInboundMcpOAuthRequestsRequest, opts ...grpc.CallOption) (*ListInboundMcpOAuthRequestsResponse, error)
+	ApproveInboundMcpOAuthRequest(ctx context.Context, in *ApproveInboundMcpOAuthRequestRequest, opts ...grpc.CallOption) (*ApproveInboundMcpOAuthRequestResponse, error)
+	DenyInboundMcpOAuthRequest(ctx context.Context, in *DenyInboundMcpOAuthRequestRequest, opts ...grpc.CallOption) (*InboundMcpOAuthRequest, error)
 }
 
 type inboundMcpServiceClient struct {
@@ -90,6 +99,16 @@ func (c *inboundMcpServiceClient) UpdateInboundMcpClientScopes(ctx context.Conte
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(InboundMcpClient)
 	err := c.cc.Invoke(ctx, InboundMcpService_UpdateInboundMcpClientScopes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundMcpServiceClient) UpdateInboundMcpClientEgressPolicy(ctx context.Context, in *UpdateInboundMcpClientEgressPolicyRequest, opts ...grpc.CallOption) (*InboundMcpClient, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InboundMcpClient)
+	err := c.cc.Invoke(ctx, InboundMcpService_UpdateInboundMcpClientEgressPolicy_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -146,22 +165,57 @@ func (c *inboundMcpServiceClient) RevokeInboundMcpEventSubscription(ctx context.
 	return out, nil
 }
 
+func (c *inboundMcpServiceClient) ListInboundMcpOAuthRequests(ctx context.Context, in *ListInboundMcpOAuthRequestsRequest, opts ...grpc.CallOption) (*ListInboundMcpOAuthRequestsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListInboundMcpOAuthRequestsResponse)
+	err := c.cc.Invoke(ctx, InboundMcpService_ListInboundMcpOAuthRequests_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundMcpServiceClient) ApproveInboundMcpOAuthRequest(ctx context.Context, in *ApproveInboundMcpOAuthRequestRequest, opts ...grpc.CallOption) (*ApproveInboundMcpOAuthRequestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApproveInboundMcpOAuthRequestResponse)
+	err := c.cc.Invoke(ctx, InboundMcpService_ApproveInboundMcpOAuthRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *inboundMcpServiceClient) DenyInboundMcpOAuthRequest(ctx context.Context, in *DenyInboundMcpOAuthRequestRequest, opts ...grpc.CallOption) (*InboundMcpOAuthRequest, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InboundMcpOAuthRequest)
+	err := c.cc.Invoke(ctx, InboundMcpService_DenyInboundMcpOAuthRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // InboundMcpServiceServer is the server API for InboundMcpService service.
 // All implementations must embed UnimplementedInboundMcpServiceServer
 // for forward compatibility.
 //
 // Public-only management surface for the opt-in loopback inbound Turing MCP
-// server (MCPX-001) and its OpenAI MCP Events subscriptions.
+// server (MCPX-001/MCPX-002), its OAuth 2.1 approvals, and its OpenAI MCP
+// Events subscriptions.
 type InboundMcpServiceServer interface {
 	CreateInboundMcpClient(context.Context, *CreateInboundMcpClientRequest) (*CreateInboundMcpClientResponse, error)
 	ListInboundMcpClients(context.Context, *ListInboundMcpClientsRequest) (*ListInboundMcpClientsResponse, error)
 	GetInboundMcpClient(context.Context, *GetInboundMcpClientRequest) (*InboundMcpClient, error)
 	UpdateInboundMcpClientScopes(context.Context, *UpdateInboundMcpClientScopesRequest) (*InboundMcpClient, error)
+	UpdateInboundMcpClientEgressPolicy(context.Context, *UpdateInboundMcpClientEgressPolicyRequest) (*InboundMcpClient, error)
 	RotateInboundMcpClientToken(context.Context, *RotateInboundMcpClientTokenRequest) (*RotateInboundMcpClientTokenResponse, error)
 	RevokeInboundMcpClient(context.Context, *RevokeInboundMcpClientRequest) (*InboundMcpClient, error)
 	DeleteInboundMcpClient(context.Context, *DeleteInboundMcpClientRequest) (*DeleteInboundMcpClientResponse, error)
 	ListInboundMcpEventSubscriptions(context.Context, *ListInboundMcpEventSubscriptionsRequest) (*ListInboundMcpEventSubscriptionsResponse, error)
 	RevokeInboundMcpEventSubscription(context.Context, *RevokeInboundMcpEventSubscriptionRequest) (*RevokeInboundMcpEventSubscriptionResponse, error)
+	ListInboundMcpOAuthRequests(context.Context, *ListInboundMcpOAuthRequestsRequest) (*ListInboundMcpOAuthRequestsResponse, error)
+	ApproveInboundMcpOAuthRequest(context.Context, *ApproveInboundMcpOAuthRequestRequest) (*ApproveInboundMcpOAuthRequestResponse, error)
+	DenyInboundMcpOAuthRequest(context.Context, *DenyInboundMcpOAuthRequestRequest) (*InboundMcpOAuthRequest, error)
 	mustEmbedUnimplementedInboundMcpServiceServer()
 }
 
@@ -184,6 +238,9 @@ func (UnimplementedInboundMcpServiceServer) GetInboundMcpClient(context.Context,
 func (UnimplementedInboundMcpServiceServer) UpdateInboundMcpClientScopes(context.Context, *UpdateInboundMcpClientScopesRequest) (*InboundMcpClient, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpdateInboundMcpClientScopes not implemented")
 }
+func (UnimplementedInboundMcpServiceServer) UpdateInboundMcpClientEgressPolicy(context.Context, *UpdateInboundMcpClientEgressPolicyRequest) (*InboundMcpClient, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateInboundMcpClientEgressPolicy not implemented")
+}
 func (UnimplementedInboundMcpServiceServer) RotateInboundMcpClientToken(context.Context, *RotateInboundMcpClientTokenRequest) (*RotateInboundMcpClientTokenResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RotateInboundMcpClientToken not implemented")
 }
@@ -198,6 +255,15 @@ func (UnimplementedInboundMcpServiceServer) ListInboundMcpEventSubscriptions(con
 }
 func (UnimplementedInboundMcpServiceServer) RevokeInboundMcpEventSubscription(context.Context, *RevokeInboundMcpEventSubscriptionRequest) (*RevokeInboundMcpEventSubscriptionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevokeInboundMcpEventSubscription not implemented")
+}
+func (UnimplementedInboundMcpServiceServer) ListInboundMcpOAuthRequests(context.Context, *ListInboundMcpOAuthRequestsRequest) (*ListInboundMcpOAuthRequestsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListInboundMcpOAuthRequests not implemented")
+}
+func (UnimplementedInboundMcpServiceServer) ApproveInboundMcpOAuthRequest(context.Context, *ApproveInboundMcpOAuthRequestRequest) (*ApproveInboundMcpOAuthRequestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApproveInboundMcpOAuthRequest not implemented")
+}
+func (UnimplementedInboundMcpServiceServer) DenyInboundMcpOAuthRequest(context.Context, *DenyInboundMcpOAuthRequestRequest) (*InboundMcpOAuthRequest, error) {
+	return nil, status.Error(codes.Unimplemented, "method DenyInboundMcpOAuthRequest not implemented")
 }
 func (UnimplementedInboundMcpServiceServer) mustEmbedUnimplementedInboundMcpServiceServer() {}
 func (UnimplementedInboundMcpServiceServer) testEmbeddedByValue()                           {}
@@ -292,6 +358,24 @@ func _InboundMcpService_UpdateInboundMcpClientScopes_Handler(srv interface{}, ct
 	return interceptor(ctx, in, info, handler)
 }
 
+func _InboundMcpService_UpdateInboundMcpClientEgressPolicy_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateInboundMcpClientEgressPolicyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundMcpServiceServer).UpdateInboundMcpClientEgressPolicy(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundMcpService_UpdateInboundMcpClientEgressPolicy_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundMcpServiceServer).UpdateInboundMcpClientEgressPolicy(ctx, req.(*UpdateInboundMcpClientEgressPolicyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _InboundMcpService_RotateInboundMcpClientToken_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RotateInboundMcpClientTokenRequest)
 	if err := dec(in); err != nil {
@@ -382,6 +466,60 @@ func _InboundMcpService_RevokeInboundMcpEventSubscription_Handler(srv interface{
 	return interceptor(ctx, in, info, handler)
 }
 
+func _InboundMcpService_ListInboundMcpOAuthRequests_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListInboundMcpOAuthRequestsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundMcpServiceServer).ListInboundMcpOAuthRequests(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundMcpService_ListInboundMcpOAuthRequests_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundMcpServiceServer).ListInboundMcpOAuthRequests(ctx, req.(*ListInboundMcpOAuthRequestsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundMcpService_ApproveInboundMcpOAuthRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApproveInboundMcpOAuthRequestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundMcpServiceServer).ApproveInboundMcpOAuthRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundMcpService_ApproveInboundMcpOAuthRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundMcpServiceServer).ApproveInboundMcpOAuthRequest(ctx, req.(*ApproveInboundMcpOAuthRequestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _InboundMcpService_DenyInboundMcpOAuthRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DenyInboundMcpOAuthRequestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(InboundMcpServiceServer).DenyInboundMcpOAuthRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: InboundMcpService_DenyInboundMcpOAuthRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(InboundMcpServiceServer).DenyInboundMcpOAuthRequest(ctx, req.(*DenyInboundMcpOAuthRequestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // InboundMcpService_ServiceDesc is the grpc.ServiceDesc for InboundMcpService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -406,6 +544,10 @@ var InboundMcpService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _InboundMcpService_UpdateInboundMcpClientScopes_Handler,
 		},
 		{
+			MethodName: "UpdateInboundMcpClientEgressPolicy",
+			Handler:    _InboundMcpService_UpdateInboundMcpClientEgressPolicy_Handler,
+		},
+		{
 			MethodName: "RotateInboundMcpClientToken",
 			Handler:    _InboundMcpService_RotateInboundMcpClientToken_Handler,
 		},
@@ -424,6 +566,18 @@ var InboundMcpService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RevokeInboundMcpEventSubscription",
 			Handler:    _InboundMcpService_RevokeInboundMcpEventSubscription_Handler,
+		},
+		{
+			MethodName: "ListInboundMcpOAuthRequests",
+			Handler:    _InboundMcpService_ListInboundMcpOAuthRequests_Handler,
+		},
+		{
+			MethodName: "ApproveInboundMcpOAuthRequest",
+			Handler:    _InboundMcpService_ApproveInboundMcpOAuthRequest_Handler,
+		},
+		{
+			MethodName: "DenyInboundMcpOAuthRequest",
+			Handler:    _InboundMcpService_DenyInboundMcpOAuthRequest_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -29,6 +29,7 @@ import (
 	chatsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/chat"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
+	inbounda2asvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/inbounda2a"
 	inboundmcpsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/inboundmcp"
 	integrationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/integrations"
 	mcpregistrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/mcpregistry"
@@ -75,6 +76,7 @@ type App struct {
 	IntegrationService *integrationsvc.Server
 	WebhookService     *webhooksvc.Server
 	InboundMCPService  *inboundmcpsvc.Server
+	InboundA2AService  *inbounda2asvc.Server
 	A2AService         *a2asvc.Server
 	SessionService     *sessionsvc.Server
 	EventService       *eventsvc.Server
@@ -337,8 +339,25 @@ func New(cfg config.Config) (*App, error) {
 	webhookService.SetApprovalEnforcer(approvalService)
 	webhookService.SetRegistryChangeNotifier(runtimeService)
 	inboundMCPService := inboundmcpsvc.New(repo, memoryVault, eventBus, runtimeService, integrationSealer, auditService, inboundmcpsvc.Options{
+		LocalModel:               cfg.LocalModel,
+		AllowedOrigins:           cfg.MCPServerAllowedOrigins,
+		PublicURL:                cfg.MCPServerPublicURL,
+		OAuthEnabled:             cfg.MCPOAuthEnabled,
+		OAuthDCREnabled:          cfg.MCPOAuthDCREnabled,
+		OAuthAllowedRedirectURIs: cfg.MCPOAuthAllowedRedirectURIs,
+	})
+	inboundA2APublicURL := cfg.InboundA2APublicURL
+	if inboundA2APublicURL == "" {
+		port := cfg.InboundA2APort
+		if port <= 0 {
+			port = 3003
+		}
+		inboundA2APublicURL = fmt.Sprintf("http://127.0.0.1:%d", port)
+	}
+	inboundA2AService := inbounda2asvc.New(repo, eventBus, runtimeService, auditService, inbounda2asvc.Options{
 		LocalModel:     cfg.LocalModel,
-		AllowedOrigins: cfg.MCPServerAllowedOrigins,
+		PublicURL:      inboundA2APublicURL,
+		AllowedOrigins: cfg.InboundA2AAllowedOrigins,
 	})
 	a2aService := a2asvc.New(repo, integrationSealer, auditService)
 	a2aService.SetApprovalEnforcer(approvalService)
@@ -547,8 +566,10 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterIntegrationServiceServer(publicServer, integrationsvc.NewPublicServer(integrationService))
 	turingv1.RegisterWebhookServiceServer(publicServer, webhooksvc.NewPublicServer(webhookService))
 	// Public only: pairing, scoping, rotating, and revoking external inbound
-	// MCP clients and inspecting their event subscriptions are owner actions.
+	// MCP clients, OAuth requests, event subscriptions, and inbound A2A peers
+	// are owner actions.
 	turingv1.RegisterInboundMcpServiceServer(publicServer, inboundMCPService)
+	turingv1.RegisterInboundA2AServiceServer(publicServer, inboundA2AService)
 	turingv1.RegisterA2AServiceServer(publicServer, a2asvc.NewPublicServer(a2aService))
 	turingv1.RegisterMcpRegistryServiceServer(publicServer, mcpregistrysvc.NewPublicServer(mcpRegistryService))
 	// Split the same way, and for the same reason: reading the vault and
@@ -596,6 +617,7 @@ func New(cfg config.Config) (*App, error) {
 		IntegrationService:    integrationService,
 		WebhookService:        webhookService,
 		InboundMCPService:     inboundMCPService,
+		InboundA2AService:     inboundA2AService,
 		A2AService:            a2aService,
 		SessionService:        sessionService,
 		EventService:          eventService,
@@ -696,6 +718,8 @@ func New(cfg config.Config) (*App, error) {
 		}
 		return nil
 	})
+	// Bound expired OAuth 2.1 auth requests/codes/tokens and inbound MCP/A2A task handles.
+	maintenanceLoop.Register("purge expired inbound bridge state", inboundMCPService.PurgeExpired)
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel

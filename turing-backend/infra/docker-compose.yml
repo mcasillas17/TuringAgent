@@ -116,11 +116,22 @@ services:
       TURING_WEB_DENIED_DOMAINS: ${TURING_WEB_DENIED_DOMAINS:-}
       TURING_WEB_MAX_RESPONSE_BYTES: ${TURING_WEB_MAX_RESPONSE_BYTES:-1048576}
       TURING_WEB_TIMEOUT_MS: ${TURING_WEB_TIMEOUT_MS:-15000}
-      # Opt-in loopback-only inbound Turing MCP server (MCPX-001) and MCP Events
-      # publisher; disabled by default and binds strictly to 127.0.0.1.
+      # Opt-in loopback-only inbound Turing MCP server (MCPX-001/MCPX-002),
+      # OAuth 2.1 + PKCE host bridge, and MCP Events publisher; disabled by
+      # default and binds strictly to 127.0.0.1.
       TURING_MCP_SERVER_ENABLED: ${TURING_MCP_SERVER_ENABLED:-false}
       TURING_MCP_SERVER_PORT: ${TURING_MCP_SERVER_PORT:-3002}
       TURING_MCP_SERVER_ALLOWED_ORIGINS: ${TURING_MCP_SERVER_ALLOWED_ORIGINS:-}
+      TURING_MCP_SERVER_PUBLIC_URL: ${TURING_MCP_SERVER_PUBLIC_URL:-}
+      TURING_MCP_OAUTH_ENABLED: ${TURING_MCP_OAUTH_ENABLED:-false}
+      TURING_MCP_OAUTH_DCR_ENABLED: ${TURING_MCP_OAUTH_DCR_ENABLED:-false}
+      TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS: ${TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS:-}
+      # Opt-in loopback-only inbound A2A v1.0 server (A2A-002); disabled by
+      # default, zero anonymous capability, binds strictly to 127.0.0.1.
+      TURING_INBOUND_A2A_ENABLED: ${TURING_INBOUND_A2A_ENABLED:-false}
+      TURING_INBOUND_A2A_PORT: ${TURING_INBOUND_A2A_PORT:-3003}
+      TURING_INBOUND_A2A_PUBLIC_URL: ${TURING_INBOUND_A2A_PUBLIC_URL:-}
+      TURING_INBOUND_A2A_ALLOWED_ORIGINS: ${TURING_INBOUND_A2A_ALLOWED_ORIGINS:-}
       TURING_APPROVAL_TIMEOUT_MS: ${TURING_APPROVAL_TIMEOUT_MS:-65000}
       # MCP client protocol era (legacy|dual) and opt-in inline Tasks extension.
       TURING_MCP_CLIENT_ERA: ${TURING_MCP_CLIENT_ERA:-legacy}

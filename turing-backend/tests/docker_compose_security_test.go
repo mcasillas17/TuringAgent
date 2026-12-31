@@ -321,11 +321,21 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_WEB_TIMEOUT_MS",
 			"TURING_MCP_CLIENT_ERA",
 			"TURING_MCP_TASKS_ENABLED",
-			// Opt-in loopback-only inbound MCP server (MCPX-001) lives in the
-			// orchestrator only; workers and MCP servers never expose it.
+			// Opt-in loopback-only inbound MCP server (MCPX-001/MCPX-002),
+			// OAuth 2.1 host bridge, and inbound A2A v1.0 server (A2A-002)
+			// live strictly in the orchestrator; workers and MCP servers never
+			// expose them.
 			"TURING_MCP_SERVER_ENABLED",
 			"TURING_MCP_SERVER_PORT",
 			"TURING_MCP_SERVER_ALLOWED_ORIGINS",
+			"TURING_MCP_SERVER_PUBLIC_URL",
+			"TURING_MCP_OAUTH_ENABLED",
+			"TURING_MCP_OAUTH_DCR_ENABLED",
+			"TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS",
+			"TURING_INBOUND_A2A_ENABLED",
+			"TURING_INBOUND_A2A_PORT",
+			"TURING_INBOUND_A2A_PUBLIC_URL",
+			"TURING_INBOUND_A2A_ALLOWED_ORIGINS",
 		},
 		"turing-agent-runtime-general": {
 			"TURING_RUNTIME_TOKEN",

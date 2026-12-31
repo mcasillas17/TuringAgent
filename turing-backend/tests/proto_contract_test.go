@@ -50,7 +50,14 @@ func TestProtoContractsDefineRequiredServices(t *testing.T) {
 		},
 		"inbound_mcp.proto": {
 			"service InboundMcpService", "rpc CreateInboundMcpClient", "rpc RevokeInboundMcpClient",
+			"rpc UpdateInboundMcpClientEgressPolicy", "rpc ListInboundMcpOAuthRequests",
+			"rpc ApproveInboundMcpOAuthRequest", "rpc DenyInboundMcpOAuthRequest",
 			"rpc ListInboundMcpEventSubscriptions", "message InboundMcpClient",
+		},
+		"inbound_a2a.proto": {
+			"service InboundA2aService", "rpc CreateInboundA2aPeer", "rpc ListInboundA2aPeers",
+			"rpc UpdateInboundA2aPeerPolicy", "rpc RotateInboundA2aPeerToken",
+			"rpc RevokeInboundA2aPeer", "rpc DeleteInboundA2aPeer", "message InboundA2aPeer",
 		},
 		"webhooks.proto": {
 			"service WebhookService", "rpc CreateWebhook", "rpc RevokeWebhook",
@@ -1244,6 +1251,32 @@ func TestA2AProtoContract(t *testing.T) {
 	peer := file.Messages().ByName("A2aPeer")
 	if peer.Fields().ByName("credential") != nil || peer.Fields().ByName("credential_ciphertext") != nil {
 		t.Fatal("A2aPeer must never carry a raw or sealed credential")
+	}
+
+	// Inbound A2A v1.0 management surface (A2A-002): metadata never carries raw tokens.
+	inboundFile := turingv1.File_turing_v1_inbound_a2a_proto
+	inboundSvc := inboundFile.Services().ByName("InboundA2aService")
+	for name, want := range map[protoreflect.Name][2]protoreflect.FullName{
+		"CreateInboundA2aPeer":       {"turing.v1.CreateInboundA2aPeerRequest", "turing.v1.CreateInboundA2aPeerResponse"},
+		"ListInboundA2aPeers":        {"turing.v1.ListInboundA2aPeersRequest", "turing.v1.ListInboundA2aPeersResponse"},
+		"GetInboundA2aPeer":          {"turing.v1.GetInboundA2aPeerRequest", "turing.v1.InboundA2aPeer"},
+		"UpdateInboundA2aPeerPolicy": {"turing.v1.UpdateInboundA2aPeerPolicyRequest", "turing.v1.InboundA2aPeer"},
+		"RotateInboundA2aPeerToken":  {"turing.v1.RotateInboundA2aPeerTokenRequest", "turing.v1.RotateInboundA2aPeerTokenResponse"},
+		"RevokeInboundA2aPeer":       {"turing.v1.RevokeInboundA2aPeerRequest", "turing.v1.InboundA2aPeer"},
+		"DeleteInboundA2aPeer":       {"turing.v1.DeleteInboundA2aPeerRequest", "turing.v1.DeleteInboundA2aPeerResponse"},
+	} {
+		method := inboundSvc.Methods().ByName(name)
+		if method == nil || method.Input().FullName() != want[0] || method.Output().FullName() != want[1] {
+			t.Fatalf("InboundA2aService.%s = %v, want %v", name, method, want)
+		}
+	}
+	inboundPeer := inboundFile.Messages().ByName("InboundA2aPeer")
+	if inboundPeer.Fields().ByName("bearer_token") != nil || inboundPeer.Fields().ByName("token_hash") != nil {
+		t.Fatal("InboundA2aPeer must never carry a raw or hashed bearer token")
+	}
+	mcpClient := turingv1.File_turing_v1_inbound_mcp_proto.Messages().ByName("InboundMcpClient")
+	if mcpClient.Fields().ByName("bearer_token") != nil || mcpClient.Fields().ByName("token_hash") != nil || mcpClient.Fields().ByName("client_secret") != nil {
+		t.Fatal("InboundMcpClient must never carry a raw token, hash, or OAuth client secret")
 	}
 }
 

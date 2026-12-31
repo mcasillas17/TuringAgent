@@ -160,16 +160,29 @@ var publicMethodScopes = map[string][]string{
 	turingv1.DeviceService_CreatePairingChallenge_FullMethodName: {repository.DeviceScopeDevicesManage},
 	turingv1.DeviceService_RevokeDevice_FullMethodName:           {repository.DeviceScopeDevicesManage},
 
-	// InboundMcpService (public management RPCs for MCPX-001 clients and subscriptions)
-	turingv1.InboundMcpService_ListInboundMcpClients_FullMethodName:             {repository.DeviceScopeRead},
-	turingv1.InboundMcpService_GetInboundMcpClient_FullMethodName:               {repository.DeviceScopeRead},
-	turingv1.InboundMcpService_ListInboundMcpEventSubscriptions_FullMethodName:  {repository.DeviceScopeRead},
-	turingv1.InboundMcpService_CreateInboundMcpClient_FullMethodName:            {repository.DeviceScopeWorkspace},
-	turingv1.InboundMcpService_UpdateInboundMcpClientScopes_FullMethodName:      {repository.DeviceScopeWorkspace},
-	turingv1.InboundMcpService_RotateInboundMcpClientToken_FullMethodName:       {repository.DeviceScopeWorkspace},
-	turingv1.InboundMcpService_RevokeInboundMcpClient_FullMethodName:            {repository.DeviceScopeWorkspace},
-	turingv1.InboundMcpService_DeleteInboundMcpClient_FullMethodName:            {repository.DeviceScopeWorkspace},
-	turingv1.InboundMcpService_RevokeInboundMcpEventSubscription_FullMethodName: {repository.DeviceScopeWorkspace},
+	// InboundMcpService (public management RPCs for MCPX-001/MCPX-002 clients, OAuth, and subscriptions)
+	turingv1.InboundMcpService_ListInboundMcpClients_FullMethodName:              {repository.DeviceScopeRead},
+	turingv1.InboundMcpService_GetInboundMcpClient_FullMethodName:                {repository.DeviceScopeRead},
+	turingv1.InboundMcpService_ListInboundMcpEventSubscriptions_FullMethodName:   {repository.DeviceScopeRead},
+	turingv1.InboundMcpService_ListInboundMcpOAuthRequests_FullMethodName:        {repository.DeviceScopeRead},
+	turingv1.InboundMcpService_CreateInboundMcpClient_FullMethodName:             {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_UpdateInboundMcpClientScopes_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_UpdateInboundMcpClientEgressPolicy_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_RotateInboundMcpClientToken_FullMethodName:        {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_RevokeInboundMcpClient_FullMethodName:             {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_DeleteInboundMcpClient_FullMethodName:             {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_RevokeInboundMcpEventSubscription_FullMethodName:  {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_ApproveInboundMcpOAuthRequest_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_DenyInboundMcpOAuthRequest_FullMethodName:         {repository.DeviceScopeApprovals, repository.DeviceScopeWorkspace},
+
+	// InboundA2aService (public management RPCs for opt-in A2A-002 inbound peers)
+	turingv1.InboundA2AService_ListInboundA2APeers_FullMethodName:        {repository.DeviceScopeRead},
+	turingv1.InboundA2AService_GetInboundA2APeer_FullMethodName:          {repository.DeviceScopeRead},
+	turingv1.InboundA2AService_CreateInboundA2APeer_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.InboundA2AService_UpdateInboundA2APeerPolicy_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.InboundA2AService_RotateInboundA2APeerToken_FullMethodName:  {repository.DeviceScopeWorkspace},
+	turingv1.InboundA2AService_RevokeInboundA2APeer_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.InboundA2AService_DeleteInboundA2APeer_FullMethodName:       {repository.DeviceScopeWorkspace},
 
 	// WebhookService (public facet only; ListWebhookTools/CallWebhookTool stay unmapped -> denied)
 	turingv1.WebhookService_ListWebhooks_FullMethodName:  {repository.DeviceScopeRead},

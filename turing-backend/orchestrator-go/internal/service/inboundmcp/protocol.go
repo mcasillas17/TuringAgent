@@ -444,6 +444,10 @@ func (s *Server) dispatchMCPRequest(w http.ResponseWriter, r *http.Request, clie
 		s.recordMethodAudit(ctx, client.ClientID, req.Method, respVersion, callErr)
 	case "tools/call":
 		result, callErr = s.handleToolsCall(ctx, client, respVersion, req.Params)
+	case "tasks/get":
+		result, callErr = s.handleTasksGet(ctx, client, respVersion, req.Params)
+	case "tasks/cancel":
+		result, callErr = s.handleTasksCancel(ctx, client, respVersion, req.Params)
 	case "events/list":
 		result, callErr = s.handleEventsList(ctx, client, respVersion, req.Params)
 	case "events/subscribe":
@@ -474,7 +478,9 @@ func (s *Server) dispatchMCPRequest(w http.ResponseWriter, r *http.Request, clie
 		result = map[string]any{}
 	}
 	if modern {
-		result["resultType"] = "complete"
+		if _, hasResultType := result["resultType"]; !hasResultType {
+			result["resultType"] = "complete"
+		}
 	}
 	writeJSONRPCStatus(w, http.StatusOK, respVersion, rpcResponse{
 		JSONRPC: "2.0",
@@ -594,6 +600,11 @@ func serverCapabilities(client repository.InboundMCPClient) map[string]any {
 	}
 	if client.HasScope(repository.InboundMCPScopeEventsSubscribe) {
 		caps["events"] = map[string]any{}
+	}
+	if client.HasScope(repository.InboundMCPScopeTasksSubmit) || client.HasScope(repository.InboundMCPScopeTasksRead) {
+		caps["extensions"] = map[string]any{
+			"io.modelcontextprotocol/tasks": map[string]any{},
+		}
 	}
 	return caps
 }

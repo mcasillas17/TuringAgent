@@ -29,6 +29,12 @@ func TestLoadFromEnvRequiresSecretsAndDefaultsPorts(t *testing.T) {
 		t.Fatalf("delta flush defaults = %dms / %dB, want %dms / %dB",
 			cfg.DeltaFlushIntervalMS, cfg.DeltaFlushMaxBytes, defaultDeltaFlushIntervalMS, defaultDeltaFlushMaxBytes)
 	}
+	if cfg.MCPOAuthEnabled || cfg.MCPOAuthDCREnabled || cfg.MCPServerPublicURL != "" || len(cfg.MCPOAuthAllowedRedirectURIs) != 0 {
+		t.Fatalf("MCP OAuth defaults must be disabled/empty: %+v", cfg)
+	}
+	if cfg.InboundA2AEnabled || cfg.InboundA2APort != 3003 || cfg.InboundA2APublicURL != "" || len(cfg.InboundA2AAllowedOrigins) != 0 {
+		t.Fatalf("Inbound A2A defaults must be disabled/3003/empty: %+v", cfg)
+	}
 }
 
 func TestLoadFromMapValidatesDeltaFlushSettings(t *testing.T) {
@@ -76,6 +82,88 @@ func TestLoadFromMapValidatesDeltaFlushSettings(t *testing.T) {
 		},
 		"non-integer max bytes": func(env map[string]string) {
 			env["TURING_DELTA_FLUSH_MAX_BYTES"] = "4kb"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := requiredEnv()
+			mutate(env)
+			if _, err := LoadFromMap(env); err == nil {
+				t.Fatalf("%s: expected error", name)
+			}
+		})
+	}
+}
+
+func TestLoadFromMapValidatesOAuthAndInboundA2ASettings(t *testing.T) {
+	t.Run("valid OAuth with gated DCR and Inbound A2A", func(t *testing.T) {
+		env := requiredEnv()
+		env["TURING_MCP_SERVER_ENABLED"] = "true"
+		env["TURING_MCP_SERVER_PUBLIC_URL"] = "https://MCP.Example.ts.net/"
+		env["TURING_MCP_OAUTH_ENABLED"] = "true"
+		env["TURING_MCP_OAUTH_DCR_ENABLED"] = "true"
+		env["TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS"] = "https://claude.ai/api/mcp/auth_callback, https://vertexaisearch.cloud.google.com/oauth-redirect"
+		env["TURING_INBOUND_A2A_ENABLED"] = "true"
+		env["TURING_INBOUND_A2A_PORT"] = "3004"
+		env["TURING_INBOUND_A2A_PUBLIC_URL"] = "https://A2A.Example.ts.net/"
+		env["TURING_INBOUND_A2A_ALLOWED_ORIGINS"] = "https://Peer.Example.com"
+		cfg, err := LoadFromMap(env)
+		if err != nil {
+			t.Fatalf("LoadFromMap: %v", err)
+		}
+		if !cfg.MCPOAuthEnabled || !cfg.MCPOAuthDCREnabled || cfg.MCPServerPublicURL != "https://mcp.example.ts.net" || len(cfg.MCPOAuthAllowedRedirectURIs) != 2 {
+			t.Fatalf("unexpected OAuth config: %+v", cfg)
+		}
+		if !cfg.InboundA2AEnabled || cfg.InboundA2APort != 3004 || cfg.InboundA2APublicURL != "https://a2a.example.ts.net" || len(cfg.InboundA2AAllowedOrigins) != 1 {
+			t.Fatalf("unexpected A2A config: %+v", cfg)
+		}
+	})
+
+	for name, mutate := range map[string]func(map[string]string){
+		"oauth without mcp server enabled": func(env map[string]string) {
+			env["TURING_MCP_OAUTH_ENABLED"] = "true"
+			env["TURING_MCP_SERVER_PUBLIC_URL"] = "https://mcp.example.com"
+		},
+		"oauth without public url": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ENABLED"] = "true"
+			env["TURING_MCP_OAUTH_ENABLED"] = "true"
+		},
+		"oauth public url http refused": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ENABLED"] = "true"
+			env["TURING_MCP_OAUTH_ENABLED"] = "true"
+			env["TURING_MCP_SERVER_PUBLIC_URL"] = "http://mcp.example.com"
+		},
+		"oauth public url path prefix refused": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ENABLED"] = "true"
+			env["TURING_MCP_OAUTH_ENABLED"] = "true"
+			env["TURING_MCP_SERVER_PUBLIC_URL"] = "https://mcp.example.com/turing"
+		},
+		"dcr without oauth enabled": func(env map[string]string) {
+			env["TURING_MCP_OAUTH_DCR_ENABLED"] = "true"
+			env["TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS"] = "https://claude.ai/api/mcp/auth_callback"
+		},
+		"dcr without redirect allowlist": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ENABLED"] = "true"
+			env["TURING_MCP_SERVER_PUBLIC_URL"] = "https://mcp.example.com"
+			env["TURING_MCP_OAUTH_ENABLED"] = "true"
+			env["TURING_MCP_OAUTH_DCR_ENABLED"] = "true"
+		},
+		"dcr wildcard redirect refused": func(env map[string]string) {
+			env["TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS"] = "https://*.claude.ai/cb"
+		},
+		"dcr http redirect refused": func(env map[string]string) {
+			env["TURING_MCP_OAUTH_ALLOWED_REDIRECT_URIS"] = "http://claude.ai/cb"
+		},
+		"inbound a2a port collision with mcp server": func(env map[string]string) {
+			env["TURING_MCP_SERVER_ENABLED"] = "true"
+			env["TURING_MCP_SERVER_PORT"] = "3002"
+			env["TURING_INBOUND_A2A_ENABLED"] = "true"
+			env["TURING_INBOUND_A2A_PORT"] = "3002"
+		},
+		"inbound a2a public url http refused": func(env map[string]string) {
+			env["TURING_INBOUND_A2A_PUBLIC_URL"] = "http://a2a.example.com"
+		},
+		"inbound a2a wildcard origin refused": func(env map[string]string) {
+			env["TURING_INBOUND_A2A_ALLOWED_ORIGINS"] = "*"
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

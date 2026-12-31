@@ -21,7 +21,8 @@ import 'inbound_mcp.pb.dart' as $0;
 export 'inbound_mcp.pb.dart';
 
 /// Public-only management surface for the opt-in loopback inbound Turing MCP
-/// server (MCPX-001) and its OpenAI MCP Events subscriptions.
+/// server (MCPX-001/MCPX-002), its OAuth 2.1 approvals, and its OpenAI MCP
+/// Events subscriptions.
 @$pb.GrpcServiceName('turing.v1.InboundMcpService')
 class InboundMcpServiceClient extends $grpc.Client {
   /// The hostname for this service.
@@ -62,6 +63,14 @@ class InboundMcpServiceClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$updateInboundMcpClientScopes, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.InboundMcpClient> updateInboundMcpClientEgressPolicy(
+    $0.UpdateInboundMcpClientEgressPolicyRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$updateInboundMcpClientEgressPolicy, request,
         options: options);
   }
 
@@ -109,6 +118,32 @@ class InboundMcpServiceClient extends $grpc.Client {
         options: options);
   }
 
+  $grpc.ResponseFuture<$0.ListInboundMcpOAuthRequestsResponse>
+      listInboundMcpOAuthRequests(
+    $0.ListInboundMcpOAuthRequestsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listInboundMcpOAuthRequests, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ApproveInboundMcpOAuthRequestResponse>
+      approveInboundMcpOAuthRequest(
+    $0.ApproveInboundMcpOAuthRequestRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$approveInboundMcpOAuthRequest, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.InboundMcpOAuthRequest> denyInboundMcpOAuthRequest(
+    $0.DenyInboundMcpOAuthRequestRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$denyInboundMcpOAuthRequest, request,
+        options: options);
+  }
+
   // method descriptors
 
   static final _$createInboundMcpClient = $grpc.ClientMethod<
@@ -130,6 +165,12 @@ class InboundMcpServiceClient extends $grpc.Client {
           $0.UpdateInboundMcpClientScopesRequest, $0.InboundMcpClient>(
       '/turing.v1.InboundMcpService/UpdateInboundMcpClientScopes',
       ($0.UpdateInboundMcpClientScopesRequest value) => value.writeToBuffer(),
+      $0.InboundMcpClient.fromBuffer);
+  static final _$updateInboundMcpClientEgressPolicy = $grpc.ClientMethod<
+          $0.UpdateInboundMcpClientEgressPolicyRequest, $0.InboundMcpClient>(
+      '/turing.v1.InboundMcpService/UpdateInboundMcpClientEgressPolicy',
+      ($0.UpdateInboundMcpClientEgressPolicyRequest value) =>
+          value.writeToBuffer(),
       $0.InboundMcpClient.fromBuffer);
   static final _$rotateInboundMcpClientToken = $grpc.ClientMethod<
           $0.RotateInboundMcpClientTokenRequest,
@@ -161,6 +202,23 @@ class InboundMcpServiceClient extends $grpc.Client {
       ($0.RevokeInboundMcpEventSubscriptionRequest value) =>
           value.writeToBuffer(),
       $0.RevokeInboundMcpEventSubscriptionResponse.fromBuffer);
+  static final _$listInboundMcpOAuthRequests = $grpc.ClientMethod<
+          $0.ListInboundMcpOAuthRequestsRequest,
+          $0.ListInboundMcpOAuthRequestsResponse>(
+      '/turing.v1.InboundMcpService/ListInboundMcpOAuthRequests',
+      ($0.ListInboundMcpOAuthRequestsRequest value) => value.writeToBuffer(),
+      $0.ListInboundMcpOAuthRequestsResponse.fromBuffer);
+  static final _$approveInboundMcpOAuthRequest = $grpc.ClientMethod<
+          $0.ApproveInboundMcpOAuthRequestRequest,
+          $0.ApproveInboundMcpOAuthRequestResponse>(
+      '/turing.v1.InboundMcpService/ApproveInboundMcpOAuthRequest',
+      ($0.ApproveInboundMcpOAuthRequestRequest value) => value.writeToBuffer(),
+      $0.ApproveInboundMcpOAuthRequestResponse.fromBuffer);
+  static final _$denyInboundMcpOAuthRequest = $grpc.ClientMethod<
+          $0.DenyInboundMcpOAuthRequestRequest, $0.InboundMcpOAuthRequest>(
+      '/turing.v1.InboundMcpService/DenyInboundMcpOAuthRequest',
+      ($0.DenyInboundMcpOAuthRequestRequest value) => value.writeToBuffer(),
+      $0.InboundMcpOAuthRequest.fromBuffer);
 }
 
 @$pb.GrpcServiceName('turing.v1.InboundMcpService')
@@ -203,6 +261,15 @@ abstract class InboundMcpServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) =>
             $0.UpdateInboundMcpClientScopesRequest.fromBuffer(value),
+        ($0.InboundMcpClient value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.UpdateInboundMcpClientEgressPolicyRequest,
+            $0.InboundMcpClient>(
+        'UpdateInboundMcpClientEgressPolicy',
+        updateInboundMcpClientEgressPolicy_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.UpdateInboundMcpClientEgressPolicyRequest.fromBuffer(value),
         ($0.InboundMcpClient value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.RotateInboundMcpClientTokenRequest,
             $0.RotateInboundMcpClientTokenResponse>(
@@ -252,6 +319,35 @@ abstract class InboundMcpServiceBase extends $grpc.Service {
             $0.RevokeInboundMcpEventSubscriptionRequest.fromBuffer(value),
         ($0.RevokeInboundMcpEventSubscriptionResponse value) =>
             value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListInboundMcpOAuthRequestsRequest,
+            $0.ListInboundMcpOAuthRequestsResponse>(
+        'ListInboundMcpOAuthRequests',
+        listInboundMcpOAuthRequests_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListInboundMcpOAuthRequestsRequest.fromBuffer(value),
+        ($0.ListInboundMcpOAuthRequestsResponse value) =>
+            value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ApproveInboundMcpOAuthRequestRequest,
+            $0.ApproveInboundMcpOAuthRequestResponse>(
+        'ApproveInboundMcpOAuthRequest',
+        approveInboundMcpOAuthRequest_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ApproveInboundMcpOAuthRequestRequest.fromBuffer(value),
+        ($0.ApproveInboundMcpOAuthRequestResponse value) =>
+            value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DenyInboundMcpOAuthRequestRequest,
+            $0.InboundMcpOAuthRequest>(
+        'DenyInboundMcpOAuthRequest',
+        denyInboundMcpOAuthRequest_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.DenyInboundMcpOAuthRequestRequest.fromBuffer(value),
+        ($0.InboundMcpOAuthRequest value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.CreateInboundMcpClientResponse> createInboundMcpClient_Pre(
@@ -289,6 +385,17 @@ abstract class InboundMcpServiceBase extends $grpc.Service {
 
   $async.Future<$0.InboundMcpClient> updateInboundMcpClientScopes(
       $grpc.ServiceCall call, $0.UpdateInboundMcpClientScopesRequest request);
+
+  $async.Future<$0.InboundMcpClient> updateInboundMcpClientEgressPolicy_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.UpdateInboundMcpClientEgressPolicyRequest>
+          $request) async {
+    return updateInboundMcpClientEgressPolicy($call, await $request);
+  }
+
+  $async.Future<$0.InboundMcpClient> updateInboundMcpClientEgressPolicy(
+      $grpc.ServiceCall call,
+      $0.UpdateInboundMcpClientEgressPolicyRequest request);
 
   $async.Future<$0.RotateInboundMcpClientTokenResponse>
       rotateInboundMcpClientToken_Pre($grpc.ServiceCall $call,
@@ -341,4 +448,35 @@ abstract class InboundMcpServiceBase extends $grpc.Service {
   $async.Future<$0.RevokeInboundMcpEventSubscriptionResponse>
       revokeInboundMcpEventSubscription($grpc.ServiceCall call,
           $0.RevokeInboundMcpEventSubscriptionRequest request);
+
+  $async.Future<$0.ListInboundMcpOAuthRequestsResponse>
+      listInboundMcpOAuthRequests_Pre($grpc.ServiceCall $call,
+          $async.Future<$0.ListInboundMcpOAuthRequestsRequest> $request) async {
+    return listInboundMcpOAuthRequests($call, await $request);
+  }
+
+  $async.Future<$0.ListInboundMcpOAuthRequestsResponse>
+      listInboundMcpOAuthRequests($grpc.ServiceCall call,
+          $0.ListInboundMcpOAuthRequestsRequest request);
+
+  $async.Future<$0.ApproveInboundMcpOAuthRequestResponse>
+      approveInboundMcpOAuthRequest_Pre(
+          $grpc.ServiceCall $call,
+          $async.Future<$0.ApproveInboundMcpOAuthRequestRequest>
+              $request) async {
+    return approveInboundMcpOAuthRequest($call, await $request);
+  }
+
+  $async.Future<$0.ApproveInboundMcpOAuthRequestResponse>
+      approveInboundMcpOAuthRequest($grpc.ServiceCall call,
+          $0.ApproveInboundMcpOAuthRequestRequest request);
+
+  $async.Future<$0.InboundMcpOAuthRequest> denyInboundMcpOAuthRequest_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DenyInboundMcpOAuthRequestRequest> $request) async {
+    return denyInboundMcpOAuthRequest($call, await $request);
+  }
+
+  $async.Future<$0.InboundMcpOAuthRequest> denyInboundMcpOAuthRequest(
+      $grpc.ServiceCall call, $0.DenyInboundMcpOAuthRequestRequest request);
 }

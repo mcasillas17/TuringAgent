@@ -52,9 +52,10 @@ type MemoryEgressSnapshot struct {
 // MemoryEgressOptions configures how one run's pinned memory snapshot is
 // resolved against per-tier/session/turn policy and sensitivity rules.
 type MemoryEgressOptions struct {
-	Policy      EffectiveMemoryPolicy
-	Remote      bool
-	Destination string
+	Policy          EffectiveMemoryPolicy
+	Remote          bool
+	DestinationKind string
+	Destination     string
 }
 
 // Preimage projects the snapshot into the shape all three parties hash. The
@@ -186,6 +187,10 @@ func (r *Repository) egressMemorySnapshotForRunTx(ctx context.Context, q txQueri
 	if err != nil {
 		return MemoryEgressSnapshot{}, err
 	}
+	destKind := opts.DestinationKind
+	if destKind == "" && opts.Remote {
+		destKind = backendegress.DestinationRemoteModel
+	}
 	snapshot := MemoryEgressSnapshot{Enabled: global.Enabled}
 	if !opts.Policy.Persona {
 		snapshot.Persona = withheldPinnedDocument(memoryfiles.PersonaFileName, memoryUnavailableDisabled)
@@ -193,7 +198,7 @@ func (r *Repository) egressMemorySnapshotForRunTx(ctx context.Context, q txQueri
 		snapshot.Persona = withheldPinnedDocument(memoryfiles.PersonaFileName, memoryUnavailableVaultMissing)
 	} else {
 		doc := pinnedDocument(r.memoryVault.LoadPersona(ctx))
-		doc, err = applyPinnedSensitivityTx(ctx, q, doc, MemorySensitivityTargetPersona, sensitivities.Persona, opts.Remote, opts.Destination)
+		doc, err = applyPinnedSensitivityTx(ctx, q, doc, MemorySensitivityTargetPersona, sensitivities.Persona, destKind, opts.Destination)
 		if err != nil {
 			return MemoryEgressSnapshot{}, err
 		}
@@ -205,7 +210,7 @@ func (r *Repository) egressMemorySnapshotForRunTx(ctx context.Context, q txQueri
 		snapshot.Profile = withheldPinnedDocument(memoryfiles.ProfileFileName, memoryUnavailableVaultMissing)
 	} else {
 		doc := pinnedDocument(r.memoryVault.LoadProfile(ctx))
-		doc, err = applyPinnedSensitivityTx(ctx, q, doc, MemorySensitivityTargetProfile, sensitivities.Profile, opts.Remote, opts.Destination)
+		doc, err = applyPinnedSensitivityTx(ctx, q, doc, MemorySensitivityTargetProfile, sensitivities.Profile, destKind, opts.Destination)
 		if err != nil {
 			return MemoryEgressSnapshot{}, err
 		}
@@ -220,7 +225,7 @@ func applyPinnedSensitivityTx(
 	doc MemoryPinnedDocument,
 	targetKind string,
 	configuredSensitivity string,
-	remote bool,
+	destinationKind string,
 	destination string,
 ) (MemoryPinnedDocument, error) {
 	if !doc.Available {
@@ -228,11 +233,11 @@ func applyPinnedSensitivityTx(
 	}
 	effective := backendegress.ResolvePinnedSensitivity(doc.Sensitivity, configuredSensitivity)
 	doc.Sensitivity = effective
-	if !remote {
+	if destinationKind == "" || destinationKind == backendegress.DestinationLocal {
 		return doc, nil
 	}
 	allowed, overrideUsed, err := evaluateMemorySensitivityTx(
-		ctx, q, targetKind, doc.RelPath, effective, backendegress.DestinationRemoteModel, destination,
+		ctx, q, targetKind, doc.RelPath, effective, destinationKind, destination,
 	)
 	if err != nil {
 		return MemoryPinnedDocument{}, err
