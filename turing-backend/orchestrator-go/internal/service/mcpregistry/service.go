@@ -199,6 +199,22 @@ func (s *PublicServer) CancelRemoteOperation(ctx context.Context, req *turingv1.
 	return s.service.CancelRemoteOperation(ctx, req)
 }
 
+func (s *PublicServer) ListPendingElicitations(ctx context.Context, req *turingv1.ListPendingElicitationsRequest) (*turingv1.ListPendingElicitationsResponse, error) {
+	return s.service.ListPendingElicitations(ctx, req)
+}
+
+func (s *PublicServer) GetElicitation(ctx context.Context, req *turingv1.GetElicitationRequest) (*turingv1.McpElicitationRequest, error) {
+	return s.service.GetElicitation(ctx, req)
+}
+
+func (s *PublicServer) SubmitElicitationResponse(ctx context.Context, req *turingv1.SubmitElicitationResponseRequest) (*turingv1.SubmitElicitationResponseResponse, error) {
+	return s.service.SubmitElicitationResponse(ctx, req)
+}
+
+func (s *PublicServer) DeclineElicitation(ctx context.Context, req *turingv1.DeclineElicitationRequest) (*turingv1.DeclineElicitationResponse, error) {
+	return s.service.DeclineElicitation(ctx, req)
+}
+
 func (*PublicServer) CallRegisteredMcpTool(context.Context, *turingv1.CallRegisteredMcpToolRequest) (*turingv1.CallRegisteredMcpToolResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "MCP tool dispatch is internal")
 }
@@ -257,6 +273,22 @@ func (*InternalServer) GetRemoteOperation(context.Context, *turingv1.GetRemoteOp
 
 func (*InternalServer) CancelRemoteOperation(context.Context, *turingv1.CancelRemoteOperationRequest) (*turingv1.CancelRemoteOperationResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "remote MCP operation management is public")
+}
+
+func (*InternalServer) ListPendingElicitations(context.Context, *turingv1.ListPendingElicitationsRequest) (*turingv1.ListPendingElicitationsResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "MCP elicitation management is public")
+}
+
+func (*InternalServer) GetElicitation(context.Context, *turingv1.GetElicitationRequest) (*turingv1.McpElicitationRequest, error) {
+	return nil, status.Error(codes.PermissionDenied, "MCP elicitation management is public")
+}
+
+func (*InternalServer) SubmitElicitationResponse(context.Context, *turingv1.SubmitElicitationResponseRequest) (*turingv1.SubmitElicitationResponseResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "MCP elicitation responses require an authenticated owner, never a model")
+}
+
+func (*InternalServer) DeclineElicitation(context.Context, *turingv1.DeclineElicitationRequest) (*turingv1.DeclineElicitationResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "MCP elicitation responses require an authenticated owner, never a model")
 }
 
 func (s *InternalServer) CallRegisteredMcpTool(ctx context.Context, req *turingv1.CallRegisteredMcpToolRequest) (*turingv1.CallRegisteredMcpToolResponse, error) {

@@ -3658,4 +3658,118 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryTraceDestA2a => 'A2A';
+
+  @override
+  String elicitationCardTitle(String tool) {
+    return 'Input requested by $tool';
+  }
+
+  @override
+  String elicitationRoundBadge(int round, int maxRounds) {
+    return 'Round $round of $maxRounds';
+  }
+
+  @override
+  String get elicitationDisclosureHeading => 'Destination disclosure';
+
+  @override
+  String elicitationDisclosureDestination(String server, String host) {
+    return 'Answers will leave this machine and be sent to MCP server $server ($host).';
+  }
+
+  @override
+  String elicitationDisclosureAcknowledge(String server, String host) {
+    return 'I understand my form answers will be sent to $server at $host.';
+  }
+
+  @override
+  String get elicitationSubmitAction => 'Submit answers';
+
+  @override
+  String get elicitationSubmittingAction => 'Submitting…';
+
+  @override
+  String get elicitationDeclineAction => 'Decline';
+
+  @override
+  String get elicitationDecliningAction => 'Declining…';
+
+  @override
+  String get elicitationFieldRequired => 'This field is required.';
+
+  @override
+  String get elicitationFieldInvalidInteger => 'Enter a valid whole number.';
+
+  @override
+  String get elicitationFieldInvalidNumber => 'Enter a valid number.';
+
+  @override
+  String elicitationFieldBelowMinimum(String min) {
+    return 'Value must be at least $min.';
+  }
+
+  @override
+  String elicitationFieldAboveMaximum(String max) {
+    return 'Value must be at most $max.';
+  }
+
+  @override
+  String elicitationFieldTooShort(int min) {
+    return 'Enter at least $min characters.';
+  }
+
+  @override
+  String elicitationFieldTooLong(int max) {
+    return 'Enter at most $max characters.';
+  }
+
+  @override
+  String elicitationFieldMinItems(int min) {
+    return 'Select at least $min option(s).';
+  }
+
+  @override
+  String elicitationFieldMaxItems(int max) {
+    return 'Select at most $max option(s).';
+  }
+
+  @override
+  String get elicitationFieldInvalidEmail => 'Enter a valid email address.';
+
+  @override
+  String get elicitationFieldInvalidUri =>
+      'Enter a valid URI (including scheme, e.g. https://...).';
+
+  @override
+  String get elicitationFieldInvalidDate => 'Enter a valid date (YYYY-MM-DD).';
+
+  @override
+  String get elicitationFieldInvalidDateTime =>
+      'Enter a valid ISO date-time (e.g. 2026-12-31T12:00:00Z).';
+
+  @override
+  String elicitationExpiresAt(String timestamp) {
+    return 'Expires: $timestamp';
+  }
+
+  @override
+  String get elicitationSubmitGenericError =>
+      'Could not submit your form answers. Try again.';
+
+  @override
+  String get elicitationDeclineGenericError =>
+      'Could not decline this input request. Try again.';
+
+  @override
+  String get elicitationRemoteOpWaitingBadge => 'Waiting for input';
+
+  @override
+  String get elicitationNeedsYouHeadline => 'Input requested by MCP tool';
+
+  @override
+  String get elicitationNeedsYouDetail =>
+      'A safe MCP tool is waiting for your form answers.';
+
+  @override
+  String get elicitationLoadError => 'This input request could not be loaded.';
 }

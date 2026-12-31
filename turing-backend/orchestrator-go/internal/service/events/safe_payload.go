@@ -120,9 +120,16 @@ var (
 		"endpointHost", "state", "cancelState", "cancelReceiptSummary",
 		"summary", "statusMessage", "errorCode",
 		"createdAt", "updatedAt", "deadlineAt", "finishedAt",
-		"continuationRunId",
+		"continuationRunId", "pendingElicitationId",
 	}
-	mcpOperationBoolKeys      = []string{"resultIsError", "joined"}
+	mcpOperationBoolKeys     = []string{"resultIsError", "joined"}
+	mcpElicitationStringKeys = []string{
+		"elicitationId", "runId", "operationId", "serverId", "serverName",
+		"toolName", "endpointHost", "mode", "status", "resolutionAction",
+		"resolutionNote", "disclosureSummary", "createdAt", "updatedAt",
+		"expiresAt", "resolvedAt",
+	}
+	mcpElicitationIntKeys     = []string{"roundNumber", "maxRounds"}
 	governedRunStepStringKeys = []string{
 		"note", "provider", "endpoint", "model", "setting",
 		"automationId", "automationName", "toolName",
@@ -298,6 +305,8 @@ func publicPayload(canonicalType string, payload map[string]any) map[string]any 
 		return public
 	case "mcp.operation.started", "mcp.operation.updated", "mcp.operation.finished":
 		return projectMCPOperation(payload)
+	case "mcp.elicitation.requested", "mcp.elicitation.resolved":
+		return projectMCPElicitation(payload)
 	case "system", "error", AttentionChangedType:
 		return map[string]any{}
 	default:
@@ -312,6 +321,17 @@ func projectMCPOperation(payload map[string]any) map[string]any {
 	}
 	for _, key := range mcpOperationBoolKeys {
 		copyBool(public, payload, key)
+	}
+	return public
+}
+
+func projectMCPElicitation(payload map[string]any) map[string]any {
+	public := make(map[string]any, len(mcpElicitationStringKeys)+len(mcpElicitationIntKeys))
+	for _, key := range mcpElicitationStringKeys {
+		copyNonEmptyString(public, payload, key)
+	}
+	for _, key := range mcpElicitationIntKeys {
+		copyInt64(public, payload, key)
 	}
 	return public
 }

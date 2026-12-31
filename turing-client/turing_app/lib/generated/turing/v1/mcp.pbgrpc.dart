@@ -140,6 +140,38 @@ class McpRegistryServiceClient extends $grpc.Client {
     return $createUnaryCall(_$cancelRemoteOperation, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.ListPendingElicitationsResponse>
+      listPendingElicitations(
+    $0.ListPendingElicitationsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listPendingElicitations, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.McpElicitationRequest> getElicitation(
+    $0.GetElicitationRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getElicitation, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SubmitElicitationResponseResponse>
+      submitElicitationResponse(
+    $0.SubmitElicitationResponseRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$submitElicitationResponse, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.DeclineElicitationResponse> declineElicitation(
+    $0.DeclineElicitationRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$declineElicitation, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listMcpServers =
@@ -217,6 +249,28 @@ class McpRegistryServiceClient extends $grpc.Client {
       '/turing.v1.McpRegistryService/CancelRemoteOperation',
       ($0.CancelRemoteOperationRequest value) => value.writeToBuffer(),
       $0.CancelRemoteOperationResponse.fromBuffer);
+  static final _$listPendingElicitations = $grpc.ClientMethod<
+          $0.ListPendingElicitationsRequest,
+          $0.ListPendingElicitationsResponse>(
+      '/turing.v1.McpRegistryService/ListPendingElicitations',
+      ($0.ListPendingElicitationsRequest value) => value.writeToBuffer(),
+      $0.ListPendingElicitationsResponse.fromBuffer);
+  static final _$getElicitation =
+      $grpc.ClientMethod<$0.GetElicitationRequest, $0.McpElicitationRequest>(
+          '/turing.v1.McpRegistryService/GetElicitation',
+          ($0.GetElicitationRequest value) => value.writeToBuffer(),
+          $0.McpElicitationRequest.fromBuffer);
+  static final _$submitElicitationResponse = $grpc.ClientMethod<
+          $0.SubmitElicitationResponseRequest,
+          $0.SubmitElicitationResponseResponse>(
+      '/turing.v1.McpRegistryService/SubmitElicitationResponse',
+      ($0.SubmitElicitationResponseRequest value) => value.writeToBuffer(),
+      $0.SubmitElicitationResponseResponse.fromBuffer);
+  static final _$declineElicitation = $grpc.ClientMethod<
+          $0.DeclineElicitationRequest, $0.DeclineElicitationResponse>(
+      '/turing.v1.McpRegistryService/DeclineElicitation',
+      ($0.DeclineElicitationRequest value) => value.writeToBuffer(),
+      $0.DeclineElicitationResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('turing.v1.McpRegistryService')
@@ -359,6 +413,42 @@ abstract class McpRegistryServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.CancelRemoteOperationRequest.fromBuffer(value),
         ($0.CancelRemoteOperationResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListPendingElicitationsRequest,
+            $0.ListPendingElicitationsResponse>(
+        'ListPendingElicitations',
+        listPendingElicitations_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListPendingElicitationsRequest.fromBuffer(value),
+        ($0.ListPendingElicitationsResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.GetElicitationRequest, $0.McpElicitationRequest>(
+            'GetElicitation',
+            getElicitation_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.GetElicitationRequest.fromBuffer(value),
+            ($0.McpElicitationRequest value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SubmitElicitationResponseRequest,
+            $0.SubmitElicitationResponseResponse>(
+        'SubmitElicitationResponse',
+        submitElicitationResponse_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SubmitElicitationResponseRequest.fromBuffer(value),
+        ($0.SubmitElicitationResponseResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DeclineElicitationRequest,
+            $0.DeclineElicitationResponse>(
+        'DeclineElicitation',
+        declineElicitation_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.DeclineElicitationRequest.fromBuffer(value),
+        ($0.DeclineElicitationResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListMcpServersResponse> listMcpServers_Pre(
@@ -495,4 +585,40 @@ abstract class McpRegistryServiceBase extends $grpc.Service {
 
   $async.Future<$0.CancelRemoteOperationResponse> cancelRemoteOperation(
       $grpc.ServiceCall call, $0.CancelRemoteOperationRequest request);
+
+  $async.Future<$0.ListPendingElicitationsResponse> listPendingElicitations_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListPendingElicitationsRequest> $request) async {
+    return listPendingElicitations($call, await $request);
+  }
+
+  $async.Future<$0.ListPendingElicitationsResponse> listPendingElicitations(
+      $grpc.ServiceCall call, $0.ListPendingElicitationsRequest request);
+
+  $async.Future<$0.McpElicitationRequest> getElicitation_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.GetElicitationRequest> $request) async {
+    return getElicitation($call, await $request);
+  }
+
+  $async.Future<$0.McpElicitationRequest> getElicitation(
+      $grpc.ServiceCall call, $0.GetElicitationRequest request);
+
+  $async.Future<$0.SubmitElicitationResponseResponse>
+      submitElicitationResponse_Pre($grpc.ServiceCall $call,
+          $async.Future<$0.SubmitElicitationResponseRequest> $request) async {
+    return submitElicitationResponse($call, await $request);
+  }
+
+  $async.Future<$0.SubmitElicitationResponseResponse> submitElicitationResponse(
+      $grpc.ServiceCall call, $0.SubmitElicitationResponseRequest request);
+
+  $async.Future<$0.DeclineElicitationResponse> declineElicitation_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DeclineElicitationRequest> $request) async {
+    return declineElicitation($call, await $request);
+  }
+
+  $async.Future<$0.DeclineElicitationResponse> declineElicitation(
+      $grpc.ServiceCall call, $0.DeclineElicitationRequest request);
 }

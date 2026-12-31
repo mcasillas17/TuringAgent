@@ -238,8 +238,9 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 		return nil, err
 	}
 	tasksAllowed := s.tasksAllowedFor(current)
+	elicitationAllowed := s.elicitationAllowedFor(current, policy, unattended.Unattended, dispatch.SessionKind)
 	var initialCredGen [32]byte
-	if tasksAllowed {
+	if tasksAllowed || elicitationAllowed {
 		var credErr error
 		initialCredGen, _, _, credErr = s.repo.MCPServerCredentialGeneration(ctx, current.ID)
 		if credErr != nil {
@@ -256,17 +257,27 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 		}
 	}
 	peer := newMCPClientWithOptions(current.URL, resolvedAuth.bearerToken, s.clientFor(current), mcpClientOptions{
-		era:               s.effectiveClientEra(),
-		tasksEnabled:      tasksAllowed,
-		customHeaders:     resolvedAuth.customHeaders,
-		secrets:           resolvedAuth.secrets,
-		toolParamBindings: paramBindings,
+		era:                    s.effectiveClientEra(),
+		tasksEnabled:           tasksAllowed,
+		formElicitationEnabled: elicitationAllowed,
+		customHeaders:          resolvedAuth.customHeaders,
+		secrets:                resolvedAuth.secrets,
+		toolParamBindings:      paramBindings,
 	})
 	// Detached: the peer controls how slowly it answers, and this must not
 	// extend either the dispatch or the credential read lock it runs under.
 	defer func() { go peer.releaseSession() }()
-	outcome, err := peer.callToolOutcome(ctx, input.ToolName, input.Args)
+	callCtx, cancelCall := s.exchangeContext(ctx)
+	outcome, err := peer.callToolOutcome(callCtx, input.ToolName, input.Args)
+	cancelCall()
 	if err != nil {
+		if errors.Is(err, mcpwire.ErrUnexpectedInputRequired) && s.elicitationEnabled && policy != "safe" {
+			s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", current.ID, current.Name, input.ToolName, endpointHostFor(current.URL), 0, "mutating_tool_refused")
+			return nil, mcpwire.ErrElicitationMutatingToolRefused
+		}
+		if isTypedElicitationRefusal(err) {
+			s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", current.ID, current.Name, input.ToolName, endpointHostFor(current.URL), 0, elicitationRefusalReason(err))
+		}
 		if resolvedAuth.oauthUsed {
 			var httpErr *mcpwire.PeerHTTPError
 			if errors.As(err, &httpErr) && httpErr.StatusCode == 401 {
@@ -281,6 +292,34 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 		_ = s.repo.SetMCPServerStatus(ctx, server.ID, "down", boundedStatusMessage(err.Error()))
 		return nil, err
 	}
+	if outcome.inputRequired != nil {
+		// Release the credential read lock before waiting on user form input
+		// so credential rotation or server deletion is never blocked and
+		// immediately fences any subsequent continuation dispatch.
+		lockHeld = false
+		lock.RUnlock()
+		result, mrtrErr := s.executeInlineMRTR(
+			ctx,
+			lock,
+			current,
+			input,
+			policy,
+			unattended.Unattended,
+			dispatch.SessionKind,
+			initialCredGen,
+			current.URL,
+			resolvedAuth,
+			peer,
+			*outcome.inputRequired,
+		)
+		if mrtrErr != nil {
+			return nil, mrtrErr
+		}
+		if err := s.repo.SetMCPServerStatus(ctx, server.ID, "up", ""); err != nil {
+			log.Printf("record successful MCP MRTR call liveness for %s: %v", server.Name, err)
+		}
+		return result, nil
+	}
 	if outcome.task != nil {
 		// Release the credential read lock before deferred persistence or
 		// multi-second inline task polling so a concurrent rotation/deletion
@@ -294,6 +333,7 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 			input,
 			policy,
 			unattended.Unattended,
+			dispatch.SessionKind,
 			initialCredGen,
 			current.URL,
 			peer,
@@ -314,6 +354,7 @@ func (s *Server) CallTool(ctx context.Context, input CallInput) (map[string]any,
 			input,
 			policy,
 			unattended.Unattended,
+			dispatch.SessionKind,
 			initialCredGen,
 			current.URL,
 			peer,

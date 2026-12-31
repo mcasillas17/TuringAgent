@@ -45,6 +45,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     $core.String? repository,
     $core.int? issueNumber,
     $core.String? eventKind,
+    $core.String? elicitationId,
+    $core.String? operationId,
+    $core.String? serverName,
+    $core.String? toolName,
   }) {
     final result = AttentionRow._();
     if (stage != null) result.stage = stage;
@@ -65,6 +69,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     if (repository != null) result.repository = repository;
     if (issueNumber != null) result.issueNumber = issueNumber;
     if (eventKind != null) result.eventKind = eventKind;
+    if (elicitationId != null) result.elicitationId = elicitationId;
+    if (operationId != null) result.operationId = operationId;
+    if (serverName != null) result.serverName = serverName;
+    if (toolName != null) result.toolName = toolName;
     return result;
   }
 
@@ -102,6 +110,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     ..aOS(16, _omitFieldNames ? '' : 'repository')
     ..aI(17, _omitFieldNames ? '' : 'issueNumber')
     ..aOS(18, _omitFieldNames ? '' : 'eventKind')
+    ..aOS(19, _omitFieldNames ? '' : 'elicitationId')
+    ..aOS(20, _omitFieldNames ? '' : 'operationId')
+    ..aOS(21, _omitFieldNames ? '' : 'serverName')
+    ..aOS(22, _omitFieldNames ? '' : 'toolName')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -311,6 +323,43 @@ class AttentionRow extends $pb.GeneratedMessage {
   $core.bool hasEventKind() => $_has(17);
   @$pb.TagNumber(18)
   void clearEventKind() => $_clearField(18);
+
+  /// Set on an MCP form elicitation row (MCPP-007).
+  @$pb.TagNumber(19)
+  $core.String get elicitationId => $_getSZ(18);
+  @$pb.TagNumber(19)
+  set elicitationId($core.String value) => $_setString(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasElicitationId() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearElicitationId() => $_clearField(19);
+
+  @$pb.TagNumber(20)
+  $core.String get operationId => $_getSZ(19);
+  @$pb.TagNumber(20)
+  set operationId($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasOperationId() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearOperationId() => $_clearField(20);
+
+  @$pb.TagNumber(21)
+  $core.String get serverName => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set serverName($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasServerName() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearServerName() => $_clearField(21);
+
+  @$pb.TagNumber(22)
+  $core.String get toolName => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set toolName($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasToolName() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearToolName() => $_clearField(22);
 }
 
 class ListAttentionRequest extends $pb.GeneratedMessage {

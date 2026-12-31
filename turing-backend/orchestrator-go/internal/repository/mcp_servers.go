@@ -718,6 +718,9 @@ type MCPDispatchState struct {
 	// Active is whether the server, the tool at its expected policy, the run
 	// and its session are all still live.
 	Active bool
+	// SessionKind is the owning session's kind ("chat" or "delegation") when
+	// Active is true.
+	SessionKind string
 	// Unattended is the grant check's answer, read on the same snapshot as
 	// Active; it is the zero value when the call was not unattended.
 	Unattended UnattendedCall
@@ -731,8 +734,8 @@ type MCPDispatchState struct {
 // call already in flight. No network I/O runs inside it.
 func (r *Repository) MCPDispatchActive(ctx context.Context, call MCPDispatchCall) (MCPDispatchState, error) {
 	if !call.Unattended {
-		active, err := mcpDispatchLive(ctx, r.db, call)
-		return MCPDispatchState{Active: active}, err
+		active, kind, err := mcpDispatchLive(ctx, r.db, call)
+		return MCPDispatchState{Active: active, SessionKind: kind}, err
 	}
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
@@ -743,21 +746,21 @@ func (r *Repository) MCPDispatchActive(ctx context.Context, call MCPDispatchCall
 	if err != nil {
 		return MCPDispatchState{}, err
 	}
-	active, err := mcpDispatchLive(ctx, tx, call)
+	active, kind, err := mcpDispatchLive(ctx, tx, call)
 	if err != nil {
 		return MCPDispatchState{}, err
 	}
 	if err := tx.Commit(); err != nil {
 		return MCPDispatchState{}, err
 	}
-	return MCPDispatchState{Active: active, Unattended: unattended}, nil
+	return MCPDispatchState{Active: active, SessionKind: kind, Unattended: unattended}, nil
 }
 
-func mcpDispatchLive(ctx context.Context, q rowQuerier, call MCPDispatchCall) (bool, error) {
-	var active bool
+func mcpDispatchLive(ctx context.Context, q rowQuerier, call MCPDispatchCall) (bool, string, error) {
+	var kind string
 	err := q.QueryRowContext(ctx, `
-		SELECT EXISTS(
-			SELECT 1
+		SELECT COALESCE((
+			SELECT session.kind
 			FROM mcp_servers server
 			JOIN tools tool ON tool.mcp_server_id = server.id
 			JOIN agent_runs run ON run.id = ?
@@ -771,9 +774,13 @@ func mcpDispatchLive(ctx context.Context, q rowQuerier, call MCPDispatchCall) (b
 				AND run.execution_active = 1
 				AND run.status = 'running'
 				AND session.deletion_state = 'active'
-		)
-	`, call.RunID, call.ServerID, call.ToolName, call.ExpectedPolicy).Scan(&active)
-	return active, err
+			LIMIT 1
+		), '')
+	`, call.RunID, call.ServerID, call.ToolName, call.ExpectedPolicy).Scan(&kind)
+	if err != nil {
+		return false, "", err
+	}
+	return kind != "", kind, nil
 }
 
 func (r *Repository) SetMCPServerEnabled(ctx context.Context, serverID string, enabled bool) error {

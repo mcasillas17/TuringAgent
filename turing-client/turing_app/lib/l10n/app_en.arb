@@ -1964,5 +1964,120 @@
   "memoryTraceDestRemoteModel": "Remote model",
   "memoryTraceDestChannel": "Channel",
   "memoryTraceDestMcpExport": "MCP export",
-  "memoryTraceDestA2a": "A2A"
+  "memoryTraceDestA2a": "A2A",
+  "elicitationCardTitle": "Input requested by {tool}",
+  "@elicitationCardTitle": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationRoundBadge": "Round {round} of {maxRounds}",
+  "@elicitationRoundBadge": {
+    "placeholders": {
+      "round": {
+        "type": "int"
+      },
+      "maxRounds": {
+        "type": "int"
+      }
+    }
+  },
+  "elicitationDisclosureHeading": "Destination disclosure",
+  "elicitationDisclosureDestination": "Answers will leave this machine and be sent to MCP server {server} ({host}).",
+  "@elicitationDisclosureDestination": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationDisclosureAcknowledge": "I understand my form answers will be sent to {server} at {host}.",
+  "@elicitationDisclosureAcknowledge": {
+    "placeholders": {
+      "server": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationSubmitAction": "Submit answers",
+  "elicitationSubmittingAction": "Submitting…",
+  "elicitationDeclineAction": "Decline",
+  "elicitationDecliningAction": "Declining…",
+  "elicitationFieldRequired": "This field is required.",
+  "elicitationFieldInvalidInteger": "Enter a valid whole number.",
+  "elicitationFieldInvalidNumber": "Enter a valid number.",
+  "elicitationFieldBelowMinimum": "Value must be at least {min}.",
+  "@elicitationFieldBelowMinimum": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationFieldAboveMaximum": "Value must be at most {max}.",
+  "@elicitationFieldAboveMaximum": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationFieldTooShort": "Enter at least {min} characters.",
+  "@elicitationFieldTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "elicitationFieldTooLong": "Enter at most {max} characters.",
+  "@elicitationFieldTooLong": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "elicitationFieldMinItems": "Select at least {min} option(s).",
+  "@elicitationFieldMinItems": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "elicitationFieldMaxItems": "Select at most {max} option(s).",
+  "@elicitationFieldMaxItems": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "elicitationFieldInvalidEmail": "Enter a valid email address.",
+  "elicitationFieldInvalidUri": "Enter a valid URI (including scheme, e.g. https://...).",
+  "elicitationFieldInvalidDate": "Enter a valid date (YYYY-MM-DD).",
+  "elicitationFieldInvalidDateTime": "Enter a valid ISO date-time (e.g. 2026-12-31T12:00:00Z).",
+  "elicitationExpiresAt": "Expires: {timestamp}",
+  "@elicitationExpiresAt": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      }
+    }
+  },
+  "elicitationSubmitGenericError": "Could not submit your form answers. Try again.",
+  "elicitationDeclineGenericError": "Could not decline this input request. Try again.",
+  "elicitationRemoteOpWaitingBadge": "Waiting for input",
+  "elicitationNeedsYouHeadline": "Input requested by MCP tool",
+  "elicitationNeedsYouDetail": "A safe MCP tool is waiting for your form answers.",
+  "elicitationLoadError": "This input request could not be loaded."
 }

@@ -480,6 +480,7 @@ func New(cfg config.Config) (*App, error) {
 	mcpRegistryService.SetTasksEnabled(cfg.MCPTasksEnabled)
 	mcpRegistryService.SetDeferredResultsEnabled(cfg.MCPDeferredResultsEnabled)
 	mcpRegistryService.SetDeferredTimeout(time.Duration(cfg.MCPDeferredTimeoutMS) * time.Millisecond)
+	mcpRegistryService.SetElicitationEnabled(cfg.MCPElicitationEnabled)
 	mcpRegistryService.SetEventPublisher(eventBus)
 	mcpRegistryService.SetDispatcher(runtimeService)
 	mcpRegistryService.SetApprovalEnforcer(approvalService)
@@ -901,8 +902,13 @@ func New(cfg config.Config) (*App, error) {
 	// auto-extracted memory inbox proposals (MEM-009).
 	maintenanceLoop.Register("purge expired auto-extracted memory candidates", memoryService.PurgeExpiredAutoExtractedCandidates)
 	// Safety-net tick for durable MCPP-005 deferred remote MCP operations
-	// (non-blocking kick when the dedicated poller loop is running).
+	// (non-blocking kick when the dedicated poller loop is running), and
+	// MCPP-007 pending form elicitation expiration.
+	if err := mcpRegistryService.PurgeOrphanedInlineElicitations(context.Background()); err != nil {
+		log.Printf("purge orphaned inline MCP elicitations: %v", err)
+	}
 	maintenanceLoop.Register("poll deferred MCP operations", mcpRegistryService.KickOrPollDeferredOperations)
+	maintenanceLoop.Register("expire pending MCP elicitations", mcpRegistryService.ExpirePendingElicitations)
 	if localEmbedder != nil {
 		maintenanceLoop.Register("sync local semantic embeddings", func(ctx context.Context) error {
 			_, err := repo.SyncPendingEmbeddings(ctx, localEmbedder, repository.DefaultEmbeddingSyncBatchLimit)

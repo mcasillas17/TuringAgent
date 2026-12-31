@@ -34,6 +34,10 @@ const (
 	McpRegistryService_ListRemoteOperations_FullMethodName      = "/turing.v1.McpRegistryService/ListRemoteOperations"
 	McpRegistryService_GetRemoteOperation_FullMethodName        = "/turing.v1.McpRegistryService/GetRemoteOperation"
 	McpRegistryService_CancelRemoteOperation_FullMethodName     = "/turing.v1.McpRegistryService/CancelRemoteOperation"
+	McpRegistryService_ListPendingElicitations_FullMethodName   = "/turing.v1.McpRegistryService/ListPendingElicitations"
+	McpRegistryService_GetElicitation_FullMethodName            = "/turing.v1.McpRegistryService/GetElicitation"
+	McpRegistryService_SubmitElicitationResponse_FullMethodName = "/turing.v1.McpRegistryService/SubmitElicitationResponse"
+	McpRegistryService_DeclineElicitation_FullMethodName        = "/turing.v1.McpRegistryService/DeclineElicitation"
 )
 
 // McpRegistryServiceClient is the client API for McpRegistryService service.
@@ -55,6 +59,10 @@ type McpRegistryServiceClient interface {
 	ListRemoteOperations(ctx context.Context, in *ListRemoteOperationsRequest, opts ...grpc.CallOption) (*ListRemoteOperationsResponse, error)
 	GetRemoteOperation(ctx context.Context, in *GetRemoteOperationRequest, opts ...grpc.CallOption) (*McpRemoteOperation, error)
 	CancelRemoteOperation(ctx context.Context, in *CancelRemoteOperationRequest, opts ...grpc.CallOption) (*CancelRemoteOperationResponse, error)
+	ListPendingElicitations(ctx context.Context, in *ListPendingElicitationsRequest, opts ...grpc.CallOption) (*ListPendingElicitationsResponse, error)
+	GetElicitation(ctx context.Context, in *GetElicitationRequest, opts ...grpc.CallOption) (*McpElicitationRequest, error)
+	SubmitElicitationResponse(ctx context.Context, in *SubmitElicitationResponseRequest, opts ...grpc.CallOption) (*SubmitElicitationResponseResponse, error)
+	DeclineElicitation(ctx context.Context, in *DeclineElicitationRequest, opts ...grpc.CallOption) (*DeclineElicitationResponse, error)
 }
 
 type mcpRegistryServiceClient struct {
@@ -215,6 +223,46 @@ func (c *mcpRegistryServiceClient) CancelRemoteOperation(ctx context.Context, in
 	return out, nil
 }
 
+func (c *mcpRegistryServiceClient) ListPendingElicitations(ctx context.Context, in *ListPendingElicitationsRequest, opts ...grpc.CallOption) (*ListPendingElicitationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPendingElicitationsResponse)
+	err := c.cc.Invoke(ctx, McpRegistryService_ListPendingElicitations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mcpRegistryServiceClient) GetElicitation(ctx context.Context, in *GetElicitationRequest, opts ...grpc.CallOption) (*McpElicitationRequest, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(McpElicitationRequest)
+	err := c.cc.Invoke(ctx, McpRegistryService_GetElicitation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mcpRegistryServiceClient) SubmitElicitationResponse(ctx context.Context, in *SubmitElicitationResponseRequest, opts ...grpc.CallOption) (*SubmitElicitationResponseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SubmitElicitationResponseResponse)
+	err := c.cc.Invoke(ctx, McpRegistryService_SubmitElicitationResponse_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mcpRegistryServiceClient) DeclineElicitation(ctx context.Context, in *DeclineElicitationRequest, opts ...grpc.CallOption) (*DeclineElicitationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeclineElicitationResponse)
+	err := c.cc.Invoke(ctx, McpRegistryService_DeclineElicitation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // McpRegistryServiceServer is the server API for McpRegistryService service.
 // All implementations must embed UnimplementedMcpRegistryServiceServer
 // for forward compatibility.
@@ -234,6 +282,10 @@ type McpRegistryServiceServer interface {
 	ListRemoteOperations(context.Context, *ListRemoteOperationsRequest) (*ListRemoteOperationsResponse, error)
 	GetRemoteOperation(context.Context, *GetRemoteOperationRequest) (*McpRemoteOperation, error)
 	CancelRemoteOperation(context.Context, *CancelRemoteOperationRequest) (*CancelRemoteOperationResponse, error)
+	ListPendingElicitations(context.Context, *ListPendingElicitationsRequest) (*ListPendingElicitationsResponse, error)
+	GetElicitation(context.Context, *GetElicitationRequest) (*McpElicitationRequest, error)
+	SubmitElicitationResponse(context.Context, *SubmitElicitationResponseRequest) (*SubmitElicitationResponseResponse, error)
+	DeclineElicitation(context.Context, *DeclineElicitationRequest) (*DeclineElicitationResponse, error)
 	mustEmbedUnimplementedMcpRegistryServiceServer()
 }
 
@@ -288,6 +340,18 @@ func (UnimplementedMcpRegistryServiceServer) GetRemoteOperation(context.Context,
 }
 func (UnimplementedMcpRegistryServiceServer) CancelRemoteOperation(context.Context, *CancelRemoteOperationRequest) (*CancelRemoteOperationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CancelRemoteOperation not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) ListPendingElicitations(context.Context, *ListPendingElicitationsRequest) (*ListPendingElicitationsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPendingElicitations not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) GetElicitation(context.Context, *GetElicitationRequest) (*McpElicitationRequest, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetElicitation not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) SubmitElicitationResponse(context.Context, *SubmitElicitationResponseRequest) (*SubmitElicitationResponseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitElicitationResponse not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) DeclineElicitation(context.Context, *DeclineElicitationRequest) (*DeclineElicitationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeclineElicitation not implemented")
 }
 func (UnimplementedMcpRegistryServiceServer) mustEmbedUnimplementedMcpRegistryServiceServer() {}
 func (UnimplementedMcpRegistryServiceServer) testEmbeddedByValue()                            {}
@@ -580,6 +644,78 @@ func _McpRegistryService_CancelRemoteOperation_Handler(srv interface{}, ctx cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _McpRegistryService_ListPendingElicitations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPendingElicitationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).ListPendingElicitations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_ListPendingElicitations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).ListPendingElicitations(ctx, req.(*ListPendingElicitationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _McpRegistryService_GetElicitation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetElicitationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).GetElicitation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_GetElicitation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).GetElicitation(ctx, req.(*GetElicitationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _McpRegistryService_SubmitElicitationResponse_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitElicitationResponseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).SubmitElicitationResponse(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_SubmitElicitationResponse_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).SubmitElicitationResponse(ctx, req.(*SubmitElicitationResponseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _McpRegistryService_DeclineElicitation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeclineElicitationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).DeclineElicitation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_DeclineElicitation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).DeclineElicitation(ctx, req.(*DeclineElicitationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // McpRegistryService_ServiceDesc is the grpc.ServiceDesc for McpRegistryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -646,6 +782,22 @@ var McpRegistryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CancelRemoteOperation",
 			Handler:    _McpRegistryService_CancelRemoteOperation_Handler,
+		},
+		{
+			MethodName: "ListPendingElicitations",
+			Handler:    _McpRegistryService_ListPendingElicitations_Handler,
+		},
+		{
+			MethodName: "GetElicitation",
+			Handler:    _McpRegistryService_GetElicitation_Handler,
+		},
+		{
+			MethodName: "SubmitElicitationResponse",
+			Handler:    _McpRegistryService_SubmitElicitationResponse_Handler,
+		},
+		{
+			MethodName: "DeclineElicitation",
+			Handler:    _McpRegistryService_DeclineElicitation_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

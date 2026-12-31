@@ -13,6 +13,7 @@ var wantTable = []struct {
 }{
 	{PersonApproval, []string{"PendingApproval"}},
 	{PersonConsent, []string{"PendingConsent"}},
+	{PersonInput, []string{"PendingInput"}},
 	{PersonBlocked, []string{"BlockedAutomation", "SuspendedWatch"}},
 	{PersonDeletion, []string{"RetryableDeletion"}},
 	{PersonProposal, []string{"OpenProposal"}},
@@ -107,6 +108,7 @@ func TestEachSourceKindSitsInOneStage(t *testing.T) {
 		{KindDeletion, PersonDeletion},
 		{KindWatch, PersonBlocked},
 		{KindProposal, PersonProposal},
+		{KindMCPElicitation, PersonInput},
 	}
 	for index, row := range want {
 		if int(row.kind) != index+1 {
@@ -116,7 +118,7 @@ func TestEachSourceKindSitsInOneStage(t *testing.T) {
 			t.Fatalf("SourceStage(%d) = %s, want %s", row.kind, got, row.stage)
 		}
 	}
-	for _, unknown := range []Kind{0, KindProposal + 1} {
+	for _, unknown := range []Kind{0, KindMCPElicitation + 1} {
 		if got := SourceStage(unknown); got != Unavailable {
 			t.Fatalf("SourceStage(%d) = %s, want unavailable", unknown, got)
 		}

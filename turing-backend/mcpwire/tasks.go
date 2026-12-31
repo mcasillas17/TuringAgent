@@ -37,6 +37,7 @@ type TaskState struct {
 	StatusMessage  string
 	TTLMs          *int64
 	PollIntervalMs *int64
+	InputRequests  map[string]any
 	Result         map[string]any
 	Error          *JSONRPCError
 }
@@ -130,6 +131,14 @@ func parseTaskFields(raw map[string]any, requireTaskID bool, redact func(string)
 	}
 
 	switch state.Status {
+	case TaskStatusInputRequired:
+		if rawReq, present := raw["inputRequests"]; present && rawReq != nil {
+			reqMap, ok := rawReq.(map[string]any)
+			if !ok {
+				return TaskState{}, errors.New("MCP input_required task response has invalid inputRequests")
+			}
+			state.InputRequests = reqMap
+		}
 	case TaskStatusCompleted:
 		res, ok := raw["result"].(map[string]any)
 		if !ok || res == nil {

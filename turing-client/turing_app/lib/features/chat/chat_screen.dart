@@ -12,6 +12,7 @@ import '../../ui/widgets/spiderverse_backdrop.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../../models/approval.dart';
 import '../../models/delegation.dart';
+import '../../models/mcp_elicitation.dart';
 import '../../models/memory.dart';
 import '../../models/message.dart';
 import '../../models/remote_egress.dart';
@@ -28,6 +29,7 @@ import '../approvals/approval_card.dart';
 import 'approval_outcome_row.dart';
 import 'delegation_card.dart';
 import 'delegation_transcript_screen.dart';
+import 'elicitation_form_card.dart';
 import 'markdown_style.dart';
 import 'message_send_failure_card.dart';
 import 'message_send_unconfirmed_card.dart';
@@ -157,6 +159,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   /// skipped.
   bool _remoteOperationsLoaded = false;
   final Set<String> _cancellingRemoteOperations = {};
+
+  /// Pending MCP 2026-07-28 user-answered form elicitations for this
+  /// conversation (MCPP-007), keyed by elicitation_id.
+  final Map<String, McpElicitationRequest> _elicitations = {};
+  bool _elicitationsLoaded = false;
+  final Set<String> _resolvedElicitationIds = {};
+  final Set<String> _submittingElicitations = {};
+  final Set<String> _loadingElicitations = {};
 
   /// Approval IDs whose details are being read to relay them onto a card,
   /// and those whose read failed, which the card then offers to read again.
@@ -575,6 +585,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     // durable cards it is older than.
     await _loadDelegations();
     await _loadRemoteOperations();
+    await _loadPendingElicitations();
     if (!mounted || !replayBoundaryLoaded) return;
     if (!_openSubscription()) {
       setState(() {
@@ -2104,6 +2115,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       case 'mcp.operation.finished':
         _applyRemoteOperationEvent(event);
         break;
+      case 'mcp.elicitation.requested':
+      case 'mcp.elicitation.resolved':
+        _applyElicitationEvent(event);
+        break;
       // Everything below has no case above and so is deliberately left
       // unhandled — it falls out of this switch untouched, not implicitly
       // grouped with any handled case above (in particular, not with the
@@ -2865,6 +2880,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               !_delegationEntries.containsKey(delegation.turnRunId),
         )
         .toList();
+    final dockedElicitations = _elicitations.values
+        .where((el) => el.isPending && !_isElicitationRenderedOnOpCard(el))
+        .toList();
     final body = Column(
       children: [
         if (_hasMoreHistory && (_showLoadEarlierBar || _loadingEarlierMessages))
@@ -3016,7 +3034,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             // visually or programmatically conflated with either.
             icon: Icons.warning_amber_rounded,
           ),
-        if (docked.isNotEmpty || dockedFailures.isNotEmpty)
+        if (docked.isNotEmpty ||
+            dockedFailures.isNotEmpty ||
+            dockedElicitations.isNotEmpty)
           Flexible(
             flex: 0,
             child: ConstrainedBox(
@@ -3033,6 +3053,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                       children: [
                         for (final approval in docked)
                           _approvalCard(approval, scrollToBottomOnLoad: true),
+                        for (final elicitation in dockedElicitations)
+                          _elicitationCard(elicitation, embedded: false),
                         for (final delegation in dockedFailures)
                           Card(
                             margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -3835,15 +3857,183 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
+  bool _isElicitationRenderedOnOpCard(McpElicitationRequest elicitation) {
+    if (elicitation.operationId.isEmpty) return false;
+    final op = _remoteOperations[elicitation.operationId];
+    if (op == null || !op.isWaitingInput) return false;
+    if (op.pendingElicitationId != elicitation.elicitationId) return false;
+    return _remoteOperationEntries.containsKey(op.parentRunId);
+  }
+
+  Widget _elicitationCard(
+    McpElicitationRequest request, {
+    required bool embedded,
+  }) {
+    return ElicitationFormCard(
+      key: ValueKey('elicitation-${request.elicitationId}'),
+      request: request,
+      embedded: embedded,
+      busy:
+          _sessionDeleted ||
+          _submittingElicitations.contains(request.elicitationId),
+      onSubmit: (answers, acknowledged) =>
+          _submitElicitation(request, answers, acknowledged),
+      onDecline: () => _declineElicitation(request),
+    );
+  }
+
   Widget _remoteOperationCard(RemoteOperation operation) {
+    Widget? embeddedForm;
+    if (operation.isWaitingInput) {
+      final pending = _elicitations[operation.pendingElicitationId];
+      if (pending != null && pending.isPending) {
+        embeddedForm = _elicitationCard(pending, embedded: true);
+      }
+    }
     return RemoteOperationCard(
       key: ValueKey('remote-op-${operation.operationId}'),
       operation: operation,
       cancelling: _cancellingRemoteOperations.contains(operation.operationId),
+      elicitation: embeddedForm,
       onCancel: !operation.canCancel || _sessionDeleted
           ? null
           : () => _cancelRemoteOperation(operation),
     );
+  }
+
+  Future<void> _loadPendingElicitations() async {
+    final List<McpElicitationRequest> list;
+    try {
+      list = await widget.apiClient.listPendingElicitations(
+        sessionId: widget.sessionId,
+      );
+    } on Exception {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _elicitationsLoaded = true;
+      for (final item in list) {
+        if (item.isPending &&
+            !_resolvedElicitationIds.contains(item.elicitationId)) {
+          _elicitations[item.elicitationId] = item;
+        }
+      }
+    });
+  }
+
+  Future<void> _fetchElicitation(
+    String elicitationId, {
+    String operationId = '',
+  }) async {
+    if (elicitationId.isEmpty ||
+        _resolvedElicitationIds.contains(elicitationId) ||
+        !_loadingElicitations.add(elicitationId)) {
+      return;
+    }
+    try {
+      final fetched = await widget.apiClient.getElicitation(
+        elicitationId: elicitationId,
+      );
+      if (!mounted) return;
+      if (_resolvedElicitationIds.contains(elicitationId)) {
+        return;
+      }
+      if (fetched.isPending) {
+        setState(() => _elicitations[elicitationId] = fetched);
+      } else {
+        _resolvedElicitationIds.add(elicitationId);
+        setState(() => _elicitations.remove(elicitationId));
+        final opId = operationId.isNotEmpty ? operationId : fetched.operationId;
+        if (opId.isNotEmpty) {
+          unawaited(_refreshRemoteOperationOnce(opId));
+        }
+      }
+    } on Exception {
+      // Best effort; the user can also answer from the Needs-you queue.
+    } finally {
+      _loadingElicitations.remove(elicitationId);
+    }
+  }
+
+  Future<void> _refreshRemoteOperationOnce(String operationId) async {
+    try {
+      final latest = await widget.apiClient.getRemoteOperation(
+        operationId: operationId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _remoteOperations[operationId] = RemoteOperation.merge(
+          _remoteOperations[operationId],
+          latest,
+        );
+        _placeRemoteOperations();
+      });
+    } on Exception {
+      // Ignore refresh failures on silent/offline paths.
+    }
+  }
+
+  void _applyElicitationEvent(TuringEvent event) {
+    final watermark = _replayWatermarkSequence;
+    final replayed = watermark != null && event.sequence <= watermark;
+    if (replayed && _elicitationsLoaded) return;
+    final id = _asString(event.payload['elicitationId']);
+    if (id == null || id.isEmpty) return;
+    if (event.type == 'mcp.elicitation.resolved') {
+      _resolvedElicitationIds.add(id);
+      if (_elicitations.containsKey(id)) {
+        setState(() => _elicitations.remove(id));
+      }
+      return;
+    }
+    if (_resolvedElicitationIds.contains(id)) return;
+    final opId = _asString(event.payload['operationId']) ?? '';
+    unawaited(_fetchElicitation(id, operationId: opId));
+  }
+
+  Future<void> _submitElicitation(
+    McpElicitationRequest request,
+    Map<String, Map<String, dynamic>> answers,
+    bool egressAcknowledged,
+  ) async {
+    if (!_submittingElicitations.add(request.elicitationId)) return;
+    setState(() {});
+    try {
+      await widget.apiClient.submitElicitationResponse(
+        elicitationId: request.elicitationId,
+        answers: answers,
+        egressAcknowledged: egressAcknowledged,
+      );
+      if (!mounted) return;
+      _resolvedElicitationIds.add(request.elicitationId);
+      setState(() => _elicitations.remove(request.elicitationId));
+      if (request.operationId.isNotEmpty) {
+        unawaited(_refreshRemoteOperationOnce(request.operationId));
+      }
+    } finally {
+      _submittingElicitations.remove(request.elicitationId);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _declineElicitation(McpElicitationRequest request) async {
+    if (!_submittingElicitations.add(request.elicitationId)) return;
+    setState(() {});
+    try {
+      await widget.apiClient.declineElicitation(
+        elicitationId: request.elicitationId,
+      );
+      if (!mounted) return;
+      _resolvedElicitationIds.add(request.elicitationId);
+      setState(() => _elicitations.remove(request.elicitationId));
+      if (request.operationId.isNotEmpty) {
+        unawaited(_refreshRemoteOperationOnce(request.operationId));
+      }
+    } finally {
+      _submittingElicitations.remove(request.elicitationId);
+      if (mounted) setState(() {});
+    }
   }
 
   /// Reads the durable remote MCP operations once at startup. Servers or test
@@ -3868,6 +4058,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       }
       _placeRemoteOperations();
     });
+    for (final op in _remoteOperations.values) {
+      if (op.isWaitingInput &&
+          !_elicitations.containsKey(op.pendingElicitationId) &&
+          !_resolvedElicitationIds.contains(op.pendingElicitationId)) {
+        unawaited(
+          _fetchElicitation(
+            op.pendingElicitationId,
+            operationId: op.operationId,
+          ),
+        );
+      }
+    }
   }
 
   void _applyRemoteOperationEvent(TuringEvent event) {
@@ -3883,6 +4085,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       _remoteOperations[id] = next;
       _placeRemoteOperations();
     });
+    if (next.isWaitingInput &&
+        !_elicitations.containsKey(next.pendingElicitationId) &&
+        !_resolvedElicitationIds.contains(next.pendingElicitationId)) {
+      unawaited(
+        _fetchElicitation(
+          next.pendingElicitationId,
+          operationId: next.operationId,
+        ),
+      );
+    }
     if (!replayed && next.isTerminal) _requireCoalescedResync();
   }
 

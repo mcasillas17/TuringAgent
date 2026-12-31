@@ -49,6 +49,7 @@ import 'inbound_a2a.dart' as model_inbound_a2a;
 import 'inbound_mcp.dart' as model_inbound_mcp;
 import 'integration.dart' as model_integration;
 import 'automation.dart' as model_automation;
+import 'mcp_elicitation.dart' as model_mcp_elicitation;
 import 'memory.dart' as model_memory;
 import 'message.dart' as model_message;
 import 'remote_egress.dart' as model_egress;
@@ -609,6 +610,7 @@ class GrpcMappers {
       updatedAt: operation.updatedAt,
       deadlineAt: operation.deadlineAt,
       finishedAt: operation.finishedAt,
+      pendingElicitationId: operation.pendingElicitationId,
     );
   }
 
@@ -620,6 +622,10 @@ class GrpcMappers {
         return 'pending';
       case mcppb.McpRemoteOperationState.MCP_REMOTE_OPERATION_STATE_WORKING:
         return 'working';
+      case mcppb
+          .McpRemoteOperationState
+          .MCP_REMOTE_OPERATION_STATE_WAITING_INPUT:
+        return 'waiting_input';
       case mcppb
           .McpRemoteOperationState
           .MCP_REMOTE_OPERATION_STATE_CANCEL_REQUESTED:
@@ -2053,6 +2059,8 @@ class GrpcMappers {
         model_attention.AttentionSourceKind.watch,
       attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_PROPOSAL =>
         model_attention.AttentionSourceKind.proposal,
+      attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_MCP_ELICITATION =>
+        model_attention.AttentionSourceKind.mcpElicitation,
       _ => model_attention.AttentionSourceKind.unknown,
     };
     final stage = switch (decodeClosedEnum(
@@ -2065,6 +2073,8 @@ class GrpcMappers {
         model_attention.AttentionStage.approval,
       attentionpb.AttentionStage.ATTENTION_STAGE_PERSON_CONSENT =>
         model_attention.AttentionStage.consent,
+      attentionpb.AttentionStage.ATTENTION_STAGE_PERSON_INPUT =>
+        model_attention.AttentionStage.input,
       attentionpb.AttentionStage.ATTENTION_STAGE_PERSON_BLOCKED =>
         model_attention.AttentionStage.blocked,
       attentionpb.AttentionStage.ATTENTION_STAGE_PERSON_DELETION =>
@@ -2094,6 +2104,10 @@ class GrpcMappers {
       repository: row.repository,
       issueNumber: row.issueNumber,
       eventKind: row.eventKind,
+      elicitationId: row.elicitationId,
+      operationId: row.operationId,
+      serverName: row.serverName,
+      toolName: row.toolName,
     );
   }
 
@@ -2281,6 +2295,9 @@ class GrpcMappers {
     model_attention.AttentionStage.consent =>
       kind == model_attention.AttentionSourceKind.delegation &&
           row.delegationId.isNotEmpty,
+    model_attention.AttentionStage.input =>
+      kind == model_attention.AttentionSourceKind.mcpElicitation &&
+          row.elicitationId.isNotEmpty,
     model_attention.AttentionStage.blocked =>
       kind == model_attention.AttentionSourceKind.watch ||
           kind == model_attention.AttentionSourceKind.automation &&
@@ -2635,6 +2652,10 @@ class GrpcMappers {
         return 'mcp.operation.updated';
       case eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_OPERATION_FINISHED:
         return 'mcp.operation.finished';
+      case eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_ELICITATION_REQUESTED:
+        return 'mcp.elicitation.requested';
+      case eventpb.TuringEventType.TURING_EVENT_TYPE_MCP_ELICITATION_RESOLVED:
+        return 'mcp.elicitation.resolved';
       case eventpb.TuringEventType.TURING_EVENT_TYPE_UNSPECIFIED:
       default:
         return 'system';
@@ -2664,6 +2685,150 @@ class GrpcMappers {
       (key, value) => MapEntry(key, _valueToDart(value)),
     );
   }
+
+  static structpb.Struct mapToStruct(Map<String, dynamic> map) {
+    final struct = structpb.Struct();
+    for (final entry in map.entries) {
+      struct.fields[entry.key] = _dartToValue(entry.value);
+    }
+    return struct;
+  }
+
+  static structpb.Value _dartToValue(dynamic value) {
+    if (value == null) {
+      return structpb.Value(nullValue: structpb.NullValue.NULL_VALUE);
+    }
+    if (value is bool) {
+      return structpb.Value(boolValue: value);
+    }
+    if (value is num) {
+      return structpb.Value(numberValue: value.toDouble());
+    }
+    if (value is String) {
+      return structpb.Value(stringValue: value);
+    }
+    if (value is List) {
+      return structpb.Value(
+        listValue: structpb.ListValue(
+          values: value.map(_dartToValue),
+        ),
+      );
+    }
+    if (value is Map<String, dynamic>) {
+      return structpb.Value(structValue: mapToStruct(value));
+    }
+    return structpb.Value(stringValue: value.toString());
+  }
+
+  static model_mcp_elicitation.McpElicitationRequest mcpElicitationToModel(
+    mcppb.McpElicitationRequest req,
+  ) {
+    return model_mcp_elicitation.McpElicitationRequest(
+      elicitationId: req.elicitationId,
+      sessionId: req.sessionId,
+      runId: req.runId,
+      operationId: req.operationId,
+      serverId: req.serverId,
+      serverName: req.serverName,
+      toolName: req.toolName,
+      endpoint: req.endpoint,
+      endpointHost: req.endpointHost,
+      mode: req.mode,
+      roundNumber: req.roundNumber,
+      maxRounds: req.maxRounds,
+      status: decodeClosedEnum(
+        message: req,
+        fieldNumber: 13,
+        unknownValue: 'failed',
+        readValue: () => _mcpElicitationStatusToString(req.status),
+      ),
+      resolutionAction: req.resolutionAction,
+      resolutionNote: req.resolutionNote,
+      disclosureSummary: req.disclosureSummary,
+      prompts: List.unmodifiable(
+        req.prompts.map(
+          (p) => model_mcp_elicitation.McpElicitationFormPrompt(
+            requestKey: p.requestKey,
+            message: p.message,
+            fields: List.unmodifiable(
+              p.fields.map(
+                (f) => model_mcp_elicitation.McpElicitationField(
+                  name: f.name,
+                  type: _mcpElicitationFieldTypeToModel(
+                    decodeClosedEnum(
+                      message: f,
+                      fieldNumber: 2,
+                      unknownValue: mcppb
+                          .McpElicitationFieldType
+                          .MCP_ELICITATION_FIELD_TYPE_UNSPECIFIED,
+                      readValue: () => f.type,
+                    ),
+                  ),
+                  title: f.title,
+                  description: f.description,
+                  required: f.required,
+                  format: f.format,
+                  minLength: f.hasMinLength() ? f.minLength.toInt() : null,
+                  maxLength: f.hasMaxLength() ? f.maxLength.toInt() : null,
+                  minimum: f.hasMinimum() ? f.minimum : null,
+                  maximum: f.hasMaximum() ? f.maximum : null,
+                  minItems: f.hasMinItems() ? f.minItems.toInt() : null,
+                  maxItems: f.hasMaxItems() ? f.maxItems.toInt() : null,
+                  enumOptions: List.unmodifiable(
+                    f.enumOptions.map(
+                      (o) => model_mcp_elicitation.McpElicitationEnumOption(
+                        value: o.value,
+                        title: o.title,
+                      ),
+                    ),
+                  ),
+                  defaultValue: f.hasDefaultValue()
+                      ? _valueToDart(f.defaultValue)
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      createdAt: req.createdAt,
+      updatedAt: req.updatedAt,
+      expiresAt: req.expiresAt,
+      resolvedAt: req.resolvedAt,
+    );
+  }
+
+  static String _mcpElicitationStatusToString(mcppb.McpElicitationStatus s) =>
+      switch (s) {
+        mcppb.McpElicitationStatus.MCP_ELICITATION_STATUS_PENDING => 'pending',
+        mcppb.McpElicitationStatus.MCP_ELICITATION_STATUS_SUBMITTED =>
+          'submitted',
+        mcppb.McpElicitationStatus.MCP_ELICITATION_STATUS_DECLINED =>
+          'declined',
+        mcppb.McpElicitationStatus.MCP_ELICITATION_STATUS_CANCELLED =>
+          'cancelled',
+        mcppb.McpElicitationStatus.MCP_ELICITATION_STATUS_EXPIRED => 'expired',
+        mcppb.McpElicitationStatus.MCP_ELICITATION_STATUS_FAILED => 'failed',
+        _ => 'unspecified',
+      };
+
+  static model_mcp_elicitation.McpElicitationFieldType
+  _mcpElicitationFieldTypeToModel(mcppb.McpElicitationFieldType t) =>
+      switch (t) {
+        mcppb.McpElicitationFieldType.MCP_ELICITATION_FIELD_TYPE_STRING =>
+          model_mcp_elicitation.McpElicitationFieldType.string,
+        mcppb.McpElicitationFieldType.MCP_ELICITATION_FIELD_TYPE_NUMBER =>
+          model_mcp_elicitation.McpElicitationFieldType.number,
+        mcppb.McpElicitationFieldType.MCP_ELICITATION_FIELD_TYPE_INTEGER =>
+          model_mcp_elicitation.McpElicitationFieldType.integer,
+        mcppb.McpElicitationFieldType.MCP_ELICITATION_FIELD_TYPE_BOOLEAN =>
+          model_mcp_elicitation.McpElicitationFieldType.boolean,
+        mcppb.McpElicitationFieldType.MCP_ELICITATION_FIELD_TYPE_ENUM =>
+          model_mcp_elicitation.McpElicitationFieldType.singleEnum,
+        mcppb.McpElicitationFieldType.MCP_ELICITATION_FIELD_TYPE_MULTI_ENUM =>
+          model_mcp_elicitation.McpElicitationFieldType.multiEnum,
+        _ => model_mcp_elicitation.McpElicitationFieldType.unknown,
+      };
 
   static DateTime _timestampToDateTime(timestamppb.Timestamp timestamp) {
     if (timestamp.seconds.toInt() == 0 && timestamp.nanos == 0) {

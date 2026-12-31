@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../models/remote_operation.dart';
 
 /// Reopenable card for one deferred remote MCP operation (MCPP-006), reusing
@@ -12,6 +13,7 @@ class RemoteOperationCard extends StatelessWidget {
     required this.operation,
     this.onCancel,
     this.cancelling = false,
+    this.elicitation,
   });
 
   final RemoteOperation operation;
@@ -21,12 +23,17 @@ class RemoteOperationCard extends StatelessWidget {
   final VoidCallback? onCancel;
   final bool cancelling;
 
+  /// Embedded [ElicitationFormCard] rendered directly on this card while
+  /// [operation] is in `waiting_input` state (MCPP-007).
+  final Widget? elicitation;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final palette = AppColors.of(context);
     final stateColor = _stateColor(operation, palette);
     final needsAttentionBorder =
+        operation.state == 'waiting_input' ||
         operation.state == 'cancel_requested' ||
         operation.state == 'unknown_outcome' ||
         (operation.state == 'completed' && operation.resultIsError);
@@ -73,7 +80,7 @@ class RemoteOperationCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 _StatusBadge(
-                  label: _stateBadgeLabel(operation),
+                  label: _stateBadgeLabel(context, operation),
                   color: stateColor,
                 ),
               ],
@@ -83,7 +90,7 @@ class RemoteOperationCard extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 operation.summary.isEmpty
-                    ? _stateBadgeLabel(operation)
+                    ? _stateBadgeLabel(context, operation)
                     : operation.summary,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: palette.textMuted,
@@ -112,6 +119,10 @@ class RemoteOperationCard extends StatelessWidget {
               const SizedBox(height: 8),
               _CancelReceiptBox(operation: operation, palette: palette),
             ],
+            if (elicitation != null) ...[
+              const SizedBox(height: 10),
+              elicitation!,
+            ],
             if (onCancel != null) ...[
               const SizedBox(height: 4),
               Wrap(
@@ -130,11 +141,19 @@ class RemoteOperationCard extends StatelessWidget {
     );
   }
 
-  static String _stateBadgeLabel(RemoteOperation operation) =>
-      switch (operation.state) {
-        'pending' => 'Pending',
-        'working' => 'Working',
-        'cancel_requested' => 'Cancel requested',
+  static String _stateBadgeLabel(
+    BuildContext context,
+    RemoteOperation operation,
+  ) => switch (operation.state) {
+    'pending' => 'Pending',
+    'working' => 'Working',
+    'waiting_input' =>
+      Localizations.of<AppLocalizations>(
+        context,
+        AppLocalizations,
+      )?.elicitationRemoteOpWaitingBadge ??
+      'Waiting for input',
+    'cancel_requested' => 'Cancel requested',
         'completed' =>
           operation.resultIsError ? 'Completed (tool error)' : 'Completed',
         'failed' => 'Failed',
@@ -147,6 +166,7 @@ class RemoteOperationCard extends StatelessWidget {
       switch (operation.state) {
         'pending' => Icons.schedule,
         'working' => Icons.autorenew,
+        'waiting_input' => Icons.edit_note_outlined,
         'cancel_requested' => Icons.cancel_schedule_send_outlined,
         'completed' =>
           operation.resultIsError
@@ -162,6 +182,7 @@ class RemoteOperationCard extends StatelessWidget {
       switch (operation.state) {
         'pending' => palette.textMuted,
         'working' => palette.cyan,
+        'waiting_input' => palette.warning,
         'cancel_requested' => palette.warning,
         'completed' =>
           operation.resultIsError ? palette.warning : palette.success,

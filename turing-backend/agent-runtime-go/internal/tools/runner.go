@@ -35,6 +35,14 @@ type CallerEnforcedMCPClient interface {
 	) (map[string]any, error)
 }
 
+// InteractiveCallBudgetClient is optionally implemented by orchestrator-hosted
+// MCP clients whose single RPC may span a bounded user-answered MCPP-007 form
+// elicitation wait while each underlying peer HTTP round trip keeps its own
+// transport timeout.
+type InteractiveCallBudgetClient interface {
+	UsesTotalToolTimeout() bool
+}
+
 type Runner struct {
 	PostBeacon   func(context.Context, *turingv1.ToolCallBeacon) (*turingv1.ToolPolicyDecision, error)
 	WaitApproval func(context.Context, string) (string, error)
@@ -213,7 +221,13 @@ func (r *Runner) RunWithOutcome(ctx context.Context, input RunInput) (RunOutcome
 		}
 		return RunOutcome{}, markBeaconPosted(err)
 	}
-	callCtx, cancel := stageContext(ctx, input.Timeout)
+	var callCtx context.Context
+	var callCancel context.CancelFunc
+	if interactive, ok := input.MCPClient.(InteractiveCallBudgetClient); ok && interactive.UsesTotalToolTimeout() {
+		callCtx, callCancel = interactiveCallContext(ctx, input.Timeout)
+	} else {
+		callCtx, callCancel = stageContext(ctx, input.Timeout)
+	}
 	var result map[string]any
 	if callerEnforced, ok := input.MCPClient.(CallerEnforcedMCPClient); ok {
 		result, err = callerEnforced.CallToolWithCallerApproval(
@@ -226,7 +240,7 @@ func (r *Runner) RunWithOutcome(ctx context.Context, input RunInput) (RunOutcome
 	} else {
 		result, err = input.MCPClient.CallTool(callCtx, input.ToolName, input.Args, approvalToken, provenanceToken)
 	}
-	cancel()
+	callCancel()
 	if err != nil {
 		var operationErr error = RecoverableToolError{err: err}
 		if sideEffecting {
@@ -386,6 +400,22 @@ func stageContext(parent context.Context, timeout time.Duration) (context.Contex
 		return parent, func() {}
 	}
 	return context.WithTimeout(parent, timeout)
+}
+
+// interactiveCallContext gives an orchestrator-hosted MCP call the remaining
+// TotalTimeout budget (reserving headroom for the AFTER beacon when a parent
+// deadline exists) instead of clamping multi-round user elicitation waits to
+// the single-request Timeout.
+func interactiveCallContext(parent context.Context, fallbackTimeout time.Duration) (context.Context, context.CancelFunc) {
+	deadline, hasDeadline := parent.Deadline()
+	if !hasDeadline {
+		return stageContext(parent, fallbackTimeout)
+	}
+	remaining := time.Until(deadline)
+	if remaining > 2*fallbackAfterReportTimeout {
+		return context.WithDeadline(parent, deadline.Add(-fallbackAfterReportTimeout))
+	}
+	return context.WithCancel(parent)
 }
 
 type postedBeaconError interface {

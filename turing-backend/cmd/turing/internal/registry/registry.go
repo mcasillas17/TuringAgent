@@ -172,6 +172,7 @@ var table = []Key{
 	wiring("TURING_MCP_TASKS_ENABLED", Boolean),
 	wiring("TURING_MCP_DEFERRED_RESULTS_ENABLED", Boolean),
 	wiring("TURING_MCP_DEFERRED_TIMEOUT_MS", Number),
+	wiring("TURING_MCP_ELICITATION_ENABLED", Boolean),
 	wiring("TURING_CHANNEL_GATEWAY_TOKEN", Secret),
 	wiring("TURING_SLACK_SOCKET_MODE_ENABLED", Boolean),
 	wiring("TURING_TELEGRAM_POLLING_ENABLED", Boolean),

@@ -17,6 +17,7 @@ func changesAttention(eventType string) bool {
 	switch eventType {
 	case "approval.requested", "approval.approved", "approval.denied", "approval.expired", "approval.consumed",
 		"delegation.started", "delegation.updated", "delegation.finished",
+		"mcp.elicitation.requested", "mcp.elicitation.resolved",
 		"agent.run.completed", "agent.run.failed", "agent.run.cancelled",
 		"session.deleted":
 		return true

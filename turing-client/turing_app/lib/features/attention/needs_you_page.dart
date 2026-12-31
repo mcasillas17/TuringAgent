@@ -4,14 +4,17 @@ import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../models/approval.dart';
 import '../../models/attention.dart';
 import '../../models/delegation.dart';
+import '../../models/mcp_elicitation.dart';
 import '../../models/remote_egress.dart';
 import '../../models/watch.dart';
 import '../../networking/api_client.dart';
 import '../approvals/approval_card.dart';
 import '../chat/delegation_card.dart';
+import '../chat/elicitation_form_card.dart';
 import '../chat/remote_egress_dialog.dart';
 import '../workspace/automations_page.dart'
     show describeOccurrenceFailure, formatWhen;
@@ -120,6 +123,7 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
   static bool _reviewable(AttentionRow row) =>
       row.stage == AttentionStage.approval ||
       row.stage == AttentionStage.consent ||
+      row.stage == AttentionStage.input ||
       (row.stage == AttentionStage.proposal && row.watchThreadId.isNotEmpty);
 
   void _toggle(String key) {
@@ -307,6 +311,14 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
           onStale: widget.queue.requestRefresh,
           onProblem: _report,
         ),
+      AttentionStage.input => _ElicitationReview(
+        key: ValueKey('review-$key'),
+        row: row,
+        apiClient: widget.apiClient,
+        onResolved: () => _resolved(key),
+        onStale: widget.queue.requestRefresh,
+        onProblem: _report,
+      ),
       _ => null,
     };
   }
@@ -318,11 +330,14 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
 String _attentionProblem(String lead, Exception error) {
   final explained = switch (error) {
     TuringApiException(:final code, :final message)
-        when code == 'failed_precondition' || code == 'not_found' =>
+        when code == 'failed_precondition' ||
+            code == 'not_found' ||
+            code == 'invalid_argument' =>
       message,
     GrpcError(:final code, :final message)
         when code == StatusCode.failedPrecondition ||
-            code == StatusCode.notFound =>
+            code == StatusCode.notFound ||
+            code == StatusCode.invalidArgument =>
       message,
     _ => null,
   };
@@ -370,18 +385,26 @@ class _AttentionRowCard extends StatelessWidget {
       row.stage == AttentionStage.proposal &&
       row.kind == AttentionSourceKind.proposal;
 
-  String get _headline => switch (row.stage) {
-    AttentionStage.approval =>
-      row.delegationId.isEmpty
-          ? 'Approval needed'
-          : 'A delegated task needs approval',
-    AttentionStage.consent => 'Consent needed',
-    AttentionStage.blocked =>
-      _isAutomation ? 'Automation blocked' : 'Watch suspended',
-    AttentionStage.deletion => 'Deletion did not finish',
-    AttentionStage.proposal => 'Watch proposal',
-    AttentionStage.unavailable => "Turing couldn't read this item",
-  };
+  String _headline(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    return switch (row.stage) {
+      AttentionStage.approval =>
+        row.delegationId.isEmpty
+            ? 'Approval needed'
+            : 'A delegated task needs approval',
+      AttentionStage.consent => 'Consent needed',
+      AttentionStage.input =>
+        row.toolName.isEmpty
+            ? (l10n?.elicitationNeedsYouHeadline ??
+                  'Input requested by MCP tool')
+            : 'Input requested: ${row.serverName.isEmpty ? row.toolName : '${row.serverName}/${row.toolName}'}',
+      AttentionStage.blocked =>
+        _isAutomation ? 'Automation blocked' : 'Watch suspended',
+      AttentionStage.deletion => 'Deletion did not finish',
+      AttentionStage.proposal => 'Watch proposal',
+      AttentionStage.unavailable => "Turing couldn't read this item",
+    };
+  }
 
   /// Untrusted: the owner's or a model's words, shown as plain text only.
   String get _name {
@@ -404,29 +427,37 @@ class _AttentionRowCard extends StatelessWidget {
     return row.sessionTitle.isEmpty ? 'New chat' : row.sessionTitle;
   }
 
-  String get _detail {
+  String _detail(BuildContext context) {
     final since = row.since;
+    final cause = _cause(context);
     return [
       if (since != null) 'Since ${formatWhen(since.toLocal())}',
       if (_isProposal && row.watchName.isNotEmpty) row.watchName,
       if (_isProposal && row.eventKind.isNotEmpty) row.eventKind,
-      ?_cause,
+      ?cause,
     ].join(' · ');
   }
 
-  String? get _cause => switch (row.stage) {
-    AttentionStage.blocked when _isAutomation => _describeAttentionCause(
-      row.cause,
-    ),
-    AttentionStage.blocked when _isWatch => _describeWatchCause(row.cause),
-    AttentionStage.consent => 'A task wants tools that leave this machine.',
-    _ when row.cause.isNotEmpty => 'Reason: ${row.cause}',
-    _ => null,
-  };
+  String? _cause(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    return switch (row.stage) {
+      AttentionStage.blocked when _isAutomation => _describeAttentionCause(
+        row.cause,
+      ),
+      AttentionStage.blocked when _isWatch => _describeWatchCause(row.cause),
+      AttentionStage.consent => 'A task wants tools that leave this machine.',
+      AttentionStage.input =>
+        l10n?.elicitationNeedsYouDetail ??
+            'A safe MCP tool is waiting for your form answers.',
+      _ when row.cause.isNotEmpty => 'Reason: ${row.cause}',
+      _ => null,
+    };
+  }
 
   IconData get _icon => switch (row.stage) {
     AttentionStage.approval => Icons.pending_actions,
     AttentionStage.consent => Icons.cloud_upload_outlined,
+    AttentionStage.input => Icons.edit_note_outlined,
     AttentionStage.blocked =>
       _isAutomation ? Icons.event_busy_outlined : Icons.visibility_off_outlined,
     AttentionStage.deletion => Icons.delete_sweep_outlined,
@@ -439,6 +470,7 @@ class _AttentionRowCard extends StatelessWidget {
     return [
       if (row.stage == AttentionStage.approval ||
           row.stage == AttentionStage.consent ||
+          row.stage == AttentionStage.input ||
           (_isProposal && row.watchThreadId.isNotEmpty))
         FilledButton.tonal(
           onPressed: onToggle,
@@ -478,9 +510,11 @@ class _AttentionRowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
-    final detail = _detail;
+    final detail = _detail(context);
     final tone = switch (row.stage) {
-      AttentionStage.approval || AttentionStage.consent => palette.warning,
+      AttentionStage.approval ||
+      AttentionStage.consent ||
+      AttentionStage.input => palette.warning,
       AttentionStage.blocked || AttentionStage.deletion => palette.danger,
       AttentionStage.proposal => palette.brand,
       AttentionStage.unavailable => palette.textMuted,
@@ -511,7 +545,7 @@ class _AttentionRowCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _headline,
+                        _headline(context),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -1143,6 +1177,152 @@ class _ProposalReviewState extends State<_ProposalReview> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// An MCP form elicitation row's review: reads `GetElicitation` only when the
+/// row is expanded and mounts [ElicitationFormCard] with explicit destination
+/// disclosure.
+class _ElicitationReview extends StatefulWidget {
+  const _ElicitationReview({
+    super.key,
+    required this.row,
+    required this.apiClient,
+    required this.onResolved,
+    required this.onStale,
+    required this.onProblem,
+  });
+
+  final AttentionRow row;
+  final TuringApi apiClient;
+  final VoidCallback onResolved;
+  final VoidCallback onStale;
+  final ValueChanged<String> onProblem;
+
+  @override
+  State<_ElicitationReview> createState() => _ElicitationReviewState();
+}
+
+class _ElicitationReviewState extends State<_ElicitationReview> {
+  McpElicitationRequest? _request;
+  bool _failed = false;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  Future<void> _read({bool preserveCurrent = false}) async {
+    if (!preserveCurrent) {
+      setState(() {
+        _failed = false;
+        _request = null;
+      });
+    }
+    try {
+      final fetched = await widget.apiClient.getElicitation(
+        elicitationId: widget.row.elicitationId,
+      );
+      if (fetched.elicitationId != widget.row.elicitationId) {
+        throw const TuringApiException(
+          code: 'elicitation_unavailable',
+          message: 'This input request is no longer available',
+        );
+      }
+      if (!mounted) return;
+      if (!fetched.isPending) {
+        setState(() => _request = fetched);
+        widget.onStale();
+        return;
+      }
+      if (!preserveCurrent || _request == null) {
+        setState(() {
+          _failed = false;
+          _request = fetched;
+        });
+      }
+    } on Exception {
+      if (!mounted) return;
+      if (!preserveCurrent || _request == null) {
+        setState(() => _failed = true);
+      }
+      widget.onStale();
+    }
+  }
+
+  Future<void> _submit(
+    Map<String, Map<String, dynamic>> answers,
+    bool egressAcknowledged,
+  ) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.apiClient.submitElicitationResponse(
+        elicitationId: widget.row.elicitationId,
+        answers: answers,
+        egressAcknowledged: egressAcknowledged,
+      );
+      widget.onResolved();
+    } on Exception catch (error) {
+      widget.onProblem(
+        _attentionProblem('Could not submit your form answers', error),
+      );
+      widget.onStale();
+      if (mounted) {
+        setState(() => _busy = false);
+        // Keep the current ElicitationFormCard mounted so validation or
+        // transient submit errors never erase the user's typed answers.
+        unawaited(_read(preserveCurrent: true));
+      }
+      return;
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _decline() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.apiClient.declineElicitation(
+        elicitationId: widget.row.elicitationId,
+      );
+      widget.onResolved();
+    } on Exception catch (error) {
+      widget.onProblem(
+        _attentionProblem('Could not decline this input request', error),
+      );
+      widget.onStale();
+      if (mounted) {
+        setState(() => _busy = false);
+        unawaited(_read(preserveCurrent: true));
+      }
+      return;
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
+    final request = _request;
+    if (_failed) {
+      return _ReviewProblem(
+        message:
+            l10n?.elicitationLoadError ??
+            'This input request could not be loaded.',
+        onRetry: _read,
+      );
+    }
+    if (request == null) return const _ReviewLoading();
+    return ElicitationFormCard(
+      request: request,
+      embedded: true,
+      busy: _busy,
+      onSubmit: _submit,
+      onDecline: _decline,
     );
   }
 }

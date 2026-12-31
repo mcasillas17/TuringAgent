@@ -49,7 +49,24 @@ are now implemented alongside write-only sealed custom HTTP headers and OAuth
   `unknown_outcome` receipts, public `ListRemoteOperations`/`GetRemoteOperation`/
   `CancelRemoteOperation` RPCs, `mcp.operation.started|updated|finished` stream
   events, and reopenable Flutter `RemoteOperationCard`s.
-- `MCPP-007` (MRTR form input), `MCPP-008`, and `MCPP-009` remain pending.
+- `TURING_MCP_ELICITATION_ENABLED=true` (orchestrator-only, default `false`,
+  requires `TURING_MCP_CLIENT_ERA=dual` and `TURING_INTEGRATION_KEY`)
+  implements `MCPP-007`: opt-in `elicitation: {"form": {}}` capability
+  advertisement and bounded MRTR (`resultType: "input_required"`) + Tasks
+  (`tasks/update`) user-answered form elicitation strictly for non-mutating
+  (`safe`) attended tools, refusing `approval_required` mutating tools,
+  URL-mode flows, and sensitive-credential fields fail-closed; durable
+  `mcp_elicitation_requests` + `mcp_elicitation_seen_keys` custody (migration
+  `0056`, cascade-owned by `sessions`, sealed `requestState` purged on
+  terminalization), public-only `ListPendingElicitations`/`GetElicitation`/
+  `SubmitElicitationResponse`/`DeclineElicitation` RPCs (requiring explicit
+  `egress_acknowledged` and recording redacted audit logs with zero raw form
+  values), `mcp.elicitation.requested|resolved` stream events, Needs-you
+  `ATTENTION_STAGE_PERSON_INPUT` queue integration, and Flutter
+  `ElicitationFormCard`s on `RemoteOperationCard`, `ChatScreen`, and
+  `NeedsYouPage`.
+- `MCPP-008` is shipped on the inbound host bridge (`service/inboundmcp`);
+  `MCPP-009` remains pending.
 
 ## Findings in brief
 

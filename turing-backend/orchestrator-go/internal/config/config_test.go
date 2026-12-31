@@ -1208,6 +1208,28 @@ func TestLoadFromMapParsesMCPClientEraAndTasksFlag(t *testing.T) {
 	if err != nil || !cfg.MCPDeferredResultsEnabled || cfg.MCPDeferredTimeoutMS != 86400000 {
 		t.Fatalf("deferred valid config = (%v, %d, %v)", cfg.MCPDeferredResultsEnabled, cfg.MCPDeferredTimeoutMS, err)
 	}
+	if cfg.MCPElicitationEnabled {
+		t.Fatalf("TURING_MCP_ELICITATION_ENABLED should default to false")
+	}
+
+	// TURING_MCP_ELICITATION_ENABLED requires dual era and TURING_INTEGRATION_KEY.
+	envElicit := requiredEnv()
+	envElicit["TURING_MCP_ELICITATION_ENABLED"] = "true"
+	envElicit["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
+	if _, err := LoadFromMap(envElicit); err == nil || !strings.Contains(err.Error(), "TURING_MCP_ELICITATION_ENABLED") {
+		t.Fatalf("elicitation with legacy era error = %v, want refusal", err)
+	}
+	envElicit = requiredEnv()
+	envElicit["TURING_MCP_CLIENT_ERA"] = "dual"
+	envElicit["TURING_MCP_ELICITATION_ENABLED"] = "true"
+	if _, err := LoadFromMap(envElicit); err == nil || !strings.Contains(err.Error(), "TURING_INTEGRATION_KEY") {
+		t.Fatalf("elicitation without integration key error = %v, want refusal", err)
+	}
+	envElicit["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
+	cfgElicit, err := LoadFromMap(envElicit)
+	if err != nil || !cfgElicit.MCPElicitationEnabled {
+		t.Fatalf("elicitation valid config = (%v, %v), want (true, nil)", cfgElicit.MCPElicitationEnabled, err)
+	}
 
 	// Above 24h refused.
 	env["TURING_MCP_DEFERRED_TIMEOUT_MS"] = "86400001"

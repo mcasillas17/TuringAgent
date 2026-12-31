@@ -63,6 +63,36 @@ var (
 	// not be established (expired handle, lost auth, exhausted wait, or revoked
 	// dispatch custody). Never treated as rolled back or cleanly cancelled.
 	ErrTaskOutcomeUnknown = errors.New("MCP remote task outcome is unknown")
+
+	// ErrElicitationURLModeUnsupported reports a peer that sent a URL-mode
+	// elicitation request (or included a url parameter). Form-only support
+	// refuses URL-mode flows fail-closed and never downgrades them to a form.
+	ErrElicitationURLModeUnsupported = errors.New("MCP URL-mode elicitation is not supported and cannot be downgraded to a form")
+
+	// ErrElicitationSensitiveFieldRefused reports a form elicitation request
+	// asking for sensitive credentials (passwords, API keys, tokens, payment
+	// credentials, private keys) that MCP requires to use URL mode.
+	ErrElicitationSensitiveFieldRefused = errors.New("MCP form elicitation requested sensitive credential input, which MCP requires to use URL mode")
+
+	// ErrElicitationUnsupportedRequestMethod reports an input_required entry
+	// whose method is not elicitation/create (e.g. sampling or roots).
+	ErrElicitationUnsupportedRequestMethod = errors.New("MCP input_required contained an unsupported server-to-client request method")
+
+	// ErrElicitationInvalidSchema reports a malformed, nested, or over-bound
+	// form elicitation requestedSchema or input_required envelope.
+	ErrElicitationInvalidSchema = errors.New("MCP form elicitation schema or payload is invalid")
+
+	// ErrElicitationInvalidResponse reports user form answers that do not
+	// match the elicitation's requestedSchema or input keys.
+	ErrElicitationInvalidResponse = errors.New("MCP form elicitation response does not satisfy the requested schema")
+
+	// ErrElicitationRoundsExceeded reports a peer that exceeded the maximum
+	// allowed number of interactive elicitation rounds for one operation.
+	ErrElicitationRoundsExceeded = errors.New("MCP elicitation exceeded maximum allowed rounds")
+
+	// ErrElicitationMutatingToolRefused reports a peer returning input_required
+	// for an approval_required mutating tool (excluded fail-closed in MCPP-007).
+	ErrElicitationMutatingToolRefused = errors.New("MCP interactive elicitation is not permitted for approval-required mutating tools")
 )
 
 // JSONRPCError represents a structured JSON-RPC 2.0 error returned by a peer

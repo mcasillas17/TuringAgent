@@ -39,17 +39,39 @@ const (
 	DiscoverFallbackLegacy
 )
 
+// ModernCapabilityOptions controls which optional MCP 2026-07-28 client
+// capabilities are advertised on per-request _meta. Capabilities are
+// advertised ONLY when explicitly enabled and supported for the call.
+type ModernCapabilityOptions struct {
+	TasksEnabled           bool
+	FormElicitationEnabled bool
+}
+
 // ModernClientCapabilities builds the per-request client capabilities map for
 // MCP 2026-07-28. Capabilities are advertised only when Turing implements them.
 func ModernClientCapabilities(tasksEnabled bool) map[string]any {
-	if !tasksEnabled {
-		return map[string]any{}
-	}
-	return map[string]any{
-		"extensions": map[string]any{
+	return ModernClientCapabilitiesWithOptions(ModernCapabilityOptions{
+		TasksEnabled: tasksEnabled,
+	})
+}
+
+// ModernClientCapabilitiesWithOptions builds the per-request client
+// capabilities map for MCP 2026-07-28. Form elicitation advertises strictly
+// `{"form": {}}` (never `"url": {}`) and only when FormElicitationEnabled is
+// explicitly true.
+func ModernClientCapabilitiesWithOptions(opts ModernCapabilityOptions) map[string]any {
+	caps := make(map[string]any, 2)
+	if opts.TasksEnabled {
+		caps["extensions"] = map[string]any{
 			TasksExtensionKey: map[string]any{},
-		},
+		}
 	}
+	if opts.FormElicitationEnabled {
+		caps["elicitation"] = map[string]any{
+			ElicitationModeForm: map[string]any{},
+		}
+	}
+	return caps
 }
 
 // ModernRequestParams returns a shallow clone of params with the required
@@ -60,6 +82,20 @@ func ModernRequestParams(
 	clientName string,
 	clientVersion string,
 	tasksEnabled bool,
+) map[string]any {
+	return ModernRequestParamsWithOptions(params, version, clientName, clientVersion, ModernCapabilityOptions{
+		TasksEnabled: tasksEnabled,
+	})
+}
+
+// ModernRequestParamsWithOptions returns a shallow clone of params with the
+// required 2026-07-28 per-request _meta keys populated for opts.
+func ModernRequestParamsWithOptions(
+	params map[string]any,
+	version string,
+	clientName string,
+	clientVersion string,
+	opts ModernCapabilityOptions,
 ) map[string]any {
 	out := make(map[string]any, len(params)+1)
 	for key, value := range params {
@@ -72,7 +108,7 @@ func ModernRequestParams(
 		}
 	}
 	meta[MetaKeyProtocolVersion] = version
-	meta[MetaKeyClientCapabilities] = ModernClientCapabilities(tasksEnabled)
+	meta[MetaKeyClientCapabilities] = ModernClientCapabilitiesWithOptions(opts)
 	meta[MetaKeyClientInfo] = map[string]any{
 		"name":    clientName,
 		"version": clientVersion,
@@ -83,7 +119,15 @@ func ModernRequestParams(
 
 // DiscoverParams builds the params for a modern 2026-07-28 server/discover call.
 func DiscoverParams(clientName, clientVersion string, tasksEnabled bool) map[string]any {
-	return ModernRequestParams(nil, ModernProtocolVersion, clientName, clientVersion, tasksEnabled)
+	return DiscoverParamsWithOptions(clientName, clientVersion, ModernCapabilityOptions{
+		TasksEnabled: tasksEnabled,
+	})
+}
+
+// DiscoverParamsWithOptions builds the params for a modern 2026-07-28
+// server/discover call with explicit capability options.
+func DiscoverParamsWithOptions(clientName, clientVersion string, opts ModernCapabilityOptions) map[string]any {
+	return ModernRequestParamsWithOptions(nil, ModernProtocolVersion, clientName, clientVersion, opts)
 }
 
 // SetModernRequestHeaders sets the MCP 2026-07-28 HTTP routing headers
@@ -222,6 +266,14 @@ func isLegacyDiscoverFallbackHTTPStatus(statusCode int) bool {
 // response. Unexpected input_required, unexpected task handles when tasks are
 // disabled, or unknown resultType values fail closed.
 func ClassifyToolResult(result map[string]any, era ProtocolEra, tasksEnabled bool) (string, error) {
+	return ClassifyToolResultWithOptions(result, era, ModernCapabilityOptions{
+		TasksEnabled: tasksEnabled,
+	})
+}
+
+// ClassifyToolResultWithOptions validates and returns the resultType of a
+// tools/call response under explicit capability options.
+func ClassifyToolResultWithOptions(result map[string]any, era ProtocolEra, opts ModernCapabilityOptions) (string, error) {
 	rawRT, present := result["resultType"]
 	if !present {
 		return ResultTypeComplete, nil
@@ -234,9 +286,12 @@ func ClassifyToolResult(result map[string]any, era ProtocolEra, tasksEnabled boo
 	case "", ResultTypeComplete:
 		return ResultTypeComplete, nil
 	case ResultTypeInputRequired:
-		return "", ErrUnexpectedInputRequired
+		if era != EraModern || !opts.FormElicitationEnabled {
+			return "", ErrUnexpectedInputRequired
+		}
+		return ResultTypeInputRequired, nil
 	case ResultTypeTask:
-		if era != EraModern || !tasksEnabled {
+		if era != EraModern || !opts.TasksEnabled {
 			return "", ErrUnexpectedTaskResult
 		}
 		return ResultTypeTask, nil

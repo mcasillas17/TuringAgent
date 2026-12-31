@@ -20,6 +20,7 @@ import '../models/integration.dart';
 import '../models/automation.dart';
 import '../models/memory.dart';
 import '../models/message.dart';
+import '../models/mcp_elicitation.dart';
 import '../models/mcp_server.dart';
 import '../models/model_provider.dart';
 import '../models/remote_egress.dart';
@@ -349,6 +350,51 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'mcp_operations_unsupported',
       message: 'This client cannot cancel remote MCP operations',
+    );
+  }
+
+  /// Pending MCP 2026-07-28 user-answered form elicitations (MCPP-007).
+  Future<List<McpElicitationRequest>> listPendingElicitations({
+    String sessionId = '',
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_elicitation_unsupported',
+      message: 'This client cannot list MCP form elicitations',
+    );
+  }
+
+  /// Current durable state of one MCP form elicitation request.
+  Future<McpElicitationRequest> getElicitation({
+    required String elicitationId,
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_elicitation_unsupported',
+      message: 'This client cannot read MCP form elicitations',
+    );
+  }
+
+  /// Submits validated user-entered form answers after explicit destination
+  /// disclosure acknowledgment.
+  Future<McpElicitationRequest> submitElicitationResponse({
+    required String elicitationId,
+    required Map<String, Map<String, dynamic>> answers,
+    required bool egressAcknowledged,
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_elicitation_unsupported',
+      message: 'This client cannot submit MCP form elicitations',
+    );
+  }
+
+  /// Declines or cancels a pending MCP form elicitation without sending any
+  /// form values.
+  Future<McpElicitationRequest> declineElicitation({
+    required String elicitationId,
+    String action = 'decline',
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_elicitation_unsupported',
+      message: 'This client cannot decline MCP form elicitations',
     );
   }
 

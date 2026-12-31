@@ -116,6 +116,9 @@ class McpRemoteOperationState extends $pb.ProtobufEnum {
   static const McpRemoteOperationState
       MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME = McpRemoteOperationState._(7,
           _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME');
+  static const McpRemoteOperationState
+      MCP_REMOTE_OPERATION_STATE_WAITING_INPUT = McpRemoteOperationState._(
+          8, _omitEnumNames ? '' : 'MCP_REMOTE_OPERATION_STATE_WAITING_INPUT');
 
   static const $core.List<McpRemoteOperationState> values =
       <McpRemoteOperationState>[
@@ -127,10 +130,11 @@ class McpRemoteOperationState extends $pb.ProtobufEnum {
     MCP_REMOTE_OPERATION_STATE_FAILED,
     MCP_REMOTE_OPERATION_STATE_CANCELLED,
     MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME,
+    MCP_REMOTE_OPERATION_STATE_WAITING_INPUT,
   ];
 
   static final $core.List<McpRemoteOperationState?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
+      $pb.ProtobufEnum.$_initByValueList(values, 8);
   static McpRemoteOperationState? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -189,6 +193,89 @@ class McpRemoteOperationCancelState extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const McpRemoteOperationCancelState._(super.value, super.name);
+}
+
+class McpElicitationStatus extends $pb.ProtobufEnum {
+  static const McpElicitationStatus MCP_ELICITATION_STATUS_UNSPECIFIED =
+      McpElicitationStatus._(
+          0, _omitEnumNames ? '' : 'MCP_ELICITATION_STATUS_UNSPECIFIED');
+  static const McpElicitationStatus MCP_ELICITATION_STATUS_PENDING =
+      McpElicitationStatus._(
+          1, _omitEnumNames ? '' : 'MCP_ELICITATION_STATUS_PENDING');
+  static const McpElicitationStatus MCP_ELICITATION_STATUS_SUBMITTED =
+      McpElicitationStatus._(
+          2, _omitEnumNames ? '' : 'MCP_ELICITATION_STATUS_SUBMITTED');
+  static const McpElicitationStatus MCP_ELICITATION_STATUS_DECLINED =
+      McpElicitationStatus._(
+          3, _omitEnumNames ? '' : 'MCP_ELICITATION_STATUS_DECLINED');
+  static const McpElicitationStatus MCP_ELICITATION_STATUS_CANCELLED =
+      McpElicitationStatus._(
+          4, _omitEnumNames ? '' : 'MCP_ELICITATION_STATUS_CANCELLED');
+  static const McpElicitationStatus MCP_ELICITATION_STATUS_EXPIRED =
+      McpElicitationStatus._(
+          5, _omitEnumNames ? '' : 'MCP_ELICITATION_STATUS_EXPIRED');
+  static const McpElicitationStatus MCP_ELICITATION_STATUS_FAILED =
+      McpElicitationStatus._(
+          6, _omitEnumNames ? '' : 'MCP_ELICITATION_STATUS_FAILED');
+
+  static const $core.List<McpElicitationStatus> values = <McpElicitationStatus>[
+    MCP_ELICITATION_STATUS_UNSPECIFIED,
+    MCP_ELICITATION_STATUS_PENDING,
+    MCP_ELICITATION_STATUS_SUBMITTED,
+    MCP_ELICITATION_STATUS_DECLINED,
+    MCP_ELICITATION_STATUS_CANCELLED,
+    MCP_ELICITATION_STATUS_EXPIRED,
+    MCP_ELICITATION_STATUS_FAILED,
+  ];
+
+  static final $core.List<McpElicitationStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static McpElicitationStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const McpElicitationStatus._(super.value, super.name);
+}
+
+class McpElicitationFieldType extends $pb.ProtobufEnum {
+  static const McpElicitationFieldType MCP_ELICITATION_FIELD_TYPE_UNSPECIFIED =
+      McpElicitationFieldType._(
+          0, _omitEnumNames ? '' : 'MCP_ELICITATION_FIELD_TYPE_UNSPECIFIED');
+  static const McpElicitationFieldType MCP_ELICITATION_FIELD_TYPE_STRING =
+      McpElicitationFieldType._(
+          1, _omitEnumNames ? '' : 'MCP_ELICITATION_FIELD_TYPE_STRING');
+  static const McpElicitationFieldType MCP_ELICITATION_FIELD_TYPE_NUMBER =
+      McpElicitationFieldType._(
+          2, _omitEnumNames ? '' : 'MCP_ELICITATION_FIELD_TYPE_NUMBER');
+  static const McpElicitationFieldType MCP_ELICITATION_FIELD_TYPE_INTEGER =
+      McpElicitationFieldType._(
+          3, _omitEnumNames ? '' : 'MCP_ELICITATION_FIELD_TYPE_INTEGER');
+  static const McpElicitationFieldType MCP_ELICITATION_FIELD_TYPE_BOOLEAN =
+      McpElicitationFieldType._(
+          4, _omitEnumNames ? '' : 'MCP_ELICITATION_FIELD_TYPE_BOOLEAN');
+  static const McpElicitationFieldType MCP_ELICITATION_FIELD_TYPE_ENUM =
+      McpElicitationFieldType._(
+          5, _omitEnumNames ? '' : 'MCP_ELICITATION_FIELD_TYPE_ENUM');
+  static const McpElicitationFieldType MCP_ELICITATION_FIELD_TYPE_MULTI_ENUM =
+      McpElicitationFieldType._(
+          6, _omitEnumNames ? '' : 'MCP_ELICITATION_FIELD_TYPE_MULTI_ENUM');
+
+  static const $core.List<McpElicitationFieldType> values =
+      <McpElicitationFieldType>[
+    MCP_ELICITATION_FIELD_TYPE_UNSPECIFIED,
+    MCP_ELICITATION_FIELD_TYPE_STRING,
+    MCP_ELICITATION_FIELD_TYPE_NUMBER,
+    MCP_ELICITATION_FIELD_TYPE_INTEGER,
+    MCP_ELICITATION_FIELD_TYPE_BOOLEAN,
+    MCP_ELICITATION_FIELD_TYPE_ENUM,
+    MCP_ELICITATION_FIELD_TYPE_MULTI_ENUM,
+  ];
+
+  static final $core.List<McpElicitationFieldType?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static McpElicitationFieldType? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const McpElicitationFieldType._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =
