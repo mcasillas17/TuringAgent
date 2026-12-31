@@ -1,0 +1,257 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/timestamp.proto";
+
+// Supported direct-message channel platforms (CHN-000, CHN-SL-001).
+enum ChannelPlatform {
+  CHANNEL_PLATFORM_UNSPECIFIED = 0;
+  CHANNEL_PLATFORM_SLACK = 1;
+}
+
+enum ChannelBindingStatus {
+  CHANNEL_BINDING_STATUS_UNSPECIFIED = 0;
+  CHANNEL_BINDING_STATUS_ACTIVE = 1;
+  CHANNEL_BINDING_STATUS_REVOKED = 2;
+}
+
+// Closed, host-owned set of outbound notification reasons (CHN-000, F14).
+// Progress, started, retrying, queued, and model-invented reasons are never
+// representable here.
+enum ChannelDeliveryReason {
+  CHANNEL_DELIVERY_REASON_UNSPECIFIED = 0;
+  CHANNEL_DELIVERY_REASON_TURN_REPLY = 1;
+  CHANNEL_DELIVERY_REASON_USABLE_RESULT = 2;
+  CHANNEL_DELIVERY_REASON_ACTIONABLE_OBLIGATION = 3;
+  CHANNEL_DELIVERY_REASON_DUE_REMINDER = 4;
+  CHANNEL_DELIVERY_REASON_REQUESTED_STATUS = 5;
+}
+
+// Distinct delivery-ledger states (CHN-002, F21). Queued is never reported as
+// delivered, and uncertain is never silently replayed.
+enum ChannelDeliveryStatus {
+  CHANNEL_DELIVERY_STATUS_UNSPECIFIED = 0;
+  CHANNEL_DELIVERY_STATUS_QUEUED = 1;
+  CHANNEL_DELIVERY_STATUS_IN_FLIGHT = 2;
+  CHANNEL_DELIVERY_STATUS_SENT = 3;
+  CHANNEL_DELIVERY_STATUS_DEFERRED = 4;
+  CHANNEL_DELIVERY_STATUS_DROPPED = 5;
+  CHANNEL_DELIVERY_STATUS_GONE = 6;
+  CHANNEL_DELIVERY_STATUS_UNCERTAIN = 7;
+  CHANNEL_DELIVERY_STATUS_EXPIRED = 8;
+}
+
+// Typed attempt outcomes reported by the channel-gateway identity.
+enum ChannelDeliveryOutcomeKind {
+  CHANNEL_DELIVERY_OUTCOME_KIND_UNSPECIFIED = 0;
+  CHANNEL_DELIVERY_OUTCOME_KIND_SENT = 1;
+  CHANNEL_DELIVERY_OUTCOME_KIND_DEFERRED = 2;
+  CHANNEL_DELIVERY_OUTCOME_KIND_RETRYABLE_FAILURE = 3;
+  CHANNEL_DELIVERY_OUTCOME_KIND_PLATFORM_GONE = 4;
+  CHANNEL_DELIVERY_OUTCOME_KIND_UNCERTAIN = 5;
+}
+
+enum ChannelInboundStatus {
+  CHANNEL_INBOUND_STATUS_UNSPECIFIED = 0;
+  CHANNEL_INBOUND_STATUS_ENQUEUED = 1;
+  CHANNEL_INBOUND_STATUS_DUPLICATE = 2;
+  CHANNEL_INBOUND_STATUS_REJECTED = 3;
+}
+
+// Exact owner-only direct-message binding metadata. Never carries raw tokens.
+message ChannelBinding {
+  string binding_id = 1;
+  ChannelPlatform platform = 2;
+  string display_name = 3;
+  string workspace_id = 4;
+  string owner_user_id = 5;
+  string dm_channel_id = 6;
+  string session_id = 7;
+  string app_token_hint = 8;
+  string bot_token_hint = 9;
+  string signing_secret_hint = 10;
+  ChannelBindingStatus status = 11;
+  bool allow_pointer_fallback = 12;
+  bool credentials_unreadable = 13;
+  google.protobuf.Timestamp consent_granted_at = 14;
+  google.protobuf.Timestamp revoked_at = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp updated_at = 17;
+}
+
+// One row in the durable outbound delivery ledger (CHN-002, F14, F21).
+// Dropped, gone, and expired rows are always content-free (empty payload_text).
+message ChannelDelivery {
+  string delivery_id = 1;
+  string binding_id = 2;
+  string session_id = 3;
+  string run_id = 4;
+  string delivery_key = 5;
+  string subject_id = 6;
+  ChannelDeliveryReason reason = 7;
+  int64 state_version = 8;
+  int64 generation = 9;
+  int64 sequence = 10;
+  ChannelDeliveryStatus status = 11;
+  string payload_text = 12;
+  bool is_pointer_only = 13;
+  int32 attempt_count = 14;
+  int32 max_attempts = 15;
+  string platform_message_id = 16;
+  string terminal_reason_code = 17;
+  google.protobuf.Timestamp next_attempt_at = 18;
+  google.protobuf.Timestamp last_attempt_at = 19;
+  google.protobuf.Timestamp created_at = 20;
+  google.protobuf.Timestamp updated_at = 21;
+  google.protobuf.Timestamp expires_at = 22;
+}
+
+message CreateChannelBindingRequest {
+  ChannelPlatform platform = 1;
+  string display_name = 2;
+  // Exact Slack workspace/team ID (e.g. T...).
+  string workspace_id = 3;
+  // Exact bound owner Slack user ID (e.g. U...).
+  string owner_user_id = 4;
+  // Exact direct-message channel ID (e.g. D...). Group channels are refused.
+  string dm_channel_id = 5;
+  // Optional existing active chat session ID to bind. When empty, a new chat
+  // session is created with minimal-context defaults.
+  string session_id = 6;
+  // Write-only Slack Socket Mode app-level token (xapp-...), sealed at rest.
+  string app_token = 7;
+  // Write-only Slack bot token (xoxb-...), sealed at rest.
+  string bot_token = 8;
+  // Optional write-only Slack signing secret for signature/envelope checks.
+  string signing_secret = 9;
+  // Explicit owner consent acknowledging platform custody (Slack sees traffic;
+  // Turing never claims end-to-end encryption over third-party platforms).
+  bool consent_acknowledged = 10;
+  // When true (default when unset via pointer_fallback_mode or explicit true),
+  // oversize deliverables send a short pointer to the native Turing app; when
+  // false, oversize deliverables are refused and recorded as content-free drops.
+  bool disable_pointer_fallback = 11;
+}
+
+message ListChannelBindingsRequest {}
+
+message ListChannelBindingsResponse {
+  repeated ChannelBinding bindings = 1;
+  bool credential_storage_configured = 2;
+  string storage_unconfigured_reason = 3;
+}
+
+message GetChannelBindingRequest {
+  string binding_id = 1;
+}
+
+message RotateChannelBindingTokensRequest {
+  string binding_id = 1;
+  string app_token = 2;
+  string bot_token = 3;
+  string signing_secret = 4;
+}
+
+message RevokeChannelBindingRequest {
+  string binding_id = 1;
+}
+
+message DeleteChannelBindingRequest {
+  string binding_id = 1;
+}
+
+message DeleteChannelBindingResponse {}
+
+message ListChannelDeliveriesRequest {
+  string binding_id = 1;
+  int32 limit = 2;
+}
+
+message ListChannelDeliveriesResponse {
+  repeated ChannelDelivery deliveries = 1;
+}
+
+// Internal RPCs authorized exclusively to the `channel-gateway` ServiceIdentity.
+
+message IngestChannelEventRequest {
+  ChannelPlatform platform = 1;
+  string workspace_id = 2;
+  string sender_user_id = 3;
+  string channel_id = 4;
+  // Platform channel type (e.g. "im" for Slack direct messages). Any non-DM
+  // type runs no model and stores no message content.
+  string channel_type = 5;
+  // Stable platform event identity used for idempotent deduplication.
+  string platform_event_id = 6;
+  string message_text = 7;
+  google.protobuf.Timestamp event_timestamp = 8;
+}
+
+message IngestChannelEventResponse {
+  ChannelInboundStatus status = 1;
+  string binding_id = 2;
+  string session_id = 3;
+  string run_id = 4;
+  // Closed, content-free rejection reason when status == REJECTED.
+  string rejection_reason = 5;
+}
+
+message PollOutboundDeliveriesRequest {
+  ChannelPlatform platform = 1;
+  int32 limit = 2;
+  // Lease duration in milliseconds for claimed in-flight deliveries.
+  int64 lease_ms = 3;
+}
+
+message ClaimedChannelDelivery {
+  ChannelDelivery delivery = 1;
+  string workspace_id = 2;
+  string owner_user_id = 3;
+  string dm_channel_id = 4;
+  string claim_token = 5;
+  google.protobuf.Timestamp claim_expires_at = 6;
+}
+
+message PollOutboundDeliveriesResponse {
+  repeated ClaimedChannelDelivery deliveries = 1;
+}
+
+message ReportDeliveryOutcomeRequest {
+  string delivery_id = 1;
+  int64 generation = 2;
+  string claim_token = 3;
+  ChannelDeliveryOutcomeKind outcome = 4;
+  string platform_message_id = 5;
+  // Closed content-free reason code (e.g. Slack typed error code on gone).
+  string reason_code = 6;
+  // Optional backoff hint in milliseconds when outcome is DEFERRED or
+  // RETRYABLE_FAILURE.
+  int64 retry_after_ms = 7;
+}
+
+message ReportDeliveryOutcomeResponse {
+  ChannelDelivery delivery = 1;
+  // True when a newer state version superseded this attempt's generation, so
+  // the report did not overwrite or remove the newer payload.
+  bool stale_generation = 2;
+}
+
+// Split public/internal Channel Gateway service (CHN-001, CHN-002).
+// Public management RPCs are owner-only; internal ingest/delivery RPCs are
+// authorized strictly to the `channel-gateway` ServiceIdentity.
+service ChannelService {
+  rpc ListChannelBindings(ListChannelBindingsRequest) returns (ListChannelBindingsResponse);
+  rpc GetChannelBinding(GetChannelBindingRequest) returns (ChannelBinding);
+  rpc CreateChannelBinding(CreateChannelBindingRequest) returns (ChannelBinding);
+  rpc RotateChannelBindingTokens(RotateChannelBindingTokensRequest) returns (ChannelBinding);
+  rpc RevokeChannelBinding(RevokeChannelBindingRequest) returns (ChannelBinding);
+  rpc DeleteChannelBinding(DeleteChannelBindingRequest) returns (DeleteChannelBindingResponse);
+  rpc ListChannelDeliveries(ListChannelDeliveriesRequest) returns (ListChannelDeliveriesResponse);
+
+  rpc IngestChannelEvent(IngestChannelEventRequest) returns (IngestChannelEventResponse);
+  rpc PollOutboundDeliveries(PollOutboundDeliveriesRequest) returns (PollOutboundDeliveriesResponse);
+  rpc ReportDeliveryOutcome(ReportDeliveryOutcomeRequest) returns (ReportDeliveryOutcomeResponse);
+}

@@ -184,9 +184,10 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
     return WorkspacePage(
       title: 'Integrations',
       subtitle:
-          'GitHub has functional tools. Other providers remain listed with their '
-          'limitations. A saved connection records a credential and consent; '
-          'its stored status does not mean integration tools are available.',
+          'GitHub, Google (Gmail), and Mail (IMAP) have functional tools. '
+          'Other providers remain listed with their limitations. A saved '
+          'connection records a credential and consent; its stored status '
+          'does not mean integration tools are available.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -216,11 +217,11 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
                 children: [
                   WorkspaceNotice(
                     icon: Icons.shield_outlined,
-                    title: 'GitHub tools use approval and egress policies',
+                    title: 'Integration tools use approval and egress policies',
                     body:
-                        'GitHub tools can use a connected GitHub account. Reads '
-                        'and writes default to “Asks first,” and a local-model '
-                        'send asks for per-run consent while any tool is enabled.',
+                        'Connected GitHub, Gmail, and IMAP tools default to '
+                        '“Asks first,” and a local-model send asks for per-run '
+                        'consent while any integration tool is enabled.',
                     tone: AppColors.warning,
                   ),
                   const SizedBox(height: 18),
@@ -300,11 +301,10 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
                           palette: palette,
                           onRevoke: () => _revoke(connection),
                           onRemove: () => _remove(connection),
-                          tools:
-                              connection.provider ==
-                                  IntegrationProviderKind.github
-                              ? data.tools ?? const []
-                              : const [],
+                          tools: _toolsForProvider(
+                            connection.provider,
+                            data.tools,
+                          ),
                           onPolicyChanged: _setPolicy,
                         ),
                       ),
@@ -338,6 +338,21 @@ class _IntegrationsPageState extends State<IntegrationsPage> {
       ),
     );
   }
+}
+
+List<ToolDescriptor> _toolsForProvider(
+  IntegrationProviderKind kind,
+  List<ToolDescriptor>? tools,
+) {
+  if (tools == null || tools.isEmpty) return const [];
+  final prefix = switch (kind) {
+    IntegrationProviderKind.github => 'github.',
+    IntegrationProviderKind.googleWorkspace => 'gmail.',
+    IntegrationProviderKind.imap => 'imap.',
+    _ => '',
+  };
+  if (prefix.isEmpty) return const [];
+  return tools.where((tool) => tool.toolName.startsWith(prefix)).toList();
 }
 
 IconData providerIcon(IntegrationProviderKind kind) {
@@ -878,13 +893,13 @@ class _ConnectDialogState extends State<_ConnectDialog> {
                     ],
                   ),
                 ),
-              if (_provider.kind == IntegrationProviderKind.github) ...[
+              if (_provider.supported) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'After connecting, GitHub tools become available. Their '
-                  'default “Asks first” policy covers reads too, and local '
-                  'chat sends will also ask for per-run egress consent until '
-                  'you disable those tools.',
+                  'After connecting, ${_provider.displayName} tools become '
+                  'available. Their default “Asks first” policy covers reads '
+                  'too, and local chat sends will also ask for per-run egress '
+                  'consent until you disable those tools.',
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,

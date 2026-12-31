@@ -609,6 +609,39 @@ func TestLoadFromMapRequiresRuntimeAndApprovalConsumerTokens(t *testing.T) {
 	}
 }
 
+func TestLoadFromMapValidatesChannelGatewayTokenAndSlackSocketMode(t *testing.T) {
+	env := requiredEnv()
+	env["TURING_CHANNEL_GATEWAY_TOKEN"] = env["TURING_RUNTIME_TOKEN"]
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_CHANNEL_GATEWAY_TOKEN") {
+		t.Fatalf("equal channel-gateway and runtime token err = %v, want error", err)
+	}
+
+	env = requiredEnv()
+	env["TURING_CHANNEL_GATEWAY_TOKEN"] = env["TURING_APPROVAL_CONSUMER_TOKEN"]
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_CHANNEL_GATEWAY_TOKEN") {
+		t.Fatalf("equal channel-gateway and approval-consumer token err = %v, want error", err)
+	}
+
+	env = requiredEnv()
+	env["TURING_SLACK_SOCKET_MODE_ENABLED"] = "true"
+	delete(env, "TURING_INTEGRATION_KEY")
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_INTEGRATION_KEY") {
+		t.Fatalf("slack socket mode without integration key err = %v, want error", err)
+	}
+
+	env = requiredEnv()
+	env["TURING_CHANNEL_GATEWAY_TOKEN"] = "distinct-channel-gateway-token"
+	env["TURING_SLACK_SOCKET_MODE_ENABLED"] = "true"
+	env["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
+	cfg, err := LoadFromMap(env)
+	if err != nil {
+		t.Fatalf("valid channel config failed: %v", err)
+	}
+	if cfg.ChannelGatewayToken != "distinct-channel-gateway-token" || !cfg.SlackSocketModeEnabled {
+		t.Fatalf("parsed channel config = %+v", cfg)
+	}
+}
+
 // MCP_FILES_ENABLED replaces MCP_FILES_TOKEN_GENERAL as the orchestrator's
 // only signal for whether mcp-files is provisioned: the orchestrator never
 // calls mcp-files itself, so it must never hold that bearer token, only

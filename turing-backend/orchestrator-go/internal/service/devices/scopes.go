@@ -200,6 +200,16 @@ var publicMethodScopes = map[string][]string{
 	turingv1.WebhookService_CreateWebhook_FullMethodName: {repository.DeviceScopeWorkspace},
 	turingv1.WebhookService_RevokeWebhook_FullMethodName: {repository.DeviceScopeWorkspace},
 	turingv1.WebhookService_DeleteWebhook_FullMethodName: {repository.DeviceScopeWorkspace},
+
+	// ChannelService (public owner management facet only; internal channel-gateway
+	// ingest/poll/report RPCs stay unmapped -> denied for devices)
+	turingv1.ChannelService_ListChannelBindings_FullMethodName:        {repository.DeviceScopeRead},
+	turingv1.ChannelService_GetChannelBinding_FullMethodName:          {repository.DeviceScopeRead},
+	turingv1.ChannelService_ListChannelDeliveries_FullMethodName:      {repository.DeviceScopeRead},
+	turingv1.ChannelService_CreateChannelBinding_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.ChannelService_RotateChannelBindingTokens_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.ChannelService_RevokeChannelBinding_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.ChannelService_DeleteChannelBinding_FullMethodName:       {repository.DeviceScopeWorkspace},
 }
 
 // MethodAllowedScopes returns the read-only slice of scopes that permit a

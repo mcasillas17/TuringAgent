@@ -24,6 +24,8 @@ type provider struct {
 	secretLabel       string
 	secretHelp        string
 	accountLabel      string
+	requiresEndpoint  bool
+	endpointLabel     string
 	grants            []string
 }
 
@@ -46,12 +48,36 @@ var catalogue = []provider{
 		},
 	},
 	{
-		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP,
-		storageKey:        "imap",
-		displayName:       "Mail (IMAP)",
-		category:          "Mail",
-		supported:         false,
-		unsupportedReason: "IMAP tools are not implemented. New connections are unavailable. Accounts saved by earlier releases remain available for explicit revoke or removal.",
+		kind:         turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE,
+		storageKey:   "google_workspace",
+		displayName:  "Google (Gmail)",
+		category:     "Mail",
+		supported:    true,
+		secretLabel:  "OAuth token or user-owned OAuth JSON",
+		secretHelp:   `Paste a Gmail OAuth access token, or a single-line JSON object {"client_id","client_secret","refresh_token"} from your own Google Cloud OAuth client. Turing never operates a shared OAuth broker.`,
+		accountLabel: "Google account email",
+		grants: []string{
+			"Turing exposes Gmail read, triage, and draft tools (gmail.list_messages, gmail.get_message, gmail.create_draft); it never sends or deletes mail on your behalf. Calendar and Drive tools are not implemented.",
+			"The credential's true permission ceiling is whatever OAuth scopes you granted at Google when minting it — prefer gmail.readonly or gmail.compose rather than full mailbox scope.",
+			"Draft creation defaults to requiring your explicit approval, and every run using Gmail tools asks for per-run egress consent. Local revocation destroys the sealed copy here, but revoking at Google remains yours to do.",
+		},
+	},
+	{
+		kind:             turingv1.IntegrationProvider_INTEGRATION_PROVIDER_IMAP,
+		storageKey:       "imap",
+		displayName:      "Mail (IMAP)",
+		category:         "Mail",
+		supported:        true,
+		requiresEndpoint: true,
+		endpointLabel:    "IMAP server (host or host:port, implicit TLS port 993 default)",
+		secretLabel:      "App password",
+		secretHelp:       "Create an app-specific password at your mail provider. Turing connects read-only over implicit TLS (IMAPS) using EXAMINE so reading never mutates mailbox state.",
+		accountLabel:     "Mailbox username or email",
+		grants: []string{
+			"Turing exposes read-only IMAP tools (imap.list_messages, imap.get_message) over TLS using EXAMINE; it never moves, deletes, or sends mail.",
+			"An app password's true authority at your mail provider is typically full mailbox access — Turing cannot narrow what the provider allows.",
+			"Every run using IMAP tools requires per-run egress consent to your IMAP server host. Local revocation destroys the sealed copy here, but deleting the app password at your provider remains yours to do.",
+		},
 	},
 	{
 		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_CALDAV,
@@ -70,14 +96,6 @@ var catalogue = []provider{
 		unsupportedReason: "Notion tools are not implemented. New connections are unavailable. Accounts saved by earlier releases remain available for explicit revoke or removal.",
 	},
 	{
-		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE,
-		storageKey:        "google_workspace",
-		displayName:       "Google (Gmail, Calendar, Drive)",
-		category:          "Mail",
-		supported:         false,
-		unsupportedReason: "Google account connections and tools are not implemented in TuringAgent. IMAP tools are also unavailable.",
-	},
-	{
 		kind:              turingv1.IntegrationProvider_INTEGRATION_PROVIDER_MICROSOFT_365,
 		storageKey:        "microsoft_365",
 		displayName:       "Microsoft 365 / Outlook",
@@ -91,7 +109,7 @@ var catalogue = []provider{
 		displayName:       "Slack",
 		category:          "Chat",
 		supported:         false,
-		unsupportedReason: "Slack account connections and tools are not implemented in TuringAgent.",
+		unsupportedReason: "Slack account integration tools are not implemented in TuringAgent (Slack direct-message chat uses the separate Channel Gateway).",
 	},
 }
 
@@ -126,6 +144,8 @@ func (p provider) descriptor() *turingv1.ProviderDescriptor {
 		SecretLabel:       p.secretLabel,
 		SecretHelp:        p.secretHelp,
 		AccountLabel:      p.accountLabel,
+		RequiresEndpoint:  p.requiresEndpoint,
+		EndpointLabel:     p.endpointLabel,
 		Grants:            append([]string(nil), p.grants...),
 	}
 }

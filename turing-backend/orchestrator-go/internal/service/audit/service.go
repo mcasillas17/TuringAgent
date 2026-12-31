@@ -910,6 +910,18 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Phase = auditString(object, "targetKind", maxAuditPhaseBytes)
 		payload.Provider = auditString(object, "destinationKind", maxAuditProviderBytes)
 		payload.EndpointHost = auditString(object, "destination", maxAuditTargetMetadataBytes)
+	case "channel.binding.created", "channel.binding.tokens_rotated",
+		"channel.binding.revoked", "channel.binding.deleted":
+		payload.Provider = auditString(object, "platform", maxAuditProviderBytes)
+		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
+	case "channel.inbound.accepted", "channel.inbound.rejected":
+		payload.Provider = auditString(object, "platform", maxAuditProviderBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "channel.delivery.sent", "channel.delivery.dropped",
+		"channel.delivery.gone", "channel.delivery.uncertain":
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	default:
 		// Unknown / future action: metadata only, no payload fields.
 	}

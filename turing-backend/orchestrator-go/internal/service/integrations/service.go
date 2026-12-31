@@ -70,11 +70,14 @@ type Server struct {
 	// fails with a reason, rather than quietly writing the credential in the
 	// clear — a feature that silently downgrades its own protection is worse
 	// than one that says it is not configured.
-	sealer     CredentialSealer
-	approvals  ApprovalEnforcer
-	notifier   RegistryChangeNotifier
-	httpClient *http.Client
-	lookupIP   backendegress.LookupIP
+	sealer          CredentialSealer
+	approvals       ApprovalEnforcer
+	notifier        RegistryChangeNotifier
+	httpClient      *http.Client
+	lookupIP        backendegress.LookupIP
+	gmailAPIBaseURL string
+	googleTokenURL  string
+	imapDial        IMAPDialFunc
 }
 
 func New(repo *repository.Repository, sealer CredentialSealer, audit AuditRecorder) *Server {
@@ -84,6 +87,10 @@ func New(repo *repository.Repository, sealer CredentialSealer, audit AuditRecord
 func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer)             { s.approvals = enforcer }
 func (s *Server) SetRegistryChangeNotifier(notifier RegistryChangeNotifier) { s.notifier = notifier }
 func (s *Server) SetHTTPClient(client *http.Client)                         { s.httpClient = client }
+func (s *Server) SetGmailEndpoints(apiBaseURL, tokenURL string) {
+	s.gmailAPIBaseURL = apiBaseURL
+	s.googleTokenURL = tokenURL
+}
 
 func (s *Server) notifyRegistryChanged() {
 	if s.notifier != nil {
@@ -147,6 +154,35 @@ func (s *Server) ConnectAccount(ctx context.Context, req *turingv1.ConnectAccoun
 	if strings.IndexFunc(credential, isForbiddenInCredential) >= 0 {
 		return nil, status.Error(codes.InvalidArgument, "credential contains characters that are not part of a token")
 	}
+	var storedEndpoint string
+	grantedScopes := append([]string(nil), entry.grants...)
+	switch entry.storageKey {
+	case "google_workspace":
+		parsed, err := ParseGoogleCredential(credential)
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		if parsed.oauth != nil && len(parsed.oauth.Scopes) > 0 {
+			clean := make([]string, 0, len(parsed.oauth.Scopes))
+			for _, sc := range parsed.oauth.Scopes {
+				if trimmed := strings.TrimSpace(sc); trimmed != "" {
+					clean = append(clean, trimmed)
+				}
+			}
+			if len(clean) > 0 {
+				grantedScopes = append(grantedScopes, "Declared OAuth scopes: "+strings.Join(clean, ", "))
+			}
+		}
+	case "imap":
+		if strings.TrimSpace(req.GetAccountLabel()) == "" {
+			return nil, status.Error(codes.InvalidArgument, "account username or email is required for IMAP")
+		}
+		_, _, hostPort, err := repository.CanonicalIMAPEndpoint(req.GetEndpoint())
+		if err != nil {
+			return nil, status.Error(codes.InvalidArgument, "endpoint must be a valid IMAP host or host:port")
+		}
+		storedEndpoint = hostPort
+	}
 	// The id is chosen here so the credential can be sealed against it: the
 	// sealed value is bound to this row and will not open under another, which
 	// is what stops someone with write access to the database moving a token
@@ -158,17 +194,18 @@ func (s *Server) ConnectAccount(ctx context.Context, req *turingv1.ConnectAccoun
 		// place a credential should be able to reach a log line.
 		return nil, status.Error(codes.Internal, "could not store the credential")
 	}
-	// Endpoint is left empty: every provider is hosted, so its one address is
-	// not the user's to set. A stale form value is dropped rather than stored,
-	// so a GitHub connection cannot claim to live on somebody's IMAP server.
+	// Endpoint is stored only for providers that require a user-supplied host
+	// (IMAP). Hosted providers (GitHub, Google Workspace) always drop any stale
+	// endpoint value so a token can never claim to target an arbitrary server.
 	connection, err := s.repo.CreateConnection(ctx, repository.NewConnection{
 		ConnectionID:         connectionID,
 		Provider:             entry.storageKey,
 		DisplayName:          req.GetDisplayName(),
 		AccountLabel:         req.GetAccountLabel(),
+		Endpoint:             storedEndpoint,
 		CredentialCiphertext: sealed,
 		CredentialHint:       redact(credential),
-		GrantedScopes:        entry.grants,
+		GrantedScopes:        grantedScopes,
 	})
 	if err != nil {
 		return nil, connectionError(err, "connect account failed")

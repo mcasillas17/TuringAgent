@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -20,6 +22,9 @@ import (
 const (
 	GitHubIntegrationEndpoint        = "https://api.github.com"
 	GitHubIntegrationEndpointHost    = "api.github.com"
+	GmailIntegrationEndpoint         = "https://gmail.googleapis.com"
+	GmailIntegrationEndpointHost     = "gmail.googleapis.com"
+	DefaultIMAPTLSPort               = 993
 	MaxIntegrationEndpoints          = 16
 	MaxIntegrationEndpointEntryBytes = 768
 	maxIntegrationDisplayNameRunes   = 64
@@ -641,11 +646,71 @@ func (r *Repository) RunAllowsMemory(ctx context.Context, runID, toolName string
 	return slices.Contains(decision.SelectedTools, backendegress.MemoryServerName+"/"+toolName), nil
 }
 
+// CanonicalIMAPEndpoint normalizes a user-supplied IMAP server host or
+// host:port to canonical IMAPS TLS form ("imaps://<host>:<port>", "<host>",
+// "<host>:<port>"). Implicit TLS (port 993 by default) is mandatory.
+func CanonicalIMAPEndpoint(raw string) (canonicalURL string, host string, hostPort string, err error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || !isPlausibleHost(trimmed) {
+		return "", "", "", ErrConnectionEndpointInvalid
+	}
+	port := DefaultIMAPTLSPort
+	h := trimmed
+	if strings.Contains(trimmed, ":") {
+		parsedHost, parsedPort, splitErr := net.SplitHostPort(trimmed)
+		if splitErr != nil || parsedHost == "" || parsedPort == "" {
+			return "", "", "", ErrConnectionEndpointInvalid
+		}
+		p, convErr := strconv.Atoi(parsedPort)
+		if convErr != nil || p < 1 || p > 65535 {
+			return "", "", "", ErrConnectionEndpointInvalid
+		}
+		h = parsedHost
+		port = p
+	}
+	h = strings.ToLower(strings.TrimSpace(h))
+	if h == "" || strings.HasPrefix(h, ".") || strings.HasSuffix(h, ".") || strings.Contains(h, "..") || !isPlausibleHost(h) {
+		return "", "", "", ErrConnectionEndpointInvalid
+	}
+	hp := net.JoinHostPort(h, strconv.Itoa(port))
+	return "imaps://" + hp, h, hp, nil
+}
+
+func integrationProviderForTool(toolName string) string {
+	switch {
+	case strings.HasPrefix(toolName, "github."):
+		return "github"
+	case strings.HasPrefix(toolName, "gmail."):
+		return "google_workspace"
+	case strings.HasPrefix(toolName, "imap."):
+		return "imap"
+	default:
+		return ""
+	}
+}
+
+// IMAPConnectionHasToolConsent reports whether an IMAP connection's recorded
+// consent snapshot explicitly covers the shipped read-only IMAP tools. Earlier-
+// release rows saved before IMAP tools existed carry historical grants without
+// this consent and must never be activated automatically until reconnected.
+func IMAPConnectionHasToolConsent(grantedScopes []string) bool {
+	for _, grant := range grantedScopes {
+		if strings.Contains(grant, "imap.list_messages") {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedTools []string) ([]IntegrationEndpointEgress, error) {
-	toolNames := make([]string, 0)
+	toolsByProvider := map[string][]string{}
 	for _, selected := range selectedTools {
 		serverName, toolName, ok := strings.Cut(selected, "/")
 		if !ok || serverName != "integrations" || toolName == "" {
+			continue
+		}
+		provider := integrationProviderForTool(toolName)
+		if provider == "" {
 			continue
 		}
 		available, err := r.PseudoServerToolAvailable(ctx, serverName, toolName)
@@ -653,37 +718,69 @@ func (r *Repository) IntegrationEndpointsForTools(ctx context.Context, selectedT
 			return nil, err
 		}
 		if available {
-			toolNames = append(toolNames, toolName)
+			toolsByProvider[provider] = append(toolsByProvider[provider], toolName)
 		}
 	}
-	slices.Sort(toolNames)
-	toolNames = slices.Compact(toolNames)
-	if len(toolNames) == 0 {
+	if len(toolsByProvider) == 0 {
 		return []IntegrationEndpointEgress{}, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `
-		SELECT id, display_name FROM integration_connections
-		WHERE provider = 'github' AND status = 'connected' AND credential_ciphertext IS NOT NULL
-		ORDER BY id
-	`)
-	if err != nil {
-		return nil, err
+	providers := make([]string, 0, len(toolsByProvider))
+	for p := range toolsByProvider {
+		slices.Sort(toolsByProvider[p])
+		toolsByProvider[p] = slices.Compact(toolsByProvider[p])
+		providers = append(providers, p)
 	}
-	defer func() { _ = rows.Close() }()
+	slices.Sort(providers)
+
 	result := make([]IntegrationEndpointEgress, 0)
-	for rows.Next() {
-		var connectionID, displayName string
-		if err := rows.Scan(&connectionID, &displayName); err != nil {
+	for _, provider := range providers {
+		toolNames := toolsByProvider[provider]
+		rows, err := r.db.QueryContext(ctx, `
+			SELECT id, display_name, endpoint, granted_scopes_json FROM integration_connections
+			WHERE provider = ? AND status = 'connected' AND credential_ciphertext IS NOT NULL
+			ORDER BY id
+		`, provider)
+		if err != nil {
 			return nil, err
 		}
-		result = append(result, IntegrationEndpointEgress{
-			Endpoint: GitHubIntegrationEndpoint, EndpointHost: GitHubIntegrationEndpointHost,
-			ConnectionID: connectionID, DisplayName: integrationDisplayName(displayName, connectionID),
-			Tools: append([]string{}, toolNames...),
-		})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
+		for rows.Next() {
+			var connectionID, displayName, storedEndpoint, scopesJSON string
+			if err := rows.Scan(&connectionID, &displayName, &storedEndpoint, &scopesJSON); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			var endpoint, endpointHost string
+			switch provider {
+			case "github":
+				endpoint, endpointHost = GitHubIntegrationEndpoint, GitHubIntegrationEndpointHost
+			case "google_workspace":
+				endpoint, endpointHost = GmailIntegrationEndpoint, GmailIntegrationEndpointHost
+			case "imap":
+				var scopes []string
+				if json.Unmarshal([]byte(scopesJSON), &scopes) != nil || !IMAPConnectionHasToolConsent(scopes) {
+					continue
+				}
+				canonical, host, _, epErr := CanonicalIMAPEndpoint(storedEndpoint)
+				if epErr != nil {
+					continue
+				}
+				endpoint, endpointHost = canonical, host
+			default:
+				continue
+			}
+			result = append(result, IntegrationEndpointEgress{
+				Endpoint:     endpoint,
+				EndpointHost: endpointHost,
+				ConnectionID: connectionID,
+				DisplayName:  integrationDisplayName(displayName, connectionID),
+				Tools:        append([]string{}, toolNames...),
+			})
+		}
+		if err := rows.Err(); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		_ = rows.Close()
 	}
 	sortIntegrationEndpoints(result)
 	return result, nil
@@ -827,13 +924,33 @@ func compareIntegrationEndpoint(left, right IntegrationEndpointEgress) int {
 	return strings.Compare(left.ConnectionID, right.ConnectionID)
 }
 
+// ValidIntegrationEndpointAddress reports whether (endpoint, endpointHost)
+// names one canonical, supported integration endpoint (GitHub HTTPS, Gmail
+// HTTPS, or IMAPS TLS).
+func ValidIntegrationEndpointAddress(endpoint, endpointHost string) bool {
+	switch {
+	case endpoint == GitHubIntegrationEndpoint && endpointHost == GitHubIntegrationEndpointHost:
+		return true
+	case endpoint == GmailIntegrationEndpoint && endpointHost == GmailIntegrationEndpointHost:
+		return true
+	case strings.HasPrefix(endpoint, "imaps://"):
+		raw := strings.TrimPrefix(endpoint, "imaps://")
+		canonical, host, _, err := CanonicalIMAPEndpoint(raw)
+		return err == nil && canonical == endpoint && host == endpointHost
+	default:
+		return false
+	}
+}
+
 func validIntegrationEndpoint(destination IntegrationEndpointEgress) bool {
-	if destination.Endpoint != GitHubIntegrationEndpoint || destination.EndpointHost != GitHubIntegrationEndpointHost ||
-		destination.ConnectionID == "" || destination.DisplayName == "" || len(destination.Tools) == 0 ||
+	if destination.ConnectionID == "" || destination.DisplayName == "" || len(destination.Tools) == 0 ||
 		hasEmptyOrDuplicate(destination.Tools) || !slices.IsSorted(destination.Tools) {
 		return false
 	}
-	return utf8.RuneCountInString(destination.DisplayName) <= maxIntegrationDisplayNameRunes
+	if utf8.RuneCountInString(destination.DisplayName) > maxIntegrationDisplayNameRunes {
+		return false
+	}
+	return ValidIntegrationEndpointAddress(destination.Endpoint, destination.EndpointHost)
 }
 
 func integrationDisplayName(displayName, connectionID string) string {

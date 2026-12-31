@@ -233,6 +233,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0045_memory_revisions_and_forgetting",
 		"0046_mcp_deferred_operations",
 		"0047_cjk_and_local_embeddings",
+		"0048_channels_and_mail_integrations",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -765,8 +766,81 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0047" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0047", got)
+	if got != "0048" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0048", got)
+	}
+}
+
+func TestChannelsMigrationWidensAuditActorTypeAndEnforcesContentFreeDrops(t *testing.T) {
+	ctx := context.Background()
+	database, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = database.Close() }()
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatal(err)
+	}
+	for _, index := range []string{
+		"idx_audit_action",
+		"idx_audit_correlation",
+		"idx_audit_created_at",
+		"idx_audit_target",
+		"idx_audit_remote_egress_blocked",
+	} {
+		var exists int
+		if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = ?`, index).Scan(&exists); err != nil {
+			t.Fatal(err)
+		}
+		if exists != 1 {
+			t.Fatalf("index %s missing after 0048 rebuild", index)
+		}
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO audit_logs (id, correlation_id, actor_type, actor_id, action, target, payload_json, created_at)
+		VALUES ('audit_ch', 'req_ch', 'channel-gateway', '127.0.0.1:9999', 'auth.failed', '/turing.v1.RuntimeService/ConnectWorker', '{}', '2026-12-31T00:00:00Z')
+	`); err != nil {
+		t.Fatalf("channel-gateway actor_type rejected: %v", err)
+	}
+	insertTestSession(t, ctx, database, "sess_ch_0048")
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_bindings (
+			id, platform, display_name, workspace_id, owner_user_id, dm_channel_id, session_id,
+			app_token_ciphertext, app_token_hint, bot_token_ciphertext, bot_token_hint,
+			status, allow_pointer_fallback, scope_snapshot_json, consent_granted_at, created_at, updated_at
+		) VALUES (
+			'chb_1', 'slack', 'My Slack DM', 'T123', 'U123', 'D123', 'sess_ch_0048',
+			X'0102030405', '••••1234', X'0102030405', '••••5678',
+			'active', 1, '{}', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z'
+		)
+	`); err != nil {
+		t.Fatalf("insert active channel_binding failed: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_deliveries (
+			id, binding_id, session_id, delivery_key, subject_id, reason,
+			state_version, generation, sequence, status, payload_text,
+			attempt_count, max_attempts, next_attempt_at, created_at, updated_at, expires_at
+		) VALUES (
+			'chd_drop_with_body', 'chb_1', 'sess_ch_0048', 'k1', 'run_1', 'turn_reply',
+			1, 1, 1, 'dropped', 'must be rejected',
+			0, 3, '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2027-01-07T00:00:00Z'
+		)
+	`); err == nil {
+		t.Fatal("expected CHECK constraint to reject dropped delivery carrying payload_text")
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO channel_deliveries (
+			id, binding_id, session_id, delivery_key, subject_id, reason,
+			state_version, generation, sequence, status, payload_text,
+			attempt_count, max_attempts, next_attempt_at, created_at, updated_at, expires_at
+		) VALUES (
+			'chd_bad_reason', 'chb_1', 'sess_ch_0048', 'k2', 'run_1', 'progress',
+			1, 1, 1, 'queued', 'nope',
+			0, 3, '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2026-12-31T00:00:00Z', '2027-01-07T00:00:00Z'
+		)
+	`); err == nil {
+		t.Fatal("expected CHECK constraint to reject non-closed delivery reason 'progress'")
 	}
 }
 

@@ -1016,8 +1016,7 @@ func validChallengePayload(payload egressChallengePayload) bool {
 		return false
 	}
 	for index, destination := range payload.IntegrationEndpoints {
-		if destination.Endpoint != repository.GitHubIntegrationEndpoint ||
-			destination.EndpointHost != repository.GitHubIntegrationEndpointHost ||
+		if !repository.ValidIntegrationEndpointAddress(destination.Endpoint, destination.EndpointHost) ||
 			destination.ConnectionID == "" || destination.DisplayName == "" || len(destination.Tools) == 0 ||
 			!slices.IsSorted(destination.Tools) {
 			return false

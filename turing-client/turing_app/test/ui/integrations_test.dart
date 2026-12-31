@@ -38,7 +38,7 @@ void main() {
 
       expect(find.text('No accounts connected'), findsOneWidget);
       expect(
-        find.text('GitHub tools use approval and egress policies'),
+        find.text('Integration tools use approval and egress policies'),
         findsOneWidget,
       );
       expect(
@@ -46,6 +46,54 @@ void main() {
         findsOneWidget,
         reason: 'the page names the egress consent consequence up front',
       );
+    });
+
+    testWidgets('Gmail and IMAP cards display only their own provider tools', (
+      tester,
+    ) async {
+      final api = _IntegrationsApi()
+        ..additionalProviders.addAll([
+          const IntegrationProviderInfo(
+            kind: IntegrationProviderKind.googleWorkspace,
+            displayName: 'Google (Gmail)',
+            category: 'Mail',
+            supported: true,
+            secretLabel: 'OAuth token',
+            accountLabel: 'Google email',
+            grants: ['Read and draft Gmail messages.'],
+          ),
+        ])
+        ..connections.addAll([
+          const IntegrationConnection(
+            connectionId: 'conn_gmail',
+            provider: IntegrationProviderKind.googleWorkspace,
+            displayName: 'Work Gmail',
+            state: IntegrationConnectionState.connected,
+            grantedScopes: ['Read and draft Gmail messages.'],
+          ),
+        ])
+        ..tools.addAll(const [
+          ToolDescriptor(
+            serverName: 'integrations',
+            toolName: 'github.list_issues',
+            policy: ToolPolicy.approvalRequired,
+          ),
+          ToolDescriptor(
+            serverName: 'integrations',
+            toolName: 'gmail.list_messages',
+            policy: ToolPolicy.approvalRequired,
+          ),
+          ToolDescriptor(
+            serverName: 'integrations',
+            toolName: 'gmail.create_draft',
+            policy: ToolPolicy.approvalRequired,
+          ),
+        ]);
+      await _pumpPage(tester, api);
+
+      expect(find.text('gmail.list_messages'), findsOneWidget);
+      expect(find.text('gmail.create_draft'), findsOneWidget);
+      expect(find.text('github.list_issues'), findsNothing);
     });
 
     testWidgets('a provider that cannot be connected says why, in place', (

@@ -74,6 +74,10 @@ func BundledServerForTool(toolName string) (string, bool) {
 		return "skills", true
 	case strings.HasPrefix(toolName, "github."):
 		return "integrations", true
+	case strings.HasPrefix(toolName, "gmail."):
+		return "integrations", true
+	case strings.HasPrefix(toolName, "imap."):
+		return "integrations", true
 	case strings.HasPrefix(toolName, "webhooks."):
 		return "webhooks", true
 	case strings.HasPrefix(toolName, "memory."):
@@ -102,13 +106,17 @@ func BundledServerForTool(toolName string) (string, bool) {
 // question from the policy: a user who raises memory.search to
 // approval_required has changed when Turing may look, not what looking does.
 var readOnlyTools = map[policyKey]bool{
-	{serverName: "integrations", toolName: "github.list_issues"}: true,
-	{serverName: "integrations", toolName: "github.get_issue"}:   true,
-	{serverName: "integrations", toolName: "github.get_file"}:    true,
-	{serverName: "memory", toolName: "memory.search"}:            true,
-	{serverName: "memory", toolName: "memory.read"}:              true,
-	{serverName: "web", toolName: "web.search"}:                  true,
-	{serverName: "web", toolName: "web.fetch"}:                   true,
+	{serverName: "integrations", toolName: "github.list_issues"}:  true,
+	{serverName: "integrations", toolName: "github.get_issue"}:    true,
+	{serverName: "integrations", toolName: "github.get_file"}:     true,
+	{serverName: "integrations", toolName: "gmail.list_messages"}: true,
+	{serverName: "integrations", toolName: "gmail.get_message"}:   true,
+	{serverName: "integrations", toolName: "imap.list_messages"}:  true,
+	{serverName: "integrations", toolName: "imap.get_message"}:    true,
+	{serverName: "memory", toolName: "memory.search"}:             true,
+	{serverName: "memory", toolName: "memory.read"}:               true,
+	{serverName: "web", toolName: "web.search"}:                   true,
+	{serverName: "web", toolName: "web.fetch"}:                    true,
 }
 
 func ToolReadOnly(serverName, toolName string) bool {
