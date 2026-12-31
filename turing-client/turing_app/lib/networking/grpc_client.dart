@@ -551,6 +551,19 @@ class TuringGrpcApi
             ),
           )
           .toList(growable: false),
+      webDestinations: disclosure.webDestinations
+          .map(
+            (entry) => WebEgressDestination(
+              kind: entry.kind,
+              displayName: entry.displayName,
+              endpoint: entry.endpoint,
+              endpointHost: entry.endpointHost,
+              tools: List.unmodifiable(entry.tools),
+              allowedDomains: List.unmodifiable(entry.allowedDomains),
+              deniedDomains: List.unmodifiable(entry.deniedDomains),
+            ),
+          )
+          .toList(growable: false),
       skills: disclosure.skills
           .map(
             (skill) => SkillEgressDisclosure(

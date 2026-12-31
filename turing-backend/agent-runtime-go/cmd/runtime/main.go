@@ -142,6 +142,9 @@ func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolR
 		MemoryTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewMemoryClient(client), nil
 		},
+		WebTools: func(context.Context) (agent.ToolLister, error) {
+			return mcp.NewWebClient(client), nil
+		},
 		// Turing is offered the team tool its run was given, and delegates
 		// through the same internal connection.
 		Team: client,

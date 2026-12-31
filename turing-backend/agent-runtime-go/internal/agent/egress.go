@@ -22,7 +22,8 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 	}
 	hasRemoteMCP := len(decision.GetRemoteMcpServers()) > 0
 	hasIntegrations := len(decision.GetIntegrationEndpoints()) > 0
-	if !providerRemote && !hasRemoteMCP && !hasIntegrations {
+	hasWeb := len(decision.GetWebDestinations()) > 0
+	if !providerRemote && !hasRemoteMCP && !hasIntegrations && !hasWeb {
 		return errors.New("local run carries an inapplicable egress decision")
 	}
 	if providerRemote && job.GetModelProvider() != turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE {
@@ -118,6 +119,34 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			}
 		}
 	}
+	if len(decision.GetWebDestinations()) > backendegress.MaxWebDestinations {
+		return errors.New("too many web destinations")
+	}
+	for index, destination := range decision.GetWebDestinations() {
+		if err := backendegress.ValidateWebDestinationShape(
+			destination.GetKind(),
+			destination.GetDisplayName(),
+			destination.GetEndpoint(),
+			destination.GetEndpointHost(),
+			destination.GetTools(),
+			destination.GetAllowedDomains(),
+			destination.GetDeniedDomains(),
+		); err != nil {
+			return errors.New("web destinations are invalid")
+		}
+		if index > 0 {
+			previous := decision.GetWebDestinations()[index-1]
+			if previous.GetKind() > destination.GetKind() ||
+				(previous.GetKind() == destination.GetKind() && previous.GetEndpoint() >= destination.GetEndpoint()) {
+				return errors.New("web destinations are unsorted")
+			}
+		}
+		for _, tool := range destination.GetTools() {
+			if !slices.Contains(job.GetSelectedTools(), backendegress.WebServerName+"/"+tool) {
+				return errors.New("web destination has an unselected tool")
+			}
+		}
+	}
 
 	present := make(map[turingv1.EgressDataCategory]struct{}, len(decision.GetDataCategories()))
 	for _, category := range decision.GetDataCategories() {
@@ -158,6 +187,11 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
 	}
 	if hasIntegrations {
+		required = append(required,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
+	}
+	if hasWeb {
 		required = append(required,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)

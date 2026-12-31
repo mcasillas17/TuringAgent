@@ -35,6 +35,7 @@ import (
 	skillsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/skills"
 	teamsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/team"
 	telemetrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/telemetry"
+	websvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/web"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/skillfiles"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/teamfiles"
 	"golang.org/x/sys/unix"
@@ -70,6 +71,7 @@ type App struct {
 	DeviceService      *devicesvc.Server
 	MCPRegistryService *mcpregistrysvc.Server
 	MemoryService      *memorysvc.Server
+	WebService         *websvc.Server
 	HealthService      *HealthServer
 	// InternalIdentityNames is the exact set of least-privilege identity
 	// names wired into InternalServer's authorization interceptors — names
@@ -295,6 +297,21 @@ func New(cfg config.Config) (*App, error) {
 	memoryService.SetMemoryDisplayRoot(cfg.MemoryDisplayRoot)
 	memoryService.SetApprovalEnforcer(approvalService)
 	memoryService.SetRegistryChangeNotifier(runtimeService)
+	webSearchProvider, err := websvc.NewSearchProvider(cfg.WebSearchProvider, cfg.WebSearchEndpoint, cfg.WebSearchAPIKey)
+	if err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("initialize web search provider: %w", err)
+	}
+	webService := websvc.New(repo, websvc.Options{
+		Enabled:          cfg.WebEnabled,
+		SearchProvider:   webSearchProvider,
+		AllowedDomains:   cfg.WebAllowedDomains,
+		DeniedDomains:    cfg.WebDeniedDomains,
+		MaxResponseBytes: cfg.WebMaxResponseBytes,
+		Timeout:          time.Duration(cfg.WebTimeoutMS) * time.Millisecond,
+	})
+	webService.SetApprovalEnforcer(approvalService)
+	chatService.SetWebEgressResolver(webService.WebDestinationsForTools)
 	mcpRegistryService := mcpregistrysvc.New(repo, integrationSealer, nil)
 	mcpRegistryService.SetAuditRecorder(auditService)
 	mcpRegistryService.SetMCPConfigRoot(cfg.MCPConfigRoot)
@@ -394,6 +411,8 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.MemoryService_CallMemoryTool_FullMethodName,
 			turingv1.TeamService_ListTeamTools_FullMethodName,
 			turingv1.TeamService_CallTeamTool_FullMethodName,
+			turingv1.WebService_ListWebTools_FullMethodName,
+			turingv1.WebService_CallWebTool_FullMethodName,
 		),
 		auth.NewServiceIdentity("approval-consumer", cfg.ApprovalConsumerToken,
 			turingv1.ApprovalService_ConsumeApproval_FullMethodName,
@@ -450,6 +469,7 @@ func New(cfg config.Config) (*App, error) {
 	teamService.SetMaxDelegationsPerRun(cfg.MaxDelegationsPerRun)
 	teamService.SetDelegationResultMaxBytes(cfg.DelegationResultMaxBytes)
 	teamService.SetEgressSigningSecret(cfg.EgressSigningSecret)
+	teamService.SetWebEgressResolver(webService.WebDestinationsForTools)
 	// A task's profile file is authority too: the runtime resolves it through
 	// the team's resolver between a task's claim and its send.
 	runtimeService.SetDelegationAuthority(teamService)
@@ -494,6 +514,7 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterIntegrationServiceServer(internalServer, integrationsvc.NewInternalServer(integrationService))
 	turingv1.RegisterMemoryServiceServer(internalServer, memorysvc.NewInternalServer(memoryService))
 	turingv1.RegisterTeamServiceServer(internalServer, teamsvc.NewInternalServer(teamService))
+	turingv1.RegisterWebServiceServer(internalServer, webService)
 
 	application := &App{
 		PublicServer:          publicServer,
@@ -510,6 +531,7 @@ func New(cfg config.Config) (*App, error) {
 		DeviceService:         deviceService,
 		MCPRegistryService:    mcpRegistryService,
 		MemoryService:         memoryService,
+		WebService:            webService,
 		HealthService:         healthService,
 		InternalIdentityNames: internalIdentityNames,
 		database:              database,

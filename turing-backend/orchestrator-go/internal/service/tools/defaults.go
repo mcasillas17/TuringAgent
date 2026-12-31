@@ -81,6 +81,8 @@ func BundledServerForTool(toolName string) (string, bool) {
 	// lowercase one.
 	case strings.HasPrefix(strings.ToLower(toolName), "team."):
 		return "team", true
+	case strings.HasPrefix(strings.ToLower(toolName), "web."):
+		return "web", true
 	}
 
 	for key := range seedPolicies {
@@ -101,6 +103,8 @@ var readOnlyTools = map[policyKey]bool{
 	{serverName: "integrations", toolName: "github.get_file"}:    true,
 	{serverName: "memory", toolName: "memory.search"}:            true,
 	{serverName: "memory", toolName: "memory.read"}:              true,
+	{serverName: "web", toolName: "web.search"}:                  true,
+	{serverName: "web", toolName: "web.fetch"}:                   true,
 }
 
 func ToolReadOnly(serverName, toolName string) bool {

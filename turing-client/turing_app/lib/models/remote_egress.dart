@@ -59,6 +59,7 @@ class RemoteEgressDisclosure {
     List<RemoteMcpDestination> remoteMcpServers = const [],
     List<String> selectedTools = const [],
     List<IntegrationEgressDestination> integrationEndpoints = const [],
+    List<WebEgressDestination> webDestinations = const [],
     List<SkillEgressDisclosure> skills = const [],
     List<MemoryEgressDisclosure> memoryNotes = const [],
     this.memoryProfileMayBeSent = false,
@@ -66,6 +67,7 @@ class RemoteEgressDisclosure {
        remoteMcpServers = List.unmodifiable(remoteMcpServers),
        selectedTools = List.unmodifiable(selectedTools),
        integrationEndpoints = List.unmodifiable(integrationEndpoints),
+       webDestinations = List.unmodifiable(webDestinations),
        skills = List.unmodifiable(skills),
        memoryNotes = List.unmodifiable(memoryNotes);
 
@@ -79,6 +81,7 @@ class RemoteEgressDisclosure {
   final List<RemoteMcpDestination> remoteMcpServers;
   final List<String> selectedTools;
   final List<IntegrationEgressDestination> integrationEndpoints;
+  final List<WebEgressDestination> webDestinations;
   final List<SkillEgressDisclosure> skills;
 
   /// The pinned documents and beliefs this run may carry, note by note.
@@ -174,6 +177,26 @@ class IntegrationEgressDestination {
   final String connectionId;
   final String displayName;
   final List<String> tools;
+}
+
+class WebEgressDestination {
+  const WebEgressDestination({
+    required this.kind,
+    required this.displayName,
+    required this.endpoint,
+    required this.endpointHost,
+    this.tools = const [],
+    this.allowedDomains = const [],
+    this.deniedDomains = const [],
+  });
+
+  final String kind;
+  final String displayName;
+  final String endpoint;
+  final String endpointHost;
+  final List<String> tools;
+  final List<String> allowedDomains;
+  final List<String> deniedDomains;
 }
 
 class RemoteMcpDestination {

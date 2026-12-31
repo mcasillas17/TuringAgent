@@ -27,6 +27,7 @@ type Client struct {
 	integrations turingv1.IntegrationServiceClient
 	memory       turingv1.MemoryServiceClient
 	team         turingv1.TeamServiceClient
+	web          turingv1.WebServiceClient
 }
 
 const defaultApprovalWaitTimeout = 71 * time.Second
@@ -61,6 +62,7 @@ func New(conn *grpc.ClientConn, token string) *Client {
 		integrations: turingv1.NewIntegrationServiceClient(conn),
 		memory:       turingv1.NewMemoryServiceClient(conn),
 		team:         turingv1.NewTeamServiceClient(conn),
+		web:          turingv1.NewWebServiceClient(conn),
 	}
 }
 
@@ -264,6 +266,14 @@ func (c *Client) ListTeamTools(ctx context.Context, runID string) (*turingv1.Lis
 
 func (c *Client) CallTeamTool(ctx context.Context, request *turingv1.CallTeamToolRequest) (*turingv1.CallTeamToolResponse, error) {
 	return c.team.CallTeamTool(c.withAuth(ctx), request)
+}
+
+func (c *Client) ListWebTools(ctx context.Context) (*turingv1.ListWebToolsResponse, error) {
+	return c.web.ListWebTools(c.withAuth(ctx), &turingv1.ListWebToolsRequest{})
+}
+
+func (c *Client) CallWebTool(ctx context.Context, request *turingv1.CallWebToolRequest) (*turingv1.CallWebToolResponse, error) {
+	return c.web.CallWebTool(c.withAuth(ctx), request)
 }
 
 func (c *Client) withAuth(ctx context.Context) context.Context {

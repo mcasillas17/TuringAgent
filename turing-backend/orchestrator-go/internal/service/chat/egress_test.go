@@ -1183,11 +1183,11 @@ func replayRunNoticeNote(t *testing.T, h *harness, sessionID, runID string) stri
 	return ""
 }
 
-// The challenge the user signs now covers memory, so its version moves in
-// lockstep with the decision version. Asserted literally: a stale client that
-// echoes the old number has to be rejected by validChallengePayload.
-func TestEgressChallengeVersionCoversMemoryDisclosure(t *testing.T) {
-	if egressChallengeVersion != 3 {
-		t.Fatalf("egressChallengeVersion = %d, want 3 once the disclosure names memory", egressChallengeVersion)
+// The challenge the user signs now covers web destinations, so its version
+// moves in lockstep with the decision version. Asserted literally: a stale
+// client that echoes the old number has to be rejected by validChallengePayload.
+func TestEgressChallengeVersionCoversWebDisclosure(t *testing.T) {
+	if egressChallengeVersion != 4 {
+		t.Fatalf("egressChallengeVersion = %d, want 4 once the disclosure names web destinations", egressChallengeVersion)
 	}
 }

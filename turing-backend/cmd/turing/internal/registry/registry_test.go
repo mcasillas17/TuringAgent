@@ -404,16 +404,17 @@ func TestRegistryShape(t *testing.T) {
 }
 
 func TestSectionsMatchTheSpecTable(t *testing.T) {
-	wantOrder := []string{"App port", "Local engine", "Remote model", "External agents", "Agent team", "Queue, limits and timeouts"}
+	wantOrder := []string{"App port", "Local engine", "Remote model", "External agents", "Agent team", "Web search and fetch", "Queue, limits and timeouts"}
 	if !reflect.DeepEqual(Sections, wantOrder) {
 		t.Fatalf("Sections = %v, want %v", Sections, wantOrder)
 	}
 	want := map[string][]string{
-		"App port":        {"ORCHESTRATOR_PUBLIC_PORT"},
-		"Local engine":    {"TURING_LOCAL_ENGINE", "TURING_LOCAL_ENGINE_URL", "TURING_LOCAL_MODEL", "TURING_LOCAL_ENGINE_LABEL", "TURING_LOCAL_ENGINE_API_KEY", "OLLAMA_KEEP_ALIVE", "TURING_LOCAL_CONTEXT_WINDOW_TOKENS", "TURING_LOCAL_MAX_OUTPUT_TOKENS"},
-		"Remote model":    {"OPENAI_BASE_URL", "OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_CONTEXT_WINDOW_TOKENS", "OPENAI_MAX_OUTPUT_TOKENS"},
-		"External agents": {"TURING_AGENT_API_KEYS"},
-		"Agent team":      {"TURING_AGENT_TEAM_ENABLED", "TURING_MAX_DELEGATIONS_PER_RUN", "TURING_DELEGATION_RESULT_MAX_BYTES"},
+		"App port":             {"ORCHESTRATOR_PUBLIC_PORT"},
+		"Local engine":         {"TURING_LOCAL_ENGINE", "TURING_LOCAL_ENGINE_URL", "TURING_LOCAL_MODEL", "TURING_LOCAL_ENGINE_LABEL", "TURING_LOCAL_ENGINE_API_KEY", "OLLAMA_KEEP_ALIVE", "TURING_LOCAL_CONTEXT_WINDOW_TOKENS", "TURING_LOCAL_MAX_OUTPUT_TOKENS"},
+		"Remote model":         {"OPENAI_BASE_URL", "OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_CONTEXT_WINDOW_TOKENS", "OPENAI_MAX_OUTPUT_TOKENS"},
+		"External agents":      {"TURING_AGENT_API_KEYS"},
+		"Agent team":           {"TURING_AGENT_TEAM_ENABLED", "TURING_MAX_DELEGATIONS_PER_RUN", "TURING_DELEGATION_RESULT_MAX_BYTES"},
+		"Web search and fetch": {"TURING_WEB_ENABLED", "TURING_WEB_SEARCH_PROVIDER", "TURING_WEB_SEARCH_ENDPOINT", "TURING_WEB_SEARCH_API_KEY", "TURING_WEB_ALLOWED_DOMAINS", "TURING_WEB_DENIED_DOMAINS", "TURING_WEB_MAX_RESPONSE_BYTES", "TURING_WEB_TIMEOUT_MS"},
 		"Queue, limits and timeouts": {
 			"TURING_JOB_TIMEOUT_MS", "TURING_JOB_REAPER_INTERVAL_MS", "TURING_QUEUE_NO_WORKER_TIMEOUT_MS",
 			"TURING_QUEUE_MAX_WAIT_MS", "TURING_QUEUE_TIMEOUT_POLICY", "TURING_AUTOMATION_TICK_MS",
@@ -477,7 +478,7 @@ func TestOnlyTheDocumentedKeysAreEditableSecrets(t *testing.T) {
 			got = append(got, key.Name)
 		}
 	}
-	want := []string{"TURING_LOCAL_ENGINE_API_KEY", "OPENAI_API_KEY", "TURING_AGENT_API_KEYS"}
+	want := []string{"TURING_LOCAL_ENGINE_API_KEY", "OPENAI_API_KEY", "TURING_AGENT_API_KEYS", "TURING_WEB_SEARCH_API_KEY"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("editable secrets = %v, want %v", got, want)
 	}

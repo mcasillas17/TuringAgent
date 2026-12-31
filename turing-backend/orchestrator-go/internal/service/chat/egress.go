@@ -83,6 +83,7 @@ type egressContext struct {
 	MemorySnapshot            repository.MemoryEgressSnapshot
 	RemoteMCPServers          []repository.RemoteMCPServerEgress
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress
+	WebDestinations           []repository.WebEgressDestination
 }
 
 type remoteMCPChallengeDestination struct {
@@ -113,6 +114,7 @@ type egressChallengePayload struct {
 	MemorySnapshotFingerprint string                                 `json:"memory_snapshot_fingerprint"`
 	RemoteMCPServers          []remoteMCPChallengeDestination        `json:"remote_mcp_servers,omitempty"`
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints,omitempty"`
+	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
 }
 
 func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareRemoteEgressRequest) (*turingv1.PrepareRemoteEgressResponse, error) {
@@ -176,6 +178,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 		MemorySnapshotFingerprint: resolved.MemorySnapshotFingerprint,
 		RemoteMCPServers:          toChallengeRemoteMCPServers(resolved.RemoteMCPServers),
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(resolved.IntegrationEndpoints),
+		WebDestinations:           repository.CloneWebDestinations(resolved.WebDestinations),
 	}
 	challenge, err := s.signEgressChallenge(payload)
 	if err != nil {
@@ -197,6 +200,7 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 			ExpiresAt:            timestamppb.New(time.Unix(0, payload.ExpiresAtUnixNano).UTC()),
 			RemoteMcpServers:     repository.RemoteMCPServersProto(resolved.RemoteMCPServers),
 			IntegrationEndpoints: repository.IntegrationEndpointsProto(resolved.IntegrationEndpoints),
+			WebDestinations:      repository.WebDestinationsProto(resolved.WebDestinations),
 			SelectedTools:        append([]string(nil), resolved.SelectedTools...),
 			Skills:               disclosedSkills,
 			MemoryNotes:          toProtoMemoryEgressDisclosures(*resolved),
@@ -329,6 +333,7 @@ func (s *Server) applyRemoteEgress(
 		MemorySnapshotFingerprint: payload.MemorySnapshotFingerprint,
 		RemoteMCPServers:          fromChallengeRemoteMCPServers(payload.RemoteMCPServers),
 		IntegrationEndpoints:      cloneChallengeIntegrationEndpoints(payload.IntegrationEndpoints),
+		WebDestinations:           repository.CloneWebDestinations(payload.WebDestinations),
 		ConsentGrantedAt:          repository.FormatTimestamp(s.now().UTC()),
 	}
 	currentModel := input.Model
@@ -591,7 +596,22 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			return nil, status.Error(codes.FailedPrecondition, "integration egress entry is too large; shorten the connection name or disable integration tools")
 		}
 	}
-	if !providerEgress && len(resolved.RemoteMCPServers) == 0 && len(resolved.IntegrationEndpoints) == 0 {
+	if s.webDestinationResolver != nil {
+		resolved.WebDestinations, err = s.webDestinationResolver(ctx, resolved.SelectedTools)
+		if err != nil {
+			return nil, status.Error(codes.FailedPrecondition, "resolve web egress failed")
+		}
+	}
+	if len(resolved.WebDestinations) > repository.MaxWebDestinations {
+		return nil, status.Error(codes.FailedPrecondition, "too many web egress destinations")
+	}
+	for _, destination := range resolved.WebDestinations {
+		size, sizeErr := repository.WebDestinationEntrySize(destination)
+		if sizeErr != nil || size > repository.MaxWebDestinationEntryBytes {
+			return nil, status.Error(codes.FailedPrecondition, "web egress entry is too large; reduce domain rules or disable web tools")
+		}
+	}
+	if !providerEgress && len(resolved.RemoteMCPServers) == 0 && len(resolved.IntegrationEndpoints) == 0 && len(resolved.WebDestinations) == 0 {
 		return nil, nil
 	}
 	// Everything the enqueue will freeze is now known, so the route is rebuilt
@@ -689,6 +709,11 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
 	}
 	if len(resolved.IntegrationEndpoints) > 0 {
+		resolved.DataCategories = append(resolved.DataCategories,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
+	}
+	if len(resolved.WebDestinations) > 0 {
 		resolved.DataCategories = append(resolved.DataCategories,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
@@ -805,7 +830,7 @@ func validChallengePayload(payload egressChallengePayload) bool {
 		}
 	} else if payload.Endpoint != "" || payload.EndpointHost != "" ||
 		payload.ExternalAgentID != "" || payload.ExternalCredentialRefHash != "" ||
-		len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 {
+		len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 && len(payload.WebDestinations) == 0 {
 		return false
 	}
 	for index, category := range payload.DataCategories {
@@ -869,6 +894,21 @@ func validChallengePayload(payload egressChallengePayload) bool {
 			return false
 		}
 	}
+	if len(payload.WebDestinations) > repository.MaxWebDestinations {
+		return false
+	}
+	for index, destination := range payload.WebDestinations {
+		if !repository.ValidWebDestination(destination) {
+			return false
+		}
+		if index > 0 && repository.CompareWebDestination(payload.WebDestinations[index-1], destination) >= 0 {
+			return false
+		}
+		size, err := repository.WebDestinationEntrySize(destination)
+		if err != nil || size > repository.MaxWebDestinationEntryBytes {
+			return false
+		}
+	}
 	return true
 }
 
@@ -888,6 +928,13 @@ func payloadMatchesEgressContext(payload egressChallengePayload, resolved egress
 		slices.EqualFunc(payload.IntegrationEndpoints, resolved.IntegrationEndpoints, func(left, right repository.IntegrationEndpointEgress) bool {
 			return left.Endpoint == right.Endpoint && left.EndpointHost == right.EndpointHost &&
 				left.ConnectionID == right.ConnectionID && left.DisplayName == right.DisplayName && slices.Equal(left.Tools, right.Tools)
+		}) &&
+		slices.EqualFunc(payload.WebDestinations, resolved.WebDestinations, func(left, right repository.WebEgressDestination) bool {
+			return left.Kind == right.Kind && left.DisplayName == right.DisplayName &&
+				left.Endpoint == right.Endpoint && left.EndpointHost == right.EndpointHost &&
+				slices.Equal(left.Tools, right.Tools) &&
+				slices.Equal(left.AllowedDomains, right.AllowedDomains) &&
+				slices.Equal(left.DeniedDomains, right.DeniedDomains)
 		}) &&
 		slices.Equal(payload.DataCategories, categoryNumbers(resolved.DataCategories))
 }

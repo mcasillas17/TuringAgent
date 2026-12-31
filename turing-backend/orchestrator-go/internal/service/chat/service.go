@@ -43,6 +43,7 @@ type Server struct {
 	now                         func() time.Time
 	nonce                       func() (string, error)
 	integrationEndpointResolver func(context.Context, []string) ([]repository.IntegrationEndpointEgress, error)
+	webDestinationResolver      func(context.Context, []string) ([]repository.WebEgressDestination, error)
 	team                        teamRosterSource
 }
 
@@ -65,6 +66,12 @@ func NewWithEgressConfig(repo *repository.Repository, bus *events.Bus, runtimeSe
 		egress: egressConfig, now: time.Now, nonce: backendegress.NewChallengeNonce,
 		integrationEndpointResolver: repo.IntegrationEndpointsForTools,
 	}
+}
+
+// SetWebEgressResolver wires the orchestrator-owned web destination resolver
+// used when preparing and validating per-run remote egress consent.
+func (s *Server) SetWebEgressResolver(resolver func(context.Context, []string) ([]repository.WebEgressDestination, error)) {
+	s.webDestinationResolver = resolver
 }
 
 func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.ChatService_SendMessageServer) error {

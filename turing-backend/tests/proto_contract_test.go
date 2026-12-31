@@ -34,6 +34,7 @@ func TestProtoContractsDefineRequiredServices(t *testing.T) {
 		},
 		"mcp.proto":    {"message McpRequest", "message McpResult"},
 		"health.proto": {"service HealthService", "rpc Check", "rpc Version"},
+		"web.proto":    {"service WebService", "rpc ListWebTools", "rpc CallWebTool", "message WebToolDescriptor"},
 		// Memory is a vault the user can open. The public surface lists state
 		// and tiers, toggles memory, promotes or rejects a candidate, applies a
 		// profile edit, and saves the two pinned documents the user authors by
@@ -679,6 +680,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, disclosure, "skills", 12, protoreflect.MessageKind, true, "turing.v1.SkillEgressDisclosure")
 	assertProtoField(t, disclosure, "memory_notes", 13, protoreflect.MessageKind, true, "turing.v1.MemoryEgressDisclosure")
 	assertProtoField(t, disclosure, "memory_profile_may_be_sent", 14, protoreflect.BoolKind, false, "")
+	assertProtoField(t, disclosure, "web_destinations", 15, protoreflect.MessageKind, true, "turing.v1.WebEgressDestination")
 	// Membership is exact, not merely inclusive: this is the message the user
 	// reads before consenting, so a field appended without being pinned here
 	// is an undisclosed egress channel, the change class that churned field 15
@@ -688,7 +690,20 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"endpoint_host": 5, "external_agent_id": 6, "data_categories": 7,
 		"expires_at": 8, "remote_mcp_servers": 9, "selected_tools": 10,
 		"integration_endpoints": 11, "skills": 12, "memory_notes": 13,
-		"memory_profile_may_be_sent": 14,
+		"memory_profile_may_be_sent": 14, "web_destinations": 15,
+	})
+
+	webDest := common.Messages().ByName("WebEgressDestination")
+	assertProtoField(t, webDest, "kind", 1, protoreflect.StringKind, false, "")
+	assertProtoField(t, webDest, "display_name", 2, protoreflect.StringKind, false, "")
+	assertProtoField(t, webDest, "endpoint", 3, protoreflect.StringKind, false, "")
+	assertProtoField(t, webDest, "endpoint_host", 4, protoreflect.StringKind, false, "")
+	assertProtoField(t, webDest, "tools", 5, protoreflect.StringKind, true, "")
+	assertProtoField(t, webDest, "allowed_domains", 6, protoreflect.StringKind, true, "")
+	assertProtoField(t, webDest, "denied_domains", 7, protoreflect.StringKind, true, "")
+	assertProtoFieldMembers(t, webDest, map[protoreflect.Name]protoreflect.FieldNumber{
+		"kind": 1, "display_name": 2, "endpoint": 3, "endpoint_host": 4,
+		"tools": 5, "allowed_domains": 6, "denied_domains": 7,
 	})
 
 	// The disclosure is what the user reads before consenting, so its memory
@@ -751,6 +766,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, decision, "remote_mcp_servers", 17, protoreflect.MessageKind, true, "turing.v1.RemoteMcpEgressDestination")
 	assertProtoField(t, decision, "integration_endpoints", 18, protoreflect.MessageKind, true, "turing.v1.IntegrationEgressDestination")
 	assertProtoField(t, decision, "memory_snapshot_fingerprint", 19, protoreflect.StringKind, false, "")
+	assertProtoField(t, decision, "web_destinations", 20, protoreflect.MessageKind, true, "turing.v1.WebEgressDestination")
 	// The decision is the frozen record of what the disclosure's consent
 	// covered; the same exactness applies — an unpinned field here is consent
 	// scope nobody reviewed.
@@ -763,6 +779,7 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"memory_profile_applicable": 14, "external_credential_ref_hash": 15,
 		"request_digest": 16, "remote_mcp_servers": 17,
 		"integration_endpoints": 18, "memory_snapshot_fingerprint": 19,
+		"web_destinations": 20,
 	})
 
 	provider := common.Messages().ByName("ProviderConfig")

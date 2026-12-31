@@ -808,6 +808,7 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     $core.Iterable<SkillEgressDisclosure>? skills,
     $core.Iterable<MemoryEgressDisclosure>? memoryNotes,
     $core.bool? memoryProfileMayBeSent,
+    $core.Iterable<WebEgressDestination>? webDestinations,
   }) {
     final result = RemoteEgressDisclosure._();
     if (challenge != null) result.challenge = challenge;
@@ -827,6 +828,7 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     if (memoryNotes != null) result.memoryNotes.addAll(memoryNotes);
     if (memoryProfileMayBeSent != null)
       result.memoryProfileMayBeSent = memoryProfileMayBeSent;
+    if (webDestinations != null) result.webDestinations.addAll(webDestinations);
     return result;
   }
 
@@ -869,6 +871,8 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     ..pPM<MemoryEgressDisclosure>(13, _omitFieldNames ? '' : 'memoryNotes',
         subBuilder: MemoryEgressDisclosure.$_createMessage)
     ..aOB(14, _omitFieldNames ? '' : 'memoryProfileMayBeSent')
+    ..pPM<WebEgressDestination>(15, _omitFieldNames ? '' : 'webDestinations',
+        subBuilder: WebEgressDestination.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -991,6 +995,124 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
   $core.bool hasMemoryProfileMayBeSent() => $_has(13);
   @$pb.TagNumber(14)
   void clearMemoryProfileMayBeSent() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $pb.PbList<WebEgressDestination> get webDestinations => $_getList(14);
+}
+
+class WebEgressDestination extends $pb.GeneratedMessage {
+  factory WebEgressDestination({
+    $core.String? kind,
+    $core.String? displayName,
+    $core.String? endpoint,
+    $core.String? endpointHost,
+    $core.Iterable<$core.String>? tools,
+    $core.Iterable<$core.String>? allowedDomains,
+    $core.Iterable<$core.String>? deniedDomains,
+  }) {
+    final result = WebEgressDestination._();
+    if (kind != null) result.kind = kind;
+    if (displayName != null) result.displayName = displayName;
+    if (endpoint != null) result.endpoint = endpoint;
+    if (endpointHost != null) result.endpointHost = endpointHost;
+    if (tools != null) result.tools.addAll(tools);
+    if (allowedDomains != null) result.allowedDomains.addAll(allowedDomains);
+    if (deniedDomains != null) result.deniedDomains.addAll(deniedDomains);
+    return result;
+  }
+
+  WebEgressDestination._();
+
+  factory WebEgressDestination.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WebEgressDestination()..mergeFromBuffer(data, registry);
+  factory WebEgressDestination.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      WebEgressDestination()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'WebEgressDestination',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: WebEgressDestination.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'kind')
+    ..aOS(2, _omitFieldNames ? '' : 'displayName')
+    ..aOS(3, _omitFieldNames ? '' : 'endpoint')
+    ..aOS(4, _omitFieldNames ? '' : 'endpointHost')
+    ..pPS(5, _omitFieldNames ? '' : 'tools')
+    ..pPS(6, _omitFieldNames ? '' : 'allowedDomains')
+    ..pPS(7, _omitFieldNames ? '' : 'deniedDomains')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WebEgressDestination clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  WebEgressDestination copyWith(void Function(WebEgressDestination) updates) =>
+      super.copyWith((message) => updates(message as WebEgressDestination))
+          as WebEgressDestination;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use WebEgressDestination() / WebEgressDestination.new instead')
+  static WebEgressDestination create() => WebEgressDestination._();
+  static $pb.GeneratedMessage $_createMessage() => WebEgressDestination._();
+  @$core.override
+  WebEgressDestination createEmptyInstance() => WebEgressDestination._();
+  @$core.pragma('dart2js:noInline')
+  static WebEgressDestination getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<WebEgressDestination>(
+          WebEgressDestination.$_createMessage);
+  static WebEgressDestination? _defaultInstance;
+
+  /// "fetch" for web.fetch or "search" for web.search.
+  @$pb.TagNumber(1)
+  $core.String get kind => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set kind($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKind() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get displayName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set displayName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDisplayName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDisplayName() => $_clearField(2);
+
+  /// Canonical HTTPS endpoint for web.search; empty for web.fetch.
+  @$pb.TagNumber(3)
+  $core.String get endpoint => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set endpoint($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEndpoint() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEndpoint() => $_clearField(3);
+
+  /// Host or scope shown in disclosures and run notices.
+  @$pb.TagNumber(4)
+  $core.String get endpointHost => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set endpointHost($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEndpointHost() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEndpointHost() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get tools => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get allowedDomains => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $pb.PbList<$core.String> get deniedDomains => $_getList(6);
 }
 
 class MemoryEgressDisclosure extends $pb.GeneratedMessage {
@@ -1482,6 +1604,7 @@ class RunEgressDecision extends $pb.GeneratedMessage {
     $core.Iterable<RemoteMcpEgressDestination>? remoteMcpServers,
     $core.Iterable<IntegrationEgressDestination>? integrationEndpoints,
     $core.String? memorySnapshotFingerprint,
+    $core.Iterable<WebEgressDestination>? webDestinations,
   }) {
     final result = RunEgressDecision._();
     if (decisionId != null) result.decisionId = decisionId;
@@ -1510,6 +1633,7 @@ class RunEgressDecision extends $pb.GeneratedMessage {
       result.integrationEndpoints.addAll(integrationEndpoints);
     if (memorySnapshotFingerprint != null)
       result.memorySnapshotFingerprint = memorySnapshotFingerprint;
+    if (webDestinations != null) result.webDestinations.addAll(webDestinations);
     return result;
   }
 
@@ -1555,6 +1679,8 @@ class RunEgressDecision extends $pb.GeneratedMessage {
         18, _omitFieldNames ? '' : 'integrationEndpoints',
         subBuilder: IntegrationEgressDestination.$_createMessage)
     ..aOS(19, _omitFieldNames ? '' : 'memorySnapshotFingerprint')
+    ..pPM<WebEgressDestination>(20, _omitFieldNames ? '' : 'webDestinations',
+        subBuilder: WebEgressDestination.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1730,6 +1856,9 @@ class RunEgressDecision extends $pb.GeneratedMessage {
   $core.bool hasMemorySnapshotFingerprint() => $_has(18);
   @$pb.TagNumber(19)
   void clearMemorySnapshotFingerprint() => $_clearField(19);
+
+  @$pb.TagNumber(20)
+  $pb.PbList<WebEgressDestination> get webDestinations => $_getList(19);
 }
 
 class AgentDescriptor extends $pb.GeneratedMessage {

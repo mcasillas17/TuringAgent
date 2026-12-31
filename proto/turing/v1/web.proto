@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/struct.proto";
+import "turing/v1/common.proto";
+
+// One orchestrator-owned web tool advertised to the runtime.
+message WebToolDescriptor {
+  string tool_name = 1;
+  string description = 2;
+  google.protobuf.Struct schema = 3;
+  bool read_only = 4;
+  ToolPolicy policy = 5;
+}
+
+message ListWebToolsRequest {}
+
+message ListWebToolsResponse {
+  repeated WebToolDescriptor tools = 1;
+}
+
+message CallWebToolRequest {
+  string run_id = 1;
+  string approval_id = 2;
+  string tool_name = 3;
+  google.protobuf.Struct args = 4;
+}
+
+message CallWebToolResponse {
+  google.protobuf.Struct result = 1;
+}
+
+// Internal-only service: the runtime discovers and invokes web.search and
+// web.fetch through the orchestrator, which owns SSRF enforcement, domain
+// policy, search provider credentials, egress consent verification, and
+// untrusted content framing.
+service WebService {
+  rpc ListWebTools(ListWebToolsRequest) returns (ListWebToolsResponse);
+  rpc CallWebTool(CallWebToolRequest) returns (CallWebToolResponse);
+}

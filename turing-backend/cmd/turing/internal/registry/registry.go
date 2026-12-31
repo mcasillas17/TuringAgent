@@ -44,11 +44,12 @@ const (
 	sectionRemote = "Remote model"
 	sectionAgents = "External agents"
 	sectionTeam   = "Agent team"
+	sectionWeb    = "Web search and fetch"
 	sectionQueue  = "Queue, limits and timeouts"
 )
 
 // Sections are the editable sections, in menu order.
-var Sections = []string{sectionPort, sectionLocal, sectionRemote, sectionAgents, sectionTeam, sectionQueue}
+var Sections = []string{sectionPort, sectionLocal, sectionRemote, sectionAgents, sectionTeam, sectionWeb, sectionQueue}
 
 func generated(name string) Key {
 	return Key{Name: name, Kind: Secret, Generated: true}
@@ -129,6 +130,14 @@ var table = []Key{
 	setting("TURING_AGENT_TEAM_ENABLED", sectionTeam, Boolean),
 	setting("TURING_MAX_DELEGATIONS_PER_RUN", sectionTeam, Number),
 	setting("TURING_DELEGATION_RESULT_MAX_BYTES", sectionTeam, Number),
+	setting("TURING_WEB_ENABLED", sectionWeb, Boolean),
+	setting("TURING_WEB_SEARCH_PROVIDER", sectionWeb, Choice).withChoices("brave", "tavily", "generic"),
+	setting("TURING_WEB_SEARCH_ENDPOINT", sectionWeb, URL),
+	setting("TURING_WEB_SEARCH_API_KEY", sectionWeb, Secret),
+	setting("TURING_WEB_ALLOWED_DOMAINS", sectionWeb, Text),
+	setting("TURING_WEB_DENIED_DOMAINS", sectionWeb, Text),
+	setting("TURING_WEB_MAX_RESPONSE_BYTES", sectionWeb, Number),
+	setting("TURING_WEB_TIMEOUT_MS", sectionWeb, Number),
 	setting("TURING_MODEL_TIMEOUT_MS", sectionQueue, Number),
 	setting("TURING_TOOL_TIMEOUT_MS", sectionQueue, Number),
 	setting("TURING_APPROVAL_TIMEOUT_MS", sectionQueue, Number),

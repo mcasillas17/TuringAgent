@@ -22,6 +22,9 @@ const (
 	MaxIntegrationEndpoints          = 16
 	MaxIntegrationEndpointEntryBytes = 768
 	maxIntegrationDisplayNameRunes   = 64
+
+	MaxWebDestinations          = backendegress.MaxWebDestinations
+	MaxWebDestinationEntryBytes = backendegress.MaxWebDestinationEntryBytes
 )
 
 type IntegrationEndpointEgress struct {
@@ -30,6 +33,21 @@ type IntegrationEndpointEgress struct {
 	ConnectionID string   `json:"connection_id"`
 	DisplayName  string   `json:"display_name"`
 	Tools        []string `json:"tools"`
+}
+
+type WebEgressDestination struct {
+	Kind           string   `json:"kind"`
+	DisplayName    string   `json:"display_name"`
+	Endpoint       string   `json:"endpoint"`
+	EndpointHost   string   `json:"endpoint_host"`
+	Tools          []string `json:"tools"`
+	AllowedDomains []string `json:"allowed_domains,omitempty"`
+	DeniedDomains  []string `json:"denied_domains,omitempty"`
+}
+
+func WebDestinationEntrySize(entry WebEgressDestination) (int, error) {
+	encoded, err := json.Marshal(entry)
+	return len(encoded), err
 }
 
 type SkillEgressInfo struct {
@@ -91,6 +109,7 @@ type PendingEgressDecision struct {
 	ConsentGrantedAt          string
 	RemoteMCPServers          []RemoteMCPServerEgress
 	IntegrationEndpoints      []IntegrationEndpointEgress
+	WebDestinations           []WebEgressDestination
 }
 
 type RunEgressDecision struct {
@@ -115,6 +134,7 @@ type RunEgressDecision struct {
 	ConsentGrantedAt          string                      `json:"consentGrantedAt"`
 	RemoteMCPServers          []RemoteMCPServerEgress     `json:"remoteMcpServers"`
 	IntegrationEndpoints      []IntegrationEndpointEgress `json:"integrationEndpoints"`
+	WebDestinations           []WebEgressDestination      `json:"webDestinations,omitempty"`
 }
 
 func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgressDecision, error) {
@@ -126,11 +146,13 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 	normalized.SelectedTools = append([]string(nil), input.SelectedTools...)
 	normalized.RemoteMCPServers = append([]RemoteMCPServerEgress{}, input.RemoteMCPServers...)
 	normalized.IntegrationEndpoints = cloneIntegrationEndpoints(input.IntegrationEndpoints)
+	normalized.WebDestinations = CloneWebDestinations(input.WebDestinations)
 	slices.Sort(normalized.SelectedTools)
 	slices.SortFunc(normalized.RemoteMCPServers, func(left, right RemoteMCPServerEgress) int {
 		return strings.Compare(left.ServerName, right.ServerName)
 	})
 	sortIntegrationEndpoints(normalized.IntegrationEndpoints)
+	SortWebDestinations(normalized.WebDestinations)
 	if normalized.Version != RunEgressDecisionVersion ||
 		normalized.ChallengeNonce == "" ||
 		normalized.ChallengeFingerprint == "" ||
@@ -151,7 +173,7 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 		}
 	} else if normalized.Endpoint != "" || normalized.EndpointHost != "" ||
 		normalized.ExternalAgentID != "" || normalized.ExternalCredentialRefHash != "" ||
-		len(normalized.RemoteMCPServers) == 0 && len(normalized.IntegrationEndpoints) == 0 {
+		len(normalized.RemoteMCPServers) == 0 && len(normalized.IntegrationEndpoints) == 0 && len(normalized.WebDestinations) == 0 {
 		return nil, ErrEgressDecisionInvalid
 	}
 	if len(normalized.DataCategories) == 0 {
@@ -198,6 +220,19 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 			return nil, ErrEgressDecisionInvalid
 		}
 	}
+	if len(normalized.WebDestinations) > MaxWebDestinations {
+		return nil, ErrEgressDecisionInvalid
+	}
+	for index, destination := range normalized.WebDestinations {
+		if !ValidWebDestination(destination) ||
+			(index > 0 && CompareWebDestination(normalized.WebDestinations[index-1], destination) >= 0) {
+			return nil, ErrEgressDecisionInvalid
+		}
+		size, err := WebDestinationEntrySize(destination)
+		if err != nil || size > MaxWebDestinationEntryBytes {
+			return nil, ErrEgressDecisionInvalid
+		}
+	}
 	if _, err := time.Parse(time.RFC3339Nano, normalized.ConsentGrantedAt); err != nil {
 		return nil, ErrEgressDecisionInvalid
 	}
@@ -222,11 +257,13 @@ func clonePendingEgressDecision(input *PendingEgressDecision) *PendingEgressDeci
 	cloned.SelectedTools = append([]string(nil), input.SelectedTools...)
 	cloned.RemoteMCPServers = append([]RemoteMCPServerEgress{}, input.RemoteMCPServers...)
 	cloned.IntegrationEndpoints = cloneIntegrationEndpoints(input.IntegrationEndpoints)
+	cloned.WebDestinations = CloneWebDestinations(input.WebDestinations)
 	slices.Sort(cloned.SelectedTools)
 	slices.SortFunc(cloned.RemoteMCPServers, func(left, right RemoteMCPServerEgress) int {
 		return strings.Compare(left.ServerName, right.ServerName)
 	})
 	sortIntegrationEndpoints(cloned.IntegrationEndpoints)
+	SortWebDestinations(cloned.WebDestinations)
 	return &cloned
 }
 
@@ -304,6 +341,14 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 	if err != nil {
 		return RunEgressDecision{}, err
 	}
+	webDestinations := CloneWebDestinations(pending.WebDestinations)
+	if webDestinations == nil {
+		webDestinations = []WebEgressDestination{}
+	}
+	webDestinationsJSON, err := json.Marshal(webDestinations)
+	if err != nil {
+		return RunEgressDecision{}, err
+	}
 	decision := RunEgressDecision{
 		DecisionID:                ids.New("egress"),
 		RunID:                     runID,
@@ -326,6 +371,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		ConsentGrantedAt:          pending.ConsentGrantedAt,
 		RemoteMCPServers:          append([]RemoteMCPServerEgress{}, pending.RemoteMCPServers...),
 		IntegrationEndpoints:      cloneIntegrationEndpoints(pending.IntegrationEndpoints),
+		WebDestinations:           webDestinations,
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO run_egress_decisions (
@@ -335,8 +381,8 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 			endpoint, endpoint_host, data_categories_json, selected_tools_json,
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
-			integration_endpoints_json, memory_snapshot_fingerprint
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		decision.DecisionID,
 		decision.Version,
@@ -359,6 +405,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		string(remoteMCPServersJSON),
 		string(integrationEndpointsJSON),
 		decision.MemorySnapshotFingerprint,
+		string(webDestinationsJSON),
 	)
 	if err != nil {
 		if isUniqueViolation(err) &&
@@ -373,7 +420,7 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (RunEgressDecision, error) {
 	var decision RunEgressDecision
 	var externalAgentID sql.NullString
-	var categoriesJSON, toolsJSON, remoteMCPServersJSON, integrationEndpointsJSON string
+	var categoriesJSON, toolsJSON, remoteMCPServersJSON, integrationEndpointsJSON, webDestinationsJSON string
 	err := r.db.QueryRowContext(ctx, `
 		SELECT decision_id, run_id, decision_version, challenge_nonce,
 			challenge_fingerprint, request_digest, provider, model_name, external_agent_id,
@@ -381,7 +428,7 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 			endpoint, endpoint_host, data_categories_json, selected_tools_json,
 			skill_snapshot_fingerprint, recall_applicable,
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
-			integration_endpoints_json, memory_snapshot_fingerprint
+			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json
 		FROM run_egress_decisions
 		WHERE run_id = ?
 	`, runID).Scan(
@@ -406,6 +453,7 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 		&remoteMCPServersJSON,
 		&integrationEndpointsJSON,
 		&decision.MemorySnapshotFingerprint,
+		&webDestinationsJSON,
 	)
 	if err != nil {
 		return RunEgressDecision{}, err
@@ -426,7 +474,38 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 	if err := json.Unmarshal([]byte(integrationEndpointsJSON), &decision.IntegrationEndpoints); err != nil {
 		return RunEgressDecision{}, err
 	}
+	if err := json.Unmarshal([]byte(webDestinationsJSON), &decision.WebDestinations); err != nil {
+		return RunEgressDecision{}, err
+	}
 	return decision, nil
+}
+
+// RunAllowsWeb verifies that the run carries a persisted egress decision
+// authorizing the named web tool, its current endpoint (for web.search), and
+// its exact domain allowlist/denylist (for web.fetch).
+func (r *Repository) RunAllowsWeb(ctx context.Context, runID, kind, endpoint, toolName string, allowedDomains, deniedDomains []string) (bool, error) {
+	decision, err := r.GetRunEgressDecision(ctx, runID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !slices.Contains(decision.SelectedTools, backendegress.WebServerName+"/"+toolName) ||
+		!slices.Contains(decision.DataCategories, "EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS") ||
+		!slices.Contains(decision.DataCategories, "EGRESS_DATA_CATEGORY_TOOL_RESULTS") {
+		return false, nil
+	}
+	for _, destination := range decision.WebDestinations {
+		if destination.Kind == kind &&
+			destination.Endpoint == endpoint &&
+			slices.Contains(destination.Tools, toolName) &&
+			slices.Equal(destination.AllowedDomains, allowedDomains) &&
+			slices.Equal(destination.DeniedDomains, deniedDomains) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (r *Repository) RunAllowsIntegration(ctx context.Context, runID, endpoint, connectionID, toolName string) (bool, error) {
@@ -676,4 +755,68 @@ func IntegrationEndpointsProto(destinations []IntegrationEndpointEgress) []*turi
 		}
 	}
 	return result
+}
+
+func WebDestinationsProto(destinations []WebEgressDestination) []*turingv1.WebEgressDestination {
+	result := make([]*turingv1.WebEgressDestination, len(destinations))
+	for index, destination := range destinations {
+		result[index] = &turingv1.WebEgressDestination{
+			Kind:           destination.Kind,
+			DisplayName:    destination.DisplayName,
+			Endpoint:       destination.Endpoint,
+			EndpointHost:   destination.EndpointHost,
+			Tools:          append([]string(nil), destination.Tools...),
+			AllowedDomains: append([]string(nil), destination.AllowedDomains...),
+			DeniedDomains:  append([]string(nil), destination.DeniedDomains...),
+		}
+	}
+	return result
+}
+
+func CloneWebDestinations(input []WebEgressDestination) []WebEgressDestination {
+	if len(input) == 0 {
+		return nil
+	}
+	result := make([]WebEgressDestination, len(input))
+	for index := range input {
+		result[index] = input[index]
+		result[index].Tools = append([]string(nil), input[index].Tools...)
+		slices.Sort(result[index].Tools)
+		if len(input[index].AllowedDomains) > 0 {
+			result[index].AllowedDomains = append([]string(nil), input[index].AllowedDomains...)
+			slices.Sort(result[index].AllowedDomains)
+		} else {
+			result[index].AllowedDomains = nil
+		}
+		if len(input[index].DeniedDomains) > 0 {
+			result[index].DeniedDomains = append([]string(nil), input[index].DeniedDomains...)
+			slices.Sort(result[index].DeniedDomains)
+		} else {
+			result[index].DeniedDomains = nil
+		}
+	}
+	return result
+}
+
+func SortWebDestinations(input []WebEgressDestination) {
+	slices.SortFunc(input, CompareWebDestination)
+}
+
+func CompareWebDestination(left, right WebEgressDestination) int {
+	if compared := strings.Compare(left.Kind, right.Kind); compared != 0 {
+		return compared
+	}
+	return strings.Compare(left.Endpoint, right.Endpoint)
+}
+
+func ValidWebDestination(destination WebEgressDestination) bool {
+	return backendegress.ValidateWebDestinationShape(
+		destination.Kind,
+		destination.DisplayName,
+		destination.Endpoint,
+		destination.EndpointHost,
+		destination.Tools,
+		destination.AllowedDomains,
+		destination.DeniedDomains,
+	) == nil
 }

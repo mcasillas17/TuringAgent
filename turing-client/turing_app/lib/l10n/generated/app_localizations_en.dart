@@ -655,6 +655,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Connected-account destinations:';
 
   @override
+  String get egressDialogWebHeading => 'Web destinations:';
+
+  @override
+  String egressDialogWebAllowedDomains(String domains) {
+    return 'Allowed domains: $domains';
+  }
+
+  @override
+  String egressDialogWebDeniedDomains(String domains) {
+    return 'Blocked domains: $domains';
+  }
+
+  @override
   String get egressDialogSkillsHeading => 'Skills that may be sent:';
 
   @override

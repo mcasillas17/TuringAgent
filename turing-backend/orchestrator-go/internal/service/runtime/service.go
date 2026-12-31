@@ -745,6 +745,10 @@ func (s *Server) filterRegisteredWorkerTools(
 	if err != nil {
 		return nil, nil, err
 	}
+	webCollision, err := s.repo.WebNameCollision(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, tool := range discovered {
 		if teamCollision != "" && repository.IsTeamServerName(tool.ServerName) {
 			delete(filteredCapabilities.tools, tool.ServerName+"/"+tool.ToolName)
@@ -752,7 +756,7 @@ func (s *Server) filterRegisteredWorkerTools(
 		}
 		var available bool
 		var err error
-		if repository.IsPseudoServerName(tool.ServerName) {
+		if repository.IsPseudoServerName(tool.ServerName) && (webCollision == "" || !repository.IsWebServerName(tool.ServerName)) {
 			available, err = s.repo.PseudoServerToolAvailable(ctx, tool.ServerName, tool.ToolName)
 		} else {
 			available, err = s.repo.MCPToolAvailable(ctx, tool.ServerName, tool.ToolName)
@@ -3891,6 +3895,7 @@ func toProtoEgressDecision(decision *repository.RunEgressDecision) *turingv1.Run
 		RequestDigest:             decision.RequestDigest,
 		RemoteMcpServers:          remoteMCPServers,
 		IntegrationEndpoints:      integrationEndpoints,
+		WebDestinations:           repository.WebDestinationsProto(decision.WebDestinations),
 		MemorySnapshotFingerprint: decision.MemorySnapshotFingerprint,
 	}
 }

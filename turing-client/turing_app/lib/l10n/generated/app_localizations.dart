@@ -1127,6 +1127,24 @@ abstract class AppLocalizations {
   /// **'Connected-account destinations:'**
   String get egressDialogIntegrationHeading;
 
+  /// No description provided for @egressDialogWebHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Web destinations:'**
+  String get egressDialogWebHeading;
+
+  /// No description provided for @egressDialogWebAllowedDomains.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed domains: {domains}'**
+  String egressDialogWebAllowedDomains(String domains);
+
+  /// No description provided for @egressDialogWebDeniedDomains.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked domains: {domains}'**
+  String egressDialogWebDeniedDomains(String domains);
+
   /// No description provided for @egressDialogSkillsHeading.
   ///
   /// In en, this message translates to:

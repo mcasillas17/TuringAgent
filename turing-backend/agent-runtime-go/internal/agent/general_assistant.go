@@ -56,6 +56,9 @@ type GeneralAssistantTools struct {
 	// answers with an empty list when memory is off, and the registry rebuild it
 	// publishes takes the tools away without a restart.
 	MemoryTools func(context.Context) (ToolLister, error)
+	// WebTools discovers orchestrator-owned web.search and web.fetch tools
+	// per registry build so policy changes take effect on registry refresh.
+	WebTools func(context.Context) (ToolLister, error)
 	// Team is the orchestrator's internal team facet. A run is offered the
 	// team tool it was given when it was enqueued, asked for per run and never
 	// cached, and a team.delegate call is dispatched through it. Nil means
@@ -990,6 +993,24 @@ discoveryLoop:
 					return nil, loadErr
 				}
 				servers[backendegress.MemoryServerName] = memoryClient
+			}
+			if a.tools.WebTools != nil {
+				// Never overwrite a pre-upgrade registered MCP server named "web":
+				// the orchestrator withholds built-in web tools under a collision so
+				// an existing user server stays intact when upgrading.
+				if _, exists := servers[backendegress.WebServerName]; !exists {
+					webClient, loadErr := a.tools.WebTools(ctx)
+					if loadErr != nil {
+						a.registryMu.Lock()
+						discovery.err = loadErr
+						discovery.retryAfterLeaderCancel = discovery.generation != a.registryGeneration || parentCtx.Err() != nil
+						a.discovery = nil
+						close(discovery.done)
+						a.registryMu.Unlock()
+						return nil, loadErr
+					}
+					servers[backendegress.WebServerName] = webClient
+				}
 			}
 		}
 		registry, err := BuildToolRegistry(ctx, servers)

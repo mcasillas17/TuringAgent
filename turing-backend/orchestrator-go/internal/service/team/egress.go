@@ -52,11 +52,18 @@ type delegationEgressChallenge struct {
 	MemorySnapshotFingerprint string                                 `json:"memory_snapshot_fingerprint"`
 	RemoteMCPServers          []repository.RemoteMCPServerEgress     `json:"remote_mcp_servers"`
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints"`
+	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
 }
 
 // SetEgressSigningSecret is TURING_EGRESS_SIGNING_SECRET. Without it no task
 // can be consented to, as no send can.
 func (s *Server) SetEgressSigningSecret(secret string) { s.egressSecret = secret }
+
+// SetWebEgressResolver wires the orchestrator-owned web destination resolver
+// for child delegation egress consent.
+func (s *Server) SetWebEgressResolver(resolver func(context.Context, []string) ([]repository.WebEgressDestination, error)) {
+	s.webDestinationResolver = resolver
+}
 
 // PrepareDelegationEgress is the disclosure for a task waiting for consent:
 // where its tool calls may go and what may leave the machine, read from the
@@ -92,6 +99,7 @@ func (s *Server) PrepareDelegationEgress(ctx context.Context, req *turingv1.Prep
 		RemoteMcpServers:     repository.RemoteMCPServersProto(challenge.RemoteMCPServers),
 		SelectedTools:        slices.Clone(challenge.SelectedTools),
 		IntegrationEndpoints: repository.IntegrationEndpointsProto(challenge.IntegrationEndpoints),
+		WebDestinations:      repository.WebDestinationsProto(challenge.WebDestinations),
 	}}, nil
 }
 
@@ -197,6 +205,7 @@ func (s *Server) consentedDecision(ctx context.Context, id string, consent *turi
 		ConsentGrantedAt:          repository.FormatTimestamp(s.now().UTC()),
 		RemoteMCPServers:          challenge.RemoteMCPServers,
 		IntegrationEndpoints:      challenge.IntegrationEndpoints,
+		WebDestinations:           repository.CloneWebDestinations(challenge.WebDestinations),
 	}, nil
 }
 
@@ -226,7 +235,14 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (delega
 	if err != nil {
 		return delegationEgressChallenge{}, status.Error(codes.Internal, "resolve integration egress failed")
 	}
-	if len(remotes) == 0 && len(integrations) == 0 {
+	var webDestinations []repository.WebEgressDestination
+	if s.webDestinationResolver != nil {
+		webDestinations, err = s.webDestinationResolver(ctx, egress.EgressTools)
+		if err != nil {
+			return delegationEgressChallenge{}, status.Error(codes.Internal, "resolve web egress failed")
+		}
+	}
+	if len(remotes) == 0 && len(integrations) == 0 && len(webDestinations) == 0 {
 		return delegationEgressChallenge{}, status.Error(codes.FailedPrecondition,
 			"the tools this task asked for no longer leave the machine; run it without them")
 	}
@@ -236,6 +252,14 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (delega
 	for _, destination := range integrations {
 		if size, err := repository.IntegrationEndpointEntrySize(destination); err != nil || size > repository.MaxIntegrationEndpointEntryBytes {
 			return delegationEgressChallenge{}, status.Error(codes.FailedPrecondition, "integration egress entry is too large; shorten the connection name or run the task without it")
+		}
+	}
+	if len(webDestinations) > repository.MaxWebDestinations {
+		return delegationEgressChallenge{}, status.Error(codes.FailedPrecondition, "too many web egress destinations")
+	}
+	for _, destination := range webDestinations {
+		if size, err := repository.WebDestinationEntrySize(destination); err != nil || size > repository.MaxWebDestinationEntryBytes {
+			return delegationEgressChallenge{}, status.Error(codes.FailedPrecondition, "web egress entry is too large; reduce domain rules or run the task without web tools")
 		}
 	}
 	if s.routes == nil {
@@ -263,6 +287,7 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (delega
 		MemorySnapshotFingerprint: egress.MemorySnapshotFingerprint,
 		RemoteMCPServers:          remotes,
 		IntegrationEndpoints:      integrations,
+		WebDestinations:           repository.CloneWebDestinations(webDestinations),
 	}, nil
 }
 

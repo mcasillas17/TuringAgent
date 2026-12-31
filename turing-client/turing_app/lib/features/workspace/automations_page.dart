@@ -925,7 +925,7 @@ class _AutomationSkills extends StatelessWidget {
 /// never touched on an unattended run, and nobody is there to see what a
 /// specialist was asked to do. Offering any here would be a tick that can only
 /// fail at Save.
-const _serversUnavailableToAutomations = {'integrations', 'memory', 'team'};
+const _serversUnavailableToAutomations = {'integrations', 'memory', 'team', 'web'};
 
 /// Every tool an automation may be allowed, with a tick against each.
 ///
@@ -950,8 +950,8 @@ class _AllowlistPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Connected-account integrations, memory tools and team delegation '
-          'are not available to automations.',
+          'Connected-account integrations, memory tools, web tools and team '
+          'delegation are not available to automations.',
           style: TextStyle(fontSize: 12.5, color: palette.textMuted),
         ),
         const SizedBox(height: 8),

@@ -45,6 +45,10 @@ var (
 	// tool. Delegation is offered only to attended runs: nobody is present on
 	// an unattended one to see what a specialist was asked to do.
 	ErrAutomationTeamToolUnsupported = errors.New("team tools are not available to automations")
+	// ErrAutomationWebToolUnsupported refuses an allowlist entry for a web
+	// tool. Web search and fetch require per-run interactive remote-egress
+	// consent, which an unattended automation cannot grant.
+	ErrAutomationWebToolUnsupported = errors.New("web tools are not available to automations")
 	// ErrAutomationGrantRevoked is an unattended run's consent withdrawn after
 	// it fired: its automation was deleted or disabled, or the pair it is
 	// about to use has left the automation's current allowlist.
@@ -223,6 +227,9 @@ func normalizeAllowedTools(tools []AutomationTool) ([]AutomationTool, error) {
 		}
 		if tool.ServerName == "team" {
 			return nil, ErrAutomationTeamToolUnsupported
+		}
+		if tool.ServerName == "web" {
+			return nil, ErrAutomationWebToolUnsupported
 		}
 		if _, duplicate := seen[tool]; duplicate {
 			continue
@@ -974,6 +981,23 @@ func unattendedGrantCheck(ctx context.Context, q rowQuerier, runID string, serve
 	case serverName == "skills" && (toolName == "skills_list" || toolName == "skill_view"):
 	case serverName == "memory" || serverName == "team":
 		call.Refusal = AutomationToolUnsupportedCode
+	case serverName == "web":
+		// Only refuse the orchestrator's web pseudo-server; a pre-upgrade
+		// user MCP server named "web" continues through the ordinary allowlist.
+		collision, colErr := webNameCollision(ctx, q)
+		if colErr != nil {
+			return UnattendedCall{}, colErr
+		}
+		if collision == "" {
+			call.Refusal = AutomationToolUnsupportedCode
+		} else {
+			switch err := state.Check(serverName, toolName); {
+			case errors.Is(err, ErrAutomationGrantRevoked):
+				call.Refusal = AutomationGrantRevokedCode
+			case errors.Is(err, ErrAutomationToolNotAllowlisted):
+				call.Refusal = AutomationToolNotAllowlistedCode
+			}
+		}
 	default:
 		switch err := state.Check(serverName, toolName); {
 		case errors.Is(err, ErrAutomationGrantRevoked):

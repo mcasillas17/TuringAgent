@@ -27,16 +27,65 @@ type DiscoveredTool struct {
 // The list lives here because three different layers ask the same question —
 // the upsert that writes the rows, the capability filter that decides what a
 // worker may see, and the trigger last restated in
-// schema/0024_delegation_groundwork.sql that refuses everything else with a
+// schema/0035_web_tools.sql that refuses everything else with a
 // NULL server. A name added to one and not the
 // others is a tool that registers and then vanishes.
 func IsPseudoServerName(serverName string) bool {
 	switch serverName {
-	case "skills", "integrations", "memory", "team":
+	case "skills", "integrations", "memory", "team", "web":
 		return true
 	default:
 		return false
 	}
+}
+
+// WebServerCollisionReason is shown while a pre-upgrade user MCP server is
+// named web in any letter case. Built-in web tools are withheld rather than
+// overwriting or capturing the user's server.
+const WebServerCollisionReason = "Built-in web tools are off: an MCP server named `web` exists. Remove it and register it under another name."
+
+// WebToolCollisionReason is shown while a third-party server provides a
+// present tool named web.*, which would collide with built-in web.search/web.fetch.
+func WebToolCollisionReason(serverName, toolName string) string {
+	return fmt.Sprintf("Built-in web tools are off: `%s` provides a tool named `%s`.", serverName, toolName)
+}
+
+// IsWebServerName reports whether a server name is web in any letter case.
+func IsWebServerName(serverName string) bool {
+	return strings.EqualFold(serverName, "web")
+}
+
+// WebNameCollision returns why built-in web tools are withheld because a
+// user-registered MCP server or tool collides with the web namespace, or ""
+// when nothing collides.
+func (r *Repository) WebNameCollision(ctx context.Context) (string, error) {
+	return webNameCollision(ctx, r.db)
+}
+
+func webNameCollision(ctx context.Context, q rowQuerier) (string, error) {
+	var serverNamedWeb bool
+	if err := q.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM mcp_servers WHERE lower(name) = 'web')
+	`).Scan(&serverNamedWeb); err != nil {
+		return "", err
+	}
+	if serverNamedWeb {
+		return WebServerCollisionReason, nil
+	}
+	var serverName, toolName string
+	err := q.QueryRowContext(ctx, `
+		SELECT server_name, tool_name FROM tools
+		WHERE present = 1 AND server_name <> 'web' AND lower(substr(tool_name, 1, 4)) = 'web.'
+		ORDER BY server_name, tool_name
+		LIMIT 1
+	`).Scan(&serverName, &toolName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return WebToolCollisionReason(serverName, toolName), nil
 }
 
 // TeamServerCollisionReason is shown while a user MCP server is named team in
@@ -108,6 +157,10 @@ func (r *Repository) UpsertTools(ctx context.Context, tools []DiscoveredTool) er
 	if err != nil {
 		return err
 	}
+	webCollision, err := webNameCollision(ctx, tx)
+	if err != nil {
+		return err
+	}
 	discoveredAt := now()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE tools
@@ -131,7 +184,7 @@ func (r *Repository) UpsertTools(ctx context.Context, tools []DiscoveredTool) er
 		if teamCollision != "" && IsTeamServerName(tool.ServerName) {
 			continue
 		}
-		if IsPseudoServerName(tool.ServerName) {
+		if IsPseudoServerName(tool.ServerName) && (webCollision == "" || !IsWebServerName(tool.ServerName)) {
 			_, err := tx.ExecContext(ctx, `
 				INSERT INTO tools (
 					id, server_name, tool_name, policy, schema_json, enabled, discovered_at, mcp_server_id, present
@@ -259,6 +312,13 @@ func (r *Repository) PseudoServerToolPolicy(ctx context.Context, serverName, too
 // approval wait — fails this, so a stopped run never touches the vault.
 func (r *Repository) MemoryDispatchActive(ctx context.Context, runID, toolName, expectedPolicy string) (bool, error) {
 	return pseudoServerDispatchActive(ctx, r.db, "memory", runID, toolName, expectedPolicy)
+}
+
+// WebDispatchActive answers whether one web tool call may still proceed
+// immediately before outbound HTTP I/O: the tool policy is unchanged, the run
+// is still executing, and its conversation is not being deleted.
+func (r *Repository) WebDispatchActive(ctx context.Context, runID, toolName, expectedPolicy string) (bool, error) {
+	return pseudoServerDispatchActive(ctx, r.db, "web", runID, toolName, expectedPolicy)
 }
 
 func pseudoServerDispatchActive(ctx context.Context, q rowQuerier, serverName, runID, toolName, expectedPolicy string) (bool, error) {
