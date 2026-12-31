@@ -26,6 +26,8 @@ import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/events.pbgrpc.dart' as eventgrpc;
 import '../generated/turing/v1/health.pb.dart' as healthpb;
 import '../generated/turing/v1/health.pbgrpc.dart' as healthgrpc;
+import '../generated/turing/v1/inbound_mcp.pb.dart' as inboundmcppb;
+import '../generated/turing/v1/inbound_mcp.pbgrpc.dart' as inboundmcpgrpc;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
 import '../generated/turing/v1/integrations.pbgrpc.dart' as integrationgrpc;
 import '../generated/turing/v1/mcp.pb.dart' as mcppb;
@@ -40,6 +42,8 @@ import '../generated/turing/v1/team.pb.dart' as teampb;
 import '../generated/turing/v1/team.pbgrpc.dart' as teamgrpc;
 import '../generated/turing/v1/telemetry.pb.dart' as telemetrypb;
 import '../generated/turing/v1/telemetry.pbgrpc.dart' as telemetrygrpc;
+import '../generated/turing/v1/webhooks.pb.dart' as webhookpb;
+import '../generated/turing/v1/webhooks.pbgrpc.dart' as webhookgrpc;
 import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
 import '../models/agent_profile.dart';
@@ -51,6 +55,7 @@ import '../models/audit.dart';
 import '../models/automation.dart';
 import '../models/external_agent.dart';
 import '../models/grpc_mappers.dart';
+import '../models/inbound_mcp.dart';
 import '../models/integration.dart';
 import '../models/memory.dart';
 import '../models/message.dart';
@@ -68,6 +73,7 @@ import '../models/skill.dart';
 import '../models/telemetry.dart';
 import '../models/tool_descriptor.dart';
 import '../models/turing_event.dart';
+import '../models/webhook.dart';
 import '../utils/protobuf_enum.dart';
 import 'api_client.dart';
 
@@ -168,6 +174,11 @@ class TuringGrpcApi
     _memory = memorygrpc.MemoryServiceClient(_channel, options: options);
     _devices = devicegrpc.DeviceServiceClient(_channel, options: options);
     _a2a = a2agrpc.A2aServiceClient(_channel, options: options);
+    _inboundMcp = inboundmcpgrpc.InboundMcpServiceClient(
+      _channel,
+      options: options,
+    );
+    _webhooks = webhookgrpc.WebhookServiceClient(_channel, options: options);
   }
 
   final String baseUrl;
@@ -191,6 +202,8 @@ class TuringGrpcApi
   late final memorygrpc.MemoryServiceClient _memory;
   late final devicegrpc.DeviceServiceClient _devices;
   late final a2agrpc.A2aServiceClient _a2a;
+  late final inboundmcpgrpc.InboundMcpServiceClient _inboundMcp;
+  late final webhookgrpc.WebhookServiceClient _webhooks;
 
   GrpcAuthMetadata get _metadata => GrpcAuthMetadata(apiKey: apiKey);
 
@@ -2174,6 +2187,179 @@ class TuringGrpcApi
         options: grpc.CallOptions(timeout: _startupUnaryTimeout),
       );
       return GrpcMappers.auditPageToModel(response);
+    });
+  }
+
+  @override
+  Future<List<InboundMcpClient>> listInboundMcpClients() {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.listInboundMcpClients(
+        inboundmcppb.ListInboundMcpClientsRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.clients
+          .map(GrpcMappers.inboundMcpClientToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<InboundMcpClientSecret> createInboundMcpClient({
+    required String name,
+    List<InboundMcpScope> scopes = const [],
+    List<String> allowedSessionIds = const [],
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.createInboundMcpClient(
+        inboundmcppb.CreateInboundMcpClientRequest(
+          name: name,
+          scopes: scopes.map(GrpcMappers.inboundMcpScopeToProto),
+          allowedSessionIds: allowedSessionIds,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundMcpClientSecretFromCreate(response);
+    });
+  }
+
+  @override
+  Future<InboundMcpClient> updateInboundMcpClientScopes({
+    required String clientId,
+    required List<InboundMcpScope> scopes,
+    List<String> allowedSessionIds = const [],
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.updateInboundMcpClientScopes(
+        inboundmcppb.UpdateInboundMcpClientScopesRequest(
+          clientId: clientId,
+          scopes: scopes.map(GrpcMappers.inboundMcpScopeToProto),
+          allowedSessionIds: allowedSessionIds,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundMcpClientToModel(response);
+    });
+  }
+
+  @override
+  Future<InboundMcpClientSecret> rotateInboundMcpClientToken({
+    required String clientId,
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.rotateInboundMcpClientToken(
+        inboundmcppb.RotateInboundMcpClientTokenRequest(clientId: clientId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundMcpClientSecretFromRotate(response);
+    });
+  }
+
+  @override
+  Future<InboundMcpClient> revokeInboundMcpClient({required String clientId}) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.revokeInboundMcpClient(
+        inboundmcppb.RevokeInboundMcpClientRequest(clientId: clientId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.inboundMcpClientToModel(response);
+    });
+  }
+
+  @override
+  Future<void> deleteInboundMcpClient({required String clientId}) {
+    return _statusCall('inbound_mcp', () async {
+      await _inboundMcp.deleteInboundMcpClient(
+        inboundmcppb.DeleteInboundMcpClientRequest(clientId: clientId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<List<InboundMcpEventSubscription>> listInboundMcpEventSubscriptions({
+    String clientId = '',
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      final response = await _inboundMcp.listInboundMcpEventSubscriptions(
+        inboundmcppb.ListInboundMcpEventSubscriptionsRequest(
+          clientId: clientId,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.subscriptions
+          .map(GrpcMappers.inboundMcpEventSubscriptionToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<void> revokeInboundMcpEventSubscription({
+    required String subscriptionId,
+  }) {
+    return _statusCall('inbound_mcp', () async {
+      await _inboundMcp.revokeInboundMcpEventSubscription(
+        inboundmcppb.RevokeInboundMcpEventSubscriptionRequest(
+          subscriptionId: subscriptionId,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<OutboundWebhooksCatalog> listWebhooks() {
+    return _statusCall('webhooks', () async {
+      final response = await _webhooks.listWebhooks(
+        webhookpb.ListWebhooksRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.outboundWebhooksCatalogToModel(response);
+    });
+  }
+
+  @override
+  Future<OutboundWebhook> createWebhook({
+    required String name,
+    required String displayName,
+    required String endpoint,
+    required WebhookAuthMode authMode,
+    required String credential,
+    required bool consentAcknowledged,
+  }) {
+    return _statusCall('webhooks', () async {
+      final response = await _webhooks.createWebhook(
+        webhookpb.CreateWebhookRequest(
+          name: name,
+          displayName: displayName,
+          endpoint: endpoint,
+          authMode: GrpcMappers.webhookAuthModeToProto(authMode),
+          credential: credential,
+          consentAcknowledged: consentAcknowledged,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.outboundWebhookToModel(response);
+    });
+  }
+
+  @override
+  Future<OutboundWebhook> revokeWebhook({required String webhookId}) {
+    return _statusCall('webhooks', () async {
+      final response = await _webhooks.revokeWebhook(
+        webhookpb.RevokeWebhookRequest(webhookId: webhookId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.outboundWebhookToModel(response);
+    });
+  }
+
+  @override
+  Future<void> deleteWebhook({required String webhookId}) {
+    return _statusCall('webhooks', () async {
+      await _webhooks.deleteWebhook(
+        webhookpb.DeleteWebhookRequest(webhookId: webhookId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
     });
   }
 

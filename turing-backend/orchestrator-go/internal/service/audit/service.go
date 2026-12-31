@@ -874,8 +874,10 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
-	case "inbound_mcp.client.created", "inbound_mcp.client.scopes_updated",
-		"inbound_mcp.client.token_rotated", "inbound_mcp.client.revoked", "inbound_mcp.client.deleted":
+	case "inbound_mcp.client.created", "inbound_mcp.client.scopes_updated":
+		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
+		payload.Scopes = auditStringList(object, "scopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)
+	case "inbound_mcp.client.token_rotated", "inbound_mcp.client.revoked", "inbound_mcp.client.deleted":
 		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
 	case "inbound_mcp.auth.failed", "inbound_mcp.origin.rejected":
 		payload.Method = auditString(object, "method", maxAuditMethodBytes)
@@ -886,9 +888,28 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 	case "inbound_mcp.subscription.created", "inbound_mcp.subscription.revoked",
 		"inbound_mcp.event.delivered", "inbound_mcp.event.delivery_failed":
+		payload.Method = auditString(object, "eventName", maxAuditMethodBytes)
 		payload.EndpointHost = auditString(object, "callbackHost", maxAuditTargetMetadataBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "memory.sensitivity.changed":
+		payload.Phase = auditString(object, "targetKind", maxAuditPhaseBytes)
+		payload.Status = auditString(object, "sensitivity", maxAuditStatusBytes)
+	case "memory.sensitivity.override_set":
+		payload.Phase = auditString(object, "targetKind", maxAuditPhaseBytes)
+		payload.Provider = auditString(object, "destinationKind", maxAuditProviderBytes)
+		payload.EndpointHost = auditString(object, "destination", maxAuditTargetMetadataBytes)
+		if allowed := auditBool(object, "allowed"); allowed != nil {
+			status := "blocked"
+			if *allowed {
+				status = "allowed"
+			}
+			payload.Status = &status
+		}
+	case "memory.sensitivity.override_revoked", "memory.sensitivity.override_used":
+		payload.Phase = auditString(object, "targetKind", maxAuditPhaseBytes)
+		payload.Provider = auditString(object, "destinationKind", maxAuditProviderBytes)
+		payload.EndpointHost = auditString(object, "destination", maxAuditTargetMetadataBytes)
 	default:
 		// Unknown / future action: metadata only, no payload fields.
 	}

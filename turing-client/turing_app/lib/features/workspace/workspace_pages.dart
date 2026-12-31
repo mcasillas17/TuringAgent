@@ -4,6 +4,7 @@ import '../../constants/app_colors.dart';
 import '../../models/mcp_server.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
+import 'inbound_mcp_section.dart';
 
 /// Shared page scaffolding so every destination gets the same measure,
 /// heading rhythm and scroll behaviour.
@@ -412,6 +413,7 @@ class _McpsPageState extends State<McpsPage> {
               );
             },
           ),
+          InboundMcpSection(apiClient: widget.apiClient),
         ],
       ),
     );

@@ -17,12 +17,14 @@ import '../generated/turing/v1/chat.pb.dart' as chatpb;
 import '../generated/turing/v1/common.pb.dart' as commonpb;
 import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
+import '../generated/turing/v1/inbound_mcp.pb.dart' as inboundmcppb;
 import '../generated/turing/v1/integrations.pb.dart' as integrationpb;
 import '../generated/turing/v1/memory.pb.dart' as memorypb;
 import '../generated/turing/v1/sessions.pb.dart' as sessionpb;
 import '../generated/turing/v1/skills.pb.dart' as skillpb;
 import '../generated/turing/v1/team.pb.dart' as teampb;
 import '../generated/turing/v1/telemetry.pb.dart' as telemetrypb;
+import '../generated/turing/v1/webhooks.pb.dart' as webhookpb;
 import '../utils/protobuf_enum.dart';
 import 'model_provider.dart';
 import 'a2a_peer.dart' as model_a2a;
@@ -34,6 +36,7 @@ import 'audit.dart' as model_audit;
 import 'delegation.dart' as model_delegation;
 import 'device.dart' as model_device;
 import 'external_agent.dart' as model_external_agent;
+import 'inbound_mcp.dart' as model_inbound_mcp;
 import 'integration.dart' as model_integration;
 import 'automation.dart' as model_automation;
 import 'memory.dart' as model_memory;
@@ -48,6 +51,7 @@ import 'skill.dart' as model_skill;
 import 'telemetry.dart' as model_telemetry;
 import 'tool_descriptor.dart' as model_tool;
 import 'turing_event.dart' as model_event;
+import 'webhook.dart' as model_webhook;
 
 class GrpcMappers {
   static model_approval.ApprovalDetails approvalDetailsToModel(
@@ -590,6 +594,278 @@ class GrpcMappers {
   ) {
     return model_a2a.A2aPeersCatalog(
       peers: List.unmodifiable(response.peers.map(a2aPeerToModel)),
+      credentialStorageConfigured: response.credentialStorageConfigured,
+      storageUnconfiguredReason: response.storageUnconfiguredReason,
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Inbound MCP clients & MCP Events subscriptions (MCPX-001)
+  // ---------------------------------------------------------------------
+
+  static model_inbound_mcp.InboundMcpScope inboundMcpScopeToModel(
+    inboundmcppb.InboundMcpScope scope,
+  ) {
+    switch (scope) {
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_MEMORY_READ:
+        return model_inbound_mcp.InboundMcpScope.memoryRead;
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_MEMORY_PROPOSE:
+        return model_inbound_mcp.InboundMcpScope.memoryPropose;
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TASKS_SUBMIT:
+        return model_inbound_mcp.InboundMcpScope.tasksSubmit;
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TASKS_READ:
+        return model_inbound_mcp.InboundMcpScope.tasksRead;
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE:
+        return model_inbound_mcp.InboundMcpScope.eventsSubscribe;
+      case inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_UNSPECIFIED:
+      default:
+        return model_inbound_mcp.InboundMcpScope.unknown;
+    }
+  }
+
+  static inboundmcppb.InboundMcpScope inboundMcpScopeToProto(
+    model_inbound_mcp.InboundMcpScope scope,
+  ) {
+    switch (scope) {
+      case model_inbound_mcp.InboundMcpScope.memoryRead:
+        return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_MEMORY_READ;
+      case model_inbound_mcp.InboundMcpScope.memoryPropose:
+        return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_MEMORY_PROPOSE;
+      case model_inbound_mcp.InboundMcpScope.tasksSubmit:
+        return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TASKS_SUBMIT;
+      case model_inbound_mcp.InboundMcpScope.tasksRead:
+        return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_TASKS_READ;
+      case model_inbound_mcp.InboundMcpScope.eventsSubscribe:
+        return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE;
+      case model_inbound_mcp.InboundMcpScope.unknown:
+        return inboundmcppb.InboundMcpScope.INBOUND_MCP_SCOPE_UNSPECIFIED;
+    }
+  }
+
+  static model_inbound_mcp.InboundMcpClientStatus
+  inboundMcpClientStatusToModel(inboundmcppb.InboundMcpClientStatus status) {
+    switch (status) {
+      case inboundmcppb.InboundMcpClientStatus.INBOUND_MCP_CLIENT_STATUS_ACTIVE:
+        return model_inbound_mcp.InboundMcpClientStatus.active;
+      case inboundmcppb
+          .InboundMcpClientStatus
+          .INBOUND_MCP_CLIENT_STATUS_REVOKED:
+        return model_inbound_mcp.InboundMcpClientStatus.revoked;
+      case inboundmcppb
+          .InboundMcpClientStatus
+          .INBOUND_MCP_CLIENT_STATUS_UNSPECIFIED:
+      default:
+        return model_inbound_mcp.InboundMcpClientStatus.unknown;
+    }
+  }
+
+  static model_inbound_mcp.InboundMcpSubscriptionStatus
+  inboundMcpSubscriptionStatusToModel(
+    inboundmcppb.InboundMcpSubscriptionStatus status,
+  ) {
+    switch (status) {
+      case inboundmcppb
+          .InboundMcpSubscriptionStatus
+          .INBOUND_MCP_SUBSCRIPTION_STATUS_ACTIVE:
+        return model_inbound_mcp.InboundMcpSubscriptionStatus.active;
+      case inboundmcppb
+          .InboundMcpSubscriptionStatus
+          .INBOUND_MCP_SUBSCRIPTION_STATUS_REVOKED:
+        return model_inbound_mcp.InboundMcpSubscriptionStatus.revoked;
+      case inboundmcppb
+          .InboundMcpSubscriptionStatus
+          .INBOUND_MCP_SUBSCRIPTION_STATUS_UNSPECIFIED:
+      default:
+        return model_inbound_mcp.InboundMcpSubscriptionStatus.unknown;
+    }
+  }
+
+  static model_inbound_mcp.InboundMcpClient inboundMcpClientToModel(
+    inboundmcppb.InboundMcpClient client,
+  ) {
+    final scopes = <model_inbound_mcp.InboundMcpScope>[
+      for (final raw in client.scopes) inboundMcpScopeToModel(raw),
+    ];
+    final unknownScopes = client.unknownFields.getField(4);
+    if (unknownScopes != null &&
+        (unknownScopes.varints.isNotEmpty ||
+            unknownScopes.lengthDelimited.isNotEmpty) &&
+        !scopes.contains(model_inbound_mcp.InboundMcpScope.unknown)) {
+      scopes.add(model_inbound_mcp.InboundMcpScope.unknown);
+    }
+    return model_inbound_mcp.InboundMcpClient(
+      clientId: client.clientId,
+      name: client.name,
+      tokenHint: client.tokenHint,
+      scopes: scopes,
+      allowedSessionIds: client.allowedSessionIds,
+      status: inboundMcpClientStatusToModel(
+        decodeClosedEnum(
+          message: client,
+          fieldNumber: 6,
+          readValue: () => client.status,
+          unknownValue: inboundmcppb
+              .InboundMcpClientStatus
+              .INBOUND_MCP_CLIENT_STATUS_UNSPECIFIED,
+        ),
+      ),
+      createdAt: client.hasCreatedAt()
+          ? _validatedTimestamp(client.createdAt)
+          : null,
+      updatedAt: client.hasUpdatedAt()
+          ? _validatedTimestamp(client.updatedAt)
+          : null,
+      revokedAt: client.hasRevokedAt()
+          ? _validatedTimestamp(client.revokedAt)
+          : null,
+      lastUsedAt: client.hasLastUsedAt()
+          ? _validatedTimestamp(client.lastUsedAt)
+          : null,
+      activeSubscriptionCount: client.activeSubscriptionCount,
+    );
+  }
+
+  static model_inbound_mcp.InboundMcpClientSecret
+  inboundMcpClientSecretFromCreate(
+    inboundmcppb.CreateInboundMcpClientResponse response,
+  ) {
+    return model_inbound_mcp.InboundMcpClientSecret(
+      client: inboundMcpClientToModel(response.client),
+      bearerToken: response.bearerToken,
+    );
+  }
+
+  static model_inbound_mcp.InboundMcpClientSecret
+  inboundMcpClientSecretFromRotate(
+    inboundmcppb.RotateInboundMcpClientTokenResponse response,
+  ) {
+    return model_inbound_mcp.InboundMcpClientSecret(
+      client: inboundMcpClientToModel(response.client),
+      bearerToken: response.bearerToken,
+    );
+  }
+
+  static model_inbound_mcp.InboundMcpEventSubscription
+  inboundMcpEventSubscriptionToModel(
+    inboundmcppb.InboundMcpEventSubscription sub,
+  ) {
+    return model_inbound_mcp.InboundMcpEventSubscription(
+      subscriptionId: sub.subscriptionId,
+      clientId: sub.clientId,
+      eventName: sub.eventName,
+      callbackUrl: sub.callbackUrl,
+      status: inboundMcpSubscriptionStatusToModel(
+        decodeClosedEnum(
+          message: sub,
+          fieldNumber: 5,
+          readValue: () => sub.status,
+          unknownValue: inboundmcppb
+              .InboundMcpSubscriptionStatus
+              .INBOUND_MCP_SUBSCRIPTION_STATUS_UNSPECIFIED,
+        ),
+      ),
+      expiresAt: sub.hasExpiresAt() ? _validatedTimestamp(sub.expiresAt) : null,
+      createdAt: sub.hasCreatedAt() ? _validatedTimestamp(sub.createdAt) : null,
+      updatedAt: sub.hasUpdatedAt() ? _validatedTimestamp(sub.updatedAt) : null,
+    );
+  }
+
+  // ---------------------------------------------------------------------
+  // Outbound Webhooks
+  // ---------------------------------------------------------------------
+
+  static model_webhook.WebhookAuthMode webhookAuthModeToModel(
+    webhookpb.WebhookAuthMode mode,
+  ) {
+    switch (mode) {
+      case webhookpb.WebhookAuthMode.WEBHOOK_AUTH_MODE_BEARER:
+        return model_webhook.WebhookAuthMode.bearer;
+      case webhookpb.WebhookAuthMode.WEBHOOK_AUTH_MODE_STANDARD_WEBHOOKS_HMAC:
+        return model_webhook.WebhookAuthMode.standardWebhooksHmac;
+      case webhookpb.WebhookAuthMode.WEBHOOK_AUTH_MODE_UNSPECIFIED:
+      default:
+        return model_webhook.WebhookAuthMode.unknown;
+    }
+  }
+
+  static webhookpb.WebhookAuthMode webhookAuthModeToProto(
+    model_webhook.WebhookAuthMode mode,
+  ) {
+    switch (mode) {
+      case model_webhook.WebhookAuthMode.bearer:
+        return webhookpb.WebhookAuthMode.WEBHOOK_AUTH_MODE_BEARER;
+      case model_webhook.WebhookAuthMode.standardWebhooksHmac:
+        return webhookpb
+            .WebhookAuthMode
+            .WEBHOOK_AUTH_MODE_STANDARD_WEBHOOKS_HMAC;
+      case model_webhook.WebhookAuthMode.unknown:
+        return webhookpb.WebhookAuthMode.WEBHOOK_AUTH_MODE_UNSPECIFIED;
+    }
+  }
+
+  static model_webhook.WebhookStatus webhookStatusToModel(
+    webhookpb.WebhookStatus status,
+  ) {
+    switch (status) {
+      case webhookpb.WebhookStatus.WEBHOOK_STATUS_ACTIVE:
+        return model_webhook.WebhookStatus.active;
+      case webhookpb.WebhookStatus.WEBHOOK_STATUS_REVOKED:
+        return model_webhook.WebhookStatus.revoked;
+      case webhookpb.WebhookStatus.WEBHOOK_STATUS_UNSPECIFIED:
+      default:
+        return model_webhook.WebhookStatus.unknown;
+    }
+  }
+
+  static model_webhook.OutboundWebhook outboundWebhookToModel(
+    webhookpb.OutboundWebhook hook,
+  ) {
+    return model_webhook.OutboundWebhook(
+      webhookId: hook.webhookId,
+      name: hook.name,
+      displayName: hook.displayName,
+      endpoint: hook.endpoint,
+      endpointHost: hook.endpointHost,
+      authMode: webhookAuthModeToModel(
+        decodeClosedEnum(
+          message: hook,
+          fieldNumber: 6,
+          readValue: () => hook.authMode,
+          unknownValue:
+              webhookpb.WebhookAuthMode.WEBHOOK_AUTH_MODE_UNSPECIFIED,
+        ),
+      ),
+      credentialHint: hook.credentialHint,
+      status: webhookStatusToModel(
+        decodeClosedEnum(
+          message: hook,
+          fieldNumber: 8,
+          readValue: () => hook.status,
+          unknownValue: webhookpb.WebhookStatus.WEBHOOK_STATUS_UNSPECIFIED,
+        ),
+      ),
+      grantedScopes: hook.grantedScopes,
+      consentGrantedAt: hook.hasConsentGrantedAt()
+          ? _validatedTimestamp(hook.consentGrantedAt)
+          : null,
+      revokedAt: hook.hasRevokedAt()
+          ? _validatedTimestamp(hook.revokedAt)
+          : null,
+      createdAt: hook.hasCreatedAt()
+          ? _validatedTimestamp(hook.createdAt)
+          : null,
+      updatedAt: hook.hasUpdatedAt()
+          ? _validatedTimestamp(hook.updatedAt)
+          : null,
+      credentialUnreadable: hook.credentialUnreadable,
+    );
+  }
+
+  static model_webhook.OutboundWebhooksCatalog outboundWebhooksCatalogToModel(
+    webhookpb.ListWebhooksResponse response,
+  ) {
+    return model_webhook.OutboundWebhooksCatalog(
+      webhooks: response.webhooks.map(outboundWebhookToModel).toList(),
       credentialStorageConfigured: response.credentialStorageConfigured,
       storageUnconfiguredReason: response.storageUnconfiguredReason,
     );

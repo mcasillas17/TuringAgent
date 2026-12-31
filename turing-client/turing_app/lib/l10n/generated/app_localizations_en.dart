@@ -896,8 +896,208 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActorAll => 'All actors';
 
   @override
+  String get auditActorClient => 'Client';
+
+  @override
+  String get auditActorDevice => 'Paired device';
+
+  @override
+  String get auditActorRuntime => 'Runtime';
+
+  @override
+  String get auditActorAutomation => 'Automation';
+
+  @override
+  String get auditActorMcp => 'MCP client';
+
+  @override
+  String get auditActorSystem => 'System';
+
+  @override
+  String get auditActorApprovalConsumer => 'Approval consumer';
+
+  @override
+  String get auditActorInternalUnknown => 'Internal service';
+
+  @override
   String get auditActorFilterScopeNote =>
       'Actor filter applies to loaded entries only — load more to check additional pages.';
+
+  @override
+  String get auditActionFamilyInboundMcp => 'Inbound MCP';
+
+  @override
+  String get auditActionFamilyWebhook => 'Outbound webhook';
+
+  @override
+  String get auditActionFamilyA2a => 'A2A peer';
+
+  @override
+  String get auditActionFamilyMemorySensitivity => 'Memory sensitivity';
+
+  @override
+  String get auditActionFamilyMemory => 'Memory';
+
+  @override
+  String get auditActionFamilyWeb => 'Web tools';
+
+  @override
+  String get auditActionFamilyMcpOAuth => 'MCP OAuth';
+
+  @override
+  String get auditActionFamilyMcpHeaders => 'MCP headers';
+
+  @override
+  String get auditActionFamilyMcp => 'MCP registry';
+
+  @override
+  String get auditActionFamilyDevice => 'Device identity';
+
+  @override
+  String get auditActionFamilyApproval => 'Approval';
+
+  @override
+  String get auditActionFamilyToolCall => 'Tool call';
+
+  @override
+  String get auditActionFamilyEgress => 'Remote egress';
+
+  @override
+  String get auditActionFamilyAutomation => 'Automation';
+
+  @override
+  String get auditActionFamilyIntegration => 'Integration';
+
+  @override
+  String get auditActionFamilySession => 'Conversation';
+
+  @override
+  String get auditActionFamilyAuth => 'Authentication';
+
+  @override
+  String get auditActionFamilyRun => 'Run lifecycle';
+
+  @override
+  String get auditActionInboundMcpClientCreated => 'Inbound MCP client created';
+
+  @override
+  String get auditActionInboundMcpClientScopesUpdated =>
+      'Inbound MCP client scopes updated';
+
+  @override
+  String get auditActionInboundMcpClientTokenRotated =>
+      'Inbound MCP client token rotated';
+
+  @override
+  String get auditActionInboundMcpClientRevoked => 'Inbound MCP client revoked';
+
+  @override
+  String get auditActionInboundMcpClientDeleted => 'Inbound MCP client deleted';
+
+  @override
+  String get auditActionInboundMcpAuthFailed =>
+      'Inbound MCP authentication failed';
+
+  @override
+  String get auditActionInboundMcpOriginRejected =>
+      'Inbound MCP origin rejected';
+
+  @override
+  String get auditActionInboundMcpToolCalled => 'Inbound MCP tool called';
+
+  @override
+  String get auditActionInboundMcpToolDenied => 'Inbound MCP tool denied';
+
+  @override
+  String get auditActionInboundMcpSubscriptionCreated =>
+      'MCP Events subscription created';
+
+  @override
+  String get auditActionInboundMcpSubscriptionRevoked =>
+      'MCP Events subscription revoked';
+
+  @override
+  String get auditActionInboundMcpEventDelivered => 'MCP Event delivered';
+
+  @override
+  String get auditActionInboundMcpEventDeliveryFailed =>
+      'MCP Event delivery failed';
+
+  @override
+  String get auditActionWebhookCreated => 'Outbound webhook created';
+
+  @override
+  String get auditActionWebhookRevoked => 'Outbound webhook revoked';
+
+  @override
+  String get auditActionWebhookDeleted => 'Outbound webhook deleted';
+
+  @override
+  String get auditActionWebhookTriggered => 'Outbound webhook triggered';
+
+  @override
+  String get auditActionA2aPeerRegistered => 'A2A peer registered';
+
+  @override
+  String get auditActionA2aPeerEnabled => 'A2A peer enabled';
+
+  @override
+  String get auditActionA2aPeerDisabled => 'A2A peer disabled';
+
+  @override
+  String get auditActionA2aPeerCardRefreshed => 'A2A peer card refreshed';
+
+  @override
+  String get auditActionA2aPeerCredentialRotated =>
+      'A2A peer credential rotated';
+
+  @override
+  String get auditActionA2aPeerCredentialCleared =>
+      'A2A peer credential cleared';
+
+  @override
+  String get auditActionA2aPeerDeleted => 'A2A peer deleted';
+
+  @override
+  String get auditActionMemorySensitivityChanged =>
+      'Memory sensitivity changed';
+
+  @override
+  String get auditActionMemorySensitivityOverrideSet =>
+      'Memory sensitivity override saved';
+
+  @override
+  String get auditActionMemorySensitivityOverrideRevoked =>
+      'Memory sensitivity override revoked';
+
+  @override
+  String get auditActionMemorySensitivityOverrideUsed =>
+      'Memory sensitivity override used';
+
+  @override
+  String get auditActionMemorySessionSettingsChanged =>
+      'Conversation memory settings changed';
+
+  @override
+  String get auditActionMcpServerHeadersUpdated => 'MCP server headers updated';
+
+  @override
+  String get auditActionMcpServerHeadersCleared => 'MCP server headers cleared';
+
+  @override
+  String get auditActionMcpServerOAuthUpdated => 'MCP server OAuth updated';
+
+  @override
+  String get auditActionMcpServerOAuthCleared => 'MCP server OAuth cleared';
+
+  @override
+  String get auditActionDevicePaired => 'Device paired';
+
+  @override
+  String get auditActionDeviceTokenIssued => 'Device token issued';
+
+  @override
+  String get auditActionDeviceRevoked => 'Device revoked';
 
   @override
   String get auditPayloadStateUnspecifiedLabel => 'State unknown';
@@ -995,10 +1195,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditFieldPhase => 'Phase';
 
   @override
+  String get auditFieldMemoryTarget => 'Memory target';
+
+  @override
   String get auditFieldStatus => 'Status';
 
   @override
   String get auditFieldReason => 'Policy reason';
+
+  @override
+  String get auditFieldDetailReason => 'Reason';
 
   @override
   String get auditFieldDuration => 'Duration';
@@ -1008,6 +1214,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldProvider => 'Provider';
+
+  @override
+  String get auditFieldDestinationType => 'Destination type';
 
   @override
   String get auditFieldDisplayName => 'Display name';
@@ -1023,6 +1232,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldMethod => 'Method';
+
+  @override
+  String get auditFieldEventName => 'Event';
 
   @override
   String get auditFieldRequestId => 'Request ID';
@@ -1291,4 +1503,465 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get memoryOverrideSaveAction => 'Save override';
+
+  @override
+  String get inboundMcpSectionTitle => 'Inbound MCP clients & events';
+
+  @override
+  String get inboundMcpSectionSubtitle =>
+      'Scoped bearer credentials for external MCP hosts connecting to Turing\'s opt-in loopback server (for example OpenAI Dots, Claude Duet, Grok Bot, or Gemini Spark). Clients start with zero scopes; raw tokens are shown once and never stored.';
+
+  @override
+  String get inboundMcpRefreshTooltip => 'Refresh inbound MCP clients';
+
+  @override
+  String get inboundMcpLoadErrorTitle => 'Could not load inbound MCP clients';
+
+  @override
+  String get inboundMcpAddClientAction => 'New inbound client';
+
+  @override
+  String get inboundMcpEmptyTitle => 'No inbound MCP clients';
+
+  @override
+  String get inboundMcpEmptyBody =>
+      'Create a scoped client when you want an external agent host on this machine (or over a local tunnel) to call Turing\'s bounded MCP tools or subscribe to MCP Events.';
+
+  @override
+  String get inboundMcpStatusActive => 'Active';
+
+  @override
+  String get inboundMcpStatusRevoked => 'Revoked';
+
+  @override
+  String get inboundMcpStatusUnknown => 'Unknown';
+
+  @override
+  String get inboundMcpScopeMemoryRead => 'Read memory';
+
+  @override
+  String get inboundMcpScopeMemoryReadHint =>
+      'Search and read accepted memory notes (turing.memory.search, turing.memory.read)';
+
+  @override
+  String get inboundMcpScopeMemoryPropose => 'Propose memory';
+
+  @override
+  String get inboundMcpScopeMemoryProposeHint =>
+      'Draft untrusted proposals in inbox/ only — never changes active memory';
+
+  @override
+  String get inboundMcpScopeTasksSubmit => 'Submit tasks';
+
+  @override
+  String get inboundMcpScopeTasksSubmitHint =>
+      'Start runs only in explicitly allowed conversation IDs under Turing\'s approval policy';
+
+  @override
+  String get inboundMcpScopeTasksRead => 'Read task status';
+
+  @override
+  String get inboundMcpScopeTasksReadHint =>
+      'Inspect run status only for explicitly allowed conversation IDs';
+
+  @override
+  String get inboundMcpScopeEventsSubscribe => 'Subscribe to MCP Events';
+
+  @override
+  String get inboundMcpScopeEventsSubscribeHint =>
+      'Register signed HTTPS webhook callbacks for Turing events (max 16 per client)';
+
+  @override
+  String get inboundMcpScopeUnknown => 'Unrecognized scope';
+
+  @override
+  String get inboundMcpNoScopesChip => 'No scopes granted';
+
+  @override
+  String inboundMcpTokenHintLabel(String hint) {
+    return 'Token: $hint';
+  }
+
+  @override
+  String inboundMcpActiveSubscriptionsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active subscriptions',
+      one: '1 active subscription',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String inboundMcpAllowedSessionsLabel(String sessions) {
+    return 'Allowed sessions: $sessions';
+  }
+
+  @override
+  String inboundMcpLastUsedLabel(String timestamp) {
+    return 'Last used $timestamp';
+  }
+
+  @override
+  String get inboundMcpLastUsedNever => 'Never used';
+
+  @override
+  String inboundMcpRevokedAtLabel(String timestamp) {
+    return 'Revoked $timestamp';
+  }
+
+  @override
+  String get inboundMcpEditScopesAction => 'Edit scopes';
+
+  @override
+  String get inboundMcpRotateTokenAction => 'Rotate token';
+
+  @override
+  String get inboundMcpRevokeAction => 'Revoke';
+
+  @override
+  String get inboundMcpDeleteAction => 'Delete';
+
+  @override
+  String get inboundMcpCancelAction => 'Cancel';
+
+  @override
+  String get inboundMcpCreateDialogTitle => 'New inbound MCP client';
+
+  @override
+  String get inboundMcpNameLabel => 'Client name';
+
+  @override
+  String get inboundMcpNameHelper =>
+      'For example \"OpenAI Dots\" or \"Claude Duet\" (up to 120 characters)';
+
+  @override
+  String get inboundMcpScopesHeading =>
+      'Granted scopes (none selected by default)';
+
+  @override
+  String get inboundMcpAllowedSessionsFieldLabel =>
+      'Allowed session IDs (optional)';
+
+  @override
+  String get inboundMcpAllowedSessionsFieldHelper =>
+      'Comma- or newline-separated conversation IDs for tasks and session-scoped events (max 64)';
+
+  @override
+  String get inboundMcpCreateSubmit => 'Create client';
+
+  @override
+  String get inboundMcpCreatingSubmit => 'Creating…';
+
+  @override
+  String inboundMcpUpdateScopesTitle(String name) {
+    return 'Edit scopes for \"$name\"';
+  }
+
+  @override
+  String get inboundMcpSaveScopesSubmit => 'Save scopes';
+
+  @override
+  String get inboundMcpSavingSubmit => 'Saving…';
+
+  @override
+  String get inboundMcpRotatingSubmit => 'Rotating…';
+
+  @override
+  String get inboundMcpEditUnknownScopesWarning =>
+      'This client holds unrecognized scopes from a newer backend. Saving changes here will remove them.';
+
+  @override
+  String get inboundMcpNameRequiredError => 'Enter a client name.';
+
+  @override
+  String get inboundMcpNameTooLongError =>
+      'Client name must be 120 characters or fewer.';
+
+  @override
+  String get inboundMcpAllowedSessionsTooManyError =>
+      'At most 64 allowed session IDs may be listed.';
+
+  @override
+  String get inboundMcpAllowedSessionIdTooLongError =>
+      'Each session ID must be 256 characters or fewer.';
+
+  @override
+  String inboundMcpRotateConfirmTitle(String name) {
+    return 'Rotate token for \"$name\"?';
+  }
+
+  @override
+  String get inboundMcpRotateConfirmBody =>
+      'Rotating immediately invalidates the previous bearer token and returns a new token once. Update the external client with the new token.';
+
+  @override
+  String inboundMcpRevokeConfirmTitle(String name) {
+    return 'Revoke \"$name\"?';
+  }
+
+  @override
+  String get inboundMcpRevokeConfirmBody =>
+      'Revoking immediately invalidates this client\'s bearer token and stops delivery for its event subscriptions. The metadata record remains for audit visibility.';
+
+  @override
+  String inboundMcpDeleteConfirmTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String get inboundMcpDeleteConfirmBody =>
+      'Deleting permanently removes this client and all of its persisted MCP Events subscriptions. Audit records remain.';
+
+  @override
+  String inboundMcpOneTimeTokenCreatedTitle(String name) {
+    return 'Bearer token for \"$name\"';
+  }
+
+  @override
+  String inboundMcpOneTimeTokenRotatedTitle(String name) {
+    return 'New bearer token for \"$name\"';
+  }
+
+  @override
+  String get inboundMcpOneTimeTokenWarning =>
+      'Copy this bearer token now. Turing stores only its SHA-256 digest and can never display it again after you close this dialog.';
+
+  @override
+  String get inboundMcpCopyTokenAction => 'Copy token';
+
+  @override
+  String get inboundMcpTokenCopiedMessage =>
+      'Bearer token copied to clipboard.';
+
+  @override
+  String get inboundMcpDoneAction => 'Done';
+
+  @override
+  String inboundMcpMutationError(String name, String error) {
+    return 'Could not update \"$name\": $error';
+  }
+
+  @override
+  String get inboundMcpSubscriptionsHeading => 'MCP Events subscriptions';
+
+  @override
+  String get inboundMcpSubscriptionsLoadErrorTitle =>
+      'Could not load MCP Events subscriptions';
+
+  @override
+  String get inboundMcpSubscriptionsEmptyBody =>
+      'No persisted MCP Events webhook subscriptions.';
+
+  @override
+  String inboundMcpSubscriptionClientLabel(String client) {
+    return 'Client: $client';
+  }
+
+  @override
+  String inboundMcpSubscriptionExpiresLabel(String timestamp) {
+    return 'Expires $timestamp';
+  }
+
+  @override
+  String inboundMcpSubscriptionRevokeTitle(String eventName) {
+    return 'Revoke \"$eventName\" subscription?';
+  }
+
+  @override
+  String inboundMcpSubscriptionRevokeBody(
+    String eventName,
+    String callbackUrl,
+  ) {
+    return 'Turing will immediately stop delivering \"$eventName\" webhooks to $callbackUrl.';
+  }
+
+  @override
+  String inboundMcpSubscriptionRevokeError(String error) {
+    return 'Could not revoke subscription: $error';
+  }
+
+  @override
+  String get webhooksSectionTitle => 'Outbound webhooks';
+
+  @override
+  String get webhooksSectionSubtitle =>
+      'Governed HTTPS webhook targets (for example Grok Bot routines or Standard Webhooks receivers). Credentials are write-only and sealed on the backend; every run asks for remote egress consent and triggers default to \"Asks first\".';
+
+  @override
+  String get webhooksRefreshTooltip => 'Refresh outbound webhooks';
+
+  @override
+  String get webhooksLoadErrorTitle => 'Could not load outbound webhooks';
+
+  @override
+  String get webhooksStorageUnconfiguredTitle =>
+      'Webhook credential storage is not configured';
+
+  @override
+  String get webhooksStorageUnconfiguredFallback =>
+      'Set TURING_INTEGRATION_KEY on the backend so outbound webhook credentials can be stored sealed.';
+
+  @override
+  String get webhooksAddAction => 'Add webhook';
+
+  @override
+  String get webhooksEmptyTitle => 'No outbound webhooks registered';
+
+  @override
+  String get webhooksEmptyBody =>
+      'Register a public HTTPS webhook endpoint with Bearer or Standard Webhooks HMAC-SHA256 authentication to expose it through the governed webhooks.trigger tool.';
+
+  @override
+  String get webhooksStatusActive => 'Active';
+
+  @override
+  String get webhooksStatusRevoked => 'Revoked';
+
+  @override
+  String get webhooksStatusUnknown => 'Unknown';
+
+  @override
+  String get webhooksAuthBearer => 'Bearer token';
+
+  @override
+  String get webhooksAuthStandardWebhooksHmac =>
+      'Standard Webhooks HMAC-SHA256';
+
+  @override
+  String get webhooksAuthUnknown => 'Unknown auth';
+
+  @override
+  String webhooksCredentialHintLabel(String hint) {
+    return 'Secret: $hint';
+  }
+
+  @override
+  String get webhooksCredentialUnreadableWarning =>
+      'Stored credential cannot be decrypted with the backend\'s current key. Revoke or delete this webhook and register it again.';
+
+  @override
+  String webhooksRevokedAtLabel(String timestamp) {
+    return 'Revoked $timestamp';
+  }
+
+  @override
+  String get webhooksRevokeAction => 'Revoke';
+
+  @override
+  String get webhooksDeleteAction => 'Delete';
+
+  @override
+  String get webhooksCancelAction => 'Cancel';
+
+  @override
+  String get webhooksCreateDialogTitle => 'Add outbound webhook';
+
+  @override
+  String get webhooksNameLabel => 'Webhook slug';
+
+  @override
+  String get webhooksNameHelper =>
+      'Lowercase letters, digits, \'.\', \'_\' or \'-\' (1–64 chars); passed as webhook_name';
+
+  @override
+  String get webhooksDisplayNameLabel => 'Display name';
+
+  @override
+  String get webhooksDisplayNameHelper =>
+      'Human-friendly label shown in egress disclosures (up to 64 chars)';
+
+  @override
+  String get webhooksEndpointLabel => 'Target HTTPS URL';
+
+  @override
+  String get webhooksEndpointHelper =>
+      'Public HTTPS URL with no query string, fragment, or embedded credentials';
+
+  @override
+  String get webhooksAuthModeLabel => 'Authentication';
+
+  @override
+  String get webhooksBearerSecretLabel => 'Bearer token';
+
+  @override
+  String get webhooksBearerSecretHelper =>
+      'Write-only. Sent as Authorization: Bearer and never shown again.';
+
+  @override
+  String get webhooksHmacSecretLabel => 'Signing secret (whsec_…)';
+
+  @override
+  String get webhooksHmacSecretHelper =>
+      'Write-only Standard Webhooks secret starting with whsec_. Never shown again.';
+
+  @override
+  String get webhooksConsentLabel =>
+      'I acknowledge Turing may send JSON POST payloads to this remote HTTPS endpoint after per-run egress consent, and that this secret is write-only.';
+
+  @override
+  String get webhooksCreateSubmit => 'Register webhook';
+
+  @override
+  String get webhooksCreatingSubmit => 'Registering…';
+
+  @override
+  String get webhooksNameInvalidError =>
+      'Webhook slug must be 1–64 lowercase letters, digits, \'.\', \'_\' or \'-\', starting with a letter or digit.';
+
+  @override
+  String get webhooksDisplayNameInvalidError =>
+      'Display name must be 1–64 characters.';
+
+  @override
+  String get webhooksEndpointInvalidError =>
+      'Endpoint must be a public HTTPS URL without query parameters, fragments, or credentials.';
+
+  @override
+  String get webhooksSecretRequiredError => 'Enter a webhook secret.';
+
+  @override
+  String get webhooksHmacPrefixError =>
+      'Standard Webhooks signing secrets must start with whsec_.';
+
+  @override
+  String webhooksRevokeConfirmTitle(String name) {
+    return 'Revoke \"$name\"?';
+  }
+
+  @override
+  String get webhooksRevokeConfirmBody =>
+      'Revoking destroys the sealed credential stored for this webhook immediately. The metadata record remains visible until deleted.';
+
+  @override
+  String webhooksDeleteConfirmTitle(String name) {
+    return 'Delete \"$name\"?';
+  }
+
+  @override
+  String get webhooksDeleteConfirmBody =>
+      'Deleting permanently removes this webhook record and destroys any stored credential. Audit records remain.';
+
+  @override
+  String webhooksMutationError(String name, String error) {
+    return 'Could not update \"$name\": $error';
+  }
+
+  @override
+  String get webhooksToolPolicyHeading => 'Webhook tool policy';
+
+  @override
+  String get webhooksPolicySafe => 'Runs freely';
+
+  @override
+  String get webhooksPolicyApprovalRequired => 'Asks first';
+
+  @override
+  String get webhooksPolicyDisabled => 'Disabled';
+
+  @override
+  String webhooksPolicyUpdateError(String error) {
+    return 'Could not update webhook tool policy: $error';
+  }
 }

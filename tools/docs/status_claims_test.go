@@ -25,6 +25,11 @@ func featureStatusClaims() []statusClaim {
 	}
 	remote := []statusEvidence{
 		function(runtime+"agent/external_agent.go", "NewExternalAgentProviderFunc", "llm.NewOpenAICompatibleWithLimits("),
+		function(runtime+"agent/external_agent.go", "NewExternalAgentProviderFunc", "llm.NewAnthropicWithLimits("),
+		function(runtime+"agent/external_agent.go", "NewExternalAgentProviderFunc", "llm.NewGeminiWithLimits("),
+		function(runtime+"agent/external_agent.go", "NewExternalAgentProviderFunc", "llm.NewOpenAIResponsesWithLimits("),
+		function(runtime+"agent/external_agent.go", "NewExternalAgentProviderFunc", "target.GetContextWindowTokens()"),
+		function(runtime+"agent/external_agent.go", "NewExternalAgentProviderFunc", "target.GetMaxOutputTokens()"),
 		function(runtime+"agent/general_assistant.go", "providerFor", "a.externalAgents(target)"),
 		has("proto/turing/v1/agents.proto", "rpc SetSessionAgent("),
 		function(runtime+"agent/external_agent_test.go", "TestExternalAgentProviderResolvesTheNamedKey", `provider.ID() != "openai_compatible"`),
@@ -113,11 +118,17 @@ func featureStatusClaims() []statusClaim {
 			function(registry+"register_test.go", "TestRegisterMcpServerArrivesDisabledWithDerivedTierAndSealedToken", "RegisterMcpServer("),
 		}},
 		{"mcp-lifecycle", true, []statusEvidence{
-			// The bounded lifecycle itself: one pinned revision, the handshake
-			// on both client paths, and the transport header rules on both
-			// bundled servers.
+			// The dual-era lifecycle itself: both pinned revisions, the
+			// handshake/discovery paths on both clients, opt-in inline Tasks,
+			// and the transport header rules on both bundled servers.
 			has(backend+"mcpwire/mcpwire.go", `ProtocolVersion = "2025-11-25"`),
+			has(backend+"mcpwire/mcpwire.go", `ModernProtocolVersion = "2026-07-28"`),
+			has(backend+"mcpwire/mcpwire.go", `MethodServerDiscover = "server/discover"`),
+			has(backend+"mcpwire/mcpwire.go", `TasksExtensionKey = "io.modelcontextprotocol/tasks"`),
 			has(backend+"mcpwire/mcpwire.go", `AcceptHeader = "application/json, text/event-stream"`),
+			function(registry+"tasks.go", "executeInlineTask", "s.repo.CreateMCPInlineTask("),
+			has(registry+"modern_protocol_test.go", "TestRegistryClientDualEraMatrixAgainstStockSDKPeers"),
+			has(registry+"inline_tasks_test.go", "TestInlineTasksFullLifecyclePollingSealingAndRedaction"),
 			function(backend+"mcpwire/mcpwire.go", "NegotiatedVersion", "ErrUnsupportedProtocolVersion"),
 			function(backend+"mcpwire/mcpwire.go", "ReadResponseMessage", "readSSEResponse(limited, maxBytes)"),
 			function(runtime+"mcp/client.go", "ListTools", `c.request(ctx, "tools/list", params)`),
@@ -215,9 +226,12 @@ func featureStatusClaims() []statusClaim {
 		{"mobile-reachability", true, []statusEvidence{
 			{path: backend + "infra/docker-compose.yml", yamlPath: "services/turing-orchestrator/ports", pattern: `^\s*-\s+127\.0\.0\.1:\$\{ORCHESTRATOR_PUBLIC_PORT:-3000\}:\$\{ORCHESTRATOR_PUBLIC_PORT:-3000\}\s*$`, limitation: "Compose publishes only a loopback port"},
 			has(orchestrator+"app/app.go", "auth.UnaryInterceptor(cfg.ClientAPIKey, publicAuth)"),
+			has(orchestrator+"app/app.go", "turingv1.RegisterDeviceServiceServer(publicServer, deviceService)"),
+			has(orchestrator+"app/app.go", "RestrictClientKeyToLoopback: publicTLSConfig != nil"),
+			function(orchestrator+"config/tls.go", "PublicTLSConfig", "BuildPublicTLSConfig("),
 			function(orchestrator+"auth/interceptor.go", "UnaryInterceptor", "TokenMatches(token, requiredToken)"),
 			has(backend+"orchestrator-go/cmd/server/main.go", `net.Listen("tcp", fmt.Sprintf(":%d", cfg.PublicPort))`),
-			pendingTask("SEC-001"),
+			pendingTask("MOB-002"),
 		}},
 	}
 	addEvidence := func(id string, evidence ...statusEvidence) {
@@ -291,7 +305,9 @@ func featureStatusClaims() []statusClaim {
 	// own literal. Each is witnessed as it actually is.
 	addEvidence("mcp-lifecycle",
 		has(backend+"mcp-files/cmd/server/lifecycle.go", "supportedProtocolVersion = mcpwire.ProtocolVersion"),
+		has(backend+"mcp-files/cmd/server/lifecycle.go", "modernProtocolVersion = mcpwire.ModernProtocolVersion"),
 		has(backend+"mcp-system/cmd/server/lifecycle.go", `supportedProtocolVersion = "2025-11-25"`),
+		has(backend+"mcp-system/cmd/server/lifecycle.go", `modernProtocolVersion = "2026-07-28"`),
 	)
 	for _, server := range []string{backend + "mcp-files/cmd/server/", backend + "mcp-system/cmd/server/"} {
 		addEvidence("mcp-lifecycle",

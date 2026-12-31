@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/workspace/workspace_pages.dart';
+import 'package:turing_flutter_app/l10n/generated/app_localizations.dart';
 import 'package:turing_flutter_app/models/mcp_server.dart';
 import 'package:turing_flutter_app/models/tool_descriptor.dart';
 import 'package:turing_flutter_app/networking/api_client.dart';
 
 import '../support/no_external_agents_api.dart';
+import '../support/no_inbound_mcp_api.dart';
 import '../support/no_integrations_api.dart';
 import '../support/no_remote_egress_api.dart';
 import '../support/no_session_lifecycle_api.dart';
@@ -627,6 +629,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: McpsPage(apiClient: loadingApi)),
         ),
       );
@@ -3247,6 +3251,8 @@ Future<void> _pumpMcps(
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: McpsPage(apiClient: api)),
     ),
   );
@@ -3259,6 +3265,7 @@ class _McpApi
     with
         NoSkillsApi,
         NoExternalAgentsApi,
+        NoInboundMcpApi,
         NoIntegrationsApi,
         NoRemoteEgressApi,
         NoSessionLifecycleApi,

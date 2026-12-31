@@ -9,6 +9,7 @@ import '../models/attention.dart';
 import '../models/audit.dart';
 import '../models/device.dart';
 import '../models/external_agent.dart';
+import '../models/inbound_mcp.dart';
 import '../models/integration.dart';
 import '../models/automation.dart';
 import '../models/memory.dart';
@@ -25,6 +26,7 @@ import '../models/skill.dart';
 import '../models/telemetry.dart';
 import '../models/tool_descriptor.dart';
 import '../models/turing_event.dart';
+import '../models/webhook.dart';
 
 abstract class TuringApi implements RemoteEgressApi {
   Future<Map<String, dynamic>> createSession({String? title});
@@ -943,6 +945,131 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'audit_unsupported',
       message: 'This client cannot read the audit log',
+    );
+  }
+
+  /// Every paired inbound Turing MCP client (MCPX-001). Never returns raw
+  /// bearer tokens.
+  Future<List<InboundMcpClient>> listInboundMcpClients() async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot read inbound MCP clients',
+    );
+  }
+
+  /// Creates an inbound MCP client with explicit scopes (zero by default) and
+  /// returns its bearer token once.
+  Future<InboundMcpClientSecret> createInboundMcpClient({
+    required String name,
+    List<InboundMcpScope> scopes = const [],
+    List<String> allowedSessionIds = const [],
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot create inbound MCP clients',
+    );
+  }
+
+  /// Replaces an inbound MCP client's granted scopes and allowed session IDs.
+  Future<InboundMcpClient> updateInboundMcpClientScopes({
+    required String clientId,
+    required List<InboundMcpScope> scopes,
+    List<String> allowedSessionIds = const [],
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot update inbound MCP client scopes',
+    );
+  }
+
+  /// Mints a replacement bearer token returned once and immediately
+  /// invalidates the previous token.
+  Future<InboundMcpClientSecret> rotateInboundMcpClientToken({
+    required String clientId,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot rotate inbound MCP client tokens',
+    );
+  }
+
+  /// Revokes an inbound MCP client and stops any active event deliveries.
+  Future<InboundMcpClient> revokeInboundMcpClient({
+    required String clientId,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot revoke inbound MCP clients',
+    );
+  }
+
+  /// Permanently deletes an inbound MCP client and its event subscriptions.
+  Future<void> deleteInboundMcpClient({required String clientId}) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot delete inbound MCP clients',
+    );
+  }
+
+  /// Lists persisted OpenAI MCP Events webhook subscriptions (all clients when
+  /// [clientId] is empty). Callback URLs are redacted by the backend.
+  Future<List<InboundMcpEventSubscription>> listInboundMcpEventSubscriptions({
+    String clientId = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot read inbound MCP event subscriptions',
+    );
+  }
+
+  /// Immediately revokes one persisted MCP Events webhook subscription.
+  Future<void> revokeInboundMcpEventSubscription({
+    required String subscriptionId,
+  }) async {
+    throw const TuringApiException(
+      code: 'inbound_mcp_unsupported',
+      message: 'This client cannot revoke inbound MCP event subscriptions',
+    );
+  }
+
+  /// Lists registered outbound HTTPS webhook targets together with whether
+  /// credential storage is configured.
+  Future<OutboundWebhooksCatalog> listWebhooks() async {
+    throw const TuringApiException(
+      code: 'webhooks_unsupported',
+      message: 'This client cannot read outbound webhooks',
+    );
+  }
+
+  /// Registers a remote outbound HTTPS webhook target. [credential] is
+  /// write-only, sealed on the backend, and never returned.
+  Future<OutboundWebhook> createWebhook({
+    required String name,
+    required String displayName,
+    required String endpoint,
+    required WebhookAuthMode authMode,
+    required String credential,
+    required bool consentAcknowledged,
+  }) async {
+    throw const TuringApiException(
+      code: 'webhooks_unsupported',
+      message: 'This client cannot create outbound webhooks',
+    );
+  }
+
+  /// Revokes an outbound webhook and destroys its stored credential.
+  Future<OutboundWebhook> revokeWebhook({required String webhookId}) async {
+    throw const TuringApiException(
+      code: 'webhooks_unsupported',
+      message: 'This client cannot revoke outbound webhooks',
+    );
+  }
+
+  /// Permanently removes an outbound webhook record and any stored credential.
+  Future<void> deleteWebhook({required String webhookId}) async {
+    throw const TuringApiException(
+      code: 'webhooks_unsupported',
+      message: 'This client cannot delete outbound webhooks',
     );
   }
 }

@@ -1541,11 +1541,383 @@ abstract class AppLocalizations {
   /// **'All actors'**
   String get auditActorAll;
 
+  /// No description provided for @auditActorClient.
+  ///
+  /// In en, this message translates to:
+  /// **'Client'**
+  String get auditActorClient;
+
+  /// No description provided for @auditActorDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Paired device'**
+  String get auditActorDevice;
+
+  /// No description provided for @auditActorRuntime.
+  ///
+  /// In en, this message translates to:
+  /// **'Runtime'**
+  String get auditActorRuntime;
+
+  /// No description provided for @auditActorAutomation.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation'**
+  String get auditActorAutomation;
+
+  /// No description provided for @auditActorMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP client'**
+  String get auditActorMcp;
+
+  /// No description provided for @auditActorSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get auditActorSystem;
+
+  /// No description provided for @auditActorApprovalConsumer.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval consumer'**
+  String get auditActorApprovalConsumer;
+
+  /// No description provided for @auditActorInternalUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal service'**
+  String get auditActorInternalUnknown;
+
   /// No description provided for @auditActorFilterScopeNote.
   ///
   /// In en, this message translates to:
   /// **'Actor filter applies to loaded entries only — load more to check additional pages.'**
   String get auditActorFilterScopeNote;
+
+  /// No description provided for @auditActionFamilyInboundMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP'**
+  String get auditActionFamilyInboundMcp;
+
+  /// No description provided for @auditActionFamilyWebhook.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound webhook'**
+  String get auditActionFamilyWebhook;
+
+  /// No description provided for @auditActionFamilyA2a.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer'**
+  String get auditActionFamilyA2a;
+
+  /// No description provided for @auditActionFamilyMemorySensitivity.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory sensitivity'**
+  String get auditActionFamilyMemorySensitivity;
+
+  /// No description provided for @auditActionFamilyMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get auditActionFamilyMemory;
+
+  /// No description provided for @auditActionFamilyWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web tools'**
+  String get auditActionFamilyWeb;
+
+  /// No description provided for @auditActionFamilyMcpOAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP OAuth'**
+  String get auditActionFamilyMcpOAuth;
+
+  /// No description provided for @auditActionFamilyMcpHeaders.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP headers'**
+  String get auditActionFamilyMcpHeaders;
+
+  /// No description provided for @auditActionFamilyMcp.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP registry'**
+  String get auditActionFamilyMcp;
+
+  /// No description provided for @auditActionFamilyDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Device identity'**
+  String get auditActionFamilyDevice;
+
+  /// No description provided for @auditActionFamilyApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Approval'**
+  String get auditActionFamilyApproval;
+
+  /// No description provided for @auditActionFamilyToolCall.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool call'**
+  String get auditActionFamilyToolCall;
+
+  /// No description provided for @auditActionFamilyEgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote egress'**
+  String get auditActionFamilyEgress;
+
+  /// No description provided for @auditActionFamilyAutomation.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation'**
+  String get auditActionFamilyAutomation;
+
+  /// No description provided for @auditActionFamilyIntegration.
+  ///
+  /// In en, this message translates to:
+  /// **'Integration'**
+  String get auditActionFamilyIntegration;
+
+  /// No description provided for @auditActionFamilySession.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation'**
+  String get auditActionFamilySession;
+
+  /// No description provided for @auditActionFamilyAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication'**
+  String get auditActionFamilyAuth;
+
+  /// No description provided for @auditActionFamilyRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run lifecycle'**
+  String get auditActionFamilyRun;
+
+  /// No description provided for @auditActionInboundMcpClientCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP client created'**
+  String get auditActionInboundMcpClientCreated;
+
+  /// No description provided for @auditActionInboundMcpClientScopesUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP client scopes updated'**
+  String get auditActionInboundMcpClientScopesUpdated;
+
+  /// No description provided for @auditActionInboundMcpClientTokenRotated.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP client token rotated'**
+  String get auditActionInboundMcpClientTokenRotated;
+
+  /// No description provided for @auditActionInboundMcpClientRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP client revoked'**
+  String get auditActionInboundMcpClientRevoked;
+
+  /// No description provided for @auditActionInboundMcpClientDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP client deleted'**
+  String get auditActionInboundMcpClientDeleted;
+
+  /// No description provided for @auditActionInboundMcpAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP authentication failed'**
+  String get auditActionInboundMcpAuthFailed;
+
+  /// No description provided for @auditActionInboundMcpOriginRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP origin rejected'**
+  String get auditActionInboundMcpOriginRejected;
+
+  /// No description provided for @auditActionInboundMcpToolCalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP tool called'**
+  String get auditActionInboundMcpToolCalled;
+
+  /// No description provided for @auditActionInboundMcpToolDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP tool denied'**
+  String get auditActionInboundMcpToolDenied;
+
+  /// No description provided for @auditActionInboundMcpSubscriptionCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Events subscription created'**
+  String get auditActionInboundMcpSubscriptionCreated;
+
+  /// No description provided for @auditActionInboundMcpSubscriptionRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Events subscription revoked'**
+  String get auditActionInboundMcpSubscriptionRevoked;
+
+  /// No description provided for @auditActionInboundMcpEventDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Event delivered'**
+  String get auditActionInboundMcpEventDelivered;
+
+  /// No description provided for @auditActionInboundMcpEventDeliveryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Event delivery failed'**
+  String get auditActionInboundMcpEventDeliveryFailed;
+
+  /// No description provided for @auditActionWebhookCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound webhook created'**
+  String get auditActionWebhookCreated;
+
+  /// No description provided for @auditActionWebhookRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound webhook revoked'**
+  String get auditActionWebhookRevoked;
+
+  /// No description provided for @auditActionWebhookDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound webhook deleted'**
+  String get auditActionWebhookDeleted;
+
+  /// No description provided for @auditActionWebhookTriggered.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound webhook triggered'**
+  String get auditActionWebhookTriggered;
+
+  /// No description provided for @auditActionA2aPeerRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer registered'**
+  String get auditActionA2aPeerRegistered;
+
+  /// No description provided for @auditActionA2aPeerEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer enabled'**
+  String get auditActionA2aPeerEnabled;
+
+  /// No description provided for @auditActionA2aPeerDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer disabled'**
+  String get auditActionA2aPeerDisabled;
+
+  /// No description provided for @auditActionA2aPeerCardRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer card refreshed'**
+  String get auditActionA2aPeerCardRefreshed;
+
+  /// No description provided for @auditActionA2aPeerCredentialRotated.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer credential rotated'**
+  String get auditActionA2aPeerCredentialRotated;
+
+  /// No description provided for @auditActionA2aPeerCredentialCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer credential cleared'**
+  String get auditActionA2aPeerCredentialCleared;
+
+  /// No description provided for @auditActionA2aPeerDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A peer deleted'**
+  String get auditActionA2aPeerDeleted;
+
+  /// No description provided for @auditActionMemorySensitivityChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory sensitivity changed'**
+  String get auditActionMemorySensitivityChanged;
+
+  /// No description provided for @auditActionMemorySensitivityOverrideSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory sensitivity override saved'**
+  String get auditActionMemorySensitivityOverrideSet;
+
+  /// No description provided for @auditActionMemorySensitivityOverrideRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory sensitivity override revoked'**
+  String get auditActionMemorySensitivityOverrideRevoked;
+
+  /// No description provided for @auditActionMemorySensitivityOverrideUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory sensitivity override used'**
+  String get auditActionMemorySensitivityOverrideUsed;
+
+  /// No description provided for @auditActionMemorySessionSettingsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation memory settings changed'**
+  String get auditActionMemorySessionSettingsChanged;
+
+  /// No description provided for @auditActionMcpServerHeadersUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server headers updated'**
+  String get auditActionMcpServerHeadersUpdated;
+
+  /// No description provided for @auditActionMcpServerHeadersCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server headers cleared'**
+  String get auditActionMcpServerHeadersCleared;
+
+  /// No description provided for @auditActionMcpServerOAuthUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server OAuth updated'**
+  String get auditActionMcpServerOAuthUpdated;
+
+  /// No description provided for @auditActionMcpServerOAuthCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server OAuth cleared'**
+  String get auditActionMcpServerOAuthCleared;
+
+  /// No description provided for @auditActionDevicePaired.
+  ///
+  /// In en, this message translates to:
+  /// **'Device paired'**
+  String get auditActionDevicePaired;
+
+  /// No description provided for @auditActionDeviceTokenIssued.
+  ///
+  /// In en, this message translates to:
+  /// **'Device token issued'**
+  String get auditActionDeviceTokenIssued;
+
+  /// No description provided for @auditActionDeviceRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Device revoked'**
+  String get auditActionDeviceRevoked;
 
   /// No description provided for @auditPayloadStateUnspecifiedLabel.
   ///
@@ -1727,6 +2099,12 @@ abstract class AppLocalizations {
   /// **'Phase'**
   String get auditFieldPhase;
 
+  /// No description provided for @auditFieldMemoryTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory target'**
+  String get auditFieldMemoryTarget;
+
   /// No description provided for @auditFieldStatus.
   ///
   /// In en, this message translates to:
@@ -1738,6 +2116,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Policy reason'**
   String get auditFieldReason;
+
+  /// No description provided for @auditFieldDetailReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get auditFieldDetailReason;
 
   /// No description provided for @auditFieldDuration.
   ///
@@ -1756,6 +2140,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Provider'**
   String get auditFieldProvider;
+
+  /// No description provided for @auditFieldDestinationType.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination type'**
+  String get auditFieldDestinationType;
 
   /// No description provided for @auditFieldDisplayName.
   ///
@@ -1786,6 +2176,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Method'**
   String get auditFieldMethod;
+
+  /// No description provided for @auditFieldEventName.
+  ///
+  /// In en, this message translates to:
+  /// **'Event'**
+  String get auditFieldEventName;
 
   /// No description provided for @auditFieldRequestId.
   ///
@@ -2252,6 +2648,738 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save override'**
   String get memoryOverrideSaveAction;
+
+  /// No description provided for @inboundMcpSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbound MCP clients & events'**
+  String get inboundMcpSectionTitle;
+
+  /// No description provided for @inboundMcpSectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scoped bearer credentials for external MCP hosts connecting to Turing\'s opt-in loopback server (for example OpenAI Dots, Claude Duet, Grok Bot, or Gemini Spark). Clients start with zero scopes; raw tokens are shown once and never stored.'**
+  String get inboundMcpSectionSubtitle;
+
+  /// No description provided for @inboundMcpRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh inbound MCP clients'**
+  String get inboundMcpRefreshTooltip;
+
+  /// No description provided for @inboundMcpLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load inbound MCP clients'**
+  String get inboundMcpLoadErrorTitle;
+
+  /// No description provided for @inboundMcpAddClientAction.
+  ///
+  /// In en, this message translates to:
+  /// **'New inbound client'**
+  String get inboundMcpAddClientAction;
+
+  /// No description provided for @inboundMcpEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No inbound MCP clients'**
+  String get inboundMcpEmptyTitle;
+
+  /// No description provided for @inboundMcpEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a scoped client when you want an external agent host on this machine (or over a local tunnel) to call Turing\'s bounded MCP tools or subscribe to MCP Events.'**
+  String get inboundMcpEmptyBody;
+
+  /// No description provided for @inboundMcpStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get inboundMcpStatusActive;
+
+  /// No description provided for @inboundMcpStatusRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get inboundMcpStatusRevoked;
+
+  /// No description provided for @inboundMcpStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get inboundMcpStatusUnknown;
+
+  /// No description provided for @inboundMcpScopeMemoryRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read memory'**
+  String get inboundMcpScopeMemoryRead;
+
+  /// No description provided for @inboundMcpScopeMemoryReadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search and read accepted memory notes (turing.memory.search, turing.memory.read)'**
+  String get inboundMcpScopeMemoryReadHint;
+
+  /// No description provided for @inboundMcpScopeMemoryPropose.
+  ///
+  /// In en, this message translates to:
+  /// **'Propose memory'**
+  String get inboundMcpScopeMemoryPropose;
+
+  /// No description provided for @inboundMcpScopeMemoryProposeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft untrusted proposals in inbox/ only — never changes active memory'**
+  String get inboundMcpScopeMemoryProposeHint;
+
+  /// No description provided for @inboundMcpScopeTasksSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit tasks'**
+  String get inboundMcpScopeTasksSubmit;
+
+  /// No description provided for @inboundMcpScopeTasksSubmitHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start runs only in explicitly allowed conversation IDs under Turing\'s approval policy'**
+  String get inboundMcpScopeTasksSubmitHint;
+
+  /// No description provided for @inboundMcpScopeTasksRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read task status'**
+  String get inboundMcpScopeTasksRead;
+
+  /// No description provided for @inboundMcpScopeTasksReadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect run status only for explicitly allowed conversation IDs'**
+  String get inboundMcpScopeTasksReadHint;
+
+  /// No description provided for @inboundMcpScopeEventsSubscribe.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe to MCP Events'**
+  String get inboundMcpScopeEventsSubscribe;
+
+  /// No description provided for @inboundMcpScopeEventsSubscribeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Register signed HTTPS webhook callbacks for Turing events (max 16 per client)'**
+  String get inboundMcpScopeEventsSubscribeHint;
+
+  /// No description provided for @inboundMcpScopeUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unrecognized scope'**
+  String get inboundMcpScopeUnknown;
+
+  /// No description provided for @inboundMcpNoScopesChip.
+  ///
+  /// In en, this message translates to:
+  /// **'No scopes granted'**
+  String get inboundMcpNoScopesChip;
+
+  /// No description provided for @inboundMcpTokenHintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Token: {hint}'**
+  String inboundMcpTokenHintLabel(String hint);
+
+  /// No description provided for @inboundMcpActiveSubscriptionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active subscription} other{{count} active subscriptions}}'**
+  String inboundMcpActiveSubscriptionsCount(int count);
+
+  /// No description provided for @inboundMcpAllowedSessionsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed sessions: {sessions}'**
+  String inboundMcpAllowedSessionsLabel(String sessions);
+
+  /// No description provided for @inboundMcpLastUsedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used {timestamp}'**
+  String inboundMcpLastUsedLabel(String timestamp);
+
+  /// No description provided for @inboundMcpLastUsedNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never used'**
+  String get inboundMcpLastUsedNever;
+
+  /// No description provided for @inboundMcpRevokedAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked {timestamp}'**
+  String inboundMcpRevokedAtLabel(String timestamp);
+
+  /// No description provided for @inboundMcpEditScopesAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit scopes'**
+  String get inboundMcpEditScopesAction;
+
+  /// No description provided for @inboundMcpRotateTokenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate token'**
+  String get inboundMcpRotateTokenAction;
+
+  /// No description provided for @inboundMcpRevokeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get inboundMcpRevokeAction;
+
+  /// No description provided for @inboundMcpDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get inboundMcpDeleteAction;
+
+  /// No description provided for @inboundMcpCancelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get inboundMcpCancelAction;
+
+  /// No description provided for @inboundMcpCreateDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New inbound MCP client'**
+  String get inboundMcpCreateDialogTitle;
+
+  /// No description provided for @inboundMcpNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Client name'**
+  String get inboundMcpNameLabel;
+
+  /// No description provided for @inboundMcpNameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'For example \"OpenAI Dots\" or \"Claude Duet\" (up to 120 characters)'**
+  String get inboundMcpNameHelper;
+
+  /// No description provided for @inboundMcpScopesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted scopes (none selected by default)'**
+  String get inboundMcpScopesHeading;
+
+  /// No description provided for @inboundMcpAllowedSessionsFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed session IDs (optional)'**
+  String get inboundMcpAllowedSessionsFieldLabel;
+
+  /// No description provided for @inboundMcpAllowedSessionsFieldHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma- or newline-separated conversation IDs for tasks and session-scoped events (max 64)'**
+  String get inboundMcpAllowedSessionsFieldHelper;
+
+  /// No description provided for @inboundMcpCreateSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Create client'**
+  String get inboundMcpCreateSubmit;
+
+  /// No description provided for @inboundMcpCreatingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating…'**
+  String get inboundMcpCreatingSubmit;
+
+  /// No description provided for @inboundMcpUpdateScopesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit scopes for \"{name}\"'**
+  String inboundMcpUpdateScopesTitle(String name);
+
+  /// No description provided for @inboundMcpSaveScopesSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Save scopes'**
+  String get inboundMcpSaveScopesSubmit;
+
+  /// No description provided for @inboundMcpSavingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get inboundMcpSavingSubmit;
+
+  /// No description provided for @inboundMcpRotatingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotating…'**
+  String get inboundMcpRotatingSubmit;
+
+  /// No description provided for @inboundMcpEditUnknownScopesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This client holds unrecognized scopes from a newer backend. Saving changes here will remove them.'**
+  String get inboundMcpEditUnknownScopesWarning;
+
+  /// No description provided for @inboundMcpNameRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a client name.'**
+  String get inboundMcpNameRequiredError;
+
+  /// No description provided for @inboundMcpNameTooLongError.
+  ///
+  /// In en, this message translates to:
+  /// **'Client name must be 120 characters or fewer.'**
+  String get inboundMcpNameTooLongError;
+
+  /// No description provided for @inboundMcpAllowedSessionsTooManyError.
+  ///
+  /// In en, this message translates to:
+  /// **'At most 64 allowed session IDs may be listed.'**
+  String get inboundMcpAllowedSessionsTooManyError;
+
+  /// No description provided for @inboundMcpAllowedSessionIdTooLongError.
+  ///
+  /// In en, this message translates to:
+  /// **'Each session ID must be 256 characters or fewer.'**
+  String get inboundMcpAllowedSessionIdTooLongError;
+
+  /// No description provided for @inboundMcpRotateConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate token for \"{name}\"?'**
+  String inboundMcpRotateConfirmTitle(String name);
+
+  /// No description provided for @inboundMcpRotateConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotating immediately invalidates the previous bearer token and returns a new token once. Update the external client with the new token.'**
+  String get inboundMcpRotateConfirmBody;
+
+  /// No description provided for @inboundMcpRevokeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke \"{name}\"?'**
+  String inboundMcpRevokeConfirmTitle(String name);
+
+  /// No description provided for @inboundMcpRevokeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoking immediately invalidates this client\'s bearer token and stops delivery for its event subscriptions. The metadata record remains for audit visibility.'**
+  String get inboundMcpRevokeConfirmBody;
+
+  /// No description provided for @inboundMcpDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"?'**
+  String inboundMcpDeleteConfirmTitle(String name);
+
+  /// No description provided for @inboundMcpDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting permanently removes this client and all of its persisted MCP Events subscriptions. Audit records remain.'**
+  String get inboundMcpDeleteConfirmBody;
+
+  /// No description provided for @inboundMcpOneTimeTokenCreatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer token for \"{name}\"'**
+  String inboundMcpOneTimeTokenCreatedTitle(String name);
+
+  /// No description provided for @inboundMcpOneTimeTokenRotatedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New bearer token for \"{name}\"'**
+  String inboundMcpOneTimeTokenRotatedTitle(String name);
+
+  /// No description provided for @inboundMcpOneTimeTokenWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy this bearer token now. Turing stores only its SHA-256 digest and can never display it again after you close this dialog.'**
+  String get inboundMcpOneTimeTokenWarning;
+
+  /// No description provided for @inboundMcpCopyTokenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy token'**
+  String get inboundMcpCopyTokenAction;
+
+  /// No description provided for @inboundMcpTokenCopiedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer token copied to clipboard.'**
+  String get inboundMcpTokenCopiedMessage;
+
+  /// No description provided for @inboundMcpDoneAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get inboundMcpDoneAction;
+
+  /// No description provided for @inboundMcpMutationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update \"{name}\": {error}'**
+  String inboundMcpMutationError(String name, String error);
+
+  /// No description provided for @inboundMcpSubscriptionsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP Events subscriptions'**
+  String get inboundMcpSubscriptionsHeading;
+
+  /// No description provided for @inboundMcpSubscriptionsLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load MCP Events subscriptions'**
+  String get inboundMcpSubscriptionsLoadErrorTitle;
+
+  /// No description provided for @inboundMcpSubscriptionsEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'No persisted MCP Events webhook subscriptions.'**
+  String get inboundMcpSubscriptionsEmptyBody;
+
+  /// No description provided for @inboundMcpSubscriptionClientLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Client: {client}'**
+  String inboundMcpSubscriptionClientLabel(String client);
+
+  /// No description provided for @inboundMcpSubscriptionExpiresLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {timestamp}'**
+  String inboundMcpSubscriptionExpiresLabel(String timestamp);
+
+  /// No description provided for @inboundMcpSubscriptionRevokeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke \"{eventName}\" subscription?'**
+  String inboundMcpSubscriptionRevokeTitle(String eventName);
+
+  /// No description provided for @inboundMcpSubscriptionRevokeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Turing will immediately stop delivering \"{eventName}\" webhooks to {callbackUrl}.'**
+  String inboundMcpSubscriptionRevokeBody(String eventName, String callbackUrl);
+
+  /// No description provided for @inboundMcpSubscriptionRevokeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not revoke subscription: {error}'**
+  String inboundMcpSubscriptionRevokeError(String error);
+
+  /// No description provided for @webhooksSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Outbound webhooks'**
+  String get webhooksSectionTitle;
+
+  /// No description provided for @webhooksSectionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Governed HTTPS webhook targets (for example Grok Bot routines or Standard Webhooks receivers). Credentials are write-only and sealed on the backend; every run asks for remote egress consent and triggers default to \"Asks first\".'**
+  String get webhooksSectionSubtitle;
+
+  /// No description provided for @webhooksRefreshTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh outbound webhooks'**
+  String get webhooksRefreshTooltip;
+
+  /// No description provided for @webhooksLoadErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load outbound webhooks'**
+  String get webhooksLoadErrorTitle;
+
+  /// No description provided for @webhooksStorageUnconfiguredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook credential storage is not configured'**
+  String get webhooksStorageUnconfiguredTitle;
+
+  /// No description provided for @webhooksStorageUnconfiguredFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Set TURING_INTEGRATION_KEY on the backend so outbound webhook credentials can be stored sealed.'**
+  String get webhooksStorageUnconfiguredFallback;
+
+  /// No description provided for @webhooksAddAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add webhook'**
+  String get webhooksAddAction;
+
+  /// No description provided for @webhooksEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No outbound webhooks registered'**
+  String get webhooksEmptyTitle;
+
+  /// No description provided for @webhooksEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Register a public HTTPS webhook endpoint with Bearer or Standard Webhooks HMAC-SHA256 authentication to expose it through the governed webhooks.trigger tool.'**
+  String get webhooksEmptyBody;
+
+  /// No description provided for @webhooksStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get webhooksStatusActive;
+
+  /// No description provided for @webhooksStatusRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get webhooksStatusRevoked;
+
+  /// No description provided for @webhooksStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get webhooksStatusUnknown;
+
+  /// No description provided for @webhooksAuthBearer.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer token'**
+  String get webhooksAuthBearer;
+
+  /// No description provided for @webhooksAuthStandardWebhooksHmac.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard Webhooks HMAC-SHA256'**
+  String get webhooksAuthStandardWebhooksHmac;
+
+  /// No description provided for @webhooksAuthUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown auth'**
+  String get webhooksAuthUnknown;
+
+  /// No description provided for @webhooksCredentialHintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret: {hint}'**
+  String webhooksCredentialHintLabel(String hint);
+
+  /// No description provided for @webhooksCredentialUnreadableWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored credential cannot be decrypted with the backend\'s current key. Revoke or delete this webhook and register it again.'**
+  String get webhooksCredentialUnreadableWarning;
+
+  /// No description provided for @webhooksRevokedAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked {timestamp}'**
+  String webhooksRevokedAtLabel(String timestamp);
+
+  /// No description provided for @webhooksRevokeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get webhooksRevokeAction;
+
+  /// No description provided for @webhooksDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get webhooksDeleteAction;
+
+  /// No description provided for @webhooksCancelAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get webhooksCancelAction;
+
+  /// No description provided for @webhooksCreateDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add outbound webhook'**
+  String get webhooksCreateDialogTitle;
+
+  /// No description provided for @webhooksNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook slug'**
+  String get webhooksNameLabel;
+
+  /// No description provided for @webhooksNameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowercase letters, digits, \'.\', \'_\' or \'-\' (1–64 chars); passed as webhook_name'**
+  String get webhooksNameHelper;
+
+  /// No description provided for @webhooksDisplayNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name'**
+  String get webhooksDisplayNameLabel;
+
+  /// No description provided for @webhooksDisplayNameHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Human-friendly label shown in egress disclosures (up to 64 chars)'**
+  String get webhooksDisplayNameHelper;
+
+  /// No description provided for @webhooksEndpointLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Target HTTPS URL'**
+  String get webhooksEndpointLabel;
+
+  /// No description provided for @webhooksEndpointHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Public HTTPS URL with no query string, fragment, or embedded credentials'**
+  String get webhooksEndpointHelper;
+
+  /// No description provided for @webhooksAuthModeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Authentication'**
+  String get webhooksAuthModeLabel;
+
+  /// No description provided for @webhooksBearerSecretLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bearer token'**
+  String get webhooksBearerSecretLabel;
+
+  /// No description provided for @webhooksBearerSecretHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Write-only. Sent as Authorization: Bearer and never shown again.'**
+  String get webhooksBearerSecretHelper;
+
+  /// No description provided for @webhooksHmacSecretLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing secret (whsec_…)'**
+  String get webhooksHmacSecretLabel;
+
+  /// No description provided for @webhooksHmacSecretHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Write-only Standard Webhooks secret starting with whsec_. Never shown again.'**
+  String get webhooksHmacSecretHelper;
+
+  /// No description provided for @webhooksConsentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'I acknowledge Turing may send JSON POST payloads to this remote HTTPS endpoint after per-run egress consent, and that this secret is write-only.'**
+  String get webhooksConsentLabel;
+
+  /// No description provided for @webhooksCreateSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Register webhook'**
+  String get webhooksCreateSubmit;
+
+  /// No description provided for @webhooksCreatingSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Registering…'**
+  String get webhooksCreatingSubmit;
+
+  /// No description provided for @webhooksNameInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook slug must be 1–64 lowercase letters, digits, \'.\', \'_\' or \'-\', starting with a letter or digit.'**
+  String get webhooksNameInvalidError;
+
+  /// No description provided for @webhooksDisplayNameInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name must be 1–64 characters.'**
+  String get webhooksDisplayNameInvalidError;
+
+  /// No description provided for @webhooksEndpointInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Endpoint must be a public HTTPS URL without query parameters, fragments, or credentials.'**
+  String get webhooksEndpointInvalidError;
+
+  /// No description provided for @webhooksSecretRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a webhook secret.'**
+  String get webhooksSecretRequiredError;
+
+  /// No description provided for @webhooksHmacPrefixError.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard Webhooks signing secrets must start with whsec_.'**
+  String get webhooksHmacPrefixError;
+
+  /// No description provided for @webhooksRevokeConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke \"{name}\"?'**
+  String webhooksRevokeConfirmTitle(String name);
+
+  /// No description provided for @webhooksRevokeConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoking destroys the sealed credential stored for this webhook immediately. The metadata record remains visible until deleted.'**
+  String get webhooksRevokeConfirmBody;
+
+  /// No description provided for @webhooksDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"?'**
+  String webhooksDeleteConfirmTitle(String name);
+
+  /// No description provided for @webhooksDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting permanently removes this webhook record and destroys any stored credential. Audit records remain.'**
+  String get webhooksDeleteConfirmBody;
+
+  /// No description provided for @webhooksMutationError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update \"{name}\": {error}'**
+  String webhooksMutationError(String name, String error);
+
+  /// No description provided for @webhooksToolPolicyHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Webhook tool policy'**
+  String get webhooksToolPolicyHeading;
+
+  /// No description provided for @webhooksPolicySafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs freely'**
+  String get webhooksPolicySafe;
+
+  /// No description provided for @webhooksPolicyApprovalRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks first'**
+  String get webhooksPolicyApprovalRequired;
+
+  /// No description provided for @webhooksPolicyDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Disabled'**
+  String get webhooksPolicyDisabled;
+
+  /// No description provided for @webhooksPolicyUpdateError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update webhook tool policy: {error}'**
+  String webhooksPolicyUpdateError(String error);
 }
 
 class _AppLocalizationsDelegate

@@ -29,13 +29,13 @@ or production mobile support.
 | flutter-workspace | shipped | The named destinations described below load real backend state, not placeholder pages. |
 | explicit-cancel | shipped | Stop records durable user intent for one exact run; retry/status RPCs distinguish acceptance from execution reconciliation. |
 | mcp-registry | shipped | The MCPs page manages registrations, imports, enablement, tokens and tool policies. |
-| mcp-lifecycle | shipped | Turing speaks MCP 2025-11-25 over Streamable HTTP in both directions: a stock MCP client can use the bundled servers, and registered servers are initialized and negotiated before any tool call. |
-| remote-model-routing | shipped | Agents manages endpoint records; the conversation's destination bar selects the route through ExternalAgentService, and the runtime calls the model under per-run disclosure. |
+| mcp-lifecycle | shipped | Turing speaks dual-era MCP (`2026-07-28` and `2025-11-25`) over Streamable HTTP in both directions with opt-in inline `io.modelcontextprotocol/tasks` polling (`MCPP-001`–`MCPP-004`), sealed custom headers, and OAuth 2.0/2.1 client auth. |
+| remote-model-routing | shipped | Agents manages endpoint records with native Anthropic Messages, Google Gemini, OpenAI Responses, or OpenAI-compatible wire protocols and per-agent token budgets (`PROV-001`); the destination bar selects the route under per-run disclosure. |
 | agent-delegation | shipped | Outbound A2A v1.0 client (A2A-001) manages HTTPS peers with Agent Card validation, sealed credentials, per-run egress disclosure, approval policy, and framed untrusted results; specialist profiles may target a configured ExternalAgent under per-task child egress consent. |
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
 | other-integration-tools | pending | IMAP, CalDAV and Notion have no functional tools and refuse new credentials. Earlier-release accounts remain available for explicit local revoke/remove. |
 | mobile-client | pending | Responsive layouts and iOS/Android scaffolding are not a production mobile client; the main Android manifest lacks INTERNET permission while debug/profile grant it. |
-| mobile-reachability | pending | The default host API is loopback-only; LAN/tailnet URLs alone cannot make a phone reach it securely. |
+| mobile-reachability | pending | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS shipped, but Compose still publishes loopback `127.0.0.1` by default and private mobile reachability/relay (`MOB-002`) and production mobile packaging (`MOB-001`) remain pending. |
 <!-- status-guard:end -->
 
 Implemented in the client:
@@ -108,9 +108,10 @@ flutter run -d macos
 ```
 
 On a Linux server, run `flutter run -d linux` on the server itself, from a
-graphical session. Until SEC-001 pairs other devices, the server accepts the
-app only from the machine it runs on, so the Linux build is the client for a
-headless Linux host. To build it you need the Linux desktop toolchain and
+graphical session. While Compose publishes only on loopback by default, the
+Linux build is the client for a headless Linux host (`SEC-001` adds paired
+device identity and opt-in TLS/mTLS, while private mobile reachability and
+production mobile packaging remain pending under `MOB-001`/`MOB-002`). To build it you need the Linux desktop toolchain and
 `clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev`
 (`flutter_secure_storage_linux` links against `libsecret`). To run it you need a
 Secret Service keyring, for example `gnome-keyring`, running and unlocked in
@@ -130,12 +131,15 @@ setting a phone's backend URL to the host's LAN or Tailscale address does not
 make that loopback listener reachable. Do not expose it on `0.0.0.0` or put
 the shared desktop bearer behind a public tunnel as a mobile workaround.
 
-iOS/Android scaffolding and phone-sized layouts are present, but production
-mobile support is pending: the Android `src/main/AndroidManifest.xml` has no
-`INTERNET` permission (debug/profile manifests do), and device pairing,
-revocation and an authenticated non-loopback TLS transport are not implemented.
-See SEC-001 and MOB-001 in the canonical roadmap. A future private overlay
-transport is a design target, not a setup step that works today.
+iOS/Android scaffolding and phone-sized layouts are present, and `SEC-001`
+provides per-device Ed25519 identity, revocation, and opt-in public TLS/mTLS
+(managed under Settings → Paired devices), but production mobile support is
+still pending: the Android `src/main/AndroidManifest.xml` has no `INTERNET`
+permission (debug/profile manifests do), Compose remains loopback-only by
+default, and private mobile reachability / optional blind relay (`MOB-002`)
+and production mobile packaging (`MOB-001`) are not implemented. See `MOB-001`
+and `MOB-002` in the canonical roadmap. A future private overlay transport is
+a design target, not a setup step that works today.
 
 Run client verification:
 
@@ -192,30 +196,38 @@ authorization: Bearer <api-key>
 - **Skills** lists file-backed skills and manages enablement and capability grants.
 - **Memory** displays the file-backed vault, pinned documents and proposal
   decisions. This does not imply automatic learning from conversation.
-- **Integrations** manages saved accounts and GitHub tool policies;
-  unsupported providers stay visible with an explanation and no credential
-  form. Existing accounts retain explicit revoke/remove actions.
-- **MCPs** manages the tool-server registry and policies. Registry management is
-  separate from protocol conformance: the transport is MCP 2025-11-25 over
-  Streamable HTTP, and resources, prompts, sampling, elicitation, OAuth and
-  stdio are not implemented.
+- **Integrations** manages saved accounts, GitHub tool policies, and governed
+  outbound HTTPS webhooks (`WebhookService`, Bearer or Standard Webhooks
+  `whsec_` HMAC-SHA256); unsupported account providers stay visible with an
+  explanation and no credential form. Existing accounts retain explicit
+  revoke/remove actions.
+- **MCPs** manages the outbound tool-server registry (including sealed custom
+  HTTP headers, OAuth 2.0/2.1 client auth, and per-tool policies) and paired
+  inbound Turing MCP clients & OpenAI MCP Events subscriptions
+  (`InboundMcpService`). Registry management is separate from protocol
+  conformance: Turing speaks dual-era MCP (`2026-07-28` + `2025-11-25`) over
+  Streamable HTTP with opt-in inline Tasks; resources, prompts, sampling,
+  elicitation, and stdio are not implemented.
 - **Automations** manages interval/daily runs and their explicit tool allowlists,
   and holds the owner's quiet switch (`Get`/`SetUnattendedQuiet`): one switch
   that stops all unattended work, written against the revision it read, so a
   stale write is refused and the switch shows the current setting instead; a
   setting the backend cannot read shows as unavailable, counting as on, with
   a choice that repairs it. It does not provide mobile/channel delivery.
-- **Agents** manages remote model endpoint records. The conversation's
+- **Agents** manages remote model endpoint records (supporting native Anthropic
+  Messages, Google Gemini, OpenAI Responses, and OpenAI-compatible wire
+  protocols plus per-agent token budgets). The conversation's
   `SessionAgentBar` selects, reads and clears its route through
-  `ExternalAgentService`; model execution stays in the runtime. Vendor labels
-  do not select native Anthropic/Gemini adapters or delegate to a user's
-  existing Claude/Copilot/Gemini/ChatGPT session. Its **Turing's team**
-  section lists the specialist profiles under `team/` through `TeamService`,
-  with each one's state, and turns them on and off; turning one on asks for a
-  grant bound to its current revision unless that revision is already granted
-  (turning it off keeps the grant). Delegation is off by default and
-  experimental; when enabled, [task cards](#specialist-tasks) show the work
-  in the parent conversation, independently of external model routing.
+  `ExternalAgentService`; model execution stays in the runtime, and remote
+  inference never delegates into a user's existing Claude/Copilot/Gemini/ChatGPT
+  product conversation. Its **Turing's team** section lists the specialist
+  profiles under `team/` through `TeamService`, with each one's state, and turns
+  them on and off; turning one on asks for a grant bound to its current revision
+  unless that revision is already granted (turning it off keeps the grant).
+  Delegation is off by default and experimental; when enabled,
+  [task cards](#specialist-tasks) show the work in the parent conversation,
+  independently of external model routing. Outbound A2A v1.0 peers are managed
+  in the same page's **A2A peers** section.
 - **Telemetry** shows backend local usage aggregates.
 - **Audit** reads the backend's redacted `AuditService` trail with exact action
   and correlation-ID filters, time-window bounds, sort order, cursor pagination,
