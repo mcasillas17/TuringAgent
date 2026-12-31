@@ -76,6 +76,11 @@ type NoteRow struct {
 	RawFrontmatter string
 	Body           string
 	EvidenceRefs   []string
+	// External provenance metadata for proposals created by external MCP clients.
+	Source            string
+	SourceClientID    string
+	SourceClientName  string
+	UntrustedExternal bool
 	// EvidenceWithdrawn is true when the file itself says its citations were
 	// withdrawn, which is a different statement from carrying none.
 	EvidenceWithdrawn bool
@@ -824,6 +829,10 @@ func (v *Vault) readNoteRow(ctx context.Context, candidate scanCandidate) (NoteR
 	row.RawFrontmatter = parsed.RawFrontmatter
 	row.Body = parsed.Body
 	row.EvidenceRefs = parsed.Refs
+	row.Source = parsed.Source
+	row.SourceClientID = parsed.SourceClientID
+	row.SourceClientName = parsed.SourceClientName
+	row.UntrustedExternal = parsed.UntrustedExternal
 	row.EvidenceWithdrawn = parsed.Withdrawn
 	row.Indexable = true
 	if parsed.Managed {

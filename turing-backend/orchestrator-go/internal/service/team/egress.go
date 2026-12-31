@@ -53,6 +53,7 @@ type delegationEgressChallenge struct {
 	RemoteMCPServers          []repository.RemoteMCPServerEgress     `json:"remote_mcp_servers"`
 	IntegrationEndpoints      []repository.IntegrationEndpointEgress `json:"integration_endpoints"`
 	WebDestinations           []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
+	WebhookEndpoints          []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
 }
 
 // SetEgressSigningSecret is TURING_EGRESS_SIGNING_SECRET. Without it no task
@@ -100,6 +101,7 @@ func (s *Server) PrepareDelegationEgress(ctx context.Context, req *turingv1.Prep
 		SelectedTools:        slices.Clone(challenge.SelectedTools),
 		IntegrationEndpoints: repository.IntegrationEndpointsProto(challenge.IntegrationEndpoints),
 		WebDestinations:      repository.WebDestinationsProto(challenge.WebDestinations),
+		WebhookEndpoints:     repository.WebhookEndpointsProto(challenge.WebhookEndpoints),
 	}}, nil
 }
 
@@ -206,6 +208,7 @@ func (s *Server) consentedDecision(ctx context.Context, id string, consent *turi
 		RemoteMCPServers:          challenge.RemoteMCPServers,
 		IntegrationEndpoints:      challenge.IntegrationEndpoints,
 		WebDestinations:           repository.CloneWebDestinations(challenge.WebDestinations),
+		WebhookEndpoints:          challenge.WebhookEndpoints,
 	}, nil
 }
 
@@ -242,7 +245,11 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (delega
 			return delegationEgressChallenge{}, status.Error(codes.Internal, "resolve web egress failed")
 		}
 	}
-	if len(remotes) == 0 && len(integrations) == 0 && len(webDestinations) == 0 {
+	webhooks, err := s.repo.WebhookEndpointsForTools(ctx, egress.EgressTools)
+	if err != nil {
+		return delegationEgressChallenge{}, status.Error(codes.Internal, "resolve webhook egress failed")
+	}
+	if len(remotes) == 0 && len(integrations) == 0 && len(webDestinations) == 0 && len(webhooks) == 0 {
 		return delegationEgressChallenge{}, status.Error(codes.FailedPrecondition,
 			"the tools this task asked for no longer leave the machine; run it without them")
 	}
@@ -260,6 +267,14 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (delega
 	for _, destination := range webDestinations {
 		if size, err := repository.WebDestinationEntrySize(destination); err != nil || size > repository.MaxWebDestinationEntryBytes {
 			return delegationEgressChallenge{}, status.Error(codes.FailedPrecondition, "web egress entry is too large; reduce domain rules or run the task without web tools")
+		}
+	}
+	if len(webhooks) > repository.MaxWebhookEndpoints {
+		return delegationEgressChallenge{}, status.Error(codes.FailedPrecondition, "too many outbound webhooks; revoke webhooks or run the task without them")
+	}
+	for _, destination := range webhooks {
+		if size, err := repository.WebhookEndpointEntrySize(destination); err != nil || size > repository.MaxWebhookEndpointEntryBytes {
+			return delegationEgressChallenge{}, status.Error(codes.FailedPrecondition, "webhook egress entry is too large; shorten the webhook name or run the task without it")
 		}
 	}
 	if s.routes == nil {
@@ -288,6 +303,7 @@ func (s *Server) resolveDelegationEgress(ctx context.Context, id string) (delega
 		RemoteMCPServers:          remotes,
 		IntegrationEndpoints:      integrations,
 		WebDestinations:           repository.CloneWebDestinations(webDestinations),
+		WebhookEndpoints:          webhooks,
 	}, nil
 }
 

@@ -49,6 +49,7 @@ type subscription struct {
 	sessionID string
 	stream    *sessionEventSubscription
 	updates   *sessionUpdateSubscription
+	all       *allEventSubscription
 }
 
 func NewBus(bufferSize int) *Bus {
@@ -114,6 +115,48 @@ func (b *Bus) SubscribeSessionUpdates() (<-chan Event, func()) {
 	}
 }
 
+// SubscribeAll delivers every published event and attention.changed hint to a
+// bounded non-blocking channel. Slow consumers drop the oldest queued event so
+// publishing never stalls.
+func (b *Bus) SubscribeAll() (<-chan Event, func()) {
+	return b.SubscribeTypes()
+}
+
+// SubscribeTypes delivers published events whose Type matches any entry in
+// types (or every event when types is empty) to a bounded non-blocking channel.
+// Filtering before buffering keeps high-frequency token deltas from evicting
+// terminal run/delegation/attention events.
+func (b *Bus) SubscribeTypes(types ...string) (<-chan Event, func()) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.nextID++
+	id := b.nextID
+	bufferSize := b.bufferSize
+	if bufferSize < 64 {
+		bufferSize = 64
+	}
+	var allowed map[string]struct{}
+	if len(types) > 0 {
+		allowed = make(map[string]struct{}, len(types))
+		for _, eventType := range types {
+			allowed[eventType] = struct{}{}
+		}
+	}
+	all := newAllEventSubscription(bufferSize, allowed)
+	b.subs[id] = subscription{all: all}
+	return all.out, func() {
+		b.mu.Lock()
+		sub, ok := b.subs[id]
+		if ok {
+			delete(b.subs, id)
+		}
+		b.mu.Unlock()
+		if ok {
+			sub.all.stop()
+		}
+	}
+}
+
 func (b *Bus) Publish(event Event) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -121,6 +164,13 @@ func (b *Bus) Publish(event Event) {
 		return
 	}
 	for _, sub := range b.subs {
+		if sub.all != nil {
+			sub.all.publish(event)
+			if changesAttention(event.Type) {
+				sub.all.publish(Event{Type: AttentionChangedType})
+			}
+			continue
+		}
 		if sub.updates != nil {
 			sub.updates.publish(event)
 			continue
@@ -140,6 +190,10 @@ func (b *Bus) PublishAttentionChanged() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, sub := range b.subs {
+		if sub.all != nil {
+			sub.all.publish(Event{Type: AttentionChangedType})
+			continue
+		}
 		if sub.updates != nil {
 			sub.updates.hintAttention()
 		}
@@ -162,6 +216,13 @@ func (b *Bus) TerminateSession(event Event) {
 		b.terminatedOrder = b.terminatedOrder[1:]
 	}
 	for _, sub := range b.subs {
+		if sub.all != nil {
+			sub.all.publish(event)
+			if changesAttention(event.Type) {
+				sub.all.publish(Event{Type: AttentionChangedType})
+			}
+			continue
+		}
 		if sub.updates != nil {
 			sub.updates.publish(event)
 			continue
@@ -355,6 +416,75 @@ func (s *sessionUpdateSubscription) run() {
 }
 
 func (s *sessionUpdateSubscription) stop() {
+	s.stopOnce.Do(func() {
+		close(s.done)
+	})
+}
+
+type allEventSubscription struct {
+	allowed  map[string]struct{}
+	in       chan Event
+	out      chan Event
+	done     chan struct{}
+	stopOnce sync.Once
+}
+
+func newAllEventSubscription(bufferSize int, allowed map[string]struct{}) *allEventSubscription {
+	if bufferSize <= 0 {
+		bufferSize = 64
+	}
+	sub := &allEventSubscription{
+		allowed: allowed,
+		in:      make(chan Event, bufferSize),
+		out:     make(chan Event, bufferSize),
+		done:    make(chan struct{}),
+	}
+	go sub.run()
+	return sub
+}
+
+func (s *allEventSubscription) publish(event Event) {
+	if s.allowed != nil {
+		if _, ok := s.allowed[event.Type]; !ok {
+			return
+		}
+	}
+	select {
+	case <-s.done:
+		return
+	default:
+	}
+	select {
+	case s.in <- event:
+	default:
+		select {
+		case <-s.in:
+		default:
+		}
+		select {
+		case s.in <- event:
+		default:
+		}
+	}
+}
+
+func (s *allEventSubscription) run() {
+	defer close(s.out)
+	for {
+		select {
+		case <-s.done:
+			return
+		case event := <-s.in:
+			select {
+			case <-s.done:
+				return
+			case s.out <- event:
+			}
+		}
+	}
+}
+
+func (s *allEventSubscription) stop() {
 	s.stopOnce.Do(func() {
 		close(s.done)
 	})

@@ -184,3 +184,9 @@ func TestTheOrchestratorImageLabelsItsChecks(t *testing.T) {
 			servicecmd.LabelKey, got, want)
 	}
 }
+
+func TestInboundMCPListenAddrIsStrictlyLoopback(t *testing.T) {
+	if got := inboundMCPListenAddr(3002); got != "127.0.0.1:3002" {
+		t.Fatalf("inboundMCPListenAddr(3002) = %q, want 127.0.0.1:3002", got)
+	}
+}

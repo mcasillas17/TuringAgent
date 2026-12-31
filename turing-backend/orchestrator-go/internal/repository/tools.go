@@ -27,12 +27,12 @@ type DiscoveredTool struct {
 // The list lives here because three different layers ask the same question —
 // the upsert that writes the rows, the capability filter that decides what a
 // worker may see, and the trigger last restated in
-// schema/0035_web_tools.sql that refuses everything else with a
+// schema/0039_inbound_mcp_and_webhooks.sql that refuses everything else with a
 // NULL server. A name added to one and not the
 // others is a tool that registers and then vanishes.
 func IsPseudoServerName(serverName string) bool {
 	switch serverName {
-	case "skills", "integrations", "memory", "team", "web":
+	case "skills", "integrations", "memory", "team", "web", "webhooks":
 		return true
 	default:
 		return false
@@ -86,6 +86,27 @@ func webNameCollision(ctx context.Context, q rowQuerier) (string, error) {
 		return "", err
 	}
 	return WebToolCollisionReason(serverName, toolName), nil
+}
+
+// IsWebhookServerName reports whether serverName is webhooks in any letter case.
+func IsWebhookServerName(serverName string) bool {
+	return strings.EqualFold(serverName, "webhooks")
+}
+
+// WebhookNameCollision reports whether an existing user MCP server registered
+// before migration 0039 occupies the reserved "webhooks" name (any case). While
+// true, the orchestrator withholds the built-in webhooks pseudo-tool rather
+// than overwriting the user's server rows.
+func (r *Repository) WebhookNameCollision(ctx context.Context) (bool, error) {
+	return webhookNameCollision(ctx, r.db)
+}
+
+func webhookNameCollision(ctx context.Context, q rowQuerier) (bool, error) {
+	var exists bool
+	err := q.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM mcp_servers WHERE lower(name) = 'webhooks')
+	`).Scan(&exists)
+	return exists, err
 }
 
 // TeamServerCollisionReason is shown while a user MCP server is named team in
@@ -161,6 +182,10 @@ func (r *Repository) UpsertTools(ctx context.Context, tools []DiscoveredTool) er
 	if err != nil {
 		return err
 	}
+	webhookCollision, err := webhookNameCollision(ctx, tx)
+	if err != nil {
+		return err
+	}
 	discoveredAt := now()
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE tools
@@ -182,6 +207,9 @@ func (r *Repository) UpsertTools(ctx context.Context, tools []DiscoveredTool) er
 	}
 	for _, tool := range tools {
 		if teamCollision != "" && IsTeamServerName(tool.ServerName) {
+			continue
+		}
+		if webhookCollision && IsWebhookServerName(tool.ServerName) {
 			continue
 		}
 		if IsPseudoServerName(tool.ServerName) && (webCollision == "" || !IsWebServerName(tool.ServerName)) {

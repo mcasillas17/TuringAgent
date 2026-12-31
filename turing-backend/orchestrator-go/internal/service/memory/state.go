@@ -366,6 +366,29 @@ func overlayCandidateFile(
 	candidate.Content = candidateBodyText(row.Body)
 	candidate.ContentHash = row.ContentHash
 	candidate.Kind = candidateKindProto(string(row.Kind))
+	if row.UntrustedExternal {
+		candidate.Provenance = externalMCPProvenance(row.SourceClientID, row.SourceClientName)
+	}
+}
+
+func externalMCPProvenance(clientID, clientName string) []*turingv1.MemoryProvenance {
+	label := strings.TrimSpace(clientName)
+	if label == "" {
+		label = strings.TrimSpace(clientID)
+	}
+	if label == "" {
+		label = "external client"
+	}
+	sourceID := "external_mcp"
+	if trimmed := strings.TrimSpace(clientID); trimmed != "" {
+		sourceID = "external_mcp:" + trimmed
+	}
+	return []*turingv1.MemoryProvenance{{
+		Kind:               turingv1.MemoryProvenanceKind_MEMORY_PROVENANCE_KIND_IMPORTED,
+		SourceSessionId:    sourceID,
+		SourceSessionTitle: "External MCP (" + label + ")",
+		EvidenceCount:      1,
+	}}
 }
 
 // candidateBodyText is the claim as the user reads it, without the blank line
@@ -410,6 +433,9 @@ func (s *Server) overlayCandidatesFromVault(ctx context.Context, candidates []*t
 		candidate.Content = candidateBodyText(note.Body)
 		candidate.ContentHash = note.ContentHash
 		candidate.Kind = candidateKindProto(string(note.Kind))
+		if note.UntrustedExternal {
+			candidate.Provenance = externalMCPProvenance(note.SourceClientID, note.SourceClientName)
+		}
 	}
 }
 
@@ -537,6 +563,13 @@ func unmanagedDraftProto(row memoryfiles.NoteRow) *turingv1.MemoryCandidate {
 	}
 	if row.ParseError != "" {
 		candidate.UnavailableReason = turingv1.MemoryUnavailableReason_MEMORY_UNAVAILABLE_REASON_CONTENT_PARSE_FAILED
+	}
+	// An untrusted external MCP proposal written without a session anchor is
+	// never attributed to the user as "Your own draft": mark it untracked and
+	// surface its external MCP provenance explicitly.
+	if row.UntrustedExternal {
+		candidate.Untracked = true
+		candidate.Provenance = externalMCPProvenance(row.SourceClientID, row.SourceClientName)
 	}
 	return candidate
 }

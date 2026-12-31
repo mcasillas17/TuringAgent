@@ -267,6 +267,7 @@ message RemoteEgressDisclosure {
   repeated MemoryEgressDisclosure memory_notes = 13;
   bool memory_profile_may_be_sent = 14;
   repeated WebEgressDestination web_destinations = 15;
+  repeated WebhookEgressDestination webhook_endpoints = 16;
 }
 
 message WebEgressDestination {
@@ -312,6 +313,15 @@ message IntegrationEgressDestination {
   repeated string tools = 5;
 }
 
+message WebhookEgressDestination {
+  string webhook_id = 1;
+  string name = 2;
+  string display_name = 3;
+  string endpoint = 4;
+  string endpoint_host = 5;
+  repeated string tools = 6;
+}
+
 message RemoteEgressConsent {
   string challenge = 1;
   repeated EgressDataCategory acknowledged_data_categories = 2;
@@ -344,6 +354,7 @@ message RunEgressDecision {
   // and internal: it is never surfaced on a public or audit response.
   string memory_snapshot_fingerprint = 19;
   repeated WebEgressDestination web_destinations = 20;
+  repeated WebhookEgressDestination webhook_endpoints = 21;
 }
 
 message AgentDescriptor {

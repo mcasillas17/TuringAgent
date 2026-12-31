@@ -51,6 +51,7 @@ type GeneralAssistantTools struct {
 	TotalToolTimeout     time.Duration
 	RegisteredMCPServers func(context.Context) (map[string]ToolLister, error)
 	IntegrationTools     func(context.Context) (ToolLister, error)
+	WebhookTools         func(context.Context) (ToolLister, error)
 	// MemoryTools is discovered per registry build rather than held as a fixed
 	// client, so the memory toggle reaches a connected worker: the orchestrator
 	// answers with an empty list when memory is off, and the registry rebuild it
@@ -983,6 +984,28 @@ discoveryLoop:
 					return nil, loadErr
 				}
 				servers["integrations"] = integrationClient
+			}
+			if a.tools.WebhookTools != nil {
+				hasRegisteredWebhooks := false
+				for existing := range servers {
+					if strings.EqualFold(existing, "webhooks") {
+						hasRegisteredWebhooks = true
+						break
+					}
+				}
+				if !hasRegisteredWebhooks {
+					webhookClient, loadErr := a.tools.WebhookTools(ctx)
+					if loadErr != nil {
+						a.registryMu.Lock()
+						discovery.err = loadErr
+						discovery.retryAfterLeaderCancel = discovery.generation != a.registryGeneration || parentCtx.Err() != nil
+						a.discovery = nil
+						close(discovery.done)
+						a.registryMu.Unlock()
+						return nil, loadErr
+					}
+					servers["webhooks"] = webhookClient
+				}
 			}
 			if a.tools.MemoryTools != nil {
 				memoryClient, loadErr := a.tools.MemoryTools(ctx)

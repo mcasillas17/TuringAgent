@@ -44,6 +44,13 @@ func (k NoteKind) Valid() bool {
 	return k == KindBelief || k == KindProfileEdit
 }
 
+// ExternalNoteOrigin identifies an external inbound MCP client that submitted
+// an untrusted memory proposal.
+type ExternalNoteOrigin struct {
+	ClientID   string
+	ClientName string
+}
+
 // CreateInboxNoteRequest is everything a model-produced candidate may supply.
 // There is deliberately no path field: the vault names the file.
 type CreateInboxNoteRequest struct {
@@ -52,11 +59,12 @@ type CreateInboxNoteRequest struct {
 	// identity itself and hands it in, so it can reserve the exact name this
 	// write will use. Left empty, the vault mints one. Either way the vault
 	// still names the file, from InboxNoteRelPath's single rule.
-	NoteID       string
-	Kind         NoteKind
-	Title        string
-	Body         string
-	EvidenceRefs []string
+	NoteID         string
+	Kind           NoteKind
+	Title          string
+	Body           string
+	EvidenceRefs   []string
+	ExternalSource *ExternalNoteOrigin
 }
 
 // InboxNote is the created candidate as it exists on disk.
@@ -97,14 +105,25 @@ func (v *Vault) CreateInboxNote(ctx context.Context, request CreateInboxNoteRequ
 	}
 	title := sanitizeTitle(request.Title)
 	relPath := InboxNoteRelPath(noteID, request.Title)
-	content := renderNote(noteFrontmatter{
+	front := noteFrontmatter{
 		ID:        noteID,
 		Kind:      request.Kind,
 		Title:     title,
 		CreatedAt: time.Now().UTC(),
 		Managed:   true,
 		Refs:      request.EvidenceRefs,
-	}, request.Body)
+	}
+	var content string
+	if request.ExternalSource != nil && strings.TrimSpace(request.ExternalSource.ClientID) != "" {
+		content = renderExternalNote(
+			front,
+			strings.TrimSpace(request.ExternalSource.ClientID),
+			sanitizeTitle(request.ExternalSource.ClientName),
+			request.Body,
+		)
+	} else {
+		content = renderNote(front, request.Body)
+	}
 
 	clean, err := v.createInboxNoteAt(ctx, relPath, content)
 	if err != nil {
@@ -118,6 +137,95 @@ func (v *Vault) CreateInboxNote(ctx context.Context, request CreateInboxNoteRequ
 		Content:     content,
 		ContentHash: ContentHash(content),
 	}, nil
+}
+
+// CreateExternalInboxNoteRequest describes an untrusted memory proposal
+// submitted by an external MCP client (MCPX-001). It is strictly confined to
+// inbox/, written unmanaged so it never enters active memory without human
+// review and promotion, and stamped with external provenance metadata.
+type CreateExternalInboxNoteRequest struct {
+	ClientID   string
+	ClientName string
+	Kind       NoteKind
+	Title      string
+	Body       string
+}
+
+// CreateExternalInboxNote writes an untrusted external-provenance proposal
+// strictly under inbox/. It never writes to beliefs/, persona.md, or profile.md.
+func (v *Vault) CreateExternalInboxNote(ctx context.Context, request CreateExternalInboxNoteRequest) (InboxNote, error) {
+	if err := ctx.Err(); err != nil {
+		return InboxNote{}, err
+	}
+	if !request.Kind.Valid() {
+		return InboxNote{}, fmt.Errorf("candidate kind %q is not recognised: %w", request.Kind, ErrKind)
+	}
+	if strings.TrimSpace(request.Body) == "" {
+		return InboxNote{}, fmt.Errorf("candidate body is empty: a candidate must state a claim")
+	}
+	if len(request.Body) > MaxCandidateBodyBytes {
+		return InboxNote{}, &LimitError{What: "candidate body", Limit: MaxCandidateBodyBytes, Got: len(request.Body)}
+	}
+	if strings.TrimSpace(request.ClientID) == "" {
+		return InboxNote{}, errors.New("external client id is required")
+	}
+	noteID, err := NewNoteID()
+	if err != nil {
+		return InboxNote{}, err
+	}
+	title := sanitizeTitle(request.Title)
+	relPath := InboxNoteRelPath(noteID, request.Title)
+	content := renderExternalNote(noteFrontmatter{
+		ID:        noteID,
+		Kind:      request.Kind,
+		Title:     title,
+		CreatedAt: time.Now().UTC(),
+		Managed:   false,
+		Refs:      nil,
+	}, strings.TrimSpace(request.ClientID), sanitizeTitle(request.ClientName), request.Body)
+
+	clean, err := v.createInboxNoteAt(ctx, relPath, content)
+	if err != nil {
+		return InboxNote{}, err
+	}
+	return InboxNote{
+		NoteID:      noteID,
+		RelPath:     clean,
+		Kind:        request.Kind,
+		Title:       title,
+		Content:     content,
+		ContentHash: ContentHash(content),
+	}, nil
+}
+
+func renderExternalNote(front noteFrontmatter, clientID, clientName, body string) string {
+	var builder strings.Builder
+	builder.WriteString(frontmatterFence + "\n")
+	builder.WriteString(FrontmatterKeyID + ": " + yamlQuote(front.ID) + "\n")
+	builder.WriteString(FrontmatterKeyKind + ": " + yamlQuote(string(front.Kind)) + "\n")
+	builder.WriteString(FrontmatterKeyTitle + ": " + yamlQuote(front.Title) + "\n")
+	builder.WriteString(FrontmatterKeyCreatedAt + ": " + yamlQuote(front.CreatedAt.UTC().Format(time.RFC3339)) + "\n")
+	fmt.Fprintf(&builder, "%s: %t\n", FrontmatterKeyManaged, front.Managed)
+	builder.WriteString("source: \"external_mcp\"\n")
+	builder.WriteString("source_client_id: " + yamlQuote(clientID) + "\n")
+	if clientName != "" {
+		builder.WriteString("source_client_name: " + yamlQuote(clientName) + "\n")
+	}
+	builder.WriteString("untrusted_external: true\n")
+	if len(front.Refs) == 0 {
+		builder.WriteString(FrontmatterKeyRefs + ": []\n")
+	} else {
+		builder.WriteString(FrontmatterKeyRefs + ":\n  " + renderBlockSequence(front.Refs, 2, "\n"))
+	}
+	builder.WriteString(frontmatterFence + "\n")
+	if body != "" {
+		builder.WriteString("\n")
+		builder.WriteString(body)
+		if !strings.HasSuffix(body, "\n") {
+			builder.WriteString("\n")
+		}
+	}
+	return builder.String()
 }
 
 // createInboxNoteAt is the primitive's own gate and write. It re-checks inbox
@@ -339,13 +447,17 @@ type InboxNoteContent struct {
 	// and once by re-parsing the bytes — is two answers where there should be
 	// one. Both are empty or false for a note the user wrote by hand, which is
 	// exactly the answer such a caller needs.
-	NoteID      string
-	Managed     bool
-	Kind        NoteKind
-	Title       string
-	Content     string
-	ContentHash string
-	Body        string
+	NoteID            string
+	Managed           bool
+	Kind              NoteKind
+	Title             string
+	Content           string
+	ContentHash       string
+	Body              string
+	Source            string
+	SourceClientID    string
+	SourceClientName  string
+	UntrustedExternal bool
 }
 
 // UnreadableCandidateEntry names the exact inbox entry a decision's pre-check
@@ -496,14 +608,18 @@ func (v *Vault) ReadInboxCandidate(ctx context.Context, relPath string) (InboxCa
 			return InboxCandidateReading{
 				Readable: true,
 				Note: InboxNoteContent{
-					RelPath:     clean,
-					NoteID:      parsed.ID,
-					Managed:     parsed.Managed,
-					Kind:        parsed.Kind,
-					Title:       parsed.Title,
-					Content:     content,
-					ContentHash: ContentHash(content),
-					Body:        parsed.Body,
+					RelPath:           clean,
+					NoteID:            parsed.ID,
+					Managed:           parsed.Managed,
+					Kind:              parsed.Kind,
+					Title:             parsed.Title,
+					Content:           content,
+					ContentHash:       ContentHash(content),
+					Body:              parsed.Body,
+					Source:            parsed.Source,
+					SourceClientID:    parsed.SourceClientID,
+					SourceClientName:  parsed.SourceClientName,
+					UntrustedExternal: parsed.UntrustedExternal,
 				},
 			}, nil
 		}

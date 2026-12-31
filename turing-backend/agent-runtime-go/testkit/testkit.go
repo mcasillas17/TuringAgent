@@ -108,6 +108,9 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 		IntegrationTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewIntegrationClient(client), nil
 		},
+		WebhookTools: func(context.Context) (agent.ToolLister, error) {
+			return mcp.NewWebhookClient(client), nil
+		},
 		// As in production: the orchestrator lists no memory tools while
 		// memory is off or it has no vault.
 		MemoryTools: func(context.Context) (agent.ToolLister, error) {

@@ -571,6 +571,18 @@ class TuringGrpcApi
             ),
           )
           .toList(growable: false),
+      webhookEndpoints: disclosure.webhookEndpoints
+          .map(
+            (entry) => WebhookEgressDestination(
+              webhookId: entry.webhookId,
+              name: entry.name,
+              displayName: entry.displayName,
+              endpoint: entry.endpoint,
+              endpointHost: entry.endpointHost,
+              tools: List.unmodifiable(entry.tools),
+            ),
+          )
+          .toList(growable: false),
       skills: disclosure.skills
           .map(
             (skill) => SkillEgressDisclosure(

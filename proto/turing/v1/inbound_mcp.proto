@@ -1,0 +1,135 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/timestamp.proto";
+
+// Explicit closed-vocabulary capabilities granted to an external inbound MCP
+// client. No client receives any scope by default.
+enum InboundMcpScope {
+  INBOUND_MCP_SCOPE_UNSPECIFIED = 0;
+  INBOUND_MCP_SCOPE_MEMORY_READ = 1;
+  INBOUND_MCP_SCOPE_MEMORY_PROPOSE = 2;
+  INBOUND_MCP_SCOPE_TASKS_SUBMIT = 3;
+  INBOUND_MCP_SCOPE_TASKS_READ = 4;
+  INBOUND_MCP_SCOPE_EVENTS_SUBSCRIBE = 5;
+}
+
+enum InboundMcpClientStatus {
+  INBOUND_MCP_CLIENT_STATUS_UNSPECIFIED = 0;
+  INBOUND_MCP_CLIENT_STATUS_ACTIVE = 1;
+  INBOUND_MCP_CLIENT_STATUS_REVOKED = 2;
+}
+
+enum InboundMcpSubscriptionStatus {
+  INBOUND_MCP_SUBSCRIPTION_STATUS_UNSPECIFIED = 0;
+  INBOUND_MCP_SUBSCRIPTION_STATUS_ACTIVE = 1;
+  INBOUND_MCP_SUBSCRIPTION_STATUS_REVOKED = 2;
+}
+
+// Metadata for a paired inbound MCP client. Never contains the raw bearer
+// token or its stored SHA-256 digest.
+message InboundMcpClient {
+  string client_id = 1;
+  string name = 2;
+  string token_hint = 3;
+  repeated InboundMcpScope scopes = 4;
+  repeated string allowed_session_ids = 5;
+  InboundMcpClientStatus status = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+  google.protobuf.Timestamp revoked_at = 9;
+  google.protobuf.Timestamp last_used_at = 10;
+  int32 active_subscription_count = 11;
+}
+
+// Metadata for a persisted MCP Events webhook subscription. Never contains the
+// signing secret.
+message InboundMcpEventSubscription {
+  string subscription_id = 1;
+  string client_id = 2;
+  string event_name = 3;
+  string callback_url = 4;
+  InboundMcpSubscriptionStatus status = 5;
+  google.protobuf.Timestamp expires_at = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message CreateInboundMcpClientRequest {
+  string name = 1;
+  repeated InboundMcpScope scopes = 2;
+  repeated string allowed_session_ids = 3;
+}
+
+message CreateInboundMcpClientResponse {
+  InboundMcpClient client = 1;
+  // Returned once at creation and never stored or retrievable again.
+  string bearer_token = 2;
+}
+
+message ListInboundMcpClientsRequest {}
+
+message ListInboundMcpClientsResponse {
+  repeated InboundMcpClient clients = 1;
+}
+
+message GetInboundMcpClientRequest {
+  string client_id = 1;
+}
+
+message UpdateInboundMcpClientScopesRequest {
+  string client_id = 1;
+  repeated InboundMcpScope scopes = 2;
+  repeated string allowed_session_ids = 3;
+}
+
+message RotateInboundMcpClientTokenRequest {
+  string client_id = 1;
+}
+
+message RotateInboundMcpClientTokenResponse {
+  InboundMcpClient client = 1;
+  // Returned once at rotation; the previous bearer token is invalidated immediately.
+  string bearer_token = 2;
+}
+
+message RevokeInboundMcpClientRequest {
+  string client_id = 1;
+}
+
+message DeleteInboundMcpClientRequest {
+  string client_id = 1;
+}
+
+message DeleteInboundMcpClientResponse {}
+
+message ListInboundMcpEventSubscriptionsRequest {
+  string client_id = 1;
+}
+
+message ListInboundMcpEventSubscriptionsResponse {
+  repeated InboundMcpEventSubscription subscriptions = 1;
+}
+
+message RevokeInboundMcpEventSubscriptionRequest {
+  string subscription_id = 1;
+}
+
+message RevokeInboundMcpEventSubscriptionResponse {}
+
+// Public-only management surface for the opt-in loopback inbound Turing MCP
+// server (MCPX-001) and its OpenAI MCP Events subscriptions.
+service InboundMcpService {
+  rpc CreateInboundMcpClient(CreateInboundMcpClientRequest) returns (CreateInboundMcpClientResponse);
+  rpc ListInboundMcpClients(ListInboundMcpClientsRequest) returns (ListInboundMcpClientsResponse);
+  rpc GetInboundMcpClient(GetInboundMcpClientRequest) returns (InboundMcpClient);
+  rpc UpdateInboundMcpClientScopes(UpdateInboundMcpClientScopesRequest) returns (InboundMcpClient);
+  rpc RotateInboundMcpClientToken(RotateInboundMcpClientTokenRequest) returns (RotateInboundMcpClientTokenResponse);
+  rpc RevokeInboundMcpClient(RevokeInboundMcpClientRequest) returns (InboundMcpClient);
+  rpc DeleteInboundMcpClient(DeleteInboundMcpClientRequest) returns (DeleteInboundMcpClientResponse);
+  rpc ListInboundMcpEventSubscriptions(ListInboundMcpEventSubscriptionsRequest) returns (ListInboundMcpEventSubscriptionsResponse);
+  rpc RevokeInboundMcpEventSubscription(RevokeInboundMcpEventSubscriptionRequest) returns (RevokeInboundMcpEventSubscriptionResponse);
+}

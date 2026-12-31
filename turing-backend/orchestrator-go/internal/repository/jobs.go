@@ -324,6 +324,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		RemoteMCPServers          []RemoteMCPServerEgress     `json:"remote_mcp_servers"`
 		IntegrationEndpoints      []IntegrationEndpointEgress `json:"integration_endpoints"`
 		WebDestinations           []WebEgressDestination      `json:"web_destinations,omitempty"`
+		WebhookEndpoints          []WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
 	}
 	var egressDecision *egressFingerprint
 	if input.EgressDecision != nil {
@@ -345,6 +346,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 			RemoteMCPServers:          append([]RemoteMCPServerEgress(nil), input.EgressDecision.RemoteMCPServers...),
 			IntegrationEndpoints:      cloneIntegrationEndpoints(input.EgressDecision.IntegrationEndpoints),
 			WebDestinations:           CloneWebDestinations(input.EgressDecision.WebDestinations),
+			WebhookEndpoints:          cloneWebhookEndpoints(input.EgressDecision.WebhookEndpoints),
 		}
 	}
 	version := 6
@@ -1086,7 +1088,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if modelProvider != "openai_compatible" && egressDecision != nil &&
 		len(egressDecision.RemoteMCPServers) == 0 && len(egressDecision.IntegrationEndpoints) == 0 &&
-		len(egressDecision.WebDestinations) == 0 {
+		len(egressDecision.WebDestinations) == 0 && len(egressDecision.WebhookEndpoints) == 0 {
 		return EnqueueUserMessageResult{}, ErrLocalEgressDecisionForbidden
 	}
 	if egressDecision != nil &&
@@ -1345,7 +1347,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 // row. A send's decision and a delegated task's are recorded alike.
 func recordEgressConsentTx(ctx context.Context, tx *sql.Tx, sessionID, runID, traceID string, decision RunEgressDecision,
 	lead, detail, outcome, at string) (Event, error) {
-	destinations := make([]string, 0, 1+len(decision.RemoteMCPServers)+len(decision.IntegrationEndpoints)+len(decision.WebDestinations))
+	destinations := make([]string, 0, 1+len(decision.RemoteMCPServers)+len(decision.IntegrationEndpoints)+len(decision.WebDestinations)+len(decision.WebhookEndpoints))
 	if decision.EndpointHost != "" {
 		destinations = append(destinations, decision.EndpointHost)
 	}
@@ -1362,6 +1364,11 @@ func recordEgressConsentTx(ctx context.Context, tx *sql.Tx, sessionID, runID, tr
 	for _, web := range decision.WebDestinations {
 		if !slices.Contains(destinations, web.EndpointHost) {
 			destinations = append(destinations, web.EndpointHost)
+		}
+	}
+	for _, webhook := range decision.WebhookEndpoints {
+		if !slices.Contains(destinations, webhook.EndpointHost) {
+			destinations = append(destinations, webhook.EndpointHost)
 		}
 	}
 	destination := strings.Join(destinations, ", ")

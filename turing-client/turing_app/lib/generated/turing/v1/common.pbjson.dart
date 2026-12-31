@@ -570,6 +570,14 @@ const RemoteEgressDisclosure$json = {
       '6': '.turing.v1.WebEgressDestination',
       '10': 'webDestinations'
     },
+    {
+      '1': 'webhook_endpoints',
+      '3': 16,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.WebhookEgressDestination',
+      '10': 'webhookEndpoints'
+    },
   ],
 };
 
@@ -590,7 +598,8 @@ final $typed_data.Uint8List remoteEgressDisclosureDescriptor = $convert.base64De
     'KAsyIS50dXJpbmcudjEuTWVtb3J5RWdyZXNzRGlzY2xvc3VyZVILbWVtb3J5Tm90ZXMSOgoabW'
     'Vtb3J5X3Byb2ZpbGVfbWF5X2JlX3NlbnQYDiABKAhSFm1lbW9yeVByb2ZpbGVNYXlCZVNlbnQS'
     'SgoQd2ViX2Rlc3RpbmF0aW9ucxgPIAMoCzIfLnR1cmluZy52MS5XZWJFZ3Jlc3NEZXN0aW5hdG'
-    'lvblIPd2ViRGVzdGluYXRpb25z');
+    'lvblIPd2ViRGVzdGluYXRpb25zElAKEXdlYmhvb2tfZW5kcG9pbnRzGBAgAygLMiMudHVyaW5n'
+    'LnYxLldlYmhvb2tFZ3Jlc3NEZXN0aW5hdGlvblIQd2ViaG9va0VuZHBvaW50cw==');
 
 @$core.Deprecated('Use webEgressDestinationDescriptor instead')
 const WebEgressDestination$json = {
@@ -691,6 +700,26 @@ final $typed_data.Uint8List integrationEgressDestinationDescriptor = $convert.ba
     'ludBIjCg1lbmRwb2ludF9ob3N0GAIgASgJUgxlbmRwb2ludEhvc3QSIwoNY29ubmVjdGlvbl9p'
     'ZBgDIAEoCVIMY29ubmVjdGlvbklkEiEKDGRpc3BsYXlfbmFtZRgEIAEoCVILZGlzcGxheU5hbW'
     'USFAoFdG9vbHMYBSADKAlSBXRvb2xz');
+
+@$core.Deprecated('Use webhookEgressDestinationDescriptor instead')
+const WebhookEgressDestination$json = {
+  '1': 'WebhookEgressDestination',
+  '2': [
+    {'1': 'webhook_id', '3': 1, '4': 1, '5': 9, '10': 'webhookId'},
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'display_name', '3': 3, '4': 1, '5': 9, '10': 'displayName'},
+    {'1': 'endpoint', '3': 4, '4': 1, '5': 9, '10': 'endpoint'},
+    {'1': 'endpoint_host', '3': 5, '4': 1, '5': 9, '10': 'endpointHost'},
+    {'1': 'tools', '3': 6, '4': 3, '5': 9, '10': 'tools'},
+  ],
+};
+
+/// Descriptor for `WebhookEgressDestination`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List webhookEgressDestinationDescriptor = $convert.base64Decode(
+    'ChhXZWJob29rRWdyZXNzRGVzdGluYXRpb24SHQoKd2ViaG9va19pZBgBIAEoCVIJd2ViaG9va0'
+    'lkEhIKBG5hbWUYAiABKAlSBG5hbWUSIQoMZGlzcGxheV9uYW1lGAMgASgJUgtkaXNwbGF5TmFt'
+    'ZRIaCghlbmRwb2ludBgEIAEoCVIIZW5kcG9pbnQSIwoNZW5kcG9pbnRfaG9zdBgFIAEoCVIMZW'
+    '5kcG9pbnRIb3N0EhQKBXRvb2xzGAYgAygJUgV0b29scw==');
 
 @$core.Deprecated('Use remoteEgressConsentDescriptor instead')
 const RemoteEgressConsent$json = {
@@ -818,6 +847,14 @@ const RunEgressDecision$json = {
       '6': '.turing.v1.WebEgressDestination',
       '10': 'webDestinations'
     },
+    {
+      '1': 'webhook_endpoints',
+      '3': 21,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.WebhookEgressDestination',
+      '10': 'webhookEndpoints'
+    },
   ],
 };
 
@@ -842,7 +879,9 @@ final $typed_data.Uint8List runEgressDecisionDescriptor = $convert.base64Decode(
     'MicudHVyaW5nLnYxLkludGVncmF0aW9uRWdyZXNzRGVzdGluYXRpb25SFGludGVncmF0aW9uRW'
     '5kcG9pbnRzEj4KG21lbW9yeV9zbmFwc2hvdF9maW5nZXJwcmludBgTIAEoCVIZbWVtb3J5U25h'
     'cHNob3RGaW5nZXJwcmludBJKChB3ZWJfZGVzdGluYXRpb25zGBQgAygLMh8udHVyaW5nLnYxLl'
-    'dlYkVncmVzc0Rlc3RpbmF0aW9uUg93ZWJEZXN0aW5hdGlvbnM=');
+    'dlYkVncmVzc0Rlc3RpbmF0aW9uUg93ZWJEZXN0aW5hdGlvbnMSUAoRd2ViaG9va19lbmRwb2lu'
+    'dHMYFSADKAsyIy50dXJpbmcudjEuV2ViaG9va0VncmVzc0Rlc3RpbmF0aW9uUhB3ZWJob29rRW'
+    '5kcG9pbnRz');
 
 @$core.Deprecated('Use agentDescriptorDescriptor instead')
 const AgentDescriptor$json = {

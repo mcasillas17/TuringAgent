@@ -60,6 +60,7 @@ class RemoteEgressDisclosure {
     List<String> selectedTools = const [],
     List<IntegrationEgressDestination> integrationEndpoints = const [],
     List<WebEgressDestination> webDestinations = const [],
+    List<WebhookEgressDestination> webhookEndpoints = const [],
     List<SkillEgressDisclosure> skills = const [],
     List<MemoryEgressDisclosure> memoryNotes = const [],
     this.memoryProfileMayBeSent = false,
@@ -68,6 +69,7 @@ class RemoteEgressDisclosure {
        selectedTools = List.unmodifiable(selectedTools),
        integrationEndpoints = List.unmodifiable(integrationEndpoints),
        webDestinations = List.unmodifiable(webDestinations),
+       webhookEndpoints = List.unmodifiable(webhookEndpoints),
        skills = List.unmodifiable(skills),
        memoryNotes = List.unmodifiable(memoryNotes);
 
@@ -82,6 +84,7 @@ class RemoteEgressDisclosure {
   final List<String> selectedTools;
   final List<IntegrationEgressDestination> integrationEndpoints;
   final List<WebEgressDestination> webDestinations;
+  final List<WebhookEgressDestination> webhookEndpoints;
   final List<SkillEgressDisclosure> skills;
 
   /// The pinned documents and beliefs this run may carry, note by note.
@@ -197,6 +200,24 @@ class WebEgressDestination {
   final List<String> tools;
   final List<String> allowedDomains;
   final List<String> deniedDomains;
+}
+
+class WebhookEgressDestination {
+  const WebhookEgressDestination({
+    required this.webhookId,
+    required this.name,
+    required this.displayName,
+    required this.endpoint,
+    required this.endpointHost,
+    this.tools = const [],
+  });
+
+  final String webhookId;
+  final String name;
+  final String displayName;
+  final String endpoint;
+  final String endpointHost;
+  final List<String> tools;
 }
 
 class RemoteMcpDestination {

@@ -12,12 +12,16 @@ import (
 // Frontmatter key names. They are plain words because the vault is meant to be
 // opened and edited by a human in Obsidian, not decoded by one.
 const (
-	FrontmatterKeyID        = "id"
-	FrontmatterKeyKind      = "kind"
-	FrontmatterKeyTitle     = "title"
-	FrontmatterKeyCreatedAt = "created_at"
-	FrontmatterKeyManaged   = "managed"
-	FrontmatterKeyRefs      = "refs"
+	FrontmatterKeyID                = "id"
+	FrontmatterKeyKind              = "kind"
+	FrontmatterKeyTitle             = "title"
+	FrontmatterKeyCreatedAt         = "created_at"
+	FrontmatterKeyManaged           = "managed"
+	FrontmatterKeyRefs              = "refs"
+	FrontmatterKeySource            = "source"
+	FrontmatterKeySourceClientID    = "source_client_id"
+	FrontmatterKeySourceClientName  = "source_client_name"
+	FrontmatterKeyUntrustedExternal = "untrusted_external"
 )
 
 // WithdrawnRefsMarker is what the refs key says once the conversations behind a
@@ -129,6 +133,11 @@ type ParsedNote struct {
 	Title   string
 	Managed bool
 	Refs    []string
+	// External provenance metadata for proposals submitted by external MCP clients.
+	Source            string
+	SourceClientID    string
+	SourceClientName  string
+	UntrustedExternal bool
 	// Withdrawn is true when the refs key carries the withdrawal marker rather
 	// than a list. It is kept separate from an empty Refs so a client can show
 	// "this note's evidence was withdrawn" rather than "this note was never
@@ -232,6 +241,22 @@ func readFrontmatterFields(relPath string, parsed *ParsedNote, mapping *yaml.Nod
 			}
 		case FrontmatterKeyRefs:
 			parsed.Refs, parsed.Withdrawn = readNoteRefs(value)
+		case FrontmatterKeySource:
+			if value.Kind == yaml.ScalarNode {
+				parsed.Source = strings.TrimSpace(value.Value)
+			}
+		case FrontmatterKeySourceClientID:
+			if value.Kind == yaml.ScalarNode {
+				parsed.SourceClientID = strings.TrimSpace(value.Value)
+			}
+		case FrontmatterKeySourceClientName:
+			if value.Kind == yaml.ScalarNode {
+				parsed.SourceClientName = strings.TrimSpace(value.Value)
+			}
+		case FrontmatterKeyUntrustedExternal:
+			if value.Kind == yaml.ScalarNode {
+				parsed.UntrustedExternal = strings.EqualFold(strings.TrimSpace(value.Value), "true")
+			}
 		}
 	}
 	return nil

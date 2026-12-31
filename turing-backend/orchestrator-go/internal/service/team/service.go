@@ -365,7 +365,10 @@ func exclusionReason(entry repository.ToolCatalogEntry, memory string, onRoute b
 		return "its server is disabled"
 	case entry.ServerName == "memory" && !memoryAllows(memory, entry.ToolName):
 		return fmt.Sprintf("beyond the profile's memory level (%s)", memory)
-	case entry.ServerName == "integrations" || (entry.ServerName == "web" && entry.ServerTier == "") || entry.ServerTier == string(repository.MCPServerTierRemoteURL):
+	case entry.ServerName == "integrations" ||
+		(entry.ServerName == "web" && entry.ServerTier == "") ||
+		(entry.ServerName == "webhooks" && entry.ServerTier == "") ||
+		entry.ServerTier == string(repository.MCPServerTierRemoteURL):
 		return consentReason
 	case !onRoute:
 		return routeReason

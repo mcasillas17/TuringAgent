@@ -125,14 +125,17 @@ type MemoryCandidate struct {
 // deliberately no candidate id, no path and no evidence: provenance is what
 // makes a candidate withdrawable when a conversation is deleted, so it is
 // derived from the session the run belongs to rather than accepted from
-// whoever is asking. A model that could name the conversations its claim rests
-// on could name someone else's, and the belief that came out of it would then
-// survive — or be withdrawn by — a conversation it has nothing to do with.
+// whoever is asking. When ExternalClientID is set (an external inbound MCP
+// client submitting via turing.memory.propose), the inbox note is additionally
+// stamped with untrusted external provenance metadata so reviewers never
+// mistake it for a Turing-observed claim from their own conversation.
 type CreateMemoryCandidateInput struct {
-	SessionID string
-	Kind      string
-	Title     string
-	Body      string
+	SessionID          string
+	Kind               string
+	Title              string
+	Body               string
+	ExternalClientID   string
+	ExternalClientName string
 }
 
 // MemoryCandidateQuery bounds one candidate listing.
@@ -220,12 +223,20 @@ func (r *Repository) CreateMemoryCandidate(ctx context.Context, input CreateMemo
 		}
 	}
 
+	var externalSource *memoryfiles.ExternalNoteOrigin
+	if strings.TrimSpace(input.ExternalClientID) != "" {
+		externalSource = &memoryfiles.ExternalNoteOrigin{
+			ClientID:   strings.TrimSpace(input.ExternalClientID),
+			ClientName: strings.TrimSpace(input.ExternalClientName),
+		}
+	}
 	note, err := vault.CreateInboxNote(ctx, memoryfiles.CreateInboxNoteRequest{
-		NoteID:       noteID,
-		Kind:         memoryfiles.NoteKind(kind),
-		Title:        title,
-		Body:         body,
-		EvidenceRefs: refs,
+		NoteID:         noteID,
+		Kind:           memoryfiles.NoteKind(kind),
+		Title:          title,
+		Body:           body,
+		EvidenceRefs:   refs,
+		ExternalSource: externalSource,
 	})
 	if err != nil {
 		// The reservation stays exactly as it is. It is the only durable record

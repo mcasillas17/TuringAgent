@@ -208,6 +208,21 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		rationale: "Short-lived one-time pairing and token-refresh challenges are authentication control state, not conversation-derived content.",
 	},
 	{table: "device_tokens", kind: schemaTableCascadeOwned, sourceTable: "devices"},
+	{
+		table:     "inbound_mcp_clients",
+		kind:      schemaTableIndependent,
+		rationale: "Inbound MCP client credentials are user-managed access grants with explicit scopes and immediate revocation.",
+	},
+	{
+		table:       "inbound_mcp_event_subscriptions",
+		kind:        schemaTableCascadeOwned,
+		sourceTable: "inbound_mcp_clients",
+	},
+	{
+		table:     "outbound_webhooks",
+		kind:      schemaTableIndependent,
+		rationale: "Outbound webhook targets are user-managed remote destinations with explicit consent and sealed credentials.",
+	},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

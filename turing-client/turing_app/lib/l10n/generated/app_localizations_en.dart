@@ -668,6 +668,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get egressDialogWebhookHeading => 'Outbound webhook destinations:';
+
+  @override
   String get egressDialogSkillsHeading => 'Skills that may be sent:';
 
   @override

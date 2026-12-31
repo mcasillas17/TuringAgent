@@ -1988,3 +1988,74 @@ model endpoint:
 cd turing-backend
 ./scripts/smoke.sh
 ```
+
+## Opt-in Inbound Turing MCP Server (`MCPX-001`), MCP Events, and Outbound Webhooks
+
+### Inbound Turing MCP Server (`MCPX-001`)
+
+The orchestrator includes an opt-in loopback-only Streamable HTTP MCP server
+(`TURING_MCP_SERVER_ENABLED=false` by default). When enabled, the process binds
+strictly to `127.0.0.1:${TURING_MCP_SERVER_PORT:-3002}` — never `0.0.0.0` — and
+serves `POST /mcp` (`GET`/`DELETE` return `405`). Native host runs connect
+directly over loopback; Docker Compose deployments keep the orchestrator
+container loopback-only and pair an explicit TLS reverse-proxy or tunnel
+sidecar sharing `turing-orchestrator`'s network namespace rather than opening a
+wildcard port.
+
+- **Protocol support:** Speaks both MCP `2026-07-28` (`server/discover`,
+  `io.modelcontextprotocol/protocolVersion`, required `Mcp-Method` and
+  `Mcp-Name`, typed `resultType: "complete"`, `-32020`/`-32022`) and legacy
+  `2025-11-25` (`initialize`, `notifications/initialized`, `ping`,
+  `tools/list`, `tools/call`).
+- **Origin guard:** Any `Origin` header is rejected with `403` unless exact-matched
+  against `TURING_MCP_SERVER_ALLOWED_ORIGINS` (wildcards are rejected at config
+  load).
+- **Per-client credentials & scopes:** Clients are paired, scoped, rotated,
+  revoked, and deleted exclusively over the public gRPC `InboundMcpService`
+  (`inbound_mcp_clients`). Only the SHA-256 hash of each bearer token is
+  stored; raw tokens are returned once at creation/rotation. Clients start with
+  zero scopes and an empty `allowed_session_ids` list, and credentials are
+  re-verified after reading the HTTP body so revocation or token rotation takes
+  effect immediately.
+- **Scoped tools:** `turing.memory.search` and `turing.memory.read`
+  (`memory:read`, accepted beliefs only, respects global memory toggle, never
+  exposes `inbox/`, withdrawn notes, or raw `persona.md`/`profile.md`);
+  `turing.memory.propose` (`memory:propose`, writes untrusted external-provenance
+  candidates into `memory/inbox/` only, never active memory);
+  `turing.tasks.submit` (`tasks:submit`) and `turing.tasks.status` (`tasks:read`)
+  confined strictly to `allowed_session_ids` on active local chat sessions, with
+  every local side-effect tool call still governed by Turing's native approval
+  policy.
+
+### OpenAI Dots MCP Events Publisher
+
+Clients holding `events:subscribe` can call `events/list`, `events/subscribe`,
+and `events/unsubscribe` on the same authenticated `/mcp` endpoint.
+Subscriptions persist in `inbound_mcp_event_subscriptions` (capped at 16 active
+per client; expired rows are retired before counting), seal `whsec_` signing
+secrets via `secretbox.Sealer` (supporting a 5-minute dual-signature rotation
+window), require an initial signed callback verification handshake (`-32015` on
+failure), and stop immediately when the client is revoked. Matching events
+(`run.completed`, `delegation.finished`, `automation.completed` — all confined
+to `allowed_session_ids` — and `attention.changed`, `≤ 256 KiB`) are delivered
+asynchronously via HTTPS POST with Standard Webhooks HMAC-SHA256 headers
+(`webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<b64>`,
+`X-MCP-Subscription-Id`), SSRF public-address DNS pinning, `NoRedirectClient`,
+and non-blocking exponential backoff retry (no retry on `410`/`413`; `410`
+auto-revokes).
+
+### Governed Outbound Webhook Triggers (`webhooks`)
+
+Named remote webhook targets (such as Grok Bot routine URLs or Standard
+Webhooks endpoints) are registered over the public `WebhookService` facet with
+explicit consent, strict HTTPS + SSRF validation, and sealed credentials
+(`Authorization: Bearer` or Standard Webhooks `whsec_` HMAC-SHA256). The
+runtime discovers and calls `webhooks/webhooks.trigger` exclusively through the
+internal `WebhookService` facet, enforcing Turing's full membrane: per-run
+remote egress disclosure and consent (`WebhookEgressDestination`), default
+`approval_required` tool policy, pre-dispatch revocation/ciphertext
+re-validation, credential redaction on responses and errors, untrusted response
+framing, and redacted audit rows. Automations refuse `webhooks` tools at save
+time, and a pre-existing user MCP server named `webhooks` suppresses the
+built-in pseudo-tool until removed.
+

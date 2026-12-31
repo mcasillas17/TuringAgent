@@ -143,6 +143,24 @@ var publicMethodScopes = map[string][]string{
 	turingv1.DeviceService_ListDevices_FullMethodName:            {repository.DeviceScopeRead, repository.DeviceScopeDevicesManage},
 	turingv1.DeviceService_CreatePairingChallenge_FullMethodName: {repository.DeviceScopeDevicesManage},
 	turingv1.DeviceService_RevokeDevice_FullMethodName:           {repository.DeviceScopeDevicesManage},
+
+	// InboundMcpService (public management RPCs for MCPX-001 clients and subscriptions)
+	turingv1.InboundMcpService_ListInboundMcpClients_FullMethodName:             {repository.DeviceScopeRead},
+	turingv1.InboundMcpService_GetInboundMcpClient_FullMethodName:               {repository.DeviceScopeRead},
+	turingv1.InboundMcpService_ListInboundMcpEventSubscriptions_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.InboundMcpService_CreateInboundMcpClient_FullMethodName:            {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_UpdateInboundMcpClientScopes_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_RotateInboundMcpClientToken_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_RevokeInboundMcpClient_FullMethodName:            {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_DeleteInboundMcpClient_FullMethodName:            {repository.DeviceScopeWorkspace},
+	turingv1.InboundMcpService_RevokeInboundMcpEventSubscription_FullMethodName: {repository.DeviceScopeWorkspace},
+
+	// WebhookService (public facet only; ListWebhookTools/CallWebhookTool stay unmapped -> denied)
+	turingv1.WebhookService_ListWebhooks_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.WebhookService_GetWebhook_FullMethodName:    {repository.DeviceScopeRead},
+	turingv1.WebhookService_CreateWebhook_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.WebhookService_RevokeWebhook_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.WebhookService_DeleteWebhook_FullMethodName: {repository.DeviceScopeWorkspace},
 }
 
 // MethodAllowedScopes returns the read-only slice of scopes that permit a

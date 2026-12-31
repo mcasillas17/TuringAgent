@@ -55,6 +55,40 @@ func TestBusPublishesEverySessionToGlobalSubscriber(t *testing.T) {
 	}
 }
 
+func TestBusSubscribeTypesFiltersDeltasSoTerminalEventsAreNotEvicted(t *testing.T) {
+	bus := NewBus(64)
+	ch, unsubscribe := bus.SubscribeTypes("agent.run.completed", "delegation.finished", AttentionChangedType)
+	defer unsubscribe()
+
+	// Flood with high-frequency message deltas; none should occupy the filtered queue.
+	for i := int64(1); i <= 500; i++ {
+		bus.Publish(Event{SessionID: "sess_1", Sequence: i, Type: "message.delta"})
+	}
+	bus.Publish(Event{SessionID: "sess_1", RunID: "run_1", Sequence: 501, Type: "agent.run.completed"})
+
+	gotCompleted := false
+	gotAttention := false
+	deadline := time.After(time.Second)
+	for !gotCompleted || !gotAttention {
+		select {
+		case ev := <-ch:
+			switch ev.Type {
+			case "agent.run.completed":
+				if ev.RunID != "run_1" {
+					t.Fatalf("unexpected run id: %q", ev.RunID)
+				}
+				gotCompleted = true
+			case AttentionChangedType:
+				gotAttention = true
+			default:
+				t.Fatalf("unexpected unfiltered event type: %q", ev.Type)
+			}
+		case <-deadline:
+			t.Fatalf("timed out waiting for filtered events: completed=%v attention=%v", gotCompleted, gotAttention)
+		}
+	}
+}
+
 func TestBusSessionUpdateOverflowRetainsLatestUpdatePerSession(t *testing.T) {
 	bus := NewBus(1)
 	ch, unsubscribe := bus.SubscribeSessionUpdates()
