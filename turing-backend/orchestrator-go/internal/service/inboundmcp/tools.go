@@ -634,11 +634,17 @@ func (s *Server) callTasksSubmit(
 
 	executionModel := s.localModel
 	var validateRouting func(context.Context, repository.RoutingRequirements) error
+	var resolveCapabilities func(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
 	if s.dispatcher != nil {
 		if routedModel := strings.TrimSpace(s.dispatcher.RoutableDefaultModel(backendegress.LocalProvider, s.localModel)); routedModel != "" {
 			executionModel = routedModel
 		}
 		validateRouting = s.dispatcher.ValidateRouting
+		if capResolver, ok := s.dispatcher.(interface {
+			ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
+		}); ok {
+			resolveCapabilities = capResolver.ResolveRouteCapabilities
+		}
 	}
 
 	// External MCP task submissions must never read local_only/private profile,
@@ -664,8 +670,9 @@ func (s *Server) callTasksSubmit(
 			DestinationKind: backendegress.DestinationMCPExport,
 			Destination:     client.ClientID,
 		},
-		ValidateRouting: validateRouting,
-		TriggerOrigin:   repository.RunTriggerOriginExternalMCP,
+		ValidateRouting:     validateRouting,
+		ResolveCapabilities: resolveCapabilities,
+		TriggerOrigin:       repository.RunTriggerOriginExternalMCP,
 	}
 	if len(client.AllowedTools) > 0 {
 		enqueueInput.SelectedTools = append([]string(nil), client.AllowedTools...)

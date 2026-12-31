@@ -187,6 +187,22 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
     failure: 'Could not retry the deletion',
   );
 
+  Future<void> _completeReminder(String key, AttentionRow row) => _act(
+    key,
+    () => widget.apiClient.completeReminder(reminderId: row.reminderId),
+    failure: 'Could not complete the reminder',
+  );
+
+  Future<void> _snoozeReminder(String key, AttentionRow row, int minutes) =>
+      _act(
+        key,
+        () => widget.apiClient.snoozeReminder(
+          reminderId: row.reminderId,
+          durationMinutes: minutes,
+        ),
+        failure: 'Could not snooze the reminder',
+      );
+
   @override
   Widget build(BuildContext context) {
     return WorkspacePage(
@@ -257,6 +273,9 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
                 onDismissProposal: () => _dismissProposal(key, row),
                 onResumeWatch: () => _resumeWatch(key, row),
                 onRetryDeletion: () => _retryDeletion(key, row),
+                onCompleteReminder: () => _completeReminder(key, row),
+                onSnoozeReminder: (minutes) =>
+                    _snoozeReminder(key, row, minutes),
                 onOpenSession: () => widget.onOpenSession(row.sessionId),
                 onOpenAutomations: widget.onOpenAutomations,
                 review: _review(key, row),
@@ -356,6 +375,8 @@ class _AttentionRowCard extends StatelessWidget {
     required this.onDismissProposal,
     required this.onResumeWatch,
     required this.onRetryDeletion,
+    required this.onCompleteReminder,
+    required this.onSnoozeReminder,
     required this.onOpenSession,
     required this.onOpenAutomations,
     required this.review,
@@ -369,6 +390,8 @@ class _AttentionRowCard extends StatelessWidget {
   final VoidCallback onDismissProposal;
   final VoidCallback onResumeWatch;
   final VoidCallback onRetryDeletion;
+  final VoidCallback onCompleteReminder;
+  final ValueChanged<int> onSnoozeReminder;
   final VoidCallback onOpenSession;
   final VoidCallback onOpenAutomations;
   final Widget? review;
@@ -384,6 +407,16 @@ class _AttentionRowCard extends StatelessWidget {
   bool get _isProposal =>
       row.stage == AttentionStage.proposal &&
       row.kind == AttentionSourceKind.proposal;
+
+  bool get _isReminder =>
+      row.stage == AttentionStage.reminder &&
+      row.kind == AttentionSourceKind.reminder;
+
+  bool get _isMissedReminder =>
+      _isReminder &&
+      (row.reminderDeliveryStatus == 'missed' ||
+          row.reminderDeliveryStatus == 'refused' ||
+          row.reminderDeliveryStatus == 'skipped_quiet');
 
   String _headline(BuildContext context) {
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
@@ -402,6 +435,8 @@ class _AttentionRowCard extends StatelessWidget {
         _isAutomation ? 'Automation blocked' : 'Watch suspended',
       AttentionStage.deletion => 'Deletion did not finish',
       AttentionStage.proposal => 'Watch proposal',
+      AttentionStage.reminder =>
+        _isMissedReminder ? 'Missed reminder delivery' : 'Reminder due',
       AttentionStage.unavailable => "Turing couldn't read this item",
     };
   }
@@ -421,6 +456,9 @@ class _AttentionRowCard extends StatelessWidget {
       }
       if (row.watchName.isNotEmpty) return row.watchName;
     }
+    if (_isReminder && row.reminderTitle.isNotEmpty) {
+      return row.reminderTitle;
+    }
     if (row.stage == AttentionStage.deletion) {
       return 'A conversation you deleted';
     }
@@ -428,10 +466,13 @@ class _AttentionRowCard extends StatelessWidget {
   }
 
   String _detail(BuildContext context) {
-    final since = row.since;
+    final since = row.reminderDueAt ?? row.since;
     final cause = _cause(context);
     return [
-      if (since != null) 'Since ${formatWhen(since.toLocal())}',
+      if (since != null)
+        _isReminder
+            ? 'Due ${formatWhen(since.toLocal())}'
+            : 'Since ${formatWhen(since.toLocal())}',
       if (_isProposal && row.watchName.isNotEmpty) row.watchName,
       if (_isProposal && row.eventKind.isNotEmpty) row.eventKind,
       ?cause,
@@ -449,6 +490,10 @@ class _AttentionRowCard extends StatelessWidget {
       AttentionStage.input =>
         l10n?.elicitationNeedsYouDetail ??
             'A safe MCP tool is waiting for your form answers.',
+      AttentionStage.reminder => _describeReminderDelivery(
+        row.reminderDeliveryStatus,
+        row.cause,
+      ),
       _ when row.cause.isNotEmpty => 'Reason: ${row.cause}',
       _ => null,
     };
@@ -462,6 +507,8 @@ class _AttentionRowCard extends StatelessWidget {
       _isAutomation ? Icons.event_busy_outlined : Icons.visibility_off_outlined,
     AttentionStage.deletion => Icons.delete_sweep_outlined,
     AttentionStage.proposal => Icons.lightbulb_outline,
+    AttentionStage.reminder =>
+      _isMissedReminder ? Icons.alarm_off_outlined : Icons.alarm_on_outlined,
     AttentionStage.unavailable => Icons.help_outline,
   };
 
@@ -491,6 +538,20 @@ class _AttentionRowCard extends StatelessWidget {
           onPressed: busy ? null : onResumeWatch,
           child: const Text('Resume'),
         ),
+      if (_isReminder && row.reminderId.isNotEmpty) ...[
+        FilledButton.tonal(
+          onPressed: busy ? null : onCompleteReminder,
+          child: const Text('Complete'),
+        ),
+        OutlinedButton(
+          onPressed: busy ? null : () => onSnoozeReminder(15),
+          child: const Text('Snooze 15m'),
+        ),
+        OutlinedButton(
+          onPressed: busy ? null : () => onSnoozeReminder(60),
+          child: const Text('Snooze 1h'),
+        ),
+      ],
       if (row.stage == AttentionStage.deletion &&
           row.kind == AttentionSourceKind.deletion)
         FilledButton.tonal(
@@ -499,10 +560,14 @@ class _AttentionRowCard extends StatelessWidget {
         ),
       if (row.stage != AttentionStage.deletion && row.sessionId.isNotEmpty)
         TextButton(onPressed: onOpenSession, child: const Text('Open chat'))
-      else if (_isAutomation || _isWatch)
+      else if (_isAutomation || _isWatch || _isReminder)
         TextButton(
           onPressed: onOpenAutomations,
-          child: Text(_isWatch ? 'Watches' : 'Automations'),
+          child: Text(
+            _isWatch
+                ? 'Watches'
+                : (_isReminder ? 'Reminders' : 'Automations'),
+          ),
         ),
     ];
   }
@@ -517,6 +582,8 @@ class _AttentionRowCard extends StatelessWidget {
       AttentionStage.input => palette.warning,
       AttentionStage.blocked || AttentionStage.deletion => palette.danger,
       AttentionStage.proposal => palette.brand,
+      AttentionStage.reminder =>
+        _isMissedReminder ? palette.danger : palette.cyan,
       AttentionStage.unavailable => palette.textMuted,
     };
     final borderColor = row.stage == AttentionStage.unavailable
@@ -600,6 +667,19 @@ String _describeAttentionCause(String code) => switch (code) {
   'remote_egress_configuration_invalid' => describeOccurrenceFailure(code),
   _ => 'Reason: $code',
 };
+
+String? _describeReminderDelivery(String deliveryStatus, String code) =>
+    switch (deliveryStatus) {
+      'skipped_quiet' =>
+        'Channel delivery was held by your quiet switch.',
+      'missed' => code.isEmpty
+          ? 'Outward channel delivery missed.'
+          : 'Outward channel delivery missed ($code).',
+      'refused' =>
+        'Outward channel delivery was refused to avoid truncating content.',
+      'in_app_only' => 'In-app reminder.',
+      _ => code.isEmpty ? null : 'Reason: $code',
+    };
 
 String _describeWatchCause(String code) => switch (code) {
   'http_401' => 'GitHub rejected the connection credential (HTTP 401).',

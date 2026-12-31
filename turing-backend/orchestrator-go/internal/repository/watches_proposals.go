@@ -310,6 +310,7 @@ func (r *Repository) AcceptWatchProposal(ctx context.Context, input AcceptWatchP
 		MemoryControl:        &disableAll,
 		Unattended:           false, // Attended: the owner confirmed Start.
 		ValidateRouting:      input.RunDefaults.ValidateRouting,
+		ResolveCapabilities:  input.RunDefaults.ResolveCapabilities,
 	})
 	if err != nil {
 		return AcceptWatchProposalResult{}, err
@@ -633,6 +634,7 @@ func (r *Repository) fireEventAutomationTx(
 		AllowedSkillFolders:  nil,
 		MemoryControl:        &disableAll,
 		Unattended:           true, // Unattended: its automation_runs row is inserted below in this tx!
+		ResolveCapabilities:  defaults.ResolveCapabilities,
 	})
 	if err != nil {
 		return AutomationFire{}, false, "", err
@@ -644,10 +646,11 @@ func (r *Repository) fireEventAutomationTx(
 	if err != nil {
 		return AutomationFire{}, false, "", err
 	}
+	pushState := initialAutomationRunPushState(auto.ResultPushPolicy, auto.ResultChannelBindingID)
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO automation_runs (run_id, automation_id, automation_name, allowed_tools_json, fired_at, watch_event_id)
-		VALUES (?, ?, ?, ?, ?, ?)
-	`, enqueued.RunID, auto.AutomationID, auto.Name, string(toolsJSON), at, event.EventID); err != nil {
+		INSERT INTO automation_runs (run_id, automation_id, automation_name, allowed_tools_json, fired_at, watch_event_id, result_push_state)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+	`, enqueued.RunID, auto.AutomationID, auto.Name, string(toolsJSON), at, event.EventID, pushState); err != nil {
 		if isUniqueViolation(err) {
 			return AutomationFire{}, false, "", nil
 		}
@@ -826,10 +829,11 @@ func maybeFirePendingWatchTx(ctx context.Context, tx *sql.Tx, runID string, sess
 		return "", nil, err
 	}
 	at := anchor.CreatedAt
+	pushState := initialAutomationRunPushState(auto.ResultPushPolicy, auto.ResultChannelBindingID)
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO automation_runs (run_id, automation_id, automation_name, allowed_tools_json, fired_at, watch_event_id)
-		VALUES (?, ?, ?, ?, ?, ?)
-	`, nextRunID, auto.AutomationID, auto.Name, string(toolsJSON), at, event.EventID); err != nil {
+		INSERT INTO automation_runs (run_id, automation_id, automation_name, allowed_tools_json, fired_at, watch_event_id, result_push_state)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+	`, nextRunID, auto.AutomationID, auto.Name, string(toolsJSON), at, event.EventID, pushState); err != nil {
 		if isUniqueViolation(err) {
 			return "", nil, nil
 		}
@@ -1402,6 +1406,15 @@ func (r *Repository) SweepExpiredWatchEventCopies(ctx context.Context, at time.T
 			}
 			placeholder := fmt.Sprintf("[removed: third-party excerpt expired on %s]", dateStr)
 			if _, err := tx.ExecContext(ctx, `UPDATE messages SET content = ? WHERE id = ?`, placeholder, d.messageID); err != nil {
+				return 0, err
+			}
+			// MEM-014: explicitly invalidate any durable session summary citing
+			// this expired third-party excerpt (backed by the AFTER UPDATE trigger).
+			if _, err := tx.ExecContext(ctx, `
+				DELETE FROM session_summaries
+				WHERE up_to_message_id = ?
+				   OR id IN (SELECT summary_id FROM session_summary_sources WHERE message_id = ?)
+			`, d.messageID, d.messageID); err != nil {
 				return 0, err
 			}
 			var payloadJSON string

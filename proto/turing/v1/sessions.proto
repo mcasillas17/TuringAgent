@@ -131,6 +131,19 @@ message DeleteMessageResponse {
   repeated string deleted_message_ids = 3;
   int32 deleted_candidate_count = 4;
   int32 withdrawn_note_count = 5;
+  int32 deleted_summary_count = 6;
+}
+
+message ListSessionSummariesRequest {
+  string session_id = 1;
+  // Optional anchor message id: when set, only summaries strictly preceding
+  // this message's sequence are returned.
+  string before_message_id = 2;
+  int32 limit = 3;
+}
+
+message ListSessionSummariesResponse {
+  repeated SessionSummary summaries = 1;
 }
 
 // Selects one response representation so hit metadata does not duplicate
@@ -306,6 +319,7 @@ service SessionService {
   rpc DeleteSession(DeleteSessionRequest) returns (DeleteSessionResponse);
   rpc ListSessionDeletionReceipts(ListSessionDeletionReceiptsRequest) returns (ListSessionDeletionReceiptsResponse);
   rpc ListMessages(ListMessagesRequest) returns (ListMessagesResponse);
+  rpc ListSessionSummaries(ListSessionSummariesRequest) returns (ListSessionSummariesResponse);
   rpc DeleteMessage(DeleteMessageRequest) returns (DeleteMessageResponse);
   rpc SearchMessages(SearchMessagesRequest) returns (SearchMessagesResponse);
   rpc RecallMessages(RecallMessagesRequest) returns (RecallMessagesResponse);

@@ -19,7 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	RuntimeService_ConnectWorker_FullMethodName = "/turing.v1.RuntimeService/ConnectWorker"
+	RuntimeService_ConnectWorker_FullMethodName      = "/turing.v1.RuntimeService/ConnectWorker"
+	RuntimeService_SaveSessionSummary_FullMethodName = "/turing.v1.RuntimeService/SaveSessionSummary"
 )
 
 // RuntimeServiceClient is the client API for RuntimeService service.
@@ -27,6 +28,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type RuntimeServiceClient interface {
 	ConnectWorker(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[RuntimeUpdate, RuntimeCommand], error)
+	SaveSessionSummary(ctx context.Context, in *SaveSessionSummaryRequest, opts ...grpc.CallOption) (*SessionSummary, error)
 }
 
 type runtimeServiceClient struct {
@@ -50,11 +52,22 @@ func (c *runtimeServiceClient) ConnectWorker(ctx context.Context, opts ...grpc.C
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type RuntimeService_ConnectWorkerClient = grpc.BidiStreamingClient[RuntimeUpdate, RuntimeCommand]
 
+func (c *runtimeServiceClient) SaveSessionSummary(ctx context.Context, in *SaveSessionSummaryRequest, opts ...grpc.CallOption) (*SessionSummary, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SessionSummary)
+	err := c.cc.Invoke(ctx, RuntimeService_SaveSessionSummary_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // RuntimeServiceServer is the server API for RuntimeService service.
 // All implementations must embed UnimplementedRuntimeServiceServer
 // for forward compatibility.
 type RuntimeServiceServer interface {
 	ConnectWorker(grpc.BidiStreamingServer[RuntimeUpdate, RuntimeCommand]) error
+	SaveSessionSummary(context.Context, *SaveSessionSummaryRequest) (*SessionSummary, error)
 	mustEmbedUnimplementedRuntimeServiceServer()
 }
 
@@ -67,6 +80,9 @@ type UnimplementedRuntimeServiceServer struct{}
 
 func (UnimplementedRuntimeServiceServer) ConnectWorker(grpc.BidiStreamingServer[RuntimeUpdate, RuntimeCommand]) error {
 	return status.Error(codes.Unimplemented, "method ConnectWorker not implemented")
+}
+func (UnimplementedRuntimeServiceServer) SaveSessionSummary(context.Context, *SaveSessionSummaryRequest) (*SessionSummary, error) {
+	return nil, status.Error(codes.Unimplemented, "method SaveSessionSummary not implemented")
 }
 func (UnimplementedRuntimeServiceServer) mustEmbedUnimplementedRuntimeServiceServer() {}
 func (UnimplementedRuntimeServiceServer) testEmbeddedByValue()                        {}
@@ -96,13 +112,36 @@ func _RuntimeService_ConnectWorker_Handler(srv interface{}, stream grpc.ServerSt
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type RuntimeService_ConnectWorkerServer = grpc.BidiStreamingServer[RuntimeUpdate, RuntimeCommand]
 
+func _RuntimeService_SaveSessionSummary_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveSessionSummaryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RuntimeServiceServer).SaveSessionSummary(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RuntimeService_SaveSessionSummary_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RuntimeServiceServer).SaveSessionSummary(ctx, req.(*SaveSessionSummaryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // RuntimeService_ServiceDesc is the grpc.ServiceDesc for RuntimeService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var RuntimeService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "turing.v1.RuntimeService",
 	HandlerType: (*RuntimeServiceServer)(nil),
-	Methods:     []grpc.MethodDesc{},
+	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "SaveSessionSummary",
+			Handler:    _RuntimeService_SaveSessionSummary_Handler,
+		},
+	},
 	Streams: []grpc.StreamDesc{
 		{
 			StreamName:    "ConnectWorker",

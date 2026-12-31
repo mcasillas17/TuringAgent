@@ -14,6 +14,39 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
+/// Owner setting deciding whether an automation's run outcome is pushed to its
+/// configured channel binding (F14.2).
+class AutomationResultPushPolicy extends $pb.ProtobufEnum {
+  static const AutomationResultPushPolicy
+      AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED = AutomationResultPushPolicy._(
+          0, _omitEnumNames ? '' : 'AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED');
+  static const AutomationResultPushPolicy
+      AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY =
+      AutomationResultPushPolicy._(1,
+          _omitEnumNames ? '' : 'AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY');
+  static const AutomationResultPushPolicy AUTOMATION_RESULT_PUSH_POLICY_ALWAYS =
+      AutomationResultPushPolicy._(
+          2, _omitEnumNames ? '' : 'AUTOMATION_RESULT_PUSH_POLICY_ALWAYS');
+  static const AutomationResultPushPolicy AUTOMATION_RESULT_PUSH_POLICY_NEVER =
+      AutomationResultPushPolicy._(
+          3, _omitEnumNames ? '' : 'AUTOMATION_RESULT_PUSH_POLICY_NEVER');
+
+  static const $core.List<AutomationResultPushPolicy> values =
+      <AutomationResultPushPolicy>[
+    AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED,
+    AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY,
+    AUTOMATION_RESULT_PUSH_POLICY_ALWAYS,
+    AUTOMATION_RESULT_PUSH_POLICY_NEVER,
+  ];
+
+  static final $core.List<AutomationResultPushPolicy?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static AutomationResultPushPolicy? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AutomationResultPushPolicy._(super.value, super.name);
+}
+
 class AutomationScheduleKind extends $pb.ProtobufEnum {
   static const AutomationScheduleKind AUTOMATION_SCHEDULE_KIND_UNSPECIFIED =
       AutomationScheduleKind._(

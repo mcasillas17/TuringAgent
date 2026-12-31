@@ -586,6 +586,43 @@ func TestAJoinAtItsBudgetAlwaysFitsItsFrame(t *testing.T) {
 	}
 }
 
+func TestContinuationInheritsReasoningAndCapabilityRequirements(t *testing.T) {
+	f := newDelegationFixture(t)
+	f.exec(t, `
+		UPDATE jobs
+		SET payload_json = json_set(
+			payload_json,
+			'$.reasoningEffort', 'high',
+			'$.requiredMaxOutputTokens', 2048,
+			'$.requiredModalities', json('["text","vision"]'),
+			'$.frozenCapabilities', json('{"version":1,"source":"config","contextWindowTokens":32768,"maxOutputTokens":4096,"supportedModalities":["text","vision"],"supportsTools":true,"supportsNativeUsage":true,"reasoning":{"supported":true,"supportedEfforts":["high"]}}')
+		)
+		WHERE run_id = ?`, f.parent.RunID)
+	delegation := f.delegate(t, "call_cap_inherit")
+	f.complete(t, f.parent.RunID, "Delegated.")
+	f.startChild(t, delegation)
+	f.complete(t, delegation.ChildRunID, "Specialist result.")
+
+	contRunID := f.continuationRunID(t)
+	var contJobID string
+	if err := f.repo.db.QueryRowContext(f.ctx, `SELECT id FROM jobs WHERE run_id = ?`, contRunID).Scan(&contJobID); err != nil {
+		t.Fatal(err)
+	}
+	keys := jobPayloadKeys(t, f.ctx, f.repo, contJobID)
+	if string(keys["reasoningEffort"]) != `"high"` {
+		t.Fatalf("continuation reasoningEffort = %s, want \"high\"", keys["reasoningEffort"])
+	}
+	if string(keys["requiredMaxOutputTokens"]) != "2048" {
+		t.Fatalf("continuation requiredMaxOutputTokens = %s, want 2048", keys["requiredMaxOutputTokens"])
+	}
+	if string(keys["requiredModalities"]) != `["text","vision"]` {
+		t.Fatalf("continuation requiredModalities = %s, want [\"text\",\"vision\"]", keys["requiredModalities"])
+	}
+	if len(keys["frozenCapabilities"]) == 0 {
+		t.Fatal("continuation missing inherited frozenCapabilities")
+	}
+}
+
 // A task whose attempts run out ends through the retry path, a terminal
 // writer of its own, and its parent is joined there like anywhere else.
 func TestATaskThatRunsOutOfAttemptsIsJoined(t *testing.T) {

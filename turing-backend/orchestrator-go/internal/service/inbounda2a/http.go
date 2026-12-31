@@ -382,11 +382,17 @@ func (s *Server) handleMessageSend(w http.ResponseWriter, r *http.Request) {
 
 	executionModel := s.localModel
 	var validateRouting func(context.Context, repository.RoutingRequirements) error
+	var resolveCapabilities func(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
 	if s.dispatcher != nil {
 		if routedModel := strings.TrimSpace(s.dispatcher.RoutableDefaultModel(backendegress.LocalProvider, s.localModel)); routedModel != "" {
 			executionModel = routedModel
 		}
 		validateRouting = s.dispatcher.ValidateRouting
+		if capResolver, ok := s.dispatcher.(interface {
+			ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
+		}); ok {
+			resolveCapabilities = capResolver.ResolveRouteCapabilities
+		}
 	}
 
 	idempotencyKey := ""
@@ -403,6 +409,7 @@ func (s *Server) handleMessageSend(w http.ResponseWriter, r *http.Request) {
 		ModelProvider:        backendegress.LocalProvider,
 		Model:                s.localModel,
 		ExecutionModel:       executionModel,
+		ResolveCapabilities:  resolveCapabilities,
 		IdempotencyKey:       idempotencyKey,
 		SelectedTools:        append([]string(nil), peer.AllowedTools...),
 		EnforceSelectedTools: true,

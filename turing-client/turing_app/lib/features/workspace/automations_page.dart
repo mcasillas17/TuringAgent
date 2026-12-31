@@ -5,6 +5,7 @@ import '../../models/automation.dart';
 import '../../models/skill.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
+import 'reminders_section.dart';
 import 'unattended_quiet_switch.dart';
 import 'watches_section.dart';
 import 'workspace_pages.dart';
@@ -453,6 +454,7 @@ class _AutomationsPageState extends State<AutomationsPage> {
           UnattendedQuietSwitch(apiClient: widget.apiClient),
           const SizedBox(height: 18),
           _automationList(palette),
+          RemindersSection(apiClient: widget.apiClient),
           WatchesSection(apiClient: widget.apiClient),
         ],
       ),
@@ -1023,6 +1025,13 @@ class _AutomationEditorState extends State<_AutomationEditor> {
         : 9 * 60,
   );
   late final Set<AutomationTool> _allowed = {...?widget.existing?.allowedTools};
+  late AutomationResultPushPolicy _resultPushPolicy =
+      widget.existing?.resultPushPolicy ??
+      AutomationResultPushPolicy.failuresOnly;
+  late final TextEditingController _resultChannelBindingId =
+      TextEditingController(
+        text: widget.existing?.resultChannelBindingId ?? '',
+      );
   late Future<List<ToolDescriptor>> _tools;
   late Future<List<Skill>> _skills;
   bool _saving = false;
@@ -1040,6 +1049,7 @@ class _AutomationEditorState extends State<_AutomationEditor> {
     _name.dispose();
     _prompt.dispose();
     _interval.dispose();
+    _resultChannelBindingId.dispose();
     super.dispose();
   }
 
@@ -1092,6 +1102,8 @@ class _AutomationEditorState extends State<_AutomationEditor> {
           // on reads as a bug the first time it does not run.
           enabled: true,
           allowedTools: _allowed.toList(growable: false),
+          resultPushPolicy: _resultPushPolicy,
+          resultChannelBindingId: _resultChannelBindingId.text.trim(),
         );
       } else {
         await widget.apiClient.updateAutomation(
@@ -1100,6 +1112,8 @@ class _AutomationEditorState extends State<_AutomationEditor> {
           prompt: prompt,
           schedule: schedule,
           allowedTools: _allowed.toList(growable: false),
+          resultPushPolicy: _resultPushPolicy,
+          resultChannelBindingId: _resultChannelBindingId.text.trim(),
         );
       }
       if (!mounted) return;
@@ -1280,6 +1294,59 @@ class _AutomationEditorState extends State<_AutomationEditor> {
                   style: TextStyle(fontSize: 12, color: palette.textMuted),
                 ),
               ],
+              const SizedBox(height: 20),
+              Text(
+                'Outward result push (optional)',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: palette.text,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Decides whether run outcomes are pushed to a single channel '
+                'binding. Defaults to failures only so quiet daily runs send '
+                'nothing.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: palette.textMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<AutomationResultPushPolicy>(
+                key: const ValueKey('automation-result-push-policy'),
+                initialValue: _resultPushPolicy,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Result push policy',
+                ),
+                items: [
+                  for (final p in AutomationResultPushPolicy.values)
+                    DropdownMenuItem(
+                      value: p,
+                      child: Text(p.label, overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) {
+                        if (value != null) {
+                          setState(() => _resultPushPolicy = value);
+                        }
+                      },
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const ValueKey('automation-result-channel-field'),
+                controller: _resultChannelBindingId,
+                enabled: !_saving,
+                decoration: const InputDecoration(
+                  labelText: 'Channel binding ID (optional)',
+                  hintText: 'Leave empty to keep results in Turing only',
+                ),
+              ),
               const SizedBox(height: 20),
               Text(
                 'Skills available while it runs',

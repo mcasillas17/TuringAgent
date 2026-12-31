@@ -47,6 +47,8 @@ const (
 	// A safe MCP tool call or deferred operation waiting for user-answered form
 	// input (MCPP-007).
 	AttentionStage_ATTENTION_STAGE_PERSON_INPUT AttentionStage = 7
+	// A due or missed prospective-memory reminder awaiting the owner (PRS-001).
+	AttentionStage_ATTENTION_STAGE_PERSON_REMINDER AttentionStage = 8
 )
 
 // Enum value maps for AttentionStage.
@@ -60,6 +62,7 @@ var (
 		5: "ATTENTION_STAGE_PERSON_PROPOSAL",
 		6: "ATTENTION_STAGE_UNAVAILABLE",
 		7: "ATTENTION_STAGE_PERSON_INPUT",
+		8: "ATTENTION_STAGE_PERSON_REMINDER",
 	}
 	AttentionStage_value = map[string]int32{
 		"ATTENTION_STAGE_UNSPECIFIED":     0,
@@ -70,6 +73,7 @@ var (
 		"ATTENTION_STAGE_PERSON_PROPOSAL": 5,
 		"ATTENTION_STAGE_UNAVAILABLE":     6,
 		"ATTENTION_STAGE_PERSON_INPUT":    7,
+		"ATTENTION_STAGE_PERSON_REMINDER": 8,
 	}
 )
 
@@ -116,6 +120,8 @@ const (
 	AttentionSourceKind_ATTENTION_SOURCE_KIND_PROPOSAL AttentionSourceKind = 6
 	// A pending MCP 2026-07-28 user-answered form elicitation (MCPP-007).
 	AttentionSourceKind_ATTENTION_SOURCE_KIND_MCP_ELICITATION AttentionSourceKind = 7
+	// A due or missed prospective-memory reminder (PRS-001).
+	AttentionSourceKind_ATTENTION_SOURCE_KIND_REMINDER AttentionSourceKind = 8
 )
 
 // Enum value maps for AttentionSourceKind.
@@ -129,6 +135,7 @@ var (
 		5: "ATTENTION_SOURCE_KIND_WATCH",
 		6: "ATTENTION_SOURCE_KIND_PROPOSAL",
 		7: "ATTENTION_SOURCE_KIND_MCP_ELICITATION",
+		8: "ATTENTION_SOURCE_KIND_REMINDER",
 	}
 	AttentionSourceKind_value = map[string]int32{
 		"ATTENTION_SOURCE_KIND_UNSPECIFIED":     0,
@@ -139,6 +146,7 @@ var (
 		"ATTENTION_SOURCE_KIND_WATCH":           5,
 		"ATTENTION_SOURCE_KIND_PROPOSAL":        6,
 		"ATTENTION_SOURCE_KIND_MCP_ELICITATION": 7,
+		"ATTENTION_SOURCE_KIND_REMINDER":        8,
 	}
 )
 
@@ -218,8 +226,14 @@ type AttentionRow struct {
 	OperationId   string `protobuf:"bytes,20,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
 	ServerName    string `protobuf:"bytes,21,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
 	ToolName      string `protobuf:"bytes,22,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Set on a due/missed reminder row (PRS-001). Carries summary metadata only,
+	// never the reminder's body text.
+	ReminderId             string                 `protobuf:"bytes,23,opt,name=reminder_id,json=reminderId,proto3" json:"reminder_id,omitempty"`
+	ReminderTitle          string                 `protobuf:"bytes,24,opt,name=reminder_title,json=reminderTitle,proto3" json:"reminder_title,omitempty"`
+	ReminderDueAt          *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=reminder_due_at,json=reminderDueAt,proto3" json:"reminder_due_at,omitempty"`
+	ReminderDeliveryStatus string                 `protobuf:"bytes,26,opt,name=reminder_delivery_status,json=reminderDeliveryStatus,proto3" json:"reminder_delivery_status,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *AttentionRow) Reset() {
@@ -402,6 +416,34 @@ func (x *AttentionRow) GetServerName() string {
 func (x *AttentionRow) GetToolName() string {
 	if x != nil {
 		return x.ToolName
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetReminderId() string {
+	if x != nil {
+		return x.ReminderId
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetReminderTitle() string {
+	if x != nil {
+		return x.ReminderTitle
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetReminderDueAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReminderDueAt
+	}
+	return nil
+}
+
+func (x *AttentionRow) GetReminderDeliveryStatus() string {
+	if x != nil {
+		return x.ReminderDeliveryStatus
 	}
 	return ""
 }
@@ -601,7 +643,7 @@ var File_turing_v1_attention_proto protoreflect.FileDescriptor
 
 const file_turing_v1_attention_proto_rawDesc = "" +
 	"\n" +
-	"\x19turing/v1/attention.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\x9d\x06\n" +
+	"\x19turing/v1/attention.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\xe3\a\n" +
 	"\fAttentionRow\x12/\n" +
 	"\x05stage\x18\x01 \x01(\x0e2\x19.turing.v1.AttentionStageR\x05stage\x122\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1e.turing.v1.AttentionSourceKindR\x04kind\x120\n" +
@@ -632,7 +674,12 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\foperation_id\x18\x14 \x01(\tR\voperationId\x12\x1f\n" +
 	"\vserver_name\x18\x15 \x01(\tR\n" +
 	"serverName\x12\x1b\n" +
-	"\ttool_name\x18\x16 \x01(\tR\btoolName\"B\n" +
+	"\ttool_name\x18\x16 \x01(\tR\btoolName\x12\x1f\n" +
+	"\vreminder_id\x18\x17 \x01(\tR\n" +
+	"reminderId\x12%\n" +
+	"\x0ereminder_title\x18\x18 \x01(\tR\rreminderTitle\x12B\n" +
+	"\x0freminder_due_at\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\rreminderDueAt\x128\n" +
+	"\x18reminder_delivery_status\x18\x1a \x01(\tR\x16reminderDeliveryStatus\"B\n" +
 	"\x14ListAttentionRequest\x12*\n" +
 	"\x04page\x18\x01 \x01(\v2\x16.turing.v1.PageRequestR\x04page\"q\n" +
 	"\x15ListAttentionResponse\x12+\n" +
@@ -641,7 +688,7 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\x17DismissAttentionRequest\x12#\n" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12%\n" +
 	"\x0eoccurrence_key\x18\x02 \x01(\tR\roccurrenceKey\"\x1a\n" +
-	"\x18DismissAttentionResponse*\xab\x02\n" +
+	"\x18DismissAttentionResponse*\xd0\x02\n" +
 	"\x0eAttentionStage\x12\x1f\n" +
 	"\x1bATTENTION_STAGE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fATTENTION_STAGE_PERSON_APPROVAL\x10\x01\x12\"\n" +
@@ -650,7 +697,8 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\x1fATTENTION_STAGE_PERSON_DELETION\x10\x04\x12#\n" +
 	"\x1fATTENTION_STAGE_PERSON_PROPOSAL\x10\x05\x12\x1f\n" +
 	"\x1bATTENTION_STAGE_UNAVAILABLE\x10\x06\x12 \n" +
-	"\x1cATTENTION_STAGE_PERSON_INPUT\x10\a*\xc0\x02\n" +
+	"\x1cATTENTION_STAGE_PERSON_INPUT\x10\a\x12#\n" +
+	"\x1fATTENTION_STAGE_PERSON_REMINDER\x10\b*\xe4\x02\n" +
 	"\x13AttentionSourceKind\x12%\n" +
 	"!ATTENTION_SOURCE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eATTENTION_SOURCE_KIND_APPROVAL\x10\x01\x12$\n" +
@@ -659,7 +707,8 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\x1eATTENTION_SOURCE_KIND_DELETION\x10\x04\x12\x1f\n" +
 	"\x1bATTENTION_SOURCE_KIND_WATCH\x10\x05\x12\"\n" +
 	"\x1eATTENTION_SOURCE_KIND_PROPOSAL\x10\x06\x12)\n" +
-	"%ATTENTION_SOURCE_KIND_MCP_ELICITATION\x10\a2\xc3\x01\n" +
+	"%ATTENTION_SOURCE_KIND_MCP_ELICITATION\x10\a\x12\"\n" +
+	"\x1eATTENTION_SOURCE_KIND_REMINDER\x10\b2\xc3\x01\n" +
 	"\x10AttentionService\x12R\n" +
 	"\rListAttention\x12\x1f.turing.v1.ListAttentionRequest\x1a .turing.v1.ListAttentionResponse\x12[\n" +
 	"\x10DismissAttention\x12\".turing.v1.DismissAttentionRequest\x1a#.turing.v1.DismissAttentionResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
@@ -694,18 +743,19 @@ var file_turing_v1_attention_proto_depIdxs = []int32{
 	0, // 0: turing.v1.AttentionRow.stage:type_name -> turing.v1.AttentionStage
 	1, // 1: turing.v1.AttentionRow.kind:type_name -> turing.v1.AttentionSourceKind
 	7, // 2: turing.v1.AttentionRow.since:type_name -> google.protobuf.Timestamp
-	8, // 3: turing.v1.ListAttentionRequest.page:type_name -> turing.v1.PageRequest
-	2, // 4: turing.v1.ListAttentionResponse.rows:type_name -> turing.v1.AttentionRow
-	9, // 5: turing.v1.ListAttentionResponse.page:type_name -> turing.v1.PageResponse
-	3, // 6: turing.v1.AttentionService.ListAttention:input_type -> turing.v1.ListAttentionRequest
-	5, // 7: turing.v1.AttentionService.DismissAttention:input_type -> turing.v1.DismissAttentionRequest
-	4, // 8: turing.v1.AttentionService.ListAttention:output_type -> turing.v1.ListAttentionResponse
-	6, // 9: turing.v1.AttentionService.DismissAttention:output_type -> turing.v1.DismissAttentionResponse
-	8, // [8:10] is the sub-list for method output_type
-	6, // [6:8] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	7, // 3: turing.v1.AttentionRow.reminder_due_at:type_name -> google.protobuf.Timestamp
+	8, // 4: turing.v1.ListAttentionRequest.page:type_name -> turing.v1.PageRequest
+	2, // 5: turing.v1.ListAttentionResponse.rows:type_name -> turing.v1.AttentionRow
+	9, // 6: turing.v1.ListAttentionResponse.page:type_name -> turing.v1.PageResponse
+	3, // 7: turing.v1.AttentionService.ListAttention:input_type -> turing.v1.ListAttentionRequest
+	5, // 8: turing.v1.AttentionService.DismissAttention:input_type -> turing.v1.DismissAttentionRequest
+	4, // 9: turing.v1.AttentionService.ListAttention:output_type -> turing.v1.ListAttentionResponse
+	6, // 10: turing.v1.AttentionService.DismissAttention:output_type -> turing.v1.DismissAttentionResponse
+	9, // [9:11] is the sub-list for method output_type
+	7, // [7:9] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_attention_proto_init() }

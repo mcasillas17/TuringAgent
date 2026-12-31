@@ -72,6 +72,16 @@ func TestProtoContractsDefineRequiredServices(t *testing.T) {
 			"service WebhookService", "rpc CreateWebhook", "rpc RevokeWebhook",
 			"rpc ListWebhookTools", "rpc CallWebhookTool", "message OutboundWebhook",
 		},
+		"reminders.proto": {
+			"service ReminderService", "rpc CreateReminder", "rpc GetReminder",
+			"rpc ListReminders", "rpc UpdateReminder", "rpc SnoozeReminder",
+			"rpc CompleteReminder", "rpc CancelReminder", "rpc DeleteReminder",
+			"message Reminder", "enum ReminderStatus", "enum ReminderDeliveryStatus",
+		},
+		"common.proto": {
+			"message ProviderCapabilityRecord", "message SessionSummary",
+			"enum ModelModality", "enum ReasoningEffort",
+		},
 	}
 	for file, snippets := range required {
 		data, err := os.ReadFile(filepath.Join(root, file))
@@ -549,6 +559,7 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 		"pinned_persona": 21, "pinned_profile": 22, "memory_snapshot_fingerprint": 23,
 		"agent_profile": 24, "enforce_selected_tools": 25, "skip_automatic_recall": 26,
 		"memory_policy": 27, "allow_external_agent_recall": 28, "attachments": 29,
+		"frozen_capabilities": 30, "reasoning_effort": 31,
 	})
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunCompleted"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "assistant_message_id": 2, "content": 3, "usage": 4, "token_usage": 5, "expected_state_version": 6, "provider_timing": 7,
@@ -1380,12 +1391,12 @@ func TestAttentionProtoContract(t *testing.T) {
 		"AttentionStage": {
 			"ATTENTION_STAGE_UNSPECIFIED": 0, "ATTENTION_STAGE_PERSON_APPROVAL": 1, "ATTENTION_STAGE_PERSON_CONSENT": 2,
 			"ATTENTION_STAGE_PERSON_BLOCKED": 3, "ATTENTION_STAGE_PERSON_DELETION": 4, "ATTENTION_STAGE_PERSON_PROPOSAL": 5,
-			"ATTENTION_STAGE_UNAVAILABLE": 6, "ATTENTION_STAGE_PERSON_INPUT": 7,
+			"ATTENTION_STAGE_UNAVAILABLE": 6, "ATTENTION_STAGE_PERSON_INPUT": 7, "ATTENTION_STAGE_PERSON_REMINDER": 8,
 		},
 		"AttentionSourceKind": {
 			"ATTENTION_SOURCE_KIND_UNSPECIFIED": 0, "ATTENTION_SOURCE_KIND_APPROVAL": 1, "ATTENTION_SOURCE_KIND_DELEGATION": 2,
 			"ATTENTION_SOURCE_KIND_AUTOMATION": 3, "ATTENTION_SOURCE_KIND_DELETION": 4, "ATTENTION_SOURCE_KIND_WATCH": 5,
-			"ATTENTION_SOURCE_KIND_PROPOSAL": 6, "ATTENTION_SOURCE_KIND_MCP_ELICITATION": 7,
+			"ATTENTION_SOURCE_KIND_PROPOSAL": 6, "ATTENTION_SOURCE_KIND_MCP_ELICITATION": 7, "ATTENTION_SOURCE_KIND_REMINDER": 8,
 		},
 	} {
 		enum := file.Enums().ByName(enumName)
@@ -1407,12 +1418,14 @@ func TestAttentionProtoContract(t *testing.T) {
 		"automation_id": 9, "automation_name": 10, "occurrence_key": 11, "cause": 12,
 		"watch_id": 13, "watch_name": 14, "watch_thread_id": 15, "repository": 16, "event_kind": 18,
 		"elicitation_id": 19, "operation_id": 20, "server_name": 21, "tool_name": 22,
+		"reminder_id": 23, "reminder_title": 24, "reminder_delivery_status": 26,
 	}
 	for name, number := range stringFields {
 		assertProtoField(t, row, name, number, protoreflect.StringKind, false, "")
 	}
 	assertProtoField(t, row, "issue_number", 17, protoreflect.Int32Kind, false, "")
-	members := map[protoreflect.Name]protoreflect.FieldNumber{"stage": 1, "kind": 2, "since": 3, "issue_number": 17}
+	assertProtoField(t, row, "reminder_due_at", 25, protoreflect.MessageKind, false, "google.protobuf.Timestamp")
+	members := map[protoreflect.Name]protoreflect.FieldNumber{"stage": 1, "kind": 2, "since": 3, "issue_number": 17, "reminder_due_at": 25}
 	for name, number := range stringFields {
 		members[name] = number
 	}
@@ -1435,8 +1448,9 @@ func TestModelCapabilityCarriesTheEngine(t *testing.T) {
 	capability := turingv1.File_turing_v1_common_proto.Messages().ByName("ModelCapability")
 	assertProtoField(t, capability, "engine", 4, protoreflect.StringKind, false, "")
 	assertProtoField(t, capability, "supports_vision", 5, protoreflect.BoolKind, false, "")
+	assertProtoField(t, capability, "capabilities", 6, protoreflect.MessageKind, false, "turing.v1.ProviderCapabilityRecord")
 	assertProtoFieldMembers(t, capability, map[protoreflect.Name]protoreflect.FieldNumber{
-		"provider": 1, "model": 2, "max_context_tokens": 3, "engine": 4, "supports_vision": 5,
+		"provider": 1, "model": 2, "max_context_tokens": 3, "engine": 4, "supports_vision": 5, "capabilities": 6,
 	})
 }
 
@@ -1602,10 +1616,11 @@ func TestExternalAgentProvidersAndBudgetsProtoContract(t *testing.T) {
 	assertProtoField(t, externalTarget, "context_window_tokens", 7, protoreflect.Int32Kind, false, "")
 	assertProtoField(t, externalTarget, "max_output_tokens", 8, protoreflect.Int32Kind, false, "")
 	assertProtoField(t, externalTarget, "supports_vision", 9, protoreflect.BoolKind, false, "")
+	assertProtoField(t, externalTarget, "capabilities", 10, protoreflect.MessageKind, false, "turing.v1.ProviderCapabilityRecord")
 	assertProtoFieldMembers(t, externalTarget, map[protoreflect.Name]protoreflect.FieldNumber{
 		"display_name": 1, "base_url": 2, "credential_ref": 3, "agent_id": 4,
 		"provider": 5, "wire_protocol": 6, "context_window_tokens": 7, "max_output_tokens": 8,
-		"supports_vision": 9,
+		"supports_vision": 9, "capabilities": 10,
 	})
 
 	tokenUsage := turingv1.File_turing_v1_runtime_proto.Messages().ByName("RunTokenUsage")

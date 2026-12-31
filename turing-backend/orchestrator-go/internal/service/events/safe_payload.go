@@ -142,12 +142,14 @@ var (
 		"decisionVersion", "maxOutputTokens", "maxToolIterations",
 		"historyMessagesOmitted", "toolDefinitionsOmitted", "toolResultsOmitted",
 		"requiredContextTokens", "minimumWorkerMaxConcurrentRuns", "minimumTeamProtocolVersion",
+		"summarizedMessages",
 	}
 	governedRunStepStringListKeys = []string{
 		"dataCategories", "requiredTools", "available",
 	}
 	governedRunStepReasons = map[string]bool{
 		"context_budget":                 true,
+		"context_compacted":              true,
 		"model_output_limit":             true,
 		"routing_capability_unavailable": true,
 		"routing_capability_restored":    true,

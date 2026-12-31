@@ -22,6 +22,60 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Owner setting deciding whether an automation's run outcome is pushed to its
+// configured channel binding (F14.2).
+type AutomationResultPushPolicy int32
+
+const (
+	AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED   AutomationResultPushPolicy = 0
+	AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY AutomationResultPushPolicy = 1
+	AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_ALWAYS        AutomationResultPushPolicy = 2
+	AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_NEVER         AutomationResultPushPolicy = 3
+)
+
+// Enum value maps for AutomationResultPushPolicy.
+var (
+	AutomationResultPushPolicy_name = map[int32]string{
+		0: "AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED",
+		1: "AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY",
+		2: "AUTOMATION_RESULT_PUSH_POLICY_ALWAYS",
+		3: "AUTOMATION_RESULT_PUSH_POLICY_NEVER",
+	}
+	AutomationResultPushPolicy_value = map[string]int32{
+		"AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED":   0,
+		"AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY": 1,
+		"AUTOMATION_RESULT_PUSH_POLICY_ALWAYS":        2,
+		"AUTOMATION_RESULT_PUSH_POLICY_NEVER":         3,
+	}
+)
+
+func (x AutomationResultPushPolicy) Enum() *AutomationResultPushPolicy {
+	p := new(AutomationResultPushPolicy)
+	*p = x
+	return p
+}
+
+func (x AutomationResultPushPolicy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AutomationResultPushPolicy) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_automations_proto_enumTypes[0].Descriptor()
+}
+
+func (AutomationResultPushPolicy) Type() protoreflect.EnumType {
+	return &file_turing_v1_automations_proto_enumTypes[0]
+}
+
+func (x AutomationResultPushPolicy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AutomationResultPushPolicy.Descriptor instead.
+func (AutomationResultPushPolicy) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_automations_proto_rawDescGZIP(), []int{0}
+}
+
 type AutomationScheduleKind int32
 
 const (
@@ -60,11 +114,11 @@ func (x AutomationScheduleKind) String() string {
 }
 
 func (AutomationScheduleKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_turing_v1_automations_proto_enumTypes[0].Descriptor()
+	return file_turing_v1_automations_proto_enumTypes[1].Descriptor()
 }
 
 func (AutomationScheduleKind) Type() protoreflect.EnumType {
-	return &file_turing_v1_automations_proto_enumTypes[0]
+	return &file_turing_v1_automations_proto_enumTypes[1]
 }
 
 func (x AutomationScheduleKind) Number() protoreflect.EnumNumber {
@@ -73,7 +127,7 @@ func (x AutomationScheduleKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AutomationScheduleKind.Descriptor instead.
 func (AutomationScheduleKind) EnumDescriptor() ([]byte, []int) {
-	return file_turing_v1_automations_proto_rawDescGZIP(), []int{0}
+	return file_turing_v1_automations_proto_rawDescGZIP(), []int{1}
 }
 
 // A saved prompt the orchestrator sends on a schedule, without the user
@@ -120,8 +174,15 @@ type Automation struct {
 	// event automation belongs to and its deterministic metadata predicate.
 	WatchId        string                    `protobuf:"bytes,17,opt,name=watch_id,json=watchId,proto3" json:"watch_id,omitempty"`
 	EventPredicate *AutomationEventPredicate `protobuf:"bytes,18,opt,name=event_predicate,json=eventPredicate,proto3" json:"event_predicate,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Owner-controlled outward result push policy (F14.2, PRS-001). Defaults to
+	// FAILURES_ONLY; never decided by model text.
+	ResultPushPolicy AutomationResultPushPolicy `protobuf:"varint,19,opt,name=result_push_policy,json=resultPushPolicy,proto3,enum=turing.v1.AutomationResultPushPolicy" json:"result_push_policy,omitempty"`
+	// Optional single channel binding destination for pushed automation results.
+	// Empty means results stay local in Turing; there is zero fallback to other
+	// bindings.
+	ResultChannelBindingId string `protobuf:"bytes,20,opt,name=result_channel_binding_id,json=resultChannelBindingId,proto3" json:"result_channel_binding_id,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *Automation) Reset() {
@@ -278,6 +339,20 @@ func (x *Automation) GetEventPredicate() *AutomationEventPredicate {
 		return x.EventPredicate
 	}
 	return nil
+}
+
+func (x *Automation) GetResultPushPolicy() AutomationResultPushPolicy {
+	if x != nil {
+		return x.ResultPushPolicy
+	}
+	return AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED
+}
+
+func (x *Automation) GetResultChannelBindingId() string {
+	if x != nil {
+		return x.ResultChannelBindingId
+	}
+	return ""
 }
 
 // Deterministic metadata predicate for an event automation (PRO-001).
@@ -483,10 +558,12 @@ type CreateAutomationRequest struct {
 	Enabled      bool                   `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	AllowedTools []*AutomationTool      `protobuf:"bytes,5,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"`
 	// Required when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT.
-	WatchId        string                    `protobuf:"bytes,6,opt,name=watch_id,json=watchId,proto3" json:"watch_id,omitempty"`
-	EventPredicate *AutomationEventPredicate `protobuf:"bytes,7,opt,name=event_predicate,json=eventPredicate,proto3" json:"event_predicate,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	WatchId                string                     `protobuf:"bytes,6,opt,name=watch_id,json=watchId,proto3" json:"watch_id,omitempty"`
+	EventPredicate         *AutomationEventPredicate  `protobuf:"bytes,7,opt,name=event_predicate,json=eventPredicate,proto3" json:"event_predicate,omitempty"`
+	ResultPushPolicy       AutomationResultPushPolicy `protobuf:"varint,8,opt,name=result_push_policy,json=resultPushPolicy,proto3,enum=turing.v1.AutomationResultPushPolicy" json:"result_push_policy,omitempty"`
+	ResultChannelBindingId string                     `protobuf:"bytes,9,opt,name=result_channel_binding_id,json=resultChannelBindingId,proto3" json:"result_channel_binding_id,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *CreateAutomationRequest) Reset() {
@@ -568,6 +645,20 @@ func (x *CreateAutomationRequest) GetEventPredicate() *AutomationEventPredicate 
 	return nil
 }
 
+func (x *CreateAutomationRequest) GetResultPushPolicy() AutomationResultPushPolicy {
+	if x != nil {
+		return x.ResultPushPolicy
+	}
+	return AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED
+}
+
+func (x *CreateAutomationRequest) GetResultChannelBindingId() string {
+	if x != nil {
+		return x.ResultChannelBindingId
+	}
+	return ""
+}
+
 type UpdateAutomationRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	AutomationId string                 `protobuf:"bytes,1,opt,name=automation_id,json=automationId,proto3" json:"automation_id,omitempty"`
@@ -576,10 +667,12 @@ type UpdateAutomationRequest struct {
 	Schedule     *AutomationSchedule    `protobuf:"bytes,4,opt,name=schedule,proto3" json:"schedule,omitempty"`
 	AllowedTools []*AutomationTool      `protobuf:"bytes,5,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"`
 	// Required when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT.
-	WatchId        string                    `protobuf:"bytes,6,opt,name=watch_id,json=watchId,proto3" json:"watch_id,omitempty"`
-	EventPredicate *AutomationEventPredicate `protobuf:"bytes,7,opt,name=event_predicate,json=eventPredicate,proto3" json:"event_predicate,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	WatchId                string                     `protobuf:"bytes,6,opt,name=watch_id,json=watchId,proto3" json:"watch_id,omitempty"`
+	EventPredicate         *AutomationEventPredicate  `protobuf:"bytes,7,opt,name=event_predicate,json=eventPredicate,proto3" json:"event_predicate,omitempty"`
+	ResultPushPolicy       AutomationResultPushPolicy `protobuf:"varint,8,opt,name=result_push_policy,json=resultPushPolicy,proto3,enum=turing.v1.AutomationResultPushPolicy" json:"result_push_policy,omitempty"`
+	ResultChannelBindingId string                     `protobuf:"bytes,9,opt,name=result_channel_binding_id,json=resultChannelBindingId,proto3" json:"result_channel_binding_id,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *UpdateAutomationRequest) Reset() {
@@ -659,6 +752,20 @@ func (x *UpdateAutomationRequest) GetEventPredicate() *AutomationEventPredicate 
 		return x.EventPredicate
 	}
 	return nil
+}
+
+func (x *UpdateAutomationRequest) GetResultPushPolicy() AutomationResultPushPolicy {
+	if x != nil {
+		return x.ResultPushPolicy
+	}
+	return AutomationResultPushPolicy_AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED
+}
+
+func (x *UpdateAutomationRequest) GetResultChannelBindingId() string {
+	if x != nil {
+		return x.ResultChannelBindingId
+	}
+	return ""
 }
 
 type SetAutomationEnabledRequest struct {
@@ -1092,7 +1199,7 @@ var File_turing_v1_automations_proto protoreflect.FileDescriptor
 
 const file_turing_v1_automations_proto_rawDesc = "" +
 	"\n" +
-	"\x1bturing/v1/automations.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xee\x06\n" +
+	"\x1bturing/v1/automations.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfe\a\n" +
 	"\n" +
 	"Automation\x12#\n" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12\x12\n" +
@@ -1116,7 +1223,9 @@ const file_turing_v1_automations_proto_rawDesc = "" +
 	"\x1clast_occurrence_failure_code\x18\x0f \x01(\tR\x19lastOccurrenceFailureCode\x12U\n" +
 	"\x19last_occurrence_failed_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x16lastOccurrenceFailedAt\x12\x19\n" +
 	"\bwatch_id\x18\x11 \x01(\tR\awatchId\x12L\n" +
-	"\x0fevent_predicate\x18\x12 \x01(\v2#.turing.v1.AutomationEventPredicateR\x0eeventPredicate\"\x8b\x01\n" +
+	"\x0fevent_predicate\x18\x12 \x01(\v2#.turing.v1.AutomationEventPredicateR\x0eeventPredicate\x12S\n" +
+	"\x12result_push_policy\x18\x13 \x01(\x0e2%.turing.v1.AutomationResultPushPolicyR\x10resultPushPolicy\x129\n" +
+	"\x19result_channel_binding_id\x18\x14 \x01(\tR\x16resultChannelBindingId\"\x8b\x01\n" +
 	"\x18AutomationEventPredicate\x12\x1f\n" +
 	"\vevent_kinds\x18\x01 \x03(\tR\n" +
 	"eventKinds\x12\x19\n" +
@@ -1130,7 +1239,7 @@ const file_turing_v1_automations_proto_rawDesc = "" +
 	"\x12AutomationSchedule\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.turing.v1.AutomationScheduleKindR\x04kind\x12)\n" +
 	"\x10interval_minutes\x18\x02 \x01(\x05R\x0fintervalMinutes\x12(\n" +
-	"\x10daily_minute_utc\x18\x03 \x01(\x05R\x0edailyMinuteUtc\"\xc3\x02\n" +
+	"\x10daily_minute_utc\x18\x03 \x01(\x05R\x0edailyMinuteUtc\"\xd3\x03\n" +
 	"\x17CreateAutomationRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06prompt\x18\x02 \x01(\tR\x06prompt\x129\n" +
@@ -1138,7 +1247,9 @@ const file_turing_v1_automations_proto_rawDesc = "" +
 	"\aenabled\x18\x04 \x01(\bR\aenabled\x12>\n" +
 	"\rallowed_tools\x18\x05 \x03(\v2\x19.turing.v1.AutomationToolR\fallowedTools\x12\x19\n" +
 	"\bwatch_id\x18\x06 \x01(\tR\awatchId\x12L\n" +
-	"\x0fevent_predicate\x18\a \x01(\v2#.turing.v1.AutomationEventPredicateR\x0eeventPredicate\"\xce\x02\n" +
+	"\x0fevent_predicate\x18\a \x01(\v2#.turing.v1.AutomationEventPredicateR\x0eeventPredicate\x12S\n" +
+	"\x12result_push_policy\x18\b \x01(\x0e2%.turing.v1.AutomationResultPushPolicyR\x10resultPushPolicy\x129\n" +
+	"\x19result_channel_binding_id\x18\t \x01(\tR\x16resultChannelBindingId\"\xde\x03\n" +
 	"\x17UpdateAutomationRequest\x12#\n" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x16\n" +
@@ -1146,7 +1257,9 @@ const file_turing_v1_automations_proto_rawDesc = "" +
 	"\bschedule\x18\x04 \x01(\v2\x1d.turing.v1.AutomationScheduleR\bschedule\x12>\n" +
 	"\rallowed_tools\x18\x05 \x03(\v2\x19.turing.v1.AutomationToolR\fallowedTools\x12\x19\n" +
 	"\bwatch_id\x18\x06 \x01(\tR\awatchId\x12L\n" +
-	"\x0fevent_predicate\x18\a \x01(\v2#.turing.v1.AutomationEventPredicateR\x0eeventPredicate\"\\\n" +
+	"\x0fevent_predicate\x18\a \x01(\v2#.turing.v1.AutomationEventPredicateR\x0eeventPredicate\x12S\n" +
+	"\x12result_push_policy\x18\b \x01(\x0e2%.turing.v1.AutomationResultPushPolicyR\x10resultPushPolicy\x129\n" +
+	"\x19result_channel_binding_id\x18\t \x01(\tR\x16resultChannelBindingId\"\\\n" +
 	"\x1bSetAutomationEnabledRequest\x12#\n" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12\x18\n" +
 	"\aenabled\x18\x02 \x01(\bR\aenabled\">\n" +
@@ -1166,7 +1279,12 @@ const file_turing_v1_automations_proto_rawDesc = "" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\"h\n" +
 	"\x1aSetUnattendedQuietResponse\x124\n" +
 	"\asetting\x18\x01 \x01(\v2\x1a.turing.v1.UnattendedQuietR\asetting\x12\x14\n" +
-	"\x05stale\x18\x02 \x01(\bR\x05stale*\xb1\x01\n" +
+	"\x05stale\x18\x02 \x01(\bR\x05stale*\xcf\x01\n" +
+	"\x1aAutomationResultPushPolicy\x12-\n" +
+	")AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED\x10\x00\x12/\n" +
+	"+AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY\x10\x01\x12(\n" +
+	"$AUTOMATION_RESULT_PUSH_POLICY_ALWAYS\x10\x02\x12'\n" +
+	"#AUTOMATION_RESULT_PUSH_POLICY_NEVER\x10\x03*\xb1\x01\n" +
 	"\x16AutomationScheduleKind\x12(\n" +
 	"$AUTOMATION_SCHEDULE_KIND_UNSPECIFIED\x10\x00\x12%\n" +
 	"!AUTOMATION_SCHEDULE_KIND_INTERVAL\x10\x01\x12\"\n" +
@@ -1193,64 +1311,68 @@ func file_turing_v1_automations_proto_rawDescGZIP() []byte {
 	return file_turing_v1_automations_proto_rawDescData
 }
 
-var file_turing_v1_automations_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_turing_v1_automations_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_turing_v1_automations_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_turing_v1_automations_proto_goTypes = []any{
-	(AutomationScheduleKind)(0),         // 0: turing.v1.AutomationScheduleKind
-	(*Automation)(nil),                  // 1: turing.v1.Automation
-	(*AutomationEventPredicate)(nil),    // 2: turing.v1.AutomationEventPredicate
-	(*AutomationTool)(nil),              // 3: turing.v1.AutomationTool
-	(*AutomationSchedule)(nil),          // 4: turing.v1.AutomationSchedule
-	(*CreateAutomationRequest)(nil),     // 5: turing.v1.CreateAutomationRequest
-	(*UpdateAutomationRequest)(nil),     // 6: turing.v1.UpdateAutomationRequest
-	(*SetAutomationEnabledRequest)(nil), // 7: turing.v1.SetAutomationEnabledRequest
-	(*DeleteAutomationRequest)(nil),     // 8: turing.v1.DeleteAutomationRequest
-	(*DeleteAutomationResponse)(nil),    // 9: turing.v1.DeleteAutomationResponse
-	(*ListAutomationsRequest)(nil),      // 10: turing.v1.ListAutomationsRequest
-	(*ListAutomationsResponse)(nil),     // 11: turing.v1.ListAutomationsResponse
-	(*UnattendedQuiet)(nil),             // 12: turing.v1.UnattendedQuiet
-	(*GetUnattendedQuietRequest)(nil),   // 13: turing.v1.GetUnattendedQuietRequest
-	(*SetUnattendedQuietRequest)(nil),   // 14: turing.v1.SetUnattendedQuietRequest
-	(*SetUnattendedQuietResponse)(nil),  // 15: turing.v1.SetUnattendedQuietResponse
-	(*timestamppb.Timestamp)(nil),       // 16: google.protobuf.Timestamp
+	(AutomationResultPushPolicy)(0),     // 0: turing.v1.AutomationResultPushPolicy
+	(AutomationScheduleKind)(0),         // 1: turing.v1.AutomationScheduleKind
+	(*Automation)(nil),                  // 2: turing.v1.Automation
+	(*AutomationEventPredicate)(nil),    // 3: turing.v1.AutomationEventPredicate
+	(*AutomationTool)(nil),              // 4: turing.v1.AutomationTool
+	(*AutomationSchedule)(nil),          // 5: turing.v1.AutomationSchedule
+	(*CreateAutomationRequest)(nil),     // 6: turing.v1.CreateAutomationRequest
+	(*UpdateAutomationRequest)(nil),     // 7: turing.v1.UpdateAutomationRequest
+	(*SetAutomationEnabledRequest)(nil), // 8: turing.v1.SetAutomationEnabledRequest
+	(*DeleteAutomationRequest)(nil),     // 9: turing.v1.DeleteAutomationRequest
+	(*DeleteAutomationResponse)(nil),    // 10: turing.v1.DeleteAutomationResponse
+	(*ListAutomationsRequest)(nil),      // 11: turing.v1.ListAutomationsRequest
+	(*ListAutomationsResponse)(nil),     // 12: turing.v1.ListAutomationsResponse
+	(*UnattendedQuiet)(nil),             // 13: turing.v1.UnattendedQuiet
+	(*GetUnattendedQuietRequest)(nil),   // 14: turing.v1.GetUnattendedQuietRequest
+	(*SetUnattendedQuietRequest)(nil),   // 15: turing.v1.SetUnattendedQuietRequest
+	(*SetUnattendedQuietResponse)(nil),  // 16: turing.v1.SetUnattendedQuietResponse
+	(*timestamppb.Timestamp)(nil),       // 17: google.protobuf.Timestamp
 }
 var file_turing_v1_automations_proto_depIdxs = []int32{
-	4,  // 0: turing.v1.Automation.schedule:type_name -> turing.v1.AutomationSchedule
-	3,  // 1: turing.v1.Automation.allowed_tools:type_name -> turing.v1.AutomationTool
-	16, // 2: turing.v1.Automation.last_run_at:type_name -> google.protobuf.Timestamp
-	16, // 3: turing.v1.Automation.next_run_at:type_name -> google.protobuf.Timestamp
-	16, // 4: turing.v1.Automation.created_at:type_name -> google.protobuf.Timestamp
-	16, // 5: turing.v1.Automation.updated_at:type_name -> google.protobuf.Timestamp
-	16, // 6: turing.v1.Automation.last_occurrence_failed_at:type_name -> google.protobuf.Timestamp
-	2,  // 7: turing.v1.Automation.event_predicate:type_name -> turing.v1.AutomationEventPredicate
-	0,  // 8: turing.v1.AutomationSchedule.kind:type_name -> turing.v1.AutomationScheduleKind
-	4,  // 9: turing.v1.CreateAutomationRequest.schedule:type_name -> turing.v1.AutomationSchedule
-	3,  // 10: turing.v1.CreateAutomationRequest.allowed_tools:type_name -> turing.v1.AutomationTool
-	2,  // 11: turing.v1.CreateAutomationRequest.event_predicate:type_name -> turing.v1.AutomationEventPredicate
-	4,  // 12: turing.v1.UpdateAutomationRequest.schedule:type_name -> turing.v1.AutomationSchedule
-	3,  // 13: turing.v1.UpdateAutomationRequest.allowed_tools:type_name -> turing.v1.AutomationTool
-	2,  // 14: turing.v1.UpdateAutomationRequest.event_predicate:type_name -> turing.v1.AutomationEventPredicate
-	1,  // 15: turing.v1.ListAutomationsResponse.automations:type_name -> turing.v1.Automation
-	12, // 16: turing.v1.SetUnattendedQuietResponse.setting:type_name -> turing.v1.UnattendedQuiet
-	5,  // 17: turing.v1.AutomationService.CreateAutomation:input_type -> turing.v1.CreateAutomationRequest
-	6,  // 18: turing.v1.AutomationService.UpdateAutomation:input_type -> turing.v1.UpdateAutomationRequest
-	7,  // 19: turing.v1.AutomationService.SetAutomationEnabled:input_type -> turing.v1.SetAutomationEnabledRequest
-	8,  // 20: turing.v1.AutomationService.DeleteAutomation:input_type -> turing.v1.DeleteAutomationRequest
-	10, // 21: turing.v1.AutomationService.ListAutomations:input_type -> turing.v1.ListAutomationsRequest
-	13, // 22: turing.v1.AutomationService.GetUnattendedQuiet:input_type -> turing.v1.GetUnattendedQuietRequest
-	14, // 23: turing.v1.AutomationService.SetUnattendedQuiet:input_type -> turing.v1.SetUnattendedQuietRequest
-	1,  // 24: turing.v1.AutomationService.CreateAutomation:output_type -> turing.v1.Automation
-	1,  // 25: turing.v1.AutomationService.UpdateAutomation:output_type -> turing.v1.Automation
-	1,  // 26: turing.v1.AutomationService.SetAutomationEnabled:output_type -> turing.v1.Automation
-	9,  // 27: turing.v1.AutomationService.DeleteAutomation:output_type -> turing.v1.DeleteAutomationResponse
-	11, // 28: turing.v1.AutomationService.ListAutomations:output_type -> turing.v1.ListAutomationsResponse
-	12, // 29: turing.v1.AutomationService.GetUnattendedQuiet:output_type -> turing.v1.UnattendedQuiet
-	15, // 30: turing.v1.AutomationService.SetUnattendedQuiet:output_type -> turing.v1.SetUnattendedQuietResponse
-	24, // [24:31] is the sub-list for method output_type
-	17, // [17:24] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	5,  // 0: turing.v1.Automation.schedule:type_name -> turing.v1.AutomationSchedule
+	4,  // 1: turing.v1.Automation.allowed_tools:type_name -> turing.v1.AutomationTool
+	17, // 2: turing.v1.Automation.last_run_at:type_name -> google.protobuf.Timestamp
+	17, // 3: turing.v1.Automation.next_run_at:type_name -> google.protobuf.Timestamp
+	17, // 4: turing.v1.Automation.created_at:type_name -> google.protobuf.Timestamp
+	17, // 5: turing.v1.Automation.updated_at:type_name -> google.protobuf.Timestamp
+	17, // 6: turing.v1.Automation.last_occurrence_failed_at:type_name -> google.protobuf.Timestamp
+	3,  // 7: turing.v1.Automation.event_predicate:type_name -> turing.v1.AutomationEventPredicate
+	0,  // 8: turing.v1.Automation.result_push_policy:type_name -> turing.v1.AutomationResultPushPolicy
+	1,  // 9: turing.v1.AutomationSchedule.kind:type_name -> turing.v1.AutomationScheduleKind
+	5,  // 10: turing.v1.CreateAutomationRequest.schedule:type_name -> turing.v1.AutomationSchedule
+	4,  // 11: turing.v1.CreateAutomationRequest.allowed_tools:type_name -> turing.v1.AutomationTool
+	3,  // 12: turing.v1.CreateAutomationRequest.event_predicate:type_name -> turing.v1.AutomationEventPredicate
+	0,  // 13: turing.v1.CreateAutomationRequest.result_push_policy:type_name -> turing.v1.AutomationResultPushPolicy
+	5,  // 14: turing.v1.UpdateAutomationRequest.schedule:type_name -> turing.v1.AutomationSchedule
+	4,  // 15: turing.v1.UpdateAutomationRequest.allowed_tools:type_name -> turing.v1.AutomationTool
+	3,  // 16: turing.v1.UpdateAutomationRequest.event_predicate:type_name -> turing.v1.AutomationEventPredicate
+	0,  // 17: turing.v1.UpdateAutomationRequest.result_push_policy:type_name -> turing.v1.AutomationResultPushPolicy
+	2,  // 18: turing.v1.ListAutomationsResponse.automations:type_name -> turing.v1.Automation
+	13, // 19: turing.v1.SetUnattendedQuietResponse.setting:type_name -> turing.v1.UnattendedQuiet
+	6,  // 20: turing.v1.AutomationService.CreateAutomation:input_type -> turing.v1.CreateAutomationRequest
+	7,  // 21: turing.v1.AutomationService.UpdateAutomation:input_type -> turing.v1.UpdateAutomationRequest
+	8,  // 22: turing.v1.AutomationService.SetAutomationEnabled:input_type -> turing.v1.SetAutomationEnabledRequest
+	9,  // 23: turing.v1.AutomationService.DeleteAutomation:input_type -> turing.v1.DeleteAutomationRequest
+	11, // 24: turing.v1.AutomationService.ListAutomations:input_type -> turing.v1.ListAutomationsRequest
+	14, // 25: turing.v1.AutomationService.GetUnattendedQuiet:input_type -> turing.v1.GetUnattendedQuietRequest
+	15, // 26: turing.v1.AutomationService.SetUnattendedQuiet:input_type -> turing.v1.SetUnattendedQuietRequest
+	2,  // 27: turing.v1.AutomationService.CreateAutomation:output_type -> turing.v1.Automation
+	2,  // 28: turing.v1.AutomationService.UpdateAutomation:output_type -> turing.v1.Automation
+	2,  // 29: turing.v1.AutomationService.SetAutomationEnabled:output_type -> turing.v1.Automation
+	10, // 30: turing.v1.AutomationService.DeleteAutomation:output_type -> turing.v1.DeleteAutomationResponse
+	12, // 31: turing.v1.AutomationService.ListAutomations:output_type -> turing.v1.ListAutomationsResponse
+	13, // 32: turing.v1.AutomationService.GetUnattendedQuiet:output_type -> turing.v1.UnattendedQuiet
+	16, // 33: turing.v1.AutomationService.SetUnattendedQuiet:output_type -> turing.v1.SetUnattendedQuietResponse
+	27, // [27:34] is the sub-list for method output_type
+	20, // [20:27] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_automations_proto_init() }
@@ -1263,7 +1385,7 @@ func file_turing_v1_automations_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_automations_proto_rawDesc), len(file_turing_v1_automations_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,

@@ -17,6 +17,7 @@ import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $1;
 
 import 'agents.pbenum.dart';
+import 'common.pb.dart' as $2;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
@@ -44,6 +45,7 @@ class ExternalAgent extends $pb.GeneratedMessage {
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
     $core.bool? supportsVision,
+    $2.ProviderCapabilityRecord? capabilities,
   }) {
     final result = ExternalAgent._();
     if (agentId != null) result.agentId = agentId;
@@ -61,6 +63,7 @@ class ExternalAgent extends $pb.GeneratedMessage {
       result.contextWindowTokens = contextWindowTokens;
     if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
     if (supportsVision != null) result.supportsVision = supportsVision;
+    if (capabilities != null) result.capabilities = capabilities;
     return result;
   }
 
@@ -94,6 +97,9 @@ class ExternalAgent extends $pb.GeneratedMessage {
     ..aI(11, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(12, _omitFieldNames ? '' : 'maxOutputTokens')
     ..aOB(13, _omitFieldNames ? '' : 'supportsVision')
+    ..aOM<$2.ProviderCapabilityRecord>(
+        14, _omitFieldNames ? '' : 'capabilities',
+        subBuilder: $2.ProviderCapabilityRecord.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -251,6 +257,19 @@ class ExternalAgent extends $pb.GeneratedMessage {
   $core.bool hasSupportsVision() => $_has(12);
   @$pb.TagNumber(13)
   void clearSupportsVision() => $_clearField(13);
+
+  /// Versioned provider capability metadata (PROV-002): explicit operator
+  /// declarations merged with conservative provider/wire-protocol fallbacks.
+  @$pb.TagNumber(14)
+  $2.ProviderCapabilityRecord get capabilities => $_getN(13);
+  @$pb.TagNumber(14)
+  set capabilities($2.ProviderCapabilityRecord value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasCapabilities() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearCapabilities() => $_clearField(14);
+  @$pb.TagNumber(14)
+  $2.ProviderCapabilityRecord ensureCapabilities() => $_ensure(13);
 }
 
 class CreateExternalAgentRequest extends $pb.GeneratedMessage {
@@ -264,6 +283,7 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
     $core.bool? supportsVision,
+    $2.ProviderCapabilityRecord? capabilities,
   }) {
     final result = CreateExternalAgentRequest._();
     if (displayName != null) result.displayName = displayName;
@@ -276,6 +296,7 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
       result.contextWindowTokens = contextWindowTokens;
     if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
     if (supportsVision != null) result.supportsVision = supportsVision;
+    if (capabilities != null) result.capabilities = capabilities;
     return result;
   }
 
@@ -303,6 +324,9 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
     ..aI(7, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(8, _omitFieldNames ? '' : 'maxOutputTokens')
     ..aOB(9, _omitFieldNames ? '' : 'supportsVision')
+    ..aOM<$2.ProviderCapabilityRecord>(
+        10, _omitFieldNames ? '' : 'capabilities',
+        subBuilder: $2.ProviderCapabilityRecord.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -412,6 +436,17 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
   $core.bool hasSupportsVision() => $_has(8);
   @$pb.TagNumber(9)
   void clearSupportsVision() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $2.ProviderCapabilityRecord get capabilities => $_getN(9);
+  @$pb.TagNumber(10)
+  set capabilities($2.ProviderCapabilityRecord value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCapabilities() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCapabilities() => $_clearField(10);
+  @$pb.TagNumber(10)
+  $2.ProviderCapabilityRecord ensureCapabilities() => $_ensure(9);
 }
 
 class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
@@ -426,6 +461,7 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
     $core.bool? supportsVision,
+    $2.ProviderCapabilityRecord? capabilities,
   }) {
     final result = UpdateExternalAgentRequest._();
     if (agentId != null) result.agentId = agentId;
@@ -439,6 +475,7 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
       result.contextWindowTokens = contextWindowTokens;
     if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
     if (supportsVision != null) result.supportsVision = supportsVision;
+    if (capabilities != null) result.capabilities = capabilities;
     return result;
   }
 
@@ -467,6 +504,9 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
     ..aI(8, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(9, _omitFieldNames ? '' : 'maxOutputTokens')
     ..aOB(10, _omitFieldNames ? '' : 'supportsVision')
+    ..aOM<$2.ProviderCapabilityRecord>(
+        11, _omitFieldNames ? '' : 'capabilities',
+        subBuilder: $2.ProviderCapabilityRecord.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -585,6 +625,17 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
   $core.bool hasSupportsVision() => $_has(9);
   @$pb.TagNumber(10)
   void clearSupportsVision() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $2.ProviderCapabilityRecord get capabilities => $_getN(10);
+  @$pb.TagNumber(11)
+  set capabilities($2.ProviderCapabilityRecord value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasCapabilities() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearCapabilities() => $_clearField(11);
+  @$pb.TagNumber(11)
+  $2.ProviderCapabilityRecord ensureCapabilities() => $_ensure(10);
 }
 
 class DeleteExternalAgentRequest extends $pb.GeneratedMessage {

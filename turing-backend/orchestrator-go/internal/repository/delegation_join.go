@@ -378,10 +378,24 @@ func tryJoinParentTx(ctx context.Context, tx *sql.Tx, parentRunID string) (strin
 		policy.ExternalDelegation = false
 		continuationPayload["memoryPolicy"] = policy
 	}
+	var contFrozenCaps *ProviderCapabilityRecord
+	if contProvider == provider && contModel == model {
+		contFrozenCaps = inherited.frozenCapabilities
+		if inherited.reasoningEffort != "" {
+			continuationPayload["reasoningEffort"] = inherited.reasoningEffort
+		}
+		if inherited.requiredMaxOutputTokens > 0 {
+			continuationPayload["requiredMaxOutputTokens"] = inherited.requiredMaxOutputTokens
+		}
+		if len(inherited.requiredModalities) > 0 {
+			continuationPayload["requiredModalities"] = inherited.requiredModalities
+		}
+	}
 	queued, err := insertQueuedRunTx(ctx, tx, queuedRun{
 		runID: continuationRunID, sessionID: sessionID, anchor: anchor, continuesRunID: parentRunID,
 		modelProvider: contProvider, model: contModel,
-		payload: continuationPayload,
+		frozenCapabilities: contFrozenCaps,
+		payload:            continuationPayload,
 	})
 	if err != nil {
 		return "", nil, err
@@ -843,28 +857,54 @@ func utf8Prefix(value string, maxBytes int) string {
 
 // continuationInheritance is what a continuation takes from its parent's job.
 type continuationInheritance struct {
-	skills                json.RawMessage
-	agentProfile          json.RawMessage
-	persona               PinnedPersonaSnapshot
-	profile               PinnedProfileSnapshot
-	memoryPolicy          *EffectiveMemoryPolicy
-	fingerprint           string
-	requiredContextTokens int
+	skills                  json.RawMessage
+	agentProfile            json.RawMessage
+	persona                 PinnedPersonaSnapshot
+	profile                 PinnedProfileSnapshot
+	memoryPolicy            *EffectiveMemoryPolicy
+	frozenCapabilities      *ProviderCapabilityRecord
+	fingerprint             string
+	requiredContextTokens   int
+	requiredMaxOutputTokens int
+	requiredModalities      []string
+	reasoningEffort         string
 }
 
 // continuationInheritanceTx reads the parent's frozen skills, pinned persona
-// and profile, optional specialist profile, and context requirement, and
-// fingerprints the pins against the continuation's own tools.
+// and profile, optional specialist profile, frozen capabilities, and context/
+// capability requirements, and fingerprints the pins against the continuation's own tools.
 func continuationInheritanceTx(ctx context.Context, tx *sql.Tx, parentRunID string, tools []string) (continuationInheritance, error) {
-	var skills, agentProfile, persona, profile, memoryPolicy sql.NullString
+	var skills, agentProfile, persona, profile, memoryPolicy, frozenCaps, modalitiesJSON, reasoningEffort sql.NullString
 	var inherited continuationInheritance
 	if err := tx.QueryRowContext(ctx, `
 		SELECT json_extract(payload_json, '$.skills'), json_extract(payload_json, '$.agentProfile'),
 			json_extract(payload_json, '$.pinnedPersona'), json_extract(payload_json, '$.pinnedProfile'),
 			json_extract(payload_json, '$.memoryPolicy'),
-			COALESCE(json_extract(payload_json, '$.requiredContextTokens'), 0)
-		FROM jobs WHERE run_id = ?`, parentRunID).Scan(&skills, &agentProfile, &persona, &profile, &memoryPolicy, &inherited.requiredContextTokens); err != nil {
+			json_extract(payload_json, '$.frozenCapabilities'),
+			COALESCE(json_extract(payload_json, '$.requiredContextTokens'), 0),
+			COALESCE(json_extract(payload_json, '$.requiredMaxOutputTokens'), 0),
+			json_extract(payload_json, '$.requiredModalities'),
+			COALESCE(json_extract(payload_json, '$.reasoningEffort'), '')
+		FROM jobs WHERE run_id = ?`, parentRunID).Scan(
+		&skills, &agentProfile, &persona, &profile, &memoryPolicy, &frozenCaps,
+		&inherited.requiredContextTokens, &inherited.requiredMaxOutputTokens,
+		&modalitiesJSON, &reasoningEffort,
+	); err != nil {
 		return continuationInheritance{}, err
+	}
+	if frozenCaps.Valid && frozenCaps.String != "" && frozenCaps.String != "null" {
+		if parsed := unmarshalProviderCapabilitiesJSON(frozenCaps.String); parsed != nil {
+			inherited.frozenCapabilities = parsed
+		}
+	}
+	if modalitiesJSON.Valid && modalitiesJSON.String != "" && modalitiesJSON.String != "null" {
+		var mods []string
+		if json.Unmarshal([]byte(modalitiesJSON.String), &mods) == nil && len(mods) > 0 {
+			inherited.requiredModalities = mods
+		}
+	}
+	if reasoningEffort.Valid {
+		inherited.reasoningEffort = strings.TrimSpace(reasoningEffort.String)
 	}
 	// The parent's skills exactly as frozen; a parent with none carries null,
 	// and so does its continuation.

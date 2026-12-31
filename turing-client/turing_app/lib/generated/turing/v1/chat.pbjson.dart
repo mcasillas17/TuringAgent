@@ -107,6 +107,29 @@ const SendMessageRequest$json = {
       '10': 'memoryControl'
     },
     {'1': 'attachment_ids', '3': 13, '4': 3, '5': 9, '10': 'attachmentIds'},
+    {
+      '1': 'required_modalities',
+      '3': 14,
+      '4': 3,
+      '5': 14,
+      '6': '.turing.v1.ModelModality',
+      '10': 'requiredModalities'
+    },
+    {
+      '1': 'reasoning_effort',
+      '3': 15,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.ReasoningEffort',
+      '10': 'reasoningEffort'
+    },
+    {
+      '1': 'required_max_output_tokens',
+      '3': 16,
+      '4': 1,
+      '5': 5,
+      '10': 'requiredMaxOutputTokens'
+    },
   ],
 };
 
@@ -123,7 +146,11 @@ final $typed_data.Uint8List sendMessageRequestDescriptor = $convert.base64Decode
     'YXhDb25jdXJyZW50UnVucxJSChVyZW1vdGVfZWdyZXNzX2NvbnNlbnQYCyABKAsyHi50dXJpbm'
     'cudjEuUmVtb3RlRWdyZXNzQ29uc2VudFITcmVtb3RlRWdyZXNzQ29uc2VudBI/Cg5tZW1vcnlf'
     'Y29udHJvbBgMIAEoCzIYLnR1cmluZy52MS5NZW1vcnlDb250cm9sUg1tZW1vcnlDb250cm9sEi'
-    'UKDmF0dGFjaG1lbnRfaWRzGA0gAygJUg1hdHRhY2htZW50SWRz');
+    'UKDmF0dGFjaG1lbnRfaWRzGA0gAygJUg1hdHRhY2htZW50SWRzEkkKE3JlcXVpcmVkX21vZGFs'
+    'aXRpZXMYDiADKA4yGC50dXJpbmcudjEuTW9kZWxNb2RhbGl0eVIScmVxdWlyZWRNb2RhbGl0aW'
+    'VzEkUKEHJlYXNvbmluZ19lZmZvcnQYDyABKA4yGi50dXJpbmcudjEuUmVhc29uaW5nRWZmb3J0'
+    'Ug9yZWFzb25pbmdFZmZvcnQSOwoacmVxdWlyZWRfbWF4X291dHB1dF90b2tlbnMYECABKAVSF3'
+    'JlcXVpcmVkTWF4T3V0cHV0VG9rZW5z');
 
 @$core.Deprecated('Use prepareRemoteEgressRequestDescriptor instead')
 const PrepareRemoteEgressRequest$json = {
@@ -174,6 +201,29 @@ const PrepareRemoteEgressRequest$json = {
       '10': 'memoryControl'
     },
     {'1': 'attachment_ids', '3': 12, '4': 3, '5': 9, '10': 'attachmentIds'},
+    {
+      '1': 'required_modalities',
+      '3': 13,
+      '4': 3,
+      '5': 14,
+      '6': '.turing.v1.ModelModality',
+      '10': 'requiredModalities'
+    },
+    {
+      '1': 'reasoning_effort',
+      '3': 14,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.ReasoningEffort',
+      '10': 'reasoningEffort'
+    },
+    {
+      '1': 'required_max_output_tokens',
+      '3': 15,
+      '4': 1,
+      '5': 5,
+      '10': 'requiredMaxOutputTokens'
+    },
   ],
 };
 
@@ -189,7 +239,11 @@ final $typed_data.Uint8List prepareRemoteEgressRequestDescriptor = $convert.base
     'tlbnMSSgoibWluaW11bV93b3JrZXJfbWF4X2NvbmN1cnJlbnRfcnVucxgKIAEoBVIebWluaW11'
     'bVdvcmtlck1heENvbmN1cnJlbnRSdW5zEj8KDm1lbW9yeV9jb250cm9sGAsgASgLMhgudHVyaW'
     '5nLnYxLk1lbW9yeUNvbnRyb2xSDW1lbW9yeUNvbnRyb2wSJQoOYXR0YWNobWVudF9pZHMYDCAD'
-    'KAlSDWF0dGFjaG1lbnRJZHM=');
+    'KAlSDWF0dGFjaG1lbnRJZHMSSQoTcmVxdWlyZWRfbW9kYWxpdGllcxgNIAMoDjIYLnR1cmluZy'
+    '52MS5Nb2RlbE1vZGFsaXR5UhJyZXF1aXJlZE1vZGFsaXRpZXMSRQoQcmVhc29uaW5nX2VmZm9y'
+    'dBgOIAEoDjIaLnR1cmluZy52MS5SZWFzb25pbmdFZmZvcnRSD3JlYXNvbmluZ0VmZm9ydBI7Ch'
+    'pyZXF1aXJlZF9tYXhfb3V0cHV0X3Rva2VucxgPIAEoBVIXcmVxdWlyZWRNYXhPdXRwdXRUb2tl'
+    'bnM=');
 
 @$core.Deprecated('Use prepareRemoteEgressResponseDescriptor instead')
 const PrepareRemoteEgressResponse$json = {

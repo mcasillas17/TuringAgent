@@ -57,6 +57,22 @@ message Automation {
   // event automation belongs to and its deterministic metadata predicate.
   string watch_id = 17;
   AutomationEventPredicate event_predicate = 18;
+  // Owner-controlled outward result push policy (F14.2, PRS-001). Defaults to
+  // FAILURES_ONLY; never decided by model text.
+  AutomationResultPushPolicy result_push_policy = 19;
+  // Optional single channel binding destination for pushed automation results.
+  // Empty means results stay local in Turing; there is zero fallback to other
+  // bindings.
+  string result_channel_binding_id = 20;
+}
+
+// Owner setting deciding whether an automation's run outcome is pushed to its
+// configured channel binding (F14.2).
+enum AutomationResultPushPolicy {
+  AUTOMATION_RESULT_PUSH_POLICY_UNSPECIFIED = 0;
+  AUTOMATION_RESULT_PUSH_POLICY_FAILURES_ONLY = 1;
+  AUTOMATION_RESULT_PUSH_POLICY_ALWAYS = 2;
+  AUTOMATION_RESULT_PUSH_POLICY_NEVER = 3;
 }
 
 // Deterministic metadata predicate for an event automation (PRO-001).
@@ -112,6 +128,8 @@ message CreateAutomationRequest {
   // Required when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT.
   string watch_id = 6;
   AutomationEventPredicate event_predicate = 7;
+  AutomationResultPushPolicy result_push_policy = 8;
+  string result_channel_binding_id = 9;
 }
 
 message UpdateAutomationRequest {
@@ -123,6 +141,8 @@ message UpdateAutomationRequest {
   // Required when schedule.kind is AUTOMATION_SCHEDULE_KIND_EVENT.
   string watch_id = 6;
   AutomationEventPredicate event_predicate = 7;
+  AutomationResultPushPolicy result_push_policy = 8;
+  string result_channel_binding_id = 9;
 }
 
 message SetAutomationEnabledRequest {

@@ -1,0 +1,151 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/timestamp.proto";
+
+// Lifecycle status of a structured prospective-memory reminder (PRS-001).
+enum ReminderStatus {
+  REMINDER_STATUS_UNSPECIFIED = 0;
+  REMINDER_STATUS_PENDING = 1;
+  REMINDER_STATUS_DUE = 2;
+  REMINDER_STATUS_DELIVERED = 3;
+  REMINDER_STATUS_SNOOZED = 4;
+  REMINDER_STATUS_COMPLETED = 5;
+  REMINDER_STATUS_CANCELLED = 6;
+}
+
+// Explicit outward-delivery state for a reminder (PRS-001, F14). Missed,
+// refused, and quiet-fenced deliveries stay explicitly visible in Needs-you.
+enum ReminderDeliveryStatus {
+  REMINDER_DELIVERY_STATUS_UNSPECIFIED = 0;
+  REMINDER_DELIVERY_STATUS_NONE = 1;
+  REMINDER_DELIVERY_STATUS_IN_APP_ONLY = 2;
+  REMINDER_DELIVERY_STATUS_QUEUED = 3;
+  REMINDER_DELIVERY_STATUS_SENT = 4;
+  REMINDER_DELIVERY_STATUS_MISSED = 5;
+  REMINDER_DELIVERY_STATUS_REFUSED = 6;
+  REMINDER_DELIVERY_STATUS_SKIPPED_QUIET = 7;
+}
+
+// A structured prospective-memory reminder or intended action (PRS-001).
+// Stored in its own durable domain table — never prose hidden inside beliefs.
+// An optional automation_id is strictly an organizational link and never
+// triggers or widens unattended tool permission.
+message Reminder {
+  string reminder_id = 1;
+  string title = 2;
+  string body = 3;
+  // Canonical due instant in UTC.
+  google.protobuf.Timestamp due_at = 4;
+  // Valid IANA timezone name (e.g. "America/New_York", "UTC").
+  string timezone = 5;
+  // Local wall-clock anchor ("YYYY-MM-DDTHH:MM:SS") in timezone so timezone
+  // updates and DST transitions resolve deterministically.
+  string local_due_wall = 6;
+  ReminderStatus status = 7;
+  // Monotonic version incremented on every state mutation; F14 outward
+  // delivery sends at most once per state_version.
+  int64 state_version = 8;
+  int64 last_delivered_version = 9;
+  google.protobuf.Timestamp last_delivered_at = 10;
+  ReminderDeliveryStatus delivery_status = 11;
+  // Closed content-free reason code for missed/refused/quiet-fenced delivery.
+  string delivery_reason_code = 12;
+  google.protobuf.Timestamp snoozed_until = 13;
+  google.protobuf.Timestamp completed_at = 14;
+  google.protobuf.Timestamp cancelled_at = 15;
+  // Optional linked conversation, automation reference, or single channel
+  // delivery target (CHN-002; no fallback to other bindings).
+  string session_id = 16;
+  string automation_id = 17;
+  string channel_binding_id = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+}
+
+message CreateReminderRequest {
+  string title = 1;
+  string body = 2;
+  // Supply either due_at (UTC instant) or local_due_wall ("YYYY-MM-DDTHH:MM"
+  // or "YYYY-MM-DDTHH:MM:SS") resolved deterministically in timezone.
+  google.protobuf.Timestamp due_at = 3;
+  string timezone = 4;
+  string local_due_wall = 5;
+  string session_id = 6;
+  string automation_id = 7;
+  string channel_binding_id = 8;
+}
+
+message GetReminderRequest {
+  string reminder_id = 1;
+}
+
+message ListRemindersRequest {
+  // Optional status allowlist. Empty returns all active reminders (plus
+  // terminal reminders when include_terminal is true).
+  repeated ReminderStatus statuses = 1;
+  bool include_terminal = 2;
+  int32 limit = 3;
+}
+
+message ListRemindersResponse {
+  repeated Reminder reminders = 1;
+}
+
+message UpdateReminderRequest {
+  string reminder_id = 1;
+  string title = 2;
+  string body = 3;
+  google.protobuf.Timestamp due_at = 4;
+  string timezone = 5;
+  string local_due_wall = 6;
+  // When true and timezone changes without an explicit due_at, recomputes
+  // due_at deterministically by keeping the stored local wall-clock time in
+  // the new IANA timezone. When false, preserves the exact UTC instant.
+  bool preserve_wall_time = 7;
+  string session_id = 8;
+  string automation_id = 9;
+  string channel_binding_id = 10;
+  bool clear_session_id = 11;
+  bool clear_automation_id = 12;
+  bool clear_channel_binding_id = 13;
+}
+
+message SnoozeReminderRequest {
+  string reminder_id = 1;
+  // Supply either an explicit future snooze_until timestamp or a positive
+  // duration_minutes offset from now.
+  google.protobuf.Timestamp snooze_until = 2;
+  int32 duration_minutes = 3;
+}
+
+message CompleteReminderRequest {
+  string reminder_id = 1;
+}
+
+message CancelReminderRequest {
+  string reminder_id = 1;
+}
+
+message DeleteReminderRequest {
+  string reminder_id = 1;
+}
+
+message DeleteReminderResponse {}
+
+// Public-only owner prospective-memory and reminders service (PRS-001).
+// Never registered on the internal server, so no model run or internal
+// identity can fabricate reminders or smuggle unattended execution.
+service ReminderService {
+  rpc CreateReminder(CreateReminderRequest) returns (Reminder);
+  rpc GetReminder(GetReminderRequest) returns (Reminder);
+  rpc ListReminders(ListRemindersRequest) returns (ListRemindersResponse);
+  rpc UpdateReminder(UpdateReminderRequest) returns (Reminder);
+  rpc SnoozeReminder(SnoozeReminderRequest) returns (Reminder);
+  rpc CompleteReminder(CompleteReminderRequest) returns (Reminder);
+  rpc CancelReminder(CancelReminderRequest) returns (Reminder);
+  rpc DeleteReminder(DeleteReminderRequest) returns (DeleteReminderResponse);
+}

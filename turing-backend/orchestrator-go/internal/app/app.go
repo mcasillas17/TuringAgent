@@ -46,6 +46,7 @@ import (
 	mcpregistrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/mcpregistry"
 	memorysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/memory"
 	relaybridgesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/relaybridge"
+	remindersvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/reminders"
 	retentionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/retention"
 	runtimesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/runtime"
 	sessionsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/sessions"
@@ -125,6 +126,7 @@ type App struct {
 	RetentionService        *retentionsvc.Service
 	DatabaseSecurityService *dbsecuritysvc.Server
 	WatchService            *watchesvc.Server
+	ReminderService         *remindersvc.Server
 	WebService              *websvc.Server
 	HealthService           *healthsvc.Server
 	HealthTracker           *health.Tracker
@@ -598,10 +600,11 @@ func New(cfg config.Config) (*App, error) {
 	}
 	runtimeService.SetBundledMCPHealthObserver(mcpRegistryService)
 	scheduler := automationsvc.NewScheduler(repo, eventBus, runtimeService, repository.AutomationRunDefaults{
-		AgentID:         "general_assistant",
-		ModelProvider:   backendegress.LocalProvider,
-		Model:           cfg.LocalModel,
-		ValidateRouting: runtimeService.ValidateRouting,
+		AgentID:             "general_assistant",
+		ModelProvider:       backendegress.LocalProvider,
+		Model:               cfg.LocalModel,
+		ValidateRouting:     runtimeService.ValidateRouting,
+		ResolveCapabilities: runtimeService.ResolveRouteCapabilities,
 	})
 	if err := scheduler.AttachHealth(context.Background(), healthTracker, cfg.AutomationTickMS > 0); err != nil {
 		closeDB()
@@ -653,7 +656,9 @@ func New(cfg config.Config) (*App, error) {
 	configuredIdentities := []auth.ServiceIdentity{
 		auth.NewServiceIdentity("runtime", cfg.RuntimeToken,
 			turingv1.RuntimeService_ConnectWorker_FullMethodName,
+			turingv1.RuntimeService_SaveSessionSummary_FullMethodName,
 			turingv1.SessionService_ListMessages_FullMethodName,
+			turingv1.SessionService_ListSessionSummaries_FullMethodName,
 			turingv1.SessionService_SearchMessages_FullMethodName,
 			turingv1.SessionService_RecallMessages_FullMethodName,
 			turingv1.ApprovalService_GetApprovalForRuntime_FullMethodName,
@@ -751,12 +756,18 @@ func New(cfg config.Config) (*App, error) {
 		LocalModel:           cfg.LocalModel,
 		ProactiveAutoEnabled: cfg.ProactiveAutoEnabled,
 		ValidateRouting:      runtimeService.ValidateRouting,
+		ResolveCapabilities:  runtimeService.ResolveRouteCapabilities,
 	})
 	watchService.SetAttentionHints(eventBus)
 	watchService.SetEventPublisher(eventBus)
 	watchService.SetDispatcher(runtimeService)
 	watchService.SetSessionWithdrawer(sessionService.BeginWatchThreadWithdrawal)
 	automationService.SetQuietActivatedHook(watchService.CancelAllPolls)
+	// Public only: structured prospective-memory reminders (PRS-001) belong
+	// strictly to the owner and never grant or trigger unattended tool runs.
+	reminderService := remindersvc.New(repo)
+	reminderService.SetAttentionHints(eventBus)
+	reminderService.SetChannelNotifier(channelService)
 	var sttProvider voice.STTProvider
 	if cfg.VoiceSTTURL != "" {
 		sttProvider, err = voice.NewLocalSTT(voice.LocalSTTConfig{
@@ -855,6 +866,10 @@ func New(cfg config.Config) (*App, error) {
 	maintenanceLoop.Register("poll due GitHub watches", watchService.PollDueWatchesDuty)
 	// MOD-001 / MOD-003: purge expired ephemeral voice audio and abandoned staged attachments.
 	maintenanceLoop.Register("purge expired attachments", attachmentService.PurgeExpiredAttachments)
+	// PRS-001: evaluate due structured reminders, enforce F14 at-most-once
+	// outward channel delivery (respecting the owner's quiet switch), and
+	// surface due/missed reminders in Needs-you.
+	maintenanceLoop.Register("process due reminders", reminderService.ProcessDueRemindersDuty)
 	// TUR-017: opt-in bounded retention across events, operational audit, tool
 	// results, rejected memory candidates, channel envelopes, and trash
 	// (defaults preserve all data; never blocks the job reaper).
@@ -1181,6 +1196,7 @@ func New(cfg config.Config) (*App, error) {
 	// strictly to the owner; no worker or internal identity may read or mutate them.
 	turingv1.RegisterAttachmentServiceServer(publicServer, attachmentsvc.NewPublicServer(attachmentService))
 	turingv1.RegisterWatchServiceServer(publicServer, watchService)
+	turingv1.RegisterReminderServiceServer(publicServer, reminderService)
 
 	var relayBridge *relaybridgesvc.Bridge
 	if cfg.BlindRelayEnabled {
@@ -1228,6 +1244,7 @@ func New(cfg config.Config) (*App, error) {
 		turingv1.RegisterDeviceServiceServer(relayPublicServer, deviceService)
 		turingv1.RegisterAttachmentServiceServer(relayPublicServer, attachmentsvc.NewPublicServer(attachmentService))
 		turingv1.RegisterWatchServiceServer(relayPublicServer, watchService)
+		turingv1.RegisterReminderServiceServer(relayPublicServer, reminderService)
 
 		grpcDispatcher, err := relaybridgesvc.NewUnaryGRPCDispatcher(relayPublicServer, cfg.BlindRelayMaxPayloadBytes)
 		if err != nil {
@@ -1311,6 +1328,7 @@ func New(cfg config.Config) (*App, error) {
 		RetentionService:        retentionService,
 		DatabaseSecurityService: dbSecurityService,
 		WatchService:            watchService,
+		ReminderService:         reminderService,
 		WebService:              webService,
 		HealthService:           healthService,
 		HealthTracker:           healthTracker,

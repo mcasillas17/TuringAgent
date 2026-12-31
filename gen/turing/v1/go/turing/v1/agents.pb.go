@@ -180,8 +180,11 @@ type ExternalAgent struct {
 	// Operator-declared vision support for this external agent's model. Image
 	// attachments are refused before enqueue unless this is true.
 	SupportsVision bool `protobuf:"varint,13,opt,name=supports_vision,json=supportsVision,proto3" json:"supports_vision,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Versioned provider capability metadata (PROV-002): explicit operator
+	// declarations merged with conservative provider/wire-protocol fallbacks.
+	Capabilities  *ProviderCapabilityRecord `protobuf:"bytes,14,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ExternalAgent) Reset() {
@@ -305,6 +308,13 @@ func (x *ExternalAgent) GetSupportsVision() bool {
 	return false
 }
 
+func (x *ExternalAgent) GetCapabilities() *ProviderCapabilityRecord {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
 type CreateExternalAgentRequest struct {
 	state               protoimpl.MessageState    `protogen:"open.v1"`
 	DisplayName         string                    `protobuf:"bytes,1,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
@@ -316,6 +326,7 @@ type CreateExternalAgentRequest struct {
 	ContextWindowTokens int32                     `protobuf:"varint,7,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
 	MaxOutputTokens     int32                     `protobuf:"varint,8,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
 	SupportsVision      bool                      `protobuf:"varint,9,opt,name=supports_vision,json=supportsVision,proto3" json:"supports_vision,omitempty"`
+	Capabilities        *ProviderCapabilityRecord `protobuf:"bytes,10,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -413,6 +424,13 @@ func (x *CreateExternalAgentRequest) GetSupportsVision() bool {
 	return false
 }
 
+func (x *CreateExternalAgentRequest) GetCapabilities() *ProviderCapabilityRecord {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
 type UpdateExternalAgentRequest struct {
 	state               protoimpl.MessageState    `protogen:"open.v1"`
 	AgentId             string                    `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
@@ -425,6 +443,7 @@ type UpdateExternalAgentRequest struct {
 	ContextWindowTokens int32                     `protobuf:"varint,8,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
 	MaxOutputTokens     int32                     `protobuf:"varint,9,opt,name=max_output_tokens,json=maxOutputTokens,proto3" json:"max_output_tokens,omitempty"`
 	SupportsVision      bool                      `protobuf:"varint,10,opt,name=supports_vision,json=supportsVision,proto3" json:"supports_vision,omitempty"`
+	Capabilities        *ProviderCapabilityRecord `protobuf:"bytes,11,opt,name=capabilities,proto3" json:"capabilities,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -527,6 +546,13 @@ func (x *UpdateExternalAgentRequest) GetSupportsVision() bool {
 		return x.SupportsVision
 	}
 	return false
+}
+
+func (x *UpdateExternalAgentRequest) GetCapabilities() *ProviderCapabilityRecord {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
 }
 
 type DeleteExternalAgentRequest struct {
@@ -880,7 +906,7 @@ var File_turing_v1_agents_proto protoreflect.FileDescriptor
 
 const file_turing_v1_agents_proto_rawDesc = "" +
 	"\n" +
-	"\x16turing/v1/agents.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe0\x04\n" +
+	"\x16turing/v1/agents.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\xa9\x05\n" +
 	"\rExternalAgent\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -897,7 +923,8 @@ const file_turing_v1_agents_proto_rawDesc = "" +
 	" \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
 	"\x15context_window_tokens\x18\v \x01(\x05R\x13contextWindowTokens\x12*\n" +
 	"\x11max_output_tokens\x18\f \x01(\x05R\x0fmaxOutputTokens\x12'\n" +
-	"\x0fsupports_vision\x18\r \x01(\bR\x0esupportsVision\"\xa9\x03\n" +
+	"\x0fsupports_vision\x18\r \x01(\bR\x0esupportsVision\x12G\n" +
+	"\fcapabilities\x18\x0e \x01(\v2#.turing.v1.ProviderCapabilityRecordR\fcapabilities\"\xf2\x03\n" +
 	"\x1aCreateExternalAgentRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x12<\n" +
 	"\bprovider\x18\x02 \x01(\x0e2 .turing.v1.ExternalAgentProviderR\bprovider\x12\x19\n" +
@@ -907,7 +934,9 @@ const file_turing_v1_agents_proto_rawDesc = "" +
 	"\rwire_protocol\x18\x06 \x01(\x0e2$.turing.v1.ExternalAgentWireProtocolR\fwireProtocol\x122\n" +
 	"\x15context_window_tokens\x18\a \x01(\x05R\x13contextWindowTokens\x12*\n" +
 	"\x11max_output_tokens\x18\b \x01(\x05R\x0fmaxOutputTokens\x12'\n" +
-	"\x0fsupports_vision\x18\t \x01(\bR\x0esupportsVision\"\xc4\x03\n" +
+	"\x0fsupports_vision\x18\t \x01(\bR\x0esupportsVision\x12G\n" +
+	"\fcapabilities\x18\n" +
+	" \x01(\v2#.turing.v1.ProviderCapabilityRecordR\fcapabilities\"\x8d\x04\n" +
 	"\x1aUpdateExternalAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12<\n" +
@@ -919,7 +948,8 @@ const file_turing_v1_agents_proto_rawDesc = "" +
 	"\x15context_window_tokens\x18\b \x01(\x05R\x13contextWindowTokens\x12*\n" +
 	"\x11max_output_tokens\x18\t \x01(\x05R\x0fmaxOutputTokens\x12'\n" +
 	"\x0fsupports_vision\x18\n" +
-	" \x01(\bR\x0esupportsVision\"7\n" +
+	" \x01(\bR\x0esupportsVision\x12G\n" +
+	"\fcapabilities\x18\v \x01(\v2#.turing.v1.ProviderCapabilityRecordR\fcapabilities\"7\n" +
 	"\x1aDeleteExternalAgentRequest\x12\x19\n" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\"\x1d\n" +
 	"\x1bDeleteExternalAgentResponse\"\x1b\n" +
@@ -990,37 +1020,41 @@ var file_turing_v1_agents_proto_goTypes = []any{
 	(*ClearSessionAgentRequest)(nil),    // 11: turing.v1.ClearSessionAgentRequest
 	(*SessionAgentResponse)(nil),        // 12: turing.v1.SessionAgentResponse
 	(*timestamppb.Timestamp)(nil),       // 13: google.protobuf.Timestamp
+	(*ProviderCapabilityRecord)(nil),    // 14: turing.v1.ProviderCapabilityRecord
 }
 var file_turing_v1_agents_proto_depIdxs = []int32{
 	0,  // 0: turing.v1.ExternalAgent.provider:type_name -> turing.v1.ExternalAgentProvider
 	13, // 1: turing.v1.ExternalAgent.created_at:type_name -> google.protobuf.Timestamp
 	13, // 2: turing.v1.ExternalAgent.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: turing.v1.ExternalAgent.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
-	0,  // 4: turing.v1.CreateExternalAgentRequest.provider:type_name -> turing.v1.ExternalAgentProvider
-	1,  // 5: turing.v1.CreateExternalAgentRequest.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
-	0,  // 6: turing.v1.UpdateExternalAgentRequest.provider:type_name -> turing.v1.ExternalAgentProvider
-	1,  // 7: turing.v1.UpdateExternalAgentRequest.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
-	2,  // 8: turing.v1.ListExternalAgentsResponse.agents:type_name -> turing.v1.ExternalAgent
-	2,  // 9: turing.v1.SessionAgentResponse.agent:type_name -> turing.v1.ExternalAgent
-	3,  // 10: turing.v1.ExternalAgentService.CreateExternalAgent:input_type -> turing.v1.CreateExternalAgentRequest
-	4,  // 11: turing.v1.ExternalAgentService.UpdateExternalAgent:input_type -> turing.v1.UpdateExternalAgentRequest
-	5,  // 12: turing.v1.ExternalAgentService.DeleteExternalAgent:input_type -> turing.v1.DeleteExternalAgentRequest
-	7,  // 13: turing.v1.ExternalAgentService.ListExternalAgents:input_type -> turing.v1.ListExternalAgentsRequest
-	9,  // 14: turing.v1.ExternalAgentService.GetSessionAgent:input_type -> turing.v1.GetSessionAgentRequest
-	10, // 15: turing.v1.ExternalAgentService.SetSessionAgent:input_type -> turing.v1.SetSessionAgentRequest
-	11, // 16: turing.v1.ExternalAgentService.ClearSessionAgent:input_type -> turing.v1.ClearSessionAgentRequest
-	2,  // 17: turing.v1.ExternalAgentService.CreateExternalAgent:output_type -> turing.v1.ExternalAgent
-	2,  // 18: turing.v1.ExternalAgentService.UpdateExternalAgent:output_type -> turing.v1.ExternalAgent
-	6,  // 19: turing.v1.ExternalAgentService.DeleteExternalAgent:output_type -> turing.v1.DeleteExternalAgentResponse
-	8,  // 20: turing.v1.ExternalAgentService.ListExternalAgents:output_type -> turing.v1.ListExternalAgentsResponse
-	12, // 21: turing.v1.ExternalAgentService.GetSessionAgent:output_type -> turing.v1.SessionAgentResponse
-	12, // 22: turing.v1.ExternalAgentService.SetSessionAgent:output_type -> turing.v1.SessionAgentResponse
-	12, // 23: turing.v1.ExternalAgentService.ClearSessionAgent:output_type -> turing.v1.SessionAgentResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	14, // 4: turing.v1.ExternalAgent.capabilities:type_name -> turing.v1.ProviderCapabilityRecord
+	0,  // 5: turing.v1.CreateExternalAgentRequest.provider:type_name -> turing.v1.ExternalAgentProvider
+	1,  // 6: turing.v1.CreateExternalAgentRequest.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
+	14, // 7: turing.v1.CreateExternalAgentRequest.capabilities:type_name -> turing.v1.ProviderCapabilityRecord
+	0,  // 8: turing.v1.UpdateExternalAgentRequest.provider:type_name -> turing.v1.ExternalAgentProvider
+	1,  // 9: turing.v1.UpdateExternalAgentRequest.wire_protocol:type_name -> turing.v1.ExternalAgentWireProtocol
+	14, // 10: turing.v1.UpdateExternalAgentRequest.capabilities:type_name -> turing.v1.ProviderCapabilityRecord
+	2,  // 11: turing.v1.ListExternalAgentsResponse.agents:type_name -> turing.v1.ExternalAgent
+	2,  // 12: turing.v1.SessionAgentResponse.agent:type_name -> turing.v1.ExternalAgent
+	3,  // 13: turing.v1.ExternalAgentService.CreateExternalAgent:input_type -> turing.v1.CreateExternalAgentRequest
+	4,  // 14: turing.v1.ExternalAgentService.UpdateExternalAgent:input_type -> turing.v1.UpdateExternalAgentRequest
+	5,  // 15: turing.v1.ExternalAgentService.DeleteExternalAgent:input_type -> turing.v1.DeleteExternalAgentRequest
+	7,  // 16: turing.v1.ExternalAgentService.ListExternalAgents:input_type -> turing.v1.ListExternalAgentsRequest
+	9,  // 17: turing.v1.ExternalAgentService.GetSessionAgent:input_type -> turing.v1.GetSessionAgentRequest
+	10, // 18: turing.v1.ExternalAgentService.SetSessionAgent:input_type -> turing.v1.SetSessionAgentRequest
+	11, // 19: turing.v1.ExternalAgentService.ClearSessionAgent:input_type -> turing.v1.ClearSessionAgentRequest
+	2,  // 20: turing.v1.ExternalAgentService.CreateExternalAgent:output_type -> turing.v1.ExternalAgent
+	2,  // 21: turing.v1.ExternalAgentService.UpdateExternalAgent:output_type -> turing.v1.ExternalAgent
+	6,  // 22: turing.v1.ExternalAgentService.DeleteExternalAgent:output_type -> turing.v1.DeleteExternalAgentResponse
+	8,  // 23: turing.v1.ExternalAgentService.ListExternalAgents:output_type -> turing.v1.ListExternalAgentsResponse
+	12, // 24: turing.v1.ExternalAgentService.GetSessionAgent:output_type -> turing.v1.SessionAgentResponse
+	12, // 25: turing.v1.ExternalAgentService.SetSessionAgent:output_type -> turing.v1.SessionAgentResponse
+	12, // 26: turing.v1.ExternalAgentService.ClearSessionAgent:output_type -> turing.v1.SessionAgentResponse
+	20, // [20:27] is the sub-list for method output_type
+	13, // [13:20] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_agents_proto_init() }
@@ -1028,6 +1062,7 @@ func file_turing_v1_agents_proto_init() {
 	if File_turing_v1_agents_proto != nil {
 		return
 	}
+	file_turing_v1_common_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

@@ -147,8 +147,13 @@ type SendMessageRequest struct {
 	MemoryControl *MemoryControl `protobuf:"bytes,12,opt,name=memory_control,json=memoryControl,proto3" json:"memory_control,omitempty"`
 	// Staged attachment IDs belonging to session_id to bind to this user turn.
 	AttachmentIds []string `protobuf:"bytes,13,rep,name=attachment_ids,json=attachmentIds,proto3" json:"attachment_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Optional PROV-002 pre-enqueue capability requirements. Any unsupported
+	// modality, reasoning effort, or output-token target fails BEFORE enqueue.
+	RequiredModalities      []ModelModality `protobuf:"varint,14,rep,packed,name=required_modalities,json=requiredModalities,proto3,enum=turing.v1.ModelModality" json:"required_modalities,omitempty"`
+	ReasoningEffort         ReasoningEffort `protobuf:"varint,15,opt,name=reasoning_effort,json=reasoningEffort,proto3,enum=turing.v1.ReasoningEffort" json:"reasoning_effort,omitempty"`
+	RequiredMaxOutputTokens int32           `protobuf:"varint,16,opt,name=required_max_output_tokens,json=requiredMaxOutputTokens,proto3" json:"required_max_output_tokens,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *SendMessageRequest) Reset() {
@@ -272,6 +277,27 @@ func (x *SendMessageRequest) GetAttachmentIds() []string {
 	return nil
 }
 
+func (x *SendMessageRequest) GetRequiredModalities() []ModelModality {
+	if x != nil {
+		return x.RequiredModalities
+	}
+	return nil
+}
+
+func (x *SendMessageRequest) GetReasoningEffort() ReasoningEffort {
+	if x != nil {
+		return x.ReasoningEffort
+	}
+	return ReasoningEffort_REASONING_EFFORT_UNSPECIFIED
+}
+
+func (x *SendMessageRequest) GetRequiredMaxOutputTokens() int32 {
+	if x != nil {
+		return x.RequiredMaxOutputTokens
+	}
+	return 0
+}
+
 // Side-effect-free preflight for the exact SendMessage payload that may leave
 // the machine. The exact idempotency_key value is bound, including empty.
 type PrepareRemoteEgressRequest struct {
@@ -288,9 +314,12 @@ type PrepareRemoteEgressRequest struct {
 	MinimumWorkerMaxConcurrentRuns int32                  `protobuf:"varint,10,opt,name=minimum_worker_max_concurrent_runs,json=minimumWorkerMaxConcurrentRuns,proto3" json:"minimum_worker_max_concurrent_runs,omitempty"`
 	MemoryControl                  *MemoryControl         `protobuf:"bytes,11,opt,name=memory_control,json=memoryControl,proto3" json:"memory_control,omitempty"`
 	// Staged attachment IDs belonging to session_id to bind to this user turn.
-	AttachmentIds []string `protobuf:"bytes,12,rep,name=attachment_ids,json=attachmentIds,proto3" json:"attachment_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AttachmentIds           []string        `protobuf:"bytes,12,rep,name=attachment_ids,json=attachmentIds,proto3" json:"attachment_ids,omitempty"`
+	RequiredModalities      []ModelModality `protobuf:"varint,13,rep,packed,name=required_modalities,json=requiredModalities,proto3,enum=turing.v1.ModelModality" json:"required_modalities,omitempty"`
+	ReasoningEffort         ReasoningEffort `protobuf:"varint,14,opt,name=reasoning_effort,json=reasoningEffort,proto3,enum=turing.v1.ReasoningEffort" json:"reasoning_effort,omitempty"`
+	RequiredMaxOutputTokens int32           `protobuf:"varint,15,opt,name=required_max_output_tokens,json=requiredMaxOutputTokens,proto3" json:"required_max_output_tokens,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *PrepareRemoteEgressRequest) Reset() {
@@ -405,6 +434,27 @@ func (x *PrepareRemoteEgressRequest) GetAttachmentIds() []string {
 		return x.AttachmentIds
 	}
 	return nil
+}
+
+func (x *PrepareRemoteEgressRequest) GetRequiredModalities() []ModelModality {
+	if x != nil {
+		return x.RequiredModalities
+	}
+	return nil
+}
+
+func (x *PrepareRemoteEgressRequest) GetReasoningEffort() ReasoningEffort {
+	if x != nil {
+		return x.ReasoningEffort
+	}
+	return ReasoningEffort_REASONING_EFFORT_UNSPECIFIED
+}
+
+func (x *PrepareRemoteEgressRequest) GetRequiredMaxOutputTokens() int32 {
+	if x != nil {
+		return x.RequiredMaxOutputTokens
+	}
+	return 0
 }
 
 type PrepareRemoteEgressResponse struct {
@@ -1741,7 +1791,7 @@ var File_turing_v1_chat_proto protoreflect.FileDescriptor
 
 const file_turing_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x14turing/v1/chat.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\"\x88\x05\n" +
+	"\x14turing/v1/chat.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\"\xd7\x06\n" +
 	"\x12SendMessageRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
@@ -1757,7 +1807,10 @@ const file_turing_v1_chat_proto_rawDesc = "" +
 	" \x01(\x05R\x1eminimumWorkerMaxConcurrentRuns\x12R\n" +
 	"\x15remote_egress_consent\x18\v \x01(\v2\x1e.turing.v1.RemoteEgressConsentR\x13remoteEgressConsent\x12?\n" +
 	"\x0ememory_control\x18\f \x01(\v2\x18.turing.v1.MemoryControlR\rmemoryControl\x12%\n" +
-	"\x0eattachment_ids\x18\r \x03(\tR\rattachmentIds\"\xbc\x04\n" +
+	"\x0eattachment_ids\x18\r \x03(\tR\rattachmentIds\x12I\n" +
+	"\x13required_modalities\x18\x0e \x03(\x0e2\x18.turing.v1.ModelModalityR\x12requiredModalities\x12E\n" +
+	"\x10reasoning_effort\x18\x0f \x01(\x0e2\x1a.turing.v1.ReasoningEffortR\x0freasoningEffort\x12;\n" +
+	"\x1arequired_max_output_tokens\x18\x10 \x01(\x05R\x17requiredMaxOutputTokens\"\x8b\x06\n" +
 	"\x1aPrepareRemoteEgressRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
@@ -1772,7 +1825,10 @@ const file_turing_v1_chat_proto_rawDesc = "" +
 	"\"minimum_worker_max_concurrent_runs\x18\n" +
 	" \x01(\x05R\x1eminimumWorkerMaxConcurrentRuns\x12?\n" +
 	"\x0ememory_control\x18\v \x01(\v2\x18.turing.v1.MemoryControlR\rmemoryControl\x12%\n" +
-	"\x0eattachment_ids\x18\f \x03(\tR\rattachmentIds\"`\n" +
+	"\x0eattachment_ids\x18\f \x03(\tR\rattachmentIds\x12I\n" +
+	"\x13required_modalities\x18\r \x03(\x0e2\x18.turing.v1.ModelModalityR\x12requiredModalities\x12E\n" +
+	"\x10reasoning_effort\x18\x0e \x01(\x0e2\x1a.turing.v1.ReasoningEffortR\x0freasoningEffort\x12;\n" +
+	"\x1arequired_max_output_tokens\x18\x0f \x01(\x05R\x17requiredMaxOutputTokens\"`\n" +
 	"\x1bPrepareRemoteEgressResponse\x12A\n" +
 	"\n" +
 	"disclosure\x18\x01 \x01(\v2!.turing.v1.RemoteEgressDisclosureR\n" +
@@ -1934,66 +1990,72 @@ var file_turing_v1_chat_proto_goTypes = []any{
 	(ModelProvider)(0),                  // 22: turing.v1.ModelProvider
 	(*RemoteEgressConsent)(nil),         // 23: turing.v1.RemoteEgressConsent
 	(*MemoryControl)(nil),               // 24: turing.v1.MemoryControl
-	(*RemoteEgressDisclosure)(nil),      // 25: turing.v1.RemoteEgressDisclosure
-	(*RunState)(nil),                    // 26: turing.v1.RunState
-	(MessageRole)(0),                    // 27: turing.v1.MessageRole
-	(*structpb.Struct)(nil),             // 28: google.protobuf.Struct
-	(*TuringEvent)(nil),                 // 29: turing.v1.TuringEvent
+	(ModelModality)(0),                  // 25: turing.v1.ModelModality
+	(ReasoningEffort)(0),                // 26: turing.v1.ReasoningEffort
+	(*RemoteEgressDisclosure)(nil),      // 27: turing.v1.RemoteEgressDisclosure
+	(*RunState)(nil),                    // 28: turing.v1.RunState
+	(MessageRole)(0),                    // 29: turing.v1.MessageRole
+	(*structpb.Struct)(nil),             // 30: google.protobuf.Struct
+	(*TuringEvent)(nil),                 // 31: turing.v1.TuringEvent
 }
 var file_turing_v1_chat_proto_depIdxs = []int32{
 	21, // 0: turing.v1.SendMessageRequest.agent_id:type_name -> turing.v1.AgentId
 	22, // 1: turing.v1.SendMessageRequest.model_provider:type_name -> turing.v1.ModelProvider
 	23, // 2: turing.v1.SendMessageRequest.remote_egress_consent:type_name -> turing.v1.RemoteEgressConsent
 	24, // 3: turing.v1.SendMessageRequest.memory_control:type_name -> turing.v1.MemoryControl
-	21, // 4: turing.v1.PrepareRemoteEgressRequest.agent_id:type_name -> turing.v1.AgentId
-	22, // 5: turing.v1.PrepareRemoteEgressRequest.model_provider:type_name -> turing.v1.ModelProvider
-	24, // 6: turing.v1.PrepareRemoteEgressRequest.memory_control:type_name -> turing.v1.MemoryControl
-	25, // 7: turing.v1.PrepareRemoteEgressResponse.disclosure:type_name -> turing.v1.RemoteEgressDisclosure
-	26, // 8: turing.v1.RunQueued.run_state:type_name -> turing.v1.RunState
-	26, // 9: turing.v1.RunStarted.run_state:type_name -> turing.v1.RunState
-	27, // 10: turing.v1.MessageStarted.role:type_name -> turing.v1.MessageRole
-	28, // 11: turing.v1.ToolEvent.payload:type_name -> google.protobuf.Struct
-	26, // 12: turing.v1.ApprovalEvent.run_state:type_name -> turing.v1.RunState
-	26, // 13: turing.v1.RunCompleted.run_state:type_name -> turing.v1.RunState
-	26, // 14: turing.v1.RunFailed.run_state:type_name -> turing.v1.RunState
-	26, // 15: turing.v1.RunCancelled.run_state:type_name -> turing.v1.RunState
-	0,  // 16: turing.v1.CancelRunResponse.result:type_name -> turing.v1.CancelRunResult
-	26, // 17: turing.v1.CancelRunResponse.run_state:type_name -> turing.v1.RunState
-	1,  // 18: turing.v1.CancelRunResponse.progress:type_name -> turing.v1.CancellationProgress
-	26, // 19: turing.v1.GetRunCancellationResponse.run_state:type_name -> turing.v1.RunState
-	1,  // 20: turing.v1.GetRunCancellationResponse.progress:type_name -> turing.v1.CancellationProgress
-	26, // 21: turing.v1.RunStateChanged.run_state:type_name -> turing.v1.RunState
-	5,  // 22: turing.v1.ChatStreamEvent.run_queued:type_name -> turing.v1.RunQueued
-	6,  // 23: turing.v1.ChatStreamEvent.run_started:type_name -> turing.v1.RunStarted
-	7,  // 24: turing.v1.ChatStreamEvent.message_started:type_name -> turing.v1.MessageStarted
-	8,  // 25: turing.v1.ChatStreamEvent.token_delta:type_name -> turing.v1.TokenDelta
-	9,  // 26: turing.v1.ChatStreamEvent.tool_call_started:type_name -> turing.v1.ToolEvent
-	9,  // 27: turing.v1.ChatStreamEvent.tool_call_completed:type_name -> turing.v1.ToolEvent
-	9,  // 28: turing.v1.ChatStreamEvent.tool_call_failed:type_name -> turing.v1.ToolEvent
-	10, // 29: turing.v1.ChatStreamEvent.approval_requested:type_name -> turing.v1.ApprovalEvent
-	10, // 30: turing.v1.ChatStreamEvent.approval_approved:type_name -> turing.v1.ApprovalEvent
-	10, // 31: turing.v1.ChatStreamEvent.approval_denied:type_name -> turing.v1.ApprovalEvent
-	10, // 32: turing.v1.ChatStreamEvent.approval_expired:type_name -> turing.v1.ApprovalEvent
-	10, // 33: turing.v1.ChatStreamEvent.approval_consumed:type_name -> turing.v1.ApprovalEvent
-	11, // 34: turing.v1.ChatStreamEvent.message_completed:type_name -> turing.v1.MessageCompleted
-	12, // 35: turing.v1.ChatStreamEvent.run_completed:type_name -> turing.v1.RunCompleted
-	13, // 36: turing.v1.ChatStreamEvent.run_failed:type_name -> turing.v1.RunFailed
-	14, // 37: turing.v1.ChatStreamEvent.run_cancelled:type_name -> turing.v1.RunCancelled
-	29, // 38: turing.v1.ChatStreamEvent.persisted_event:type_name -> turing.v1.TuringEvent
-	19, // 39: turing.v1.ChatStreamEvent.run_state_changed:type_name -> turing.v1.RunStateChanged
-	15, // 40: turing.v1.ChatService.CancelRun:input_type -> turing.v1.CancelRunRequest
-	17, // 41: turing.v1.ChatService.GetRunCancellation:input_type -> turing.v1.GetRunCancellationRequest
-	3,  // 42: turing.v1.ChatService.PrepareRemoteEgress:input_type -> turing.v1.PrepareRemoteEgressRequest
-	2,  // 43: turing.v1.ChatService.SendMessage:input_type -> turing.v1.SendMessageRequest
-	16, // 44: turing.v1.ChatService.CancelRun:output_type -> turing.v1.CancelRunResponse
-	18, // 45: turing.v1.ChatService.GetRunCancellation:output_type -> turing.v1.GetRunCancellationResponse
-	4,  // 46: turing.v1.ChatService.PrepareRemoteEgress:output_type -> turing.v1.PrepareRemoteEgressResponse
-	20, // 47: turing.v1.ChatService.SendMessage:output_type -> turing.v1.ChatStreamEvent
-	44, // [44:48] is the sub-list for method output_type
-	40, // [40:44] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	25, // 4: turing.v1.SendMessageRequest.required_modalities:type_name -> turing.v1.ModelModality
+	26, // 5: turing.v1.SendMessageRequest.reasoning_effort:type_name -> turing.v1.ReasoningEffort
+	21, // 6: turing.v1.PrepareRemoteEgressRequest.agent_id:type_name -> turing.v1.AgentId
+	22, // 7: turing.v1.PrepareRemoteEgressRequest.model_provider:type_name -> turing.v1.ModelProvider
+	24, // 8: turing.v1.PrepareRemoteEgressRequest.memory_control:type_name -> turing.v1.MemoryControl
+	25, // 9: turing.v1.PrepareRemoteEgressRequest.required_modalities:type_name -> turing.v1.ModelModality
+	26, // 10: turing.v1.PrepareRemoteEgressRequest.reasoning_effort:type_name -> turing.v1.ReasoningEffort
+	27, // 11: turing.v1.PrepareRemoteEgressResponse.disclosure:type_name -> turing.v1.RemoteEgressDisclosure
+	28, // 12: turing.v1.RunQueued.run_state:type_name -> turing.v1.RunState
+	28, // 13: turing.v1.RunStarted.run_state:type_name -> turing.v1.RunState
+	29, // 14: turing.v1.MessageStarted.role:type_name -> turing.v1.MessageRole
+	30, // 15: turing.v1.ToolEvent.payload:type_name -> google.protobuf.Struct
+	28, // 16: turing.v1.ApprovalEvent.run_state:type_name -> turing.v1.RunState
+	28, // 17: turing.v1.RunCompleted.run_state:type_name -> turing.v1.RunState
+	28, // 18: turing.v1.RunFailed.run_state:type_name -> turing.v1.RunState
+	28, // 19: turing.v1.RunCancelled.run_state:type_name -> turing.v1.RunState
+	0,  // 20: turing.v1.CancelRunResponse.result:type_name -> turing.v1.CancelRunResult
+	28, // 21: turing.v1.CancelRunResponse.run_state:type_name -> turing.v1.RunState
+	1,  // 22: turing.v1.CancelRunResponse.progress:type_name -> turing.v1.CancellationProgress
+	28, // 23: turing.v1.GetRunCancellationResponse.run_state:type_name -> turing.v1.RunState
+	1,  // 24: turing.v1.GetRunCancellationResponse.progress:type_name -> turing.v1.CancellationProgress
+	28, // 25: turing.v1.RunStateChanged.run_state:type_name -> turing.v1.RunState
+	5,  // 26: turing.v1.ChatStreamEvent.run_queued:type_name -> turing.v1.RunQueued
+	6,  // 27: turing.v1.ChatStreamEvent.run_started:type_name -> turing.v1.RunStarted
+	7,  // 28: turing.v1.ChatStreamEvent.message_started:type_name -> turing.v1.MessageStarted
+	8,  // 29: turing.v1.ChatStreamEvent.token_delta:type_name -> turing.v1.TokenDelta
+	9,  // 30: turing.v1.ChatStreamEvent.tool_call_started:type_name -> turing.v1.ToolEvent
+	9,  // 31: turing.v1.ChatStreamEvent.tool_call_completed:type_name -> turing.v1.ToolEvent
+	9,  // 32: turing.v1.ChatStreamEvent.tool_call_failed:type_name -> turing.v1.ToolEvent
+	10, // 33: turing.v1.ChatStreamEvent.approval_requested:type_name -> turing.v1.ApprovalEvent
+	10, // 34: turing.v1.ChatStreamEvent.approval_approved:type_name -> turing.v1.ApprovalEvent
+	10, // 35: turing.v1.ChatStreamEvent.approval_denied:type_name -> turing.v1.ApprovalEvent
+	10, // 36: turing.v1.ChatStreamEvent.approval_expired:type_name -> turing.v1.ApprovalEvent
+	10, // 37: turing.v1.ChatStreamEvent.approval_consumed:type_name -> turing.v1.ApprovalEvent
+	11, // 38: turing.v1.ChatStreamEvent.message_completed:type_name -> turing.v1.MessageCompleted
+	12, // 39: turing.v1.ChatStreamEvent.run_completed:type_name -> turing.v1.RunCompleted
+	13, // 40: turing.v1.ChatStreamEvent.run_failed:type_name -> turing.v1.RunFailed
+	14, // 41: turing.v1.ChatStreamEvent.run_cancelled:type_name -> turing.v1.RunCancelled
+	31, // 42: turing.v1.ChatStreamEvent.persisted_event:type_name -> turing.v1.TuringEvent
+	19, // 43: turing.v1.ChatStreamEvent.run_state_changed:type_name -> turing.v1.RunStateChanged
+	15, // 44: turing.v1.ChatService.CancelRun:input_type -> turing.v1.CancelRunRequest
+	17, // 45: turing.v1.ChatService.GetRunCancellation:input_type -> turing.v1.GetRunCancellationRequest
+	3,  // 46: turing.v1.ChatService.PrepareRemoteEgress:input_type -> turing.v1.PrepareRemoteEgressRequest
+	2,  // 47: turing.v1.ChatService.SendMessage:input_type -> turing.v1.SendMessageRequest
+	16, // 48: turing.v1.ChatService.CancelRun:output_type -> turing.v1.CancelRunResponse
+	18, // 49: turing.v1.ChatService.GetRunCancellation:output_type -> turing.v1.GetRunCancellationResponse
+	4,  // 50: turing.v1.ChatService.PrepareRemoteEgress:output_type -> turing.v1.PrepareRemoteEgressResponse
+	20, // 51: turing.v1.ChatService.SendMessage:output_type -> turing.v1.ChatStreamEvent
+	48, // [48:52] is the sub-list for method output_type
+	44, // [44:48] is the sub-list for method input_type
+	44, // [44:44] is the sub-list for extension type_name
+	44, // [44:44] is the sub-list for extension extendee
+	0,  // [0:44] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_chat_proto_init() }

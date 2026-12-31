@@ -149,6 +149,9 @@ type GeneralAssistant struct {
 	registry           *ToolRegistry
 	discovery          *toolDiscovery
 	registryGeneration uint64
+
+	summaryBackoffMu sync.Mutex
+	summaryBackoff   map[string]time.Time
 }
 
 type toolDiscovery struct {
@@ -397,6 +400,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 	if err := validateEgressProvider(job, provider); err != nil {
 		return emitRunFailed(emit, job, "egress_decision_invalid", turingv1.FailureOrigin_FAILURE_ORIGIN_TOOL_POLICY, retryClass(false))
 	}
+	provider = applyFrozenCapabilities(provider, job.GetFrozenCapabilities())
 	registry, err := a.discoverTools(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -411,7 +415,9 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 		}
 		return emitRunFailed(emit, job, "attachment_fetch_failed", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(retryableMessageFetchError(err)))
 	}
-	historyMessages := append([]llm.ChatMessage{}, messages...)
+	rawHistoryMessages := append([]llm.ChatMessage{}, messages...)
+	activeSummary, historyMessages, summaryGapMessages := a.loadSessionSummary(ctx, job, rawHistoryMessages)
+	compactionAttempted := false
 	liveMessages := []llm.ChatMessage{{
 		MessageID: job.GetUserMessageId(),
 		Role:      "user",
@@ -427,6 +433,9 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 	}
 	if teamTools := a.teamDefinitions(ctx, job, registry); len(teamTools) > 0 {
 		toolDefinitions = append(toolDefinitions, teamTools...)
+	}
+	if frozen := job.GetFrozenCapabilities(); frozen != nil && frozen.GetVersion() > 0 && !frozen.GetSupportsTools() {
+		toolDefinitions = nil
 	}
 	recallForContext := a.prepareRecallForRun(ctx, job)
 	// A specialist's instructions and an enforcing job's tools are mandatory,
@@ -478,6 +487,11 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 		if err != nil {
 			return emitRunFailed(emit, job, "context_budget_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(false))
 		}
+		var summaryMsg *llm.ChatMessage
+		if activeSummary != nil {
+			cp := activeSummary.framed
+			summaryMsg = &cp
+		}
 		budgeted, recallMessage, recallExcerpts, err := a.buildBudgetedContextWithRecall(
 			ctx,
 			provider,
@@ -486,6 +500,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			skillIndexOmitted,
 			memoryMessages,
 			memoryOmitted,
+			summaryMsg,
 			requiredToolNames,
 			excludedOptionalSkillToolNames(skillIndexIncluded, skillIndexOmitted),
 			historyMessages,
@@ -501,6 +516,115 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 				return err
 			}
 			return emitRunFailed(emit, job, "context_budget_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(false))
+		}
+		// MEM-014 fallback: if a previously stored summary did not fit this
+		// model's context budget, restore the full verbatim raw history so the
+		// covered turns are neither silently vanished nor omitted without notice.
+		if activeSummary != nil && !budgeted.SummaryUsed {
+			activeSummary = nil
+			summaryGapMessages = 0
+			historyMessages = rawHistoryMessages
+			budgeted, recallMessage, recallExcerpts, err = a.buildBudgetedContextWithRecall(
+				ctx,
+				provider,
+				job,
+				skillMessages,
+				skillIndexOmitted,
+				memoryMessages,
+				memoryOmitted,
+				nil,
+				requiredToolNames,
+				excludedOptionalSkillToolNames(skillIndexIncluded, skillIndexOmitted),
+				historyMessages,
+				liveMessages,
+				toolDefinitions,
+				recallForContext,
+			)
+			if err != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
+				if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					return err
+				}
+				return emitRunFailed(emit, job, "context_budget_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(false))
+			}
+		}
+		if summaryGapMessages > 0 {
+			budgeted.Omissions.HistoryMessages += summaryGapMessages
+		}
+		// MEM-014: when older complete protocol units exceed the model's
+		// PROV-002 budget on the initial turn (and there is no unfetched gap
+		// between a stored summary and the fetched history window), attempt
+		// durable token-aware compaction. Any failure falls back safely to the
+		// bounded sliding-window context already assembled above without failing the run.
+		if toolIteration == 0 && !compactionAttempted && summaryGapMessages == 0 && len(budgeted.OmittedHistoryUnits) > 0 {
+			compactionAttempted = true
+			compactionStart := a.currentTime()
+			compacted := a.compactOmittedHistory(
+				ctx,
+				provider,
+				job,
+				activeSummary,
+				budgeted.OmittedHistoryUnits,
+				budgeted.KeptHistoryUnits,
+				func(candidateSummary *llm.ChatMessage, candidateRemaining []llm.ChatMessage) bool {
+					probe, _, _, probeErr := a.buildBudgetedContextWithRecall(
+						ctx,
+						provider,
+						job,
+						skillMessages,
+						skillIndexOmitted,
+						memoryMessages,
+						memoryOmitted,
+						candidateSummary,
+						requiredToolNames,
+						excludedOptionalSkillToolNames(skillIndexIncluded, skillIndexOmitted),
+						candidateRemaining,
+						liveMessages,
+						toolDefinitions,
+						recallForContext,
+					)
+					return probeErr == nil && probe.SummaryUsed
+				},
+			)
+			if compacted.usage != nil {
+				tokens.add(compacted.usage)
+				timing.recordTurnCompleted(compactionStart, a.currentTime())
+			}
+			if compacted.ok {
+				nextSummaryMsg := compacted.summary.framed
+				rebudgeted, nextRecall, nextExcerpts, rebudgetErr := a.buildBudgetedContextWithRecall(
+					ctx,
+					provider,
+					job,
+					skillMessages,
+					skillIndexOmitted,
+					memoryMessages,
+					memoryOmitted,
+					&nextSummaryMsg,
+					requiredToolNames,
+					excludedOptionalSkillToolNames(skillIndexIncluded, skillIndexOmitted),
+					compacted.remainingHistory,
+					liveMessages,
+					toolDefinitions,
+					recallForContext,
+				)
+				if rebudgetErr == nil && rebudgeted.SummaryUsed {
+					activeSummary = compacted.summary
+					historyMessages = compacted.remainingHistory
+					budgeted = rebudgeted
+					recallMessage = nextRecall
+					recallExcerpts = nextExcerpts
+					if err := emit(messageEvent(job, turingv1.TuringEventType_TURING_EVENT_TYPE_AGENT_RUN_STEP, map[string]any{
+						"note":               fmt.Sprintf("Compacted %d older conversation messages into a durable session summary.", compacted.summarizedCount),
+						"reason":             "context_compacted",
+						"summarizedMessages": compacted.summarizedCount,
+					})); err != nil {
+						return err
+					}
+				}
+			}
 		}
 		a.reportPromptMemoryTraces(
 			ctx,
@@ -719,9 +843,15 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 		if err != nil {
 			return emitRunFailed(emit, job, "context_budget_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(false))
 		}
+		var prospectiveSummary *llm.ChatMessage
+		if activeSummary != nil {
+			cp := activeSummary.framed
+			prospectiveSummary = &cp
+		}
 		if _, err := buildBudgetedContext(provider, job.GetModel(), contextInput{
 			memory:            prospectiveMemoryMessages,
 			skills:            prospectiveSkillMessages,
+			summary:           prospectiveSummary,
 			history:           historyMessages,
 			recall:            recallMessage,
 			live:              prospectiveLive,
@@ -733,6 +863,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			skillIndexOmitted:  prospectiveSkillIndexOmitted,
 			memoryOmitted:      prospectiveMemoryOmitted,
 			minimalToolResults: minimalToolResults,
+			reasoningEffort:    jobReasoningEffort(job),
 		}, toolDefinitions); err != nil {
 			return emitRunFailed(emit, job, "context_budget_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(false))
 		}
@@ -910,6 +1041,7 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 	skillIndexOmitted bool,
 	memoryMessages []llm.ChatMessage,
 	memoryOmitted bool,
+	summaryMessage *llm.ChatMessage,
 	requiredToolNames map[string]struct{},
 	excludedOptionalToolNames map[string]struct{},
 	historyMessages []llm.ChatMessage,
@@ -920,12 +1052,14 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 	baseInput := contextInput{
 		memory:                    memoryMessages,
 		skills:                    skillMessages,
+		summary:                   summaryMessage,
 		history:                   historyMessages,
 		live:                      liveMessages,
 		requiredToolNames:         requiredToolNames,
 		excludedOptionalToolNames: excludedOptionalToolNames,
 		skillIndexOmitted:         skillIndexOmitted,
 		memoryOmitted:             memoryOmitted,
+		reasoningEffort:           jobReasoningEffort(job),
 	}
 	budgeted, err := buildBudgetedContext(provider, job.GetModel(), baseInput, toolDefinitions)
 	if err != nil || recallForContext == nil {
@@ -981,6 +1115,7 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 		excludedOptionalToolNames: excludedOptionalToolNames,
 		skillIndexOmitted:         skillIndexOmitted,
 		memoryOmitted:             memoryOmitted,
+		reasoningEffort:           jobReasoningEffort(job),
 	}
 	broad, err := buildBudgetedContext(provider, job.GetModel(), broadInput, toolDefinitions)
 	if err != nil {

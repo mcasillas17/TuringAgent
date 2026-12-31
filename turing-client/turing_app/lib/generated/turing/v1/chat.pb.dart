@@ -39,6 +39,9 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     $1.RemoteEgressConsent? remoteEgressConsent,
     $1.MemoryControl? memoryControl,
     $core.Iterable<$core.String>? attachmentIds,
+    $core.Iterable<$1.ModelModality>? requiredModalities,
+    $1.ReasoningEffort? reasoningEffort,
+    $core.int? requiredMaxOutputTokens,
   }) {
     final result = SendMessageRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -57,6 +60,11 @@ class SendMessageRequest extends $pb.GeneratedMessage {
       result.remoteEgressConsent = remoteEgressConsent;
     if (memoryControl != null) result.memoryControl = memoryControl;
     if (attachmentIds != null) result.attachmentIds.addAll(attachmentIds);
+    if (requiredModalities != null)
+      result.requiredModalities.addAll(requiredModalities);
+    if (reasoningEffort != null) result.reasoningEffort = reasoningEffort;
+    if (requiredMaxOutputTokens != null)
+      result.requiredMaxOutputTokens = requiredMaxOutputTokens;
     return result;
   }
 
@@ -91,6 +99,14 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     ..aOM<$1.MemoryControl>(12, _omitFieldNames ? '' : 'memoryControl',
         subBuilder: $1.MemoryControl.$_createMessage)
     ..pPS(13, _omitFieldNames ? '' : 'attachmentIds')
+    ..pc<$1.ModelModality>(
+        14, _omitFieldNames ? '' : 'requiredModalities', $pb.PbFieldType.KE,
+        valueOf: $1.ModelModality.valueOf,
+        enumValues: $1.ModelModality.values,
+        defaultEnumValue: $1.ModelModality.MODEL_MODALITY_UNSPECIFIED)
+    ..aE<$1.ReasoningEffort>(15, _omitFieldNames ? '' : 'reasoningEffort',
+        enumValues: $1.ReasoningEffort.values)
+    ..aI(16, _omitFieldNames ? '' : 'requiredMaxOutputTokens')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -231,6 +247,29 @@ class SendMessageRequest extends $pb.GeneratedMessage {
   /// Staged attachment IDs belonging to session_id to bind to this user turn.
   @$pb.TagNumber(13)
   $pb.PbList<$core.String> get attachmentIds => $_getList(12);
+
+  /// Optional PROV-002 pre-enqueue capability requirements. Any unsupported
+  /// modality, reasoning effort, or output-token target fails BEFORE enqueue.
+  @$pb.TagNumber(14)
+  $pb.PbList<$1.ModelModality> get requiredModalities => $_getList(13);
+
+  @$pb.TagNumber(15)
+  $1.ReasoningEffort get reasoningEffort => $_getN(14);
+  @$pb.TagNumber(15)
+  set reasoningEffort($1.ReasoningEffort value) => $_setField(15, value);
+  @$pb.TagNumber(15)
+  $core.bool hasReasoningEffort() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearReasoningEffort() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.int get requiredMaxOutputTokens => $_getIZ(15);
+  @$pb.TagNumber(16)
+  set requiredMaxOutputTokens($core.int value) => $_setSignedInt32(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasRequiredMaxOutputTokens() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearRequiredMaxOutputTokens() => $_clearField(16);
 }
 
 /// Side-effect-free preflight for the exact SendMessage payload that may leave
@@ -249,6 +288,9 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     $core.int? minimumWorkerMaxConcurrentRuns,
     $1.MemoryControl? memoryControl,
     $core.Iterable<$core.String>? attachmentIds,
+    $core.Iterable<$1.ModelModality>? requiredModalities,
+    $1.ReasoningEffort? reasoningEffort,
+    $core.int? requiredMaxOutputTokens,
   }) {
     final result = PrepareRemoteEgressRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -265,6 +307,11 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
       result.minimumWorkerMaxConcurrentRuns = minimumWorkerMaxConcurrentRuns;
     if (memoryControl != null) result.memoryControl = memoryControl;
     if (attachmentIds != null) result.attachmentIds.addAll(attachmentIds);
+    if (requiredModalities != null)
+      result.requiredModalities.addAll(requiredModalities);
+    if (reasoningEffort != null) result.reasoningEffort = reasoningEffort;
+    if (requiredMaxOutputTokens != null)
+      result.requiredMaxOutputTokens = requiredMaxOutputTokens;
     return result;
   }
 
@@ -296,6 +343,14 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     ..aOM<$1.MemoryControl>(11, _omitFieldNames ? '' : 'memoryControl',
         subBuilder: $1.MemoryControl.$_createMessage)
     ..pPS(12, _omitFieldNames ? '' : 'attachmentIds')
+    ..pc<$1.ModelModality>(
+        13, _omitFieldNames ? '' : 'requiredModalities', $pb.PbFieldType.KE,
+        valueOf: $1.ModelModality.valueOf,
+        enumValues: $1.ModelModality.values,
+        defaultEnumValue: $1.ModelModality.MODEL_MODALITY_UNSPECIFIED)
+    ..aE<$1.ReasoningEffort>(14, _omitFieldNames ? '' : 'reasoningEffort',
+        enumValues: $1.ReasoningEffort.values)
+    ..aI(15, _omitFieldNames ? '' : 'requiredMaxOutputTokens')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -424,6 +479,27 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
   /// Staged attachment IDs belonging to session_id to bind to this user turn.
   @$pb.TagNumber(12)
   $pb.PbList<$core.String> get attachmentIds => $_getList(11);
+
+  @$pb.TagNumber(13)
+  $pb.PbList<$1.ModelModality> get requiredModalities => $_getList(12);
+
+  @$pb.TagNumber(14)
+  $1.ReasoningEffort get reasoningEffort => $_getN(13);
+  @$pb.TagNumber(14)
+  set reasoningEffort($1.ReasoningEffort value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasReasoningEffort() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearReasoningEffort() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.int get requiredMaxOutputTokens => $_getIZ(14);
+  @$pb.TagNumber(15)
+  set requiredMaxOutputTokens($core.int value) => $_setSignedInt32(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasRequiredMaxOutputTokens() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearRequiredMaxOutputTokens() => $_clearField(15);
 }
 
 class PrepareRemoteEgressResponse extends $pb.GeneratedMessage {

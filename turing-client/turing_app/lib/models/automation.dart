@@ -20,6 +20,8 @@ class Automation {
     this.lastOccurrenceFailureCode = '',
     this.lastOccurrenceFailedAt,
     this.watchId = '',
+    this.resultPushPolicy = AutomationResultPushPolicy.failuresOnly,
+    this.resultChannelBindingId = '',
   });
 
   final String automationId;
@@ -48,10 +50,24 @@ class Automation {
   final String lastOccurrenceFailureCode;
   final DateTime? lastOccurrenceFailedAt;
   final String watchId;
+  final AutomationResultPushPolicy resultPushPolicy;
+  final String resultChannelBindingId;
 
   bool get hasRun => lastRunAt != null;
   bool get lastRunFailed => lastRunStatus == 'failed';
   bool get isEventRule => schedule.kind == AutomationScheduleKind.event;
+}
+
+/// Owner setting deciding whether an automation's run outcome is pushed to its
+/// configured channel binding (F14.2, PRS-001).
+enum AutomationResultPushPolicy {
+  failuresOnly('Failures only (default)'),
+  always('Always (completions & failures)'),
+  never('Never push');
+
+  const AutomationResultPushPolicy(this.label);
+
+  final String label;
 }
 
 enum AutomationScheduleKind { interval, daily, event }

@@ -474,6 +474,9 @@ func (s *Server) RevokeChannelBinding(ctx context.Context, req *turingv1.RevokeC
 		"displayName": revoked.DisplayName,
 	})
 	s.notifyBindingChanged()
+	if s.bus != nil {
+		s.bus.PublishAttentionChanged()
+	}
 	return s.bindingToProto(revoked), nil
 }
 
@@ -495,6 +498,9 @@ func (s *Server) DeleteChannelBinding(ctx context.Context, req *turingv1.DeleteC
 		"displayName": existing.DisplayName,
 	})
 	s.notifyBindingChanged()
+	if s.bus != nil {
+		s.bus.PublishAttentionChanged()
+	}
 	return &turingv1.DeleteChannelBindingResponse{}, nil
 }
 
@@ -626,9 +632,15 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 	}
 
 	executionModel := s.localModel
+	var resolveCapabilities func(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
 	if s.dispatcher != nil {
 		if routedModel := strings.TrimSpace(s.dispatcher.RoutableDefaultModel(backendegress.LocalProvider, s.localModel)); routedModel != "" {
 			executionModel = routedModel
+		}
+		if capResolver, ok := s.dispatcher.(interface {
+			ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
+		}); ok {
+			resolveCapabilities = capResolver.ResolveRouteCapabilities
 		}
 	}
 
@@ -639,15 +651,16 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 	// while a worker is restarting (TUR-010).
 	recallOff := false
 	enqueued, err := s.repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
-		SessionID:      binding.SessionID,
-		Content:        text,
-		ContentType:    "text",
-		AgentID:        "general_assistant",
-		ModelProvider:  backendegress.LocalProvider,
-		Model:          s.localModel,
-		ExecutionModel: executionModel,
-		IdempotencyKey: "ch:" + binding.BindingID + ":" + eventID,
-		TriggerOrigin:  repository.RunTriggerOriginChannel,
+		SessionID:           binding.SessionID,
+		Content:             text,
+		ContentType:         "text",
+		AgentID:             "general_assistant",
+		ModelProvider:       backendegress.LocalProvider,
+		Model:               s.localModel,
+		ExecutionModel:      executionModel,
+		ResolveCapabilities: resolveCapabilities,
+		IdempotencyKey:      "ch:" + binding.BindingID + ":" + eventID,
+		TriggerOrigin:       repository.RunTriggerOriginChannel,
 		MemoryDestination: &repository.RunMemoryDestination{
 			DestinationKind: backendegress.DestinationChannel,
 			Destination:     binding.DestinationKey(),
@@ -794,6 +807,16 @@ func (s *Server) ReportDeliveryOutcome(ctx context.Context, req *turingv1.Report
 				"reason": res.Delivery.TerminalReasonCode,
 			})
 		}
+		if res.Delivery.Reason == repository.ChannelDeliveryReasonDueReminder &&
+			res.Delivery.Status != repository.ChannelDeliveryStatusSent &&
+			res.Delivery.Status != repository.ChannelDeliveryStatusDeferred &&
+			res.Delivery.Status != repository.ChannelDeliveryStatusQueued &&
+			s.bus != nil {
+			s.bus.PublishAttentionChanged()
+		}
+	}
+	if res.AttentionChanged && s.bus != nil {
+		s.bus.PublishAttentionChanged()
 	}
 	return &turingv1.ReportDeliveryOutcomeResponse{
 		Delivery:        deliveryToProto(res.Delivery),
@@ -801,17 +824,30 @@ func (s *Server) ReportDeliveryOutcome(ctx context.Context, req *turingv1.Report
 	}, nil
 }
 
+// NotifyDeliveryEnqueued wakes any attached outbound channel adapter (such as
+// the Slack Socket Mode runner) after a host-owned service enqueues a durable
+// delivery (e.g. a PRS-001 due reminder).
+func (s *Server) NotifyDeliveryEnqueued() {
+	s.notifyDeliveryEnqueued()
+}
+
 // RecoverExpiredDeliveries runs on the maintenance loop and startup to mark
 // crashed-mid-send in-flight deliveries as uncertain without replaying them.
 func (s *Server) RecoverExpiredDeliveries(ctx context.Context) error {
-	_, err := s.repo.RecoverExpiredInFlightChannelDeliveries(ctx, s.now().UTC())
+	recovered, err := s.repo.RecoverExpiredInFlightChannelDeliveries(ctx, s.now().UTC())
+	if err == nil && recovered > 0 && s.bus != nil {
+		s.bus.PublishAttentionChanged()
+	}
 	return err
 }
 
 // PruneExpiredRecords runs on the maintenance loop to enforce CHN-000 bounded
 // retention for inbound event dedup keys and expired/terminal deliveries.
 func (s *Server) PruneExpiredRecords(ctx context.Context) error {
-	_, err := s.repo.PruneExpiredChannelRecords(ctx, s.now().UTC())
+	pruned, err := s.repo.PruneExpiredChannelRecords(ctx, s.now().UTC())
+	if err == nil && pruned > 0 && s.bus != nil {
+		s.bus.PublishAttentionChanged()
+	}
 	return err
 }
 
@@ -866,6 +902,17 @@ func (s *Server) ReconcileCompletedChannelRuns(ctx context.Context) error {
 				log.Printf("channels: reconcile failed run %s: %v", item.RunID, err)
 			}
 		}
+	}
+
+	// F14.2: also catch up terminal automation runs whose durable push
+	// decision is still pending (never re-sending pruned history or quiet-
+	// suppressed runs).
+	autoRunIDs, err := s.repo.ListUnreconciledTerminalAutomationRuns(ctx, 50)
+	if err != nil {
+		return err
+	}
+	for _, runID := range autoRunIDs {
+		s.decideAndPushAutomationResult(ctx, runID)
 	}
 	return nil
 }

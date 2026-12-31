@@ -219,6 +219,18 @@ class RoutingRequirementKind extends $pb.ProtobufEnum {
   static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_ATTACHMENTS =
       RoutingRequirementKind._(
           9, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_ATTACHMENTS');
+  static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_MODALITY =
+      RoutingRequirementKind._(
+          10, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_MODALITY');
+  static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_TOOL_CALLING =
+      RoutingRequirementKind._(
+          11, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_TOOL_CALLING');
+  static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_REASONING =
+      RoutingRequirementKind._(
+          12, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_REASONING');
+  static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_MAX_OUTPUT =
+      RoutingRequirementKind._(
+          13, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_MAX_OUTPUT');
 
   static const $core.List<RoutingRequirementKind> values =
       <RoutingRequirementKind>[
@@ -232,14 +244,101 @@ class RoutingRequirementKind extends $pb.ProtobufEnum {
     ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL,
     ROUTING_REQUIREMENT_KIND_VISION,
     ROUTING_REQUIREMENT_KIND_ATTACHMENTS,
+    ROUTING_REQUIREMENT_KIND_MODALITY,
+    ROUTING_REQUIREMENT_KIND_TOOL_CALLING,
+    ROUTING_REQUIREMENT_KIND_REASONING,
+    ROUTING_REQUIREMENT_KIND_MAX_OUTPUT,
   ];
 
   static final $core.List<RoutingRequirementKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 13);
   static RoutingRequirementKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const RoutingRequirementKind._(super.value, super.name);
+}
+
+/// Input/output modalities a provider model can accept (PROV-002).
+class ModelModality extends $pb.ProtobufEnum {
+  static const ModelModality MODEL_MODALITY_UNSPECIFIED =
+      ModelModality._(0, _omitEnumNames ? '' : 'MODEL_MODALITY_UNSPECIFIED');
+  static const ModelModality MODEL_MODALITY_TEXT =
+      ModelModality._(1, _omitEnumNames ? '' : 'MODEL_MODALITY_TEXT');
+  static const ModelModality MODEL_MODALITY_VISION =
+      ModelModality._(2, _omitEnumNames ? '' : 'MODEL_MODALITY_VISION');
+  static const ModelModality MODEL_MODALITY_AUDIO =
+      ModelModality._(3, _omitEnumNames ? '' : 'MODEL_MODALITY_AUDIO');
+
+  static const $core.List<ModelModality> values = <ModelModality>[
+    MODEL_MODALITY_UNSPECIFIED,
+    MODEL_MODALITY_TEXT,
+    MODEL_MODALITY_VISION,
+    MODEL_MODALITY_AUDIO,
+  ];
+
+  static final $core.List<ModelModality?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static ModelModality? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ModelModality._(super.value, super.name);
+}
+
+/// Where a versioned provider capability record came from (PROV-002).
+class CapabilitySource extends $pb.ProtobufEnum {
+  static const CapabilitySource CAPABILITY_SOURCE_UNSPECIFIED =
+      CapabilitySource._(
+          0, _omitEnumNames ? '' : 'CAPABILITY_SOURCE_UNSPECIFIED');
+  static const CapabilitySource CAPABILITY_SOURCE_CONFIG =
+      CapabilitySource._(1, _omitEnumNames ? '' : 'CAPABILITY_SOURCE_CONFIG');
+  static const CapabilitySource CAPABILITY_SOURCE_DISCOVERED =
+      CapabilitySource._(
+          2, _omitEnumNames ? '' : 'CAPABILITY_SOURCE_DISCOVERED');
+  static const CapabilitySource CAPABILITY_SOURCE_FALLBACK =
+      CapabilitySource._(3, _omitEnumNames ? '' : 'CAPABILITY_SOURCE_FALLBACK');
+
+  static const $core.List<CapabilitySource> values = <CapabilitySource>[
+    CAPABILITY_SOURCE_UNSPECIFIED,
+    CAPABILITY_SOURCE_CONFIG,
+    CAPABILITY_SOURCE_DISCOVERED,
+    CAPABILITY_SOURCE_FALLBACK,
+  ];
+
+  static final $core.List<CapabilitySource?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static CapabilitySource? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const CapabilitySource._(super.value, super.name);
+}
+
+/// Provider-neutral reasoning effort selector (PROV-002).
+class ReasoningEffort extends $pb.ProtobufEnum {
+  static const ReasoningEffort REASONING_EFFORT_UNSPECIFIED = ReasoningEffort._(
+      0, _omitEnumNames ? '' : 'REASONING_EFFORT_UNSPECIFIED');
+  static const ReasoningEffort REASONING_EFFORT_NONE =
+      ReasoningEffort._(1, _omitEnumNames ? '' : 'REASONING_EFFORT_NONE');
+  static const ReasoningEffort REASONING_EFFORT_LOW =
+      ReasoningEffort._(2, _omitEnumNames ? '' : 'REASONING_EFFORT_LOW');
+  static const ReasoningEffort REASONING_EFFORT_MEDIUM =
+      ReasoningEffort._(3, _omitEnumNames ? '' : 'REASONING_EFFORT_MEDIUM');
+  static const ReasoningEffort REASONING_EFFORT_HIGH =
+      ReasoningEffort._(4, _omitEnumNames ? '' : 'REASONING_EFFORT_HIGH');
+
+  static const $core.List<ReasoningEffort> values = <ReasoningEffort>[
+    REASONING_EFFORT_UNSPECIFIED,
+    REASONING_EFFORT_NONE,
+    REASONING_EFFORT_LOW,
+    REASONING_EFFORT_MEDIUM,
+    REASONING_EFFORT_HIGH,
+  ];
+
+  static final $core.List<ReasoningEffort?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static ReasoningEffort? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ReasoningEffort._(super.value, super.name);
 }
 
 class MessageRole extends $pb.ProtobufEnum {

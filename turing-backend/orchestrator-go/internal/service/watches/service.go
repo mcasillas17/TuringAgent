@@ -63,6 +63,7 @@ type Options struct {
 	LocalModel           string
 	ProactiveAutoEnabled bool
 	ValidateRouting      func(context.Context, repository.RoutingRequirements) error
+	ResolveCapabilities  func(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
 	RateLimitReserve     int
 	HTTPClient           *http.Client
 	LookupIP             backendegress.LookupIP
@@ -429,10 +430,11 @@ func (s *Server) AcceptWatchProposal(ctx context.Context, req *turingv1.AcceptWa
 		ExcerptRevision: req.GetExcerptRevision(),
 		AutomationID:    req.GetAutomationId(),
 		RunDefaults: repository.AutomationRunDefaults{
-			AgentID:         "general_assistant",
-			ModelProvider:   backendegress.LocalProvider,
-			Model:           s.opts.LocalModel,
-			ValidateRouting: s.opts.ValidateRouting,
+			AgentID:             "general_assistant",
+			ModelProvider:       backendegress.LocalProvider,
+			Model:               s.opts.LocalModel,
+			ValidateRouting:     s.opts.ValidateRouting,
+			ResolveCapabilities: s.opts.ResolveCapabilities,
 		},
 	})
 	if err != nil {

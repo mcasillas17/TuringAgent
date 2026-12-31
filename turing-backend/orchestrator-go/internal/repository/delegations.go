@@ -308,10 +308,11 @@ type CreateDelegationInput struct {
 	// validated it. ExternalAgent is set when the specialist targets a
 	// configured remote ExternalAgent; such a task always starts waiting for
 	// explicit per-task egress consent and cannot run without it.
-	ModelProvider string
-	Model         string
-	ExternalAgent *ExternalAgentTarget
-	SelectedTools []string
+	ModelProvider      string
+	Model              string
+	ExternalAgent      *ExternalAgentTarget
+	FrozenCapabilities *ProviderCapabilityRecord
+	SelectedTools      []string
 	// ChildTeamRoster and ChildTeamContinuation are frozen onto the child job
 	// when the child is a local specialist whose profile declares team.ask and
 	// depth < MaxDepth. Empty for every other child.
@@ -666,7 +667,8 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 		runID: delegation.ChildRunID, sessionID: delegation.ChildSessionID, anchor: anchor,
 		modelProvider: input.ModelProvider, model: input.Model,
 		externalAgentName: externalAgentName, externalAgentHost: externalAgentHost,
-		payload: childPayload,
+		frozenCapabilities: input.FrozenCapabilities,
+		payload:            childPayload,
 	})
 	if err != nil {
 		return CreateDelegationResult{}, err
@@ -1039,9 +1041,10 @@ type queuedRun struct {
 	externalAgentName, externalAgentHost string
 	// continuesRunID names the run a continuation answers for; empty for
 	// every other run.
-	continuesRunID string
-	unattended     bool
-	payload        map[string]any
+	continuesRunID     string
+	unattended         bool
+	frozenCapabilities *ProviderCapabilityRecord
+	payload            map[string]any
 }
 
 // insertQueuedRunTx writes a queued general-assistant run anchored on its
@@ -1056,16 +1059,20 @@ func insertQueuedRunWithJobTx(ctx context.Context, tx *sql.Tx, run queuedRun) (s
 	if err != nil {
 		return "", Event{}, err
 	}
+	frozenCapabilitiesJSON, err := marshalProviderCapabilitiesJSON(run.frozenCapabilities)
+	if err != nil {
+		return "", Event{}, err
+	}
 	traceID := ids.New("trace")
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status,
 			model_provider, model_name, external_agent_name, external_agent_host, created_at, state_version,
-			state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, continues_run_id)
-		VALUES (?, ?, ?, ?, 'general_assistant', ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?, ?)`,
+			state_updated_at, outcome_reason, assistant_content_sha256, queued_since_ns, continues_run_id, frozen_capabilities_json)
+		VALUES (?, ?, ?, ?, 'general_assistant', ?, 'queued', ?, ?, ?, ?, ?, 1, ?, 'none', ?, ?, ?, ?)`,
 		run.runID, run.sessionID, run.anchor.MessageID, run.anchor.PlaceholderID, traceID,
 		run.modelProvider, run.model, run.externalAgentName, run.externalAgentHost,
 		run.anchor.CreatedAt, run.anchor.CreatedAt,
-		emptyAssistantContentSHA256, createdAtNanos.UnixNano(), nullableText(run.continuesRunID)); err != nil {
+		emptyAssistantContentSHA256, createdAtNanos.UnixNano(), nullableText(run.continuesRunID), frozenCapabilitiesJSON); err != nil {
 		return "", Event{}, err
 	}
 	queuedRow, err := readRunRow(ctx, tx, run.runID)
@@ -1083,6 +1090,9 @@ func insertQueuedRunWithJobTx(ctx context.Context, tx *sql.Tx, run queuedRun) (s
 		"traceId":            traceID,
 		"modelProvider":      run.modelProvider,
 		"model":              run.model,
+	}
+	if run.frozenCapabilities != nil {
+		payload["frozenCapabilities"] = run.frozenCapabilities
 	}
 	for key, value := range run.payload {
 		payload[key] = value

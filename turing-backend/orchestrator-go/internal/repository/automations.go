@@ -22,7 +22,14 @@ const (
 	// bound on a list a person is expected to check before saving, not on
 	// anything the storage cares about.
 	maxAutomationAllowedTools = 32
+
+	// Owner-controlled outward result push policy (F14.2, PRS-001).
+	AutomationResultPushNever        = "never"
+	AutomationResultPushFailuresOnly = "failures_only"
+	AutomationResultPushAlways       = "always"
 )
+
+var ErrAutomationResultPushPolicyInvalid = errors.New("automation result push policy is invalid")
 
 var (
 	ErrAutomationNotFound                   = errors.New("automation not found")
@@ -99,18 +106,22 @@ type Automation struct {
 	LastOccurrenceFailedAt    string
 	WatchID                   string
 	EventPredicate            *WatchEventPredicate
+	ResultPushPolicy          string
+	ResultChannelBindingID    string
 	CreatedAt                 string
 	UpdatedAt                 string
 }
 
 type AutomationInput struct {
-	Name           string
-	Prompt         string
-	Schedule       Schedule
-	Enabled        bool
-	AllowedTools   []AutomationTool
-	WatchID        string
-	EventPredicate *WatchEventPredicate
+	Name                   string
+	Prompt                 string
+	Schedule               Schedule
+	Enabled                bool
+	AllowedTools           []AutomationTool
+	WatchID                string
+	EventPredicate         *WatchEventPredicate
+	ResultPushPolicy       string
+	ResultChannelBindingID string
 }
 
 // AutomationRunGrant is what an unattended run was permitted to do, as frozen
@@ -143,10 +154,11 @@ func (g AutomationRunGrant) Allows(serverName string, toolName string) bool {
 // scheduler has no user in front of it to pick a provider, so the process
 // defaults stand in.
 type AutomationRunDefaults struct {
-	AgentID         string
-	ModelProvider   string
-	Model           string
-	ValidateRouting func(context.Context, RoutingRequirements) error
+	AgentID             string
+	ModelProvider       string
+	Model               string
+	ValidateRouting     func(context.Context, RoutingRequirements) error
+	ResolveCapabilities func(RoutingRequirements) *ProviderCapabilityRecord
 }
 
 // AutomationFire describes what one claim did. A claim either queues a run or
@@ -224,7 +236,62 @@ func validateAutomation(input AutomationInput) (AutomationInput, error) {
 		return AutomationInput{}, err
 	}
 	input.AllowedTools = tools
+	policy := strings.TrimSpace(strings.ToLower(input.ResultPushPolicy))
+	if policy == "" {
+		policy = AutomationResultPushFailuresOnly
+	}
+	switch policy {
+	case AutomationResultPushNever, AutomationResultPushFailuresOnly, AutomationResultPushAlways:
+		input.ResultPushPolicy = policy
+	default:
+		return AutomationInput{}, ErrAutomationResultPushPolicyInvalid
+	}
+	input.ResultChannelBindingID = strings.TrimSpace(input.ResultChannelBindingID)
 	return input, nil
+}
+
+const (
+	AutomationRunPushStateLegacy     = ""
+	AutomationRunPushStatePending    = "pending"
+	AutomationRunPushStateEnqueued   = "enqueued"
+	AutomationRunPushStateSuppressed = "suppressed"
+	AutomationRunPushStateIneligible = "ineligible"
+)
+
+func initialAutomationRunPushState(policy, bindingID string) string {
+	if strings.TrimSpace(bindingID) == "" || normalizeAutomationResultPushPolicy(policy) == AutomationResultPushNever {
+		return AutomationRunPushStateIneligible
+	}
+	return AutomationRunPushStatePending
+}
+
+func normalizeAutomationResultPushPolicy(raw string) string {
+	switch strings.TrimSpace(strings.ToLower(raw)) {
+	case AutomationResultPushNever:
+		return AutomationResultPushNever
+	case AutomationResultPushAlways:
+		return AutomationResultPushAlways
+	default:
+		return AutomationResultPushFailuresOnly
+	}
+}
+
+func validateActiveChannelBindingTx(ctx context.Context, tx *sql.Tx, bindingID string) error {
+	if bindingID == "" {
+		return nil
+	}
+	var status string
+	err := tx.QueryRowContext(ctx, `SELECT status FROM channel_bindings WHERE id = ?`, bindingID).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrChannelBindingNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if status != ChannelBindingStatusActive {
+		return ErrChannelBindingRevoked
+	}
+	return nil
 }
 
 // normalizeAllowedTools trims, de-duplicates and orders the allowlist so the
@@ -319,12 +386,16 @@ func (r *Repository) CreateAutomation(ctx context.Context, input AutomationInput
 			return Automation{}, ErrWatchEventAutomationLimit
 		}
 	}
+	if err := validateActiveChannelBindingTx(ctx, tx, input.ResultChannelBindingID); err != nil {
+		return Automation{}, err
+	}
 	intervalSeconds, dailyMinute := scheduleColumns(input.Schedule)
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO automations (id, name, prompt, schedule_kind, interval_seconds, daily_minute_utc, enabled, next_due_at, watch_id, predicate_json, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO automations (id, name, prompt, schedule_kind, interval_seconds, daily_minute_utc, enabled, next_due_at, watch_id, predicate_json, result_push_policy, result_channel_binding_id, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`, automationID, input.Name, input.Prompt, string(input.Schedule.Kind), intervalSeconds, dailyMinute,
-		boolToInt(input.Enabled), nullableText(nextDue), nullableText(input.WatchID), predicateJSON, createdAt, createdAt); err != nil {
+		boolToInt(input.Enabled), nullableText(nextDue), nullableText(input.WatchID), predicateJSON,
+		input.ResultPushPolicy, nullableText(input.ResultChannelBindingID), createdAt, createdAt); err != nil {
 		if isUniqueViolation(err) {
 			return Automation{}, ErrAutomationNameTaken
 		}
@@ -395,12 +466,15 @@ func (r *Repository) UpdateAutomation(ctx context.Context, automationID string, 
 		}
 		predicateJSON = string(raw)
 	}
+	if err := validateActiveChannelBindingTx(ctx, tx, input.ResultChannelBindingID); err != nil {
+		return Automation{}, err
+	}
 	intervalSeconds, dailyMinute := scheduleColumns(input.Schedule)
 	result, err := tx.ExecContext(ctx, `
 		UPDATE automations
-		SET name = ?, prompt = ?, schedule_kind = ?, interval_seconds = ?, daily_minute_utc = ?, next_due_at = ?, watch_id = ?, predicate_json = ?, updated_at = ?
+		SET name = ?, prompt = ?, schedule_kind = ?, interval_seconds = ?, daily_minute_utc = ?, next_due_at = ?, watch_id = ?, predicate_json = ?, result_push_policy = ?, result_channel_binding_id = ?, updated_at = ?
 		WHERE id = ?
-	`, input.Name, input.Prompt, string(input.Schedule.Kind), intervalSeconds, dailyMinute, nullableText(nextDue), nullableText(input.WatchID), predicateJSON, now(), automationID)
+	`, input.Name, input.Prompt, string(input.Schedule.Kind), intervalSeconds, dailyMinute, nullableText(nextDue), nullableText(input.WatchID), predicateJSON, input.ResultPushPolicy, nullableText(input.ResultChannelBindingID), now(), automationID)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return Automation{}, ErrAutomationNameTaken
@@ -523,6 +597,51 @@ func (r *Repository) ListAutomations(ctx context.Context) ([]Automation, error) 
 		automations[index].AllowedTools = tools
 	}
 	return automations, tx.Commit()
+}
+
+// GetAutomationByRunID looks up the owning automation's current result-push
+// policy and explicit channel binding for an automation run (F14.2).
+// Returns (zero, false, nil) when runID is not an automation run or its
+// automation was deleted.
+func (r *Repository) GetAutomationByRunID(ctx context.Context, runID string) (Automation, bool, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return Automation{}, false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var automationID string
+	if err := tx.QueryRowContext(ctx, `SELECT automation_id FROM automation_runs WHERE run_id = ?`, runID).Scan(&automationID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Automation{}, false, tx.Commit()
+		}
+		return Automation{}, false, err
+	}
+	automation, err := automationByIDTx(ctx, tx, automationID)
+	if errors.Is(err, ErrAutomationNotFound) {
+		return Automation{}, false, tx.Commit()
+	}
+	if err != nil {
+		return Automation{}, false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Automation{}, false, err
+	}
+	return automation, true, nil
+}
+
+// IsUnattendedWorkFenced reports whether the owner's quiet switch or quiet
+// drain currently fences unattended work and outward unattended delivery.
+func (r *Repository) IsUnattendedWorkFenced(ctx context.Context) (bool, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return true, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	fenced, err := unattendedWorkFencedTx(ctx, tx)
+	if err != nil {
+		return true, err
+	}
+	return fenced, tx.Commit()
 }
 
 // ClaimDueAutomation fires at most one due automation, and does the claiming
@@ -658,6 +777,7 @@ func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defau
 	}
 
 	var automationID, name, prompt, scheduleKind, dueAt string
+	var resultPushPolicy, resultChannelBindingID string
 	var intervalSeconds, dailyMinute sql.NullInt64
 	var sessionID, lastRunStatus sql.NullString
 	// next_due_at is compared and ordered as plain text rather than through
@@ -673,7 +793,8 @@ func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defau
 		ORDER BY a.next_due_at, a.id
 		LIMIT 1`
 	err = tx.QueryRowContext(ctx, dueQuery, FormatTimestamp(at)).Scan(
-		&automationID, &name, &prompt, &scheduleKind, &intervalSeconds, &dailyMinute, &dueAt, &sessionID, &lastRunStatus)
+		&automationID, &name, &prompt, &scheduleKind, &intervalSeconds, &dailyMinute, &dueAt, &sessionID, &lastRunStatus,
+		&resultPushPolicy, &resultChannelBindingID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return AutomationFire{}, false, nil
 	}
@@ -910,11 +1031,12 @@ func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defau
 		return AutomationFire{}, false, err
 	}
 	enqueued, err := r.enqueueUserMessageTx(ctx, tx, EnqueueUserMessageInput{
-		SessionID:     runSessionID,
-		Content:       prompt,
-		AgentID:       defaults.AgentID,
-		ModelProvider: defaults.ModelProvider,
-		Model:         defaults.Model,
+		SessionID:           runSessionID,
+		Content:             prompt,
+		AgentID:             defaults.AgentID,
+		ModelProvider:       defaults.ModelProvider,
+		Model:               defaults.Model,
+		ResolveCapabilities: defaults.ResolveCapabilities,
 		// Its automation_runs row is written below, in this transaction.
 		Unattended: true,
 	})
@@ -932,10 +1054,11 @@ func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defau
 	if err != nil {
 		return AutomationFire{}, false, err
 	}
+	pushState := initialAutomationRunPushState(resultPushPolicy, resultChannelBindingID)
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO automation_runs (run_id, automation_id, automation_name, allowed_tools_json, fired_at)
-		VALUES (?, ?, ?, ?, ?)
-	`, enqueued.RunID, automationID, name, string(toolsJSON), firedAt); err != nil {
+		INSERT INTO automation_runs (run_id, automation_id, automation_name, allowed_tools_json, fired_at, result_push_state)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`, enqueued.RunID, automationID, name, string(toolsJSON), firedAt, pushState); err != nil {
 		return AutomationFire{}, false, err
 	}
 	if _, err := tx.ExecContext(ctx,
@@ -1223,7 +1346,8 @@ func unattendedGrantState(ctx context.Context, q rowQuerier, runID string, serve
 
 const automationDueSelect = `
 	SELECT a.id, a.name, a.prompt, a.schedule_kind, a.interval_seconds, a.daily_minute_utc,
-		a.next_due_at, a.session_id, r.status
+		a.next_due_at, a.session_id, r.status,
+		COALESCE(a.result_push_policy, 'failures_only'), COALESCE(a.result_channel_binding_id, '')
 	FROM automations a
 	LEFT JOIN agent_runs r ON r.id = a.last_run_id`
 
@@ -1234,6 +1358,7 @@ const automationSelect = `
 		COALESCE(CASE WHEN json_valid(blocked.payload_json) THEN json_extract(blocked.payload_json, '$.code') END, ''),
 		COALESCE(blocked.created_at, ''),
 		COALESCE(a.watch_id, ''), COALESCE(a.predicate_json, ''),
+		COALESCE(a.result_push_policy, 'failures_only'), COALESCE(a.result_channel_binding_id, ''),
 		a.created_at, a.updated_at
 	FROM automations a
 	LEFT JOIN agent_runs r ON r.id = a.last_run_id
@@ -1269,11 +1394,13 @@ func scanAutomations(rows *sql.Rows) ([]Automation, error) {
 		var enabled int
 		var nextDue, lastRunAt, lastRunID, sessionID sql.NullString
 		var watchID, predicateJSON string
+		var resultPushPolicy, resultChannelBindingID string
 		if err := rows.Scan(&automation.AutomationID, &automation.Name, &automation.Prompt, &scheduleKind,
 			&intervalSeconds, &dailyMinute, &enabled, &nextDue, &lastRunAt, &lastRunID, &sessionID,
 			&automation.LastRunStatus, &automation.LastRunError,
 			&automation.LastOccurrenceFailureCode, &automation.LastOccurrenceFailedAt,
 			&watchID, &predicateJSON,
+			&resultPushPolicy, &resultChannelBindingID,
 			&automation.CreatedAt, &automation.UpdatedAt); err != nil {
 			return nil, err
 		}
@@ -1291,6 +1418,8 @@ func scanAutomations(rows *sql.Rows) ([]Automation, error) {
 		automation.LastRunID = nullableStringValue(lastRunID)
 		automation.SessionID = nullableStringValue(sessionID)
 		automation.WatchID = watchID
+		automation.ResultPushPolicy = resultPushPolicy
+		automation.ResultChannelBindingID = resultChannelBindingID
 		if predicateJSON != "" {
 			var pred WatchEventPredicate
 			if json.Unmarshal([]byte(predicateJSON), &pred) == nil {

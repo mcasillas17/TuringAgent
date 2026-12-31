@@ -2678,6 +2678,9 @@ class _FakeApi extends TuringApi
     required AutomationSchedule schedule,
     required bool enabled,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   }) async {
     if (automations.any((a) => a.name.toLowerCase() == name.toLowerCase())) {
       throw StateError('an automation with that name already exists');
@@ -2689,6 +2692,8 @@ class _FakeApi extends TuringApi
       schedule: schedule,
       enabled: enabled,
       allowedTools: allowedTools,
+      resultPushPolicy: resultPushPolicy,
+      resultChannelBindingId: resultChannelBindingId,
     );
     automations.add(automation);
     return automation;
@@ -2701,6 +2706,9 @@ class _FakeApi extends TuringApi
     required String prompt,
     required AutomationSchedule schedule,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   }) async {
     final index = automations.indexWhere((a) => a.automationId == automationId);
     if (index < 0) throw StateError('automation not found');
@@ -2712,6 +2720,8 @@ class _FakeApi extends TuringApi
       schedule: schedule,
       enabled: previous.enabled,
       allowedTools: allowedTools,
+      resultPushPolicy: resultPushPolicy,
+      resultChannelBindingId: resultChannelBindingId,
       lastRunAt: previous.lastRunAt,
       nextRunAt: previous.nextRunAt,
       sessionId: previous.sessionId,

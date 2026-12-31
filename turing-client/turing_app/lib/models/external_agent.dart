@@ -156,6 +156,7 @@ class ExternalAgent {
     this.contextWindowTokens = 0,
     this.maxOutputTokens = 0,
     this.supportsVision = false,
+    this.capabilities,
   });
 
   final String agentId;
@@ -186,10 +187,36 @@ class ExternalAgent {
   /// Operator-declared vision capability for this external agent.
   final bool supportsVision;
 
+  /// Versioned PROV-002 capability metadata resolved for this agent.
+  final ProviderCapabilitySummary? capabilities;
+
   /// The part of the endpoint worth showing: who receives the conversation.
   String get endpointHost {
     final uri = Uri.tryParse(baseUrl);
     if (uri == null || uri.host.isEmpty) return baseUrl;
     return uri.host;
   }
+}
+
+/// Versioned PROV-002 provider capability summary displayed on agent cards.
+class ProviderCapabilitySummary {
+  const ProviderCapabilitySummary({
+    this.version = 1,
+    this.source = 'fallback',
+    this.contextWindowTokens = 0,
+    this.maxOutputTokens = 0,
+    this.supportedModalities = const ['text'],
+    this.supportsTools = true,
+    this.supportsNativeUsage = true,
+    this.supportsReasoning = false,
+  });
+
+  final int version;
+  final String source;
+  final int contextWindowTokens;
+  final int maxOutputTokens;
+  final List<String> supportedModalities;
+  final bool supportsTools;
+  final bool supportsNativeUsage;
+  final bool supportsReasoning;
 }

@@ -16,6 +16,7 @@ const (
 	PersonBlocked  StageID = "person/blocked"
 	PersonDeletion StageID = "person/deletion"
 	PersonProposal StageID = "person/proposal"
+	PersonReminder StageID = "person/reminder"
 	// Unavailable is a row the projection cannot classify. It is listed, never
 	// dropped: an empty list must be a fact, not a guess.
 	Unavailable StageID = "unavailable"
@@ -41,6 +42,8 @@ type Conditions struct {
 	RetryableDeletion bool
 	// An open watch proposal. No source sets it until PRO-001.
 	OpenProposal bool
+	// A due or missed prospective-memory reminder awaiting the owner (PRS-001).
+	DueReminder bool
 }
 
 // table is read top to bottom; the first stage whose condition holds wins.
@@ -54,6 +57,7 @@ var table = []struct {
 	{PersonBlocked, func(c Conditions) bool { return c.BlockedAutomation || c.SuspendedWatch }},
 	{PersonDeletion, func(c Conditions) bool { return c.RetryableDeletion }},
 	{PersonProposal, func(c Conditions) bool { return c.OpenProposal }},
+	{PersonReminder, func(c Conditions) bool { return c.DueReminder }},
 }
 
 // Stage classifies one subject by the closed table, first match wins.
@@ -90,6 +94,7 @@ const (
 	KindWatch
 	KindProposal
 	KindMCPElicitation
+	KindReminder
 )
 
 // SourceStage is the stage a source's rows sit in, which fixes where they
@@ -108,6 +113,8 @@ func SourceStage(kind Kind) StageID {
 		return PersonDeletion
 	case KindProposal:
 		return PersonProposal
+	case KindReminder:
+		return PersonReminder
 	default:
 		return Unavailable
 	}

@@ -49,6 +49,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     $core.String? operationId,
     $core.String? serverName,
     $core.String? toolName,
+    $core.String? reminderId,
+    $core.String? reminderTitle,
+    $1.Timestamp? reminderDueAt,
+    $core.String? reminderDeliveryStatus,
   }) {
     final result = AttentionRow._();
     if (stage != null) result.stage = stage;
@@ -73,6 +77,11 @@ class AttentionRow extends $pb.GeneratedMessage {
     if (operationId != null) result.operationId = operationId;
     if (serverName != null) result.serverName = serverName;
     if (toolName != null) result.toolName = toolName;
+    if (reminderId != null) result.reminderId = reminderId;
+    if (reminderTitle != null) result.reminderTitle = reminderTitle;
+    if (reminderDueAt != null) result.reminderDueAt = reminderDueAt;
+    if (reminderDeliveryStatus != null)
+      result.reminderDeliveryStatus = reminderDeliveryStatus;
     return result;
   }
 
@@ -114,6 +123,11 @@ class AttentionRow extends $pb.GeneratedMessage {
     ..aOS(20, _omitFieldNames ? '' : 'operationId')
     ..aOS(21, _omitFieldNames ? '' : 'serverName')
     ..aOS(22, _omitFieldNames ? '' : 'toolName')
+    ..aOS(23, _omitFieldNames ? '' : 'reminderId')
+    ..aOS(24, _omitFieldNames ? '' : 'reminderTitle')
+    ..aOM<$1.Timestamp>(25, _omitFieldNames ? '' : 'reminderDueAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOS(26, _omitFieldNames ? '' : 'reminderDeliveryStatus')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -360,6 +374,46 @@ class AttentionRow extends $pb.GeneratedMessage {
   $core.bool hasToolName() => $_has(21);
   @$pb.TagNumber(22)
   void clearToolName() => $_clearField(22);
+
+  /// Set on a due/missed reminder row (PRS-001). Carries summary metadata only,
+  /// never the reminder's body text.
+  @$pb.TagNumber(23)
+  $core.String get reminderId => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set reminderId($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasReminderId() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearReminderId() => $_clearField(23);
+
+  @$pb.TagNumber(24)
+  $core.String get reminderTitle => $_getSZ(23);
+  @$pb.TagNumber(24)
+  set reminderTitle($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasReminderTitle() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearReminderTitle() => $_clearField(24);
+
+  @$pb.TagNumber(25)
+  $1.Timestamp get reminderDueAt => $_getN(24);
+  @$pb.TagNumber(25)
+  set reminderDueAt($1.Timestamp value) => $_setField(25, value);
+  @$pb.TagNumber(25)
+  $core.bool hasReminderDueAt() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearReminderDueAt() => $_clearField(25);
+  @$pb.TagNumber(25)
+  $1.Timestamp ensureReminderDueAt() => $_ensure(24);
+
+  @$pb.TagNumber(26)
+  $core.String get reminderDeliveryStatus => $_getSZ(25);
+  @$pb.TagNumber(26)
+  set reminderDeliveryStatus($core.String value) => $_setString(25, value);
+  @$pb.TagNumber(26)
+  $core.bool hasReminderDeliveryStatus() => $_has(25);
+  @$pb.TagNumber(26)
+  void clearReminderDeliveryStatus() => $_clearField(26);
 }
 
 class ListAttentionRequest extends $pb.GeneratedMessage {

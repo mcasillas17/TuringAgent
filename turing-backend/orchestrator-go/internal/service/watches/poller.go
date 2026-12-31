@@ -206,10 +206,11 @@ func (s *Server) runWatchPoll(pollCtx context.Context, watchID string) error {
 
 	httpClient := s.pollHTTPClient()
 	runDefaults := repository.AutomationRunDefaults{
-		AgentID:         "general_assistant",
-		ModelProvider:   backendegress.LocalProvider,
-		Model:           s.opts.LocalModel,
-		ValidateRouting: s.opts.ValidateRouting,
+		AgentID:             "general_assistant",
+		ModelProvider:       backendegress.LocalProvider,
+		Model:               s.opts.LocalModel,
+		ValidateRouting:     s.opts.ValidateRouting,
+		ResolveCapabilities: s.opts.ResolveCapabilities,
 	}
 
 	for step := 0; step < numRepos; step++ {

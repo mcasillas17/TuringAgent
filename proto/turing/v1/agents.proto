@@ -5,6 +5,7 @@ package turing.v1;
 option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
 
 import "google/protobuf/timestamp.proto";
+import "turing/v1/common.proto";
 
 // Which vendor an external agent is. Shapes labels, suggested endpoints and
 // default token budgets, and lets AUTO wire-protocol selection choose the
@@ -65,6 +66,9 @@ message ExternalAgent {
   // Operator-declared vision support for this external agent's model. Image
   // attachments are refused before enqueue unless this is true.
   bool supports_vision = 13;
+  // Versioned provider capability metadata (PROV-002): explicit operator
+  // declarations merged with conservative provider/wire-protocol fallbacks.
+  ProviderCapabilityRecord capabilities = 14;
 }
 
 message CreateExternalAgentRequest {
@@ -77,6 +81,7 @@ message CreateExternalAgentRequest {
   int32 context_window_tokens = 7;
   int32 max_output_tokens = 8;
   bool supports_vision = 9;
+  ProviderCapabilityRecord capabilities = 10;
 }
 
 message UpdateExternalAgentRequest {
@@ -90,6 +95,7 @@ message UpdateExternalAgentRequest {
   int32 context_window_tokens = 8;
   int32 max_output_tokens = 9;
   bool supports_vision = 10;
+  ProviderCapabilityRecord capabilities = 11;
 }
 
 message DeleteExternalAgentRequest {

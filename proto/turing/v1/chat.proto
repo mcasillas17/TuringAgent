@@ -28,6 +28,11 @@ message SendMessageRequest {
   MemoryControl memory_control = 12;
   // Staged attachment IDs belonging to session_id to bind to this user turn.
   repeated string attachment_ids = 13;
+  // Optional PROV-002 pre-enqueue capability requirements. Any unsupported
+  // modality, reasoning effort, or output-token target fails BEFORE enqueue.
+  repeated ModelModality required_modalities = 14;
+  ReasoningEffort reasoning_effort = 15;
+  int32 required_max_output_tokens = 16;
 }
 
 // Side-effect-free preflight for the exact SendMessage payload that may leave
@@ -46,6 +51,9 @@ message PrepareRemoteEgressRequest {
   MemoryControl memory_control = 11;
   // Staged attachment IDs belonging to session_id to bind to this user turn.
   repeated string attachment_ids = 12;
+  repeated ModelModality required_modalities = 13;
+  ReasoningEffort reasoning_effort = 14;
+  int32 required_max_output_tokens = 15;
 }
 
 message PrepareRemoteEgressResponse {

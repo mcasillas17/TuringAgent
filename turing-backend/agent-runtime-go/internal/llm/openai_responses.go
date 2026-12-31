@@ -183,15 +183,20 @@ type openAIResponsesTool struct {
 	Strict      bool           `json:"strict"`
 }
 
+type openAIResponsesReasoning struct {
+	Effort string `json:"effort"`
+}
+
 type openAIResponsesRequest struct {
-	Model           string                `json:"model"`
-	Stream          bool                  `json:"stream"`
-	Store           bool                  `json:"store"`
-	MaxOutputTokens int                   `json:"max_output_tokens,omitempty"`
-	Temperature     *float64              `json:"temperature,omitempty"`
-	Instructions    string                `json:"instructions,omitempty"`
-	Input           []any                 `json:"input"`
-	Tools           []openAIResponsesTool `json:"tools,omitempty"`
+	Model           string                    `json:"model"`
+	Stream          bool                      `json:"stream"`
+	Store           bool                      `json:"store"`
+	MaxOutputTokens int                       `json:"max_output_tokens,omitempty"`
+	Temperature     *float64                  `json:"temperature,omitempty"`
+	Instructions    string                    `json:"instructions,omitempty"`
+	Input           []any                     `json:"input"`
+	Tools           []openAIResponsesTool     `json:"tools,omitempty"`
+	Reasoning       *openAIResponsesReasoning `json:"reasoning,omitempty"`
 }
 
 func (p *OpenAIResponses) marshalRequest(req ChatRequest) ([]byte, openAIToolAliases, error) {
@@ -310,6 +315,9 @@ func (p *OpenAIResponses) marshalRequest(req ChatRequest) ([]byte, openAIToolAli
 	if req.Temperature != 0 {
 		temp := req.Temperature
 		wireReq.Temperature = &temp
+	}
+	if effort := normalizedReasoningEffort(req.ReasoningEffort); effort != "" {
+		wireReq.Reasoning = &openAIResponsesReasoning{Effort: effort}
 	}
 	body, err := json.Marshal(wireReq)
 	return body, aliases, err

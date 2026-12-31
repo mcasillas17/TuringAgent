@@ -17,6 +17,39 @@ import (
 // Layout is the fixed-width UTC representation used for persisted timestamps.
 const Layout = "2006-01-02T15:04:05.000000000Z"
 
+// WallClockLayout is the timezone-naive local wall-clock anchor format used by
+// prospective-memory reminders (PRS-001) to resolve IANA DST transitions
+// deterministically without ever comparing wall-clock strings as UTC order keys.
+const (
+	WallClockLayout      = "2006-01-02T15:04:05"
+	WallClockShortLayout = "2006-01-02T15:04"
+)
+
+// FormatWallClock renders value in loc using WallClockLayout.
+func FormatWallClock(value time.Time, loc *time.Location) string {
+	return value.In(loc).Format(WallClockLayout)
+}
+
+// ParseWallClock parses a local wall-clock string ("YYYY-MM-DDTHH:MM" or
+// "YYYY-MM-DDTHH:MM:SS") and returns the parsed wall components plus its
+// canonical WallClockLayout string.
+func ParseWallClock(raw string) (time.Time, string, error) {
+	var parsed time.Time
+	var err error
+	switch len(raw) {
+	case len(WallClockLayout):
+		parsed, err = time.Parse(WallClockLayout, raw)
+	case len(WallClockShortLayout):
+		parsed, err = time.Parse(WallClockShortLayout, raw)
+	default:
+		return time.Time{}, "", ErrInvalidTimestamp
+	}
+	if err != nil {
+		return time.Time{}, "", ErrInvalidTimestamp
+	}
+	return parsed, parsed.Format(WallClockLayout), nil
+}
+
 var (
 	// ErrInvalidTimestamp names the class of problem without echoing the value.
 	// Legacy values come from database rows, and a parser error is not a safe

@@ -163,6 +163,423 @@ class MemoryControl extends $pb.GeneratedMessage {
   void clearExternalDelegationEnabled() => $_clearField(7);
 }
 
+/// Declared reasoning controls for one model capability record (PROV-002).
+class ReasoningCapability extends $pb.GeneratedMessage {
+  factory ReasoningCapability({
+    $core.bool? supported,
+    $core.Iterable<ReasoningEffort>? supportedEfforts,
+    $core.bool? supportsBudgetTokens,
+  }) {
+    final result = ReasoningCapability._();
+    if (supported != null) result.supported = supported;
+    if (supportedEfforts != null)
+      result.supportedEfforts.addAll(supportedEfforts);
+    if (supportsBudgetTokens != null)
+      result.supportsBudgetTokens = supportsBudgetTokens;
+    return result;
+  }
+
+  ReasoningCapability._();
+
+  factory ReasoningCapability.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReasoningCapability()..mergeFromBuffer(data, registry);
+  factory ReasoningCapability.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ReasoningCapability()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ReasoningCapability',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ReasoningCapability.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'supported')
+    ..pc<ReasoningEffort>(
+        2, _omitFieldNames ? '' : 'supportedEfforts', $pb.PbFieldType.KE,
+        valueOf: ReasoningEffort.valueOf,
+        enumValues: ReasoningEffort.values,
+        defaultEnumValue: ReasoningEffort.REASONING_EFFORT_UNSPECIFIED)
+    ..aOB(3, _omitFieldNames ? '' : 'supportsBudgetTokens')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReasoningCapability clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ReasoningCapability copyWith(void Function(ReasoningCapability) updates) =>
+      super.copyWith((message) => updates(message as ReasoningCapability))
+          as ReasoningCapability;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use ReasoningCapability() / ReasoningCapability.new instead')
+  static ReasoningCapability create() => ReasoningCapability._();
+  static $pb.GeneratedMessage $_createMessage() => ReasoningCapability._();
+  @$core.override
+  ReasoningCapability createEmptyInstance() => ReasoningCapability._();
+  @$core.pragma('dart2js:noInline')
+  static ReasoningCapability getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ReasoningCapability>(
+          ReasoningCapability.$_createMessage);
+  static ReasoningCapability? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get supported => $_getBF(0);
+  @$pb.TagNumber(1)
+  set supported($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSupported() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSupported() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<ReasoningEffort> get supportedEfforts => $_getList(1);
+
+  @$pb.TagNumber(3)
+  $core.bool get supportsBudgetTokens => $_getBF(2);
+  @$pb.TagNumber(3)
+  set supportsBudgetTokens($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSupportsBudgetTokens() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSupportsBudgetTokens() => $_clearField(3);
+}
+
+/// Versioned provider capability record (PROV-002), populated from explicit
+/// configuration or safe provider discovery with conservative fallbacks, and
+/// frozen onto each queued run so later capability refreshes never rewrite
+/// queued-run truth.
+class ProviderCapabilityRecord extends $pb.GeneratedMessage {
+  factory ProviderCapabilityRecord({
+    $core.int? version,
+    CapabilitySource? source,
+    $core.int? contextWindowTokens,
+    $core.int? maxOutputTokens,
+    $core.Iterable<ModelModality>? supportedModalities,
+    $core.bool? supportsTools,
+    $core.bool? supportsNativeUsage,
+    ReasoningCapability? reasoning,
+    $0.Timestamp? discoveredAt,
+  }) {
+    final result = ProviderCapabilityRecord._();
+    if (version != null) result.version = version;
+    if (source != null) result.source = source;
+    if (contextWindowTokens != null)
+      result.contextWindowTokens = contextWindowTokens;
+    if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
+    if (supportedModalities != null)
+      result.supportedModalities.addAll(supportedModalities);
+    if (supportsTools != null) result.supportsTools = supportsTools;
+    if (supportsNativeUsage != null)
+      result.supportsNativeUsage = supportsNativeUsage;
+    if (reasoning != null) result.reasoning = reasoning;
+    if (discoveredAt != null) result.discoveredAt = discoveredAt;
+    return result;
+  }
+
+  ProviderCapabilityRecord._();
+
+  factory ProviderCapabilityRecord.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProviderCapabilityRecord()..mergeFromBuffer(data, registry);
+  factory ProviderCapabilityRecord.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ProviderCapabilityRecord()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ProviderCapabilityRecord',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ProviderCapabilityRecord.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'version')
+    ..aE<CapabilitySource>(2, _omitFieldNames ? '' : 'source',
+        enumValues: CapabilitySource.values)
+    ..aI(3, _omitFieldNames ? '' : 'contextWindowTokens')
+    ..aI(4, _omitFieldNames ? '' : 'maxOutputTokens')
+    ..pc<ModelModality>(
+        5, _omitFieldNames ? '' : 'supportedModalities', $pb.PbFieldType.KE,
+        valueOf: ModelModality.valueOf,
+        enumValues: ModelModality.values,
+        defaultEnumValue: ModelModality.MODEL_MODALITY_UNSPECIFIED)
+    ..aOB(6, _omitFieldNames ? '' : 'supportsTools')
+    ..aOB(7, _omitFieldNames ? '' : 'supportsNativeUsage')
+    ..aOM<ReasoningCapability>(8, _omitFieldNames ? '' : 'reasoning',
+        subBuilder: ReasoningCapability.$_createMessage)
+    ..aOM<$0.Timestamp>(9, _omitFieldNames ? '' : 'discoveredAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProviderCapabilityRecord clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ProviderCapabilityRecord copyWith(
+          void Function(ProviderCapabilityRecord) updates) =>
+      super.copyWith((message) => updates(message as ProviderCapabilityRecord))
+          as ProviderCapabilityRecord;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ProviderCapabilityRecord() / ProviderCapabilityRecord.new instead')
+  static ProviderCapabilityRecord create() => ProviderCapabilityRecord._();
+  static $pb.GeneratedMessage $_createMessage() => ProviderCapabilityRecord._();
+  @$core.override
+  ProviderCapabilityRecord createEmptyInstance() =>
+      ProviderCapabilityRecord._();
+  @$core.pragma('dart2js:noInline')
+  static ProviderCapabilityRecord getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ProviderCapabilityRecord>(
+          ProviderCapabilityRecord.$_createMessage);
+  static ProviderCapabilityRecord? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get version => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set version($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasVersion() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearVersion() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  CapabilitySource get source => $_getN(1);
+  @$pb.TagNumber(2)
+  set source(CapabilitySource value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSource() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSource() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get contextWindowTokens => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set contextWindowTokens($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasContextWindowTokens() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearContextWindowTokens() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.int get maxOutputTokens => $_getIZ(3);
+  @$pb.TagNumber(4)
+  set maxOutputTokens($core.int value) => $_setSignedInt32(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasMaxOutputTokens() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearMaxOutputTokens() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<ModelModality> get supportedModalities => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $core.bool get supportsTools => $_getBF(5);
+  @$pb.TagNumber(6)
+  set supportsTools($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSupportsTools() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSupportsTools() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.bool get supportsNativeUsage => $_getBF(6);
+  @$pb.TagNumber(7)
+  set supportsNativeUsage($core.bool value) => $_setBool(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSupportsNativeUsage() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSupportsNativeUsage() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  ReasoningCapability get reasoning => $_getN(7);
+  @$pb.TagNumber(8)
+  set reasoning(ReasoningCapability value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasReasoning() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearReasoning() => $_clearField(8);
+  @$pb.TagNumber(8)
+  ReasoningCapability ensureReasoning() => $_ensure(7);
+
+  @$pb.TagNumber(9)
+  $0.Timestamp get discoveredAt => $_getN(8);
+  @$pb.TagNumber(9)
+  set discoveredAt($0.Timestamp value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasDiscoveredAt() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearDiscoveredAt() => $_clearField(9);
+  @$pb.TagNumber(9)
+  $0.Timestamp ensureDiscoveredAt() => $_ensure(8);
+}
+
+/// Durable, source-linked token-aware conversation summary (MEM-014).
+/// Invalidated and removed whenever the session or any source message is
+/// deleted.
+class SessionSummary extends $pb.GeneratedMessage {
+  factory SessionSummary({
+    $core.String? summaryId,
+    $core.String? sessionId,
+    $fixnum.Int64? upToSequence,
+    $core.String? upToMessageId,
+    $core.String? summaryText,
+    $core.Iterable<$core.String>? sourceMessageIds,
+    $core.int? estimatedTokens,
+    $core.String? modelProvider,
+    $core.String? modelName,
+    $0.Timestamp? createdAt,
+  }) {
+    final result = SessionSummary._();
+    if (summaryId != null) result.summaryId = summaryId;
+    if (sessionId != null) result.sessionId = sessionId;
+    if (upToSequence != null) result.upToSequence = upToSequence;
+    if (upToMessageId != null) result.upToMessageId = upToMessageId;
+    if (summaryText != null) result.summaryText = summaryText;
+    if (sourceMessageIds != null)
+      result.sourceMessageIds.addAll(sourceMessageIds);
+    if (estimatedTokens != null) result.estimatedTokens = estimatedTokens;
+    if (modelProvider != null) result.modelProvider = modelProvider;
+    if (modelName != null) result.modelName = modelName;
+    if (createdAt != null) result.createdAt = createdAt;
+    return result;
+  }
+
+  SessionSummary._();
+
+  factory SessionSummary.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SessionSummary()..mergeFromBuffer(data, registry);
+  factory SessionSummary.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SessionSummary()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SessionSummary',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SessionSummary.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'summaryId')
+    ..aOS(2, _omitFieldNames ? '' : 'sessionId')
+    ..aInt64(3, _omitFieldNames ? '' : 'upToSequence')
+    ..aOS(4, _omitFieldNames ? '' : 'upToMessageId')
+    ..aOS(5, _omitFieldNames ? '' : 'summaryText')
+    ..pPS(6, _omitFieldNames ? '' : 'sourceMessageIds')
+    ..aI(7, _omitFieldNames ? '' : 'estimatedTokens')
+    ..aOS(8, _omitFieldNames ? '' : 'modelProvider')
+    ..aOS(9, _omitFieldNames ? '' : 'modelName')
+    ..aOM<$0.Timestamp>(10, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $0.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SessionSummary clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SessionSummary copyWith(void Function(SessionSummary) updates) =>
+      super.copyWith((message) => updates(message as SessionSummary))
+          as SessionSummary;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SessionSummary() / SessionSummary.new instead')
+  static SessionSummary create() => SessionSummary._();
+  static $pb.GeneratedMessage $_createMessage() => SessionSummary._();
+  @$core.override
+  SessionSummary createEmptyInstance() => SessionSummary._();
+  @$core.pragma('dart2js:noInline')
+  static SessionSummary getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SessionSummary>(
+          SessionSummary.$_createMessage);
+  static SessionSummary? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get summaryId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set summaryId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSummaryId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSummaryId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get sessionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set sessionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSessionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSessionId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get upToSequence => $_getI64(2);
+  @$pb.TagNumber(3)
+  set upToSequence($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUpToSequence() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUpToSequence() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get upToMessageId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set upToMessageId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUpToMessageId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUpToMessageId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get summaryText => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set summaryText($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSummaryText() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSummaryText() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get sourceMessageIds => $_getList(5);
+
+  @$pb.TagNumber(7)
+  $core.int get estimatedTokens => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set estimatedTokens($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasEstimatedTokens() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearEstimatedTokens() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get modelProvider => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set modelProvider($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasModelProvider() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearModelProvider() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get modelName => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set modelName($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasModelName() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearModelName() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $0.Timestamp get createdAt => $_getN(9);
+  @$pb.TagNumber(10)
+  set createdAt($0.Timestamp value) => $_setField(10, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCreatedAt() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCreatedAt() => $_clearField(10);
+  @$pb.TagNumber(10)
+  $0.Timestamp ensureCreatedAt() => $_ensure(9);
+}
+
 /// The durable, self-contained answer to "what happened to this run", carried on
 /// history and on every lifecycle event so a reopened session and a live stream
 /// agree without replaying the timeline.
@@ -725,6 +1142,7 @@ class ModelCapability extends $pb.GeneratedMessage {
     $core.int? maxContextTokens,
     $core.String? engine,
     $core.bool? supportsVision,
+    ProviderCapabilityRecord? capabilities,
   }) {
     final result = ModelCapability._();
     if (provider != null) result.provider = provider;
@@ -732,6 +1150,7 @@ class ModelCapability extends $pb.GeneratedMessage {
     if (maxContextTokens != null) result.maxContextTokens = maxContextTokens;
     if (engine != null) result.engine = engine;
     if (supportsVision != null) result.supportsVision = supportsVision;
+    if (capabilities != null) result.capabilities = capabilities;
     return result;
   }
 
@@ -754,6 +1173,8 @@ class ModelCapability extends $pb.GeneratedMessage {
     ..aI(3, _omitFieldNames ? '' : 'maxContextTokens')
     ..aOS(4, _omitFieldNames ? '' : 'engine')
     ..aOB(5, _omitFieldNames ? '' : 'supportsVision')
+    ..aOM<ProviderCapabilityRecord>(6, _omitFieldNames ? '' : 'capabilities',
+        subBuilder: ProviderCapabilityRecord.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -828,6 +1249,19 @@ class ModelCapability extends $pb.GeneratedMessage {
   $core.bool hasSupportsVision() => $_has(4);
   @$pb.TagNumber(5)
   void clearSupportsVision() => $_clearField(5);
+
+  /// Versioned capability metadata (PROV-002): context/output limits,
+  /// supported modalities, tool calling, native usage, and reasoning controls.
+  @$pb.TagNumber(6)
+  ProviderCapabilityRecord get capabilities => $_getN(5);
+  @$pb.TagNumber(6)
+  set capabilities(ProviderCapabilityRecord value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCapabilities() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCapabilities() => $_clearField(6);
+  @$pb.TagNumber(6)
+  ProviderCapabilityRecord ensureCapabilities() => $_ensure(5);
 }
 
 class ProviderConfig extends $pb.GeneratedMessage {

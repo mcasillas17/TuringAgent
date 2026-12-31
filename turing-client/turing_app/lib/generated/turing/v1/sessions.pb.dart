@@ -1465,6 +1465,7 @@ class DeleteMessageResponse extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? deletedMessageIds,
     $core.int? deletedCandidateCount,
     $core.int? withdrawnNoteCount,
+    $core.int? deletedSummaryCount,
   }) {
     final result = DeleteMessageResponse._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -1475,6 +1476,8 @@ class DeleteMessageResponse extends $pb.GeneratedMessage {
       result.deletedCandidateCount = deletedCandidateCount;
     if (withdrawnNoteCount != null)
       result.withdrawnNoteCount = withdrawnNoteCount;
+    if (deletedSummaryCount != null)
+      result.deletedSummaryCount = deletedSummaryCount;
     return result;
   }
 
@@ -1496,6 +1499,7 @@ class DeleteMessageResponse extends $pb.GeneratedMessage {
     ..pPS(3, _omitFieldNames ? '' : 'deletedMessageIds')
     ..aI(4, _omitFieldNames ? '' : 'deletedCandidateCount')
     ..aI(5, _omitFieldNames ? '' : 'withdrawnNoteCount')
+    ..aI(6, _omitFieldNames ? '' : 'deletedSummaryCount')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1562,6 +1566,162 @@ class DeleteMessageResponse extends $pb.GeneratedMessage {
   $core.bool hasWithdrawnNoteCount() => $_has(4);
   @$pb.TagNumber(5)
   void clearWithdrawnNoteCount() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get deletedSummaryCount => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set deletedSummaryCount($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasDeletedSummaryCount() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearDeletedSummaryCount() => $_clearField(6);
+}
+
+class ListSessionSummariesRequest extends $pb.GeneratedMessage {
+  factory ListSessionSummariesRequest({
+    $core.String? sessionId,
+    $core.String? beforeMessageId,
+    $core.int? limit,
+  }) {
+    final result = ListSessionSummariesRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (beforeMessageId != null) result.beforeMessageId = beforeMessageId;
+    if (limit != null) result.limit = limit;
+    return result;
+  }
+
+  ListSessionSummariesRequest._();
+
+  factory ListSessionSummariesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSessionSummariesRequest()..mergeFromBuffer(data, registry);
+  factory ListSessionSummariesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSessionSummariesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSessionSummariesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListSessionSummariesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(2, _omitFieldNames ? '' : 'beforeMessageId')
+    ..aI(3, _omitFieldNames ? '' : 'limit')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSessionSummariesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSessionSummariesRequest copyWith(
+          void Function(ListSessionSummariesRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListSessionSummariesRequest))
+          as ListSessionSummariesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSessionSummariesRequest() / ListSessionSummariesRequest.new instead')
+  static ListSessionSummariesRequest create() =>
+      ListSessionSummariesRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListSessionSummariesRequest._();
+  @$core.override
+  ListSessionSummariesRequest createEmptyInstance() =>
+      ListSessionSummariesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSessionSummariesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSessionSummariesRequest>(
+          ListSessionSummariesRequest.$_createMessage);
+  static ListSessionSummariesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  /// Optional anchor message id: when set, only summaries strictly preceding
+  /// this message's sequence are returned.
+  @$pb.TagNumber(2)
+  $core.String get beforeMessageId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set beforeMessageId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasBeforeMessageId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearBeforeMessageId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get limit => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set limit($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasLimit() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearLimit() => $_clearField(3);
+}
+
+class ListSessionSummariesResponse extends $pb.GeneratedMessage {
+  factory ListSessionSummariesResponse({
+    $core.Iterable<$2.SessionSummary>? summaries,
+  }) {
+    final result = ListSessionSummariesResponse._();
+    if (summaries != null) result.summaries.addAll(summaries);
+    return result;
+  }
+
+  ListSessionSummariesResponse._();
+
+  factory ListSessionSummariesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSessionSummariesResponse()..mergeFromBuffer(data, registry);
+  factory ListSessionSummariesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSessionSummariesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSessionSummariesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListSessionSummariesResponse.$_createMessage)
+    ..pPM<$2.SessionSummary>(1, _omitFieldNames ? '' : 'summaries',
+        subBuilder: $2.SessionSummary.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSessionSummariesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSessionSummariesResponse copyWith(
+          void Function(ListSessionSummariesResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListSessionSummariesResponse))
+          as ListSessionSummariesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSessionSummariesResponse() / ListSessionSummariesResponse.new instead')
+  static ListSessionSummariesResponse create() =>
+      ListSessionSummariesResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListSessionSummariesResponse._();
+  @$core.override
+  ListSessionSummariesResponse createEmptyInstance() =>
+      ListSessionSummariesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSessionSummariesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSessionSummariesResponse>(
+          ListSessionSummariesResponse.$_createMessage);
+  static ListSessionSummariesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$2.SessionSummary> get summaries => $_getList(0);
 }
 
 class SearchHit extends $pb.GeneratedMessage {

@@ -27,6 +27,9 @@ mixin NoAutomationsApi {
     required AutomationSchedule schedule,
     required bool enabled,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   }) async =>
       throw UnimplementedError('this test does not exercise automations');
 
@@ -36,6 +39,9 @@ mixin NoAutomationsApi {
     required String prompt,
     required AutomationSchedule schedule,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   }) async =>
       throw UnimplementedError('this test does not exercise automations');
 

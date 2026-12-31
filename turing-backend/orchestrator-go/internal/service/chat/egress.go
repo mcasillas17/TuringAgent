@@ -16,6 +16,7 @@ import (
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/webhooksign"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
+	agentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/agents"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -578,8 +579,16 @@ func (s *Server) prepareEgressInput(req *turingv1.PrepareRemoteEgressRequest) (r
 			return repository.EnqueueUserMessageInput{}, status.Error(codes.InvalidArgument, "requested tool name is too long")
 		}
 	}
-	if req.GetRequiredContextTokens() < 0 || req.GetMinimumWorkerMaxConcurrentRuns() < 0 {
+	if req.GetRequiredContextTokens() < 0 || req.GetRequiredMaxOutputTokens() < 0 || req.GetMinimumWorkerMaxConcurrentRuns() < 0 {
 		return repository.EnqueueUserMessageInput{}, status.Error(codes.InvalidArgument, "routing limits must be non-negative")
+	}
+	requiredModalities, err := requestModalities(req.GetRequiredModalities())
+	if err != nil {
+		return repository.EnqueueUserMessageInput{}, err
+	}
+	reasoningEffort, err := agentsvc.ReasoningEffortFromProto(req.GetReasoningEffort())
+	if err != nil {
+		return repository.EnqueueUserMessageInput{}, err
 	}
 	agentID, err := requestAgentID(req.GetAgentId())
 	if err != nil {
@@ -608,6 +617,9 @@ func (s *Server) prepareEgressInput(req *turingv1.PrepareRemoteEgressRequest) (r
 		RequestedModel: req.GetModel(),
 		IdempotencyKey: req.GetIdempotencyKey(), RequestedTools: requestedTools,
 		RequiredContextTokens:          int(req.GetRequiredContextTokens()),
+		RequiredMaxOutputTokens:        int(req.GetRequiredMaxOutputTokens()),
+		RequiredModalities:             requiredModalities,
+		ReasoningEffort:                reasoningEffort,
 		MinimumWorkerMaxConcurrentRuns: int(req.GetMinimumWorkerMaxConcurrentRuns()),
 		MemoryControl:                  memoryControlFromProto(req.GetMemoryControl()),
 		AttachmentIDs:                  attachmentIDs,
@@ -683,13 +695,22 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			break
 		}
 	}
+	var externalAgentCaps *repository.ProviderCapabilityRecord
+	if routed {
+		eff := repository.EffectiveExternalAgentCapabilities(agent)
+		externalAgentCaps = eff.Clone()
+	}
 	route := repository.RoutingRequirements{
 		AgentID: input.AgentID, ModelProvider: resolved.Provider, Model: resolved.Model,
 		RequestedTools:                 input.RequestedTools,
 		RequiredContextTokens:          input.RequiredContextTokens,
+		RequiredMaxOutputTokens:        input.RequiredMaxOutputTokens,
+		RequiredModalities:             input.RequiredModalities,
+		ReasoningEffort:                input.ReasoningEffort,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		ExternalAgent:                  routed, ExternalAgentCredentialRef: externalCredentialRef,
 		ExternalAgentSupportsVision: agent.SupportsVision,
+		ExternalAgentCapabilities:   externalAgentCaps,
 		RequiresAttachments:         len(stagedAttachments) > 0,
 		RequiresVision:              hasImageAttachments,
 	}
@@ -726,7 +747,9 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 		}
 		resolved.SelectedTools = egressSelection(source, route, offeredTeam)
 	} else if source, ok := s.runtime.(liveToolSource); ok {
-		resolved.SelectedTools = source.LiveToolNames()
+		if externalAgentCaps == nil || externalAgentCaps.SupportsTools {
+			resolved.SelectedTools = source.LiveToolNames()
+		}
 	}
 	// Narrow memory tools to those allowed by the resolved per-run memory
 	// policy so disabled memory tiers are neither offered nor disclosed.
@@ -1018,6 +1041,9 @@ func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, erro
 		IdempotencyKey                 string                    `json:"idempotency_key"`
 		RequestedTools                 []string                  `json:"requested_tools"`
 		RequiredContextTokens          int                       `json:"required_context_tokens"`
+		RequiredMaxOutputTokens        int                       `json:"required_max_output_tokens,omitempty"`
+		RequiredModalities             []string                  `json:"required_modalities,omitempty"`
+		ReasoningEffort                string                    `json:"reasoning_effort,omitempty"`
 		MinimumWorkerMaxConcurrentRuns int                       `json:"minimum_worker_max_concurrent_runs"`
 		MemoryControl                  *repository.MemoryControl `json:"memory_control,omitempty"`
 		AttachmentIDs                  []string                  `json:"attachment_ids,omitempty"`
@@ -1028,6 +1054,9 @@ func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, erro
 		IdempotencyKey:                 input.IdempotencyKey,
 		RequestedTools:                 append([]string(nil), input.RequestedTools...),
 		RequiredContextTokens:          input.RequiredContextTokens,
+		RequiredMaxOutputTokens:        input.RequiredMaxOutputTokens,
+		RequiredModalities:             append([]string(nil), input.RequiredModalities...),
+		ReasoningEffort:                input.ReasoningEffort,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		MemoryControl:                  memCtrl,
 		AttachmentIDs:                  attachmentIDs,

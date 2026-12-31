@@ -76,6 +76,13 @@ class SessionServiceClient extends $grpc.Client {
     return $createUnaryCall(_$listMessages, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.ListSessionSummariesResponse> listSessionSummaries(
+    $0.ListSessionSummariesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listSessionSummaries, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.DeleteMessageResponse> deleteMessage(
     $0.DeleteMessageRequest request, {
     $grpc.CallOptions? options,
@@ -172,6 +179,11 @@ class SessionServiceClient extends $grpc.Client {
           '/turing.v1.SessionService/ListMessages',
           ($0.ListMessagesRequest value) => value.writeToBuffer(),
           $0.ListMessagesResponse.fromBuffer);
+  static final _$listSessionSummaries = $grpc.ClientMethod<
+          $0.ListSessionSummariesRequest, $0.ListSessionSummariesResponse>(
+      '/turing.v1.SessionService/ListSessionSummaries',
+      ($0.ListSessionSummariesRequest value) => value.writeToBuffer(),
+      $0.ListSessionSummariesResponse.fromBuffer);
   static final _$deleteMessage =
       $grpc.ClientMethod<$0.DeleteMessageRequest, $0.DeleteMessageResponse>(
           '/turing.v1.SessionService/DeleteMessage',
@@ -277,6 +289,15 @@ abstract class SessionServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.ListMessagesRequest.fromBuffer(value),
             ($0.ListMessagesResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListSessionSummariesRequest,
+            $0.ListSessionSummariesResponse>(
+        'ListSessionSummaries',
+        listSessionSummaries_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListSessionSummariesRequest.fromBuffer(value),
+        ($0.ListSessionSummariesResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.DeleteMessageRequest, $0.DeleteMessageResponse>(
             'DeleteMessage',
@@ -407,6 +428,15 @@ abstract class SessionServiceBase extends $grpc.Service {
 
   $async.Future<$0.ListMessagesResponse> listMessages(
       $grpc.ServiceCall call, $0.ListMessagesRequest request);
+
+  $async.Future<$0.ListSessionSummariesResponse> listSessionSummaries_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListSessionSummariesRequest> $request) async {
+    return listSessionSummaries($call, await $request);
+  }
+
+  $async.Future<$0.ListSessionSummariesResponse> listSessionSummaries(
+      $grpc.ServiceCall call, $0.ListSessionSummariesRequest request);
 
   $async.Future<$0.DeleteMessageResponse> deleteMessage_Pre(
       $grpc.ServiceCall $call,

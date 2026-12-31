@@ -23,6 +23,7 @@ import '../models/memory.dart';
 import '../models/message.dart';
 import '../models/database_security.dart';
 import '../models/mcp_elicitation.dart';
+import '../models/reminder.dart';
 import '../models/mcp_server.dart';
 import '../models/model_provider.dart';
 import '../models/remote_egress.dart';
@@ -1604,6 +1605,9 @@ abstract class TuringApi implements RemoteEgressApi {
     required AutomationSchedule schedule,
     required bool enabled,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   });
 
   /// Enabling is deliberately NOT part of this: a save must not require
@@ -1615,6 +1619,9 @@ abstract class TuringApi implements RemoteEgressApi {
     required String prompt,
     required AutomationSchedule schedule,
     required List<AutomationTool> allowedTools,
+    AutomationResultPushPolicy resultPushPolicy =
+        AutomationResultPushPolicy.failuresOnly,
+    String resultChannelBindingId = '',
   });
 
   Future<Automation> setAutomationEnabled({
@@ -2217,6 +2224,95 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'watches_unsupported',
       message: 'This client cannot detach a watch thread session',
+    );
+  }
+
+  // --- PRS-001 Prospective Memory & Reminders ---
+
+  Future<List<Reminder>> listReminders({
+    List<ReminderStatus> statuses = const [],
+    bool includeTerminal = false,
+    int limit = 100,
+  }) async {
+    throw const TuringApiException(
+      code: 'reminders_unsupported',
+      message: 'This client cannot list reminders',
+    );
+  }
+
+  Future<Reminder> getReminder({required String reminderId}) async {
+    throw const TuringApiException(
+      code: 'reminders_unsupported',
+      message: 'This client cannot read a reminder',
+    );
+  }
+
+  Future<Reminder> createReminder({
+    required String title,
+    String body = '',
+    DateTime? dueAt,
+    String timezone = 'UTC',
+    String localDueWall = '',
+    String sessionId = '',
+    String automationId = '',
+    String channelBindingId = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'reminders_unsupported',
+      message: 'This client cannot create reminders',
+    );
+  }
+
+  Future<Reminder> updateReminder({
+    required String reminderId,
+    String title = '',
+    String body = '',
+    DateTime? dueAt,
+    String timezone = '',
+    String localDueWall = '',
+    bool preserveWallTime = false,
+    String sessionId = '',
+    String automationId = '',
+    String channelBindingId = '',
+    bool clearSessionId = false,
+    bool clearAutomationId = false,
+    bool clearChannelBindingId = false,
+  }) async {
+    throw const TuringApiException(
+      code: 'reminders_unsupported',
+      message: 'This client cannot update reminders',
+    );
+  }
+
+  Future<Reminder> snoozeReminder({
+    required String reminderId,
+    DateTime? snoozeUntil,
+    int durationMinutes = 0,
+  }) async {
+    throw const TuringApiException(
+      code: 'reminders_unsupported',
+      message: 'This client cannot snooze reminders',
+    );
+  }
+
+  Future<Reminder> completeReminder({required String reminderId}) async {
+    throw const TuringApiException(
+      code: 'reminders_unsupported',
+      message: 'This client cannot complete reminders',
+    );
+  }
+
+  Future<Reminder> cancelReminder({required String reminderId}) async {
+    throw const TuringApiException(
+      code: 'reminders_unsupported',
+      message: 'This client cannot cancel reminders',
+    );
+  }
+
+  Future<void> deleteReminder({required String reminderId}) async {
+    throw const TuringApiException(
+      code: 'reminders_unsupported',
+      message: 'This client cannot delete reminders',
     );
   }
 }
