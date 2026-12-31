@@ -535,14 +535,15 @@ var managedPseudoServerNames = map[string]struct{}{
 	"integrations": {},
 	"memory":       {},
 	"team":         {},
+	"web":          {},
 }
 
 func (s *Server) ListPseudoServerTools(ctx context.Context, req *turingv1.ListPseudoServerToolsRequest) (*turingv1.ListPseudoServerToolsResponse, error) {
 	if req == nil {
-		return nil, status.Error(codes.InvalidArgument, "server_name must be skills, integrations, memory, or team")
+		return nil, status.Error(codes.InvalidArgument, "server_name must be skills, integrations, memory, team, or web")
 	}
 	if _, managed := managedPseudoServerNames[req.GetServerName()]; !managed {
-		return nil, status.Error(codes.InvalidArgument, "server_name must be skills, integrations, memory, or team")
+		return nil, status.Error(codes.InvalidArgument, "server_name must be skills, integrations, memory, team, or web")
 	}
 	tools, err := s.repo.ListPseudoServerTools(ctx, req.GetServerName())
 	if err != nil {
@@ -1355,6 +1356,14 @@ func serverStatusMessage(server repository.MCPServerRecord, tools []repository.M
 	for _, tool := range tools {
 		if tool.Present && strings.HasPrefix(strings.ToLower(tool.Name), "team.") {
 			return repository.TeamToolCollisionReason(server.Name, tool.Name)
+		}
+	}
+	if repository.IsWebServerName(server.Name) {
+		return repository.WebServerCollisionReason
+	}
+	for _, tool := range tools {
+		if tool.Present && strings.HasPrefix(strings.ToLower(tool.Name), "web.") {
+			return repository.WebToolCollisionReason(server.Name, tool.Name)
 		}
 	}
 	return server.StatusError

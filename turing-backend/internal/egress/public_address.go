@@ -10,6 +10,10 @@ import (
 
 type LookupIP func(context.Context, string) ([]net.IPAddr, error)
 
+// ErrNonPublicAddress is returned when a remote host resolves to any
+// loopback, private, link-local, multicast, CGNAT, or special-use IP address.
+var ErrNonPublicAddress = errors.New("remote host must resolve only to public addresses")
+
 var specialUseNetworks = []netip.Prefix{
 	netip.MustParsePrefix("0.0.0.0/8"), netip.MustParsePrefix("100.64.0.0/10"),
 	netip.MustParsePrefix("192.0.0.0/24"), netip.MustParsePrefix("192.0.2.0/24"),
@@ -47,7 +51,7 @@ func ResolvePublicAddress(ctx context.Context, address string, lookup LookupIP) 
 		if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() ||
 			ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() ||
 			ip.IsUnspecified() || isSpecialUseAddress(ip) {
-			return "", errors.New("remote host must resolve only to public addresses")
+			return "", ErrNonPublicAddress
 		}
 	}
 	return net.JoinHostPort(addresses[0].IP.String(), port), nil

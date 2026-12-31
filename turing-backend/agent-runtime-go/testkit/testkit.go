@@ -113,6 +113,9 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 		MemoryTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewMemoryClient(client), nil
 		},
+		WebTools: func(context.Context) (agent.ToolLister, error) {
+			return mcp.NewWebClient(client), nil
+		},
 		Team: client,
 	}
 	// A test without an MCP server leaves it out rather than discovering

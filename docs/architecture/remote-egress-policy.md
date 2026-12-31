@@ -5,11 +5,12 @@
 Turing's default model route is local, served by Ollama or a configured
 same-machine OpenAI-compatible engine. Local inference alone does not require
 remote-egress consent; the API protocol does not determine locality.
-A run using a remote model, a registered remote MCP server, or a
-connected-account integration requires a disclosure from the orchestrator and
-the user's confirmation of that exact prepared send. A local-model turn may
-still need that decision for its remote tools. A specialist's task obtains its
-own decision, as described in [A specialist's task](#a-specialists-task).
+A run using a remote model, a registered remote MCP server, a
+connected-account integration, or an orchestrator-owned web tool (`web.search`
+/ `web.fetch`) requires a disclosure from the orchestrator and the user's
+confirmation of that exact prepared send. A local-model turn may still need
+that decision for its remote tools. A specialist's task obtains its own
+decision, as described in [A specialist's task](#a-specialists-task).
 
 ## One run, one decision
 
@@ -152,6 +153,21 @@ GitHub connection covers any repository that credential can reach. Because
 enabled integration tools may be called by a local run, connecting an account
 makes every local send ask until those tools are disabled.
 
+Orchestrator-owned web tools (`web.search` and `web.fetch`, enabled behind
+`TURING_WEB_ENABLED`) are the fourth egress path. Their signed entries
+(`web_destinations`) bind the exact search provider HTTPS endpoint for
+`web.search` and the active domain allowlist/denylist (`TURING_WEB_ALLOWED_DOMAINS`,
+`TURING_WEB_DENIED_DOMAINS`) for `web.fetch`. Every `web.search` call uses a
+no-redirect HTTPS client with credentials kept strictly in the orchestrator and
+redacted from responses and errors; every `web.fetch` call enforces HTTPS-only,
+re-validates every redirect hop against the domain policy and
+`ResolvePublicAddress` (refusing loopback, private, link-local, CGNAT
+`100.64.0.0/10`, multicast, and special-use addresses), rejects binaries and
+oversized responses, strips scripts/styles/comments, and wraps every result in
+a per-call cryptographic nonce frame (`WEB_SEARCH` / `WEB_FETCH`). Specialists
+declaring `web.*` reach them only through per-task child egress consent, and
+automations refuse `web` tools unconditionally.
+
 The local provider (`ollama` on the wire, whichever engine serves it: Ollama
 or an OpenAI-compatible server) is restricted to `localhost`,
 `host.docker.internal`, or a loopback IP literal, by `TURING_LOCAL_ENGINE_URL`
@@ -190,12 +206,13 @@ literal pre-bump number.
 
 A task Turing delegates gets its own consent, never Turing's. A specialist's
 model is always local, so only its tool calls can leave the machine: those to a
-connected account's integration or to a remote MCP server. A profile that
-declares such a tool lists it on the Agents page as one it asks about for each
-task (`AgentProfile.consent_tools`) when a team-protocol worker that can carry
-an egress decision serves it on the specialist's route; otherwise it is
-withheld with the route reason, and with no model it waits on the model like
-any other tool.
+connected account's integration, to a remote MCP server, or to an
+orchestrator-owned web tool (`web.*`). A profile that declares such a tool
+lists it on the Agents page as one it asks about for each task
+(`AgentProfile.consent_tools`) when a team-protocol worker that can carry an
+egress decision serves it on the specialist's route; otherwise it is withheld
+with the route reason, and with no model it waits on the model like any other
+tool.
 
 A task whose specialist has such tools is created as before, with its local
 tools only and no decision, but its `delegations` row records them

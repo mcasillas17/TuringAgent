@@ -160,6 +160,25 @@ type Config struct {
 	PublicTLSCertFile     string
 	PublicTLSKeyFile      string
 	PublicTLSClientCAFile string
+	// WebEnabled turns on the orchestrator-owned web.fetch and web.search tools.
+	WebEnabled bool
+	// WebSearchProvider selects the configured HTTPS search provider ("brave",
+	// "tavily", "generic", or "" when unconfigured).
+	WebSearchProvider string
+	// WebSearchEndpoint is an optional canonical HTTPS endpoint override
+	// (required when WebSearchProvider is "generic").
+	WebSearchEndpoint string
+	// WebSearchAPIKey is the orchestrator-only credential for the configured
+	// search provider. Never forwarded to the runtime or clients.
+	WebSearchAPIKey string
+	// WebAllowedDomains and WebDeniedDomains bound which public HTTPS hosts
+	// web.fetch may reach. Denied always takes precedence over Allowed.
+	WebAllowedDomains []string
+	WebDeniedDomains  []string
+	// WebMaxResponseBytes caps the raw HTTP response body size read per web call.
+	WebMaxResponseBytes int
+	// WebTimeoutMS caps each outbound HTTP request made by web tools.
+	WebTimeoutMS int
 }
 
 func Load() (Config, error) {
@@ -281,6 +300,44 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	agentTeamEnabled, err := boolValue("TURING_AGENT_TEAM_ENABLED", false)
 	if err != nil {
 		return Config{}, err
+	}
+	webEnabled, err := boolValue("TURING_WEB_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	webSearchProvider, webSearchEndpointObj, webSearchAPIKey, err := egress.ValidateWebSearchConfig(
+		env["TURING_WEB_SEARCH_PROVIDER"],
+		env["TURING_WEB_SEARCH_ENDPOINT"],
+		env["TURING_WEB_SEARCH_API_KEY"],
+	)
+	if err != nil {
+		return Config{}, err
+	}
+	webSearchEndpoint := webSearchEndpointObj.Canonical
+	webAllowedDomains, err := egress.ParseDomainRules(env["TURING_WEB_ALLOWED_DOMAINS"])
+	if err != nil {
+		return Config{}, fmt.Errorf("TURING_WEB_ALLOWED_DOMAINS: %w", err)
+	}
+	webDeniedDomains, err := egress.ParseDomainRules(env["TURING_WEB_DENIED_DOMAINS"])
+	if err != nil {
+		return Config{}, fmt.Errorf("TURING_WEB_DENIED_DOMAINS: %w", err)
+	}
+	if err := egress.ValidateWebFetchDestinationSize(webAllowedDomains, webDeniedDomains); err != nil {
+		return Config{}, err
+	}
+	webMaxResponseBytes, err := positiveIntValue("TURING_WEB_MAX_RESPONSE_BYTES", defaultWebMaxResponseBytes)
+	if err != nil {
+		return Config{}, err
+	}
+	if webMaxResponseBytes > maxWebResponseBytes {
+		return Config{}, fmt.Errorf("TURING_WEB_MAX_RESPONSE_BYTES must be between 1 and %d", maxWebResponseBytes)
+	}
+	webTimeoutMS, err := positiveIntValue("TURING_WEB_TIMEOUT_MS", defaultWebTimeoutMS)
+	if err != nil {
+		return Config{}, err
+	}
+	if webTimeoutMS > maxWebTimeoutMS {
+		return Config{}, fmt.Errorf("TURING_WEB_TIMEOUT_MS must be between 1 and %d", maxWebTimeoutMS)
 	}
 	approvalSecret, err := required("TURING_APPROVAL_JWT_SECRET")
 	if err != nil {
@@ -521,8 +578,23 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		PublicTLSCertFile:         publicTLSCertFile,
 		PublicTLSKeyFile:          publicTLSKeyFile,
 		PublicTLSClientCAFile:     publicTLSClientCAFile,
+		WebEnabled:                webEnabled,
+		WebSearchProvider:         webSearchProvider,
+		WebSearchEndpoint:         webSearchEndpoint,
+		WebSearchAPIKey:           webSearchAPIKey,
+		WebAllowedDomains:         webAllowedDomains,
+		WebDeniedDomains:          webDeniedDomains,
+		WebMaxResponseBytes:       webMaxResponseBytes,
+		WebTimeoutMS:              webTimeoutMS,
 	}, nil
 }
+
+const (
+	defaultWebMaxResponseBytes = 1 << 20
+	maxWebResponseBytes        = 10 << 20
+	defaultWebTimeoutMS        = 15000
+	maxWebTimeoutMS            = 120000
+)
 
 func parseCursorHMACKey(value string) ([32]byte, error) {
 	var key [32]byte

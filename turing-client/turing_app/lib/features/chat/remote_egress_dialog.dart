@@ -83,6 +83,58 @@ Future<bool> showRemoteEgressDialog(
                         ),
                       const SizedBox(height: 8),
                     ],
+                    if (disclosure.webDestinations.isNotEmpty) ...[
+                      _Heading(l10n.egressDialogWebHeading),
+                      const SizedBox(height: 8),
+                      for (final destination in disclosure.webDestinations)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${destination.displayName} · '
+                                '${destination.endpoint.isNotEmpty ? destination.endpoint : destination.endpointHost}',
+                              ),
+                              for (final tool in destination.tools)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 12,
+                                    top: 2,
+                                  ),
+                                  child: Text('web/$tool'),
+                                ),
+                              if (destination.allowedDomains.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 12,
+                                    top: 2,
+                                  ),
+                                  child: Text(
+                                    l10n.egressDialogWebAllowedDomains(
+                                      destination.allowedDomains.join(', '),
+                                    ),
+                                    style: small,
+                                  ),
+                                ),
+                              if (destination.deniedDomains.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 12,
+                                    top: 2,
+                                  ),
+                                  child: Text(
+                                    l10n.egressDialogWebDeniedDomains(
+                                      destination.deniedDomains.join(', '),
+                                    ),
+                                    style: small,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 8),
+                    ],
                     for (final category in disclosure.dataCategories)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),

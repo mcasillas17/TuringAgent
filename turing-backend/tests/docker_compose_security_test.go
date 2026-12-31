@@ -101,6 +101,14 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		"MCP_FILES_ENABLED:",
 		"OPENAI_ENABLED:",
 		"TURING_AGENT_API_KEYS:",
+		"TURING_WEB_ENABLED:",
+		"TURING_WEB_SEARCH_PROVIDER:",
+		"TURING_WEB_SEARCH_ENDPOINT:",
+		"TURING_WEB_SEARCH_API_KEY:",
+		"TURING_WEB_ALLOWED_DOMAINS:",
+		"TURING_WEB_DENIED_DOMAINS:",
+		"TURING_WEB_MAX_RESPONSE_BYTES:",
+		"TURING_WEB_TIMEOUT_MS:",
 	)
 	requireContainsNone(t, "turing-orchestrator", orchestrator,
 		"ORCHESTRATOR_GRPC_ADDR:",
@@ -156,6 +164,16 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		// MEMORY_ROOT here would mean a second process reading the user's
 		// persona, profile and beliefs off disk outside that contract.
 		"MEMORY_ROOT:",
+		// Web search credentials and web fetch configuration stay strictly in
+		// the orchestrator, which owns SSRF enforcement and untrusted framing.
+		"TURING_WEB_ENABLED:",
+		"TURING_WEB_SEARCH_PROVIDER:",
+		"TURING_WEB_SEARCH_ENDPOINT:",
+		"TURING_WEB_SEARCH_API_KEY:",
+		"TURING_WEB_ALLOWED_DOMAINS:",
+		"TURING_WEB_DENIED_DOMAINS:",
+		"TURING_WEB_MAX_RESPONSE_BYTES:",
+		"TURING_WEB_TIMEOUT_MS:",
 		// And the display path is no more theirs to know: it names the folder
 		// on the user's own machine, and only the service that answers "where
 		// is my memory?" has any reason to hold it.
@@ -285,6 +303,17 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_AGENT_TEAM_ENABLED",
 			"TURING_MAX_DELEGATIONS_PER_RUN",
 			"TURING_DELEGATION_RESULT_MAX_BYTES",
+			// Orchestrator-owned web search & fetch tools: all outbound web
+			// requests, SSRF enforcement, domain policy, and search credentials
+			// stay strictly inside the orchestrator.
+			"TURING_WEB_ENABLED",
+			"TURING_WEB_SEARCH_PROVIDER",
+			"TURING_WEB_SEARCH_ENDPOINT",
+			"TURING_WEB_SEARCH_API_KEY",
+			"TURING_WEB_ALLOWED_DOMAINS",
+			"TURING_WEB_DENIED_DOMAINS",
+			"TURING_WEB_MAX_RESPONSE_BYTES",
+			"TURING_WEB_TIMEOUT_MS",
 		},
 		"turing-agent-runtime-general": {
 			"TURING_RUNTIME_TOKEN",

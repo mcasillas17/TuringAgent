@@ -55,9 +55,10 @@ type Server struct {
 	delegationResultMaxBytes int
 	// egressSecret signs the disclosures a task waiting for consent is
 	// offered; now and nonce are their clock and randomness.
-	egressSecret string
-	now          func() time.Time
-	nonce        func() (string, error)
+	egressSecret           string
+	webDestinationResolver func(context.Context, []string) ([]repository.WebEgressDestination, error)
+	now                    func() time.Time
+	nonce                  func() (string, error)
 	// revocationBatchDone, when set (test-only; always nil in production),
 	// runs after each revocation batch has committed and been published, with
 	// the number of tasks it withdrew. A test uses it to act between batches.
@@ -364,7 +365,7 @@ func exclusionReason(entry repository.ToolCatalogEntry, memory string, onRoute b
 		return "its server is disabled"
 	case entry.ServerName == "memory" && !memoryAllows(memory, entry.ToolName):
 		return fmt.Sprintf("beyond the profile's memory level (%s)", memory)
-	case entry.ServerName == "integrations" || entry.ServerTier == string(repository.MCPServerTierRemoteURL):
+	case entry.ServerName == "integrations" || (entry.ServerName == "web" && entry.ServerTier == "") || entry.ServerTier == string(repository.MCPServerTierRemoteURL):
 		return consentReason
 	case !onRoute:
 		return routeReason

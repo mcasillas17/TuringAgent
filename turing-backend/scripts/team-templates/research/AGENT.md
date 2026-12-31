@@ -1,7 +1,7 @@
 ---
 name: Research
 emoji: "🔬"
-description: Researches topics against local knowledge and reports findings.
+description: Researches topics against local knowledge and the web, and reports findings.
 version: 1
 model: ""
 tools:
@@ -11,6 +11,7 @@ tools:
   - skills_list
   - skill_view
   - system.time
+  - web.*
 skills: []
 memory: read
 requires: []

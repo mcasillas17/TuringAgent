@@ -562,6 +562,14 @@ const RemoteEgressDisclosure$json = {
       '5': 8,
       '10': 'memoryProfileMayBeSent'
     },
+    {
+      '1': 'web_destinations',
+      '3': 15,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.WebEgressDestination',
+      '10': 'webDestinations'
+    },
   ],
 };
 
@@ -580,7 +588,31 @@ final $typed_data.Uint8List remoteEgressDisclosureDescriptor = $convert.base64De
     'RGVzdGluYXRpb25SFGludGVncmF0aW9uRW5kcG9pbnRzEjgKBnNraWxscxgMIAMoCzIgLnR1cm'
     'luZy52MS5Ta2lsbEVncmVzc0Rpc2Nsb3N1cmVSBnNraWxscxJECgxtZW1vcnlfbm90ZXMYDSAD'
     'KAsyIS50dXJpbmcudjEuTWVtb3J5RWdyZXNzRGlzY2xvc3VyZVILbWVtb3J5Tm90ZXMSOgoabW'
-    'Vtb3J5X3Byb2ZpbGVfbWF5X2JlX3NlbnQYDiABKAhSFm1lbW9yeVByb2ZpbGVNYXlCZVNlbnQ=');
+    'Vtb3J5X3Byb2ZpbGVfbWF5X2JlX3NlbnQYDiABKAhSFm1lbW9yeVByb2ZpbGVNYXlCZVNlbnQS'
+    'SgoQd2ViX2Rlc3RpbmF0aW9ucxgPIAMoCzIfLnR1cmluZy52MS5XZWJFZ3Jlc3NEZXN0aW5hdG'
+    'lvblIPd2ViRGVzdGluYXRpb25z');
+
+@$core.Deprecated('Use webEgressDestinationDescriptor instead')
+const WebEgressDestination$json = {
+  '1': 'WebEgressDestination',
+  '2': [
+    {'1': 'kind', '3': 1, '4': 1, '5': 9, '10': 'kind'},
+    {'1': 'display_name', '3': 2, '4': 1, '5': 9, '10': 'displayName'},
+    {'1': 'endpoint', '3': 3, '4': 1, '5': 9, '10': 'endpoint'},
+    {'1': 'endpoint_host', '3': 4, '4': 1, '5': 9, '10': 'endpointHost'},
+    {'1': 'tools', '3': 5, '4': 3, '5': 9, '10': 'tools'},
+    {'1': 'allowed_domains', '3': 6, '4': 3, '5': 9, '10': 'allowedDomains'},
+    {'1': 'denied_domains', '3': 7, '4': 3, '5': 9, '10': 'deniedDomains'},
+  ],
+};
+
+/// Descriptor for `WebEgressDestination`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List webEgressDestinationDescriptor = $convert.base64Decode(
+    'ChRXZWJFZ3Jlc3NEZXN0aW5hdGlvbhISCgRraW5kGAEgASgJUgRraW5kEiEKDGRpc3BsYXlfbm'
+    'FtZRgCIAEoCVILZGlzcGxheU5hbWUSGgoIZW5kcG9pbnQYAyABKAlSCGVuZHBvaW50EiMKDWVu'
+    'ZHBvaW50X2hvc3QYBCABKAlSDGVuZHBvaW50SG9zdBIUCgV0b29scxgFIAMoCVIFdG9vbHMSJw'
+    'oPYWxsb3dlZF9kb21haW5zGAYgAygJUg5hbGxvd2VkRG9tYWlucxIlCg5kZW5pZWRfZG9tYWlu'
+    'cxgHIAMoCVINZGVuaWVkRG9tYWlucw==');
 
 @$core.Deprecated('Use memoryEgressDisclosureDescriptor instead')
 const MemoryEgressDisclosure$json = {
@@ -778,6 +810,14 @@ const RunEgressDecision$json = {
       '5': 9,
       '10': 'memorySnapshotFingerprint'
     },
+    {
+      '1': 'web_destinations',
+      '3': 20,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.WebEgressDestination',
+      '10': 'webDestinations'
+    },
   ],
 };
 
@@ -801,7 +841,8 @@ final $typed_data.Uint8List runEgressDecisionDescriptor = $convert.base64Decode(
     'luYXRpb25SEHJlbW90ZU1jcFNlcnZlcnMSXAoVaW50ZWdyYXRpb25fZW5kcG9pbnRzGBIgAygL'
     'MicudHVyaW5nLnYxLkludGVncmF0aW9uRWdyZXNzRGVzdGluYXRpb25SFGludGVncmF0aW9uRW'
     '5kcG9pbnRzEj4KG21lbW9yeV9zbmFwc2hvdF9maW5nZXJwcmludBgTIAEoCVIZbWVtb3J5U25h'
-    'cHNob3RGaW5nZXJwcmludA==');
+    'cHNob3RGaW5nZXJwcmludBJKChB3ZWJfZGVzdGluYXRpb25zGBQgAygLMh8udHVyaW5nLnYxLl'
+    'dlYkVncmVzc0Rlc3RpbmF0aW9uUg93ZWJEZXN0aW5hdGlvbnM=');
 
 @$core.Deprecated('Use agentDescriptorDescriptor instead')
 const AgentDescriptor$json = {

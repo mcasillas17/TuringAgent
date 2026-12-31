@@ -121,9 +121,11 @@ reference format to copy. A fresh install gets three, from
 - 📨 **Inbox** — `gmail.*` only, and it requires it. No Gmail tools exist yet:
   its card says why from the start, and once you turn it on and grant it, it
   shows Unavailable.
-- 🔬 **Research** — memory search and read, `files.*`, skills and the time,
-  and asks for up to 12 tool calls per task (the worker's own per-run limit
-  still applies).
+- 🔬 **Research** — memory search and read, `files.*`, skills, the time, and
+  optional `web.*`, and asks for up to 12 tool calls per task (the worker's own
+  per-run limit still applies). When `TURING_WEB_ENABLED=true`, web calls leave
+  the machine, so its card lists `web.*` under per-task consent and each task
+  waits for you to allow those tools or run without them.
 
 `init.sh` copies them only on the first install, into a `team/` that has no
 profiles yet, and leaves a `data/team-seeded` receipt beside the database. It
@@ -543,7 +545,8 @@ Common values:
 | `TURING_QUEUE_TIMEOUT_POLICY` | What happens when a queue bound is reached: `fail` (default) or `cancel`. Both are final; there is no paused state to resume from |
 | `HOST_UID` / `HOST_GID` | Current canonical non-root host IDs, managed by `init.sh` and overridden safely by `scripts/compose.sh` at launch |
 | `ORCHESTRATOR_GRPC_ADDR` | Internal orchestrator gRPC address, usually `turing-orchestrator:3001` |
-| `TURING_LOCAL_ENGINE` | The local route's engine protocol: `ollama` (default) or `openai`, for any OpenAI-compatible server on this machine. Inference alone needs no remote-egress consent; enabled remote MCP or connected-account tools still make each send ask. Any other engine value stops startup |
+| `TURING_LOCAL_ENGINE` | The local route's engine protocol: `ollama` (default) or `openai`, for any OpenAI-compatible server on this machine. Inference alone needs no remote-egress consent; enabled remote MCP, connected-account, or web tools still make each send ask. Any other engine value stops startup |
+| `TURING_WEB_ENABLED` / `TURING_WEB_SEARCH_PROVIDER` / `TURING_WEB_SEARCH_ENDPOINT` / `TURING_WEB_SEARCH_API_KEY` | Orchestrator-owned `web.fetch` and `web.search` tools (default off; reserved pseudo-server name `web`). `web.fetch` enforces HTTPS-only, public-IP SSRF checks on every hop, domain allow/deny rules (`TURING_WEB_ALLOWED_DOMAINS`, `TURING_WEB_DENIED_DOMAINS`), size/timeout caps (`TURING_WEB_MAX_RESPONSE_BYTES`, `TURING_WEB_TIMEOUT_MS`), HTML sanitization, and per-call untrusted framing (`WEB_FETCH`). `web.search` supports `brave`, `tavily`, or `generic` HTTPS providers with credentials kept strictly in the orchestrator and redacted from outputs. Both default to `approval_required` (changeable via `UpdateToolPolicyByName`) and require per-run or per-delegation remote-egress consent |
 | `TURING_LOCAL_ENGINE_URL` / `TURING_LOCAL_MODEL` | The engine's address and the local model. The URL must use localhost, `host.docker.internal`, or a loopback IP literal; anything else is refused rather than treated as local. For `ollama` it defaults to `http://host.docker.internal:11434`; for `openai` it is required and is the base the API hangs off, such as `http://host.docker.internal:8000/v1`. Replaces `OLLAMA_BASE_URL` / `OLLAMA_MODEL`, which still work while the new key is empty and are logged as deprecated |
 | `TURING_LOCAL_ENGINE_API_KEY` / `TURING_LOCAL_ENGINE_LABEL` | A bearer value for a server that wants one (`openai` only; refused for `ollama`), and the engine's display name, such as `ds4` (default `Ollama` or `OpenAI-compatible`; 1–64 printable bytes). The label is shown in the app and never routed on |
 | `OLLAMA_KEEP_ALIVE` | How long Ollama holds the model in memory after a reply (default `2m`). Accepts a duration (`30s`, `2m`) or whole seconds (`-1` = forever); integer spellings are canonicalized before JSON encoding. Sent per request, so it does not depend on Ollama's own env var. Keep it above `TURING_APPROVAL_WAIT_TIMEOUT_MS` or the model unloads mid-run |

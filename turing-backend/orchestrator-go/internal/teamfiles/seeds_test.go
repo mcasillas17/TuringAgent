@@ -31,7 +31,7 @@ func TestShippedSeedTemplatesLoadAsSpecified(t *testing.T) {
 			memory:   MemoryRead,
 		},
 		"research": {
-			tools:        []string{"files.*", "memory.read", "memory.search", "skill_view", "skills_list", "system.time"},
+			tools:        []string{"files.*", "memory.read", "memory.search", "skill_view", "skills_list", "system.time", "web.*"},
 			memory:       MemoryRead,
 			maxToolCalls: 12,
 		},

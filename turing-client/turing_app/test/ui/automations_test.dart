@@ -690,9 +690,10 @@ void main() {
       expect(find.text('memory.search'), findsNothing);
       expect(find.text('github.list_issues'), findsNothing);
       expect(find.text('team.delegate'), findsNothing);
+      expect(find.text('web.fetch'), findsNothing);
       expect(
         find.textContaining(
-          'integrations, memory tools and team delegation are not available',
+          'integrations, memory tools, web tools and team delegation are not available',
         ),
         findsOneWidget,
       );

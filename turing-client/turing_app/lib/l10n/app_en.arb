@@ -290,6 +290,23 @@
   "egressDialogMaySendHeading": "This run may send:",
   "egressDialogMcpHeading": "Remote MCP destinations:",
   "egressDialogIntegrationHeading": "Connected-account destinations:",
+  "egressDialogWebHeading": "Web destinations:",
+  "egressDialogWebAllowedDomains": "Allowed domains: {domains}",
+  "@egressDialogWebAllowedDomains": {
+    "placeholders": {
+      "domains": {
+        "type": "String"
+      }
+    }
+  },
+  "egressDialogWebDeniedDomains": "Blocked domains: {domains}",
+  "@egressDialogWebDeniedDomains": {
+    "placeholders": {
+      "domains": {
+        "type": "String"
+      }
+    }
+  },
   "egressDialogSkillsHeading": "Skills that may be sent:",
   "egressSkillBodyMayBeSent": "full content may be sent",
   "egressSkillNameOnly": "name and description only",

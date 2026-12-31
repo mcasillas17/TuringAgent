@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	DecisionVersion          = 3
+	DecisionVersion          = 4
 	maxSkillDisplayNameRunes = 80
 )
 

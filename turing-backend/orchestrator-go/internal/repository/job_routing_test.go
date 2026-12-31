@@ -211,6 +211,41 @@ func TestWorkerAdvertisingLiteralV2CannotClaimPostBumpRemoteDecision(t *testing.
 	}
 }
 
+func TestWorkerAdvertisingLiteralV3CannotClaimPostWebBumpRemoteDecision(t *testing.T) {
+	repo, ctx := newTitleTestRepo(t)
+	session, err := repo.CreateSession(ctx, "Post-web-bump remote")
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision := remoteDecision()
+	enqueued, err := repo.EnqueueUserMessage(ctx, EnqueueUserMessageInput{
+		SessionID: session.SessionID, Content: "remote", AgentID: "general_assistant",
+		ModelProvider: "openai_compatible", Model: decision.Model,
+		EgressDecision: decision, SelectedTools: decision.SelectedTools,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	claimed, err := repo.ClaimNextCompatibleJobWithLimit(
+		ctx, "general_assistant", "stale-v3-worker", 0, time.Hour,
+		&WorkerRoutingCapabilities{
+			Models: []RoutingModelCapability{{
+				Provider: "openai_compatible", Model: decision.Model, MaxContextTokens: 8192,
+			}},
+			Tools: decision.SelectedTools, MaxConcurrentRuns: 1,
+			RemoteEgressDecisionVersion: 3,
+		},
+		func(RoutingRequirements) bool { return true },
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if claimed.JobID != "" {
+		t.Fatalf("literal-v3 worker claimed post-bump job %q; queued %q", claimed.JobID, enqueued.JobID)
+	}
+}
+
 func TestListPendingRoutingWorkPageUsesStableKeyset(t *testing.T) {
 	repo := New(openTestDB(t))
 	ctx := context.Background()

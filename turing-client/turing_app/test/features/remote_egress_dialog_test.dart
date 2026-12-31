@@ -157,6 +157,62 @@ void main() {
     },
   );
 
+  testWidgets(
+    'web destinations disclose search endpoint, fetch scope, tools, and domain rules',
+    (tester) async {
+      final disclosure = RemoteEgressDisclosure(
+        challenge: 'challenge',
+        provider: 'ollama',
+        model: 'local',
+        endpoint: '',
+        endpointHost: '',
+        dataCategories: const [
+          EgressDataCategory.toolArguments,
+          EgressDataCategory.toolResults,
+        ],
+        expiresAt: DateTime.utc(2026, 12, 31),
+        selectedTools: const ['web/web.fetch', 'web/web.search'],
+        webDestinations: const [
+          WebEgressDestination(
+            kind: 'fetch',
+            displayName: 'Web fetch (allowlisted domains)',
+            endpoint: '',
+            endpointHost: 'public HTTPS (allowlisted)',
+            tools: ['web.fetch'],
+            allowedDomains: ['docs.go.dev'],
+            deniedDomains: ['secret.docs.go.dev'],
+          ),
+          WebEgressDestination(
+            kind: 'search',
+            displayName: 'Web search (Brave Search)',
+            endpoint: 'https://api.search.brave.com/res/v1/web/search',
+            endpointHost: 'api.search.brave.com',
+            tools: ['web.search'],
+          ),
+        ],
+      );
+      await _open(tester, disclosure, requester: '🔬 Research');
+
+      expect(find.text('Web destinations:'), findsOneWidget);
+      expect(
+        find.text(
+          'Web fetch (allowlisted domains) · public HTTPS (allowlisted)',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('web/web.fetch'), findsOneWidget);
+      expect(find.text('Allowed domains: docs.go.dev'), findsOneWidget);
+      expect(find.text('Blocked domains: secret.docs.go.dev'), findsOneWidget);
+      expect(
+        find.text(
+          'Web search (Brave Search) · https://api.search.brave.com/res/v1/web/search',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('web/web.search'), findsOneWidget);
+    },
+  );
+
   group('memory disclosure', () {
     testWidgets('pinned memory names the tiers that would leave', (
       tester,
