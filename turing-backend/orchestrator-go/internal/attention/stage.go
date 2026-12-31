@@ -12,6 +12,7 @@ type StageID string
 const (
 	PersonApproval StageID = "person/approval"
 	PersonConsent  StageID = "person/consent"
+	PersonInput    StageID = "person/input"
 	PersonBlocked  StageID = "person/blocked"
 	PersonDeletion StageID = "person/deletion"
 	PersonProposal StageID = "person/proposal"
@@ -28,6 +29,8 @@ type Conditions struct {
 	// A delegated task waiting for the owner's consent to tools that leave
 	// the machine.
 	PendingConsent bool
+	// A pending, unexpired MCP 2026-07-28 user-answered form elicitation.
+	PendingInput bool
 	// An enabled automation whose latest occurrence failed or was blocked,
 	// and that occurrence is not the one the owner dismissed.
 	BlockedAutomation bool
@@ -47,6 +50,7 @@ var table = []struct {
 }{
 	{PersonApproval, func(c Conditions) bool { return c.PendingApproval }},
 	{PersonConsent, func(c Conditions) bool { return c.PendingConsent }},
+	{PersonInput, func(c Conditions) bool { return c.PendingInput }},
 	{PersonBlocked, func(c Conditions) bool { return c.BlockedAutomation || c.SuspendedWatch }},
 	{PersonDeletion, func(c Conditions) bool { return c.RetryableDeletion }},
 	{PersonProposal, func(c Conditions) bool { return c.OpenProposal }},
@@ -85,6 +89,7 @@ const (
 	KindDeletion
 	KindWatch
 	KindProposal
+	KindMCPElicitation
 )
 
 // SourceStage is the stage a source's rows sit in, which fixes where they
@@ -95,6 +100,8 @@ func SourceStage(kind Kind) StageID {
 		return PersonApproval
 	case KindDelegation:
 		return PersonConsent
+	case KindMCPElicitation:
+		return PersonInput
 	case KindAutomation, KindWatch:
 		return PersonBlocked
 	case KindDeletion:

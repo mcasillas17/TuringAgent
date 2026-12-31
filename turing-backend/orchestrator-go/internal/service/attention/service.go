@@ -152,6 +152,10 @@ func mapRow(row repository.AttentionRow) *turingv1.AttentionRow {
 		Repository:     row.Repository,
 		IssueNumber:    row.IssueNumber,
 		EventKind:      closedCode(row.EventKind),
+		ElicitationId:  row.ElicitationID,
+		OperationId:    row.OperationID,
+		ServerName:     row.ServerName,
+		ToolName:       row.ToolName,
 	}
 }
 
@@ -161,6 +165,8 @@ func wireStage(stage projection.StageID) turingv1.AttentionStage {
 		return turingv1.AttentionStage_ATTENTION_STAGE_PERSON_APPROVAL
 	case projection.PersonConsent:
 		return turingv1.AttentionStage_ATTENTION_STAGE_PERSON_CONSENT
+	case projection.PersonInput:
+		return turingv1.AttentionStage_ATTENTION_STAGE_PERSON_INPUT
 	case projection.PersonBlocked:
 		return turingv1.AttentionStage_ATTENTION_STAGE_PERSON_BLOCKED
 	case projection.PersonDeletion:

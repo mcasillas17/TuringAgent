@@ -139,6 +139,20 @@ class TuringEventType extends $pb.ProtobufEnum {
       TuringEventType._(
           30, _omitEnumNames ? '' : 'TURING_EVENT_TYPE_MCP_OPERATION_FINISHED');
 
+  /// On the session stream when a safe MCP tool call or deferred operation
+  /// requests user-answered 2026-07-28 form input (MCPP-007). Carries only
+  /// Turing's elicitation_id and bounded metadata — never opaque requestState
+  /// or remote taskId.
+  static const TuringEventType TURING_EVENT_TYPE_MCP_ELICITATION_REQUESTED =
+      TuringEventType._(31,
+          _omitEnumNames ? '' : 'TURING_EVENT_TYPE_MCP_ELICITATION_REQUESTED');
+
+  /// On the session stream when an MCP form elicitation is submitted, declined,
+  /// cancelled, expired, or failed. Never carries raw user form answers.
+  static const TuringEventType TURING_EVENT_TYPE_MCP_ELICITATION_RESOLVED =
+      TuringEventType._(32,
+          _omitEnumNames ? '' : 'TURING_EVENT_TYPE_MCP_ELICITATION_RESOLVED');
+
   static const $core.List<TuringEventType> values = <TuringEventType>[
     TURING_EVENT_TYPE_UNSPECIFIED,
     TURING_EVENT_TYPE_MESSAGE_STARTED,
@@ -171,10 +185,12 @@ class TuringEventType extends $pb.ProtobufEnum {
     TURING_EVENT_TYPE_MCP_OPERATION_STARTED,
     TURING_EVENT_TYPE_MCP_OPERATION_UPDATED,
     TURING_EVENT_TYPE_MCP_OPERATION_FINISHED,
+    TURING_EVENT_TYPE_MCP_ELICITATION_REQUESTED,
+    TURING_EVENT_TYPE_MCP_ELICITATION_RESOLVED,
   ];
 
   static final $core.List<TuringEventType?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 30);
+      $pb.ProtobufEnum.$_initByValueList(values, 32);
   static TuringEventType? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

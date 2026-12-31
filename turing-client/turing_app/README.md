@@ -228,9 +228,11 @@ authorization: Bearer <api-key>
   (`InboundMcpService`). Registry management is separate from protocol
   conformance: Turing speaks dual-era MCP (`2026-07-28` + `2025-11-25`) over
   Streamable HTTP with opt-in inline (`MCPP-004`) and durable slot-releasing
-  deferred (`MCPP-005`/`MCPP-006`, reopenable `RemoteOperationCard`s) Tasks and
-  server-side host tasks (`MCPP-008`); resources, prompts, sampling,
-  elicitation (`MCPP-007`), and stdio are not implemented.
+  deferred (`MCPP-005`/`MCPP-006`, reopenable `RemoteOperationCard`s) Tasks,
+  opt-in user-answered MRTR/`tasks/update` form elicitation (`MCPP-007`,
+  `TURING_MCP_ELICITATION_ENABLED=true`, safe attended chat tools only), and
+  server-side host tasks (`MCPP-008`); resources, prompts, sampling, URL-mode
+  elicitation, and stdio are not implemented.
 - **Automations** manages interval/daily runs and their explicit tool allowlists,
   and holds the owner's quiet switch (`Get`/`SetUnattendedQuiet`): one switch
   that stops all unattended work, written against the revision it read, so a

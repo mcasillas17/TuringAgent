@@ -290,6 +290,10 @@ type Server struct {
 	tasksEnabled           bool
 	deferredResultsEnabled bool
 	deferredTimeout        time.Duration
+	elicitationEnabled     bool
+	elicitationWaitTTL     time.Duration
+	elicitationWaitersMu   sync.Mutex
+	elicitationWaiters     map[string]chan elicitationDecision
 	events                 EventPublisher
 	dispatcher             RunDispatcher
 	pollerMu               sync.Mutex

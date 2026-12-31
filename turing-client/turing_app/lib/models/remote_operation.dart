@@ -23,6 +23,7 @@ class RemoteOperation {
     this.updatedAt = '',
     this.deadlineAt = '',
     this.finishedAt = '',
+    this.pendingElicitationId = '',
   });
 
   final String operationId;
@@ -36,8 +37,8 @@ class RemoteOperation {
   final String toolName;
   final String endpointHost;
 
-  /// One of: `pending`, `working`, `cancel_requested`, `completed`, `failed`,
-  /// `cancelled`, `unknown_outcome`.
+  /// One of: `pending`, `working`, `waiting_input`, `cancel_requested`,
+  /// `completed`, `failed`, `cancelled`, `unknown_outcome`.
   final String state;
 
   /// One of: `none`, `requested`, `acknowledged`, `confirmed`, `uncertain`,
@@ -67,8 +68,14 @@ class RemoteOperation {
   final String deadlineAt;
   final String finishedAt;
 
+  /// Turing's pending elicitation_id while [state] is `waiting_input`.
+  final String pendingElicitationId;
+
   String get toolLabel =>
       serverName.isEmpty ? toolName : '$serverName/$toolName';
+
+  bool get isWaitingInput =>
+      state == 'waiting_input' && pendingElicitationId.isNotEmpty;
 
   bool get isTerminal => isTerminalState(state);
 
@@ -88,7 +95,7 @@ class RemoteOperation {
 
   static int _stateRank(String value) => switch (value) {
     'pending' => 1,
-    'working' => 2,
+    'working' || 'waiting_input' => 2,
     'cancel_requested' => 3,
     'completed' || 'failed' || 'cancelled' || 'unknown_outcome' => 4,
     _ => 0,
@@ -215,6 +222,11 @@ class RemoteOperation {
       finishedAt: incoming.finishedAt.isNotEmpty
           ? incoming.finishedAt
           : current.finishedAt,
+      pendingElicitationId: incoming.state == 'waiting_input'
+          ? (incoming.pendingElicitationId.isNotEmpty
+                ? incoming.pendingElicitationId
+                : current.pendingElicitationId)
+          : '',
     );
   }
 
@@ -265,6 +277,7 @@ class RemoteOperation {
       updatedAt: read('updatedAt'),
       deadlineAt: read('deadlineAt'),
       finishedAt: read('finishedAt'),
+      pendingElicitationId: read('pendingElicitationId'),
     );
     return merge(current, incoming);
   }

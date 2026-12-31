@@ -67,6 +67,8 @@ var runStateNonCarrierEventTypes = []string{
 	"mcp.operation.started",
 	"mcp.operation.updated",
 	"mcp.operation.finished",
+	"mcp.elicitation.requested",
+	"mcp.elicitation.resolved",
 	// The Needs-you queue's hint carries nothing at all.
 	AttentionChangedType,
 	"an.unknown.type.this.build.never.wrote",

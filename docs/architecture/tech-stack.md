@@ -60,7 +60,7 @@ private HTTP preview endpoint. The cleanup bearer and signed short-lived
 preview capability are separate from each other and from the
 approval-consumer identity used by the reverse gRPC edge.
 The orchestrator also mediates registered third-party MCP and integration
-calls. Registry management is separate from protocol conformance; the bounded MCP lifecycle shipped with CON-001 and is described in [MCP lifecycle conformance](../mcp-security-and-integration.md#mcp-lifecycle-conformance). Resources, prompts, sampling, elicitation, OAuth and stdio are not implemented.
+calls. Registry management is separate from protocol conformance; the bounded MCP lifecycle shipped with CON-001 and MCPP-001–007 and is described in [MCP lifecycle conformance](../mcp-security-and-integration.md#mcp-lifecycle-conformance) (with opt-in Tasks and form-only MRTR elicitation off by default). Resources, prompts, sampling, URL-mode elicitation, and stdio are not implemented.
 Mobile scaffolding does not add pairing, non-loopback TLS or reachability:
 a LAN/tailnet URL alone cannot reach the Compose loopback publication.
 

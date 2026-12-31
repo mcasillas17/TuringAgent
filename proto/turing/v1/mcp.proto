@@ -227,6 +227,7 @@ enum McpRemoteOperationState {
   MCP_REMOTE_OPERATION_STATE_FAILED = 5;
   MCP_REMOTE_OPERATION_STATE_CANCELLED = 6;
   MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME = 7;
+  MCP_REMOTE_OPERATION_STATE_WAITING_INPUT = 8;
 }
 
 enum McpRemoteOperationCancelState {
@@ -265,6 +266,130 @@ message McpRemoteOperation {
   string updated_at = 18;
   string deadline_at = 19;
   string finished_at = 20;
+  // Set when state is WAITING_INPUT: Turing's pending elicitation_id.
+  string pending_elicitation_id = 21;
+}
+
+enum McpElicitationStatus {
+  MCP_ELICITATION_STATUS_UNSPECIFIED = 0;
+  MCP_ELICITATION_STATUS_PENDING = 1;
+  MCP_ELICITATION_STATUS_SUBMITTED = 2;
+  MCP_ELICITATION_STATUS_DECLINED = 3;
+  MCP_ELICITATION_STATUS_CANCELLED = 4;
+  MCP_ELICITATION_STATUS_EXPIRED = 5;
+  MCP_ELICITATION_STATUS_FAILED = 6;
+}
+
+enum McpElicitationFieldType {
+  MCP_ELICITATION_FIELD_TYPE_UNSPECIFIED = 0;
+  MCP_ELICITATION_FIELD_TYPE_STRING = 1;
+  MCP_ELICITATION_FIELD_TYPE_NUMBER = 2;
+  MCP_ELICITATION_FIELD_TYPE_INTEGER = 3;
+  MCP_ELICITATION_FIELD_TYPE_BOOLEAN = 4;
+  MCP_ELICITATION_FIELD_TYPE_ENUM = 5;
+  MCP_ELICITATION_FIELD_TYPE_MULTI_ENUM = 6;
+}
+
+message McpElicitationEnumOption {
+  string value = 1;
+  string title = 2;
+}
+
+message McpElicitationField {
+  string name = 1;
+  McpElicitationFieldType type = 2;
+  string title = 3;
+  string description = 4;
+  bool required = 5;
+  string format = 6;
+  optional int64 min_length = 7;
+  optional int64 max_length = 8;
+  optional double minimum = 9;
+  optional double maximum = 10;
+  optional int64 min_items = 11;
+  optional int64 max_items = 12;
+  repeated McpElicitationEnumOption enum_options = 13;
+  google.protobuf.Value default_value = 14;
+}
+
+message McpElicitationFormPrompt {
+  // Server-assigned key in MCP inputRequests.
+  string request_key = 1;
+  // Sanitized, bounded prompt message explaining what the server asks for.
+  string message = 2;
+  repeated McpElicitationField fields = 3;
+}
+
+// Public projection of one MCP 2026-07-28 user-answered form elicitation
+// request (MCPP-007). Carries ONLY Turing's elicitation_id and bounded form
+// metadata — NEVER the peer's opaque requestState, remote taskId, or
+// previously submitted user answers.
+message McpElicitationRequest {
+  string elicitation_id = 1;
+  string session_id = 2;
+  string run_id = 3;
+  string operation_id = 4;
+  string server_id = 5;
+  string server_name = 6;
+  string tool_name = 7;
+  string endpoint = 8;
+  string endpoint_host = 9;
+  string mode = 10;
+  int32 round_number = 11;
+  int32 max_rounds = 12;
+  McpElicitationStatus status = 13;
+  string resolution_action = 14;
+  string resolution_note = 15;
+  // Explicit orchestrator-authored egress disclosure explaining which
+  // destination MCP server and endpoint host will receive the user's answers.
+  string disclosure_summary = 16;
+  repeated McpElicitationFormPrompt prompts = 17;
+  string created_at = 18;
+  string updated_at = 19;
+  string expires_at = 20;
+  string resolved_at = 21;
+}
+
+message ListPendingElicitationsRequest {
+  // Optional session_id filter; empty lists pending elicitations across all
+  // active chat sessions.
+  string session_id = 1;
+}
+
+message ListPendingElicitationsResponse {
+  repeated McpElicitationRequest elicitations = 1;
+}
+
+message GetElicitationRequest {
+  string elicitation_id = 1;
+}
+
+message McpElicitationPromptAnswer {
+  string request_key = 1;
+  // Field-name -> typed JSON value map matching the prompt's declared fields.
+  google.protobuf.Struct content = 2;
+}
+
+message SubmitElicitationResponseRequest {
+  string elicitation_id = 1;
+  repeated McpElicitationPromptAnswer answers = 2;
+  // Must be true, confirming the user reviewed the destination MCP server and
+  // endpoint host disclosure before their form answers leave the machine.
+  bool egress_acknowledged = 3;
+}
+
+message SubmitElicitationResponseResponse {
+  McpElicitationRequest elicitation = 1;
+}
+
+message DeclineElicitationRequest {
+  string elicitation_id = 1;
+  // Optional: "decline" (default) or "cancel".
+  string action = 2;
+}
+
+message DeclineElicitationResponse {
+  McpElicitationRequest elicitation = 1;
 }
 
 message ListRemoteOperationsRequest {
@@ -317,4 +442,8 @@ service McpRegistryService {
   rpc ListRemoteOperations(ListRemoteOperationsRequest) returns (ListRemoteOperationsResponse);
   rpc GetRemoteOperation(GetRemoteOperationRequest) returns (McpRemoteOperation);
   rpc CancelRemoteOperation(CancelRemoteOperationRequest) returns (CancelRemoteOperationResponse);
+  rpc ListPendingElicitations(ListPendingElicitationsRequest) returns (ListPendingElicitationsResponse);
+  rpc GetElicitation(GetElicitationRequest) returns (McpElicitationRequest);
+  rpc SubmitElicitationResponse(SubmitElicitationResponseRequest) returns (SubmitElicitationResponseResponse);
+  rpc DeclineElicitation(DeclineElicitationRequest) returns (DeclineElicitationResponse);
 }

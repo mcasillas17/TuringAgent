@@ -77,6 +77,7 @@ const McpRemoteOperationState$json = {
     {'1': 'MCP_REMOTE_OPERATION_STATE_FAILED', '2': 5},
     {'1': 'MCP_REMOTE_OPERATION_STATE_CANCELLED', '2': 6},
     {'1': 'MCP_REMOTE_OPERATION_STATE_UNKNOWN_OUTCOME', '2': 7},
+    {'1': 'MCP_REMOTE_OPERATION_STATE_WAITING_INPUT', '2': 8},
   ],
 };
 
@@ -88,7 +89,8 @@ final $typed_data.Uint8List mcpRemoteOperationStateDescriptor = $convert.base64D
     'VSQVRJT05fU1RBVEVfQ0FOQ0VMX1JFUVVFU1RFRBADEigKJE1DUF9SRU1PVEVfT1BFUkFUSU9O'
     'X1NUQVRFX0NPTVBMRVRFRBAEEiUKIU1DUF9SRU1PVEVfT1BFUkFUSU9OX1NUQVRFX0ZBSUxFRB'
     'AFEigKJE1DUF9SRU1PVEVfT1BFUkFUSU9OX1NUQVRFX0NBTkNFTExFRBAGEi4KKk1DUF9SRU1P'
-    'VEVfT1BFUkFUSU9OX1NUQVRFX1VOS05PV05fT1VUQ09NRRAH');
+    'VEVfT1BFUkFUSU9OX1NUQVRFX1VOS05PV05fT1VUQ09NRRAHEiwKKE1DUF9SRU1PVEVfT1BFUk'
+    'FUSU9OX1NUQVRFX1dBSVRJTkdfSU5QVVQQCA==');
 
 @$core.Deprecated('Use mcpRemoteOperationCancelStateDescriptor instead')
 const McpRemoteOperationCancelState$json = {
@@ -113,6 +115,52 @@ final $typed_data.Uint8List mcpRemoteOperationCancelStateDescriptor = $convert.b
     'R0VEEAMSLworTUNQX1JFTU9URV9PUEVSQVRJT05fQ0FOQ0VMX1NUQVRFX0NPTkZJUk1FRBAEEi'
     '8KK01DUF9SRU1PVEVfT1BFUkFUSU9OX0NBTkNFTF9TVEFURV9VTkNFUlRBSU4QBRItCilNQ1Bf'
     'UkVNT1RFX09QRVJBVElPTl9DQU5DRUxfU1RBVEVfUkVWT0tFRBAG');
+
+@$core.Deprecated('Use mcpElicitationStatusDescriptor instead')
+const McpElicitationStatus$json = {
+  '1': 'McpElicitationStatus',
+  '2': [
+    {'1': 'MCP_ELICITATION_STATUS_UNSPECIFIED', '2': 0},
+    {'1': 'MCP_ELICITATION_STATUS_PENDING', '2': 1},
+    {'1': 'MCP_ELICITATION_STATUS_SUBMITTED', '2': 2},
+    {'1': 'MCP_ELICITATION_STATUS_DECLINED', '2': 3},
+    {'1': 'MCP_ELICITATION_STATUS_CANCELLED', '2': 4},
+    {'1': 'MCP_ELICITATION_STATUS_EXPIRED', '2': 5},
+    {'1': 'MCP_ELICITATION_STATUS_FAILED', '2': 6},
+  ],
+};
+
+/// Descriptor for `McpElicitationStatus`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List mcpElicitationStatusDescriptor = $convert.base64Decode(
+    'ChRNY3BFbGljaXRhdGlvblN0YXR1cxImCiJNQ1BfRUxJQ0lUQVRJT05fU1RBVFVTX1VOU1BFQ0'
+    'lGSUVEEAASIgoeTUNQX0VMSUNJVEFUSU9OX1NUQVRVU19QRU5ESU5HEAESJAogTUNQX0VMSUNJ'
+    'VEFUSU9OX1NUQVRVU19TVUJNSVRURUQQAhIjCh9NQ1BfRUxJQ0lUQVRJT05fU1RBVFVTX0RFQ0'
+    'xJTkVEEAMSJAogTUNQX0VMSUNJVEFUSU9OX1NUQVRVU19DQU5DRUxMRUQQBBIiCh5NQ1BfRUxJ'
+    'Q0lUQVRJT05fU1RBVFVTX0VYUElSRUQQBRIhCh1NQ1BfRUxJQ0lUQVRJT05fU1RBVFVTX0ZBSU'
+    'xFRBAG');
+
+@$core.Deprecated('Use mcpElicitationFieldTypeDescriptor instead')
+const McpElicitationFieldType$json = {
+  '1': 'McpElicitationFieldType',
+  '2': [
+    {'1': 'MCP_ELICITATION_FIELD_TYPE_UNSPECIFIED', '2': 0},
+    {'1': 'MCP_ELICITATION_FIELD_TYPE_STRING', '2': 1},
+    {'1': 'MCP_ELICITATION_FIELD_TYPE_NUMBER', '2': 2},
+    {'1': 'MCP_ELICITATION_FIELD_TYPE_INTEGER', '2': 3},
+    {'1': 'MCP_ELICITATION_FIELD_TYPE_BOOLEAN', '2': 4},
+    {'1': 'MCP_ELICITATION_FIELD_TYPE_ENUM', '2': 5},
+    {'1': 'MCP_ELICITATION_FIELD_TYPE_MULTI_ENUM', '2': 6},
+  ],
+};
+
+/// Descriptor for `McpElicitationFieldType`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List mcpElicitationFieldTypeDescriptor = $convert.base64Decode(
+    'ChdNY3BFbGljaXRhdGlvbkZpZWxkVHlwZRIqCiZNQ1BfRUxJQ0lUQVRJT05fRklFTERfVFlQRV'
+    '9VTlNQRUNJRklFRBAAEiUKIU1DUF9FTElDSVRBVElPTl9GSUVMRF9UWVBFX1NUUklORxABEiUK'
+    'IU1DUF9FTElDSVRBVElPTl9GSUVMRF9UWVBFX05VTUJFUhACEiYKIk1DUF9FTElDSVRBVElPTl'
+    '9GSUVMRF9UWVBFX0lOVEVHRVIQAxImCiJNQ1BfRUxJQ0lUQVRJT05fRklFTERfVFlQRV9CT09M'
+    'RUFOEAQSIwofTUNQX0VMSUNJVEFUSU9OX0ZJRUxEX1RZUEVfRU5VTRAFEikKJU1DUF9FTElDSV'
+    'RBVElPTl9GSUVMRF9UWVBFX01VTFRJX0VOVU0QBg==');
 
 @$core.Deprecated('Use mcpOAuthConfigInputDescriptor instead')
 const McpOAuthConfigInput$json = {
@@ -732,6 +780,13 @@ const McpRemoteOperation$json = {
     {'1': 'updated_at', '3': 18, '4': 1, '5': 9, '10': 'updatedAt'},
     {'1': 'deadline_at', '3': 19, '4': 1, '5': 9, '10': 'deadlineAt'},
     {'1': 'finished_at', '3': 20, '4': 1, '5': 9, '10': 'finishedAt'},
+    {
+      '1': 'pending_elicitation_id',
+      '3': 21,
+      '4': 1,
+      '5': 9,
+      '10': 'pendingElicitationId'
+    },
   ],
 };
 
@@ -750,7 +805,389 @@ final $typed_data.Uint8List mcpRemoteOperationDescriptor = $convert.base64Decode
     'b2RlGA4gASgJUgllcnJvckNvZGUSFgoGam9pbmVkGA8gASgIUgZqb2luZWQSLgoTY29udGludW'
     'F0aW9uX3J1bl9pZBgQIAEoCVIRY29udGludWF0aW9uUnVuSWQSHQoKY3JlYXRlZF9hdBgRIAEo'
     'CVIJY3JlYXRlZEF0Eh0KCnVwZGF0ZWRfYXQYEiABKAlSCXVwZGF0ZWRBdBIfCgtkZWFkbGluZV'
-    '9hdBgTIAEoCVIKZGVhZGxpbmVBdBIfCgtmaW5pc2hlZF9hdBgUIAEoCVIKZmluaXNoZWRBdA==');
+    '9hdBgTIAEoCVIKZGVhZGxpbmVBdBIfCgtmaW5pc2hlZF9hdBgUIAEoCVIKZmluaXNoZWRBdBI0'
+    'ChZwZW5kaW5nX2VsaWNpdGF0aW9uX2lkGBUgASgJUhRwZW5kaW5nRWxpY2l0YXRpb25JZA==');
+
+@$core.Deprecated('Use mcpElicitationEnumOptionDescriptor instead')
+const McpElicitationEnumOption$json = {
+  '1': 'McpElicitationEnumOption',
+  '2': [
+    {'1': 'value', '3': 1, '4': 1, '5': 9, '10': 'value'},
+    {'1': 'title', '3': 2, '4': 1, '5': 9, '10': 'title'},
+  ],
+};
+
+/// Descriptor for `McpElicitationEnumOption`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mcpElicitationEnumOptionDescriptor =
+    $convert.base64Decode(
+        'ChhNY3BFbGljaXRhdGlvbkVudW1PcHRpb24SFAoFdmFsdWUYASABKAlSBXZhbHVlEhQKBXRpdG'
+        'xlGAIgASgJUgV0aXRsZQ==');
+
+@$core.Deprecated('Use mcpElicitationFieldDescriptor instead')
+const McpElicitationField$json = {
+  '1': 'McpElicitationField',
+  '2': [
+    {'1': 'name', '3': 1, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'type',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.McpElicitationFieldType',
+      '10': 'type'
+    },
+    {'1': 'title', '3': 3, '4': 1, '5': 9, '10': 'title'},
+    {'1': 'description', '3': 4, '4': 1, '5': 9, '10': 'description'},
+    {'1': 'required', '3': 5, '4': 1, '5': 8, '10': 'required'},
+    {'1': 'format', '3': 6, '4': 1, '5': 9, '10': 'format'},
+    {
+      '1': 'min_length',
+      '3': 7,
+      '4': 1,
+      '5': 3,
+      '9': 0,
+      '10': 'minLength',
+      '17': true
+    },
+    {
+      '1': 'max_length',
+      '3': 8,
+      '4': 1,
+      '5': 3,
+      '9': 1,
+      '10': 'maxLength',
+      '17': true
+    },
+    {
+      '1': 'minimum',
+      '3': 9,
+      '4': 1,
+      '5': 1,
+      '9': 2,
+      '10': 'minimum',
+      '17': true
+    },
+    {
+      '1': 'maximum',
+      '3': 10,
+      '4': 1,
+      '5': 1,
+      '9': 3,
+      '10': 'maximum',
+      '17': true
+    },
+    {
+      '1': 'min_items',
+      '3': 11,
+      '4': 1,
+      '5': 3,
+      '9': 4,
+      '10': 'minItems',
+      '17': true
+    },
+    {
+      '1': 'max_items',
+      '3': 12,
+      '4': 1,
+      '5': 3,
+      '9': 5,
+      '10': 'maxItems',
+      '17': true
+    },
+    {
+      '1': 'enum_options',
+      '3': 13,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.McpElicitationEnumOption',
+      '10': 'enumOptions'
+    },
+    {
+      '1': 'default_value',
+      '3': 14,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Value',
+      '10': 'defaultValue'
+    },
+  ],
+  '8': [
+    {'1': '_min_length'},
+    {'1': '_max_length'},
+    {'1': '_minimum'},
+    {'1': '_maximum'},
+    {'1': '_min_items'},
+    {'1': '_max_items'},
+  ],
+};
+
+/// Descriptor for `McpElicitationField`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mcpElicitationFieldDescriptor = $convert.base64Decode(
+    'ChNNY3BFbGljaXRhdGlvbkZpZWxkEhIKBG5hbWUYASABKAlSBG5hbWUSNgoEdHlwZRgCIAEoDj'
+    'IiLnR1cmluZy52MS5NY3BFbGljaXRhdGlvbkZpZWxkVHlwZVIEdHlwZRIUCgV0aXRsZRgDIAEo'
+    'CVIFdGl0bGUSIAoLZGVzY3JpcHRpb24YBCABKAlSC2Rlc2NyaXB0aW9uEhoKCHJlcXVpcmVkGA'
+    'UgASgIUghyZXF1aXJlZBIWCgZmb3JtYXQYBiABKAlSBmZvcm1hdBIiCgptaW5fbGVuZ3RoGAcg'
+    'ASgDSABSCW1pbkxlbmd0aIgBARIiCgptYXhfbGVuZ3RoGAggASgDSAFSCW1heExlbmd0aIgBAR'
+    'IdCgdtaW5pbXVtGAkgASgBSAJSB21pbmltdW2IAQESHQoHbWF4aW11bRgKIAEoAUgDUgdtYXhp'
+    'bXVtiAEBEiAKCW1pbl9pdGVtcxgLIAEoA0gEUghtaW5JdGVtc4gBARIgCgltYXhfaXRlbXMYDC'
+    'ABKANIBVIIbWF4SXRlbXOIAQESRgoMZW51bV9vcHRpb25zGA0gAygLMiMudHVyaW5nLnYxLk1j'
+    'cEVsaWNpdGF0aW9uRW51bU9wdGlvblILZW51bU9wdGlvbnMSOwoNZGVmYXVsdF92YWx1ZRgOIA'
+    'EoCzIWLmdvb2dsZS5wcm90b2J1Zi5WYWx1ZVIMZGVmYXVsdFZhbHVlQg0KC19taW5fbGVuZ3Ro'
+    'Qg0KC19tYXhfbGVuZ3RoQgoKCF9taW5pbXVtQgoKCF9tYXhpbXVtQgwKCl9taW5faXRlbXNCDA'
+    'oKX21heF9pdGVtcw==');
+
+@$core.Deprecated('Use mcpElicitationFormPromptDescriptor instead')
+const McpElicitationFormPrompt$json = {
+  '1': 'McpElicitationFormPrompt',
+  '2': [
+    {'1': 'request_key', '3': 1, '4': 1, '5': 9, '10': 'requestKey'},
+    {'1': 'message', '3': 2, '4': 1, '5': 9, '10': 'message'},
+    {
+      '1': 'fields',
+      '3': 3,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.McpElicitationField',
+      '10': 'fields'
+    },
+  ],
+};
+
+/// Descriptor for `McpElicitationFormPrompt`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mcpElicitationFormPromptDescriptor = $convert.base64Decode(
+    'ChhNY3BFbGljaXRhdGlvbkZvcm1Qcm9tcHQSHwoLcmVxdWVzdF9rZXkYASABKAlSCnJlcXVlc3'
+    'RLZXkSGAoHbWVzc2FnZRgCIAEoCVIHbWVzc2FnZRI2CgZmaWVsZHMYAyADKAsyHi50dXJpbmcu'
+    'djEuTWNwRWxpY2l0YXRpb25GaWVsZFIGZmllbGRz');
+
+@$core.Deprecated('Use mcpElicitationRequestDescriptor instead')
+const McpElicitationRequest$json = {
+  '1': 'McpElicitationRequest',
+  '2': [
+    {'1': 'elicitation_id', '3': 1, '4': 1, '5': 9, '10': 'elicitationId'},
+    {'1': 'session_id', '3': 2, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'run_id', '3': 3, '4': 1, '5': 9, '10': 'runId'},
+    {'1': 'operation_id', '3': 4, '4': 1, '5': 9, '10': 'operationId'},
+    {'1': 'server_id', '3': 5, '4': 1, '5': 9, '10': 'serverId'},
+    {'1': 'server_name', '3': 6, '4': 1, '5': 9, '10': 'serverName'},
+    {'1': 'tool_name', '3': 7, '4': 1, '5': 9, '10': 'toolName'},
+    {'1': 'endpoint', '3': 8, '4': 1, '5': 9, '10': 'endpoint'},
+    {'1': 'endpoint_host', '3': 9, '4': 1, '5': 9, '10': 'endpointHost'},
+    {'1': 'mode', '3': 10, '4': 1, '5': 9, '10': 'mode'},
+    {'1': 'round_number', '3': 11, '4': 1, '5': 5, '10': 'roundNumber'},
+    {'1': 'max_rounds', '3': 12, '4': 1, '5': 5, '10': 'maxRounds'},
+    {
+      '1': 'status',
+      '3': 13,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.McpElicitationStatus',
+      '10': 'status'
+    },
+    {
+      '1': 'resolution_action',
+      '3': 14,
+      '4': 1,
+      '5': 9,
+      '10': 'resolutionAction'
+    },
+    {'1': 'resolution_note', '3': 15, '4': 1, '5': 9, '10': 'resolutionNote'},
+    {
+      '1': 'disclosure_summary',
+      '3': 16,
+      '4': 1,
+      '5': 9,
+      '10': 'disclosureSummary'
+    },
+    {
+      '1': 'prompts',
+      '3': 17,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.McpElicitationFormPrompt',
+      '10': 'prompts'
+    },
+    {'1': 'created_at', '3': 18, '4': 1, '5': 9, '10': 'createdAt'},
+    {'1': 'updated_at', '3': 19, '4': 1, '5': 9, '10': 'updatedAt'},
+    {'1': 'expires_at', '3': 20, '4': 1, '5': 9, '10': 'expiresAt'},
+    {'1': 'resolved_at', '3': 21, '4': 1, '5': 9, '10': 'resolvedAt'},
+  ],
+};
+
+/// Descriptor for `McpElicitationRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mcpElicitationRequestDescriptor = $convert.base64Decode(
+    'ChVNY3BFbGljaXRhdGlvblJlcXVlc3QSJQoOZWxpY2l0YXRpb25faWQYASABKAlSDWVsaWNpdG'
+    'F0aW9uSWQSHQoKc2Vzc2lvbl9pZBgCIAEoCVIJc2Vzc2lvbklkEhUKBnJ1bl9pZBgDIAEoCVIF'
+    'cnVuSWQSIQoMb3BlcmF0aW9uX2lkGAQgASgJUgtvcGVyYXRpb25JZBIbCglzZXJ2ZXJfaWQYBS'
+    'ABKAlSCHNlcnZlcklkEh8KC3NlcnZlcl9uYW1lGAYgASgJUgpzZXJ2ZXJOYW1lEhsKCXRvb2xf'
+    'bmFtZRgHIAEoCVIIdG9vbE5hbWUSGgoIZW5kcG9pbnQYCCABKAlSCGVuZHBvaW50EiMKDWVuZH'
+    'BvaW50X2hvc3QYCSABKAlSDGVuZHBvaW50SG9zdBISCgRtb2RlGAogASgJUgRtb2RlEiEKDHJv'
+    'dW5kX251bWJlchgLIAEoBVILcm91bmROdW1iZXISHQoKbWF4X3JvdW5kcxgMIAEoBVIJbWF4Um'
+    '91bmRzEjcKBnN0YXR1cxgNIAEoDjIfLnR1cmluZy52MS5NY3BFbGljaXRhdGlvblN0YXR1c1IG'
+    'c3RhdHVzEisKEXJlc29sdXRpb25fYWN0aW9uGA4gASgJUhByZXNvbHV0aW9uQWN0aW9uEicKD3'
+    'Jlc29sdXRpb25fbm90ZRgPIAEoCVIOcmVzb2x1dGlvbk5vdGUSLQoSZGlzY2xvc3VyZV9zdW1t'
+    'YXJ5GBAgASgJUhFkaXNjbG9zdXJlU3VtbWFyeRI9Cgdwcm9tcHRzGBEgAygLMiMudHVyaW5nLn'
+    'YxLk1jcEVsaWNpdGF0aW9uRm9ybVByb21wdFIHcHJvbXB0cxIdCgpjcmVhdGVkX2F0GBIgASgJ'
+    'UgljcmVhdGVkQXQSHQoKdXBkYXRlZF9hdBgTIAEoCVIJdXBkYXRlZEF0Eh0KCmV4cGlyZXNfYX'
+    'QYFCABKAlSCWV4cGlyZXNBdBIfCgtyZXNvbHZlZF9hdBgVIAEoCVIKcmVzb2x2ZWRBdA==');
+
+@$core.Deprecated('Use listPendingElicitationsRequestDescriptor instead')
+const ListPendingElicitationsRequest$json = {
+  '1': 'ListPendingElicitationsRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+  ],
+};
+
+/// Descriptor for `ListPendingElicitationsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listPendingElicitationsRequestDescriptor =
+    $convert.base64Decode(
+        'Ch5MaXN0UGVuZGluZ0VsaWNpdGF0aW9uc1JlcXVlc3QSHQoKc2Vzc2lvbl9pZBgBIAEoCVIJc2'
+        'Vzc2lvbklk');
+
+@$core.Deprecated('Use listPendingElicitationsResponseDescriptor instead')
+const ListPendingElicitationsResponse$json = {
+  '1': 'ListPendingElicitationsResponse',
+  '2': [
+    {
+      '1': 'elicitations',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.McpElicitationRequest',
+      '10': 'elicitations'
+    },
+  ],
+};
+
+/// Descriptor for `ListPendingElicitationsResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listPendingElicitationsResponseDescriptor =
+    $convert.base64Decode(
+        'Ch9MaXN0UGVuZGluZ0VsaWNpdGF0aW9uc1Jlc3BvbnNlEkQKDGVsaWNpdGF0aW9ucxgBIAMoCz'
+        'IgLnR1cmluZy52MS5NY3BFbGljaXRhdGlvblJlcXVlc3RSDGVsaWNpdGF0aW9ucw==');
+
+@$core.Deprecated('Use getElicitationRequestDescriptor instead')
+const GetElicitationRequest$json = {
+  '1': 'GetElicitationRequest',
+  '2': [
+    {'1': 'elicitation_id', '3': 1, '4': 1, '5': 9, '10': 'elicitationId'},
+  ],
+};
+
+/// Descriptor for `GetElicitationRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getElicitationRequestDescriptor = $convert.base64Decode(
+    'ChVHZXRFbGljaXRhdGlvblJlcXVlc3QSJQoOZWxpY2l0YXRpb25faWQYASABKAlSDWVsaWNpdG'
+    'F0aW9uSWQ=');
+
+@$core.Deprecated('Use mcpElicitationPromptAnswerDescriptor instead')
+const McpElicitationPromptAnswer$json = {
+  '1': 'McpElicitationPromptAnswer',
+  '2': [
+    {'1': 'request_key', '3': 1, '4': 1, '5': 9, '10': 'requestKey'},
+    {
+      '1': 'content',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Struct',
+      '10': 'content'
+    },
+  ],
+};
+
+/// Descriptor for `McpElicitationPromptAnswer`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mcpElicitationPromptAnswerDescriptor =
+    $convert.base64Decode(
+        'ChpNY3BFbGljaXRhdGlvblByb21wdEFuc3dlchIfCgtyZXF1ZXN0X2tleRgBIAEoCVIKcmVxdW'
+        'VzdEtleRIxCgdjb250ZW50GAIgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdFIHY29udGVu'
+        'dA==');
+
+@$core.Deprecated('Use submitElicitationResponseRequestDescriptor instead')
+const SubmitElicitationResponseRequest$json = {
+  '1': 'SubmitElicitationResponseRequest',
+  '2': [
+    {'1': 'elicitation_id', '3': 1, '4': 1, '5': 9, '10': 'elicitationId'},
+    {
+      '1': 'answers',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.McpElicitationPromptAnswer',
+      '10': 'answers'
+    },
+    {
+      '1': 'egress_acknowledged',
+      '3': 3,
+      '4': 1,
+      '5': 8,
+      '10': 'egressAcknowledged'
+    },
+  ],
+};
+
+/// Descriptor for `SubmitElicitationResponseRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List submitElicitationResponseRequestDescriptor =
+    $convert.base64Decode(
+        'CiBTdWJtaXRFbGljaXRhdGlvblJlc3BvbnNlUmVxdWVzdBIlCg5lbGljaXRhdGlvbl9pZBgBIA'
+        'EoCVINZWxpY2l0YXRpb25JZBI/CgdhbnN3ZXJzGAIgAygLMiUudHVyaW5nLnYxLk1jcEVsaWNp'
+        'dGF0aW9uUHJvbXB0QW5zd2VyUgdhbnN3ZXJzEi8KE2VncmVzc19hY2tub3dsZWRnZWQYAyABKA'
+        'hSEmVncmVzc0Fja25vd2xlZGdlZA==');
+
+@$core.Deprecated('Use submitElicitationResponseResponseDescriptor instead')
+const SubmitElicitationResponseResponse$json = {
+  '1': 'SubmitElicitationResponseResponse',
+  '2': [
+    {
+      '1': 'elicitation',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.McpElicitationRequest',
+      '10': 'elicitation'
+    },
+  ],
+};
+
+/// Descriptor for `SubmitElicitationResponseResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List submitElicitationResponseResponseDescriptor =
+    $convert.base64Decode(
+        'CiFTdWJtaXRFbGljaXRhdGlvblJlc3BvbnNlUmVzcG9uc2USQgoLZWxpY2l0YXRpb24YASABKA'
+        'syIC50dXJpbmcudjEuTWNwRWxpY2l0YXRpb25SZXF1ZXN0UgtlbGljaXRhdGlvbg==');
+
+@$core.Deprecated('Use declineElicitationRequestDescriptor instead')
+const DeclineElicitationRequest$json = {
+  '1': 'DeclineElicitationRequest',
+  '2': [
+    {'1': 'elicitation_id', '3': 1, '4': 1, '5': 9, '10': 'elicitationId'},
+    {'1': 'action', '3': 2, '4': 1, '5': 9, '10': 'action'},
+  ],
+};
+
+/// Descriptor for `DeclineElicitationRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List declineElicitationRequestDescriptor =
+    $convert.base64Decode(
+        'ChlEZWNsaW5lRWxpY2l0YXRpb25SZXF1ZXN0EiUKDmVsaWNpdGF0aW9uX2lkGAEgASgJUg1lbG'
+        'ljaXRhdGlvbklkEhYKBmFjdGlvbhgCIAEoCVIGYWN0aW9u');
+
+@$core.Deprecated('Use declineElicitationResponseDescriptor instead')
+const DeclineElicitationResponse$json = {
+  '1': 'DeclineElicitationResponse',
+  '2': [
+    {
+      '1': 'elicitation',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.McpElicitationRequest',
+      '10': 'elicitation'
+    },
+  ],
+};
+
+/// Descriptor for `DeclineElicitationResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List declineElicitationResponseDescriptor =
+    $convert.base64Decode(
+        'ChpEZWNsaW5lRWxpY2l0YXRpb25SZXNwb25zZRJCCgtlbGljaXRhdGlvbhgBIAEoCzIgLnR1cm'
+        'luZy52MS5NY3BFbGljaXRhdGlvblJlcXVlc3RSC2VsaWNpdGF0aW9u');
 
 @$core.Deprecated('Use listRemoteOperationsRequestDescriptor instead')
 const ListRemoteOperationsRequest$json = {

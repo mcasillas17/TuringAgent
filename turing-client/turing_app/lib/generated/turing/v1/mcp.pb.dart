@@ -12,6 +12,7 @@
 
 import 'dart:core' as $core;
 
+import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart' as $1;
 
@@ -1995,6 +1996,7 @@ class McpRemoteOperation extends $pb.GeneratedMessage {
     $core.String? updatedAt,
     $core.String? deadlineAt,
     $core.String? finishedAt,
+    $core.String? pendingElicitationId,
   }) {
     final result = McpRemoteOperation._();
     if (operationId != null) result.operationId = operationId;
@@ -2018,6 +2020,8 @@ class McpRemoteOperation extends $pb.GeneratedMessage {
     if (updatedAt != null) result.updatedAt = updatedAt;
     if (deadlineAt != null) result.deadlineAt = deadlineAt;
     if (finishedAt != null) result.finishedAt = finishedAt;
+    if (pendingElicitationId != null)
+      result.pendingElicitationId = pendingElicitationId;
     return result;
   }
 
@@ -2056,6 +2060,7 @@ class McpRemoteOperation extends $pb.GeneratedMessage {
     ..aOS(18, _omitFieldNames ? '' : 'updatedAt')
     ..aOS(19, _omitFieldNames ? '' : 'deadlineAt')
     ..aOS(20, _omitFieldNames ? '' : 'finishedAt')
+    ..aOS(21, _omitFieldNames ? '' : 'pendingElicitationId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2261,6 +2266,1235 @@ class McpRemoteOperation extends $pb.GeneratedMessage {
   $core.bool hasFinishedAt() => $_has(19);
   @$pb.TagNumber(20)
   void clearFinishedAt() => $_clearField(20);
+
+  /// Set when state is WAITING_INPUT: Turing's pending elicitation_id.
+  @$pb.TagNumber(21)
+  $core.String get pendingElicitationId => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set pendingElicitationId($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasPendingElicitationId() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearPendingElicitationId() => $_clearField(21);
+}
+
+class McpElicitationEnumOption extends $pb.GeneratedMessage {
+  factory McpElicitationEnumOption({
+    $core.String? value,
+    $core.String? title,
+  }) {
+    final result = McpElicitationEnumOption._();
+    if (value != null) result.value = value;
+    if (title != null) result.title = title;
+    return result;
+  }
+
+  McpElicitationEnumOption._();
+
+  factory McpElicitationEnumOption.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationEnumOption()..mergeFromBuffer(data, registry);
+  factory McpElicitationEnumOption.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationEnumOption()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'McpElicitationEnumOption',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: McpElicitationEnumOption.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'value')
+    ..aOS(2, _omitFieldNames ? '' : 'title')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationEnumOption clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationEnumOption copyWith(
+          void Function(McpElicitationEnumOption) updates) =>
+      super.copyWith((message) => updates(message as McpElicitationEnumOption))
+          as McpElicitationEnumOption;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use McpElicitationEnumOption() / McpElicitationEnumOption.new instead')
+  static McpElicitationEnumOption create() => McpElicitationEnumOption._();
+  static $pb.GeneratedMessage $_createMessage() => McpElicitationEnumOption._();
+  @$core.override
+  McpElicitationEnumOption createEmptyInstance() =>
+      McpElicitationEnumOption._();
+  @$core.pragma('dart2js:noInline')
+  static McpElicitationEnumOption getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<McpElicitationEnumOption>(
+          McpElicitationEnumOption.$_createMessage);
+  static McpElicitationEnumOption? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get value => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set value($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasValue() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearValue() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get title => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set title($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTitle() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTitle() => $_clearField(2);
+}
+
+class McpElicitationField extends $pb.GeneratedMessage {
+  factory McpElicitationField({
+    $core.String? name,
+    McpElicitationFieldType? type,
+    $core.String? title,
+    $core.String? description,
+    $core.bool? required,
+    $core.String? format,
+    $fixnum.Int64? minLength,
+    $fixnum.Int64? maxLength,
+    $core.double? minimum,
+    $core.double? maximum,
+    $fixnum.Int64? minItems,
+    $fixnum.Int64? maxItems,
+    $core.Iterable<McpElicitationEnumOption>? enumOptions,
+    $1.Value? defaultValue,
+  }) {
+    final result = McpElicitationField._();
+    if (name != null) result.name = name;
+    if (type != null) result.type = type;
+    if (title != null) result.title = title;
+    if (description != null) result.description = description;
+    if (required != null) result.required = required;
+    if (format != null) result.format = format;
+    if (minLength != null) result.minLength = minLength;
+    if (maxLength != null) result.maxLength = maxLength;
+    if (minimum != null) result.minimum = minimum;
+    if (maximum != null) result.maximum = maximum;
+    if (minItems != null) result.minItems = minItems;
+    if (maxItems != null) result.maxItems = maxItems;
+    if (enumOptions != null) result.enumOptions.addAll(enumOptions);
+    if (defaultValue != null) result.defaultValue = defaultValue;
+    return result;
+  }
+
+  McpElicitationField._();
+
+  factory McpElicitationField.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationField()..mergeFromBuffer(data, registry);
+  factory McpElicitationField.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationField()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'McpElicitationField',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: McpElicitationField.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'name')
+    ..aE<McpElicitationFieldType>(2, _omitFieldNames ? '' : 'type',
+        enumValues: McpElicitationFieldType.values)
+    ..aOS(3, _omitFieldNames ? '' : 'title')
+    ..aOS(4, _omitFieldNames ? '' : 'description')
+    ..aOB(5, _omitFieldNames ? '' : 'required')
+    ..aOS(6, _omitFieldNames ? '' : 'format')
+    ..aInt64(7, _omitFieldNames ? '' : 'minLength')
+    ..aInt64(8, _omitFieldNames ? '' : 'maxLength')
+    ..aD(9, _omitFieldNames ? '' : 'minimum')
+    ..aD(10, _omitFieldNames ? '' : 'maximum')
+    ..aInt64(11, _omitFieldNames ? '' : 'minItems')
+    ..aInt64(12, _omitFieldNames ? '' : 'maxItems')
+    ..pPM<McpElicitationEnumOption>(13, _omitFieldNames ? '' : 'enumOptions',
+        subBuilder: McpElicitationEnumOption.$_createMessage)
+    ..aOM<$1.Value>(14, _omitFieldNames ? '' : 'defaultValue',
+        subBuilder: $1.Value.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationField clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationField copyWith(void Function(McpElicitationField) updates) =>
+      super.copyWith((message) => updates(message as McpElicitationField))
+          as McpElicitationField;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use McpElicitationField() / McpElicitationField.new instead')
+  static McpElicitationField create() => McpElicitationField._();
+  static $pb.GeneratedMessage $_createMessage() => McpElicitationField._();
+  @$core.override
+  McpElicitationField createEmptyInstance() => McpElicitationField._();
+  @$core.pragma('dart2js:noInline')
+  static McpElicitationField getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<McpElicitationField>(
+          McpElicitationField.$_createMessage);
+  static McpElicitationField? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get name => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set name($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  McpElicitationFieldType get type => $_getN(1);
+  @$pb.TagNumber(2)
+  set type(McpElicitationFieldType value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasType() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearType() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get title => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set title($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTitle() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTitle() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get description => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set description($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDescription() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDescription() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get required => $_getBF(4);
+  @$pb.TagNumber(5)
+  set required($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRequired() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRequired() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get format => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set format($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFormat() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFormat() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get minLength => $_getI64(6);
+  @$pb.TagNumber(7)
+  set minLength($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMinLength() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMinLength() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get maxLength => $_getI64(7);
+  @$pb.TagNumber(8)
+  set maxLength($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasMaxLength() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearMaxLength() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.double get minimum => $_getN(8);
+  @$pb.TagNumber(9)
+  set minimum($core.double value) => $_setDouble(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasMinimum() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearMinimum() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.double get maximum => $_getN(9);
+  @$pb.TagNumber(10)
+  set maximum($core.double value) => $_setDouble(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasMaximum() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearMaximum() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $fixnum.Int64 get minItems => $_getI64(10);
+  @$pb.TagNumber(11)
+  set minItems($fixnum.Int64 value) => $_setInt64(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasMinItems() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearMinItems() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $fixnum.Int64 get maxItems => $_getI64(11);
+  @$pb.TagNumber(12)
+  set maxItems($fixnum.Int64 value) => $_setInt64(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasMaxItems() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearMaxItems() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $pb.PbList<McpElicitationEnumOption> get enumOptions => $_getList(12);
+
+  @$pb.TagNumber(14)
+  $1.Value get defaultValue => $_getN(13);
+  @$pb.TagNumber(14)
+  set defaultValue($1.Value value) => $_setField(14, value);
+  @$pb.TagNumber(14)
+  $core.bool hasDefaultValue() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearDefaultValue() => $_clearField(14);
+  @$pb.TagNumber(14)
+  $1.Value ensureDefaultValue() => $_ensure(13);
+}
+
+class McpElicitationFormPrompt extends $pb.GeneratedMessage {
+  factory McpElicitationFormPrompt({
+    $core.String? requestKey,
+    $core.String? message,
+    $core.Iterable<McpElicitationField>? fields,
+  }) {
+    final result = McpElicitationFormPrompt._();
+    if (requestKey != null) result.requestKey = requestKey;
+    if (message != null) result.message = message;
+    if (fields != null) result.fields.addAll(fields);
+    return result;
+  }
+
+  McpElicitationFormPrompt._();
+
+  factory McpElicitationFormPrompt.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationFormPrompt()..mergeFromBuffer(data, registry);
+  factory McpElicitationFormPrompt.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationFormPrompt()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'McpElicitationFormPrompt',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: McpElicitationFormPrompt.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestKey')
+    ..aOS(2, _omitFieldNames ? '' : 'message')
+    ..pPM<McpElicitationField>(3, _omitFieldNames ? '' : 'fields',
+        subBuilder: McpElicitationField.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationFormPrompt clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationFormPrompt copyWith(
+          void Function(McpElicitationFormPrompt) updates) =>
+      super.copyWith((message) => updates(message as McpElicitationFormPrompt))
+          as McpElicitationFormPrompt;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use McpElicitationFormPrompt() / McpElicitationFormPrompt.new instead')
+  static McpElicitationFormPrompt create() => McpElicitationFormPrompt._();
+  static $pb.GeneratedMessage $_createMessage() => McpElicitationFormPrompt._();
+  @$core.override
+  McpElicitationFormPrompt createEmptyInstance() =>
+      McpElicitationFormPrompt._();
+  @$core.pragma('dart2js:noInline')
+  static McpElicitationFormPrompt getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<McpElicitationFormPrompt>(
+          McpElicitationFormPrompt.$_createMessage);
+  static McpElicitationFormPrompt? _defaultInstance;
+
+  /// Server-assigned key in MCP inputRequests.
+  @$pb.TagNumber(1)
+  $core.String get requestKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestKey() => $_clearField(1);
+
+  /// Sanitized, bounded prompt message explaining what the server asks for.
+  @$pb.TagNumber(2)
+  $core.String get message => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set message($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasMessage() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearMessage() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $pb.PbList<McpElicitationField> get fields => $_getList(2);
+}
+
+/// Public projection of one MCP 2026-07-28 user-answered form elicitation
+/// request (MCPP-007). Carries ONLY Turing's elicitation_id and bounded form
+/// metadata — NEVER the peer's opaque requestState, remote taskId, or
+/// previously submitted user answers.
+class McpElicitationRequest extends $pb.GeneratedMessage {
+  factory McpElicitationRequest({
+    $core.String? elicitationId,
+    $core.String? sessionId,
+    $core.String? runId,
+    $core.String? operationId,
+    $core.String? serverId,
+    $core.String? serverName,
+    $core.String? toolName,
+    $core.String? endpoint,
+    $core.String? endpointHost,
+    $core.String? mode,
+    $core.int? roundNumber,
+    $core.int? maxRounds,
+    McpElicitationStatus? status,
+    $core.String? resolutionAction,
+    $core.String? resolutionNote,
+    $core.String? disclosureSummary,
+    $core.Iterable<McpElicitationFormPrompt>? prompts,
+    $core.String? createdAt,
+    $core.String? updatedAt,
+    $core.String? expiresAt,
+    $core.String? resolvedAt,
+  }) {
+    final result = McpElicitationRequest._();
+    if (elicitationId != null) result.elicitationId = elicitationId;
+    if (sessionId != null) result.sessionId = sessionId;
+    if (runId != null) result.runId = runId;
+    if (operationId != null) result.operationId = operationId;
+    if (serverId != null) result.serverId = serverId;
+    if (serverName != null) result.serverName = serverName;
+    if (toolName != null) result.toolName = toolName;
+    if (endpoint != null) result.endpoint = endpoint;
+    if (endpointHost != null) result.endpointHost = endpointHost;
+    if (mode != null) result.mode = mode;
+    if (roundNumber != null) result.roundNumber = roundNumber;
+    if (maxRounds != null) result.maxRounds = maxRounds;
+    if (status != null) result.status = status;
+    if (resolutionAction != null) result.resolutionAction = resolutionAction;
+    if (resolutionNote != null) result.resolutionNote = resolutionNote;
+    if (disclosureSummary != null) result.disclosureSummary = disclosureSummary;
+    if (prompts != null) result.prompts.addAll(prompts);
+    if (createdAt != null) result.createdAt = createdAt;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    if (expiresAt != null) result.expiresAt = expiresAt;
+    if (resolvedAt != null) result.resolvedAt = resolvedAt;
+    return result;
+  }
+
+  McpElicitationRequest._();
+
+  factory McpElicitationRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationRequest()..mergeFromBuffer(data, registry);
+  factory McpElicitationRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'McpElicitationRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: McpElicitationRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'elicitationId')
+    ..aOS(2, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(3, _omitFieldNames ? '' : 'runId')
+    ..aOS(4, _omitFieldNames ? '' : 'operationId')
+    ..aOS(5, _omitFieldNames ? '' : 'serverId')
+    ..aOS(6, _omitFieldNames ? '' : 'serverName')
+    ..aOS(7, _omitFieldNames ? '' : 'toolName')
+    ..aOS(8, _omitFieldNames ? '' : 'endpoint')
+    ..aOS(9, _omitFieldNames ? '' : 'endpointHost')
+    ..aOS(10, _omitFieldNames ? '' : 'mode')
+    ..aI(11, _omitFieldNames ? '' : 'roundNumber')
+    ..aI(12, _omitFieldNames ? '' : 'maxRounds')
+    ..aE<McpElicitationStatus>(13, _omitFieldNames ? '' : 'status',
+        enumValues: McpElicitationStatus.values)
+    ..aOS(14, _omitFieldNames ? '' : 'resolutionAction')
+    ..aOS(15, _omitFieldNames ? '' : 'resolutionNote')
+    ..aOS(16, _omitFieldNames ? '' : 'disclosureSummary')
+    ..pPM<McpElicitationFormPrompt>(17, _omitFieldNames ? '' : 'prompts',
+        subBuilder: McpElicitationFormPrompt.$_createMessage)
+    ..aOS(18, _omitFieldNames ? '' : 'createdAt')
+    ..aOS(19, _omitFieldNames ? '' : 'updatedAt')
+    ..aOS(20, _omitFieldNames ? '' : 'expiresAt')
+    ..aOS(21, _omitFieldNames ? '' : 'resolvedAt')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationRequest copyWith(
+          void Function(McpElicitationRequest) updates) =>
+      super.copyWith((message) => updates(message as McpElicitationRequest))
+          as McpElicitationRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use McpElicitationRequest() / McpElicitationRequest.new instead')
+  static McpElicitationRequest create() => McpElicitationRequest._();
+  static $pb.GeneratedMessage $_createMessage() => McpElicitationRequest._();
+  @$core.override
+  McpElicitationRequest createEmptyInstance() => McpElicitationRequest._();
+  @$core.pragma('dart2js:noInline')
+  static McpElicitationRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<McpElicitationRequest>(
+          McpElicitationRequest.$_createMessage);
+  static McpElicitationRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get elicitationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set elicitationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasElicitationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearElicitationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get sessionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set sessionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSessionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSessionId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get runId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set runId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRunId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRunId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get operationId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set operationId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasOperationId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearOperationId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get serverId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set serverId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasServerId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearServerId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get serverName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set serverName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasServerName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearServerName() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get toolName => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set toolName($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasToolName() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearToolName() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get endpoint => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set endpoint($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasEndpoint() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearEndpoint() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get endpointHost => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set endpointHost($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEndpointHost() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEndpointHost() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get mode => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set mode($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasMode() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearMode() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.int get roundNumber => $_getIZ(10);
+  @$pb.TagNumber(11)
+  set roundNumber($core.int value) => $_setSignedInt32(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasRoundNumber() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearRoundNumber() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.int get maxRounds => $_getIZ(11);
+  @$pb.TagNumber(12)
+  set maxRounds($core.int value) => $_setSignedInt32(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasMaxRounds() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearMaxRounds() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  McpElicitationStatus get status => $_getN(12);
+  @$pb.TagNumber(13)
+  set status(McpElicitationStatus value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasStatus() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearStatus() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get resolutionAction => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set resolutionAction($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasResolutionAction() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearResolutionAction() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.String get resolutionNote => $_getSZ(14);
+  @$pb.TagNumber(15)
+  set resolutionNote($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasResolutionNote() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearResolutionNote() => $_clearField(15);
+
+  /// Explicit orchestrator-authored egress disclosure explaining which
+  /// destination MCP server and endpoint host will receive the user's answers.
+  @$pb.TagNumber(16)
+  $core.String get disclosureSummary => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set disclosureSummary($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasDisclosureSummary() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearDisclosureSummary() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $pb.PbList<McpElicitationFormPrompt> get prompts => $_getList(16);
+
+  @$pb.TagNumber(18)
+  $core.String get createdAt => $_getSZ(17);
+  @$pb.TagNumber(18)
+  set createdAt($core.String value) => $_setString(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasCreatedAt() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearCreatedAt() => $_clearField(18);
+
+  @$pb.TagNumber(19)
+  $core.String get updatedAt => $_getSZ(18);
+  @$pb.TagNumber(19)
+  set updatedAt($core.String value) => $_setString(18, value);
+  @$pb.TagNumber(19)
+  $core.bool hasUpdatedAt() => $_has(18);
+  @$pb.TagNumber(19)
+  void clearUpdatedAt() => $_clearField(19);
+
+  @$pb.TagNumber(20)
+  $core.String get expiresAt => $_getSZ(19);
+  @$pb.TagNumber(20)
+  set expiresAt($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasExpiresAt() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearExpiresAt() => $_clearField(20);
+
+  @$pb.TagNumber(21)
+  $core.String get resolvedAt => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set resolvedAt($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasResolvedAt() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearResolvedAt() => $_clearField(21);
+}
+
+class ListPendingElicitationsRequest extends $pb.GeneratedMessage {
+  factory ListPendingElicitationsRequest({
+    $core.String? sessionId,
+  }) {
+    final result = ListPendingElicitationsRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    return result;
+  }
+
+  ListPendingElicitationsRequest._();
+
+  factory ListPendingElicitationsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListPendingElicitationsRequest()..mergeFromBuffer(data, registry);
+  factory ListPendingElicitationsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListPendingElicitationsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListPendingElicitationsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListPendingElicitationsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListPendingElicitationsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListPendingElicitationsRequest copyWith(
+          void Function(ListPendingElicitationsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListPendingElicitationsRequest))
+          as ListPendingElicitationsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListPendingElicitationsRequest() / ListPendingElicitationsRequest.new instead')
+  static ListPendingElicitationsRequest create() =>
+      ListPendingElicitationsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListPendingElicitationsRequest._();
+  @$core.override
+  ListPendingElicitationsRequest createEmptyInstance() =>
+      ListPendingElicitationsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListPendingElicitationsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListPendingElicitationsRequest>(
+          ListPendingElicitationsRequest.$_createMessage);
+  static ListPendingElicitationsRequest? _defaultInstance;
+
+  /// Optional session_id filter; empty lists pending elicitations across all
+  /// active chat sessions.
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+}
+
+class ListPendingElicitationsResponse extends $pb.GeneratedMessage {
+  factory ListPendingElicitationsResponse({
+    $core.Iterable<McpElicitationRequest>? elicitations,
+  }) {
+    final result = ListPendingElicitationsResponse._();
+    if (elicitations != null) result.elicitations.addAll(elicitations);
+    return result;
+  }
+
+  ListPendingElicitationsResponse._();
+
+  factory ListPendingElicitationsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListPendingElicitationsResponse()..mergeFromBuffer(data, registry);
+  factory ListPendingElicitationsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListPendingElicitationsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListPendingElicitationsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListPendingElicitationsResponse.$_createMessage)
+    ..pPM<McpElicitationRequest>(1, _omitFieldNames ? '' : 'elicitations',
+        subBuilder: McpElicitationRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListPendingElicitationsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListPendingElicitationsResponse copyWith(
+          void Function(ListPendingElicitationsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListPendingElicitationsResponse))
+          as ListPendingElicitationsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListPendingElicitationsResponse() / ListPendingElicitationsResponse.new instead')
+  static ListPendingElicitationsResponse create() =>
+      ListPendingElicitationsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListPendingElicitationsResponse._();
+  @$core.override
+  ListPendingElicitationsResponse createEmptyInstance() =>
+      ListPendingElicitationsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListPendingElicitationsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListPendingElicitationsResponse>(
+          ListPendingElicitationsResponse.$_createMessage);
+  static ListPendingElicitationsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<McpElicitationRequest> get elicitations => $_getList(0);
+}
+
+class GetElicitationRequest extends $pb.GeneratedMessage {
+  factory GetElicitationRequest({
+    $core.String? elicitationId,
+  }) {
+    final result = GetElicitationRequest._();
+    if (elicitationId != null) result.elicitationId = elicitationId;
+    return result;
+  }
+
+  GetElicitationRequest._();
+
+  factory GetElicitationRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetElicitationRequest()..mergeFromBuffer(data, registry);
+  factory GetElicitationRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetElicitationRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetElicitationRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: GetElicitationRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'elicitationId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetElicitationRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetElicitationRequest copyWith(
+          void Function(GetElicitationRequest) updates) =>
+      super.copyWith((message) => updates(message as GetElicitationRequest))
+          as GetElicitationRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetElicitationRequest() / GetElicitationRequest.new instead')
+  static GetElicitationRequest create() => GetElicitationRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetElicitationRequest._();
+  @$core.override
+  GetElicitationRequest createEmptyInstance() => GetElicitationRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetElicitationRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetElicitationRequest>(
+          GetElicitationRequest.$_createMessage);
+  static GetElicitationRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get elicitationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set elicitationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasElicitationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearElicitationId() => $_clearField(1);
+}
+
+class McpElicitationPromptAnswer extends $pb.GeneratedMessage {
+  factory McpElicitationPromptAnswer({
+    $core.String? requestKey,
+    $1.Struct? content,
+  }) {
+    final result = McpElicitationPromptAnswer._();
+    if (requestKey != null) result.requestKey = requestKey;
+    if (content != null) result.content = content;
+    return result;
+  }
+
+  McpElicitationPromptAnswer._();
+
+  factory McpElicitationPromptAnswer.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationPromptAnswer()..mergeFromBuffer(data, registry);
+  factory McpElicitationPromptAnswer.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpElicitationPromptAnswer()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'McpElicitationPromptAnswer',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: McpElicitationPromptAnswer.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'requestKey')
+    ..aOM<$1.Struct>(2, _omitFieldNames ? '' : 'content',
+        subBuilder: $1.Struct.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationPromptAnswer clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpElicitationPromptAnswer copyWith(
+          void Function(McpElicitationPromptAnswer) updates) =>
+      super.copyWith(
+              (message) => updates(message as McpElicitationPromptAnswer))
+          as McpElicitationPromptAnswer;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use McpElicitationPromptAnswer() / McpElicitationPromptAnswer.new instead')
+  static McpElicitationPromptAnswer create() => McpElicitationPromptAnswer._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      McpElicitationPromptAnswer._();
+  @$core.override
+  McpElicitationPromptAnswer createEmptyInstance() =>
+      McpElicitationPromptAnswer._();
+  @$core.pragma('dart2js:noInline')
+  static McpElicitationPromptAnswer getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<McpElicitationPromptAnswer>(
+          McpElicitationPromptAnswer.$_createMessage);
+  static McpElicitationPromptAnswer? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get requestKey => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set requestKey($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRequestKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRequestKey() => $_clearField(1);
+
+  /// Field-name -> typed JSON value map matching the prompt's declared fields.
+  @$pb.TagNumber(2)
+  $1.Struct get content => $_getN(1);
+  @$pb.TagNumber(2)
+  set content($1.Struct value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasContent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearContent() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $1.Struct ensureContent() => $_ensure(1);
+}
+
+class SubmitElicitationResponseRequest extends $pb.GeneratedMessage {
+  factory SubmitElicitationResponseRequest({
+    $core.String? elicitationId,
+    $core.Iterable<McpElicitationPromptAnswer>? answers,
+    $core.bool? egressAcknowledged,
+  }) {
+    final result = SubmitElicitationResponseRequest._();
+    if (elicitationId != null) result.elicitationId = elicitationId;
+    if (answers != null) result.answers.addAll(answers);
+    if (egressAcknowledged != null)
+      result.egressAcknowledged = egressAcknowledged;
+    return result;
+  }
+
+  SubmitElicitationResponseRequest._();
+
+  factory SubmitElicitationResponseRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubmitElicitationResponseRequest()..mergeFromBuffer(data, registry);
+  factory SubmitElicitationResponseRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubmitElicitationResponseRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SubmitElicitationResponseRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SubmitElicitationResponseRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'elicitationId')
+    ..pPM<McpElicitationPromptAnswer>(2, _omitFieldNames ? '' : 'answers',
+        subBuilder: McpElicitationPromptAnswer.$_createMessage)
+    ..aOB(3, _omitFieldNames ? '' : 'egressAcknowledged')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubmitElicitationResponseRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubmitElicitationResponseRequest copyWith(
+          void Function(SubmitElicitationResponseRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SubmitElicitationResponseRequest))
+          as SubmitElicitationResponseRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SubmitElicitationResponseRequest() / SubmitElicitationResponseRequest.new instead')
+  static SubmitElicitationResponseRequest create() =>
+      SubmitElicitationResponseRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SubmitElicitationResponseRequest._();
+  @$core.override
+  SubmitElicitationResponseRequest createEmptyInstance() =>
+      SubmitElicitationResponseRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SubmitElicitationResponseRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SubmitElicitationResponseRequest>(
+          SubmitElicitationResponseRequest.$_createMessage);
+  static SubmitElicitationResponseRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get elicitationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set elicitationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasElicitationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearElicitationId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<McpElicitationPromptAnswer> get answers => $_getList(1);
+
+  /// Must be true, confirming the user reviewed the destination MCP server and
+  /// endpoint host disclosure before their form answers leave the machine.
+  @$pb.TagNumber(3)
+  $core.bool get egressAcknowledged => $_getBF(2);
+  @$pb.TagNumber(3)
+  set egressAcknowledged($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEgressAcknowledged() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEgressAcknowledged() => $_clearField(3);
+}
+
+class SubmitElicitationResponseResponse extends $pb.GeneratedMessage {
+  factory SubmitElicitationResponseResponse({
+    McpElicitationRequest? elicitation,
+  }) {
+    final result = SubmitElicitationResponseResponse._();
+    if (elicitation != null) result.elicitation = elicitation;
+    return result;
+  }
+
+  SubmitElicitationResponseResponse._();
+
+  factory SubmitElicitationResponseResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubmitElicitationResponseResponse()..mergeFromBuffer(data, registry);
+  factory SubmitElicitationResponseResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubmitElicitationResponseResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SubmitElicitationResponseResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SubmitElicitationResponseResponse.$_createMessage)
+    ..aOM<McpElicitationRequest>(1, _omitFieldNames ? '' : 'elicitation',
+        subBuilder: McpElicitationRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubmitElicitationResponseResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubmitElicitationResponseResponse copyWith(
+          void Function(SubmitElicitationResponseResponse) updates) =>
+      super.copyWith((message) =>
+              updates(message as SubmitElicitationResponseResponse))
+          as SubmitElicitationResponseResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SubmitElicitationResponseResponse() / SubmitElicitationResponseResponse.new instead')
+  static SubmitElicitationResponseResponse create() =>
+      SubmitElicitationResponseResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SubmitElicitationResponseResponse._();
+  @$core.override
+  SubmitElicitationResponseResponse createEmptyInstance() =>
+      SubmitElicitationResponseResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SubmitElicitationResponseResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SubmitElicitationResponseResponse>(
+          SubmitElicitationResponseResponse.$_createMessage);
+  static SubmitElicitationResponseResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  McpElicitationRequest get elicitation => $_getN(0);
+  @$pb.TagNumber(1)
+  set elicitation(McpElicitationRequest value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasElicitation() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearElicitation() => $_clearField(1);
+  @$pb.TagNumber(1)
+  McpElicitationRequest ensureElicitation() => $_ensure(0);
+}
+
+class DeclineElicitationRequest extends $pb.GeneratedMessage {
+  factory DeclineElicitationRequest({
+    $core.String? elicitationId,
+    $core.String? action,
+  }) {
+    final result = DeclineElicitationRequest._();
+    if (elicitationId != null) result.elicitationId = elicitationId;
+    if (action != null) result.action = action;
+    return result;
+  }
+
+  DeclineElicitationRequest._();
+
+  factory DeclineElicitationRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeclineElicitationRequest()..mergeFromBuffer(data, registry);
+  factory DeclineElicitationRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeclineElicitationRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeclineElicitationRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: DeclineElicitationRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'elicitationId')
+    ..aOS(2, _omitFieldNames ? '' : 'action')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeclineElicitationRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeclineElicitationRequest copyWith(
+          void Function(DeclineElicitationRequest) updates) =>
+      super.copyWith((message) => updates(message as DeclineElicitationRequest))
+          as DeclineElicitationRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeclineElicitationRequest() / DeclineElicitationRequest.new instead')
+  static DeclineElicitationRequest create() => DeclineElicitationRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DeclineElicitationRequest._();
+  @$core.override
+  DeclineElicitationRequest createEmptyInstance() =>
+      DeclineElicitationRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeclineElicitationRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeclineElicitationRequest>(
+          DeclineElicitationRequest.$_createMessage);
+  static DeclineElicitationRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get elicitationId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set elicitationId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasElicitationId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearElicitationId() => $_clearField(1);
+
+  /// Optional: "decline" (default) or "cancel".
+  @$pb.TagNumber(2)
+  $core.String get action => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set action($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAction() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAction() => $_clearField(2);
+}
+
+class DeclineElicitationResponse extends $pb.GeneratedMessage {
+  factory DeclineElicitationResponse({
+    McpElicitationRequest? elicitation,
+  }) {
+    final result = DeclineElicitationResponse._();
+    if (elicitation != null) result.elicitation = elicitation;
+    return result;
+  }
+
+  DeclineElicitationResponse._();
+
+  factory DeclineElicitationResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeclineElicitationResponse()..mergeFromBuffer(data, registry);
+  factory DeclineElicitationResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeclineElicitationResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeclineElicitationResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: DeclineElicitationResponse.$_createMessage)
+    ..aOM<McpElicitationRequest>(1, _omitFieldNames ? '' : 'elicitation',
+        subBuilder: McpElicitationRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeclineElicitationResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeclineElicitationResponse copyWith(
+          void Function(DeclineElicitationResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as DeclineElicitationResponse))
+          as DeclineElicitationResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeclineElicitationResponse() / DeclineElicitationResponse.new instead')
+  static DeclineElicitationResponse create() => DeclineElicitationResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DeclineElicitationResponse._();
+  @$core.override
+  DeclineElicitationResponse createEmptyInstance() =>
+      DeclineElicitationResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeclineElicitationResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeclineElicitationResponse>(
+          DeclineElicitationResponse.$_createMessage);
+  static DeclineElicitationResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  McpElicitationRequest get elicitation => $_getN(0);
+  @$pb.TagNumber(1)
+  set elicitation(McpElicitationRequest value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasElicitation() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearElicitation() => $_clearField(1);
+  @$pb.TagNumber(1)
+  McpElicitationRequest ensureElicitation() => $_ensure(0);
 }
 
 class ListRemoteOperationsRequest extends $pb.GeneratedMessage {

@@ -241,6 +241,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0053_proactive_github_watches",
 		"0054_telegram_channel_platform",
 		"0055_memory_observability_and_tool_evidence",
+		"0056_mcp_elicitation_requests",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -773,8 +774,8 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0055" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0055", got)
+	if got != "0056" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0056", got)
 	}
 }
 

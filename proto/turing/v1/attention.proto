@@ -27,6 +27,9 @@ enum AttentionStage {
   // A row the projection could not classify. It is listed in its source's
   // place, never dropped, so an empty list is always a fact.
   ATTENTION_STAGE_UNAVAILABLE = 6;
+  // A safe MCP tool call or deferred operation waiting for user-answered form
+  // input (MCPP-007).
+  ATTENTION_STAGE_PERSON_INPUT = 7;
 }
 
 // The source a row came from. Together with the stage it says which action
@@ -41,6 +44,8 @@ enum AttentionSourceKind {
   ATTENTION_SOURCE_KIND_WATCH = 5;
   // An open watch proposal. Nothing lists one until PRO-001.
   ATTENTION_SOURCE_KIND_PROPOSAL = 6;
+  // A pending MCP 2026-07-28 user-answered form elicitation (MCPP-007).
+  ATTENTION_SOURCE_KIND_MCP_ELICITATION = 7;
 }
 
 // One owner obligation. It never carries tool arguments, message content or
@@ -86,6 +91,11 @@ message AttentionRow {
   int32 issue_number = 17;
   // "issue", "pull_request", or "comment" on an open watch proposal row.
   string event_kind = 18;
+  // Set on an MCP form elicitation row (MCPP-007).
+  string elicitation_id = 19;
+  string operation_id = 20;
+  string server_name = 21;
+  string tool_name = 22;
 }
 
 message ListAttentionRequest {

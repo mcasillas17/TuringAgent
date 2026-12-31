@@ -6151,6 +6151,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A2A'**
   String get memoryTraceDestA2a;
+
+  /// No description provided for @elicitationCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Input requested by {tool}'**
+  String elicitationCardTitle(String tool);
+
+  /// No description provided for @elicitationRoundBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Round {round} of {maxRounds}'**
+  String elicitationRoundBadge(int round, int maxRounds);
+
+  /// No description provided for @elicitationDisclosureHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination disclosure'**
+  String get elicitationDisclosureHeading;
+
+  /// No description provided for @elicitationDisclosureDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Answers will leave this machine and be sent to MCP server {server} ({host}).'**
+  String elicitationDisclosureDestination(String server, String host);
+
+  /// No description provided for @elicitationDisclosureAcknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand my form answers will be sent to {server} at {host}.'**
+  String elicitationDisclosureAcknowledge(String server, String host);
+
+  /// No description provided for @elicitationSubmitAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit answers'**
+  String get elicitationSubmitAction;
+
+  /// No description provided for @elicitationSubmittingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Submitting…'**
+  String get elicitationSubmittingAction;
+
+  /// No description provided for @elicitationDeclineAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get elicitationDeclineAction;
+
+  /// No description provided for @elicitationDecliningAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Declining…'**
+  String get elicitationDecliningAction;
+
+  /// No description provided for @elicitationFieldRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'This field is required.'**
+  String get elicitationFieldRequired;
+
+  /// No description provided for @elicitationFieldInvalidInteger.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid whole number.'**
+  String get elicitationFieldInvalidInteger;
+
+  /// No description provided for @elicitationFieldInvalidNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid number.'**
+  String get elicitationFieldInvalidNumber;
+
+  /// No description provided for @elicitationFieldBelowMinimum.
+  ///
+  /// In en, this message translates to:
+  /// **'Value must be at least {min}.'**
+  String elicitationFieldBelowMinimum(String min);
+
+  /// No description provided for @elicitationFieldAboveMaximum.
+  ///
+  /// In en, this message translates to:
+  /// **'Value must be at most {max}.'**
+  String elicitationFieldAboveMaximum(String max);
+
+  /// No description provided for @elicitationFieldTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter at least {min} characters.'**
+  String elicitationFieldTooShort(int min);
+
+  /// No description provided for @elicitationFieldTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter at most {max} characters.'**
+  String elicitationFieldTooLong(int max);
+
+  /// No description provided for @elicitationFieldMinItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least {min} option(s).'**
+  String elicitationFieldMinItems(int min);
+
+  /// No description provided for @elicitationFieldMaxItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at most {max} option(s).'**
+  String elicitationFieldMaxItems(int max);
+
+  /// No description provided for @elicitationFieldInvalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address.'**
+  String get elicitationFieldInvalidEmail;
+
+  /// No description provided for @elicitationFieldInvalidUri.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid URI (including scheme, e.g. https://...).'**
+  String get elicitationFieldInvalidUri;
+
+  /// No description provided for @elicitationFieldInvalidDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid date (YYYY-MM-DD).'**
+  String get elicitationFieldInvalidDate;
+
+  /// No description provided for @elicitationFieldInvalidDateTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid ISO date-time (e.g. 2026-12-31T12:00:00Z).'**
+  String get elicitationFieldInvalidDateTime;
+
+  /// No description provided for @elicitationExpiresAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires: {timestamp}'**
+  String elicitationExpiresAt(String timestamp);
+
+  /// No description provided for @elicitationSubmitGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not submit your form answers. Try again.'**
+  String get elicitationSubmitGenericError;
+
+  /// No description provided for @elicitationDeclineGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not decline this input request. Try again.'**
+  String get elicitationDeclineGenericError;
+
+  /// No description provided for @elicitationRemoteOpWaitingBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for input'**
+  String get elicitationRemoteOpWaitingBadge;
+
+  /// No description provided for @elicitationNeedsYouHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Input requested by MCP tool'**
+  String get elicitationNeedsYouHeadline;
+
+  /// No description provided for @elicitationNeedsYouDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'A safe MCP tool is waiting for your form answers.'**
+  String get elicitationNeedsYouDetail;
+
+  /// No description provided for @elicitationLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'This input request could not be loaded.'**
+  String get elicitationLoadError;
 }
 
 class _AppLocalizationsDelegate

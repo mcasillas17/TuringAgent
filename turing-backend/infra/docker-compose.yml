@@ -152,6 +152,7 @@ services:
       TURING_MCP_TASKS_ENABLED: ${TURING_MCP_TASKS_ENABLED:-false}
       TURING_MCP_DEFERRED_RESULTS_ENABLED: ${TURING_MCP_DEFERRED_RESULTS_ENABLED:-false}
       TURING_MCP_DEFERRED_TIMEOUT_MS: ${TURING_MCP_DEFERRED_TIMEOUT_MS:-1800000}
+      TURING_MCP_ELICITATION_ENABLED: ${TURING_MCP_ELICITATION_ENABLED:-false}
       # Service-scoped channel gateway identity and opt-in outbound-only Slack
       # Socket Mode / Telegram long-polling DM adapters (CHN-001, CHN-SL-001,
       # CHN-TG-001; orchestrator only).

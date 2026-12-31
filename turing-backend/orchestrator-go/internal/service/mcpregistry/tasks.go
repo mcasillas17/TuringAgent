@@ -56,6 +56,7 @@ func (s *Server) executeInlineTask(
 	input CallInput,
 	expectedPolicy string,
 	unattended bool,
+	sessionKind string,
 	initialCredGen [32]byte,
 	initialURL string,
 	peer *mcpClient,
@@ -100,8 +101,91 @@ func (s *Server) executeInlineTask(
 	state := initial
 	transientFailures := 0
 	var retryDelayOverride time.Duration
+	seenInputKeys := map[string]struct{}{}
+	elicitRounds, err := s.repo.CountMCPElicitationsForCall(ctx, input.RunID, input.ToolCallID, "")
+	if err != nil {
+		return nil, mcpwire.ErrTaskOutcomeUnknown
+	}
+	host := endpointHostFor(initialURL)
 
-	for state.Status == mcpwire.TaskStatusWorking {
+	for state.Status == mcpwire.TaskStatusWorking || state.Status == mcpwire.TaskStatusInputRequired {
+		if state.Status == mcpwire.TaskStatusInputRequired {
+			if !s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind) {
+				s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, 0, "elicitation_not_allowed")
+				s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
+				if s.elicitationEnabled && expectedPolicy != "safe" {
+					return nil, mcpwire.ErrElicitationMutatingToolRefused
+				}
+				return nil, mcpwire.ErrUnexpectedInputRequired
+			}
+			if len(state.InputRequests) == 0 {
+				s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, 0, "invalid_elicitation_schema")
+				s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
+				return nil, mcpwire.ErrElicitationInvalidSchema
+			}
+			unseen := make(map[string]any, len(state.InputRequests))
+			for key, val := range state.InputRequests {
+				if _, seen := seenInputKeys[key]; !seen {
+					unseen[key] = val
+				}
+			}
+			if len(unseen) > 0 {
+				parsed, parseErr := mcpwire.ParseInputRequiredFormRequests(unseen, peer.redactString)
+				if parseErr != nil {
+					s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, elicitRounds+1, elicitationRefusalReason(parseErr))
+					s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
+					return nil, parseErr
+				}
+				elicitRounds++
+				if elicitRounds > mcpwire.MaxElicitationRounds {
+					s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, elicitRounds, "rounds_exceeded")
+					s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
+					return nil, mcpwire.ErrElicitationRoundsExceeded
+				}
+				elicitID, decision, waitErr := s.awaitInlineElicitation(
+					ctx,
+					server,
+					input,
+					repository.MCPElicitationModeInlineTask,
+					elicitRounds,
+					initialCredGen,
+					initialURL,
+					parsed,
+					"",
+					false,
+					deadline,
+				)
+				if waitErr != nil {
+					s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, taskID)
+					return nil, waitErr
+				}
+				for _, req := range parsed {
+					seenInputKeys[req.Key] = struct{}{}
+				}
+				var wireResponses map[string]any
+				if decision.action == mcpwire.ElicitationActionAccept {
+					wireResponses = mcpwire.BuildAcceptInputResponses(parsed, decision.normalizedAnswers)
+				} else {
+					wireResponses = mcpwire.BuildDeclineInputResponses(parsed, decision.action)
+				}
+				lock.RLock()
+				authErr := s.verifyTaskPollCustodyLocked(ctx, server, input, "safe", false, initialCredGen, initialURL)
+				if authErr != nil {
+					lock.RUnlock()
+					s.markInlineDeliveryFailed(ctx, elicitID, "Authorization, policy, endpoint, or credentials changed before tasks/update was sent.")
+					return nil, repository.ErrMCPElicitationCustodyRevoked
+				}
+				updCtx, cancelUpd := s.exchangeContext(ctx)
+				updateErr := peer.updateTask(updCtx, taskID, wireResponses)
+				cancelUpd()
+				lock.RUnlock()
+				if updateErr != nil {
+					s.markInlineDeliveryFailed(ctx, elicitID, "Remote tasks/update failed.")
+					return nil, fmt.Errorf("%w: %w", mcpwire.ErrTaskOutcomeUnknown, peer.redactErr(updateErr))
+				}
+			}
+		}
+
 		delay := mcpwire.NextTaskPollDelay(state.PollIntervalMs)
 		if retryDelayOverride > delay {
 			delay = retryDelayOverride

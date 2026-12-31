@@ -51,6 +51,11 @@ class AttentionStage extends $pb.ProtobufEnum {
   static const AttentionStage ATTENTION_STAGE_UNAVAILABLE =
       AttentionStage._(6, _omitEnumNames ? '' : 'ATTENTION_STAGE_UNAVAILABLE');
 
+  /// A safe MCP tool call or deferred operation waiting for user-answered form
+  /// input (MCPP-007).
+  static const AttentionStage ATTENTION_STAGE_PERSON_INPUT =
+      AttentionStage._(7, _omitEnumNames ? '' : 'ATTENTION_STAGE_PERSON_INPUT');
+
   static const $core.List<AttentionStage> values = <AttentionStage>[
     ATTENTION_STAGE_UNSPECIFIED,
     ATTENTION_STAGE_PERSON_APPROVAL,
@@ -59,10 +64,11 @@ class AttentionStage extends $pb.ProtobufEnum {
     ATTENTION_STAGE_PERSON_DELETION,
     ATTENTION_STAGE_PERSON_PROPOSAL,
     ATTENTION_STAGE_UNAVAILABLE,
+    ATTENTION_STAGE_PERSON_INPUT,
   ];
 
   static final $core.List<AttentionStage?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static AttentionStage? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -98,6 +104,11 @@ class AttentionSourceKind extends $pb.ProtobufEnum {
       AttentionSourceKind._(
           6, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_PROPOSAL');
 
+  /// A pending MCP 2026-07-28 user-answered form elicitation (MCPP-007).
+  static const AttentionSourceKind ATTENTION_SOURCE_KIND_MCP_ELICITATION =
+      AttentionSourceKind._(
+          7, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_MCP_ELICITATION');
+
   static const $core.List<AttentionSourceKind> values = <AttentionSourceKind>[
     ATTENTION_SOURCE_KIND_UNSPECIFIED,
     ATTENTION_SOURCE_KIND_APPROVAL,
@@ -106,10 +117,11 @@ class AttentionSourceKind extends $pb.ProtobufEnum {
     ATTENTION_SOURCE_KIND_DELETION,
     ATTENTION_SOURCE_KIND_WATCH,
     ATTENTION_SOURCE_KIND_PROPOSAL,
+    ATTENTION_SOURCE_KIND_MCP_ELICITATION,
   ];
 
   static final $core.List<AttentionSourceKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static AttentionSourceKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

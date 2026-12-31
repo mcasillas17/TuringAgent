@@ -68,7 +68,9 @@ const (
 	MethodToolsList         = "tools/list"
 	MethodToolsCall         = "tools/call"
 	MethodTasksGet          = "tasks/get"
+	MethodTasksUpdate       = "tasks/update"
 	MethodTasksCancel       = "tasks/cancel"
+	MethodElicitationCreate = "elicitation/create"
 	NotificationInitialized = "notifications/initialized"
 	NotificationCancelled   = "notifications/cancelled"
 

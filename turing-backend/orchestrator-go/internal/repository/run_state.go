@@ -806,6 +806,11 @@ func applyRunTransitionTx(
 			return RunTransitionResult{}, err
 		}
 		transitioned.Delegation = append(transitioned.Delegation, abandoned...)
+		cancelledElicitations, err := cancelPendingMCPElicitationsForRunTx(ctx, tx, transition.runID, "Run ended before form input was completed.", transitionAt)
+		if err != nil {
+			return RunTransitionResult{}, err
+		}
+		transitioned.Delegation = append(transitioned.Delegation, cancelledElicitations...)
 	}
 	if isTerminalLifecycle(transition.to) {
 		continuation, joined, err := maybeJoinTx(ctx, tx, transition.runID)

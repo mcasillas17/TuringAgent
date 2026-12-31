@@ -237,6 +237,10 @@ type Config struct {
 	// remote MCP tasks (default 30m, absolute max 24h; independently capped by
 	// task TTL).
 	MCPDeferredTimeoutMS int
+	// MCPElicitationEnabled opts in to MCPP-007 MCP 2026-07-28 user-answered
+	// form elicitation for safe (non-mutating) tools (default false; requires
+	// TURING_MCP_CLIENT_ERA=dual and TURING_INTEGRATION_KEY).
+	MCPElicitationEnabled bool
 	// MCPServerEnabled turns on the opt-in loopback-only inbound Turing MCP
 	// server (MCPX-001/MCPX-002) and OpenAI MCP Events publisher. Off by default.
 	MCPServerEnabled bool
@@ -486,6 +490,13 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if mcpDeferredTimeoutMS > maxMCPDeferredTimeoutMS {
 		return Config{}, fmt.Errorf("TURING_MCP_DEFERRED_TIMEOUT_MS must be between 1 and %d", maxMCPDeferredTimeoutMS)
 	}
+	mcpElicitationEnabled, err := boolValue("TURING_MCP_ELICITATION_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	if mcpElicitationEnabled && mcpClientEra != mcpwire.ClientEraDual {
+		return Config{}, errors.New("TURING_MCP_ELICITATION_ENABLED requires TURING_MCP_CLIENT_ERA=dual")
+	}
 	mcpServerEnabled, err := boolValue("TURING_MCP_SERVER_ENABLED", false)
 	if err != nil {
 		return Config{}, err
@@ -531,6 +542,9 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	}
 	if mcpTasksEnabled && integrationKey == "" {
 		return Config{}, errors.New("TURING_MCP_TASKS_ENABLED requires TURING_INTEGRATION_KEY so remote task handles are stored sealed")
+	}
+	if mcpElicitationEnabled && integrationKey == "" {
+		return Config{}, errors.New("TURING_MCP_ELICITATION_ENABLED requires TURING_INTEGRATION_KEY so MRTR requestState is stored sealed")
 	}
 	publicPort, err := intValue("ORCHESTRATOR_PUBLIC_PORT", 3000)
 	if err != nil {
@@ -893,6 +907,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		MCPTasksEnabled:             mcpTasksEnabled,
 		MCPDeferredResultsEnabled:   mcpDeferredResultsEnabled,
 		MCPDeferredTimeoutMS:        mcpDeferredTimeoutMS,
+		MCPElicitationEnabled:       mcpElicitationEnabled,
 		MCPServerEnabled:            mcpServerEnabled,
 		MCPServerPort:               mcpServerPort,
 		MCPServerAllowedOrigins:     mcpServerAllowedOrigins,

@@ -26,6 +26,7 @@ const AttentionStage$json = {
     {'1': 'ATTENTION_STAGE_PERSON_DELETION', '2': 4},
     {'1': 'ATTENTION_STAGE_PERSON_PROPOSAL', '2': 5},
     {'1': 'ATTENTION_STAGE_UNAVAILABLE', '2': 6},
+    {'1': 'ATTENTION_STAGE_PERSON_INPUT', '2': 7},
   ],
 };
 
@@ -35,7 +36,8 @@ final $typed_data.Uint8List attentionStageDescriptor = $convert.base64Decode(
     'RFTlRJT05fU1RBR0VfUEVSU09OX0FQUFJPVkFMEAESIgoeQVRURU5USU9OX1NUQUdFX1BFUlNP'
     'Tl9DT05TRU5UEAISIgoeQVRURU5USU9OX1NUQUdFX1BFUlNPTl9CTE9DS0VEEAMSIwofQVRURU'
     '5USU9OX1NUQUdFX1BFUlNPTl9ERUxFVElPThAEEiMKH0FUVEVOVElPTl9TVEFHRV9QRVJTT05f'
-    'UFJPUE9TQUwQBRIfChtBVFRFTlRJT05fU1RBR0VfVU5BVkFJTEFCTEUQBg==');
+    'UFJPUE9TQUwQBRIfChtBVFRFTlRJT05fU1RBR0VfVU5BVkFJTEFCTEUQBhIgChxBVFRFTlRJT0'
+    '5fU1RBR0VfUEVSU09OX0lOUFVUEAc=');
 
 @$core.Deprecated('Use attentionSourceKindDescriptor instead')
 const AttentionSourceKind$json = {
@@ -48,6 +50,7 @@ const AttentionSourceKind$json = {
     {'1': 'ATTENTION_SOURCE_KIND_DELETION', '2': 4},
     {'1': 'ATTENTION_SOURCE_KIND_WATCH', '2': 5},
     {'1': 'ATTENTION_SOURCE_KIND_PROPOSAL', '2': 6},
+    {'1': 'ATTENTION_SOURCE_KIND_MCP_ELICITATION', '2': 7},
   ],
 };
 
@@ -57,8 +60,8 @@ final $typed_data.Uint8List attentionSourceKindDescriptor = $convert.base64Decod
     'lFRBAAEiIKHkFUVEVOVElPTl9TT1VSQ0VfS0lORF9BUFBST1ZBTBABEiQKIEFUVEVOVElPTl9T'
     'T1VSQ0VfS0lORF9ERUxFR0FUSU9OEAISJAogQVRURU5USU9OX1NPVVJDRV9LSU5EX0FVVE9NQV'
     'RJT04QAxIiCh5BVFRFTlRJT05fU09VUkNFX0tJTkRfREVMRVRJT04QBBIfChtBVFRFTlRJT05f'
-    'U09VUkNFX0tJTkRfV0FUQ0gQBRIiCh5BVFRFTlRJT05fU09VUkNFX0tJTkRfUFJPUE9TQUwQBg'
-    '==');
+    'U09VUkNFX0tJTkRfV0FUQ0gQBRIiCh5BVFRFTlRJT05fU09VUkNFX0tJTkRfUFJPUE9TQUwQBh'
+    'IpCiVBVFRFTlRJT05fU09VUkNFX0tJTkRfTUNQX0VMSUNJVEFUSU9OEAc=');
 
 @$core.Deprecated('Use attentionRowDescriptor instead')
 const AttentionRow$json = {
@@ -103,6 +106,10 @@ const AttentionRow$json = {
     {'1': 'repository', '3': 16, '4': 1, '5': 9, '10': 'repository'},
     {'1': 'issue_number', '3': 17, '4': 1, '5': 5, '10': 'issueNumber'},
     {'1': 'event_kind', '3': 18, '4': 1, '5': 9, '10': 'eventKind'},
+    {'1': 'elicitation_id', '3': 19, '4': 1, '5': 9, '10': 'elicitationId'},
+    {'1': 'operation_id', '3': 20, '4': 1, '5': 9, '10': 'operationId'},
+    {'1': 'server_name', '3': 21, '4': 1, '5': 9, '10': 'serverName'},
+    {'1': 'tool_name', '3': 22, '4': 1, '5': 9, '10': 'toolName'},
   ],
 };
 
@@ -119,7 +126,10 @@ final $typed_data.Uint8List attentionRowDescriptor = $convert.base64Decode(
     'FAoFY2F1c2UYDCABKAlSBWNhdXNlEhkKCHdhdGNoX2lkGA0gASgJUgd3YXRjaElkEh0KCndhdG'
     'NoX25hbWUYDiABKAlSCXdhdGNoTmFtZRImCg93YXRjaF90aHJlYWRfaWQYDyABKAlSDXdhdGNo'
     'VGhyZWFkSWQSHgoKcmVwb3NpdG9yeRgQIAEoCVIKcmVwb3NpdG9yeRIhCgxpc3N1ZV9udW1iZX'
-    'IYESABKAVSC2lzc3VlTnVtYmVyEh0KCmV2ZW50X2tpbmQYEiABKAlSCWV2ZW50S2luZA==');
+    'IYESABKAVSC2lzc3VlTnVtYmVyEh0KCmV2ZW50X2tpbmQYEiABKAlSCWV2ZW50S2luZBIlCg5l'
+    'bGljaXRhdGlvbl9pZBgTIAEoCVINZWxpY2l0YXRpb25JZBIhCgxvcGVyYXRpb25faWQYFCABKA'
+    'lSC29wZXJhdGlvbklkEh8KC3NlcnZlcl9uYW1lGBUgASgJUgpzZXJ2ZXJOYW1lEhsKCXRvb2xf'
+    'bmFtZRgWIAEoCVIIdG9vbE5hbWU=');
 
 @$core.Deprecated('Use listAttentionRequestDescriptor instead')
 const ListAttentionRequest$json = {

@@ -59,6 +59,7 @@ import '../models/agent_profile.dart';
 import '../models/channel.dart';
 import '../models/delegation.dart';
 import '../models/device.dart';
+import '../models/mcp_elicitation.dart';
 import '../models/remote_operation.dart';
 import '../models/approval.dart';
 import '../models/attention.dart';
@@ -2124,6 +2125,75 @@ class TuringGrpcApi
         operation: GrpcMappers.remoteOperationToModel(response.operation),
         receiptSummary: response.receiptSummary,
       );
+    });
+  }
+
+  @override
+  Future<List<McpElicitationRequest>> listPendingElicitations({
+    String sessionId = '',
+  }) {
+    return _statusCall('mcp_elicitation', () async {
+      final response = await _mcpRegistry.listPendingElicitations(
+        mcppb.ListPendingElicitationsRequest(sessionId: sessionId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.elicitations
+          .map(GrpcMappers.mcpElicitationToModel)
+          .toList();
+    });
+  }
+
+  @override
+  Future<McpElicitationRequest> getElicitation({
+    required String elicitationId,
+  }) {
+    return _statusCall('mcp_elicitation', () async {
+      final response = await _mcpRegistry.getElicitation(
+        mcppb.GetElicitationRequest(elicitationId: elicitationId),
+      );
+      return GrpcMappers.mcpElicitationToModel(response);
+    });
+  }
+
+  @override
+  Future<McpElicitationRequest> submitElicitationResponse({
+    required String elicitationId,
+    required Map<String, Map<String, dynamic>> answers,
+    required bool egressAcknowledged,
+  }) {
+    return _statusCall('mcp_elicitation', () async {
+      final wireAnswers = answers.entries
+          .map(
+            (e) => mcppb.McpElicitationPromptAnswer(
+              requestKey: e.key,
+              content: GrpcMappers.mapToStruct(e.value),
+            ),
+          )
+          .toList();
+      final response = await _mcpRegistry.submitElicitationResponse(
+        mcppb.SubmitElicitationResponseRequest(
+          elicitationId: elicitationId,
+          answers: wireAnswers,
+          egressAcknowledged: egressAcknowledged,
+        ),
+      );
+      return GrpcMappers.mcpElicitationToModel(response.elicitation);
+    });
+  }
+
+  @override
+  Future<McpElicitationRequest> declineElicitation({
+    required String elicitationId,
+    String action = 'decline',
+  }) {
+    return _statusCall('mcp_elicitation', () async {
+      final response = await _mcpRegistry.declineElicitation(
+        mcppb.DeclineElicitationRequest(
+          elicitationId: elicitationId,
+          action: action,
+        ),
+      );
+      return GrpcMappers.mcpElicitationToModel(response.elicitation);
     });
   }
 

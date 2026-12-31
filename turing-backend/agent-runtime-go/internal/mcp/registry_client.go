@@ -81,6 +81,13 @@ func (*RegistryClient) CallTool(context.Context, string, map[string]any, ...stri
 	return nil, errors.New("registered MCP server requires orchestrator caller-side enforcement")
 }
 
+// UsesTotalToolTimeout reports that CallRegisteredMcpTool enforces its own
+// per-HTTP-request transport timeout on the orchestrator and may span a
+// bounded MCPP-007 user-answered form elicitation wait within TotalTimeout.
+func (*RegistryClient) UsesTotalToolTimeout() bool {
+	return true
+}
+
 func (c *RegistryClient) CallToolWithCallerApproval(
 	ctx context.Context,
 	runID string,

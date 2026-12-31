@@ -89,6 +89,7 @@ type MCPDeferredOperation struct {
 	PollLeaseExpiresAtNS      int64
 	Joined                    bool
 	ContinuationRunID         string
+	PendingElicitationID      string
 	CreatedAt                 string
 	UpdatedAt                 string
 	FinishedAt                string
@@ -96,6 +97,26 @@ type MCPDeferredOperation struct {
 
 func (op MCPDeferredOperation) IsTerminal() bool {
 	return isTerminalMCPDeferredStatus(op.Status)
+}
+
+// EffectiveStatus returns the public card state of op: a working/pending
+// deferred operation with a pending MCPP-007 form elicitation reports
+// waiting_input without relaxing the underlying SQLite status constraint.
+func (op MCPDeferredOperation) EffectiveStatus() string {
+	if (op.Status == MCPDeferredStatusPending || op.Status == MCPDeferredStatusWorking) &&
+		op.PendingElicitationID != "" {
+		return MCPDeferredStatusWaitingInput
+	}
+	return op.Status
+}
+
+// EffectiveSummary returns the orchestrator-authored card summary for op's
+// effective public state.
+func (op MCPDeferredOperation) EffectiveSummary() string {
+	if op.EffectiveStatus() == MCPDeferredStatusWaitingInput {
+		return MCPDeferredOperationSummary(op.ServerName, op.ToolName, MCPDeferredStatusWaitingInput, false, "")
+	}
+	return op.Summary
 }
 
 func (op MCPDeferredOperation) AllowsMethod(method string) bool {
@@ -198,6 +219,7 @@ func mcpDeferredOperationSelect(sealedExpr string) string {
 		op.deadline_at, op.deadline_at_ns, COALESCE(op.poll_lease_owner, ''), COALESCE(op.poll_lease_expires_at_ns, 0),
 		op.joined,
 		COALESCE((SELECT c.id FROM agent_runs c WHERE c.continues_run_id = op.parent_run_id), ''),
+		COALESCE((SELECT e.id FROM mcp_elicitation_requests e WHERE e.operation_id = op.id AND e.status = 'pending' LIMIT 1), ''),
 		op.created_at, op.updated_at, COALESCE(op.finished_at, '')
 	FROM mcp_deferred_operations op`
 }
@@ -221,7 +243,7 @@ func scanMCPDeferredOperation(scan func(...any) error) (MCPDeferredOperation, er
 		&op.StatusMessage, &op.Summary, &op.ResultJSON, &op.ResultIsError, &op.ErrorCode, &op.ResultBytes,
 		&op.PollIntervalMS, &op.TransientErrorCount, &op.NextPollAt, &op.NextPollAtNS,
 		&op.DeadlineAt, &op.DeadlineAtNS, &op.PollLeaseOwner, &op.PollLeaseExpiresAtNS,
-		&op.Joined, &op.ContinuationRunID, &op.CreatedAt, &op.UpdatedAt, &op.FinishedAt,
+		&op.Joined, &op.ContinuationRunID, &op.PendingElicitationID, &op.CreatedAt, &op.UpdatedAt, &op.FinishedAt,
 	); err != nil {
 		return MCPDeferredOperation{}, err
 	}
@@ -247,6 +269,8 @@ func MCPDeferredOperationSummary(serverName, toolName, status string, resultIsEr
 		return label + " started asynchronously"
 	case MCPDeferredStatusWorking:
 		return label + " is running remotely"
+	case MCPDeferredStatusWaitingInput:
+		return label + " is waiting for your form input"
 	case MCPDeferredStatusCancelRequested:
 		return label + " cancellation requested"
 	case MCPDeferredStatusCompleted:
@@ -296,10 +320,10 @@ func mcpOperationEventPayload(op MCPDeferredOperation) map[string]any {
 		"serverName":           op.ServerName,
 		"toolName":             op.ToolName,
 		"endpointHost":         op.PinnedEndpointHost,
-		"state":                op.Status,
+		"state":                op.EffectiveStatus(),
 		"cancelState":          op.CancelState,
 		"cancelReceiptSummary": op.CancelReceiptSummary,
-		"summary":              op.Summary,
+		"summary":              op.EffectiveSummary(),
 		"statusMessage":        op.StatusMessage,
 		"resultIsError":        op.ResultIsError,
 		"errorCode":            op.ErrorCode,
@@ -307,6 +331,9 @@ func mcpOperationEventPayload(op MCPDeferredOperation) map[string]any {
 		"createdAt":            op.CreatedAt,
 		"updatedAt":            op.UpdatedAt,
 		"deadlineAt":           op.DeadlineAt,
+	}
+	if op.PendingElicitationID != "" {
+		payload["pendingElicitationId"] = op.PendingElicitationID
 	}
 	if op.FinishedAt != "" {
 		payload["finishedAt"] = op.FinishedAt
@@ -668,7 +695,17 @@ func (r *Repository) NextMCPDeferredPollTime(ctx context.Context) (time.Time, bo
 	}
 	var earliest sql.NullInt64
 	if err := r.db.QueryRowContext(ctx, `
-		SELECT MIN(CASE WHEN op.deadline_at_ns < op.next_poll_at_ns THEN op.deadline_at_ns ELSE op.next_poll_at_ns END)
+		SELECT MIN(
+			CASE
+				WHEN EXISTS (
+					SELECT 1 FROM mcp_elicitation_requests e
+					WHERE e.operation_id = op.id AND e.status = 'pending'
+				) AND op.status <> 'cancel_requested' THEN
+					MIN(op.deadline_at_ns, COALESCE((SELECT MIN(e.expires_at_ns) FROM mcp_elicitation_requests e WHERE e.operation_id = op.id AND e.status = 'pending'), op.deadline_at_ns))
+				WHEN op.deadline_at_ns < op.next_poll_at_ns THEN op.deadline_at_ns
+				ELSE op.next_poll_at_ns
+			END
+		)
 		FROM mcp_deferred_operations op
 		JOIN sessions s ON s.id = op.session_id AND s.deletion_state = 'active'
 		WHERE op.status IN ('pending', 'working', 'cancel_requested')`).Scan(&earliest); err != nil {
@@ -744,14 +781,19 @@ func (r *Repository) ClaimDueMCPDeferredOperations(
 			AND (op.poll_lease_expires_at_ns IS NULL OR op.poll_lease_expires_at_ns <= ?)
 			AND (
 				op.deadline_at_ns <= ?
-				OR op.next_poll_at_ns > op.deadline_at_ns
-				OR op.next_poll_at_ns <= ?
+				OR (
+					(op.status = 'cancel_requested' OR NOT EXISTS (
+						SELECT 1 FROM mcp_elicitation_requests e
+						WHERE e.operation_id = op.id AND e.status = 'pending' AND e.expires_at_ns > ?
+					))
+					AND (op.next_poll_at_ns > op.deadline_at_ns OR op.next_poll_at_ns <= ?)
+				)
 			)
 		ORDER BY
 			CASE WHEN op.status = 'cancel_requested' THEN 0 ELSE 1 END,
 			op.next_poll_at_ns ASC,
 			op.id ASC`,
-		nowNS, nowNS, nowNS)
+		nowNS, nowNS, nowNS, nowNS)
 	if err != nil {
 		return nil, err
 	}
@@ -1139,12 +1181,17 @@ func (r *Repository) RequestCancelMCPDeferredOperation(
 			return MCPDeferredOperationTransitionResult{}, false, false, err
 		}
 	}
+	elicitEvents, err := cancelPendingMCPElicitationsForOperationTx(ctx, tx, operationID, "Remote operation cancellation was requested.", ts)
+	if err != nil {
+		return MCPDeferredOperationTransitionResult{}, false, false, err
+	}
 	updated, err := scanMCPDeferredOperation(tx.QueryRowContext(ctx,
 		mcpDeferredOperationPublicSelect+` WHERE op.id = ?`, operationID).Scan)
 	if err != nil {
 		return MCPDeferredOperationTransitionResult{}, false, false, err
 	}
 	var events []Event
+	events = append(events, elicitEvents...)
 	if op.Status != MCPDeferredStatusCancelRequested {
 		payloadJSON, err := json.Marshal(mcpOperationEventPayload(updated))
 		if err != nil {
@@ -1403,6 +1450,10 @@ func (r *Repository) FinalizeMCPDeferredOperation(ctx context.Context, input Fin
 		return MCPDeferredOperationTransitionResult{Operation: latest}, tx.Commit()
 	}
 
+	elicitEvents, err := cancelPendingMCPElicitationsForOperationTx(ctx, tx, input.OperationID, "Remote operation reached a terminal state.", ts)
+	if err != nil {
+		return MCPDeferredOperationTransitionResult{}, err
+	}
 	updated, err := scanMCPDeferredOperation(tx.QueryRowContext(ctx,
 		mcpDeferredOperationPublicSelect+` WHERE op.id = ?`, input.OperationID).Scan)
 	if err != nil {
@@ -1417,7 +1468,7 @@ func (r *Repository) FinalizeMCPDeferredOperation(ctx context.Context, input Fin
 	if err != nil {
 		return MCPDeferredOperationTransitionResult{}, err
 	}
-	events := []Event{updatedEvent}
+	events := append(elicitEvents, updatedEvent)
 
 	continuationRunID, joinedEvents, err := maybeJoinTx(ctx, tx, op.ParentRunID)
 	if err != nil {
@@ -1522,7 +1573,13 @@ func abandonMCPDeferredOperationsTx(ctx context.Context, tx *sql.Tx, parentRunID
 			cancelState, cancelReceipt, summary, at, at, op.ID); err != nil {
 			return nil, err
 		}
+		elicitEvents, err := cancelPendingMCPElicitationsForOperationTx(ctx, tx, op.ID, "Parent turn ended before form input was completed.", at)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, elicitEvents...)
 		op.Status = MCPDeferredStatusUnknownOutcome
+		op.PendingElicitationID = ""
 		op.CancelState = cancelState
 		op.CancelReceiptSummary = cancelReceipt
 		op.ErrorCode = "parent_run_ended"

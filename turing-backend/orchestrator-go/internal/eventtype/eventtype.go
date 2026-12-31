@@ -40,6 +40,8 @@ var canonicalNames = []string{
 	"mcp.operation.started",
 	"mcp.operation.updated",
 	"mcp.operation.finished",
+	"mcp.elicitation.requested",
+	"mcp.elicitation.resolved",
 	AttentionChanged,
 }
 

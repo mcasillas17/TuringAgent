@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"testing"
+	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 )
@@ -74,4 +75,55 @@ func (c *callerEnforcedTestClient) CallToolWithCallerApproval(
 	c.runID = runID
 	c.approvalID = approvalID
 	return map[string]any{"ok": true}, nil
+}
+
+type interactiveCallerEnforcedTestClient struct {
+	callerEnforcedTestClient
+	remaining time.Duration
+}
+
+func (*interactiveCallerEnforcedTestClient) UsesTotalToolTimeout() bool { return true }
+
+func (c *interactiveCallerEnforcedTestClient) CallToolWithCallerApproval(
+	ctx context.Context,
+	runID string,
+	approvalID string,
+	_ string,
+	_ map[string]any,
+) (map[string]any, error) {
+	c.runID = runID
+	c.approvalID = approvalID
+	if dl, ok := ctx.Deadline(); ok {
+		c.remaining = time.Until(dl)
+	}
+	return map[string]any{"ok": true}, nil
+}
+
+func TestInteractiveCallBudgetClientUsesTotalTimeout(t *testing.T) {
+	client := &interactiveCallerEnforcedTestClient{}
+	runner := &Runner{
+		PostBeacon: func(_ context.Context, beacon *turingv1.ToolCallBeacon) (*turingv1.ToolPolicyDecision, error) {
+			return &turingv1.ToolPolicyDecision{
+				Decision:   turingv1.ToolPolicyDecision_DECISION_ALLOW,
+				ToolCallId: beacon.GetToolCallId(),
+			}, nil
+		},
+	}
+
+	if _, err := runner.Run(context.Background(), RunInput{
+		AgentID:      turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT,
+		RunID:        "run_mrtr",
+		ServerName:   "vendor",
+		ToolName:     "lookup",
+		Args:         map[string]any{},
+		MCPClient:    client,
+		Timeout:      30 * time.Second,
+		TotalTimeout: 180 * time.Second,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if client.remaining < 120*time.Second {
+		t.Fatalf("interactive registered MCP call remaining deadline = %v, want > 120s (TotalTimeout headroom, not 30s single-request Timeout)", client.remaining)
+	}
 }

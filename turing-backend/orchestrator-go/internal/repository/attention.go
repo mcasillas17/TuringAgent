@@ -69,6 +69,10 @@ type AttentionRow struct {
 	Repository     string
 	IssueNumber    int32
 	EventKind      string
+	ElicitationID  string
+	OperationID    string
+	ServerName     string
+	ToolName       string
 }
 
 // Cursor is the row's place in the queue's total order. An unclassifiable
@@ -220,7 +224,8 @@ const automationOccurrenceQuery = `
 // order. qualifies is the source's condition as its read established it.
 const attentionColumns = `source_id, since_ns, qualifies, session_id, session_title, approval_id, run_id,
 	delegation_id, automation_id, automation_name, occurrence_key, cause,
-	watch_id, watch_name, watch_thread_id, repository, issue_number, event_kind`
+	watch_id, watch_name, watch_thread_id, repository, issue_number, event_kind,
+	elicitation_id, operation_id, server_name, tool_name`
 
 type attentionSource struct {
 	kind attention.Kind
@@ -237,6 +242,7 @@ var attentionSources = []attentionSource{
 	{kind: attention.KindDeletion, read: deletionAttentionRead},
 	{kind: attention.KindWatch, read: watchAttentionRead},
 	{kind: attention.KindProposal, read: proposalAttentionRead},
+	{kind: attention.KindMCPElicitation, read: mcpElicitationAttentionRead},
 }
 
 // approvalAttentionRead lists pending approvals by idx_approvals_status. A
@@ -252,7 +258,8 @@ func approvalAttentionRead(now int64) (string, []any) {
 			s.id AS session_id, COALESCE(s.title, '') AS session_title,
 			a.id AS approval_id, a.run_id AS run_id, COALESCE(d.id, '') AS delegation_id,
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, '' AS cause,
-			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind
+			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
+			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name
 		FROM approvals a
 		JOIN agent_runs run ON run.id = a.run_id
 		LEFT JOIN delegations d ON d.child_run_id = a.run_id OR d.result_run_id = a.run_id
@@ -274,7 +281,8 @@ func consentAttentionRead(int64) (string, []any) {
 			s.id AS session_id, COALESCE(s.title, '') AS session_title,
 			'' AS approval_id, d.child_run_id AS run_id, d.id AS delegation_id,
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, '' AS cause,
-			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind
+			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
+			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name
 		FROM delegations d INDEXED BY idx_delegations_consent_pending
 		JOIN agent_runs child ON child.id = d.child_run_id
 		JOIN sessions s ON s.id = d.parent_session_id
@@ -302,7 +310,8 @@ func automationAttentionRead(int64) (string, []any) {
 				WHEN run.status = 'failed' THEN COALESCE(run.error_code, '')
 				ELSE COALESCE(run.cancellation_reason, '')
 			END AS cause,
-			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind` + automationOccurrenceFrom + `
+			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
+			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name` + automationOccurrenceFrom + `
 		LEFT JOIN sessions s ON s.id = a.session_id AND s.deletion_state = 'active'
 		WHERE a.enabled = 1
 			AND ` + automationOccurrenceFailing + `
@@ -321,7 +330,8 @@ func deletionAttentionRead(int64) (string, []any) {
 			d.session_id AS session_id, '' AS session_title,
 			'' AS approval_id, '' AS run_id, '' AS delegation_id,
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, COALESCE(d.error_code, '') AS cause,
-			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind
+			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
+			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name
 		FROM session_deletions d
 		WHERE d.state = 'failed_external'
 			AND d.retryable = 1
@@ -339,7 +349,8 @@ func watchAttentionRead(int64) (string, []any) {
 			'' AS session_id, '' AS session_title,
 			'' AS approval_id, '' AS run_id, '' AS delegation_id,
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, COALESCE(w.suspended_cause, '') AS cause,
-			w.id AS watch_id, w.name AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind
+			w.id AS watch_id, w.name AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
+			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name
 		FROM watches w
 		WHERE w.enabled = 1
 			AND w.suspended = 1
@@ -360,7 +371,8 @@ func proposalAttentionRead(int64) (string, []any) {
 			w.id AS watch_id, w.name AS watch_name, t.id AS watch_thread_id,
 			COALESCE(r.display_name, t.repo_display_name, '') AS repository,
 			t.issue_number AS issue_number,
-			COALESCE(e.event_kind, '') AS event_kind
+			COALESCE(e.event_kind, '') AS event_kind,
+			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name
 		FROM watch_threads t
 		JOIN watches w ON w.id = t.watch_id AND w.deleting = 0
 		JOIN watch_events e ON e.id = t.proposal_event_id AND e.excerpt_held = 1 AND e.dismiss_generation >= t.dismiss_generation
@@ -368,6 +380,25 @@ func proposalAttentionRead(int64) (string, []any) {
 		LEFT JOIN sessions s ON s.id = t.session_id AND s.deletion_state = 'active'
 		WHERE t.proposal_status = 'open'
 			AND t.dismissed_at IS NULL`, nil
+}
+
+// mcpElicitationAttentionRead lists pending, unexpired MCP 2026-07-28
+// user-answered form elicitation requests on active chat conversations.
+func mcpElicitationAttentionRead(now int64) (string, []any) {
+	return `
+		SELECT e.id AS source_id,
+			e.created_at_ns AS since_ns,
+			1 AS qualifies,
+			s.id AS session_id, COALESCE(s.title, '') AS session_title,
+			'' AS approval_id, e.run_id AS run_id, '' AS delegation_id,
+			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, '' AS cause,
+			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
+			e.id AS elicitation_id, COALESCE(e.operation_id, '') AS operation_id,
+			e.server_name AS server_name, e.tool_name AS tool_name
+		FROM mcp_elicitation_requests e
+		JOIN sessions s ON s.id = e.session_id AND s.deletion_state = 'active' AND s.kind = 'chat'
+		WHERE e.status = 'pending'
+			AND e.expires_at_ns > ?`, []any{now}
 }
 
 // statement is the source's read for one page: its rows after the cursor in
@@ -419,7 +450,8 @@ func readAttentionRows(ctx context.Context, tx *sql.Tx, kind attention.Kind, sta
 		var qualifies bool
 		if err := rows.Scan(&row.ID, &row.SinceNanos, &qualifies, &row.SessionID, &row.SessionTitle, &row.ApprovalID,
 			&row.RunID, &row.DelegationID, &row.AutomationID, &row.AutomationName, &row.OccurrenceKey, &row.Cause,
-			&row.WatchID, &row.WatchName, &row.WatchThreadID, &row.Repository, &row.IssueNumber, &row.EventKind); err != nil {
+			&row.WatchID, &row.WatchName, &row.WatchThreadID, &row.Repository, &row.IssueNumber, &row.EventKind,
+			&row.ElicitationID, &row.OperationID, &row.ServerName, &row.ToolName); err != nil {
 			return nil, err
 		}
 		switch kind {
@@ -427,6 +459,8 @@ func readAttentionRows(ctx context.Context, tx *sql.Tx, kind attention.Kind, sta
 			row.Conditions.PendingApproval = qualifies
 		case attention.KindDelegation:
 			row.Conditions.PendingConsent = qualifies
+		case attention.KindMCPElicitation:
+			row.Conditions.PendingInput = qualifies
 		case attention.KindAutomation:
 			row.Conditions.BlockedAutomation = qualifies
 		case attention.KindDeletion:

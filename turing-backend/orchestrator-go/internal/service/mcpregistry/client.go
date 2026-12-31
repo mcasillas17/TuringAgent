@@ -86,29 +86,32 @@ var errMCPResultCannotBeRedacted = errors.New("MCP response result could not be 
 // sealed-token fingerprint) that is dropped on rotation, disable and delete —
 // not a longer-lived client with a mutable endpoint.
 type mcpClientOptions struct {
-	era               mcpwire.ClientEra
-	tasksEnabled      bool
-	customHeaders     map[string]string
-	secrets           []string
-	toolParamBindings map[string][]mcpwire.ParamHeaderBinding
+	era                    mcpwire.ClientEra
+	tasksEnabled           bool
+	formElicitationEnabled bool
+	customHeaders          map[string]string
+	secrets                []string
+	toolParamBindings      map[string][]mcpwire.ParamHeaderBinding
 }
 
 type mcpCallOutcome struct {
-	result map[string]any
-	task   *mcpwire.TaskState
+	result        map[string]any
+	task          *mcpwire.TaskState
+	inputRequired *mcpwire.InputRequiredPayload
 }
 
 type mcpClient struct {
-	endpoint          string
-	token             string
-	httpClient        *http.Client
-	era               mcpwire.ClientEra
-	tasksEnabled      bool
-	customHeaders     map[string]string
-	toolParamBindings map[string][]mcpwire.ParamHeaderBinding
-	mu                sync.Mutex
-	secrets           []string
-	nextID            int64
+	endpoint               string
+	token                  string
+	httpClient             *http.Client
+	era                    mcpwire.ClientEra
+	tasksEnabled           bool
+	formElicitationEnabled bool
+	customHeaders          map[string]string
+	toolParamBindings      map[string][]mcpwire.ParamHeaderBinding
+	mu                     sync.Mutex
+	secrets                []string
+	nextID                 int64
 	// cancelNotices tracks the detached notifications/cancelled goroutines so a
 	// session release cannot overtake one. Both are detached to keep a slow peer
 	// off the credential lock, which leaves them unordered — and a DELETE that
@@ -216,14 +219,15 @@ func newMCPClientWithOptions(endpoint string, token string, httpClient *http.Cli
 		}
 	}
 	return &mcpClient{
-		endpoint:          endpoint,
-		token:             token,
-		httpClient:        egress.NoRedirectClient(httpClient),
-		era:               era,
-		tasksEnabled:      opts.tasksEnabled,
-		customHeaders:     customHeaders,
-		toolParamBindings: opts.toolParamBindings,
-		secrets:           normalizedSecretList(secrets),
+		endpoint:               endpoint,
+		token:                  token,
+		httpClient:             egress.NoRedirectClient(httpClient),
+		era:                    era,
+		tasksEnabled:           opts.tasksEnabled,
+		formElicitationEnabled: opts.formElicitationEnabled,
+		customHeaders:          customHeaders,
+		toolParamBindings:      opts.toolParamBindings,
+		secrets:                normalizedSecretList(secrets),
 		// Not 1. This client is built fresh for every dispatch, so numbering
 		// from a constant makes two concurrent calls to one endpoint issue the
 		// same ids — and a peer that is sessionless keys an in-flight request by
@@ -283,6 +287,13 @@ func (c *mcpClient) callTool(ctx context.Context, name string, args map[string]a
 	return outcome.result, nil
 }
 
+func (c *mcpClient) capabilityOptions() mcpwire.ModernCapabilityOptions {
+	return mcpwire.ModernCapabilityOptions{
+		TasksEnabled:           c.tasksEnabled,
+		FormElicitationEnabled: c.formElicitationEnabled,
+	}
+}
+
 func (c *mcpClient) callToolOutcome(ctx context.Context, name string, args map[string]any) (outcome mcpCallOutcome, err error) {
 	defer func() {
 		err = c.redactErr(err)
@@ -290,30 +301,65 @@ func (c *mcpClient) callToolOutcome(ctx context.Context, name string, args map[s
 	if args == nil {
 		args = map[string]any{}
 	}
-	raw, err := c.requestRaw(ctx, "tools/call", map[string]any{
+	return c.decodeToolCallOutcome(c.requestRaw(ctx, "tools/call", map[string]any{
 		"name":      name,
 		"arguments": args,
-	})
+	}))
+}
+
+// callToolContinuationOutcome issues a fresh JSON-RPC ID tools/call carrying
+// MRTR inputResponses and, iff hasRequestState is true, the echoed opaque
+// requestState.
+func (c *mcpClient) callToolContinuationOutcome(
+	ctx context.Context,
+	name string,
+	originalArgs map[string]any,
+	inputResponses map[string]any,
+	requestState string,
+	hasRequestState bool,
+) (outcome mcpCallOutcome, err error) {
+	defer func() {
+		err = c.redactErr(err)
+	}()
+	if hasRequestState && requestState != "" {
+		c.addSecret(requestState)
+	}
+	params := mcpwire.BuildMRTRToolsCallParams(name, originalArgs, inputResponses, requestState, hasRequestState)
+	return c.decodeToolCallOutcome(c.requestRaw(ctx, "tools/call", params))
+}
+
+func (c *mcpClient) decodeToolCallOutcome(raw map[string]any, err error) (mcpCallOutcome, error) {
 	if err != nil {
 		return mcpCallOutcome{}, err
 	}
-	kind, err := mcpwire.ClassifyToolResult(raw, c.connection.Era(), c.tasksEnabled)
+	kind, err := mcpwire.ClassifyToolResultWithOptions(raw, c.connection.Era(), c.capabilityOptions())
 	if err != nil {
 		return mcpCallOutcome{}, err
 	}
-	if kind == mcpwire.ResultTypeTask {
+	switch kind {
+	case mcpwire.ResultTypeTask:
 		state, err := mcpwire.ParseTaskCreateResultRedacted(raw, c.redactString)
 		if err != nil {
 			return mcpCallOutcome{}, err
 		}
 		c.addSecret(state.TaskID)
 		return mcpCallOutcome{task: &state}, nil
+	case mcpwire.ResultTypeInputRequired:
+		parsed, err := mcpwire.ParseInputRequiredResult(raw, c.redactString)
+		if err != nil {
+			return mcpCallOutcome{}, err
+		}
+		if parsed.HasRequestState && parsed.RequestState != "" {
+			c.addSecret(parsed.RequestState)
+		}
+		return mcpCallOutcome{inputRequired: &parsed}, nil
+	default:
+		redacted, err := c.redactResult(raw)
+		if err != nil {
+			return mcpCallOutcome{}, err
+		}
+		return mcpCallOutcome{result: redacted}, nil
 	}
-	redacted, err := c.redactResult(raw)
-	if err != nil {
-		return mcpCallOutcome{}, err
-	}
-	return mcpCallOutcome{result: redacted}, nil
 }
 
 func (c *mcpClient) getTask(ctx context.Context, taskID string) (state mcpwire.TaskState, err error) {
@@ -333,18 +379,50 @@ func (c *mcpClient) getTaskModern(ctx context.Context, taskID string) (state mcp
 	defer func() {
 		err = c.redactErr(err)
 	}()
-	params := mcpwire.ModernRequestParams(
+	params := mcpwire.ModernRequestParamsWithOptions(
 		map[string]any{"taskId": taskID},
 		mcpwire.ModernProtocolVersion,
 		"turing-orchestrator",
 		mcpClientImplementationVersion,
-		true,
+		c.capabilityOptions(),
 	)
 	raw, err := c.roundTripWithVersion(ctx, mcpwire.ModernProtocolVersion, mcpwire.MethodTasksGet, params, taskID, true, nil)
 	if err != nil {
 		return mcpwire.TaskState{}, err
 	}
 	return mcpwire.ParseTaskGetResultRedacted(raw, c.redactString)
+}
+
+// updateTask sends a 2026-07-28 tasks/update request on an active connection.
+func (c *mcpClient) updateTask(ctx context.Context, taskID string, inputResponses map[string]any) (err error) {
+	defer func() {
+		err = c.redactErr(err)
+	}()
+	raw, err := c.roundTrip(ctx, mcpwire.MethodTasksUpdate, mcpwire.BuildTasksUpdateParams(taskID, inputResponses), taskID, true, nil)
+	if err != nil {
+		return err
+	}
+	return mcpwire.ParseTaskUpdateResult(raw)
+}
+
+// updateTaskModern sends a stateless 2026-07-28 tasks/update request for a
+// deferred remote MCP task carrying validated user inputResponses.
+func (c *mcpClient) updateTaskModern(ctx context.Context, taskID string, inputResponses map[string]any) (err error) {
+	defer func() {
+		err = c.redactErr(err)
+	}()
+	params := mcpwire.ModernRequestParamsWithOptions(
+		mcpwire.BuildTasksUpdateParams(taskID, inputResponses),
+		mcpwire.ModernProtocolVersion,
+		"turing-orchestrator",
+		mcpClientImplementationVersion,
+		c.capabilityOptions(),
+	)
+	raw, err := c.roundTripWithVersion(ctx, mcpwire.ModernProtocolVersion, mcpwire.MethodTasksUpdate, params, taskID, true, nil)
+	if err != nil {
+		return err
+	}
+	return mcpwire.ParseTaskUpdateResult(raw)
 }
 
 // cancelTaskModern sends a stateless 2026-07-28 tasks/cancel request and
@@ -464,7 +542,7 @@ func (c *mcpClient) ensureInitialized(ctx context.Context) error {
 		}, announceLegacy)
 	}
 	return c.connection.EnsureNegotiated(ctx, func() (mcpwire.ProtocolEra, string, error) {
-		probeParams := mcpwire.DiscoverParams("turing-orchestrator", mcpClientImplementationVersion, c.tasksEnabled)
+		probeParams := mcpwire.DiscoverParamsWithOptions("turing-orchestrator", mcpClientImplementationVersion, c.capabilityOptions())
 		result, err := c.roundTripWithVersion(
 			ctx,
 			mcpwire.ModernProtocolVersion,
@@ -675,12 +753,12 @@ func (c *mcpClient) roundTrip(
 	effectiveParams := params
 	if c.connection.Era() == mcpwire.EraModern {
 		modernVersion = mcpwire.ModernProtocolVersion
-		effectiveParams = mcpwire.ModernRequestParams(
+		effectiveParams = mcpwire.ModernRequestParamsWithOptions(
 			params,
 			modernVersion,
 			"turing-orchestrator",
 			mcpClientImplementationVersion,
-			c.tasksEnabled,
+			c.capabilityOptions(),
 		)
 	}
 	return c.roundTripWithVersion(ctx, modernVersion, method, effectiveParams, name, hasName, paramHeaders)

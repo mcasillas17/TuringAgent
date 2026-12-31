@@ -84,6 +84,10 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	// Deferred remote MCP task handles and results belong to the conversation
 	// that started them and cascade with its session.
 	{table: "mcp_deferred_operations", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	// MCP 2026-07-28 user-answered form elicitation requests and deduplicated
+	// task input keys belong to the conversation and cascade with its session.
+	{table: "mcp_elicitation_requests", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{table: "mcp_elicitation_seen_keys", kind: schemaTableCascadeOwned, sourceTable: "mcp_deferred_operations"},
 	{
 		table:     "mcp_import_issues",
 		kind:      schemaTableIndependent,

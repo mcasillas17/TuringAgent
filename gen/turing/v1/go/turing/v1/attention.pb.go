@@ -44,6 +44,9 @@ const (
 	// A row the projection could not classify. It is listed in its source's
 	// place, never dropped, so an empty list is always a fact.
 	AttentionStage_ATTENTION_STAGE_UNAVAILABLE AttentionStage = 6
+	// A safe MCP tool call or deferred operation waiting for user-answered form
+	// input (MCPP-007).
+	AttentionStage_ATTENTION_STAGE_PERSON_INPUT AttentionStage = 7
 )
 
 // Enum value maps for AttentionStage.
@@ -56,6 +59,7 @@ var (
 		4: "ATTENTION_STAGE_PERSON_DELETION",
 		5: "ATTENTION_STAGE_PERSON_PROPOSAL",
 		6: "ATTENTION_STAGE_UNAVAILABLE",
+		7: "ATTENTION_STAGE_PERSON_INPUT",
 	}
 	AttentionStage_value = map[string]int32{
 		"ATTENTION_STAGE_UNSPECIFIED":     0,
@@ -65,6 +69,7 @@ var (
 		"ATTENTION_STAGE_PERSON_DELETION": 4,
 		"ATTENTION_STAGE_PERSON_PROPOSAL": 5,
 		"ATTENTION_STAGE_UNAVAILABLE":     6,
+		"ATTENTION_STAGE_PERSON_INPUT":    7,
 	}
 )
 
@@ -109,6 +114,8 @@ const (
 	AttentionSourceKind_ATTENTION_SOURCE_KIND_WATCH AttentionSourceKind = 5
 	// An open watch proposal. Nothing lists one until PRO-001.
 	AttentionSourceKind_ATTENTION_SOURCE_KIND_PROPOSAL AttentionSourceKind = 6
+	// A pending MCP 2026-07-28 user-answered form elicitation (MCPP-007).
+	AttentionSourceKind_ATTENTION_SOURCE_KIND_MCP_ELICITATION AttentionSourceKind = 7
 )
 
 // Enum value maps for AttentionSourceKind.
@@ -121,15 +128,17 @@ var (
 		4: "ATTENTION_SOURCE_KIND_DELETION",
 		5: "ATTENTION_SOURCE_KIND_WATCH",
 		6: "ATTENTION_SOURCE_KIND_PROPOSAL",
+		7: "ATTENTION_SOURCE_KIND_MCP_ELICITATION",
 	}
 	AttentionSourceKind_value = map[string]int32{
-		"ATTENTION_SOURCE_KIND_UNSPECIFIED": 0,
-		"ATTENTION_SOURCE_KIND_APPROVAL":    1,
-		"ATTENTION_SOURCE_KIND_DELEGATION":  2,
-		"ATTENTION_SOURCE_KIND_AUTOMATION":  3,
-		"ATTENTION_SOURCE_KIND_DELETION":    4,
-		"ATTENTION_SOURCE_KIND_WATCH":       5,
-		"ATTENTION_SOURCE_KIND_PROPOSAL":    6,
+		"ATTENTION_SOURCE_KIND_UNSPECIFIED":     0,
+		"ATTENTION_SOURCE_KIND_APPROVAL":        1,
+		"ATTENTION_SOURCE_KIND_DELEGATION":      2,
+		"ATTENTION_SOURCE_KIND_AUTOMATION":      3,
+		"ATTENTION_SOURCE_KIND_DELETION":        4,
+		"ATTENTION_SOURCE_KIND_WATCH":           5,
+		"ATTENTION_SOURCE_KIND_PROPOSAL":        6,
+		"ATTENTION_SOURCE_KIND_MCP_ELICITATION": 7,
 	}
 )
 
@@ -203,7 +212,12 @@ type AttentionRow struct {
 	// GitHub issue or pull-request number on an open watch proposal row.
 	IssueNumber int32 `protobuf:"varint,17,opt,name=issue_number,json=issueNumber,proto3" json:"issue_number,omitempty"`
 	// "issue", "pull_request", or "comment" on an open watch proposal row.
-	EventKind     string `protobuf:"bytes,18,opt,name=event_kind,json=eventKind,proto3" json:"event_kind,omitempty"`
+	EventKind string `protobuf:"bytes,18,opt,name=event_kind,json=eventKind,proto3" json:"event_kind,omitempty"`
+	// Set on an MCP form elicitation row (MCPP-007).
+	ElicitationId string `protobuf:"bytes,19,opt,name=elicitation_id,json=elicitationId,proto3" json:"elicitation_id,omitempty"`
+	OperationId   string `protobuf:"bytes,20,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	ServerName    string `protobuf:"bytes,21,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
+	ToolName      string `protobuf:"bytes,22,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -360,6 +374,34 @@ func (x *AttentionRow) GetIssueNumber() int32 {
 func (x *AttentionRow) GetEventKind() string {
 	if x != nil {
 		return x.EventKind
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetElicitationId() string {
+	if x != nil {
+		return x.ElicitationId
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetServerName() string {
+	if x != nil {
+		return x.ServerName
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetToolName() string {
+	if x != nil {
+		return x.ToolName
 	}
 	return ""
 }
@@ -559,7 +601,7 @@ var File_turing_v1_attention_proto protoreflect.FileDescriptor
 
 const file_turing_v1_attention_proto_rawDesc = "" +
 	"\n" +
-	"\x19turing/v1/attention.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\x95\x05\n" +
+	"\x19turing/v1/attention.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\x9d\x06\n" +
 	"\fAttentionRow\x12/\n" +
 	"\x05stage\x18\x01 \x01(\x0e2\x19.turing.v1.AttentionStageR\x05stage\x122\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1e.turing.v1.AttentionSourceKindR\x04kind\x120\n" +
@@ -585,7 +627,12 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"repository\x12!\n" +
 	"\fissue_number\x18\x11 \x01(\x05R\vissueNumber\x12\x1d\n" +
 	"\n" +
-	"event_kind\x18\x12 \x01(\tR\teventKind\"B\n" +
+	"event_kind\x18\x12 \x01(\tR\teventKind\x12%\n" +
+	"\x0eelicitation_id\x18\x13 \x01(\tR\relicitationId\x12!\n" +
+	"\foperation_id\x18\x14 \x01(\tR\voperationId\x12\x1f\n" +
+	"\vserver_name\x18\x15 \x01(\tR\n" +
+	"serverName\x12\x1b\n" +
+	"\ttool_name\x18\x16 \x01(\tR\btoolName\"B\n" +
 	"\x14ListAttentionRequest\x12*\n" +
 	"\x04page\x18\x01 \x01(\v2\x16.turing.v1.PageRequestR\x04page\"q\n" +
 	"\x15ListAttentionResponse\x12+\n" +
@@ -594,7 +641,7 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\x17DismissAttentionRequest\x12#\n" +
 	"\rautomation_id\x18\x01 \x01(\tR\fautomationId\x12%\n" +
 	"\x0eoccurrence_key\x18\x02 \x01(\tR\roccurrenceKey\"\x1a\n" +
-	"\x18DismissAttentionResponse*\x89\x02\n" +
+	"\x18DismissAttentionResponse*\xab\x02\n" +
 	"\x0eAttentionStage\x12\x1f\n" +
 	"\x1bATTENTION_STAGE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fATTENTION_STAGE_PERSON_APPROVAL\x10\x01\x12\"\n" +
@@ -602,7 +649,8 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\x1eATTENTION_STAGE_PERSON_BLOCKED\x10\x03\x12#\n" +
 	"\x1fATTENTION_STAGE_PERSON_DELETION\x10\x04\x12#\n" +
 	"\x1fATTENTION_STAGE_PERSON_PROPOSAL\x10\x05\x12\x1f\n" +
-	"\x1bATTENTION_STAGE_UNAVAILABLE\x10\x06*\x95\x02\n" +
+	"\x1bATTENTION_STAGE_UNAVAILABLE\x10\x06\x12 \n" +
+	"\x1cATTENTION_STAGE_PERSON_INPUT\x10\a*\xc0\x02\n" +
 	"\x13AttentionSourceKind\x12%\n" +
 	"!ATTENTION_SOURCE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eATTENTION_SOURCE_KIND_APPROVAL\x10\x01\x12$\n" +
@@ -610,7 +658,8 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	" ATTENTION_SOURCE_KIND_AUTOMATION\x10\x03\x12\"\n" +
 	"\x1eATTENTION_SOURCE_KIND_DELETION\x10\x04\x12\x1f\n" +
 	"\x1bATTENTION_SOURCE_KIND_WATCH\x10\x05\x12\"\n" +
-	"\x1eATTENTION_SOURCE_KIND_PROPOSAL\x10\x062\xc3\x01\n" +
+	"\x1eATTENTION_SOURCE_KIND_PROPOSAL\x10\x06\x12)\n" +
+	"%ATTENTION_SOURCE_KIND_MCP_ELICITATION\x10\a2\xc3\x01\n" +
 	"\x10AttentionService\x12R\n" +
 	"\rListAttention\x12\x1f.turing.v1.ListAttentionRequest\x1a .turing.v1.ListAttentionResponse\x12[\n" +
 	"\x10DismissAttention\x12\".turing.v1.DismissAttentionRequest\x1a#.turing.v1.DismissAttentionResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"

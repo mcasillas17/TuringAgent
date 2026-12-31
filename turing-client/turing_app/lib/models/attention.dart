@@ -3,6 +3,7 @@
 enum AttentionStage {
   approval,
   consent,
+  input,
   blocked,
   deletion,
   proposal,
@@ -16,6 +17,7 @@ enum AttentionStage {
 enum AttentionSourceKind {
   approval,
   delegation,
+  mcpElicitation,
   automation,
   deletion,
   watch,
@@ -48,6 +50,10 @@ class AttentionRow {
     this.repository = '',
     this.issueNumber = 0,
     this.eventKind = '',
+    this.elicitationId = '',
+    this.operationId = '',
+    this.serverName = '',
+    this.toolName = '',
   });
 
   final AttentionStage stage;
@@ -80,11 +86,18 @@ class AttentionRow {
   final int issueNumber;
   final String eventKind;
 
+  /// Set on an MCP form elicitation row (MCPP-007).
+  final String elicitationId;
+  final String operationId;
+  final String serverName;
+  final String toolName;
+
   /// The row's subject. One subject is one row, so this identifies a row
   /// across refetches even when its stage or position changes.
   String get key => switch (kind) {
     AttentionSourceKind.approval => 'approval:$approvalId',
     AttentionSourceKind.delegation => 'delegation:$delegationId',
+    AttentionSourceKind.mcpElicitation => 'elicitation:$elicitationId',
     AttentionSourceKind.automation => 'automation:$automationId',
     AttentionSourceKind.deletion => 'deletion:$sessionId',
     AttentionSourceKind.watch when watchId.isNotEmpty => 'watch:$watchId',
