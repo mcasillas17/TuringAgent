@@ -126,6 +126,67 @@ class MemoryServiceClient extends $grpc.Client {
     return $createUnaryCall(_$saveMemoryProfile, request, options: options);
   }
 
+  /// Per-session memory controls and explicit sensitivity governance. Public
+  /// facet only.
+  $grpc.ResponseFuture<$0.SessionMemorySettings> getSessionMemorySettings(
+    $0.GetSessionMemorySettingsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getSessionMemorySettings, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SessionMemorySettings> setSessionMemorySettings(
+    $0.SetSessionMemorySettingsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setSessionMemorySettings, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.MemoryNote> setMemoryNoteSensitivity(
+    $0.SetMemoryNoteSensitivityRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setMemoryNoteSensitivity, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.MemorySettings> setMemoryTierSensitivity(
+    $0.SetMemoryTierSensitivityRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setMemoryTierSensitivity, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ListMemorySensitivityOverridesResponse>
+      listMemorySensitivityOverrides(
+    $0.ListMemorySensitivityOverridesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listMemorySensitivityOverrides, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.MemorySensitivityOverride>
+      setMemorySensitivityOverride(
+    $0.SetMemorySensitivityOverrideRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setMemorySensitivityOverride, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.DeleteMemorySensitivityOverrideResponse>
+      deleteMemorySensitivityOverride(
+    $0.DeleteMemorySensitivityOverrideRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteMemorySensitivityOverride, request,
+        options: options);
+  }
+
   /// Internal facet only.
   $grpc.ResponseFuture<$0.ListMemoryToolsResponse> listMemoryTools(
     $0.ListMemoryToolsRequest request, {
@@ -203,6 +264,44 @@ class MemoryServiceClient extends $grpc.Client {
       '/turing.v1.MemoryService/SaveMemoryProfile',
       ($0.SaveMemoryProfileRequest value) => value.writeToBuffer(),
       $0.SaveMemoryProfileResponse.fromBuffer);
+  static final _$getSessionMemorySettings = $grpc.ClientMethod<
+          $0.GetSessionMemorySettingsRequest, $0.SessionMemorySettings>(
+      '/turing.v1.MemoryService/GetSessionMemorySettings',
+      ($0.GetSessionMemorySettingsRequest value) => value.writeToBuffer(),
+      $0.SessionMemorySettings.fromBuffer);
+  static final _$setSessionMemorySettings = $grpc.ClientMethod<
+          $0.SetSessionMemorySettingsRequest, $0.SessionMemorySettings>(
+      '/turing.v1.MemoryService/SetSessionMemorySettings',
+      ($0.SetSessionMemorySettingsRequest value) => value.writeToBuffer(),
+      $0.SessionMemorySettings.fromBuffer);
+  static final _$setMemoryNoteSensitivity =
+      $grpc.ClientMethod<$0.SetMemoryNoteSensitivityRequest, $0.MemoryNote>(
+          '/turing.v1.MemoryService/SetMemoryNoteSensitivity',
+          ($0.SetMemoryNoteSensitivityRequest value) => value.writeToBuffer(),
+          $0.MemoryNote.fromBuffer);
+  static final _$setMemoryTierSensitivity =
+      $grpc.ClientMethod<$0.SetMemoryTierSensitivityRequest, $0.MemorySettings>(
+          '/turing.v1.MemoryService/SetMemoryTierSensitivity',
+          ($0.SetMemoryTierSensitivityRequest value) => value.writeToBuffer(),
+          $0.MemorySettings.fromBuffer);
+  static final _$listMemorySensitivityOverrides = $grpc.ClientMethod<
+          $0.ListMemorySensitivityOverridesRequest,
+          $0.ListMemorySensitivityOverridesResponse>(
+      '/turing.v1.MemoryService/ListMemorySensitivityOverrides',
+      ($0.ListMemorySensitivityOverridesRequest value) => value.writeToBuffer(),
+      $0.ListMemorySensitivityOverridesResponse.fromBuffer);
+  static final _$setMemorySensitivityOverride = $grpc.ClientMethod<
+          $0.SetMemorySensitivityOverrideRequest, $0.MemorySensitivityOverride>(
+      '/turing.v1.MemoryService/SetMemorySensitivityOverride',
+      ($0.SetMemorySensitivityOverrideRequest value) => value.writeToBuffer(),
+      $0.MemorySensitivityOverride.fromBuffer);
+  static final _$deleteMemorySensitivityOverride = $grpc.ClientMethod<
+          $0.DeleteMemorySensitivityOverrideRequest,
+          $0.DeleteMemorySensitivityOverrideResponse>(
+      '/turing.v1.MemoryService/DeleteMemorySensitivityOverride',
+      ($0.DeleteMemorySensitivityOverrideRequest value) =>
+          value.writeToBuffer(),
+      $0.DeleteMemorySensitivityOverrideResponse.fromBuffer);
   static final _$listMemoryTools =
       $grpc.ClientMethod<$0.ListMemoryToolsRequest, $0.ListMemoryToolsResponse>(
           '/turing.v1.MemoryService/ListMemoryTools',
@@ -328,6 +427,71 @@ abstract class MemoryServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.SaveMemoryProfileRequest.fromBuffer(value),
         ($0.SaveMemoryProfileResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetSessionMemorySettingsRequest,
+            $0.SessionMemorySettings>(
+        'GetSessionMemorySettings',
+        getSessionMemorySettings_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetSessionMemorySettingsRequest.fromBuffer(value),
+        ($0.SessionMemorySettings value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetSessionMemorySettingsRequest,
+            $0.SessionMemorySettings>(
+        'SetSessionMemorySettings',
+        setSessionMemorySettings_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SetSessionMemorySettingsRequest.fromBuffer(value),
+        ($0.SessionMemorySettings value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.SetMemoryNoteSensitivityRequest, $0.MemoryNote>(
+            'SetMemoryNoteSensitivity',
+            setMemoryNoteSensitivity_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.SetMemoryNoteSensitivityRequest.fromBuffer(value),
+            ($0.MemoryNote value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetMemoryTierSensitivityRequest,
+            $0.MemorySettings>(
+        'SetMemoryTierSensitivity',
+        setMemoryTierSensitivity_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SetMemoryTierSensitivityRequest.fromBuffer(value),
+        ($0.MemorySettings value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListMemorySensitivityOverridesRequest,
+            $0.ListMemorySensitivityOverridesResponse>(
+        'ListMemorySensitivityOverrides',
+        listMemorySensitivityOverrides_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListMemorySensitivityOverridesRequest.fromBuffer(value),
+        ($0.ListMemorySensitivityOverridesResponse value) =>
+            value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetMemorySensitivityOverrideRequest,
+            $0.MemorySensitivityOverride>(
+        'SetMemorySensitivityOverride',
+        setMemorySensitivityOverride_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SetMemorySensitivityOverrideRequest.fromBuffer(value),
+        ($0.MemorySensitivityOverride value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DeleteMemorySensitivityOverrideRequest,
+            $0.DeleteMemorySensitivityOverrideResponse>(
+        'DeleteMemorySensitivityOverride',
+        deleteMemorySensitivityOverride_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.DeleteMemorySensitivityOverrideRequest.fromBuffer(value),
+        ($0.DeleteMemorySensitivityOverrideResponse value) =>
+            value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ListMemoryToolsRequest,
             $0.ListMemoryToolsResponse>(
         'ListMemoryTools',
@@ -452,6 +616,75 @@ abstract class MemoryServiceBase extends $grpc.Service {
 
   $async.Future<$0.SaveMemoryProfileResponse> saveMemoryProfile(
       $grpc.ServiceCall call, $0.SaveMemoryProfileRequest request);
+
+  $async.Future<$0.SessionMemorySettings> getSessionMemorySettings_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.GetSessionMemorySettingsRequest> $request) async {
+    return getSessionMemorySettings($call, await $request);
+  }
+
+  $async.Future<$0.SessionMemorySettings> getSessionMemorySettings(
+      $grpc.ServiceCall call, $0.GetSessionMemorySettingsRequest request);
+
+  $async.Future<$0.SessionMemorySettings> setSessionMemorySettings_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetSessionMemorySettingsRequest> $request) async {
+    return setSessionMemorySettings($call, await $request);
+  }
+
+  $async.Future<$0.SessionMemorySettings> setSessionMemorySettings(
+      $grpc.ServiceCall call, $0.SetSessionMemorySettingsRequest request);
+
+  $async.Future<$0.MemoryNote> setMemoryNoteSensitivity_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetMemoryNoteSensitivityRequest> $request) async {
+    return setMemoryNoteSensitivity($call, await $request);
+  }
+
+  $async.Future<$0.MemoryNote> setMemoryNoteSensitivity(
+      $grpc.ServiceCall call, $0.SetMemoryNoteSensitivityRequest request);
+
+  $async.Future<$0.MemorySettings> setMemoryTierSensitivity_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetMemoryTierSensitivityRequest> $request) async {
+    return setMemoryTierSensitivity($call, await $request);
+  }
+
+  $async.Future<$0.MemorySettings> setMemoryTierSensitivity(
+      $grpc.ServiceCall call, $0.SetMemoryTierSensitivityRequest request);
+
+  $async.Future<$0.ListMemorySensitivityOverridesResponse>
+      listMemorySensitivityOverrides_Pre(
+          $grpc.ServiceCall $call,
+          $async.Future<$0.ListMemorySensitivityOverridesRequest>
+              $request) async {
+    return listMemorySensitivityOverrides($call, await $request);
+  }
+
+  $async.Future<$0.ListMemorySensitivityOverridesResponse>
+      listMemorySensitivityOverrides($grpc.ServiceCall call,
+          $0.ListMemorySensitivityOverridesRequest request);
+
+  $async.Future<$0.MemorySensitivityOverride> setMemorySensitivityOverride_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetMemorySensitivityOverrideRequest> $request) async {
+    return setMemorySensitivityOverride($call, await $request);
+  }
+
+  $async.Future<$0.MemorySensitivityOverride> setMemorySensitivityOverride(
+      $grpc.ServiceCall call, $0.SetMemorySensitivityOverrideRequest request);
+
+  $async.Future<$0.DeleteMemorySensitivityOverrideResponse>
+      deleteMemorySensitivityOverride_Pre(
+          $grpc.ServiceCall $call,
+          $async.Future<$0.DeleteMemorySensitivityOverrideRequest>
+              $request) async {
+    return deleteMemorySensitivityOverride($call, await $request);
+  }
+
+  $async.Future<$0.DeleteMemorySensitivityOverrideResponse>
+      deleteMemorySensitivityOverride($grpc.ServiceCall call,
+          $0.DeleteMemorySensitivityOverrideRequest request);
 
   $async.Future<$0.ListMemoryToolsResponse> listMemoryTools_Pre(
       $grpc.ServiceCall $call,

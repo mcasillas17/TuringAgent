@@ -534,5 +534,58 @@
         "type": "int"
       }
     }
-  }
+  },
+  "memorySensitivityLabel": "Sensitivity",
+  "memorySensitivityLocalOnly": "Local only",
+  "memorySensitivityRemoteOk": "Remote OK",
+  "memorySensitivityAgentShareable": "Agent shareable",
+  "memorySensitivityUnspecified": "Local only (default)",
+  "memoryTierTogglePersona": "Use persona",
+  "memoryTierToggleProfile": "Use profile",
+  "memoryTierToggleBeliefs": "Use beliefs",
+  "memoryTurnOffTooltip": "Turn off memory for this turn",
+  "memoryTurnOffActiveTooltip": "Memory is off for this turn (tap to restore)",
+  "memorySessionControlsTitle": "Conversation memory",
+  "memorySessionControlsAction": "Memory",
+  "memoryOverridesHeading": "Destination sensitivity overrides",
+  "memoryOverridesDescription": "Override sensitivity defaults for specific hosts or export targets. Every override creation, use, and revocation is recorded in the audit log.",
+  "memoryOverridesEmpty": "No destination sensitivity overrides configured.",
+  "memoryOverrideTargetPersona": "Persona",
+  "memoryOverrideTargetProfile": "Profile",
+  "memoryOverrideTargetBelief": "Belief note",
+  "memoryOverrideTargetBeliefWithId": "Belief {id}",
+  "@memoryOverrideTargetBeliefWithId": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryOverrideDestRemoteModel": "Remote model",
+  "memoryOverrideDestChannel": "Channel",
+  "memoryOverrideDestMcpExport": "MCP export",
+  "memoryOverrideDestA2A": "Agent-to-agent",
+  "memoryOverrideDestUnknown": "Unknown",
+  "memoryOverrideRowSummary": "{target} → {destinationKind} ({destination})",
+  "@memoryOverrideRowSummary": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      },
+      "destinationKind": {
+        "type": "String"
+      },
+      "destination": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryOverrideAllowed": "Explicitly allowed",
+  "memoryOverrideBlocked": "Explicitly blocked",
+  "memoryOverrideRevoke": "Revoke",
+  "memoryOverrideNoteIdLabel": "Note ID",
+  "memoryOverrideDestinationLabel": "Destination (e.g. api.openai.com)",
+  "memoryOverrideAllowAction": "Allow",
+  "memoryOverrideBlockAction": "Block",
+  "memoryOverrideSaveAction": "Save override"
 }

@@ -75,6 +75,7 @@ type NoteRow struct {
 	ContentHash    string
 	RawFrontmatter string
 	Body           string
+	Sensitivity    NoteSensitivity
 	EvidenceRefs   []string
 	// External provenance metadata for proposals created by external MCP clients.
 	Source            string
@@ -828,6 +829,7 @@ func (v *Vault) readNoteRow(ctx context.Context, candidate scanCandidate) (NoteR
 	row.Title = parsed.Title
 	row.RawFrontmatter = parsed.RawFrontmatter
 	row.Body = parsed.Body
+	row.Sensitivity = parsed.Sensitivity.EffectiveForBelief()
 	row.EvidenceRefs = parsed.Refs
 	row.Source = parsed.Source
 	row.SourceClientID = parsed.SourceClientID

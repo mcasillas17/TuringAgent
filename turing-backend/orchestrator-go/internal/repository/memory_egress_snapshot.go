@@ -8,12 +8,15 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 )
 
-// memoryUnavailableDisabled and memoryUnavailableVaultMissing are the two typed
-// reasons this layer produces on its own, for the cases memoryfiles never sees:
-// the user turned memory off, or the orchestrator has no vault to ask.
+// memoryUnavailableDisabled, memoryUnavailableVaultMissing and
+// memoryUnavailableSensitivityBlocked are the typed reasons this layer
+// produces on its own, for the cases memoryfiles never sees: the user turned a
+// tier off, the orchestrator has no vault, or the document's sensitivity class
+// excludes this remote destination.
 const (
-	memoryUnavailableDisabled     = "disabled"
-	memoryUnavailableVaultMissing = string(memoryfiles.UnavailableVaultMissing)
+	memoryUnavailableDisabled           = "disabled"
+	memoryUnavailableVaultMissing       = string(memoryfiles.UnavailableVaultMissing)
+	memoryUnavailableSensitivityBlocked = "sensitivity_blocked"
 )
 
 // MemoryPinnedDocument is persona.md or profile.md as one run would carry it.
@@ -27,13 +30,15 @@ const (
 // could not be read pins nothing and says why, and an empty body is a different
 // fact from an absent one.
 type MemoryPinnedDocument struct {
-	RelPath     string
-	Content     string
-	ContentHash string
-	Truncated   bool
-	Available   bool
-	Reason      string
-	Detail      string
+	RelPath             string
+	Content             string
+	ContentHash         string
+	Sensitivity         string
+	SensitivityOverride bool
+	Truncated           bool
+	Available           bool
+	Reason              string
+	Detail              string
 }
 
 // MemoryEgressSnapshot is the whole of the pinned memory one send is decided
@@ -42,6 +47,14 @@ type MemoryEgressSnapshot struct {
 	Enabled bool
 	Persona MemoryPinnedDocument
 	Profile MemoryPinnedDocument
+}
+
+// MemoryEgressOptions configures how one run's pinned memory snapshot is
+// resolved against per-tier/session/turn policy and sensitivity rules.
+type MemoryEgressOptions struct {
+	Policy      EffectiveMemoryPolicy
+	Remote      bool
+	Destination string
 }
 
 // Preimage projects the snapshot into the shape all three parties hash. The
@@ -56,16 +69,20 @@ type MemoryEgressSnapshot struct {
 // gets to lean on for what a withheld tier is allowed to say it pinned.
 func (s MemoryEgressSnapshot) Preimage(selectedTools []string) backendegress.MemorySnapshot {
 	return backendegress.MemorySnapshot{
-		PersonaID:           s.Persona.RelPath,
-		PersonaDisplayName:  s.Persona.RelPath,
-		PersonaBody:         s.Persona.Content,
-		PersonaContentHash:  s.Persona.ContentHash,
-		PersonaWithheld:     !s.Persona.Available,
-		ProfileID:           s.Profile.RelPath,
-		ProfileBody:         s.Profile.Content,
-		ProfileContentHash:  s.Profile.ContentHash,
-		ProfileWithheld:     !s.Profile.Available,
-		MemoryToolsSelected: backendegress.SelectedToolsIncludeMemory(selectedTools),
+		PersonaID:                  s.Persona.RelPath,
+		PersonaDisplayName:         s.Persona.RelPath,
+		PersonaBody:                s.Persona.Content,
+		PersonaContentHash:         s.Persona.ContentHash,
+		PersonaWithheld:            !s.Persona.Available,
+		PersonaSensitivity:         s.Persona.Sensitivity,
+		PersonaSensitivityOverride: s.Persona.SensitivityOverride,
+		ProfileID:                  s.Profile.RelPath,
+		ProfileBody:                s.Profile.Content,
+		ProfileContentHash:         s.Profile.ContentHash,
+		ProfileWithheld:            !s.Profile.Available,
+		ProfileSensitivity:         s.Profile.Sensitivity,
+		ProfileSensitivityOverride: s.Profile.SensitivityOverride,
+		MemoryToolsSelected:        backendegress.SelectedToolsIncludeMemory(selectedTools),
 	}.Canonical()
 }
 
@@ -84,6 +101,24 @@ func (r *Repository) EgressMemorySnapshot(ctx context.Context) (MemoryEgressSnap
 	}
 	defer func() { _ = tx.Rollback() }()
 	snapshot, err := r.egressMemorySnapshotTx(ctx, tx)
+	if err != nil {
+		return MemoryEgressSnapshot{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return MemoryEgressSnapshot{}, err
+	}
+	return snapshot, nil
+}
+
+// EgressMemorySnapshotForRun reads the two pinned documents under the given
+// effective policy and remote destination sensitivity rules.
+func (r *Repository) EgressMemorySnapshotForRun(ctx context.Context, opts MemoryEgressOptions) (MemoryEgressSnapshot, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return MemoryEgressSnapshot{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	snapshot, err := r.egressMemorySnapshotForRunTx(ctx, tx, opts)
 	if err != nil {
 		return MemoryEgressSnapshot{}, err
 	}
@@ -115,25 +150,98 @@ func (r *Repository) EgressMemorySnapshotFingerprint(
 	return fingerprint, snapshot, nil
 }
 
-func (r *Repository) egressMemorySnapshotTx(ctx context.Context, q rowQuerier) (MemoryEgressSnapshot, error) {
-	enabled, err := memoryEnabledTx(ctx, q)
+// EgressMemorySnapshotFingerprintForRun reads the pinned documents under opts
+// once and returns both the snapshot and its bound fingerprint.
+func (r *Repository) EgressMemorySnapshotFingerprintForRun(
+	ctx context.Context,
+	selectedTools []string,
+	opts MemoryEgressOptions,
+) (string, MemoryEgressSnapshot, error) {
+	snapshot, err := r.EgressMemorySnapshotForRun(ctx, opts)
+	if err != nil {
+		return "", MemoryEgressSnapshot{}, err
+	}
+	fingerprint, err := backendegress.MemorySnapshotFingerprint(snapshot.Preimage(selectedTools))
+	if err != nil {
+		return "", MemoryEgressSnapshot{}, err
+	}
+	return fingerprint, snapshot, nil
+}
+
+func (r *Repository) egressMemorySnapshotTx(ctx context.Context, q txQuerier) (MemoryEgressSnapshot, error) {
+	global, err := memorySettingsTx(ctx, q)
 	if err != nil {
 		return MemoryEgressSnapshot{}, err
 	}
-	snapshot := MemoryEgressSnapshot{Enabled: enabled}
-	if !enabled {
+	policy := ResolveEffectiveMemoryPolicy(global, MemoryControl{}, nil)
+	return r.egressMemorySnapshotForRunTx(ctx, q, MemoryEgressOptions{Policy: policy})
+}
+
+func (r *Repository) egressMemorySnapshotForRunTx(ctx context.Context, q txQuerier, opts MemoryEgressOptions) (MemoryEgressSnapshot, error) {
+	global, err := memorySettingsTx(ctx, q)
+	if err != nil {
+		return MemoryEgressSnapshot{}, err
+	}
+	sensitivities, err := memoryPinnedSensitivitiesTx(ctx, q)
+	if err != nil {
+		return MemoryEgressSnapshot{}, err
+	}
+	snapshot := MemoryEgressSnapshot{Enabled: global.Enabled}
+	if !opts.Policy.Persona {
 		snapshot.Persona = withheldPinnedDocument(memoryfiles.PersonaFileName, memoryUnavailableDisabled)
-		snapshot.Profile = withheldPinnedDocument(memoryfiles.ProfileFileName, memoryUnavailableDisabled)
-		return snapshot, nil
-	}
-	if r.memoryVault == nil {
+	} else if r.memoryVault == nil {
 		snapshot.Persona = withheldPinnedDocument(memoryfiles.PersonaFileName, memoryUnavailableVaultMissing)
-		snapshot.Profile = withheldPinnedDocument(memoryfiles.ProfileFileName, memoryUnavailableVaultMissing)
-		return snapshot, nil
+	} else {
+		doc := pinnedDocument(r.memoryVault.LoadPersona(ctx))
+		doc, err = applyPinnedSensitivityTx(ctx, q, doc, MemorySensitivityTargetPersona, sensitivities.Persona, opts.Remote, opts.Destination)
+		if err != nil {
+			return MemoryEgressSnapshot{}, err
+		}
+		snapshot.Persona = doc
 	}
-	snapshot.Persona = pinnedDocument(r.memoryVault.LoadPersona(ctx))
-	snapshot.Profile = pinnedDocument(r.memoryVault.LoadProfile(ctx))
+	if !opts.Policy.Profile {
+		snapshot.Profile = withheldPinnedDocument(memoryfiles.ProfileFileName, memoryUnavailableDisabled)
+	} else if r.memoryVault == nil {
+		snapshot.Profile = withheldPinnedDocument(memoryfiles.ProfileFileName, memoryUnavailableVaultMissing)
+	} else {
+		doc := pinnedDocument(r.memoryVault.LoadProfile(ctx))
+		doc, err = applyPinnedSensitivityTx(ctx, q, doc, MemorySensitivityTargetProfile, sensitivities.Profile, opts.Remote, opts.Destination)
+		if err != nil {
+			return MemoryEgressSnapshot{}, err
+		}
+		snapshot.Profile = doc
+	}
 	return snapshot, nil
+}
+
+func applyPinnedSensitivityTx(
+	ctx context.Context,
+	q rowQuerier,
+	doc MemoryPinnedDocument,
+	targetKind string,
+	configuredSensitivity string,
+	remote bool,
+	destination string,
+) (MemoryPinnedDocument, error) {
+	if !doc.Available {
+		return doc, nil
+	}
+	effective := backendegress.ResolvePinnedSensitivity(doc.Sensitivity, configuredSensitivity)
+	doc.Sensitivity = effective
+	if !remote {
+		return doc, nil
+	}
+	allowed, overrideUsed, err := evaluateMemorySensitivityTx(
+		ctx, q, targetKind, doc.RelPath, effective, backendegress.DestinationRemoteModel, destination,
+	)
+	if err != nil {
+		return MemoryPinnedDocument{}, err
+	}
+	if !allowed {
+		return withheldPinnedDocument(doc.RelPath, memoryUnavailableSensitivityBlocked), nil
+	}
+	doc.SensitivityOverride = overrideUsed
+	return doc, nil
 }
 
 func pinnedDocument(document memoryfiles.PinnedDocument) MemoryPinnedDocument {
@@ -141,6 +249,7 @@ func pinnedDocument(document memoryfiles.PinnedDocument) MemoryPinnedDocument {
 		RelPath:     document.RelPath,
 		Content:     document.Content,
 		ContentHash: document.ContentHash,
+		Sensitivity: string(document.Sensitivity),
 		Truncated:   document.Truncated,
 		Available:   document.Available,
 		Reason:      string(document.Reason),

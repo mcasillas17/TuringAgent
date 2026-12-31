@@ -401,18 +401,26 @@ func TestMemoryToggleOffLeavesTheVaultIntact(t *testing.T) {
 	}
 }
 
-// A per-tier toggle is not something this build can honour, so it is refused
-// rather than accepted and quietly applied to memory as a whole.
-func TestMemorySetEnabledRefusesAPerTierToggleItCannotHonour(t *testing.T) {
+// Per-tier toggles independently control persona, profile, and belief while
+// leaving the master toggle intact; unsupported tiers are refused cleanly.
+func TestMemorySetEnabledSupportsPerTierTogglesAndRefusesUnsupportedTiers(t *testing.T) {
 	service, _, _, ctx := newMemoryService(t)
-	if _, err := service.SetMemoryEnabled(ctx, &turingv1.SetMemoryEnabledRequest{
+	updated, err := service.SetMemoryEnabled(ctx, &turingv1.SetMemoryEnabledRequest{
 		Enabled: false, Tier: turingv1.MemoryTier_MEMORY_TIER_BELIEF,
-	}); status.Code(err) != codes.Unimplemented {
-		t.Fatalf("per-tier toggle error = %v, want Unimplemented", err)
+	})
+	if err != nil {
+		t.Fatalf("SetMemoryEnabled(belief, false): %v", err)
 	}
-	settings, err := service.GetMemorySettings(ctx, &turingv1.GetMemorySettingsRequest{})
-	if err != nil || !settings.GetEnabled() {
-		t.Fatalf("settings = %+v err=%v, want memory untouched", settings, err)
+	if !updated.GetEnabled() {
+		t.Fatal("disabling belief tier turned off master memory toggle")
+	}
+	if updated.GetTierToggles().GetBeliefEnabled() || !updated.GetTierToggles().GetPersonaEnabled() || !updated.GetTierToggles().GetProfileEnabled() {
+		t.Fatalf("tier toggles = %+v, want only belief disabled", updated.GetTierToggles())
+	}
+	if _, err := service.SetMemoryEnabled(ctx, &turingv1.SetMemoryEnabledRequest{
+		Enabled: false, Tier: turingv1.MemoryTier_MEMORY_TIER_NOTE,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("unsupported tier toggle error = %v, want InvalidArgument", err)
 	}
 }
 

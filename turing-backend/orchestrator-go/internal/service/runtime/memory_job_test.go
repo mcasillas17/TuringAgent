@@ -3,6 +3,7 @@ package runtime
 import (
 	"testing"
 
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"google.golang.org/protobuf/proto"
 )
@@ -63,10 +64,12 @@ func TestPinnedSnapshotMappingsCarryEveryFieldOnTheWire(t *testing.T) {
 		PinnedPersona: &repository.PinnedPersonaSnapshot{
 			PersonaID: "persona.md", DisplayName: "Turing, plainly",
 			Body: "Speak plainly.", ContentHash: "persona-hash", Withheld: true,
+			Sensitivity: backendegress.SensitivityRemoteOK, SensitivityOverride: true,
 		},
 		PinnedProfile: &repository.PinnedProfileSnapshot{
 			ProfileID: "profile.md", Body: "The user keeps chickens.",
 			ContentHash: "profile-hash", Withheld: true,
+			Sensitivity: backendegress.SensitivityLocalOnly, SensitivityOverride: true,
 		},
 	})
 	for _, snapshot := range []proto.Message{job.GetPinnedPersona(), job.GetPinnedProfile()} {

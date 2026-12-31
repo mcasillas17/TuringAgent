@@ -84,6 +84,22 @@ String localizedMemoryCandidateKindCopy(
   }
 }
 
+String localizedMemorySensitivityCopy(
+  AppLocalizations l10n,
+  MemorySensitivity sensitivity,
+) {
+  switch (sensitivity) {
+    case MemorySensitivity.unspecified:
+      return l10n.memorySensitivityUnspecified;
+    case MemorySensitivity.localOnly:
+      return l10n.memorySensitivityLocalOnly;
+    case MemorySensitivity.remoteOk:
+      return l10n.memorySensitivityRemoteOk;
+    case MemorySensitivity.agentShareable:
+      return l10n.memorySensitivityAgentShareable;
+  }
+}
+
 /// The categories the consent dialog lists, in the user's words.
 ///
 /// Exhaustive for the same reason as the rest of this file: a category added

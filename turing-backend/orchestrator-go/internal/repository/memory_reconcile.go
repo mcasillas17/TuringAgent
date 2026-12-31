@@ -353,7 +353,7 @@ func (r *Repository) loadMemoryVaultState(ctx context.Context, state *memoryVaul
 
 	state.notesByID = map[string]MemoryNote{}
 	notes, err := tx.QueryContext(ctx, `
-		SELECT id, path, content, content_hash, status, created_at, updated_at
+		SELECT id, path, content, content_hash, status, sensitivity, created_at, updated_at
 		FROM memory_notes
 	`)
 	if err != nil {
@@ -641,6 +641,18 @@ func (r *Repository) applyMemoryIndex(ctx context.Context, state memoryVaultStat
 				RelPath: note.RelPath,
 				Reason:  note.ParseError + trackedProposalHint(note.RelPath, proposalPaths),
 			})
+			// Fail closed on any existing indexed row for a belief whose
+			// frontmatter no longer parses (for example, an invalid sensitivity
+			// value): keeping a stale remote_ok/agent_shareable sensitivity
+			// would let remote memory.search still return the older projection.
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE memory_notes
+				SET sensitivity = 'local_only', updated_at = ?
+				WHERE (path = ? OR (? <> '' AND id = ?))
+				  AND sensitivity <> 'local_only'
+			`, now(), note.RelPath, note.NoteID, note.NoteID); err != nil {
+				return MemoryIndexReport{}, err
+			}
 		case !note.Indexable:
 			// Today every unindexable note also carries a parse error — a
 			// contested identity is reported as one — so this is a second
@@ -963,14 +975,15 @@ func indexMemoryNoteTx(ctx context.Context, tx *sql.Tx, note memoryfiles.NoteRow
 	return false, withdrawn, nil
 }
 
-// sameIndexedNote compares the four columns a pass may rewrite. Identity is the
+// sameIndexedNote compares the five columns a pass may rewrite. Identity is the
 // key and is equal by construction; created_at is never rewritten; updated_at is
 // the thing being decided about and so cannot be part of the decision.
 func sameIndexedNote(existing MemoryNote, desired MemoryNote) bool {
 	return existing.Path == desired.Path &&
 		existing.Content == desired.Content &&
 		existing.ContentHash == desired.ContentHash &&
-		existing.Status == desired.Status
+		existing.Status == desired.Status &&
+		existing.Sensitivity == desired.Sensitivity
 }
 
 func memoryNoteFromRow(note memoryfiles.NoteRow, status string) MemoryNote {
@@ -980,6 +993,7 @@ func memoryNoteFromRow(note memoryfiles.NoteRow, status string) MemoryNote {
 		Content:     note.Content,
 		ContentHash: note.ContentHash,
 		Status:      status,
+		Sensitivity: string(note.Sensitivity.EffectiveForBelief()),
 	}
 }
 
@@ -1022,6 +1036,9 @@ func removeVanishedNotesTx(
 		return 0, err
 	}
 	for _, noteID := range vanished {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM memory_sensitivity_overrides WHERE target_kind = 'note' AND target_id = ?`, noteID); err != nil {
+			return 0, err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM memory_notes WHERE id = ?`, noteID); err != nil {
 			return 0, err
 		}

@@ -286,14 +286,30 @@ func TestDeleteAutomationRemovesItFromTheList(t *testing.T) {
 	}
 }
 
-// An unattended run is the one context where nobody is present to see a memory
-// being read or proposed, so a memory tool cannot even be put on an
-// automation's allowlist. The refusal is its own status, distinct from the
-// integration one, so a client can say which rule it hit.
-func TestAutomationsRefuseMemoryToolsOnTheAllowlist(t *testing.T) {
+// Read-only memory tools (memory.search and memory.read) may be explicitly
+// allowlisted on an automation, while memory.remember and unknown memory tools
+// remain refused at both create and update time.
+func TestAutomationsAllowReadOnlyMemoryToolsAndRefuseWriteToolsOnTheAllowlist(t *testing.T) {
 	server, _, ctx := newTestServer(t)
 
-	for _, tool := range []string{"memory.search", "memory.read", "memory.remember"} {
+	for _, tool := range []string{"memory.search", "memory.read"} {
+		created, err := server.CreateAutomation(ctx, &turingv1.CreateAutomationRequest{
+			Name:     "Digest " + tool,
+			Prompt:   "Summarise the sandbox.",
+			Schedule: everyFiveMinutes(),
+			AllowedTools: []*turingv1.AutomationTool{
+				{ServerName: "memory", ToolName: tool},
+			},
+		})
+		if err != nil {
+			t.Fatalf("create with %s: %v", tool, err)
+		}
+		if len(created.GetAllowedTools()) != 1 || created.GetAllowedTools()[0].GetToolName() != tool {
+			t.Fatalf("allowed tools = %+v, want %s", created.GetAllowedTools(), tool)
+		}
+	}
+
+	for _, tool := range []string{"memory.remember", "memory.delete"} {
 		_, err := server.CreateAutomation(ctx, &turingv1.CreateAutomationRequest{
 			Name:     "Digest " + tool,
 			Prompt:   "Summarise the sandbox.",
@@ -305,8 +321,8 @@ func TestAutomationsRefuseMemoryToolsOnTheAllowlist(t *testing.T) {
 		if status.Code(err) != codes.FailedPrecondition {
 			t.Fatalf("create with %s error = %v, want FailedPrecondition", tool, err)
 		}
-		if got := status.Convert(err).Message(); got != "memory tools are not available to automations" {
-			t.Fatalf("message = %q, want the memory-specific sentence", got)
+		if got := status.Convert(err).Message(); got != "only read-only memory tools (memory.search, memory.read) are available to automations" {
+			t.Fatalf("message = %q, want the read-only memory sentence", got)
 		}
 	}
 
@@ -321,7 +337,6 @@ func TestAutomationsRefuseMemoryToolsOnTheAllowlist(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	// Updating an existing automation is the other door onto the same list.
 	if _, err := server.UpdateAutomation(ctx, &turingv1.UpdateAutomationRequest{
 		AutomationId: created.GetAutomationId(),
 		Name:         "Digest",
@@ -329,9 +344,21 @@ func TestAutomationsRefuseMemoryToolsOnTheAllowlist(t *testing.T) {
 		Schedule:     everyFiveMinutes(),
 		AllowedTools: []*turingv1.AutomationTool{
 			{ServerName: "memory", ToolName: "memory.search"},
+			{ServerName: "memory", ToolName: "memory.read"},
+		},
+	}); err != nil {
+		t.Fatalf("update with read-only memory tools: %v", err)
+	}
+	if _, err := server.UpdateAutomation(ctx, &turingv1.UpdateAutomationRequest{
+		AutomationId: created.GetAutomationId(),
+		Name:         "Digest",
+		Prompt:       "Summarise the sandbox.",
+		Schedule:     everyFiveMinutes(),
+		AllowedTools: []*turingv1.AutomationTool{
+			{ServerName: "memory", ToolName: "memory.remember"},
 		},
 	}); status.Code(err) != codes.FailedPrecondition {
-		t.Fatalf("update error = %v, want FailedPrecondition", err)
+		t.Fatalf("update with memory.remember error = %v, want FailedPrecondition", err)
 	}
 }
 

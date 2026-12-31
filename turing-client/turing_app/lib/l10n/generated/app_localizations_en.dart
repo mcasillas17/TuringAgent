@@ -1180,4 +1180,115 @@ class AppLocalizationsEn extends AppLocalizations {
   String auditCountShowingFiltered(int visible, int loaded) {
     return 'Showing $visible of $loaded loaded entries';
   }
+
+  @override
+  String get memorySensitivityLabel => 'Sensitivity';
+
+  @override
+  String get memorySensitivityLocalOnly => 'Local only';
+
+  @override
+  String get memorySensitivityRemoteOk => 'Remote OK';
+
+  @override
+  String get memorySensitivityAgentShareable => 'Agent shareable';
+
+  @override
+  String get memorySensitivityUnspecified => 'Local only (default)';
+
+  @override
+  String get memoryTierTogglePersona => 'Use persona';
+
+  @override
+  String get memoryTierToggleProfile => 'Use profile';
+
+  @override
+  String get memoryTierToggleBeliefs => 'Use beliefs';
+
+  @override
+  String get memoryTurnOffTooltip => 'Turn off memory for this turn';
+
+  @override
+  String get memoryTurnOffActiveTooltip =>
+      'Memory is off for this turn (tap to restore)';
+
+  @override
+  String get memorySessionControlsTitle => 'Conversation memory';
+
+  @override
+  String get memorySessionControlsAction => 'Memory';
+
+  @override
+  String get memoryOverridesHeading => 'Destination sensitivity overrides';
+
+  @override
+  String get memoryOverridesDescription =>
+      'Override sensitivity defaults for specific hosts or export targets. Every override creation, use, and revocation is recorded in the audit log.';
+
+  @override
+  String get memoryOverridesEmpty =>
+      'No destination sensitivity overrides configured.';
+
+  @override
+  String get memoryOverrideTargetPersona => 'Persona';
+
+  @override
+  String get memoryOverrideTargetProfile => 'Profile';
+
+  @override
+  String get memoryOverrideTargetBelief => 'Belief note';
+
+  @override
+  String memoryOverrideTargetBeliefWithId(String id) {
+    return 'Belief $id';
+  }
+
+  @override
+  String get memoryOverrideDestRemoteModel => 'Remote model';
+
+  @override
+  String get memoryOverrideDestChannel => 'Channel';
+
+  @override
+  String get memoryOverrideDestMcpExport => 'MCP export';
+
+  @override
+  String get memoryOverrideDestA2A => 'Agent-to-agent';
+
+  @override
+  String get memoryOverrideDestUnknown => 'Unknown';
+
+  @override
+  String memoryOverrideRowSummary(
+    String target,
+    String destinationKind,
+    String destination,
+  ) {
+    return '$target → $destinationKind ($destination)';
+  }
+
+  @override
+  String get memoryOverrideAllowed => 'Explicitly allowed';
+
+  @override
+  String get memoryOverrideBlocked => 'Explicitly blocked';
+
+  @override
+  String get memoryOverrideRevoke => 'Revoke';
+
+  @override
+  String get memoryOverrideNoteIdLabel => 'Note ID';
+
+  @override
+  String get memoryOverrideDestinationLabel =>
+      'Destination (e.g. api.openai.com)';
+
+  @override
+  String get memoryOverrideAllowAction => 'Allow';
+
+  @override
+  String get memoryOverrideBlockAction => 'Block';
+
+  @override
+  String get memoryOverrideSaveAction => 'Save override';
 }

@@ -1,3 +1,5 @@
+import 'memory.dart';
+
 enum EgressDataCategory {
   currentMessage('current_message'),
   conversationHistory('conversation_history'),
@@ -37,6 +39,7 @@ class MemoryEgressDisclosure {
     required this.vaultPath,
     required this.tier,
     required this.bodyMayBeSent,
+    this.sensitivity = MemorySensitivity.unspecified,
   });
 
   final String noteId;
@@ -44,6 +47,7 @@ class MemoryEgressDisclosure {
   final String vaultPath;
   final MemoryEgressTier tier;
   final bool bodyMayBeSent;
+  final MemorySensitivity sensitivity;
 }
 
 class RemoteEgressDisclosure {

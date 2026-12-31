@@ -3125,6 +3125,15 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 	if !selection.Allows(beaconServerName(beacon) + "/" + beacon.ToolName) {
 		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "tool_not_selected")
 	}
+	if beaconServerName(beacon) == backendegress.MemoryServerName {
+		memPolicy, hasMemPolicy, err := s.repo.RunMemoryPolicy(ctx, run.RunID)
+		if err != nil {
+			return nil, status.Error(codes.Internal, "read run memory policy failed")
+		}
+		if hasMemPolicy && !memPolicy.AllowsMemoryTool(beacon.ToolName) {
+			return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "memory_tier_disabled")
+		}
+	}
 	if workerID != "" && !s.workerHasTool(workerID, owner, beaconServerName(beacon), beacon.ToolName) {
 		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "unknown_tool")
 	}
@@ -3870,6 +3879,19 @@ func mapJob(job repository.Job) *turingv1.AgentJob {
 		AgentProfile:                   toProtoAgentProfile(job.AgentProfile),
 		EnforceSelectedTools:           job.EnforceSelectedTools,
 		SkipAutomaticRecall:            job.SkipAutomaticRecall,
+		MemoryPolicy:                   toProtoRunMemoryPolicy(job.MemoryPolicy),
+	}
+}
+
+func toProtoRunMemoryPolicy(policy *repository.EffectiveMemoryPolicy) *turingv1.RunMemoryPolicy {
+	if policy == nil {
+		return nil
+	}
+	return &turingv1.RunMemoryPolicy{
+		PersonaEnabled: policy.Persona,
+		ProfileEnabled: policy.Profile,
+		BeliefEnabled:  policy.Belief,
+		RecallEnabled:  policy.Recall,
 	}
 }
 
@@ -3897,11 +3919,13 @@ func toProtoPinnedPersona(snapshot *repository.PinnedPersonaSnapshot) *turingv1.
 		return nil
 	}
 	return &turingv1.PinnedPersonaSnapshot{
-		PersonaId:   snapshot.PersonaID,
-		DisplayName: snapshot.DisplayName,
-		Body:        snapshot.Body,
-		ContentHash: snapshot.ContentHash,
-		Withheld:    snapshot.Withheld,
+		PersonaId:           snapshot.PersonaID,
+		DisplayName:         snapshot.DisplayName,
+		Body:                snapshot.Body,
+		ContentHash:         snapshot.ContentHash,
+		Withheld:            snapshot.Withheld,
+		Sensitivity:         toProtoMemorySensitivity(snapshot.Sensitivity),
+		SensitivityOverride: snapshot.SensitivityOverride,
 	}
 }
 
@@ -3910,10 +3934,25 @@ func toProtoPinnedProfile(snapshot *repository.PinnedProfileSnapshot) *turingv1.
 		return nil
 	}
 	return &turingv1.PinnedProfileSnapshot{
-		ProfileId:   snapshot.ProfileID,
-		Body:        snapshot.Body,
-		ContentHash: snapshot.ContentHash,
-		Withheld:    snapshot.Withheld,
+		ProfileId:           snapshot.ProfileID,
+		Body:                snapshot.Body,
+		ContentHash:         snapshot.ContentHash,
+		Withheld:            snapshot.Withheld,
+		Sensitivity:         toProtoMemorySensitivity(snapshot.Sensitivity),
+		SensitivityOverride: snapshot.SensitivityOverride,
+	}
+}
+
+func toProtoMemorySensitivity(value string) turingv1.MemorySensitivity {
+	switch value {
+	case backendegress.SensitivityLocalOnly:
+		return turingv1.MemorySensitivity_MEMORY_SENSITIVITY_LOCAL_ONLY
+	case backendegress.SensitivityRemoteOK:
+		return turingv1.MemorySensitivity_MEMORY_SENSITIVITY_REMOTE_OK
+	case backendegress.SensitivityAgentShareable:
+		return turingv1.MemorySensitivity_MEMORY_SENSITIVITY_AGENT_SHAREABLE
+	default:
+		return turingv1.MemorySensitivity_MEMORY_SENSITIVITY_UNSPECIFIED
 	}
 }
 

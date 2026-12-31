@@ -611,7 +611,7 @@ func (r *Repository) RunAllowsIntegration(ctx context.Context, runID, endpoint, 
 // also serves runs that never egress anything — for them there is no frozen
 // consent to violate. (That also makes a vanished row fail-open, which is
 // unreachable for a live run: decisions only cascade with their agent_runs
-// row, and both authorizeRun and MemoryDispatchActive refuse a run whose row
+// row, and both authorizeRun and MemoryDispatchCheck refuse a run whose row
 // is gone.) When a decision does exist, the qualified tool name must be in
 // the set the user consented to; the runtime already filters a
 // decision-bearing run's tool definitions to that set, but dispatch does not

@@ -53,6 +53,21 @@ enum MemoryProvenanceKind {
   MEMORY_PROVENANCE_KIND_IMPORTED = 3;
 }
 
+enum MemorySensitivityTargetKind {
+  MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED = 0;
+  MEMORY_SENSITIVITY_TARGET_KIND_NOTE = 1;
+  MEMORY_SENSITIVITY_TARGET_KIND_PERSONA = 2;
+  MEMORY_SENSITIVITY_TARGET_KIND_PROFILE = 3;
+}
+
+enum MemorySensitivityDestinationKind {
+  MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED = 0;
+  MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL = 1;
+  MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL = 2;
+  MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT = 3;
+  MEMORY_SENSITIVITY_DESTINATION_KIND_A2A = 4;
+}
+
 // Why a read produced nothing. NONE is distinct from UNSPECIFIED so a client
 // can tell "the server answered: nothing is wrong" from "the server did not
 // say", and never renders an empty vault as a healthy one.
@@ -115,6 +130,7 @@ message MemoryCandidate {
   // It is listed rather than deleted, because a file they may already have
   // read is not something to remove on a guess.
   bool untracked = 15;
+  MemorySensitivity sensitivity = 16;
 }
 
 // An accepted memory: a Markdown file in the user's vault.
@@ -131,6 +147,7 @@ message MemoryNote {
   google.protobuf.Timestamp updated_at = 10;
   string parse_error = 11;
   MemoryUnavailableReason unavailable_reason = 12;
+  MemorySensitivity sensitivity = 13;
 }
 
 // The single profile document.
@@ -158,6 +175,7 @@ message MemoryProfile {
   // and zero when nothing survives trimming. It counts the document's own
   // bytes, never the truncation notice the runtime appends to the pin.
   int32 pinned_bytes = 8;
+  MemorySensitivity sensitivity = 9;
 }
 
 // The single persona document: who Turing is.
@@ -182,6 +200,7 @@ message MemoryPersona {
   bool pinned_truncated = 7;
   // How many bytes of this document reach a prompt.
   int32 pinned_bytes = 8;
+  MemorySensitivity sensitivity = 9;
 }
 
 message MemoryTierState {
@@ -194,6 +213,14 @@ message MemoryTierState {
   string parse_error = 7;
 }
 
+message MemoryTierToggles {
+  bool persona_enabled = 1;
+  bool profile_enabled = 2;
+  bool belief_enabled = 3;
+  MemorySensitivity persona_sensitivity = 4;
+  MemorySensitivity profile_sensitivity = 5;
+}
+
 message MemorySettings {
   bool enabled = 1;
   // Absolute path so the user can open the vault in their own editor.
@@ -201,6 +228,7 @@ message MemorySettings {
   bool vault_writable = 3;
   MemoryUnavailableReason unavailable_reason = 4;
   string parse_error = 5;
+  MemoryTierToggles tier_toggles = 6;
 }
 
 message ListMemoryStateRequest {}
@@ -405,6 +433,69 @@ message CallMemoryToolResponse {
   google.protobuf.Struct result = 1;
 }
 
+message SessionMemorySettings {
+  string session_id = 1;
+  MemoryControl control = 2;
+  google.protobuf.Timestamp updated_at = 3;
+}
+
+message GetSessionMemorySettingsRequest {
+  string session_id = 1;
+}
+
+message SetSessionMemorySettingsRequest {
+  string session_id = 1;
+  MemoryControl control = 2;
+}
+
+message SetMemoryNoteSensitivityRequest {
+  string note_id = 1;
+  MemorySensitivity sensitivity = 2;
+}
+
+message SetMemoryTierSensitivityRequest {
+  MemoryTier tier = 1;
+  MemorySensitivity sensitivity = 2;
+}
+
+message MemorySensitivityOverride {
+  string override_id = 1;
+  MemorySensitivityTargetKind target_kind = 2;
+  string target_id = 3;
+  MemorySensitivityDestinationKind destination_kind = 4;
+  string destination = 5;
+  bool allowed = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+message ListMemorySensitivityOverridesRequest {
+  MemorySensitivityTargetKind target_kind = 1;
+  string target_id = 2;
+  MemorySensitivityDestinationKind destination_kind = 3;
+  string destination = 4;
+}
+
+message ListMemorySensitivityOverridesResponse {
+  repeated MemorySensitivityOverride overrides = 1;
+}
+
+message SetMemorySensitivityOverrideRequest {
+  MemorySensitivityTargetKind target_kind = 1;
+  string target_id = 2;
+  MemorySensitivityDestinationKind destination_kind = 3;
+  string destination = 4;
+  bool allowed = 5;
+}
+
+message DeleteMemorySensitivityOverrideRequest {
+  string override_id = 1;
+}
+
+message DeleteMemorySensitivityOverrideResponse {
+  bool deleted = 1;
+}
+
 // The public facet is everything a client needs to read and decide; the
 // internal facet is ListMemoryTools and CallMemoryTool, which the runtime
 // calls over the internal channel to wire and run memory tools dynamically.
@@ -426,6 +517,15 @@ service MemoryService {
   rpc GetMemoryPersona(GetMemoryPersonaRequest) returns (MemoryPersona);
   rpc SaveMemoryPersona(SaveMemoryPersonaRequest) returns (SaveMemoryPersonaResponse);
   rpc SaveMemoryProfile(SaveMemoryProfileRequest) returns (SaveMemoryProfileResponse);
+  // Per-session memory controls and explicit sensitivity governance. Public
+  // facet only.
+  rpc GetSessionMemorySettings(GetSessionMemorySettingsRequest) returns (SessionMemorySettings);
+  rpc SetSessionMemorySettings(SetSessionMemorySettingsRequest) returns (SessionMemorySettings);
+  rpc SetMemoryNoteSensitivity(SetMemoryNoteSensitivityRequest) returns (MemoryNote);
+  rpc SetMemoryTierSensitivity(SetMemoryTierSensitivityRequest) returns (MemorySettings);
+  rpc ListMemorySensitivityOverrides(ListMemorySensitivityOverridesRequest) returns (ListMemorySensitivityOverridesResponse);
+  rpc SetMemorySensitivityOverride(SetMemorySensitivityOverrideRequest) returns (MemorySensitivityOverride);
+  rpc DeleteMemorySensitivityOverride(DeleteMemorySensitivityOverrideRequest) returns (DeleteMemorySensitivityOverrideResponse);
 
   // Internal facet only.
   rpc ListMemoryTools(ListMemoryToolsRequest) returns (ListMemoryToolsResponse);

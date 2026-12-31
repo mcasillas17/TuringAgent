@@ -37,6 +37,7 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     $core.int? requiredContextTokens,
     $core.int? minimumWorkerMaxConcurrentRuns,
     $1.RemoteEgressConsent? remoteEgressConsent,
+    $1.MemoryControl? memoryControl,
   }) {
     final result = SendMessageRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -53,6 +54,7 @@ class SendMessageRequest extends $pb.GeneratedMessage {
       result.minimumWorkerMaxConcurrentRuns = minimumWorkerMaxConcurrentRuns;
     if (remoteEgressConsent != null)
       result.remoteEgressConsent = remoteEgressConsent;
+    if (memoryControl != null) result.memoryControl = memoryControl;
     return result;
   }
 
@@ -84,6 +86,8 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     ..aOM<$1.RemoteEgressConsent>(
         11, _omitFieldNames ? '' : 'remoteEgressConsent',
         subBuilder: $1.RemoteEgressConsent.$_createMessage)
+    ..aOM<$1.MemoryControl>(12, _omitFieldNames ? '' : 'memoryControl',
+        subBuilder: $1.MemoryControl.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -207,6 +211,19 @@ class SendMessageRequest extends $pb.GeneratedMessage {
   void clearRemoteEgressConsent() => $_clearField(11);
   @$pb.TagNumber(11)
   $1.RemoteEgressConsent ensureRemoteEgressConsent() => $_ensure(10);
+
+  /// Optional per-turn memory overrides. Unset inherits session and global
+  /// memory settings; global disables remain a hard ceiling.
+  @$pb.TagNumber(12)
+  $1.MemoryControl get memoryControl => $_getN(11);
+  @$pb.TagNumber(12)
+  set memoryControl($1.MemoryControl value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasMemoryControl() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearMemoryControl() => $_clearField(12);
+  @$pb.TagNumber(12)
+  $1.MemoryControl ensureMemoryControl() => $_ensure(11);
 }
 
 /// Side-effect-free preflight for the exact SendMessage payload that may leave
@@ -223,6 +240,7 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     $core.Iterable<$core.String>? requestedTools,
     $core.int? requiredContextTokens,
     $core.int? minimumWorkerMaxConcurrentRuns,
+    $1.MemoryControl? memoryControl,
   }) {
     final result = PrepareRemoteEgressRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -237,6 +255,7 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
       result.requiredContextTokens = requiredContextTokens;
     if (minimumWorkerMaxConcurrentRuns != null)
       result.minimumWorkerMaxConcurrentRuns = minimumWorkerMaxConcurrentRuns;
+    if (memoryControl != null) result.memoryControl = memoryControl;
     return result;
   }
 
@@ -265,6 +284,8 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     ..pPS(8, _omitFieldNames ? '' : 'requestedTools')
     ..aI(9, _omitFieldNames ? '' : 'requiredContextTokens')
     ..aI(10, _omitFieldNames ? '' : 'minimumWorkerMaxConcurrentRuns')
+    ..aOM<$1.MemoryControl>(11, _omitFieldNames ? '' : 'memoryControl',
+        subBuilder: $1.MemoryControl.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -378,6 +399,17 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
   $core.bool hasMinimumWorkerMaxConcurrentRuns() => $_has(9);
   @$pb.TagNumber(10)
   void clearMinimumWorkerMaxConcurrentRuns() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $1.MemoryControl get memoryControl => $_getN(10);
+  @$pb.TagNumber(11)
+  set memoryControl($1.MemoryControl value) => $_setField(11, value);
+  @$pb.TagNumber(11)
+  $core.bool hasMemoryControl() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearMemoryControl() => $_clearField(11);
+  @$pb.TagNumber(11)
+  $1.MemoryControl ensureMemoryControl() => $_ensure(10);
 }
 
 class PrepareRemoteEgressResponse extends $pb.GeneratedMessage {

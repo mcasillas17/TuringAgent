@@ -37,6 +37,9 @@ type EditableDocument struct {
 	// zero when nothing survives trimming. It never counts the truncation
 	// notice, which is the runtime's sentence rather than the user's document.
 	PinnedBytes int
+	// Sensitivity declared by optional frontmatter, or empty when the file
+	// carries none.
+	Sensitivity NoteSensitivity
 	Available   bool
 	Reason      UnavailableReason
 	Detail      string
@@ -81,7 +84,18 @@ func (v *Vault) loadEditable(ctx context.Context, relPath string, budget int, ga
 	document.SizeBytes = stat.Size
 	document.Content = content
 	document.ContentHash = ContentHash(content)
-	document.PinnedBytes, document.PinnedTruncated = pinnedBudget(content, budget)
+	pinSource := content
+	parsed, parseErr := ParseNote(clean, content)
+	if parseErr != nil {
+		document.Reason = UnavailableContentParse
+		document.Detail = parseErr.Error()
+		return document
+	}
+	document.Sensitivity = parsed.Sensitivity
+	if parsed.HasFrontmatter {
+		pinSource = strings.TrimLeft(parsed.Body, "\r\n")
+	}
+	document.PinnedBytes, document.PinnedTruncated = pinnedBudget(pinSource, budget)
 	document.Available = true
 	document.Reason = UnavailableNone
 	return document

@@ -101,12 +101,18 @@ divergence is deliberate: recall is withheld there because the transcript belong
 to a conversation the user pointed elsewhere, while the persona is how the user
 asked to be spoken to, and they asked it of this conversation.
 
-Pinned tiers are consented over **whole**, per run. Per-item selection and
-sensitivity filtering are deferred, not implemented: nothing inspects a pinned
-document for sensitive content. A whitespace-only `persona.md` therefore
-attaches no category on either side, and a missing, unreadable, over-limit or
-symlinked pinned document pins nothing, claims nothing, and surfaces as a
-visible unavailable row instead of failing silently.
+Pinned tiers are consented over **whole**, per run, governed by their explicit
+sensitivity class (`local_only`, `remote_ok`, `agent_shareable`; failing closed
+to `local_only` for beliefs and defaulting to `remote_ok` for authored
+`persona.md`/`profile.md`) and any explicit, audited destination override
+(MEM-017, `DecisionVersion = 5`). Automated content inspection for sensitive
+text remains unimplemented. A `local_only` pinned document without an explicit
+remote override is withheld from remote runs, and the runtime independently
+refuses any non-withheld pinned document whose sensitivity does not permit
+remote egress without an override flag. A whitespace-only `persona.md`
+therefore attaches no category on either side, and a missing, unreadable,
+over-limit or symlinked pinned document pins nothing, claims nothing, and
+surfaces as a visible unavailable row instead of failing silently.
 
 Skill content appears only when the model provider is remote and the frozen,
 parseable enabled-skill snapshot is non-empty. The disclosure names every

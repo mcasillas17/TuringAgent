@@ -14,6 +14,103 @@ import (
 // tool names mean "memory is in play".
 const MemoryServerName = "memory"
 
+// Memory sensitivity classes (MEM-017). Unknown or empty values always fail
+// closed to local_only.
+const (
+	SensitivityLocalOnly      = "local_only"
+	SensitivityRemoteOK       = "remote_ok"
+	SensitivityAgentShareable = "agent_shareable"
+)
+
+// Destinations a sensitivity policy governs. Unknown destinations always fail
+// closed.
+const (
+	DestinationLocal       = "local"
+	DestinationRemoteModel = "remote_model"
+	DestinationChannel     = "channel"
+	DestinationMCPExport   = "mcp_export"
+	DestinationA2A         = "a2a"
+)
+
+// ValidSensitivity reports whether s is one of the closed sensitivity classes.
+func ValidSensitivity(s string) bool {
+	return s == SensitivityLocalOnly || s == SensitivityRemoteOK || s == SensitivityAgentShareable
+}
+
+// NormalizeSensitivity returns s when valid and fails closed to local_only.
+func NormalizeSensitivity(s string) string {
+	if ValidSensitivity(s) {
+		return s
+	}
+	return SensitivityLocalOnly
+}
+
+// ValidSensitivityDestinationKind reports whether kind is an external
+// destination that explicit overrides may target.
+func ValidSensitivityDestinationKind(kind string) bool {
+	switch kind {
+	case DestinationRemoteModel, DestinationChannel, DestinationMCPExport, DestinationA2A:
+		return true
+	default:
+		return false
+	}
+}
+
+// SensitivityPermitsDestination evaluates the default fail-closed policy for
+// one sensitivity class and destination kind, before any explicit override.
+func SensitivityPermitsDestination(sensitivity string, destinationKind string) bool {
+	switch destinationKind {
+	case DestinationLocal:
+		return true
+	case DestinationRemoteModel:
+		return sensitivity == SensitivityRemoteOK || sensitivity == SensitivityAgentShareable
+	case DestinationChannel, DestinationMCPExport, DestinationA2A:
+		return sensitivity == SensitivityAgentShareable
+	default:
+		return false
+	}
+}
+
+// StricterSensitivity returns the more restrictive of a and b, treating any
+// unrecognized value as local_only.
+func StricterSensitivity(a, b string) string {
+	if sensitivityRank(a) <= sensitivityRank(b) {
+		return NormalizeSensitivity(a)
+	}
+	return NormalizeSensitivity(b)
+}
+
+// ResolvePinnedSensitivity combines optional file frontmatter sensitivity and
+// optional stored setting sensitivity for persona.md / profile.md.
+//
+// When both are set, the stricter class wins. When only one is set, that
+// explicit choice applies (so agent_shareable is reachable from either side).
+// When neither is set, pinned documents default to remote_ok. Any non-empty
+// unrecognized value fails closed to local_only.
+func ResolvePinnedSensitivity(fileSensitivity, configuredSensitivity string) string {
+	switch {
+	case fileSensitivity == "" && configuredSensitivity == "":
+		return SensitivityRemoteOK
+	case fileSensitivity == "":
+		return NormalizeSensitivity(configuredSensitivity)
+	case configuredSensitivity == "":
+		return NormalizeSensitivity(fileSensitivity)
+	default:
+		return StricterSensitivity(fileSensitivity, configuredSensitivity)
+	}
+}
+
+func sensitivityRank(s string) int {
+	switch s {
+	case SensitivityRemoteOK:
+		return 1
+	case SensitivityAgentShareable:
+		return 2
+	default:
+		return 0
+	}
+}
+
 // MemorySnapshot is the exact pinned material one run is allowed to send, in
 // the shape all three parties hash.
 //
@@ -32,16 +129,20 @@ const MemoryServerName = "memory"
 // would put a fact on the wire that the runtime cannot check against the job it
 // was handed, and an unverifiable claim in a binding is worse than no claim.
 type MemorySnapshot struct {
-	PersonaID           string `json:"persona_id"`
-	PersonaDisplayName  string `json:"persona_display_name"`
-	PersonaBody         string `json:"persona_body"`
-	PersonaContentHash  string `json:"persona_content_hash"`
-	PersonaWithheld     bool   `json:"persona_withheld"`
-	ProfileID           string `json:"profile_id"`
-	ProfileBody         string `json:"profile_body"`
-	ProfileContentHash  string `json:"profile_content_hash"`
-	ProfileWithheld     bool   `json:"profile_withheld"`
-	MemoryToolsSelected bool   `json:"memory_tools_selected"`
+	PersonaID                  string `json:"persona_id"`
+	PersonaDisplayName         string `json:"persona_display_name"`
+	PersonaBody                string `json:"persona_body"`
+	PersonaContentHash         string `json:"persona_content_hash"`
+	PersonaWithheld            bool   `json:"persona_withheld"`
+	PersonaSensitivity         string `json:"persona_sensitivity"`
+	PersonaSensitivityOverride bool   `json:"persona_sensitivity_override"`
+	ProfileID                  string `json:"profile_id"`
+	ProfileBody                string `json:"profile_body"`
+	ProfileContentHash         string `json:"profile_content_hash"`
+	ProfileWithheld            bool   `json:"profile_withheld"`
+	ProfileSensitivity         string `json:"profile_sensitivity"`
+	ProfileSensitivityOverride bool   `json:"profile_sensitivity_override"`
+	MemoryToolsSelected        bool   `json:"memory_tools_selected"`
 }
 
 // Canonical clears a withheld tier's body and hash.
@@ -59,10 +160,14 @@ func (s MemorySnapshot) Canonical() MemorySnapshot {
 	if s.PersonaWithheld {
 		s.PersonaBody = ""
 		s.PersonaContentHash = ""
+		s.PersonaSensitivity = ""
+		s.PersonaSensitivityOverride = false
 	}
 	if s.ProfileWithheld {
 		s.ProfileBody = ""
 		s.ProfileContentHash = ""
+		s.ProfileSensitivity = ""
+		s.ProfileSensitivityOverride = false
 	}
 	return s
 }

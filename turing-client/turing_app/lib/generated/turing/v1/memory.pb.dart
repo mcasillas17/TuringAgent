@@ -17,7 +17,7 @@ import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart' as $2;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as $1;
 
-import 'common.pbenum.dart' as $3;
+import 'common.pb.dart' as $3;
 import 'memory.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -184,6 +184,7 @@ class MemoryCandidate extends $pb.GeneratedMessage {
     MemoryUnavailableReason? unavailableReason,
     $core.bool? managed,
     $core.bool? untracked,
+    $3.MemorySensitivity? sensitivity,
   }) {
     final result = MemoryCandidate._();
     if (candidateId != null) result.candidateId = candidateId;
@@ -201,6 +202,7 @@ class MemoryCandidate extends $pb.GeneratedMessage {
     if (unavailableReason != null) result.unavailableReason = unavailableReason;
     if (managed != null) result.managed = managed;
     if (untracked != null) result.untracked = untracked;
+    if (sensitivity != null) result.sensitivity = sensitivity;
     return result;
   }
 
@@ -240,6 +242,8 @@ class MemoryCandidate extends $pb.GeneratedMessage {
         enumValues: MemoryUnavailableReason.values)
     ..aOB(14, _omitFieldNames ? '' : 'managed')
     ..aOB(15, _omitFieldNames ? '' : 'untracked')
+    ..aE<$3.MemorySensitivity>(16, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $3.MemorySensitivity.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -415,6 +419,15 @@ class MemoryCandidate extends $pb.GeneratedMessage {
   $core.bool hasUntracked() => $_has(14);
   @$pb.TagNumber(15)
   void clearUntracked() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $3.MemorySensitivity get sensitivity => $_getN(15);
+  @$pb.TagNumber(16)
+  set sensitivity($3.MemorySensitivity value) => $_setField(16, value);
+  @$pb.TagNumber(16)
+  $core.bool hasSensitivity() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearSensitivity() => $_clearField(16);
 }
 
 /// An accepted memory: a Markdown file in the user's vault.
@@ -432,6 +445,7 @@ class MemoryNote extends $pb.GeneratedMessage {
     $1.Timestamp? updatedAt,
     $core.String? parseError,
     MemoryUnavailableReason? unavailableReason,
+    $3.MemorySensitivity? sensitivity,
   }) {
     final result = MemoryNote._();
     if (noteId != null) result.noteId = noteId;
@@ -446,6 +460,7 @@ class MemoryNote extends $pb.GeneratedMessage {
     if (updatedAt != null) result.updatedAt = updatedAt;
     if (parseError != null) result.parseError = parseError;
     if (unavailableReason != null) result.unavailableReason = unavailableReason;
+    if (sensitivity != null) result.sensitivity = sensitivity;
     return result;
   }
 
@@ -481,6 +496,8 @@ class MemoryNote extends $pb.GeneratedMessage {
     ..aE<MemoryUnavailableReason>(
         12, _omitFieldNames ? '' : 'unavailableReason',
         enumValues: MemoryUnavailableReason.values)
+    ..aE<$3.MemorySensitivity>(13, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $3.MemorySensitivity.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -608,6 +625,15 @@ class MemoryNote extends $pb.GeneratedMessage {
   $core.bool hasUnavailableReason() => $_has(11);
   @$pb.TagNumber(12)
   void clearUnavailableReason() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $3.MemorySensitivity get sensitivity => $_getN(12);
+  @$pb.TagNumber(13)
+  set sensitivity($3.MemorySensitivity value) => $_setField(13, value);
+  @$pb.TagNumber(13)
+  $core.bool hasSensitivity() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearSensitivity() => $_clearField(13);
 }
 
 /// The single profile document.
@@ -621,6 +647,7 @@ class MemoryProfile extends $pb.GeneratedMessage {
     MemoryUnavailableReason? unavailableReason,
     $core.bool? pinnedTruncated,
     $core.int? pinnedBytes,
+    $3.MemorySensitivity? sensitivity,
   }) {
     final result = MemoryProfile._();
     if (content != null) result.content = content;
@@ -631,6 +658,7 @@ class MemoryProfile extends $pb.GeneratedMessage {
     if (unavailableReason != null) result.unavailableReason = unavailableReason;
     if (pinnedTruncated != null) result.pinnedTruncated = pinnedTruncated;
     if (pinnedBytes != null) result.pinnedBytes = pinnedBytes;
+    if (sensitivity != null) result.sensitivity = sensitivity;
     return result;
   }
 
@@ -658,6 +686,8 @@ class MemoryProfile extends $pb.GeneratedMessage {
         enumValues: MemoryUnavailableReason.values)
     ..aOB(7, _omitFieldNames ? '' : 'pinnedTruncated')
     ..aI(8, _omitFieldNames ? '' : 'pinnedBytes')
+    ..aE<$3.MemorySensitivity>(9, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $3.MemorySensitivity.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -770,6 +800,15 @@ class MemoryProfile extends $pb.GeneratedMessage {
   $core.bool hasPinnedBytes() => $_has(7);
   @$pb.TagNumber(8)
   void clearPinnedBytes() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $3.MemorySensitivity get sensitivity => $_getN(8);
+  @$pb.TagNumber(9)
+  set sensitivity($3.MemorySensitivity value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasSensitivity() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearSensitivity() => $_clearField(9);
 }
 
 /// The single persona document: who Turing is.
@@ -789,6 +828,7 @@ class MemoryPersona extends $pb.GeneratedMessage {
     MemoryUnavailableReason? unavailableReason,
     $core.bool? pinnedTruncated,
     $core.int? pinnedBytes,
+    $3.MemorySensitivity? sensitivity,
   }) {
     final result = MemoryPersona._();
     if (content != null) result.content = content;
@@ -799,6 +839,7 @@ class MemoryPersona extends $pb.GeneratedMessage {
     if (unavailableReason != null) result.unavailableReason = unavailableReason;
     if (pinnedTruncated != null) result.pinnedTruncated = pinnedTruncated;
     if (pinnedBytes != null) result.pinnedBytes = pinnedBytes;
+    if (sensitivity != null) result.sensitivity = sensitivity;
     return result;
   }
 
@@ -826,6 +867,8 @@ class MemoryPersona extends $pb.GeneratedMessage {
         enumValues: MemoryUnavailableReason.values)
     ..aOB(7, _omitFieldNames ? '' : 'pinnedTruncated')
     ..aI(8, _omitFieldNames ? '' : 'pinnedBytes')
+    ..aE<$3.MemorySensitivity>(9, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $3.MemorySensitivity.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -929,6 +972,15 @@ class MemoryPersona extends $pb.GeneratedMessage {
   $core.bool hasPinnedBytes() => $_has(7);
   @$pb.TagNumber(8)
   void clearPinnedBytes() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $3.MemorySensitivity get sensitivity => $_getN(8);
+  @$pb.TagNumber(9)
+  set sensitivity($3.MemorySensitivity value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasSensitivity() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearSensitivity() => $_clearField(9);
 }
 
 class MemoryTierState extends $pb.GeneratedMessage {
@@ -1066,6 +1118,115 @@ class MemoryTierState extends $pb.GeneratedMessage {
   void clearParseError() => $_clearField(7);
 }
 
+class MemoryTierToggles extends $pb.GeneratedMessage {
+  factory MemoryTierToggles({
+    $core.bool? personaEnabled,
+    $core.bool? profileEnabled,
+    $core.bool? beliefEnabled,
+    $3.MemorySensitivity? personaSensitivity,
+    $3.MemorySensitivity? profileSensitivity,
+  }) {
+    final result = MemoryTierToggles._();
+    if (personaEnabled != null) result.personaEnabled = personaEnabled;
+    if (profileEnabled != null) result.profileEnabled = profileEnabled;
+    if (beliefEnabled != null) result.beliefEnabled = beliefEnabled;
+    if (personaSensitivity != null)
+      result.personaSensitivity = personaSensitivity;
+    if (profileSensitivity != null)
+      result.profileSensitivity = profileSensitivity;
+    return result;
+  }
+
+  MemoryTierToggles._();
+
+  factory MemoryTierToggles.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryTierToggles()..mergeFromBuffer(data, registry);
+  factory MemoryTierToggles.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryTierToggles()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MemoryTierToggles',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: MemoryTierToggles.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'personaEnabled')
+    ..aOB(2, _omitFieldNames ? '' : 'profileEnabled')
+    ..aOB(3, _omitFieldNames ? '' : 'beliefEnabled')
+    ..aE<$3.MemorySensitivity>(4, _omitFieldNames ? '' : 'personaSensitivity',
+        enumValues: $3.MemorySensitivity.values)
+    ..aE<$3.MemorySensitivity>(5, _omitFieldNames ? '' : 'profileSensitivity',
+        enumValues: $3.MemorySensitivity.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryTierToggles clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryTierToggles copyWith(void Function(MemoryTierToggles) updates) =>
+      super.copyWith((message) => updates(message as MemoryTierToggles))
+          as MemoryTierToggles;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MemoryTierToggles() / MemoryTierToggles.new instead')
+  static MemoryTierToggles create() => MemoryTierToggles._();
+  static $pb.GeneratedMessage $_createMessage() => MemoryTierToggles._();
+  @$core.override
+  MemoryTierToggles createEmptyInstance() => MemoryTierToggles._();
+  @$core.pragma('dart2js:noInline')
+  static MemoryTierToggles getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MemoryTierToggles>(
+          MemoryTierToggles.$_createMessage);
+  static MemoryTierToggles? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get personaEnabled => $_getBF(0);
+  @$pb.TagNumber(1)
+  set personaEnabled($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPersonaEnabled() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPersonaEnabled() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get profileEnabled => $_getBF(1);
+  @$pb.TagNumber(2)
+  set profileEnabled($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasProfileEnabled() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearProfileEnabled() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get beliefEnabled => $_getBF(2);
+  @$pb.TagNumber(3)
+  set beliefEnabled($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasBeliefEnabled() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearBeliefEnabled() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $3.MemorySensitivity get personaSensitivity => $_getN(3);
+  @$pb.TagNumber(4)
+  set personaSensitivity($3.MemorySensitivity value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasPersonaSensitivity() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearPersonaSensitivity() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $3.MemorySensitivity get profileSensitivity => $_getN(4);
+  @$pb.TagNumber(5)
+  set profileSensitivity($3.MemorySensitivity value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasProfileSensitivity() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearProfileSensitivity() => $_clearField(5);
+}
+
 class MemorySettings extends $pb.GeneratedMessage {
   factory MemorySettings({
     $core.bool? enabled,
@@ -1073,6 +1234,7 @@ class MemorySettings extends $pb.GeneratedMessage {
     $core.bool? vaultWritable,
     MemoryUnavailableReason? unavailableReason,
     $core.String? parseError,
+    MemoryTierToggles? tierToggles,
   }) {
     final result = MemorySettings._();
     if (enabled != null) result.enabled = enabled;
@@ -1080,6 +1242,7 @@ class MemorySettings extends $pb.GeneratedMessage {
     if (vaultWritable != null) result.vaultWritable = vaultWritable;
     if (unavailableReason != null) result.unavailableReason = unavailableReason;
     if (parseError != null) result.parseError = parseError;
+    if (tierToggles != null) result.tierToggles = tierToggles;
     return result;
   }
 
@@ -1102,6 +1265,8 @@ class MemorySettings extends $pb.GeneratedMessage {
     ..aE<MemoryUnavailableReason>(4, _omitFieldNames ? '' : 'unavailableReason',
         enumValues: MemoryUnavailableReason.values)
     ..aOS(5, _omitFieldNames ? '' : 'parseError')
+    ..aOM<MemoryTierToggles>(6, _omitFieldNames ? '' : 'tierToggles',
+        subBuilder: MemoryTierToggles.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1171,6 +1336,17 @@ class MemorySettings extends $pb.GeneratedMessage {
   $core.bool hasParseError() => $_has(4);
   @$pb.TagNumber(5)
   void clearParseError() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  MemoryTierToggles get tierToggles => $_getN(5);
+  @$pb.TagNumber(6)
+  set tierToggles(MemoryTierToggles value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasTierToggles() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearTierToggles() => $_clearField(6);
+  @$pb.TagNumber(6)
+  MemoryTierToggles ensureTierToggles() => $_ensure(5);
 }
 
 class ListMemoryStateRequest extends $pb.GeneratedMessage {
@@ -3014,6 +3190,961 @@ class CallMemoryToolResponse extends $pb.GeneratedMessage {
   void clearResult() => $_clearField(1);
   @$pb.TagNumber(1)
   $2.Struct ensureResult() => $_ensure(0);
+}
+
+class SessionMemorySettings extends $pb.GeneratedMessage {
+  factory SessionMemorySettings({
+    $core.String? sessionId,
+    $3.MemoryControl? control,
+    $1.Timestamp? updatedAt,
+  }) {
+    final result = SessionMemorySettings._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (control != null) result.control = control;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    return result;
+  }
+
+  SessionMemorySettings._();
+
+  factory SessionMemorySettings.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SessionMemorySettings()..mergeFromBuffer(data, registry);
+  factory SessionMemorySettings.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SessionMemorySettings()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SessionMemorySettings',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SessionMemorySettings.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOM<$3.MemoryControl>(2, _omitFieldNames ? '' : 'control',
+        subBuilder: $3.MemoryControl.$_createMessage)
+    ..aOM<$1.Timestamp>(3, _omitFieldNames ? '' : 'updatedAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SessionMemorySettings clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SessionMemorySettings copyWith(
+          void Function(SessionMemorySettings) updates) =>
+      super.copyWith((message) => updates(message as SessionMemorySettings))
+          as SessionMemorySettings;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SessionMemorySettings() / SessionMemorySettings.new instead')
+  static SessionMemorySettings create() => SessionMemorySettings._();
+  static $pb.GeneratedMessage $_createMessage() => SessionMemorySettings._();
+  @$core.override
+  SessionMemorySettings createEmptyInstance() => SessionMemorySettings._();
+  @$core.pragma('dart2js:noInline')
+  static SessionMemorySettings getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SessionMemorySettings>(
+          SessionMemorySettings.$_createMessage);
+  static SessionMemorySettings? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $3.MemoryControl get control => $_getN(1);
+  @$pb.TagNumber(2)
+  set control($3.MemoryControl value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasControl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearControl() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $3.MemoryControl ensureControl() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $1.Timestamp get updatedAt => $_getN(2);
+  @$pb.TagNumber(3)
+  set updatedAt($1.Timestamp value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasUpdatedAt() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearUpdatedAt() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $1.Timestamp ensureUpdatedAt() => $_ensure(2);
+}
+
+class GetSessionMemorySettingsRequest extends $pb.GeneratedMessage {
+  factory GetSessionMemorySettingsRequest({
+    $core.String? sessionId,
+  }) {
+    final result = GetSessionMemorySettingsRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    return result;
+  }
+
+  GetSessionMemorySettingsRequest._();
+
+  factory GetSessionMemorySettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSessionMemorySettingsRequest()..mergeFromBuffer(data, registry);
+  factory GetSessionMemorySettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSessionMemorySettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetSessionMemorySettingsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: GetSessionMemorySettingsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSessionMemorySettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSessionMemorySettingsRequest copyWith(
+          void Function(GetSessionMemorySettingsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetSessionMemorySettingsRequest))
+          as GetSessionMemorySettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetSessionMemorySettingsRequest() / GetSessionMemorySettingsRequest.new instead')
+  static GetSessionMemorySettingsRequest create() =>
+      GetSessionMemorySettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetSessionMemorySettingsRequest._();
+  @$core.override
+  GetSessionMemorySettingsRequest createEmptyInstance() =>
+      GetSessionMemorySettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSessionMemorySettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSessionMemorySettingsRequest>(
+          GetSessionMemorySettingsRequest.$_createMessage);
+  static GetSessionMemorySettingsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+}
+
+class SetSessionMemorySettingsRequest extends $pb.GeneratedMessage {
+  factory SetSessionMemorySettingsRequest({
+    $core.String? sessionId,
+    $3.MemoryControl? control,
+  }) {
+    final result = SetSessionMemorySettingsRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (control != null) result.control = control;
+    return result;
+  }
+
+  SetSessionMemorySettingsRequest._();
+
+  factory SetSessionMemorySettingsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSessionMemorySettingsRequest()..mergeFromBuffer(data, registry);
+  factory SetSessionMemorySettingsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetSessionMemorySettingsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetSessionMemorySettingsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SetSessionMemorySettingsRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOM<$3.MemoryControl>(2, _omitFieldNames ? '' : 'control',
+        subBuilder: $3.MemoryControl.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSessionMemorySettingsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetSessionMemorySettingsRequest copyWith(
+          void Function(SetSessionMemorySettingsRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SetSessionMemorySettingsRequest))
+          as SetSessionMemorySettingsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetSessionMemorySettingsRequest() / SetSessionMemorySettingsRequest.new instead')
+  static SetSessionMemorySettingsRequest create() =>
+      SetSessionMemorySettingsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetSessionMemorySettingsRequest._();
+  @$core.override
+  SetSessionMemorySettingsRequest createEmptyInstance() =>
+      SetSessionMemorySettingsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetSessionMemorySettingsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetSessionMemorySettingsRequest>(
+          SetSessionMemorySettingsRequest.$_createMessage);
+  static SetSessionMemorySettingsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $3.MemoryControl get control => $_getN(1);
+  @$pb.TagNumber(2)
+  set control($3.MemoryControl value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasControl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearControl() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $3.MemoryControl ensureControl() => $_ensure(1);
+}
+
+class SetMemoryNoteSensitivityRequest extends $pb.GeneratedMessage {
+  factory SetMemoryNoteSensitivityRequest({
+    $core.String? noteId,
+    $3.MemorySensitivity? sensitivity,
+  }) {
+    final result = SetMemoryNoteSensitivityRequest._();
+    if (noteId != null) result.noteId = noteId;
+    if (sensitivity != null) result.sensitivity = sensitivity;
+    return result;
+  }
+
+  SetMemoryNoteSensitivityRequest._();
+
+  factory SetMemoryNoteSensitivityRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMemoryNoteSensitivityRequest()..mergeFromBuffer(data, registry);
+  factory SetMemoryNoteSensitivityRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMemoryNoteSensitivityRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetMemoryNoteSensitivityRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SetMemoryNoteSensitivityRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'noteId')
+    ..aE<$3.MemorySensitivity>(2, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $3.MemorySensitivity.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMemoryNoteSensitivityRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMemoryNoteSensitivityRequest copyWith(
+          void Function(SetMemoryNoteSensitivityRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SetMemoryNoteSensitivityRequest))
+          as SetMemoryNoteSensitivityRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetMemoryNoteSensitivityRequest() / SetMemoryNoteSensitivityRequest.new instead')
+  static SetMemoryNoteSensitivityRequest create() =>
+      SetMemoryNoteSensitivityRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetMemoryNoteSensitivityRequest._();
+  @$core.override
+  SetMemoryNoteSensitivityRequest createEmptyInstance() =>
+      SetMemoryNoteSensitivityRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetMemoryNoteSensitivityRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetMemoryNoteSensitivityRequest>(
+          SetMemoryNoteSensitivityRequest.$_createMessage);
+  static SetMemoryNoteSensitivityRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get noteId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set noteId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNoteId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNoteId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $3.MemorySensitivity get sensitivity => $_getN(1);
+  @$pb.TagNumber(2)
+  set sensitivity($3.MemorySensitivity value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSensitivity() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSensitivity() => $_clearField(2);
+}
+
+class SetMemoryTierSensitivityRequest extends $pb.GeneratedMessage {
+  factory SetMemoryTierSensitivityRequest({
+    $3.MemoryTier? tier,
+    $3.MemorySensitivity? sensitivity,
+  }) {
+    final result = SetMemoryTierSensitivityRequest._();
+    if (tier != null) result.tier = tier;
+    if (sensitivity != null) result.sensitivity = sensitivity;
+    return result;
+  }
+
+  SetMemoryTierSensitivityRequest._();
+
+  factory SetMemoryTierSensitivityRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMemoryTierSensitivityRequest()..mergeFromBuffer(data, registry);
+  factory SetMemoryTierSensitivityRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMemoryTierSensitivityRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetMemoryTierSensitivityRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SetMemoryTierSensitivityRequest.$_createMessage)
+    ..aE<$3.MemoryTier>(1, _omitFieldNames ? '' : 'tier',
+        enumValues: $3.MemoryTier.values)
+    ..aE<$3.MemorySensitivity>(2, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $3.MemorySensitivity.values)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMemoryTierSensitivityRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMemoryTierSensitivityRequest copyWith(
+          void Function(SetMemoryTierSensitivityRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SetMemoryTierSensitivityRequest))
+          as SetMemoryTierSensitivityRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetMemoryTierSensitivityRequest() / SetMemoryTierSensitivityRequest.new instead')
+  static SetMemoryTierSensitivityRequest create() =>
+      SetMemoryTierSensitivityRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetMemoryTierSensitivityRequest._();
+  @$core.override
+  SetMemoryTierSensitivityRequest createEmptyInstance() =>
+      SetMemoryTierSensitivityRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetMemoryTierSensitivityRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetMemoryTierSensitivityRequest>(
+          SetMemoryTierSensitivityRequest.$_createMessage);
+  static SetMemoryTierSensitivityRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $3.MemoryTier get tier => $_getN(0);
+  @$pb.TagNumber(1)
+  set tier($3.MemoryTier value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTier() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTier() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $3.MemorySensitivity get sensitivity => $_getN(1);
+  @$pb.TagNumber(2)
+  set sensitivity($3.MemorySensitivity value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSensitivity() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSensitivity() => $_clearField(2);
+}
+
+class MemorySensitivityOverride extends $pb.GeneratedMessage {
+  factory MemorySensitivityOverride({
+    $core.String? overrideId,
+    MemorySensitivityTargetKind? targetKind,
+    $core.String? targetId,
+    MemorySensitivityDestinationKind? destinationKind,
+    $core.String? destination,
+    $core.bool? allowed,
+    $1.Timestamp? createdAt,
+    $1.Timestamp? updatedAt,
+  }) {
+    final result = MemorySensitivityOverride._();
+    if (overrideId != null) result.overrideId = overrideId;
+    if (targetKind != null) result.targetKind = targetKind;
+    if (targetId != null) result.targetId = targetId;
+    if (destinationKind != null) result.destinationKind = destinationKind;
+    if (destination != null) result.destination = destination;
+    if (allowed != null) result.allowed = allowed;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    return result;
+  }
+
+  MemorySensitivityOverride._();
+
+  factory MemorySensitivityOverride.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemorySensitivityOverride()..mergeFromBuffer(data, registry);
+  factory MemorySensitivityOverride.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemorySensitivityOverride()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MemorySensitivityOverride',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: MemorySensitivityOverride.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'overrideId')
+    ..aE<MemorySensitivityTargetKind>(2, _omitFieldNames ? '' : 'targetKind',
+        enumValues: MemorySensitivityTargetKind.values)
+    ..aOS(3, _omitFieldNames ? '' : 'targetId')
+    ..aE<MemorySensitivityDestinationKind>(
+        4, _omitFieldNames ? '' : 'destinationKind',
+        enumValues: MemorySensitivityDestinationKind.values)
+    ..aOS(5, _omitFieldNames ? '' : 'destination')
+    ..aOB(6, _omitFieldNames ? '' : 'allowed')
+    ..aOM<$1.Timestamp>(7, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..aOM<$1.Timestamp>(8, _omitFieldNames ? '' : 'updatedAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemorySensitivityOverride clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemorySensitivityOverride copyWith(
+          void Function(MemorySensitivityOverride) updates) =>
+      super.copyWith((message) => updates(message as MemorySensitivityOverride))
+          as MemorySensitivityOverride;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use MemorySensitivityOverride() / MemorySensitivityOverride.new instead')
+  static MemorySensitivityOverride create() => MemorySensitivityOverride._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      MemorySensitivityOverride._();
+  @$core.override
+  MemorySensitivityOverride createEmptyInstance() =>
+      MemorySensitivityOverride._();
+  @$core.pragma('dart2js:noInline')
+  static MemorySensitivityOverride getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MemorySensitivityOverride>(
+          MemorySensitivityOverride.$_createMessage);
+  static MemorySensitivityOverride? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get overrideId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set overrideId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOverrideId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOverrideId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  MemorySensitivityTargetKind get targetKind => $_getN(1);
+  @$pb.TagNumber(2)
+  set targetKind(MemorySensitivityTargetKind value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTargetKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTargetKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get targetId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set targetId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTargetId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTargetId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  MemorySensitivityDestinationKind get destinationKind => $_getN(3);
+  @$pb.TagNumber(4)
+  set destinationKind(MemorySensitivityDestinationKind value) =>
+      $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDestinationKind() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDestinationKind() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get destination => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set destination($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDestination() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDestination() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get allowed => $_getBF(5);
+  @$pb.TagNumber(6)
+  set allowed($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasAllowed() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearAllowed() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $1.Timestamp get createdAt => $_getN(6);
+  @$pb.TagNumber(7)
+  set createdAt($1.Timestamp value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasCreatedAt() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearCreatedAt() => $_clearField(7);
+  @$pb.TagNumber(7)
+  $1.Timestamp ensureCreatedAt() => $_ensure(6);
+
+  @$pb.TagNumber(8)
+  $1.Timestamp get updatedAt => $_getN(7);
+  @$pb.TagNumber(8)
+  set updatedAt($1.Timestamp value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasUpdatedAt() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearUpdatedAt() => $_clearField(8);
+  @$pb.TagNumber(8)
+  $1.Timestamp ensureUpdatedAt() => $_ensure(7);
+}
+
+class ListMemorySensitivityOverridesRequest extends $pb.GeneratedMessage {
+  factory ListMemorySensitivityOverridesRequest({
+    MemorySensitivityTargetKind? targetKind,
+    $core.String? targetId,
+    MemorySensitivityDestinationKind? destinationKind,
+    $core.String? destination,
+  }) {
+    final result = ListMemorySensitivityOverridesRequest._();
+    if (targetKind != null) result.targetKind = targetKind;
+    if (targetId != null) result.targetId = targetId;
+    if (destinationKind != null) result.destinationKind = destinationKind;
+    if (destination != null) result.destination = destination;
+    return result;
+  }
+
+  ListMemorySensitivityOverridesRequest._();
+
+  factory ListMemorySensitivityOverridesRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemorySensitivityOverridesRequest()..mergeFromBuffer(data, registry);
+  factory ListMemorySensitivityOverridesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemorySensitivityOverridesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMemorySensitivityOverridesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance:
+          ListMemorySensitivityOverridesRequest.$_createMessage)
+    ..aE<MemorySensitivityTargetKind>(1, _omitFieldNames ? '' : 'targetKind',
+        enumValues: MemorySensitivityTargetKind.values)
+    ..aOS(2, _omitFieldNames ? '' : 'targetId')
+    ..aE<MemorySensitivityDestinationKind>(
+        3, _omitFieldNames ? '' : 'destinationKind',
+        enumValues: MemorySensitivityDestinationKind.values)
+    ..aOS(4, _omitFieldNames ? '' : 'destination')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemorySensitivityOverridesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemorySensitivityOverridesRequest copyWith(
+          void Function(ListMemorySensitivityOverridesRequest) updates) =>
+      super.copyWith((message) =>
+              updates(message as ListMemorySensitivityOverridesRequest))
+          as ListMemorySensitivityOverridesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMemorySensitivityOverridesRequest() / ListMemorySensitivityOverridesRequest.new instead')
+  static ListMemorySensitivityOverridesRequest create() =>
+      ListMemorySensitivityOverridesRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListMemorySensitivityOverridesRequest._();
+  @$core.override
+  ListMemorySensitivityOverridesRequest createEmptyInstance() =>
+      ListMemorySensitivityOverridesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListMemorySensitivityOverridesRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
+              ListMemorySensitivityOverridesRequest>(
+          ListMemorySensitivityOverridesRequest.$_createMessage);
+  static ListMemorySensitivityOverridesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  MemorySensitivityTargetKind get targetKind => $_getN(0);
+  @$pb.TagNumber(1)
+  set targetKind(MemorySensitivityTargetKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetKind() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get targetId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set targetId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTargetId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTargetId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  MemorySensitivityDestinationKind get destinationKind => $_getN(2);
+  @$pb.TagNumber(3)
+  set destinationKind(MemorySensitivityDestinationKind value) =>
+      $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDestinationKind() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDestinationKind() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get destination => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set destination($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDestination() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDestination() => $_clearField(4);
+}
+
+class ListMemorySensitivityOverridesResponse extends $pb.GeneratedMessage {
+  factory ListMemorySensitivityOverridesResponse({
+    $core.Iterable<MemorySensitivityOverride>? overrides,
+  }) {
+    final result = ListMemorySensitivityOverridesResponse._();
+    if (overrides != null) result.overrides.addAll(overrides);
+    return result;
+  }
+
+  ListMemorySensitivityOverridesResponse._();
+
+  factory ListMemorySensitivityOverridesResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemorySensitivityOverridesResponse()..mergeFromBuffer(data, registry);
+  factory ListMemorySensitivityOverridesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemorySensitivityOverridesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMemorySensitivityOverridesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance:
+          ListMemorySensitivityOverridesResponse.$_createMessage)
+    ..pPM<MemorySensitivityOverride>(1, _omitFieldNames ? '' : 'overrides',
+        subBuilder: MemorySensitivityOverride.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemorySensitivityOverridesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemorySensitivityOverridesResponse copyWith(
+          void Function(ListMemorySensitivityOverridesResponse) updates) =>
+      super.copyWith((message) =>
+              updates(message as ListMemorySensitivityOverridesResponse))
+          as ListMemorySensitivityOverridesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMemorySensitivityOverridesResponse() / ListMemorySensitivityOverridesResponse.new instead')
+  static ListMemorySensitivityOverridesResponse create() =>
+      ListMemorySensitivityOverridesResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListMemorySensitivityOverridesResponse._();
+  @$core.override
+  ListMemorySensitivityOverridesResponse createEmptyInstance() =>
+      ListMemorySensitivityOverridesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListMemorySensitivityOverridesResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
+              ListMemorySensitivityOverridesResponse>(
+          ListMemorySensitivityOverridesResponse.$_createMessage);
+  static ListMemorySensitivityOverridesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<MemorySensitivityOverride> get overrides => $_getList(0);
+}
+
+class SetMemorySensitivityOverrideRequest extends $pb.GeneratedMessage {
+  factory SetMemorySensitivityOverrideRequest({
+    MemorySensitivityTargetKind? targetKind,
+    $core.String? targetId,
+    MemorySensitivityDestinationKind? destinationKind,
+    $core.String? destination,
+    $core.bool? allowed,
+  }) {
+    final result = SetMemorySensitivityOverrideRequest._();
+    if (targetKind != null) result.targetKind = targetKind;
+    if (targetId != null) result.targetId = targetId;
+    if (destinationKind != null) result.destinationKind = destinationKind;
+    if (destination != null) result.destination = destination;
+    if (allowed != null) result.allowed = allowed;
+    return result;
+  }
+
+  SetMemorySensitivityOverrideRequest._();
+
+  factory SetMemorySensitivityOverrideRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMemorySensitivityOverrideRequest()..mergeFromBuffer(data, registry);
+  factory SetMemorySensitivityOverrideRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMemorySensitivityOverrideRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetMemorySensitivityOverrideRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SetMemorySensitivityOverrideRequest.$_createMessage)
+    ..aE<MemorySensitivityTargetKind>(1, _omitFieldNames ? '' : 'targetKind',
+        enumValues: MemorySensitivityTargetKind.values)
+    ..aOS(2, _omitFieldNames ? '' : 'targetId')
+    ..aE<MemorySensitivityDestinationKind>(
+        3, _omitFieldNames ? '' : 'destinationKind',
+        enumValues: MemorySensitivityDestinationKind.values)
+    ..aOS(4, _omitFieldNames ? '' : 'destination')
+    ..aOB(5, _omitFieldNames ? '' : 'allowed')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMemorySensitivityOverrideRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMemorySensitivityOverrideRequest copyWith(
+          void Function(SetMemorySensitivityOverrideRequest) updates) =>
+      super.copyWith((message) =>
+              updates(message as SetMemorySensitivityOverrideRequest))
+          as SetMemorySensitivityOverrideRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetMemorySensitivityOverrideRequest() / SetMemorySensitivityOverrideRequest.new instead')
+  static SetMemorySensitivityOverrideRequest create() =>
+      SetMemorySensitivityOverrideRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetMemorySensitivityOverrideRequest._();
+  @$core.override
+  SetMemorySensitivityOverrideRequest createEmptyInstance() =>
+      SetMemorySensitivityOverrideRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetMemorySensitivityOverrideRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
+              SetMemorySensitivityOverrideRequest>(
+          SetMemorySensitivityOverrideRequest.$_createMessage);
+  static SetMemorySensitivityOverrideRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  MemorySensitivityTargetKind get targetKind => $_getN(0);
+  @$pb.TagNumber(1)
+  set targetKind(MemorySensitivityTargetKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTargetKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTargetKind() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get targetId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set targetId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTargetId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTargetId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  MemorySensitivityDestinationKind get destinationKind => $_getN(2);
+  @$pb.TagNumber(3)
+  set destinationKind(MemorySensitivityDestinationKind value) =>
+      $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDestinationKind() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDestinationKind() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get destination => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set destination($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDestination() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDestination() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get allowed => $_getBF(4);
+  @$pb.TagNumber(5)
+  set allowed($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAllowed() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAllowed() => $_clearField(5);
+}
+
+class DeleteMemorySensitivityOverrideRequest extends $pb.GeneratedMessage {
+  factory DeleteMemorySensitivityOverrideRequest({
+    $core.String? overrideId,
+  }) {
+    final result = DeleteMemorySensitivityOverrideRequest._();
+    if (overrideId != null) result.overrideId = overrideId;
+    return result;
+  }
+
+  DeleteMemorySensitivityOverrideRequest._();
+
+  factory DeleteMemorySensitivityOverrideRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMemorySensitivityOverrideRequest()..mergeFromBuffer(data, registry);
+  factory DeleteMemorySensitivityOverrideRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMemorySensitivityOverrideRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteMemorySensitivityOverrideRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance:
+          DeleteMemorySensitivityOverrideRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'overrideId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMemorySensitivityOverrideRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMemorySensitivityOverrideRequest copyWith(
+          void Function(DeleteMemorySensitivityOverrideRequest) updates) =>
+      super.copyWith((message) =>
+              updates(message as DeleteMemorySensitivityOverrideRequest))
+          as DeleteMemorySensitivityOverrideRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteMemorySensitivityOverrideRequest() / DeleteMemorySensitivityOverrideRequest.new instead')
+  static DeleteMemorySensitivityOverrideRequest create() =>
+      DeleteMemorySensitivityOverrideRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DeleteMemorySensitivityOverrideRequest._();
+  @$core.override
+  DeleteMemorySensitivityOverrideRequest createEmptyInstance() =>
+      DeleteMemorySensitivityOverrideRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteMemorySensitivityOverrideRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
+              DeleteMemorySensitivityOverrideRequest>(
+          DeleteMemorySensitivityOverrideRequest.$_createMessage);
+  static DeleteMemorySensitivityOverrideRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get overrideId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set overrideId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasOverrideId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearOverrideId() => $_clearField(1);
+}
+
+class DeleteMemorySensitivityOverrideResponse extends $pb.GeneratedMessage {
+  factory DeleteMemorySensitivityOverrideResponse({
+    $core.bool? deleted,
+  }) {
+    final result = DeleteMemorySensitivityOverrideResponse._();
+    if (deleted != null) result.deleted = deleted;
+    return result;
+  }
+
+  DeleteMemorySensitivityOverrideResponse._();
+
+  factory DeleteMemorySensitivityOverrideResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMemorySensitivityOverrideResponse()
+        ..mergeFromBuffer(data, registry);
+  factory DeleteMemorySensitivityOverrideResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteMemorySensitivityOverrideResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteMemorySensitivityOverrideResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance:
+          DeleteMemorySensitivityOverrideResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'deleted')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMemorySensitivityOverrideResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteMemorySensitivityOverrideResponse copyWith(
+          void Function(DeleteMemorySensitivityOverrideResponse) updates) =>
+      super.copyWith((message) =>
+              updates(message as DeleteMemorySensitivityOverrideResponse))
+          as DeleteMemorySensitivityOverrideResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteMemorySensitivityOverrideResponse() / DeleteMemorySensitivityOverrideResponse.new instead')
+  static DeleteMemorySensitivityOverrideResponse create() =>
+      DeleteMemorySensitivityOverrideResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      DeleteMemorySensitivityOverrideResponse._();
+  @$core.override
+  DeleteMemorySensitivityOverrideResponse createEmptyInstance() =>
+      DeleteMemorySensitivityOverrideResponse._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteMemorySensitivityOverrideResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<
+              DeleteMemorySensitivityOverrideResponse>(
+          DeleteMemorySensitivityOverrideResponse.$_createMessage);
+  static DeleteMemorySensitivityOverrideResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get deleted => $_getBF(0);
+  @$pb.TagNumber(1)
+  set deleted($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDeleted() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDeleted() => $_clearField(1);
 }
 
 const $core.bool _omitFieldNames =

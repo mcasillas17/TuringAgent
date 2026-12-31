@@ -3,11 +3,15 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"sort"
 	"strings"
+	"time"
 
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 )
@@ -45,30 +49,59 @@ var (
 	// repository will run. A refusal is deliberate: silently clamping a limit
 	// makes a caller believe it saw everything.
 	ErrMemorySearchQuery = errors.New("memory search query is not valid")
+	// ErrMemorySensitivityBlocked refuses a belief read whose sensitivity class
+	// excludes the destination (and no explicit allow override applies).
+	ErrMemorySensitivityBlocked = errors.New("memory note sensitivity excludes this destination")
 )
 
 // MemoryNote is one row of the note index: a copy of what a file said the last
-// time a pass read it, plus the identity and status the sidecar owns. It is
-// deliberately disposable — the file is the memory, and this can be rebuilt
-// from the vault at any time.
+// time a pass read it, plus the identity, sensitivity, and status the sidecar
+// owns. It is deliberately disposable — the file is the memory, and this can
+// be rebuilt from the vault at any time.
 type MemoryNote struct {
 	NoteID      string
 	Path        string
 	Content     string
 	ContentHash string
 	Status      string
+	Sensitivity string
 	CreatedAt   string
 	UpdatedAt   string
 }
 
-// SearchMemoryNotes searches accepted memory and nothing else.
-//
-// Two scopes are enforced here rather than assumed upstream: only notes under
-// beliefs/ (a candidate is unreviewed model output about the user and is never
-// projected into this table at all, but the predicate says so anyway), and only
-// notes that are not withdrawn (a note whose evidence is gone is not something
-// to answer with).
+// MemorySearchScope identifies where search/read results may travel. Empty
+// DestinationKind defaults to local.
+type MemorySearchScope struct {
+	DestinationKind string
+	Destination     string
+}
+
+// MemorySearchHit pairs a matched note with whether an explicit destination
+// sensitivity override was required to include it.
+type MemorySearchHit struct {
+	Note         MemoryNote
+	OverrideUsed bool
+}
+
+// SearchMemoryNotes searches accepted memory for local use.
 func (r *Repository) SearchMemoryNotes(ctx context.Context, query string, limit int) ([]MemoryNote, error) {
+	hits, err := r.SearchMemoryNotesScoped(ctx, query, limit, MemorySearchScope{
+		DestinationKind: backendegress.DestinationLocal,
+	})
+	if err != nil {
+		return nil, err
+	}
+	notes := make([]MemoryNote, len(hits))
+	for index, hit := range hits {
+		notes[index] = hit.Note
+	}
+	return notes, nil
+}
+
+// SearchMemoryNotesScoped searches accepted memory filtered by destination
+// sensitivity rules and explicit destination overrides. Unknown destinations
+// fail closed to an empty result.
+func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, limit int, scope MemorySearchScope) ([]MemorySearchHit, error) {
 	if limit <= 0 || limit > maxMemorySearchLimit {
 		return nil, fmt.Errorf("%w: limit is outside 1..%d", ErrMemorySearchQuery, maxMemorySearchLimit)
 	}
@@ -79,18 +112,76 @@ func (r *Repository) SearchMemoryNotes(ctx context.Context, query string, limit 
 	// nothing — that is an empty result, not a failure.
 	sanitized := strings.ReplaceAll(query, "\x00", " ")
 	if !hasFTS5Token(sanitized) {
-		return []MemoryNote{}, nil
+		return []MemorySearchHit{}, nil
+	}
+	destKind := scope.DestinationKind
+	if destKind == "" {
+		destKind = backendegress.DestinationLocal
+	}
+	if destKind == backendegress.DestinationLocal {
+		rows, err := r.db.QueryContext(ctx, `
+			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity, n.created_at, n.updated_at
+			FROM memory_notes_fts
+			JOIN memory_notes n ON n.rowid = memory_notes_fts.rowid
+			WHERE memory_notes_fts MATCH ?
+			  AND n.status IN (?, ?)
+			  AND n.path LIKE ? ESCAPE '\'
+			ORDER BY bm25(memory_notes_fts), n.id
+			LIMIT ?
+		`,
+			fts5Phrase(sanitized),
+			MemoryNoteStatusManaged,
+			MemoryNoteStatusUnmanaged,
+			memoryfiles.BeliefsDirName+"/%",
+			limit,
+		)
+		if err != nil {
+			return nil, err
+		}
+		defer func() { _ = rows.Close() }()
+		hits := make([]MemorySearchHit, 0, limit)
+		for rows.Next() {
+			note, err := scanMemoryNote(rows)
+			if err != nil {
+				return nil, err
+			}
+			hits = append(hits, MemorySearchHit{Note: note})
+		}
+		return hits, rows.Err()
+	}
+
+	if !backendegress.ValidSensitivityDestinationKind(destKind) {
+		return []MemorySearchHit{}, nil
+	}
+	normDest := strings.TrimSpace(scope.Destination)
+	if destKind == backendegress.DestinationRemoteModel {
+		normDest = strings.ToLower(normDest)
+	}
+	sensitivityPredicate := `n.sensitivity = 'agent_shareable'`
+	if destKind == backendegress.DestinationRemoteModel {
+		sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
 	}
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT n.id, n.path, n.content, n.content_hash, n.status, n.created_at, n.updated_at
+		SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity, n.created_at, n.updated_at,
+		       COALESCE(ov.allowed, -1)
 		FROM memory_notes_fts
 		JOIN memory_notes n ON n.rowid = memory_notes_fts.rowid
+		LEFT JOIN memory_sensitivity_overrides ov
+		  ON ov.target_kind = 'note'
+		 AND ov.target_id = n.id
+		 AND ov.destination_kind = ?
+		 AND ov.destination = ?
+		 AND ? <> ''
 		WHERE memory_notes_fts MATCH ?
 		  AND n.status IN (?, ?)
 		  AND n.path LIKE ? ESCAPE '\'
+		  AND (ov.allowed = 1 OR (ov.allowed IS NULL AND `+sensitivityPredicate+`))
 		ORDER BY bm25(memory_notes_fts), n.id
 		LIMIT ?
 	`,
+		destKind,
+		normDest,
+		normDest,
 		fts5Phrase(sanitized),
 		MemoryNoteStatusManaged,
 		MemoryNoteStatusUnmanaged,
@@ -101,15 +192,21 @@ func (r *Repository) SearchMemoryNotes(ctx context.Context, query string, limit 
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	notes := make([]MemoryNote, 0, limit)
+	hits := make([]MemorySearchHit, 0, limit)
 	for rows.Next() {
-		note, err := scanMemoryNote(rows)
-		if err != nil {
+		var note MemoryNote
+		var overrideAllowed int
+		if err := rows.Scan(
+			&note.NoteID, &note.Path, &note.Content, &note.ContentHash,
+			&note.Status, &note.Sensitivity, &note.CreatedAt, &note.UpdatedAt,
+			&overrideAllowed,
+		); err != nil {
 			return nil, err
 		}
-		notes = append(notes, note)
+		overrideUsed := overrideAllowed == 1 && !backendegress.SensitivityPermitsDestination(note.Sensitivity, destKind)
+		hits = append(hits, MemorySearchHit{Note: note, OverrideUsed: overrideUsed})
 	}
-	return notes, rows.Err()
+	return hits, rows.Err()
 }
 
 // MemoryNoteByID reads one index row.
@@ -151,6 +248,123 @@ func (r *Repository) ReadMemoryBelief(ctx context.Context, noteID string) (memor
 	return vault.ReadBeliefByID(ctx, noteID, func(requested string) (string, bool) {
 		return resolveMemoryBeliefPath(noteID, note.Path, requested)
 	})
+}
+
+// ReadMemoryBeliefScoped serves a belief's current bytes only if the freshly
+// read file's sensitivity (plus any explicit destination override) permits
+// disclosure to scope.
+func (r *Repository) ReadMemoryBeliefScoped(ctx context.Context, noteID string, scope MemorySearchScope) (memoryfiles.BeliefDocument, bool, error) {
+	doc, err := r.ReadMemoryBelief(ctx, noteID)
+	if err != nil {
+		return memoryfiles.BeliefDocument{}, false, err
+	}
+	destKind := scope.DestinationKind
+	if destKind == "" || destKind == backendegress.DestinationLocal {
+		return doc, false, nil
+	}
+	effective := string(doc.Sensitivity.EffectiveForBelief())
+	allowed, overrideUsed, err := r.EvaluateMemorySensitivity(
+		ctx, MemorySensitivityTargetNote, noteID, effective, destKind, scope.Destination,
+	)
+	if err != nil {
+		return memoryfiles.BeliefDocument{}, false, err
+	}
+	if !allowed {
+		return memoryfiles.BeliefDocument{}, false, fmt.Errorf("%w: %s", ErrMemorySensitivityBlocked, effective)
+	}
+	return doc, overrideUsed, nil
+}
+
+// SetMemoryNoteSensitivity updates a belief's frontmatter sensitivity class in
+// place (byte-preserving) and synchronizes its index row with a content-free
+// audit record in one transaction.
+//
+// Serialized under memoryVaultMutex like reconcile rewrites, compare-and-set
+// against the note's indexed content hash, and rolled back on disk if the
+// audited database transaction fails so a failed audit can never leave a
+// widened file behind.
+func (r *Repository) SetMemoryNoteSensitivity(ctx context.Context, noteID string, sensitivity string) (MemoryNote, error) {
+	if !backendegress.ValidSensitivity(sensitivity) {
+		return MemoryNote{}, fmt.Errorf("%w: %q", ErrMemorySensitivityInvalid, sensitivity)
+	}
+	if strings.TrimSpace(noteID) == "" {
+		return MemoryNote{}, ErrMemoryNoteNotFound
+	}
+	r.memoryVaultMutex.Lock()
+	defer r.memoryVaultMutex.Unlock()
+
+	vault, err := r.memoryVaultOrError()
+	if err != nil {
+		return MemoryNote{}, err
+	}
+	note, err := memoryNoteByID(ctx, r.db, noteID)
+	if err != nil {
+		return MemoryNote{}, err
+	}
+	if !memoryNoteStatusIsReadable(note.Status) {
+		return MemoryNote{}, fmt.Errorf("%w: %s", ErrMemoryNoteWithdrawn, note.Status)
+	}
+	previousSensitivity := backendegress.NormalizeSensitivity(note.Sensitivity)
+	rewritten, err := vault.RewriteFrontmatterRefs(ctx, memoryfiles.RewriteFrontmatterRefsRequest{
+		RelPath:             note.Path,
+		Sensitivity:         memoryfiles.NoteSensitivity(sensitivity),
+		ExpectedContentHash: note.ContentHash,
+	})
+	if err != nil {
+		return MemoryNote{}, err
+	}
+	rollbackFile := func() {
+		if !rewritten.Changed {
+			return
+		}
+		restoreCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if _, restoreErr := vault.RewriteFrontmatterRefs(restoreCtx, memoryfiles.RewriteFrontmatterRefsRequest{
+			RelPath:             note.Path,
+			Sensitivity:         memoryfiles.NoteSensitivity(previousSensitivity),
+			ExpectedContentHash: rewritten.ContentHash,
+		}); restoreErr != nil {
+			log.Printf("restore sensitivity frontmatter on %s after failed commit: %v", noteID, restoreErr)
+		}
+	}
+
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		rollbackFile()
+		return MemoryNote{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	updatedAt := now()
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE memory_notes
+		SET content = ?, content_hash = ?, sensitivity = ?, updated_at = ?
+		WHERE id = ?
+	`, rewritten.Content, rewritten.ContentHash, sensitivity, updatedAt, noteID); err != nil {
+		rollbackFile()
+		return MemoryNote{}, err
+	}
+	payload, err := json.Marshal(map[string]any{
+		"targetKind":  MemorySensitivityTargetNote,
+		"sensitivity": sensitivity,
+	})
+	if err != nil {
+		rollbackFile()
+		return MemoryNote{}, err
+	}
+	if err := recordAuditTx(ctx, tx, "", "client", "", "memory.sensitivity.changed", noteID, string(payload)); err != nil {
+		rollbackFile()
+		return MemoryNote{}, err
+	}
+	updated, err := memoryNoteByID(ctx, tx, noteID)
+	if err != nil {
+		rollbackFile()
+		return MemoryNote{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		rollbackFile()
+		return MemoryNote{}, err
+	}
+	return updated, nil
 }
 
 // memoryNoteStatusIsReadable is the allowlist, not a denylist. Two statuses are
@@ -237,7 +451,7 @@ func memoryNoteEvidenceSessions(ctx context.Context, q contextQuerier, noteID st
 
 func memoryNoteByID(ctx context.Context, q rowQuerier, noteID string) (MemoryNote, error) {
 	note, err := scanMemoryNote(q.QueryRowContext(ctx, `
-		SELECT id, path, content, content_hash, status, created_at, updated_at
+		SELECT id, path, content, content_hash, status, sensitivity, created_at, updated_at
 		FROM memory_notes
 		WHERE id = ?
 	`, noteID))
@@ -255,6 +469,7 @@ func scanMemoryNote(scanner rowScanner) (MemoryNote, error) {
 		&note.Content,
 		&note.ContentHash,
 		&note.Status,
+		&note.Sensitivity,
 		&note.CreatedAt,
 		&note.UpdatedAt,
 	); err != nil {
@@ -268,16 +483,18 @@ func scanMemoryNote(scanner rowScanner) (MemoryNote, error) {
 // and keying on the path would delete it and take its evidence with it.
 func upsertMemoryNoteTx(ctx context.Context, tx *sql.Tx, note MemoryNote) error {
 	timestamp := now()
+	sensitivity := backendegress.NormalizeSensitivity(note.Sensitivity)
 	_, err := tx.ExecContext(ctx, `
-		INSERT INTO memory_notes (id, path, content, content_hash, status, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO memory_notes (id, path, content, content_hash, status, sensitivity, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			path = excluded.path,
 			content = excluded.content,
 			content_hash = excluded.content_hash,
 			status = excluded.status,
+			sensitivity = excluded.sensitivity,
 			updated_at = excluded.updated_at
-	`, note.NoteID, note.Path, note.Content, note.ContentHash, note.Status, timestamp, timestamp)
+	`, note.NoteID, note.Path, note.Content, note.ContentHash, note.Status, sensitivity, timestamp, timestamp)
 	return err
 }
 

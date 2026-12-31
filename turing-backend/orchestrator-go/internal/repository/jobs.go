@@ -58,7 +58,9 @@ type EnqueueUserMessageInput struct {
 	// Only a caller that writes the run's automation_runs row in the same
 	// transaction sets it. It is written once, into jobs.unattended, which
 	// the claim reads to take attended work first.
-	Unattended      bool
+	Unattended bool
+	// MemoryControl carries optional per-turn memory channel overrides.
+	MemoryControl   *MemoryControl
 	ValidateRouting func(context.Context, RoutingRequirements) error
 }
 
@@ -179,6 +181,9 @@ type Job struct {
 	AgentProfile         *AgentProfileSnapshot
 	EnforceSelectedTools bool
 	SkipAutomaticRecall  bool
+	// MemoryPolicy is the resolved per-run memory channel policy frozen at
+	// enqueue (global + session + turn). Nil on legacy jobs.
+	MemoryPolicy *EffectiveMemoryPolicy
 	// DelegationProfileID and DelegationProfileRevision name the specialist
 	// a delegated task was created for, from its delegation row, so the
 	// dispatcher can check that profile file is still active at that
@@ -211,18 +216,22 @@ type AgentProfileSnapshot struct {
 // run's pinned memory. Withheld says the tier was off or unreadable, which is a
 // different fact from an empty body and must never be inferred from one.
 type PinnedPersonaSnapshot struct {
-	PersonaID   string `json:"personaId"`
-	DisplayName string `json:"displayName"`
-	Body        string `json:"body"`
-	ContentHash string `json:"contentHash"`
-	Withheld    bool   `json:"withheld"`
+	PersonaID           string `json:"personaId"`
+	DisplayName         string `json:"displayName"`
+	Body                string `json:"body"`
+	ContentHash         string `json:"contentHash"`
+	Withheld            bool   `json:"withheld"`
+	Sensitivity         string `json:"sensitivity,omitempty"`
+	SensitivityOverride bool   `json:"sensitivityOverride,omitempty"`
 }
 
 type PinnedProfileSnapshot struct {
-	ProfileID   string `json:"profileId"`
-	Body        string `json:"body"`
-	ContentHash string `json:"contentHash"`
-	Withheld    bool   `json:"withheld"`
+	ProfileID           string `json:"profileId"`
+	Body                string `json:"body"`
+	ContentHash         string `json:"contentHash"`
+	Withheld            bool   `json:"withheld"`
+	Sensitivity         string `json:"sensitivity,omitempty"`
+	SensitivityOverride bool   `json:"sensitivityOverride,omitempty"`
 }
 
 type queuedJobPayload struct {
@@ -242,6 +251,7 @@ type queuedJobPayload struct {
 	AgentProfile               *AgentProfileSnapshot  `json:"agentProfile"`
 	EnforceSelectedTools       bool                   `json:"enforceSelectedTools"`
 	SkipAutomaticRecall        bool                   `json:"skipAutomaticRecall"`
+	MemoryPolicy               *EffectiveMemoryPolicy `json:"memoryPolicy,omitempty"`
 }
 
 type Assignment struct {
@@ -292,20 +302,24 @@ func (record sendMessageIdempotencyRecord) result() EnqueueUserMessageResult {
 // so a job can never carry bytes its own fingerprint did not see.
 func pinnedPersonaSnapshot(preimage backendegress.MemorySnapshot) PinnedPersonaSnapshot {
 	return PinnedPersonaSnapshot{
-		PersonaID:   preimage.PersonaID,
-		DisplayName: preimage.PersonaDisplayName,
-		Body:        preimage.PersonaBody,
-		ContentHash: preimage.PersonaContentHash,
-		Withheld:    preimage.PersonaWithheld,
+		PersonaID:           preimage.PersonaID,
+		DisplayName:         preimage.PersonaDisplayName,
+		Body:                preimage.PersonaBody,
+		ContentHash:         preimage.PersonaContentHash,
+		Withheld:            preimage.PersonaWithheld,
+		Sensitivity:         preimage.PersonaSensitivity,
+		SensitivityOverride: preimage.PersonaSensitivityOverride,
 	}
 }
 
 func pinnedProfileSnapshot(preimage backendegress.MemorySnapshot) PinnedProfileSnapshot {
 	return PinnedProfileSnapshot{
-		ProfileID:   preimage.ProfileID,
-		Body:        preimage.ProfileBody,
-		ContentHash: preimage.ProfileContentHash,
-		Withheld:    preimage.ProfileWithheld,
+		ProfileID:           preimage.ProfileID,
+		Body:                preimage.ProfileBody,
+		ContentHash:         preimage.ProfileContentHash,
+		Withheld:            preimage.ProfileWithheld,
+		Sensitivity:         preimage.ProfileSensitivity,
+		SensitivityOverride: preimage.ProfileSensitivityOverride,
 	}
 }
 
@@ -361,6 +375,11 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		version = 2
 		requestedModel = ""
 	}
+	var memCtrl *MemoryControl
+	if input.MemoryControl != nil && !input.MemoryControl.IsEmpty() {
+		copyCtrl := *input.MemoryControl
+		memCtrl = &copyCtrl
+	}
 	canonical, err := json.Marshal(struct {
 		Version                        int                `json:"version"`
 		SessionID                      string             `json:"session_id"`
@@ -374,6 +393,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		RequiredContextTokens          int                `json:"required_context_tokens"`
 		MinimumWorkerMaxConcurrentRuns int                `json:"minimum_worker_max_concurrent_runs"`
 		EgressDecision                 *egressFingerprint `json:"egress_decision,omitempty"`
+		MemoryControl                  *MemoryControl     `json:"memory_control,omitempty"`
 	}{
 		Version:                        version,
 		SessionID:                      input.SessionID,
@@ -387,6 +407,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		RequiredContextTokens:          input.RequiredContextTokens,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		EgressDecision:                 egressDecision,
+		MemoryControl:                  memCtrl,
 	})
 	if err != nil {
 		return "", err
@@ -1061,6 +1082,14 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if delegated {
 		resolvedRoute.requirements.MinimumTeamProtocolVersion = 1
 	}
+	memoryPolicy, err := resolveSessionMemoryPolicyTx(ctx, tx, input.SessionID, input.MemoryControl)
+	if err != nil {
+		return EnqueueUserMessageResult{}, err
+	}
+	if !memoryPolicy.Recall {
+		// Only a protocol-v1 worker honors skip_automatic_recall.
+		resolvedRoute.requirements.MinimumTeamProtocolVersion = 1
+	}
 	// A roster binds the job to a team-protocol worker: an older one would run
 	// the parent without the team, so enqueue checks the route the claim will
 	// enforce.
@@ -1070,7 +1099,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if input.ValidateRouting != nil {
 		err := input.ValidateRouting(ctx, resolvedRoute.requirements)
-		if err != nil && len(teamRoster) > 0 && !delegated {
+		if err != nil && len(teamRoster) > 0 && !delegated && memoryPolicy.Recall {
 			// The team is optional. If the last team-protocol worker left
 			// after the roster check, the turn runs as it would have
 			// without the team rather than being refused for its minimum.
@@ -1246,7 +1275,18 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	// would hold this write transaction open for as long as the user's vault is
 	// large, on the path a person is waiting on.
 	selectedTools := egressDecisionSelectedTools(egressDecision, input.SelectedTools)
-	memorySnapshot, err := r.egressMemorySnapshotTx(ctx, tx)
+	remoteModel := modelProvider == "openai_compatible" || resolvedRoute.requirements.ExternalAgent
+	remoteDestination := ""
+	if egressDecision != nil && egressDecision.EndpointHost != "" {
+		remoteDestination = egressDecision.EndpointHost
+	} else if resolvedRoute.externalAgentHost.Valid {
+		remoteDestination = resolvedRoute.externalAgentHost.String
+	}
+	memorySnapshot, err := r.egressMemorySnapshotForRunTx(ctx, tx, MemoryEgressOptions{
+		Policy:      memoryPolicy,
+		Remote:      remoteModel,
+		Destination: remoteDestination,
+	})
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
@@ -1257,6 +1297,33 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	}
 	if egressDecision != nil && memoryFingerprint != egressDecision.MemorySnapshotFingerprint {
 		return EnqueueUserMessageResult{}, ErrEgressMemorySnapshotChanged
+	}
+	if remoteModel {
+		for _, pinned := range []struct {
+			kind string
+			doc  MemoryPinnedDocument
+		}{
+			{MemorySensitivityTargetPersona, memorySnapshot.Persona},
+			{MemorySensitivityTargetProfile, memorySnapshot.Profile},
+		} {
+			if !pinned.doc.Available || !pinned.doc.SensitivityOverride {
+				continue
+			}
+			overridePayload, marshalErr := json.Marshal(map[string]any{
+				"targetKind":      pinned.kind,
+				"targetId":        pinned.doc.RelPath,
+				"destinationKind": backendegress.DestinationRemoteModel,
+				"destination":     strings.ToLower(strings.TrimSpace(remoteDestination)),
+			})
+			if marshalErr != nil {
+				return EnqueueUserMessageResult{}, marshalErr
+			}
+			if _, auditErr := recordAuditForExistingRun(
+				ctx, tx, runID, "system", "", "memory.sensitivity.override_used", pinned.doc.RelPath, string(overridePayload),
+			); auditErr != nil {
+				return EnqueueUserMessageResult{}, auditErr
+			}
+		}
 	}
 	payload := map[string]any{
 		"userText":                       input.Content,
@@ -1279,6 +1346,12 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		"pinnedPersona":             pinnedPersonaSnapshot(memoryPreimage),
 		"pinnedProfile":             pinnedProfileSnapshot(memoryPreimage),
 		"memorySnapshotFingerprint": memoryFingerprint,
+	}
+	if !memoryPolicy.IsAllEnabled() {
+		payload["memoryPolicy"] = memoryPolicy
+	}
+	if !memoryPolicy.Recall {
+		payload["skipAutomaticRecall"] = true
 	}
 	// Absent rather than empty on every other run, so a job that is not
 	// offered the team is byte-for-byte the job it always was.
@@ -1580,6 +1653,7 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		candidate.AgentProfile = payload.AgentProfile
 		candidate.EnforceSelectedTools = payload.EnforceSelectedTools
 		candidate.SkipAutomaticRecall = payload.SkipAutomaticRecall
+		candidate.MemoryPolicy = payload.MemoryPolicy
 		externalAgentCredentialRef := ""
 		if candidate.ExternalAgent != nil {
 			externalAgentCredentialRef = candidate.ExternalAgent.CredentialRef

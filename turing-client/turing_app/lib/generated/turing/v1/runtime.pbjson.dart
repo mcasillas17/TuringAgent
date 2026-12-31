@@ -227,6 +227,14 @@ const AgentJob$json = {
       '5': 8,
       '10': 'skipAutomaticRecall'
     },
+    {
+      '1': 'memory_policy',
+      '3': 27,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.RunMemoryPolicy',
+      '10': 'memoryPolicy'
+    },
   ],
 };
 
@@ -255,7 +263,26 @@ final $typed_data.Uint8List agentJobDescriptor = $convert.base64Decode(
     'aW50EkQKDWFnZW50X3Byb2ZpbGUYGCABKAsyHy50dXJpbmcudjEuQWdlbnRQcm9maWxlU25hcH'
     'Nob3RSDGFnZW50UHJvZmlsZRI0ChZlbmZvcmNlX3NlbGVjdGVkX3Rvb2xzGBkgASgIUhRlbmZv'
     'cmNlU2VsZWN0ZWRUb29scxIyChVza2lwX2F1dG9tYXRpY19yZWNhbGwYGiABKAhSE3NraXBBdX'
-    'RvbWF0aWNSZWNhbGw=');
+    'RvbWF0aWNSZWNhbGwSPwoNbWVtb3J5X3BvbGljeRgbIAEoCzIaLnR1cmluZy52MS5SdW5NZW1v'
+    'cnlQb2xpY3lSDG1lbW9yeVBvbGljeQ==');
+
+@$core.Deprecated('Use runMemoryPolicyDescriptor instead')
+const RunMemoryPolicy$json = {
+  '1': 'RunMemoryPolicy',
+  '2': [
+    {'1': 'persona_enabled', '3': 1, '4': 1, '5': 8, '10': 'personaEnabled'},
+    {'1': 'profile_enabled', '3': 2, '4': 1, '5': 8, '10': 'profileEnabled'},
+    {'1': 'belief_enabled', '3': 3, '4': 1, '5': 8, '10': 'beliefEnabled'},
+    {'1': 'recall_enabled', '3': 4, '4': 1, '5': 8, '10': 'recallEnabled'},
+  ],
+};
+
+/// Descriptor for `RunMemoryPolicy`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List runMemoryPolicyDescriptor = $convert.base64Decode(
+    'Cg9SdW5NZW1vcnlQb2xpY3kSJwoPcGVyc29uYV9lbmFibGVkGAEgASgIUg5wZXJzb25hRW5hYm'
+    'xlZBInCg9wcm9maWxlX2VuYWJsZWQYAiABKAhSDnByb2ZpbGVFbmFibGVkEiUKDmJlbGllZl9l'
+    'bmFibGVkGAMgASgIUg1iZWxpZWZFbmFibGVkEiUKDnJlY2FsbF9lbmFibGVkGAQgASgIUg1yZW'
+    'NhbGxFbmFibGVk');
 
 @$core.Deprecated('Use agentProfileSnapshotDescriptor instead')
 const AgentProfileSnapshot$json = {
@@ -294,6 +321,21 @@ const PinnedPersonaSnapshot$json = {
     {'1': 'body', '3': 3, '4': 1, '5': 9, '10': 'body'},
     {'1': 'content_hash', '3': 4, '4': 1, '5': 9, '10': 'contentHash'},
     {'1': 'withheld', '3': 5, '4': 1, '5': 8, '10': 'withheld'},
+    {
+      '1': 'sensitivity',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
+    {
+      '1': 'sensitivity_override',
+      '3': 7,
+      '4': 1,
+      '5': 8,
+      '10': 'sensitivityOverride'
+    },
   ],
 };
 
@@ -302,7 +344,9 @@ final $typed_data.Uint8List pinnedPersonaSnapshotDescriptor = $convert.base64Dec
     'ChVQaW5uZWRQZXJzb25hU25hcHNob3QSHQoKcGVyc29uYV9pZBgBIAEoCVIJcGVyc29uYUlkEi'
     'EKDGRpc3BsYXlfbmFtZRgCIAEoCVILZGlzcGxheU5hbWUSEgoEYm9keRgDIAEoCVIEYm9keRIh'
     'Cgxjb250ZW50X2hhc2gYBCABKAlSC2NvbnRlbnRIYXNoEhoKCHdpdGhoZWxkGAUgASgIUgh3aX'
-    'RoaGVsZA==');
+    'RoaGVsZBI+CgtzZW5zaXRpdml0eRgGIAEoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0'
+    'eVILc2Vuc2l0aXZpdHkSMQoUc2Vuc2l0aXZpdHlfb3ZlcnJpZGUYByABKAhSE3NlbnNpdGl2aX'
+    'R5T3ZlcnJpZGU=');
 
 @$core.Deprecated('Use pinnedProfileSnapshotDescriptor instead')
 const PinnedProfileSnapshot$json = {
@@ -312,6 +356,21 @@ const PinnedProfileSnapshot$json = {
     {'1': 'body', '3': 2, '4': 1, '5': 9, '10': 'body'},
     {'1': 'content_hash', '3': 3, '4': 1, '5': 9, '10': 'contentHash'},
     {'1': 'withheld', '3': 4, '4': 1, '5': 8, '10': 'withheld'},
+    {
+      '1': 'sensitivity',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
+    {
+      '1': 'sensitivity_override',
+      '3': 6,
+      '4': 1,
+      '5': 8,
+      '10': 'sensitivityOverride'
+    },
   ],
 };
 
@@ -319,7 +378,9 @@ const PinnedProfileSnapshot$json = {
 final $typed_data.Uint8List pinnedProfileSnapshotDescriptor = $convert.base64Decode(
     'ChVQaW5uZWRQcm9maWxlU25hcHNob3QSHQoKcHJvZmlsZV9pZBgBIAEoCVIJcHJvZmlsZUlkEh'
     'IKBGJvZHkYAiABKAlSBGJvZHkSIQoMY29udGVudF9oYXNoGAMgASgJUgtjb250ZW50SGFzaBIa'
-    'Cgh3aXRoaGVsZBgEIAEoCFIId2l0aGhlbGQ=');
+    'Cgh3aXRoaGVsZBgEIAEoCFIId2l0aGhlbGQSPgoLc2Vuc2l0aXZpdHkYBSABKA4yHC50dXJpbm'
+    'cudjEuTWVtb3J5U2Vuc2l0aXZpdHlSC3NlbnNpdGl2aXR5EjEKFHNlbnNpdGl2aXR5X292ZXJy'
+    'aWRlGAYgASgIUhNzZW5zaXRpdml0eU92ZXJyaWRl');
 
 @$core.Deprecated('Use externalAgentTargetDescriptor instead')
 const ExternalAgentTarget$json = {

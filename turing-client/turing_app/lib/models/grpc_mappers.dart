@@ -1810,6 +1810,33 @@ class GrpcMappers {
         ),
       ),
       parseError: settings.parseError,
+      tierToggles: settings.hasTierToggles()
+          ? model_memory.MemoryTierToggles(
+              personaEnabled: settings.tierToggles.personaEnabled,
+              profileEnabled: settings.tierToggles.profileEnabled,
+              beliefEnabled: settings.tierToggles.beliefEnabled,
+              personaSensitivity: memorySensitivityToModel(
+                decodeClosedEnum(
+                  message: settings.tierToggles,
+                  fieldNumber: 4,
+                  readValue: () => settings.tierToggles.personaSensitivity,
+                  unknownValue: commonpb
+                      .MemorySensitivity
+                      .MEMORY_SENSITIVITY_UNSPECIFIED,
+                ),
+              ),
+              profileSensitivity: memorySensitivityToModel(
+                decodeClosedEnum(
+                  message: settings.tierToggles,
+                  fieldNumber: 5,
+                  readValue: () => settings.tierToggles.profileSensitivity,
+                  unknownValue: commonpb
+                      .MemorySensitivity
+                      .MEMORY_SENSITIVITY_UNSPECIFIED,
+                ),
+              ),
+            )
+          : null,
     );
   }
 
@@ -1844,6 +1871,15 @@ class GrpcMappers {
       ),
       pinnedTruncated: persona.pinnedTruncated,
       pinnedBytes: persona.pinnedBytes,
+      sensitivity: memorySensitivityToModel(
+        decodeClosedEnum(
+          message: persona,
+          fieldNumber: 9,
+          readValue: () => persona.sensitivity,
+          unknownValue:
+              commonpb.MemorySensitivity.MEMORY_SENSITIVITY_UNSPECIFIED,
+        ),
+      ),
     );
   }
 
@@ -1878,6 +1914,15 @@ class GrpcMappers {
       ),
       pinnedTruncated: profile.pinnedTruncated,
       pinnedBytes: profile.pinnedBytes,
+      sensitivity: memorySensitivityToModel(
+        decodeClosedEnum(
+          message: profile,
+          fieldNumber: 9,
+          readValue: () => profile.sensitivity,
+          unknownValue:
+              commonpb.MemorySensitivity.MEMORY_SENSITIVITY_UNSPECIFIED,
+        ),
+      ),
     );
   }
 
@@ -1955,6 +2000,15 @@ class GrpcMappers {
               .MEMORY_UNAVAILABLE_REASON_UNSPECIFIED,
         ),
       ),
+      sensitivity: memorySensitivityToModel(
+        decodeClosedEnum(
+          message: note,
+          fieldNumber: 13,
+          readValue: () => note.sensitivity,
+          unknownValue:
+              commonpb.MemorySensitivity.MEMORY_SENSITIVITY_UNSPECIFIED,
+        ),
+      ),
     );
   }
 
@@ -2008,6 +2062,15 @@ class GrpcMappers {
               .MEMORY_UNAVAILABLE_REASON_UNSPECIFIED,
         ),
       ),
+      sensitivity: memorySensitivityToModel(
+        decodeClosedEnum(
+          message: candidate,
+          fieldNumber: 16,
+          readValue: () => candidate.sensitivity,
+          unknownValue:
+              commonpb.MemorySensitivity.MEMORY_SENSITIVITY_UNSPECIFIED,
+        ),
+      ),
     );
   }
 
@@ -2051,6 +2114,245 @@ class GrpcMappers {
         return model_memory.MemoryTier.unspecified;
     }
     return model_memory.MemoryTier.unspecified;
+  }
+
+  static commonpb.MemoryTier memoryTierFromModel(model_memory.MemoryTier tier) {
+    switch (tier) {
+      case model_memory.MemoryTier.persona:
+        return commonpb.MemoryTier.MEMORY_TIER_PERSONA;
+      case model_memory.MemoryTier.profile:
+        return commonpb.MemoryTier.MEMORY_TIER_PROFILE;
+      case model_memory.MemoryTier.belief:
+        return commonpb.MemoryTier.MEMORY_TIER_BELIEF;
+      case model_memory.MemoryTier.note:
+        return commonpb.MemoryTier.MEMORY_TIER_NOTE;
+      case model_memory.MemoryTier.unspecified:
+        return commonpb.MemoryTier.MEMORY_TIER_UNSPECIFIED;
+    }
+  }
+
+  static model_memory.MemorySensitivity memorySensitivityToModel(
+    commonpb.MemorySensitivity sensitivity,
+  ) {
+    switch (sensitivity) {
+      case commonpb.MemorySensitivity.MEMORY_SENSITIVITY_LOCAL_ONLY:
+        return model_memory.MemorySensitivity.localOnly;
+      case commonpb.MemorySensitivity.MEMORY_SENSITIVITY_REMOTE_OK:
+        return model_memory.MemorySensitivity.remoteOk;
+      case commonpb.MemorySensitivity.MEMORY_SENSITIVITY_AGENT_SHAREABLE:
+        return model_memory.MemorySensitivity.agentShareable;
+      case commonpb.MemorySensitivity.MEMORY_SENSITIVITY_UNSPECIFIED:
+        return model_memory.MemorySensitivity.unspecified;
+    }
+    return model_memory.MemorySensitivity.unspecified;
+  }
+
+  static commonpb.MemorySensitivity memorySensitivityFromModel(
+    model_memory.MemorySensitivity sensitivity,
+  ) {
+    switch (sensitivity) {
+      case model_memory.MemorySensitivity.localOnly:
+        return commonpb.MemorySensitivity.MEMORY_SENSITIVITY_LOCAL_ONLY;
+      case model_memory.MemorySensitivity.remoteOk:
+        return commonpb.MemorySensitivity.MEMORY_SENSITIVITY_REMOTE_OK;
+      case model_memory.MemorySensitivity.agentShareable:
+        return commonpb.MemorySensitivity.MEMORY_SENSITIVITY_AGENT_SHAREABLE;
+      case model_memory.MemorySensitivity.unspecified:
+        return commonpb.MemorySensitivity.MEMORY_SENSITIVITY_UNSPECIFIED;
+    }
+  }
+
+  static commonpb.MemoryControl? memoryControlToProto(
+    model_memory.MemoryControl? control,
+  ) {
+    if (control == null || control.isEmpty) return null;
+    final proto = commonpb.MemoryControl();
+    if (control.enabled != null) proto.enabled = control.enabled!;
+    if (control.personaEnabled != null) {
+      proto.personaEnabled = control.personaEnabled!;
+    }
+    if (control.profileEnabled != null) {
+      proto.profileEnabled = control.profileEnabled!;
+    }
+    if (control.beliefEnabled != null) {
+      proto.beliefEnabled = control.beliefEnabled!;
+    }
+    if (control.recallEnabled != null) {
+      proto.recallEnabled = control.recallEnabled!;
+    }
+    return proto;
+  }
+
+  static model_memory.MemoryControl memoryControlToModel(
+    commonpb.MemoryControl control,
+  ) {
+    return model_memory.MemoryControl(
+      enabled: control.hasEnabled() ? control.enabled : null,
+      personaEnabled: control.hasPersonaEnabled()
+          ? control.personaEnabled
+          : null,
+      profileEnabled: control.hasProfileEnabled()
+          ? control.profileEnabled
+          : null,
+      beliefEnabled: control.hasBeliefEnabled() ? control.beliefEnabled : null,
+      recallEnabled: control.hasRecallEnabled() ? control.recallEnabled : null,
+    );
+  }
+
+  static model_memory.SessionMemorySettings sessionMemorySettingsToModel(
+    memorypb.SessionMemorySettings settings,
+  ) {
+    return model_memory.SessionMemorySettings(
+      sessionId: settings.sessionId,
+      control: settings.hasControl()
+          ? memoryControlToModel(settings.control)
+          : const model_memory.MemoryControl(),
+      updatedAt: settings.hasUpdatedAt()
+          ? _timestampToDateTime(settings.updatedAt)
+          : null,
+    );
+  }
+
+  static memorypb.MemorySensitivityTargetKind
+  memorySensitivityTargetKindFromModel(
+    model_memory.MemorySensitivityTargetKind kind,
+  ) {
+    switch (kind) {
+      case model_memory.MemorySensitivityTargetKind.note:
+        return memorypb
+            .MemorySensitivityTargetKind
+            .MEMORY_SENSITIVITY_TARGET_KIND_NOTE;
+      case model_memory.MemorySensitivityTargetKind.persona:
+        return memorypb
+            .MemorySensitivityTargetKind
+            .MEMORY_SENSITIVITY_TARGET_KIND_PERSONA;
+      case model_memory.MemorySensitivityTargetKind.profile:
+        return memorypb
+            .MemorySensitivityTargetKind
+            .MEMORY_SENSITIVITY_TARGET_KIND_PROFILE;
+      case model_memory.MemorySensitivityTargetKind.unspecified:
+        return memorypb
+            .MemorySensitivityTargetKind
+            .MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED;
+    }
+  }
+
+  static model_memory.MemorySensitivityTargetKind
+  _memorySensitivityTargetKindToModel(
+    memorypb.MemorySensitivityTargetKind kind,
+  ) {
+    switch (kind) {
+      case memorypb
+          .MemorySensitivityTargetKind
+          .MEMORY_SENSITIVITY_TARGET_KIND_NOTE:
+        return model_memory.MemorySensitivityTargetKind.note;
+      case memorypb
+          .MemorySensitivityTargetKind
+          .MEMORY_SENSITIVITY_TARGET_KIND_PERSONA:
+        return model_memory.MemorySensitivityTargetKind.persona;
+      case memorypb
+          .MemorySensitivityTargetKind
+          .MEMORY_SENSITIVITY_TARGET_KIND_PROFILE:
+        return model_memory.MemorySensitivityTargetKind.profile;
+      case memorypb
+          .MemorySensitivityTargetKind
+          .MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED:
+        return model_memory.MemorySensitivityTargetKind.unspecified;
+    }
+    return model_memory.MemorySensitivityTargetKind.unspecified;
+  }
+
+  static memorypb.MemorySensitivityDestinationKind
+  memorySensitivityDestinationKindFromModel(
+    model_memory.MemorySensitivityDestinationKind kind,
+  ) {
+    switch (kind) {
+      case model_memory.MemorySensitivityDestinationKind.remoteModel:
+        return memorypb
+            .MemorySensitivityDestinationKind
+            .MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL;
+      case model_memory.MemorySensitivityDestinationKind.channel:
+        return memorypb
+            .MemorySensitivityDestinationKind
+            .MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL;
+      case model_memory.MemorySensitivityDestinationKind.mcpExport:
+        return memorypb
+            .MemorySensitivityDestinationKind
+            .MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT;
+      case model_memory.MemorySensitivityDestinationKind.a2a:
+        return memorypb
+            .MemorySensitivityDestinationKind
+            .MEMORY_SENSITIVITY_DESTINATION_KIND_A2A;
+      case model_memory.MemorySensitivityDestinationKind.unspecified:
+        return memorypb
+            .MemorySensitivityDestinationKind
+            .MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED;
+    }
+  }
+
+  static model_memory.MemorySensitivityDestinationKind
+  _memorySensitivityDestinationKindToModel(
+    memorypb.MemorySensitivityDestinationKind kind,
+  ) {
+    switch (kind) {
+      case memorypb
+          .MemorySensitivityDestinationKind
+          .MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL:
+        return model_memory.MemorySensitivityDestinationKind.remoteModel;
+      case memorypb
+          .MemorySensitivityDestinationKind
+          .MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL:
+        return model_memory.MemorySensitivityDestinationKind.channel;
+      case memorypb
+          .MemorySensitivityDestinationKind
+          .MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT:
+        return model_memory.MemorySensitivityDestinationKind.mcpExport;
+      case memorypb
+          .MemorySensitivityDestinationKind
+          .MEMORY_SENSITIVITY_DESTINATION_KIND_A2A:
+        return model_memory.MemorySensitivityDestinationKind.a2a;
+      case memorypb
+          .MemorySensitivityDestinationKind
+          .MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED:
+        return model_memory.MemorySensitivityDestinationKind.unspecified;
+    }
+    return model_memory.MemorySensitivityDestinationKind.unspecified;
+  }
+
+  static model_memory.MemorySensitivityOverride
+  memorySensitivityOverrideToModel(memorypb.MemorySensitivityOverride row) {
+    return model_memory.MemorySensitivityOverride(
+      overrideId: row.overrideId,
+      targetKind: _memorySensitivityTargetKindToModel(
+        decodeClosedEnum(
+          message: row,
+          fieldNumber: 2,
+          readValue: () => row.targetKind,
+          unknownValue: memorypb
+              .MemorySensitivityTargetKind
+              .MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED,
+        ),
+      ),
+      targetId: row.targetId,
+      destinationKind: _memorySensitivityDestinationKindToModel(
+        decodeClosedEnum(
+          message: row,
+          fieldNumber: 4,
+          readValue: () => row.destinationKind,
+          unknownValue: memorypb
+              .MemorySensitivityDestinationKind
+              .MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED,
+        ),
+      ),
+      destination: row.destination,
+      allowed: row.allowed,
+      createdAt: row.hasCreatedAt()
+          ? _timestampToDateTime(row.createdAt)
+          : null,
+      updatedAt: row.hasUpdatedAt()
+          ? _timestampToDateTime(row.updatedAt)
+          : null,
+    );
   }
 
   static model_memory.MemoryUnavailableReason _memoryUnavailableReasonToModel(

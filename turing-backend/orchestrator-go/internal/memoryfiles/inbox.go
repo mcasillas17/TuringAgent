@@ -63,6 +63,7 @@ type CreateInboxNoteRequest struct {
 	Kind           NoteKind
 	Title          string
 	Body           string
+	Sensitivity    NoteSensitivity
 	EvidenceRefs   []string
 	ExternalSource *ExternalNoteOrigin
 }
@@ -75,6 +76,7 @@ type InboxNote struct {
 	Title       string
 	Content     string
 	ContentHash string
+	Sensitivity NoteSensitivity
 }
 
 // CreateInboxNote writes a candidate under inbox/ and nowhere else. The
@@ -103,15 +105,22 @@ func (v *Vault) CreateInboxNote(ctx context.Context, request CreateInboxNoteRequ
 	} else if err := validateNoteID(noteID); err != nil {
 		return InboxNote{}, err
 	}
+	sensitivity := request.Sensitivity
+	if sensitivity == "" {
+		sensitivity = SensitivityLocalOnly
+	} else if !sensitivity.Valid() {
+		return InboxNote{}, noteParseError(InboxDirName, "candidate sensitivity %q is not one of %s", sensitivity, knownNoteSensitivities())
+	}
 	title := sanitizeTitle(request.Title)
 	relPath := InboxNoteRelPath(noteID, request.Title)
 	front := noteFrontmatter{
-		ID:        noteID,
-		Kind:      request.Kind,
-		Title:     title,
-		CreatedAt: time.Now().UTC(),
-		Managed:   true,
-		Refs:      request.EvidenceRefs,
+		ID:          noteID,
+		Kind:        request.Kind,
+		Title:       title,
+		CreatedAt:   time.Now().UTC(),
+		Managed:     true,
+		Sensitivity: sensitivity,
+		Refs:        request.EvidenceRefs,
 	}
 	var content string
 	if request.ExternalSource != nil && strings.TrimSpace(request.ExternalSource.ClientID) != "" {
@@ -136,6 +145,7 @@ func (v *Vault) CreateInboxNote(ctx context.Context, request CreateInboxNoteRequ
 		Title:       title,
 		Content:     content,
 		ContentHash: ContentHash(content),
+		Sensitivity: sensitivity,
 	}, nil
 }
 
@@ -206,6 +216,9 @@ func renderExternalNote(front noteFrontmatter, clientID, clientName, body string
 	builder.WriteString(FrontmatterKeyTitle + ": " + yamlQuote(front.Title) + "\n")
 	builder.WriteString(FrontmatterKeyCreatedAt + ": " + yamlQuote(front.CreatedAt.UTC().Format(time.RFC3339)) + "\n")
 	fmt.Fprintf(&builder, "%s: %t\n", FrontmatterKeyManaged, front.Managed)
+	if front.Sensitivity != "" {
+		builder.WriteString(FrontmatterKeySensitivity + ": " + yamlQuote(string(front.Sensitivity)) + "\n")
+	}
 	builder.WriteString("source: \"external_mcp\"\n")
 	builder.WriteString("source_client_id: " + yamlQuote(clientID) + "\n")
 	if clientName != "" {
@@ -454,6 +467,7 @@ type InboxNoteContent struct {
 	Content           string
 	ContentHash       string
 	Body              string
+	Sensitivity       NoteSensitivity
 	Source            string
 	SourceClientID    string
 	SourceClientName  string
@@ -616,6 +630,7 @@ func (v *Vault) ReadInboxCandidate(ctx context.Context, relPath string) (InboxCa
 					Content:           content,
 					ContentHash:       ContentHash(content),
 					Body:              parsed.Body,
+					Sensitivity:       parsed.Sensitivity.EffectiveForBelief(),
 					Source:            parsed.Source,
 					SourceClientID:    parsed.SourceClientID,
 					SourceClientName:  parsed.SourceClientName,

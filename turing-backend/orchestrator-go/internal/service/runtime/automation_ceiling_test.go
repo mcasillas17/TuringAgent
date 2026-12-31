@@ -159,11 +159,9 @@ func TestMemoryAndTeamToolsAreRefusedWithoutFailingTheRun(t *testing.T) {
 	h.seedPseudoTools(t)
 	fire := h.fireAutomation(t, "Nightly note", []repository.AutomationTool{grantRead})
 	for _, tool := range []repository.AutomationTool{
-		{ServerName: "memory", ToolName: "memory.search"},
 		{ServerName: "team", ToolName: "team.delegate"},
-		// memory.remember needs approval, so before the ceiling it failed the
-		// run as not allowlisted, a tool the save path refuses to list. It is
-		// refused the same non-fatal way now, and still nothing is written.
+		// memory.remember is never allowed on automations and returns a
+		// non-fatal automation_tool_unsupported deny with no approval created.
 		{ServerName: "memory", ToolName: "memory.remember"},
 	} {
 		toolCallID := "call_" + strings.ReplaceAll(tool.ToolName, ".", "_")

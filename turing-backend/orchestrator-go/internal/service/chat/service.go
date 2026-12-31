@@ -156,6 +156,7 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 		RequestedTools:                 requestedTools,
 		RequiredContextTokens:          int(req.GetRequiredContextTokens()),
 		MinimumWorkerMaxConcurrentRuns: int(req.GetMinimumWorkerMaxConcurrentRuns()),
+		MemoryControl:                  memoryControlFromProto(req.GetMemoryControl()),
 	}
 	if s.runtime != nil {
 		input.ValidateRouting = s.runtime.ValidateRouting

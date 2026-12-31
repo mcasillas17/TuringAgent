@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
@@ -68,7 +70,7 @@ func (s *Server) CallMemoryTool(ctx context.Context, req *turingv1.CallMemoryToo
 		return nil, status.Error(codes.NotFound, "memory tool not found")
 	}
 
-	run, err := s.authorizeRun(ctx, req.GetRunId())
+	run, err := s.authorizeRun(ctx, req.GetRunId(), tool.name)
 	if err != nil {
 		return nil, err
 	}
@@ -85,12 +87,8 @@ func (s *Server) CallMemoryTool(ctx context.Context, req *turingv1.CallMemoryToo
 		return nil, status.Error(codes.FailedPrecondition, "the memory vault is not available")
 	}
 
-	enabled, err := s.repo.MemoryEnabled(ctx)
-	if err != nil {
-		return nil, status.Error(codes.Internal, "read memory settings failed")
-	}
-	if !enabled {
-		return nil, status.Error(codes.FailedPrecondition, "memory is turned off")
+	if _, _, _, err := s.checkMemoryTierAccess(ctx, req.GetRunId(), tool.name); err != nil {
+		return nil, err
 	}
 
 	if err := s.validateMemoryDecision(ctx, req.GetRunId(), tool.name, "not covered by the run egress decision"); err != nil {
@@ -129,20 +127,30 @@ func (s *Server) CallMemoryTool(ctx context.Context, req *turingv1.CallMemoryToo
 		return nil, status.Error(codes.FailedPrecondition, "memory tool policy is unsupported")
 	}
 
-	// Re-read liveness immediately before dispatch, the way integrations does:
-	// the identity gate ran before the policy was consulted, and for an
-	// approval-gated tool the wait between the two is as long as the user
-	// takes to answer. A run cancelled in that window — or a policy changed
-	// under it, or its conversation entering deletion — must not reach the
-	// vault.
-	active, err := s.repo.MemoryDispatchActive(ctx, req.GetRunId(), tool.name, policy)
+	// Re-read liveness and the unattended allowlist ceiling atomically
+	// immediately before dispatch, the way integrations and registered MCP do:
+	// an approval wait can outlast the run, the policy, the toggle, or an
+	// automation's allowlist.
+	active, unattended, err := s.repo.MemoryDispatchCheck(ctx, req.GetRunId(), tool.name, policy)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "validate memory dispatch state failed")
+	}
+	if unattended.Unattended {
+		if !repository.IsAutomationAllowedMemoryTool(tool.name) {
+			return nil, status.Error(codes.PermissionDenied, "memory.remember is not available to automations")
+		}
+		if unattended.Refusal != "" {
+			return nil, s.refuseUnattendedCall(ctx, req.GetRunId(), tool.name, unattended)
+		}
 	}
 	if !active {
 		return nil, status.Error(codes.FailedPrecondition, "memory call was revoked before dispatch")
 	}
 	if err := s.validateMemoryDecision(ctx, req.GetRunId(), tool.name, "egress consent changed before dispatch"); err != nil {
+		return nil, err
+	}
+	tierSettings, runPolicy, hasRunPolicy, err := s.checkMemoryTierAccess(ctx, req.GetRunId(), tool.name)
+	if err != nil {
 		return nil, err
 	}
 
@@ -151,14 +159,44 @@ func (s *Server) CallMemoryTool(ctx context.Context, req *turingv1.CallMemoryToo
 	}
 	switch tool.name {
 	case ToolSearch:
-		return s.callSearch(ctx, args)
+		return s.callSearch(ctx, run, args)
 	case ToolRead:
-		return s.callRead(ctx, args)
+		return s.callRead(ctx, run, args)
 	case ToolRemember:
-		return s.callRemember(ctx, run, args)
+		return s.callRemember(ctx, run, tierSettings, runPolicy, hasRunPolicy, args)
 	default:
 		return nil, status.Error(codes.NotFound, "memory tool not found")
 	}
+}
+
+func (s *Server) checkMemoryTierAccess(
+	ctx context.Context,
+	runID string,
+	toolName string,
+) (repository.MemoryTierSettings, repository.EffectiveMemoryPolicy, bool, error) {
+	tierSettings, err := s.repo.MemorySettings(ctx)
+	if err != nil {
+		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
+			status.Error(codes.Internal, "read memory settings failed")
+	}
+	if !tierSettings.Enabled {
+		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
+			status.Error(codes.FailedPrecondition, "memory is turned off")
+	}
+	if !tierSettingsAllowTool(tierSettings, toolName) {
+		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
+			status.Error(codes.FailedPrecondition, "this memory tier is turned off")
+	}
+	runPolicy, hasPolicy, err := s.repo.RunMemoryPolicy(ctx, runID)
+	if err != nil {
+		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
+			status.Error(codes.Internal, "read run memory policy failed")
+	}
+	if hasPolicy && !runPolicy.AllowsMemoryTool(toolName) {
+		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
+			status.Error(codes.FailedPrecondition, "this memory tier is turned off for this run")
+	}
+	return tierSettings, runPolicy, hasPolicy, nil
 }
 
 // validateMemoryDecision mirrors validateIntegrationDecision: a run that
@@ -195,7 +233,7 @@ func (s *Server) validateMemoryDecision(ctx context.Context, runID, toolName, me
 // an id is not entitled to one. And is anybody in front of it: that is read
 // from automation_runs by the same id, because the request has no field for a
 // caller to claim attendance with and must never grow one.
-func (s *Server) authorizeRun(ctx context.Context, runID string) (repository.Run, error) {
+func (s *Server) authorizeRun(ctx context.Context, runID string, toolName string) (repository.Run, error) {
 	run, err := s.repo.GetRun(ctx, runID)
 	if errors.Is(err, sql.ErrNoRows) {
 		// One message for a run that never existed and a run this caller may
@@ -206,12 +244,39 @@ func (s *Server) authorizeRun(ctx context.Context, runID string) (repository.Run
 	if err != nil {
 		return repository.Run{}, status.Error(codes.Internal, "read run failed")
 	}
-	if _, unattended, err := s.repo.GetAutomationRunGrant(ctx, runID); err != nil {
+	unattended, err := s.repo.CheckUnattendedCall(ctx, runID, ServerName, toolName)
+	if err != nil {
 		return repository.Run{}, status.Error(codes.Internal, "read automation grant failed")
-	} else if unattended {
-		return repository.Run{}, status.Error(codes.PermissionDenied, "memory tools are not available to automations")
+	}
+	if unattended.Unattended {
+		if !repository.IsAutomationAllowedMemoryTool(toolName) {
+			return repository.Run{}, status.Error(codes.PermissionDenied, "memory.remember is not available to automations")
+		}
+		if s.unattendedRefuser == nil {
+			return repository.Run{}, status.Error(codes.PermissionDenied, "unattended memory calls are refused: no refusal hook is configured")
+		}
+		if unattended.Refusal != "" {
+			return repository.Run{}, s.refuseUnattendedCall(ctx, runID, toolName, unattended)
+		}
 	}
 	return run, nil
+}
+
+func (s *Server) refuseUnattendedCall(ctx context.Context, runID string, toolName string, call repository.UnattendedCall) error {
+	if call.Fatal() && s.unattendedRefuser != nil {
+		hookCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if err := s.unattendedRefuser.RefuseUnattendedCall(hookCtx, runID, repository.UnattendedToolBlock{
+			AutomationID:   call.Grant.AutomationID,
+			AutomationName: call.Grant.AutomationName,
+			ServerName:     ServerName,
+			ToolName:       toolName,
+			Code:           call.Refusal,
+		}); err != nil {
+			log.Printf("fail run %s after its memory call was refused (%s): %v", runID, call.Refusal, err)
+		}
+	}
+	return status.Error(codes.PermissionDenied, call.Refusal)
 }
 
 // requireExactArguments refuses anything the tool did not declare.
@@ -285,10 +350,14 @@ func nonEmptyArgument(args map[string]any, key string) (string, error) {
 	return value, nil
 }
 
-func (s *Server) callSearch(ctx context.Context, args map[string]any) (*turingv1.CallMemoryToolResponse, error) {
+func (s *Server) callSearch(ctx context.Context, run repository.Run, args map[string]any) (*turingv1.CallMemoryToolResponse, error) {
 	query, err := requiredByteBoundedArgument(args, "query", maxMemoryQueryBytes)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	dest, err := s.repo.RunMemoryDestination(ctx, run.RunID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "read run destination failed")
 	}
 	// A read-only pass before the query, never the writing one: a search must
 	// not rewrite a file the user has open in their editor just because a model
@@ -296,9 +365,23 @@ func (s *Server) callSearch(ctx context.Context, args map[string]any) (*turingv1
 	if _, err := s.repo.RefreshMemoryIndex(ctx); err != nil {
 		return nil, memoryError(err, "refresh memory index failed")
 	}
-	notes, err := s.repo.SearchMemoryNotes(ctx, query, maxMemorySearchResults)
+	hits, err := s.repo.SearchMemoryNotesScoped(ctx, query, maxMemorySearchResults, repository.MemorySearchScope(dest))
 	if err != nil {
 		return nil, memoryError(err, "memory search failed")
+	}
+	notes := make([]repository.MemoryNote, len(hits))
+	for index, hit := range hits {
+		notes[index] = hit.Note
+		if hit.OverrideUsed {
+			if err := s.recordOverrideUsedForRun(ctx, run.RunID, hit.Note.NoteID, map[string]any{
+				"targetKind":      repository.MemorySensitivityTargetNote,
+				"destinationKind": dest.DestinationKind,
+				"destination":     dest.Destination,
+				"tool":            ToolSearch,
+			}); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return framedResult(searchFraming, renderSearchResults(notes))
 }
@@ -322,19 +405,40 @@ func renderSearchResults(notes []repository.MemoryNote) string {
 	return builder.String()
 }
 
-func (s *Server) callRead(ctx context.Context, args map[string]any) (*turingv1.CallMemoryToolResponse, error) {
+func (s *Server) callRead(ctx context.Context, run repository.Run, args map[string]any) (*turingv1.CallMemoryToolResponse, error) {
 	beliefID, err := requiredByteBoundedArgument(args, "belief_id", maxBeliefIDBytes)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
 	}
-	document, err := s.repo.ReadMemoryBelief(ctx, beliefID)
+	dest, err := s.repo.RunMemoryDestination(ctx, run.RunID)
+	if err != nil {
+		return nil, status.Error(codes.Internal, "read run destination failed")
+	}
+	document, overrideUsed, err := s.repo.ReadMemoryBeliefScoped(ctx, beliefID, repository.MemorySearchScope(dest))
 	if err != nil {
 		return nil, memoryError(err, "read memory belief failed")
+	}
+	if overrideUsed {
+		if err := s.recordOverrideUsedForRun(ctx, run.RunID, document.NoteID, map[string]any{
+			"targetKind":      repository.MemorySensitivityTargetNote,
+			"destinationKind": dest.DestinationKind,
+			"destination":     dest.Destination,
+			"tool":            ToolRead,
+		}); err != nil {
+			return nil, err
+		}
 	}
 	return framedResult(readFraming, document.Content)
 }
 
-func (s *Server) callRemember(ctx context.Context, run repository.Run, args map[string]any) (*turingv1.CallMemoryToolResponse, error) {
+func (s *Server) callRemember(
+	ctx context.Context,
+	run repository.Run,
+	tierSettings repository.MemoryTierSettings,
+	runPolicy repository.EffectiveMemoryPolicy,
+	hasRunPolicy bool,
+	args map[string]any,
+) (*turingv1.CallMemoryToolResponse, error) {
 	title, err := requiredRuneBoundedArgument(args, "title", maxMemoryTitleRunes)
 	if err != nil {
 		return nil, status.Error(codes.InvalidArgument, err.Error())
@@ -352,20 +456,30 @@ func (s *Server) callRemember(ctx context.Context, run repository.Run, args map[
 		}
 		kind = text
 	}
+	if kind == string(memoryfiles.KindBelief) && (!tierSettings.BeliefActive() || (hasRunPolicy && !runPolicy.Belief)) {
+		return nil, status.Error(codes.FailedPrecondition, "the belief memory tier is turned off")
+	}
+	if kind == string(memoryfiles.KindProfileEdit) && (!tierSettings.ProfileActive() || (hasRunPolicy && !runPolicy.Profile)) {
+		return nil, status.Error(codes.FailedPrecondition, "the profile memory tier is turned off")
+	}
 
 	// The conversation this proposal belongs to comes from the run the identity
 	// gate already resolved, never from the caller: provenance is what makes a
 	// memory withdrawable when its conversation is deleted, and a model that
 	// could name the session could attach its claim to someone else's.
+	// For a specialist run (sessions.kind = 'delegation'), run.SessionID is
+	// its hidden child session ID, preserving ON DELETE CASCADE withdrawal
+	// semantics; provenance reads resolve it to the parent chat + specialist.
 	if run.SessionID == "" {
 		return nil, status.Error(codes.FailedPrecondition, "this run has no conversation to file a memory against")
 	}
 
 	candidate, err := s.repo.CreateMemoryCandidate(ctx, repository.CreateMemoryCandidateInput{
-		SessionID: run.SessionID,
-		Kind:      kind,
-		Title:     title,
-		Body:      body,
+		SessionID:   run.SessionID,
+		Kind:        kind,
+		Title:       title,
+		Body:        body,
+		Sensitivity: backendegress.SensitivityLocalOnly,
 	})
 	if err != nil {
 		return nil, memoryError(err, "file memory proposal failed")

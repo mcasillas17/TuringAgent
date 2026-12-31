@@ -596,7 +596,7 @@ func TestRevocationLeavesSkillLoadersAndMemoryAndTeamToolsAsTheyAre(t *testing.T
 	for i, tool := range []repository.AutomationTool{
 		{ServerName: "skills", ToolName: "skills_list"},
 		{ServerName: "skills", ToolName: "skill_view"},
-		{ServerName: "memory", ToolName: "memory.search"},
+		{ServerName: "memory", ToolName: "memory.remember"},
 		{ServerName: "team", ToolName: "team.delegate"},
 	} {
 		decision, err := h.service.handleToolBeacon(context.Background(), automationToolBeacon(fire, "call_exempt_"+string(rune('a'+i)), tool, map[string]any{}))

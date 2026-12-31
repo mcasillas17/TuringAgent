@@ -343,37 +343,77 @@ func (r *Repository) CreateDelegation(ctx context.Context, input CreateDelegatio
 	if err != nil {
 		return CreateDelegationResult{}, err
 	}
+	// Inherit the parent run's frozen memory policy so session or turn memory
+	// disables cannot be bypassed by delegating to a specialist with memory
+	// access. Specialists never receive persona, profile, or recall; only
+	// belief/propose memory tools are gated on the parent's policy.
+	var parentMemoryPolicyRaw sql.NullString
+	if err := tx.QueryRowContext(ctx, `
+		SELECT json_extract(payload_json, '$.memoryPolicy')
+		FROM jobs WHERE run_id = ?`, input.ParentRunID).Scan(&parentMemoryPolicyRaw); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return CreateDelegationResult{}, err
+	}
+	childSelectedTools := slices.Clone(input.SelectedTools)
+	var childMemoryPolicy *EffectiveMemoryPolicy
+	if parentMemoryPolicyRaw.Valid && parentMemoryPolicyRaw.String != "" && parentMemoryPolicyRaw.String != "null" {
+		var parentPolicy EffectiveMemoryPolicy
+		if err := json.Unmarshal([]byte(parentMemoryPolicyRaw.String), &parentPolicy); err != nil {
+			return CreateDelegationResult{}, err
+		}
+		inherited := EffectiveMemoryPolicy{
+			Persona: false,
+			Profile: false,
+			Belief:  parentPolicy.Belief,
+			Recall:  false,
+		}
+		childMemoryPolicy = &inherited
+		filtered := make([]string, 0, len(childSelectedTools))
+		for _, tool := range childSelectedTools {
+			if backendegress.IsMemoryToolName(tool) {
+				_, toolName, _ := strings.Cut(tool, "/")
+				if !parentPolicy.AllowsMemoryTool(toolName) {
+					continue
+				}
+			}
+			filtered = append(filtered, tool)
+		}
+		childSelectedTools = filtered
+	}
 	// A specialist never receives the user's persona or profile: Turing owns
 	// their identity and voice. Both are frozen as withheld.
-	memoryPreimage := MemoryEgressSnapshot{}.Preimage(input.SelectedTools)
+	memoryPreimage := MemoryEgressSnapshot{}.Preimage(childSelectedTools)
 	memoryFingerprint, err := backendegress.MemorySnapshotFingerprint(memoryPreimage)
 	if err != nil {
 		return CreateDelegationResult{}, err
 	}
 	profile := input.Profile
+	childPayload := map[string]any{
+		"userText":                       brief,
+		"requestedTools":                 childSelectedTools,
+		"requiredContextTokens":          0,
+		"minimumWorkerMaxConcurrentRuns": 0,
+		"skills":                         childSkills,
+		"externalAgent":                  externalTarget,
+		"egressDecision":                 nil,
+		"selectedTools":                  childSelectedTools,
+		"pinnedPersona":                  pinnedPersonaSnapshot(memoryPreimage),
+		"pinnedProfile":                  pinnedProfileSnapshot(memoryPreimage),
+		"memorySnapshotFingerprint":      memoryFingerprint,
+		"agentProfile":                   &profile,
+		"enforceSelectedTools":           true,
+		"skipAutomaticRecall":            true,
+		// Only a worker that honors the specialist-job contract may run
+		// it; an older one would run it as Turing with every tool.
+		"minimumTeamProtocolVersion": 1,
+	}
+	if childMemoryPolicy != nil {
+		childPayload["memoryPolicy"] = *childMemoryPolicy
+	}
 	queuedEvent, err := insertQueuedRunTx(ctx, tx, queuedRun{
 		runID: delegation.ChildRunID, sessionID: delegation.ChildSessionID, anchor: anchor,
 		modelProvider: input.ModelProvider, model: input.Model,
 		externalAgentName: externalAgentName, externalAgentHost: externalAgentHost,
-		payload: map[string]any{
-			"userText":                       brief,
-			"requestedTools":                 input.SelectedTools,
-			"requiredContextTokens":          0,
-			"minimumWorkerMaxConcurrentRuns": 0,
-			"skills":                         childSkills,
-			"externalAgent":                  externalTarget,
-			"egressDecision":                 nil,
-			"selectedTools":                  input.SelectedTools,
-			"pinnedPersona":                  pinnedPersonaSnapshot(memoryPreimage),
-			"pinnedProfile":                  pinnedProfileSnapshot(memoryPreimage),
-			"memorySnapshotFingerprint":      memoryFingerprint,
-			"agentProfile":                   &profile,
-			"enforceSelectedTools":           true,
-			"skipAutomaticRecall":            true,
-			// Only a worker that honors the specialist-job contract may run
-			// it; an older one would run it as Turing with every tool.
-			"minimumTeamProtocolVersion": 1,
-		},
+		payload: childPayload,
 	})
 	if err != nil {
 		return CreateDelegationResult{}, err

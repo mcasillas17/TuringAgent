@@ -228,6 +228,14 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		kind:      schemaTableIndependent,
 		rationale: "Outbound webhook targets are user-managed remote destinations with explicit consent and sealed credentials.",
 	},
+	// Per-session memory channel controls belong to the conversation and
+	// cascade with it.
+	{table: "session_memory_settings", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{
+		table:     "memory_sensitivity_overrides",
+		kind:      schemaTableIndependent,
+		rationale: "Destination-specific memory sensitivity overrides are user-managed consent records with explicit revocation and contain no conversation content.",
+	},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

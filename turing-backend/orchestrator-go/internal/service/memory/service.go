@@ -72,15 +72,22 @@ type ApprovalEnforcer interface {
 	ConsumeApprovalForThirdParty(ctx context.Context, approvalID string, runID string, serverName string, serverID string, toolName string, args map[string]any) error
 }
 
+// UnattendedRefuser fails and publishes an unattended run whose memory call
+// violated its automation's allowlist ceiling. The runtime implements it.
+type UnattendedRefuser interface {
+	RefuseUnattendedCall(ctx context.Context, runID string, block repository.UnattendedToolBlock) error
+}
+
 // Server owns the memory surface: the public facet a person reads and decides
 // through, and the internal facet the runtime discovers and dispatches through.
 // Both share one instance, because the toggle and the vault are one thing.
 type Server struct {
-	repo      *repository.Repository
-	vault     *memoryfiles.Vault
-	audit     AuditRecorder
-	notifier  RegistryChangeNotifier
-	approvals ApprovalEnforcer
+	repo              *repository.Repository
+	vault             *memoryfiles.Vault
+	audit             AuditRecorder
+	notifier          RegistryChangeNotifier
+	approvals         ApprovalEnforcer
+	unattendedRefuser UnattendedRefuser
 	// displayRoot is the vault named the way the person using it would name
 	// it, and it is the only thing MemorySettings.vault_root ever carries.
 	//
@@ -104,6 +111,7 @@ func (s *Server) SetMemoryDisplayRoot(root string) { s.displayRoot = root }
 
 func (s *Server) SetRegistryChangeNotifier(notifier RegistryChangeNotifier) { s.notifier = notifier }
 func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer)             { s.approvals = enforcer }
+func (s *Server) SetUnattendedRefuser(refuser UnattendedRefuser)            { s.unattendedRefuser = refuser }
 
 func (s *Server) notifyRegistryChanged() {
 	if s.notifier == nil {
@@ -159,6 +167,24 @@ func (s *Server) recordForRun(ctx context.Context, runID string, action string, 
 	}
 	if !recorded {
 		return status.Error(codes.FailedPrecondition, "the conversation this memory was filed against is gone")
+	}
+	return nil
+}
+
+// recordOverrideUsedForRun enforces fail-closed auditing before any overridden
+// local_only memory content is disclosed to a remote run: unlike memory.remember
+// (where the proposal is already durable), nothing has been returned yet, so a
+// missing recorder or failed audit write refuses the disclosure outright.
+func (s *Server) recordOverrideUsedForRun(ctx context.Context, runID string, target string, payload map[string]any) error {
+	if s.audit == nil {
+		return status.Error(codes.Internal, "memory sensitivity override auditing is not configured")
+	}
+	recorded, err := s.audit.RecordForExistingRun(ctx, runID, "runtime", "", "memory.sensitivity.override_used", target, payload)
+	if err != nil {
+		return status.Error(codes.Internal, "record memory sensitivity override audit failed")
+	}
+	if !recorded {
+		return status.Error(codes.FailedPrecondition, "the conversation this memory run belongs to is gone")
 	}
 	return nil
 }
@@ -235,6 +261,18 @@ func memoryError(err error, fallback string) error {
 		return status.Error(codes.FailedPrecondition, "this memory candidate is not in a state Turing can act on")
 	case errors.Is(err, repository.ErrMemoryCandidateQuery), errors.Is(err, repository.ErrMemorySearchQuery):
 		return status.Error(codes.InvalidArgument, "the memory query is outside the bounds this server will run")
+	case errors.Is(err, repository.ErrMemoryTierInvalid):
+		return status.Error(codes.InvalidArgument, "that memory tier does not support this operation")
+	case errors.Is(err, repository.ErrMemorySensitivityInvalid):
+		return status.Error(codes.InvalidArgument, "sensitivity must be local_only, remote_ok, or agent_shareable")
+	case errors.Is(err, repository.ErrMemorySensitivityOverrideInvalid):
+		return status.Error(codes.InvalidArgument, "memory sensitivity override parameters are invalid")
+	case errors.Is(err, repository.ErrMemorySensitivityOverrideNotFound):
+		return status.Error(codes.NotFound, "memory sensitivity override not found")
+	case errors.Is(err, repository.ErrMemorySensitivityBlocked):
+		return status.Error(codes.PermissionDenied, "this memory's sensitivity class excludes this destination")
+	case errors.Is(err, repository.ErrDelegationSessionReadOnly):
+		return status.Error(codes.FailedPrecondition, "memory settings apply to conversations, not delegated tasks")
 	case errors.Is(err, memoryfiles.ErrUnprovableEntry):
 		// A rejection the vault refused because it could not open the file at
 		// all. This is placed above the stale-content case on purpose: the

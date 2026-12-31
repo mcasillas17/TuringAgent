@@ -90,8 +90,13 @@ revision chain, supersession, and lifecycle-validated vault edits to **MEM-010**
 explicitly. `memory_candidates` rows, being machine-owned, keep validated
 lifecycle transitions and audit events from day one.
 
-Nothing here ships revision history for vault files, sensitivity filtering,
-in-app editing of a proposal before acceptance, or automatic extraction.
+Nothing here ships revision history for vault files, automated content-scanning
+sensitivity classifiers, in-app editing of a proposal before acceptance, or
+automatic extraction. Explicit per-tier/session/turn enablement (MEM-008) and
+explicit sensitivity classes (`local_only`, `remote_ok`, `agent_shareable`)
+with audited destination overrides (MEM-017) are implemented on top of Phase 1
+(`session_memory_settings` as `cascade_owned` to `sessions`, and
+`memory_sensitivity_overrides` as `independent`).
 Automatic candidate extraction from conversation remains
 **MEM-009**: today a candidate exists only because a run called
 `memory.remember`, and assistant, tool, and recalled content are not a

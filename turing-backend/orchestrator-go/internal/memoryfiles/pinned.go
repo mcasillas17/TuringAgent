@@ -53,6 +53,7 @@ type PinnedDocument struct {
 	RelPath     string
 	Content     string
 	ContentHash string
+	Sensitivity NoteSensitivity
 	Truncated   bool
 	Available   bool
 	Reason      UnavailableReason
@@ -92,12 +93,24 @@ func (v *Vault) loadPinned(ctx context.Context, relPath string, limit int, gate 
 	document.ModTimeUnix = stat.Mtim.Sec
 	document.SizeBytes = stat.Size
 
-	pinned, truncated := truncateRunes(content, limit)
+	pinSource := content
+	parsed, parseErr := ParseNote(clean, content)
+	if parseErr != nil {
+		document.Reason = UnavailableContentParse
+		document.Detail = parseErr.Error()
+		return document
+	}
+	document.Sensitivity = parsed.Sensitivity
+	if parsed.HasFrontmatter {
+		pinSource = strings.TrimLeft(parsed.Body, "\r\n")
+	}
+
+	pinned, truncated := truncateRunes(pinSource, limit)
 	document.Truncated = truncated
 	// Whitespace that survives truncation is not content. Checked through the
 	// shared budget rule, and before the notice is appended, or the notice
 	// itself would make an empty pin look populated.
-	if pinnedBytes, _ := pinnedBudget(content, limit); pinnedBytes == 0 {
+	if pinnedBytes, _ := pinnedBudget(pinSource, limit); pinnedBytes == 0 {
 		pinned = ""
 	} else if truncated {
 		pinned += truncationNotice(relPath, len(pinned))
@@ -169,6 +182,7 @@ type BeliefDocument struct {
 	Title       string
 	Content     string
 	ContentHash string
+	Sensitivity NoteSensitivity
 	ModTimeUnix int64
 	SizeBytes   int64
 }
@@ -224,6 +238,7 @@ func (v *Vault) ReadBeliefByID(ctx context.Context, beliefID string, resolve Bel
 		Title:       parsed.Title,
 		Content:     content,
 		ContentHash: ContentHash(content),
+		Sensitivity: parsed.Sensitivity.EffectiveForBelief(),
 		ModTimeUnix: stat.Mtim.Sec,
 		SizeBytes:   stat.Size,
 	}, nil

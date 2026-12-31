@@ -103,6 +103,17 @@ message AgentJob {
   bool enforce_selected_tools = 25;
   // Do not recall other conversations into this run's context.
   bool skip_automatic_recall = 26;
+  // Resolved per-run memory policy frozen at enqueue (global + session + turn).
+  // Absent on legacy jobs, where defaults apply.
+  RunMemoryPolicy memory_policy = 27;
+}
+
+// Effective memory channels allowed for one run, frozen at enqueue.
+message RunMemoryPolicy {
+  bool persona_enabled = 1;
+  bool profile_enabled = 2;
+  bool belief_enabled = 3;
+  bool recall_enabled = 4;
 }
 
 // A specialist profile as it read when its delegation was created. revision
@@ -125,6 +136,8 @@ message PinnedPersonaSnapshot {
   string body = 3;
   string content_hash = 4;
   bool withheld = 5;
+  MemorySensitivity sensitivity = 6;
+  bool sensitivity_override = 7;
 }
 
 message PinnedProfileSnapshot {
@@ -132,6 +145,8 @@ message PinnedProfileSnapshot {
   string body = 2;
   string content_hash = 3;
   bool withheld = 4;
+  MemorySensitivity sensitivity = 5;
+  bool sensitivity_override = 6;
 }
 
 // Where to send a run that the user routed off this machine.

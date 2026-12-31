@@ -8,6 +8,16 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 )
 
+// IsAutomationAllowedMemoryTool reports whether a memory tool may be placed on
+// an automation's allowlist and executed during an unattended run.
+//
+// Only read-only memory tools (memory.search and memory.read) are eligible for
+// explicit opt-in. memory.remember and any unknown memory tool remain strictly
+// forbidden on unattended runs.
+func IsAutomationAllowedMemoryTool(toolName string) bool {
+	return toolName == "memory.search" || toolName == "memory.read"
+}
+
 // UnattendedToolBlock is the automation.tool.blocked audit row a refused tool
 // call of an unattended run writes. It names the server, the tool, the
 // automation and the code, never the call's arguments.

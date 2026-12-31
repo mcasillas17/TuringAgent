@@ -149,6 +149,85 @@ class MemoryProvenanceKind extends $pb.ProtobufEnum {
   const MemoryProvenanceKind._(super.value, super.name);
 }
 
+class MemorySensitivityTargetKind extends $pb.ProtobufEnum {
+  static const MemorySensitivityTargetKind
+      MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED =
+      MemorySensitivityTargetKind._(0,
+          _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED');
+  static const MemorySensitivityTargetKind MEMORY_SENSITIVITY_TARGET_KIND_NOTE =
+      MemorySensitivityTargetKind._(
+          1, _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_TARGET_KIND_NOTE');
+  static const MemorySensitivityTargetKind
+      MEMORY_SENSITIVITY_TARGET_KIND_PERSONA = MemorySensitivityTargetKind._(
+          2, _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_TARGET_KIND_PERSONA');
+  static const MemorySensitivityTargetKind
+      MEMORY_SENSITIVITY_TARGET_KIND_PROFILE = MemorySensitivityTargetKind._(
+          3, _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_TARGET_KIND_PROFILE');
+
+  static const $core.List<MemorySensitivityTargetKind> values =
+      <MemorySensitivityTargetKind>[
+    MEMORY_SENSITIVITY_TARGET_KIND_UNSPECIFIED,
+    MEMORY_SENSITIVITY_TARGET_KIND_NOTE,
+    MEMORY_SENSITIVITY_TARGET_KIND_PERSONA,
+    MEMORY_SENSITIVITY_TARGET_KIND_PROFILE,
+  ];
+
+  static final $core.List<MemorySensitivityTargetKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 3);
+  static MemorySensitivityTargetKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MemorySensitivityTargetKind._(super.value, super.name);
+}
+
+class MemorySensitivityDestinationKind extends $pb.ProtobufEnum {
+  static const MemorySensitivityDestinationKind
+      MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED =
+      MemorySensitivityDestinationKind._(
+          0,
+          _omitEnumNames
+              ? ''
+              : 'MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED');
+  static const MemorySensitivityDestinationKind
+      MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL =
+      MemorySensitivityDestinationKind._(
+          1,
+          _omitEnumNames
+              ? ''
+              : 'MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL');
+  static const MemorySensitivityDestinationKind
+      MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL =
+      MemorySensitivityDestinationKind._(2,
+          _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL');
+  static const MemorySensitivityDestinationKind
+      MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT =
+      MemorySensitivityDestinationKind._(
+          3,
+          _omitEnumNames
+              ? ''
+              : 'MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT');
+  static const MemorySensitivityDestinationKind
+      MEMORY_SENSITIVITY_DESTINATION_KIND_A2A =
+      MemorySensitivityDestinationKind._(
+          4, _omitEnumNames ? '' : 'MEMORY_SENSITIVITY_DESTINATION_KIND_A2A');
+
+  static const $core.List<MemorySensitivityDestinationKind> values =
+      <MemorySensitivityDestinationKind>[
+    MEMORY_SENSITIVITY_DESTINATION_KIND_UNSPECIFIED,
+    MEMORY_SENSITIVITY_DESTINATION_KIND_REMOTE_MODEL,
+    MEMORY_SENSITIVITY_DESTINATION_KIND_CHANNEL,
+    MEMORY_SENSITIVITY_DESTINATION_KIND_MCP_EXPORT,
+    MEMORY_SENSITIVITY_DESTINATION_KIND_A2A,
+  ];
+
+  static final $core.List<MemorySensitivityDestinationKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static MemorySensitivityDestinationKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MemorySensitivityDestinationKind._(super.value, super.name);
+}
+
 /// Why a read produced nothing. NONE is distinct from UNSPECIFIED so a client
 /// can tell "the server answered: nothing is wrong" from "the server did not
 /// say", and never renders an empty vault as a healthy one.

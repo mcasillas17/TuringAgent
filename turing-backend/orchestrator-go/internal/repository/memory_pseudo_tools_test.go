@@ -82,15 +82,31 @@ func TestMemoryPseudoServerToolAvailabilityFollowsPolicy(t *testing.T) {
 	}
 }
 
-// TestAutomationsRefuseMemoryToolsAtSaveTime is the first of the two automation
-// layers: an unattended run must not be able to be granted a memory tool in the
-// first place, so the allowlist refuses one at save time with its own sentinel.
-func TestAutomationsRefuseMemoryToolsAtSaveTime(t *testing.T) {
+// TestAutomationsAllowReadOnlyMemoryToolsAndRefuseWriteToolsAtSaveTime pins
+// the save-time half of opt-in read-only automation memory: memory.search and
+// memory.read may be explicitly allowlisted, while memory.remember and any
+// unknown memory tool remain refused with ErrAutomationMemoryToolUnsupported.
+func TestAutomationsAllowReadOnlyMemoryToolsAndRefuseWriteToolsAtSaveTime(t *testing.T) {
 	database := openTestDB(t)
 	repo := New(database)
 	ctx := context.Background()
 
-	for _, tool := range []string{"memory.search", "memory.read", "memory.remember"} {
+	for _, tool := range []string{"memory.search", "memory.read"} {
+		created, err := repo.CreateAutomation(ctx, AutomationInput{
+			Name:         "nightly " + tool,
+			Prompt:       "summarise",
+			Schedule:     Schedule{Kind: ScheduleInterval, Interval: time.Hour},
+			AllowedTools: []AutomationTool{{ServerName: "memory", ToolName: tool}},
+		})
+		if err != nil {
+			t.Fatalf("CreateAutomation with %s: %v", tool, err)
+		}
+		if len(created.AllowedTools) != 1 || created.AllowedTools[0].ToolName != tool {
+			t.Fatalf("allowed tools = %+v, want %s", created.AllowedTools, tool)
+		}
+	}
+
+	for _, tool := range []string{"memory.remember", "memory.delete"} {
 		_, err := repo.CreateAutomation(ctx, AutomationInput{
 			Name:         "nightly " + tool,
 			Prompt:       "summarise",

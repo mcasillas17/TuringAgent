@@ -526,6 +526,7 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 		"egress_decision": 17, "selected_tools": 18, "expected_state_version": 19, "assignment_attempt_id": 20,
 		"pinned_persona": 21, "pinned_profile": 22, "memory_snapshot_fingerprint": 23,
 		"agent_profile": 24, "enforce_selected_tools": 25, "skip_automatic_recall": 26,
+		"memory_policy": 27,
 	})
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunCompleted"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "assistant_message_id": 2, "content": 3, "usage": 4, "token_usage": 5, "expected_state_version": 6,
@@ -726,12 +727,13 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 	assertProtoField(t, memoryDisclosure, "vault_path", 3, protoreflect.StringKind, false, "")
 	assertProtoField(t, memoryDisclosure, "tier", 4, protoreflect.EnumKind, false, "")
 	assertProtoField(t, memoryDisclosure, "body_may_be_sent", 5, protoreflect.BoolKind, false, "")
+	assertProtoField(t, memoryDisclosure, "sensitivity", 6, protoreflect.EnumKind, false, "")
 	if memoryDisclosure.Fields().ByName("memory_snapshot_fingerprint") != nil {
 		t.Fatal("MemoryEgressDisclosure must not carry a snapshot fingerprint")
 	}
 	assertProtoFieldMembers(t, memoryDisclosure, map[protoreflect.Name]protoreflect.FieldNumber{
 		"note_id": 1, "title": 2, "vault_path": 3, "tier": 4,
-		"body_may_be_sent": 5,
+		"body_may_be_sent": 5, "sensitivity": 6,
 	})
 
 	assertProtoEnumValues(t, common.Enums().ByName("MemoryTier"), map[protoreflect.Name]protoreflect.EnumNumber{
@@ -900,7 +902,7 @@ func TestMemoryProtoContract(t *testing.T) {
 		"candidate_id": 1, "kind": 2, "inbox_path": 3, "content": 4, "content_hash": 5,
 		"state": 6, "provenance": 7, "promoted_note_id": 8, "created_at": 9, "updated_at": 10,
 		"decided_at": 11, "parse_error": 12, "unavailable_reason": 13, "managed": 14,
-		"untracked": 15,
+		"untracked": 15, "sensitivity": 16,
 	})
 	// An inbox file Turing wrote and lost the record of is unmanaged like a
 	// user's own draft and is not the same thing, so it says which it is
@@ -917,13 +919,13 @@ func TestMemoryProtoContract(t *testing.T) {
 	assertProtoFieldMembers(t, note, map[protoreflect.Name]protoreflect.FieldNumber{
 		"note_id": 1, "path": 2, "title": 3, "content": 4, "content_hash": 5, "status": 6,
 		"tier": 7, "provenance": 8, "created_at": 9, "updated_at": 10, "parse_error": 11,
-		"unavailable_reason": 12,
+		"unavailable_reason": 12, "sensitivity": 13,
 	})
 
 	profile := file.Messages().ByName("MemoryProfile")
 	assertProtoFieldMembers(t, profile, map[protoreflect.Name]protoreflect.FieldNumber{
 		"content": 1, "content_hash": 2, "status": 3, "updated_at": 4, "parse_error": 5,
-		"unavailable_reason": 6, "pinned_truncated": 7, "pinned_bytes": 8,
+		"unavailable_reason": 6, "pinned_truncated": 7, "pinned_bytes": 8, "sensitivity": 9,
 	})
 
 	// The persona is its own message, not a second MemoryProfile: it is the
@@ -932,7 +934,7 @@ func TestMemoryProtoContract(t *testing.T) {
 	persona := file.Messages().ByName("MemoryPersona")
 	assertProtoFieldMembers(t, persona, map[protoreflect.Name]protoreflect.FieldNumber{
 		"content": 1, "content_hash": 2, "status": 3, "updated_at": 4, "parse_error": 5,
-		"unavailable_reason": 6, "pinned_truncated": 7, "pinned_bytes": 8,
+		"unavailable_reason": 6, "pinned_truncated": 7, "pinned_bytes": 8, "sensitivity": 9,
 	})
 
 	// content is the document as it stands on disk and content_hash is a hash
@@ -1087,10 +1089,12 @@ func TestPinnedMemorySnapshotRuntimeContract(t *testing.T) {
 	persona := file.Messages().ByName("PinnedPersonaSnapshot")
 	assertProtoFieldMembers(t, persona, map[protoreflect.Name]protoreflect.FieldNumber{
 		"persona_id": 1, "display_name": 2, "body": 3, "content_hash": 4, "withheld": 5,
+		"sensitivity": 6, "sensitivity_override": 7,
 	})
 	profile := file.Messages().ByName("PinnedProfileSnapshot")
 	assertProtoFieldMembers(t, profile, map[protoreflect.Name]protoreflect.FieldNumber{
 		"profile_id": 1, "body": 2, "content_hash": 3, "withheld": 4,
+		"sensitivity": 5, "sensitivity_override": 6,
 	})
 }
 

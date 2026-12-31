@@ -2050,6 +2050,208 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Showing {visible} of {loaded} loaded entries'**
   String auditCountShowingFiltered(int visible, int loaded);
+
+  /// No description provided for @memorySensitivityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensitivity'**
+  String get memorySensitivityLabel;
+
+  /// No description provided for @memorySensitivityLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Local only'**
+  String get memorySensitivityLocalOnly;
+
+  /// No description provided for @memorySensitivityRemoteOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote OK'**
+  String get memorySensitivityRemoteOk;
+
+  /// No description provided for @memorySensitivityAgentShareable.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent shareable'**
+  String get memorySensitivityAgentShareable;
+
+  /// No description provided for @memorySensitivityUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Local only (default)'**
+  String get memorySensitivityUnspecified;
+
+  /// No description provided for @memoryTierTogglePersona.
+  ///
+  /// In en, this message translates to:
+  /// **'Use persona'**
+  String get memoryTierTogglePersona;
+
+  /// No description provided for @memoryTierToggleProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Use profile'**
+  String get memoryTierToggleProfile;
+
+  /// No description provided for @memoryTierToggleBeliefs.
+  ///
+  /// In en, this message translates to:
+  /// **'Use beliefs'**
+  String get memoryTierToggleBeliefs;
+
+  /// No description provided for @memoryTurnOffTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off memory for this turn'**
+  String get memoryTurnOffTooltip;
+
+  /// No description provided for @memoryTurnOffActiveTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory is off for this turn (tap to restore)'**
+  String get memoryTurnOffActiveTooltip;
+
+  /// No description provided for @memorySessionControlsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation memory'**
+  String get memorySessionControlsTitle;
+
+  /// No description provided for @memorySessionControlsAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get memorySessionControlsAction;
+
+  /// No description provided for @memoryOverridesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination sensitivity overrides'**
+  String get memoryOverridesHeading;
+
+  /// No description provided for @memoryOverridesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Override sensitivity defaults for specific hosts or export targets. Every override creation, use, and revocation is recorded in the audit log.'**
+  String get memoryOverridesDescription;
+
+  /// No description provided for @memoryOverridesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No destination sensitivity overrides configured.'**
+  String get memoryOverridesEmpty;
+
+  /// No description provided for @memoryOverrideTargetPersona.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona'**
+  String get memoryOverrideTargetPersona;
+
+  /// No description provided for @memoryOverrideTargetProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get memoryOverrideTargetProfile;
+
+  /// No description provided for @memoryOverrideTargetBelief.
+  ///
+  /// In en, this message translates to:
+  /// **'Belief note'**
+  String get memoryOverrideTargetBelief;
+
+  /// No description provided for @memoryOverrideTargetBeliefWithId.
+  ///
+  /// In en, this message translates to:
+  /// **'Belief {id}'**
+  String memoryOverrideTargetBeliefWithId(String id);
+
+  /// No description provided for @memoryOverrideDestRemoteModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote model'**
+  String get memoryOverrideDestRemoteModel;
+
+  /// No description provided for @memoryOverrideDestChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel'**
+  String get memoryOverrideDestChannel;
+
+  /// No description provided for @memoryOverrideDestMcpExport.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP export'**
+  String get memoryOverrideDestMcpExport;
+
+  /// No description provided for @memoryOverrideDestA2A.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent-to-agent'**
+  String get memoryOverrideDestA2A;
+
+  /// No description provided for @memoryOverrideDestUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get memoryOverrideDestUnknown;
+
+  /// No description provided for @memoryOverrideRowSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{target} → {destinationKind} ({destination})'**
+  String memoryOverrideRowSummary(
+    String target,
+    String destinationKind,
+    String destination,
+  );
+
+  /// No description provided for @memoryOverrideAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Explicitly allowed'**
+  String get memoryOverrideAllowed;
+
+  /// No description provided for @memoryOverrideBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Explicitly blocked'**
+  String get memoryOverrideBlocked;
+
+  /// No description provided for @memoryOverrideRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get memoryOverrideRevoke;
+
+  /// No description provided for @memoryOverrideNoteIdLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Note ID'**
+  String get memoryOverrideNoteIdLabel;
+
+  /// No description provided for @memoryOverrideDestinationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination (e.g. api.openai.com)'**
+  String get memoryOverrideDestinationLabel;
+
+  /// No description provided for @memoryOverrideAllowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get memoryOverrideAllowAction;
+
+  /// No description provided for @memoryOverrideBlockAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get memoryOverrideBlockAction;
+
+  /// No description provided for @memoryOverrideSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save override'**
+  String get memoryOverrideSaveAction;
 }
 
 class _AppLocalizationsDelegate

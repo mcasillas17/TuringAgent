@@ -122,9 +122,11 @@ func TestEgressMemoryFingerprintIsExactlyTheTruncatedPinsPreimage(t *testing.T) 
 		PersonaDisplayName: memoryfiles.PersonaFileName,
 		PersonaBody:        persona,
 		PersonaContentHash: memoryfiles.ContentHash(persona),
+		PersonaSensitivity: backendegress.SensitivityRemoteOK,
 		ProfileID:          memoryfiles.ProfileFileName,
 		ProfileBody:        profile,
 		ProfileContentHash: memoryfiles.ContentHash(profile),
+		ProfileSensitivity: backendegress.SensitivityRemoteOK,
 	})
 	if err != nil {
 		t.Fatalf("expected fingerprint: %v", err)

@@ -251,6 +251,61 @@ void main() {
       expect(disclosure.toolReachableMemory, hasLength(1));
     },
   );
+
+  test(
+    'per-tier toggles, session memory settings, sensitivity and overrides round-trip over gRPC',
+    () async {
+      final memory = _MemoryService();
+      final client = await connect(memory);
+
+      await client.setMemoryTierEnabled(
+        tier: MemoryTier.belief,
+        enabled: false,
+      );
+      expect(memory.toggles.last.tier, commonpb.MemoryTier.MEMORY_TIER_BELIEF);
+      expect(memory.toggles.last.enabled, isFalse);
+
+      final sessionRead = await client.getSessionMemorySettings(
+        sessionId: 'sess-1',
+      );
+      expect(sessionRead.control.recallEnabled, isFalse);
+
+      final sessionSaved = await client.setSessionMemorySettings(
+        sessionId: 'sess-1',
+        control: const MemoryControl(profileEnabled: false),
+      );
+      expect(sessionSaved.control.profileEnabled, isFalse);
+
+      final noteUpdated = await client.setMemoryNoteSensitivity(
+        noteId: 'note-1',
+        sensitivity: MemorySensitivity.remoteOk,
+      );
+      expect(noteUpdated.sensitivity, MemorySensitivity.remoteOk);
+
+      final tierUpdated = await client.setMemoryTierSensitivity(
+        tier: MemoryTier.persona,
+        sensitivity: MemorySensitivity.localOnly,
+      );
+      expect(
+        tierUpdated.tierToggles?.personaSensitivity,
+        MemorySensitivity.localOnly,
+      );
+
+      final override = await client.setMemorySensitivityOverride(
+        targetKind: MemorySensitivityTargetKind.note,
+        targetId: 'note-1',
+        destinationKind: MemorySensitivityDestinationKind.remoteModel,
+        destination: 'api.openai.com',
+        allowed: true,
+      );
+      expect(override.overrideId, 'memsov-1');
+      expect(override.allowed, isTrue);
+      expect(
+        await client.deleteMemorySensitivityOverride(overrideId: 'memsov-1'),
+        isTrue,
+      );
+    },
+  );
 }
 
 class _MemoryService extends memorygrpc.MemoryServiceBase {
@@ -476,6 +531,89 @@ class _MemoryService extends memorygrpc.MemoryServiceBase {
     grpc.ServiceCall call,
     memorypb.GetMemoryPersonaRequest request,
   ) async => throw grpc.GrpcError.unimplemented('not exercised by this test');
+
+  @override
+  Future<memorypb.SessionMemorySettings> getSessionMemorySettings(
+    grpc.ServiceCall call,
+    memorypb.GetSessionMemorySettingsRequest request,
+  ) async => memorypb.SessionMemorySettings(
+    sessionId: request.sessionId,
+    control: commonpb.MemoryControl(recallEnabled: false),
+  );
+
+  @override
+  Future<memorypb.SessionMemorySettings> setSessionMemorySettings(
+    grpc.ServiceCall call,
+    memorypb.SetSessionMemorySettingsRequest request,
+  ) async => memorypb.SessionMemorySettings(
+    sessionId: request.sessionId,
+    control: request.control,
+  );
+
+  @override
+  Future<memorypb.MemoryNote> setMemoryNoteSensitivity(
+    grpc.ServiceCall call,
+    memorypb.SetMemoryNoteSensitivityRequest request,
+  ) async => memorypb.MemoryNote(
+    noteId: request.noteId,
+    path: 'beliefs/people/ada.md',
+    title: 'Ada',
+    status: memorypb.MemoryNoteStatus.MEMORY_NOTE_STATUS_MANAGED,
+    tier: commonpb.MemoryTier.MEMORY_TIER_BELIEF,
+    sensitivity: request.sensitivity,
+    unavailableReason:
+        memorypb.MemoryUnavailableReason.MEMORY_UNAVAILABLE_REASON_NONE,
+  );
+
+  @override
+  Future<memorypb.MemorySettings> setMemoryTierSensitivity(
+    grpc.ServiceCall call,
+    memorypb.SetMemoryTierSensitivityRequest request,
+  ) async => memorypb.MemorySettings(
+    enabled: true,
+    vaultRoot: '/memory',
+    vaultWritable: true,
+    unavailableReason:
+        memorypb.MemoryUnavailableReason.MEMORY_UNAVAILABLE_REASON_NONE,
+    tierToggles: memorypb.MemoryTierToggles(
+      personaEnabled: true,
+      profileEnabled: true,
+      beliefEnabled: true,
+      personaSensitivity: request.tier == commonpb.MemoryTier.MEMORY_TIER_PERSONA
+          ? request.sensitivity
+          : commonpb.MemorySensitivity.MEMORY_SENSITIVITY_REMOTE_OK,
+      profileSensitivity: request.tier == commonpb.MemoryTier.MEMORY_TIER_PROFILE
+          ? request.sensitivity
+          : commonpb.MemorySensitivity.MEMORY_SENSITIVITY_REMOTE_OK,
+    ),
+  );
+
+  @override
+  Future<memorypb.ListMemorySensitivityOverridesResponse>
+  listMemorySensitivityOverrides(
+    grpc.ServiceCall call,
+    memorypb.ListMemorySensitivityOverridesRequest request,
+  ) async => memorypb.ListMemorySensitivityOverridesResponse();
+
+  @override
+  Future<memorypb.MemorySensitivityOverride> setMemorySensitivityOverride(
+    grpc.ServiceCall call,
+    memorypb.SetMemorySensitivityOverrideRequest request,
+  ) async => memorypb.MemorySensitivityOverride(
+    overrideId: 'memsov-1',
+    targetKind: request.targetKind,
+    targetId: request.targetId,
+    destinationKind: request.destinationKind,
+    destination: request.destination,
+    allowed: request.allowed,
+  );
+
+  @override
+  Future<memorypb.DeleteMemorySensitivityOverrideResponse>
+  deleteMemorySensitivityOverride(
+    grpc.ServiceCall call,
+    memorypb.DeleteMemorySensitivityOverrideRequest request,
+  ) async => memorypb.DeleteMemorySensitivityOverrideResponse(deleted: true);
 
   // The internal facet. A public client must never reach these, and this fake
   // refuses them the way the real server's public facet does.
