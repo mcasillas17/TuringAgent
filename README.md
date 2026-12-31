@@ -381,6 +381,10 @@ your `PATH` to run it from anywhere. `./turing help` prints the full usage.
 | `./turing engine detect [--url URL]` | Shows this machine's memory and GPU, the local model engines that answer on it, and the one Turing recommends. It changes nothing. `--url` also asks that address; `localhost` and `127.0.0.1` become `host.docker.internal`, which is how the containers name this machine. |
 | `./turing engine use <ollama\|openai> [--url URL] [--model M] [--context N] [--label L] [--api-key-stdin] [--yes] [--no-apply]` | Points Turing at a local engine, saved and applied as `config set` does, then runs `engine check`. `openai` needs `--url` and `--model`. The engine's API key is never taken on the command line: `--api-key-stdin` reads it from standard input, or asks with typing hidden at a terminal. |
 | `./turing engine check` | Proves the configured engine works for Turing from inside the runtime: it answers, lists the model, streams a reply and calls a tool. |
+| `./turing export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox]` | Streams allowlisted active chat sessions, user/assistant messages, and confined memory vault files to a private (0600) open JSONL file without credentials, tokens, or approval identifiers. |
+| `./turing backup [create\|list\|verify [BACKUP]]` | Creates a WAL-aware verified backup under `data/backups/`, lists managed backups offline, or verifies a backup directory read-only. |
+| `./turing restore <BACKUP> [--yes]` | Verifies a managed backup and atomically restores `data/turing.db` while Turing is stopped, saving any existing database aside first. |
+| `./turing rehearse [--backup PATH] [--image IMAGE]` | Rehearses migrations and database invariants on a restored backup copy inside an isolated, network-less one-off orchestrator container (`check-database`) with no access to live data or skills. |
 
 `turing config` is how settings are changed without editing `.env`:
 

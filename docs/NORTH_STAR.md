@@ -1682,6 +1682,16 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-015 - Session and memory export
 
+- **Status:** Shipped. `orchestrator-go/internal/export` + `memoryfiles.Vault.WalkExportFiles`
+  stream allowlisted active chat sessions, user/assistant conversation messages,
+  and confined memory vault files (`persona.md`, `profile.md`, `beliefs/**/*.md`,
+  and opt-in `inbox/**/*.md`) as open UTF-8 JSONL with a verified SHA-256 footer
+  and round-trip reader (`export.ReadStream`), exposed via orchestrator
+  `check-export` and `./turing export --out PATH` (atomic 0600 file, symlink
+  refusal, read-only memory mount, `--network none`). Strict denylist and
+  allowlist tests cover credentials, API keys, OAuth tokens, sealed headers,
+  device secrets, approval identifiers, audit/job payloads, hidden delegation or
+  deleting sessions, and vault symlinks.
 - **Outcome:** Data ownership includes possession.
 - **Scope:** Stream allowlisted open-format records without secrets.
 - **Acceptance:** Large exports stream; content round-trips; denylist tests
@@ -1690,21 +1700,43 @@ separate lifecycle, visibility and evaluation gates.
 
 #### TUR-016 - Backup, restore, and migration integrity
 
-- **Status:** Partly shipped: TUR-016a (newer-build refusal). Before the
-  migration runner writes anything, the orchestrator reads
-  `schema_migrations` and refuses (`db.ErrDatabaseNewerThanBuild`) a database
-  that records a migration this build does not have, naming it, or that holds
-  tables beside a missing or empty ledger; `app.New` fails, and Compose's
-  restarts repeat the refusal without writing. The message names the three
-  recoveries (restore the pre-upgrade backup, or for a development branch the
-  one taken before applying its migrations; recreate a disposable development
-  database; run the matching newer build) and says that deleting a
-  `schema_migrations` row does not undo a migration; there is no override.
-  Two ledger names older builds wrote for migrations this build embeds under
-  other names, the TypeScript orchestrator's `0001_initial.sql` and #68's
-  pre-merge `0014_session_lifecycle`, still start. Backup, restore
-  verification, migration checksums and the rehearsal (TUR-016c) are not
-  started.
+- **Status:** Shipped (`TUR-016a`, `TUR-016b`, and `TUR-016c`).
+  - **TUR-016a (newer-build refusal):** Before the migration runner writes
+    anything, `ApplyMigrationsWithSkillsRoot` reads `schema_migrations` and
+    refuses (`db.ErrDatabaseNewerThanBuild`) a database that records an unknown
+    migration or holds tables beside a missing/empty ledger, naming the three
+    recoveries and warning that deleting a `schema_migrations` row does not undo
+    a migration (`0001_initial.sql` and `0014_session_lifecycle` remain accepted
+    as closed retired names).
+  - **TUR-016b (WAL-aware backup, restore verification, and migration checksums):**
+    `schema_migrations` tracks SHA-256 checksums (`db.VerifyMigrationChecksums`,
+    backfilled idempotently for pre-checksum databases; altered applied
+    migrations fail closed with `db.ErrMigrationChecksumMismatch` before any
+    write or skill export). `db.CreateBackup` uses SQLite's bounded-step online
+    backup API over active WAL databases to produce standalone DELETE-journal
+    `data/backups/<id>/turing.db` + content-free `manifest.json` bundles (never
+    bundling `.env` or host secrets), verified read-only via `db.OpenReadOnly` +
+    `db.VerifyDatabaseInvariants`. `db.VerifyBackup` enforces strict directory
+    confinement, SHA-256 integrity, and invariants; `db.RestoreBackup` verifies,
+    stages, migrates, deep-checks FTS5, preserves prior DB + WAL/SHM sidecars
+    aside, and atomically installs and re-verifies the target. Exposed via
+    orchestrator `check-backup` / `check-restore` and `./turing backup` /
+    `./turing restore` without importing SQLite into `cmd/turing`.
+  - **TUR-016c (offline upgrade rehearsal):** Orchestrator `check-database`
+    requires explicit `DATABASE_PATH` and `SKILLS_ROOT` (exits 2 before opening
+    any file when unset/empty), applies migrations, runs integrity/FK/FTS5/domain
+    invariants, and prints a content-free report. `./turing rehearse` copies the
+    newest verified plaintext backup into a locked 0700 `.turing/rehearse/<rand>`
+    scratch directory (refusing old image labels, encrypted backups until
+    TUR-022 defines a key channel, and insufficient disk space before copying),
+    runs `check-database` in a hardened `--network none --read-only --cap-drop ALL
+    --security-opt no-new-privileges --user <uid>:<gid>` one-off container with
+    only `/rehearse` mounted and two injected env vars, and removes the copy on
+    every exit; every `./turing` invocation sweeps orphaned copies after
+    daemon-confirmed container absence or prints a content-free notice naming
+    any kept copy (unit tests exercise all sweep/isolation/cancel paths; live
+    Docker `HostConfig`/`Mounts`/`Config.Env` inspection runs when
+    `TURING_TEST_REAL_DOCKER=1` is set).
 - **Outcome:** Local state can be recovered without silent schema drift.
 - **Scope:** WAL-aware backup, restore verification, migration checksums, and
   operator recovery.

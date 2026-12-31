@@ -236,6 +236,7 @@ func newHarness(t *testing.T) *harness {
 		Environ:    []string{"PATH=/usr/bin:/bin", "OPENAI_API_KEY=sk-exported"},
 		Getenv:     func(string) string { return "" },
 		Geteuid:    func() int { return 1000 },
+		Getegid:    func() int { return 1000 },
 		GOOS:       "linux",
 		Runner:     h.runner,
 		Health: func(_ context.Context, port int, key string) error {

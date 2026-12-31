@@ -3,6 +3,7 @@ package servicecmd
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"regexp"
 	"slices"
@@ -146,6 +147,24 @@ func TestMainReportsACheckRefusal(t *testing.T) {
 		t.Fatalf("code = %d, served = %v; want 1, false", code, r.served)
 	}
 	if stderr.String() != "TURING_X must be a number\n" || stdout.Len() != 0 {
+		t.Fatalf("stdout = %q, stderr = %q", stdout.String(), stderr.String())
+	}
+}
+
+func TestMainExits2WhenACheckReturnsErrUsage(t *testing.T) {
+	var r recorder
+	var stdout, stderr bytes.Buffer
+	check := Check{
+		Name: "database",
+		Run: func([]string, io.Writer) ([]string, error) {
+			return nil, fmt.Errorf("%w: DATABASE_PATH is required", ErrUsage)
+		},
+	}
+	code := Main([]string{"check-database"}, nil, []Check{check}, r.serve(nil), &stdout, &stderr)
+	if code != 2 || r.served {
+		t.Fatalf("code = %d, served = %v; want 2, false", code, r.served)
+	}
+	if !strings.Contains(stderr.String(), "DATABASE_PATH is required") || stdout.Len() != 0 {
 		t.Fatalf("stdout = %q, stderr = %q", stdout.String(), stderr.String())
 	}
 }

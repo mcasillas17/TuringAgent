@@ -77,6 +77,17 @@ Commands:
                              it from standard input, or asks with typing hidden at a terminal)
   engine check               prove the configured engine works for Turing from inside the runtime:
                              it answers, lists the model, streams a reply and calls a tool
+  export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox]
+                             stream allowlisted chat sessions and memory vault files to an open
+                             JSONL file (mode 0600) with no secrets, tokens, or approval IDs
+  backup [create|list|verify [BACKUP]]
+                             take a WAL-aware verified backup under data/backups/, list managed
+                             backups, or verify an existing backup read-only
+  restore <BACKUP> [--yes]   verify a managed backup and atomically restore data/turing.db
+                             while Turing is stopped (the current database is saved aside first)
+  rehearse [--backup PATH] [--image IMAGE]
+                             rehearse migrations and database invariants on a restored backup copy
+                             inside a network-less, isolated one-off orchestrator container
 `
 
 // serviceNames pairs each service's friendly name with its Compose name, in
@@ -105,6 +116,7 @@ type Env struct {
 	Environ []string
 	Getenv  func(string) string
 	Geteuid func() int
+	Getegid func() int
 	GOOS    string
 	Runner  host.Runner
 	// Health asks the orchestrator on 127.0.0.1:port whether it is healthy.
@@ -116,6 +128,12 @@ type Env struct {
 	ReadSecret func(prompt string) (string, error)
 	// HealthTimeout and PollInterval bound waitHealthy.
 	HealthTimeout, PollInterval time.Duration
+	// RehearseLockTimeout bounds how long `./turing rehearse` waits for an
+	// active orphan sweep lock before refusing as busy (default 10s).
+	RehearseLockTimeout time.Duration
+	// AvailableSpace returns available bytes on the filesystem containing dir.
+	// When nil, defaults to unix.Statfs.
+	AvailableSpace func(dir string) (uint64, error)
 	// EngineClient fetches the local engine's model list from this machine. Its
 	// Timeout bounds one request, and it must not follow redirects.
 	EngineClient *http.Client
@@ -137,6 +155,7 @@ func OSEnv(backendDir string) Env {
 		Environ:    os.Environ(),
 		Getenv:     os.Getenv,
 		Geteuid:    os.Geteuid,
+		Getegid:    os.Getegid,
 		GOOS:       runtime.GOOS,
 		Runner:     host.ExecRunner{},
 		Health:     host.CheckHealth,
@@ -181,11 +200,15 @@ func Main(args []string, env Env) int {
 	if env.Geteuid() == 0 {
 		return env.fail("turing refuses to run as root, because the files it manages belong to the user who ran ./scripts/init.sh; run it again as that user")
 	}
+	ctx := context.Background()
+	// TUR-016c: sweep any leftover rehearsal directories from a killed run on
+	// every ./turing invocation before any other work, printing a notice for
+	// every copy whose container Docker cannot confirm absent.
+	announcedOrphans := env.sweepRehearseOrphans(ctx)
 	if len(args) == 0 {
 		_, _ = io.WriteString(env.Stderr, Usage)
 		return 2
 	}
-	ctx := context.Background()
 	command, rest := args[0], args[1:]
 	switch command {
 	case "start":
@@ -209,6 +232,14 @@ func Main(args []string, env Env) int {
 		return env.engine(ctx, rest)
 	case "setup":
 		return env.setup(ctx, rest)
+	case "export":
+		return env.exportCommand(ctx, rest)
+	case "backup":
+		return env.backupCommand(ctx, rest)
+	case "restore":
+		return env.restoreCommand(ctx, rest)
+	case "rehearse":
+		return env.rehearseCommand(ctx, rest, announcedOrphans)
 	default:
 		// Not repeated, in case it is a secret typed in the wrong place.
 		return env.usageError("unknown command; run ./turing help")

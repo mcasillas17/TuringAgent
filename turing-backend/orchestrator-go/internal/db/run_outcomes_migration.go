@@ -180,7 +180,7 @@ func applyHookedMigration(
 	defer func() {
 		pending = restoreForeignKeys(ctx, database, conn, pending)
 	}()
-	pending = runHookedMigrationTx(ctx, conn, version, sections, hook)
+	pending = runHookedMigrationTx(ctx, conn, version, MigrationChecksum([]byte(sqlText)), sections, hook)
 	if migrationPinnedConnectionHook != nil {
 		migrationPinnedConnectionHook(ctx, conn)
 	}
@@ -191,6 +191,7 @@ func runHookedMigrationTx(
 	ctx context.Context,
 	conn *sql.Conn,
 	version string,
+	checksum string,
 	sections []migrationSection,
 	hook migrationHook,
 ) error {
@@ -237,11 +238,24 @@ func runHookedMigrationTx(
 	if err := migrationPhase(ctx, version, migrationPhaseBeforeRecord, tx); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'))`,
-		version,
-	); err != nil {
+	hasChecksum, err := schemaMigrationsHasChecksumColumn(ctx, tx)
+	if err != nil {
 		return err
+	}
+	if hasChecksum {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO schema_migrations (version, applied_at, checksum) VALUES (?, datetime('now'), ?)`,
+			version, checksum,
+		); err != nil {
+			return err
+		}
+	} else {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'))`,
+			version,
+		); err != nil {
+			return err
+		}
 	}
 	if err := migrationPhase(ctx, version, migrationPhaseAfterRecord, tx); err != nil {
 		return err

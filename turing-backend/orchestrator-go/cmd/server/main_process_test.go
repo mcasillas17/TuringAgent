@@ -71,4 +71,7 @@ func TestMainHonoursTheLabelledChecks(t *testing.T) {
 	if code, _, stderr := runMain(t, "check-engine", environ); code != 2 || !strings.Contains(stderr, "check-engine") {
 		t.Errorf("an unknown argument: code = %d, stderr = %q; want 2 naming it", code, stderr)
 	}
+	if code, _, stderr := runMain(t, "check-database", nil); code != 2 || !strings.Contains(stderr, "DATABASE_PATH") {
+		t.Errorf("check-database without required env: code = %d, stderr = %q; want 2 naming DATABASE_PATH", code, stderr)
+	}
 }

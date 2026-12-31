@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/mattn/go-sqlite3"
 	"golang.org/x/sys/unix"
@@ -41,13 +42,27 @@ func configureSQLiteConnection(connection *sqlite3.SQLiteConn) error {
 }
 
 func Open(path string) (*DB, error) {
+	return openWritable(path, true)
+}
+
+// OpenExisting opens an existing WAL-mode SQLite file without creating one if
+// absent (used by online backup and export so a missing path fails cleanly
+// instead of creating an empty database).
+func OpenExisting(path string) (*DB, error) {
+	if path == "" || path == ":memory:" {
+		return nil, fmt.Errorf("existing SQLite path must be a regular file")
+	}
+	return openWritable(path, false)
+}
+
+func openWritable(path string, create bool) (*DB, error) {
 	inMemory := path == ":memory:"
 	dsn := "file::memory:?_foreign_keys=on"
 	if !inMemory {
-		if err := secureSQLiteFile(path, true); err != nil {
+		if err := secureSQLiteFile(path, create); err != nil {
 			return nil, err
 		}
-		dsn = fmt.Sprintf("file:%s?_foreign_keys=on&_journal_mode=WAL", path)
+		dsn = fmt.Sprintf("file:%s?_foreign_keys=on&_journal_mode=WAL", escapeSQLiteURIPath(path))
 	}
 	database, err := sql.Open(sqliteDriverName, dsn)
 	if err != nil {
@@ -65,6 +80,79 @@ func Open(path string) (*DB, error) {
 		}
 	}
 	return &DB{DB: database}, nil
+}
+
+// OpenReadOnly opens an existing standalone SQLite file in strict read-only
+// mode without creating files, changing permissions, or switching journal
+// modes. It works on read-only mounts (such as backup verification) and
+// verifies that the target is a regular file owned by the current user with no
+// group or world permissions.
+func OpenReadOnly(path string) (*DB, error) {
+	if path == "" || path == ":memory:" {
+		return nil, fmt.Errorf("read-only SQLite path must be a regular file")
+	}
+	if err := verifySQLiteFileReadOnly(path); err != nil {
+		return nil, err
+	}
+	dsn := fmt.Sprintf("file:%s?mode=ro&_foreign_keys=on", escapeSQLiteURIPath(path))
+	database, err := sql.Open(sqliteDriverName, dsn)
+	if err != nil {
+		return nil, err
+	}
+	database.SetMaxOpenConns(1)
+	if err := database.Ping(); err != nil {
+		_ = database.Close()
+		return nil, err
+	}
+	return &DB{DB: database}, nil
+}
+
+// openBackupDestination opens a freshly created standalone SQLite file in
+// DELETE journal mode so a completed backup is a single self-contained file
+// with no -wal or -shm sidecars.
+func openBackupDestination(path string) (*DB, error) {
+	if err := secureSQLiteFile(path, true); err != nil {
+		return nil, err
+	}
+	dsn := fmt.Sprintf("file:%s?_foreign_keys=on&_journal_mode=DELETE", escapeSQLiteURIPath(path))
+	database, err := sql.Open(sqliteDriverName, dsn)
+	if err != nil {
+		return nil, err
+	}
+	database.SetMaxOpenConns(1)
+	if err := database.Ping(); err != nil {
+		_ = database.Close()
+		return nil, err
+	}
+	return &DB{DB: database}, nil
+}
+
+func escapeSQLiteURIPath(path string) string {
+	replacer := strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23")
+	return replacer.Replace(path)
+}
+
+func verifySQLiteFileReadOnly(path string) error {
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_CLOEXEC|unix.O_NOFOLLOW, 0)
+	if err != nil {
+		return fmt.Errorf("open SQLite file read-only: %w", err)
+	}
+	defer func() { _ = unix.Close(fd) }()
+
+	var stat unix.Stat_t
+	if err := unix.Fstat(fd, &stat); err != nil {
+		return fmt.Errorf("inspect SQLite file: %w", err)
+	}
+	if stat.Mode&unix.S_IFMT != unix.S_IFREG {
+		return fmt.Errorf("SQLite path must be a regular file")
+	}
+	if stat.Uid != uint32(os.Geteuid()) {
+		return fmt.Errorf("SQLite file must be owned by the current user")
+	}
+	if stat.Mode&0o077 != 0 {
+		return fmt.Errorf("SQLite file must not be accessible to group or other users")
+	}
+	return nil
 }
 
 func secureSQLiteArtifacts(path string) error {

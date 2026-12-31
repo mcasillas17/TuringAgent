@@ -10,6 +10,7 @@
 package servicecmd
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -22,6 +23,11 @@ const LabelKey = "org.turing.checks"
 
 // DefaultSuccess is the line a check prints on success when it names none.
 const DefaultSuccess = "configuration is valid"
+
+// ErrUsage wraps a check refusal caused by invalid invocation or missing
+// required environment bindings, instructing Main to exit with status 2
+// before any work runs.
+var ErrUsage = errors.New("invalid invocation")
 
 // Check is one check subcommand. Run receives the process environment as
 // os.Environ returns it and the writer for progress lines (standard output,
@@ -93,6 +99,9 @@ func runCheck(check Check, environ []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
+		if errors.Is(err, ErrUsage) {
+			return 2
+		}
 		return 1
 	}
 	success := check.Success
