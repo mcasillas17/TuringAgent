@@ -40,12 +40,19 @@ func (s *Server) CreateExternalAgent(ctx context.Context, req *turingv1.CreateEx
 	if err != nil {
 		return nil, err
 	}
+	wireProtocol, err := wireProtocolToString(req.GetWireProtocol())
+	if err != nil {
+		return nil, err
+	}
 	agent, err := s.repo.CreateExternalAgent(ctx, repository.ExternalAgentInput{
-		DisplayName:   req.GetDisplayName(),
-		Provider:      provider,
-		BaseURL:       req.GetBaseUrl(),
-		Model:         req.GetModel(),
-		CredentialRef: req.GetCredentialRef(),
+		DisplayName:         req.GetDisplayName(),
+		Provider:            provider,
+		BaseURL:             req.GetBaseUrl(),
+		Model:               req.GetModel(),
+		CredentialRef:       req.GetCredentialRef(),
+		WireProtocol:        wireProtocol,
+		ContextWindowTokens: int(req.GetContextWindowTokens()),
+		MaxOutputTokens:     int(req.GetMaxOutputTokens()),
 	})
 	if err != nil {
 		return nil, agentError(err, "create agent failed")
@@ -61,12 +68,19 @@ func (s *Server) UpdateExternalAgent(ctx context.Context, req *turingv1.UpdateEx
 	if err != nil {
 		return nil, err
 	}
+	wireProtocol, err := wireProtocolToString(req.GetWireProtocol())
+	if err != nil {
+		return nil, err
+	}
 	agent, err := s.repo.UpdateExternalAgent(ctx, req.GetAgentId(), repository.ExternalAgentInput{
-		DisplayName:   req.GetDisplayName(),
-		Provider:      provider,
-		BaseURL:       req.GetBaseUrl(),
-		Model:         req.GetModel(),
-		CredentialRef: req.GetCredentialRef(),
+		DisplayName:         req.GetDisplayName(),
+		Provider:            provider,
+		BaseURL:             req.GetBaseUrl(),
+		Model:               req.GetModel(),
+		CredentialRef:       req.GetCredentialRef(),
+		WireProtocol:        wireProtocol,
+		ContextWindowTokens: int(req.GetContextWindowTokens()),
+		MaxOutputTokens:     int(req.GetMaxOutputTokens()),
 	})
 	if err != nil {
 		return nil, agentError(err, "update agent failed")
@@ -175,6 +189,14 @@ func agentError(err error, fallback string) error {
 		return status.Error(codes.InvalidArgument, "agent credential name is too long")
 	case errors.Is(err, repository.ErrExternalAgentProviderInvalid):
 		return status.Error(codes.InvalidArgument, "agent provider is unsupported")
+	case errors.Is(err, repository.ErrExternalAgentWireProtocolInvalid):
+		return status.Error(codes.InvalidArgument, repository.ErrExternalAgentWireProtocolInvalid.Error())
+	case errors.Is(err, repository.ErrExternalAgentContextWindowInvalid):
+		return status.Error(codes.InvalidArgument, repository.ErrExternalAgentContextWindowInvalid.Error())
+	case errors.Is(err, repository.ErrExternalAgentMaxOutputInvalid):
+		return status.Error(codes.InvalidArgument, repository.ErrExternalAgentMaxOutputInvalid.Error())
+	case errors.Is(err, repository.ErrExternalAgentTokenBudgetInvalid):
+		return status.Error(codes.InvalidArgument, repository.ErrExternalAgentTokenBudgetInvalid.Error())
 	default:
 		return status.Error(codes.Internal, fallback)
 	}
@@ -200,7 +222,8 @@ func providerToString(provider turingv1.ExternalAgentProvider) (string, error) {
 	}
 }
 
-func providerFromString(provider string) turingv1.ExternalAgentProvider {
+// ProviderFromString converts a stored provider name to its proto enum.
+func ProviderFromString(provider string) turingv1.ExternalAgentProvider {
 	switch provider {
 	case "anthropic":
 		return turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC
@@ -219,6 +242,55 @@ func providerFromString(provider string) turingv1.ExternalAgentProvider {
 	}
 }
 
+// wireProtocolToString defaults UNSPECIFIED to "auto" so older clients that do
+// not send a wire protocol keep working, while rejecting unknown positive enum
+// values from newer clients.
+func wireProtocolToString(protocol turingv1.ExternalAgentWireProtocol) (string, error) {
+	switch protocol {
+	case turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED,
+		turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO:
+		return "auto", nil
+	case turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS:
+		return "openai_chat_completions", nil
+	case turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES:
+		return "openai_responses", nil
+	case turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES:
+		return "anthropic_messages", nil
+	case turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI:
+		return "google_gemini", nil
+	default:
+		return "", status.Error(codes.InvalidArgument, "agent wire protocol is unsupported")
+	}
+}
+
+// WireProtocolFromString converts a stored external_agents.wire_protocol value
+// to its proto enum, treating an empty string as AUTO.
+func WireProtocolFromString(protocol string) turingv1.ExternalAgentWireProtocol {
+	if protocol == "" {
+		return turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO
+	}
+	return TargetWireProtocolFromString(protocol)
+}
+
+// TargetWireProtocolFromString converts a frozen job target's wire protocol to
+// its proto enum, preserving empty strings (legacy queued jobs) as UNSPECIFIED.
+func TargetWireProtocolFromString(protocol string) turingv1.ExternalAgentWireProtocol {
+	switch protocol {
+	case "auto":
+		return turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO
+	case "openai_chat_completions":
+		return turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS
+	case "openai_responses":
+		return turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES
+	case "anthropic_messages":
+		return turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES
+	case "google_gemini":
+		return turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI
+	default:
+		return turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED
+	}
+}
+
 func (s *Server) toProtoList(agents []repository.ExternalAgent) []*turingv1.ExternalAgent {
 	converted := make([]*turingv1.ExternalAgent, 0, len(agents))
 	for _, agent := range agents {
@@ -232,7 +304,7 @@ func (s *Server) toProto(agent repository.ExternalAgent) *turingv1.ExternalAgent
 	return &turingv1.ExternalAgent{
 		AgentId:     agent.AgentID,
 		DisplayName: agent.DisplayName,
-		Provider:    providerFromString(agent.Provider),
+		Provider:    ProviderFromString(agent.Provider),
 		BaseUrl:     agent.BaseURL,
 		Model:       agent.Model,
 		// The name of the key, never the key. There is no code path that could
@@ -241,6 +313,9 @@ func (s *Server) toProto(agent repository.ExternalAgent) *turingv1.ExternalAgent
 		CredentialAvailable: available,
 		CreatedAt:           parseTimestamp(agent.CreatedAt),
 		UpdatedAt:           parseTimestamp(agent.UpdatedAt),
+		WireProtocol:        WireProtocolFromString(agent.WireProtocol),
+		ContextWindowTokens: int32(agent.ContextWindowTokens),
+		MaxOutputTokens:     int32(agent.MaxOutputTokens),
 	}
 }
 

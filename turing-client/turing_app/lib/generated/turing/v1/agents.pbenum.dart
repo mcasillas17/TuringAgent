@@ -14,9 +14,9 @@ import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-/// Which vendor an external agent is. Purely descriptive: every provider below
-/// is reached through the same OpenAI-compatible chat-completions endpoint, so
-/// this changes the label and the suggested base URL, not the transport.
+/// Which vendor an external agent is. Shapes labels, suggested endpoints and
+/// default token budgets, and lets AUTO wire-protocol selection choose the
+/// vendor's native API when pointed at a native endpoint.
 class ExternalAgentProvider extends $pb.ProtobufEnum {
   static const ExternalAgentProvider EXTERNAL_AGENT_PROVIDER_UNSPECIFIED =
       ExternalAgentProvider._(
@@ -55,6 +55,60 @@ class ExternalAgentProvider extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ExternalAgentProvider._(super.value, super.name);
+}
+
+/// Which HTTP wire protocol the runtime speaks to an external agent's endpoint.
+/// AUTO selects the vendor's native API for Anthropic and Google endpoints that
+/// are not OpenAI-compatible proxies, and OpenAI chat completions otherwise.
+class ExternalAgentWireProtocol extends $pb.ProtobufEnum {
+  static const ExternalAgentWireProtocol
+      EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED = ExternalAgentWireProtocol._(
+          0, _omitEnumNames ? '' : 'EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED');
+  static const ExternalAgentWireProtocol EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO =
+      ExternalAgentWireProtocol._(
+          1, _omitEnumNames ? '' : 'EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO');
+  static const ExternalAgentWireProtocol
+      EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS =
+      ExternalAgentWireProtocol._(
+          2,
+          _omitEnumNames
+              ? ''
+              : 'EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS');
+  static const ExternalAgentWireProtocol
+      EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES =
+      ExternalAgentWireProtocol._(
+          3,
+          _omitEnumNames
+              ? ''
+              : 'EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES');
+  static const ExternalAgentWireProtocol
+      EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES =
+      ExternalAgentWireProtocol._(
+          4,
+          _omitEnumNames
+              ? ''
+              : 'EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES');
+  static const ExternalAgentWireProtocol
+      EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI = ExternalAgentWireProtocol._(
+          5,
+          _omitEnumNames ? '' : 'EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI');
+
+  static const $core.List<ExternalAgentWireProtocol> values =
+      <ExternalAgentWireProtocol>[
+    EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED,
+    EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+    EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS,
+    EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES,
+    EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES,
+    EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI,
+  ];
+
+  static final $core.List<ExternalAgentWireProtocol?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 5);
+  static ExternalAgentWireProtocol? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ExternalAgentWireProtocol._(super.value, super.name);
 }
 
 const $core.bool _omitEnumNames =

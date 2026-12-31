@@ -16,6 +16,7 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart' as $2;
 
+import 'agents.pbenum.dart' as $5;
 import 'common.pb.dart' as $1;
 import 'events.pb.dart' as $3;
 import 'runtime.pbenum.dart';
@@ -755,12 +756,21 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
     $core.String? baseUrl,
     $core.String? credentialRef,
     $core.String? agentId,
+    $5.ExternalAgentProvider? provider,
+    $5.ExternalAgentWireProtocol? wireProtocol,
+    $core.int? contextWindowTokens,
+    $core.int? maxOutputTokens,
   }) {
     final result = ExternalAgentTarget._();
     if (displayName != null) result.displayName = displayName;
     if (baseUrl != null) result.baseUrl = baseUrl;
     if (credentialRef != null) result.credentialRef = credentialRef;
     if (agentId != null) result.agentId = agentId;
+    if (provider != null) result.provider = provider;
+    if (wireProtocol != null) result.wireProtocol = wireProtocol;
+    if (contextWindowTokens != null)
+      result.contextWindowTokens = contextWindowTokens;
+    if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
     return result;
   }
 
@@ -781,6 +791,12 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'baseUrl')
     ..aOS(3, _omitFieldNames ? '' : 'credentialRef')
     ..aOS(4, _omitFieldNames ? '' : 'agentId')
+    ..aE<$5.ExternalAgentProvider>(5, _omitFieldNames ? '' : 'provider',
+        enumValues: $5.ExternalAgentProvider.values)
+    ..aE<$5.ExternalAgentWireProtocol>(6, _omitFieldNames ? '' : 'wireProtocol',
+        enumValues: $5.ExternalAgentWireProtocol.values)
+    ..aI(7, _omitFieldNames ? '' : 'contextWindowTokens')
+    ..aI(8, _omitFieldNames ? '' : 'maxOutputTokens')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -841,6 +857,43 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
   $core.bool hasAgentId() => $_has(3);
   @$pb.TagNumber(4)
   void clearAgentId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $5.ExternalAgentProvider get provider => $_getN(4);
+  @$pb.TagNumber(5)
+  set provider($5.ExternalAgentProvider value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasProvider() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearProvider() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $5.ExternalAgentWireProtocol get wireProtocol => $_getN(5);
+  @$pb.TagNumber(6)
+  set wireProtocol($5.ExternalAgentWireProtocol value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasWireProtocol() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearWireProtocol() => $_clearField(6);
+
+  /// Zero means inherit the runtime's default remote budget.
+  @$pb.TagNumber(7)
+  $core.int get contextWindowTokens => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set contextWindowTokens($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasContextWindowTokens() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearContextWindowTokens() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get maxOutputTokens => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set maxOutputTokens($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasMaxOutputTokens() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearMaxOutputTokens() => $_clearField(8);
 }
 
 /// A frozen skill snapshot as the runtime sees it. instructions retains field 2
@@ -1501,10 +1554,15 @@ class RunTokenUsage extends $pb.GeneratedMessage {
   factory RunTokenUsage({
     $fixnum.Int64? inputTokens,
     $fixnum.Int64? outputTokens,
+    $fixnum.Int64? cacheReadTokens,
+    $fixnum.Int64? cacheCreationTokens,
   }) {
     final result = RunTokenUsage._();
     if (inputTokens != null) result.inputTokens = inputTokens;
     if (outputTokens != null) result.outputTokens = outputTokens;
+    if (cacheReadTokens != null) result.cacheReadTokens = cacheReadTokens;
+    if (cacheCreationTokens != null)
+      result.cacheCreationTokens = cacheCreationTokens;
     return result;
   }
 
@@ -1523,6 +1581,8 @@ class RunTokenUsage extends $pb.GeneratedMessage {
       createEmptyInstance: RunTokenUsage.$_createMessage)
     ..aInt64(1, _omitFieldNames ? '' : 'inputTokens')
     ..aInt64(2, _omitFieldNames ? '' : 'outputTokens')
+    ..aInt64(3, _omitFieldNames ? '' : 'cacheReadTokens')
+    ..aInt64(4, _omitFieldNames ? '' : 'cacheCreationTokens')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1564,6 +1624,24 @@ class RunTokenUsage extends $pb.GeneratedMessage {
   $core.bool hasOutputTokens() => $_has(1);
   @$pb.TagNumber(2)
   void clearOutputTokens() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $fixnum.Int64 get cacheReadTokens => $_getI64(2);
+  @$pb.TagNumber(3)
+  set cacheReadTokens($fixnum.Int64 value) => $_setInt64(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasCacheReadTokens() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearCacheReadTokens() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $fixnum.Int64 get cacheCreationTokens => $_getI64(3);
+  @$pb.TagNumber(4)
+  set cacheCreationTokens($fixnum.Int64 value) => $_setInt64(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCacheCreationTokens() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCacheCreationTokens() => $_clearField(4);
 }
 
 class RuntimeRunCompleted extends $pb.GeneratedMessage {

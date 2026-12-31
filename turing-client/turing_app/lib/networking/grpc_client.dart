@@ -1418,6 +1418,9 @@ class TuringGrpcApi
     required String baseUrl,
     required String model,
     required String credentialRef,
+    ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
+    int contextWindowTokens = 0,
+    int maxOutputTokens = 0,
   }) async {
     final response = await _externalAgents.createExternalAgent(
       agentpb.CreateExternalAgentRequest(
@@ -1426,6 +1429,11 @@ class TuringGrpcApi
         baseUrl: baseUrl,
         model: model,
         credentialRef: credentialRef,
+        wireProtocol: GrpcMappers.externalAgentWireProtocolToProto(
+          wireProtocol,
+        ),
+        contextWindowTokens: contextWindowTokens,
+        maxOutputTokens: maxOutputTokens,
       ),
     );
     return GrpcMappers.externalAgentToModel(response);
@@ -1439,6 +1447,9 @@ class TuringGrpcApi
     required String baseUrl,
     required String model,
     required String credentialRef,
+    ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
+    int contextWindowTokens = 0,
+    int maxOutputTokens = 0,
   }) async {
     final response = await _externalAgents.updateExternalAgent(
       agentpb.UpdateExternalAgentRequest(
@@ -1448,6 +1459,11 @@ class TuringGrpcApi
         baseUrl: baseUrl,
         model: model,
         credentialRef: credentialRef,
+        wireProtocol: GrpcMappers.externalAgentWireProtocolToProto(
+          wireProtocol,
+        ),
+        contextWindowTokens: contextWindowTokens,
+        maxOutputTokens: maxOutputTokens,
       ),
     );
     return GrpcMappers.externalAgentToModel(response);

@@ -36,6 +36,28 @@ final $typed_data.Uint8List externalAgentProviderDescriptor = $convert.base64Dec
     '9HT09HTEUQAxIfChtFWFRFUk5BTF9BR0VOVF9QUk9WSURFUl9YQUkQBBIhCh1FWFRFUk5BTF9B'
     'R0VOVF9QUk9WSURFUl9PVEhFUhAF');
 
+@$core.Deprecated('Use externalAgentWireProtocolDescriptor instead')
+const ExternalAgentWireProtocol$json = {
+  '1': 'ExternalAgentWireProtocol',
+  '2': [
+    {'1': 'EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED', '2': 0},
+    {'1': 'EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO', '2': 1},
+    {'1': 'EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS', '2': 2},
+    {'1': 'EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES', '2': 3},
+    {'1': 'EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES', '2': 4},
+    {'1': 'EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI', '2': 5},
+  ],
+};
+
+/// Descriptor for `ExternalAgentWireProtocol`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List externalAgentWireProtocolDescriptor = $convert.base64Decode(
+    'ChlFeHRlcm5hbEFnZW50V2lyZVByb3RvY29sEiwKKEVYVEVSTkFMX0FHRU5UX1dJUkVfUFJPVE'
+    '9DT0xfVU5TUEVDSUZJRUQQABIlCiFFWFRFUk5BTF9BR0VOVF9XSVJFX1BST1RPQ09MX0FVVE8Q'
+    'ARI4CjRFWFRFUk5BTF9BR0VOVF9XSVJFX1BST1RPQ09MX09QRU5BSV9DSEFUX0NPTVBMRVRJT0'
+    '5TEAISMQotRVhURVJOQUxfQUdFTlRfV0lSRV9QUk9UT0NPTF9PUEVOQUlfUkVTUE9OU0VTEAMS'
+    'MwovRVhURVJOQUxfQUdFTlRfV0lSRV9QUk9UT0NPTF9BTlRIUk9QSUNfTUVTU0FHRVMQBBIuCi'
+    'pFWFRFUk5BTF9BR0VOVF9XSVJFX1BST1RPQ09MX0dPT0dMRV9HRU1JTkkQBQ==');
+
 @$core.Deprecated('Use externalAgentDescriptor instead')
 const ExternalAgent$json = {
   '1': 'ExternalAgent',
@@ -76,6 +98,28 @@ const ExternalAgent$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'updatedAt'
     },
+    {
+      '1': 'wire_protocol',
+      '3': 10,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.ExternalAgentWireProtocol',
+      '10': 'wireProtocol'
+    },
+    {
+      '1': 'context_window_tokens',
+      '3': 11,
+      '4': 1,
+      '5': 5,
+      '10': 'contextWindowTokens'
+    },
+    {
+      '1': 'max_output_tokens',
+      '3': 12,
+      '4': 1,
+      '5': 5,
+      '10': 'maxOutputTokens'
+    },
   ],
 };
 
@@ -88,7 +132,10 @@ final $typed_data.Uint8List externalAgentDescriptor = $convert.base64Decode(
     'YWxSZWYSMQoUY3JlZGVudGlhbF9hdmFpbGFibGUYByABKAhSE2NyZWRlbnRpYWxBdmFpbGFibG'
     'USOQoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCWNyZWF0'
     'ZWRBdBI5Cgp1cGRhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJdX'
-    'BkYXRlZEF0');
+    'BkYXRlZEF0EkkKDXdpcmVfcHJvdG9jb2wYCiABKA4yJC50dXJpbmcudjEuRXh0ZXJuYWxBZ2Vu'
+    'dFdpcmVQcm90b2NvbFIMd2lyZVByb3RvY29sEjIKFWNvbnRleHRfd2luZG93X3Rva2VucxgLIA'
+    'EoBVITY29udGV4dFdpbmRvd1Rva2VucxIqChFtYXhfb3V0cHV0X3Rva2VucxgMIAEoBVIPbWF4'
+    'T3V0cHV0VG9rZW5z');
 
 @$core.Deprecated('Use createExternalAgentRequestDescriptor instead')
 const CreateExternalAgentRequest$json = {
@@ -106,6 +153,22 @@ const CreateExternalAgentRequest$json = {
     {'1': 'base_url', '3': 3, '4': 1, '5': 9, '10': 'baseUrl'},
     {'1': 'model', '3': 4, '4': 1, '5': 9, '10': 'model'},
     {'1': 'credential_ref', '3': 5, '4': 1, '5': 9, '10': 'credentialRef'},
+    {
+      '1': 'wire_protocol',
+      '3': 6,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.ExternalAgentWireProtocol',
+      '10': 'wireProtocol'
+    },
+    {
+      '1': 'context_window_tokens',
+      '3': 7,
+      '4': 1,
+      '5': 5,
+      '10': 'contextWindowTokens'
+    },
+    {'1': 'max_output_tokens', '3': 8, '4': 1, '5': 5, '10': 'maxOutputTokens'},
   ],
 };
 
@@ -114,7 +177,10 @@ final $typed_data.Uint8List createExternalAgentRequestDescriptor = $convert.base
     'ChpDcmVhdGVFeHRlcm5hbEFnZW50UmVxdWVzdBIhCgxkaXNwbGF5X25hbWUYASABKAlSC2Rpc3'
     'BsYXlOYW1lEjwKCHByb3ZpZGVyGAIgASgOMiAudHVyaW5nLnYxLkV4dGVybmFsQWdlbnRQcm92'
     'aWRlclIIcHJvdmlkZXISGQoIYmFzZV91cmwYAyABKAlSB2Jhc2VVcmwSFAoFbW9kZWwYBCABKA'
-    'lSBW1vZGVsEiUKDmNyZWRlbnRpYWxfcmVmGAUgASgJUg1jcmVkZW50aWFsUmVm');
+    'lSBW1vZGVsEiUKDmNyZWRlbnRpYWxfcmVmGAUgASgJUg1jcmVkZW50aWFsUmVmEkkKDXdpcmVf'
+    'cHJvdG9jb2wYBiABKA4yJC50dXJpbmcudjEuRXh0ZXJuYWxBZ2VudFdpcmVQcm90b2NvbFIMd2'
+    'lyZVByb3RvY29sEjIKFWNvbnRleHRfd2luZG93X3Rva2VucxgHIAEoBVITY29udGV4dFdpbmRv'
+    'd1Rva2VucxIqChFtYXhfb3V0cHV0X3Rva2VucxgIIAEoBVIPbWF4T3V0cHV0VG9rZW5z');
 
 @$core.Deprecated('Use updateExternalAgentRequestDescriptor instead')
 const UpdateExternalAgentRequest$json = {
@@ -133,6 +199,22 @@ const UpdateExternalAgentRequest$json = {
     {'1': 'base_url', '3': 4, '4': 1, '5': 9, '10': 'baseUrl'},
     {'1': 'model', '3': 5, '4': 1, '5': 9, '10': 'model'},
     {'1': 'credential_ref', '3': 6, '4': 1, '5': 9, '10': 'credentialRef'},
+    {
+      '1': 'wire_protocol',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.ExternalAgentWireProtocol',
+      '10': 'wireProtocol'
+    },
+    {
+      '1': 'context_window_tokens',
+      '3': 8,
+      '4': 1,
+      '5': 5,
+      '10': 'contextWindowTokens'
+    },
+    {'1': 'max_output_tokens', '3': 9, '4': 1, '5': 5, '10': 'maxOutputTokens'},
   ],
 };
 
@@ -142,7 +224,10 @@ final $typed_data.Uint8List updateExternalAgentRequestDescriptor = $convert.base
     'IhCgxkaXNwbGF5X25hbWUYAiABKAlSC2Rpc3BsYXlOYW1lEjwKCHByb3ZpZGVyGAMgASgOMiAu'
     'dHVyaW5nLnYxLkV4dGVybmFsQWdlbnRQcm92aWRlclIIcHJvdmlkZXISGQoIYmFzZV91cmwYBC'
     'ABKAlSB2Jhc2VVcmwSFAoFbW9kZWwYBSABKAlSBW1vZGVsEiUKDmNyZWRlbnRpYWxfcmVmGAYg'
-    'ASgJUg1jcmVkZW50aWFsUmVm');
+    'ASgJUg1jcmVkZW50aWFsUmVmEkkKDXdpcmVfcHJvdG9jb2wYByABKA4yJC50dXJpbmcudjEuRX'
+    'h0ZXJuYWxBZ2VudFdpcmVQcm90b2NvbFIMd2lyZVByb3RvY29sEjIKFWNvbnRleHRfd2luZG93'
+    'X3Rva2VucxgIIAEoBVITY29udGV4dFdpbmRvd1Rva2VucxIqChFtYXhfb3V0cHV0X3Rva2Vucx'
+    'gJIAEoBVIPbWF4T3V0cHV0VG9rZW5z');
 
 @$core.Deprecated('Use deleteExternalAgentRequestDescriptor instead')
 const DeleteExternalAgentRequest$json = {

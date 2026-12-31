@@ -1012,10 +1012,14 @@ func resolveEnqueueRouteTx(ctx context.Context, tx *sql.Tx, input EnqueueUserMes
 		return resolvedEnqueueRoute{}, ErrExternalAgentBaseURLInsecure
 	}
 	resolved.externalTarget = &ExternalAgentTarget{
-		AgentID:       routedAgent.AgentID,
-		DisplayName:   routedAgent.DisplayName,
-		BaseURL:       canonicalEndpoint.Canonical,
-		CredentialRef: routedAgent.CredentialRef,
+		AgentID:             routedAgent.AgentID,
+		DisplayName:         routedAgent.DisplayName,
+		BaseURL:             canonicalEndpoint.Canonical,
+		CredentialRef:       routedAgent.CredentialRef,
+		Provider:            routedAgent.Provider,
+		WireProtocol:        routedAgent.WireProtocol,
+		ContextWindowTokens: routedAgent.ContextWindowTokens,
+		MaxOutputTokens:     routedAgent.MaxOutputTokens,
 	}
 	resolved.externalAgentName = sql.NullString{String: routedAgent.DisplayName, Valid: true}
 	resolved.externalAgentHost = sql.NullString{String: canonicalEndpoint.Host, Valid: true}

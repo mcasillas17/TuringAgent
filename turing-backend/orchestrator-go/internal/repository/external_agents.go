@@ -16,28 +16,34 @@ import (
 // client of several and every one of these strings is copied into a job
 // payload for each message sent to the agent.
 const (
-	maxExternalAgentNameRunes          = 120
-	maxExternalAgentModelRunes         = 200
-	maxExternalAgentBaseURLRunes       = 500
-	maxExternalAgentCredentialRefRunes = 64
+	maxExternalAgentNameRunes           = 120
+	maxExternalAgentModelRunes          = 200
+	maxExternalAgentBaseURLRunes        = 500
+	maxExternalAgentCredentialRefRunes  = 64
+	maxExternalAgentContextWindowTokens = 16 * 1024 * 1024
+	maxExternalAgentMaxOutputTokens     = maxExternalAgentContextWindowTokens - 1
 )
 
 var (
-	ErrExternalAgentNotFound            = errors.New("agent not found")
-	ErrExternalAgentNameTaken           = errors.New("an agent with that name already exists")
-	ErrExternalAgentNameEmpty           = errors.New("agent name is required")
-	ErrExternalAgentNameTooLong         = errors.New("agent name is too long")
-	ErrExternalAgentModelEmpty          = errors.New("agent model is required")
-	ErrExternalAgentModelTooLong        = errors.New("agent model is too long")
-	ErrExternalAgentBaseURLEmpty        = errors.New("agent base URL is required")
-	ErrExternalAgentBaseURLInvalid      = errors.New("agent base URL must be an absolute http or https URL with no query or fragment")
-	ErrExternalAgentBaseURLTooLong      = errors.New("agent base URL is too long")
-	ErrExternalAgentBaseURLInsecure     = errors.New("a base URL that is not on this machine must use https")
-	ErrExternalAgentBaseURLCredentials  = errors.New("agent base URL must not carry a username or password")
-	ErrExternalAgentCredentialRefEmpty  = errors.New("agent credential name is required")
-	ErrExternalAgentCredentialRefFormat = errors.New("agent credential name may only contain letters, digits, dot, dash and underscore")
-	ErrExternalAgentCredentialRefLong   = errors.New("agent credential name is too long")
-	ErrExternalAgentProviderInvalid     = errors.New("agent provider is unsupported")
+	ErrExternalAgentNotFound             = errors.New("agent not found")
+	ErrExternalAgentNameTaken            = errors.New("an agent with that name already exists")
+	ErrExternalAgentNameEmpty            = errors.New("agent name is required")
+	ErrExternalAgentNameTooLong          = errors.New("agent name is too long")
+	ErrExternalAgentModelEmpty           = errors.New("agent model is required")
+	ErrExternalAgentModelTooLong         = errors.New("agent model is too long")
+	ErrExternalAgentBaseURLEmpty         = errors.New("agent base URL is required")
+	ErrExternalAgentBaseURLInvalid       = errors.New("agent base URL must be an absolute http or https URL with no query or fragment")
+	ErrExternalAgentBaseURLTooLong       = errors.New("agent base URL is too long")
+	ErrExternalAgentBaseURLInsecure      = errors.New("a base URL that is not on this machine must use https")
+	ErrExternalAgentBaseURLCredentials   = errors.New("agent base URL must not carry a username or password")
+	ErrExternalAgentCredentialRefEmpty   = errors.New("agent credential name is required")
+	ErrExternalAgentCredentialRefFormat  = errors.New("agent credential name may only contain letters, digits, dot, dash and underscore")
+	ErrExternalAgentCredentialRefLong    = errors.New("agent credential name is too long")
+	ErrExternalAgentProviderInvalid      = errors.New("agent provider is unsupported")
+	ErrExternalAgentWireProtocolInvalid  = errors.New("agent wire protocol is unsupported")
+	ErrExternalAgentContextWindowInvalid = errors.New("agent context window tokens must be 0 or between 2 and 16777216")
+	ErrExternalAgentMaxOutputInvalid     = errors.New("agent max output tokens must be 0 or between 1 and 16777215")
+	ErrExternalAgentTokenBudgetInvalid   = errors.New("agent max output tokens requires a larger context window")
 )
 
 // externalAgentProviders is the closed set the column accepts. Kept as strings
@@ -51,25 +57,36 @@ var externalAgentProviders = map[string]struct{}{
 	"other":     {},
 }
 
+var externalAgentWireProtocols = map[string]struct{}{
+	"auto":                    {},
+	"openai_chat_completions": {},
+	"openai_responses":        {},
+	"anthropic_messages":      {},
+	"google_gemini":           {},
+}
+
 // ExternalAgent is an assistant that does not run on this machine.
 //
 // There is no API key field, and that is the point: CredentialRef names a key
 // the backend resolves from its own environment. See 0007_agents.sql.
 type ExternalAgent struct {
-	AgentID       string
-	DisplayName   string
-	Provider      string
-	BaseURL       string
-	Model         string
-	CredentialRef string
-	CreatedAt     string
-	UpdatedAt     string
+	AgentID             string
+	DisplayName         string
+	Provider            string
+	BaseURL             string
+	Model               string
+	CredentialRef       string
+	WireProtocol        string
+	ContextWindowTokens int
+	MaxOutputTokens     int
+	CreatedAt           string
+	UpdatedAt           string
 }
 
 // externalAgentColumns is the one place the column list lives. Every read below
 // selects exactly this and scans it with scanExternalAgent, so adding a column
 // is one edit rather than four that must agree.
-const externalAgentColumns = `id, display_name, provider, base_url, model, credential_ref, created_at, updated_at`
+const externalAgentColumns = `id, display_name, provider, base_url, model, credential_ref, wire_protocol, context_window_tokens, max_output_tokens, created_at, updated_at`
 
 // scanRow is what *sql.Row and *sql.Rows have in common, so one scan serves
 // single-row reads inside and outside a transaction as well as list reads.
@@ -80,17 +97,22 @@ type scanRow interface {
 func scanExternalAgent(row scanRow) (ExternalAgent, error) {
 	var agent ExternalAgent
 	err := row.Scan(&agent.AgentID, &agent.DisplayName, &agent.Provider, &agent.BaseURL,
-		&agent.Model, &agent.CredentialRef, &agent.CreatedAt, &agent.UpdatedAt)
+		&agent.Model, &agent.CredentialRef, &agent.WireProtocol,
+		&agent.ContextWindowTokens, &agent.MaxOutputTokens,
+		&agent.CreatedAt, &agent.UpdatedAt)
 	return agent, err
 }
 
 // ExternalAgentInput is what a caller supplies for a create or an update.
 type ExternalAgentInput struct {
-	DisplayName   string
-	Provider      string
-	BaseURL       string
-	Model         string
-	CredentialRef string
+	DisplayName         string
+	Provider            string
+	BaseURL             string
+	Model               string
+	CredentialRef       string
+	WireProtocol        string
+	ContextWindowTokens int
+	MaxOutputTokens     int
 }
 
 // ExternalAgentTarget is what a queued job carries: enough to reach the agent
@@ -102,19 +124,30 @@ type ExternalAgentInput struct {
 // queued job's target to empty strings, which would route a run that was meant
 // for a cloud agent at an empty base URL.
 type ExternalAgentTarget struct {
-	AgentID       string `json:"agentId"`
-	DisplayName   string `json:"displayName"`
-	BaseURL       string `json:"baseUrl"`
-	CredentialRef string `json:"credentialRef"`
+	AgentID             string `json:"agentId"`
+	DisplayName         string `json:"displayName"`
+	BaseURL             string `json:"baseUrl"`
+	CredentialRef       string `json:"credentialRef"`
+	Provider            string `json:"provider,omitempty"`
+	WireProtocol        string `json:"wireProtocol,omitempty"`
+	ContextWindowTokens int    `json:"contextWindowTokens,omitempty"`
+	MaxOutputTokens     int    `json:"maxOutputTokens,omitempty"`
 }
 
 func validateExternalAgent(input ExternalAgentInput) (ExternalAgentInput, error) {
+	wireProtocol := strings.TrimSpace(strings.ToLower(input.WireProtocol))
+	if wireProtocol == "" {
+		wireProtocol = "auto"
+	}
 	cleaned := ExternalAgentInput{
-		DisplayName:   strings.TrimSpace(input.DisplayName),
-		Provider:      strings.TrimSpace(strings.ToLower(input.Provider)),
-		BaseURL:       strings.TrimSpace(input.BaseURL),
-		Model:         strings.TrimSpace(input.Model),
-		CredentialRef: strings.TrimSpace(input.CredentialRef),
+		DisplayName:         strings.TrimSpace(input.DisplayName),
+		Provider:            strings.TrimSpace(strings.ToLower(input.Provider)),
+		BaseURL:             strings.TrimSpace(input.BaseURL),
+		Model:               strings.TrimSpace(input.Model),
+		CredentialRef:       strings.TrimSpace(input.CredentialRef),
+		WireProtocol:        wireProtocol,
+		ContextWindowTokens: input.ContextWindowTokens,
+		MaxOutputTokens:     input.MaxOutputTokens,
 	}
 	switch {
 	case cleaned.DisplayName == "":
@@ -128,6 +161,18 @@ func validateExternalAgent(input ExternalAgentInput) (ExternalAgentInput, error)
 	}
 	if _, ok := externalAgentProviders[cleaned.Provider]; !ok {
 		return ExternalAgentInput{}, ErrExternalAgentProviderInvalid
+	}
+	if _, ok := externalAgentWireProtocols[cleaned.WireProtocol]; !ok {
+		return ExternalAgentInput{}, ErrExternalAgentWireProtocolInvalid
+	}
+	if cleaned.ContextWindowTokens < 0 || cleaned.ContextWindowTokens == 1 || cleaned.ContextWindowTokens > maxExternalAgentContextWindowTokens {
+		return ExternalAgentInput{}, ErrExternalAgentContextWindowInvalid
+	}
+	if cleaned.MaxOutputTokens < 0 || cleaned.MaxOutputTokens > maxExternalAgentMaxOutputTokens {
+		return ExternalAgentInput{}, ErrExternalAgentMaxOutputInvalid
+	}
+	if cleaned.MaxOutputTokens > 0 && (cleaned.ContextWindowTokens == 0 || cleaned.MaxOutputTokens >= cleaned.ContextWindowTokens) {
+		return ExternalAgentInput{}, ErrExternalAgentTokenBudgetInvalid
 	}
 	canonicalBaseURL, err := validateExternalAgentBaseURL(cleaned.BaseURL)
 	if err != nil {
@@ -218,19 +263,23 @@ func (r *Repository) CreateExternalAgent(ctx context.Context, input ExternalAgen
 	}
 	createdAt := now()
 	agent := ExternalAgent{
-		AgentID:       ids.New("agent"),
-		DisplayName:   cleaned.DisplayName,
-		Provider:      cleaned.Provider,
-		BaseURL:       cleaned.BaseURL,
-		Model:         cleaned.Model,
-		CredentialRef: cleaned.CredentialRef,
-		CreatedAt:     createdAt,
-		UpdatedAt:     createdAt,
+		AgentID:             ids.New("agent"),
+		DisplayName:         cleaned.DisplayName,
+		Provider:            cleaned.Provider,
+		BaseURL:             cleaned.BaseURL,
+		Model:               cleaned.Model,
+		CredentialRef:       cleaned.CredentialRef,
+		WireProtocol:        cleaned.WireProtocol,
+		ContextWindowTokens: cleaned.ContextWindowTokens,
+		MaxOutputTokens:     cleaned.MaxOutputTokens,
+		CreatedAt:           createdAt,
+		UpdatedAt:           createdAt,
 	}
 	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO external_agents (id, display_name, provider, base_url, model, credential_ref, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		agent.AgentID, agent.DisplayName, agent.Provider, agent.BaseURL, agent.Model, agent.CredentialRef, createdAt, createdAt)
+		INSERT INTO external_agents (id, display_name, provider, base_url, model, credential_ref, wire_protocol, context_window_tokens, max_output_tokens, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		agent.AgentID, agent.DisplayName, agent.Provider, agent.BaseURL, agent.Model, agent.CredentialRef,
+		agent.WireProtocol, agent.ContextWindowTokens, agent.MaxOutputTokens, createdAt, createdAt)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return ExternalAgent{}, ErrExternalAgentNameTaken
@@ -247,9 +296,10 @@ func (r *Repository) UpdateExternalAgent(ctx context.Context, agentID string, in
 	}
 	result, err := r.db.ExecContext(ctx, `
 		UPDATE external_agents
-		SET display_name = ?, provider = ?, base_url = ?, model = ?, credential_ref = ?, updated_at = ?
+		SET display_name = ?, provider = ?, base_url = ?, model = ?, credential_ref = ?, wire_protocol = ?, context_window_tokens = ?, max_output_tokens = ?, updated_at = ?
 		WHERE id = ?`,
-		cleaned.DisplayName, cleaned.Provider, cleaned.BaseURL, cleaned.Model, cleaned.CredentialRef, now(), agentID)
+		cleaned.DisplayName, cleaned.Provider, cleaned.BaseURL, cleaned.Model, cleaned.CredentialRef,
+		cleaned.WireProtocol, cleaned.ContextWindowTokens, cleaned.MaxOutputTokens, now(), agentID)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return ExternalAgent{}, ErrExternalAgentNameTaken
@@ -457,7 +507,7 @@ func (r *Repository) GetSessionAgent(ctx context.Context, sessionID string) (Ext
 // the enqueue transaction, so the two can never disagree about what a
 // conversation's destination is.
 const sessionAgentQuery = `
-	SELECT a.id, a.display_name, a.provider, a.base_url, a.model, a.credential_ref, a.created_at, a.updated_at
+	SELECT a.id, a.display_name, a.provider, a.base_url, a.model, a.credential_ref, a.wire_protocol, a.context_window_tokens, a.max_output_tokens, a.created_at, a.updated_at
 	FROM session_external_agent r
 	JOIN external_agents a ON a.id = r.agent_id
 	WHERE r.session_id = ?`

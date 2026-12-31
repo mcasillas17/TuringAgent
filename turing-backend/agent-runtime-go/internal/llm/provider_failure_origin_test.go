@@ -68,6 +68,29 @@ func producedProviderErrorCodes(t *testing.T) map[string]struct{} {
 	} {
 		produced[classifyOpenAIError(envelope.errorType, envelope.errorCode)] = struct{}{}
 	}
+	for _, anthropicType := range []string{
+		"billing_error",
+		"authentication_error",
+		"invalid_request_error",
+		"rate_limit_error",
+		"overloaded_error",
+		"something_new",
+	} {
+		produced[classifyAnthropicError(anthropicType)] = struct{}{}
+	}
+	for _, geminiCase := range []struct {
+		status  int
+		name    string
+		details []geminiErrorDetail
+	}{
+		{status: 429, name: "RESOURCE_EXHAUSTED", details: []geminiErrorDetail{{Type: "type.googleapis.com/google.rpc.QuotaFailure"}}},
+		{status: 429, name: "RESOURCE_EXHAUSTED"},
+		{status: 401, name: "UNAUTHENTICATED"},
+		{status: 400, name: "INVALID_ARGUMENT"},
+		{status: 0, name: "UNKNOWN_CUSTOM_STATUS"},
+	} {
+		produced[classifyGeminiError(geminiCase.status, geminiCase.name, geminiCase.details)] = struct{}{}
+	}
 	return produced
 }
 

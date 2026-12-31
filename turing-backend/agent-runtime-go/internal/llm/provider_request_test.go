@@ -14,28 +14,78 @@ import (
 const providerRequestByteBudgetForTest = maxProviderRequestBytes
 
 type providerRequestFixture struct {
-	name         string
-	model        string
-	responseBody string
-	newProvider  func(string, *http.Client) Provider
+	name             string
+	model            string
+	responseBody     string
+	calibratedTokens bool
+	newProvider      func(string, *http.Client) Provider
+	marshalBody      func(Provider, ChatRequest) ([]byte, error)
 }
 
 func providerRequestFixtures() []providerRequestFixture {
 	return []providerRequestFixture{
 		{
-			name:         "OpenAI-compatible",
-			model:        "gpt-4o-mini",
-			responseBody: "data: [DONE]\n\n",
+			name:             "OpenAI-compatible",
+			model:            "gpt-4o-mini",
+			responseBody:     "data: [DONE]\n\n",
+			calibratedTokens: true,
 			newProvider: func(baseURL string, client *http.Client) Provider {
 				return NewOpenAICompatible(baseURL, "", client)
 			},
+			marshalBody: func(p Provider, req ChatRequest) ([]byte, error) {
+				body, _, err := p.(*OpenAICompatible).marshalRequest(req)
+				return body, err
+			},
 		},
 		{
-			name:         "Ollama",
-			model:        "llama3.2",
-			responseBody: `{"done":true,"done_reason":"stop"}` + "\n",
+			name:             "OpenAI Responses",
+			model:            "gpt-6",
+			responseBody:     "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{}}\n\n",
+			calibratedTokens: true,
+			newProvider: func(baseURL string, client *http.Client) Provider {
+				return NewOpenAIResponses(baseURL, "", client)
+			},
+			marshalBody: func(p Provider, req ChatRequest) ([]byte, error) {
+				body, _, err := p.(*OpenAIResponses).marshalRequest(req)
+				return body, err
+			},
+		},
+		{
+			name:             "Anthropic",
+			model:            "claude-sonnet-4-5",
+			responseBody:     "event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+			calibratedTokens: true,
+			newProvider: func(baseURL string, client *http.Client) Provider {
+				return NewAnthropic(baseURL, "", client)
+			},
+			marshalBody: func(p Provider, req ChatRequest) ([]byte, error) {
+				body, _, err := p.(*Anthropic).marshalRequest(req)
+				return body, err
+			},
+		},
+		{
+			name:             "Gemini",
+			model:            "gemini-2.5-pro",
+			responseBody:     "data: {\"candidates\":[{\"finishReason\":\"STOP\"}]}\n\n",
+			calibratedTokens: true,
+			newProvider: func(baseURL string, client *http.Client) Provider {
+				return NewGemini(baseURL, "", client)
+			},
+			marshalBody: func(p Provider, req ChatRequest) ([]byte, error) {
+				body, _, err := p.(*Gemini).marshalRequest(req)
+				return body, err
+			},
+		},
+		{
+			name:             "Ollama",
+			model:            "llama3.2",
+			responseBody:     `{"done":true,"done_reason":"stop"}` + "\n",
+			calibratedTokens: false,
 			newProvider: func(baseURL string, client *http.Client) Provider {
 				return NewOllama(baseURL, client)
+			},
+			marshalBody: func(p Provider, req ChatRequest) ([]byte, error) {
+				return p.(*Ollama).marshalRequest(req)
 			},
 		},
 	}
@@ -104,8 +154,13 @@ func TestProviderRequestEstimateMatchesExactWireBody(t *testing.T) {
 				t.Fatalf("StreamChat failed: %v", err)
 			}
 			collectEvents(events)
-			if wireBytes := len(<-bodies); estimate != wireBytes {
-				t.Fatalf("estimate = %d, exact wire body = %d bytes", estimate, wireBytes)
+			wireBody := <-bodies
+			want := len(wireBody)
+			if fixture.calibratedTokens {
+				want = EstimateWireTokens(wireBody)
+			}
+			if estimate != want {
+				t.Fatalf("estimate = %d, want %d for exact wire body (%d bytes)", estimate, want, len(wireBody))
 			}
 		})
 	}
@@ -193,23 +248,23 @@ func TestProviderRequestBudgetAllowsExactSerializedBoundary(t *testing.T) {
 				}
 			}
 			bestContentBytes := 0
-			bestEstimate := 0
+			bestWireBytes := 0
 			for low, high := 0, providerRequestByteBudgetForTest; low <= high; {
 				middle := low + (high-low)/2
-				estimate, err := EstimateRequestTokens(provider, requestWithContentBytes(middle))
+				body, err := fixture.marshalBody(provider, requestWithContentBytes(middle))
 				if err != nil {
 					t.Fatal(err)
 				}
-				if estimate <= providerRequestByteBudgetForTest {
+				if len(body) <= providerRequestByteBudgetForTest {
 					bestContentBytes = middle
-					bestEstimate = estimate
+					bestWireBytes = len(body)
 					low = middle + 1
 				} else {
 					high = middle - 1
 				}
 			}
-			if bestEstimate != providerRequestByteBudgetForTest {
-				t.Fatalf("largest accepted estimate = %d, want exact boundary %d", bestEstimate, providerRequestByteBudgetForTest)
+			if bestWireBytes != providerRequestByteBudgetForTest {
+				t.Fatalf("largest accepted wire size = %d, want exact boundary %d", bestWireBytes, providerRequestByteBudgetForTest)
 			}
 
 			events, err := provider.StreamChat(context.Background(), requestWithContentBytes(bestContentBytes))

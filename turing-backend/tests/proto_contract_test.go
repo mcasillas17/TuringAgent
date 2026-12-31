@@ -1410,6 +1410,50 @@ func TestMCPRegistryAuditPayloadProtoContract(t *testing.T) {
 	assertProtoField(t, auditPayload, "server_name", 3, protoreflect.StringKind, false, "")
 }
 
+func TestExternalAgentProvidersAndBudgetsProtoContract(t *testing.T) {
+	agents := turingv1.File_turing_v1_agents_proto
+	assertProtoEnumValues(t, agents.Enums().ByName("ExternalAgentWireProtocol"), map[protoreflect.Name]protoreflect.EnumNumber{
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_UNSPECIFIED":             0,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO":                    1,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS": 2,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES":        3,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES":      4,
+		"EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI":           5,
+	})
+
+	agent := agents.Messages().ByName("ExternalAgent")
+	assertProtoField(t, agent, "wire_protocol", 10, protoreflect.EnumKind, false, "")
+	assertProtoField(t, agent, "context_window_tokens", 11, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, agent, "max_output_tokens", 12, protoreflect.Int32Kind, false, "")
+
+	createReq := agents.Messages().ByName("CreateExternalAgentRequest")
+	assertProtoField(t, createReq, "wire_protocol", 6, protoreflect.EnumKind, false, "")
+	assertProtoField(t, createReq, "context_window_tokens", 7, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, createReq, "max_output_tokens", 8, protoreflect.Int32Kind, false, "")
+
+	updateReq := agents.Messages().ByName("UpdateExternalAgentRequest")
+	assertProtoField(t, updateReq, "wire_protocol", 7, protoreflect.EnumKind, false, "")
+	assertProtoField(t, updateReq, "context_window_tokens", 8, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, updateReq, "max_output_tokens", 9, protoreflect.Int32Kind, false, "")
+
+	externalTarget := turingv1.File_turing_v1_runtime_proto.Messages().ByName("ExternalAgentTarget")
+	assertProtoField(t, externalTarget, "provider", 5, protoreflect.EnumKind, false, "")
+	assertProtoField(t, externalTarget, "wire_protocol", 6, protoreflect.EnumKind, false, "")
+	assertProtoField(t, externalTarget, "context_window_tokens", 7, protoreflect.Int32Kind, false, "")
+	assertProtoField(t, externalTarget, "max_output_tokens", 8, protoreflect.Int32Kind, false, "")
+	assertProtoFieldMembers(t, externalTarget, map[protoreflect.Name]protoreflect.FieldNumber{
+		"display_name": 1, "base_url": 2, "credential_ref": 3, "agent_id": 4,
+		"provider": 5, "wire_protocol": 6, "context_window_tokens": 7, "max_output_tokens": 8,
+	})
+
+	tokenUsage := turingv1.File_turing_v1_runtime_proto.Messages().ByName("RunTokenUsage")
+	assertProtoField(t, tokenUsage, "cache_read_tokens", 3, protoreflect.Int64Kind, false, "")
+	assertProtoField(t, tokenUsage, "cache_creation_tokens", 4, protoreflect.Int64Kind, false, "")
+	assertProtoFieldMembers(t, tokenUsage, map[protoreflect.Name]protoreflect.FieldNumber{
+		"input_tokens": 1, "output_tokens": 2, "cache_read_tokens": 3, "cache_creation_tokens": 4,
+	})
+}
+
 func assertProtoField(t *testing.T, message protoreflect.MessageDescriptor, name protoreflect.Name, number protoreflect.FieldNumber, kind protoreflect.Kind, repeated bool, messageType protoreflect.FullName) {
 	t.Helper()
 	if message == nil {

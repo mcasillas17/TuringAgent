@@ -221,6 +221,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0033_unattended_quiet",
 		"0034_device_identity",
 		"0035_web_tools",
+		"0036_external_agent_providers_and_budgets",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -753,8 +754,42 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0035" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0035", got)
+	if got != "0036" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0036", got)
+	}
+}
+
+func TestExternalAgentProvidersAndBudgetsMigrationBackfillsDefaults(t *testing.T) {
+	ctx := context.Background()
+	database := databaseBeforeMigration(t, ctx, "0036_external_agent_providers_and_budgets.sql")
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO external_agents (id, display_name, provider, base_url, model, credential_ref, created_at, updated_at)
+		VALUES ('agent_legacy', 'Claude', 'anthropic', 'https://api.anthropic.com/v1', 'claude-sonnet-4-5', 'claude', '2026-10-01T00:00:00Z', '2026-10-01T00:00:00Z')
+	`); err != nil {
+		t.Fatal(err)
+	}
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatal(err)
+	}
+
+	var displayName, provider, baseURL, model, credentialRef, wireProtocol string
+	var contextWindowTokens, maxOutputTokens int
+	if err := database.QueryRowContext(ctx, `
+		SELECT display_name, provider, base_url, model, credential_ref, wire_protocol, context_window_tokens, max_output_tokens
+		FROM external_agents
+		WHERE id = 'agent_legacy'
+	`).Scan(&displayName, &provider, &baseURL, &model, &credentialRef, &wireProtocol, &contextWindowTokens, &maxOutputTokens); err != nil {
+		t.Fatal(err)
+	}
+	if displayName != "Claude" || provider != "anthropic" ||
+		baseURL != "https://api.anthropic.com/v1" || model != "claude-sonnet-4-5" ||
+		credentialRef != "claude" {
+		t.Fatalf("upgraded existing fields = %q/%q/%q/%q/%q, want original row intact",
+			displayName, provider, baseURL, model, credentialRef)
+	}
+	if wireProtocol != "auto" || contextWindowTokens != 0 || maxOutputTokens != 0 {
+		t.Fatalf("upgraded defaults = protocol %q context %d maxOutput %d, want auto / 0 / 0",
+			wireProtocol, contextWindowTokens, maxOutputTokens)
 	}
 }
 

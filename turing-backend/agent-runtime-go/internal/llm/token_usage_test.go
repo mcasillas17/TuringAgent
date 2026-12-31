@@ -357,6 +357,19 @@ func TestOpenAIRequestAsksForStreamedUsage(t *testing.T) {
 	}
 }
 
+func TestOpenAICapturesCachedPromptTokens(t *testing.T) {
+	got := streamOpenAIEvents(t,
+		"data: "+`{"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`+"\n\n"+
+			"data: "+`{"choices":[],"usage":{"prompt_tokens":200,"completion_tokens":30,"prompt_tokens_details":{"cached_tokens":150}}}`+"\n\n"+
+			"data: [DONE]\n\n")
+
+	assertEventTypes(t, got, "completed")
+	assertTokenUsage(t, got[0].Usage, 200, 30)
+	if got[0].Usage.CacheReadTokens == nil || *got[0].Usage.CacheReadTokens != 150 {
+		t.Fatalf("CacheReadTokens = %+v, want 150", got[0].Usage.CacheReadTokens)
+	}
+}
+
 func assertEventTypes(t *testing.T, events []StreamEvent, want ...string) {
 	t.Helper()
 	if len(events) != len(want) {

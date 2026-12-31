@@ -111,6 +111,34 @@ func TestRunTokenAccumulatorDiscardsAnOverflowingSum(t *testing.T) {
 	}
 }
 
+func TestRunTokenAccumulatorSumsCacheTokensAcrossTurns(t *testing.T) {
+	var accumulator runTokenAccumulator
+	accumulator.add(&llm.TokenUsage{
+		InputTokens:         llm.TokenCount(150),
+		OutputTokens:        llm.TokenCount(20),
+		CacheCreationTokens: llm.TokenCount(100),
+	})
+	accumulator.add(&llm.TokenUsage{
+		InputTokens:     llm.TokenCount(160),
+		OutputTokens:    llm.TokenCount(15),
+		CacheReadTokens: llm.TokenCount(120),
+	})
+
+	usage := accumulator.reported()
+	if usage == nil {
+		t.Fatal("usage = nil")
+	}
+	if usage.GetInputTokens() != 310 || usage.GetOutputTokens() != 35 {
+		t.Fatalf("usage = %d/%d, want 310/35", usage.GetInputTokens(), usage.GetOutputTokens())
+	}
+	if usage.CacheReadTokens == nil || usage.GetCacheReadTokens() != 120 {
+		t.Fatalf("cache read = %v, want 120", usage.CacheReadTokens)
+	}
+	if usage.CacheCreationTokens == nil || usage.GetCacheCreationTokens() != 100 {
+		t.Fatalf("cache creation = %v, want 100", usage.CacheCreationTokens)
+	}
+}
+
 func newTokenUsageAssistant(provider llm.Provider) *GeneralAssistant {
 	return NewGeneralAssistant(
 		map[turingv1.ModelProvider]llm.Provider{turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA: provider},

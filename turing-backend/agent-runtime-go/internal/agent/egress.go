@@ -231,7 +231,7 @@ func validateEgressProvider(job *turingv1.AgentJob, provider llm.Provider) error
 		return nil
 	}
 	decision := job.GetEgressDecision()
-	if provider.ID() != "openai_compatible" {
+	if !llm.IsRemoteProviderID(provider.ID()) {
 		return errors.New("remote run resolved to a non-remote provider")
 	}
 	remote, ok := provider.(llm.EgressProvider)

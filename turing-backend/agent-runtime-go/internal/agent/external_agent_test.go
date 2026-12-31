@@ -813,3 +813,317 @@ func bindRuntimeMemory(job *turingv1.AgentJob) {
 		job.EgressDecision.MemorySnapshotFingerprint = fingerprint
 	}
 }
+
+func TestExternalAgentProviderSelectsNativeAndExplicitProtocols(t *testing.T) {
+	resolve := NewExternalAgentProviderFunc(
+		map[string]string{"key": "sk-test"},
+		32768,
+		2048,
+		http.DefaultClient,
+	)
+
+	cases := []struct {
+		name       string
+		target     *turingv1.ExternalAgentTarget
+		wantID     string
+		wantWindow int
+		wantOutput int
+	}{
+		{
+			name: "anthropic auto on native endpoint",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:             "agent_ant",
+				DisplayName:         "Claude",
+				Provider:            turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+				WireProtocol:        turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+				BaseUrl:             "https://api.anthropic.com/v1",
+				CredentialRef:       "key",
+				ContextWindowTokens: 200000,
+				MaxOutputTokens:     8192,
+			},
+			wantID:     "anthropic",
+			wantWindow: 200000,
+			wantOutput: 8192,
+		},
+		{
+			name: "anthropic auto on OpenAI-compatible proxy falls back",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:       "agent_ant_proxy",
+				DisplayName:   "Claude via OpenRouter",
+				Provider:      turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+				WireProtocol:  turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+				BaseUrl:       "https://openrouter.ai/api/v1",
+				CredentialRef: "key",
+			},
+			wantID:     "openai_compatible",
+			wantWindow: 32768,
+			wantOutput: 2048,
+		},
+		{
+			name: "anthropic auto on custom corporate gateway stays OpenAI-compatible",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:       "agent_ant_gw",
+				DisplayName:   "Claude via Gateway",
+				Provider:      turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+				WireProtocol:  turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+				BaseUrl:       "https://gateway.example.internal/v1",
+				CredentialRef: "key",
+			},
+			wantID:     "openai_compatible",
+			wantWindow: 32768,
+			wantOutput: 2048,
+		},
+		{
+			name: "google auto on Vertex OpenAPI compatible endpoint stays OpenAI-compatible",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:       "agent_vertex_shim",
+				DisplayName:   "Vertex Gemini",
+				Provider:      turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_GOOGLE,
+				WireProtocol:  turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+				BaseUrl:       "https://us-central1-aiplatform.googleapis.com/v1/projects/p/locations/us-central1/endpoints/openapi",
+				CredentialRef: "key",
+			},
+			wantID:     "openai_compatible",
+			wantWindow: 32768,
+			wantOutput: 2048,
+		},
+		{
+			name: "context-only small override clamps inherited default output safely",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:             "agent_small_ctx",
+				DisplayName:         "Small Window",
+				Provider:            turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_OPENAI,
+				WireProtocol:        turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+				BaseUrl:             "https://api.openai.com/v1",
+				CredentialRef:       "key",
+				ContextWindowTokens: 2048,
+			},
+			wantID:     "openai_compatible",
+			wantWindow: 2048,
+			wantOutput: 512,
+		},
+		{
+			name: "google auto on native endpoint",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:             "agent_gem",
+				DisplayName:         "Gemini",
+				Provider:            turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_GOOGLE,
+				WireProtocol:        turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+				BaseUrl:             "https://generativelanguage.googleapis.com/v1beta",
+				CredentialRef:       "key",
+				ContextWindowTokens: 1048576,
+				MaxOutputTokens:     8192,
+			},
+			wantID:     "gemini",
+			wantWindow: 1048576,
+			wantOutput: 8192,
+		},
+		{
+			name: "google auto on legacy /v1beta/openai shim stays OpenAI-compatible",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:       "agent_gem_shim",
+				DisplayName:   "Gemini Legacy",
+				Provider:      turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_GOOGLE,
+				WireProtocol:  turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+				BaseUrl:       "https://generativelanguage.googleapis.com/v1beta/openai",
+				CredentialRef: "key",
+			},
+			wantID:     "openai_compatible",
+			wantWindow: 32768,
+			wantOutput: 2048,
+		},
+		{
+			name: "openai explicit responses protocol",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:             "agent_oai_resp",
+				DisplayName:         "ChatGPT Responses",
+				Provider:            turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_OPENAI,
+				WireProtocol:        turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES,
+				BaseUrl:             "https://api.openai.com/v1",
+				CredentialRef:       "key",
+				ContextWindowTokens: 128000,
+				MaxOutputTokens:     16384,
+			},
+			wantID:     "openai_responses",
+			wantWindow: 128000,
+			wantOutput: 16384,
+		},
+		{
+			name: "xai auto stays OpenAI-compatible",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:             "agent_xai",
+				DisplayName:         "Grok",
+				Provider:            turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_XAI,
+				WireProtocol:        turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_AUTO,
+				BaseUrl:             "https://api.x.ai/v1",
+				CredentialRef:       "key",
+				ContextWindowTokens: 131072,
+			},
+			wantID:     "openai_compatible",
+			wantWindow: 131072,
+			wantOutput: 2048,
+		},
+		{
+			name: "explicit chat completions overrides anthropic native",
+			target: &turingv1.ExternalAgentTarget{
+				AgentId:       "agent_ant_explicit",
+				DisplayName:   "Claude Compat",
+				Provider:      turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+				WireProtocol:  turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_CHAT_COMPLETIONS,
+				BaseUrl:       "https://api.anthropic.com/v1",
+				CredentialRef: "key",
+			},
+			wantID:     "openai_compatible",
+			wantWindow: 32768,
+			wantOutput: 2048,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			provider, err := resolve(tc.target)
+			if err != nil {
+				t.Fatalf("resolve failed: %v", err)
+			}
+			if provider.ID() != tc.wantID {
+				t.Fatalf("provider.ID() = %q, want %q", provider.ID(), tc.wantID)
+			}
+			if provider.ContextWindowTokens() != tc.wantWindow || provider.MaxOutputTokens() != tc.wantOutput {
+				t.Fatalf("limits = %d/%d, want %d/%d",
+					provider.ContextWindowTokens(), provider.MaxOutputTokens(), tc.wantWindow, tc.wantOutput)
+			}
+		})
+	}
+}
+
+func TestExternalAgentProviderRejectsInvalidBudgetsAndUnknownProtocol(t *testing.T) {
+	resolve := NewExternalAgentProviderFunc(map[string]string{"key": "sk-test"}, 32768, 2048, http.DefaultClient)
+
+	badTargets := []*turingv1.ExternalAgentTarget{
+		{BaseUrl: "https://api.openai.com/v1", CredentialRef: "key", ContextWindowTokens: -1},
+		{BaseUrl: "https://api.openai.com/v1", CredentialRef: "key", MaxOutputTokens: -1},
+		{BaseUrl: "https://api.openai.com/v1", CredentialRef: "key", ContextWindowTokens: 4096, MaxOutputTokens: 4096},
+		{BaseUrl: "https://api.openai.com/v1", CredentialRef: "key", WireProtocol: turingv1.ExternalAgentWireProtocol(99)},
+	}
+	for i, target := range badTargets {
+		if _, err := resolve(target); err == nil {
+			t.Fatalf("case %d: resolve unexpectedly succeeded for %+v", i, target)
+		}
+	}
+}
+
+func TestRoutedNativeProvidersExecuteUnderEgressDisclosure(t *testing.T) {
+	tests := []struct {
+		name          string
+		provider      turingv1.ExternalAgentProvider
+		protocol      turingv1.ExternalAgentWireProtocol
+		model         string
+		wantPath      string
+		wantCacheRead int64
+		sseBody       string
+	}{
+		{
+			name:          "native Anthropic Messages",
+			provider:      turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_ANTHROPIC,
+			protocol:      turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_ANTHROPIC_MESSAGES,
+			model:         "claude-sonnet-4-5",
+			wantPath:      "/v1/messages",
+			wantCacheRead: 20,
+			sseBody: "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":10,\"cache_read_input_tokens\":20}}}\n\n" +
+				"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n" +
+				"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"from claude\"}}\n\n" +
+				"event: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\n" +
+				"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"max_tokens\"},\"usage\":{\"output_tokens\":7}}\n\n" +
+				"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n",
+		},
+		{
+			name:     "native Google Gemini",
+			provider: turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_GOOGLE,
+			protocol: turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_GOOGLE_GEMINI,
+			model:    "gemini-2.5-pro",
+			wantPath: "/v1beta/models/gemini-2.5-pro:streamGenerateContent",
+			sseBody:  "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"from gemini\"}]},\"finishReason\":\"MAX_TOKENS\"}],\"usageMetadata\":{\"promptTokenCount\":30,\"candidatesTokenCount\":7}}\n\n",
+		},
+		{
+			name:     "OpenAI Responses",
+			provider: turingv1.ExternalAgentProvider_EXTERNAL_AGENT_PROVIDER_OPENAI,
+			protocol: turingv1.ExternalAgentWireProtocol_EXTERNAL_AGENT_WIRE_PROTOCOL_OPENAI_RESPONSES,
+			model:    "gpt-6",
+			wantPath: "/responses",
+			sseBody: "event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"from responses\"}\n\n" +
+				"event: response.incomplete\ndata: {\"type\":\"response.incomplete\",\"response\":{\"incomplete_details\":{\"reason\":\"max_output_tokens\"},\"usage\":{\"input_tokens\":30,\"output_tokens\":7}}}\n\n",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotPath string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotPath = r.URL.Path
+				w.Header().Set("content-type", "text/event-stream")
+				_, _ = w.Write([]byte(tc.sseBody))
+			}))
+			t.Cleanup(server.Close)
+
+			assistant := NewGeneralAssistant(nil, fakeMessageClient{}, &GeneralAssistantTools{})
+			assistant.SetExternalAgentProvider(NewExternalAgentProviderFunc(
+				map[string]string{"claude": "sk-live-test"},
+				32768,
+				2048,
+				server.Client(),
+			))
+
+			job := routedJob()
+			job.Model = tc.model
+			job.ExternalAgent.Provider = tc.provider
+			job.ExternalAgent.WireProtocol = tc.protocol
+			job.ExternalAgent.BaseUrl = server.URL
+			job.ExternalAgent.ContextWindowTokens = 65536
+			job.ExternalAgent.MaxOutputTokens = 4096
+			job.EgressDecision.Model = tc.model
+			job.EgressDecision.Endpoint = server.URL
+			endpoint, err := backendegress.ParseKeyedEndpoint(server.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			job.EgressDecision.EndpointHost = endpoint.Host
+
+			updates := collectUpdates(t, assistant, job)
+			if failure := findRunFailed(updates); failure != nil {
+				t.Fatalf("native routed run failed: %+v", failure)
+			}
+			if gotPath != tc.wantPath {
+				t.Fatalf("HTTP path = %q, want %q", gotPath, tc.wantPath)
+			}
+
+			var completed *turingv1.RuntimeRunCompleted
+			var foundLimitNotice bool
+			for _, u := range updates {
+				if c := u.GetRunCompleted(); c != nil {
+					completed = c
+				}
+				if ev := u.GetEvent(); ev != nil && ev.Type == turingv1.TuringEventType_TURING_EVENT_TYPE_AGENT_RUN_STEP {
+					payload := ev.GetPayload().AsMap()
+					if payload["reason"] == "model_output_limit" &&
+						payload["maxOutputTokens"] == float64(4096) &&
+						payload["setting"] == "the agent's max_output_tokens setting" {
+						foundLimitNotice = true
+					}
+				}
+			}
+			if completed == nil {
+				t.Fatal("missing RunCompleted")
+			}
+			if !foundLimitNotice {
+				t.Fatal("missing per-agent model_output_limit notice")
+			}
+			usage := completed.GetTokenUsage()
+			if usage == nil || usage.GetInputTokens() != 30 || usage.GetOutputTokens() != 7 {
+				t.Fatalf("token usage = %+v, want 30/7", usage)
+			}
+			if tc.wantCacheRead > 0 && usage.GetCacheReadTokens() != tc.wantCacheRead {
+				t.Fatalf("cache read tokens = %d, want %d", usage.GetCacheReadTokens(), tc.wantCacheRead)
+			}
+		})
+	}
+}
