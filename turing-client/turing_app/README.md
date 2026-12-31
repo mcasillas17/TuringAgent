@@ -35,7 +35,7 @@ or production mobile support.
 | github-tools | shipped | Connected GitHub credentials have issue/file read tools and approval-gated issue comments. |
 | other-integration-tools | pending | Google (Gmail) read/triage/draft and read-only Mail (IMAP over TLS) tools are implemented; CalDAV, Notion, Microsoft 365, and Slack account connectors remain unimplemented and refuse new credentials while earlier-release CalDAV/Notion rows remain available for explicit local revoke/remove. |
 | mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
-| mobile-reachability | pending | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS and `MOB-001` mobile client packaging/pairing shipped, but Compose still publishes loopback `127.0.0.1` by default and private mobile reachability/relay (`MOB-002`) remains pending. |
+| mobile-reachability | pending | `SEC-001` per-device Ed25519 identity and opt-in TLS/mTLS, `MOB-001` mobile client packaging/pairing, `cmd/turing-relay` (`serve` + `edge-proxy`), and the opt-in orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`) shipped, but Compose still publishes loopback `127.0.0.1` by default and native Flutter/Dart mobile blind-relay client transport remains pending. |
 <!-- status-guard:end -->
 
 Implemented in the client:
@@ -153,10 +153,12 @@ pairing/token rotation/revocation recovery, and lifecycle resume resync are
 shipped (`MOB-001`, verified in automated platform, TLS, Ed25519, and
 compact-viewport widget tests; Android release distribution signing keys,
 dedicated Android/iOS CI builds, and manual physical-device hardware sign-off
-remain separate). However, Compose remains loopback-only by default and private
-mobile reachability / optional blind relay (`MOB-002`) is still pending. See
-`MOB-001` and `MOB-002` in the canonical roadmap. A future private overlay
-transport is a design target, not a setup step that works today.
+remain separate). The backend opaque-envelope blind relay (`cmd/turing-relay`
+`serve` + `edge-proxy`) and opt-in orchestrator blind-relay hub bridge
+(`TURING_BLIND_RELAY_ENABLED`) are shipped, while Compose remains loopback-only
+by default and native Flutter/Dart mobile blind-relay client transport is still
+pending. See `MOB-001` and `MOB-002` in the canonical roadmap. A future native
+Flutter relay transport is a design target, not a setup step that works today.
 
 Run client verification:
 

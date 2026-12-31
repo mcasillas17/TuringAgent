@@ -185,6 +185,53 @@ func ParseEd25519PublicKey(encoded string) (ed25519.PublicKey, error) {
 	return ed25519.PublicKey(raw), nil
 }
 
+// ParseX25519PublicKey decodes a standard base64-encoded 32-byte X25519 public key.
+func ParseX25519PublicKey(encoded string) (*ecdh.PublicKey, error) {
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	if err != nil || len(raw) != 32 {
+		return nil, fmt.Errorf("%w: expected base64 32-byte X25519 public key", ErrInvalidIdentity)
+	}
+	key, err := ecdh.X25519().NewPublicKey(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%w: invalid X25519 public key", ErrInvalidIdentity)
+	}
+	return key, nil
+}
+
+// ParsePublicIdentityJSON loads a public-only pairing bundle (Ed25519 + X25519
+// public keys) from JSON produced by ExportJSON(false) or
+// `turing-relay export-pub`. Files carrying private keys are refused fail-closed
+// so a hub's private identity can never be copied onto an edge node by mistake.
+func ParsePublicIdentityJSON(raw []byte) (PublicIdentity, error) {
+	var doc IdentityFile
+	if err := decodeStrictJSON(raw, &doc); err != nil {
+		return PublicIdentity{}, fmt.Errorf("%w: malformed public identity JSON", ErrInvalidIdentity)
+	}
+	if strings.TrimSpace(doc.Ed25519Private) != "" || strings.TrimSpace(doc.X25519Private) != "" {
+		return PublicIdentity{}, fmt.Errorf("%w: public identity bundle must not contain private keys (use `turing-relay export-pub`)", ErrInvalidIdentity)
+	}
+	id := strings.TrimSpace(doc.ID)
+	if err := validateActorID(id); err != nil {
+		return PublicIdentity{}, err
+	}
+	signPub, err := ParseEd25519PublicKey(doc.Ed25519Public)
+	if err != nil {
+		return PublicIdentity{}, err
+	}
+	boxPub, err := ParseX25519PublicKey(doc.X25519Public)
+	if err != nil {
+		return PublicIdentity{}, err
+	}
+	if fp := strings.TrimSpace(doc.KeyFingerprint); fp != "" && fp != PublicKeyFingerprint(signPub) {
+		return PublicIdentity{}, fmt.Errorf("%w: key_fingerprint does not match Ed25519 public key", ErrInvalidIdentity)
+	}
+	return PublicIdentity{
+		ID:      id,
+		SignPub: signPub,
+		BoxPub:  boxPub,
+	}, nil
+}
+
 // ParseIdentityJSON loads a private Identity from JSON produced by ExportJSON(true)
 // or `turing-relay keygen`.
 func ParseIdentityJSON(raw []byte) (*Identity, error) {
@@ -237,14 +284,76 @@ func mustX25519Pub(raw []byte) *ecdh.PublicKey {
 	return k
 }
 
-// LoadIdentityFile reads and parses a private Identity JSON file from disk.
+const (
+	maxIdentityFileBytes = 64 * 1024
+	maxPeersFileBytes    = 1 << 20 // 1 MiB
+)
+
+func readRegularFileBounded(path string, maxBytes int64, requirePrivateMode bool) ([]byte, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("must be a regular file (symlinks and directories are refused)")
+	}
+	if requirePrivateMode && info.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("private key file mode %04o is too permissive; restrict with chmod 0600", info.Mode().Perm())
+	}
+	if info.Size() <= 0 {
+		return nil, fmt.Errorf("file is empty")
+	}
+	if info.Size() > maxBytes {
+		return nil, fmt.Errorf("file exceeds %d bytes", maxBytes)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	finfo, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !os.SameFile(info, finfo) || !finfo.Mode().IsRegular() {
+		return nil, fmt.Errorf("file changed or is not a regular file")
+	}
+	if requirePrivateMode && finfo.Mode().Perm()&0o077 != 0 {
+		return nil, fmt.Errorf("private key file mode %04o is too permissive; restrict with chmod 0600", finfo.Mode().Perm())
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > maxBytes {
+		zeroBytes(raw)
+		return nil, fmt.Errorf("file exceeds %d bytes", maxBytes)
+	}
+	return raw, nil
+}
+
+// LoadIdentityFile reads and parses a private Identity JSON file from disk,
+// refusing symlinks, directories, oversized files, and group/other-readable
+// permission bits (require chmod 0600).
 func LoadIdentityFile(path string) (*Identity, error) {
-	raw, err := os.ReadFile(path)
+	raw, err := readRegularFileBounded(path, maxIdentityFileBytes, true)
 	if err != nil {
 		return nil, fmt.Errorf("read identity file: %w", err)
 	}
 	defer zeroBytes(raw)
 	return ParseIdentityJSON(raw)
+}
+
+// LoadPublicIdentityFile reads and parses a public-only Identity JSON file
+// from disk, refusing symlinks, directories, oversized files, and any file
+// carrying private key material.
+func LoadPublicIdentityFile(path string) (PublicIdentity, error) {
+	raw, err := readRegularFileBounded(path, maxIdentityFileBytes, false)
+	if err != nil {
+		return PublicIdentity{}, fmt.Errorf("read public identity file: %w", err)
+	}
+	defer zeroBytes(raw)
+	return ParsePublicIdentityJSON(raw)
 }
 
 // PublicKeyFingerprint returns a short stable SHA-256 hex prefix for audit/status output.

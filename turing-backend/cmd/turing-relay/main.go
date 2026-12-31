@@ -52,12 +52,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, onListen 
 		return runServe(ctx, args[1:], stdout, stderr, onListen)
 	case "keygen":
 		return runKeygen(args[1:], stdout, stderr)
+	case "export-pub":
+		return runExportPub(args[1:], stdout, stderr)
 	case "status":
 		return runRelayStatus(ctx, args[1:], stdout, stderr)
 	case "register-peer":
 		return runRegisterPeer(ctx, args[1:], stdout, stderr)
 	case "revoke-peer":
 		return runRevokePeer(ctx, args[1:], stdout, stderr)
+	case "edge-proxy":
+		return runEdgeProxy(ctx, args[1:], stdout, stderr, onListen)
 	case "-h", "--help", "help":
 		printUsage(stdout)
 		return 0
@@ -75,9 +79,11 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "Usage:")
 	_, _ = fmt.Fprintln(w, "  turing-relay serve --hub-id <id> --hub-ed25519-pub <b64> [--revocation-state <path>] [flags]")
 	_, _ = fmt.Fprintln(w, "  turing-relay keygen --id <actor-id> [--out <path>] [--public-only]")
+	_, _ = fmt.Fprintln(w, "  turing-relay export-pub --in <private-key-file> [--out <path>]")
 	_, _ = fmt.Fprintln(w, "  turing-relay status --relay <url> --hub-key-file <path>")
 	_, _ = fmt.Fprintln(w, "  turing-relay register-peer --relay <url> --hub-key-file <path> --peer-id <id> --peer-ed25519-pub <b64> [--expires-at <RFC3339>]")
 	_, _ = fmt.Fprintln(w, "  turing-relay revoke-peer --relay <url> --hub-key-file <path> --peer-id <id>")
+	_, _ = fmt.Fprintln(w, "  turing-relay edge-proxy --relay <url> --peer-key-file <path> --hub-pub-file <path> [--target mcp|a2a|both] [flags]")
 }
 
 func buildHubClient(relayURL, hubKeyFile string, allowInsecureLoopback bool) (*blindrelay.Client, error) {
@@ -263,6 +269,61 @@ func runKeygen(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		_, _ = fmt.Fprintf(stdout, "wrote identity %s (fingerprint %s) to %s\n", doc.ID, doc.KeyFingerprint, outPath)
+		return 0
+	}
+	_, _ = stdout.Write(encoded)
+	return 0
+}
+
+func runExportPub(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("export-pub", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	var inPath, outPath string
+	fs.StringVar(&inPath, "in", "", "path to existing private identity JSON file (mode 0600)")
+	fs.StringVar(&outPath, "out", "", "optional output file path for public-only bundle (created 0644; fails if file already exists)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		_, _ = fmt.Fprintf(stderr, "turing-relay export-pub: unexpected arguments: %v\n", fs.Args())
+		return 2
+	}
+	if strings.TrimSpace(inPath) == "" {
+		_, _ = fmt.Fprintln(stderr, "turing-relay export-pub: --in is required")
+		return 2
+	}
+	id, err := blindrelay.LoadIdentityFile(strings.TrimSpace(inPath))
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "turing-relay export-pub: %v\n", err)
+		return 2
+	}
+	doc, err := id.ExportJSON(false)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "turing-relay export-pub: %v\n", err)
+		return 1
+	}
+	encoded, err := json.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "turing-relay export-pub: %v\n", err)
+		return 1
+	}
+	encoded = append(encoded, '\n')
+	if strings.TrimSpace(outPath) != "" {
+		f, err := os.OpenFile(outPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "turing-relay export-pub: write %s: %v\n", outPath, err)
+			return 1
+		}
+		if _, err := f.Write(encoded); err != nil {
+			_ = f.Close()
+			_, _ = fmt.Fprintf(stderr, "turing-relay export-pub: write %s: %v\n", outPath, err)
+			return 1
+		}
+		if err := f.Close(); err != nil {
+			_, _ = fmt.Fprintf(stderr, "turing-relay export-pub: close %s: %v\n", outPath, err)
+			return 1
+		}
+		_, _ = fmt.Fprintf(stdout, "wrote public identity %s (fingerprint %s) to %s\n", doc.ID, doc.KeyFingerprint, outPath)
 		return 0
 	}
 	_, _ = stdout.Write(encoded)

@@ -298,6 +298,20 @@ type Config struct {
 	// VoiceAudioTTLSet distinguishes an explicit 0 (never retain voice audio)
 	// from an unset zero value.
 	VoiceAudioTTLSet bool
+	// Opt-in outbound-only blind-relay hub bridge (MOB-002 / MCPX-002; default
+	// false). Polls an external opaque-envelope blind relay over HTTPS with
+	// NoRedirectClient, decrypts E2E AEAD envelopes locally, and forwards
+	// strictly allowlisted inner MCP, A2A, and paired-device unary gRPC
+	// requests through Turing's normal auth/sensitivity/approval membrane.
+	BlindRelayEnabled               bool
+	BlindRelayURL                   string
+	BlindRelayHubKeyFile            string
+	BlindRelayPeersFile             string
+	BlindRelayPollIntervalMS        int
+	BlindRelayRequestTimeoutMS      int
+	BlindRelayEnvelopeTTLMS         int
+	BlindRelayMaxPayloadBytes       int
+	BlindRelayAllowInsecureLoopback bool // test-only; never populated from env
 }
 
 func Load() (Config, error) {
@@ -524,6 +538,47 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	}
 	telegramPollingEnabled, err := boolValue("TURING_TELEGRAM_POLLING_ENABLED", false)
 	if err != nil {
+		return Config{}, err
+	}
+	blindRelayEnabled, err := boolValue("TURING_BLIND_RELAY_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	blindRelayURL, err := parseBlindRelayURL(env["TURING_BLIND_RELAY_URL"], false)
+	if err != nil {
+		return Config{}, err
+	}
+	blindRelayHubKeyFile := env["TURING_BLIND_RELAY_HUB_KEY_FILE"]
+	blindRelayPeersFile := env["TURING_BLIND_RELAY_PEERS_FILE"]
+	blindRelayPollIntervalMS, err := positiveIntValue("TURING_BLIND_RELAY_POLL_INTERVAL_MS", defaultBlindRelayPollIntervalMS)
+	if err != nil {
+		return Config{}, err
+	}
+	if blindRelayPollIntervalMS < minBlindRelayPollIntervalMS || blindRelayPollIntervalMS > maxBlindRelayPollIntervalMS {
+		return Config{}, fmt.Errorf("TURING_BLIND_RELAY_POLL_INTERVAL_MS must be between %d and %d", minBlindRelayPollIntervalMS, maxBlindRelayPollIntervalMS)
+	}
+	blindRelayRequestTimeoutMS, err := positiveIntValue("TURING_BLIND_RELAY_REQUEST_TIMEOUT_MS", defaultBlindRelayRequestTimeoutMS)
+	if err != nil {
+		return Config{}, err
+	}
+	if blindRelayRequestTimeoutMS < minBlindRelayRequestTimeoutMS || blindRelayRequestTimeoutMS > maxBlindRelayRequestTimeoutMS {
+		return Config{}, fmt.Errorf("TURING_BLIND_RELAY_REQUEST_TIMEOUT_MS must be between %d and %d", minBlindRelayRequestTimeoutMS, maxBlindRelayRequestTimeoutMS)
+	}
+	blindRelayEnvelopeTTLMS, err := positiveIntValue("TURING_BLIND_RELAY_ENVELOPE_TTL_MS", defaultBlindRelayEnvelopeTTLMS)
+	if err != nil {
+		return Config{}, err
+	}
+	if blindRelayEnvelopeTTLMS < minBlindRelayEnvelopeTTLMS || blindRelayEnvelopeTTLMS > maxBlindRelayEnvelopeTTLMS {
+		return Config{}, fmt.Errorf("TURING_BLIND_RELAY_ENVELOPE_TTL_MS must be between %d and %d", minBlindRelayEnvelopeTTLMS, maxBlindRelayEnvelopeTTLMS)
+	}
+	blindRelayMaxPayloadBytes, err := positiveIntValue("TURING_BLIND_RELAY_MAX_PAYLOAD_BYTES", defaultBlindRelayMaxPayloadBytes)
+	if err != nil {
+		return Config{}, err
+	}
+	if blindRelayMaxPayloadBytes < minBlindRelayMaxPayloadBytes || blindRelayMaxPayloadBytes > maxBlindRelayMaxPayloadBytes {
+		return Config{}, fmt.Errorf("TURING_BLIND_RELAY_MAX_PAYLOAD_BYTES must be between %d and %d", minBlindRelayMaxPayloadBytes, maxBlindRelayMaxPayloadBytes)
+	}
+	if _, err := validateAndLoadBlindRelay(blindRelayEnabled, blindRelayURL, blindRelayHubKeyFile, blindRelayPeersFile, false); err != nil {
 		return Config{}, err
 	}
 	approvalSecret, err := required("TURING_APPROVAL_JWT_SECRET")
@@ -999,6 +1054,14 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		VoiceTimeoutMS:              voiceTimeoutMS,
 		VoiceAudioTTLSeconds:        voiceAudioTTLSeconds,
 		VoiceAudioTTLSet:            voiceAudioTTLSet,
+		BlindRelayEnabled:           blindRelayEnabled,
+		BlindRelayURL:               blindRelayURL,
+		BlindRelayHubKeyFile:        blindRelayHubKeyFile,
+		BlindRelayPeersFile:         blindRelayPeersFile,
+		BlindRelayPollIntervalMS:    blindRelayPollIntervalMS,
+		BlindRelayRequestTimeoutMS:  blindRelayRequestTimeoutMS,
+		BlindRelayEnvelopeTTLMS:     blindRelayEnvelopeTTLMS,
+		BlindRelayMaxPayloadBytes:   blindRelayMaxPayloadBytes,
 	}, nil
 }
 

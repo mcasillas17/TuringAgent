@@ -51,6 +51,7 @@ const (
 	ComponentMCPSystem   ComponentID = "mcp_system"
 	ComponentScheduler   ComponentID = "scheduler"
 	ComponentMaintenance ComponentID = "maintenance"
+	ComponentBlindRelay  ComponentID = "blind_relay"
 
 	watchComponentPrefix = "watch:"
 )
@@ -65,6 +66,7 @@ const (
 	OwnerAutomations Owner = "automations"
 	OwnerMaintenance Owner = "maintenance"
 	OwnerWatches     Owner = "watches"
+	OwnerRelayBridge Owner = "relaybridge"
 )
 
 var fixedComponentOrder = []ComponentID{
@@ -75,6 +77,7 @@ var fixedComponentOrder = []ComponentID{
 	ComponentMCPSystem,
 	ComponentScheduler,
 	ComponentMaintenance,
+	ComponentBlindRelay,
 }
 
 var canonicalOwners = map[ComponentID]Owner{
@@ -85,6 +88,7 @@ var canonicalOwners = map[ComponentID]Owner{
 	ComponentMCPSystem:   OwnerMCPRegistry,
 	ComponentScheduler:   OwnerAutomations,
 	ComponentMaintenance: OwnerMaintenance,
+	ComponentBlindRelay:  OwnerRelayBridge,
 }
 
 // WatchComponentID validates and constructs a watch poller's component id.
@@ -202,6 +206,9 @@ const (
 	ReasonUnexpectedRedirect        ReasonCode = "unexpected_redirect"
 	ReasonSourceNotFound            ReasonCode = "source_not_found"
 	ReasonSourceTransientFailure    ReasonCode = "source_transient_failure"
+	ReasonRelayDegraded             ReasonCode = "relay_degraded"
+	ReasonRelayOutage               ReasonCode = "relay_outage"
+	ReasonRelayRevoked              ReasonCode = "relay_revoked"
 	ReasonUnknownFailure            ReasonCode = "unknown_failure"
 )
 
@@ -229,6 +236,9 @@ var reasonSummaries = map[ReasonCode]string{
 	ReasonUnexpectedRedirect:        "Source returned an unexpected redirect.",
 	ReasonSourceNotFound:            "Source returned not found.",
 	ReasonSourceTransientFailure:    "Source poll failed with a transient error.",
+	ReasonRelayDegraded:             "Blind relay poll failed; retrying with backoff.",
+	ReasonRelayOutage:               "Blind relay is unreachable after consecutive poll failures.",
+	ReasonRelayRevoked:              "Blind relay rejected this hub or peer credential as revoked or expired.",
 	ReasonUnknownFailure:            "Component reported an unclassified failure.",
 }
 
@@ -266,6 +276,10 @@ const (
 	MetricHTTPStatus             MetricKey = "http_status"
 	MetricFailedDuties           MetricKey = "failed_duties"
 	MetricConsecutiveNeedsPerson MetricKey = "consecutive_needs_person"
+	MetricLastPollUnix           MetricKey = "last_poll_unix"
+	MetricEnvelopesReceived      MetricKey = "envelopes_received"
+	MetricEnvelopesSent          MetricKey = "envelopes_sent"
+	MetricActivePeers            MetricKey = "active_peers"
 )
 
 var allowedMetricKeys = map[MetricKey]struct{}{
@@ -274,6 +288,10 @@ var allowedMetricKeys = map[MetricKey]struct{}{
 	MetricHTTPStatus:             {},
 	MetricFailedDuties:           {},
 	MetricConsecutiveNeedsPerson: {},
+	MetricLastPollUnix:           {},
+	MetricEnvelopesReceived:      {},
+	MetricEnvelopesSent:          {},
+	MetricActivePeers:            {},
 }
 
 // Metric is one bounded numeric detail attached to a component entry.

@@ -185,6 +185,14 @@ var table = []Key{
 	wiring("TURING_VOICE_TTS_VOICE", Text),
 	wiring("TURING_VOICE_TIMEOUT_MS", Number),
 	wiring("TURING_VOICE_AUDIO_TTL_SECONDS", Number),
+	wiring("TURING_BLIND_RELAY_ENABLED", Boolean),
+	wiring("TURING_BLIND_RELAY_URL", URL),
+	wiring("TURING_BLIND_RELAY_HUB_KEY_FILE", Text),
+	wiring("TURING_BLIND_RELAY_PEERS_FILE", Text),
+	wiring("TURING_BLIND_RELAY_POLL_INTERVAL_MS", Number),
+	wiring("TURING_BLIND_RELAY_REQUEST_TIMEOUT_MS", Number),
+	wiring("TURING_BLIND_RELAY_ENVELOPE_TTL_MS", Number),
+	wiring("TURING_BLIND_RELAY_MAX_PAYLOAD_BYTES", Number),
 }
 
 func (k Key) clone() Key {

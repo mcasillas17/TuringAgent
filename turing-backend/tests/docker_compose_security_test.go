@@ -186,6 +186,12 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		"TURING_PUBLIC_TLS_CERT_FILE:",
 		"TURING_PUBLIC_TLS_KEY_FILE:",
 		"TURING_PUBLIC_TLS_CLIENT_CA_FILE:",
+		// Blind-relay hub keys and configuration belong solely to the
+		// orchestrator; workers never decrypt or poll the relay.
+		"TURING_BLIND_RELAY_ENABLED:",
+		"TURING_BLIND_RELAY_URL:",
+		"TURING_BLIND_RELAY_HUB_KEY_FILE:",
+		"TURING_BLIND_RELAY_PEERS_FILE:",
 	)
 
 	system := composeServiceBlock(t, compose, "turing-mcp-system")
@@ -364,6 +370,16 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_VOICE_TTS_VOICE",
 			"TURING_VOICE_TIMEOUT_MS",
 			"TURING_VOICE_AUDIO_TTL_SECONDS",
+			// Opt-in outbound-only blind-relay hub bridge (MOB-002 / MCPX-002)
+			// stays strictly in the orchestrator.
+			"TURING_BLIND_RELAY_ENABLED",
+			"TURING_BLIND_RELAY_URL",
+			"TURING_BLIND_RELAY_HUB_KEY_FILE",
+			"TURING_BLIND_RELAY_PEERS_FILE",
+			"TURING_BLIND_RELAY_POLL_INTERVAL_MS",
+			"TURING_BLIND_RELAY_REQUEST_TIMEOUT_MS",
+			"TURING_BLIND_RELAY_ENVELOPE_TTL_MS",
+			"TURING_BLIND_RELAY_MAX_PAYLOAD_BYTES",
 		},
 		"turing-agent-runtime-general": {
 			"TURING_RUNTIME_TOKEN",

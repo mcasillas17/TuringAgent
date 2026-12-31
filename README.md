@@ -317,8 +317,11 @@ alone does not expose the loopback service. `SEC-001` (per-device Ed25519
 identity and opt-in public TLS/mTLS) and `MOB-001` (Android/iOS `dev.turingagent.app`
 packaging with release `INTERNET`, TLS-by-default ATS/network security config,
 custom CA/SHA-256 pinning, on-device Ed25519 pairing/rotation/revocation UX,
-and resume resync) are shipped, while private hub reachability / optional blind
-relay (`MOB-002`), release signing keys, mobile CI builds, and manual
+and resume resync) are shipped, along with the standalone opaque-envelope blind
+relay (`cmd/turing-relay` `serve` + `edge-proxy`) and the opt-in outbound-only
+orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`), while
+Compose stays loopback-only by default and native Flutter/Dart mobile
+blind-relay client transport, release signing keys, mobile CI builds, and manual
 physical-device sign-off remain separate. See the
 [Flutter deployment limits](turing-client/turing_app/README.md#run-locally);
 do not widen the host publication or add a public tunnel as a shortcut.
