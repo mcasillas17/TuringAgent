@@ -135,6 +135,14 @@ const ApprovalDetails$json = {
     },
     {'1': 'can_approve', '3': 14, '4': 1, '5': 8, '10': 'canApprove'},
     {'1': 'can_deny', '3': 15, '4': 1, '5': 8, '10': 'canDeny'},
+    {
+      '1': 'xtool_preview',
+      '3': 16,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.XToolExecutionPreview',
+      '10': 'xtoolPreview'
+    },
   ],
 };
 
@@ -150,7 +158,48 @@ final $typed_data.Uint8List approvalDetailsDescriptor = $convert.base64Decode(
     'FsUHJldmlld1N0YXRlUgxwcmV2aWV3U3RhdGUSJQoOYXJndW1lbnRzX2pzb24YDCABKAlSDWFy'
     'Z3VtZW50c0pzb24SQQoMZmlsZV9wcmV2aWV3GA0gASgLMh4udHVyaW5nLnYxLkZpbGVNdXRhdG'
     'lvblByZXZpZXdSC2ZpbGVQcmV2aWV3Eh8KC2Nhbl9hcHByb3ZlGA4gASgIUgpjYW5BcHByb3Zl'
-    'EhkKCGNhbl9kZW55GA8gASgIUgdjYW5EZW55');
+    'EhkKCGNhbl9kZW55GA8gASgIUgdjYW5EZW55EkUKDXh0b29sX3ByZXZpZXcYECABKAsyIC50dX'
+    'JpbmcudjEuWFRvb2xFeGVjdXRpb25QcmV2aWV3Ugx4dG9vbFByZXZpZXc=');
+
+@$core.Deprecated('Use xToolExecutionPreviewDescriptor instead')
+const XToolExecutionPreview$json = {
+  '1': 'XToolExecutionPreview',
+  '2': [
+    {'1': 'candidate_id', '3': 1, '4': 1, '5': 9, '10': 'candidateId'},
+    {'1': 'tool_name', '3': 2, '4': 1, '5': 9, '10': 'toolName'},
+    {'1': 'runtime', '3': 3, '4': 1, '5': 9, '10': 'runtime'},
+    {'1': 'source_sha256', '3': 4, '4': 1, '5': 9, '10': 'sourceSha256'},
+    {
+      '1': 'declared_inputs_json',
+      '3': 5,
+      '4': 1,
+      '5': 9,
+      '10': 'declaredInputsJson'
+    },
+    {'1': 'timeout_ms', '3': 6, '4': 1, '5': 5, '10': 'timeoutMs'},
+    {'1': 'max_output_bytes', '3': 7, '4': 1, '5': 5, '10': 'maxOutputBytes'},
+    {'1': 'declared_env', '3': 8, '4': 3, '5': 9, '10': 'declaredEnv'},
+    {'1': 'network_disabled', '3': 9, '4': 1, '5': 8, '10': 'networkDisabled'},
+    {
+      '1': 'ephemeral_workspace',
+      '3': 10,
+      '4': 1,
+      '5': 8,
+      '10': 'ephemeralWorkspace'
+    },
+  ],
+};
+
+/// Descriptor for `XToolExecutionPreview`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List xToolExecutionPreviewDescriptor = $convert.base64Decode(
+    'ChVYVG9vbEV4ZWN1dGlvblByZXZpZXcSIQoMY2FuZGlkYXRlX2lkGAEgASgJUgtjYW5kaWRhdG'
+    'VJZBIbCgl0b29sX25hbWUYAiABKAlSCHRvb2xOYW1lEhgKB3J1bnRpbWUYAyABKAlSB3J1bnRp'
+    'bWUSIwoNc291cmNlX3NoYTI1NhgEIAEoCVIMc291cmNlU2hhMjU2EjAKFGRlY2xhcmVkX2lucH'
+    'V0c19qc29uGAUgASgJUhJkZWNsYXJlZElucHV0c0pzb24SHQoKdGltZW91dF9tcxgGIAEoBVIJ'
+    'dGltZW91dE1zEigKEG1heF9vdXRwdXRfYnl0ZXMYByABKAVSDm1heE91dHB1dEJ5dGVzEiEKDG'
+    'RlY2xhcmVkX2VudhgIIAMoCVILZGVjbGFyZWRFbnYSKQoQbmV0d29ya19kaXNhYmxlZBgJIAEo'
+    'CFIPbmV0d29ya0Rpc2FibGVkEi8KE2VwaGVtZXJhbF93b3Jrc3BhY2UYCiABKAhSEmVwaGVtZX'
+    'JhbFdvcmtzcGFjZQ==');
 
 @$core.Deprecated('Use fileMutationPreviewDescriptor instead')
 const FileMutationPreview$json = {

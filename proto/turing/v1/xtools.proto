@@ -1,0 +1,198 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "turing/v1/common.proto";
+
+// Execution runtime supported by the confined out-of-process XTOOL-001 runner.
+enum XToolRuntime {
+  XTOOL_RUNTIME_UNSPECIFIED = 0;
+  XTOOL_RUNTIME_POSIX_SH = 1;
+  XTOOL_RUNTIME_PYTHON3 = 2;
+}
+
+// Lifecycle state of an XTOOL-002 tool candidate.
+enum XToolCandidateStatus {
+  XTOOL_CANDIDATE_STATUS_UNSPECIFIED = 0;
+  // Staged draft awaiting owner inspection; inert and disabled.
+  XTOOL_CANDIDATE_STATUS_PENDING_REVIEW = 1;
+  // Owner explicitly approved approved_source_sha256; still requires explicit
+  // enablement (enabled = true) and TURING_XTOOLS_ENABLED = true to run.
+  XTOOL_CANDIDATE_STATUS_APPROVED = 2;
+  // Owner explicitly rejected this draft; inert and disabled.
+  XTOOL_CANDIDATE_STATUS_REJECTED = 3;
+}
+
+// Who authored or proposed a tool candidate.
+enum XToolCandidateOrigin {
+  XTOOL_CANDIDATE_ORIGIN_UNSPECIFIED = 0;
+  XTOOL_CANDIDATE_ORIGIN_USER = 1;
+  XTOOL_CANDIDATE_ORIGIN_MODEL = 2;
+}
+
+// Diagnostic severity from static source review (informational review aid,
+// never a substitute for process/environment/approval confinement).
+enum XToolScanSeverity {
+  XTOOL_SCAN_SEVERITY_UNSPECIFIED = 0;
+  XTOOL_SCAN_SEVERITY_INFO = 1;
+  XTOOL_SCAN_SEVERITY_WARNING = 2;
+  XTOOL_SCAN_SEVERITY_HIGH = 3;
+}
+
+message XToolScanFinding {
+  XToolScanSeverity severity = 1;
+  string code = 2;
+  int32 line = 3;
+  string message = 4;
+}
+
+// One versioned, SHA-256 hash-bound custom executable tool candidate (XTOOL-002).
+message ToolCandidate {
+  string candidate_id = 1;
+  // Identifier under the xtools pseudo-server (exposed as `xtools.<name>`).
+  string name = 2;
+  string display_name = 3;
+  string description = 4;
+  XToolRuntime runtime = 5;
+  string input_schema_json = 6;
+  string source_code = 7;
+  // Lowercase hex SHA-256 of canonical source_code.
+  string source_sha256 = 8;
+  // Declared non-secret environment variable names permitted in the empty-
+  // allowlist sandbox environment (F7). Never accepts credential names.
+  repeated string declared_env = 9;
+  // Requested execution wall-clock limit in milliseconds (bounded by
+  // orchestrator TURING_XTOOLS_TIMEOUT_MS).
+  int32 timeout_ms = 10;
+  // Requested combined stdout+stderr cap in bytes (bounded by orchestrator
+  // TURING_XTOOLS_MAX_OUTPUT_BYTES).
+  int32 max_output_bytes = 11;
+  repeated XToolScanFinding scan_findings = 12;
+  XToolCandidateStatus status = 13;
+  bool enabled = 14;
+  string approved_source_sha256 = 15;
+  google.protobuf.Timestamp approved_at = 16;
+  google.protobuf.Timestamp rejected_at = 17;
+  string rejection_reason = 18;
+  XToolCandidateOrigin origin = 19;
+  string proposed_by_session_id = 20;
+  string proposed_by_run_id = 21;
+  string previous_source_code = 22;
+  string previous_source_sha256 = 23;
+  // Unified diff from previous_source_code to source_code for owner review.
+  string source_diff = 24;
+  google.protobuf.Timestamp created_at = 25;
+  google.protobuf.Timestamp updated_at = 26;
+}
+
+message CreateToolCandidateRequest {
+  string name = 1;
+  string display_name = 2;
+  string description = 3;
+  XToolRuntime runtime = 4;
+  string input_schema_json = 5;
+  string source_code = 6;
+  repeated string declared_env = 7;
+  int32 timeout_ms = 8;
+  int32 max_output_bytes = 9;
+}
+
+message UpdateToolCandidateRequest {
+  string candidate_id = 1;
+  string display_name = 2;
+  string description = 3;
+  XToolRuntime runtime = 4;
+  string input_schema_json = 5;
+  string source_code = 6;
+  repeated string declared_env = 7;
+  int32 timeout_ms = 8;
+  int32 max_output_bytes = 9;
+}
+
+message ListToolCandidatesRequest {}
+
+message ListToolCandidatesResponse {
+  repeated ToolCandidate candidates = 1;
+  // True only when the orchestrator was explicitly started with
+  // TURING_XTOOLS_ENABLED=true.
+  bool runtime_enabled = 2;
+  int32 max_timeout_ms = 3;
+  int32 max_output_bytes = 4;
+}
+
+message GetToolCandidateRequest {
+  string candidate_id = 1;
+}
+
+message ApproveToolCandidateRequest {
+  string candidate_id = 1;
+  // Exact SHA-256 of the reviewed source_code. A mismatch is refused fail-closed.
+  string source_sha256 = 2;
+}
+
+message RejectToolCandidateRequest {
+  string candidate_id = 1;
+  // Optional exact SHA-256 binding; if set, must match current source_sha256.
+  string source_sha256 = 2;
+  string reason = 3;
+}
+
+message SetToolCandidateEnabledRequest {
+  string candidate_id = 1;
+  bool enabled = 2;
+  // Required when enabled=true: must match both source_sha256 and
+  // approved_source_sha256.
+  string source_sha256 = 3;
+}
+
+message DeleteToolCandidateRequest {
+  string candidate_id = 1;
+}
+
+message DeleteToolCandidateResponse {}
+
+message XToolDescriptor {
+  string tool_name = 1;
+  string description = 2;
+  google.protobuf.Struct schema = 3;
+  bool read_only = 4;
+  ToolPolicy policy = 5;
+}
+
+message ListXToolsRequest {}
+
+message ListXToolsResponse {
+  repeated XToolDescriptor tools = 1;
+}
+
+message CallXToolRequest {
+  string run_id = 1;
+  string approval_id = 2;
+  string tool_name = 3;
+  google.protobuf.Struct args = 4;
+}
+
+message CallXToolResponse {
+  google.protobuf.Struct result = 1;
+}
+
+// Sandboxed executable custom tools (XTOOL-001) and generated tool candidate
+// review lifecycle (XTOOL-002). Public facet manages candidates; internal
+// runtime facet lists and dispatches enabled tools under mandatory approval.
+service XToolService {
+  rpc CreateToolCandidate(CreateToolCandidateRequest) returns (ToolCandidate);
+  rpc UpdateToolCandidate(UpdateToolCandidateRequest) returns (ToolCandidate);
+  rpc ListToolCandidates(ListToolCandidatesRequest) returns (ListToolCandidatesResponse);
+  rpc GetToolCandidate(GetToolCandidateRequest) returns (ToolCandidate);
+  rpc ApproveToolCandidate(ApproveToolCandidateRequest) returns (ToolCandidate);
+  rpc RejectToolCandidate(RejectToolCandidateRequest) returns (ToolCandidate);
+  rpc SetToolCandidateEnabled(SetToolCandidateEnabledRequest) returns (ToolCandidate);
+  rpc DeleteToolCandidate(DeleteToolCandidateRequest) returns (DeleteToolCandidateResponse);
+
+  rpc ListXTools(ListXToolsRequest) returns (ListXToolsResponse);
+  rpc CallXTool(CallXToolRequest) returns (CallXToolResponse);
+}

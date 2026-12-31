@@ -288,6 +288,10 @@ type ApprovalDetails struct {
 	FilePreview   *FileMutationPreview   `protobuf:"bytes,13,opt,name=file_preview,json=filePreview,proto3" json:"file_preview,omitempty"`
 	CanApprove    bool                   `protobuf:"varint,14,opt,name=can_approve,json=canApprove,proto3" json:"can_approve,omitempty"`
 	CanDeny       bool                   `protobuf:"varint,15,opt,name=can_deny,json=canDeny,proto3" json:"can_deny,omitempty"`
+	// Populated for sandboxed custom executable tool calls (XTOOL-001/TUR-021),
+	// binding the approval preview to the exact tool name, source SHA-256,
+	// sanitized inputs, and runtime sandbox bounds.
+	XtoolPreview  *XToolExecutionPreview `protobuf:"bytes,16,opt,name=xtool_preview,json=xtoolPreview,proto3" json:"xtool_preview,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -427,6 +431,129 @@ func (x *ApprovalDetails) GetCanDeny() bool {
 	return false
 }
 
+func (x *ApprovalDetails) GetXtoolPreview() *XToolExecutionPreview {
+	if x != nil {
+		return x.XtoolPreview
+	}
+	return nil
+}
+
+type XToolExecutionPreview struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	CandidateId        string                 `protobuf:"bytes,1,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	ToolName           string                 `protobuf:"bytes,2,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	Runtime            string                 `protobuf:"bytes,3,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	SourceSha256       string                 `protobuf:"bytes,4,opt,name=source_sha256,json=sourceSha256,proto3" json:"source_sha256,omitempty"`
+	DeclaredInputsJson string                 `protobuf:"bytes,5,opt,name=declared_inputs_json,json=declaredInputsJson,proto3" json:"declared_inputs_json,omitempty"`
+	TimeoutMs          int32                  `protobuf:"varint,6,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
+	MaxOutputBytes     int32                  `protobuf:"varint,7,opt,name=max_output_bytes,json=maxOutputBytes,proto3" json:"max_output_bytes,omitempty"`
+	DeclaredEnv        []string               `protobuf:"bytes,8,rep,name=declared_env,json=declaredEnv,proto3" json:"declared_env,omitempty"`
+	NetworkDisabled    bool                   `protobuf:"varint,9,opt,name=network_disabled,json=networkDisabled,proto3" json:"network_disabled,omitempty"`
+	EphemeralWorkspace bool                   `protobuf:"varint,10,opt,name=ephemeral_workspace,json=ephemeralWorkspace,proto3" json:"ephemeral_workspace,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *XToolExecutionPreview) Reset() {
+	*x = XToolExecutionPreview{}
+	mi := &file_turing_v1_approvals_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *XToolExecutionPreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*XToolExecutionPreview) ProtoMessage() {}
+
+func (x *XToolExecutionPreview) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_approvals_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use XToolExecutionPreview.ProtoReflect.Descriptor instead.
+func (*XToolExecutionPreview) Descriptor() ([]byte, []int) {
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *XToolExecutionPreview) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *XToolExecutionPreview) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+func (x *XToolExecutionPreview) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
+func (x *XToolExecutionPreview) GetSourceSha256() string {
+	if x != nil {
+		return x.SourceSha256
+	}
+	return ""
+}
+
+func (x *XToolExecutionPreview) GetDeclaredInputsJson() string {
+	if x != nil {
+		return x.DeclaredInputsJson
+	}
+	return ""
+}
+
+func (x *XToolExecutionPreview) GetTimeoutMs() int32 {
+	if x != nil {
+		return x.TimeoutMs
+	}
+	return 0
+}
+
+func (x *XToolExecutionPreview) GetMaxOutputBytes() int32 {
+	if x != nil {
+		return x.MaxOutputBytes
+	}
+	return 0
+}
+
+func (x *XToolExecutionPreview) GetDeclaredEnv() []string {
+	if x != nil {
+		return x.DeclaredEnv
+	}
+	return nil
+}
+
+func (x *XToolExecutionPreview) GetNetworkDisabled() bool {
+	if x != nil {
+		return x.NetworkDisabled
+	}
+	return false
+}
+
+func (x *XToolExecutionPreview) GetEphemeralWorkspace() bool {
+	if x != nil {
+		return x.EphemeralWorkspace
+	}
+	return false
+}
+
 type FileMutationPreview struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LogicalPath   string                 `protobuf:"bytes,1,opt,name=logical_path,json=logicalPath,proto3" json:"logical_path,omitempty"`
@@ -444,7 +571,7 @@ type FileMutationPreview struct {
 
 func (x *FileMutationPreview) Reset() {
 	*x = FileMutationPreview{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[3]
+	mi := &file_turing_v1_approvals_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -456,7 +583,7 @@ func (x *FileMutationPreview) String() string {
 func (*FileMutationPreview) ProtoMessage() {}
 
 func (x *FileMutationPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[3]
+	mi := &file_turing_v1_approvals_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -469,7 +596,7 @@ func (x *FileMutationPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileMutationPreview.ProtoReflect.Descriptor instead.
 func (*FileMutationPreview) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{3}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *FileMutationPreview) GetLogicalPath() string {
@@ -547,7 +674,7 @@ type DenyApprovalRequest struct {
 
 func (x *DenyApprovalRequest) Reset() {
 	*x = DenyApprovalRequest{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[4]
+	mi := &file_turing_v1_approvals_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -559,7 +686,7 @@ func (x *DenyApprovalRequest) String() string {
 func (*DenyApprovalRequest) ProtoMessage() {}
 
 func (x *DenyApprovalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[4]
+	mi := &file_turing_v1_approvals_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -572,7 +699,7 @@ func (x *DenyApprovalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DenyApprovalRequest.ProtoReflect.Descriptor instead.
 func (*DenyApprovalRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *DenyApprovalRequest) GetApprovalId() string {
@@ -602,7 +729,7 @@ type ApprovalResponse struct {
 
 func (x *ApprovalResponse) Reset() {
 	*x = ApprovalResponse{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[5]
+	mi := &file_turing_v1_approvals_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -614,7 +741,7 @@ func (x *ApprovalResponse) String() string {
 func (*ApprovalResponse) ProtoMessage() {}
 
 func (x *ApprovalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[5]
+	mi := &file_turing_v1_approvals_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -627,7 +754,7 @@ func (x *ApprovalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApprovalResponse.ProtoReflect.Descriptor instead.
 func (*ApprovalResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{5}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ApprovalResponse) GetApprovalId() string {
@@ -667,7 +794,7 @@ type SandboxArtifactReservation struct {
 
 func (x *SandboxArtifactReservation) Reset() {
 	*x = SandboxArtifactReservation{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[6]
+	mi := &file_turing_v1_approvals_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -679,7 +806,7 @@ func (x *SandboxArtifactReservation) String() string {
 func (*SandboxArtifactReservation) ProtoMessage() {}
 
 func (x *SandboxArtifactReservation) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[6]
+	mi := &file_turing_v1_approvals_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -692,7 +819,7 @@ func (x *SandboxArtifactReservation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SandboxArtifactReservation.ProtoReflect.Descriptor instead.
 func (*SandboxArtifactReservation) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SandboxArtifactReservation) GetArtifactId() string {
@@ -732,7 +859,7 @@ type GetApprovalForRuntimeRequest struct {
 
 func (x *GetApprovalForRuntimeRequest) Reset() {
 	*x = GetApprovalForRuntimeRequest{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[7]
+	mi := &file_turing_v1_approvals_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -744,7 +871,7 @@ func (x *GetApprovalForRuntimeRequest) String() string {
 func (*GetApprovalForRuntimeRequest) ProtoMessage() {}
 
 func (x *GetApprovalForRuntimeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[7]
+	mi := &file_turing_v1_approvals_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -757,7 +884,7 @@ func (x *GetApprovalForRuntimeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetApprovalForRuntimeRequest.ProtoReflect.Descriptor instead.
 func (*GetApprovalForRuntimeRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetApprovalForRuntimeRequest) GetApprovalId() string {
@@ -778,7 +905,7 @@ type RuntimeApprovalState struct {
 
 func (x *RuntimeApprovalState) Reset() {
 	*x = RuntimeApprovalState{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[8]
+	mi := &file_turing_v1_approvals_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -790,7 +917,7 @@ func (x *RuntimeApprovalState) String() string {
 func (*RuntimeApprovalState) ProtoMessage() {}
 
 func (x *RuntimeApprovalState) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[8]
+	mi := &file_turing_v1_approvals_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -803,7 +930,7 @@ func (x *RuntimeApprovalState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuntimeApprovalState.ProtoReflect.Descriptor instead.
 func (*RuntimeApprovalState) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{8}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RuntimeApprovalState) GetApprovalId() string {
@@ -844,7 +971,7 @@ type ConsumeApprovalRequest struct {
 
 func (x *ConsumeApprovalRequest) Reset() {
 	*x = ConsumeApprovalRequest{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[9]
+	mi := &file_turing_v1_approvals_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -856,7 +983,7 @@ func (x *ConsumeApprovalRequest) String() string {
 func (*ConsumeApprovalRequest) ProtoMessage() {}
 
 func (x *ConsumeApprovalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[9]
+	mi := &file_turing_v1_approvals_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -869,7 +996,7 @@ func (x *ConsumeApprovalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsumeApprovalRequest.ProtoReflect.Descriptor instead.
 func (*ConsumeApprovalRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{9}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ConsumeApprovalRequest) GetApprovalId() string {
@@ -909,7 +1036,7 @@ type FinalizeSandboxArtifactRequest struct {
 
 func (x *FinalizeSandboxArtifactRequest) Reset() {
 	*x = FinalizeSandboxArtifactRequest{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[10]
+	mi := &file_turing_v1_approvals_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -921,7 +1048,7 @@ func (x *FinalizeSandboxArtifactRequest) String() string {
 func (*FinalizeSandboxArtifactRequest) ProtoMessage() {}
 
 func (x *FinalizeSandboxArtifactRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[10]
+	mi := &file_turing_v1_approvals_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -934,7 +1061,7 @@ func (x *FinalizeSandboxArtifactRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinalizeSandboxArtifactRequest.ProtoReflect.Descriptor instead.
 func (*FinalizeSandboxArtifactRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{10}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FinalizeSandboxArtifactRequest) GetArtifactId() string {
@@ -970,7 +1097,7 @@ type FinalizeSandboxArtifactResponse struct {
 
 func (x *FinalizeSandboxArtifactResponse) Reset() {
 	*x = FinalizeSandboxArtifactResponse{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[11]
+	mi := &file_turing_v1_approvals_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -982,7 +1109,7 @@ func (x *FinalizeSandboxArtifactResponse) String() string {
 func (*FinalizeSandboxArtifactResponse) ProtoMessage() {}
 
 func (x *FinalizeSandboxArtifactResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[11]
+	mi := &file_turing_v1_approvals_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -995,7 +1122,7 @@ func (x *FinalizeSandboxArtifactResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinalizeSandboxArtifactResponse.ProtoReflect.Descriptor instead.
 func (*FinalizeSandboxArtifactResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *FinalizeSandboxArtifactResponse) GetArtifactId() string {
@@ -1024,7 +1151,7 @@ type CheckSessionCapabilityRequest struct {
 
 func (x *CheckSessionCapabilityRequest) Reset() {
 	*x = CheckSessionCapabilityRequest{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[12]
+	mi := &file_turing_v1_approvals_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1036,7 +1163,7 @@ func (x *CheckSessionCapabilityRequest) String() string {
 func (*CheckSessionCapabilityRequest) ProtoMessage() {}
 
 func (x *CheckSessionCapabilityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[12]
+	mi := &file_turing_v1_approvals_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1049,7 +1176,7 @@ func (x *CheckSessionCapabilityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckSessionCapabilityRequest.ProtoReflect.Descriptor instead.
 func (*CheckSessionCapabilityRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CheckSessionCapabilityRequest) GetProvenanceToken() string {
@@ -1071,7 +1198,7 @@ type SessionCapabilityState struct {
 
 func (x *SessionCapabilityState) Reset() {
 	*x = SessionCapabilityState{}
-	mi := &file_turing_v1_approvals_proto_msgTypes[13]
+	mi := &file_turing_v1_approvals_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1210,7 @@ func (x *SessionCapabilityState) String() string {
 func (*SessionCapabilityState) ProtoMessage() {}
 
 func (x *SessionCapabilityState) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_approvals_proto_msgTypes[13]
+	mi := &file_turing_v1_approvals_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1223,7 @@ func (x *SessionCapabilityState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionCapabilityState.ProtoReflect.Descriptor instead.
 func (*SessionCapabilityState) Descriptor() ([]byte, []int) {
-	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_approvals_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SessionCapabilityState) GetActive() bool {
@@ -1127,7 +1254,7 @@ const file_turing_v1_approvals_proto_rawDesc = "" +
 	"\x19GetApprovalDetailsRequest\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12'\n" +
-	"\x0frefresh_preview\x18\x02 \x01(\bR\x0erefreshPreview\"\xc6\x04\n" +
+	"\x0frefresh_preview\x18\x02 \x01(\bR\x0erefreshPreview\"\x8d\x05\n" +
 	"\x0fApprovalDetails\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12\x1d\n" +
@@ -1150,7 +1277,21 @@ const file_turing_v1_approvals_proto_rawDesc = "" +
 	"\ffile_preview\x18\r \x01(\v2\x1e.turing.v1.FileMutationPreviewR\vfilePreview\x12\x1f\n" +
 	"\vcan_approve\x18\x0e \x01(\bR\n" +
 	"canApprove\x12\x19\n" +
-	"\bcan_deny\x18\x0f \x01(\bR\acanDeny\"\xc3\x02\n" +
+	"\bcan_deny\x18\x0f \x01(\bR\acanDeny\x12E\n" +
+	"\rxtool_preview\x18\x10 \x01(\v2 .turing.v1.XToolExecutionPreviewR\fxtoolPreview\"\x90\x03\n" +
+	"\x15XToolExecutionPreview\x12!\n" +
+	"\fcandidate_id\x18\x01 \x01(\tR\vcandidateId\x12\x1b\n" +
+	"\ttool_name\x18\x02 \x01(\tR\btoolName\x12\x18\n" +
+	"\aruntime\x18\x03 \x01(\tR\aruntime\x12#\n" +
+	"\rsource_sha256\x18\x04 \x01(\tR\fsourceSha256\x120\n" +
+	"\x14declared_inputs_json\x18\x05 \x01(\tR\x12declaredInputsJson\x12\x1d\n" +
+	"\n" +
+	"timeout_ms\x18\x06 \x01(\x05R\ttimeoutMs\x12(\n" +
+	"\x10max_output_bytes\x18\a \x01(\x05R\x0emaxOutputBytes\x12!\n" +
+	"\fdeclared_env\x18\b \x03(\tR\vdeclaredEnv\x12)\n" +
+	"\x10network_disabled\x18\t \x01(\bR\x0fnetworkDisabled\x12/\n" +
+	"\x13ephemeral_workspace\x18\n" +
+	" \x01(\bR\x12ephemeralWorkspace\"\xc3\x02\n" +
 	"\x13FileMutationPreview\x12!\n" +
 	"\flogical_path\x18\x01 \x01(\tR\vlogicalPath\x12#\n" +
 	"\rphysical_path\x18\x02 \x01(\tR\fphysicalPath\x12\x1c\n" +
@@ -1247,51 +1388,53 @@ func file_turing_v1_approvals_proto_rawDescGZIP() []byte {
 }
 
 var file_turing_v1_approvals_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_turing_v1_approvals_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_turing_v1_approvals_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_turing_v1_approvals_proto_goTypes = []any{
 	(ApprovalStatus)(0),                     // 0: turing.v1.ApprovalStatus
 	(ApprovalPreviewState)(0),               // 1: turing.v1.ApprovalPreviewState
 	(*ApproveApprovalRequest)(nil),          // 2: turing.v1.ApproveApprovalRequest
 	(*GetApprovalDetailsRequest)(nil),       // 3: turing.v1.GetApprovalDetailsRequest
 	(*ApprovalDetails)(nil),                 // 4: turing.v1.ApprovalDetails
-	(*FileMutationPreview)(nil),             // 5: turing.v1.FileMutationPreview
-	(*DenyApprovalRequest)(nil),             // 6: turing.v1.DenyApprovalRequest
-	(*ApprovalResponse)(nil),                // 7: turing.v1.ApprovalResponse
-	(*SandboxArtifactReservation)(nil),      // 8: turing.v1.SandboxArtifactReservation
-	(*GetApprovalForRuntimeRequest)(nil),    // 9: turing.v1.GetApprovalForRuntimeRequest
-	(*RuntimeApprovalState)(nil),            // 10: turing.v1.RuntimeApprovalState
-	(*ConsumeApprovalRequest)(nil),          // 11: turing.v1.ConsumeApprovalRequest
-	(*FinalizeSandboxArtifactRequest)(nil),  // 12: turing.v1.FinalizeSandboxArtifactRequest
-	(*FinalizeSandboxArtifactResponse)(nil), // 13: turing.v1.FinalizeSandboxArtifactResponse
-	(*CheckSessionCapabilityRequest)(nil),   // 14: turing.v1.CheckSessionCapabilityRequest
-	(*SessionCapabilityState)(nil),          // 15: turing.v1.SessionCapabilityState
+	(*XToolExecutionPreview)(nil),           // 5: turing.v1.XToolExecutionPreview
+	(*FileMutationPreview)(nil),             // 6: turing.v1.FileMutationPreview
+	(*DenyApprovalRequest)(nil),             // 7: turing.v1.DenyApprovalRequest
+	(*ApprovalResponse)(nil),                // 8: turing.v1.ApprovalResponse
+	(*SandboxArtifactReservation)(nil),      // 9: turing.v1.SandboxArtifactReservation
+	(*GetApprovalForRuntimeRequest)(nil),    // 10: turing.v1.GetApprovalForRuntimeRequest
+	(*RuntimeApprovalState)(nil),            // 11: turing.v1.RuntimeApprovalState
+	(*ConsumeApprovalRequest)(nil),          // 12: turing.v1.ConsumeApprovalRequest
+	(*FinalizeSandboxArtifactRequest)(nil),  // 13: turing.v1.FinalizeSandboxArtifactRequest
+	(*FinalizeSandboxArtifactResponse)(nil), // 14: turing.v1.FinalizeSandboxArtifactResponse
+	(*CheckSessionCapabilityRequest)(nil),   // 15: turing.v1.CheckSessionCapabilityRequest
+	(*SessionCapabilityState)(nil),          // 16: turing.v1.SessionCapabilityState
 }
 var file_turing_v1_approvals_proto_depIdxs = []int32{
 	0,  // 0: turing.v1.ApprovalDetails.status:type_name -> turing.v1.ApprovalStatus
 	1,  // 1: turing.v1.ApprovalDetails.preview_state:type_name -> turing.v1.ApprovalPreviewState
-	5,  // 2: turing.v1.ApprovalDetails.file_preview:type_name -> turing.v1.FileMutationPreview
-	0,  // 3: turing.v1.ApprovalResponse.status:type_name -> turing.v1.ApprovalStatus
-	8,  // 4: turing.v1.ApprovalResponse.reservation:type_name -> turing.v1.SandboxArtifactReservation
-	0,  // 5: turing.v1.RuntimeApprovalState.status:type_name -> turing.v1.ApprovalStatus
-	3,  // 6: turing.v1.ApprovalService.GetApprovalDetails:input_type -> turing.v1.GetApprovalDetailsRequest
-	2,  // 7: turing.v1.ApprovalService.ApproveApproval:input_type -> turing.v1.ApproveApprovalRequest
-	6,  // 8: turing.v1.ApprovalService.DenyApproval:input_type -> turing.v1.DenyApprovalRequest
-	9,  // 9: turing.v1.ApprovalService.GetApprovalForRuntime:input_type -> turing.v1.GetApprovalForRuntimeRequest
-	11, // 10: turing.v1.ApprovalService.ConsumeApproval:input_type -> turing.v1.ConsumeApprovalRequest
-	12, // 11: turing.v1.ApprovalService.FinalizeSandboxArtifact:input_type -> turing.v1.FinalizeSandboxArtifactRequest
-	14, // 12: turing.v1.ApprovalService.CheckSessionCapability:input_type -> turing.v1.CheckSessionCapabilityRequest
-	4,  // 13: turing.v1.ApprovalService.GetApprovalDetails:output_type -> turing.v1.ApprovalDetails
-	7,  // 14: turing.v1.ApprovalService.ApproveApproval:output_type -> turing.v1.ApprovalResponse
-	7,  // 15: turing.v1.ApprovalService.DenyApproval:output_type -> turing.v1.ApprovalResponse
-	10, // 16: turing.v1.ApprovalService.GetApprovalForRuntime:output_type -> turing.v1.RuntimeApprovalState
-	7,  // 17: turing.v1.ApprovalService.ConsumeApproval:output_type -> turing.v1.ApprovalResponse
-	13, // 18: turing.v1.ApprovalService.FinalizeSandboxArtifact:output_type -> turing.v1.FinalizeSandboxArtifactResponse
-	15, // 19: turing.v1.ApprovalService.CheckSessionCapability:output_type -> turing.v1.SessionCapabilityState
-	13, // [13:20] is the sub-list for method output_type
-	6,  // [6:13] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	6,  // 2: turing.v1.ApprovalDetails.file_preview:type_name -> turing.v1.FileMutationPreview
+	5,  // 3: turing.v1.ApprovalDetails.xtool_preview:type_name -> turing.v1.XToolExecutionPreview
+	0,  // 4: turing.v1.ApprovalResponse.status:type_name -> turing.v1.ApprovalStatus
+	9,  // 5: turing.v1.ApprovalResponse.reservation:type_name -> turing.v1.SandboxArtifactReservation
+	0,  // 6: turing.v1.RuntimeApprovalState.status:type_name -> turing.v1.ApprovalStatus
+	3,  // 7: turing.v1.ApprovalService.GetApprovalDetails:input_type -> turing.v1.GetApprovalDetailsRequest
+	2,  // 8: turing.v1.ApprovalService.ApproveApproval:input_type -> turing.v1.ApproveApprovalRequest
+	7,  // 9: turing.v1.ApprovalService.DenyApproval:input_type -> turing.v1.DenyApprovalRequest
+	10, // 10: turing.v1.ApprovalService.GetApprovalForRuntime:input_type -> turing.v1.GetApprovalForRuntimeRequest
+	12, // 11: turing.v1.ApprovalService.ConsumeApproval:input_type -> turing.v1.ConsumeApprovalRequest
+	13, // 12: turing.v1.ApprovalService.FinalizeSandboxArtifact:input_type -> turing.v1.FinalizeSandboxArtifactRequest
+	15, // 13: turing.v1.ApprovalService.CheckSessionCapability:input_type -> turing.v1.CheckSessionCapabilityRequest
+	4,  // 14: turing.v1.ApprovalService.GetApprovalDetails:output_type -> turing.v1.ApprovalDetails
+	8,  // 15: turing.v1.ApprovalService.ApproveApproval:output_type -> turing.v1.ApprovalResponse
+	8,  // 16: turing.v1.ApprovalService.DenyApproval:output_type -> turing.v1.ApprovalResponse
+	11, // 17: turing.v1.ApprovalService.GetApprovalForRuntime:output_type -> turing.v1.RuntimeApprovalState
+	8,  // 18: turing.v1.ApprovalService.ConsumeApproval:output_type -> turing.v1.ApprovalResponse
+	14, // 19: turing.v1.ApprovalService.FinalizeSandboxArtifact:output_type -> turing.v1.FinalizeSandboxArtifactResponse
+	16, // 20: turing.v1.ApprovalService.CheckSessionCapability:output_type -> turing.v1.SessionCapabilityState
+	14, // [14:21] is the sub-list for method output_type
+	7,  // [7:14] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_approvals_proto_init() }
@@ -1305,7 +1448,7 @@ func file_turing_v1_approvals_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_approvals_proto_rawDesc), len(file_turing_v1_approvals_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

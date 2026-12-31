@@ -879,6 +879,17 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+	case "xtool.candidate.created", "xtool.candidate.proposed", "xtool.candidate.updated",
+		"xtool.candidate.approved", "xtool.candidate.rejected",
+		"xtool.candidate.enabled", "xtool.candidate.disabled", "xtool.candidate.deleted":
+		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
+		payload.Provider = auditString(object, "runtime", maxAuditProviderBytes)
+		payload.Status = auditString(object, "status", maxAuditStatusBytes)
+	case "xtool.executed":
+		payload.ToolName = auditString(object, "toolName", maxAuditToolNameBytes)
+		payload.Provider = auditString(object, "runtime", maxAuditProviderBytes)
+		payload.Status = auditString(object, "outcome", maxAuditStatusBytes)
+		payload.DurationMs = auditInt64(object, "durationMs")
 	case "inbound_mcp.client.created", "inbound_mcp.client.scopes_updated":
 		payload.DisplayName = auditString(object, "name", maxAuditDisplayNameBytes)
 		payload.Scopes = auditStringList(object, "scopes", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)

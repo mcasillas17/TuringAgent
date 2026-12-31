@@ -246,6 +246,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0058_attachments_and_modalities",
 		"0059_bounded_retention_and_replay_watermarks",
 		"0060_provider_capabilities_summaries_and_reminders",
+		"0061_xtools",
 		"0062_skill_proposals",
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -1871,6 +1872,62 @@ func assertIndexColumns(t *testing.T, ctx context.Context, database *DB, indexNa
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("index %q columns = %#v, want %#v", indexName, got, want)
+	}
+}
+
+func TestXToolCandidatesMigrationEnforcesFailClosedHashConstraint(t *testing.T) {
+	ctx := context.Background()
+	database, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatal(err)
+	}
+	const hashA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	const hashB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+
+	// Cannot insert an enabled unapproved candidate.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO xtool_candidates (
+			id, name, display_name, description, runtime, input_schema_json,
+			source_code, source_sha256, status, enabled, approved_source_sha256,
+			created_at, created_at_ns, updated_at
+		) VALUES (
+			'xt-bad', 'bad_tool', 'Bad', 'desc', 'posix_sh', '{}',
+			'echo hi', ?, 'pending_review', 1, '',
+			'2026-01-01T00:00:00.000000000Z', 1, '2026-01-01T00:00:00.000000000Z'
+		)`, hashA); err == nil {
+		t.Fatal("expected CHECK constraint to reject enabled=1 on pending_review candidate")
+	}
+
+	// Cannot enable an approved candidate whose approved_source_sha256 differs from source_sha256.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO xtool_candidates (
+			id, name, display_name, description, runtime, input_schema_json,
+			source_code, source_sha256, status, enabled, approved_source_sha256,
+			created_at, created_at_ns, updated_at
+		) VALUES (
+			'xt-mismatch', 'mismatch_tool', 'Mismatch', 'desc', 'posix_sh', '{}',
+			'echo hi', ?, 'approved', 1, ?,
+			'2026-01-01T00:00:00.000000000Z', 1, '2026-01-01T00:00:00.000000000Z'
+		)`, hashA, hashB); err == nil {
+		t.Fatal("expected CHECK constraint to reject enabled=1 when approved_source_sha256 != source_sha256")
+	}
+
+	// Valid approved + matching hash + enabled=1 succeeds.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO xtool_candidates (
+			id, name, display_name, description, runtime, input_schema_json,
+			source_code, source_sha256, status, enabled, approved_source_sha256,
+			created_at, created_at_ns, updated_at
+		) VALUES (
+			'xt-ok', 'ok_tool', 'OK', 'desc', 'posix_sh', '{}',
+			'echo hi', ?, 'approved', 1, ?,
+			'2026-01-01T00:00:00.000000000Z', 1, '2026-01-01T00:00:00.000000000Z'
+		)`, hashA, hashA); err != nil {
+		t.Fatalf("expected valid approved+enabled row to insert, got %v", err)
 	}
 }
 

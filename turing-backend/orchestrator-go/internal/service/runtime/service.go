@@ -3620,6 +3620,14 @@ func (s *Server) handleToolBefore(ctx context.Context, beacon *turingv1.ToolCall
 	if !ok {
 		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "unknown_tool", fence)
 	}
+	// Custom executable tools (XTOOL-001) ALWAYS require TUR-021 argument- and
+	// hash-bound human approval on every invocation; a stored "safe" policy
+	// must never downgrade them.
+	if beaconServerName(beacon) == repository.XToolServerName &&
+		beacon.ToolName != repository.XToolServerName+".propose_candidate" &&
+		policy == tools.PolicySafe {
+		policy = tools.PolicyApprovalRequired
+	}
 	if policy == tools.PolicyApprovalRequired && beacon.Args == nil {
 		return s.denyToolBefore(ctx, beacon, run, argsJSON, argsHash, "approval_args_missing", fence)
 	}

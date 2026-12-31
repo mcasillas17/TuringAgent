@@ -97,6 +97,8 @@ func BundledServerForTool(toolName string) (string, bool) {
 		return "web", true
 	case strings.HasPrefix(strings.ToLower(toolName), "a2a."):
 		return "a2a", true
+	case strings.HasPrefix(strings.ToLower(toolName), "xtools."):
+		return "xtools", true
 	}
 
 	for key := range seedPolicies {

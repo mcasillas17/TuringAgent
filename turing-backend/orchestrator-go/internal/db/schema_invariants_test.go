@@ -355,6 +355,13 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		kind:      schemaTableIndependent,
 		rationale: "Structured prospective-memory reminders are owner-managed state with their own due, snooze, completion, and deletion lifecycle.",
 	},
+	// XTOOL-001/XTOOL-002: owner-managed executable custom tool candidates with
+	// explicit revision-bound approval, enablement, and deletion lifecycles.
+	{
+		table:     "xtool_candidates",
+		kind:      schemaTableIndependent,
+		rationale: "Custom executable tool candidates are owner-managed capability records with explicit review, hash-bound approval, enablement, and deletion lifecycles; optional session/run provenance links clear via ON DELETE SET NULL.",
+	},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {

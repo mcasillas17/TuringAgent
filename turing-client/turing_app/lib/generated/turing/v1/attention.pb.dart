@@ -53,6 +53,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     $core.String? reminderTitle,
     $1.Timestamp? reminderDueAt,
     $core.String? reminderDeliveryStatus,
+    $core.String? toolCandidateId,
+    $core.String? toolCandidateName,
+    $core.String? toolCandidateSha256,
+    $core.String? toolCandidateRuntime,
     $core.String? skillProposalId,
     $core.String? skillId,
     $core.String? skillImportId,
@@ -86,6 +90,12 @@ class AttentionRow extends $pb.GeneratedMessage {
     if (reminderDueAt != null) result.reminderDueAt = reminderDueAt;
     if (reminderDeliveryStatus != null)
       result.reminderDeliveryStatus = reminderDeliveryStatus;
+    if (toolCandidateId != null) result.toolCandidateId = toolCandidateId;
+    if (toolCandidateName != null) result.toolCandidateName = toolCandidateName;
+    if (toolCandidateSha256 != null)
+      result.toolCandidateSha256 = toolCandidateSha256;
+    if (toolCandidateRuntime != null)
+      result.toolCandidateRuntime = toolCandidateRuntime;
     if (skillProposalId != null) result.skillProposalId = skillProposalId;
     if (skillId != null) result.skillId = skillId;
     if (skillImportId != null) result.skillImportId = skillImportId;
@@ -136,6 +146,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     ..aOM<$1.Timestamp>(25, _omitFieldNames ? '' : 'reminderDueAt',
         subBuilder: $1.Timestamp.$_createMessage)
     ..aOS(26, _omitFieldNames ? '' : 'reminderDeliveryStatus')
+    ..aOS(27, _omitFieldNames ? '' : 'toolCandidateId')
+    ..aOS(28, _omitFieldNames ? '' : 'toolCandidateName')
+    ..aOS(29, _omitFieldNames ? '' : 'toolCandidateSha256')
+    ..aOS(30, _omitFieldNames ? '' : 'toolCandidateRuntime')
     ..aOS(31, _omitFieldNames ? '' : 'skillProposalId')
     ..aOS(32, _omitFieldNames ? '' : 'skillId')
     ..aOS(33, _omitFieldNames ? '' : 'skillImportId')
@@ -427,42 +441,78 @@ class AttentionRow extends $pb.GeneratedMessage {
   @$pb.TagNumber(26)
   void clearReminderDeliveryStatus() => $_clearField(26);
 
-  /// Set on a pending skill proposal row (SKL-003 / SKL-004). Field numbers
-  /// 31..34 avoid overlapping concurrent XTOOL-002 fields 27..30.
+  /// Set on a pending custom executable tool candidate row (XTOOL-002).
+  @$pb.TagNumber(27)
+  $core.String get toolCandidateId => $_getSZ(26);
+  @$pb.TagNumber(27)
+  set toolCandidateId($core.String value) => $_setString(26, value);
+  @$pb.TagNumber(27)
+  $core.bool hasToolCandidateId() => $_has(26);
+  @$pb.TagNumber(27)
+  void clearToolCandidateId() => $_clearField(27);
+
+  @$pb.TagNumber(28)
+  $core.String get toolCandidateName => $_getSZ(27);
+  @$pb.TagNumber(28)
+  set toolCandidateName($core.String value) => $_setString(27, value);
+  @$pb.TagNumber(28)
+  $core.bool hasToolCandidateName() => $_has(27);
+  @$pb.TagNumber(28)
+  void clearToolCandidateName() => $_clearField(28);
+
+  @$pb.TagNumber(29)
+  $core.String get toolCandidateSha256 => $_getSZ(28);
+  @$pb.TagNumber(29)
+  set toolCandidateSha256($core.String value) => $_setString(28, value);
+  @$pb.TagNumber(29)
+  $core.bool hasToolCandidateSha256() => $_has(28);
+  @$pb.TagNumber(29)
+  void clearToolCandidateSha256() => $_clearField(29);
+
+  @$pb.TagNumber(30)
+  $core.String get toolCandidateRuntime => $_getSZ(29);
+  @$pb.TagNumber(30)
+  set toolCandidateRuntime($core.String value) => $_setString(29, value);
+  @$pb.TagNumber(30)
+  $core.bool hasToolCandidateRuntime() => $_has(29);
+  @$pb.TagNumber(30)
+  void clearToolCandidateRuntime() => $_clearField(30);
+
+  /// Set on a pending skill proposal row (SKL-003 / SKL-004).
   @$pb.TagNumber(31)
-  $core.String get skillProposalId => $_getSZ(26);
+  $core.String get skillProposalId => $_getSZ(30);
   @$pb.TagNumber(31)
-  set skillProposalId($core.String value) => $_setString(26, value);
+  set skillProposalId($core.String value) => $_setString(30, value);
   @$pb.TagNumber(31)
-  $core.bool hasSkillProposalId() => $_has(26);
+  $core.bool hasSkillProposalId() => $_has(30);
   @$pb.TagNumber(31)
   void clearSkillProposalId() => $_clearField(31);
 
   @$pb.TagNumber(32)
-  $core.String get skillId => $_getSZ(27);
+  $core.String get skillId => $_getSZ(31);
   @$pb.TagNumber(32)
-  set skillId($core.String value) => $_setString(27, value);
+  set skillId($core.String value) => $_setString(31, value);
   @$pb.TagNumber(32)
-  $core.bool hasSkillId() => $_has(27);
+  $core.bool hasSkillId() => $_has(31);
   @$pb.TagNumber(32)
   void clearSkillId() => $_clearField(32);
 
   @$pb.TagNumber(33)
-  $core.String get skillImportId => $_getSZ(28);
+  $core.String get skillImportId => $_getSZ(32);
   @$pb.TagNumber(33)
-  set skillImportId($core.String value) => $_setString(28, value);
+  set skillImportId($core.String value) => $_setString(32, value);
   @$pb.TagNumber(33)
-  $core.bool hasSkillImportId() => $_has(28);
+  $core.bool hasSkillImportId() => $_has(32);
   @$pb.TagNumber(33)
   void clearSkillImportId() => $_clearField(33);
 
   /// "candidate" (SKL-003) or "improvement" (SKL-004).
   @$pb.TagNumber(34)
-  $core.String get skillProposalKind => $_getSZ(29);
+  $core.String get skillProposalKind => $_getSZ(33);
   @$pb.TagNumber(34)
-  set skillProposalKind($core.String value) => $_setString(29, value);
+  set skillProposalKind($core.String value) => $_setString(33, value);
   @$pb.TagNumber(34)
-  $core.bool hasSkillProposalKind() => $_has(29);
+  $core.bool hasSkillProposalKind() => $_has(33);
   @$pb.TagNumber(34)
   void clearSkillProposalKind() => $_clearField(34);
 }

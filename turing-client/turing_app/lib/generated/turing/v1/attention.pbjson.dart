@@ -54,6 +54,7 @@ const AttentionSourceKind$json = {
     {'1': 'ATTENTION_SOURCE_KIND_PROPOSAL', '2': 6},
     {'1': 'ATTENTION_SOURCE_KIND_MCP_ELICITATION', '2': 7},
     {'1': 'ATTENTION_SOURCE_KIND_REMINDER', '2': 8},
+    {'1': 'ATTENTION_SOURCE_KIND_TOOL_CANDIDATE', '2': 9},
     {'1': 'ATTENTION_SOURCE_KIND_SKILL_PROPOSAL', '2': 10},
   ],
 };
@@ -66,8 +67,8 @@ final $typed_data.Uint8List attentionSourceKindDescriptor = $convert.base64Decod
     'RJT04QAxIiCh5BVFRFTlRJT05fU09VUkNFX0tJTkRfREVMRVRJT04QBBIfChtBVFRFTlRJT05f'
     'U09VUkNFX0tJTkRfV0FUQ0gQBRIiCh5BVFRFTlRJT05fU09VUkNFX0tJTkRfUFJPUE9TQUwQBh'
     'IpCiVBVFRFTlRJT05fU09VUkNFX0tJTkRfTUNQX0VMSUNJVEFUSU9OEAcSIgoeQVRURU5USU9O'
-    'X1NPVVJDRV9LSU5EX1JFTUlOREVSEAgSKAokQVRURU5USU9OX1NPVVJDRV9LSU5EX1NLSUxMX1'
-    'BST1BPU0FMEAo=');
+    'X1NPVVJDRV9LSU5EX1JFTUlOREVSEAgSKAokQVRURU5USU9OX1NPVVJDRV9LSU5EX1RPT0xfQ0'
+    'FORElEQVRFEAkSKAokQVRURU5USU9OX1NPVVJDRV9LSU5EX1NLSUxMX1BST1BPU0FMEAo=');
 
 @$core.Deprecated('Use attentionRowDescriptor instead')
 const AttentionRow$json = {
@@ -134,6 +135,34 @@ const AttentionRow$json = {
       '10': 'reminderDeliveryStatus'
     },
     {
+      '1': 'tool_candidate_id',
+      '3': 27,
+      '4': 1,
+      '5': 9,
+      '10': 'toolCandidateId'
+    },
+    {
+      '1': 'tool_candidate_name',
+      '3': 28,
+      '4': 1,
+      '5': 9,
+      '10': 'toolCandidateName'
+    },
+    {
+      '1': 'tool_candidate_sha256',
+      '3': 29,
+      '4': 1,
+      '5': 9,
+      '10': 'toolCandidateSha256'
+    },
+    {
+      '1': 'tool_candidate_runtime',
+      '3': 30,
+      '4': 1,
+      '5': 9,
+      '10': 'toolCandidateRuntime'
+    },
+    {
       '1': 'skill_proposal_id',
       '3': 31,
       '4': 1,
@@ -172,9 +201,13 @@ final $typed_data.Uint8List attentionRowDescriptor = $convert.base64Decode(
     'oOcmVtaW5kZXJfdGl0bGUYGCABKAlSDXJlbWluZGVyVGl0bGUSQgoPcmVtaW5kZXJfZHVlX2F0'
     'GBkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFINcmVtaW5kZXJEdWVBdBI4ChhyZW'
     '1pbmRlcl9kZWxpdmVyeV9zdGF0dXMYGiABKAlSFnJlbWluZGVyRGVsaXZlcnlTdGF0dXMSKgoR'
-    'c2tpbGxfcHJvcG9zYWxfaWQYHyABKAlSD3NraWxsUHJvcG9zYWxJZBIZCghza2lsbF9pZBggIA'
-    'EoCVIHc2tpbGxJZBImCg9za2lsbF9pbXBvcnRfaWQYISABKAlSDXNraWxsSW1wb3J0SWQSLgoT'
-    'c2tpbGxfcHJvcG9zYWxfa2luZBgiIAEoCVIRc2tpbGxQcm9wb3NhbEtpbmQ=');
+    'dG9vbF9jYW5kaWRhdGVfaWQYGyABKAlSD3Rvb2xDYW5kaWRhdGVJZBIuChN0b29sX2NhbmRpZG'
+    'F0ZV9uYW1lGBwgASgJUhF0b29sQ2FuZGlkYXRlTmFtZRIyChV0b29sX2NhbmRpZGF0ZV9zaGEy'
+    'NTYYHSABKAlSE3Rvb2xDYW5kaWRhdGVTaGEyNTYSNAoWdG9vbF9jYW5kaWRhdGVfcnVudGltZR'
+    'geIAEoCVIUdG9vbENhbmRpZGF0ZVJ1bnRpbWUSKgoRc2tpbGxfcHJvcG9zYWxfaWQYHyABKAlS'
+    'D3NraWxsUHJvcG9zYWxJZBIZCghza2lsbF9pZBggIAEoCVIHc2tpbGxJZBImCg9za2lsbF9pbX'
+    'BvcnRfaWQYISABKAlSDXNraWxsSW1wb3J0SWQSLgoTc2tpbGxfcHJvcG9zYWxfa2luZBgiIAEo'
+    'CVIRc2tpbGxQcm9wb3NhbEtpbmQ=');
 
 @$core.Deprecated('Use listAttentionRequestDescriptor instead')
 const ListAttentionRequest$json = {

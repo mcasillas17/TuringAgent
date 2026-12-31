@@ -29,6 +29,7 @@ type Client struct {
 	mcp          turingv1.McpRegistryServiceClient
 	integrations turingv1.IntegrationServiceClient
 	webhooks     turingv1.WebhookServiceClient
+	xtools       turingv1.XToolServiceClient
 	memory       turingv1.MemoryServiceClient
 	skills       turingv1.SkillServiceClient
 	team         turingv1.TeamServiceClient
@@ -68,6 +69,7 @@ func New(conn *grpc.ClientConn, token string) *Client {
 		mcp:          turingv1.NewMcpRegistryServiceClient(conn),
 		integrations: turingv1.NewIntegrationServiceClient(conn),
 		webhooks:     turingv1.NewWebhookServiceClient(conn),
+		xtools:       turingv1.NewXToolServiceClient(conn),
 		memory:       turingv1.NewMemoryServiceClient(conn),
 		skills:       turingv1.NewSkillServiceClient(conn),
 		team:         turingv1.NewTeamServiceClient(conn),
@@ -382,6 +384,14 @@ func (c *Client) ListWebhookTools(ctx context.Context) (*turingv1.ListWebhookToo
 
 func (c *Client) CallWebhookTool(ctx context.Context, request *turingv1.CallWebhookToolRequest) (*turingv1.CallWebhookToolResponse, error) {
 	return c.webhooks.CallWebhookTool(c.withAuth(ctx), request)
+}
+
+func (c *Client) ListXTools(ctx context.Context) (*turingv1.ListXToolsResponse, error) {
+	return c.xtools.ListXTools(c.withAuth(ctx), &turingv1.ListXToolsRequest{})
+}
+
+func (c *Client) CallXTool(ctx context.Context, request *turingv1.CallXToolRequest) (*turingv1.CallXToolResponse, error) {
+	return c.xtools.CallXTool(c.withAuth(ctx), request)
 }
 
 // ListMemoryTools and CallMemoryTool are the memory service's internal facet.

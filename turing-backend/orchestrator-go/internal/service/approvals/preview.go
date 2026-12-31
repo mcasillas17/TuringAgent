@@ -12,11 +12,13 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/approvalpreview"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/xtools"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -32,6 +34,11 @@ func (*InternalServer) GetApprovalDetails(context.Context, *turingv1.GetApproval
 
 func fileMutation(a repository.ApprovalRecord) bool {
 	return a.ServerName == "files" && (a.ToolName == "files.create" || a.ToolName == "files.update")
+}
+
+func xtoolExecution(a repository.ApprovalRecord) bool {
+	return a.ServerName == repository.XToolServerName &&
+		a.ToolName != repository.XToolServerName+"."+xtools.ReservedProposeToolName
 }
 
 func (s *Server) GetApprovalDetails(ctx context.Context, req *turingv1.GetApprovalDetailsRequest) (details *turingv1.ApprovalDetails, err error) {
@@ -107,6 +114,7 @@ func (s *Server) GetApprovalDetails(ctx context.Context, req *turingv1.GetApprov
 	d.PreviewHash = p.Hash
 	d.ArgumentsJson = snap.ArgumentsJSON
 	d.FilePreview = snap.File
+	d.XtoolPreview = snap.XTool
 	d.PreviewState = snap.State
 	// A concurrent first reader or refresh can win storage while this request
 	// is preparing. Only skip the second read when we actually retained this
@@ -137,6 +145,15 @@ func (s *Server) GetApprovalDetails(ctx context.Context, req *turingv1.GetApprov
 			}
 		}
 	}
+	if xtoolExecution(a) && snap.State == turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_READY &&
+		(preparedHash != p.Hash || preparedJSON != p.SnapshotJSON) {
+		current, err := s.preparePreview(ctx, a, scope)
+		if err != nil {
+			d.PreviewState = turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNAVAILABLE
+		} else if current.State != turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_READY || !sameXToolPreview(snap.XTool, current.XTool) {
+			d.PreviewState = turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_STALE
+		}
+	}
 	// After private I/O, recheck both withdrawal and decision state before any
 	// sanitized snapshot can leave the service.
 	latest, err := s.repo.GetApprovalPreviewContext(ctx, a.ApprovalID)
@@ -163,13 +180,27 @@ func (s *Server) GetApprovalDetails(ctx context.Context, req *turingv1.GetApprov
 	}
 	d.CanDeny = current.Status == "pending" && !expired(current.ExpiresAt) && (latest.Lifecycle == "running" || latest.Lifecycle == "waiting_approval")
 	d.CanApprove = d.CanDeny && (d.PreviewState == turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_READY ||
-		(!fileMutation(a) && d.PreviewState == turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNSUPPORTED))
+		(!fileMutation(a) && !xtoolExecution(a) && d.PreviewState == turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNSUPPORTED))
 	return d, nil
 }
 
 func sameFilePreview(a, b *turingv1.FileMutationPreview) bool {
 	return a != nil && b != nil && a.PhysicalPath == b.PhysicalPath && a.BeforeExists == b.BeforeExists &&
 		a.BeforeHash == b.BeforeHash && a.AfterHash == b.AfterHash && a.Operation == b.Operation && a.LogicalPath == b.LogicalPath
+}
+
+func sameXToolPreview(a, b *turingv1.XToolExecutionPreview) bool {
+	return a != nil && b != nil &&
+		a.CandidateId == b.CandidateId &&
+		a.ToolName == b.ToolName &&
+		a.Runtime == b.Runtime &&
+		a.SourceSha256 == b.SourceSha256 &&
+		a.DeclaredInputsJson == b.DeclaredInputsJson &&
+		a.TimeoutMs == b.TimeoutMs &&
+		a.MaxOutputBytes == b.MaxOutputBytes &&
+		a.NetworkDisabled == b.NetworkDisabled &&
+		a.EphemeralWorkspace == b.EphemeralWorkspace &&
+		slices.Equal(a.DeclaredEnv, b.DeclaredEnv)
 }
 
 func (s *Server) previewIdentity(a repository.ApprovalRecord, scope repository.ApprovalPreviewContext, snapshot string) string {
@@ -195,10 +226,13 @@ func (s *Server) preparePreview(ctx context.Context, a repository.ApprovalRecord
 	}
 	safe, state := approvalpreview.SanitizeArguments(args)
 	if state != turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_READY {
-		if fileMutation(a) {
+		if fileMutation(a) || xtoolExecution(a) {
 			safe = "{}"
 		}
 		return approvalpreview.Snapshot{State: state, ArgumentsJSON: safe}, nil
+	}
+	if xtoolExecution(a) {
+		return s.prepareXToolPreview(ctx, a, args, safe)
 	}
 	if !fileMutation(a) {
 		return approvalpreview.Snapshot{State: turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNSUPPORTED, ArgumentsJSON: safe}, nil
@@ -255,6 +289,47 @@ func (s *Server) preparePreview(ctx context.Context, a repository.ApprovalRecord
 	return p, nil
 }
 
+func (s *Server) prepareXToolPreview(ctx context.Context, a repository.ApprovalRecord, args map[string]any, safeArgsJSON string) (approvalpreview.Snapshot, error) {
+	if s.xtoolEnabled == nil || !s.xtoolEnabled() {
+		return approvalpreview.Snapshot{State: turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNAVAILABLE, ArgumentsJSON: "{}"}, nil
+	}
+	candidate, err := s.repo.GetXToolCandidateByToolName(ctx, a.ToolName)
+	if err != nil {
+		return approvalpreview.Snapshot{State: turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNAVAILABLE, ArgumentsJSON: "{}"}, nil
+	}
+	if candidate.Status != repository.XToolStatusApproved || !candidate.Enabled ||
+		!xtools.EqualSHA256(candidate.ApprovedSourceSHA256, candidate.SourceSHA256) {
+		return approvalpreview.Snapshot{State: turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNAVAILABLE, ArgumentsJSON: "{}"}, nil
+	}
+	if _, err := xtools.ValidateArgsAgainstSchema(candidate.InputSchemaJSON, args); err != nil {
+		return approvalpreview.Snapshot{State: turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNAVAILABLE, ArgumentsJSON: "{}"}, nil
+	}
+	timeoutMS, err := xtools.ClampTimeoutMS(candidate.TimeoutMS, s.xtoolMaxTimeoutMS)
+	if err != nil {
+		return approvalpreview.Snapshot{State: turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNAVAILABLE, ArgumentsJSON: "{}"}, nil
+	}
+	maxOutputBytes, err := xtools.ClampMaxOutputBytes(candidate.MaxOutputBytes, s.xtoolMaxOutputBytes)
+	if err != nil {
+		return approvalpreview.Snapshot{State: turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_UNAVAILABLE, ArgumentsJSON: "{}"}, nil
+	}
+	return approvalpreview.Snapshot{
+		State:         turingv1.ApprovalPreviewState_APPROVAL_PREVIEW_STATE_READY,
+		ArgumentsJSON: safeArgsJSON,
+		XTool: &turingv1.XToolExecutionPreview{
+			CandidateId:        candidate.CandidateID,
+			ToolName:           a.ToolName,
+			Runtime:            candidate.Runtime,
+			SourceSha256:       candidate.SourceSHA256,
+			DeclaredInputsJson: safeArgsJSON,
+			TimeoutMs:          int32(timeoutMS),
+			MaxOutputBytes:     int32(maxOutputBytes),
+			DeclaredEnv:        append([]string{}, candidate.DeclaredEnv...),
+			NetworkDisabled:    s.xtoolNetworkIsolated != nil && s.xtoolNetworkIsolated(),
+			EphemeralWorkspace: true,
+		},
+	}, nil
+}
+
 func previewBinding(d *turingv1.ApprovalDetails, generation int64) approvalpreview.Binding {
 	b := approvalpreview.Binding{PreviewHash: d.PreviewHash, SessionID: d.SessionId, RunID: d.RunId, ToolCallID: d.ToolCallId, Generation: generation}
 	if f := d.FilePreview; f != nil {
@@ -262,6 +337,9 @@ func previewBinding(d *turingv1.ApprovalDetails, generation int64) approvalprevi
 		b.BeforeExists = f.BeforeExists
 		b.BeforeHash = f.BeforeHash
 		b.AfterHash = f.AfterHash
+	}
+	if xt := d.XtoolPreview; xt != nil {
+		b.XToolSourceSHA256 = xt.SourceSha256
 	}
 	return b
 }

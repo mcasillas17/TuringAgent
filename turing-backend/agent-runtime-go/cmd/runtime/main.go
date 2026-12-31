@@ -144,6 +144,9 @@ func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolR
 		WebhookTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewWebhookClient(client), nil
 		},
+		XToolTools: func(context.Context) (agent.ToolLister, error) {
+			return mcp.NewXToolClient(client), nil
+		},
 		A2ATools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewA2AClient(client), nil
 		},

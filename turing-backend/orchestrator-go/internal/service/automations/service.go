@@ -183,6 +183,8 @@ func automationError(err error, fallback string) error {
 		return status.Error(codes.FailedPrecondition, "skill proposal tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationWebToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "web tools are not available to automations")
+	case errors.Is(err, repository.ErrAutomationXToolUnsupported):
+		return status.Error(codes.FailedPrecondition, "custom executable tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationA2AToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "A2A peer tools are not available to automations")
 	case errors.Is(err, repository.ErrScheduleKindUnknown):

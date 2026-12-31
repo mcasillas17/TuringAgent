@@ -120,9 +120,13 @@ class AttentionSourceKind extends $pb.ProtobufEnum {
       AttentionSourceKind._(
           8, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_REMINDER');
 
+  /// A pending custom executable tool candidate awaiting owner review (XTOOL-002).
+  static const AttentionSourceKind ATTENTION_SOURCE_KIND_TOOL_CANDIDATE =
+      AttentionSourceKind._(
+          9, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_TOOL_CANDIDATE');
+
   /// A pending self-authored skill candidate or improvement proposal staged in
-  /// SKL-002 quarantine (SKL-003 / SKL-004). Number 10 avoids colliding with
-  /// concurrent XTOOL-002 work on 9.
+  /// SKL-002 quarantine (SKL-003 / SKL-004).
   static const AttentionSourceKind ATTENTION_SOURCE_KIND_SKILL_PROPOSAL =
       AttentionSourceKind._(
           10, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_SKILL_PROPOSAL');
@@ -137,6 +141,7 @@ class AttentionSourceKind extends $pb.ProtobufEnum {
     ATTENTION_SOURCE_KIND_PROPOSAL,
     ATTENTION_SOURCE_KIND_MCP_ELICITATION,
     ATTENTION_SOURCE_KIND_REMINDER,
+    ATTENTION_SOURCE_KIND_TOOL_CANDIDATE,
     ATTENTION_SOURCE_KIND_SKILL_PROPOSAL,
   ];
 

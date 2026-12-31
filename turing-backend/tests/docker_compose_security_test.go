@@ -193,6 +193,12 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		"TURING_BLIND_RELAY_URL:",
 		"TURING_BLIND_RELAY_HUB_KEY_FILE:",
 		"TURING_BLIND_RELAY_PEERS_FILE:",
+		// Sandboxed executable tool configuration stays strictly in the
+		// orchestrator, which owns the confined out-of-process runner.
+		"TURING_XTOOLS_ENABLED:",
+		"TURING_XTOOLS_TIMEOUT_MS:",
+		"TURING_XTOOLS_MAX_OUTPUT_BYTES:",
+		"TURING_XTOOLS_WORKSPACE_ROOT:",
 	)
 
 	system := composeServiceBlock(t, compose, "turing-mcp-system")
@@ -383,6 +389,12 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_BLIND_RELAY_REQUEST_TIMEOUT_MS",
 			"TURING_BLIND_RELAY_ENVELOPE_TTL_MS",
 			"TURING_BLIND_RELAY_MAX_PAYLOAD_BYTES",
+			// Opt-in sandboxed executable custom tool runtime (XTOOL-001/002)
+			// stays strictly in the orchestrator with zero Docker socket access.
+			"TURING_XTOOLS_ENABLED",
+			"TURING_XTOOLS_TIMEOUT_MS",
+			"TURING_XTOOLS_MAX_OUTPUT_BYTES",
+			"TURING_XTOOLS_WORKSPACE_ROOT",
 		},
 		"turing-agent-runtime-general": {
 			"TURING_RUNTIME_TOKEN",
@@ -449,6 +461,11 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		}
 		if yamlNodePresent(service.Secrets) {
 			t.Errorf("%s uses unapproved Compose secrets", serviceName)
+		}
+		for _, vol := range service.Volumes {
+			if strings.Contains(strings.ToLower(vol), "docker.sock") {
+				t.Errorf("%s mounts a Docker socket (%q), violating XTOOL-001 confinement", serviceName, vol)
+			}
 		}
 		actual := make([]string, 0, len(service.Environment))
 		for name, value := range service.Environment {

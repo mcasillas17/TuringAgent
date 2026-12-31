@@ -30,21 +30,23 @@ type Snapshot struct {
 	// ArgumentsJSON is optional sanitized display material, not canonical
 	// execution arguments. READY file snapshots use {} and disclose the exact
 	// mutation in File; non-file snapshots retain structured display arguments.
-	ArgumentsJSON string                        `json:"arguments_json"`
-	File          *turingv1.FileMutationPreview `json:"file,omitempty"`
+	ArgumentsJSON string                          `json:"arguments_json"`
+	File          *turingv1.FileMutationPreview   `json:"file,omitempty"`
+	XTool         *turingv1.XToolExecutionPreview `json:"xtool,omitempty"`
 }
 
 // Binding is part of the existing approval JWT, not another authorization.
 type Binding struct {
-	PreviewHash  string `json:"preview_hash"`
-	SessionID    string `json:"sid"`
-	RunID        string `json:"rid"`
-	ToolCallID   string `json:"tool_call_id"`
-	Generation   int64  `json:"gen"`
-	PhysicalPath string `json:"physical_path"`
-	BeforeExists bool   `json:"before_exists"`
-	BeforeHash   string `json:"before_hash"`
-	AfterHash    string `json:"after_hash"`
+	PreviewHash       string `json:"preview_hash"`
+	SessionID         string `json:"sid"`
+	RunID             string `json:"rid"`
+	ToolCallID        string `json:"tool_call_id"`
+	Generation        int64  `json:"gen"`
+	PhysicalPath      string `json:"physical_path"`
+	BeforeExists      bool   `json:"before_exists"`
+	BeforeHash        string `json:"before_hash"`
+	AfterHash         string `json:"after_hash"`
+	XToolSourceSHA256 string `json:"xtool_source_sha256,omitempty"`
 }
 
 type Request struct {

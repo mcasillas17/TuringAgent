@@ -25,6 +25,7 @@ enum AttentionSourceKind {
   proposal,
   reminder,
   skillProposal,
+  toolCandidate,
   unknown,
 }
 
@@ -65,6 +66,10 @@ class AttentionRow {
     this.skillId = '',
     this.skillImportId = '',
     this.skillProposalKind = '',
+    this.toolCandidateId = '',
+    this.toolCandidateName = '',
+    this.toolCandidateSha256 = '',
+    this.toolCandidateRuntime = '',
   });
 
   final AttentionStage stage;
@@ -115,6 +120,12 @@ class AttentionRow {
   final String skillImportId;
   final String skillProposalKind;
 
+  /// Set on a pending custom executable tool candidate row (XTOOL-002).
+  final String toolCandidateId;
+  final String toolCandidateName;
+  final String toolCandidateSha256;
+  final String toolCandidateRuntime;
+
   /// The row's subject. One subject is one row, so this identifies a row
   /// across refetches even when its stage or position changes.
   String get key => switch (kind) {
@@ -130,10 +141,13 @@ class AttentionRow {
       'reminder:$reminderId',
     AttentionSourceKind.skillProposal when skillProposalId.isNotEmpty =>
       'skill_proposal:$skillProposalId',
+    AttentionSourceKind.toolCandidate when toolCandidateId.isNotEmpty =>
+      'xtool:$toolCandidateId',
     AttentionSourceKind.watch ||
     AttentionSourceKind.proposal ||
     AttentionSourceKind.reminder ||
     AttentionSourceKind.skillProposal ||
+    AttentionSourceKind.toolCandidate ||
     AttentionSourceKind.unknown =>
       '${kind.name}:$sessionId:$runId:$automationId:$occurrenceKey:$reminderId',
   };

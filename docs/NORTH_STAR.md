@@ -230,7 +230,7 @@ contract) are shipped on the inspected baseline.
 - Android release distribution signing keys, dedicated mobile CI builds, and manual physical-device hardware sign-off (`MOB-001` packaging/pairing, `SEC-001` device identity/TLS, and `MOB-002` Go relay/hub bridge + native Flutter/Dart blind-relay client transport are shipped while Compose stays loopback-only by default);
 - WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter in #244, and service-scoped Channel Gateway are shipped);
 - URL-mode MCP elicitation — opt-in user-answered MCP form elicitation (`MCPP-007`) shipped in #248, and the opt-in local loopback/stdio ACP editor adapter (`ACP-001`, `turing-backend/cmd/turing-acp`) is shipped;
-- sandboxed executable tool generation (`XTOOL-001`–`002`) — curated registry discovery (`CON-REG-001`), quarantine-only self-authored skill candidates (`SKL-003`), and hash-bound skill improvement proposals (`SKL-004`) are shipped;
+- dedicated container/microVM process, filesystem, and network-namespace isolation for custom executable tools (`XTOOL-001`–`002` — opt-in candidate staging, hash-bound review/approval, `F7` empty-allowlist env scrubbing, ephemeral `0700` subprocess runner, and `TUR-021` approval previews shipped behind `TURING_XTOOLS_ENABLED=false`, while separate-UID container/cgroup/netns isolation, automated sandbox test fixtures, and one-click revision rollback remain pending); curated registry discovery (`CON-REG-001`), quarantine-only self-authored skill candidates (`SKL-003`), and hash-bound skill improvement proposals (`SKL-004`) are shipped;
 - bounded retention (`TUR-017`) and database encryption (`TUR-022`) — streaming export (`TUR-015`) and WAL-aware backup/restore/rehearsal (`TUR-016`) are shipped;
 - prospective memory and reminders (`PRS-001`), live microphone capture and mobile voice routing (`MOB-001`), and live-model modality benchmarks (`EVAL-001`).
 
@@ -253,7 +253,7 @@ inventory; the example wording itself is not machine-checked.
 | "Use Turing from my phone." | Partial | `SEC-001` device identity/TLS, `MOB-001` mobile packaging, custom CA/fingerprint validation, Ed25519 pairing/refresh/revocation UX, and resume resync, plus the standalone blind relay (`cmd/turing-relay` `serve` + `edge-proxy`), the opt-in native orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, serving paired-device unary gRPC, MCP, and A2A with zero public port), and the private reachability runbook are shipped (automated Go/Flutter tests), while Compose still publishes loopback `127.0.0.1` by default and native Flutter/Dart mobile blind-relay client transport, release signing keys, mobile CI builds, and manual physical-device sign-off remain separate. |
 | "Message Turing in Slack or Telegram." | Works with setup | Opt-in outbound-only Slack Socket Mode (`CHN-SL-001`) and Telegram Bot API long-polling (`CHN-TG-001`) DM adapters work over the service-scoped Channel Gateway (`CHN-000`–`CHN-002`) for an exact paired owner DM with durable F14/F21 delivery ledger, non-extractable minimal-context defaults, and native-app approvals; WhatsApp and Teams remain unimplemented. |
 | "Learn this workflow and make a skill." | Works with review | Attended chat runs can draft new candidates (`skills.propose_candidate`, `SKL-003`) or hash-bound revisions (`skills.propose_improvement`, `SKL-004`) strictly into `SKL-002` quarantine; drafts surface in `Needs you` and `Skills` with diff, capability-change detection, install-disabled acceptance, and one-click rollback, never modifying active `skills/` before approval. |
-| "Build a new tool for yourself." | Does not work | No generated-code quarantine or executable sandbox exists. |
+| "Build a new tool for yourself." | Partial | Opt-in `xtools.propose_candidate` and the Flutter Custom Tools / Needs-you UI stage inert, disabled, SHA-256 hash-bound candidates for owner review, approval, and separate enablement behind `TURING_XTOOLS_ENABLED=false`, with `TUR-021` per-call approval previews and `F7` scrubbed child environments; execution currently runs as a same-UID subprocess of the orchestrator without OS network/mount/PID namespaces or cgroup resource limits (honestly disclosed on every approval card), and automated sandbox test suites plus one-click rollback remain pending. |
 
 ## Target architecture
 
@@ -1610,6 +1610,25 @@ separate lifecycle, visibility and evaluation gates.
 
 #### XTOOL-001 - Sandboxed executable tool runtime
 
+- **Status:** Partial (opt-in foundation behind `TURING_XTOOLS_ENABLED=false`):
+  orchestrator-owned `internal/xtools` + split public/internal `service/xtools`
+  + `proto/turing/v1/xtools.proto` run approved `posix_sh`/`python3` scripts
+  out-of-process (never loaded into Go, zero host Docker socket) in fresh
+  `0700` ephemeral workspaces with symlink-safe cleanup and startup sweep of
+  stale `exec-*` dirs, process-group `SIGKILL` timeout/`CXL-001` cancellation
+  teardown with bounded pipe draining, bounded UTF-8 stdout/stderr + runaway
+  flood cutoff, `F7` empty-allowlist scrubbed child environments + isolated
+  `.gitconfig` (`[user] useConfigOnly=true`, empty credential helper) and
+  FIFO/size-safe repo-local `.git/config` validation, mandatory `TUR-021`
+  `XToolExecutionPreview` source-SHA-256 + argument-bound approval on every
+  call, and content-free audit rows. **Remaining confinement gaps:** execution
+  currently runs as a same-UID subprocess of `turing-orchestrator` without
+  separate UID/PID/mount/network namespaces or cgroup CPU/memory/pids limits
+  (so a malicious approved script can still inspect same-UID `/proc` state,
+  container mounts, or container network, and `ApprovalCard` honestly reports
+  `Shared container network` + `Same-UID subprocess`); full container/microVM
+  sidecar isolation remains required before `XTOOL-001` meets all acceptance
+  criteria.
 - **Outcome:** Reviewed code can extend capability without entering the trusted
   kernel.
 - **Scope:** Ephemeral read-only-root containers, CPU/memory/time limits, no
@@ -1625,6 +1644,21 @@ separate lifecycle, visibility and evaluation gates.
 
 #### XTOOL-002 - Generated tool candidates
 
+- **Status:** Partial (candidate quarantine, review lifecycle, and UI shipped):
+  `0061_xtools.sql` `xtool_candidates` enforces
+  `enabled=0 OR (status='approved' AND approved_source_sha256=source_sha256)`
+  in SQLite; model `xtools.propose_candidate` and owner `CreateToolCandidate` /
+  `UpdateToolCandidate` stage inert disabled SHA-256 drafts with deterministic
+  static review diagnostics and preserved `previous_source_code` unified diffs;
+  `ApproveToolCandidate` requires exact `source_sha256` without auto-enabling
+  and `SetToolCandidateEnabled` separately requires exact `source_sha256`;
+  pending drafts surface in `AttentionService` (`Needs you`) with
+  `PublishAttentionChanged`, automations/unattended runs and inbound A2A refuse
+  `xtools`, and Flutter renders `CustomToolsSection`, `NeedsYouPage`, and
+  `ApprovalCard` previews. **Remaining gaps:** automated pre-approval sandbox
+  test-fixture runs, reproducible build packaging, and one-click rollback to
+  prior approved revisions remain pending alongside full `XTOOL-001` container
+  isolation.
 - **Outcome:** Turing can propose a new tool, test it, and ask the user to
   install it safely.
 - **Scope:** Quarantined source, reproducible build inputs, manifest, static
@@ -2666,7 +2700,12 @@ This is a dependency-aware recommendation, not a second immutable queue:
    `team.ask` (`AGT-004`) have shipped. Default-on delegation waits on live
    EVAL-001 runs, and raising default `TURING_MAX_CONCURRENT_RUNS_GENERAL`
    above 1 waits on local-engine KV-cache measurement.
-10. Add executable extensibility: XTOOL-001 before XTOOL-002.
+10. Add executable extensibility: XTOOL-001 and XTOOL-002 foundation (opt-in
+    candidate quarantine, hash-bound approval, `F7` empty-allowlist env
+    scrubbing, `TUR-021` approval previews, and out-of-process runner behind
+    `TURING_XTOOLS_ENABLED=false`) has shipped; dedicated separate-UID/netns/
+    cgroup container isolation, automated sandbox test fixtures, and one-click
+    revision rollback remain before marking XTOOL-001/002 complete.
 11. Add webhook channels, remaining account connectors (CalDAV, Notion,
     Microsoft 365, Slack account), retention/encryption (`TUR-017`, `TUR-022`),
     and modalities only when their gates pass.

@@ -35,6 +35,7 @@ import '../generated/turing/v1/team.pb.dart' as teampb;
 import '../generated/turing/v1/telemetry.pb.dart' as telemetrypb;
 import '../generated/turing/v1/watches.pb.dart' as watchpb;
 import '../generated/turing/v1/webhooks.pb.dart' as webhookpb;
+import '../generated/turing/v1/xtools.pb.dart' as xtoolpb;
 import '../utils/protobuf_enum.dart';
 import 'model_provider.dart';
 import 'a2a_peer.dart' as model_a2a;
@@ -72,6 +73,7 @@ import 'tool_descriptor.dart' as model_tool;
 import 'turing_event.dart' as model_event;
 import 'watch.dart' as model_watch;
 import 'webhook.dart' as model_webhook;
+import 'xtool.dart' as model_xtool;
 
 class GrpcMappers {
   static model_approval.ApprovalDetails approvalDetailsToModel(
@@ -108,6 +110,11 @@ class GrpcMappers {
             state == model_approval.ApprovalPreviewState.ready
         ? details.filePreview
         : null;
+    final xtool =
+        details.hasXtoolPreview() &&
+            state == model_approval.ApprovalPreviewState.ready
+        ? details.xtoolPreview
+        : null;
     return model_approval.ApprovalDetails(
       approvalId: details.approvalId,
       sessionId: details.sessionId,
@@ -140,6 +147,20 @@ class GrpcMappers {
               beforeText: file.beforeText,
               afterText: file.afterText,
               unifiedDiff: file.unifiedDiff,
+            ),
+      xtoolPreview: xtool == null
+          ? null
+          : model_approval.XToolExecutionPreview(
+              candidateId: xtool.candidateId,
+              toolName: xtool.toolName,
+              runtime: xtool.runtime,
+              sourceSha256: xtool.sourceSha256,
+              declaredInputsJson: xtool.declaredInputsJson,
+              timeoutMs: xtool.timeoutMs,
+              maxOutputBytes: xtool.maxOutputBytes,
+              declaredEnv: List.unmodifiable(xtool.declaredEnv),
+              networkDisabled: xtool.networkDisabled,
+              ephemeralWorkspace: xtool.ephemeralWorkspace,
             ),
     );
   }
@@ -2876,6 +2897,8 @@ class GrpcMappers {
         model_attention.AttentionSourceKind.mcpElicitation,
       attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_REMINDER =>
         model_attention.AttentionSourceKind.reminder,
+      attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_TOOL_CANDIDATE =>
+        model_attention.AttentionSourceKind.toolCandidate,
       attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_SKILL_PROPOSAL =>
         model_attention.AttentionSourceKind.skillProposal,
       _ => model_attention.AttentionSourceKind.unknown,
@@ -2937,6 +2960,106 @@ class GrpcMappers {
       skillId: row.skillId,
       skillImportId: row.skillImportId,
       skillProposalKind: row.skillProposalKind,
+      toolCandidateId: row.toolCandidateId,
+      toolCandidateName: row.toolCandidateName,
+      toolCandidateSha256: row.toolCandidateSha256,
+      toolCandidateRuntime: row.toolCandidateRuntime,
+    );
+  }
+
+  static xtoolpb.XToolRuntime xtoolRuntimeToProto(
+    model_xtool.XToolRuntime runtime,
+  ) => switch (runtime) {
+    model_xtool.XToolRuntime.posixSh =>
+      xtoolpb.XToolRuntime.XTOOL_RUNTIME_POSIX_SH,
+    model_xtool.XToolRuntime.python3 =>
+      xtoolpb.XToolRuntime.XTOOL_RUNTIME_PYTHON3,
+  };
+
+  static model_xtool.XToolRuntime xtoolRuntimeToModel(
+    xtoolpb.XToolRuntime runtime,
+  ) => switch (runtime) {
+    xtoolpb.XToolRuntime.XTOOL_RUNTIME_PYTHON3 =>
+      model_xtool.XToolRuntime.python3,
+    _ => model_xtool.XToolRuntime.posixSh,
+  };
+
+  static model_xtool.ToolCandidate toolCandidateToModel(
+    xtoolpb.ToolCandidate c,
+  ) {
+    final status = switch (c.status) {
+      xtoolpb.XToolCandidateStatus.XTOOL_CANDIDATE_STATUS_PENDING_REVIEW =>
+        model_xtool.XToolCandidateStatus.pendingReview,
+      xtoolpb.XToolCandidateStatus.XTOOL_CANDIDATE_STATUS_APPROVED =>
+        model_xtool.XToolCandidateStatus.approved,
+      xtoolpb.XToolCandidateStatus.XTOOL_CANDIDATE_STATUS_REJECTED =>
+        model_xtool.XToolCandidateStatus.rejected,
+      _ => model_xtool.XToolCandidateStatus.unknown,
+    };
+    final origin = switch (c.origin) {
+      xtoolpb.XToolCandidateOrigin.XTOOL_CANDIDATE_ORIGIN_USER =>
+        model_xtool.XToolCandidateOrigin.user,
+      xtoolpb.XToolCandidateOrigin.XTOOL_CANDIDATE_ORIGIN_MODEL =>
+        model_xtool.XToolCandidateOrigin.model,
+      _ => model_xtool.XToolCandidateOrigin.unknown,
+    };
+    return model_xtool.ToolCandidate(
+      candidateId: c.candidateId,
+      name: c.name,
+      displayName: c.displayName,
+      description: c.description,
+      runtime: xtoolRuntimeToModel(c.runtime),
+      inputSchemaJson: c.inputSchemaJson,
+      sourceCode: c.sourceCode,
+      sourceSha256: c.sourceSha256,
+      declaredEnv: List.unmodifiable(c.declaredEnv),
+      timeoutMs: c.timeoutMs,
+      maxOutputBytes: c.maxOutputBytes,
+      scanFindings: List.unmodifiable(
+        c.scanFindings.map(
+          (f) => model_xtool.XToolScanFinding(
+            severity: switch (f.severity) {
+              xtoolpb.XToolScanSeverity.XTOOL_SCAN_SEVERITY_HIGH =>
+                model_xtool.XToolScanSeverity.high,
+              xtoolpb.XToolScanSeverity.XTOOL_SCAN_SEVERITY_WARNING =>
+                model_xtool.XToolScanSeverity.warning,
+              xtoolpb.XToolScanSeverity.XTOOL_SCAN_SEVERITY_INFO =>
+                model_xtool.XToolScanSeverity.info,
+              _ => model_xtool.XToolScanSeverity.unknown,
+            },
+            code: f.code,
+            line: f.line,
+            message: f.message,
+          ),
+        ),
+      ),
+      status: status,
+      enabled: c.enabled,
+      approvedSourceSha256: c.approvedSourceSha256,
+      approvedAt: c.hasApprovedAt() ? _validatedTimestamp(c.approvedAt) : null,
+      rejectedAt: c.hasRejectedAt() ? _validatedTimestamp(c.rejectedAt) : null,
+      rejectionReason: c.rejectionReason,
+      origin: origin,
+      proposedBySessionId: c.proposedBySessionId,
+      proposedByRunId: c.proposedByRunId,
+      previousSourceCode: c.previousSourceCode,
+      previousSourceSha256: c.previousSourceSha256,
+      sourceDiff: c.sourceDiff,
+      createdAt: c.hasCreatedAt() ? _validatedTimestamp(c.createdAt) : null,
+      updatedAt: c.hasUpdatedAt() ? _validatedTimestamp(c.updatedAt) : null,
+    );
+  }
+
+  static model_xtool.ToolCandidatesCatalog toolCandidatesCatalogToModel(
+    xtoolpb.ListToolCandidatesResponse response,
+  ) {
+    return model_xtool.ToolCandidatesCatalog(
+      candidates: List.unmodifiable(
+        response.candidates.map(toolCandidateToModel),
+      ),
+      runtimeEnabled: response.runtimeEnabled,
+      maxTimeoutMs: response.maxTimeoutMs,
+      maxOutputBytes: response.maxOutputBytes,
     );
   }
 
@@ -3233,7 +3356,9 @@ class GrpcMappers {
     model_attention.AttentionStage.proposal =>
       kind == model_attention.AttentionSourceKind.proposal ||
           (kind == model_attention.AttentionSourceKind.skillProposal &&
-              row.skillProposalId.isNotEmpty),
+              row.skillProposalId.isNotEmpty) ||
+          (kind == model_attention.AttentionSourceKind.toolCandidate &&
+              row.toolCandidateId.isNotEmpty),
     model_attention.AttentionStage.reminder =>
       kind == model_attention.AttentionSourceKind.reminder &&
           row.reminderId.isNotEmpty,
