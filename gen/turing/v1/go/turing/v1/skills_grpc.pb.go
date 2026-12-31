@@ -31,6 +31,15 @@ const (
 	SkillService_GetSkillDocument_FullMethodName         = "/turing.v1.SkillService/GetSkillDocument"
 	SkillService_PreviewSkillEdit_FullMethodName         = "/turing.v1.SkillService/PreviewSkillEdit"
 	SkillService_SaveSkillDocument_FullMethodName        = "/turing.v1.SkillService/SaveSkillDocument"
+	SkillService_ListCuratedSkillCatalog_FullMethodName  = "/turing.v1.SkillService/ListCuratedSkillCatalog"
+	SkillService_StageCuratedSkill_FullMethodName        = "/turing.v1.SkillService/StageCuratedSkill"
+	SkillService_ListSkillProposals_FullMethodName       = "/turing.v1.SkillService/ListSkillProposals"
+	SkillService_GetSkillProposal_FullMethodName         = "/turing.v1.SkillService/GetSkillProposal"
+	SkillService_AcceptSkillProposal_FullMethodName      = "/turing.v1.SkillService/AcceptSkillProposal"
+	SkillService_RejectSkillProposal_FullMethodName      = "/turing.v1.SkillService/RejectSkillProposal"
+	SkillService_RollbackSkillProposal_FullMethodName    = "/turing.v1.SkillService/RollbackSkillProposal"
+	SkillService_ListSkillTools_FullMethodName           = "/turing.v1.SkillService/ListSkillTools"
+	SkillService_CallSkillTool_FullMethodName            = "/turing.v1.SkillService/CallSkillTool"
 )
 
 // SkillServiceClient is the client API for SkillService service.
@@ -49,6 +58,15 @@ type SkillServiceClient interface {
 	GetSkillDocument(ctx context.Context, in *GetSkillDocumentRequest, opts ...grpc.CallOption) (*SkillDocument, error)
 	PreviewSkillEdit(ctx context.Context, in *PreviewSkillEditRequest, opts ...grpc.CallOption) (*PreviewSkillEditResponse, error)
 	SaveSkillDocument(ctx context.Context, in *SaveSkillDocumentRequest, opts ...grpc.CallOption) (*SaveSkillDocumentResponse, error)
+	ListCuratedSkillCatalog(ctx context.Context, in *ListCuratedSkillCatalogRequest, opts ...grpc.CallOption) (*ListCuratedSkillCatalogResponse, error)
+	StageCuratedSkill(ctx context.Context, in *StageCuratedSkillRequest, opts ...grpc.CallOption) (*StagedSkillImport, error)
+	ListSkillProposals(ctx context.Context, in *ListSkillProposalsRequest, opts ...grpc.CallOption) (*ListSkillProposalsResponse, error)
+	GetSkillProposal(ctx context.Context, in *GetSkillProposalRequest, opts ...grpc.CallOption) (*SkillProposal, error)
+	AcceptSkillProposal(ctx context.Context, in *AcceptSkillProposalRequest, opts ...grpc.CallOption) (*AcceptSkillProposalResponse, error)
+	RejectSkillProposal(ctx context.Context, in *RejectSkillProposalRequest, opts ...grpc.CallOption) (*RejectSkillProposalResponse, error)
+	RollbackSkillProposal(ctx context.Context, in *RollbackSkillProposalRequest, opts ...grpc.CallOption) (*RollbackSkillProposalResponse, error)
+	ListSkillTools(ctx context.Context, in *ListSkillToolsRequest, opts ...grpc.CallOption) (*ListSkillToolsResponse, error)
+	CallSkillTool(ctx context.Context, in *CallSkillToolRequest, opts ...grpc.CallOption) (*CallSkillToolResponse, error)
 }
 
 type skillServiceClient struct {
@@ -179,6 +197,96 @@ func (c *skillServiceClient) SaveSkillDocument(ctx context.Context, in *SaveSkil
 	return out, nil
 }
 
+func (c *skillServiceClient) ListCuratedSkillCatalog(ctx context.Context, in *ListCuratedSkillCatalogRequest, opts ...grpc.CallOption) (*ListCuratedSkillCatalogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCuratedSkillCatalogResponse)
+	err := c.cc.Invoke(ctx, SkillService_ListCuratedSkillCatalog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) StageCuratedSkill(ctx context.Context, in *StageCuratedSkillRequest, opts ...grpc.CallOption) (*StagedSkillImport, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StagedSkillImport)
+	err := c.cc.Invoke(ctx, SkillService_StageCuratedSkill_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) ListSkillProposals(ctx context.Context, in *ListSkillProposalsRequest, opts ...grpc.CallOption) (*ListSkillProposalsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSkillProposalsResponse)
+	err := c.cc.Invoke(ctx, SkillService_ListSkillProposals_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) GetSkillProposal(ctx context.Context, in *GetSkillProposalRequest, opts ...grpc.CallOption) (*SkillProposal, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SkillProposal)
+	err := c.cc.Invoke(ctx, SkillService_GetSkillProposal_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) AcceptSkillProposal(ctx context.Context, in *AcceptSkillProposalRequest, opts ...grpc.CallOption) (*AcceptSkillProposalResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AcceptSkillProposalResponse)
+	err := c.cc.Invoke(ctx, SkillService_AcceptSkillProposal_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) RejectSkillProposal(ctx context.Context, in *RejectSkillProposalRequest, opts ...grpc.CallOption) (*RejectSkillProposalResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RejectSkillProposalResponse)
+	err := c.cc.Invoke(ctx, SkillService_RejectSkillProposal_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) RollbackSkillProposal(ctx context.Context, in *RollbackSkillProposalRequest, opts ...grpc.CallOption) (*RollbackSkillProposalResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RollbackSkillProposalResponse)
+	err := c.cc.Invoke(ctx, SkillService_RollbackSkillProposal_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) ListSkillTools(ctx context.Context, in *ListSkillToolsRequest, opts ...grpc.CallOption) (*ListSkillToolsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSkillToolsResponse)
+	err := c.cc.Invoke(ctx, SkillService_ListSkillTools_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *skillServiceClient) CallSkillTool(ctx context.Context, in *CallSkillToolRequest, opts ...grpc.CallOption) (*CallSkillToolResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CallSkillToolResponse)
+	err := c.cc.Invoke(ctx, SkillService_CallSkillTool_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SkillServiceServer is the server API for SkillService service.
 // All implementations must embed UnimplementedSkillServiceServer
 // for forward compatibility.
@@ -195,6 +303,15 @@ type SkillServiceServer interface {
 	GetSkillDocument(context.Context, *GetSkillDocumentRequest) (*SkillDocument, error)
 	PreviewSkillEdit(context.Context, *PreviewSkillEditRequest) (*PreviewSkillEditResponse, error)
 	SaveSkillDocument(context.Context, *SaveSkillDocumentRequest) (*SaveSkillDocumentResponse, error)
+	ListCuratedSkillCatalog(context.Context, *ListCuratedSkillCatalogRequest) (*ListCuratedSkillCatalogResponse, error)
+	StageCuratedSkill(context.Context, *StageCuratedSkillRequest) (*StagedSkillImport, error)
+	ListSkillProposals(context.Context, *ListSkillProposalsRequest) (*ListSkillProposalsResponse, error)
+	GetSkillProposal(context.Context, *GetSkillProposalRequest) (*SkillProposal, error)
+	AcceptSkillProposal(context.Context, *AcceptSkillProposalRequest) (*AcceptSkillProposalResponse, error)
+	RejectSkillProposal(context.Context, *RejectSkillProposalRequest) (*RejectSkillProposalResponse, error)
+	RollbackSkillProposal(context.Context, *RollbackSkillProposalRequest) (*RollbackSkillProposalResponse, error)
+	ListSkillTools(context.Context, *ListSkillToolsRequest) (*ListSkillToolsResponse, error)
+	CallSkillTool(context.Context, *CallSkillToolRequest) (*CallSkillToolResponse, error)
 	mustEmbedUnimplementedSkillServiceServer()
 }
 
@@ -240,6 +357,33 @@ func (UnimplementedSkillServiceServer) PreviewSkillEdit(context.Context, *Previe
 }
 func (UnimplementedSkillServiceServer) SaveSkillDocument(context.Context, *SaveSkillDocumentRequest) (*SaveSkillDocumentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SaveSkillDocument not implemented")
+}
+func (UnimplementedSkillServiceServer) ListCuratedSkillCatalog(context.Context, *ListCuratedSkillCatalogRequest) (*ListCuratedSkillCatalogResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCuratedSkillCatalog not implemented")
+}
+func (UnimplementedSkillServiceServer) StageCuratedSkill(context.Context, *StageCuratedSkillRequest) (*StagedSkillImport, error) {
+	return nil, status.Error(codes.Unimplemented, "method StageCuratedSkill not implemented")
+}
+func (UnimplementedSkillServiceServer) ListSkillProposals(context.Context, *ListSkillProposalsRequest) (*ListSkillProposalsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSkillProposals not implemented")
+}
+func (UnimplementedSkillServiceServer) GetSkillProposal(context.Context, *GetSkillProposalRequest) (*SkillProposal, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetSkillProposal not implemented")
+}
+func (UnimplementedSkillServiceServer) AcceptSkillProposal(context.Context, *AcceptSkillProposalRequest) (*AcceptSkillProposalResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AcceptSkillProposal not implemented")
+}
+func (UnimplementedSkillServiceServer) RejectSkillProposal(context.Context, *RejectSkillProposalRequest) (*RejectSkillProposalResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RejectSkillProposal not implemented")
+}
+func (UnimplementedSkillServiceServer) RollbackSkillProposal(context.Context, *RollbackSkillProposalRequest) (*RollbackSkillProposalResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RollbackSkillProposal not implemented")
+}
+func (UnimplementedSkillServiceServer) ListSkillTools(context.Context, *ListSkillToolsRequest) (*ListSkillToolsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSkillTools not implemented")
+}
+func (UnimplementedSkillServiceServer) CallSkillTool(context.Context, *CallSkillToolRequest) (*CallSkillToolResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CallSkillTool not implemented")
 }
 func (UnimplementedSkillServiceServer) mustEmbedUnimplementedSkillServiceServer() {}
 func (UnimplementedSkillServiceServer) testEmbeddedByValue()                      {}
@@ -478,6 +622,168 @@ func _SkillService_SaveSkillDocument_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SkillService_ListCuratedSkillCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCuratedSkillCatalogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).ListCuratedSkillCatalog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_ListCuratedSkillCatalog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).ListCuratedSkillCatalog(ctx, req.(*ListCuratedSkillCatalogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_StageCuratedSkill_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StageCuratedSkillRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).StageCuratedSkill(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_StageCuratedSkill_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).StageCuratedSkill(ctx, req.(*StageCuratedSkillRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_ListSkillProposals_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSkillProposalsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).ListSkillProposals(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_ListSkillProposals_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).ListSkillProposals(ctx, req.(*ListSkillProposalsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_GetSkillProposal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSkillProposalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).GetSkillProposal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_GetSkillProposal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).GetSkillProposal(ctx, req.(*GetSkillProposalRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_AcceptSkillProposal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AcceptSkillProposalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).AcceptSkillProposal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_AcceptSkillProposal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).AcceptSkillProposal(ctx, req.(*AcceptSkillProposalRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_RejectSkillProposal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RejectSkillProposalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).RejectSkillProposal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_RejectSkillProposal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).RejectSkillProposal(ctx, req.(*RejectSkillProposalRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_RollbackSkillProposal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RollbackSkillProposalRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).RollbackSkillProposal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_RollbackSkillProposal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).RollbackSkillProposal(ctx, req.(*RollbackSkillProposalRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_ListSkillTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSkillToolsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).ListSkillTools(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_ListSkillTools_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).ListSkillTools(ctx, req.(*ListSkillToolsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SkillService_CallSkillTool_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CallSkillToolRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SkillServiceServer).CallSkillTool(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SkillService_CallSkillTool_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SkillServiceServer).CallSkillTool(ctx, req.(*CallSkillToolRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SkillService_ServiceDesc is the grpc.ServiceDesc for SkillService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -532,6 +838,42 @@ var SkillService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SaveSkillDocument",
 			Handler:    _SkillService_SaveSkillDocument_Handler,
+		},
+		{
+			MethodName: "ListCuratedSkillCatalog",
+			Handler:    _SkillService_ListCuratedSkillCatalog_Handler,
+		},
+		{
+			MethodName: "StageCuratedSkill",
+			Handler:    _SkillService_StageCuratedSkill_Handler,
+		},
+		{
+			MethodName: "ListSkillProposals",
+			Handler:    _SkillService_ListSkillProposals_Handler,
+		},
+		{
+			MethodName: "GetSkillProposal",
+			Handler:    _SkillService_GetSkillProposal_Handler,
+		},
+		{
+			MethodName: "AcceptSkillProposal",
+			Handler:    _SkillService_AcceptSkillProposal_Handler,
+		},
+		{
+			MethodName: "RejectSkillProposal",
+			Handler:    _SkillService_RejectSkillProposal_Handler,
+		},
+		{
+			MethodName: "RollbackSkillProposal",
+			Handler:    _SkillService_RollbackSkillProposal_Handler,
+		},
+		{
+			MethodName: "ListSkillTools",
+			Handler:    _SkillService_ListSkillTools_Handler,
+		},
+		{
+			MethodName: "CallSkillTool",
+			Handler:    _SkillService_CallSkillTool_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

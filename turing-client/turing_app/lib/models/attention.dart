@@ -24,6 +24,7 @@ enum AttentionSourceKind {
   watch,
   proposal,
   reminder,
+  skillProposal,
   unknown,
 }
 
@@ -60,6 +61,10 @@ class AttentionRow {
     this.reminderTitle = '',
     this.reminderDueAt,
     this.reminderDeliveryStatus = '',
+    this.skillProposalId = '',
+    this.skillId = '',
+    this.skillImportId = '',
+    this.skillProposalKind = '',
   });
 
   final AttentionStage stage;
@@ -104,6 +109,12 @@ class AttentionRow {
   final DateTime? reminderDueAt;
   final String reminderDeliveryStatus;
 
+  /// Set on a pending self-authored skill proposal row (SKL-003 / SKL-004).
+  final String skillProposalId;
+  final String skillId;
+  final String skillImportId;
+  final String skillProposalKind;
+
   /// The row's subject. One subject is one row, so this identifies a row
   /// across refetches even when its stage or position changes.
   String get key => switch (kind) {
@@ -117,9 +128,12 @@ class AttentionRow {
       'proposal:$watchThreadId',
     AttentionSourceKind.reminder when reminderId.isNotEmpty =>
       'reminder:$reminderId',
+    AttentionSourceKind.skillProposal when skillProposalId.isNotEmpty =>
+      'skill_proposal:$skillProposalId',
     AttentionSourceKind.watch ||
     AttentionSourceKind.proposal ||
     AttentionSourceKind.reminder ||
+    AttentionSourceKind.skillProposal ||
     AttentionSourceKind.unknown =>
       '${kind.name}:$sessionId:$runId:$automationId:$occurrenceKey:$reminderId',
   };

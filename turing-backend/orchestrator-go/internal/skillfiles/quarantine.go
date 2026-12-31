@@ -96,9 +96,12 @@ type StagedImport struct {
 	Origin                     string
 	StagedAt                   string
 	IdempotentNoChange         bool
-	Preview                    Skill
-	Findings                   []ImportFinding
-	Diff                       ImportDiff
+	// CreatedNew is true only when StageImport published a brand-new quarantine
+	// directory (false when returning an already-staged identical entry).
+	CreatedNew bool
+	Preview    Skill
+	Findings   []ImportFinding
+	Diff       ImportDiff
 }
 
 type RollbackRecord struct {
@@ -326,10 +329,24 @@ func (s *Store) StageImport(skillID string, files []BundleFile, sourceURL, expec
 		License:                    parsed.License,
 		Origin:                     origin,
 		StagedAt:                   stagedAt,
+		CreatedNew:                 true,
 		Preview:                    parsed,
 		Findings:                   findings,
 		Diff:                       diff,
 	}, nil
+}
+
+// HasRollback reports whether a rollback snapshot directory with rollbackID
+// still exists on disk under SKILLS_ROOT/.turing-quarantine/rollbacks/.
+func (s *Store) HasRollback(rollbackID string) bool {
+	if !rollbackIDPattern.MatchString(rollbackID) {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entryDir := filepath.Join(s.root, QuarantineDirName, rollbacksSubdir, rollbackID)
+	info, err := os.Lstat(entryDir)
+	return err == nil && info.Mode()&os.ModeSymlink == 0 && info.IsDir()
 }
 
 // ListStagedImports lists all pending quarantined skill imports and available
@@ -1574,6 +1591,89 @@ func validateSourceURL(raw string) (string, error) {
 		return "", fmt.Errorf("%w: source_url must not contain credentials", ErrSkillInvalidBundle)
 	}
 	return trimmed, nil
+}
+
+// ComputeBundleHash computes the canonical SKL-002 SHA-256 bundle digest for a
+// slice of incoming bundle files after path normalization and bounds checks.
+func ComputeBundleHash(files []BundleFile) (string, error) {
+	normalized, _, err := normalizeIncomingBundleFiles(files)
+	if err != nil {
+		return "", err
+	}
+	return computeBundleHash(normalized), nil
+}
+
+// ValidateBundleFiles validates an incoming skill bundle purely in memory via
+// SKL-001's frontmatter, reference, and inert-executable rules.
+func ValidateBundleFiles(skillsRoot, skillID string, files []BundleFile) (Skill, error) {
+	normalized, _, err := normalizeIncomingBundleFiles(files)
+	if err != nil {
+		return Skill{}, err
+	}
+	return validateBundleInMemory(skillsRoot, skillID, normalized)
+}
+
+// InspectInstalledBundle returns the current installed state, canonical bundle
+// hash, SKILL.md SHA-256 content hash, and a copy of all bundle files for
+// skillID under SKILLS_ROOT.
+func (s *Store) InspectInstalledBundle(skillID string) (exists bool, bundleHash string, skillMDHash string, files map[string][]byte, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	state, err := s.inspectInstalledBundleLocked(skillID)
+	if err != nil {
+		return false, "", "", nil, err
+	}
+	if !state.exists {
+		return false, "", "", nil, nil
+	}
+	copied := make(map[string][]byte, len(state.files))
+	for k, v := range state.files {
+		copied[k] = append([]byte(nil), v...)
+	}
+	return true, state.bundleHash, state.skillMDHash, copied, nil
+}
+
+// GetStagedImport loads one pending quarantined import by importID together
+// with the current installed SKILL.md raw text (empty for new skills) and the
+// staged SKILL.md raw text for side-by-side diff review (SKL-003 / SKL-004).
+func (s *Store) GetStagedImport(importID string) (StagedImport, string, string, error) {
+	if !importIDPattern.MatchString(importID) {
+		return StagedImport{}, "", "", ErrSkillStagedNotFound
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	stagedRoot := filepath.Join(s.root, QuarantineDirName, stagedSubdir)
+	entryDir := filepath.Join(stagedRoot, importID)
+	manifest, files, parsed, err := s.loadStagedEntryLocked(entryDir)
+	if err != nil {
+		return StagedImport{}, "", "", err
+	}
+	existing, err := s.inspectInstalledBundleLocked(manifest.SkillID)
+	if err != nil {
+		return StagedImport{}, "", "", err
+	}
+	incomingExec := make(map[string]bool, len(manifest.IncomingExecutablePaths))
+	for _, p := range manifest.IncomingExecutablePaths {
+		incomingExec[p] = true
+	}
+	diff := buildImportDiff(existing, parsed, files, manifest.BundleHash)
+	findings := buildImportFindings(parsed, incomingExec, files)
+	staged := StagedImport{
+		ImportID:                   manifest.ImportID,
+		SkillID:                    manifest.SkillID,
+		BundleHash:                 manifest.BundleHash,
+		ExpectedExistingBundleHash: manifest.ExpectedExistingBundleHash,
+		SourceURL:                  manifest.SourceURL,
+		License:                    manifest.License,
+		Origin:                     manifest.Origin,
+		StagedAt:                   manifest.StagedAt,
+		IdempotentNoChange:         existing.exists && existing.bundleHash == manifest.BundleHash,
+		Preview:                    parsed,
+		Findings:                   findings,
+		Diff:                       diff,
+	}
+	return staged, string(existing.files["SKILL.md"]), string(files["SKILL.md"]), nil
 }
 
 func computeBundleHash(files map[string][]byte) string {

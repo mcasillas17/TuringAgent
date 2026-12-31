@@ -84,6 +84,9 @@ type GeneralAssistantTools struct {
 	// answers with an empty list when memory is off, and the registry rebuild it
 	// publishes takes the tools away without a restart.
 	MemoryTools func(context.Context) (ToolLister, error)
+	// SkillTools discovers orchestrator-owned SKL-003/SKL-004 skill proposal
+	// tools per registry build when SKILLS_ROOT is writable.
+	SkillTools func(context.Context) (ToolLister, error)
 	// WebTools discovers orchestrator-owned web.search and web.fetch tools
 	// per registry build so policy changes take effect on registry refresh.
 	WebTools func(context.Context) (ToolLister, error)
@@ -1394,7 +1397,21 @@ discoveryLoop:
 		a.discovery = discovery
 		a.registryMu.Unlock()
 
-		servers := map[string]ToolLister{"skills": newSkillToolLister()}
+		var skillProposalClient ToolLister
+		if a.tools != nil && a.tools.SkillTools != nil {
+			loaded, loadErr := a.tools.SkillTools(ctx)
+			if loadErr != nil {
+				a.registryMu.Lock()
+				discovery.err = loadErr
+				discovery.retryAfterLeaderCancel = discovery.generation != a.registryGeneration || parentCtx.Err() != nil
+				a.discovery = nil
+				close(discovery.done)
+				a.registryMu.Unlock()
+				return nil, loadErr
+			}
+			skillProposalClient = loaded
+		}
+		servers := map[string]ToolLister{"skills": newSkillToolListerWithProposals(skillProposalClient)}
 		if a.tools != nil {
 			if !isNilToolLister(a.tools.SystemMCP) {
 				servers["system"] = a.tools.SystemMCP
@@ -1580,7 +1597,15 @@ func (a *GeneralAssistant) executeToolCall(
 	client := entry.Client
 	switch entry.ServerName {
 	case "skills":
-		client = newSkillSnapshotClient(job.GetSkills())
+		if call.Name == skillsListToolName || call.Name == skillViewToolName {
+			client = newSkillSnapshotClient(job.GetSkills())
+		} else if lister, ok := entry.Client.(skillToolLister); ok && lister.proposal != nil {
+			if skillClient, ok := lister.proposal.(*mcp.SkillClient); ok {
+				client = mcp.NewSkillCallClient(skillClient.RPC(), job.GetAssignmentAttemptId(), call.ID)
+			} else {
+				client = lister.proposal
+			}
+		}
 	case "a2a":
 		if a2aClient, ok := entry.Client.(*mcp.A2AClient); ok {
 			client = mcp.NewA2ACallClient(a2aClient.RPC(), job.GetAssignmentAttemptId(), call.ID)

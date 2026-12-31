@@ -64,11 +64,14 @@ var publicMethodScopes = map[string][]string{
 	turingv1.ApprovalService_ApproveApproval_FullMethodName:    {repository.DeviceScopeApprovals},
 	turingv1.ApprovalService_DenyApproval_FullMethodName:       {repository.DeviceScopeApprovals},
 
-	// SkillService
+	// SkillService (public facet only; ListSkillTools/CallSkillTool stay unmapped -> denied)
 	turingv1.SkillService_ListSkills_FullMethodName:               {repository.DeviceScopeRead},
 	turingv1.SkillService_GetSkill_FullMethodName:                 {repository.DeviceScopeRead},
 	turingv1.SkillService_ListStagedSkillImports_FullMethodName:   {repository.DeviceScopeRead},
 	turingv1.SkillService_GetSkillDocument_FullMethodName:         {repository.DeviceScopeRead},
+	turingv1.SkillService_ListCuratedSkillCatalog_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.SkillService_ListSkillProposals_FullMethodName:       {repository.DeviceScopeRead},
+	turingv1.SkillService_GetSkillProposal_FullMethodName:         {repository.DeviceScopeRead},
 	turingv1.SkillService_SetSkillEnabled_FullMethodName:          {repository.DeviceScopeWorkspace},
 	turingv1.SkillService_SetSkillCapabilityGrant_FullMethodName:  {repository.DeviceScopeWorkspace},
 	turingv1.SkillService_StageSkillImport_FullMethodName:         {repository.DeviceScopeWorkspace},
@@ -77,6 +80,10 @@ var publicMethodScopes = map[string][]string{
 	turingv1.SkillService_RollbackSkillInstall_FullMethodName:     {repository.DeviceScopeWorkspace},
 	turingv1.SkillService_PreviewSkillEdit_FullMethodName:         {repository.DeviceScopeWorkspace},
 	turingv1.SkillService_SaveSkillDocument_FullMethodName:        {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_StageCuratedSkill_FullMethodName:        {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_AcceptSkillProposal_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_RejectSkillProposal_FullMethodName:      {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_RollbackSkillProposal_FullMethodName:    {repository.DeviceScopeWorkspace},
 
 	// ExternalAgentService
 	turingv1.ExternalAgentService_ListExternalAgents_FullMethodName:  {repository.DeviceScopeRead},
@@ -137,6 +144,8 @@ var publicMethodScopes = map[string][]string{
 	turingv1.McpRegistryService_RotateMcpServerToken_FullMethodName:      {repository.DeviceScopeWorkspace},
 	turingv1.McpRegistryService_SetMcpServerCustomHeaders_FullMethodName: {repository.DeviceScopeWorkspace},
 	turingv1.McpRegistryService_SetMcpServerOAuthConfig_FullMethodName:   {repository.DeviceScopeWorkspace},
+	turingv1.McpRegistryService_ListCuratedMcpCatalog_FullMethodName:     {repository.DeviceScopeRead},
+	turingv1.McpRegistryService_ImportCuratedMcpServer_FullMethodName:    {repository.DeviceScopeWorkspace},
 
 	// MemoryService (public facet only)
 	turingv1.MemoryService_ListMemoryState_FullMethodName:                 {repository.DeviceScopeRead},

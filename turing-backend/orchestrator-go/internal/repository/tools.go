@@ -361,6 +361,44 @@ func (r *Repository) MemoryDispatchCheck(ctx context.Context, runID, toolName, e
 	return active, unattended, tx.Commit()
 }
 
+// SkillDispatchCheck re-reads skill proposal tool liveness, native-chat
+// trigger_origin ('chat'), and the unattended automation allowlist ceiling in
+// one read-only transaction immediately before touching SKL-002 quarantine or
+// reading skill sources.
+func (r *Repository) SkillDispatchCheck(ctx context.Context, runID, toolName, expectedPolicy string) (bool, UnattendedCall, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return false, UnattendedCall{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	unattended, err := unattendedGrantCheck(ctx, tx, runID, "skills", toolName)
+	if err != nil {
+		return false, UnattendedCall{}, err
+	}
+	if unattended.Refusal != "" {
+		return false, unattended, tx.Commit()
+	}
+	var active bool
+	err = tx.QueryRowContext(ctx, `
+		SELECT EXISTS(
+			SELECT 1 FROM tools tool
+			JOIN agent_runs run ON run.id = ?
+			JOIN sessions session ON session.id = run.session_id
+			LEFT JOIN sessions parent ON parent.id = session.parent_session_id
+			WHERE tool.server_name = 'skills' AND tool.tool_name = ?
+				AND tool.policy = ? AND tool.mcp_server_id IS NULL
+				AND run.execution_active = 1 AND run.status = 'running'
+				AND run.trigger_origin = 'chat'
+				AND session.kind = 'chat' AND session.deletion_state = 'active'
+				AND (parent.id IS NULL OR parent.deletion_state = 'active')
+		)
+	`, runID, toolName, expectedPolicy).Scan(&active)
+	if err != nil {
+		return false, UnattendedCall{}, err
+	}
+	return active, unattended, tx.Commit()
+}
+
 // WebDispatchActive answers whether one web tool call may still proceed
 // immediately before outbound HTTP I/O: the tool policy is unchanged, the run
 // is still executing, and its conversation is not being deleted.

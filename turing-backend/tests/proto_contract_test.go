@@ -1397,6 +1397,7 @@ func TestAttentionProtoContract(t *testing.T) {
 			"ATTENTION_SOURCE_KIND_UNSPECIFIED": 0, "ATTENTION_SOURCE_KIND_APPROVAL": 1, "ATTENTION_SOURCE_KIND_DELEGATION": 2,
 			"ATTENTION_SOURCE_KIND_AUTOMATION": 3, "ATTENTION_SOURCE_KIND_DELETION": 4, "ATTENTION_SOURCE_KIND_WATCH": 5,
 			"ATTENTION_SOURCE_KIND_PROPOSAL": 6, "ATTENTION_SOURCE_KIND_MCP_ELICITATION": 7, "ATTENTION_SOURCE_KIND_REMINDER": 8,
+			"ATTENTION_SOURCE_KIND_SKILL_PROPOSAL": 10,
 		},
 	} {
 		enum := file.Enums().ByName(enumName)
@@ -1419,6 +1420,7 @@ func TestAttentionProtoContract(t *testing.T) {
 		"watch_id": 13, "watch_name": 14, "watch_thread_id": 15, "repository": 16, "event_kind": 18,
 		"elicitation_id": 19, "operation_id": 20, "server_name": 21, "tool_name": 22,
 		"reminder_id": 23, "reminder_title": 24, "reminder_delivery_status": 26,
+		"skill_proposal_id": 31, "skill_id": 32, "skill_import_id": 33, "skill_proposal_kind": 34,
 	}
 	for name, number := range stringFields {
 		assertProtoField(t, row, name, number, protoreflect.StringKind, false, "")

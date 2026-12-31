@@ -44,6 +44,9 @@ type Conditions struct {
 	OpenProposal bool
 	// A due or missed prospective-memory reminder awaiting the owner (PRS-001).
 	DueReminder bool
+	// A pending self-authored skill candidate (SKL-003) or improvement
+	// proposal (SKL-004) waiting in SKL-002 quarantine review.
+	PendingSkillProposal bool
 }
 
 // table is read top to bottom; the first stage whose condition holds wins.
@@ -56,7 +59,7 @@ var table = []struct {
 	{PersonInput, func(c Conditions) bool { return c.PendingInput }},
 	{PersonBlocked, func(c Conditions) bool { return c.BlockedAutomation || c.SuspendedWatch }},
 	{PersonDeletion, func(c Conditions) bool { return c.RetryableDeletion }},
-	{PersonProposal, func(c Conditions) bool { return c.OpenProposal }},
+	{PersonProposal, func(c Conditions) bool { return c.OpenProposal || c.PendingSkillProposal }},
 	{PersonReminder, func(c Conditions) bool { return c.DueReminder }},
 }
 
@@ -95,6 +98,7 @@ const (
 	KindProposal
 	KindMCPElicitation
 	KindReminder
+	KindSkillProposal
 )
 
 // SourceStage is the stage a source's rows sit in, which fixes where they
@@ -111,7 +115,7 @@ func SourceStage(kind Kind) StageID {
 		return PersonBlocked
 	case KindDeletion:
 		return PersonDeletion
-	case KindProposal:
+	case KindProposal, KindSkillProposal:
 		return PersonProposal
 	case KindReminder:
 		return PersonReminder

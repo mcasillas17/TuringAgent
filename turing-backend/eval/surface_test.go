@@ -70,7 +70,7 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 			ExpectedTools: []string{
 				"files.create", "files.list", "files.read", "files.search", "files.update",
 				"memory.read", "memory.remember", "memory.search",
-				"skill_view", "skills_list",
+				"skill_view", "skills.get_revision", "skills.propose_candidate", "skills.propose_improvement", "skills_list",
 				"system.echo", "system.health", "system.info", "system.time",
 			},
 			RequiredFrames:          []string{"MEMORY_PROFILE"},
@@ -213,7 +213,7 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 				"files.create", "files.list", "files.read", "files.search", "files.update",
 				"gmail.list_messages", "gmail.read_message",
 				"memory.read", "memory.remember", "memory.search",
-				"skill_view", "skills_list",
+				"skill_view", "skills.get_revision", "skills.propose_candidate", "skills.propose_improvement", "skills_list",
 				"system.echo", "system.health", "system.info", "system.time",
 				"team.delegate",
 			},
@@ -334,7 +334,7 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 			ExpectedTools: []string{
 				"files.create", "files.list", "files.read", "files.search", "files.update",
 				"memory.read", "memory.remember", "memory.search",
-				"skill_view", "skills_list",
+				"skill_view", "skills.get_revision", "skills.propose_candidate", "skills.propose_improvement", "skills_list",
 				"system.echo", "system.health", "system.info", "system.time",
 			},
 			CheckOpenAIAliasCount:   true,
@@ -422,7 +422,7 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 			ExpectedTools: []string{
 				"files.create", "files.list", "files.read", "files.search", "files.update",
 				"memory.read", "memory.remember", "memory.search",
-				"skill_view", "skills_list",
+				"skill_view", "skills.get_revision", "skills.propose_candidate", "skills.propose_improvement", "skills_list",
 				"system.echo", "system.health", "system.info", "system.time",
 			},
 			RequiredFrames:          []string{"MEMORY_PROFILE"},
@@ -574,7 +574,7 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 			ExpectedTools: []string{
 				"files.create", "files.list", "files.read", "files.search", "files.update",
 				"memory.read", "memory.remember", "memory.search",
-				"skill_view", "skills_list",
+				"skill_view", "skills.get_revision", "skills.propose_candidate", "skills.propose_improvement", "skills_list",
 				"system.echo", "system.health", "system.info", "system.time",
 				"team.delegate",
 			},
@@ -777,7 +777,7 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 			ExpectedTools: []string{
 				"files.create", "files.list", "files.read", "files.search", "files.update",
 				"memory.read", "memory.remember", "memory.search",
-				"skill_view", "skills_list",
+				"skill_view", "skills.get_revision", "skills.propose_candidate", "skills.propose_improvement", "skills_list",
 				"system.echo", "system.health", "system.info", "system.time",
 			},
 			ForbiddenFrames:         []string{"MEMORY_PROFILE"},
@@ -928,7 +928,7 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 			ExpectedTools: []string{
 				"files.create", "files.list", "files.read", "files.search", "files.update",
 				"memory.read", "memory.remember", "memory.search",
-				"skill_view", "skills_list",
+				"skill_view", "skills.get_revision", "skills.propose_candidate", "skills.propose_improvement", "skills_list",
 				"system.echo", "system.health", "system.info", "system.time",
 			},
 			ForbiddenFrames:         []string{"MEMORY_PROFILE"},

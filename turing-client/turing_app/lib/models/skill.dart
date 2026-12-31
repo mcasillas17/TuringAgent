@@ -290,3 +290,171 @@ class SaveSkillDocumentResult {
   final bool changed;
   final String rollbackId;
 }
+
+/// One read-only curated Agent Skill catalog entry (CON-REG-001).
+class CuratedSkillCatalogEntry {
+  const CuratedSkillCatalogEntry({
+    required this.entryId,
+    required this.namespace,
+    required this.skillId,
+    required this.name,
+    required this.description,
+    required this.category,
+    required this.version,
+    required this.bundleSha256,
+    required this.sourceUrl,
+    required this.license,
+    required this.author,
+    required this.compatibility,
+    this.requires = const [],
+    this.trustNote = '',
+    this.sourceOrigin = '',
+    this.alreadyInstalled = false,
+    this.installedBundleHash = '',
+  });
+
+  final String entryId;
+  final String namespace;
+  final String skillId;
+  final String name;
+  final String description;
+  final String category;
+  final String version;
+  final String bundleSha256;
+  final String sourceUrl;
+  final String license;
+  final String author;
+  final String compatibility;
+  final List<String> requires;
+  final String trustNote;
+  final String sourceOrigin;
+  final bool alreadyInstalled;
+  final String installedBundleHash;
+}
+
+class CuratedSkillCatalogSnapshot {
+  const CuratedSkillCatalogSnapshot({
+    this.entries = const [],
+    this.catalogVersion = '',
+    this.manifestSha256 = '',
+    this.refreshedAt = '',
+    this.refreshPolicy = '',
+    this.warnings = const [],
+  });
+
+  final List<CuratedSkillCatalogEntry> entries;
+  final String catalogVersion;
+  final String manifestSha256;
+  final String refreshedAt;
+  final String refreshPolicy;
+  final List<String> warnings;
+}
+
+enum SkillProposalKind { candidate, improvement, unknown }
+
+enum SkillProposalStatus {
+  pending,
+  installed,
+  discarded,
+  rolledBack,
+  withdrawn,
+  unknown,
+}
+
+class SkillRegressionExample {
+  const SkillRegressionExample({
+    required this.input,
+    required this.expectedBehavior,
+    this.observedIssue = '',
+  });
+
+  final String input;
+  final String expectedBehavior;
+  final String observedIssue;
+}
+
+/// Durable review record for a self-authored skill candidate (SKL-003) or
+/// hash-bound skill improvement proposal (SKL-004).
+class SkillProposal {
+  const SkillProposal({
+    required this.proposalId,
+    required this.kind,
+    required this.status,
+    required this.skillId,
+    required this.importId,
+    required this.bundleHash,
+    this.baseRevisionSha256 = '',
+    this.baseBundleHash = '',
+    this.sourceSessionId = '',
+    this.sourceSessionTitle = '',
+    this.sourceRunId = '',
+    this.sourceMessageIds = const [],
+    this.rationale = '',
+    this.evidenceSummary = '',
+    this.repeatedWorkflowRuns = 0,
+    this.regressionExamples = const [],
+    this.capabilityChanged = false,
+    this.addedRequires = const [],
+    this.removedRequires = const [],
+    this.rollbackId = '',
+    this.createdAt = '',
+    this.updatedAt = '',
+    this.resolvedAt = '',
+    this.staged,
+    this.baseSkillMd = '',
+    this.proposedSkillMd = '',
+  });
+
+  final String proposalId;
+  final SkillProposalKind kind;
+  final SkillProposalStatus status;
+  final String skillId;
+  final String importId;
+  final String bundleHash;
+  final String baseRevisionSha256;
+  final String baseBundleHash;
+  final String sourceSessionId;
+  final String sourceSessionTitle;
+  final String sourceRunId;
+  final List<String> sourceMessageIds;
+  final String rationale;
+  final String evidenceSummary;
+  final int repeatedWorkflowRuns;
+  final List<SkillRegressionExample> regressionExamples;
+  final bool capabilityChanged;
+  final List<String> addedRequires;
+  final List<String> removedRequires;
+  final String rollbackId;
+  final String createdAt;
+  final String updatedAt;
+  final String resolvedAt;
+  final StagedSkillImport? staged;
+  final String baseSkillMd;
+  final String proposedSkillMd;
+}
+
+class AcceptSkillProposalResult {
+  const AcceptSkillProposalResult({
+    required this.proposal,
+    required this.skill,
+    required this.rollbackId,
+    required this.requiresCapabilityRegrant,
+  });
+
+  final SkillProposal proposal;
+  final Skill skill;
+  final String rollbackId;
+  final bool requiresCapabilityRegrant;
+}
+
+class RollbackSkillProposalResult {
+  const RollbackSkillProposalResult({
+    required this.proposal,
+    this.skill,
+    required this.removed,
+  });
+
+  final SkillProposal proposal;
+  final Skill? skill;
+  final bool removed;
+}

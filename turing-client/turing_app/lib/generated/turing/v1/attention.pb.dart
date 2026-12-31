@@ -53,6 +53,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     $core.String? reminderTitle,
     $1.Timestamp? reminderDueAt,
     $core.String? reminderDeliveryStatus,
+    $core.String? skillProposalId,
+    $core.String? skillId,
+    $core.String? skillImportId,
+    $core.String? skillProposalKind,
   }) {
     final result = AttentionRow._();
     if (stage != null) result.stage = stage;
@@ -82,6 +86,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     if (reminderDueAt != null) result.reminderDueAt = reminderDueAt;
     if (reminderDeliveryStatus != null)
       result.reminderDeliveryStatus = reminderDeliveryStatus;
+    if (skillProposalId != null) result.skillProposalId = skillProposalId;
+    if (skillId != null) result.skillId = skillId;
+    if (skillImportId != null) result.skillImportId = skillImportId;
+    if (skillProposalKind != null) result.skillProposalKind = skillProposalKind;
     return result;
   }
 
@@ -128,6 +136,10 @@ class AttentionRow extends $pb.GeneratedMessage {
     ..aOM<$1.Timestamp>(25, _omitFieldNames ? '' : 'reminderDueAt',
         subBuilder: $1.Timestamp.$_createMessage)
     ..aOS(26, _omitFieldNames ? '' : 'reminderDeliveryStatus')
+    ..aOS(31, _omitFieldNames ? '' : 'skillProposalId')
+    ..aOS(32, _omitFieldNames ? '' : 'skillId')
+    ..aOS(33, _omitFieldNames ? '' : 'skillImportId')
+    ..aOS(34, _omitFieldNames ? '' : 'skillProposalKind')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -414,6 +426,45 @@ class AttentionRow extends $pb.GeneratedMessage {
   $core.bool hasReminderDeliveryStatus() => $_has(25);
   @$pb.TagNumber(26)
   void clearReminderDeliveryStatus() => $_clearField(26);
+
+  /// Set on a pending skill proposal row (SKL-003 / SKL-004). Field numbers
+  /// 31..34 avoid overlapping concurrent XTOOL-002 fields 27..30.
+  @$pb.TagNumber(31)
+  $core.String get skillProposalId => $_getSZ(26);
+  @$pb.TagNumber(31)
+  set skillProposalId($core.String value) => $_setString(26, value);
+  @$pb.TagNumber(31)
+  $core.bool hasSkillProposalId() => $_has(26);
+  @$pb.TagNumber(31)
+  void clearSkillProposalId() => $_clearField(31);
+
+  @$pb.TagNumber(32)
+  $core.String get skillId => $_getSZ(27);
+  @$pb.TagNumber(32)
+  set skillId($core.String value) => $_setString(27, value);
+  @$pb.TagNumber(32)
+  $core.bool hasSkillId() => $_has(27);
+  @$pb.TagNumber(32)
+  void clearSkillId() => $_clearField(32);
+
+  @$pb.TagNumber(33)
+  $core.String get skillImportId => $_getSZ(28);
+  @$pb.TagNumber(33)
+  set skillImportId($core.String value) => $_setString(28, value);
+  @$pb.TagNumber(33)
+  $core.bool hasSkillImportId() => $_has(28);
+  @$pb.TagNumber(33)
+  void clearSkillImportId() => $_clearField(33);
+
+  /// "candidate" (SKL-003) or "improvement" (SKL-004).
+  @$pb.TagNumber(34)
+  $core.String get skillProposalKind => $_getSZ(29);
+  @$pb.TagNumber(34)
+  set skillProposalKind($core.String value) => $_setString(29, value);
+  @$pb.TagNumber(34)
+  $core.bool hasSkillProposalKind() => $_has(29);
+  @$pb.TagNumber(34)
+  void clearSkillProposalKind() => $_clearField(34);
 }
 
 class ListAttentionRequest extends $pb.GeneratedMessage {

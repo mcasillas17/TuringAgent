@@ -139,7 +139,7 @@ func mapRow(row repository.AttentionRow) *turingv1.AttentionRow {
 	}
 	return &turingv1.AttentionRow{
 		Stage:                  wireStage(stage),
-		Kind:                   turingv1.AttentionSourceKind(row.Kind),
+		Kind:                   wireKind(row.Kind),
 		Since:                  timestamppb.New(time.Unix(0, row.SinceNanos).UTC()),
 		SessionId:              row.SessionID,
 		SessionTitle:           row.SessionTitle,
@@ -164,6 +164,35 @@ func mapRow(row repository.AttentionRow) *turingv1.AttentionRow {
 		ReminderTitle:          row.ReminderTitle,
 		ReminderDueAt:          reminderDueAt,
 		ReminderDeliveryStatus: closedCode(row.ReminderDeliveryStatus),
+		SkillProposalId:        row.SkillProposalID,
+		SkillId:                row.SkillID,
+		SkillImportId:          row.SkillImportID,
+		SkillProposalKind:      closedCode(row.SkillProposalKind),
+	}
+}
+
+func wireKind(kind projection.Kind) turingv1.AttentionSourceKind {
+	switch kind {
+	case projection.KindApproval:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_APPROVAL
+	case projection.KindDelegation:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_DELEGATION
+	case projection.KindAutomation:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_AUTOMATION
+	case projection.KindDeletion:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_DELETION
+	case projection.KindWatch:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_WATCH
+	case projection.KindProposal:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_PROPOSAL
+	case projection.KindMCPElicitation:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_MCP_ELICITATION
+	case projection.KindReminder:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_REMINDER
+	case projection.KindSkillProposal:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_SKILL_PROPOSAL
+	default:
+		return turingv1.AttentionSourceKind_ATTENTION_SOURCE_KIND_UNSPECIFIED
 	}
 }
 

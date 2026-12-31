@@ -3,23 +3,23 @@
   "roles": {
     "automation_unattended": {
       "system_bytes": 506,
-      "tools_bytes": 6829,
-      "tool_count": 14
+      "tools_bytes": 11089,
+      "tool_count": 17
     },
     "channel_slack_dm": {
       "system_bytes": 393,
-      "tools_bytes": 6829,
-      "tool_count": 14
+      "tools_bytes": 11089,
+      "tool_count": 17
     },
     "channel_telegram_dm": {
       "system_bytes": 393,
-      "tools_bytes": 6829,
-      "tool_count": 14
+      "tools_bytes": 11089,
+      "tool_count": 17
     },
     "external_agent_optin_delegation": {
       "system_bytes": 506,
-      "tools_bytes": 8724,
-      "tool_count": 15
+      "tools_bytes": 13023,
+      "tool_count": 18
     },
     "inbound_a2a_peer": {
       "system_bytes": 393,
@@ -38,8 +38,8 @@
     },
     "remote_external_agent": {
       "system_bytes": 506,
-      "tools_bytes": 6985,
-      "tool_count": 14
+      "tools_bytes": 11284,
+      "tool_count": 17
     },
     "specialist_broker_ask": {
       "system_bytes": 87,
@@ -78,13 +78,13 @@
     },
     "turing_local": {
       "system_bytes": 506,
-      "tools_bytes": 6829,
-      "tool_count": 14
+      "tools_bytes": 11089,
+      "tool_count": 17
     },
     "turing_with_team": {
       "system_bytes": 506,
-      "tools_bytes": 9105,
-      "tool_count": 17
+      "tools_bytes": 13365,
+      "tool_count": 20
     }
   }
 }

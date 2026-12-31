@@ -4,6 +4,7 @@ import '../../constants/app_colors.dart';
 import '../../models/mcp_server.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
+import 'curated_catalog_sections.dart';
 import 'inbound_mcp_section.dart';
 
 /// Shared page scaffolding so every destination gets the same measure,
@@ -412,6 +413,10 @@ class _McpsPageState extends State<McpsPage> {
                 ],
               );
             },
+          ),
+          CuratedMcpCatalogSection(
+            apiClient: widget.apiClient,
+            onImported: _reload,
           ),
           InboundMcpSection(apiClient: widget.apiClient),
         ],

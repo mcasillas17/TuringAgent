@@ -221,7 +221,7 @@ contract) are shipped on the inspected baseline.
 | Capability | Honest status |
 |---|---|
 | Personal learning | Opt-in local candidate extraction (`MEM-009`), inline candidate editing, immutable belief revision/supersession/revert (`MEM-010`), single-fact & single-message forgetting (`MEM-011`), memory observability traces (`MEM-012`, #246), attributed external tool-result evidence (`MEM-015`, #246), read-only Flutter Learning & provenance timeline (`UX-001`), structured recall (`MEM-004`), CJK bigrams (`MEM-016`), and opt-in local embeddings (`MEM-013`) shipped; `MEM-014` token-aware session summaries remain pending. |
-| Skills ecosystem | Standard Agent Skills metadata, fail-closed bundle validation, inert script diagnostics, untrusted `allowed-tools` display (`SKL-001`), confined quarantine import with diff/rollback/install-disabled (`SKL-002`), and compare-and-set in-app skill editing (`OPS-003`) shipped; self-authored skill candidates, improvement proposals, and marketplace discovery (`SKL-003`–`SKL-004`) remain pending. |
+| Skills ecosystem | Standard Agent Skills metadata, fail-closed bundle validation, inert script diagnostics, untrusted `allowed-tools` display (`SKL-001`), confined quarantine import with diff/rollback/install-disabled (`SKL-002`), compare-and-set in-app skill editing (`OPS-003`), read-only digest-pinned curated MCP & Agent Skill registry discovery (`CON-REG-001`), model-callable quarantine-only self-authored skill candidates (`SKL-003`), and compare-and-set hash-bound skill improvement proposals with capability-change re-granting, side-by-side diff, Needs-you surfacing, and one-click rollback (`SKL-004`) are shipped. |
 | Multi-agent | Specialists are file-defined profiles under the one `AgentId` and run on the same general executor. Brokered specialist-to-specialist `team.ask` (`AGT-004`) with flow-taint enforcement and `AGT-000` SQLite/lease concurrency evidence + attended reserve slots shipped; delegation remains experimental and off by default (`TURING_AGENT_TEAM_ENABLED=false`) and default concurrency stays `1` until live-model evals and reference-machine parallel KV-cache measurements gate raising defaults. |
 
 ### Not implemented
@@ -231,7 +231,7 @@ contract) are shipped on the inspected baseline.
 - Android release distribution signing keys, dedicated mobile CI builds, and manual physical-device hardware sign-off (`MOB-001` packaging/pairing, `SEC-001` device identity/TLS, and `MOB-002` Go relay/hub bridge + native Flutter/Dart blind-relay client transport are shipped while Compose stays loopback-only by default);
 - WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter in #244, and service-scoped Channel Gateway are shipped);
 - URL-mode MCP elicitation — opt-in user-answered MCP form elicitation (`MCPP-007`) shipped in #248, and the opt-in local loopback/stdio ACP editor adapter (`ACP-001`, `turing-backend/cmd/turing-acp`) is shipped;
-- agent-authored skills (`SKL-003`–`004`) or sandboxed executable tool generation (`XTOOL-001`–`002`);
+- sandboxed executable tool generation (`XTOOL-001`–`002`) — curated registry discovery (`CON-REG-001`), quarantine-only self-authored skill candidates (`SKL-003`), and hash-bound skill improvement proposals (`SKL-004`) are shipped;
 - bounded retention (`TUR-017`) and database encryption (`TUR-022`) — streaming export (`TUR-015`) and WAL-aware backup/restore/rehearsal (`TUR-016`) are shipped;
 - prospective memory and reminders (`PRS-001`), live microphone capture and mobile voice routing (`MOB-001`), and live-model modality benchmarks (`EVAL-001`).
 
@@ -253,7 +253,7 @@ inventory; the example wording itself is not machine-checked.
 | "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`), opt-in loopback inbound A2A v1.0 (`A2A-002`), remote-model specialists, and brokered `team.ask` (`AGT-004`) work under explicit grants/consent; vendor product-conversation adapters do not exist. |
 | "Use Turing from my phone." | Partial | `SEC-001` device identity/TLS, `MOB-001` mobile packaging, custom CA/fingerprint validation, Ed25519 pairing/refresh/revocation UX, and resume resync, plus the standalone blind relay (`cmd/turing-relay` `serve` + `edge-proxy`), the opt-in native orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, serving paired-device unary gRPC, MCP, and A2A with zero public port), and the private reachability runbook are shipped (automated Go/Flutter tests), while Compose still publishes loopback `127.0.0.1` by default and native Flutter/Dart mobile blind-relay client transport, release signing keys, mobile CI builds, and manual physical-device sign-off remain separate. |
 | "Message Turing in Slack or Telegram." | Works with setup | Opt-in outbound-only Slack Socket Mode (`CHN-SL-001`) and Telegram Bot API long-polling (`CHN-TG-001`) DM adapters work over the service-scoped Channel Gateway (`CHN-000`–`CHN-002`) for an exact paired owner DM with durable F14/F21 delivery ledger, non-extractable minimal-context defaults, and native-app approvals; WhatsApp and Teams remain unimplemented. |
-| "Learn this workflow and make a skill." | Does not work | Skills are read-only to the agent (in-app human authoring and quarantine import shipped in `SKL-002`/`OPS-003`; agent-drafted candidates `SKL-003` remain pending). |
+| "Learn this workflow and make a skill." | Works with review | Attended chat runs can draft new candidates (`skills.propose_candidate`, `SKL-003`) or hash-bound revisions (`skills.propose_improvement`, `SKL-004`) strictly into `SKL-002` quarantine; drafts surface in `Needs you` and `Skills` with diff, capability-change detection, install-disabled acceptance, and one-click rollback, never modifying active `skills/` before approval. |
 | "Build a new tool for yourself." | Does not work | No generated-code quarantine or executable sandbox exists. |
 
 ## Target architecture
@@ -1537,6 +1537,13 @@ separate lifecycle, visibility and evaluation gates.
 
 #### CON-REG-001 - Curated registry discovery
 
+- **Status:** Shipped (read-only offline `internal/curatedcatalog` loader with
+  bundled static catalog + optional confined `O_NOFOLLOW` local verified
+  manifest, allowlisted namespaces, pinned semver & SHA-256 digests,
+  `manual_local_only` refresh policy, `McpRegistryService` curated discovery &
+  disabled/approval-required import, `SkillService` curated discovery &
+  `SKL-002` quarantine-only staging, and Flutter curated catalog browsers on
+  `McpsPage` and `SkillsPage`).
 - **Outcome:** Users can discover MCP packages without treating registry
   presence as trust.
 - **Scope:** Read-only aggregator API, namespace/source metadata, hashes,
@@ -1561,6 +1568,13 @@ separate lifecycle, visibility and evaluation gates.
 
 #### SKL-003 - Self-authored skill candidates
 
+- **Status:** Shipped (split public/internal `SkillService` facets, bounded
+  attended-chat-only `skills.propose_candidate` tool defaulting to
+  `approval_required`, strict `SKL-001` validation, `SKL-002` quarantine-only
+  staging with durable `skill_proposals` provenance in migration `0062`,
+  `AttentionService` `Needs you` surfacing with `PublishAttentionChanged`,
+  owner Accept-disabled / Reject / Rollback RPCs, and Flutter review cards on
+  `SkillsPage` and `NeedsYouPage`).
 - **Outcome:** Turing can turn an explicit lesson or repeated workflow into a
   reusable draft.
 - **Scope:** Explicit teach action plus measured repeated-success eligibility;
@@ -1571,6 +1585,13 @@ separate lifecycle, visibility and evaluation gates.
 
 #### SKL-004 - Skill improvement proposals
 
+- **Status:** Shipped (`skills.get_revision` read-only source inspection for
+  enabled+granted skills, `skills.propose_improvement` compare-and-set
+  `base_revision_sha256` hash-bound staging in `SKL-002` quarantine with usage
+  evidence and bounded regression examples, capability-change detection
+  requiring re-granting on install, side-by-side & unified diff review in
+  Flutter `SkillProposalReviewPanel`, and one-click reversible rollback via
+  `RollbackSkillProposal`).
 - **Outcome:** Skills improve without silently editing active instructions.
 - **Scope:** Usage evidence, proposed patch, regression examples, preimage,
   review, and revert.
@@ -2624,13 +2645,14 @@ This is a dependency-aware recommendation, not a second immutable queue:
    (standalone relay #244, native hub bridge #252, and Flutter/Dart blind-relay
    client transport) have shipped; release signing, mobile CI builds, and
    physical-device sign-off remain.
-6. Complete safe skill import/authoring: SKL-001 and SKL-002 have shipped;
-   SKL-003 through SKL-004 follow.
+6. Complete safe skill import/authoring: SKL-001, SKL-002, SKL-003, and
+   SKL-004 have shipped.
 7. Add outbound-only channels: CHN-000 through CHN-002, Slack (`CHN-SL-001`),
    and Telegram (`CHN-TG-001`, #244) have shipped; WhatsApp and Teams remain
    unimplemented.
-8. Add local interoperability: MCPX-001 and loopback OAuth 2.1/PKCE (`MCPX-002`)
-   have shipped; CON-REG-001 and blind-relay remote host transport follow.
+8. Add local interoperability: MCPX-001, loopback OAuth 2.1/PKCE (`MCPX-002`),
+   and curated registry discovery (`CON-REG-001`) have shipped; mobile
+   blind-relay client transport follows.
 9. Bounded delegation: AGT-001/002, outbound A2A v1.0 (`A2A-001`), optional
    loopback inbound A2A (`A2A-002`), remote-model specialists, and brokered
    `team.ask` (`AGT-004`) have shipped. Default-on delegation waits on live

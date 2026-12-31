@@ -17,6 +17,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/attachmentstore"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/auth"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/curatedcatalog"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
@@ -430,7 +431,12 @@ func New(cfg config.Config) (*App, error) {
 			return nil, fmt.Errorf("resume pending session deletions: %w", err)
 		}
 	}
+	catalogLoader := curatedcatalog.NewLoader(cfg.MCPConfigRoot)
 	skillService := skillsvc.New(repo)
+	skillService.SetCatalogLoader(catalogLoader)
+	skillService.SetAttentionHints(eventBus)
+	skillService.SetApprovalEnforcer(approvalService)
+	skillService.SetUnattendedRefuser(runtimeService)
 	agentService := agentsvc.New(repo, cfg.AgentCredentialNames)
 	automationService := automationsvc.New(repo)
 	automationService.SetAttentionHints(eventBus)
@@ -555,6 +561,7 @@ func New(cfg config.Config) (*App, error) {
 	mcpRegistryService := mcpregistrysvc.New(repo, integrationSealer, nil)
 	mcpRegistryService.SetAuditRecorder(auditService)
 	mcpRegistryService.SetMCPConfigRoot(cfg.MCPConfigRoot)
+	mcpRegistryService.SetCatalogLoader(catalogLoader)
 	mcpRegistryService.SetClientEra(cfg.MCPClientEra)
 	mcpRegistryService.SetTasksEnabled(cfg.MCPTasksEnabled)
 	mcpRegistryService.SetDeferredResultsEnabled(cfg.MCPDeferredResultsEnabled)
@@ -687,6 +694,8 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.WebService_CallWebTool_FullMethodName,
 			turingv1.A2AService_ListA2ATools_FullMethodName,
 			turingv1.A2AService_CallA2ATool_FullMethodName,
+			turingv1.SkillService_ListSkillTools_FullMethodName,
+			turingv1.SkillService_CallSkillTool_FullMethodName,
 			turingv1.AttachmentService_FetchAttachmentForRuntime_FullMethodName,
 		),
 		auth.NewServiceIdentity("approval-consumer", cfg.ApprovalConsumerToken,
@@ -1149,9 +1158,10 @@ func New(cfg config.Config) (*App, error) {
 	// recovery, and retirement belong strictly to the owner (TUR-022).
 	turingv1.RegisterDatabaseSecurityServiceServer(publicServer, dbSecurityService)
 	turingv1.RegisterSessionServiceServer(publicServer, sessionService)
-	// Public only: the runtime never reads skills over gRPC, it receives the
-	// snapshot on the job it claims.
-	turingv1.RegisterSkillServiceServer(publicServer, skillService)
+	// Split public/internal facets: owner manages skills, quarantine, curated
+	// catalog, and SKL-003/SKL-004 proposals on publicServer; runtime only
+	// discovers and dispatches model-callable skill proposal tools internally.
+	turingv1.RegisterSkillServiceServer(publicServer, skillsvc.NewPublicServer(skillService))
 	// Public only, for the same reason: the runtime is handed the destination
 	// on the job it claims and never asks for it.
 	turingv1.RegisterExternalAgentServiceServer(publicServer, agentService)
@@ -1234,7 +1244,7 @@ func New(cfg config.Config) (*App, error) {
 		turingv1.RegisterHealthServiceServer(relayPublicServer, healthService)
 		turingv1.RegisterDatabaseSecurityServiceServer(relayPublicServer, dbSecurityService)
 		turingv1.RegisterSessionServiceServer(relayPublicServer, sessionService)
-		turingv1.RegisterSkillServiceServer(relayPublicServer, skillService)
+		turingv1.RegisterSkillServiceServer(relayPublicServer, skillsvc.NewPublicServer(skillService))
 		turingv1.RegisterExternalAgentServiceServer(relayPublicServer, agentService)
 		turingv1.RegisterSettingsServiceServer(relayPublicServer, settingsService)
 		turingv1.RegisterTeamServiceServer(relayPublicServer, teamsvc.NewPublicServer(teamService))
@@ -1310,6 +1320,7 @@ func New(cfg config.Config) (*App, error) {
 	turingv1.RegisterChannelServiceServer(internalServer, channelsvc.NewInternalServer(channelService))
 	turingv1.RegisterA2AServiceServer(internalServer, a2asvc.NewInternalServer(a2aService))
 	turingv1.RegisterMemoryServiceServer(internalServer, memorysvc.NewInternalServer(memoryService))
+	turingv1.RegisterSkillServiceServer(internalServer, skillsvc.NewInternalServer(skillService))
 	turingv1.RegisterTeamServiceServer(internalServer, teamsvc.NewInternalServer(teamService))
 	turingv1.RegisterWebServiceServer(internalServer, webService)
 	turingv1.RegisterAttachmentServiceServer(internalServer, attachmentsvc.NewInternalServer(attachmentService))

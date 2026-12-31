@@ -215,6 +215,14 @@ func (s *PublicServer) DeclineElicitation(ctx context.Context, req *turingv1.Dec
 	return s.service.DeclineElicitation(ctx, req)
 }
 
+func (s *PublicServer) ListCuratedMcpCatalog(ctx context.Context, req *turingv1.ListCuratedMcpCatalogRequest) (*turingv1.ListCuratedMcpCatalogResponse, error) {
+	return s.service.ListCuratedMcpCatalog(ctx, req)
+}
+
+func (s *PublicServer) ImportCuratedMcpServer(ctx context.Context, req *turingv1.ImportCuratedMcpServerRequest) (*turingv1.McpServerDescriptor, error) {
+	return s.service.ImportCuratedMcpServer(ctx, req)
+}
+
 func (*PublicServer) CallRegisteredMcpTool(context.Context, *turingv1.CallRegisteredMcpToolRequest) (*turingv1.CallRegisteredMcpToolResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "MCP tool dispatch is internal")
 }
@@ -289,6 +297,14 @@ func (*InternalServer) SubmitElicitationResponse(context.Context, *turingv1.Subm
 
 func (*InternalServer) DeclineElicitation(context.Context, *turingv1.DeclineElicitationRequest) (*turingv1.DeclineElicitationResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "MCP elicitation responses require an authenticated owner, never a model")
+}
+
+func (*InternalServer) ListCuratedMcpCatalog(context.Context, *turingv1.ListCuratedMcpCatalogRequest) (*turingv1.ListCuratedMcpCatalogResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "MCP catalog discovery is public")
+}
+
+func (*InternalServer) ImportCuratedMcpServer(context.Context, *turingv1.ImportCuratedMcpServerRequest) (*turingv1.McpServerDescriptor, error) {
+	return nil, status.Error(codes.PermissionDenied, "MCP server management is public")
 }
 
 func (s *InternalServer) CallRegisteredMcpTool(ctx context.Context, req *turingv1.CallRegisteredMcpToolRequest) (*turingv1.CallRegisteredMcpToolResponse, error) {

@@ -120,6 +120,13 @@ class AttentionSourceKind extends $pb.ProtobufEnum {
       AttentionSourceKind._(
           8, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_REMINDER');
 
+  /// A pending self-authored skill candidate or improvement proposal staged in
+  /// SKL-002 quarantine (SKL-003 / SKL-004). Number 10 avoids colliding with
+  /// concurrent XTOOL-002 work on 9.
+  static const AttentionSourceKind ATTENTION_SOURCE_KIND_SKILL_PROPOSAL =
+      AttentionSourceKind._(
+          10, _omitEnumNames ? '' : 'ATTENTION_SOURCE_KIND_SKILL_PROPOSAL');
+
   static const $core.List<AttentionSourceKind> values = <AttentionSourceKind>[
     ATTENTION_SOURCE_KIND_UNSPECIFIED,
     ATTENTION_SOURCE_KIND_APPROVAL,
@@ -130,10 +137,11 @@ class AttentionSourceKind extends $pb.ProtobufEnum {
     ATTENTION_SOURCE_KIND_PROPOSAL,
     ATTENTION_SOURCE_KIND_MCP_ELICITATION,
     ATTENTION_SOURCE_KIND_REMINDER,
+    ATTENTION_SOURCE_KIND_SKILL_PROPOSAL,
   ];
 
   static final $core.List<AttentionSourceKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 8);
+      $pb.ProtobufEnum.$_initByValueList(values, 10);
   static AttentionSourceKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

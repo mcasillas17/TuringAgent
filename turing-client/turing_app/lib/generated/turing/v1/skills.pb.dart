@@ -13,7 +13,9 @@
 import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
+import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart' as $1;
 
+import 'common.pbenum.dart' as $2;
 import 'skills.pbenum.dart';
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
@@ -2558,6 +2560,2013 @@ class SaveSkillDocumentResponse extends $pb.GeneratedMessage {
   $core.bool hasRollbackId() => $_has(3);
   @$pb.TagNumber(4)
   void clearRollbackId() => $_clearField(4);
+}
+
+/// One read-only curated Agent Skill manifest entry (CON-REG-001).
+/// Staging routes strictly through SKL-002 quarantine review (disabled, zero
+/// granted capabilities).
+class CuratedSkillCatalogEntry extends $pb.GeneratedMessage {
+  factory CuratedSkillCatalogEntry({
+    $core.String? entryId,
+    $core.String? namespace,
+    $core.String? skillId,
+    $core.String? name,
+    $core.String? description,
+    $core.String? category,
+    $core.String? version,
+    $core.String? bundleSha256,
+    $core.String? sourceUrl,
+    $core.String? license,
+    $core.String? author,
+    $core.String? compatibility,
+    $core.Iterable<$core.String>? requires,
+    $core.String? trustNote,
+    $core.String? sourceOrigin,
+    $core.bool? alreadyInstalled,
+    $core.String? installedBundleHash,
+  }) {
+    final result = CuratedSkillCatalogEntry._();
+    if (entryId != null) result.entryId = entryId;
+    if (namespace != null) result.namespace = namespace;
+    if (skillId != null) result.skillId = skillId;
+    if (name != null) result.name = name;
+    if (description != null) result.description = description;
+    if (category != null) result.category = category;
+    if (version != null) result.version = version;
+    if (bundleSha256 != null) result.bundleSha256 = bundleSha256;
+    if (sourceUrl != null) result.sourceUrl = sourceUrl;
+    if (license != null) result.license = license;
+    if (author != null) result.author = author;
+    if (compatibility != null) result.compatibility = compatibility;
+    if (requires != null) result.requires.addAll(requires);
+    if (trustNote != null) result.trustNote = trustNote;
+    if (sourceOrigin != null) result.sourceOrigin = sourceOrigin;
+    if (alreadyInstalled != null) result.alreadyInstalled = alreadyInstalled;
+    if (installedBundleHash != null)
+      result.installedBundleHash = installedBundleHash;
+    return result;
+  }
+
+  CuratedSkillCatalogEntry._();
+
+  factory CuratedSkillCatalogEntry.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CuratedSkillCatalogEntry()..mergeFromBuffer(data, registry);
+  factory CuratedSkillCatalogEntry.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CuratedSkillCatalogEntry()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CuratedSkillCatalogEntry',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: CuratedSkillCatalogEntry.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'entryId')
+    ..aOS(2, _omitFieldNames ? '' : 'namespace')
+    ..aOS(3, _omitFieldNames ? '' : 'skillId')
+    ..aOS(4, _omitFieldNames ? '' : 'name')
+    ..aOS(5, _omitFieldNames ? '' : 'description')
+    ..aOS(6, _omitFieldNames ? '' : 'category')
+    ..aOS(7, _omitFieldNames ? '' : 'version')
+    ..aOS(8, _omitFieldNames ? '' : 'bundleSha256')
+    ..aOS(9, _omitFieldNames ? '' : 'sourceUrl')
+    ..aOS(10, _omitFieldNames ? '' : 'license')
+    ..aOS(11, _omitFieldNames ? '' : 'author')
+    ..aOS(12, _omitFieldNames ? '' : 'compatibility')
+    ..pPS(13, _omitFieldNames ? '' : 'requires')
+    ..aOS(14, _omitFieldNames ? '' : 'trustNote')
+    ..aOS(15, _omitFieldNames ? '' : 'sourceOrigin')
+    ..aOB(16, _omitFieldNames ? '' : 'alreadyInstalled')
+    ..aOS(17, _omitFieldNames ? '' : 'installedBundleHash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CuratedSkillCatalogEntry clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CuratedSkillCatalogEntry copyWith(
+          void Function(CuratedSkillCatalogEntry) updates) =>
+      super.copyWith((message) => updates(message as CuratedSkillCatalogEntry))
+          as CuratedSkillCatalogEntry;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CuratedSkillCatalogEntry() / CuratedSkillCatalogEntry.new instead')
+  static CuratedSkillCatalogEntry create() => CuratedSkillCatalogEntry._();
+  static $pb.GeneratedMessage $_createMessage() => CuratedSkillCatalogEntry._();
+  @$core.override
+  CuratedSkillCatalogEntry createEmptyInstance() =>
+      CuratedSkillCatalogEntry._();
+  @$core.pragma('dart2js:noInline')
+  static CuratedSkillCatalogEntry getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CuratedSkillCatalogEntry>(
+          CuratedSkillCatalogEntry.$_createMessage);
+  static CuratedSkillCatalogEntry? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get entryId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set entryId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEntryId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEntryId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get namespace => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set namespace($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNamespace() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNamespace() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get skillId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set skillId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSkillId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSkillId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get name => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set name($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get description => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set description($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDescription() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDescription() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get category => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set category($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCategory() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCategory() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get version => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set version($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasVersion() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearVersion() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get bundleSha256 => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set bundleSha256($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasBundleSha256() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearBundleSha256() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get sourceUrl => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set sourceUrl($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasSourceUrl() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearSourceUrl() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get license => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set license($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasLicense() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearLicense() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get author => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set author($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasAuthor() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearAuthor() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.String get compatibility => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set compatibility($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasCompatibility() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearCompatibility() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $pb.PbList<$core.String> get requires => $_getList(12);
+
+  @$pb.TagNumber(14)
+  $core.String get trustNote => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set trustNote($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasTrustNote() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearTrustNote() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.String get sourceOrigin => $_getSZ(14);
+  @$pb.TagNumber(15)
+  set sourceOrigin($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasSourceOrigin() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearSourceOrigin() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.bool get alreadyInstalled => $_getBF(15);
+  @$pb.TagNumber(16)
+  set alreadyInstalled($core.bool value) => $_setBool(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasAlreadyInstalled() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearAlreadyInstalled() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $core.String get installedBundleHash => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set installedBundleHash($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasInstalledBundleHash() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearInstalledBundleHash() => $_clearField(17);
+}
+
+class ListCuratedSkillCatalogRequest extends $pb.GeneratedMessage {
+  factory ListCuratedSkillCatalogRequest({
+    $core.String? query,
+    $core.String? category,
+  }) {
+    final result = ListCuratedSkillCatalogRequest._();
+    if (query != null) result.query = query;
+    if (category != null) result.category = category;
+    return result;
+  }
+
+  ListCuratedSkillCatalogRequest._();
+
+  factory ListCuratedSkillCatalogRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCuratedSkillCatalogRequest()..mergeFromBuffer(data, registry);
+  factory ListCuratedSkillCatalogRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCuratedSkillCatalogRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCuratedSkillCatalogRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListCuratedSkillCatalogRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'query')
+    ..aOS(2, _omitFieldNames ? '' : 'category')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCuratedSkillCatalogRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCuratedSkillCatalogRequest copyWith(
+          void Function(ListCuratedSkillCatalogRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListCuratedSkillCatalogRequest))
+          as ListCuratedSkillCatalogRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListCuratedSkillCatalogRequest() / ListCuratedSkillCatalogRequest.new instead')
+  static ListCuratedSkillCatalogRequest create() =>
+      ListCuratedSkillCatalogRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListCuratedSkillCatalogRequest._();
+  @$core.override
+  ListCuratedSkillCatalogRequest createEmptyInstance() =>
+      ListCuratedSkillCatalogRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListCuratedSkillCatalogRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCuratedSkillCatalogRequest>(
+          ListCuratedSkillCatalogRequest.$_createMessage);
+  static ListCuratedSkillCatalogRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get query => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set query($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuery() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuery() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get category => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set category($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCategory() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCategory() => $_clearField(2);
+}
+
+class ListCuratedSkillCatalogResponse extends $pb.GeneratedMessage {
+  factory ListCuratedSkillCatalogResponse({
+    $core.Iterable<CuratedSkillCatalogEntry>? entries,
+    $core.String? catalogVersion,
+    $core.String? manifestSha256,
+    $core.String? refreshedAt,
+    $core.String? refreshPolicy,
+    $core.Iterable<$core.String>? warnings,
+  }) {
+    final result = ListCuratedSkillCatalogResponse._();
+    if (entries != null) result.entries.addAll(entries);
+    if (catalogVersion != null) result.catalogVersion = catalogVersion;
+    if (manifestSha256 != null) result.manifestSha256 = manifestSha256;
+    if (refreshedAt != null) result.refreshedAt = refreshedAt;
+    if (refreshPolicy != null) result.refreshPolicy = refreshPolicy;
+    if (warnings != null) result.warnings.addAll(warnings);
+    return result;
+  }
+
+  ListCuratedSkillCatalogResponse._();
+
+  factory ListCuratedSkillCatalogResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCuratedSkillCatalogResponse()..mergeFromBuffer(data, registry);
+  factory ListCuratedSkillCatalogResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCuratedSkillCatalogResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCuratedSkillCatalogResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListCuratedSkillCatalogResponse.$_createMessage)
+    ..pPM<CuratedSkillCatalogEntry>(1, _omitFieldNames ? '' : 'entries',
+        subBuilder: CuratedSkillCatalogEntry.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'catalogVersion')
+    ..aOS(3, _omitFieldNames ? '' : 'manifestSha256')
+    ..aOS(4, _omitFieldNames ? '' : 'refreshedAt')
+    ..aOS(5, _omitFieldNames ? '' : 'refreshPolicy')
+    ..pPS(6, _omitFieldNames ? '' : 'warnings')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCuratedSkillCatalogResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCuratedSkillCatalogResponse copyWith(
+          void Function(ListCuratedSkillCatalogResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListCuratedSkillCatalogResponse))
+          as ListCuratedSkillCatalogResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListCuratedSkillCatalogResponse() / ListCuratedSkillCatalogResponse.new instead')
+  static ListCuratedSkillCatalogResponse create() =>
+      ListCuratedSkillCatalogResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListCuratedSkillCatalogResponse._();
+  @$core.override
+  ListCuratedSkillCatalogResponse createEmptyInstance() =>
+      ListCuratedSkillCatalogResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListCuratedSkillCatalogResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCuratedSkillCatalogResponse>(
+          ListCuratedSkillCatalogResponse.$_createMessage);
+  static ListCuratedSkillCatalogResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<CuratedSkillCatalogEntry> get entries => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get catalogVersion => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set catalogVersion($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCatalogVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCatalogVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get manifestSha256 => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set manifestSha256($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasManifestSha256() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearManifestSha256() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get refreshedAt => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set refreshedAt($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRefreshedAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRefreshedAt() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get refreshPolicy => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set refreshPolicy($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRefreshPolicy() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRefreshPolicy() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get warnings => $_getList(5);
+}
+
+class StageCuratedSkillRequest extends $pb.GeneratedMessage {
+  factory StageCuratedSkillRequest({
+    $core.String? entryId,
+    $core.String? expectedBundleSha256,
+  }) {
+    final result = StageCuratedSkillRequest._();
+    if (entryId != null) result.entryId = entryId;
+    if (expectedBundleSha256 != null)
+      result.expectedBundleSha256 = expectedBundleSha256;
+    return result;
+  }
+
+  StageCuratedSkillRequest._();
+
+  factory StageCuratedSkillRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StageCuratedSkillRequest()..mergeFromBuffer(data, registry);
+  factory StageCuratedSkillRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StageCuratedSkillRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StageCuratedSkillRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: StageCuratedSkillRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'entryId')
+    ..aOS(2, _omitFieldNames ? '' : 'expectedBundleSha256')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StageCuratedSkillRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StageCuratedSkillRequest copyWith(
+          void Function(StageCuratedSkillRequest) updates) =>
+      super.copyWith((message) => updates(message as StageCuratedSkillRequest))
+          as StageCuratedSkillRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use StageCuratedSkillRequest() / StageCuratedSkillRequest.new instead')
+  static StageCuratedSkillRequest create() => StageCuratedSkillRequest._();
+  static $pb.GeneratedMessage $_createMessage() => StageCuratedSkillRequest._();
+  @$core.override
+  StageCuratedSkillRequest createEmptyInstance() =>
+      StageCuratedSkillRequest._();
+  @$core.pragma('dart2js:noInline')
+  static StageCuratedSkillRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<StageCuratedSkillRequest>(
+          StageCuratedSkillRequest.$_createMessage);
+  static StageCuratedSkillRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get entryId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set entryId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEntryId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEntryId() => $_clearField(1);
+
+  /// Must match CuratedSkillCatalogEntry.bundle_sha256 from discovery review.
+  @$pb.TagNumber(2)
+  $core.String get expectedBundleSha256 => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set expectedBundleSha256($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedBundleSha256() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedBundleSha256() => $_clearField(2);
+}
+
+class SkillRegressionExample extends $pb.GeneratedMessage {
+  factory SkillRegressionExample({
+    $core.String? input,
+    $core.String? expectedBehavior,
+    $core.String? observedIssue,
+  }) {
+    final result = SkillRegressionExample._();
+    if (input != null) result.input = input;
+    if (expectedBehavior != null) result.expectedBehavior = expectedBehavior;
+    if (observedIssue != null) result.observedIssue = observedIssue;
+    return result;
+  }
+
+  SkillRegressionExample._();
+
+  factory SkillRegressionExample.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillRegressionExample()..mergeFromBuffer(data, registry);
+  factory SkillRegressionExample.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillRegressionExample()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SkillRegressionExample',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SkillRegressionExample.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'input')
+    ..aOS(2, _omitFieldNames ? '' : 'expectedBehavior')
+    ..aOS(3, _omitFieldNames ? '' : 'observedIssue')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillRegressionExample clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillRegressionExample copyWith(
+          void Function(SkillRegressionExample) updates) =>
+      super.copyWith((message) => updates(message as SkillRegressionExample))
+          as SkillRegressionExample;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SkillRegressionExample() / SkillRegressionExample.new instead')
+  static SkillRegressionExample create() => SkillRegressionExample._();
+  static $pb.GeneratedMessage $_createMessage() => SkillRegressionExample._();
+  @$core.override
+  SkillRegressionExample createEmptyInstance() => SkillRegressionExample._();
+  @$core.pragma('dart2js:noInline')
+  static SkillRegressionExample getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SkillRegressionExample>(
+          SkillRegressionExample.$_createMessage);
+  static SkillRegressionExample? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get input => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set input($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasInput() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearInput() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get expectedBehavior => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set expectedBehavior($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedBehavior() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedBehavior() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get observedIssue => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set observedIssue($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasObservedIssue() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearObservedIssue() => $_clearField(3);
+}
+
+/// Durable provenance and review record for a self-authored skill candidate
+/// (SKL-003) or skill improvement proposal (SKL-004) staged in SKL-002
+/// quarantine. Active SKILL.md bytes never change before owner acceptance.
+class SkillProposal extends $pb.GeneratedMessage {
+  factory SkillProposal({
+    $core.String? proposalId,
+    SkillProposalKind? kind,
+    SkillProposalStatus? status,
+    $core.String? skillId,
+    $core.String? importId,
+    $core.String? bundleHash,
+    $core.String? baseRevisionSha256,
+    $core.String? baseBundleHash,
+    $core.String? sourceSessionId,
+    $core.String? sourceSessionTitle,
+    $core.String? sourceRunId,
+    $core.Iterable<$core.String>? sourceMessageIds,
+    $core.String? rationale,
+    $core.String? evidenceSummary,
+    $core.int? repeatedWorkflowRuns,
+    $core.Iterable<SkillRegressionExample>? regressionExamples,
+    $core.bool? capabilityChanged,
+    $core.Iterable<$core.String>? addedRequires,
+    $core.Iterable<$core.String>? removedRequires,
+    $core.String? rollbackId,
+    $core.String? createdAt,
+    $core.String? updatedAt,
+    $core.String? resolvedAt,
+    StagedSkillImport? staged,
+    $core.String? baseSkillMd,
+    $core.String? proposedSkillMd,
+  }) {
+    final result = SkillProposal._();
+    if (proposalId != null) result.proposalId = proposalId;
+    if (kind != null) result.kind = kind;
+    if (status != null) result.status = status;
+    if (skillId != null) result.skillId = skillId;
+    if (importId != null) result.importId = importId;
+    if (bundleHash != null) result.bundleHash = bundleHash;
+    if (baseRevisionSha256 != null)
+      result.baseRevisionSha256 = baseRevisionSha256;
+    if (baseBundleHash != null) result.baseBundleHash = baseBundleHash;
+    if (sourceSessionId != null) result.sourceSessionId = sourceSessionId;
+    if (sourceSessionTitle != null)
+      result.sourceSessionTitle = sourceSessionTitle;
+    if (sourceRunId != null) result.sourceRunId = sourceRunId;
+    if (sourceMessageIds != null)
+      result.sourceMessageIds.addAll(sourceMessageIds);
+    if (rationale != null) result.rationale = rationale;
+    if (evidenceSummary != null) result.evidenceSummary = evidenceSummary;
+    if (repeatedWorkflowRuns != null)
+      result.repeatedWorkflowRuns = repeatedWorkflowRuns;
+    if (regressionExamples != null)
+      result.regressionExamples.addAll(regressionExamples);
+    if (capabilityChanged != null) result.capabilityChanged = capabilityChanged;
+    if (addedRequires != null) result.addedRequires.addAll(addedRequires);
+    if (removedRequires != null) result.removedRequires.addAll(removedRequires);
+    if (rollbackId != null) result.rollbackId = rollbackId;
+    if (createdAt != null) result.createdAt = createdAt;
+    if (updatedAt != null) result.updatedAt = updatedAt;
+    if (resolvedAt != null) result.resolvedAt = resolvedAt;
+    if (staged != null) result.staged = staged;
+    if (baseSkillMd != null) result.baseSkillMd = baseSkillMd;
+    if (proposedSkillMd != null) result.proposedSkillMd = proposedSkillMd;
+    return result;
+  }
+
+  SkillProposal._();
+
+  factory SkillProposal.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillProposal()..mergeFromBuffer(data, registry);
+  factory SkillProposal.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillProposal()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SkillProposal',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SkillProposal.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'proposalId')
+    ..aE<SkillProposalKind>(2, _omitFieldNames ? '' : 'kind',
+        enumValues: SkillProposalKind.values)
+    ..aE<SkillProposalStatus>(3, _omitFieldNames ? '' : 'status',
+        enumValues: SkillProposalStatus.values)
+    ..aOS(4, _omitFieldNames ? '' : 'skillId')
+    ..aOS(5, _omitFieldNames ? '' : 'importId')
+    ..aOS(6, _omitFieldNames ? '' : 'bundleHash')
+    ..aOS(7, _omitFieldNames ? '' : 'baseRevisionSha256')
+    ..aOS(8, _omitFieldNames ? '' : 'baseBundleHash')
+    ..aOS(9, _omitFieldNames ? '' : 'sourceSessionId')
+    ..aOS(10, _omitFieldNames ? '' : 'sourceSessionTitle')
+    ..aOS(11, _omitFieldNames ? '' : 'sourceRunId')
+    ..pPS(12, _omitFieldNames ? '' : 'sourceMessageIds')
+    ..aOS(13, _omitFieldNames ? '' : 'rationale')
+    ..aOS(14, _omitFieldNames ? '' : 'evidenceSummary')
+    ..aI(15, _omitFieldNames ? '' : 'repeatedWorkflowRuns')
+    ..pPM<SkillRegressionExample>(
+        16, _omitFieldNames ? '' : 'regressionExamples',
+        subBuilder: SkillRegressionExample.$_createMessage)
+    ..aOB(17, _omitFieldNames ? '' : 'capabilityChanged')
+    ..pPS(18, _omitFieldNames ? '' : 'addedRequires')
+    ..pPS(19, _omitFieldNames ? '' : 'removedRequires')
+    ..aOS(20, _omitFieldNames ? '' : 'rollbackId')
+    ..aOS(21, _omitFieldNames ? '' : 'createdAt')
+    ..aOS(22, _omitFieldNames ? '' : 'updatedAt')
+    ..aOS(23, _omitFieldNames ? '' : 'resolvedAt')
+    ..aOM<StagedSkillImport>(24, _omitFieldNames ? '' : 'staged',
+        subBuilder: StagedSkillImport.$_createMessage)
+    ..aOS(25, _omitFieldNames ? '' : 'baseSkillMd')
+    ..aOS(26, _omitFieldNames ? '' : 'proposedSkillMd')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillProposal clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillProposal copyWith(void Function(SkillProposal) updates) =>
+      super.copyWith((message) => updates(message as SkillProposal))
+          as SkillProposal;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SkillProposal() / SkillProposal.new instead')
+  static SkillProposal create() => SkillProposal._();
+  static $pb.GeneratedMessage $_createMessage() => SkillProposal._();
+  @$core.override
+  SkillProposal createEmptyInstance() => SkillProposal._();
+  @$core.pragma('dart2js:noInline')
+  static SkillProposal getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SkillProposal>(
+          SkillProposal.$_createMessage);
+  static SkillProposal? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get proposalId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set proposalId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProposalId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProposalId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  SkillProposalKind get kind => $_getN(1);
+  @$pb.TagNumber(2)
+  set kind(SkillProposalKind value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  SkillProposalStatus get status => $_getN(2);
+  @$pb.TagNumber(3)
+  set status(SkillProposalStatus value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasStatus() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearStatus() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get skillId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set skillId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasSkillId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearSkillId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get importId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set importId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasImportId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearImportId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get bundleHash => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set bundleHash($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasBundleHash() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearBundleHash() => $_clearField(6);
+
+  /// SHA-256 hex digest of the installed SKILL.md preimage for SKL-004.
+  @$pb.TagNumber(7)
+  $core.String get baseRevisionSha256 => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set baseRevisionSha256($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasBaseRevisionSha256() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearBaseRevisionSha256() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get baseBundleHash => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set baseBundleHash($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasBaseBundleHash() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearBaseBundleHash() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get sourceSessionId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set sourceSessionId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasSourceSessionId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearSourceSessionId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get sourceSessionTitle => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set sourceSessionTitle($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasSourceSessionTitle() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearSourceSessionTitle() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get sourceRunId => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set sourceRunId($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasSourceRunId() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearSourceRunId() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $pb.PbList<$core.String> get sourceMessageIds => $_getList(11);
+
+  @$pb.TagNumber(13)
+  $core.String get rationale => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set rationale($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasRationale() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearRationale() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get evidenceSummary => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set evidenceSummary($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasEvidenceSummary() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearEvidenceSummary() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $core.int get repeatedWorkflowRuns => $_getIZ(14);
+  @$pb.TagNumber(15)
+  set repeatedWorkflowRuns($core.int value) => $_setSignedInt32(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasRepeatedWorkflowRuns() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearRepeatedWorkflowRuns() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $pb.PbList<SkillRegressionExample> get regressionExamples => $_getList(15);
+
+  @$pb.TagNumber(17)
+  $core.bool get capabilityChanged => $_getBF(16);
+  @$pb.TagNumber(17)
+  set capabilityChanged($core.bool value) => $_setBool(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasCapabilityChanged() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearCapabilityChanged() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  $pb.PbList<$core.String> get addedRequires => $_getList(17);
+
+  @$pb.TagNumber(19)
+  $pb.PbList<$core.String> get removedRequires => $_getList(18);
+
+  @$pb.TagNumber(20)
+  $core.String get rollbackId => $_getSZ(19);
+  @$pb.TagNumber(20)
+  set rollbackId($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasRollbackId() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearRollbackId() => $_clearField(20);
+
+  @$pb.TagNumber(21)
+  $core.String get createdAt => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set createdAt($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasCreatedAt() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearCreatedAt() => $_clearField(21);
+
+  @$pb.TagNumber(22)
+  $core.String get updatedAt => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set updatedAt($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasUpdatedAt() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearUpdatedAt() => $_clearField(22);
+
+  @$pb.TagNumber(23)
+  $core.String get resolvedAt => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set resolvedAt($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasResolvedAt() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearResolvedAt() => $_clearField(23);
+
+  /// Live quarantine preview, scanner findings, and unified diff while PENDING.
+  @$pb.TagNumber(24)
+  StagedSkillImport get staged => $_getN(23);
+  @$pb.TagNumber(24)
+  set staged(StagedSkillImport value) => $_setField(24, value);
+  @$pb.TagNumber(24)
+  $core.bool hasStaged() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearStaged() => $_clearField(24);
+  @$pb.TagNumber(24)
+  StagedSkillImport ensureStaged() => $_ensure(23);
+
+  /// Current installed SKILL.md raw content for side-by-side diff (SKL-004).
+  @$pb.TagNumber(25)
+  $core.String get baseSkillMd => $_getSZ(24);
+  @$pb.TagNumber(25)
+  set baseSkillMd($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasBaseSkillMd() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearBaseSkillMd() => $_clearField(25);
+
+  /// Proposed SKILL.md raw content from quarantine for side-by-side diff.
+  @$pb.TagNumber(26)
+  $core.String get proposedSkillMd => $_getSZ(25);
+  @$pb.TagNumber(26)
+  set proposedSkillMd($core.String value) => $_setString(25, value);
+  @$pb.TagNumber(26)
+  $core.bool hasProposedSkillMd() => $_has(25);
+  @$pb.TagNumber(26)
+  void clearProposedSkillMd() => $_clearField(26);
+}
+
+class ListSkillProposalsRequest extends $pb.GeneratedMessage {
+  factory ListSkillProposalsRequest({
+    SkillProposalStatus? status,
+    $core.String? skillId,
+  }) {
+    final result = ListSkillProposalsRequest._();
+    if (status != null) result.status = status;
+    if (skillId != null) result.skillId = skillId;
+    return result;
+  }
+
+  ListSkillProposalsRequest._();
+
+  factory ListSkillProposalsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSkillProposalsRequest()..mergeFromBuffer(data, registry);
+  factory ListSkillProposalsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSkillProposalsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSkillProposalsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListSkillProposalsRequest.$_createMessage)
+    ..aE<SkillProposalStatus>(1, _omitFieldNames ? '' : 'status',
+        enumValues: SkillProposalStatus.values)
+    ..aOS(2, _omitFieldNames ? '' : 'skillId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSkillProposalsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSkillProposalsRequest copyWith(
+          void Function(ListSkillProposalsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSkillProposalsRequest))
+          as ListSkillProposalsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSkillProposalsRequest() / ListSkillProposalsRequest.new instead')
+  static ListSkillProposalsRequest create() => ListSkillProposalsRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListSkillProposalsRequest._();
+  @$core.override
+  ListSkillProposalsRequest createEmptyInstance() =>
+      ListSkillProposalsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSkillProposalsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSkillProposalsRequest>(
+          ListSkillProposalsRequest.$_createMessage);
+  static ListSkillProposalsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SkillProposalStatus get status => $_getN(0);
+  @$pb.TagNumber(1)
+  set status(SkillProposalStatus value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasStatus() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearStatus() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get skillId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set skillId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSkillId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSkillId() => $_clearField(2);
+}
+
+class ListSkillProposalsResponse extends $pb.GeneratedMessage {
+  factory ListSkillProposalsResponse({
+    $core.Iterable<SkillProposal>? proposals,
+  }) {
+    final result = ListSkillProposalsResponse._();
+    if (proposals != null) result.proposals.addAll(proposals);
+    return result;
+  }
+
+  ListSkillProposalsResponse._();
+
+  factory ListSkillProposalsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSkillProposalsResponse()..mergeFromBuffer(data, registry);
+  factory ListSkillProposalsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSkillProposalsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSkillProposalsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListSkillProposalsResponse.$_createMessage)
+    ..pPM<SkillProposal>(1, _omitFieldNames ? '' : 'proposals',
+        subBuilder: SkillProposal.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSkillProposalsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSkillProposalsResponse copyWith(
+          void Function(ListSkillProposalsResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListSkillProposalsResponse))
+          as ListSkillProposalsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSkillProposalsResponse() / ListSkillProposalsResponse.new instead')
+  static ListSkillProposalsResponse create() => ListSkillProposalsResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListSkillProposalsResponse._();
+  @$core.override
+  ListSkillProposalsResponse createEmptyInstance() =>
+      ListSkillProposalsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSkillProposalsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSkillProposalsResponse>(
+          ListSkillProposalsResponse.$_createMessage);
+  static ListSkillProposalsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SkillProposal> get proposals => $_getList(0);
+}
+
+class GetSkillProposalRequest extends $pb.GeneratedMessage {
+  factory GetSkillProposalRequest({
+    $core.String? proposalId,
+  }) {
+    final result = GetSkillProposalRequest._();
+    if (proposalId != null) result.proposalId = proposalId;
+    return result;
+  }
+
+  GetSkillProposalRequest._();
+
+  factory GetSkillProposalRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSkillProposalRequest()..mergeFromBuffer(data, registry);
+  factory GetSkillProposalRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetSkillProposalRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetSkillProposalRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: GetSkillProposalRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'proposalId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSkillProposalRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetSkillProposalRequest copyWith(
+          void Function(GetSkillProposalRequest) updates) =>
+      super.copyWith((message) => updates(message as GetSkillProposalRequest))
+          as GetSkillProposalRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetSkillProposalRequest() / GetSkillProposalRequest.new instead')
+  static GetSkillProposalRequest create() => GetSkillProposalRequest._();
+  static $pb.GeneratedMessage $_createMessage() => GetSkillProposalRequest._();
+  @$core.override
+  GetSkillProposalRequest createEmptyInstance() => GetSkillProposalRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetSkillProposalRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetSkillProposalRequest>(
+          GetSkillProposalRequest.$_createMessage);
+  static GetSkillProposalRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get proposalId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set proposalId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProposalId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProposalId() => $_clearField(1);
+}
+
+class AcceptSkillProposalRequest extends $pb.GeneratedMessage {
+  factory AcceptSkillProposalRequest({
+    $core.String? proposalId,
+    $core.String? expectedBundleHash,
+  }) {
+    final result = AcceptSkillProposalRequest._();
+    if (proposalId != null) result.proposalId = proposalId;
+    if (expectedBundleHash != null)
+      result.expectedBundleHash = expectedBundleHash;
+    return result;
+  }
+
+  AcceptSkillProposalRequest._();
+
+  factory AcceptSkillProposalRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AcceptSkillProposalRequest()..mergeFromBuffer(data, registry);
+  factory AcceptSkillProposalRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AcceptSkillProposalRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AcceptSkillProposalRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: AcceptSkillProposalRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'proposalId')
+    ..aOS(2, _omitFieldNames ? '' : 'expectedBundleHash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AcceptSkillProposalRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AcceptSkillProposalRequest copyWith(
+          void Function(AcceptSkillProposalRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as AcceptSkillProposalRequest))
+          as AcceptSkillProposalRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AcceptSkillProposalRequest() / AcceptSkillProposalRequest.new instead')
+  static AcceptSkillProposalRequest create() => AcceptSkillProposalRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AcceptSkillProposalRequest._();
+  @$core.override
+  AcceptSkillProposalRequest createEmptyInstance() =>
+      AcceptSkillProposalRequest._();
+  @$core.pragma('dart2js:noInline')
+  static AcceptSkillProposalRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AcceptSkillProposalRequest>(
+          AcceptSkillProposalRequest.$_createMessage);
+  static AcceptSkillProposalRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get proposalId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set proposalId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProposalId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProposalId() => $_clearField(1);
+
+  /// Must match SkillProposal.bundle_hash from review.
+  @$pb.TagNumber(2)
+  $core.String get expectedBundleHash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set expectedBundleHash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedBundleHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedBundleHash() => $_clearField(2);
+}
+
+class AcceptSkillProposalResponse extends $pb.GeneratedMessage {
+  factory AcceptSkillProposalResponse({
+    SkillProposal? proposal,
+    Skill? skill,
+    $core.String? rollbackId,
+    $core.bool? requiresCapabilityRegrant,
+  }) {
+    final result = AcceptSkillProposalResponse._();
+    if (proposal != null) result.proposal = proposal;
+    if (skill != null) result.skill = skill;
+    if (rollbackId != null) result.rollbackId = rollbackId;
+    if (requiresCapabilityRegrant != null)
+      result.requiresCapabilityRegrant = requiresCapabilityRegrant;
+    return result;
+  }
+
+  AcceptSkillProposalResponse._();
+
+  factory AcceptSkillProposalResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AcceptSkillProposalResponse()..mergeFromBuffer(data, registry);
+  factory AcceptSkillProposalResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AcceptSkillProposalResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AcceptSkillProposalResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: AcceptSkillProposalResponse.$_createMessage)
+    ..aOM<SkillProposal>(1, _omitFieldNames ? '' : 'proposal',
+        subBuilder: SkillProposal.$_createMessage)
+    ..aOM<Skill>(2, _omitFieldNames ? '' : 'skill',
+        subBuilder: Skill.$_createMessage)
+    ..aOS(3, _omitFieldNames ? '' : 'rollbackId')
+    ..aOB(4, _omitFieldNames ? '' : 'requiresCapabilityRegrant')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AcceptSkillProposalResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AcceptSkillProposalResponse copyWith(
+          void Function(AcceptSkillProposalResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as AcceptSkillProposalResponse))
+          as AcceptSkillProposalResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AcceptSkillProposalResponse() / AcceptSkillProposalResponse.new instead')
+  static AcceptSkillProposalResponse create() =>
+      AcceptSkillProposalResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      AcceptSkillProposalResponse._();
+  @$core.override
+  AcceptSkillProposalResponse createEmptyInstance() =>
+      AcceptSkillProposalResponse._();
+  @$core.pragma('dart2js:noInline')
+  static AcceptSkillProposalResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AcceptSkillProposalResponse>(
+          AcceptSkillProposalResponse.$_createMessage);
+  static AcceptSkillProposalResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SkillProposal get proposal => $_getN(0);
+  @$pb.TagNumber(1)
+  set proposal(SkillProposal value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProposal() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProposal() => $_clearField(1);
+  @$pb.TagNumber(1)
+  SkillProposal ensureProposal() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  Skill get skill => $_getN(1);
+  @$pb.TagNumber(2)
+  set skill(Skill value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSkill() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSkill() => $_clearField(2);
+  @$pb.TagNumber(2)
+  Skill ensureSkill() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $core.String get rollbackId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set rollbackId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRollbackId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRollbackId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get requiresCapabilityRegrant => $_getBF(3);
+  @$pb.TagNumber(4)
+  set requiresCapabilityRegrant($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRequiresCapabilityRegrant() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRequiresCapabilityRegrant() => $_clearField(4);
+}
+
+class RejectSkillProposalRequest extends $pb.GeneratedMessage {
+  factory RejectSkillProposalRequest({
+    $core.String? proposalId,
+  }) {
+    final result = RejectSkillProposalRequest._();
+    if (proposalId != null) result.proposalId = proposalId;
+    return result;
+  }
+
+  RejectSkillProposalRequest._();
+
+  factory RejectSkillProposalRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RejectSkillProposalRequest()..mergeFromBuffer(data, registry);
+  factory RejectSkillProposalRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RejectSkillProposalRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RejectSkillProposalRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RejectSkillProposalRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'proposalId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RejectSkillProposalRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RejectSkillProposalRequest copyWith(
+          void Function(RejectSkillProposalRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as RejectSkillProposalRequest))
+          as RejectSkillProposalRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RejectSkillProposalRequest() / RejectSkillProposalRequest.new instead')
+  static RejectSkillProposalRequest create() => RejectSkillProposalRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RejectSkillProposalRequest._();
+  @$core.override
+  RejectSkillProposalRequest createEmptyInstance() =>
+      RejectSkillProposalRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RejectSkillProposalRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RejectSkillProposalRequest>(
+          RejectSkillProposalRequest.$_createMessage);
+  static RejectSkillProposalRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get proposalId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set proposalId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProposalId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProposalId() => $_clearField(1);
+}
+
+class RejectSkillProposalResponse extends $pb.GeneratedMessage {
+  factory RejectSkillProposalResponse({
+    SkillProposal? proposal,
+  }) {
+    final result = RejectSkillProposalResponse._();
+    if (proposal != null) result.proposal = proposal;
+    return result;
+  }
+
+  RejectSkillProposalResponse._();
+
+  factory RejectSkillProposalResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RejectSkillProposalResponse()..mergeFromBuffer(data, registry);
+  factory RejectSkillProposalResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RejectSkillProposalResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RejectSkillProposalResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RejectSkillProposalResponse.$_createMessage)
+    ..aOM<SkillProposal>(1, _omitFieldNames ? '' : 'proposal',
+        subBuilder: SkillProposal.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RejectSkillProposalResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RejectSkillProposalResponse copyWith(
+          void Function(RejectSkillProposalResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as RejectSkillProposalResponse))
+          as RejectSkillProposalResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RejectSkillProposalResponse() / RejectSkillProposalResponse.new instead')
+  static RejectSkillProposalResponse create() =>
+      RejectSkillProposalResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RejectSkillProposalResponse._();
+  @$core.override
+  RejectSkillProposalResponse createEmptyInstance() =>
+      RejectSkillProposalResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RejectSkillProposalResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RejectSkillProposalResponse>(
+          RejectSkillProposalResponse.$_createMessage);
+  static RejectSkillProposalResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SkillProposal get proposal => $_getN(0);
+  @$pb.TagNumber(1)
+  set proposal(SkillProposal value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProposal() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProposal() => $_clearField(1);
+  @$pb.TagNumber(1)
+  SkillProposal ensureProposal() => $_ensure(0);
+}
+
+class RollbackSkillProposalRequest extends $pb.GeneratedMessage {
+  factory RollbackSkillProposalRequest({
+    $core.String? proposalId,
+    $core.String? expectedCurrentBundleHash,
+  }) {
+    final result = RollbackSkillProposalRequest._();
+    if (proposalId != null) result.proposalId = proposalId;
+    if (expectedCurrentBundleHash != null)
+      result.expectedCurrentBundleHash = expectedCurrentBundleHash;
+    return result;
+  }
+
+  RollbackSkillProposalRequest._();
+
+  factory RollbackSkillProposalRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RollbackSkillProposalRequest()..mergeFromBuffer(data, registry);
+  factory RollbackSkillProposalRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RollbackSkillProposalRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RollbackSkillProposalRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RollbackSkillProposalRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'proposalId')
+    ..aOS(2, _omitFieldNames ? '' : 'expectedCurrentBundleHash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RollbackSkillProposalRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RollbackSkillProposalRequest copyWith(
+          void Function(RollbackSkillProposalRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as RollbackSkillProposalRequest))
+          as RollbackSkillProposalRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RollbackSkillProposalRequest() / RollbackSkillProposalRequest.new instead')
+  static RollbackSkillProposalRequest create() =>
+      RollbackSkillProposalRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RollbackSkillProposalRequest._();
+  @$core.override
+  RollbackSkillProposalRequest createEmptyInstance() =>
+      RollbackSkillProposalRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RollbackSkillProposalRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RollbackSkillProposalRequest>(
+          RollbackSkillProposalRequest.$_createMessage);
+  static RollbackSkillProposalRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get proposalId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set proposalId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProposalId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProposalId() => $_clearField(1);
+
+  /// Optional compare-and-set hash of the currently installed bundle.
+  @$pb.TagNumber(2)
+  $core.String get expectedCurrentBundleHash => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set expectedCurrentBundleHash($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedCurrentBundleHash() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedCurrentBundleHash() => $_clearField(2);
+}
+
+class RollbackSkillProposalResponse extends $pb.GeneratedMessage {
+  factory RollbackSkillProposalResponse({
+    SkillProposal? proposal,
+    Skill? skill,
+    $core.bool? removed,
+  }) {
+    final result = RollbackSkillProposalResponse._();
+    if (proposal != null) result.proposal = proposal;
+    if (skill != null) result.skill = skill;
+    if (removed != null) result.removed = removed;
+    return result;
+  }
+
+  RollbackSkillProposalResponse._();
+
+  factory RollbackSkillProposalResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RollbackSkillProposalResponse()..mergeFromBuffer(data, registry);
+  factory RollbackSkillProposalResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RollbackSkillProposalResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RollbackSkillProposalResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RollbackSkillProposalResponse.$_createMessage)
+    ..aOM<SkillProposal>(1, _omitFieldNames ? '' : 'proposal',
+        subBuilder: SkillProposal.$_createMessage)
+    ..aOM<Skill>(2, _omitFieldNames ? '' : 'skill',
+        subBuilder: Skill.$_createMessage)
+    ..aOB(3, _omitFieldNames ? '' : 'removed')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RollbackSkillProposalResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RollbackSkillProposalResponse copyWith(
+          void Function(RollbackSkillProposalResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as RollbackSkillProposalResponse))
+          as RollbackSkillProposalResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RollbackSkillProposalResponse() / RollbackSkillProposalResponse.new instead')
+  static RollbackSkillProposalResponse create() =>
+      RollbackSkillProposalResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RollbackSkillProposalResponse._();
+  @$core.override
+  RollbackSkillProposalResponse createEmptyInstance() =>
+      RollbackSkillProposalResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RollbackSkillProposalResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RollbackSkillProposalResponse>(
+          RollbackSkillProposalResponse.$_createMessage);
+  static RollbackSkillProposalResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  SkillProposal get proposal => $_getN(0);
+  @$pb.TagNumber(1)
+  set proposal(SkillProposal value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProposal() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProposal() => $_clearField(1);
+  @$pb.TagNumber(1)
+  SkillProposal ensureProposal() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  Skill get skill => $_getN(1);
+  @$pb.TagNumber(2)
+  set skill(Skill value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSkill() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSkill() => $_clearField(2);
+  @$pb.TagNumber(2)
+  Skill ensureSkill() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $core.bool get removed => $_getBF(2);
+  @$pb.TagNumber(3)
+  set removed($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRemoved() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRemoved() => $_clearField(3);
+}
+
+class SkillToolDescriptor extends $pb.GeneratedMessage {
+  factory SkillToolDescriptor({
+    $core.String? toolName,
+    $2.ToolPolicy? policy,
+    $1.Struct? schema,
+    $core.bool? enabled,
+    $core.String? description,
+  }) {
+    final result = SkillToolDescriptor._();
+    if (toolName != null) result.toolName = toolName;
+    if (policy != null) result.policy = policy;
+    if (schema != null) result.schema = schema;
+    if (enabled != null) result.enabled = enabled;
+    if (description != null) result.description = description;
+    return result;
+  }
+
+  SkillToolDescriptor._();
+
+  factory SkillToolDescriptor.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillToolDescriptor()..mergeFromBuffer(data, registry);
+  factory SkillToolDescriptor.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillToolDescriptor()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SkillToolDescriptor',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SkillToolDescriptor.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'toolName')
+    ..aE<$2.ToolPolicy>(2, _omitFieldNames ? '' : 'policy',
+        enumValues: $2.ToolPolicy.values)
+    ..aOM<$1.Struct>(3, _omitFieldNames ? '' : 'schema',
+        subBuilder: $1.Struct.$_createMessage)
+    ..aOB(4, _omitFieldNames ? '' : 'enabled')
+    ..aOS(5, _omitFieldNames ? '' : 'description')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillToolDescriptor clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillToolDescriptor copyWith(void Function(SkillToolDescriptor) updates) =>
+      super.copyWith((message) => updates(message as SkillToolDescriptor))
+          as SkillToolDescriptor;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SkillToolDescriptor() / SkillToolDescriptor.new instead')
+  static SkillToolDescriptor create() => SkillToolDescriptor._();
+  static $pb.GeneratedMessage $_createMessage() => SkillToolDescriptor._();
+  @$core.override
+  SkillToolDescriptor createEmptyInstance() => SkillToolDescriptor._();
+  @$core.pragma('dart2js:noInline')
+  static SkillToolDescriptor getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SkillToolDescriptor>(
+          SkillToolDescriptor.$_createMessage);
+  static SkillToolDescriptor? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get toolName => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set toolName($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasToolName() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearToolName() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $2.ToolPolicy get policy => $_getN(1);
+  @$pb.TagNumber(2)
+  set policy($2.ToolPolicy value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPolicy() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPolicy() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $1.Struct get schema => $_getN(2);
+  @$pb.TagNumber(3)
+  set schema($1.Struct value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasSchema() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearSchema() => $_clearField(3);
+  @$pb.TagNumber(3)
+  $1.Struct ensureSchema() => $_ensure(2);
+
+  @$pb.TagNumber(4)
+  $core.bool get enabled => $_getBF(3);
+  @$pb.TagNumber(4)
+  set enabled($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEnabled() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEnabled() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get description => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set description($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDescription() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDescription() => $_clearField(5);
+}
+
+class ListSkillToolsRequest extends $pb.GeneratedMessage {
+  factory ListSkillToolsRequest() => ListSkillToolsRequest._();
+
+  ListSkillToolsRequest._();
+
+  factory ListSkillToolsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSkillToolsRequest()..mergeFromBuffer(data, registry);
+  factory ListSkillToolsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSkillToolsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSkillToolsRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListSkillToolsRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSkillToolsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSkillToolsRequest copyWith(
+          void Function(ListSkillToolsRequest) updates) =>
+      super.copyWith((message) => updates(message as ListSkillToolsRequest))
+          as ListSkillToolsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSkillToolsRequest() / ListSkillToolsRequest.new instead')
+  static ListSkillToolsRequest create() => ListSkillToolsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListSkillToolsRequest._();
+  @$core.override
+  ListSkillToolsRequest createEmptyInstance() => ListSkillToolsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListSkillToolsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSkillToolsRequest>(
+          ListSkillToolsRequest.$_createMessage);
+  static ListSkillToolsRequest? _defaultInstance;
+}
+
+class ListSkillToolsResponse extends $pb.GeneratedMessage {
+  factory ListSkillToolsResponse({
+    $core.Iterable<SkillToolDescriptor>? tools,
+  }) {
+    final result = ListSkillToolsResponse._();
+    if (tools != null) result.tools.addAll(tools);
+    return result;
+  }
+
+  ListSkillToolsResponse._();
+
+  factory ListSkillToolsResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSkillToolsResponse()..mergeFromBuffer(data, registry);
+  factory ListSkillToolsResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListSkillToolsResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListSkillToolsResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListSkillToolsResponse.$_createMessage)
+    ..pPM<SkillToolDescriptor>(1, _omitFieldNames ? '' : 'tools',
+        subBuilder: SkillToolDescriptor.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSkillToolsResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListSkillToolsResponse copyWith(
+          void Function(ListSkillToolsResponse) updates) =>
+      super.copyWith((message) => updates(message as ListSkillToolsResponse))
+          as ListSkillToolsResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListSkillToolsResponse() / ListSkillToolsResponse.new instead')
+  static ListSkillToolsResponse create() => ListSkillToolsResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListSkillToolsResponse._();
+  @$core.override
+  ListSkillToolsResponse createEmptyInstance() => ListSkillToolsResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListSkillToolsResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListSkillToolsResponse>(
+          ListSkillToolsResponse.$_createMessage);
+  static ListSkillToolsResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<SkillToolDescriptor> get tools => $_getList(0);
+}
+
+class CallSkillToolRequest extends $pb.GeneratedMessage {
+  factory CallSkillToolRequest({
+    $core.String? runId,
+    $core.String? approvalId,
+    $core.String? toolName,
+    $1.Struct? args,
+    $core.String? assignmentAttemptId,
+    $core.String? toolCallId,
+  }) {
+    final result = CallSkillToolRequest._();
+    if (runId != null) result.runId = runId;
+    if (approvalId != null) result.approvalId = approvalId;
+    if (toolName != null) result.toolName = toolName;
+    if (args != null) result.args = args;
+    if (assignmentAttemptId != null)
+      result.assignmentAttemptId = assignmentAttemptId;
+    if (toolCallId != null) result.toolCallId = toolCallId;
+    return result;
+  }
+
+  CallSkillToolRequest._();
+
+  factory CallSkillToolRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CallSkillToolRequest()..mergeFromBuffer(data, registry);
+  factory CallSkillToolRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CallSkillToolRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CallSkillToolRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: CallSkillToolRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'runId')
+    ..aOS(2, _omitFieldNames ? '' : 'approvalId')
+    ..aOS(3, _omitFieldNames ? '' : 'toolName')
+    ..aOM<$1.Struct>(4, _omitFieldNames ? '' : 'args',
+        subBuilder: $1.Struct.$_createMessage)
+    ..aOS(5, _omitFieldNames ? '' : 'assignmentAttemptId')
+    ..aOS(6, _omitFieldNames ? '' : 'toolCallId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CallSkillToolRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CallSkillToolRequest copyWith(void Function(CallSkillToolRequest) updates) =>
+      super.copyWith((message) => updates(message as CallSkillToolRequest))
+          as CallSkillToolRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CallSkillToolRequest() / CallSkillToolRequest.new instead')
+  static CallSkillToolRequest create() => CallSkillToolRequest._();
+  static $pb.GeneratedMessage $_createMessage() => CallSkillToolRequest._();
+  @$core.override
+  CallSkillToolRequest createEmptyInstance() => CallSkillToolRequest._();
+  @$core.pragma('dart2js:noInline')
+  static CallSkillToolRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CallSkillToolRequest>(
+          CallSkillToolRequest.$_createMessage);
+  static CallSkillToolRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get runId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set runId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRunId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRunId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get approvalId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set approvalId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasApprovalId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearApprovalId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get toolName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set toolName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasToolName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearToolName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $1.Struct get args => $_getN(3);
+  @$pb.TagNumber(4)
+  set args($1.Struct value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasArgs() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearArgs() => $_clearField(4);
+  @$pb.TagNumber(4)
+  $1.Struct ensureArgs() => $_ensure(3);
+
+  @$pb.TagNumber(5)
+  $core.String get assignmentAttemptId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set assignmentAttemptId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAssignmentAttemptId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAssignmentAttemptId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get toolCallId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set toolCallId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasToolCallId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearToolCallId() => $_clearField(6);
+}
+
+class CallSkillToolResponse extends $pb.GeneratedMessage {
+  factory CallSkillToolResponse({
+    $1.Struct? result,
+  }) {
+    final result$ = CallSkillToolResponse._();
+    if (result != null) result$.result = result;
+    return result$;
+  }
+
+  CallSkillToolResponse._();
+
+  factory CallSkillToolResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CallSkillToolResponse()..mergeFromBuffer(data, registry);
+  factory CallSkillToolResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CallSkillToolResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CallSkillToolResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: CallSkillToolResponse.$_createMessage)
+    ..aOM<$1.Struct>(1, _omitFieldNames ? '' : 'result',
+        subBuilder: $1.Struct.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CallSkillToolResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CallSkillToolResponse copyWith(
+          void Function(CallSkillToolResponse) updates) =>
+      super.copyWith((message) => updates(message as CallSkillToolResponse))
+          as CallSkillToolResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CallSkillToolResponse() / CallSkillToolResponse.new instead')
+  static CallSkillToolResponse create() => CallSkillToolResponse._();
+  static $pb.GeneratedMessage $_createMessage() => CallSkillToolResponse._();
+  @$core.override
+  CallSkillToolResponse createEmptyInstance() => CallSkillToolResponse._();
+  @$core.pragma('dart2js:noInline')
+  static CallSkillToolResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CallSkillToolResponse>(
+          CallSkillToolResponse.$_createMessage);
+  static CallSkillToolResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $1.Struct get result => $_getN(0);
+  @$pb.TagNumber(1)
+  set result($1.Struct value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasResult() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearResult() => $_clearField(1);
+  @$pb.TagNumber(1)
+  $1.Struct ensureResult() => $_ensure(0);
 }
 
 const $core.bool _omitFieldNames =

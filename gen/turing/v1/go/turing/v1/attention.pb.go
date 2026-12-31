@@ -122,20 +122,25 @@ const (
 	AttentionSourceKind_ATTENTION_SOURCE_KIND_MCP_ELICITATION AttentionSourceKind = 7
 	// A due or missed prospective-memory reminder (PRS-001).
 	AttentionSourceKind_ATTENTION_SOURCE_KIND_REMINDER AttentionSourceKind = 8
+	// A pending self-authored skill candidate or improvement proposal staged in
+	// SKL-002 quarantine (SKL-003 / SKL-004). Number 10 avoids colliding with
+	// concurrent XTOOL-002 work on 9.
+	AttentionSourceKind_ATTENTION_SOURCE_KIND_SKILL_PROPOSAL AttentionSourceKind = 10
 )
 
 // Enum value maps for AttentionSourceKind.
 var (
 	AttentionSourceKind_name = map[int32]string{
-		0: "ATTENTION_SOURCE_KIND_UNSPECIFIED",
-		1: "ATTENTION_SOURCE_KIND_APPROVAL",
-		2: "ATTENTION_SOURCE_KIND_DELEGATION",
-		3: "ATTENTION_SOURCE_KIND_AUTOMATION",
-		4: "ATTENTION_SOURCE_KIND_DELETION",
-		5: "ATTENTION_SOURCE_KIND_WATCH",
-		6: "ATTENTION_SOURCE_KIND_PROPOSAL",
-		7: "ATTENTION_SOURCE_KIND_MCP_ELICITATION",
-		8: "ATTENTION_SOURCE_KIND_REMINDER",
+		0:  "ATTENTION_SOURCE_KIND_UNSPECIFIED",
+		1:  "ATTENTION_SOURCE_KIND_APPROVAL",
+		2:  "ATTENTION_SOURCE_KIND_DELEGATION",
+		3:  "ATTENTION_SOURCE_KIND_AUTOMATION",
+		4:  "ATTENTION_SOURCE_KIND_DELETION",
+		5:  "ATTENTION_SOURCE_KIND_WATCH",
+		6:  "ATTENTION_SOURCE_KIND_PROPOSAL",
+		7:  "ATTENTION_SOURCE_KIND_MCP_ELICITATION",
+		8:  "ATTENTION_SOURCE_KIND_REMINDER",
+		10: "ATTENTION_SOURCE_KIND_SKILL_PROPOSAL",
 	}
 	AttentionSourceKind_value = map[string]int32{
 		"ATTENTION_SOURCE_KIND_UNSPECIFIED":     0,
@@ -147,6 +152,7 @@ var (
 		"ATTENTION_SOURCE_KIND_PROPOSAL":        6,
 		"ATTENTION_SOURCE_KIND_MCP_ELICITATION": 7,
 		"ATTENTION_SOURCE_KIND_REMINDER":        8,
+		"ATTENTION_SOURCE_KIND_SKILL_PROPOSAL":  10,
 	}
 )
 
@@ -232,8 +238,15 @@ type AttentionRow struct {
 	ReminderTitle          string                 `protobuf:"bytes,24,opt,name=reminder_title,json=reminderTitle,proto3" json:"reminder_title,omitempty"`
 	ReminderDueAt          *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=reminder_due_at,json=reminderDueAt,proto3" json:"reminder_due_at,omitempty"`
 	ReminderDeliveryStatus string                 `protobuf:"bytes,26,opt,name=reminder_delivery_status,json=reminderDeliveryStatus,proto3" json:"reminder_delivery_status,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Set on a pending skill proposal row (SKL-003 / SKL-004). Field numbers
+	// 31..34 avoid overlapping concurrent XTOOL-002 fields 27..30.
+	SkillProposalId string `protobuf:"bytes,31,opt,name=skill_proposal_id,json=skillProposalId,proto3" json:"skill_proposal_id,omitempty"`
+	SkillId         string `protobuf:"bytes,32,opt,name=skill_id,json=skillId,proto3" json:"skill_id,omitempty"`
+	SkillImportId   string `protobuf:"bytes,33,opt,name=skill_import_id,json=skillImportId,proto3" json:"skill_import_id,omitempty"`
+	// "candidate" (SKL-003) or "improvement" (SKL-004).
+	SkillProposalKind string `protobuf:"bytes,34,opt,name=skill_proposal_kind,json=skillProposalKind,proto3" json:"skill_proposal_kind,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AttentionRow) Reset() {
@@ -448,6 +461,34 @@ func (x *AttentionRow) GetReminderDeliveryStatus() string {
 	return ""
 }
 
+func (x *AttentionRow) GetSkillProposalId() string {
+	if x != nil {
+		return x.SkillProposalId
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetSkillId() string {
+	if x != nil {
+		return x.SkillId
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetSkillImportId() string {
+	if x != nil {
+		return x.SkillImportId
+	}
+	return ""
+}
+
+func (x *AttentionRow) GetSkillProposalKind() string {
+	if x != nil {
+		return x.SkillProposalKind
+	}
+	return ""
+}
+
 type ListAttentionRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// A limit from 1 to 100; 0 means 100. The cursor is the previous page's
@@ -643,7 +684,7 @@ var File_turing_v1_attention_proto protoreflect.FileDescriptor
 
 const file_turing_v1_attention_proto_rawDesc = "" +
 	"\n" +
-	"\x19turing/v1/attention.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\xe3\a\n" +
+	"\x19turing/v1/attention.proto\x12\tturing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"\x82\t\n" +
 	"\fAttentionRow\x12/\n" +
 	"\x05stage\x18\x01 \x01(\x0e2\x19.turing.v1.AttentionStageR\x05stage\x122\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1e.turing.v1.AttentionSourceKindR\x04kind\x120\n" +
@@ -679,7 +720,11 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"reminderId\x12%\n" +
 	"\x0ereminder_title\x18\x18 \x01(\tR\rreminderTitle\x12B\n" +
 	"\x0freminder_due_at\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\rreminderDueAt\x128\n" +
-	"\x18reminder_delivery_status\x18\x1a \x01(\tR\x16reminderDeliveryStatus\"B\n" +
+	"\x18reminder_delivery_status\x18\x1a \x01(\tR\x16reminderDeliveryStatus\x12*\n" +
+	"\x11skill_proposal_id\x18\x1f \x01(\tR\x0fskillProposalId\x12\x19\n" +
+	"\bskill_id\x18  \x01(\tR\askillId\x12&\n" +
+	"\x0fskill_import_id\x18! \x01(\tR\rskillImportId\x12.\n" +
+	"\x13skill_proposal_kind\x18\" \x01(\tR\x11skillProposalKind\"B\n" +
 	"\x14ListAttentionRequest\x12*\n" +
 	"\x04page\x18\x01 \x01(\v2\x16.turing.v1.PageRequestR\x04page\"q\n" +
 	"\x15ListAttentionResponse\x12+\n" +
@@ -698,7 +743,7 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\x1fATTENTION_STAGE_PERSON_PROPOSAL\x10\x05\x12\x1f\n" +
 	"\x1bATTENTION_STAGE_UNAVAILABLE\x10\x06\x12 \n" +
 	"\x1cATTENTION_STAGE_PERSON_INPUT\x10\a\x12#\n" +
-	"\x1fATTENTION_STAGE_PERSON_REMINDER\x10\b*\xe4\x02\n" +
+	"\x1fATTENTION_STAGE_PERSON_REMINDER\x10\b*\x8e\x03\n" +
 	"\x13AttentionSourceKind\x12%\n" +
 	"!ATTENTION_SOURCE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eATTENTION_SOURCE_KIND_APPROVAL\x10\x01\x12$\n" +
@@ -708,7 +753,9 @@ const file_turing_v1_attention_proto_rawDesc = "" +
 	"\x1bATTENTION_SOURCE_KIND_WATCH\x10\x05\x12\"\n" +
 	"\x1eATTENTION_SOURCE_KIND_PROPOSAL\x10\x06\x12)\n" +
 	"%ATTENTION_SOURCE_KIND_MCP_ELICITATION\x10\a\x12\"\n" +
-	"\x1eATTENTION_SOURCE_KIND_REMINDER\x10\b2\xc3\x01\n" +
+	"\x1eATTENTION_SOURCE_KIND_REMINDER\x10\b\x12(\n" +
+	"$ATTENTION_SOURCE_KIND_SKILL_PROPOSAL\x10\n" +
+	"2\xc3\x01\n" +
 	"\x10AttentionService\x12R\n" +
 	"\rListAttention\x12\x1f.turing.v1.ListAttentionRequest\x1a .turing.v1.ListAttentionResponse\x12[\n" +
 	"\x10DismissAttention\x12\".turing.v1.DismissAttentionRequest\x1a#.turing.v1.DismissAttentionResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"

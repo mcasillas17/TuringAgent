@@ -586,6 +586,135 @@ class GrpcMappers {
     );
   }
 
+  static model_skill.CuratedSkillCatalogEntry curatedSkillCatalogEntryToModel(
+    skillpb.CuratedSkillCatalogEntry entry,
+  ) {
+    return model_skill.CuratedSkillCatalogEntry(
+      entryId: entry.entryId,
+      namespace: entry.namespace,
+      skillId: entry.skillId,
+      name: entry.name,
+      description: entry.description,
+      category: entry.category,
+      version: entry.version,
+      bundleSha256: entry.bundleSha256,
+      sourceUrl: entry.sourceUrl,
+      license: entry.license,
+      author: entry.author,
+      compatibility: entry.compatibility,
+      requires: List.unmodifiable(entry.requires),
+      trustNote: entry.trustNote,
+      sourceOrigin: entry.sourceOrigin,
+      alreadyInstalled: entry.alreadyInstalled,
+      installedBundleHash: entry.installedBundleHash,
+    );
+  }
+
+  static model_skill.CuratedSkillCatalogSnapshot
+  curatedSkillCatalogSnapshotToModel(
+    skillpb.ListCuratedSkillCatalogResponse resp,
+  ) {
+    return model_skill.CuratedSkillCatalogSnapshot(
+      entries: List.unmodifiable(
+        resp.entries.map(curatedSkillCatalogEntryToModel),
+      ),
+      catalogVersion: resp.catalogVersion,
+      manifestSha256: resp.manifestSha256,
+      refreshedAt: resp.refreshedAt,
+      refreshPolicy: resp.refreshPolicy,
+      warnings: List.unmodifiable(resp.warnings),
+    );
+  }
+
+  static model_skill.SkillProposalKind skillProposalKindToModel(
+    skillpb.SkillProposalKind kind,
+  ) {
+    return switch (kind) {
+      skillpb.SkillProposalKind.SKILL_PROPOSAL_KIND_CANDIDATE =>
+        model_skill.SkillProposalKind.candidate,
+      skillpb.SkillProposalKind.SKILL_PROPOSAL_KIND_IMPROVEMENT =>
+        model_skill.SkillProposalKind.improvement,
+      _ => model_skill.SkillProposalKind.unknown,
+    };
+  }
+
+  static model_skill.SkillProposalStatus skillProposalStatusToModel(
+    skillpb.SkillProposalStatus st,
+  ) {
+    return switch (st) {
+      skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_PENDING =>
+        model_skill.SkillProposalStatus.pending,
+      skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_INSTALLED =>
+        model_skill.SkillProposalStatus.installed,
+      skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_DISCARDED =>
+        model_skill.SkillProposalStatus.discarded,
+      skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_ROLLED_BACK =>
+        model_skill.SkillProposalStatus.rolledBack,
+      skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_WITHDRAWN =>
+        model_skill.SkillProposalStatus.withdrawn,
+      _ => model_skill.SkillProposalStatus.unknown,
+    };
+  }
+
+  static skillpb.SkillProposalStatus skillProposalStatusToProto(
+    model_skill.SkillProposalStatus? st,
+  ) {
+    return switch (st) {
+      model_skill.SkillProposalStatus.pending =>
+        skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_PENDING,
+      model_skill.SkillProposalStatus.installed =>
+        skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_INSTALLED,
+      model_skill.SkillProposalStatus.discarded =>
+        skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_DISCARDED,
+      model_skill.SkillProposalStatus.rolledBack =>
+        skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_ROLLED_BACK,
+      model_skill.SkillProposalStatus.withdrawn =>
+        skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_WITHDRAWN,
+      _ => skillpb.SkillProposalStatus.SKILL_PROPOSAL_STATUS_UNSPECIFIED,
+    };
+  }
+
+  static model_skill.SkillProposal skillProposalToModel(
+    skillpb.SkillProposal prop,
+  ) {
+    return model_skill.SkillProposal(
+      proposalId: prop.proposalId,
+      kind: skillProposalKindToModel(prop.kind),
+      status: skillProposalStatusToModel(prop.status),
+      skillId: prop.skillId,
+      importId: prop.importId,
+      bundleHash: prop.bundleHash,
+      baseRevisionSha256: prop.baseRevisionSha256,
+      baseBundleHash: prop.baseBundleHash,
+      sourceSessionId: prop.sourceSessionId,
+      sourceSessionTitle: prop.sourceSessionTitle,
+      sourceRunId: prop.sourceRunId,
+      sourceMessageIds: List.unmodifiable(prop.sourceMessageIds),
+      rationale: prop.rationale,
+      evidenceSummary: prop.evidenceSummary,
+      repeatedWorkflowRuns: prop.repeatedWorkflowRuns,
+      regressionExamples: List.unmodifiable(
+        prop.regressionExamples.map(
+          (ex) => model_skill.SkillRegressionExample(
+            input: ex.input,
+            expectedBehavior: ex.expectedBehavior,
+            observedIssue: ex.observedIssue,
+          ),
+        ),
+      ),
+      capabilityChanged: prop.capabilityChanged,
+      addedRequires: List.unmodifiable(prop.addedRequires),
+      removedRequires: List.unmodifiable(prop.removedRequires),
+      rollbackId: prop.rollbackId,
+      createdAt: prop.createdAt,
+      updatedAt: prop.updatedAt,
+      resolvedAt: prop.resolvedAt,
+      staged: prop.hasStaged() ? stagedSkillImportToModel(prop.staged) : null,
+      baseSkillMd: prop.baseSkillMd,
+      proposedSkillMd: prop.proposedSkillMd,
+    );
+  }
+
   static model_server_settings.ServerSettingsSnapshot
   serverSettingsSnapshotToModel(settingspb.ServerSettingsSnapshot snap) {
     return model_server_settings.ServerSettingsSnapshot(
@@ -2747,6 +2876,8 @@ class GrpcMappers {
         model_attention.AttentionSourceKind.mcpElicitation,
       attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_REMINDER =>
         model_attention.AttentionSourceKind.reminder,
+      attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_SKILL_PROPOSAL =>
+        model_attention.AttentionSourceKind.skillProposal,
       _ => model_attention.AttentionSourceKind.unknown,
     };
     final stage = switch (decodeClosedEnum(
@@ -2802,6 +2933,10 @@ class GrpcMappers {
           ? _validatedTimestamp(row.reminderDueAt)
           : null,
       reminderDeliveryStatus: row.reminderDeliveryStatus,
+      skillProposalId: row.skillProposalId,
+      skillId: row.skillId,
+      skillImportId: row.skillImportId,
+      skillProposalKind: row.skillProposalKind,
     );
   }
 
@@ -3096,7 +3231,9 @@ class GrpcMappers {
       kind == model_attention.AttentionSourceKind.deletion &&
           row.sessionId.isNotEmpty,
     model_attention.AttentionStage.proposal =>
-      kind == model_attention.AttentionSourceKind.proposal,
+      kind == model_attention.AttentionSourceKind.proposal ||
+          (kind == model_attention.AttentionSourceKind.skillProposal &&
+              row.skillProposalId.isNotEmpty),
     model_attention.AttentionStage.reminder =>
       kind == model_attention.AttentionSourceKind.reminder &&
           row.reminderId.isNotEmpty,

@@ -28,6 +28,7 @@ type Client struct {
 	integrations turingv1.IntegrationServiceClient
 	webhooks     turingv1.WebhookServiceClient
 	memory       turingv1.MemoryServiceClient
+	skills       turingv1.SkillServiceClient
 	team         turingv1.TeamServiceClient
 	web          turingv1.WebServiceClient
 	a2a          turingv1.A2AServiceClient
@@ -66,6 +67,7 @@ func New(conn *grpc.ClientConn, token string) *Client {
 		integrations: turingv1.NewIntegrationServiceClient(conn),
 		webhooks:     turingv1.NewWebhookServiceClient(conn),
 		memory:       turingv1.NewMemoryServiceClient(conn),
+		skills:       turingv1.NewSkillServiceClient(conn),
 		team:         turingv1.NewTeamServiceClient(conn),
 		web:          turingv1.NewWebServiceClient(conn),
 		a2a:          turingv1.NewA2AServiceClient(conn),
@@ -427,6 +429,16 @@ func (c *Client) ListA2ATools(ctx context.Context) (*turingv1.ListA2AToolsRespon
 
 func (c *Client) CallA2ATool(ctx context.Context, request *turingv1.CallA2AToolRequest) (*turingv1.CallA2AToolResponse, error) {
 	return c.a2a.CallA2ATool(c.withAuth(ctx), request)
+}
+
+// ListSkillTools and CallSkillTool are the SkillService internal facet for
+// SKL-003/SKL-004 skill candidate and improvement proposal tools.
+func (c *Client) ListSkillTools(ctx context.Context) (*turingv1.ListSkillToolsResponse, error) {
+	return c.skills.ListSkillTools(c.withAuth(ctx), &turingv1.ListSkillToolsRequest{})
+}
+
+func (c *Client) CallSkillTool(ctx context.Context, request *turingv1.CallSkillToolRequest) (*turingv1.CallSkillToolResponse, error) {
+	return c.skills.CallSkillTool(c.withAuth(ctx), request)
 }
 
 func (c *Client) withAuth(ctx context.Context) context.Context {

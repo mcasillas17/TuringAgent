@@ -3963,6 +3963,557 @@ class McpResult extends $pb.GeneratedMessage {
   $1.Struct ensureResult() => $_ensure(0);
 }
 
+/// One read-only curated MCP server manifest entry (CON-REG-001).
+/// Registry presence is never trust: importing registers the server disabled
+/// with zero stored credentials and approval-required tool policies.
+class CuratedMcpCatalogEntry extends $pb.GeneratedMessage {
+  factory CuratedMcpCatalogEntry({
+    $core.String? entryId,
+    $core.String? namespace,
+    $core.String? name,
+    $core.String? displayName,
+    $core.String? description,
+    $core.String? category,
+    $core.String? version,
+    $core.String? sha256,
+    $core.String? sourceUrl,
+    $core.String? homepageUrl,
+    $core.String? license,
+    McpServerTier? tier,
+    $core.String? endpointUrl,
+    $core.String? authHint,
+    $core.Iterable<$core.String>? capabilities,
+    $core.String? trustNote,
+    $core.String? sourceOrigin,
+    $core.bool? alreadyRegistered,
+  }) {
+    final result = CuratedMcpCatalogEntry._();
+    if (entryId != null) result.entryId = entryId;
+    if (namespace != null) result.namespace = namespace;
+    if (name != null) result.name = name;
+    if (displayName != null) result.displayName = displayName;
+    if (description != null) result.description = description;
+    if (category != null) result.category = category;
+    if (version != null) result.version = version;
+    if (sha256 != null) result.sha256 = sha256;
+    if (sourceUrl != null) result.sourceUrl = sourceUrl;
+    if (homepageUrl != null) result.homepageUrl = homepageUrl;
+    if (license != null) result.license = license;
+    if (tier != null) result.tier = tier;
+    if (endpointUrl != null) result.endpointUrl = endpointUrl;
+    if (authHint != null) result.authHint = authHint;
+    if (capabilities != null) result.capabilities.addAll(capabilities);
+    if (trustNote != null) result.trustNote = trustNote;
+    if (sourceOrigin != null) result.sourceOrigin = sourceOrigin;
+    if (alreadyRegistered != null) result.alreadyRegistered = alreadyRegistered;
+    return result;
+  }
+
+  CuratedMcpCatalogEntry._();
+
+  factory CuratedMcpCatalogEntry.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CuratedMcpCatalogEntry()..mergeFromBuffer(data, registry);
+  factory CuratedMcpCatalogEntry.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      CuratedMcpCatalogEntry()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'CuratedMcpCatalogEntry',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: CuratedMcpCatalogEntry.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'entryId')
+    ..aOS(2, _omitFieldNames ? '' : 'namespace')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..aOS(4, _omitFieldNames ? '' : 'displayName')
+    ..aOS(5, _omitFieldNames ? '' : 'description')
+    ..aOS(6, _omitFieldNames ? '' : 'category')
+    ..aOS(7, _omitFieldNames ? '' : 'version')
+    ..aOS(8, _omitFieldNames ? '' : 'sha256')
+    ..aOS(9, _omitFieldNames ? '' : 'sourceUrl')
+    ..aOS(10, _omitFieldNames ? '' : 'homepageUrl')
+    ..aOS(11, _omitFieldNames ? '' : 'license')
+    ..aE<McpServerTier>(12, _omitFieldNames ? '' : 'tier',
+        enumValues: McpServerTier.values)
+    ..aOS(13, _omitFieldNames ? '' : 'endpointUrl')
+    ..aOS(14, _omitFieldNames ? '' : 'authHint')
+    ..pPS(15, _omitFieldNames ? '' : 'capabilities')
+    ..aOS(16, _omitFieldNames ? '' : 'trustNote')
+    ..aOS(17, _omitFieldNames ? '' : 'sourceOrigin')
+    ..aOB(18, _omitFieldNames ? '' : 'alreadyRegistered')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CuratedMcpCatalogEntry clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  CuratedMcpCatalogEntry copyWith(
+          void Function(CuratedMcpCatalogEntry) updates) =>
+      super.copyWith((message) => updates(message as CuratedMcpCatalogEntry))
+          as CuratedMcpCatalogEntry;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use CuratedMcpCatalogEntry() / CuratedMcpCatalogEntry.new instead')
+  static CuratedMcpCatalogEntry create() => CuratedMcpCatalogEntry._();
+  static $pb.GeneratedMessage $_createMessage() => CuratedMcpCatalogEntry._();
+  @$core.override
+  CuratedMcpCatalogEntry createEmptyInstance() => CuratedMcpCatalogEntry._();
+  @$core.pragma('dart2js:noInline')
+  static CuratedMcpCatalogEntry getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<CuratedMcpCatalogEntry>(
+          CuratedMcpCatalogEntry.$_createMessage);
+  static CuratedMcpCatalogEntry? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get entryId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set entryId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEntryId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEntryId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get namespace => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set namespace($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNamespace() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNamespace() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get displayName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set displayName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDisplayName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDisplayName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get description => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set description($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDescription() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDescription() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get category => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set category($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasCategory() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearCategory() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get version => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set version($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasVersion() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearVersion() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get sha256 => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set sha256($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSha256() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSha256() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get sourceUrl => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set sourceUrl($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasSourceUrl() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearSourceUrl() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get homepageUrl => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set homepageUrl($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasHomepageUrl() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearHomepageUrl() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get license => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set license($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasLicense() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearLicense() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  McpServerTier get tier => $_getN(11);
+  @$pb.TagNumber(12)
+  set tier(McpServerTier value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasTier() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearTier() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.String get endpointUrl => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set endpointUrl($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasEndpointUrl() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearEndpointUrl() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get authHint => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set authHint($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasAuthHint() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearAuthHint() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $pb.PbList<$core.String> get capabilities => $_getList(14);
+
+  @$pb.TagNumber(16)
+  $core.String get trustNote => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set trustNote($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasTrustNote() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearTrustNote() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $core.String get sourceOrigin => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set sourceOrigin($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasSourceOrigin() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearSourceOrigin() => $_clearField(17);
+
+  @$pb.TagNumber(18)
+  $core.bool get alreadyRegistered => $_getBF(17);
+  @$pb.TagNumber(18)
+  set alreadyRegistered($core.bool value) => $_setBool(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasAlreadyRegistered() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearAlreadyRegistered() => $_clearField(18);
+}
+
+class ListCuratedMcpCatalogRequest extends $pb.GeneratedMessage {
+  factory ListCuratedMcpCatalogRequest({
+    $core.String? query,
+    $core.String? namespace,
+  }) {
+    final result = ListCuratedMcpCatalogRequest._();
+    if (query != null) result.query = query;
+    if (namespace != null) result.namespace = namespace;
+    return result;
+  }
+
+  ListCuratedMcpCatalogRequest._();
+
+  factory ListCuratedMcpCatalogRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCuratedMcpCatalogRequest()..mergeFromBuffer(data, registry);
+  factory ListCuratedMcpCatalogRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCuratedMcpCatalogRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCuratedMcpCatalogRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListCuratedMcpCatalogRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'query')
+    ..aOS(2, _omitFieldNames ? '' : 'namespace')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCuratedMcpCatalogRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCuratedMcpCatalogRequest copyWith(
+          void Function(ListCuratedMcpCatalogRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListCuratedMcpCatalogRequest))
+          as ListCuratedMcpCatalogRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListCuratedMcpCatalogRequest() / ListCuratedMcpCatalogRequest.new instead')
+  static ListCuratedMcpCatalogRequest create() =>
+      ListCuratedMcpCatalogRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListCuratedMcpCatalogRequest._();
+  @$core.override
+  ListCuratedMcpCatalogRequest createEmptyInstance() =>
+      ListCuratedMcpCatalogRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListCuratedMcpCatalogRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCuratedMcpCatalogRequest>(
+          ListCuratedMcpCatalogRequest.$_createMessage);
+  static ListCuratedMcpCatalogRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get query => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set query($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasQuery() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearQuery() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get namespace => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set namespace($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasNamespace() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearNamespace() => $_clearField(2);
+}
+
+class ListCuratedMcpCatalogResponse extends $pb.GeneratedMessage {
+  factory ListCuratedMcpCatalogResponse({
+    $core.Iterable<CuratedMcpCatalogEntry>? entries,
+    $core.String? catalogVersion,
+    $core.String? manifestSha256,
+    $core.String? refreshedAt,
+    $core.String? refreshPolicy,
+    $core.Iterable<$core.String>? warnings,
+  }) {
+    final result = ListCuratedMcpCatalogResponse._();
+    if (entries != null) result.entries.addAll(entries);
+    if (catalogVersion != null) result.catalogVersion = catalogVersion;
+    if (manifestSha256 != null) result.manifestSha256 = manifestSha256;
+    if (refreshedAt != null) result.refreshedAt = refreshedAt;
+    if (refreshPolicy != null) result.refreshPolicy = refreshPolicy;
+    if (warnings != null) result.warnings.addAll(warnings);
+    return result;
+  }
+
+  ListCuratedMcpCatalogResponse._();
+
+  factory ListCuratedMcpCatalogResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCuratedMcpCatalogResponse()..mergeFromBuffer(data, registry);
+  factory ListCuratedMcpCatalogResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListCuratedMcpCatalogResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListCuratedMcpCatalogResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListCuratedMcpCatalogResponse.$_createMessage)
+    ..pPM<CuratedMcpCatalogEntry>(1, _omitFieldNames ? '' : 'entries',
+        subBuilder: CuratedMcpCatalogEntry.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'catalogVersion')
+    ..aOS(3, _omitFieldNames ? '' : 'manifestSha256')
+    ..aOS(4, _omitFieldNames ? '' : 'refreshedAt')
+    ..aOS(5, _omitFieldNames ? '' : 'refreshPolicy')
+    ..pPS(6, _omitFieldNames ? '' : 'warnings')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCuratedMcpCatalogResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListCuratedMcpCatalogResponse copyWith(
+          void Function(ListCuratedMcpCatalogResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as ListCuratedMcpCatalogResponse))
+          as ListCuratedMcpCatalogResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListCuratedMcpCatalogResponse() / ListCuratedMcpCatalogResponse.new instead')
+  static ListCuratedMcpCatalogResponse create() =>
+      ListCuratedMcpCatalogResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ListCuratedMcpCatalogResponse._();
+  @$core.override
+  ListCuratedMcpCatalogResponse createEmptyInstance() =>
+      ListCuratedMcpCatalogResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListCuratedMcpCatalogResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListCuratedMcpCatalogResponse>(
+          ListCuratedMcpCatalogResponse.$_createMessage);
+  static ListCuratedMcpCatalogResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<CuratedMcpCatalogEntry> get entries => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get catalogVersion => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set catalogVersion($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasCatalogVersion() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearCatalogVersion() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get manifestSha256 => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set manifestSha256($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasManifestSha256() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearManifestSha256() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get refreshedAt => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set refreshedAt($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasRefreshedAt() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearRefreshedAt() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get refreshPolicy => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set refreshPolicy($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRefreshPolicy() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRefreshPolicy() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get warnings => $_getList(5);
+}
+
+class ImportCuratedMcpServerRequest extends $pb.GeneratedMessage {
+  factory ImportCuratedMcpServerRequest({
+    $core.String? entryId,
+    $core.String? expectedSha256,
+    $core.String? overrideName,
+    $core.String? overrideUrl,
+  }) {
+    final result = ImportCuratedMcpServerRequest._();
+    if (entryId != null) result.entryId = entryId;
+    if (expectedSha256 != null) result.expectedSha256 = expectedSha256;
+    if (overrideName != null) result.overrideName = overrideName;
+    if (overrideUrl != null) result.overrideUrl = overrideUrl;
+    return result;
+  }
+
+  ImportCuratedMcpServerRequest._();
+
+  factory ImportCuratedMcpServerRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportCuratedMcpServerRequest()..mergeFromBuffer(data, registry);
+  factory ImportCuratedMcpServerRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ImportCuratedMcpServerRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ImportCuratedMcpServerRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ImportCuratedMcpServerRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'entryId')
+    ..aOS(2, _omitFieldNames ? '' : 'expectedSha256')
+    ..aOS(3, _omitFieldNames ? '' : 'overrideName')
+    ..aOS(4, _omitFieldNames ? '' : 'overrideUrl')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportCuratedMcpServerRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ImportCuratedMcpServerRequest copyWith(
+          void Function(ImportCuratedMcpServerRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as ImportCuratedMcpServerRequest))
+          as ImportCuratedMcpServerRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ImportCuratedMcpServerRequest() / ImportCuratedMcpServerRequest.new instead')
+  static ImportCuratedMcpServerRequest create() =>
+      ImportCuratedMcpServerRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      ImportCuratedMcpServerRequest._();
+  @$core.override
+  ImportCuratedMcpServerRequest createEmptyInstance() =>
+      ImportCuratedMcpServerRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ImportCuratedMcpServerRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ImportCuratedMcpServerRequest>(
+          ImportCuratedMcpServerRequest.$_createMessage);
+  static ImportCuratedMcpServerRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get entryId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set entryId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEntryId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEntryId() => $_clearField(1);
+
+  /// Must match CuratedMcpCatalogEntry.sha256 from discovery review.
+  @$pb.TagNumber(2)
+  $core.String get expectedSha256 => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set expectedSha256($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasExpectedSha256() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearExpectedSha256() => $_clearField(2);
+
+  /// Optional override for the registered server name.
+  @$pb.TagNumber(3)
+  $core.String get overrideName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set overrideName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasOverrideName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearOverrideName() => $_clearField(3);
+
+  /// Optional override endpoint URL; validated through McpRegistryService URL
+  /// hardening exactly like RegisterMcpServer.
+  @$pb.TagNumber(4)
+  $core.String get overrideUrl => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set overrideUrl($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasOverrideUrl() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearOverrideUrl() => $_clearField(4);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

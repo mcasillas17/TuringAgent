@@ -1,0 +1,212 @@
+{
+  "catalog_version": "2026.12.1",
+  "refreshed_at": "2026-12-31T00:00:00Z",
+  "refresh_policy": "manual_local_only",
+  "mcp_servers": [
+    {
+      "entry_id": "mcp:official/github-remote",
+      "namespace": "official",
+      "name": "github-remote",
+      "display_name": "GitHub Remote MCP",
+      "description": "Official GitHub Streamable HTTP MCP server for repository, issue, and pull request inspection.",
+      "category": "code",
+      "version": "1.0.0",
+      "sha256": "54cfc88677e5289845546a5a2fd22400b4b03bd7cc74b9f9070a39bfde0cac7e",
+      "source_url": "https://github.com/github/github-mcp-server",
+      "homepage_url": "https://github.com/github/github-mcp-server",
+      "license": "MIT",
+      "tier": "remote_url",
+      "endpoint_url": "https://api.githubcopilot.com/mcp/",
+      "auth_hint": "Configure a GitHub OAuth 2.1 client or Personal Access Token after registration before enabling.",
+      "capabilities": [
+        "issues",
+        "pull_requests",
+        "repositories"
+      ],
+      "trust_note": "Registry listing is not trust. Registers disabled with zero credentials and approval-required tool policies; per-run egress consent applies."
+    },
+    {
+      "entry_id": "mcp:official/linear-remote",
+      "namespace": "official",
+      "name": "linear-remote",
+      "display_name": "Linear Remote MCP",
+      "description": "Official Linear Streamable HTTP MCP server for issue triage, cycles, and project tracking.",
+      "category": "project-management",
+      "version": "1.0.0",
+      "sha256": "61afd8ae2192d0ffef48fe36c50aa0706616bab26f56a2c026a3081b45f3be1b",
+      "source_url": "https://linear.app/docs/mcp",
+      "homepage_url": "https://linear.app/docs/mcp",
+      "license": "Proprietary",
+      "tier": "remote_url",
+      "endpoint_url": "https://mcp.linear.app/mcp",
+      "auth_hint": "Configure a Linear OAuth 2.1 client or API token after registration before enabling.",
+      "capabilities": [
+        "issues",
+        "projects",
+        "search"
+      ],
+      "trust_note": "Registry listing is not trust. Registers disabled with zero credentials and approval-required tool policies; per-run egress consent applies."
+    },
+    {
+      "entry_id": "mcp:official/sentry-remote",
+      "namespace": "official",
+      "name": "sentry-remote",
+      "display_name": "Sentry Remote MCP",
+      "description": "Official Sentry Streamable HTTP MCP server for error investigation and release diagnostics.",
+      "category": "observability",
+      "version": "1.0.0",
+      "sha256": "83b98bcaf484e443820cb782797e4a20e6fbea16f703ce2480f88021055ddec0",
+      "source_url": "https://docs.sentry.io/product/sentry-mcp/",
+      "homepage_url": "https://docs.sentry.io/product/sentry-mcp/",
+      "license": "FSL-1.1-Apache-2.0",
+      "tier": "remote_url",
+      "endpoint_url": "https://mcp.sentry.dev/mcp",
+      "auth_hint": "Configure a Sentry OAuth 2.1 client or auth token after registration before enabling.",
+      "capabilities": [
+        "errors",
+        "issues",
+        "releases"
+      ],
+      "trust_note": "Registry listing is not trust. Registers disabled with zero credentials and approval-required tool policies; per-run egress consent applies."
+    },
+    {
+      "entry_id": "mcp:turing-curated/context7-docs",
+      "namespace": "turing-curated",
+      "name": "context7-docs",
+      "display_name": "Context7 Documentation MCP",
+      "description": "Read-only version-specific library documentation lookup via Streamable HTTP MCP.",
+      "category": "documentation",
+      "version": "1.0.0",
+      "sha256": "78d3b731cfca29dadca99b8167d14447e1bcdfdee53095ddafbe507302f95605",
+      "source_url": "https://github.com/upstash/context7",
+      "homepage_url": "https://context7.com",
+      "license": "MIT",
+      "tier": "remote_url",
+      "endpoint_url": "https://mcp.context7.com/mcp",
+      "auth_hint": "Optional API key can be configured via write-only custom HTTP headers after registration.",
+      "capabilities": [
+        "docs_search",
+        "library_lookup"
+      ],
+      "trust_note": "Registry listing is not trust. Registers disabled with zero credentials and approval-required tool policies; per-run egress consent applies."
+    },
+    {
+      "entry_id": "mcp:turing-curated/local-mcp-template",
+      "namespace": "turing-curated",
+      "name": "local-mcp-server",
+      "display_name": "Local Streamable HTTP MCP Server",
+      "description": "Template entry for a user-run local container or loopback Streamable HTTP MCP server.",
+      "category": "local",
+      "version": "1.0.0",
+      "sha256": "dea8ee300fde8d686f4b13d456bab37dd9fb9591a0c91f13658b0128f664584e",
+      "source_url": "https://modelcontextprotocol.io/specification",
+      "homepage_url": "https://modelcontextprotocol.io",
+      "license": "Apache-2.0",
+      "tier": "local_container",
+      "endpoint_url": "http://mcp-custom:8080/mcp",
+      "auth_hint": "Override the local Docker service URL and port to match your Compose MCP container; add bearer token if required.",
+      "capabilities": [
+        "local_http"
+      ],
+      "trust_note": "Registry listing is not trust. Registers disabled with approval-required tool policies; inspect discovered tools before lowering policies."
+    }
+  ],
+  "skills": [
+    {
+      "entry_id": "skill:turing-curated/engineering/pr-review",
+      "namespace": "turing-curated",
+      "skill_id": "engineering/pr-review",
+      "name": "PR Review Checklist",
+      "description": "Structured pull request review focusing on correctness, security boundaries, edge cases, and regression tests.",
+      "category": "engineering",
+      "version": "1.0.0",
+      "bundle_sha256": "97f54a7e100b850795db56d22faf56694107b91ad0db0e784b999358d9ec58a5",
+      "source_url": "https://github.com/mcasillas17/TuringAgent",
+      "license": "MIT",
+      "author": "TuringAgent Curated",
+      "compatibility": "TuringAgent SKL-001",
+      "requires": [
+        "files.read"
+      ],
+      "trust_note": "Registry listing is not trust. Stages into SKL-002 quarantine and installs disabled with zero capability grants.",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "content": "---\nname: PR Review Checklist\ndescription: Structured pull request review focusing on correctness, security boundaries, edge cases, and regression tests.\nversion: 1.0.0\nauthor: TuringAgent Curated\nlicense: MIT\ncompatibility: TuringAgent SKL-001\nrequires:\n  - files.read\n---\nReview the change in four passes:\n\n1. **Correctness & invariants:** Check state transitions, error paths, concurrency/locking, and fail-closed defaults.\n2. **Security boundaries:** Verify authentication, authorization scopes, path confinement, redaction, and egress rules.\n3. **Regression tests:** Confirm every new behavior and fixed bug has a focused test that fails without the change.\n4. **Actionable report:** List concrete findings with file and line citations; avoid stylistic noise.\n"
+        }
+      ]
+    },
+    {
+      "entry_id": "skill:turing-curated/engineering/incident-postmortem",
+      "namespace": "turing-curated",
+      "skill_id": "engineering/incident-postmortem",
+      "name": "Incident Postmortem",
+      "description": "Blameless incident analysis capturing timeline, verified root cause, contributing factors, and concrete follow-ups.",
+      "category": "engineering",
+      "version": "1.0.0",
+      "bundle_sha256": "4c7d344d252534b54be1d1b78d40cfbd19f116bec9661060d36e6a1df4fb3a52",
+      "source_url": "https://github.com/mcasillas17/TuringAgent",
+      "license": "MIT",
+      "author": "TuringAgent Curated",
+      "compatibility": "TuringAgent SKL-001",
+      "requires": [
+        "files.read"
+      ],
+      "trust_note": "Registry listing is not trust. Stages into SKL-002 quarantine and installs disabled with zero capability grants.",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "content": "---\nname: Incident Postmortem\ndescription: Blameless incident analysis capturing timeline, verified root cause, contributing factors, and concrete follow-ups.\nversion: 1.0.0\nauthor: TuringAgent Curated\nlicense: MIT\ncompatibility: TuringAgent SKL-001\nrequires:\n  - files.read\n---\nWrite a blameless postmortem grounded only in observed evidence:\n\n- Separate confirmed facts from hypotheses.\n- Include UTC timestamps for detection, mitigation, and resolution.\n- Load `references/template.md` when formatting the final document.\n- End with concrete corrective actions with owners and verification criteria.\n"
+        },
+        {
+          "path": "references/template.md",
+          "content": "# Incident Postmortem\n\n## Summary\n- **Impact:**\n- **Duration (UTC):**\n- **Root cause:**\n\n## Timeline (UTC)\n- `HH:MM` — Event\n\n## Contributing Factors\n1.\n\n## Corrective Actions\n- [ ] Action — Owner — Verification\n"
+        }
+      ]
+    },
+    {
+      "entry_id": "skill:turing-curated/research/source-synthesis",
+      "namespace": "turing-curated",
+      "skill_id": "research/source-synthesis",
+      "name": "Source Synthesis",
+      "description": "Synthesize multi-source research notes while separating verified facts, direct citations, and open questions.",
+      "category": "research",
+      "version": "1.0.0",
+      "bundle_sha256": "079d8c224de8cbb0d3e874758e5546db612c5a5a06d04b7a49224d6e8ed4b276",
+      "source_url": "https://github.com/mcasillas17/TuringAgent",
+      "license": "MIT",
+      "author": "TuringAgent Curated",
+      "compatibility": "TuringAgent SKL-001",
+      "requires": [],
+      "trust_note": "Registry listing is not trust. Stages into SKL-002 quarantine and installs disabled with zero capability grants.",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "content": "---\nname: Source Synthesis\ndescription: Synthesize multi-source research notes while separating verified facts, direct citations, and open questions.\nversion: 1.0.0\nauthor: TuringAgent Curated\nlicense: MIT\ncompatibility: TuringAgent SKL-001\nrequires: []\n---\nOrganize findings into four sections:\n\n1. **Verified facts:** Claims directly supported by cited sources.\n2. **Trade-offs & disagreements:** Where sources conflict or leave uncertainty.\n3. **Open questions:** Gaps that require primary verification.\n4. **Recommendation:** Concise next step with stated assumptions.\n"
+        }
+      ]
+    },
+    {
+      "entry_id": "skill:turing-curated/writing/concise-brief",
+      "namespace": "turing-curated",
+      "skill_id": "writing/concise-brief",
+      "name": "Concise Decision Brief",
+      "description": "Turn messy notes into a one-page decision brief with context, options, trade-offs, and a clear recommendation.",
+      "category": "writing",
+      "version": "1.0.0",
+      "bundle_sha256": "8654cbab922c7f6453b8f8bfe8d2d5706144ee05b94f4c4e33d4288ba3b3934a",
+      "source_url": "https://github.com/mcasillas17/TuringAgent",
+      "license": "MIT",
+      "author": "TuringAgent Curated",
+      "compatibility": "TuringAgent SKL-001",
+      "requires": [],
+      "trust_note": "Registry listing is not trust. Stages into SKL-002 quarantine and installs disabled with zero capability grants.",
+      "files": [
+        {
+          "path": "SKILL.md",
+          "content": "---\nname: Concise Decision Brief\ndescription: Turn messy notes into a one-page decision brief with context, options, trade-offs, and a clear recommendation.\nversion: 1.0.0\nauthor: TuringAgent Curated\nlicense: MIT\ncompatibility: TuringAgent SKL-001\nrequires: []\n---\nFormat the brief for rapid executive reading:\n\n- **Decision needed:** One sentence stating what is being decided and by when.\n- **Recommendation:** Lead with the chosen option and the primary reason.\n- **Options considered:** Bullet each alternative with concrete pros and cons.\n- **Risks & mitigations:** Name the top two failure modes and how each is contained.\n"
+        }
+      ]
+    }
+  ]
+}

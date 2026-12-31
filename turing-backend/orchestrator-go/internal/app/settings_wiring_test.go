@@ -68,13 +68,15 @@ func TestSettingsServiceIsPublicOnlyAuthenticatedAndAppliesLiveAcrossRestart(t *
 		t.Fatalf("internal UpdateServerSettingsGroup = %v, want Unimplemented", err)
 	}
 	// Runtime identity also cannot invoke SkillService quarantine/editor or
-	// TeamService profile editor RPCs (F8b).
+	// TeamService profile editor RPCs (F8b). Both services expose split
+	// internal facets that refuse every owner management RPC with
+	// PermissionDenied.
 	internalSkillClient := turingv1.NewSkillServiceClient(newBufconnClient(t, application.InternalServer))
-	if _, err := internalSkillClient.SaveSkillDocument(runtimeCtx, &turingv1.SaveSkillDocumentRequest{SkillId: "a/b"}); status.Code(err) != codes.Unimplemented {
-		t.Fatalf("internal SaveSkillDocument = %v, want Unimplemented", err)
+	if _, err := internalSkillClient.SaveSkillDocument(runtimeCtx, &turingv1.SaveSkillDocumentRequest{SkillId: "a/b"}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("internal SaveSkillDocument = %v, want PermissionDenied", err)
 	}
-	if _, err := internalSkillClient.StageSkillImport(runtimeCtx, &turingv1.StageSkillImportRequest{SkillId: "a/b"}); status.Code(err) != codes.Unimplemented {
-		t.Fatalf("internal StageSkillImport = %v, want Unimplemented", err)
+	if _, err := internalSkillClient.StageSkillImport(runtimeCtx, &turingv1.StageSkillImportRequest{SkillId: "a/b"}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("internal StageSkillImport = %v, want PermissionDenied", err)
 	}
 	internalTeamClient := turingv1.NewTeamServiceClient(newBufconnClient(t, application.InternalServer))
 	if _, err := internalTeamClient.SaveAgentProfileDocument(runtimeCtx, &turingv1.SaveAgentProfileDocumentRequest{ProfileId: "dev"}); status.Code(err) != codes.PermissionDenied {

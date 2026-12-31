@@ -50,6 +50,9 @@ var (
 	// tool. Delegation is offered only to attended runs: nobody is present on
 	// an unattended one to see what a specialist was asked to do.
 	ErrAutomationTeamToolUnsupported = errors.New("team tools are not available to automations")
+	// ErrAutomationSkillProposalToolUnsupported refuses an allowlist entry for
+	// SKL-003/SKL-004 skill proposal tools on unattended automations.
+	ErrAutomationSkillProposalToolUnsupported = errors.New("skill proposal tools are not available to automations")
 	// ErrAutomationWebToolUnsupported refuses an allowlist entry for a web
 	// tool. Web search and fetch require per-run interactive remote-egress
 	// consent, which an unattended automation cannot grant.
@@ -317,6 +320,9 @@ func normalizeAllowedTools(tools []AutomationTool) ([]AutomationTool, error) {
 		}
 		if tool.ServerName == "team" {
 			return nil, ErrAutomationTeamToolUnsupported
+		}
+		if tool.ServerName == "skills" && strings.HasPrefix(strings.ToLower(tool.ToolName), "skills.") {
+			return nil, ErrAutomationSkillProposalToolUnsupported
 		}
 		if tool.ServerName == "web" {
 			return nil, ErrAutomationWebToolUnsupported
@@ -1273,6 +1279,8 @@ func unattendedGrantCheck(ctx context.Context, q rowQuerier, runID string, serve
 	call := UnattendedCall{Unattended: true, Grant: state.Grant}
 	switch {
 	case serverName == "skills" && (toolName == "skills_list" || toolName == "skill_view"):
+	case serverName == "skills" && strings.HasPrefix(strings.ToLower(toolName), "skills."):
+		call.Refusal = AutomationToolUnsupportedCode
 	case serverName == "team" || serverName == A2AServerName || (serverName == "memory" && !IsAutomationAllowedMemoryTool(toolName)):
 		call.Refusal = AutomationToolUnsupportedCode
 	case serverName == "web":

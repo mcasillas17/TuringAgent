@@ -172,6 +172,21 @@ class McpRegistryServiceClient extends $grpc.Client {
     return $createUnaryCall(_$declineElicitation, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.ListCuratedMcpCatalogResponse> listCuratedMcpCatalog(
+    $0.ListCuratedMcpCatalogRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listCuratedMcpCatalog, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.McpServerDescriptor> importCuratedMcpServer(
+    $0.ImportCuratedMcpServerRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$importCuratedMcpServer, request,
+        options: options);
+  }
+
   // method descriptors
 
   static final _$listMcpServers =
@@ -271,6 +286,16 @@ class McpRegistryServiceClient extends $grpc.Client {
       '/turing.v1.McpRegistryService/DeclineElicitation',
       ($0.DeclineElicitationRequest value) => value.writeToBuffer(),
       $0.DeclineElicitationResponse.fromBuffer);
+  static final _$listCuratedMcpCatalog = $grpc.ClientMethod<
+          $0.ListCuratedMcpCatalogRequest, $0.ListCuratedMcpCatalogResponse>(
+      '/turing.v1.McpRegistryService/ListCuratedMcpCatalog',
+      ($0.ListCuratedMcpCatalogRequest value) => value.writeToBuffer(),
+      $0.ListCuratedMcpCatalogResponse.fromBuffer);
+  static final _$importCuratedMcpServer = $grpc.ClientMethod<
+          $0.ImportCuratedMcpServerRequest, $0.McpServerDescriptor>(
+      '/turing.v1.McpRegistryService/ImportCuratedMcpServer',
+      ($0.ImportCuratedMcpServerRequest value) => value.writeToBuffer(),
+      $0.McpServerDescriptor.fromBuffer);
 }
 
 @$pb.GrpcServiceName('turing.v1.McpRegistryService')
@@ -449,6 +474,24 @@ abstract class McpRegistryServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.DeclineElicitationRequest.fromBuffer(value),
         ($0.DeclineElicitationResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListCuratedMcpCatalogRequest,
+            $0.ListCuratedMcpCatalogResponse>(
+        'ListCuratedMcpCatalog',
+        listCuratedMcpCatalog_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListCuratedMcpCatalogRequest.fromBuffer(value),
+        ($0.ListCuratedMcpCatalogResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ImportCuratedMcpServerRequest,
+            $0.McpServerDescriptor>(
+        'ImportCuratedMcpServer',
+        importCuratedMcpServer_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ImportCuratedMcpServerRequest.fromBuffer(value),
+        ($0.McpServerDescriptor value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListMcpServersResponse> listMcpServers_Pre(
@@ -621,4 +664,22 @@ abstract class McpRegistryServiceBase extends $grpc.Service {
 
   $async.Future<$0.DeclineElicitationResponse> declineElicitation(
       $grpc.ServiceCall call, $0.DeclineElicitationRequest request);
+
+  $async.Future<$0.ListCuratedMcpCatalogResponse> listCuratedMcpCatalog_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListCuratedMcpCatalogRequest> $request) async {
+    return listCuratedMcpCatalog($call, await $request);
+  }
+
+  $async.Future<$0.ListCuratedMcpCatalogResponse> listCuratedMcpCatalog(
+      $grpc.ServiceCall call, $0.ListCuratedMcpCatalogRequest request);
+
+  $async.Future<$0.McpServerDescriptor> importCuratedMcpServer_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ImportCuratedMcpServerRequest> $request) async {
+    return importCuratedMcpServer($call, await $request);
+  }
+
+  $async.Future<$0.McpServerDescriptor> importCuratedMcpServer(
+      $grpc.ServiceCall call, $0.ImportCuratedMcpServerRequest request);
 }

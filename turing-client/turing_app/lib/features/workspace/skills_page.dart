@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../constants/app_colors.dart';
 import '../../models/skill.dart';
 import '../../networking/api_client.dart';
+import 'curated_catalog_sections.dart';
 import 'learning_journey_model.dart';
 import 'learning_journey_screen.dart';
 import 'skill_editor_dialog.dart';
 import 'skill_import_dialog.dart';
+import 'skill_proposal_review_panel.dart';
 import 'workspace_pages.dart';
 
 /// File-backed SKILL.md library with SKL-002 quarantine import/rollback and
@@ -23,6 +25,7 @@ class SkillsPage extends StatefulWidget {
 class _SkillsPageState extends State<SkillsPage> {
   late Future<SkillLibrarySnapshot> _library;
   StagedSkillImportsSnapshot _quarantine = const StagedSkillImportsSnapshot();
+  List<SkillProposal> _proposals = const [];
   final Set<String> _busy = {};
 
   Future<SkillLibrarySnapshot> _loadLibrary() async {
@@ -38,6 +41,7 @@ class _SkillsPageState extends State<SkillsPage> {
     super.initState();
     _library = _loadLibrary();
     _loadQuarantine();
+    _loadProposals();
   }
 
   void _reload() {
@@ -45,6 +49,77 @@ class _SkillsPageState extends State<SkillsPage> {
       _library = _loadLibrary();
     });
     _loadQuarantine();
+    _loadProposals();
+  }
+
+  Future<void> _loadProposals() async {
+    try {
+      final proposals = await widget.apiClient.listSkillProposals();
+      if (!mounted) return;
+      setState(() => _proposals = proposals);
+    } on TuringApiException catch (err) {
+      if (err.code == 'skills_proposals_unsupported' ||
+          err.code == 'unimplemented') {
+        return;
+      }
+    } catch (_) {
+      // Proposals panel is additive; keep the main skills list usable.
+    }
+  }
+
+  Future<void> _openProposalReview(SkillProposal proposal) async {
+    SkillProposal hydrated = proposal;
+    try {
+      hydrated = await widget.apiClient.getSkillProposal(
+        proposalId: proposal.proposalId,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not load proposal details for ${proposal.skillId}: $error',
+          ),
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final changed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => SkillProposalReviewDialog(
+        proposal: hydrated,
+        apiClient: widget.apiClient,
+      ),
+    );
+    if (changed == true && mounted) {
+      _reload();
+    }
+  }
+
+  Future<void> _rollbackProposal(SkillProposal proposal) async {
+    try {
+      await widget.apiClient.rollbackSkillProposal(
+        proposalId: proposal.proposalId,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Rolled back proposal for ${proposal.skillId} (installed disabled).',
+          ),
+        ),
+      );
+      _reload();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not roll back ${proposal.skillId}: $error'),
+        ),
+      );
+    }
   }
 
   Future<void> _loadQuarantine() async {
@@ -284,6 +359,20 @@ class _SkillsPageState extends State<SkillsPage> {
                   style: TextStyle(fontSize: 12, color: palette.warning),
                 ),
               ],
+              if (_proposals.any(
+                (p) =>
+                    p.status == SkillProposalStatus.pending ||
+                    (p.status == SkillProposalStatus.installed &&
+                        p.rollbackId.isNotEmpty),
+              )) ...[
+                const SizedBox(height: 14),
+                _ProposalsSection(
+                  palette: palette,
+                  proposals: _proposals,
+                  onReview: _openProposalReview,
+                  onRollback: _rollbackProposal,
+                ),
+              ],
               if (_quarantine.imports.isNotEmpty) ...[
                 const SizedBox(height: 14),
                 _QuarantineSection(
@@ -325,9 +414,112 @@ class _SkillsPageState extends State<SkillsPage> {
                       onEdit: () => _openEditSkill(skill),
                     ),
                   ),
+              const SizedBox(height: 14),
+              CuratedSkillCatalogSection(
+                apiClient: widget.apiClient,
+                skillsRootWritable: library.skillsRootWritable,
+                onStaged: (staged) => _openImportDialog(initialStaged: staged),
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class _ProposalsSection extends StatelessWidget {
+  const _ProposalsSection({
+    required this.palette,
+    required this.proposals,
+    required this.onReview,
+    required this.onRollback,
+  });
+
+  final AppPalette palette;
+  final List<SkillProposal> proposals;
+  final ValueChanged<SkillProposal> onReview;
+  final ValueChanged<SkillProposal> onRollback;
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = proposals
+        .where((p) => p.status == SkillProposalStatus.pending)
+        .toList();
+    final reversible = proposals
+        .where(
+          (p) =>
+              p.status == SkillProposalStatus.installed &&
+              p.rollbackId.isNotEmpty,
+        )
+        .toList();
+    return Container(
+      key: const Key('skills-proposals-section'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.violet.withValues(alpha: 0.55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_outlined, size: 16, color: palette.violet),
+              const SizedBox(width: 8),
+              Text(
+                'Skill proposals (${pending.length} pending)',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: palette.text,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final item in pending)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${item.skillId} · '
+                      '${item.kind == SkillProposalKind.improvement ? "Improvement" : "Candidate"}'
+                      '${item.capabilityChanged ? " · capabilities changed" : ""}',
+                      style: TextStyle(fontSize: 12.5, color: palette.text),
+                    ),
+                  ),
+                  TextButton(
+                    key: ValueKey('skill-proposal-review-${item.proposalId}'),
+                    onPressed: () => onReview(item),
+                    child: const Text('Review'),
+                  ),
+                ],
+              ),
+            ),
+          for (final item in reversible.take(3))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${item.skillId} · installed (reversible)',
+                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    ),
+                  ),
+                  TextButton(
+                    key: ValueKey('skill-proposal-rollback-${item.proposalId}'),
+                    onPressed: () => onRollback(item),
+                    child: const Text('Roll back'),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

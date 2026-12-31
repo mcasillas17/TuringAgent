@@ -43,10 +43,11 @@ var seedPolicies = map[policyKey]Policy{
 // The specialist's tools are already narrowed to its grant, its own writes
 // stop for their own approvals, and every delegation is visible.
 var pseudoSeedPolicies = map[policyKey]Policy{
-	{serverName: "memory", toolName: "memory.search"}: PolicySafe,
-	{serverName: "memory", toolName: "memory.read"}:   PolicySafe,
-	{serverName: "team", toolName: "team.delegate"}:   PolicySafe,
-	{serverName: "team", toolName: "team.ask"}:        PolicySafe,
+	{serverName: "memory", toolName: "memory.search"}:       PolicySafe,
+	{serverName: "memory", toolName: "memory.read"}:         PolicySafe,
+	{serverName: "team", toolName: "team.delegate"}:         PolicySafe,
+	{serverName: "team", toolName: "team.ask"}:              PolicySafe,
+	{serverName: "skills", toolName: "skills.get_revision"}: PolicySafe,
 }
 
 // DefaultPolicyFor assigns an orchestrator-owned policy to a tool when it is
@@ -71,7 +72,7 @@ func BundledServerForTool(toolName string) (string, bool) {
 		return "system", true
 	case strings.HasPrefix(toolName, "files."):
 		return "files", true
-	case toolName == "skills_list" || toolName == "skill_view":
+	case toolName == "skills_list" || toolName == "skill_view" || strings.HasPrefix(strings.ToLower(toolName), "skills."):
 		return "skills", true
 	case strings.HasPrefix(toolName, "github."):
 		return "integrations", true
@@ -127,6 +128,7 @@ var readOnlyTools = map[policyKey]bool{
 	{serverName: "memory", toolName: "memory.read"}:                 true,
 	{serverName: "web", toolName: "web.search"}:                     true,
 	{serverName: "web", toolName: "web.fetch"}:                      true,
+	{serverName: "skills", toolName: "skills.get_revision"}:         true,
 }
 
 func ToolReadOnly(serverName, toolName string) bool {

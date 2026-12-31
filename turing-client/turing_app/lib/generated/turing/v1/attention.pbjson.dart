@@ -54,6 +54,7 @@ const AttentionSourceKind$json = {
     {'1': 'ATTENTION_SOURCE_KIND_PROPOSAL', '2': 6},
     {'1': 'ATTENTION_SOURCE_KIND_MCP_ELICITATION', '2': 7},
     {'1': 'ATTENTION_SOURCE_KIND_REMINDER', '2': 8},
+    {'1': 'ATTENTION_SOURCE_KIND_SKILL_PROPOSAL', '2': 10},
   ],
 };
 
@@ -65,7 +66,8 @@ final $typed_data.Uint8List attentionSourceKindDescriptor = $convert.base64Decod
     'RJT04QAxIiCh5BVFRFTlRJT05fU09VUkNFX0tJTkRfREVMRVRJT04QBBIfChtBVFRFTlRJT05f'
     'U09VUkNFX0tJTkRfV0FUQ0gQBRIiCh5BVFRFTlRJT05fU09VUkNFX0tJTkRfUFJPUE9TQUwQBh'
     'IpCiVBVFRFTlRJT05fU09VUkNFX0tJTkRfTUNQX0VMSUNJVEFUSU9OEAcSIgoeQVRURU5USU9O'
-    'X1NPVVJDRV9LSU5EX1JFTUlOREVSEAg=');
+    'X1NPVVJDRV9LSU5EX1JFTUlOREVSEAgSKAokQVRURU5USU9OX1NPVVJDRV9LSU5EX1NLSUxMX1'
+    'BST1BPU0FMEAo=');
 
 @$core.Deprecated('Use attentionRowDescriptor instead')
 const AttentionRow$json = {
@@ -131,6 +133,22 @@ const AttentionRow$json = {
       '5': 9,
       '10': 'reminderDeliveryStatus'
     },
+    {
+      '1': 'skill_proposal_id',
+      '3': 31,
+      '4': 1,
+      '5': 9,
+      '10': 'skillProposalId'
+    },
+    {'1': 'skill_id', '3': 32, '4': 1, '5': 9, '10': 'skillId'},
+    {'1': 'skill_import_id', '3': 33, '4': 1, '5': 9, '10': 'skillImportId'},
+    {
+      '1': 'skill_proposal_kind',
+      '3': 34,
+      '4': 1,
+      '5': 9,
+      '10': 'skillProposalKind'
+    },
   ],
 };
 
@@ -153,7 +171,10 @@ final $typed_data.Uint8List attentionRowDescriptor = $convert.base64Decode(
     'bmFtZRgWIAEoCVIIdG9vbE5hbWUSHwoLcmVtaW5kZXJfaWQYFyABKAlSCnJlbWluZGVySWQSJQ'
     'oOcmVtaW5kZXJfdGl0bGUYGCABKAlSDXJlbWluZGVyVGl0bGUSQgoPcmVtaW5kZXJfZHVlX2F0'
     'GBkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFINcmVtaW5kZXJEdWVBdBI4ChhyZW'
-    '1pbmRlcl9kZWxpdmVyeV9zdGF0dXMYGiABKAlSFnJlbWluZGVyRGVsaXZlcnlTdGF0dXM=');
+    '1pbmRlcl9kZWxpdmVyeV9zdGF0dXMYGiABKAlSFnJlbWluZGVyRGVsaXZlcnlTdGF0dXMSKgoR'
+    'c2tpbGxfcHJvcG9zYWxfaWQYHyABKAlSD3NraWxsUHJvcG9zYWxJZBIZCghza2lsbF9pZBggIA'
+    'EoCVIHc2tpbGxJZBImCg9za2lsbF9pbXBvcnRfaWQYISABKAlSDXNraWxsSW1wb3J0SWQSLgoT'
+    'c2tpbGxfcHJvcG9zYWxfa2luZBgiIAEoCVIRc2tpbGxQcm9wb3NhbEtpbmQ=');
 
 @$core.Deprecated('Use listAttentionRequestDescriptor instead')
 const ListAttentionRequest$json = {

@@ -1518,6 +1518,9 @@ bool _isToolUnavailableToAutomations(String serverName, String toolName) {
   if (serverName == 'memory') {
     return !_automationReadOnlyMemoryTools.contains(toolName);
   }
+  if (serverName == 'skills') {
+    return toolName.toLowerCase().startsWith('skills.');
+  }
   return false;
 }
 
