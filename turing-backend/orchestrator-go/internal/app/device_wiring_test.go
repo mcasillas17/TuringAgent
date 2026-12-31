@@ -51,6 +51,8 @@ func TestEveryPublicRPCMethodIsClassifiedForDeviceScopes(t *testing.T) {
 		turingv1.McpRegistryService_CallRegisteredMcpTool_FullMethodName: {},
 		turingv1.MemoryService_ListMemoryTools_FullMethodName:            {},
 		turingv1.MemoryService_CallMemoryTool_FullMethodName:             {},
+		turingv1.MemoryService_RecordMemoryTraces_FullMethodName:         {},
+		turingv1.MemoryService_RecordToolEvidence_FullMethodName:         {},
 		turingv1.TeamService_ListTeamTools_FullMethodName:                {},
 		turingv1.TeamService_CallTeamTool_FullMethodName:                 {},
 		turingv1.A2AService_ListA2ATools_FullMethodName:                  {},

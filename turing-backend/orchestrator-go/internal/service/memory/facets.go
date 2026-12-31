@@ -98,11 +98,20 @@ func (s *PublicServer) RevertMemoryNoteRevision(ctx context.Context, req *turing
 func (s *PublicServer) DeleteMemoryNote(ctx context.Context, req *turingv1.DeleteMemoryNoteRequest) (*turingv1.DeleteMemoryNoteResponse, error) {
 	return s.service.DeleteMemoryNote(ctx, req)
 }
+func (s *PublicServer) ListMemoryTraces(ctx context.Context, req *turingv1.ListMemoryTracesRequest) (*turingv1.ListMemoryTracesResponse, error) {
+	return s.service.ListMemoryTraces(ctx, req)
+}
 func (*PublicServer) ListMemoryTools(context.Context, *turingv1.ListMemoryToolsRequest) (*turingv1.ListMemoryToolsResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "memory tool discovery is internal")
 }
 func (*PublicServer) CallMemoryTool(context.Context, *turingv1.CallMemoryToolRequest) (*turingv1.CallMemoryToolResponse, error) {
 	return nil, status.Error(codes.PermissionDenied, "memory tool dispatch is internal")
+}
+func (*PublicServer) RecordMemoryTraces(context.Context, *turingv1.RecordMemoryTracesRequest) (*turingv1.RecordMemoryTracesResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "memory trace recording is internal")
+}
+func (*PublicServer) RecordToolEvidence(context.Context, *turingv1.RecordToolEvidenceRequest) (*turingv1.RecordToolEvidenceResponse, error) {
+	return nil, status.Error(codes.PermissionDenied, "tool evidence recording is internal")
 }
 
 // memoryManagementDenied is one sentence for every read or decision the runtime
@@ -189,9 +198,18 @@ func (*InternalServer) RevertMemoryNoteRevision(context.Context, *turingv1.Rever
 func (*InternalServer) DeleteMemoryNote(context.Context, *turingv1.DeleteMemoryNoteRequest) (*turingv1.DeleteMemoryNoteResponse, error) {
 	return nil, memoryManagementDenied()
 }
+func (*InternalServer) ListMemoryTraces(context.Context, *turingv1.ListMemoryTracesRequest) (*turingv1.ListMemoryTracesResponse, error) {
+	return nil, memoryManagementDenied()
+}
 func (s *InternalServer) ListMemoryTools(ctx context.Context, req *turingv1.ListMemoryToolsRequest) (*turingv1.ListMemoryToolsResponse, error) {
 	return s.service.ListMemoryTools(ctx, req)
 }
 func (s *InternalServer) CallMemoryTool(ctx context.Context, req *turingv1.CallMemoryToolRequest) (*turingv1.CallMemoryToolResponse, error) {
 	return s.service.CallMemoryTool(ctx, req)
+}
+func (s *InternalServer) RecordMemoryTraces(ctx context.Context, req *turingv1.RecordMemoryTracesRequest) (*turingv1.RecordMemoryTracesResponse, error) {
+	return s.service.RecordMemoryTraces(ctx, req)
+}
+func (s *InternalServer) RecordToolEvidence(ctx context.Context, req *turingv1.RecordToolEvidenceRequest) (*turingv1.RecordToolEvidenceResponse, error) {
+	return s.service.RecordToolEvidence(ctx, req)
 }

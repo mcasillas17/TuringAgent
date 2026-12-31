@@ -1215,3 +1215,44 @@ func TestLoadFromMapParsesMCPClientEraAndTasksFlag(t *testing.T) {
 		t.Fatalf("deferred timeout >24h error = %v, want refusal", err)
 	}
 }
+
+func TestLoadFromMapValidatesToolEvidencePolicy(t *testing.T) {
+	cfg, err := LoadFromMap(requiredEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.ToolEvidenceAllowlist) != 4 || cfg.ToolEvidenceMaxBytes != 8192 {
+		t.Fatalf("defaults = (%v, %d), want 4 default tools and 8192 bytes", cfg.ToolEvidenceAllowlist, cfg.ToolEvidenceMaxBytes)
+	}
+
+	env := requiredEnv()
+	env["TURING_TOOL_EVIDENCE_ALLOWLIST"] = "web.fetch, files/files.read"
+	env["TURING_TOOL_EVIDENCE_MAX_BYTES"] = "4096"
+	cfg, err = LoadFromMap(env)
+	if err != nil {
+		t.Fatalf("valid custom allowlist: %v", err)
+	}
+	if len(cfg.ToolEvidenceAllowlist) != 2 || cfg.ToolEvidenceMaxBytes != 4096 {
+		t.Fatalf("custom = (%v, %d), want 2 tools and 4096 bytes", cfg.ToolEvidenceAllowlist, cfg.ToolEvidenceMaxBytes)
+	}
+
+	env["TURING_TOOL_EVIDENCE_ALLOWLIST"] = "none"
+	cfg, err = LoadFromMap(env)
+	if err != nil || len(cfg.ToolEvidenceAllowlist) != 0 {
+		t.Fatalf("none allowlist = (%v, %v), want empty slice", cfg.ToolEvidenceAllowlist, err)
+	}
+
+	for _, bad := range []string{"files/files.update", "integrations/gmail.get_message", "memory/memory.remember"} {
+		env := requiredEnv()
+		env["TURING_TOOL_EVIDENCE_ALLOWLIST"] = bad
+		if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_TOOL_EVIDENCE_ALLOWLIST") {
+			t.Fatalf("accepted forbidden allowlist %q: err=%v", bad, err)
+		}
+	}
+
+	env = requiredEnv()
+	env["TURING_TOOL_EVIDENCE_MAX_BYTES"] = "16385"
+	if _, err := LoadFromMap(env); err == nil || !strings.Contains(err.Error(), "TURING_TOOL_EVIDENCE_MAX_BYTES") {
+		t.Fatalf("accepted oversized TURING_TOOL_EVIDENCE_MAX_BYTES: err=%v", err)
+	}
+}

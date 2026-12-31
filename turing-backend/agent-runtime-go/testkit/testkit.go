@@ -136,7 +136,9 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 		WebTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewWebClient(client), nil
 		},
-		Team: client,
+		Team:         client,
+		MemoryTraces: client,
+		ToolEvidence: client,
 	}
 	// A test without an MCP server leaves it out rather than discovering
 	// tools from a server that is not there.

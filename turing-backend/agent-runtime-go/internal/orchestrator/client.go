@@ -124,13 +124,15 @@ func (c *Client) RecallMessages(ctx context.Context, req memory.RecallRequest) (
 		mode = turingv1.RecallMatchMode_RECALL_MATCH_MODE_PHRASE
 	}
 	resp, err := c.sessions.RecallMessages(c.withAuth(ctx), &turingv1.RecallMessagesRequest{
-		Terms:            req.Terms,
-		MatchMode:        mode,
-		IncludeSessionId: req.IncludeSessionID,
-		ExcludeSessionId: req.ExcludeSessionID,
-		CurrentSessionId: req.CurrentSessionID,
-		SemanticQuery:    req.SemanticQuery,
-		Limit:            int32(req.Limit),
+		Terms:               req.Terms,
+		MatchMode:           mode,
+		IncludeSessionId:    req.IncludeSessionID,
+		ExcludeSessionId:    req.ExcludeSessionID,
+		CurrentSessionId:    req.CurrentSessionID,
+		SemanticQuery:       req.SemanticQuery,
+		Limit:               int32(req.Limit),
+		RunId:               req.RunID,
+		ExcludeToolEvidence: req.ExcludeToolEvidence,
 	})
 	if err != nil {
 		return nil, err
@@ -139,6 +141,38 @@ func (c *Client) RecallMessages(ctx context.Context, req memory.RecallRequest) (
 	out := make([]memory.RecalledHit, 0, len(hits))
 	for _, hit := range hits {
 		message := hit.GetMessage()
+		if ev := hit.GetToolEvidence(); ev != nil {
+			createdAt := message.GetCreatedAt().AsTime()
+			if ev.GetCreatedAt() != nil {
+				createdAt = ev.GetCreatedAt().AsTime()
+			}
+			out = append(out, memory.RecalledHit{
+				Excerpt: memory.Excerpt{
+					MessageID:   ev.GetEvidenceId(),
+					SessionID:   ev.GetSessionId(),
+					Role:        "tool",
+					ContentType: backendegress.ToolEvidenceContentType,
+					Content:     message.GetContent(),
+					CreatedAt:   createdAt,
+					ToolEvidence: &memory.ToolEvidenceMeta{
+						EvidenceID:  ev.GetEvidenceId(),
+						RunID:       ev.GetRunId(),
+						ToolCallID:  ev.GetToolCallId(),
+						ServerName:  ev.GetServerName(),
+						ToolName:    ev.GetToolName(),
+						SourceLabel: ev.GetSourceLabel(),
+						TrustClass:  ev.GetTrustClass(),
+					},
+					PrimarySource: "tool_evidence",
+					Score:         hit.GetScore(),
+				},
+				Score:        hit.GetScore(),
+				MatchedTerms: int(hit.GetMatchedTerms()),
+				Snippet:      hit.GetSnippet(),
+				MatchSources: append([]string(nil), hit.GetMatchSources()...),
+			})
+			continue
+		}
 		role, ok := chatRole(message.GetRole())
 		if !ok {
 			continue
@@ -151,6 +185,7 @@ func (c *Client) RecallMessages(ctx context.Context, req memory.RecallRequest) (
 				ContentType: message.GetContentType(),
 				Content:     message.GetContent(),
 				CreatedAt:   message.GetCreatedAt().AsTime(),
+				Score:       hit.GetScore(),
 			},
 			Score:        hit.GetScore(),
 			MatchedTerms: int(hit.GetMatchedTerms()),
@@ -316,6 +351,14 @@ func (c *Client) ListMemoryTools(ctx context.Context) (*turingv1.ListMemoryTools
 
 func (c *Client) CallMemoryTool(ctx context.Context, request *turingv1.CallMemoryToolRequest) (*turingv1.CallMemoryToolResponse, error) {
 	return c.memory.CallMemoryTool(c.withAuth(ctx), request)
+}
+
+func (c *Client) RecordMemoryTraces(ctx context.Context, request *turingv1.RecordMemoryTracesRequest) (*turingv1.RecordMemoryTracesResponse, error) {
+	return c.memory.RecordMemoryTraces(c.withAuth(ctx), request)
+}
+
+func (c *Client) RecordToolEvidence(ctx context.Context, request *turingv1.RecordToolEvidenceRequest) (*turingv1.RecordToolEvidenceResponse, error) {
+	return c.memory.RecordToolEvidence(c.withAuth(ctx), request)
 }
 
 // ListTeamTools and CallTeamTool are the team service's internal facet: the

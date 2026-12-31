@@ -937,6 +937,21 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
+  /// Lists content-free memory lifecycle traces (MEM-012).
+  Future<MemoryTracesPage> listMemoryTraces({
+    String sessionId = '',
+    String runId = '',
+    String noteId = '',
+    MemoryTraceEventKind eventKind = MemoryTraceEventKind.unspecified,
+    int limit = 25,
+    String cursor = '',
+  }) {
+    throw const TuringApiException(
+      code: 'memory_unsupported',
+      message: 'This client cannot list memory activity traces',
+    );
+  }
+
   /// Replaces an active belief with a new immutable revision (MEM-010).
   Future<MemoryNoteMutationResult> supersedeMemoryNote({
     required String noteId,

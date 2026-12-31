@@ -58,6 +58,24 @@ func NewInternalIdentities(identities []ServiceIdentity) ([]ServiceIdentity, err
 // with a legitimate but overreaching one.
 const UnknownIdentityActorType = "internal-unknown"
 
+type serviceIdentityContextKey struct{}
+
+// WithServiceIdentity attaches an authenticated internal service identity name
+// (for example "runtime") to ctx.
+func WithServiceIdentity(ctx context.Context, name string) context.Context {
+	return context.WithValue(ctx, serviceIdentityContextKey{}, name)
+}
+
+// ServiceIdentityFromContext retrieves the authenticated internal service
+// identity name set by UnaryIdentityInterceptor, if any.
+func ServiceIdentityFromContext(ctx context.Context) (string, bool) {
+	if ctx == nil {
+		return "", false
+	}
+	name, ok := ctx.Value(serviceIdentityContextKey{}).(string)
+	return name, ok && name != ""
+}
+
 // UnaryIdentityInterceptor authenticates the bearer token against a fixed set
 // of internal identities and authorizes the call only if the resolved
 // identity's allowlist contains the invoked method.
@@ -67,7 +85,7 @@ func UnaryIdentityInterceptor(identities []ServiceIdentity, options InterceptorO
 		if !ok {
 			return nil, identityDenialError(identity, info.FullMethod)
 		}
-		return handler(ctx, req)
+		return handler(WithServiceIdentity(ctx, identity.Name), req)
 	}
 }
 

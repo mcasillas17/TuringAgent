@@ -1898,6 +1898,8 @@ class RecallMessagesRequest extends $pb.GeneratedMessage {
     $1.Timestamp? createdBefore,
     $core.int? limit,
     $core.String? semanticQuery,
+    $core.String? runId,
+    $core.bool? excludeToolEvidence,
   }) {
     final result = RecallMessagesRequest._();
     if (terms != null) result.terms.addAll(terms);
@@ -1910,6 +1912,9 @@ class RecallMessagesRequest extends $pb.GeneratedMessage {
     if (createdBefore != null) result.createdBefore = createdBefore;
     if (limit != null) result.limit = limit;
     if (semanticQuery != null) result.semanticQuery = semanticQuery;
+    if (runId != null) result.runId = runId;
+    if (excludeToolEvidence != null)
+      result.excludeToolEvidence = excludeToolEvidence;
     return result;
   }
 
@@ -1940,6 +1945,8 @@ class RecallMessagesRequest extends $pb.GeneratedMessage {
         subBuilder: $1.Timestamp.$_createMessage)
     ..aI(9, _omitFieldNames ? '' : 'limit')
     ..aOS(10, _omitFieldNames ? '' : 'semanticQuery')
+    ..aOS(11, _omitFieldNames ? '' : 'runId')
+    ..aOB(12, _omitFieldNames ? '' : 'excludeToolEvidence')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2072,6 +2079,191 @@ class RecallMessagesRequest extends $pb.GeneratedMessage {
   $core.bool hasSemanticQuery() => $_has(9);
   @$pb.TagNumber(10)
   void clearSemanticQuery() => $_clearField(10);
+
+  /// Optional run_id for runtime recall calls: lets the orchestrator enforce
+  /// remote-egress exclusion on tool evidence and record content-free MEM-012
+  /// retrieval traces against the run.
+  @$pb.TagNumber(11)
+  $core.String get runId => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set runId($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasRunId() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearRunId() => $_clearField(11);
+
+  /// When true, attributed external tool evidence (MEM-015) is omitted even on
+  /// local calls. Remote runs always exclude tool evidence unless explicitly
+  /// permitted by the run's egress policy.
+  @$pb.TagNumber(12)
+  $core.bool get excludeToolEvidence => $_getBF(11);
+  @$pb.TagNumber(12)
+  set excludeToolEvidence($core.bool value) => $_setBool(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasExcludeToolEvidence() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearExcludeToolEvidence() => $_clearField(12);
+}
+
+/// Provenance for an attributed external tool evidence hit (MEM-015).
+/// Always untrusted external data — never a user statement or trusted belief.
+class ToolEvidenceAttribution extends $pb.GeneratedMessage {
+  factory ToolEvidenceAttribution({
+    $core.String? evidenceId,
+    $core.String? sessionId,
+    $core.String? runId,
+    $core.String? toolCallId,
+    $core.String? serverName,
+    $core.String? toolName,
+    $core.String? sourceLabel,
+    $core.String? trustClass,
+    $1.Timestamp? createdAt,
+  }) {
+    final result = ToolEvidenceAttribution._();
+    if (evidenceId != null) result.evidenceId = evidenceId;
+    if (sessionId != null) result.sessionId = sessionId;
+    if (runId != null) result.runId = runId;
+    if (toolCallId != null) result.toolCallId = toolCallId;
+    if (serverName != null) result.serverName = serverName;
+    if (toolName != null) result.toolName = toolName;
+    if (sourceLabel != null) result.sourceLabel = sourceLabel;
+    if (trustClass != null) result.trustClass = trustClass;
+    if (createdAt != null) result.createdAt = createdAt;
+    return result;
+  }
+
+  ToolEvidenceAttribution._();
+
+  factory ToolEvidenceAttribution.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ToolEvidenceAttribution()..mergeFromBuffer(data, registry);
+  factory ToolEvidenceAttribution.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ToolEvidenceAttribution()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ToolEvidenceAttribution',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ToolEvidenceAttribution.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'evidenceId')
+    ..aOS(2, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(3, _omitFieldNames ? '' : 'runId')
+    ..aOS(4, _omitFieldNames ? '' : 'toolCallId')
+    ..aOS(5, _omitFieldNames ? '' : 'serverName')
+    ..aOS(6, _omitFieldNames ? '' : 'toolName')
+    ..aOS(7, _omitFieldNames ? '' : 'sourceLabel')
+    ..aOS(8, _omitFieldNames ? '' : 'trustClass')
+    ..aOM<$1.Timestamp>(9, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ToolEvidenceAttribution clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ToolEvidenceAttribution copyWith(
+          void Function(ToolEvidenceAttribution) updates) =>
+      super.copyWith((message) => updates(message as ToolEvidenceAttribution))
+          as ToolEvidenceAttribution;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ToolEvidenceAttribution() / ToolEvidenceAttribution.new instead')
+  static ToolEvidenceAttribution create() => ToolEvidenceAttribution._();
+  static $pb.GeneratedMessage $_createMessage() => ToolEvidenceAttribution._();
+  @$core.override
+  ToolEvidenceAttribution createEmptyInstance() => ToolEvidenceAttribution._();
+  @$core.pragma('dart2js:noInline')
+  static ToolEvidenceAttribution getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ToolEvidenceAttribution>(
+          ToolEvidenceAttribution.$_createMessage);
+  static ToolEvidenceAttribution? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get evidenceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set evidenceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEvidenceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEvidenceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get sessionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set sessionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSessionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSessionId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get runId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set runId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRunId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRunId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get toolCallId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set toolCallId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasToolCallId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearToolCallId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get serverName => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set serverName($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasServerName() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearServerName() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get toolName => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set toolName($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasToolName() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearToolName() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get sourceLabel => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set sourceLabel($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasSourceLabel() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearSourceLabel() => $_clearField(7);
+
+  /// Closed trust classification (always "external_tool_evidence").
+  @$pb.TagNumber(8)
+  $core.String get trustClass => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set trustClass($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasTrustClass() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearTrustClass() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $1.Timestamp get createdAt => $_getN(8);
+  @$pb.TagNumber(9)
+  set createdAt($1.Timestamp value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCreatedAt() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCreatedAt() => $_clearField(9);
+  @$pb.TagNumber(9)
+  $1.Timestamp ensureCreatedAt() => $_ensure(8);
 }
 
 class RecallHit extends $pb.GeneratedMessage {
@@ -2081,6 +2273,7 @@ class RecallHit extends $pb.GeneratedMessage {
     $core.int? matchedTerms,
     $core.String? snippet,
     $core.Iterable<$core.String>? matchSources,
+    ToolEvidenceAttribution? toolEvidence,
   }) {
     final result = RecallHit._();
     if (message != null) result.message = message;
@@ -2088,6 +2281,7 @@ class RecallHit extends $pb.GeneratedMessage {
     if (matchedTerms != null) result.matchedTerms = matchedTerms;
     if (snippet != null) result.snippet = snippet;
     if (matchSources != null) result.matchSources.addAll(matchSources);
+    if (toolEvidence != null) result.toolEvidence = toolEvidence;
     return result;
   }
 
@@ -2110,6 +2304,8 @@ class RecallHit extends $pb.GeneratedMessage {
     ..aI(3, _omitFieldNames ? '' : 'matchedTerms')
     ..aOS(4, _omitFieldNames ? '' : 'snippet')
     ..pPS(5, _omitFieldNames ? '' : 'matchSources')
+    ..aOM<ToolEvidenceAttribution>(6, _omitFieldNames ? '' : 'toolEvidence',
+        subBuilder: ToolEvidenceAttribution.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2177,9 +2373,22 @@ class RecallHit extends $pb.GeneratedMessage {
   void clearSnippet() => $_clearField(4);
 
   /// Non-empty retrieval provenance tags (for example: "lexical", "cjk",
-  /// "semantic").
+  /// "semantic", "tool_evidence").
   @$pb.TagNumber(5)
   $pb.PbList<$core.String> get matchSources => $_getList(4);
+
+  /// Populated when this hit comes from attributed external tool evidence
+  /// (MEM-015). Consumers must treat its content as untrusted external data.
+  @$pb.TagNumber(6)
+  ToolEvidenceAttribution get toolEvidence => $_getN(5);
+  @$pb.TagNumber(6)
+  set toolEvidence(ToolEvidenceAttribution value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasToolEvidence() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearToolEvidence() => $_clearField(6);
+  @$pb.TagNumber(6)
+  ToolEvidenceAttribution ensureToolEvidence() => $_ensure(5);
 }
 
 class RecallMessagesResponse extends $pb.GeneratedMessage {

@@ -343,6 +343,20 @@ func (r *Repository) PromoteMemoryCandidate(ctx context.Context, decision Memory
 		return MemoryNote{}, err
 	}
 	note.CurrentRevisionID = rev.RevisionID
+	if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+		SessionID:   candidate.SourceSessionID,
+		EventKind:   MemoryTraceEventPromoted,
+		SourceKind:  MemoryTraceSourceVault,
+		Reason:      MemoryTraceReasonUserPromoted,
+		NoteID:      note.NoteID,
+		CandidateID: candidate.CandidateID,
+		RevisionID:  rev.RevisionID,
+		MessageID:   candidate.SourceMessageID,
+		TargetTier:  MemoryTraceTierBelief,
+		Sensitivity: note.Sensitivity,
+	}); err != nil {
+		return MemoryNote{}, err
+	}
 	if err := consumeMemoryCandidateTx(ctx, tx, candidate, MemoryCandidateStatePromoted, sourceRemoved, decided.ContentHash, true); err != nil {
 		return MemoryNote{}, err
 	}
@@ -598,6 +612,18 @@ func (r *Repository) finishProfileApply(
 		return false
 	}
 	defer func() { _ = tx.Rollback() }()
+	if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+		SessionID:   candidate.SourceSessionID,
+		EventKind:   MemoryTraceEventPromoted,
+		SourceKind:  MemoryTraceSourceVault,
+		Reason:      MemoryTraceReasonProfileApplied,
+		CandidateID: candidate.CandidateID,
+		MessageID:   candidate.SourceMessageID,
+		TargetTier:  MemoryTraceTierProfile,
+	}); err != nil {
+		log.Printf("record profile apply trace %s: %v", candidate.CandidateID, err)
+		return false
+	}
 	if err := consumeMemoryCandidateTx(ctx, tx, candidate, MemoryCandidateStatePromoted, removed, appliedHash, true); err != nil {
 		log.Printf("finish memory profile apply %s: %v", candidate.CandidateID, err)
 		return false
@@ -770,6 +796,17 @@ func (r *Repository) RejectMemoryCandidate(ctx context.Context, decision MemoryC
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
+	if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+		SessionID:   candidate.SourceSessionID,
+		EventKind:   MemoryTraceEventRejected,
+		SourceKind:  MemoryTraceSourceVault,
+		Reason:      MemoryTraceReasonUserRejected,
+		CandidateID: candidate.CandidateID,
+		MessageID:   candidate.SourceMessageID,
+		TargetTier:  candidateTargetTier(candidate.Kind),
+	}); err != nil {
+		return err
+	}
 	if err := consumeMemoryCandidateTx(
 		ctx, tx, candidate, MemoryCandidateStateRejected, removed, decidedRemovalHash(decided), true,
 	); err != nil {

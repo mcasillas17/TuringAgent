@@ -304,6 +304,17 @@ void main() {
         await client.deleteMemorySensitivityOverride(overrideId: 'memsov-1'),
         isTrue,
       );
+      final tracesPage = await client.listMemoryTraces(
+        noteId: 'note-1',
+        eventKind: MemoryTraceEventKind.retrieved,
+        limit: 10,
+      );
+      expect(tracesPage.nextCursor, 'cursor-next');
+      expect(tracesPage.traces, hasLength(1));
+      expect(tracesPage.traces.single.traceId, 'memtr-1');
+      expect(tracesPage.traces.single.eventKind, MemoryTraceEventKind.retrieved);
+      expect(tracesPage.traces.single.sourceKind, MemoryTraceSourceKind.lexical);
+      expect(tracesPage.traces.single.scoreBucket, MemoryTraceScoreBucket.high);
     },
   );
 }
@@ -725,6 +736,35 @@ class _MemoryService extends memorygrpc.MemoryServiceBase {
     deleted: true,
   );
 
+  @override
+  Future<memorypb.ListMemoryTracesResponse> listMemoryTraces(
+    grpc.ServiceCall call,
+    memorypb.ListMemoryTracesRequest request,
+  ) async => memorypb.ListMemoryTracesResponse(
+    traces: [
+      memorypb.MemoryTrace(
+        traceId: 'memtr-1',
+        sessionId: request.sessionId.isEmpty ? 'sess-1' : request.sessionId,
+        runId: request.runId,
+        eventKind: request.eventKind ==
+                memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_UNSPECIFIED
+            ? memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_RETRIEVED
+            : request.eventKind,
+        sourceKind:
+            memorypb.MemoryTraceSourceKind.MEMORY_TRACE_SOURCE_KIND_LEXICAL,
+        reason: 'memory_search',
+        scoreBucket:
+            memorypb.MemoryTraceScoreBucket.MEMORY_TRACE_SCORE_BUCKET_HIGH,
+        rank: 1,
+        noteId: request.noteId.isEmpty ? 'note-1' : request.noteId,
+        targetTier: 'belief',
+        sensitivity: commonpb.MemorySensitivity.MEMORY_SENSITIVITY_LOCAL_ONLY,
+        destinationKind: 'local',
+      ),
+    ],
+    page: commonpb.PageResponse(nextCursor: 'cursor-next'),
+  );
+
   // The internal facet. A public client must never reach these, and this fake
   // refuses them the way the real server's public facet does.
   @override
@@ -741,6 +781,22 @@ class _MemoryService extends memorygrpc.MemoryServiceBase {
     memorypb.CallMemoryToolRequest request,
   ) async =>
       throw grpc.GrpcError.permissionDenied('memory tool dispatch is internal');
+
+  @override
+  Future<memorypb.RecordMemoryTracesResponse> recordMemoryTraces(
+    grpc.ServiceCall call,
+    memorypb.RecordMemoryTracesRequest request,
+  ) async => throw grpc.GrpcError.permissionDenied(
+    'memory trace recording is internal',
+  );
+
+  @override
+  Future<memorypb.RecordToolEvidenceResponse> recordToolEvidence(
+    grpc.ServiceCall call,
+    memorypb.RecordToolEvidenceRequest request,
+  ) async => throw grpc.GrpcError.permissionDenied(
+    'tool evidence recording is internal',
+  );
 }
 
 /// A disclosure whose memory tier is a value no released server sends.

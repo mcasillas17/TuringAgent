@@ -100,6 +100,7 @@ type Server struct {
 	extractCh         chan string
 	extractWG         sync.WaitGroup
 	embedder          embeddings.Embedder
+	cursorKey         [32]byte
 	// displayRoot is the vault named the way the person using it would name
 	// it, and it is the only thing MemorySettings.vault_root ever carries.
 	//
@@ -151,6 +152,7 @@ func (s *Server) SetRegistryChangeNotifier(notifier RegistryChangeNotifier) { s.
 func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer)             { s.approvals = enforcer }
 func (s *Server) SetUnattendedRefuser(refuser UnattendedRefuser)            { s.unattendedRefuser = refuser }
 func (s *Server) SetEmbedder(embedder embeddings.Embedder)                  { s.embedder = embedder }
+func (s *Server) SetCursorHMACKey(key [32]byte)                             { s.cursorKey = key }
 
 func (s *Server) notifyRegistryChanged() {
 	if s.notifier == nil {

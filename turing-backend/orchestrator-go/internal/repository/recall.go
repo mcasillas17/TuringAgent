@@ -40,20 +40,23 @@ const (
 var ErrInvalidRecallRequest = errors.New("invalid recall request")
 
 // RecallMessagesInput is the validated structured recall query accepted by the
-// repository for one-call server-ranked recall (MEM-004, MEM-016, MEM-013).
+// repository for one-call server-ranked recall (MEM-004, MEM-016, MEM-013,
+// MEM-015).
 type RecallMessagesInput struct {
-	Terms            []string
-	MatchMode        string
-	IncludeSessionID string
-	ExcludeSessionID string
-	CurrentSessionID string
-	Roles            []string
-	ContentTypes     []string
-	CreatedAfter     *time.Time
-	CreatedBefore    *time.Time
-	Limit            int
-	SemanticQuery    string
-	Embedder         embeddings.Embedder
+	Terms               []string
+	MatchMode           string
+	IncludeSessionID    string
+	ExcludeSessionID    string
+	CurrentSessionID    string
+	Roles               []string
+	ContentTypes        []string
+	CreatedAfter        *time.Time
+	CreatedBefore       *time.Time
+	Limit               int
+	SemanticQuery       string
+	Embedder            embeddings.Embedder
+	RunID               string
+	ExcludeToolEvidence bool
 }
 
 // RecallHit is one server-ranked recall candidate.
@@ -63,21 +66,24 @@ type RecallHit struct {
 	MatchedTerms int
 	Snippet      string
 	MatchSources []string
+	ToolEvidence *ToolEvidence
 }
 
 type validatedRecallInput struct {
-	terms            []string
-	matchMode        string
-	includeSessionID string
-	excludeSessionID string
-	currentSessionID string
-	roles            []string
-	contentTypes     []string
-	createdAfter     *time.Time
-	createdBefore    *time.Time
-	limit            int
-	semanticQuery    string
-	embedder         embeddings.Embedder
+	terms               []string
+	matchMode           string
+	includeSessionID    string
+	excludeSessionID    string
+	currentSessionID    string
+	roles               []string
+	contentTypes        []string
+	createdAfter        *time.Time
+	createdBefore       *time.Time
+	limit               int
+	semanticQuery       string
+	embedder            embeddings.Embedder
+	runID               string
+	excludeToolEvidence bool
 }
 
 func validateRecallInput(input RecallMessagesInput) (validatedRecallInput, error) {
@@ -137,18 +143,20 @@ func validateRecallInput(input RecallMessagesInput) (validatedRecallInput, error
 		return validatedRecallInput{}, err
 	}
 	return validatedRecallInput{
-		terms:            terms,
-		matchMode:        mode,
-		includeSessionID: input.IncludeSessionID,
-		excludeSessionID: input.ExcludeSessionID,
-		currentSessionID: input.CurrentSessionID,
-		roles:            roles,
-		contentTypes:     contentTypes,
-		createdAfter:     input.CreatedAfter,
-		createdBefore:    input.CreatedBefore,
-		limit:            limit,
-		semanticQuery:    semanticQuery,
-		embedder:         input.Embedder,
+		terms:               terms,
+		matchMode:           mode,
+		includeSessionID:    input.IncludeSessionID,
+		excludeSessionID:    input.ExcludeSessionID,
+		currentSessionID:    input.CurrentSessionID,
+		roles:               roles,
+		contentTypes:        contentTypes,
+		createdAfter:        input.CreatedAfter,
+		createdBefore:       input.CreatedBefore,
+		limit:               limit,
+		semanticQuery:       semanticQuery,
+		embedder:            input.Embedder,
+		runID:               strings.TrimSpace(input.RunID),
+		excludeToolEvidence: input.ExcludeToolEvidence,
 	}, nil
 }
 
@@ -247,18 +255,207 @@ func (r *Repository) recallMessages(
 		return nil, err
 	}
 
-	if validated.currentSessionID != "" {
-		earlier, err := r.recallScope(ctx, validated, "", validated.currentSessionID, queryVec, queryNorm, embedMod, start, end)
-		if err != nil {
-			return nil, err
+	toolEvidenceAllowed := !validated.excludeToolEvidence
+	destKind := backendegress.DestinationLocal
+	traceSessionID := ""
+	remoteToolEvidenceBlocked := false
+	if validated.runID != "" {
+		allowed, remote, dk, sid, allowErr := r.RunAllowsToolEvidenceRecall(ctx, validated.runID)
+		if allowErr != nil {
+			return nil, allowErr
 		}
-		current, err := r.recallScope(ctx, validated, validated.currentSessionID, "", queryVec, queryNorm, embedMod, start, end)
-		if err != nil {
-			return nil, err
+		destKind = dk
+		traceSessionID = sid
+		if !allowed {
+			toolEvidenceAllowed = false
+			// Record remote_egress_excluded whenever a remote run is barred
+			// from recalling matching tool evidence (even if the runtime also
+			// sent ExcludeToolEvidence as defense-in-depth).
+			remoteToolEvidenceBlocked = remote
 		}
-		return append(earlier, current...), nil
 	}
-	return r.recallScope(ctx, validated, validated.includeSessionID, validated.excludeSessionID, queryVec, queryNorm, embedMod, start, end)
+
+	var (
+		allHits                []RecallHit
+		suppressedToolEvidence []RecallHit
+	)
+	runScope := func(includeSessionID, excludeSessionID string) ([]RecallHit, error) {
+		msgHits, scopeErr := r.recallScope(ctx, validated, includeSessionID, excludeSessionID, queryVec, queryNorm, embedMod, start, end)
+		if scopeErr != nil {
+			return nil, scopeErr
+		}
+		if toolEvidenceAllowed {
+			evHits, evErr := r.recallToolEvidenceScope(ctx, validated, includeSessionID, excludeSessionID, start, end)
+			if evErr != nil {
+				return nil, evErr
+			}
+			return mergeRecallWithToolEvidence(msgHits, evHits, validated.limit), nil
+		}
+		if remoteToolEvidenceBlocked && traceSessionID != "" {
+			if evHits, evErr := r.recallToolEvidenceScope(ctx, validated, includeSessionID, excludeSessionID, start, end); evErr == nil && len(evHits) > 0 {
+				suppressedToolEvidence = append(suppressedToolEvidence, evHits...)
+			}
+		}
+		return msgHits, nil
+	}
+
+	if validated.currentSessionID != "" {
+		earlier, err := runScope("", validated.currentSessionID)
+		if err != nil {
+			return nil, err
+		}
+		current, err := runScope(validated.currentSessionID, "")
+		if err != nil {
+			return nil, err
+		}
+		allHits = append(earlier, current...)
+	} else {
+		allHits, err = runScope(validated.includeSessionID, validated.excludeSessionID)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	// Fail-closed flow taint propagation: recalling files.* tool evidence into
+	// a run taints that run identically to a direct files.read call so private
+	// sandbox data cannot be brokered to an egress-capable specialist via
+	// team.ask. If taint recording fails, drop all files.* evidence hits.
+	if validated.runID != "" {
+		hasFileEvidence := false
+		for _, hit := range allHits {
+			if hit.ToolEvidence != nil && hit.ToolEvidence.ServerName == "files" {
+				hasFileEvidence = true
+				break
+			}
+		}
+		if hasFileEvidence {
+			if taintErr := r.RecordRunFlowTaint(ctx, validated.runID, backendegress.FlowTaintLocalSandboxFiles); taintErr != nil {
+				filtered := make([]RecallHit, 0, len(allHits))
+				for _, hit := range allHits {
+					if hit.ToolEvidence != nil && hit.ToolEvidence.ServerName == "files" {
+						continue
+					}
+					filtered = append(filtered, hit)
+				}
+				allHits = filtered
+			}
+		}
+	}
+
+	if validated.runID != "" && traceSessionID != "" {
+		r.recordRecallTracesBestEffort(ctx, traceSessionID, validated.runID, destKind, allHits, suppressedToolEvidence)
+	}
+	return allHits, nil
+}
+
+// mergeRecallWithToolEvidence preserves msgHits' exact server-ranked order
+// (including MEM-003 recency tie-breaks and exact-vs-partial CJK tiers) and
+// appends bounded attributed tool evidence without ever re-sorting conversation
+// messages against each other or letting evidence crowd out conversation hits.
+func mergeRecallWithToolEvidence(msgHits []RecallHit, evHits []RecallHit, limit int) []RecallHit {
+	if len(evHits) == 0 {
+		return msgHits
+	}
+	if len(msgHits) == 0 {
+		if len(evHits) > limit {
+			return evHits[:limit]
+		}
+		return evHits
+	}
+	// Reserve at most 5 slots (and never more than half of limit) for tool
+	// evidence when conversation hits are present, while giving leftover slots
+	// to evidence when fewer conversation hits matched.
+	maxEvReserve := min(5, max(1, limit/2))
+	evKeep := min(len(evHits), maxEvReserve)
+	msgKeep := len(msgHits)
+	if msgKeep+evKeep > limit {
+		msgKeep = max(0, limit-evKeep)
+	}
+	if msgKeep+len(evHits) <= limit {
+		evKeep = len(evHits)
+	} else {
+		evKeep = min(len(evHits), limit-msgKeep)
+	}
+	merged := make([]RecallHit, 0, msgKeep+evKeep)
+	merged = append(merged, msgHits[:msgKeep]...)
+	merged = append(merged, evHits[:evKeep]...)
+	return merged
+}
+
+func (r *Repository) recordRecallTracesBestEffort(
+	ctx context.Context,
+	sessionID string,
+	runID string,
+	destKind string,
+	hits []RecallHit,
+	suppressedEvidence []RecallHit,
+) {
+	const maxLoggedHits = 12
+	inputs := make([]MemoryTraceInput, 0, min(len(hits), maxLoggedHits)+min(len(suppressedEvidence), 6))
+	for i, hit := range hits {
+		if i >= maxLoggedHits {
+			break
+		}
+		rank := i + 1
+		if hit.ToolEvidence != nil {
+			inputs = append(inputs, MemoryTraceInput{
+				SessionID:       sessionID,
+				RunID:           runID,
+				EventKind:       MemoryTraceEventRetrieved,
+				SourceKind:      MemoryTraceSourceToolEvidence,
+				Reason:          MemoryTraceReasonToolEvidenceRecall,
+				ScoreBucket:     MemoryTraceScoreBucketFor(MemoryTraceSourceToolEvidence, hit.Score, rank),
+				Rank:            rank,
+				ToolEvidenceID:  hit.ToolEvidence.EvidenceID,
+				TargetTier:      MemoryTraceTierToolEvidence,
+				DestinationKind: destKind,
+			})
+			continue
+		}
+		sourceKind := primaryRecallSourceKind(hit.MatchSources)
+		inputs = append(inputs, MemoryTraceInput{
+			SessionID:       sessionID,
+			RunID:           runID,
+			EventKind:       MemoryTraceEventRetrieved,
+			SourceKind:      sourceKind,
+			Reason:          MemoryTraceReasonConversationRecall,
+			ScoreBucket:     MemoryTraceScoreBucketFor(sourceKind, hit.Score, rank),
+			Rank:            rank,
+			MessageID:       hit.Message.MessageID,
+			TargetTier:      MemoryTraceTierRecall,
+			DestinationKind: destKind,
+		})
+	}
+	for i, hit := range suppressedEvidence {
+		if i >= 6 || hit.ToolEvidence == nil {
+			break
+		}
+		inputs = append(inputs, MemoryTraceInput{
+			SessionID:       sessionID,
+			RunID:           runID,
+			EventKind:       MemoryTraceEventSuppressed,
+			SourceKind:      MemoryTraceSourceToolEvidence,
+			Reason:          MemoryTraceReasonRemoteEgressExcluded,
+			ToolEvidenceID:  hit.ToolEvidence.EvidenceID,
+			TargetTier:      MemoryTraceTierToolEvidence,
+			DestinationKind: destKind,
+		})
+	}
+	if len(inputs) == 0 {
+		return
+	}
+	_ = r.RecordMemoryTracesBatch(ctx, inputs)
+}
+
+func primaryRecallSourceKind(sources []string) string {
+	for _, want := range []string{MemoryTraceSourceToolEvidence, MemoryTraceSourceCJK, MemoryTraceSourceSemantic, MemoryTraceSourceLexical} {
+		for _, src := range sources {
+			if src == want {
+				return want
+			}
+		}
+	}
+	return MemoryTraceSourceLexical
 }
 
 type recallCandidate struct {

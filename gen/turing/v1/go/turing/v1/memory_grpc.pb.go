@@ -43,8 +43,11 @@ const (
 	MemoryService_SupersedeMemoryNote_FullMethodName             = "/turing.v1.MemoryService/SupersedeMemoryNote"
 	MemoryService_RevertMemoryNoteRevision_FullMethodName        = "/turing.v1.MemoryService/RevertMemoryNoteRevision"
 	MemoryService_DeleteMemoryNote_FullMethodName                = "/turing.v1.MemoryService/DeleteMemoryNote"
+	MemoryService_ListMemoryTraces_FullMethodName                = "/turing.v1.MemoryService/ListMemoryTraces"
 	MemoryService_ListMemoryTools_FullMethodName                 = "/turing.v1.MemoryService/ListMemoryTools"
 	MemoryService_CallMemoryTool_FullMethodName                  = "/turing.v1.MemoryService/CallMemoryTool"
+	MemoryService_RecordMemoryTraces_FullMethodName              = "/turing.v1.MemoryService/RecordMemoryTraces"
+	MemoryService_RecordToolEvidence_FullMethodName              = "/turing.v1.MemoryService/RecordToolEvidence"
 )
 
 // MemoryServiceClient is the client API for MemoryService service.
@@ -52,8 +55,8 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // The public facet is everything a client needs to read and decide; the
-// internal facet is ListMemoryTools and CallMemoryTool, which the runtime
-// calls over the internal channel to wire and run memory tools dynamically.
+// internal facet is ListMemoryTools, CallMemoryTool, RecordMemoryTraces, and
+// RecordToolEvidence, which the runtime calls over the internal channel.
 // The split is enforced by method name at the identity layer, so all of these
 // names must stay stable.
 type MemoryServiceClient interface {
@@ -82,16 +85,19 @@ type MemoryServiceClient interface {
 	SetMemorySensitivityOverride(ctx context.Context, in *SetMemorySensitivityOverrideRequest, opts ...grpc.CallOption) (*MemorySensitivityOverride, error)
 	DeleteMemorySensitivityOverride(ctx context.Context, in *DeleteMemorySensitivityOverrideRequest, opts ...grpc.CallOption) (*DeleteMemorySensitivityOverrideResponse, error)
 	// Local candidate extraction toggle (MEM-009), reversible belief revisions &
-	// supersession (MEM-010), and single-fact forgetting (MEM-011). Public facet
-	// only.
+	// supersession (MEM-010), single-fact forgetting (MEM-011), and content-free
+	// memory lifecycle observability (MEM-012). Public facet only.
 	SetMemoryAutoExtractEnabled(ctx context.Context, in *SetMemoryAutoExtractEnabledRequest, opts ...grpc.CallOption) (*MemorySettings, error)
 	ListMemoryNoteRevisions(ctx context.Context, in *ListMemoryNoteRevisionsRequest, opts ...grpc.CallOption) (*ListMemoryNoteRevisionsResponse, error)
 	SupersedeMemoryNote(ctx context.Context, in *SupersedeMemoryNoteRequest, opts ...grpc.CallOption) (*SupersedeMemoryNoteResponse, error)
 	RevertMemoryNoteRevision(ctx context.Context, in *RevertMemoryNoteRevisionRequest, opts ...grpc.CallOption) (*RevertMemoryNoteRevisionResponse, error)
 	DeleteMemoryNote(ctx context.Context, in *DeleteMemoryNoteRequest, opts ...grpc.CallOption) (*DeleteMemoryNoteResponse, error)
+	ListMemoryTraces(ctx context.Context, in *ListMemoryTracesRequest, opts ...grpc.CallOption) (*ListMemoryTracesResponse, error)
 	// Internal facet only.
 	ListMemoryTools(ctx context.Context, in *ListMemoryToolsRequest, opts ...grpc.CallOption) (*ListMemoryToolsResponse, error)
 	CallMemoryTool(ctx context.Context, in *CallMemoryToolRequest, opts ...grpc.CallOption) (*CallMemoryToolResponse, error)
+	RecordMemoryTraces(ctx context.Context, in *RecordMemoryTracesRequest, opts ...grpc.CallOption) (*RecordMemoryTracesResponse, error)
+	RecordToolEvidence(ctx context.Context, in *RecordToolEvidenceRequest, opts ...grpc.CallOption) (*RecordToolEvidenceResponse, error)
 }
 
 type memoryServiceClient struct {
@@ -342,6 +348,16 @@ func (c *memoryServiceClient) DeleteMemoryNote(ctx context.Context, in *DeleteMe
 	return out, nil
 }
 
+func (c *memoryServiceClient) ListMemoryTraces(ctx context.Context, in *ListMemoryTracesRequest, opts ...grpc.CallOption) (*ListMemoryTracesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMemoryTracesResponse)
+	err := c.cc.Invoke(ctx, MemoryService_ListMemoryTraces_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *memoryServiceClient) ListMemoryTools(ctx context.Context, in *ListMemoryToolsRequest, opts ...grpc.CallOption) (*ListMemoryToolsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListMemoryToolsResponse)
@@ -362,13 +378,33 @@ func (c *memoryServiceClient) CallMemoryTool(ctx context.Context, in *CallMemory
 	return out, nil
 }
 
+func (c *memoryServiceClient) RecordMemoryTraces(ctx context.Context, in *RecordMemoryTracesRequest, opts ...grpc.CallOption) (*RecordMemoryTracesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordMemoryTracesResponse)
+	err := c.cc.Invoke(ctx, MemoryService_RecordMemoryTraces_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memoryServiceClient) RecordToolEvidence(ctx context.Context, in *RecordToolEvidenceRequest, opts ...grpc.CallOption) (*RecordToolEvidenceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordToolEvidenceResponse)
+	err := c.cc.Invoke(ctx, MemoryService_RecordToolEvidence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MemoryServiceServer is the server API for MemoryService service.
 // All implementations must embed UnimplementedMemoryServiceServer
 // for forward compatibility.
 //
 // The public facet is everything a client needs to read and decide; the
-// internal facet is ListMemoryTools and CallMemoryTool, which the runtime
-// calls over the internal channel to wire and run memory tools dynamically.
+// internal facet is ListMemoryTools, CallMemoryTool, RecordMemoryTraces, and
+// RecordToolEvidence, which the runtime calls over the internal channel.
 // The split is enforced by method name at the identity layer, so all of these
 // names must stay stable.
 type MemoryServiceServer interface {
@@ -397,16 +433,19 @@ type MemoryServiceServer interface {
 	SetMemorySensitivityOverride(context.Context, *SetMemorySensitivityOverrideRequest) (*MemorySensitivityOverride, error)
 	DeleteMemorySensitivityOverride(context.Context, *DeleteMemorySensitivityOverrideRequest) (*DeleteMemorySensitivityOverrideResponse, error)
 	// Local candidate extraction toggle (MEM-009), reversible belief revisions &
-	// supersession (MEM-010), and single-fact forgetting (MEM-011). Public facet
-	// only.
+	// supersession (MEM-010), single-fact forgetting (MEM-011), and content-free
+	// memory lifecycle observability (MEM-012). Public facet only.
 	SetMemoryAutoExtractEnabled(context.Context, *SetMemoryAutoExtractEnabledRequest) (*MemorySettings, error)
 	ListMemoryNoteRevisions(context.Context, *ListMemoryNoteRevisionsRequest) (*ListMemoryNoteRevisionsResponse, error)
 	SupersedeMemoryNote(context.Context, *SupersedeMemoryNoteRequest) (*SupersedeMemoryNoteResponse, error)
 	RevertMemoryNoteRevision(context.Context, *RevertMemoryNoteRevisionRequest) (*RevertMemoryNoteRevisionResponse, error)
 	DeleteMemoryNote(context.Context, *DeleteMemoryNoteRequest) (*DeleteMemoryNoteResponse, error)
+	ListMemoryTraces(context.Context, *ListMemoryTracesRequest) (*ListMemoryTracesResponse, error)
 	// Internal facet only.
 	ListMemoryTools(context.Context, *ListMemoryToolsRequest) (*ListMemoryToolsResponse, error)
 	CallMemoryTool(context.Context, *CallMemoryToolRequest) (*CallMemoryToolResponse, error)
+	RecordMemoryTraces(context.Context, *RecordMemoryTracesRequest) (*RecordMemoryTracesResponse, error)
+	RecordToolEvidence(context.Context, *RecordToolEvidenceRequest) (*RecordToolEvidenceResponse, error)
 	mustEmbedUnimplementedMemoryServiceServer()
 }
 
@@ -489,11 +528,20 @@ func (UnimplementedMemoryServiceServer) RevertMemoryNoteRevision(context.Context
 func (UnimplementedMemoryServiceServer) DeleteMemoryNote(context.Context, *DeleteMemoryNoteRequest) (*DeleteMemoryNoteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteMemoryNote not implemented")
 }
+func (UnimplementedMemoryServiceServer) ListMemoryTraces(context.Context, *ListMemoryTracesRequest) (*ListMemoryTracesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListMemoryTraces not implemented")
+}
 func (UnimplementedMemoryServiceServer) ListMemoryTools(context.Context, *ListMemoryToolsRequest) (*ListMemoryToolsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMemoryTools not implemented")
 }
 func (UnimplementedMemoryServiceServer) CallMemoryTool(context.Context, *CallMemoryToolRequest) (*CallMemoryToolResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CallMemoryTool not implemented")
+}
+func (UnimplementedMemoryServiceServer) RecordMemoryTraces(context.Context, *RecordMemoryTracesRequest) (*RecordMemoryTracesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordMemoryTraces not implemented")
+}
+func (UnimplementedMemoryServiceServer) RecordToolEvidence(context.Context, *RecordToolEvidenceRequest) (*RecordToolEvidenceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordToolEvidence not implemented")
 }
 func (UnimplementedMemoryServiceServer) mustEmbedUnimplementedMemoryServiceServer() {}
 func (UnimplementedMemoryServiceServer) testEmbeddedByValue()                       {}
@@ -948,6 +996,24 @@ func _MemoryService_DeleteMemoryNote_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _MemoryService_ListMemoryTraces_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMemoryTracesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).ListMemoryTraces(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_ListMemoryTraces_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).ListMemoryTraces(ctx, req.(*ListMemoryTracesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _MemoryService_ListMemoryTools_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListMemoryToolsRequest)
 	if err := dec(in); err != nil {
@@ -980,6 +1046,42 @@ func _MemoryService_CallMemoryTool_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MemoryServiceServer).CallMemoryTool(ctx, req.(*CallMemoryToolRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_RecordMemoryTraces_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordMemoryTracesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).RecordMemoryTraces(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_RecordMemoryTraces_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).RecordMemoryTraces(ctx, req.(*RecordMemoryTracesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _MemoryService_RecordToolEvidence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordToolEvidenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemoryServiceServer).RecordToolEvidence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: MemoryService_RecordToolEvidence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemoryServiceServer).RecordToolEvidence(ctx, req.(*RecordToolEvidenceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1088,12 +1190,24 @@ var MemoryService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _MemoryService_DeleteMemoryNote_Handler,
 		},
 		{
+			MethodName: "ListMemoryTraces",
+			Handler:    _MemoryService_ListMemoryTraces_Handler,
+		},
+		{
 			MethodName: "ListMemoryTools",
 			Handler:    _MemoryService_ListMemoryTools_Handler,
 		},
 		{
 			MethodName: "CallMemoryTool",
 			Handler:    _MemoryService_CallMemoryTool_Handler,
+		},
+		{
+			MethodName: "RecordMemoryTraces",
+			Handler:    _MemoryService_RecordMemoryTraces_Handler,
+		},
+		{
+			MethodName: "RecordToolEvidence",
+			Handler:    _MemoryService_RecordToolEvidence_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

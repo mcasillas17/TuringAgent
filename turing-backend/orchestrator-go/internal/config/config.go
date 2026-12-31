@@ -119,6 +119,10 @@ type Config struct {
 	LocalEmbeddingsURL       string
 	LocalEmbeddingsModel     string
 	LocalEmbeddingsTimeoutMS int
+	// Tool evidence capture policy (MEM-015): allowlisted read-only non-secret
+	// tools and per-excerpt byte ceiling (default 8 KiB, max 16 KiB).
+	ToolEvidenceAllowlist []string
+	ToolEvidenceMaxBytes  int
 	// DeprecatedKeys holds one sentence for each OLLAMA_* setting read because
 	// its TURING_LOCAL_* replacement was unset, for startup to log.
 	DeprecatedKeys []string
@@ -442,6 +446,17 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	webTimeoutMS, err := positiveIntValue("TURING_WEB_TIMEOUT_MS", defaultWebTimeoutMS)
 	if err != nil {
 		return Config{}, err
+	}
+	toolEvidenceAllowlist, err := egress.ParseToolEvidenceAllowlist(env["TURING_TOOL_EVIDENCE_ALLOWLIST"])
+	if err != nil {
+		return Config{}, fmt.Errorf("TURING_TOOL_EVIDENCE_ALLOWLIST: %w", err)
+	}
+	toolEvidenceMaxBytes, err := positiveIntValue("TURING_TOOL_EVIDENCE_MAX_BYTES", egress.DefaultToolEvidenceMaxBytes)
+	if err != nil {
+		return Config{}, err
+	}
+	if toolEvidenceMaxBytes > egress.MaxToolEvidenceBytes {
+		return Config{}, fmt.Errorf("TURING_TOOL_EVIDENCE_MAX_BYTES must be between 1 and %d", egress.MaxToolEvidenceBytes)
 	}
 	if webTimeoutMS > maxWebTimeoutMS {
 		return Config{}, fmt.Errorf("TURING_WEB_TIMEOUT_MS must be between 1 and %d", maxWebTimeoutMS)
@@ -837,6 +852,8 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		LocalEmbeddingsURL:          localEmbeddingsURL,
 		LocalEmbeddingsModel:        localEmbeddingsModel,
 		LocalEmbeddingsTimeoutMS:    localEmbeddingsTimeoutMS,
+		ToolEvidenceAllowlist:       toolEvidenceAllowlist,
+		ToolEvidenceMaxBytes:        toolEvidenceMaxBytes,
 		DeprecatedKeys:              deprecated,
 		OpenAIBaseURL:               openAIBaseURL,
 		FilesMCPEnabled:             filesMCPEnabled,

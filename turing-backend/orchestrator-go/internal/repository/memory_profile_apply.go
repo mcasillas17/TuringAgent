@@ -203,6 +203,17 @@ func (r *Repository) finalizeRecoveredApply(ctx context.Context, vault *memoryfi
 	// words are already in the user's own profile; the row is the only thing
 	// that records it, and refusing to finish would leave a proposal claimed
 	// and undecidable until the cascade happened to remove it.
+	if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+		SessionID:   candidate.SourceSessionID,
+		EventKind:   MemoryTraceEventPromoted,
+		SourceKind:  MemoryTraceSourceVault,
+		Reason:      MemoryTraceReasonProfileApplied,
+		CandidateID: candidate.CandidateID,
+		MessageID:   candidate.SourceMessageID,
+		TargetTier:  MemoryTraceTierProfile,
+	}); err != nil {
+		return err
+	}
 	if err := consumeMemoryCandidateTx(ctx, tx, candidate, MemoryCandidateStatePromoted, removed, appliedHash, false); err != nil {
 		return err
 	}

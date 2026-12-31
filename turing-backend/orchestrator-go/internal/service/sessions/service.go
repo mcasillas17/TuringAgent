@@ -12,6 +12,7 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/auth"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/persisttime"
@@ -899,19 +900,31 @@ func (s *Server) RecallMessages(ctx context.Context, req *turingv1.RecallMessage
 		roles = filter.GetRoles()
 		contentTypes = filter.GetContentTypes()
 	}
+	// Only the internal runtime identity may attribute a RecallMessages call
+	// to a run_id (writing MEM-012 retrieval traces and files.* flow taint).
+	// Public clients and read-only paired devices cannot inject traces onto
+	// arbitrary runs by setting run_id on a read RPC.
+	traceRunID := strings.TrimSpace(req.GetRunId())
+	if _, isPublic := auth.PrincipalFromContext(ctx); isPublic {
+		traceRunID = ""
+	} else if svcID, hasSvc := auth.ServiceIdentityFromContext(ctx); hasSvc && svcID != "runtime" {
+		traceRunID = ""
+	}
 	hits, err := s.repo.RecallMessages(ctx, repository.RecallMessagesInput{
-		Terms:            req.GetTerms(),
-		MatchMode:        matchMode,
-		IncludeSessionID: req.GetIncludeSessionId(),
-		ExcludeSessionID: req.GetExcludeSessionId(),
-		CurrentSessionID: req.GetCurrentSessionId(),
-		Roles:            roles,
-		ContentTypes:     contentTypes,
-		CreatedAfter:     createdAfter,
-		CreatedBefore:    createdBefore,
-		Limit:            int(req.GetLimit()),
-		SemanticQuery:    req.GetSemanticQuery(),
-		Embedder:         s.embedder,
+		Terms:               req.GetTerms(),
+		MatchMode:           matchMode,
+		IncludeSessionID:    req.GetIncludeSessionId(),
+		ExcludeSessionID:    req.GetExcludeSessionId(),
+		CurrentSessionID:    req.GetCurrentSessionId(),
+		Roles:               roles,
+		ContentTypes:        contentTypes,
+		CreatedAfter:        createdAfter,
+		CreatedBefore:       createdBefore,
+		Limit:               int(req.GetLimit()),
+		SemanticQuery:       req.GetSemanticQuery(),
+		Embedder:            s.embedder,
+		RunID:               traceRunID,
+		ExcludeToolEvidence: req.GetExcludeToolEvidence(),
 	})
 	if err != nil {
 		if errors.Is(err, repository.ErrInvalidRecallRequest) {
@@ -925,13 +938,31 @@ func (s *Server) RecallMessages(ctx context.Context, req *turingv1.RecallMessage
 func mapRecallHits(hits []repository.RecallHit) []*turingv1.RecallHit {
 	out := make([]*turingv1.RecallHit, 0, len(hits))
 	for _, hit := range hits {
-		out = append(out, &turingv1.RecallHit{
+		mapped := &turingv1.RecallHit{
 			Message:      mapMessage(hit.Message.SessionID, hit.Message),
 			Score:        hit.Score,
 			MatchedTerms: int32(hit.MatchedTerms),
 			Snippet:      hit.Snippet,
 			MatchSources: append([]string(nil), hit.MatchSources...),
-		})
+		}
+		if hit.ToolEvidence != nil {
+			var createdAt *timestamppb.Timestamp
+			if parsed, err := parseSessionTimestamp(hit.ToolEvidence.CreatedAt); err == nil {
+				createdAt = parsed
+			}
+			mapped.ToolEvidence = &turingv1.ToolEvidenceAttribution{
+				EvidenceId:  hit.ToolEvidence.EvidenceID,
+				SessionId:   hit.ToolEvidence.SessionID,
+				RunId:       hit.ToolEvidence.RunID,
+				ToolCallId:  hit.ToolEvidence.ToolCallID,
+				ServerName:  hit.ToolEvidence.ServerName,
+				ToolName:    hit.ToolEvidence.ToolName,
+				SourceLabel: hit.ToolEvidence.SourceLabel,
+				TrustClass:  hit.ToolEvidence.TrustClass,
+				CreatedAt:   createdAt,
+			}
+		}
+		out = append(out, mapped)
 	}
 	return out
 }

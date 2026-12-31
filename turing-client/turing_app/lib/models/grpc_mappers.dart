@@ -3635,6 +3635,136 @@ class GrpcMappers {
     );
   }
 
+  static model_memory.MemoryTrace memoryTraceToModel(
+    memorypb.MemoryTrace trace,
+  ) {
+    return model_memory.MemoryTrace(
+      traceId: trace.traceId,
+      sessionId: trace.sessionId,
+      runId: trace.runId,
+      eventKind: _memoryTraceEventKindToModel(trace.eventKind),
+      sourceKind: _memoryTraceSourceKindToModel(trace.sourceKind),
+      reason: trace.reason,
+      scoreBucket: _memoryTraceScoreBucketToModel(trace.scoreBucket),
+      rank: trace.rank,
+      noteId: trace.noteId,
+      candidateId: trace.candidateId,
+      revisionId: trace.revisionId,
+      messageId: trace.messageId,
+      toolEvidenceId: trace.toolEvidenceId,
+      targetTier: trace.targetTier,
+      sensitivity: memorySensitivityToModel(trace.sensitivity),
+      destinationKind: trace.destinationKind,
+      createdAt: trace.hasCreatedAt()
+          ? _timestampToDateTime(trace.createdAt)
+          : null,
+    );
+  }
+
+  static model_memory.MemoryTracesPage memoryTracesPageToModel(
+    memorypb.ListMemoryTracesResponse response,
+  ) {
+    return model_memory.MemoryTracesPage(
+      traces: response.traces.map(memoryTraceToModel).toList(),
+      nextCursor: response.hasPage() ? response.page.nextCursor : '',
+    );
+  }
+
+  static memorypb.MemoryTraceEventKind memoryTraceEventKindToProto(
+    model_memory.MemoryTraceEventKind kind,
+  ) {
+    switch (kind) {
+      case model_memory.MemoryTraceEventKind.unspecified:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_UNSPECIFIED;
+      case model_memory.MemoryTraceEventKind.retrieved:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_RETRIEVED;
+      case model_memory.MemoryTraceEventKind.injected:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_INJECTED;
+      case model_memory.MemoryTraceEventKind.suppressed:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_SUPPRESSED;
+      case model_memory.MemoryTraceEventKind.extracted:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_EXTRACTED;
+      case model_memory.MemoryTraceEventKind.promoted:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_PROMOTED;
+      case model_memory.MemoryTraceEventKind.rejected:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_REJECTED;
+      case model_memory.MemoryTraceEventKind.superseded:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_SUPERSEDED;
+      case model_memory.MemoryTraceEventKind.reverted:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_REVERTED;
+      case model_memory.MemoryTraceEventKind.deleted:
+        return memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_DELETED;
+    }
+  }
+
+  static model_memory.MemoryTraceEventKind _memoryTraceEventKindToModel(
+    memorypb.MemoryTraceEventKind kind,
+  ) {
+    switch (kind) {
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_RETRIEVED:
+        return model_memory.MemoryTraceEventKind.retrieved;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_INJECTED:
+        return model_memory.MemoryTraceEventKind.injected;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_SUPPRESSED:
+        return model_memory.MemoryTraceEventKind.suppressed;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_EXTRACTED:
+        return model_memory.MemoryTraceEventKind.extracted;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_PROMOTED:
+        return model_memory.MemoryTraceEventKind.promoted;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_REJECTED:
+        return model_memory.MemoryTraceEventKind.rejected;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_SUPERSEDED:
+        return model_memory.MemoryTraceEventKind.superseded;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_REVERTED:
+        return model_memory.MemoryTraceEventKind.reverted;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_DELETED:
+        return model_memory.MemoryTraceEventKind.deleted;
+      case memorypb.MemoryTraceEventKind.MEMORY_TRACE_EVENT_KIND_UNSPECIFIED:
+        return model_memory.MemoryTraceEventKind.unspecified;
+    }
+    return model_memory.MemoryTraceEventKind.unspecified;
+  }
+
+  static model_memory.MemoryTraceSourceKind _memoryTraceSourceKindToModel(
+    memorypb.MemoryTraceSourceKind source,
+  ) {
+    switch (source) {
+      case memorypb.MemoryTraceSourceKind.MEMORY_TRACE_SOURCE_KIND_PINNED:
+        return model_memory.MemoryTraceSourceKind.pinned;
+      case memorypb.MemoryTraceSourceKind.MEMORY_TRACE_SOURCE_KIND_LEXICAL:
+        return model_memory.MemoryTraceSourceKind.lexical;
+      case memorypb.MemoryTraceSourceKind.MEMORY_TRACE_SOURCE_KIND_CJK:
+        return model_memory.MemoryTraceSourceKind.cjk;
+      case memorypb.MemoryTraceSourceKind.MEMORY_TRACE_SOURCE_KIND_SEMANTIC:
+        return model_memory.MemoryTraceSourceKind.semantic;
+      case memorypb.MemoryTraceSourceKind.MEMORY_TRACE_SOURCE_KIND_TOOL_EVIDENCE:
+        return model_memory.MemoryTraceSourceKind.toolEvidence;
+      case memorypb.MemoryTraceSourceKind.MEMORY_TRACE_SOURCE_KIND_VAULT:
+        return model_memory.MemoryTraceSourceKind.vault;
+      case memorypb.MemoryTraceSourceKind.MEMORY_TRACE_SOURCE_KIND_UNSPECIFIED:
+        return model_memory.MemoryTraceSourceKind.unspecified;
+    }
+    return model_memory.MemoryTraceSourceKind.unspecified;
+  }
+
+  static model_memory.MemoryTraceScoreBucket _memoryTraceScoreBucketToModel(
+    memorypb.MemoryTraceScoreBucket bucket,
+  ) {
+    switch (bucket) {
+      case memorypb.MemoryTraceScoreBucket.MEMORY_TRACE_SCORE_BUCKET_HIGH:
+        return model_memory.MemoryTraceScoreBucket.high;
+      case memorypb.MemoryTraceScoreBucket.MEMORY_TRACE_SCORE_BUCKET_MEDIUM:
+        return model_memory.MemoryTraceScoreBucket.medium;
+      case memorypb.MemoryTraceScoreBucket.MEMORY_TRACE_SCORE_BUCKET_LOW:
+        return model_memory.MemoryTraceScoreBucket.low;
+      case memorypb.MemoryTraceScoreBucket.MEMORY_TRACE_SCORE_BUCKET_PINNED:
+        return model_memory.MemoryTraceScoreBucket.pinned;
+      case memorypb.MemoryTraceScoreBucket.MEMORY_TRACE_SCORE_BUCKET_UNSPECIFIED:
+        return model_memory.MemoryTraceScoreBucket.unspecified;
+    }
+    return model_memory.MemoryTraceScoreBucket.unspecified;
+  }
+
   static model_memory.MessageDeletionResult messageDeletionResultToModel(
     sessionpb.DeleteMessageResponse response,
   ) {

@@ -310,6 +310,16 @@ func (r *Repository) PurgeExpiredAutoExtractedCandidates(ctx context.Context, cu
 			if err := recordAuditTx(ctx, tx, "", "system", "", "memory.candidate.expired", item.candidateID, string(payload)); err != nil {
 				return
 			}
+			if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+				SessionID:   item.sessionID,
+				EventKind:   MemoryTraceEventDeleted,
+				SourceKind:  MemoryTraceSourceVault,
+				Reason:      MemoryTraceReasonExpiredAutoExtract,
+				CandidateID: item.candidateID,
+				TargetTier:  candidateTargetTier(item.kind),
+			}); err != nil {
+				return
+			}
 			if tx.Commit() == nil {
 				purged++
 			}

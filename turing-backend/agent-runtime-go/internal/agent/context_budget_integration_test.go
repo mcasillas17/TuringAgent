@@ -365,7 +365,7 @@ func TestBuildBudgetedContextWithRecallDoesNotReturnOmittedRecall(t *testing.T) 
 	provider := &budgetCapturingProvider{window: 700, output: 100}
 	assistant := NewGeneralAssistant(nil, nil, nil)
 
-	budgeted, recallMessage, err := assistant.buildBudgetedContextWithRecall(
+	budgeted, recallMessage, _, err := assistant.buildBudgetedContextWithRecall(
 		context.Background(),
 		provider,
 		testJob(),
@@ -378,11 +378,11 @@ func TestBuildBudgetedContextWithRecallDoesNotReturnOmittedRecall(t *testing.T) 
 		nil,
 		[]llm.ChatMessage{{Role: "user", Content: "current question"}},
 		nil,
-		func(context.Context, []llm.ChatMessage) (llm.ChatMessage, bool) {
+		func(context.Context, []llm.ChatMessage) (llm.ChatMessage, []memory.Excerpt, bool) {
 			return llm.ChatMessage{
 				Role:    "system",
 				Content: strings.Repeat("oversized recall ", 100),
-			}, true
+			}, nil, true
 		},
 	)
 	if err != nil {

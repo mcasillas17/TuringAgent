@@ -571,8 +571,25 @@ func (r *Repository) SupersedeMemoryNote(ctx context.Context, input SupersedeMem
 		if err != nil {
 			return MemoryNote{}, MemoryNoteRevision{}, err
 		}
-		if err := recordAuditTx(ctx, tx, "", "client", "", "memory.note.superseded", supersedesNoteID, string(otherPayload)); err != nil {
+		if err := recordAuditAtTx(ctx, tx, "", "client", "", "memory.note.superseded", supersedesNoteID, string(otherPayload), updatedAt); err != nil {
 			return MemoryNote{}, MemoryNoteRevision{}, err
+		}
+		if otherSessionID, sessErr := latestEvidenceSessionForNoteTx(ctx, tx, supersedesNoteID); sessErr != nil {
+			return MemoryNote{}, MemoryNoteRevision{}, sessErr
+		} else if otherSessionID != "" {
+			if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+				SessionID:   otherSessionID,
+				EventKind:   MemoryTraceEventSuperseded,
+				SourceKind:  MemoryTraceSourceVault,
+				Reason:      MemoryTraceReasonSupersededByNewer,
+				NoteID:      supersedesNoteID,
+				RevisionID:  rev.RevisionID,
+				TargetTier:  MemoryTraceTierBelief,
+				Sensitivity: otherNote.Sensitivity,
+				CreatedAt:   updatedAt,
+			}); err != nil {
+				return MemoryNote{}, MemoryNoteRevision{}, err
+			}
 		}
 	}
 
@@ -597,6 +614,7 @@ func (r *Repository) SupersedeMemoryNote(ctx context.Context, input SupersedeMem
 	}
 
 	auditPayloadMap := map[string]any{
+		"revisionId":     rev.RevisionID,
 		"revisionNumber": rev.RevisionNumber,
 		"preimageHash":   rev.PreimageHash,
 		"postimageHash":  rev.PostimageHash,
@@ -611,8 +629,37 @@ func (r *Repository) SupersedeMemoryNote(ctx context.Context, input SupersedeMem
 	if err != nil {
 		return MemoryNote{}, MemoryNoteRevision{}, err
 	}
-	if err := recordAuditTx(ctx, tx, "", "client", "", "memory.note.superseded", note.NoteID, string(auditPayload)); err != nil {
+	if err := recordAuditAtTx(ctx, tx, "", "client", "", "memory.note.superseded", note.NoteID, string(auditPayload), updatedAt); err != nil {
 		return MemoryNote{}, MemoryNoteRevision{}, err
+	}
+	traceSessionID := ""
+	if hasCandidate {
+		traceSessionID = candidate.SourceSessionID
+	} else if evSess, sessErr := latestEvidenceSessionForNoteTx(ctx, tx, note.NoteID); sessErr != nil {
+		return MemoryNote{}, MemoryNoteRevision{}, sessErr
+	} else {
+		traceSessionID = evSess
+	}
+	if traceSessionID != "" {
+		candID := ""
+		if hasCandidate {
+			candID = candidate.CandidateID
+		}
+		if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+			SessionID:   traceSessionID,
+			EventKind:   MemoryTraceEventSuperseded,
+			SourceKind:  MemoryTraceSourceVault,
+			Reason:      MemoryTraceReasonUserSuperseded,
+			NoteID:      note.NoteID,
+			CandidateID: candID,
+			RevisionID:  rev.RevisionID,
+			MessageID:   sourceMessageID,
+			TargetTier:  MemoryTraceTierBelief,
+			Sensitivity: note.Sensitivity,
+			CreatedAt:   updatedAt,
+		}); err != nil {
+			return MemoryNote{}, MemoryNoteRevision{}, err
+		}
 	}
 
 	updatedNote, err := memoryNoteByID(ctx, tx, note.NoteID)
@@ -810,7 +857,9 @@ func (r *Repository) RevertMemoryNoteRevision(ctx context.Context, input RevertM
 		return MemoryNote{}, MemoryNoteRevision{}, err
 	}
 
+	revertedAt := now()
 	auditPayload, err := json.Marshal(map[string]any{
+		"revisionId":       rev.RevisionID,
 		"revisionNumber":   rev.RevisionNumber,
 		"targetRevisionId": targetRev.RevisionID,
 		"preimageHash":     rev.PreimageHash,
@@ -819,8 +868,25 @@ func (r *Repository) RevertMemoryNoteRevision(ctx context.Context, input RevertM
 	if err != nil {
 		return MemoryNote{}, MemoryNoteRevision{}, err
 	}
-	if err := recordAuditTx(ctx, tx, "", "client", "", "memory.note.reverted", note.NoteID, string(auditPayload)); err != nil {
+	if err := recordAuditAtTx(ctx, tx, "", "client", "", "memory.note.reverted", note.NoteID, string(auditPayload), revertedAt); err != nil {
 		return MemoryNote{}, MemoryNoteRevision{}, err
+	}
+	if traceSessionID, sessErr := latestEvidenceSessionForNoteTx(ctx, tx, note.NoteID); sessErr != nil {
+		return MemoryNote{}, MemoryNoteRevision{}, sessErr
+	} else if traceSessionID != "" {
+		if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+			SessionID:   traceSessionID,
+			EventKind:   MemoryTraceEventReverted,
+			SourceKind:  MemoryTraceSourceVault,
+			Reason:      MemoryTraceReasonUserReverted,
+			NoteID:      note.NoteID,
+			RevisionID:  rev.RevisionID,
+			TargetTier:  MemoryTraceTierBelief,
+			Sensitivity: note.Sensitivity,
+			CreatedAt:   revertedAt,
+		}); err != nil {
+			return MemoryNote{}, MemoryNoteRevision{}, err
+		}
 	}
 
 	updatedNote, err := memoryNoteByID(ctx, tx, note.NoteID)
@@ -882,6 +948,10 @@ func (r *Repository) DeleteMemoryNote(ctx context.Context, noteID string, expect
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	traceSessionID, err := latestEvidenceSessionForNoteTx(ctx, tx, noteID)
+	if err != nil {
+		return false, err
+	}
 	if _, err := tx.ExecContext(ctx, `
 		DELETE FROM memory_sensitivity_overrides WHERE target_kind = ? AND target_id = ?
 	`, MemorySensitivityTargetNote, noteID); err != nil {
@@ -904,12 +974,26 @@ func (r *Repository) DeleteMemoryNote(ctx context.Context, noteID string, expect
 	`, scrubbedAuditPayload, noteID); err != nil {
 		return false, err
 	}
+	deletedAt := now()
 	payload, err := json.Marshal(map[string]any{"deleted": true})
 	if err != nil {
 		return false, err
 	}
-	if err := recordAuditTx(ctx, tx, "", "client", "", "memory.note.deleted", noteID, string(payload)); err != nil {
+	if err := recordAuditAtTx(ctx, tx, "", "client", "", "memory.note.deleted", noteID, string(payload), deletedAt); err != nil {
 		return false, err
+	}
+	if traceSessionID != "" {
+		if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+			SessionID:  traceSessionID,
+			EventKind:  MemoryTraceEventDeleted,
+			SourceKind: MemoryTraceSourceVault,
+			Reason:     MemoryTraceReasonUserDeleted,
+			NoteID:     noteID,
+			TargetTier: MemoryTraceTierBelief,
+			CreatedAt:  deletedAt,
+		}); err != nil {
+			return false, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return false, err

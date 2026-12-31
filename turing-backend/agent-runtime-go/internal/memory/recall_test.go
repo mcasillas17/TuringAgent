@@ -358,7 +358,7 @@ func TestRankServerPreparedKeepsLexicalMatchesAheadOfSemanticOnlyAcrossScopes(t 
 			MatchSources: []string{"lexical"},
 		},
 	}
-	prepared := prepareServerRecallHits(hits, defaultMaxChars)
+	prepared := prepareServerRecallHits(hits, defaultMaxChars, true)
 	got := rankServerPrepared(prepared, "session-now", inContextKeys([]llm.ChatMessage{{MessageID: "other", Role: "user", Content: "other"}}), 1, defaultMaxChars)
 	if len(got) != 1 || got[0].MessageID != "lex-curr" {
 		t.Fatalf("rankServerPrepared = %+v, want exact lexical match lex-curr ahead of earlier semantic-only hit", got)

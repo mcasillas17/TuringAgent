@@ -87,7 +87,7 @@ func (s *Server) CallMemoryTool(ctx context.Context, req *turingv1.CallMemoryToo
 		return nil, status.Error(codes.FailedPrecondition, "the memory vault is not available")
 	}
 
-	if _, _, _, err := s.checkMemoryTierAccess(ctx, req.GetRunId(), tool.name); err != nil {
+	if _, _, _, err := s.checkMemoryTierAccess(ctx, run, tool.name); err != nil {
 		return nil, err
 	}
 
@@ -149,7 +149,7 @@ func (s *Server) CallMemoryTool(ctx context.Context, req *turingv1.CallMemoryToo
 	if err := s.validateMemoryDecision(ctx, req.GetRunId(), tool.name, "egress consent changed before dispatch"); err != nil {
 		return nil, err
 	}
-	tierSettings, runPolicy, hasRunPolicy, err := s.checkMemoryTierAccess(ctx, req.GetRunId(), tool.name)
+	tierSettings, runPolicy, hasRunPolicy, err := s.checkMemoryTierAccess(ctx, run, tool.name)
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +171,7 @@ func (s *Server) CallMemoryTool(ctx context.Context, req *turingv1.CallMemoryToo
 
 func (s *Server) checkMemoryTierAccess(
 	ctx context.Context,
-	runID string,
+	run repository.Run,
 	toolName string,
 ) (repository.MemoryTierSettings, repository.EffectiveMemoryPolicy, bool, error) {
 	tierSettings, err := s.repo.MemorySettings(ctx)
@@ -180,19 +180,50 @@ func (s *Server) checkMemoryTierAccess(
 			status.Error(codes.Internal, "read memory settings failed")
 	}
 	if !tierSettings.Enabled {
+		_, _ = s.repo.RecordMemoryTrace(ctx, repository.MemoryTraceInput{
+			SessionID:  run.SessionID,
+			RunID:      run.RunID,
+			EventKind:  repository.MemoryTraceEventSuppressed,
+			SourceKind: repository.MemoryTraceSourceVault,
+			Reason:     repository.MemoryTraceReasonMemoryDisabled,
+			TargetTier: repository.MemoryTraceTierBelief,
+		})
 		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
 			status.Error(codes.FailedPrecondition, "memory is turned off")
 	}
 	if !tierSettingsAllowTool(tierSettings, toolName) {
+		_, _ = s.repo.RecordMemoryTrace(ctx, repository.MemoryTraceInput{
+			SessionID:  run.SessionID,
+			RunID:      run.RunID,
+			EventKind:  repository.MemoryTraceEventSuppressed,
+			SourceKind: repository.MemoryTraceSourceVault,
+			Reason:     repository.MemoryTraceReasonTierDisabled,
+			TargetTier: repository.MemoryTraceTierBelief,
+		})
 		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
 			status.Error(codes.FailedPrecondition, "this memory tier is turned off")
 	}
-	runPolicy, hasPolicy, err := s.repo.RunMemoryPolicy(ctx, runID)
+	runPolicy, hasPolicy, err := s.repo.RunMemoryPolicy(ctx, run.RunID)
 	if err != nil {
 		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
 			status.Error(codes.Internal, "read run memory policy failed")
 	}
 	if hasPolicy && !runPolicy.AllowsMemoryTool(toolName) {
+		reason := repository.MemoryTraceReasonSessionControlOff
+		if sessSettings, sessErr := s.repo.GetSessionMemorySettings(ctx, run.SessionID); sessErr == nil {
+			sessionEffective := repository.ResolveEffectiveMemoryPolicy(tierSettings, sessSettings.Control, nil)
+			if sessionEffective.AllowsMemoryTool(toolName) {
+				reason = repository.MemoryTraceReasonTurnControlOff
+			}
+		}
+		_, _ = s.repo.RecordMemoryTrace(ctx, repository.MemoryTraceInput{
+			SessionID:  run.SessionID,
+			RunID:      run.RunID,
+			EventKind:  repository.MemoryTraceEventSuppressed,
+			SourceKind: repository.MemoryTraceSourceVault,
+			Reason:     reason,
+			TargetTier: repository.MemoryTraceTierBelief,
+		})
 		return repository.MemoryTierSettings{}, repository.EffectiveMemoryPolicy{}, false,
 			status.Error(codes.FailedPrecondition, "this memory tier is turned off for this run")
 	}
@@ -370,9 +401,15 @@ func (s *Server) callSearch(ctx context.Context, run repository.Run, args map[st
 		return nil, memoryError(err, "memory search failed")
 	}
 	notes := make([]repository.MemoryNote, len(hits))
+	returnedIDs := make(map[string]struct{}, len(hits))
 	readLocalOnly := false
+	destKind := dest.DestinationKind
+	if destKind == "" {
+		destKind = backendegress.DestinationLocal
+	}
 	for index, hit := range hits {
 		notes[index] = hit.Note
+		returnedIDs[hit.Note.NoteID] = struct{}{}
 		if backendegress.NormalizeSensitivity(hit.Note.Sensitivity) == backendegress.SensitivityLocalOnly {
 			readLocalOnly = true
 		}
@@ -394,6 +431,45 @@ func (s *Server) callSearch(ctx context.Context, run repository.Run, args map[st
 		if err := s.repo.RecordRunFlowTaint(ctx, run.RunID, backendegress.FlowTaintLocalOnlyMemory); err != nil {
 			return nil, status.Error(codes.Internal, "record memory flow taint failed")
 		}
+	}
+	traceBatch := make([]repository.MemoryTraceInput, 0, len(hits)+10)
+	for index, hit := range hits {
+		sourceKind := hit.MatchSource
+		if sourceKind == "" {
+			sourceKind = repository.MemoryTraceSourceLexical
+		}
+		rank := index + 1
+		traceBatch = append(traceBatch, repository.MemoryTraceInput{
+			SessionID:       run.SessionID,
+			RunID:           run.RunID,
+			EventKind:       repository.MemoryTraceEventRetrieved,
+			SourceKind:      sourceKind,
+			Reason:          repository.MemoryTraceReasonMemorySearch,
+			ScoreBucket:     repository.MemoryTraceScoreBucketFor(sourceKind, hit.Score, rank),
+			Rank:            rank,
+			NoteID:          hit.Note.NoteID,
+			TargetTier:      repository.MemoryTraceTierBelief,
+			Sensitivity:     backendegress.NormalizeSensitivity(hit.Note.Sensitivity),
+			DestinationKind: destKind,
+		})
+	}
+	if suppressed, supErr := s.repo.FindSuppressedMemoryNotes(ctx, query, 10, dest.SearchScope(), returnedIDs); supErr == nil {
+		for _, item := range suppressed {
+			traceBatch = append(traceBatch, repository.MemoryTraceInput{
+				SessionID:       run.SessionID,
+				RunID:           run.RunID,
+				EventKind:       repository.MemoryTraceEventSuppressed,
+				SourceKind:      repository.MemoryTraceSourceVault,
+				Reason:          item.Reason,
+				NoteID:          item.NoteID,
+				TargetTier:      repository.MemoryTraceTierBelief,
+				Sensitivity:     item.Sensitivity,
+				DestinationKind: destKind,
+			})
+		}
+	}
+	if len(traceBatch) > 0 {
+		_ = s.repo.RecordMemoryTracesBatch(ctx, traceBatch)
 	}
 	return framedResult(searchFraming, renderSearchResults(notes))
 }
@@ -426,8 +502,36 @@ func (s *Server) callRead(ctx context.Context, run repository.Run, args map[stri
 	if err != nil {
 		return nil, status.Error(codes.Internal, "read run destination failed")
 	}
+	destKind := dest.DestinationKind
+	if destKind == "" {
+		destKind = backendegress.DestinationLocal
+	}
 	document, overrideUsed, err := s.repo.ReadMemoryBeliefScoped(ctx, beliefID, dest.SearchScope())
 	if err != nil {
+		var reason string
+		switch {
+		case errors.Is(err, repository.ErrMemorySensitivityBlocked):
+			reason = repository.MemoryTraceReasonSensitivityBlocked
+			if indexed, noteErr := s.repo.MemoryNoteByID(ctx, beliefID); noteErr == nil {
+				reason = repository.MemorySensitivitySuppressionReason(indexed.Sensitivity)
+			}
+		case errors.Is(err, repository.ErrMemoryNoteWithdrawn):
+			reason = repository.MemoryTraceReasonWithdrawn
+		case errors.Is(err, repository.ErrMemoryNoteSuperseded):
+			reason = repository.MemoryTraceReasonSuperseded
+		}
+		if reason != "" {
+			_, _ = s.repo.RecordMemoryTrace(ctx, repository.MemoryTraceInput{
+				SessionID:       run.SessionID,
+				RunID:           run.RunID,
+				EventKind:       repository.MemoryTraceEventSuppressed,
+				SourceKind:      repository.MemoryTraceSourceVault,
+				Reason:          reason,
+				NoteID:          beliefID,
+				TargetTier:      repository.MemoryTraceTierBelief,
+				DestinationKind: destKind,
+			})
+		}
 		return nil, memoryError(err, "read memory belief failed")
 	}
 	if overrideUsed {
@@ -445,6 +549,19 @@ func (s *Server) callRead(ctx context.Context, run repository.Run, args map[stri
 			return nil, status.Error(codes.Internal, "record memory flow taint failed")
 		}
 	}
+	_, _ = s.repo.RecordMemoryTrace(ctx, repository.MemoryTraceInput{
+		SessionID:       run.SessionID,
+		RunID:           run.RunID,
+		EventKind:       repository.MemoryTraceEventRetrieved,
+		SourceKind:      repository.MemoryTraceSourceVault,
+		Reason:          repository.MemoryTraceReasonMemoryRead,
+		ScoreBucket:     repository.MemoryTraceScoreHigh,
+		Rank:            1,
+		NoteID:          document.NoteID,
+		TargetTier:      repository.MemoryTraceTierBelief,
+		Sensitivity:     string(document.Sensitivity.EffectiveForBelief()),
+		DestinationKind: destKind,
+	})
 	return framedResult(readFraming, document.Content)
 }
 
@@ -518,6 +635,21 @@ func (s *Server) callRemember(
 		map[string]any{"kind": candidate.Kind}); err != nil {
 		return nil, err
 	}
+	targetTier := repository.MemoryTraceTierBelief
+	if candidate.Kind == repository.MemoryCandidateKindProfileEdit {
+		targetTier = repository.MemoryTraceTierProfile
+	}
+	_, _ = s.repo.RecordMemoryTrace(ctx, repository.MemoryTraceInput{
+		SessionID:   run.SessionID,
+		RunID:       run.RunID,
+		EventKind:   repository.MemoryTraceEventExtracted,
+		SourceKind:  repository.MemoryTraceSourceVault,
+		Reason:      repository.MemoryTraceReasonMemoryRemember,
+		CandidateID: candidate.CandidateID,
+		MessageID:   run.UserMessageID,
+		TargetTier:  targetTier,
+		Sensitivity: backendegress.SensitivityLocalOnly,
+	})
 
 	// Identity, the name the user will see, and where it stands. Never the body:
 	// a model that could read back what it just wrote could use remember as a

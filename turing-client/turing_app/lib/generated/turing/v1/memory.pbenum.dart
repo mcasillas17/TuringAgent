@@ -103,6 +103,135 @@ class MemoryNoteRevisionAction extends $pb.ProtobufEnum {
   const MemoryNoteRevisionAction._(super.value, super.name);
 }
 
+class MemoryTraceEventKind extends $pb.ProtobufEnum {
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_UNSPECIFIED =
+      MemoryTraceEventKind._(
+          0, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_UNSPECIFIED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_RETRIEVED =
+      MemoryTraceEventKind._(
+          1, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_RETRIEVED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_INJECTED =
+      MemoryTraceEventKind._(
+          2, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_INJECTED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_SUPPRESSED =
+      MemoryTraceEventKind._(
+          3, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_SUPPRESSED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_EXTRACTED =
+      MemoryTraceEventKind._(
+          4, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_EXTRACTED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_PROMOTED =
+      MemoryTraceEventKind._(
+          5, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_PROMOTED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_REJECTED =
+      MemoryTraceEventKind._(
+          6, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_REJECTED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_SUPERSEDED =
+      MemoryTraceEventKind._(
+          7, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_SUPERSEDED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_REVERTED =
+      MemoryTraceEventKind._(
+          8, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_REVERTED');
+  static const MemoryTraceEventKind MEMORY_TRACE_EVENT_KIND_DELETED =
+      MemoryTraceEventKind._(
+          9, _omitEnumNames ? '' : 'MEMORY_TRACE_EVENT_KIND_DELETED');
+
+  static const $core.List<MemoryTraceEventKind> values = <MemoryTraceEventKind>[
+    MEMORY_TRACE_EVENT_KIND_UNSPECIFIED,
+    MEMORY_TRACE_EVENT_KIND_RETRIEVED,
+    MEMORY_TRACE_EVENT_KIND_INJECTED,
+    MEMORY_TRACE_EVENT_KIND_SUPPRESSED,
+    MEMORY_TRACE_EVENT_KIND_EXTRACTED,
+    MEMORY_TRACE_EVENT_KIND_PROMOTED,
+    MEMORY_TRACE_EVENT_KIND_REJECTED,
+    MEMORY_TRACE_EVENT_KIND_SUPERSEDED,
+    MEMORY_TRACE_EVENT_KIND_REVERTED,
+    MEMORY_TRACE_EVENT_KIND_DELETED,
+  ];
+
+  static final $core.List<MemoryTraceEventKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 9);
+  static MemoryTraceEventKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MemoryTraceEventKind._(super.value, super.name);
+}
+
+class MemoryTraceSourceKind extends $pb.ProtobufEnum {
+  static const MemoryTraceSourceKind MEMORY_TRACE_SOURCE_KIND_UNSPECIFIED =
+      MemoryTraceSourceKind._(
+          0, _omitEnumNames ? '' : 'MEMORY_TRACE_SOURCE_KIND_UNSPECIFIED');
+  static const MemoryTraceSourceKind MEMORY_TRACE_SOURCE_KIND_PINNED =
+      MemoryTraceSourceKind._(
+          1, _omitEnumNames ? '' : 'MEMORY_TRACE_SOURCE_KIND_PINNED');
+  static const MemoryTraceSourceKind MEMORY_TRACE_SOURCE_KIND_LEXICAL =
+      MemoryTraceSourceKind._(
+          2, _omitEnumNames ? '' : 'MEMORY_TRACE_SOURCE_KIND_LEXICAL');
+  static const MemoryTraceSourceKind MEMORY_TRACE_SOURCE_KIND_CJK =
+      MemoryTraceSourceKind._(
+          3, _omitEnumNames ? '' : 'MEMORY_TRACE_SOURCE_KIND_CJK');
+  static const MemoryTraceSourceKind MEMORY_TRACE_SOURCE_KIND_SEMANTIC =
+      MemoryTraceSourceKind._(
+          4, _omitEnumNames ? '' : 'MEMORY_TRACE_SOURCE_KIND_SEMANTIC');
+  static const MemoryTraceSourceKind MEMORY_TRACE_SOURCE_KIND_TOOL_EVIDENCE =
+      MemoryTraceSourceKind._(
+          5, _omitEnumNames ? '' : 'MEMORY_TRACE_SOURCE_KIND_TOOL_EVIDENCE');
+  static const MemoryTraceSourceKind MEMORY_TRACE_SOURCE_KIND_VAULT =
+      MemoryTraceSourceKind._(
+          6, _omitEnumNames ? '' : 'MEMORY_TRACE_SOURCE_KIND_VAULT');
+
+  static const $core.List<MemoryTraceSourceKind> values =
+      <MemoryTraceSourceKind>[
+    MEMORY_TRACE_SOURCE_KIND_UNSPECIFIED,
+    MEMORY_TRACE_SOURCE_KIND_PINNED,
+    MEMORY_TRACE_SOURCE_KIND_LEXICAL,
+    MEMORY_TRACE_SOURCE_KIND_CJK,
+    MEMORY_TRACE_SOURCE_KIND_SEMANTIC,
+    MEMORY_TRACE_SOURCE_KIND_TOOL_EVIDENCE,
+    MEMORY_TRACE_SOURCE_KIND_VAULT,
+  ];
+
+  static final $core.List<MemoryTraceSourceKind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 6);
+  static MemoryTraceSourceKind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MemoryTraceSourceKind._(super.value, super.name);
+}
+
+class MemoryTraceScoreBucket extends $pb.ProtobufEnum {
+  static const MemoryTraceScoreBucket MEMORY_TRACE_SCORE_BUCKET_UNSPECIFIED =
+      MemoryTraceScoreBucket._(
+          0, _omitEnumNames ? '' : 'MEMORY_TRACE_SCORE_BUCKET_UNSPECIFIED');
+  static const MemoryTraceScoreBucket MEMORY_TRACE_SCORE_BUCKET_HIGH =
+      MemoryTraceScoreBucket._(
+          1, _omitEnumNames ? '' : 'MEMORY_TRACE_SCORE_BUCKET_HIGH');
+  static const MemoryTraceScoreBucket MEMORY_TRACE_SCORE_BUCKET_MEDIUM =
+      MemoryTraceScoreBucket._(
+          2, _omitEnumNames ? '' : 'MEMORY_TRACE_SCORE_BUCKET_MEDIUM');
+  static const MemoryTraceScoreBucket MEMORY_TRACE_SCORE_BUCKET_LOW =
+      MemoryTraceScoreBucket._(
+          3, _omitEnumNames ? '' : 'MEMORY_TRACE_SCORE_BUCKET_LOW');
+  static const MemoryTraceScoreBucket MEMORY_TRACE_SCORE_BUCKET_PINNED =
+      MemoryTraceScoreBucket._(
+          4, _omitEnumNames ? '' : 'MEMORY_TRACE_SCORE_BUCKET_PINNED');
+
+  static const $core.List<MemoryTraceScoreBucket> values =
+      <MemoryTraceScoreBucket>[
+    MEMORY_TRACE_SCORE_BUCKET_UNSPECIFIED,
+    MEMORY_TRACE_SCORE_BUCKET_HIGH,
+    MEMORY_TRACE_SCORE_BUCKET_MEDIUM,
+    MEMORY_TRACE_SCORE_BUCKET_LOW,
+    MEMORY_TRACE_SCORE_BUCKET_PINNED,
+  ];
+
+  static final $core.List<MemoryTraceScoreBucket?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static MemoryTraceScoreBucket? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const MemoryTraceScoreBucket._(super.value, super.name);
+}
+
 class MemoryCandidateState extends $pb.ProtobufEnum {
   static const MemoryCandidateState MEMORY_CANDIDATE_STATE_UNSPECIFIED =
       MemoryCandidateState._(

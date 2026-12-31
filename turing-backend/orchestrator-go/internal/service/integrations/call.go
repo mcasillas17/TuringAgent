@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
@@ -135,6 +136,9 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 			return nil, status.Error(codes.FailedPrecondition, err.Error())
 		}
 		return nil, status.Error(codes.Unavailable, err.Error())
+	}
+	if _, _, evErr := s.repo.RecordToolEvidenceIfAllowed(ctx, req.GetRunId(), req.GetApprovalId(), "integrations", req.GetToolName(), args, content); evErr != nil {
+		log.Printf("record tool evidence for integrations/%s run %s: %v", req.GetToolName(), req.GetRunId(), evErr)
 	}
 	result, err := structpb.NewStruct(map[string]any{"content": content})
 	if err != nil {

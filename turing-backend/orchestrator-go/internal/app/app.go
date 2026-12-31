@@ -427,7 +427,15 @@ func New(cfg config.Config) (*App, error) {
 	a2aService := a2asvc.New(repo, integrationSealer, auditService)
 	a2aService.SetApprovalEnforcer(approvalService)
 	a2aService.SetRegistryChangeNotifier(runtimeService)
+	if cfg.ToolEvidenceAllowlist != nil || cfg.ToolEvidenceMaxBytes > 0 {
+		allowlist := cfg.ToolEvidenceAllowlist
+		if allowlist == nil {
+			allowlist = backendegress.DefaultToolEvidenceAllowlist()
+		}
+		repo.SetToolEvidencePolicy(allowlist, cfg.ToolEvidenceMaxBytes)
+	}
 	memoryService := memorysvc.New(repo, memoryVault, auditService)
+	memoryService.SetCursorHMACKey(cfg.CursorHMACKey)
 	memoryService.SetMemoryDisplayRoot(cfg.MemoryDisplayRoot)
 	memoryService.SetApprovalEnforcer(approvalService)
 	memoryService.SetUnattendedRefuser(runtimeService)
@@ -605,6 +613,8 @@ func New(cfg config.Config) (*App, error) {
 			turingv1.WebhookService_CallWebhookTool_FullMethodName,
 			turingv1.MemoryService_ListMemoryTools_FullMethodName,
 			turingv1.MemoryService_CallMemoryTool_FullMethodName,
+			turingv1.MemoryService_RecordMemoryTraces_FullMethodName,
+			turingv1.MemoryService_RecordToolEvidence_FullMethodName,
 			turingv1.TeamService_ListTeamTools_FullMethodName,
 			turingv1.TeamService_CallTeamTool_FullMethodName,
 			turingv1.WebService_ListWebTools_FullMethodName,

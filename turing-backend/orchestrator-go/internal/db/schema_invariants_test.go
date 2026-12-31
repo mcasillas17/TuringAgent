@@ -40,8 +40,9 @@ var approvedScrubbedExceptionTables = map[string]struct{}{
 }
 
 var ftsProjectionDeleteChecks = map[string]func(context.Context, *DB) error{
-	"messages_fts":     validateMessagesFTSDeleteBehavior,
-	"memory_notes_fts": validateMemoryNotesFTSDeleteBehavior,
+	"messages_fts":      validateMessagesFTSDeleteBehavior,
+	"memory_notes_fts":  validateMemoryNotesFTSDeleteBehavior,
+	"tool_evidence_fts": validateToolEvidenceFTSDeleteBehavior,
 }
 
 var currentSchemaTablePolicies = []schemaTablePolicy{
@@ -302,6 +303,20 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	{table: "watch_events", kind: schemaTableCascadeOwned, sourceTable: "watches"},
 	{table: "watch_event_expiries", kind: schemaTableCascadeOwned, sourceTable: "messages"},
 	{table: "watch_pending_fires", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	// Allowlisted read-only external tool outputs (MEM-015): attributed
+	// untrusted evidence owned by its conversation and run, cascading with
+	// both, plus its external-content FTS5 index.
+	{table: "tool_evidence", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{
+		table:         "tool_evidence_fts",
+		kind:          schemaTableFTSProjection,
+		sourceTable:   "tool_evidence",
+		deleteTrigger: "tool_evidence_fts_ad",
+	},
+	// Content-free memory lifecycle observability traces (MEM-012): owned by
+	// their session via NOT NULL ON DELETE CASCADE and containing only opaque
+	// IDs and closed enum metadata (never private memory prose).
+	{table: "memory_traces", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 }
 
 func TestDerivedStateSchemaPoliciesCoverCurrentSchema(t *testing.T) {
@@ -1583,6 +1598,87 @@ func validateMemoryNotesFTSDeleteBehavior(ctx context.Context, database *DB) err
 	}
 	if indexed != 0 {
 		return fmt.Errorf("FTS projection %q retained its probe after source deletion", "memory_notes_fts")
+	}
+	return nil
+}
+
+func validateToolEvidenceFTSDeleteBehavior(ctx context.Context, database *DB) error {
+	tx, err := database.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin tool_evidence_fts delete probe: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	const (
+		sessionID  = "__schema_invariant_tool_ev_session__"
+		messageID  = "__schema_invariant_tool_ev_msg__"
+		runID      = "__schema_invariant_tool_ev_run__"
+		evidenceID = "__schema_invariant_tool_ev_row__"
+		token      = "schemainvarianttoolevidenceftsprobe"
+	)
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO sessions (id, title, status, created_at, updated_at)
+		VALUES (?, 'schema invariant tool evidence probe', 'active', datetime('now'), datetime('now'))`,
+		sessionID,
+	); err != nil {
+		return fmt.Errorf("insert tool_evidence_fts probe session: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at)
+		VALUES (?, ?, 'user', 'probe', 'text', 1, datetime('now'))`,
+		messageID, sessionID,
+	); err != nil {
+		return fmt.Errorf("insert tool_evidence_fts probe message: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO agent_runs (
+			id, session_id, trace_id, agent_id, user_message_id, status,
+			model_provider, model_name, state_version, state_updated_at, outcome_reason,
+			assistant_content_sha256, created_at
+		) VALUES (
+			?, ?, 'trace_probe', 'general_assistant', ?, 'completed',
+			'ollama', 'qwen2.5:7b', 1, '2026-01-01T00:00:00.000000000Z', 'none',
+			'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', '2026-01-01T00:00:00.000000000Z'
+		)`,
+		runID, sessionID, messageID,
+	); err != nil {
+		return fmt.Errorf("insert tool_evidence_fts probe run: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO tool_evidence (
+			id, session_id, run_id, tool_call_id, server_name, tool_name,
+			source_label, trust_class, content, content_hash, created_at
+		) VALUES (
+			?, ?, ?, 'tc_probe', 'web', 'web.fetch',
+			'https://example.test/probe', 'external_tool_evidence', ?, 'sha256:probe', datetime('now')
+		)`,
+		evidenceID, sessionID, runID, token,
+	); err != nil {
+		return fmt.Errorf("insert tool_evidence_fts probe row: %w", err)
+	}
+	var indexed int
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT COUNT(*) FROM tool_evidence_fts WHERE tool_evidence_fts MATCH ?`,
+		token,
+	).Scan(&indexed); err != nil {
+		return fmt.Errorf("query inserted tool_evidence_fts probe: %w", err)
+	}
+	if indexed != 1 {
+		return fmt.Errorf("FTS projection %q did not index its probe", "tool_evidence_fts")
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE id = ?`, sessionID); err != nil {
+		return fmt.Errorf("delete tool_evidence_fts probe session: %w", err)
+	}
+	if err := tx.QueryRowContext(
+		ctx,
+		`SELECT COUNT(*) FROM tool_evidence_fts WHERE tool_evidence_fts MATCH ?`,
+		token,
+	).Scan(&indexed); err != nil {
+		return fmt.Errorf("query deleted tool_evidence_fts probe: %w", err)
+	}
+	if indexed != 0 {
+		return fmt.Errorf("FTS projection %q retained its probe after session cascade deletion", "tool_evidence_fts")
 	}
 	return nil
 }

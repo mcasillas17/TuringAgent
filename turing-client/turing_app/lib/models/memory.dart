@@ -688,3 +688,83 @@ class MemoryState {
   final List<MemoryNote> notes;
   final List<MemoryCandidate> candidates;
 }
+
+/// Lifecycle action recorded by a content-free MEM-012 memory trace.
+enum MemoryTraceEventKind {
+  unspecified,
+  retrieved,
+  injected,
+  suppressed,
+  extracted,
+  promoted,
+  rejected,
+  superseded,
+  reverted,
+  deleted,
+}
+
+/// Retrieval or lifecycle source recorded by a MEM-012 memory trace.
+enum MemoryTraceSourceKind {
+  unspecified,
+  pinned,
+  lexical,
+  cjk,
+  semantic,
+  toolEvidence,
+  vault,
+}
+
+/// Coarse retrieval relevance bucket (never raw scores or text).
+enum MemoryTraceScoreBucket { unspecified, high, medium, low, pinned }
+
+/// One content-free memory lifecycle trace entry (MEM-012).
+class MemoryTrace {
+  const MemoryTrace({
+    required this.traceId,
+    this.sessionId = '',
+    this.runId = '',
+    this.eventKind = MemoryTraceEventKind.unspecified,
+    this.sourceKind = MemoryTraceSourceKind.unspecified,
+    this.reason = '',
+    this.scoreBucket = MemoryTraceScoreBucket.unspecified,
+    this.rank = 0,
+    this.noteId = '',
+    this.candidateId = '',
+    this.revisionId = '',
+    this.messageId = '',
+    this.toolEvidenceId = '',
+    this.targetTier = '',
+    this.sensitivity = MemorySensitivity.unspecified,
+    this.destinationKind = '',
+    this.createdAt,
+  });
+
+  final String traceId;
+  final String sessionId;
+  final String runId;
+  final MemoryTraceEventKind eventKind;
+  final MemoryTraceSourceKind sourceKind;
+  final String reason;
+  final MemoryTraceScoreBucket scoreBucket;
+  final int rank;
+  final String noteId;
+  final String candidateId;
+  final String revisionId;
+  final String messageId;
+  final String toolEvidenceId;
+  final String targetTier;
+  final MemorySensitivity sensitivity;
+  final String destinationKind;
+  final DateTime? createdAt;
+}
+
+/// Cursor-paginated page of MEM-012 memory lifecycle traces.
+class MemoryTracesPage {
+  MemoryTracesPage({
+    required List<MemoryTrace> traces,
+    this.nextCursor = '',
+  }) : traces = List.unmodifiable(traces);
+
+  final List<MemoryTrace> traces;
+  final String nextCursor;
+}

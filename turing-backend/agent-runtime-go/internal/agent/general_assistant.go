@@ -16,6 +16,7 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/mcp"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/memory"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/tools"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
@@ -38,6 +39,30 @@ type ContextRecaller interface {
 		sessionID string,
 		userText string,
 	) func(context.Context, []llm.ChatMessage) (llm.ChatMessage, bool)
+}
+
+// ContextualRecaller is optionally implemented by recallers (such as
+// *memory.Recaller) that accept run context for MEM-012 attribution and
+// MEM-015 tool-evidence egress gating and report the exact admitted excerpts.
+type ContextualRecaller interface {
+	PrepareRecallWithRun(
+		ctx context.Context,
+		sessionID string,
+		userText string,
+		opts memory.RecallRunOptions,
+	) func(context.Context, []llm.ChatMessage) (llm.ChatMessage, []memory.Excerpt, bool)
+}
+
+// MemoryTraceReporter sends best-effort content-free prompt injection and
+// context-budget omission traces to the orchestrator's internal MemoryService.
+type MemoryTraceReporter interface {
+	RecordMemoryTraces(context.Context, *turingv1.RecordMemoryTracesRequest) (*turingv1.RecordMemoryTracesResponse, error)
+}
+
+// ToolEvidenceReporter sends allowlisted read-only out-of-process MCP tool
+// outputs (for example files.read) to the orchestrator's internal MemoryService.
+type ToolEvidenceReporter interface {
+	RecordToolEvidence(context.Context, *turingv1.RecordToolEvidenceRequest) (*turingv1.RecordToolEvidenceResponse, error)
 }
 
 type GeneralAssistantTools struct {
@@ -67,6 +92,10 @@ type GeneralAssistantTools struct {
 	// cached, and a team.delegate call is dispatched through it. Nil means
 	// this worker cannot delegate and advertises no team tool.
 	Team mcp.TeamRPC
+	// MemoryTraces reports content-free prompt-assembly traces (MEM-012).
+	MemoryTraces MemoryTraceReporter
+	// ToolEvidence reports allowlisted read-only MCP tool outputs (MEM-015).
+	ToolEvidence ToolEvidenceReporter
 }
 
 const (
@@ -403,6 +432,10 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 	var lastOmissions contextOmissions
 	omissionNoticeEmitted := false
 	recallNoticeEmitted := false
+	pinnedTracesReported := false
+	recallTracesReported := false
+	memoryOmissionTraceReported := false
+	recallOmissionTraceReported := false
 	for toolIteration := 0; ; {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -434,7 +467,7 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 		if err != nil {
 			return emitRunFailed(emit, job, "context_budget_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(false))
 		}
-		budgeted, recallMessage, err := a.buildBudgetedContextWithRecall(
+		budgeted, recallMessage, recallExcerpts, err := a.buildBudgetedContextWithRecall(
 			ctx,
 			provider,
 			job,
@@ -458,6 +491,16 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 			}
 			return emitRunFailed(emit, job, "context_budget_exceeded", turingv1.FailureOrigin_FAILURE_ORIGIN_CONTEXT_ASSEMBLY, retryClass(false))
 		}
+		a.reportPromptMemoryTraces(
+			ctx,
+			job,
+			budgeted,
+			recallExcerpts,
+			&pinnedTracesReported,
+			&recallTracesReported,
+			&memoryOmissionTraceReported,
+			&recallOmissionTraceReported,
+		)
 		if notice := budgeted.Omissions.Notice(); notice != "" &&
 			(!omissionNoticeEmitted || budgeted.Omissions != lastOmissions) {
 			payload := budgeted.Omissions.EventPayload()
@@ -861,8 +904,8 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 	historyMessages []llm.ChatMessage,
 	liveMessages []llm.ChatMessage,
 	toolDefinitions []llm.ToolDefinition,
-	recallForContext func(context.Context, []llm.ChatMessage) (llm.ChatMessage, bool),
-) (budgetedContext, *llm.ChatMessage, error) {
+	recallForContext func(context.Context, []llm.ChatMessage) (llm.ChatMessage, []memory.Excerpt, bool),
+) (budgetedContext, *llm.ChatMessage, []memory.Excerpt, error) {
 	baseInput := contextInput{
 		memory:                    memoryMessages,
 		skills:                    skillMessages,
@@ -875,7 +918,7 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 	}
 	budgeted, err := buildBudgetedContext(provider, job.GetModel(), baseInput, toolDefinitions)
 	if err != nil || recallForContext == nil {
-		return budgeted, nil, err
+		return budgeted, nil, nil, err
 	}
 
 	// Recall must dedupe against what the model will actually see, not the
@@ -886,11 +929,13 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 	defer cancelConvergence()
 	for range maxRecallConvergencePasses {
 		var recallMessage *llm.ChatMessage
-		if block, ok := recallForContext(
+		var selected []memory.Excerpt
+		if block, excerpts, ok := recallForContext(
 			convergenceCtx,
 			budgeted.Request.Messages,
 		); ok {
 			recallMessage = &block
+			selected = excerpts
 		}
 		if convergenceCtx.Err() != nil {
 			break
@@ -899,13 +944,14 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 		nextInput.recall = recallMessage
 		next, nextErr := buildBudgetedContext(provider, job.GetModel(), nextInput, toolDefinitions)
 		if nextErr != nil {
-			return budgetedContext{}, nil, nextErr
+			return budgetedContext{}, nil, nil, nextErr
 		}
 		if next.Omissions.HistoryMessages == budgeted.Omissions.HistoryMessages {
 			if !next.RecallUsed {
 				recallMessage = nil
+				selected = nil
 			}
-			return next, recallMessage, nil
+			return next, recallMessage, selected, nil
 		}
 		budgeted = next
 	}
@@ -914,7 +960,7 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 	// silently losing a fetched turn. Recall against live context only, then let
 	// the normal budget either admit that block or emit a recall-omission notice.
 	if err := ctx.Err(); err != nil {
-		return budgetedContext{}, nil, err
+		return budgetedContext{}, nil, nil, err
 	}
 	broadInput := contextInput{
 		memory:                    memoryMessages,
@@ -927,21 +973,24 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 	}
 	broad, err := buildBudgetedContext(provider, job.GetModel(), broadInput, toolDefinitions)
 	if err != nil {
-		return budgetedContext{}, nil, err
+		return budgetedContext{}, nil, nil, err
 	}
 	var recallMessage *llm.ChatMessage
-	if block, ok := recallForContext(
+	var selected []memory.Excerpt
+	if block, excerpts, ok := recallForContext(
 		ctx,
 		broad.Request.Messages,
 	); ok {
 		recallMessage = &block
+		selected = excerpts
 	}
 	baseInput.recall = recallMessage
 	final, err := buildBudgetedContext(provider, job.GetModel(), baseInput, toolDefinitions)
 	if err == nil && !final.RecallUsed {
 		recallMessage = nil
+		selected = nil
 	}
-	return final, recallMessage, err
+	return final, recallMessage, selected, err
 }
 
 // prepareRecallForRun returns nil for a job that must not recall: a
@@ -953,7 +1002,7 @@ func (a *GeneralAssistant) buildBudgetedContextWithRecall(
 func (a *GeneralAssistant) prepareRecallForRun(
 	ctx context.Context,
 	job *turingv1.AgentJob,
-) func(context.Context, []llm.ChatMessage) (llm.ChatMessage, bool) {
+) func(context.Context, []llm.ChatMessage) (llm.ChatMessage, []memory.Excerpt, bool) {
 	if a.recall == nil || job.GetSkipAutomaticRecall() || job.GetAgentProfile() != nil {
 		return nil
 	}
@@ -962,7 +1011,181 @@ func (a *GeneralAssistant) prepareRecallForRun(
 			return nil
 		}
 	}
-	return a.recall.PrepareRecall(ctx, job.GetSessionId(), job.GetUserText())
+	if contextual, ok := a.recall.(ContextualRecaller); ok {
+		return contextual.PrepareRecallWithRun(ctx, job.GetSessionId(), job.GetUserText(), memory.RecallRunOptions{
+			RunID:             job.GetRunId(),
+			AllowToolEvidence: allowToolEvidenceRecall(job),
+		})
+	}
+	legacy := a.recall.PrepareRecall(ctx, job.GetSessionId(), job.GetUserText())
+	return func(rankCtx context.Context, inContext []llm.ChatMessage) (llm.ChatMessage, []memory.Excerpt, bool) {
+		block, ok := legacy(rankCtx, inContext)
+		return block, nil, ok
+	}
+}
+
+func allowToolEvidenceRecall(job *turingv1.AgentJob) bool {
+	if job == nil {
+		return false
+	}
+	// Local model runs without an external agent may recall local attributed
+	// tool evidence. Remote provider and external-agent runs strictly exclude
+	// tool evidence unless explicitly permitted by the run's signed egress
+	// decision.
+	if job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA && job.GetExternalAgent() == nil {
+		return true
+	}
+	decision := job.GetEgressDecision()
+	if decision == nil {
+		return false
+	}
+	categories := make([]string, 0, len(decision.GetDataCategories()))
+	for _, cat := range decision.GetDataCategories() {
+		categories = append(categories, cat.String())
+	}
+	return backendegress.AllowsToolEvidenceRemoteEgress(categories)
+}
+
+func (a *GeneralAssistant) reportPromptMemoryTraces(
+	ctx context.Context,
+	job *turingv1.AgentJob,
+	budgeted budgetedContext,
+	recallExcerpts []memory.Excerpt,
+	pinnedTracesReported *bool,
+	recallTracesReported *bool,
+	memoryOmissionTraceReported *bool,
+	recallOmissionTraceReported *bool,
+) {
+	if a.tools == nil || a.tools.MemoryTraces == nil || job.GetRunId() == "" {
+		return
+	}
+	traces := make([]*turingv1.MemoryTraceInput, 0, len(recallExcerpts)+4)
+	if job.GetAgentProfile() == nil {
+		policy := job.GetMemoryPolicy()
+		hasPersona := job.GetPinnedPersona() != nil &&
+			!job.GetPinnedPersona().GetWithheld() &&
+			(policy == nil || policy.GetPersonaEnabled()) &&
+			strings.TrimSpace(job.GetPinnedPersona().GetBody()) != ""
+		hasProfile := job.GetPinnedProfile() != nil &&
+			!job.GetPinnedProfile().GetWithheld() &&
+			(policy == nil || policy.GetProfileEnabled()) &&
+			strings.TrimSpace(job.GetPinnedProfile().GetBody()) != ""
+		if budgeted.Omissions.MemoryOmitted {
+			if !*memoryOmissionTraceReported {
+				*memoryOmissionTraceReported = true
+				if hasPersona {
+					traces = append(traces, &turingv1.MemoryTraceInput{
+						EventKind:  turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_SUPPRESSED,
+						SourceKind: turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_PINNED,
+						Reason:     "context_budget_omitted",
+						TargetTier: "persona",
+					})
+				}
+				if hasProfile {
+					traces = append(traces, &turingv1.MemoryTraceInput{
+						EventKind:  turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_SUPPRESSED,
+						SourceKind: turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_PINNED,
+						Reason:     "context_budget_omitted",
+						TargetTier: "profile",
+					})
+				}
+			}
+		} else if !*pinnedTracesReported {
+			*pinnedTracesReported = true
+			if hasPersona {
+				traces = append(traces, &turingv1.MemoryTraceInput{
+					EventKind:   turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_INJECTED,
+					SourceKind:  turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_PINNED,
+					Reason:      "pinned_persona",
+					ScoreBucket: turingv1.MemoryTraceScoreBucket_MEMORY_TRACE_SCORE_BUCKET_PINNED,
+					TargetTier:  "persona",
+				})
+			}
+			if hasProfile {
+				traces = append(traces, &turingv1.MemoryTraceInput{
+					EventKind:   turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_INJECTED,
+					SourceKind:  turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_PINNED,
+					Reason:      "pinned_profile",
+					ScoreBucket: turingv1.MemoryTraceScoreBucket_MEMORY_TRACE_SCORE_BUCKET_PINNED,
+					TargetTier:  "profile",
+				})
+			}
+		}
+	}
+	if budgeted.RecallUsed && !*recallTracesReported && len(recallExcerpts) > 0 {
+		*recallTracesReported = true
+		for i, excerpt := range recallExcerpts {
+			rank := int32(i + 1)
+			if excerpt.IsToolEvidence() {
+				traces = append(traces, &turingv1.MemoryTraceInput{
+					EventKind:      turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_INJECTED,
+					SourceKind:     turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_TOOL_EVIDENCE,
+					Reason:         "tool_evidence_recall",
+					ScoreBucket:    runtimeTraceScoreBucket("tool_evidence", excerpt.Score, int(rank)),
+					Rank:           rank,
+					ToolEvidenceId: excerpt.ToolEvidence.EvidenceID,
+					TargetTier:     "tool_evidence",
+				})
+				continue
+			}
+			sourceKind, sourceName := runtimeRecallSourceKind(excerpt.PrimarySource)
+			traces = append(traces, &turingv1.MemoryTraceInput{
+				EventKind:   turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_INJECTED,
+				SourceKind:  sourceKind,
+				Reason:      "conversation_recall",
+				ScoreBucket: runtimeTraceScoreBucket(sourceName, excerpt.Score, int(rank)),
+				Rank:        rank,
+				MessageId:   excerpt.MessageID,
+				TargetTier:  "recall",
+			})
+		}
+	}
+	if budgeted.Omissions.RecallOmitted && !*recallOmissionTraceReported {
+		*recallOmissionTraceReported = true
+		traces = append(traces, &turingv1.MemoryTraceInput{
+			EventKind:  turingv1.MemoryTraceEventKind_MEMORY_TRACE_EVENT_KIND_SUPPRESSED,
+			SourceKind: turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_LEXICAL,
+			Reason:     "context_budget_omitted",
+			TargetTier: "recall",
+		})
+	}
+	if len(traces) == 0 {
+		return
+	}
+	reportCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	_, _ = a.tools.MemoryTraces.RecordMemoryTraces(reportCtx, &turingv1.RecordMemoryTracesRequest{
+		RunId:  job.GetRunId(),
+		Traces: traces,
+	})
+}
+
+func runtimeRecallSourceKind(primary string) (turingv1.MemoryTraceSourceKind, string) {
+	switch primary {
+	case "cjk":
+		return turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_CJK, "cjk"
+	case "semantic":
+		return turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_SEMANTIC, "semantic"
+	case "tool_evidence":
+		return turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_TOOL_EVIDENCE, "tool_evidence"
+	default:
+		return turingv1.MemoryTraceSourceKind_MEMORY_TRACE_SOURCE_KIND_LEXICAL, "lexical"
+	}
+}
+
+func runtimeTraceScoreBucket(sourceKind string, score float64, rank int) turingv1.MemoryTraceScoreBucket {
+	switch backendegress.MemoryTraceScoreBucket(sourceKind, score, rank) {
+	case "high":
+		return turingv1.MemoryTraceScoreBucket_MEMORY_TRACE_SCORE_BUCKET_HIGH
+	case "medium":
+		return turingv1.MemoryTraceScoreBucket_MEMORY_TRACE_SCORE_BUCKET_MEDIUM
+	case "low":
+		return turingv1.MemoryTraceScoreBucket_MEMORY_TRACE_SCORE_BUCKET_LOW
+	case "pinned":
+		return turingv1.MemoryTraceScoreBucket_MEMORY_TRACE_SCORE_BUCKET_PINNED
+	default:
+		return turingv1.MemoryTraceScoreBucket_MEMORY_TRACE_SCORE_BUCKET_UNSPECIFIED
+	}
 }
 
 func maxOutputTokensSetting(provider llm.Provider, job *turingv1.AgentJob) string {
@@ -1260,10 +1483,85 @@ func (a *GeneralAssistant) executeToolCall(
 	if err != nil {
 		return outcome, ToolResultReportingError{ToolCallID: call.ID, err: err}
 	}
+	a.recordMCPToolEvidenceBestEffort(ctx, job, runOutcome.ToolCallID, entry.ServerName, call.Name, call.Arguments, runOutcome.Result)
 	message := toolResultMessage(call, data)
 	outcome.ResultMessage = &message
 	outcome.AppendedBytes = len(data)
 	return outcome, nil
+}
+
+// recordMCPToolEvidenceBestEffort submits allowlisted read-only out-of-process
+// MCP tool outputs (such as files.read from mcp-files) to the orchestrator's
+// internal MemoryService.RecordToolEvidence RPC. Orchestrator-owned tools
+// (web, integrations) already record directly inside the orchestrator.
+func (a *GeneralAssistant) recordMCPToolEvidenceBestEffort(
+	ctx context.Context,
+	job *turingv1.AgentJob,
+	toolCallID string,
+	serverName string,
+	toolName string,
+	args map[string]any,
+	result map[string]any,
+) {
+	if a.tools == nil || a.tools.ToolEvidence == nil || job.GetRunId() == "" || toolCallID == "" {
+		return
+	}
+	if serverName == "web" || serverName == "integrations" {
+		return
+	}
+	if !backendegress.IsEligibleToolEvidenceTool(serverName, toolName) {
+		return
+	}
+	sourceLabel := backendegress.ToolEvidenceSourceLabel(serverName, toolName, args)
+	if serverName == "files" && backendegress.IsSensitiveToolEvidencePath(sourceLabel) {
+		return
+	}
+	text := extractToolEvidenceText(result)
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	reportCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	_, _ = a.tools.ToolEvidence.RecordToolEvidence(reportCtx, &turingv1.RecordToolEvidenceRequest{
+		RunId:       job.GetRunId(),
+		ToolCallId:  toolCallID,
+		ServerName:  serverName,
+		ToolName:    toolName,
+		SourceLabel: sourceLabel,
+		Content:     text,
+	})
+}
+
+func extractToolEvidenceText(result map[string]any) string {
+	if len(result) == 0 {
+		return ""
+	}
+	if content, ok := result["content"]; ok {
+		switch v := content.(type) {
+		case string:
+			return v
+		case []any:
+			var parts []string
+			for _, item := range v {
+				if obj, ok := item.(map[string]any); ok {
+					if t, ok := obj["text"].(string); ok && strings.TrimSpace(t) != "" {
+						parts = append(parts, t)
+					}
+				}
+			}
+			if len(parts) > 0 {
+				return strings.Join(parts, "\n")
+			}
+		}
+	}
+	if text, ok := result["text"].(string); ok && strings.TrimSpace(text) != "" {
+		return text
+	}
+	raw, err := json.Marshal(result)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
 }
 
 type toolCallOutcome struct {
