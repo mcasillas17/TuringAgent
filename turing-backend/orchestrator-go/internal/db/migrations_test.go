@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"reflect"
+	"regexp"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -1969,5 +1971,147 @@ func assertFTSMessageIDs(t *testing.T, ctx context.Context, database *DB, query 
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("FTS search %q IDs = %v, want %v", query, got, want)
+	}
+}
+
+// historicalDuplicateMigrationPrefixes is the closed list of legacy migration
+// number prefixes that already shipped with multiple files before this guard
+// existed, mapped to their exact file counts. Never add new entries here: pick
+// the next unused four-digit prefix (see AGENTS.md for the concurrent-PR
+// tie-breaker).
+var historicalDuplicateMigrationPrefixes = map[string]int{
+	"0003": 2,
+	"0010": 2,
+	"0011": 2,
+	"0012": 3,
+	"0013": 2,
+	"0014": 2,
+	"0017": 2,
+}
+
+var migrationFilenamePattern = regexp.MustCompile(`^([0-9]{4})_.+\.sql$`)
+
+func validateMigrationNumberUniqueness(names []string) error {
+	byPrefix := make(map[string][]string, len(names))
+	for _, name := range names {
+		matches := migrationFilenamePattern.FindStringSubmatch(name)
+		if matches == nil {
+			return fmt.Errorf("migration %q must use a four-digit NNNN_<name>.sql prefix", name)
+		}
+		prefix := matches[1]
+		byPrefix[prefix] = append(byPrefix[prefix], name)
+	}
+	prefixes := make([]string, 0, len(byPrefix))
+	for prefix := range byPrefix {
+		prefixes = append(prefixes, prefix)
+	}
+	sort.Strings(prefixes)
+
+	var problems []string
+	for _, prefix := range prefixes {
+		files := byPrefix[prefix]
+		allowed := 1
+		if legacy, ok := historicalDuplicateMigrationPrefixes[prefix]; ok {
+			allowed = legacy
+		}
+		if len(files) > allowed {
+			problems = append(problems, fmt.Sprintf(
+				"prefix %s has %d files (max allowed %d): %v",
+				prefix, len(files), allowed, files,
+			))
+		}
+	}
+	if len(problems) > 0 {
+		return fmt.Errorf(
+			"duplicate migration number prefixes (%s); renumber newer migrations to the next unused prefix (see AGENTS.md)",
+			strings.Join(problems, "; "),
+		)
+	}
+	return nil
+}
+
+func TestEmbeddedMigrationsHaveUniqueNumberPrefixes(t *testing.T) {
+	names, err := migrationNames()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateMigrationNumberUniqueness(names); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestValidateMigrationNumberUniqueness(t *testing.T) {
+	t.Run("accepts legacy duplicates at exact allowlist counts plus unique new prefixes", func(t *testing.T) {
+		valid := []string{
+			"0003_a.sql", "0003_b.sql",
+			"0012_a.sql", "0012_b.sql", "0012_c.sql",
+			"0063_unique.sql",
+		}
+		if err := validateMigrationNumberUniqueness(valid); err != nil {
+			t.Fatalf("validateMigrationNumberUniqueness(%v) = %v, want nil", valid, err)
+		}
+	})
+
+	rejects := []struct {
+		name      string
+		files     []string
+		wantParts []string
+	}{
+		{
+			name:      "two new migrations sharing a prefix",
+			files:     []string{"0062_a.sql", "0063_first.sql", "0063_second.sql"},
+			wantParts: []string{"prefix 0063"},
+		},
+		{
+			name:      "multiple collisions reported in sorted order",
+			files:     []string{"0065_a.sql", "0065_b.sql", "0064_a.sql", "0064_b.sql"},
+			wantParts: []string{"prefix 0064", "prefix 0065"},
+		},
+		{
+			name:      "expanding a legacy duplicate prefix beyond its closed count",
+			files:     []string{"0003_a.sql", "0003_b.sql", "0003_c.sql"},
+			wantParts: []string{"prefix 0003"},
+		},
+		{
+			name:      "empty name after underscore",
+			files:     []string{"0063_.sql"},
+			wantParts: []string{"0063_.sql"},
+		},
+		{
+			name:      "missing underscore",
+			files:     []string{"0063.sql"},
+			wantParts: []string{"0063.sql"},
+		},
+		{
+			name:      "five-digit prefix",
+			files:     []string{"00063_x.sql"},
+			wantParts: []string{"00063_x.sql"},
+		},
+		{
+			name:      "three-digit prefix",
+			files:     []string{"063_short.sql"},
+			wantParts: []string{"063_short.sql"},
+		},
+		{
+			name:      "non-numeric prefix",
+			files:     []string{"abcd_invalid.sql"},
+			wantParts: []string{"abcd_invalid.sql"},
+		},
+	}
+	for _, tt := range rejects {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateMigrationNumberUniqueness(tt.files)
+			if err == nil {
+				t.Fatalf("validateMigrationNumberUniqueness(%v) = nil, want error", tt.files)
+			}
+			lastIdx := -1
+			for _, part := range tt.wantParts {
+				idx := strings.Index(err.Error(), part)
+				if idx <= lastIdx {
+					t.Fatalf("err = %q, want %q in order", err.Error(), tt.wantParts)
+				}
+				lastIdx = idx
+			}
+		})
 	}
 }
