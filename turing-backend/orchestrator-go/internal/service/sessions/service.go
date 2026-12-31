@@ -269,6 +269,21 @@ func (s *Server) GetSession(ctx context.Context, req *turingv1.GetSessionRequest
 	return mapped, nil
 }
 
+// BeginWatchThreadWithdrawal begins durable withdrawal of a watch thread
+// session (at its 30-day expiry or on watch deletion), immediately removing it
+// from ordinary reads, search, and recall while the session-deletion reconciler
+// finishes cleaners and cascading DELETE.
+func (s *Server) BeginWatchThreadWithdrawal(ctx context.Context, sessionID string) error {
+	if err := s.beginWithdrawal(ctx, sessionID, false); err != nil {
+		if status.Code(err) == codes.NotFound {
+			return nil
+		}
+		return err
+	}
+	s.hintAttention()
+	return nil
+}
+
 // DeleteSession starts or advances a durable, non-blocking withdrawal. A live
 // execution leaves a retryable receipt rather than keeping the RPC open or
 // deleting rows from under the worker.

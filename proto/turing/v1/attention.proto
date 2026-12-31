@@ -71,8 +71,21 @@ message AttentionRow {
   // an audit record id. DismissAttention takes it back unchanged.
   string occurrence_key = 11;
   // A closed, content-free code saying why the row needs a person: an
-  // automation's failure or block code, or a deletion's failure class.
+  // automation's failure or block code, a suspended watch's failure cause, or
+  // a deletion's failure class.
   string cause = 12;
+  // Set on a suspended watch row and on an open watch proposal row.
+  string watch_id = 13;
+  string watch_name = 14;
+  // Set on an open watch proposal row: the thread id passed to
+  // GetWatchProposal / AcceptWatchProposal / DismissWatchProposal.
+  string watch_thread_id = 15;
+  // Last-seen "owner/repo" on an open watch proposal row. Display only.
+  string repository = 16;
+  // GitHub issue or pull-request number on an open watch proposal row.
+  int32 issue_number = 17;
+  // "issue", "pull_request", or "comment" on an open watch proposal row.
+  string event_kind = 18;
 }
 
 message ListAttentionRequest {

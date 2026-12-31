@@ -8,6 +8,7 @@ import '../../models/approval.dart';
 import '../../models/attention.dart';
 import '../../models/delegation.dart';
 import '../../models/remote_egress.dart';
+import '../../models/watch.dart';
 import '../../networking/api_client.dart';
 import '../approvals/approval_card.dart';
 import '../chat/delegation_card.dart';
@@ -108,7 +109,8 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
 
   static bool _reviewable(AttentionRow row) =>
       row.stage == AttentionStage.approval ||
-      row.stage == AttentionStage.consent;
+      row.stage == AttentionStage.consent ||
+      (row.stage == AttentionStage.proposal && row.watchThreadId.isNotEmpty);
 
   void _toggle(String key) {
     setState(() => _expanded = _expanded == key ? null : key);
@@ -151,6 +153,18 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
       occurrenceKey: row.occurrenceKey,
     ),
     failure: 'Could not dismiss it',
+  );
+
+  Future<void> _dismissProposal(String key, AttentionRow row) => _act(
+    key,
+    () => widget.apiClient.dismissWatchProposal(threadId: row.watchThreadId),
+    failure: 'Could not dismiss the proposal',
+  );
+
+  Future<void> _resumeWatch(String key, AttentionRow row) => _act(
+    key,
+    () => widget.apiClient.resumeWatch(watchId: row.watchId),
+    failure: 'Could not resume the watch',
   );
 
   Future<void> _retryDeletion(String key, AttentionRow row) => _act(
@@ -226,6 +240,8 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
                 acting: _acting.contains(key),
                 onToggle: () => _toggle(key),
                 onDismiss: () => _dismiss(key, row),
+                onDismissProposal: () => _dismissProposal(key, row),
+                onResumeWatch: () => _resumeWatch(key, row),
                 onRetryDeletion: () => _retryDeletion(key, row),
                 onOpenSession: () => widget.onOpenSession(row.sessionId),
                 onOpenAutomations: widget.onOpenAutomations,
@@ -268,6 +284,19 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
         onStale: widget.queue.requestRefresh,
         onProblem: _report,
       ),
+      AttentionStage.proposal when row.watchThreadId.isNotEmpty =>
+        _ProposalReview(
+          key: ValueKey('review-$key'),
+          row: row,
+          apiClient: widget.apiClient,
+          onAccepted: (sessionId) {
+            _resolved(key);
+            if (sessionId.isNotEmpty) widget.onOpenSession(sessionId);
+          },
+          onDismissed: () => _resolved(key),
+          onStale: widget.queue.requestRefresh,
+          onProblem: _report,
+        ),
       _ => null,
     };
   }
@@ -299,6 +328,8 @@ class _AttentionRowCard extends StatelessWidget {
     required this.acting,
     required this.onToggle,
     required this.onDismiss,
+    required this.onDismissProposal,
+    required this.onResumeWatch,
     required this.onRetryDeletion,
     required this.onOpenSession,
     required this.onOpenAutomations,
@@ -310,6 +341,8 @@ class _AttentionRowCard extends StatelessWidget {
   final bool acting;
   final VoidCallback onToggle;
   final VoidCallback onDismiss;
+  final VoidCallback onDismissProposal;
+  final VoidCallback onResumeWatch;
   final VoidCallback onRetryDeletion;
   final VoidCallback onOpenSession;
   final VoidCallback onOpenAutomations;
@@ -318,6 +351,14 @@ class _AttentionRowCard extends StatelessWidget {
   bool get _isAutomation =>
       row.stage == AttentionStage.blocked &&
       row.kind == AttentionSourceKind.automation;
+
+  bool get _isWatch =>
+      row.stage == AttentionStage.blocked &&
+      row.kind == AttentionSourceKind.watch;
+
+  bool get _isProposal =>
+      row.stage == AttentionStage.proposal &&
+      row.kind == AttentionSourceKind.proposal;
 
   String get _headline => switch (row.stage) {
     AttentionStage.approval =>
@@ -338,6 +379,15 @@ class _AttentionRowCard extends StatelessWidget {
         row.automationName.isNotEmpty) {
       return row.automationName;
     }
+    if (_isWatch && row.watchName.isNotEmpty) {
+      return row.watchName;
+    }
+    if (_isProposal) {
+      if (row.repository.isNotEmpty && row.issueNumber > 0) {
+        return '${row.repository}#${row.issueNumber}';
+      }
+      if (row.watchName.isNotEmpty) return row.watchName;
+    }
     if (row.stage == AttentionStage.deletion) {
       return 'A conversation you deleted';
     }
@@ -348,6 +398,8 @@ class _AttentionRowCard extends StatelessWidget {
     final since = row.since;
     return [
       if (since != null) 'Since ${formatWhen(since.toLocal())}',
+      if (_isProposal && row.watchName.isNotEmpty) row.watchName,
+      if (_isProposal && row.eventKind.isNotEmpty) row.eventKind,
       ?_cause,
     ].join(' · ');
   }
@@ -356,6 +408,7 @@ class _AttentionRowCard extends StatelessWidget {
     AttentionStage.blocked when _isAutomation => _describeAttentionCause(
       row.cause,
     ),
+    AttentionStage.blocked when _isWatch => _describeWatchCause(row.cause),
     AttentionStage.consent => 'A task wants tools that leave this machine.',
     _ when row.cause.isNotEmpty => 'Reason: ${row.cause}',
     _ => null,
@@ -375,7 +428,8 @@ class _AttentionRowCard extends StatelessWidget {
     final busy = acting;
     return [
       if (row.stage == AttentionStage.approval ||
-          row.stage == AttentionStage.consent)
+          row.stage == AttentionStage.consent ||
+          (_isProposal && row.watchThreadId.isNotEmpty))
         FilledButton.tonal(
           onPressed: onToggle,
           child: Text(expanded ? 'Hide' : 'Review'),
@@ -385,6 +439,16 @@ class _AttentionRowCard extends StatelessWidget {
           onPressed: busy ? null : onDismiss,
           child: const Text('Dismiss'),
         ),
+      if (_isProposal && row.watchThreadId.isNotEmpty)
+        OutlinedButton(
+          onPressed: busy ? null : onDismissProposal,
+          child: const Text('Dismiss'),
+        ),
+      if (_isWatch && row.watchId.isNotEmpty)
+        FilledButton.tonal(
+          onPressed: busy ? null : onResumeWatch,
+          child: const Text('Resume'),
+        ),
       if (row.stage == AttentionStage.deletion &&
           row.kind == AttentionSourceKind.deletion)
         FilledButton.tonal(
@@ -393,10 +457,10 @@ class _AttentionRowCard extends StatelessWidget {
         ),
       if (row.stage != AttentionStage.deletion && row.sessionId.isNotEmpty)
         TextButton(onPressed: onOpenSession, child: const Text('Open chat'))
-      else if (_isAutomation)
+      else if (_isAutomation || _isWatch)
         TextButton(
           onPressed: onOpenAutomations,
-          child: const Text('Automations'),
+          child: Text(_isWatch ? 'Watches' : 'Automations'),
         ),
     ];
   }
@@ -491,6 +555,19 @@ String _describeAttentionCause(String code) => switch (code) {
   'remote_egress_requires_interactive_consent' ||
   'remote_egress_configuration_invalid' => describeOccurrenceFailure(code),
   _ => 'Reason: $code',
+};
+
+String _describeWatchCause(String code) => switch (code) {
+  'http_401' => 'GitHub rejected the connection credential (HTTP 401).',
+  'http_403' => 'GitHub denied access three times in a row (HTTP 403).',
+  'http_404' => 'Repository not accessible three times in a row (HTTP 404).',
+  'http_410' => 'Repository stream is gone (HTTP 410).',
+  'connection_unavailable' =>
+    'Its GitHub connection was revoked or changed; reconnect or update it.',
+  'unexpected_redirect' =>
+    'GitHub returned an unexpected redirect on a repository-id stream.',
+  '' => 'Suspended by a source failure.',
+  _ => 'Suspended ($code).',
 };
 
 /// An approval row's review: one `GetApprovalDetails` read, handed to the
@@ -805,6 +882,257 @@ class _ConsentReviewState extends State<_ConsentReview> {
       deciding: _deciding,
       onAllowEgress: _allow,
       onDeclineEgress: _decline,
+    );
+  }
+}
+
+class _ProposalReview extends StatefulWidget {
+  const _ProposalReview({
+    super.key,
+    required this.row,
+    required this.apiClient,
+    required this.onAccepted,
+    required this.onDismissed,
+    required this.onStale,
+    required this.onProblem,
+  });
+
+  final AttentionRow row;
+  final TuringApi apiClient;
+  final ValueChanged<String> onAccepted;
+  final VoidCallback onDismissed;
+  final VoidCallback onStale;
+  final ValueChanged<String> onProblem;
+
+  @override
+  State<_ProposalReview> createState() => _ProposalReviewState();
+}
+
+class _ProposalReviewState extends State<_ProposalReview> {
+  WatchProposal? _proposal;
+  String _selectedAutomationId = '';
+  bool _failed = false;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  Future<void> _read() async {
+    setState(() {
+      _failed = false;
+      _proposal = null;
+    });
+    try {
+      final proposal = await widget.apiClient.getWatchProposal(
+        threadId: widget.row.watchThreadId,
+      );
+      if (!mounted) return;
+      String initialAuto = '';
+      for (final m in proposal.matches) {
+        if (m.startable) {
+          initialAuto = m.automationId;
+          break;
+        }
+      }
+      setState(() {
+        _proposal = proposal;
+        _selectedAutomationId = initialAuto;
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _failed = true);
+      widget.onStale();
+    }
+  }
+
+  Future<void> _confirmStart(WatchProposal proposal) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      final result = await widget.apiClient.acceptWatchProposal(
+        threadId: proposal.threadId,
+        excerptRevision: proposal.excerptRevision,
+        automationId: proposal.matches.isEmpty ? '' : _selectedAutomationId,
+      );
+      if (!mounted) return;
+      widget.onAccepted(result.sessionId);
+    } on Exception catch (error) {
+      if (!mounted) return;
+      widget.onProblem(_attentionProblem('Could not start this proposal', error));
+      // Reload preview in case an edit updated excerpt_revision.
+      unawaited(_read());
+      widget.onStale();
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _dismiss(WatchProposal proposal) async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      await widget.apiClient.dismissWatchProposal(threadId: proposal.threadId);
+      if (!mounted) return;
+      widget.onDismissed();
+    } on Exception catch (error) {
+      if (!mounted) return;
+      widget.onProblem(_attentionProblem('Could not dismiss this thread', error));
+      widget.onStale();
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final proposal = _proposal;
+    if (_failed) {
+      return _ReviewProblem(
+        message: 'This proposal could not be loaded.',
+        onRetry: _read,
+      );
+    }
+    if (proposal == null) return const _ReviewLoading();
+    final palette = AppColors.of(context);
+    final canStart =
+        proposal.matches.isEmpty ||
+        proposal.matches.any(
+          (m) => m.startable && m.automationId == _selectedAutomationId,
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        key: const ValueKey('proposal-review-panel'),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: palette.raised,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: palette.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  '${proposal.repository} (last seen) · #${proposal.issueNumber}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.text,
+                  ),
+                ),
+                if (proposal.authorLogin.isNotEmpty)
+                  Text(
+                    'by ${proposal.authorLogin}${proposal.authorIsBot ? ' [bot]' : ''}',
+                    style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+                  ),
+                if (proposal.observeOnly)
+                  Text(
+                    'Observe-only (edited or delayed)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: palette.warning,
+                    ),
+                  ),
+              ],
+            ),
+            if (proposal.labels.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Labels: ${proposal.labels.join(', ')}',
+                style: TextStyle(fontSize: 12, color: palette.textMuted),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: palette.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: palette.border),
+              ),
+              child: SelectableText(
+                proposal.excerpt.isEmpty ? '(No body text)' : proposal.excerpt,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: palette.text,
+                ),
+              ),
+            ),
+            if (proposal.matches.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Matched rules (runs locally without persona, profile, recall, or skills):',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textMuted,
+                ),
+              ),
+              const SizedBox(height: 6),
+              for (final match in proposal.matches)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      if (match.startable)
+                        ChoiceChip(
+                          label: Text(match.automationName),
+                          selected: _selectedAutomationId == match.automationId,
+                          onSelected: _submitting
+                              ? null
+                              : (_) => setState(
+                                  () =>
+                                      _selectedAutomationId = match.automationId,
+                                ),
+                        )
+                      else
+                        Chip(
+                          label: Text(
+                            '${match.automationName} (blocked: ${match.unstartableReason})',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ] else ...[
+              const SizedBox(height: 8),
+              Text(
+                'Starts a confined local conversation with no tools, recall, persona, profile, or skills.',
+                style: TextStyle(fontSize: 12, color: palette.textMuted),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton(
+                  key: const ValueKey('proposal-confirm-start'),
+                  onPressed: (_submitting || !canStart)
+                      ? null
+                      : () => _confirmStart(proposal),
+                  child: Text(_submitting ? 'Starting…' : 'Confirm & start'),
+                ),
+                OutlinedButton(
+                  key: const ValueKey('proposal-dismiss-thread'),
+                  onPressed: _submitting ? null : () => _dismiss(proposal),
+                  child: const Text('Dismiss thread'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -132,6 +132,41 @@ func permanentlyDisabled(serverName string, toolName string) bool {
 	return serverName == "files" && (toolName == "files.delete" || toolName == "files.move")
 }
 
+// UnattendedReadTools is the fixed, fail-closed ceiling on tools a PRO-001
+// automatic watch run may ever be offered (spec §7). Exact (server, tool)
+// pairs only: no wildcard, no prefix match, and no third-party server.
+var unattendedReadTools = []PolicyDefault{
+	{ServerName: "files", ToolName: "files.list", Policy: PolicySafe},
+	{ServerName: "files", ToolName: "files.read", Policy: PolicySafe},
+	{ServerName: "files", ToolName: "files.search", Policy: PolicySafe},
+	{ServerName: "system", ToolName: "system.echo", Policy: PolicySafe},
+	{ServerName: "system", ToolName: "system.health", Policy: PolicySafe},
+	{ServerName: "system", ToolName: "system.info", Policy: PolicySafe},
+	{ServerName: "system", ToolName: "system.time", Policy: PolicySafe},
+}
+
+var unattendedReadToolSet = func() map[policyKey]bool {
+	set := make(map[policyKey]bool, len(unattendedReadTools))
+	for _, entry := range unattendedReadTools {
+		set[policyKey{serverName: entry.ServerName, toolName: entry.ToolName}] = true
+	}
+	return set
+}()
+
+// UnattendedReadTools returns a copy of the exact (server, tool) pairs
+// permitted on an automatic proactive watch run.
+func UnattendedReadTools() []PolicyDefault {
+	out := make([]PolicyDefault, len(unattendedReadTools))
+	copy(out, unattendedReadTools)
+	return out
+}
+
+// IsUnattendedReadTool reports whether (serverName, toolName) is in the fixed
+// unattended read-only ceiling.
+func IsUnattendedReadTool(serverName, toolName string) bool {
+	return unattendedReadToolSet[policyKey{serverName: serverName, toolName: toolName}]
+}
+
 func LegacyPolicyDefaults() []PolicyDefault {
 	defaults := make([]PolicyDefault, 0, len(seedPolicies))
 	for key, policy := range seedPolicies {

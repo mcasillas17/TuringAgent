@@ -22,6 +22,7 @@ const AutomationScheduleKind$json = {
     {'1': 'AUTOMATION_SCHEDULE_KIND_UNSPECIFIED', '2': 0},
     {'1': 'AUTOMATION_SCHEDULE_KIND_INTERVAL', '2': 1},
     {'1': 'AUTOMATION_SCHEDULE_KIND_DAILY', '2': 2},
+    {'1': 'AUTOMATION_SCHEDULE_KIND_EVENT', '2': 3},
   ],
 };
 
@@ -29,7 +30,8 @@ const AutomationScheduleKind$json = {
 final $typed_data.Uint8List automationScheduleKindDescriptor = $convert.base64Decode(
     'ChZBdXRvbWF0aW9uU2NoZWR1bGVLaW5kEigKJEFVVE9NQVRJT05fU0NIRURVTEVfS0lORF9VTl'
     'NQRUNJRklFRBAAEiUKIUFVVE9NQVRJT05fU0NIRURVTEVfS0lORF9JTlRFUlZBTBABEiIKHkFV'
-    'VE9NQVRJT05fU0NIRURVTEVfS0lORF9EQUlMWRAC');
+    'VE9NQVRJT05fU0NIRURVTEVfS0lORF9EQUlMWRACEiIKHkFVVE9NQVRJT05fU0NIRURVTEVfS0'
+    'lORF9FVkVOVBAD');
 
 @$core.Deprecated('Use automationDescriptor instead')
 const Automation$json = {
@@ -106,6 +108,15 @@ const Automation$json = {
       '6': '.google.protobuf.Timestamp',
       '10': 'lastOccurrenceFailedAt'
     },
+    {'1': 'watch_id', '3': 17, '4': 1, '5': 9, '10': 'watchId'},
+    {
+      '1': 'event_predicate',
+      '3': 18,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.AutomationEventPredicate',
+      '10': 'eventPredicate'
+    },
   ],
 };
 
@@ -124,7 +135,26 @@ final $typed_data.Uint8List automationDescriptor = $convert.base64Decode(
     'ZWF0ZWRBdBI5Cgp1cGRhdGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcF'
     'IJdXBkYXRlZEF0Ej8KHGxhc3Rfb2NjdXJyZW5jZV9mYWlsdXJlX2NvZGUYDyABKAlSGWxhc3RP'
     'Y2N1cnJlbmNlRmFpbHVyZUNvZGUSVQoZbGFzdF9vY2N1cnJlbmNlX2ZhaWxlZF9hdBgQIAEoCz'
-    'IaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSFmxhc3RPY2N1cnJlbmNlRmFpbGVkQXQ=');
+    'IaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSFmxhc3RPY2N1cnJlbmNlRmFpbGVkQXQSGQoI'
+    'd2F0Y2hfaWQYESABKAlSB3dhdGNoSWQSTAoPZXZlbnRfcHJlZGljYXRlGBIgASgLMiMudHVyaW'
+    '5nLnYxLkF1dG9tYXRpb25FdmVudFByZWRpY2F0ZVIOZXZlbnRQcmVkaWNhdGU=');
+
+@$core.Deprecated('Use automationEventPredicateDescriptor instead')
+const AutomationEventPredicate$json = {
+  '1': 'AutomationEventPredicate',
+  '2': [
+    {'1': 'event_kinds', '3': 1, '4': 3, '5': 9, '10': 'eventKinds'},
+    {'1': 'repo_ids', '3': 2, '4': 3, '5': 3, '10': 'repoIds'},
+    {'1': 'labels', '3': 3, '4': 3, '5': 9, '10': 'labels'},
+    {'1': 'actor_ids', '3': 4, '4': 3, '5': 3, '10': 'actorIds'},
+  ],
+};
+
+/// Descriptor for `AutomationEventPredicate`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List automationEventPredicateDescriptor = $convert.base64Decode(
+    'ChhBdXRvbWF0aW9uRXZlbnRQcmVkaWNhdGUSHwoLZXZlbnRfa2luZHMYASADKAlSCmV2ZW50S2'
+    'luZHMSGQoIcmVwb19pZHMYAiADKANSB3JlcG9JZHMSFgoGbGFiZWxzGAMgAygJUgZsYWJlbHMS'
+    'GwoJYWN0b3JfaWRzGAQgAygDUghhY3Rvcklkcw==');
 
 @$core.Deprecated('Use automationToolDescriptor instead')
 const AutomationTool$json = {
@@ -186,6 +216,15 @@ const CreateAutomationRequest$json = {
       '6': '.turing.v1.AutomationTool',
       '10': 'allowedTools'
     },
+    {'1': 'watch_id', '3': 6, '4': 1, '5': 9, '10': 'watchId'},
+    {
+      '1': 'event_predicate',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.AutomationEventPredicate',
+      '10': 'eventPredicate'
+    },
   ],
 };
 
@@ -194,7 +233,9 @@ final $typed_data.Uint8List createAutomationRequestDescriptor = $convert.base64D
     'ChdDcmVhdGVBdXRvbWF0aW9uUmVxdWVzdBISCgRuYW1lGAEgASgJUgRuYW1lEhYKBnByb21wdB'
     'gCIAEoCVIGcHJvbXB0EjkKCHNjaGVkdWxlGAMgASgLMh0udHVyaW5nLnYxLkF1dG9tYXRpb25T'
     'Y2hlZHVsZVIIc2NoZWR1bGUSGAoHZW5hYmxlZBgEIAEoCFIHZW5hYmxlZBI+Cg1hbGxvd2VkX3'
-    'Rvb2xzGAUgAygLMhkudHVyaW5nLnYxLkF1dG9tYXRpb25Ub29sUgxhbGxvd2VkVG9vbHM=');
+    'Rvb2xzGAUgAygLMhkudHVyaW5nLnYxLkF1dG9tYXRpb25Ub29sUgxhbGxvd2VkVG9vbHMSGQoI'
+    'd2F0Y2hfaWQYBiABKAlSB3dhdGNoSWQSTAoPZXZlbnRfcHJlZGljYXRlGAcgASgLMiMudHVyaW'
+    '5nLnYxLkF1dG9tYXRpb25FdmVudFByZWRpY2F0ZVIOZXZlbnRQcmVkaWNhdGU=');
 
 @$core.Deprecated('Use updateAutomationRequestDescriptor instead')
 const UpdateAutomationRequest$json = {
@@ -219,6 +260,15 @@ const UpdateAutomationRequest$json = {
       '6': '.turing.v1.AutomationTool',
       '10': 'allowedTools'
     },
+    {'1': 'watch_id', '3': 6, '4': 1, '5': 9, '10': 'watchId'},
+    {
+      '1': 'event_predicate',
+      '3': 7,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.AutomationEventPredicate',
+      '10': 'eventPredicate'
+    },
   ],
 };
 
@@ -228,7 +278,9 @@ final $typed_data.Uint8List updateAutomationRequestDescriptor = $convert.base64D
     'F0aW9uSWQSEgoEbmFtZRgCIAEoCVIEbmFtZRIWCgZwcm9tcHQYAyABKAlSBnByb21wdBI5Cghz'
     'Y2hlZHVsZRgEIAEoCzIdLnR1cmluZy52MS5BdXRvbWF0aW9uU2NoZWR1bGVSCHNjaGVkdWxlEj'
     '4KDWFsbG93ZWRfdG9vbHMYBSADKAsyGS50dXJpbmcudjEuQXV0b21hdGlvblRvb2xSDGFsbG93'
-    'ZWRUb29scw==');
+    'ZWRUb29scxIZCgh3YXRjaF9pZBgGIAEoCVIHd2F0Y2hJZBJMCg9ldmVudF9wcmVkaWNhdGUYBy'
+    'ABKAsyIy50dXJpbmcudjEuQXV0b21hdGlvbkV2ZW50UHJlZGljYXRlUg5ldmVudFByZWRpY2F0'
+    'ZQ==');
 
 @$core.Deprecated('Use setAutomationEnabledRequestDescriptor instead')
 const SetAutomationEnabledRequest$json = {

@@ -31,6 +31,7 @@ import '../models/skill.dart';
 import '../models/telemetry.dart';
 import '../models/tool_descriptor.dart';
 import '../models/turing_event.dart';
+import '../models/watch.dart';
 import '../models/webhook.dart';
 
 abstract class TuringApi implements RemoteEgressApi {
@@ -1361,6 +1362,132 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'webhooks_unsupported',
       message: 'This client cannot delete outbound webhooks',
+    );
+  }
+
+  // --- PRO-001 Proactive GitHub Watches & Proposals ---
+
+  /// Lists all owner-authored proactive GitHub watches plus whether server
+  /// auto mode is enabled and whether the quiet switch is holding polls.
+  Future<WatchListSnapshot> listWatches() async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot read proactive GitHub watches',
+    );
+  }
+
+  Future<GitHubWatch> createWatch({
+    required String name,
+    required String connectionId,
+    required List<String> repositories,
+    required List<String> eventKinds,
+    WatchActorScope actorScope = WatchActorScope.listed,
+    List<String> listedActorLogins = const [],
+    List<String> listedBotLogins = const [],
+    int pollIntervalSeconds = 300,
+    int maxAdmittedPerHour = 60,
+  }) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot create proactive GitHub watches',
+    );
+  }
+
+  Future<GitHubWatch> updateWatch({
+    required String watchId,
+    required String name,
+    required List<String> repositories,
+    required List<String> eventKinds,
+    WatchActorScope actorScope = WatchActorScope.listed,
+    List<String> listedActorLogins = const [],
+    List<String> listedBotLogins = const [],
+    int pollIntervalSeconds = 300,
+    int maxAdmittedPerHour = 60,
+  }) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot update proactive GitHub watches',
+    );
+  }
+
+  Future<GitHubWatch> setWatchEnabled({
+    required String watchId,
+    required bool enabled,
+  }) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot enable or disable proactive GitHub watches',
+    );
+  }
+
+  Future<GitHubWatch> setWatchMode({
+    required String watchId,
+    required WatchMode mode,
+    bool autoAcknowledged = false,
+  }) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot change proactive watch mode',
+    );
+  }
+
+  Future<GitHubWatch> resumeWatch({required String watchId}) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot resume a suspended watch',
+    );
+  }
+
+  Future<void> deleteWatch({required String watchId}) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot delete proactive GitHub watches',
+    );
+  }
+
+  Future<WatchProposal> getWatchProposal({required String threadId}) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot inspect a watch proposal',
+    );
+  }
+
+  Future<WatchProposalAcceptResult> acceptWatchProposal({
+    required String threadId,
+    required String excerptRevision,
+    String automationId = '',
+  }) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot start a watch proposal',
+    );
+  }
+
+  Future<void> dismissWatchProposal({required String threadId}) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot dismiss a watch proposal',
+    );
+  }
+
+  Future<List<WatchThread>> listWatchThreads({required String watchId}) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot list watch threads',
+    );
+  }
+
+  Future<WatchThread> rewatchThread({required String threadId}) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot rewatch a dismissed thread',
+    );
+  }
+
+  Future<void> detachWatchThreadSession({required String sessionId}) async {
+    throw const TuringApiException(
+      code: 'watches_unsupported',
+      message: 'This client cannot detach a watch thread session',
     );
   }
 }

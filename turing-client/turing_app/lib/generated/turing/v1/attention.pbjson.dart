@@ -97,6 +97,12 @@ const AttentionRow$json = {
     {'1': 'automation_name', '3': 10, '4': 1, '5': 9, '10': 'automationName'},
     {'1': 'occurrence_key', '3': 11, '4': 1, '5': 9, '10': 'occurrenceKey'},
     {'1': 'cause', '3': 12, '4': 1, '5': 9, '10': 'cause'},
+    {'1': 'watch_id', '3': 13, '4': 1, '5': 9, '10': 'watchId'},
+    {'1': 'watch_name', '3': 14, '4': 1, '5': 9, '10': 'watchName'},
+    {'1': 'watch_thread_id', '3': 15, '4': 1, '5': 9, '10': 'watchThreadId'},
+    {'1': 'repository', '3': 16, '4': 1, '5': 9, '10': 'repository'},
+    {'1': 'issue_number', '3': 17, '4': 1, '5': 5, '10': 'issueNumber'},
+    {'1': 'event_kind', '3': 18, '4': 1, '5': 9, '10': 'eventKind'},
   ],
 };
 
@@ -110,7 +116,10 @@ final $typed_data.Uint8List attentionRowDescriptor = $convert.base64Decode(
     'cgASgJUgVydW5JZBIjCg1kZWxlZ2F0aW9uX2lkGAggASgJUgxkZWxlZ2F0aW9uSWQSIwoNYXV0'
     'b21hdGlvbl9pZBgJIAEoCVIMYXV0b21hdGlvbklkEicKD2F1dG9tYXRpb25fbmFtZRgKIAEoCV'
     'IOYXV0b21hdGlvbk5hbWUSJQoOb2NjdXJyZW5jZV9rZXkYCyABKAlSDW9jY3VycmVuY2VLZXkS'
-    'FAoFY2F1c2UYDCABKAlSBWNhdXNl');
+    'FAoFY2F1c2UYDCABKAlSBWNhdXNlEhkKCHdhdGNoX2lkGA0gASgJUgd3YXRjaElkEh0KCndhdG'
+    'NoX25hbWUYDiABKAlSCXdhdGNoTmFtZRImCg93YXRjaF90aHJlYWRfaWQYDyABKAlSDXdhdGNo'
+    'VGhyZWFkSWQSHgoKcmVwb3NpdG9yeRgQIAEoCVIKcmVwb3NpdG9yeRIhCgxpc3N1ZV9udW1iZX'
+    'IYESABKAVSC2lzc3VlTnVtYmVyEh0KCmV2ZW50X2tpbmQYEiABKAlSCWV2ZW50S2luZA==');
 
 @$core.Deprecated('Use listAttentionRequestDescriptor instead')
 const ListAttentionRequest$json = {

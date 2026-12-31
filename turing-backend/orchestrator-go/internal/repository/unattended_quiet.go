@@ -236,10 +236,23 @@ func (r *Repository) DrainUnattendedQuiet(ctx context.Context) (QuietDrainBatch,
 		batch.Cancelled = append(batch.Cancelled, runID)
 		batch.Events = append(batch.Events, result.Events...)
 	}
-	// PRO-001 extends the batch here: it also deletes at most
-	// MaxQuietDrainBatch watch_pending_fires rows, and the drain is finished
-	// only when both are empty.
-	if len(runIDs) == 0 {
+	// TUR-028b / PRO-001: also delete at most MaxQuietDrainBatch
+	// watch_pending_fires rows in the same transaction; the drain finishes
+	// only when both queued unattended jobs and pending watch fires are empty.
+	fireRes, err := tx.ExecContext(ctx, `
+		DELETE FROM watch_pending_fires
+		WHERE rowid IN (
+			SELECT rowid FROM watch_pending_fires LIMIT ?
+		)
+	`, MaxQuietDrainBatch)
+	if err != nil {
+		return QuietDrainBatch{}, err
+	}
+	pendingFiresDeleted, err := fireRes.RowsAffected()
+	if err != nil {
+		return QuietDrainBatch{}, err
+	}
+	if len(runIDs) == 0 && pendingFiresDeleted == 0 {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, unattendedQuietDrainSettingKey); err != nil {
 			return QuietDrainBatch{}, err
 		}

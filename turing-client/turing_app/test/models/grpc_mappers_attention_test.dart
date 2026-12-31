@@ -138,4 +138,42 @@ void main() {
       'attention.changed',
     );
   });
+
+  test('watch and proposal attention rows carry watch/thread summary fields', () {
+    final watchRow = GrpcMappers.attentionRowToModel(
+      attentionpb.AttentionRow(
+        stage: attentionpb.AttentionStage.ATTENTION_STAGE_PERSON_BLOCKED,
+        kind: attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_WATCH,
+        watchId: 'watch_9',
+        watchName: 'Core Watch',
+        cause: 'http_401',
+      ),
+    );
+    expect(watchRow.stage, AttentionStage.blocked);
+    expect(watchRow.kind, AttentionSourceKind.watch);
+    expect(watchRow.watchId, 'watch_9');
+    expect(watchRow.watchName, 'Core Watch');
+    expect(watchRow.cause, 'http_401');
+    expect(watchRow.key, 'watch:watch_9');
+
+    final proposalRow = GrpcMappers.attentionRowToModel(
+      attentionpb.AttentionRow(
+        stage: attentionpb.AttentionStage.ATTENTION_STAGE_PERSON_PROPOSAL,
+        kind: attentionpb.AttentionSourceKind.ATTENTION_SOURCE_KIND_PROPOSAL,
+        watchId: 'watch_9',
+        watchName: 'Core Watch',
+        watchThreadId: 'wthr_12',
+        repository: 'octo/app',
+        issueNumber: 12,
+        eventKind: 'issue',
+      ),
+    );
+    expect(proposalRow.stage, AttentionStage.proposal);
+    expect(proposalRow.kind, AttentionSourceKind.proposal);
+    expect(proposalRow.watchThreadId, 'wthr_12');
+    expect(proposalRow.repository, 'octo/app');
+    expect(proposalRow.issueNumber, 12);
+    expect(proposalRow.eventKind, 'issue');
+    expect(proposalRow.key, 'proposal:wthr_12');
+  });
 }

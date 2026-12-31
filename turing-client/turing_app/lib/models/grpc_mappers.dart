@@ -27,6 +27,7 @@ import '../generated/turing/v1/settings.pb.dart' as settingspb;
 import '../generated/turing/v1/skills.pb.dart' as skillpb;
 import '../generated/turing/v1/team.pb.dart' as teampb;
 import '../generated/turing/v1/telemetry.pb.dart' as telemetrypb;
+import '../generated/turing/v1/watches.pb.dart' as watchpb;
 import '../generated/turing/v1/webhooks.pb.dart' as webhookpb;
 import '../utils/protobuf_enum.dart';
 import 'model_provider.dart';
@@ -57,6 +58,7 @@ import 'skill.dart' as model_skill;
 import 'telemetry.dart' as model_telemetry;
 import 'tool_descriptor.dart' as model_tool;
 import 'turing_event.dart' as model_event;
+import 'watch.dart' as model_watch;
 import 'webhook.dart' as model_webhook;
 
 class GrpcMappers {
@@ -297,6 +299,7 @@ class GrpcMappers {
       lastOccurrenceFailedAt: automation.hasLastOccurrenceFailedAt()
           ? automation.lastOccurrenceFailedAt.toDateTime().toLocal()
           : null,
+      watchId: automation.watchId,
     );
   }
 
@@ -308,6 +311,8 @@ class GrpcMappers {
         return model_automation.AutomationSchedule.daily(
           schedule.dailyMinuteUtc,
         );
+      case automationpb.AutomationScheduleKind.AUTOMATION_SCHEDULE_KIND_EVENT:
+        return const model_automation.AutomationSchedule.event();
       default:
         // Includes INTERVAL, UNSPECIFIED, and anything added to the proto
         // after this build. An unknown kind reads as an interval of the
@@ -336,6 +341,12 @@ class GrpcMappers {
               .AutomationScheduleKind
               .AUTOMATION_SCHEDULE_KIND_INTERVAL,
           intervalMinutes: schedule.intervalMinutes,
+        );
+      case model_automation.AutomationScheduleKind.event:
+        return automationpb.AutomationSchedule(
+          kind: automationpb
+              .AutomationScheduleKind
+              .AUTOMATION_SCHEDULE_KIND_EVENT,
         );
     }
   }
@@ -1617,6 +1628,184 @@ class GrpcMappers {
       automationName: row.automationName,
       occurrenceKey: row.occurrenceKey,
       cause: row.cause,
+      watchId: row.watchId,
+      watchName: row.watchName,
+      watchThreadId: row.watchThreadId,
+      repository: row.repository,
+      issueNumber: row.issueNumber,
+      eventKind: row.eventKind,
+    );
+  }
+
+  static model_watch.WatchMode watchModeToModel(watchpb.WatchMode mode) =>
+      mode == watchpb.WatchMode.WATCH_MODE_AUTO
+      ? model_watch.WatchMode.auto
+      : model_watch.WatchMode.observe;
+
+  static watchpb.WatchMode watchModeToProto(model_watch.WatchMode mode) =>
+      mode == model_watch.WatchMode.auto
+      ? watchpb.WatchMode.WATCH_MODE_AUTO
+      : watchpb.WatchMode.WATCH_MODE_OBSERVE;
+
+  static model_watch.WatchActorScope watchActorScopeToModel(
+    watchpb.WatchActorScope scope,
+  ) => scope == watchpb.WatchActorScope.WATCH_ACTOR_SCOPE_ANYONE
+      ? model_watch.WatchActorScope.anyone
+      : model_watch.WatchActorScope.listed;
+
+  static watchpb.WatchActorScope watchActorScopeToProto(
+    model_watch.WatchActorScope scope,
+  ) => scope == model_watch.WatchActorScope.anyone
+      ? watchpb.WatchActorScope.WATCH_ACTOR_SCOPE_ANYONE
+      : watchpb.WatchActorScope.WATCH_ACTOR_SCOPE_LISTED;
+
+  static model_watch.WatchStatus watchStatusToModel(watchpb.WatchStatus s) =>
+      switch (s) {
+        watchpb.WatchStatus.WATCH_STATUS_PAUSED =>
+          model_watch.WatchStatus.paused,
+        watchpb.WatchStatus.WATCH_STATUS_HEALTHY =>
+          model_watch.WatchStatus.healthy,
+        watchpb.WatchStatus.WATCH_STATUS_ERROR => model_watch.WatchStatus.error,
+        watchpb.WatchStatus.WATCH_STATUS_BACKLOG =>
+          model_watch.WatchStatus.backlog,
+        watchpb.WatchStatus.WATCH_STATUS_SUSPENDED =>
+          model_watch.WatchStatus.suspended,
+        _ => model_watch.WatchStatus.unknown,
+      };
+
+  static model_watch.GitHubWatch watchToModel(watchpb.Watch w) {
+    return model_watch.GitHubWatch(
+      watchId: w.watchId,
+      name: w.name,
+      connectionId: w.connectionId,
+      enabled: w.enabled,
+      mode: watchModeToModel(w.mode),
+      effectiveMode: watchModeToModel(w.effectiveMode),
+      actorScope: watchActorScopeToModel(w.actorScope),
+      eventKinds: List<String>.unmodifiable(w.eventKinds),
+      repositories: List.unmodifiable(
+        w.repositories.map(
+          (r) => model_watch.WatchRepository(
+            repoId: r.repoId.toInt(),
+            displayName: r.displayName,
+            addedAt: r.hasAddedAt() ? _validatedTimestamp(r.addedAt) : null,
+          ),
+        ),
+      ),
+      listedActors: List.unmodifiable(
+        w.listedActors.map(
+          (a) => model_watch.WatchActor(
+            userId: a.userId.toInt(),
+            login: a.login,
+            isBot: a.isBot,
+          ),
+        ),
+      ),
+      pollIntervalSeconds: w.pollIntervalSeconds,
+      maxAdmittedPerHour: w.maxAdmittedPerHour,
+      excerptBytes: w.excerptBytes.toInt(),
+      status: watchStatusToModel(w.status),
+      suspended: w.suspended,
+      suspendedCause: w.suspendedCause,
+      suspendedAt: w.hasSuspendedAt()
+          ? _validatedTimestamp(w.suspendedAt)
+          : null,
+      quietHeld: w.quietHeld,
+      staleSkippedCount: w.staleSkippedCount.toInt(),
+      malformedSkippedCount: w.malformedSkippedCount.toInt(),
+      streams: List.unmodifiable(
+        w.streams.map(
+          (st) => model_watch.WatchStreamStatus(
+            repoId: st.repoId.toInt(),
+            stream: st.stream,
+            since: st.hasSince() ? _validatedTimestamp(st.since) : null,
+            failedPolls: st.failedPolls,
+            accessFailures: st.accessFailures,
+            consecutiveBehind: st.consecutiveBehind,
+            inBacklog: st.inBacklog,
+            lastStatusCode: st.lastStatusCode,
+            lastSkippedFrom: st.lastSkippedFrom,
+            lastSkippedTo: st.lastSkippedTo,
+            behindPollsTotal: st.behindPollsTotal.toInt(),
+          ),
+        ),
+      ),
+      enabledAt: w.hasEnabledAt() ? _validatedTimestamp(w.enabledAt) : null,
+      createdAt: w.hasCreatedAt() ? _validatedTimestamp(w.createdAt) : null,
+      updatedAt: w.hasUpdatedAt() ? _validatedTimestamp(w.updatedAt) : null,
+    );
+  }
+
+  static model_watch.WatchListSnapshot watchListToModel(
+    watchpb.ListWatchesResponse response,
+  ) {
+    return model_watch.WatchListSnapshot(
+      watches: List.unmodifiable(response.watches.map(watchToModel)),
+      autoModeAvailable: response.autoModeAvailable,
+      quietActive: response.quietActive,
+    );
+  }
+
+  static model_watch.WatchProposal watchProposalToModel(
+    watchpb.WatchProposal p,
+  ) {
+    return model_watch.WatchProposal(
+      threadId: p.threadId,
+      watchId: p.watchId,
+      watchName: p.watchName,
+      repoId: p.repoId.toInt(),
+      repository: p.repository,
+      issueNumber: p.issueNumber,
+      eventId: p.eventId,
+      eventKind: p.eventKind,
+      authorLogin: p.authorLogin,
+      authorIsBot: p.authorIsBot,
+      labels: List<String>.unmodifiable(p.labels),
+      excerpt: p.excerpt,
+      excerptRevision: p.excerptRevision,
+      observeOnly: p.observeOnly,
+      status: p.status,
+      reason: p.reason,
+      sessionId: p.sessionId,
+      matches: List.unmodifiable(
+        p.matches.map(
+          (m) => model_watch.WatchProposalMatch(
+            automationId: m.automationId,
+            automationName: m.automationName,
+            allowedTools: List.unmodifiable(
+              m.allowedTools.map(
+                (t) => model_automation.AutomationTool(
+                  serverName: t.serverName,
+                  toolName: t.toolName,
+                ),
+              ),
+            ),
+            startable: m.startable,
+            unstartableReason: m.unstartableReason,
+          ),
+        ),
+      ),
+      openedAt: p.hasOpenedAt() ? _validatedTimestamp(p.openedAt) : null,
+      dismissedAt: p.hasDismissedAt()
+          ? _validatedTimestamp(p.dismissedAt)
+          : null,
+    );
+  }
+
+  static model_watch.WatchThread watchThreadToModel(watchpb.WatchThread t) {
+    return model_watch.WatchThread(
+      threadId: t.threadId,
+      watchId: t.watchId,
+      repoId: t.repoId.toInt(),
+      repository: t.repository,
+      issueNumber: t.issueNumber,
+      sessionId: t.sessionId,
+      proposalStatus: t.proposalStatus,
+      dismissedAt: t.hasDismissedAt()
+          ? _validatedTimestamp(t.dismissedAt)
+          : null,
+      dismissGeneration: t.dismissGeneration.toInt(),
+      updatedAt: t.hasUpdatedAt() ? _validatedTimestamp(t.updatedAt) : null,
     );
   }
 

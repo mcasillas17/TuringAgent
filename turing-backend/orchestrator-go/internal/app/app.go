@@ -45,6 +45,7 @@ import (
 	skillsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/skills"
 	teamsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/team"
 	telemetrysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/telemetry"
+	watchesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/watches"
 	websvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/web"
 	webhooksvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/webhooks"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/skillfiles"
@@ -95,6 +96,7 @@ type App struct {
 	MCPRegistryService *mcpregistrysvc.Server
 	MemoryService      *memorysvc.Server
 	SettingsService    *settingssvc.Server
+	WatchService       *watchesvc.Server
 	WebService         *websvc.Server
 	HealthService      *healthsvc.Server
 	HealthTracker      *health.Tracker
@@ -166,6 +168,20 @@ func New(cfg config.Config) (*App, error) {
 	if _, err := repo.BackfillSessionTitles(context.Background()); err != nil {
 		_ = database.Close()
 		return nil, fmt.Errorf("backfill session titles: %w", err)
+	}
+	// F20: transition any GitHub comment write-ahead row left pending by a
+	// crash to uncertain and write its content-free issue-link notice while
+	// its session is still active.
+	if _, err := repo.ReconcilePendingIntegrationWritesAtStartup(context.Background()); err != nil {
+		_ = database.Close()
+		return nil, fmt.Errorf("reconcile pending integration writes: %w", err)
+	}
+	repo.SetProactiveAutoEnabled(cfg.ProactiveAutoEnabled)
+	if !cfg.ProactiveAutoEnabled {
+		if err := repo.ClearWatchPendingFires(context.Background()); err != nil {
+			_ = database.Close()
+			return nil, fmt.Errorf("clear watch pending fires: %w", err)
+		}
 	}
 	// Bounded, idempotent scrub of legacy system, error, and unknown event
 	// payloads at rest (TUR-023). The public read boundary also enforces strict
@@ -712,6 +728,19 @@ func New(cfg config.Config) (*App, error) {
 	// Public only: per-device pairing, rotation, and revocation belong to
 	// remote clients and the owner, never to internal workers or tool servers.
 	turingv1.RegisterDeviceServiceServer(publicServer, deviceService)
+	// Public only: proactive GitHub watches and proposal decisions belong
+	// strictly to the owner; no worker or internal identity may read or mutate them.
+	watchService := watchesvc.New(repo, integrationSealer, watchesvc.Options{
+		LocalModel:           cfg.LocalModel,
+		ProactiveAutoEnabled: cfg.ProactiveAutoEnabled,
+		ValidateRouting:      runtimeService.ValidateRouting,
+	})
+	watchService.SetAttentionHints(eventBus)
+	watchService.SetEventPublisher(eventBus)
+	watchService.SetDispatcher(runtimeService)
+	watchService.SetSessionWithdrawer(sessionService.BeginWatchThreadWithdrawal)
+	automationService.SetQuietActivatedHook(watchService.CancelAllPolls)
+	turingv1.RegisterWatchServiceServer(publicServer, watchService)
 	turingv1.RegisterSessionServiceServer(internalServer, sessionService)
 	turingv1.RegisterApprovalServiceServer(internalServer, approvalsvc.NewInternalServer(approvalService))
 	turingv1.RegisterRuntimeServiceServer(internalServer, runtimeService)
@@ -745,6 +774,7 @@ func New(cfg config.Config) (*App, error) {
 		MCPRegistryService:    mcpRegistryService,
 		MemoryService:         memoryService,
 		SettingsService:       settingsService,
+		WatchService:          watchService,
 		WebService:            webService,
 		HealthService:         healthService,
 		HealthTracker:         healthTracker,
@@ -853,6 +883,11 @@ func New(cfg config.Config) (*App, error) {
 	maintenanceLoop.Register("recover expired channel deliveries", channelService.RecoverExpiredDeliveries)
 	maintenanceLoop.Register("reconcile completed channel runs", channelService.ReconcileCompletedChannelRuns)
 	maintenanceLoop.Register("prune expired channel records", channelService.PruneExpiredRecords)
+	// PRO-001: bounded retention sweep (F20 write-ahead hashes, 24h watch
+	// receipts, 30d excerpts & copies, F17 dismissed excerpts, deleting watches)
+	// and due GitHub watch polling on the maintenance goroutine (never the job reaper).
+	maintenanceLoop.Register("sweep proactive watch and integration retention", watchService.SweepRetentionDuty)
+	maintenanceLoop.Register("poll due GitHub watches", watchService.PollDueWatchesDuty)
 	automationService.SetQuietDrainTrigger(maintenanceLoop.Kick)
 	maintenanceCtx, maintenanceCancel := context.WithCancel(context.Background())
 	application.maintenanceCancel = maintenanceCancel
@@ -898,6 +933,9 @@ func (a *App) Stop() {
 		}
 		if a.ChannelService != nil {
 			a.ChannelService.StopWatcher()
+		}
+		if a.WatchService != nil {
+			a.WatchService.Stop()
 		}
 		if a.InboundMCPService != nil {
 			a.InboundMCPService.StopPublisher()

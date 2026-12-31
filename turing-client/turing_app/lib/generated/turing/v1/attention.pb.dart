@@ -39,6 +39,12 @@ class AttentionRow extends $pb.GeneratedMessage {
     $core.String? automationName,
     $core.String? occurrenceKey,
     $core.String? cause,
+    $core.String? watchId,
+    $core.String? watchName,
+    $core.String? watchThreadId,
+    $core.String? repository,
+    $core.int? issueNumber,
+    $core.String? eventKind,
   }) {
     final result = AttentionRow._();
     if (stage != null) result.stage = stage;
@@ -53,6 +59,12 @@ class AttentionRow extends $pb.GeneratedMessage {
     if (automationName != null) result.automationName = automationName;
     if (occurrenceKey != null) result.occurrenceKey = occurrenceKey;
     if (cause != null) result.cause = cause;
+    if (watchId != null) result.watchId = watchId;
+    if (watchName != null) result.watchName = watchName;
+    if (watchThreadId != null) result.watchThreadId = watchThreadId;
+    if (repository != null) result.repository = repository;
+    if (issueNumber != null) result.issueNumber = issueNumber;
+    if (eventKind != null) result.eventKind = eventKind;
     return result;
   }
 
@@ -84,6 +96,12 @@ class AttentionRow extends $pb.GeneratedMessage {
     ..aOS(10, _omitFieldNames ? '' : 'automationName')
     ..aOS(11, _omitFieldNames ? '' : 'occurrenceKey')
     ..aOS(12, _omitFieldNames ? '' : 'cause')
+    ..aOS(13, _omitFieldNames ? '' : 'watchId')
+    ..aOS(14, _omitFieldNames ? '' : 'watchName')
+    ..aOS(15, _omitFieldNames ? '' : 'watchThreadId')
+    ..aOS(16, _omitFieldNames ? '' : 'repository')
+    ..aI(17, _omitFieldNames ? '' : 'issueNumber')
+    ..aOS(18, _omitFieldNames ? '' : 'eventKind')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -223,7 +241,8 @@ class AttentionRow extends $pb.GeneratedMessage {
   void clearOccurrenceKey() => $_clearField(11);
 
   /// A closed, content-free code saying why the row needs a person: an
-  /// automation's failure or block code, or a deletion's failure class.
+  /// automation's failure or block code, a suspended watch's failure cause, or
+  /// a deletion's failure class.
   @$pb.TagNumber(12)
   $core.String get cause => $_getSZ(11);
   @$pb.TagNumber(12)
@@ -232,6 +251,66 @@ class AttentionRow extends $pb.GeneratedMessage {
   $core.bool hasCause() => $_has(11);
   @$pb.TagNumber(12)
   void clearCause() => $_clearField(12);
+
+  /// Set on a suspended watch row and on an open watch proposal row.
+  @$pb.TagNumber(13)
+  $core.String get watchId => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set watchId($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasWatchId() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearWatchId() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get watchName => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set watchName($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasWatchName() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearWatchName() => $_clearField(14);
+
+  /// Set on an open watch proposal row: the thread id passed to
+  /// GetWatchProposal / AcceptWatchProposal / DismissWatchProposal.
+  @$pb.TagNumber(15)
+  $core.String get watchThreadId => $_getSZ(14);
+  @$pb.TagNumber(15)
+  set watchThreadId($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasWatchThreadId() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearWatchThreadId() => $_clearField(15);
+
+  /// Last-seen "owner/repo" on an open watch proposal row. Display only.
+  @$pb.TagNumber(16)
+  $core.String get repository => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set repository($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasRepository() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearRepository() => $_clearField(16);
+
+  /// GitHub issue or pull-request number on an open watch proposal row.
+  @$pb.TagNumber(17)
+  $core.int get issueNumber => $_getIZ(16);
+  @$pb.TagNumber(17)
+  set issueNumber($core.int value) => $_setSignedInt32(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasIssueNumber() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearIssueNumber() => $_clearField(17);
+
+  /// "issue", "pull_request", or "comment" on an open watch proposal row.
+  @$pb.TagNumber(18)
+  $core.String get eventKind => $_getSZ(17);
+  @$pb.TagNumber(18)
+  set eventKind($core.String value) => $_setString(17, value);
+  @$pb.TagNumber(18)
+  $core.bool hasEventKind() => $_has(17);
+  @$pb.TagNumber(18)
+  void clearEventKind() => $_clearField(18);
 }
 
 class ListAttentionRequest extends $pb.GeneratedMessage {

@@ -146,6 +146,12 @@ func mapRow(row repository.AttentionRow) *turingv1.AttentionRow {
 		AutomationName: row.AutomationName,
 		OccurrenceKey:  row.OccurrenceKey,
 		Cause:          closedCode(row.Cause),
+		WatchId:        row.WatchID,
+		WatchName:      row.WatchName,
+		WatchThreadId:  row.WatchThreadID,
+		Repository:     row.Repository,
+		IssueNumber:    row.IssueNumber,
+		EventKind:      closedCode(row.EventKind),
 	}
 }
 

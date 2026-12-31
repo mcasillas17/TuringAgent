@@ -311,6 +311,7 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			// Delegation is the orchestrator's decision alone: it builds the
 			// roster and creates every child, so no worker needs the flag.
 			"TURING_AGENT_TEAM_ENABLED",
+			"TURING_PROACTIVE_AUTO_ENABLED",
 			"TURING_MAX_DELEGATIONS_PER_RUN",
 			"TURING_DELEGATION_RESULT_MAX_BYTES",
 			// Orchestrator-owned web search & fetch tools: all outbound web

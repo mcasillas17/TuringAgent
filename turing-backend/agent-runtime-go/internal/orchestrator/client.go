@@ -374,7 +374,16 @@ func historyMessage(message *turingv1.Message) (llm.ChatMessage, bool, error) {
 	if !ok {
 		return llm.ChatMessage{}, false, nil
 	}
-	return llm.ChatMessage{MessageID: message.GetMessageId(), Role: role, Content: message.GetContent()}, true, nil
+	content := message.GetContent()
+	if message.GetRole() == turingv1.MessageRole_MESSAGE_ROLE_USER &&
+		message.GetContentType() == backendegress.WatchEventContentType {
+		framed, err := backendegress.FrameWatchEvent(content)
+		if err != nil {
+			return llm.ChatMessage{}, false, fmt.Errorf("frame watch event: %w", err)
+		}
+		content = framed
+	}
+	return llm.ChatMessage{MessageID: message.GetMessageId(), Role: role, Content: content}, true, nil
 }
 
 func chatRole(role turingv1.MessageRole) (string, bool) {

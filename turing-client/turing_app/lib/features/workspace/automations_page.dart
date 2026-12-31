@@ -6,6 +6,7 @@ import '../../models/skill.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
 import 'unattended_quiet_switch.dart';
+import 'watches_section.dart';
 import 'workspace_pages.dart';
 
 /// Renders a schedule as a sentence, in the reader's own time zone.
@@ -23,6 +24,8 @@ String describeSchedule(AutomationSchedule schedule) {
       return 'Every ${describeMinutes(schedule.intervalMinutes)}';
     case AutomationScheduleKind.daily:
       return 'Every day at ${formatLocalDaily(schedule.dailyMinuteUtc)}';
+    case AutomationScheduleKind.event:
+      return 'Triggered by GitHub watch';
   }
 }
 
@@ -446,10 +449,11 @@ class _AutomationsPageState extends State<AutomationsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Outside the list's load state: the one control that stops every
-          // automation has to be there while their list loads, or fails to.
+          // automation and proactive watch has to be there while lists load.
           UnattendedQuietSwitch(apiClient: widget.apiClient),
           const SizedBox(height: 18),
           _automationList(palette),
+          WatchesSection(apiClient: widget.apiClient),
         ],
       ),
     );
@@ -627,13 +631,14 @@ class _AutomationCard extends StatelessWidget {
             ),
           ),
         ),
-        IconButton(
-          icon: const Icon(Icons.edit_outlined, size: 17),
-          tooltip: 'Edit automation',
-          color: palette.textMuted,
-          visualDensity: VisualDensity.compact,
-          onPressed: busy ? null : onEdit,
-        ),
+        if (!automation.isEventRule)
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, size: 17),
+            tooltip: 'Edit automation',
+            color: palette.textMuted,
+            visualDensity: VisualDensity.compact,
+            onPressed: busy ? null : onEdit,
+          ),
         IconButton(
           icon: const Icon(Icons.delete_outline, size: 17),
           tooltip: 'Delete automation',
@@ -762,25 +767,26 @@ class _AutomationCard extends StatelessWidget {
                 tone: lastRunMeta?.tone,
                 tabular: true,
               ),
-              _Pill(
-                icon: automation.enabled
-                    ? Icons.event_outlined
-                    : Icons.pause_circle_outline,
-                // A disabled automation is not "next: never", it is paused —
-                // and saying "never" would read as broken.
-                label: !automation.enabled
-                    ? 'Paused, no next run'
-                    : (nextRunAt != null
-                          ? 'Next ${formatWhen(nextRunAt)}'
-                          : 'Next schedule pending'),
-                palette: palette,
-                tone: !automation.enabled
-                    ? null
-                    : (nextRunAt != null
-                          ? AppColors.running
-                          : AppColors.warning),
-                tabular: true,
-              ),
+              if (!automation.isEventRule)
+                _Pill(
+                  icon: automation.enabled
+                      ? Icons.event_outlined
+                      : Icons.pause_circle_outline,
+                  // A disabled automation is not "next: never", it is paused —
+                  // and saying "never" would read as broken.
+                  label: !automation.enabled
+                      ? 'Paused, no next run'
+                      : (nextRunAt != null
+                            ? 'Next ${formatWhen(nextRunAt)}'
+                            : 'Next schedule pending'),
+                  palette: palette,
+                  tone: !automation.enabled
+                      ? null
+                      : (nextRunAt != null
+                            ? AppColors.running
+                            : AppColors.warning),
+                  tabular: true,
+                ),
               if (relativeDue != null)
                 _Pill(
                   icon: relativeDue.icon,
@@ -1049,6 +1055,8 @@ class _AutomationEditorState extends State<_AutomationEditor> {
         return AutomationSchedule.interval(minutes);
       case AutomationScheduleKind.daily:
         return AutomationSchedule.daily(utcMinuteFromLocalTime(_dailyTime));
+      case AutomationScheduleKind.event:
+        return const AutomationSchedule.event();
     }
   }
 

@@ -1,0 +1,309 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/timestamp.proto";
+import "turing/v1/automations.proto";
+
+// How an enabled watch acts when an admitted event matches a rule.
+enum WatchMode {
+  WATCH_MODE_UNSPECIFIED = 0;
+  // Default: records an observe-first proposal for the owner to review and
+  // start or dismiss. Never starts a run on its own.
+  WATCH_MODE_OBSERVE = 1;
+  // Optional: fires at most one read-only unattended run per matching event,
+  // gated on TURING_PROACTIVE_AUTO_ENABLED, listed actor scope, and an audited
+  // owner acknowledgement.
+  WATCH_MODE_AUTO = 2;
+}
+
+// Which GitHub authors a watch's deterministic gate admits.
+enum WatchActorScope {
+  WATCH_ACTOR_SCOPE_UNSPECIFIED = 0;
+  // Default: admit only authors whose numeric GitHub user id is listed.
+  WATCH_ACTOR_SCOPE_LISTED = 1;
+  // Observe-only: admit any non-bot author (or listed bot). Auto mode is
+  // refused for ANYONE.
+  WATCH_ACTOR_SCOPE_ANYONE = 2;
+}
+
+// Closed health status of a watch (spec §21).
+enum WatchStatus {
+  WATCH_STATUS_UNSPECIFIED = 0;
+  // Disabled by the owner, or held by the owner's quiet switch while not
+  // suspended.
+  WATCH_STATUS_PAUSED = 1;
+  // Enabled and polling normally.
+  WATCH_STATUS_HEALTHY = 2;
+  // Enabled with at least one stream at 3+ consecutive failed polls (no
+  // suspension).
+  WATCH_STATUS_ERROR = 3;
+  // Enabled with at least one stream in backlog (3+ consecutive behind polls).
+  WATCH_STATUS_BACKLOG = 4;
+  // Suspended by a definitive source failure (401, unexpected redirect,
+  // revoked/changed connection, or 3 consecutive access failures). Raises a
+  // Needs-you row until the owner resumes or disables it.
+  WATCH_STATUS_SUSPENDED = 5;
+}
+
+// A watched GitHub repository bound by its immutable numeric repository id.
+message WatchRepository {
+  int64 repo_id = 1;
+  // Last-seen "owner/repo", refreshed by numeric id. Display only.
+  string display_name = 2;
+  google.protobuf.Timestamp added_at = 3;
+}
+
+// A GitHub account bound by its immutable numeric user id.
+message WatchActor {
+  int64 user_id = 1;
+  // Login as resolved at save time. Display only; never used for matching.
+  string login = 2;
+  bool is_bot = 3;
+}
+
+// Per-(repository, stream) polling progress and failure state (F10).
+message WatchStreamStatus {
+  int64 repo_id = 1;
+  // "issues" or "comments".
+  string stream = 2;
+  google.protobuf.Timestamp since = 3;
+  int32 failed_polls = 4;
+  int32 access_failures = 5;
+  int32 consecutive_behind = 6;
+  bool in_backlog = 7;
+  int32 last_status_code = 8;
+  string last_skipped_from = 9;
+  string last_skipped_to = 10;
+  int64 behind_polls_total = 11;
+}
+
+// Owner-authored proactive GitHub watch rule.
+message Watch {
+  string watch_id = 1;
+  string name = 2;
+  string connection_id = 3;
+  bool enabled = 4;
+  WatchMode mode = 5;
+  // Effective mode enforced by the server: reports OBSERVE whenever
+  // TURING_PROACTIVE_AUTO_ENABLED is false.
+  WatchMode effective_mode = 6;
+  WatchActorScope actor_scope = 7;
+  // Subset of "issue", "pull_request", "comment".
+  repeated string event_kinds = 8;
+  repeated WatchRepository repositories = 9;
+  repeated WatchActor listed_actors = 10;
+  int32 poll_interval_seconds = 11;
+  int32 max_admitted_per_hour = 12;
+  int64 excerpt_bytes = 13;
+  WatchStatus status = 14;
+  bool suspended = 15;
+  string suspended_cause = 16;
+  google.protobuf.Timestamp suspended_at = 17;
+  // True when the owner's quiet switch (TUR-028) is currently holding polls.
+  bool quiet_held = 18;
+  int64 stale_skipped_count = 19;
+  int64 malformed_skipped_count = 20;
+  repeated WatchStreamStatus streams = 21;
+  google.protobuf.Timestamp enabled_at = 22;
+  google.protobuf.Timestamp created_at = 23;
+  google.protobuf.Timestamp updated_at = 24;
+}
+
+// One matched event automation shown in a proposal's Start preview.
+message WatchProposalMatch {
+  string automation_id = 1;
+  string automation_name = 2;
+  repeated AutomationTool allowed_tools = 3;
+  // False when any allowlisted tool is not sandbox-confined (remote_url or
+  // third-party local_container).
+  bool startable = 4;
+  string unstartable_reason = 5;
+}
+
+// Full preview of one open watch proposal for two-step Start/Confirm or Dismiss.
+message WatchProposal {
+  string thread_id = 1;
+  string watch_id = 2;
+  string watch_name = 3;
+  int64 repo_id = 4;
+  // Last-seen "owner/repo". Display only.
+  string repository = 5;
+  int32 issue_number = 6;
+  string event_id = 7;
+  string event_kind = 8;
+  string author_login = 9;
+  bool author_is_bot = 10;
+  repeated string labels = 11;
+  // Plain-text bounded excerpt (<= 16 KiB, credential-redacted). Untrusted
+  // third-party text: always render as plain text.
+  string excerpt = 12;
+  // SHA-256 of the redacted decoded body. AcceptWatchProposal sends this back
+  // unchanged so an edit made since the preview opened refuses stale confirms.
+  string excerpt_revision = 13;
+  bool observe_only = 14;
+  string status = 15;
+  string reason = 16;
+  string session_id = 17;
+  repeated WatchProposalMatch matches = 18;
+  google.protobuf.Timestamp opened_at = 19;
+  google.protobuf.Timestamp dismissed_at = 20;
+}
+
+// Summary of one watched external thread, including dismissed threads so the
+// owner can lift sticky dismissal with RewatchThread.
+message WatchThread {
+  string thread_id = 1;
+  string watch_id = 2;
+  int64 repo_id = 3;
+  string repository = 4;
+  int32 issue_number = 5;
+  string session_id = 6;
+  string proposal_status = 7;
+  google.protobuf.Timestamp dismissed_at = 8;
+  int64 dismiss_generation = 9;
+  google.protobuf.Timestamp updated_at = 10;
+}
+
+message CreateWatchRequest {
+  string name = 1;
+  string connection_id = 2;
+  // Repository "owner/repo" strings, each resolved to its numeric GitHub id
+  // at save time through the watch's connection. At most 10.
+  repeated string repositories = 3;
+  // Non-empty subset of "issue", "pull_request", "comment".
+  repeated string event_kinds = 4;
+  WatchActorScope actor_scope = 5;
+  // Non-bot GitHub logins resolved to numeric user ids at save time.
+  repeated string listed_actor_logins = 6;
+  // Bot GitHub logins resolved to numeric user ids at save time.
+  repeated string listed_bot_logins = 7;
+  // Poll cadence in seconds (0 = default 300; minimum 60).
+  int32 poll_interval_seconds = 8;
+  // Hourly admission cap (0 = default 60; maximum 1000).
+  int32 max_admitted_per_hour = 9;
+}
+
+message UpdateWatchRequest {
+  string watch_id = 1;
+  string name = 2;
+  repeated string repositories = 3;
+  repeated string event_kinds = 4;
+  WatchActorScope actor_scope = 5;
+  repeated string listed_actor_logins = 6;
+  repeated string listed_bot_logins = 7;
+  int32 poll_interval_seconds = 8;
+  int32 max_admitted_per_hour = 9;
+}
+
+message GetWatchRequest {
+  string watch_id = 1;
+}
+
+message ListWatchesRequest {}
+
+message ListWatchesResponse {
+  repeated Watch watches = 1;
+  // True when TURING_PROACTIVE_AUTO_ENABLED is on for this orchestrator.
+  bool auto_mode_available = 2;
+  // True when the owner's quiet switch (TUR-028) is currently active.
+  bool quiet_active = 3;
+}
+
+message SetWatchEnabledRequest {
+  string watch_id = 1;
+  bool enabled = 2;
+}
+
+message SetWatchModeRequest {
+  string watch_id = 1;
+  WatchMode mode = 2;
+  // Required and audited when switching to WATCH_MODE_AUTO.
+  bool auto_acknowledged = 3;
+}
+
+message ResumeWatchRequest {
+  string watch_id = 1;
+}
+
+message DeleteWatchRequest {
+  string watch_id = 1;
+}
+
+message DeleteWatchResponse {}
+
+message ListWatchProposalsRequest {
+  // Optional filter to one watch.
+  string watch_id = 1;
+}
+
+message ListWatchProposalsResponse {
+  repeated WatchProposal proposals = 1;
+}
+
+message GetWatchProposalRequest {
+  string thread_id = 1;
+}
+
+message AcceptWatchProposalRequest {
+  string thread_id = 1;
+  // Exact excerpt_revision shown in the preview. Refused if an edit replaced
+  // the excerpt since.
+  string excerpt_revision = 2;
+  // Required when the proposal matched one or more event automations; empty
+  // only for an observe-only proposal with no matched event automation.
+  string automation_id = 3;
+}
+
+message AcceptWatchProposalResponse {
+  string session_id = 1;
+  string run_id = 2;
+  string job_id = 3;
+}
+
+message DismissWatchProposalRequest {
+  string thread_id = 1;
+}
+
+message DismissWatchProposalResponse {}
+
+message ListWatchThreadsRequest {
+  string watch_id = 1;
+}
+
+message ListWatchThreadsResponse {
+  repeated WatchThread threads = 1;
+}
+
+message RewatchThreadRequest {
+  string thread_id = 1;
+}
+
+message DetachWatchThreadSessionRequest {
+  string session_id = 1;
+}
+
+message DetachWatchThreadSessionResponse {}
+
+// Observe-first proactive GitHub watches and proposal actions (PRO-001).
+// Public only: no runtime or internal identity can read or mutate watches.
+service WatchService {
+  rpc CreateWatch(CreateWatchRequest) returns (Watch);
+  rpc UpdateWatch(UpdateWatchRequest) returns (Watch);
+  rpc GetWatch(GetWatchRequest) returns (Watch);
+  rpc ListWatches(ListWatchesRequest) returns (ListWatchesResponse);
+  rpc SetWatchEnabled(SetWatchEnabledRequest) returns (Watch);
+  rpc SetWatchMode(SetWatchModeRequest) returns (Watch);
+  rpc ResumeWatch(ResumeWatchRequest) returns (Watch);
+  rpc DeleteWatch(DeleteWatchRequest) returns (DeleteWatchResponse);
+
+  rpc ListWatchProposals(ListWatchProposalsRequest) returns (ListWatchProposalsResponse);
+  rpc GetWatchProposal(GetWatchProposalRequest) returns (WatchProposal);
+  rpc AcceptWatchProposal(AcceptWatchProposalRequest) returns (AcceptWatchProposalResponse);
+  rpc DismissWatchProposal(DismissWatchProposalRequest) returns (DismissWatchProposalResponse);
+  rpc ListWatchThreads(ListWatchThreadsRequest) returns (ListWatchThreadsResponse);
+  rpc RewatchThread(RewatchThreadRequest) returns (WatchThread);
+  rpc DetachWatchThreadSession(DetachWatchThreadSessionRequest) returns (DetachWatchThreadSessionResponse);
+}

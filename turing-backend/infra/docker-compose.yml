@@ -111,6 +111,8 @@ services:
       TURING_MAX_TOOL_CALLS_PER_RUN: ${TURING_MAX_TOOL_CALLS_PER_RUN:-10}
       # The specialist team for Turing; off until you turn it on.
       TURING_AGENT_TEAM_ENABLED: ${TURING_AGENT_TEAM_ENABLED:-false}
+      # Proactive GitHub watch automatic read-only runs (PRO-001d); off by default.
+      TURING_PROACTIVE_AUTO_ENABLED: ${TURING_PROACTIVE_AUTO_ENABLED:-false}
       TURING_MAX_DELEGATIONS_PER_RUN: ${TURING_MAX_DELEGATIONS_PER_RUN:-3}
       TURING_DELEGATION_RESULT_MAX_BYTES: ${TURING_DELEGATION_RESULT_MAX_BYTES:-8192}
       # Orchestrator-owned web search and fetch tools (WEB-001). All network I/O

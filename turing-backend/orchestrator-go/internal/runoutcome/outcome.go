@@ -472,6 +472,9 @@ var failureReasons = map[failureKey]Reason{
 	// TUR-026a: the owner deleted or disabled the automation, or narrowed its
 	// allowlist, while its run was still underway.
 	{OriginAutomationPolicy, "automation_grant_revoked"}: ReasonPolicyDenied,
+	// PRO-001d: the watch was disabled, deleted, left auto mode, or narrowed
+	// its scope/predicate while an automatic watch run was underway.
+	{OriginAutomationPolicy, "watch_grant_revoked"}: ReasonPolicyDenied,
 	// TUR-026c: the run already spent an approval on this exact call, most
 	// often in an attempt that ended in a retryable failure and was requeued.
 	{OriginAutomationPolicy, "unattended_repeat_blocked"}: ReasonPolicyDenied,

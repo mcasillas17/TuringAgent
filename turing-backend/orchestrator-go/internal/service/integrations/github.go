@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net"
 	"net/http"
@@ -45,11 +46,12 @@ func (s *Server) githubClient() *http.Client {
 }
 
 func (s *Server) callGitHub(ctx context.Context, toolName string, args map[string]any, credential []byte) (string, error) {
-	return s.callGitHubGuarded(ctx, toolName, args, credential, nil)
+	return s.callGitHubGuarded(ctx, "", toolName, args, credential, nil)
 }
 
 func (s *Server) callGitHubGuarded(
 	ctx context.Context,
+	runID string,
 	toolName string,
 	args map[string]any,
 	credential []byte,
@@ -75,13 +77,46 @@ func (s *Server) callGitHubGuarded(
 			return "", err
 		}
 	}
+	// F20: commit the write-ahead body hash before POSTing a GitHub comment so
+	// a crash, timeout, or 5xx never leaves a loop-guard gap and always gives
+	// the owner an honest uncertain-outcome notice with the approved issue link.
+	var pendingWriteID string
+	if toolName == "github.create_comment" && s.repo != nil && runID != "" {
+		writeRecord, writeErr := s.repo.BeginIntegrationWrite(ctx, runID, plan.repository, plan.issueNumber, plan.commentBody)
+		if writeErr != nil {
+			return "", errors.New("record GitHub comment write-ahead failed")
+		}
+		pendingWriteID = writeRecord.ID
+	}
+	completeWrite := func(fn func(context.Context, string) error) {
+		if pendingWriteID == "" || s.repo == nil {
+			return
+		}
+		writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if completeErr := fn(writeCtx, pendingWriteID); completeErr != nil {
+			log.Printf("integrations: complete GitHub write-ahead %s: %v", pendingWriteID, completeErr)
+		}
+	}
 	response, err := client.Do(request)
 	if err != nil {
+		completeWrite(func(c context.Context, id string) error {
+			_, e := s.repo.CompleteIntegrationWriteUncertain(c, id)
+			return e
+		})
 		return "", fmt.Errorf("GitHub request failed: %w", backendegress.RedactRedirectError(err))
 	}
 	defer func() { _ = response.Body.Close() }()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+		if response.StatusCode >= 400 && response.StatusCode < 500 {
+			completeWrite(s.repo.CompleteIntegrationWriteRejected)
+		} else {
+			completeWrite(func(c context.Context, id string) error {
+				_, e := s.repo.CompleteIntegrationWriteUncertain(c, id)
+				return e
+			})
+		}
 		return "", fmt.Errorf("GitHub request failed with HTTP status %d", response.StatusCode)
 	}
 	// The two issue reads are parsed and projected, never shown raw.
@@ -96,7 +131,22 @@ func (s *Server) callGitHubGuarded(
 	// reports truncation from the provider's original response size.
 	raw, err := io.ReadAll(io.LimitReader(response.Body, int64(maxIntegrationResultBytes+len(credential)+1)))
 	if err != nil {
+		// GitHub already answered 2xx, confirming the comment was accepted;
+		// mark posted (without comment_id) so the loop guard keeps the body
+		// hash without falsely telling the owner the comment may not exist.
+		completeWrite(func(c context.Context, id string) error {
+			return s.repo.CompleteIntegrationWritePosted(c, id, 0)
+		})
 		return "", errors.New("read GitHub response failed")
+	}
+	if pendingWriteID != "" {
+		var created struct {
+			ID int64 `json:"id"`
+		}
+		_ = json.Unmarshal(raw, &created)
+		completeWrite(func(c context.Context, id string) error {
+			return s.repo.CompleteIntegrationWritePosted(c, id, created.ID)
+		})
 	}
 	redactCredential(raw, credential)
 	return frameIntegrationResult(raw)
@@ -132,6 +182,9 @@ type githubPlan struct {
 	perPage      int
 	bodyOffset   int
 	bodyRevision string
+	repository   string
+	issueNumber  int
+	commentBody  string
 }
 
 func githubRequest(toolName string, args map[string]any) (githubPlan, error) {
@@ -247,7 +300,14 @@ func githubRequest(toolName string, args map[string]any) (githubPlan, error) {
 		if err != nil {
 			return githubPlan{}, errors.New("encode GitHub comment failed")
 		}
-		return githubPlan{method: http.MethodPost, url: base + "/issues/" + strconv.Itoa(number) + "/comments", body: bytes.NewReader(encoded)}, nil
+		return githubPlan{
+			method:      http.MethodPost,
+			url:         base + "/issues/" + strconv.Itoa(number) + "/comments",
+			body:        bytes.NewReader(encoded),
+			repository:  owner + "/" + repo,
+			issueNumber: number,
+			commentBody: comment,
+		}, nil
 	default:
 		return githubPlan{}, errors.New("unknown integration tool")
 	}

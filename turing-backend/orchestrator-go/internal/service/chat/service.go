@@ -476,6 +476,9 @@ func mapEnqueueError(ctx context.Context, err error) error {
 	if errors.Is(err, repository.ErrDelegationSessionReadOnly) {
 		return status.Error(codes.FailedPrecondition, repository.ErrDelegationSessionReadOnly.Error())
 	}
+	if errors.Is(err, repository.ErrWatchThreadLocalOnly) {
+		return status.Error(codes.FailedPrecondition, repository.ErrWatchThreadLocalOnly.Error())
+	}
 	if status.Code(err) == codes.FailedPrecondition {
 		return err
 	}

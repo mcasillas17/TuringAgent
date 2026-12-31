@@ -44,6 +44,8 @@ import '../generated/turing/v1/team.pb.dart' as teampb;
 import '../generated/turing/v1/team.pbgrpc.dart' as teamgrpc;
 import '../generated/turing/v1/telemetry.pb.dart' as telemetrypb;
 import '../generated/turing/v1/telemetry.pbgrpc.dart' as telemetrygrpc;
+import '../generated/turing/v1/watches.pb.dart' as watchpb;
+import '../generated/turing/v1/watches.pbgrpc.dart' as watchgrpc;
 import '../generated/turing/v1/webhooks.pb.dart' as webhookpb;
 import '../generated/turing/v1/webhooks.pbgrpc.dart' as webhookgrpc;
 import '../models/a2a_peer.dart';
@@ -77,6 +79,7 @@ import '../models/skill.dart';
 import '../models/telemetry.dart';
 import '../models/tool_descriptor.dart';
 import '../models/turing_event.dart';
+import '../models/watch.dart';
 import '../models/webhook.dart';
 import '../utils/protobuf_enum.dart';
 import 'api_client.dart';
@@ -184,6 +187,7 @@ class TuringGrpcApi
     );
     _webhooks = webhookgrpc.WebhookServiceClient(_channel, options: options);
     _settings = settingsgrpc.SettingsServiceClient(_channel, options: options);
+    _watches = watchgrpc.WatchServiceClient(_channel, options: options);
   }
 
   final String baseUrl;
@@ -210,6 +214,7 @@ class TuringGrpcApi
   late final inboundmcpgrpc.InboundMcpServiceClient _inboundMcp;
   late final webhookgrpc.WebhookServiceClient _webhooks;
   late final settingsgrpc.SettingsServiceClient _settings;
+  late final watchgrpc.WatchServiceClient _watches;
   bool _skillsRootWritable = true;
 
   @override
@@ -2850,6 +2855,211 @@ class TuringGrpcApi
     return _statusCall('webhooks', () async {
       await _webhooks.deleteWebhook(
         webhookpb.DeleteWebhookRequest(webhookId: webhookId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<WatchListSnapshot> listWatches() {
+    return _statusCall('watches', () async {
+      final response = await _watches.listWatches(
+        watchpb.ListWatchesRequest(),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.watchListToModel(response);
+    });
+  }
+
+  @override
+  Future<GitHubWatch> createWatch({
+    required String name,
+    required String connectionId,
+    required List<String> repositories,
+    required List<String> eventKinds,
+    WatchActorScope actorScope = WatchActorScope.listed,
+    List<String> listedActorLogins = const [],
+    List<String> listedBotLogins = const [],
+    int pollIntervalSeconds = 300,
+    int maxAdmittedPerHour = 60,
+  }) {
+    return _statusCall('watches', () async {
+      final response = await _watches.createWatch(
+        watchpb.CreateWatchRequest(
+          name: name,
+          connectionId: connectionId,
+          repositories: repositories,
+          eventKinds: eventKinds,
+          actorScope: GrpcMappers.watchActorScopeToProto(actorScope),
+          listedActorLogins: listedActorLogins,
+          listedBotLogins: listedBotLogins,
+          pollIntervalSeconds: pollIntervalSeconds,
+          maxAdmittedPerHour: maxAdmittedPerHour,
+        ),
+        options: grpc.CallOptions(timeout: const Duration(seconds: 30)),
+      );
+      return GrpcMappers.watchToModel(response);
+    });
+  }
+
+  @override
+  Future<GitHubWatch> updateWatch({
+    required String watchId,
+    required String name,
+    required List<String> repositories,
+    required List<String> eventKinds,
+    WatchActorScope actorScope = WatchActorScope.listed,
+    List<String> listedActorLogins = const [],
+    List<String> listedBotLogins = const [],
+    int pollIntervalSeconds = 300,
+    int maxAdmittedPerHour = 60,
+  }) {
+    return _statusCall('watches', () async {
+      final response = await _watches.updateWatch(
+        watchpb.UpdateWatchRequest(
+          watchId: watchId,
+          name: name,
+          repositories: repositories,
+          eventKinds: eventKinds,
+          actorScope: GrpcMappers.watchActorScopeToProto(actorScope),
+          listedActorLogins: listedActorLogins,
+          listedBotLogins: listedBotLogins,
+          pollIntervalSeconds: pollIntervalSeconds,
+          maxAdmittedPerHour: maxAdmittedPerHour,
+        ),
+        options: grpc.CallOptions(timeout: const Duration(seconds: 30)),
+      );
+      return GrpcMappers.watchToModel(response);
+    });
+  }
+
+  @override
+  Future<GitHubWatch> setWatchEnabled({
+    required String watchId,
+    required bool enabled,
+  }) {
+    return _statusCall('watches', () async {
+      final response = await _watches.setWatchEnabled(
+        watchpb.SetWatchEnabledRequest(watchId: watchId, enabled: enabled),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.watchToModel(response);
+    });
+  }
+
+  @override
+  Future<GitHubWatch> setWatchMode({
+    required String watchId,
+    required WatchMode mode,
+    bool autoAcknowledged = false,
+  }) {
+    return _statusCall('watches', () async {
+      final response = await _watches.setWatchMode(
+        watchpb.SetWatchModeRequest(
+          watchId: watchId,
+          mode: GrpcMappers.watchModeToProto(mode),
+          autoAcknowledged: autoAcknowledged,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.watchToModel(response);
+    });
+  }
+
+  @override
+  Future<GitHubWatch> resumeWatch({required String watchId}) {
+    return _statusCall('watches', () async {
+      final response = await _watches.resumeWatch(
+        watchpb.ResumeWatchRequest(watchId: watchId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.watchToModel(response);
+    });
+  }
+
+  @override
+  Future<void> deleteWatch({required String watchId}) {
+    return _statusCall('watches', () async {
+      await _watches.deleteWatch(
+        watchpb.DeleteWatchRequest(watchId: watchId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<WatchProposal> getWatchProposal({required String threadId}) {
+    return _statusCall('watches', () async {
+      final response = await _watches.getWatchProposal(
+        watchpb.GetWatchProposalRequest(threadId: threadId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.watchProposalToModel(response);
+    });
+  }
+
+  @override
+  Future<WatchProposalAcceptResult> acceptWatchProposal({
+    required String threadId,
+    required String excerptRevision,
+    String automationId = '',
+  }) {
+    return _statusCall('watches', () async {
+      final response = await _watches.acceptWatchProposal(
+        watchpb.AcceptWatchProposalRequest(
+          threadId: threadId,
+          excerptRevision: excerptRevision,
+          automationId: automationId,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return WatchProposalAcceptResult(
+        sessionId: response.sessionId,
+        runId: response.runId,
+        jobId: response.jobId,
+      );
+    });
+  }
+
+  @override
+  Future<void> dismissWatchProposal({required String threadId}) {
+    return _statusCall('watches', () async {
+      await _watches.dismissWatchProposal(
+        watchpb.DismissWatchProposalRequest(threadId: threadId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+    });
+  }
+
+  @override
+  Future<List<WatchThread>> listWatchThreads({required String watchId}) {
+    return _statusCall('watches', () async {
+      final response = await _watches.listWatchThreads(
+        watchpb.ListWatchThreadsRequest(watchId: watchId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return response.threads
+          .map(GrpcMappers.watchThreadToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<WatchThread> rewatchThread({required String threadId}) {
+    return _statusCall('watches', () async {
+      final response = await _watches.rewatchThread(
+        watchpb.RewatchThreadRequest(threadId: threadId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.watchThreadToModel(response);
+    });
+  }
+
+  @override
+  Future<void> detachWatchThreadSession({required String sessionId}) {
+    return _statusCall('watches', () async {
+      await _watches.detachWatchThreadSession(
+        watchpb.DetachWatchThreadSessionRequest(sessionId: sessionId),
         options: grpc.CallOptions(timeout: _startupUnaryTimeout),
       );
     });

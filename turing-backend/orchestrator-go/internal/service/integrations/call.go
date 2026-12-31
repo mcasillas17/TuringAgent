@@ -119,7 +119,7 @@ func (s *Server) CallIntegrationTool(ctx context.Context, req *turingv1.CallInte
 	var content string
 	switch tool.provider {
 	case "github":
-		content, err = s.callGitHubGuarded(ctx, req.GetToolName(), args, credential, guard)
+		content, err = s.callGitHubGuarded(ctx, req.GetRunId(), req.GetToolName(), args, credential, guard)
 	case "google_workspace":
 		content, err = s.callGmailGuarded(ctx, req.GetToolName(), args, credential, guard)
 	case "imap":
