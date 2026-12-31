@@ -724,6 +724,71 @@ func TestDeltaBatcherTimerRacingBarrierPreservesStrictFIFO(t *testing.T) {
 	}
 }
 
+func TestUpdateConfigDisablingBatchingMidStreamPreservesFIFOAndNoDroppedText(t *testing.T) {
+	// Issue 8: Turning off delta coalescing mid-run while a flush is in flight
+	// or while text is buffered must never reorder or drop text, even if the
+	// settings RPC context is cancelled.
+	firstEntered := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	var (
+		mu        sync.Mutex
+		persisted []string
+		callNum   int
+	)
+	batcher := newDeltaBatcher(DeltaBatchConfig{
+		FlushInterval: 10 * time.Second,
+		MaxBytes:      1024,
+	}, func(_ context.Context, _, _, delta string) error {
+		mu.Lock()
+		callNum++
+		n := callNum
+		mu.Unlock()
+		if n == 1 {
+			close(firstEntered)
+			<-releaseFirst
+		}
+		mu.Lock()
+		persisted = append(persisted, delta)
+		mu.Unlock()
+		return nil
+	})
+	defer batcher.Close(context.Background())
+
+	if err := batcher.Add(context.Background(), "run_live", "sess_1", "msg_1", "part1-"); err != nil {
+		t.Fatal(err)
+	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	updateDone := make(chan struct{})
+	go func() {
+		defer close(updateDone)
+		batcher.UpdateConfig(cancelled, DeltaBatchConfig{FlushInterval: 0, MaxBytes: 0})
+	}()
+
+	select {
+	case <-firstEntered:
+	case <-time.After(2 * time.Second):
+		t.Fatal("UpdateConfig did not begin flushing buffered text")
+	}
+
+	add2Done := make(chan error, 1)
+	go func() {
+		add2Done <- batcher.Add(context.Background(), "run_live", "sess_1", "msg_1", "part2")
+	}()
+	time.Sleep(25 * time.Millisecond)
+	close(releaseFirst)
+	<-updateDone
+	if err := <-add2Done; err != nil {
+		t.Fatalf("Add part2: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if got := strings.Join(persisted, ""); got != "part1-part2" {
+		t.Fatalf("persisted order = %v (%q), want %q", persisted, got, "part1-part2")
+	}
+}
+
 func TestDeltaBatcherSyncBarrierForcesSynchronousWritesDuringCancelWindow(t *testing.T) {
 	var (
 		mu        sync.Mutex

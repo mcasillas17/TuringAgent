@@ -134,6 +134,8 @@ class AgentProfile extends $pb.GeneratedMessage {
     $core.String? resolvedExternalAgentId,
     $core.String? resolvedExternalAgentName,
     $core.String? resolvedExternalAgentEndpointHost,
+    $core.String? contentHash,
+    AgentProfileDefaultStatus? defaultStatus,
   }) {
     final result = AgentProfile._();
     if (profileId != null) result.profileId = profileId;
@@ -175,6 +177,8 @@ class AgentProfile extends $pb.GeneratedMessage {
     if (resolvedExternalAgentEndpointHost != null)
       result.resolvedExternalAgentEndpointHost =
           resolvedExternalAgentEndpointHost;
+    if (contentHash != null) result.contentHash = contentHash;
+    if (defaultStatus != null) result.defaultStatus = defaultStatus;
     return result;
   }
 
@@ -224,6 +228,9 @@ class AgentProfile extends $pb.GeneratedMessage {
     ..aOS(28, _omitFieldNames ? '' : 'resolvedExternalAgentId')
     ..aOS(29, _omitFieldNames ? '' : 'resolvedExternalAgentName')
     ..aOS(30, _omitFieldNames ? '' : 'resolvedExternalAgentEndpointHost')
+    ..aOS(31, _omitFieldNames ? '' : 'contentHash')
+    ..aE<AgentProfileDefaultStatus>(32, _omitFieldNames ? '' : 'defaultStatus',
+        enumValues: AgentProfileDefaultStatus.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -505,6 +512,27 @@ class AgentProfile extends $pb.GeneratedMessage {
   $core.bool hasResolvedExternalAgentEndpointHost() => $_has(29);
   @$pb.TagNumber(30)
   void clearResolvedExternalAgentEndpointHost() => $_clearField(30);
+
+  /// SHA-256 hex hash of the raw AGENT.md bytes on disk, used for compare-and-set
+  /// saves (OPS-003 / F8b). Empty when the file could not be read.
+  @$pb.TagNumber(31)
+  $core.String get contentHash => $_getSZ(30);
+  @$pb.TagNumber(31)
+  set contentHash($core.String value) => $_setString(30, value);
+  @$pb.TagNumber(31)
+  $core.bool hasContentHash() => $_has(30);
+  @$pb.TagNumber(31)
+  void clearContentHash() => $_clearField(31);
+
+  /// Classification against Turing's shipped seed templates (F8).
+  @$pb.TagNumber(32)
+  AgentProfileDefaultStatus get defaultStatus => $_getN(31);
+  @$pb.TagNumber(32)
+  set defaultStatus(AgentProfileDefaultStatus value) => $_setField(32, value);
+  @$pb.TagNumber(32)
+  $core.bool hasDefaultStatus() => $_has(31);
+  @$pb.TagNumber(32)
+  void clearDefaultStatus() => $_clearField(32);
 }
 
 class ListAgentProfilesRequest extends $pb.GeneratedMessage {
@@ -554,9 +582,11 @@ class ListAgentProfilesRequest extends $pb.GeneratedMessage {
 class ListAgentProfilesResponse extends $pb.GeneratedMessage {
   factory ListAgentProfilesResponse({
     $core.Iterable<AgentProfile>? profiles,
+    $core.bool? teamRootWritable,
   }) {
     final result = ListAgentProfilesResponse._();
     if (profiles != null) result.profiles.addAll(profiles);
+    if (teamRootWritable != null) result.teamRootWritable = teamRootWritable;
     return result;
   }
 
@@ -575,6 +605,7 @@ class ListAgentProfilesResponse extends $pb.GeneratedMessage {
       createEmptyInstance: ListAgentProfilesResponse.$_createMessage)
     ..pPM<AgentProfile>(1, _omitFieldNames ? '' : 'profiles',
         subBuilder: AgentProfile.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'teamRootWritable')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -605,6 +636,632 @@ class ListAgentProfilesResponse extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(1)
   $pb.PbList<AgentProfile> get profiles => $_getList(0);
+
+  /// Whether TEAM_ROOT is writable by the orchestrator. Compose mounts /team
+  /// read-only by default; when false, the editor opens read-only and saves
+  /// fail cleanly with FailedPrecondition.
+  @$pb.TagNumber(2)
+  $core.bool get teamRootWritable => $_getBF(1);
+  @$pb.TagNumber(2)
+  set teamRootWritable($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTeamRootWritable() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTeamRootWritable() => $_clearField(2);
+}
+
+class GetAgentProfileDocumentRequest extends $pb.GeneratedMessage {
+  factory GetAgentProfileDocumentRequest({
+    $core.String? profileId,
+  }) {
+    final result = GetAgentProfileDocumentRequest._();
+    if (profileId != null) result.profileId = profileId;
+    return result;
+  }
+
+  GetAgentProfileDocumentRequest._();
+
+  factory GetAgentProfileDocumentRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAgentProfileDocumentRequest()..mergeFromBuffer(data, registry);
+  factory GetAgentProfileDocumentRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetAgentProfileDocumentRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetAgentProfileDocumentRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: GetAgentProfileDocumentRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'profileId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAgentProfileDocumentRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetAgentProfileDocumentRequest copyWith(
+          void Function(GetAgentProfileDocumentRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as GetAgentProfileDocumentRequest))
+          as GetAgentProfileDocumentRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetAgentProfileDocumentRequest() / GetAgentProfileDocumentRequest.new instead')
+  static GetAgentProfileDocumentRequest create() =>
+      GetAgentProfileDocumentRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      GetAgentProfileDocumentRequest._();
+  @$core.override
+  GetAgentProfileDocumentRequest createEmptyInstance() =>
+      GetAgentProfileDocumentRequest._();
+  @$core.pragma('dart2js:noInline')
+  static GetAgentProfileDocumentRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetAgentProfileDocumentRequest>(
+          GetAgentProfileDocumentRequest.$_createMessage);
+  static GetAgentProfileDocumentRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get profileId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set profileId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProfileId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProfileId() => $_clearField(1);
+}
+
+/// Raw AGENT.md document for the in-app specialist editor (OPS-003 / F8).
+class AgentProfileDocument extends $pb.GeneratedMessage {
+  factory AgentProfileDocument({
+    AgentProfile? profile,
+    $core.String? rawContent,
+    $core.String? contentHash,
+    $core.bool? writable,
+    AgentProfileDefaultStatus? defaultStatus,
+    $core.String? shippedDefaultContent,
+  }) {
+    final result = AgentProfileDocument._();
+    if (profile != null) result.profile = profile;
+    if (rawContent != null) result.rawContent = rawContent;
+    if (contentHash != null) result.contentHash = contentHash;
+    if (writable != null) result.writable = writable;
+    if (defaultStatus != null) result.defaultStatus = defaultStatus;
+    if (shippedDefaultContent != null)
+      result.shippedDefaultContent = shippedDefaultContent;
+    return result;
+  }
+
+  AgentProfileDocument._();
+
+  factory AgentProfileDocument.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentProfileDocument()..mergeFromBuffer(data, registry);
+  factory AgentProfileDocument.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentProfileDocument()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AgentProfileDocument',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: AgentProfileDocument.$_createMessage)
+    ..aOM<AgentProfile>(1, _omitFieldNames ? '' : 'profile',
+        subBuilder: AgentProfile.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'rawContent')
+    ..aOS(3, _omitFieldNames ? '' : 'contentHash')
+    ..aOB(4, _omitFieldNames ? '' : 'writable')
+    ..aE<AgentProfileDefaultStatus>(5, _omitFieldNames ? '' : 'defaultStatus',
+        enumValues: AgentProfileDefaultStatus.values)
+    ..aOS(6, _omitFieldNames ? '' : 'shippedDefaultContent')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentProfileDocument clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentProfileDocument copyWith(void Function(AgentProfileDocument) updates) =>
+      super.copyWith((message) => updates(message as AgentProfileDocument))
+          as AgentProfileDocument;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use AgentProfileDocument() / AgentProfileDocument.new instead')
+  static AgentProfileDocument create() => AgentProfileDocument._();
+  static $pb.GeneratedMessage $_createMessage() => AgentProfileDocument._();
+  @$core.override
+  AgentProfileDocument createEmptyInstance() => AgentProfileDocument._();
+  @$core.pragma('dart2js:noInline')
+  static AgentProfileDocument getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AgentProfileDocument>(
+          AgentProfileDocument.$_createMessage);
+  static AgentProfileDocument? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  AgentProfile get profile => $_getN(0);
+  @$pb.TagNumber(1)
+  set profile(AgentProfile value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProfile() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProfile() => $_clearField(1);
+  @$pb.TagNumber(1)
+  AgentProfile ensureProfile() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get rawContent => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set rawContent($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRawContent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRawContent() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get contentHash => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set contentHash($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasContentHash() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearContentHash() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get writable => $_getBF(3);
+  @$pb.TagNumber(4)
+  set writable($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasWritable() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearWritable() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  AgentProfileDefaultStatus get defaultStatus => $_getN(4);
+  @$pb.TagNumber(5)
+  set defaultStatus(AgentProfileDefaultStatus value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasDefaultStatus() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearDefaultStatus() => $_clearField(5);
+
+  /// Current shipped template bytes when profile_id is a seeded specialist
+  /// (dev, inbox, research), empty for custom profiles.
+  @$pb.TagNumber(6)
+  $core.String get shippedDefaultContent => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set shippedDefaultContent($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasShippedDefaultContent() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearShippedDefaultContent() => $_clearField(6);
+}
+
+class PreviewAgentProfileEditRequest extends $pb.GeneratedMessage {
+  factory PreviewAgentProfileEditRequest({
+    $core.String? profileId,
+    $core.String? rawContent,
+    $core.String? expectedContentHash,
+  }) {
+    final result = PreviewAgentProfileEditRequest._();
+    if (profileId != null) result.profileId = profileId;
+    if (rawContent != null) result.rawContent = rawContent;
+    if (expectedContentHash != null)
+      result.expectedContentHash = expectedContentHash;
+    return result;
+  }
+
+  PreviewAgentProfileEditRequest._();
+
+  factory PreviewAgentProfileEditRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewAgentProfileEditRequest()..mergeFromBuffer(data, registry);
+  factory PreviewAgentProfileEditRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewAgentProfileEditRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PreviewAgentProfileEditRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: PreviewAgentProfileEditRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'profileId')
+    ..aOS(2, _omitFieldNames ? '' : 'rawContent')
+    ..aOS(3, _omitFieldNames ? '' : 'expectedContentHash')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewAgentProfileEditRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewAgentProfileEditRequest copyWith(
+          void Function(PreviewAgentProfileEditRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as PreviewAgentProfileEditRequest))
+          as PreviewAgentProfileEditRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PreviewAgentProfileEditRequest() / PreviewAgentProfileEditRequest.new instead')
+  static PreviewAgentProfileEditRequest create() =>
+      PreviewAgentProfileEditRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      PreviewAgentProfileEditRequest._();
+  @$core.override
+  PreviewAgentProfileEditRequest createEmptyInstance() =>
+      PreviewAgentProfileEditRequest._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewAgentProfileEditRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PreviewAgentProfileEditRequest>(
+          PreviewAgentProfileEditRequest.$_createMessage);
+  static PreviewAgentProfileEditRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get profileId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set profileId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProfileId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProfileId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get rawContent => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set rawContent($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRawContent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRawContent() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get expectedContentHash => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set expectedContentHash($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpectedContentHash() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpectedContentHash() => $_clearField(3);
+}
+
+class PreviewAgentProfileEditResponse extends $pb.GeneratedMessage {
+  factory PreviewAgentProfileEditResponse({
+    AgentProfile? preview,
+    $core.String? diff,
+    $core.bool? authorityChanged,
+    $core.bool? stale,
+    $core.String? currentContentHash,
+    $core.bool? writable,
+  }) {
+    final result = PreviewAgentProfileEditResponse._();
+    if (preview != null) result.preview = preview;
+    if (diff != null) result.diff = diff;
+    if (authorityChanged != null) result.authorityChanged = authorityChanged;
+    if (stale != null) result.stale = stale;
+    if (currentContentHash != null)
+      result.currentContentHash = currentContentHash;
+    if (writable != null) result.writable = writable;
+    return result;
+  }
+
+  PreviewAgentProfileEditResponse._();
+
+  factory PreviewAgentProfileEditResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewAgentProfileEditResponse()..mergeFromBuffer(data, registry);
+  factory PreviewAgentProfileEditResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      PreviewAgentProfileEditResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'PreviewAgentProfileEditResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: PreviewAgentProfileEditResponse.$_createMessage)
+    ..aOM<AgentProfile>(1, _omitFieldNames ? '' : 'preview',
+        subBuilder: AgentProfile.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'diff')
+    ..aOB(3, _omitFieldNames ? '' : 'authorityChanged')
+    ..aOB(4, _omitFieldNames ? '' : 'stale')
+    ..aOS(5, _omitFieldNames ? '' : 'currentContentHash')
+    ..aOB(6, _omitFieldNames ? '' : 'writable')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewAgentProfileEditResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  PreviewAgentProfileEditResponse copyWith(
+          void Function(PreviewAgentProfileEditResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as PreviewAgentProfileEditResponse))
+          as PreviewAgentProfileEditResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use PreviewAgentProfileEditResponse() / PreviewAgentProfileEditResponse.new instead')
+  static PreviewAgentProfileEditResponse create() =>
+      PreviewAgentProfileEditResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      PreviewAgentProfileEditResponse._();
+  @$core.override
+  PreviewAgentProfileEditResponse createEmptyInstance() =>
+      PreviewAgentProfileEditResponse._();
+  @$core.pragma('dart2js:noInline')
+  static PreviewAgentProfileEditResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<PreviewAgentProfileEditResponse>(
+          PreviewAgentProfileEditResponse.$_createMessage);
+  static PreviewAgentProfileEditResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  AgentProfile get preview => $_getN(0);
+  @$pb.TagNumber(1)
+  set preview(AgentProfile value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPreview() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPreview() => $_clearField(1);
+  @$pb.TagNumber(1)
+  AgentProfile ensurePreview() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get diff => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set diff($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDiff() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDiff() => $_clearField(2);
+
+  /// True when saving would change authority fields (model, external_agent,
+  /// tools, skills, memory, requires, max_tool_calls, max_tool_iterations) and
+  /// therefore require a fresh owner grant.
+  @$pb.TagNumber(3)
+  $core.bool get authorityChanged => $_getBF(2);
+  @$pb.TagNumber(3)
+  set authorityChanged($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasAuthorityChanged() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearAuthorityChanged() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get stale => $_getBF(3);
+  @$pb.TagNumber(4)
+  set stale($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasStale() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearStale() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get currentContentHash => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set currentContentHash($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasCurrentContentHash() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearCurrentContentHash() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get writable => $_getBF(5);
+  @$pb.TagNumber(6)
+  set writable($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasWritable() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearWritable() => $_clearField(6);
+}
+
+class SaveAgentProfileDocumentRequest extends $pb.GeneratedMessage {
+  factory SaveAgentProfileDocumentRequest({
+    $core.String? profileId,
+    $core.String? rawContent,
+    $core.String? expectedContentHash,
+    $core.bool? createNew,
+  }) {
+    final result = SaveAgentProfileDocumentRequest._();
+    if (profileId != null) result.profileId = profileId;
+    if (rawContent != null) result.rawContent = rawContent;
+    if (expectedContentHash != null)
+      result.expectedContentHash = expectedContentHash;
+    if (createNew != null) result.createNew = createNew;
+    return result;
+  }
+
+  SaveAgentProfileDocumentRequest._();
+
+  factory SaveAgentProfileDocumentRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveAgentProfileDocumentRequest()..mergeFromBuffer(data, registry);
+  factory SaveAgentProfileDocumentRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveAgentProfileDocumentRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveAgentProfileDocumentRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SaveAgentProfileDocumentRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'profileId')
+    ..aOS(2, _omitFieldNames ? '' : 'rawContent')
+    ..aOS(3, _omitFieldNames ? '' : 'expectedContentHash')
+    ..aOB(4, _omitFieldNames ? '' : 'createNew')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveAgentProfileDocumentRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveAgentProfileDocumentRequest copyWith(
+          void Function(SaveAgentProfileDocumentRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SaveAgentProfileDocumentRequest))
+          as SaveAgentProfileDocumentRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SaveAgentProfileDocumentRequest() / SaveAgentProfileDocumentRequest.new instead')
+  static SaveAgentProfileDocumentRequest create() =>
+      SaveAgentProfileDocumentRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SaveAgentProfileDocumentRequest._();
+  @$core.override
+  SaveAgentProfileDocumentRequest createEmptyInstance() =>
+      SaveAgentProfileDocumentRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SaveAgentProfileDocumentRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SaveAgentProfileDocumentRequest>(
+          SaveAgentProfileDocumentRequest.$_createMessage);
+  static SaveAgentProfileDocumentRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get profileId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set profileId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasProfileId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearProfileId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get rawContent => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set rawContent($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRawContent() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRawContent() => $_clearField(2);
+
+  /// Compare-and-set against AgentProfileDocument.content_hash. Empty when
+  /// create_new=true.
+  @$pb.TagNumber(3)
+  $core.String get expectedContentHash => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set expectedContentHash($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasExpectedContentHash() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearExpectedContentHash() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get createNew => $_getBF(3);
+  @$pb.TagNumber(4)
+  set createNew($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasCreateNew() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearCreateNew() => $_clearField(4);
+}
+
+class SaveAgentProfileDocumentResponse extends $pb.GeneratedMessage {
+  factory SaveAgentProfileDocumentResponse({
+    AgentProfileDocument? document,
+    $core.bool? stale,
+    $core.bool? changed,
+    $core.bool? authorityChanged,
+  }) {
+    final result = SaveAgentProfileDocumentResponse._();
+    if (document != null) result.document = document;
+    if (stale != null) result.stale = stale;
+    if (changed != null) result.changed = changed;
+    if (authorityChanged != null) result.authorityChanged = authorityChanged;
+    return result;
+  }
+
+  SaveAgentProfileDocumentResponse._();
+
+  factory SaveAgentProfileDocumentResponse.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveAgentProfileDocumentResponse()..mergeFromBuffer(data, registry);
+  factory SaveAgentProfileDocumentResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SaveAgentProfileDocumentResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SaveAgentProfileDocumentResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SaveAgentProfileDocumentResponse.$_createMessage)
+    ..aOM<AgentProfileDocument>(1, _omitFieldNames ? '' : 'document',
+        subBuilder: AgentProfileDocument.$_createMessage)
+    ..aOB(2, _omitFieldNames ? '' : 'stale')
+    ..aOB(3, _omitFieldNames ? '' : 'changed')
+    ..aOB(4, _omitFieldNames ? '' : 'authorityChanged')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveAgentProfileDocumentResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SaveAgentProfileDocumentResponse copyWith(
+          void Function(SaveAgentProfileDocumentResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as SaveAgentProfileDocumentResponse))
+          as SaveAgentProfileDocumentResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SaveAgentProfileDocumentResponse() / SaveAgentProfileDocumentResponse.new instead')
+  static SaveAgentProfileDocumentResponse create() =>
+      SaveAgentProfileDocumentResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SaveAgentProfileDocumentResponse._();
+  @$core.override
+  SaveAgentProfileDocumentResponse createEmptyInstance() =>
+      SaveAgentProfileDocumentResponse._();
+  @$core.pragma('dart2js:noInline')
+  static SaveAgentProfileDocumentResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SaveAgentProfileDocumentResponse>(
+          SaveAgentProfileDocumentResponse.$_createMessage);
+  static SaveAgentProfileDocumentResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  AgentProfileDocument get document => $_getN(0);
+  @$pb.TagNumber(1)
+  set document(AgentProfileDocument value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasDocument() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearDocument() => $_clearField(1);
+  @$pb.TagNumber(1)
+  AgentProfileDocument ensureDocument() => $_ensure(0);
+
+  /// True when expected_content_hash did not match disk; nothing was written and
+  /// document holds the current bytes and hash (F8b).
+  @$pb.TagNumber(2)
+  $core.bool get stale => $_getBF(1);
+  @$pb.TagNumber(2)
+  set stale($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasStale() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearStale() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.bool get changed => $_getBF(2);
+  @$pb.TagNumber(3)
+  set changed($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasChanged() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearChanged() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.bool get authorityChanged => $_getBF(3);
+  @$pb.TagNumber(4)
+  set authorityChanged($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasAuthorityChanged() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearAuthorityChanged() => $_clearField(4);
 }
 
 class SetAgentProfileEnabledRequest extends $pb.GeneratedMessage {

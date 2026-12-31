@@ -54,6 +54,26 @@ final $typed_data.Uint8List agentProfileMemoryAccessDescriptor = $convert.base64
     'CiBBR0VOVF9QUk9GSUxFX01FTU9SWV9BQ0NFU1NfUkVBRBACEicKI0FHRU5UX1BST0ZJTEVfTU'
     'VNT1JZX0FDQ0VTU19QUk9QT1NFEAM=');
 
+@$core.Deprecated('Use agentProfileDefaultStatusDescriptor instead')
+const AgentProfileDefaultStatus$json = {
+  '1': 'AgentProfileDefaultStatus',
+  '2': [
+    {'1': 'AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED', '2': 0},
+    {'1': 'AGENT_PROFILE_DEFAULT_STATUS_CUSTOM', '2': 1},
+    {'1': 'AGENT_PROFILE_DEFAULT_STATUS_CURRENT', '2': 2},
+    {'1': 'AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT', '2': 3},
+    {'1': 'AGENT_PROFILE_DEFAULT_STATUS_EDITED', '2': 4},
+  ],
+};
+
+/// Descriptor for `AgentProfileDefaultStatus`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List agentProfileDefaultStatusDescriptor = $convert.base64Decode(
+    'ChlBZ2VudFByb2ZpbGVEZWZhdWx0U3RhdHVzEiwKKEFHRU5UX1BST0ZJTEVfREVGQVVMVF9TVE'
+    'FUVVNfVU5TUEVDSUZJRUQQABInCiNBR0VOVF9QUk9GSUxFX0RFRkFVTFRfU1RBVFVTX0NVU1RP'
+    'TRABEigKJEFHRU5UX1BST0ZJTEVfREVGQVVMVF9TVEFUVVNfQ1VSUkVOVBACEjYKMkFHRU5UX1'
+    'BST0ZJTEVfREVGQVVMVF9TVEFUVVNfVU5DSEFOR0VEX09MRF9ERUZBVUxUEAMSJwojQUdFTlRf'
+    'UFJPRklMRV9ERUZBVUxUX1NUQVRVU19FRElURUQQBA==');
+
 @$core.Deprecated('Use agentProfileToolExclusionDescriptor instead')
 const AgentProfileToolExclusion$json = {
   '1': 'AgentProfileToolExclusion',
@@ -178,6 +198,15 @@ const AgentProfile$json = {
       '5': 9,
       '10': 'resolvedExternalAgentEndpointHost'
     },
+    {'1': 'content_hash', '3': 31, '4': 1, '5': 9, '10': 'contentHash'},
+    {
+      '1': 'default_status',
+      '3': 32,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.AgentProfileDefaultStatus',
+      '10': 'defaultStatus'
+    },
   ],
 };
 
@@ -206,7 +235,9 @@ final $typed_data.Uint8List agentProfileDescriptor = $convert.base64Decode(
     'YWdlbnRfaWQYHCABKAlSF3Jlc29sdmVkRXh0ZXJuYWxBZ2VudElkEj8KHHJlc29sdmVkX2V4dG'
     'VybmFsX2FnZW50X25hbWUYHSABKAlSGXJlc29sdmVkRXh0ZXJuYWxBZ2VudE5hbWUSUAolcmVz'
     'b2x2ZWRfZXh0ZXJuYWxfYWdlbnRfZW5kcG9pbnRfaG9zdBgeIAEoCVIhcmVzb2x2ZWRFeHRlcm'
-    '5hbEFnZW50RW5kcG9pbnRIb3N0');
+    '5hbEFnZW50RW5kcG9pbnRIb3N0EiEKDGNvbnRlbnRfaGFzaBgfIAEoCVILY29udGVudEhhc2gS'
+    'SwoOZGVmYXVsdF9zdGF0dXMYICABKA4yJC50dXJpbmcudjEuQWdlbnRQcm9maWxlRGVmYXVsdF'
+    'N0YXR1c1INZGVmYXVsdFN0YXR1cw==');
 
 @$core.Deprecated('Use listAgentProfilesRequestDescriptor instead')
 const ListAgentProfilesRequest$json = {
@@ -229,14 +260,197 @@ const ListAgentProfilesResponse$json = {
       '6': '.turing.v1.AgentProfile',
       '10': 'profiles'
     },
+    {
+      '1': 'team_root_writable',
+      '3': 2,
+      '4': 1,
+      '5': 8,
+      '10': 'teamRootWritable'
+    },
   ],
 };
 
 /// Descriptor for `ListAgentProfilesResponse`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List listAgentProfilesResponseDescriptor =
+final $typed_data.Uint8List listAgentProfilesResponseDescriptor = $convert.base64Decode(
+    'ChlMaXN0QWdlbnRQcm9maWxlc1Jlc3BvbnNlEjMKCHByb2ZpbGVzGAEgAygLMhcudHVyaW5nLn'
+    'YxLkFnZW50UHJvZmlsZVIIcHJvZmlsZXMSLAoSdGVhbV9yb290X3dyaXRhYmxlGAIgASgIUhB0'
+    'ZWFtUm9vdFdyaXRhYmxl');
+
+@$core.Deprecated('Use getAgentProfileDocumentRequestDescriptor instead')
+const GetAgentProfileDocumentRequest$json = {
+  '1': 'GetAgentProfileDocumentRequest',
+  '2': [
+    {'1': 'profile_id', '3': 1, '4': 1, '5': 9, '10': 'profileId'},
+  ],
+};
+
+/// Descriptor for `GetAgentProfileDocumentRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List getAgentProfileDocumentRequestDescriptor =
     $convert.base64Decode(
-        'ChlMaXN0QWdlbnRQcm9maWxlc1Jlc3BvbnNlEjMKCHByb2ZpbGVzGAEgAygLMhcudHVyaW5nLn'
-        'YxLkFnZW50UHJvZmlsZVIIcHJvZmlsZXM=');
+        'Ch5HZXRBZ2VudFByb2ZpbGVEb2N1bWVudFJlcXVlc3QSHQoKcHJvZmlsZV9pZBgBIAEoCVIJcH'
+        'JvZmlsZUlk');
+
+@$core.Deprecated('Use agentProfileDocumentDescriptor instead')
+const AgentProfileDocument$json = {
+  '1': 'AgentProfileDocument',
+  '2': [
+    {
+      '1': 'profile',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.AgentProfile',
+      '10': 'profile'
+    },
+    {'1': 'raw_content', '3': 2, '4': 1, '5': 9, '10': 'rawContent'},
+    {'1': 'content_hash', '3': 3, '4': 1, '5': 9, '10': 'contentHash'},
+    {'1': 'writable', '3': 4, '4': 1, '5': 8, '10': 'writable'},
+    {
+      '1': 'default_status',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.AgentProfileDefaultStatus',
+      '10': 'defaultStatus'
+    },
+    {
+      '1': 'shipped_default_content',
+      '3': 6,
+      '4': 1,
+      '5': 9,
+      '10': 'shippedDefaultContent'
+    },
+  ],
+};
+
+/// Descriptor for `AgentProfileDocument`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List agentProfileDocumentDescriptor = $convert.base64Decode(
+    'ChRBZ2VudFByb2ZpbGVEb2N1bWVudBIxCgdwcm9maWxlGAEgASgLMhcudHVyaW5nLnYxLkFnZW'
+    '50UHJvZmlsZVIHcHJvZmlsZRIfCgtyYXdfY29udGVudBgCIAEoCVIKcmF3Q29udGVudBIhCgxj'
+    'b250ZW50X2hhc2gYAyABKAlSC2NvbnRlbnRIYXNoEhoKCHdyaXRhYmxlGAQgASgIUgh3cml0YW'
+    'JsZRJLCg5kZWZhdWx0X3N0YXR1cxgFIAEoDjIkLnR1cmluZy52MS5BZ2VudFByb2ZpbGVEZWZh'
+    'dWx0U3RhdHVzUg1kZWZhdWx0U3RhdHVzEjYKF3NoaXBwZWRfZGVmYXVsdF9jb250ZW50GAYgAS'
+    'gJUhVzaGlwcGVkRGVmYXVsdENvbnRlbnQ=');
+
+@$core.Deprecated('Use previewAgentProfileEditRequestDescriptor instead')
+const PreviewAgentProfileEditRequest$json = {
+  '1': 'PreviewAgentProfileEditRequest',
+  '2': [
+    {'1': 'profile_id', '3': 1, '4': 1, '5': 9, '10': 'profileId'},
+    {'1': 'raw_content', '3': 2, '4': 1, '5': 9, '10': 'rawContent'},
+    {
+      '1': 'expected_content_hash',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'expectedContentHash'
+    },
+  ],
+};
+
+/// Descriptor for `PreviewAgentProfileEditRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List previewAgentProfileEditRequestDescriptor =
+    $convert.base64Decode(
+        'Ch5QcmV2aWV3QWdlbnRQcm9maWxlRWRpdFJlcXVlc3QSHQoKcHJvZmlsZV9pZBgBIAEoCVIJcH'
+        'JvZmlsZUlkEh8KC3Jhd19jb250ZW50GAIgASgJUgpyYXdDb250ZW50EjIKFWV4cGVjdGVkX2Nv'
+        'bnRlbnRfaGFzaBgDIAEoCVITZXhwZWN0ZWRDb250ZW50SGFzaA==');
+
+@$core.Deprecated('Use previewAgentProfileEditResponseDescriptor instead')
+const PreviewAgentProfileEditResponse$json = {
+  '1': 'PreviewAgentProfileEditResponse',
+  '2': [
+    {
+      '1': 'preview',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.AgentProfile',
+      '10': 'preview'
+    },
+    {'1': 'diff', '3': 2, '4': 1, '5': 9, '10': 'diff'},
+    {
+      '1': 'authority_changed',
+      '3': 3,
+      '4': 1,
+      '5': 8,
+      '10': 'authorityChanged'
+    },
+    {'1': 'stale', '3': 4, '4': 1, '5': 8, '10': 'stale'},
+    {
+      '1': 'current_content_hash',
+      '3': 5,
+      '4': 1,
+      '5': 9,
+      '10': 'currentContentHash'
+    },
+    {'1': 'writable', '3': 6, '4': 1, '5': 8, '10': 'writable'},
+  ],
+};
+
+/// Descriptor for `PreviewAgentProfileEditResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List previewAgentProfileEditResponseDescriptor = $convert.base64Decode(
+    'Ch9QcmV2aWV3QWdlbnRQcm9maWxlRWRpdFJlc3BvbnNlEjEKB3ByZXZpZXcYASABKAsyFy50dX'
+    'JpbmcudjEuQWdlbnRQcm9maWxlUgdwcmV2aWV3EhIKBGRpZmYYAiABKAlSBGRpZmYSKwoRYXV0'
+    'aG9yaXR5X2NoYW5nZWQYAyABKAhSEGF1dGhvcml0eUNoYW5nZWQSFAoFc3RhbGUYBCABKAhSBX'
+    'N0YWxlEjAKFGN1cnJlbnRfY29udGVudF9oYXNoGAUgASgJUhJjdXJyZW50Q29udGVudEhhc2gS'
+    'GgoId3JpdGFibGUYBiABKAhSCHdyaXRhYmxl');
+
+@$core.Deprecated('Use saveAgentProfileDocumentRequestDescriptor instead')
+const SaveAgentProfileDocumentRequest$json = {
+  '1': 'SaveAgentProfileDocumentRequest',
+  '2': [
+    {'1': 'profile_id', '3': 1, '4': 1, '5': 9, '10': 'profileId'},
+    {'1': 'raw_content', '3': 2, '4': 1, '5': 9, '10': 'rawContent'},
+    {
+      '1': 'expected_content_hash',
+      '3': 3,
+      '4': 1,
+      '5': 9,
+      '10': 'expectedContentHash'
+    },
+    {'1': 'create_new', '3': 4, '4': 1, '5': 8, '10': 'createNew'},
+  ],
+};
+
+/// Descriptor for `SaveAgentProfileDocumentRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List saveAgentProfileDocumentRequestDescriptor =
+    $convert.base64Decode(
+        'Ch9TYXZlQWdlbnRQcm9maWxlRG9jdW1lbnRSZXF1ZXN0Eh0KCnByb2ZpbGVfaWQYASABKAlSCX'
+        'Byb2ZpbGVJZBIfCgtyYXdfY29udGVudBgCIAEoCVIKcmF3Q29udGVudBIyChVleHBlY3RlZF9j'
+        'b250ZW50X2hhc2gYAyABKAlSE2V4cGVjdGVkQ29udGVudEhhc2gSHQoKY3JlYXRlX25ldxgEIA'
+        'EoCFIJY3JlYXRlTmV3');
+
+@$core.Deprecated('Use saveAgentProfileDocumentResponseDescriptor instead')
+const SaveAgentProfileDocumentResponse$json = {
+  '1': 'SaveAgentProfileDocumentResponse',
+  '2': [
+    {
+      '1': 'document',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.AgentProfileDocument',
+      '10': 'document'
+    },
+    {'1': 'stale', '3': 2, '4': 1, '5': 8, '10': 'stale'},
+    {'1': 'changed', '3': 3, '4': 1, '5': 8, '10': 'changed'},
+    {
+      '1': 'authority_changed',
+      '3': 4,
+      '4': 1,
+      '5': 8,
+      '10': 'authorityChanged'
+    },
+  ],
+};
+
+/// Descriptor for `SaveAgentProfileDocumentResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List saveAgentProfileDocumentResponseDescriptor =
+    $convert.base64Decode(
+        'CiBTYXZlQWdlbnRQcm9maWxlRG9jdW1lbnRSZXNwb25zZRI7Cghkb2N1bWVudBgBIAEoCzIfLn'
+        'R1cmluZy52MS5BZ2VudFByb2ZpbGVEb2N1bWVudFIIZG9jdW1lbnQSFAoFc3RhbGUYAiABKAhS'
+        'BXN0YWxlEhgKB2NoYW5nZWQYAyABKAhSB2NoYW5nZWQSKwoRYXV0aG9yaXR5X2NoYW5nZWQYBC'
+        'ABKAhSEGF1dGhvcml0eUNoYW5nZWQ=');
 
 @$core.Deprecated('Use setAgentProfileEnabledRequestDescriptor instead')
 const SetAgentProfileEnabledRequest$json = {

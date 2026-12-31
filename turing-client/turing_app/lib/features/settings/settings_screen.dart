@@ -11,6 +11,7 @@ import '../../ui/widgets/turing_mark.dart';
 import '../chat/model_provider_selector.dart';
 import 'devices_section.dart';
 import 'readiness_panel.dart';
+import 'server_settings_section.dart';
 
 typedef BackendConnectionTester =
     Future<BackendHealth> Function({
@@ -413,6 +414,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               if (widget.apiClient != null) ...[
+                const SizedBox(height: 24),
+                ServerSettingsSection(apiClient: widget.apiClient!),
                 const SizedBox(height: 24),
                 DevicesSection(apiClient: widget.apiClient!),
               ],

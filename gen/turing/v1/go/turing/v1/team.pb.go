@@ -142,6 +142,67 @@ func (AgentProfileMemoryAccess) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_team_proto_rawDescGZIP(), []int{1}
 }
 
+// How a specialist profile compares to Turing's shipped seed templates (F8).
+type AgentProfileDefaultStatus int32
+
+const (
+	AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED AgentProfileDefaultStatus = 0
+	// Not one of the seeded template IDs (dev, inbox, research).
+	AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_CUSTOM AgentProfileDefaultStatus = 1
+	// Matches the current shipped template byte-for-byte.
+	AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_CURRENT AgentProfileDefaultStatus = 2
+	// Matches an older shipped template hash; an updated default is available
+	// for optional review and is never overwritten unasked.
+	AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT AgentProfileDefaultStatus = 3
+	// A seeded template ID that the owner has edited.
+	AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_EDITED AgentProfileDefaultStatus = 4
+)
+
+// Enum value maps for AgentProfileDefaultStatus.
+var (
+	AgentProfileDefaultStatus_name = map[int32]string{
+		0: "AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED",
+		1: "AGENT_PROFILE_DEFAULT_STATUS_CUSTOM",
+		2: "AGENT_PROFILE_DEFAULT_STATUS_CURRENT",
+		3: "AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT",
+		4: "AGENT_PROFILE_DEFAULT_STATUS_EDITED",
+	}
+	AgentProfileDefaultStatus_value = map[string]int32{
+		"AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED":           0,
+		"AGENT_PROFILE_DEFAULT_STATUS_CUSTOM":                1,
+		"AGENT_PROFILE_DEFAULT_STATUS_CURRENT":               2,
+		"AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT": 3,
+		"AGENT_PROFILE_DEFAULT_STATUS_EDITED":                4,
+	}
+)
+
+func (x AgentProfileDefaultStatus) Enum() *AgentProfileDefaultStatus {
+	p := new(AgentProfileDefaultStatus)
+	*p = x
+	return p
+}
+
+func (x AgentProfileDefaultStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (AgentProfileDefaultStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_team_proto_enumTypes[2].Descriptor()
+}
+
+func (AgentProfileDefaultStatus) Type() protoreflect.EnumType {
+	return &file_turing_v1_team_proto_enumTypes[2]
+}
+
+func (x AgentProfileDefaultStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use AgentProfileDefaultStatus.Descriptor instead.
+func (AgentProfileDefaultStatus) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{2}
+}
+
 // A registered tool the profile's patterns match that its runs would still
 // not receive, and why.
 type AgentProfileToolExclusion struct {
@@ -259,8 +320,13 @@ type AgentProfile struct {
 	ResolvedExternalAgentId           string `protobuf:"bytes,28,opt,name=resolved_external_agent_id,json=resolvedExternalAgentId,proto3" json:"resolved_external_agent_id,omitempty"`
 	ResolvedExternalAgentName         string `protobuf:"bytes,29,opt,name=resolved_external_agent_name,json=resolvedExternalAgentName,proto3" json:"resolved_external_agent_name,omitempty"`
 	ResolvedExternalAgentEndpointHost string `protobuf:"bytes,30,opt,name=resolved_external_agent_endpoint_host,json=resolvedExternalAgentEndpointHost,proto3" json:"resolved_external_agent_endpoint_host,omitempty"`
-	unknownFields                     protoimpl.UnknownFields
-	sizeCache                         protoimpl.SizeCache
+	// SHA-256 hex hash of the raw AGENT.md bytes on disk, used for compare-and-set
+	// saves (OPS-003 / F8b). Empty when the file could not be read.
+	ContentHash string `protobuf:"bytes,31,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	// Classification against Turing's shipped seed templates (F8).
+	DefaultStatus AgentProfileDefaultStatus `protobuf:"varint,32,opt,name=default_status,json=defaultStatus,proto3,enum=turing.v1.AgentProfileDefaultStatus" json:"default_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AgentProfile) Reset() {
@@ -503,6 +569,20 @@ func (x *AgentProfile) GetResolvedExternalAgentEndpointHost() string {
 	return ""
 }
 
+func (x *AgentProfile) GetContentHash() string {
+	if x != nil {
+		return x.ContentHash
+	}
+	return ""
+}
+
+func (x *AgentProfile) GetDefaultStatus() AgentProfileDefaultStatus {
+	if x != nil {
+		return x.DefaultStatus
+	}
+	return AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED
+}
+
 type ListAgentProfilesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -540,10 +620,14 @@ func (*ListAgentProfilesRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListAgentProfilesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Profiles      []*AgentProfile        `protobuf:"bytes,1,rep,name=profiles,proto3" json:"profiles,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Profiles []*AgentProfile        `protobuf:"bytes,1,rep,name=profiles,proto3" json:"profiles,omitempty"`
+	// Whether TEAM_ROOT is writable by the orchestrator. Compose mounts /team
+	// read-only by default; when false, the editor opens read-only and saves
+	// fail cleanly with FailedPrecondition.
+	TeamRootWritable bool `protobuf:"varint,2,opt,name=team_root_writable,json=teamRootWritable,proto3" json:"team_root_writable,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListAgentProfilesResponse) Reset() {
@@ -583,6 +667,431 @@ func (x *ListAgentProfilesResponse) GetProfiles() []*AgentProfile {
 	return nil
 }
 
+func (x *ListAgentProfilesResponse) GetTeamRootWritable() bool {
+	if x != nil {
+		return x.TeamRootWritable
+	}
+	return false
+}
+
+type GetAgentProfileDocumentRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProfileId     string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetAgentProfileDocumentRequest) Reset() {
+	*x = GetAgentProfileDocumentRequest{}
+	mi := &file_turing_v1_team_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetAgentProfileDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetAgentProfileDocumentRequest) ProtoMessage() {}
+
+func (x *GetAgentProfileDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_team_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetAgentProfileDocumentRequest.ProtoReflect.Descriptor instead.
+func (*GetAgentProfileDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetAgentProfileDocumentRequest) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+// Raw AGENT.md document for the in-app specialist editor (OPS-003 / F8).
+type AgentProfileDocument struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Profile       *AgentProfile             `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	RawContent    string                    `protobuf:"bytes,2,opt,name=raw_content,json=rawContent,proto3" json:"raw_content,omitempty"`
+	ContentHash   string                    `protobuf:"bytes,3,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
+	Writable      bool                      `protobuf:"varint,4,opt,name=writable,proto3" json:"writable,omitempty"`
+	DefaultStatus AgentProfileDefaultStatus `protobuf:"varint,5,opt,name=default_status,json=defaultStatus,proto3,enum=turing.v1.AgentProfileDefaultStatus" json:"default_status,omitempty"`
+	// Current shipped template bytes when profile_id is a seeded specialist
+	// (dev, inbox, research), empty for custom profiles.
+	ShippedDefaultContent string `protobuf:"bytes,6,opt,name=shipped_default_content,json=shippedDefaultContent,proto3" json:"shipped_default_content,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *AgentProfileDocument) Reset() {
+	*x = AgentProfileDocument{}
+	mi := &file_turing_v1_team_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentProfileDocument) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentProfileDocument) ProtoMessage() {}
+
+func (x *AgentProfileDocument) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_team_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentProfileDocument.ProtoReflect.Descriptor instead.
+func (*AgentProfileDocument) Descriptor() ([]byte, []int) {
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *AgentProfileDocument) GetProfile() *AgentProfile {
+	if x != nil {
+		return x.Profile
+	}
+	return nil
+}
+
+func (x *AgentProfileDocument) GetRawContent() string {
+	if x != nil {
+		return x.RawContent
+	}
+	return ""
+}
+
+func (x *AgentProfileDocument) GetContentHash() string {
+	if x != nil {
+		return x.ContentHash
+	}
+	return ""
+}
+
+func (x *AgentProfileDocument) GetWritable() bool {
+	if x != nil {
+		return x.Writable
+	}
+	return false
+}
+
+func (x *AgentProfileDocument) GetDefaultStatus() AgentProfileDefaultStatus {
+	if x != nil {
+		return x.DefaultStatus
+	}
+	return AgentProfileDefaultStatus_AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED
+}
+
+func (x *AgentProfileDocument) GetShippedDefaultContent() string {
+	if x != nil {
+		return x.ShippedDefaultContent
+	}
+	return ""
+}
+
+type PreviewAgentProfileEditRequest struct {
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	ProfileId           string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	RawContent          string                 `protobuf:"bytes,2,opt,name=raw_content,json=rawContent,proto3" json:"raw_content,omitempty"`
+	ExpectedContentHash string                 `protobuf:"bytes,3,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *PreviewAgentProfileEditRequest) Reset() {
+	*x = PreviewAgentProfileEditRequest{}
+	mi := &file_turing_v1_team_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewAgentProfileEditRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewAgentProfileEditRequest) ProtoMessage() {}
+
+func (x *PreviewAgentProfileEditRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_team_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewAgentProfileEditRequest.ProtoReflect.Descriptor instead.
+func (*PreviewAgentProfileEditRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *PreviewAgentProfileEditRequest) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *PreviewAgentProfileEditRequest) GetRawContent() string {
+	if x != nil {
+		return x.RawContent
+	}
+	return ""
+}
+
+func (x *PreviewAgentProfileEditRequest) GetExpectedContentHash() string {
+	if x != nil {
+		return x.ExpectedContentHash
+	}
+	return ""
+}
+
+type PreviewAgentProfileEditResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Preview *AgentProfile          `protobuf:"bytes,1,opt,name=preview,proto3" json:"preview,omitempty"`
+	Diff    string                 `protobuf:"bytes,2,opt,name=diff,proto3" json:"diff,omitempty"`
+	// True when saving would change authority fields (model, external_agent,
+	// tools, skills, memory, requires, max_tool_calls, max_tool_iterations) and
+	// therefore require a fresh owner grant.
+	AuthorityChanged   bool   `protobuf:"varint,3,opt,name=authority_changed,json=authorityChanged,proto3" json:"authority_changed,omitempty"`
+	Stale              bool   `protobuf:"varint,4,opt,name=stale,proto3" json:"stale,omitempty"`
+	CurrentContentHash string `protobuf:"bytes,5,opt,name=current_content_hash,json=currentContentHash,proto3" json:"current_content_hash,omitempty"`
+	Writable           bool   `protobuf:"varint,6,opt,name=writable,proto3" json:"writable,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *PreviewAgentProfileEditResponse) Reset() {
+	*x = PreviewAgentProfileEditResponse{}
+	mi := &file_turing_v1_team_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewAgentProfileEditResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewAgentProfileEditResponse) ProtoMessage() {}
+
+func (x *PreviewAgentProfileEditResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_team_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewAgentProfileEditResponse.ProtoReflect.Descriptor instead.
+func (*PreviewAgentProfileEditResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *PreviewAgentProfileEditResponse) GetPreview() *AgentProfile {
+	if x != nil {
+		return x.Preview
+	}
+	return nil
+}
+
+func (x *PreviewAgentProfileEditResponse) GetDiff() string {
+	if x != nil {
+		return x.Diff
+	}
+	return ""
+}
+
+func (x *PreviewAgentProfileEditResponse) GetAuthorityChanged() bool {
+	if x != nil {
+		return x.AuthorityChanged
+	}
+	return false
+}
+
+func (x *PreviewAgentProfileEditResponse) GetStale() bool {
+	if x != nil {
+		return x.Stale
+	}
+	return false
+}
+
+func (x *PreviewAgentProfileEditResponse) GetCurrentContentHash() string {
+	if x != nil {
+		return x.CurrentContentHash
+	}
+	return ""
+}
+
+func (x *PreviewAgentProfileEditResponse) GetWritable() bool {
+	if x != nil {
+		return x.Writable
+	}
+	return false
+}
+
+type SaveAgentProfileDocumentRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ProfileId  string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
+	RawContent string                 `protobuf:"bytes,2,opt,name=raw_content,json=rawContent,proto3" json:"raw_content,omitempty"`
+	// Compare-and-set against AgentProfileDocument.content_hash. Empty when
+	// create_new=true.
+	ExpectedContentHash string `protobuf:"bytes,3,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
+	CreateNew           bool   `protobuf:"varint,4,opt,name=create_new,json=createNew,proto3" json:"create_new,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *SaveAgentProfileDocumentRequest) Reset() {
+	*x = SaveAgentProfileDocumentRequest{}
+	mi := &file_turing_v1_team_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveAgentProfileDocumentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveAgentProfileDocumentRequest) ProtoMessage() {}
+
+func (x *SaveAgentProfileDocumentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_team_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveAgentProfileDocumentRequest.ProtoReflect.Descriptor instead.
+func (*SaveAgentProfileDocumentRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SaveAgentProfileDocumentRequest) GetProfileId() string {
+	if x != nil {
+		return x.ProfileId
+	}
+	return ""
+}
+
+func (x *SaveAgentProfileDocumentRequest) GetRawContent() string {
+	if x != nil {
+		return x.RawContent
+	}
+	return ""
+}
+
+func (x *SaveAgentProfileDocumentRequest) GetExpectedContentHash() string {
+	if x != nil {
+		return x.ExpectedContentHash
+	}
+	return ""
+}
+
+func (x *SaveAgentProfileDocumentRequest) GetCreateNew() bool {
+	if x != nil {
+		return x.CreateNew
+	}
+	return false
+}
+
+type SaveAgentProfileDocumentResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Document *AgentProfileDocument  `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
+	// True when expected_content_hash did not match disk; nothing was written and
+	// document holds the current bytes and hash (F8b).
+	Stale            bool `protobuf:"varint,2,opt,name=stale,proto3" json:"stale,omitempty"`
+	Changed          bool `protobuf:"varint,3,opt,name=changed,proto3" json:"changed,omitempty"`
+	AuthorityChanged bool `protobuf:"varint,4,opt,name=authority_changed,json=authorityChanged,proto3" json:"authority_changed,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SaveAgentProfileDocumentResponse) Reset() {
+	*x = SaveAgentProfileDocumentResponse{}
+	mi := &file_turing_v1_team_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveAgentProfileDocumentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveAgentProfileDocumentResponse) ProtoMessage() {}
+
+func (x *SaveAgentProfileDocumentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_team_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveAgentProfileDocumentResponse.ProtoReflect.Descriptor instead.
+func (*SaveAgentProfileDocumentResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SaveAgentProfileDocumentResponse) GetDocument() *AgentProfileDocument {
+	if x != nil {
+		return x.Document
+	}
+	return nil
+}
+
+func (x *SaveAgentProfileDocumentResponse) GetStale() bool {
+	if x != nil {
+		return x.Stale
+	}
+	return false
+}
+
+func (x *SaveAgentProfileDocumentResponse) GetChanged() bool {
+	if x != nil {
+		return x.Changed
+	}
+	return false
+}
+
+func (x *SaveAgentProfileDocumentResponse) GetAuthorityChanged() bool {
+	if x != nil {
+		return x.AuthorityChanged
+	}
+	return false
+}
+
 type SetAgentProfileEnabledRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProfileId     string                 `protobuf:"bytes,1,opt,name=profile_id,json=profileId,proto3" json:"profile_id,omitempty"`
@@ -593,7 +1102,7 @@ type SetAgentProfileEnabledRequest struct {
 
 func (x *SetAgentProfileEnabledRequest) Reset() {
 	*x = SetAgentProfileEnabledRequest{}
-	mi := &file_turing_v1_team_proto_msgTypes[4]
+	mi := &file_turing_v1_team_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -605,7 +1114,7 @@ func (x *SetAgentProfileEnabledRequest) String() string {
 func (*SetAgentProfileEnabledRequest) ProtoMessage() {}
 
 func (x *SetAgentProfileEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[4]
+	mi := &file_turing_v1_team_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -618,7 +1127,7 @@ func (x *SetAgentProfileEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAgentProfileEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetAgentProfileEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{4}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SetAgentProfileEnabledRequest) GetProfileId() string {
@@ -648,7 +1157,7 @@ type GrantAgentProfileRequest struct {
 
 func (x *GrantAgentProfileRequest) Reset() {
 	*x = GrantAgentProfileRequest{}
-	mi := &file_turing_v1_team_proto_msgTypes[5]
+	mi := &file_turing_v1_team_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -660,7 +1169,7 @@ func (x *GrantAgentProfileRequest) String() string {
 func (*GrantAgentProfileRequest) ProtoMessage() {}
 
 func (x *GrantAgentProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[5]
+	mi := &file_turing_v1_team_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -673,7 +1182,7 @@ func (x *GrantAgentProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrantAgentProfileRequest.ProtoReflect.Descriptor instead.
 func (*GrantAgentProfileRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{5}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GrantAgentProfileRequest) GetProfileId() string {
@@ -705,7 +1214,7 @@ type TeamToolDescriptor struct {
 
 func (x *TeamToolDescriptor) Reset() {
 	*x = TeamToolDescriptor{}
-	mi := &file_turing_v1_team_proto_msgTypes[6]
+	mi := &file_turing_v1_team_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -717,7 +1226,7 @@ func (x *TeamToolDescriptor) String() string {
 func (*TeamToolDescriptor) ProtoMessage() {}
 
 func (x *TeamToolDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[6]
+	mi := &file_turing_v1_team_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -730,7 +1239,7 @@ func (x *TeamToolDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TeamToolDescriptor.ProtoReflect.Descriptor instead.
 func (*TeamToolDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{6}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TeamToolDescriptor) GetToolName() string {
@@ -779,7 +1288,7 @@ type ListTeamToolsRequest struct {
 
 func (x *ListTeamToolsRequest) Reset() {
 	*x = ListTeamToolsRequest{}
-	mi := &file_turing_v1_team_proto_msgTypes[7]
+	mi := &file_turing_v1_team_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +1300,7 @@ func (x *ListTeamToolsRequest) String() string {
 func (*ListTeamToolsRequest) ProtoMessage() {}
 
 func (x *ListTeamToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[7]
+	mi := &file_turing_v1_team_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +1313,7 @@ func (x *ListTeamToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListTeamToolsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{7}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListTeamToolsRequest) GetRunId() string {
@@ -823,7 +1332,7 @@ type ListTeamToolsResponse struct {
 
 func (x *ListTeamToolsResponse) Reset() {
 	*x = ListTeamToolsResponse{}
-	mi := &file_turing_v1_team_proto_msgTypes[8]
+	mi := &file_turing_v1_team_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -835,7 +1344,7 @@ func (x *ListTeamToolsResponse) String() string {
 func (*ListTeamToolsResponse) ProtoMessage() {}
 
 func (x *ListTeamToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[8]
+	mi := &file_turing_v1_team_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -848,7 +1357,7 @@ func (x *ListTeamToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTeamToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListTeamToolsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{8}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListTeamToolsResponse) GetTools() []*TeamToolDescriptor {
@@ -880,7 +1389,7 @@ type CallTeamToolRequest struct {
 
 func (x *CallTeamToolRequest) Reset() {
 	*x = CallTeamToolRequest{}
-	mi := &file_turing_v1_team_proto_msgTypes[9]
+	mi := &file_turing_v1_team_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -892,7 +1401,7 @@ func (x *CallTeamToolRequest) String() string {
 func (*CallTeamToolRequest) ProtoMessage() {}
 
 func (x *CallTeamToolRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[9]
+	mi := &file_turing_v1_team_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -905,7 +1414,7 @@ func (x *CallTeamToolRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallTeamToolRequest.ProtoReflect.Descriptor instead.
 func (*CallTeamToolRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{9}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CallTeamToolRequest) GetRunId() string {
@@ -960,7 +1469,7 @@ type CallTeamToolResponse struct {
 
 func (x *CallTeamToolResponse) Reset() {
 	*x = CallTeamToolResponse{}
-	mi := &file_turing_v1_team_proto_msgTypes[10]
+	mi := &file_turing_v1_team_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -972,7 +1481,7 @@ func (x *CallTeamToolResponse) String() string {
 func (*CallTeamToolResponse) ProtoMessage() {}
 
 func (x *CallTeamToolResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[10]
+	mi := &file_turing_v1_team_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -985,7 +1494,7 @@ func (x *CallTeamToolResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CallTeamToolResponse.ProtoReflect.Descriptor instead.
 func (*CallTeamToolResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{10}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CallTeamToolResponse) GetResult() *structpb.Struct {
@@ -1052,7 +1561,7 @@ type Delegation struct {
 
 func (x *Delegation) Reset() {
 	*x = Delegation{}
-	mi := &file_turing_v1_team_proto_msgTypes[11]
+	mi := &file_turing_v1_team_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1064,7 +1573,7 @@ func (x *Delegation) String() string {
 func (*Delegation) ProtoMessage() {}
 
 func (x *Delegation) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[11]
+	mi := &file_turing_v1_team_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1077,7 +1586,7 @@ func (x *Delegation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Delegation.ProtoReflect.Descriptor instead.
 func (*Delegation) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{11}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Delegation) GetDelegationId() string {
@@ -1258,7 +1767,7 @@ type ListDelegationsRequest struct {
 
 func (x *ListDelegationsRequest) Reset() {
 	*x = ListDelegationsRequest{}
-	mi := &file_turing_v1_team_proto_msgTypes[12]
+	mi := &file_turing_v1_team_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1270,7 +1779,7 @@ func (x *ListDelegationsRequest) String() string {
 func (*ListDelegationsRequest) ProtoMessage() {}
 
 func (x *ListDelegationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[12]
+	mi := &file_turing_v1_team_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1283,7 +1792,7 @@ func (x *ListDelegationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDelegationsRequest.ProtoReflect.Descriptor instead.
 func (*ListDelegationsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{12}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListDelegationsRequest) GetParentSessionId() string {
@@ -1303,7 +1812,7 @@ type ListDelegationsResponse struct {
 
 func (x *ListDelegationsResponse) Reset() {
 	*x = ListDelegationsResponse{}
-	mi := &file_turing_v1_team_proto_msgTypes[13]
+	mi := &file_turing_v1_team_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1315,7 +1824,7 @@ func (x *ListDelegationsResponse) String() string {
 func (*ListDelegationsResponse) ProtoMessage() {}
 
 func (x *ListDelegationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[13]
+	mi := &file_turing_v1_team_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1328,7 +1837,7 @@ func (x *ListDelegationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDelegationsResponse.ProtoReflect.Descriptor instead.
 func (*ListDelegationsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{13}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListDelegationsResponse) GetDelegations() []*Delegation {
@@ -1347,7 +1856,7 @@ type GetDelegationRequest struct {
 
 func (x *GetDelegationRequest) Reset() {
 	*x = GetDelegationRequest{}
-	mi := &file_turing_v1_team_proto_msgTypes[14]
+	mi := &file_turing_v1_team_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1359,7 +1868,7 @@ func (x *GetDelegationRequest) String() string {
 func (*GetDelegationRequest) ProtoMessage() {}
 
 func (x *GetDelegationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[14]
+	mi := &file_turing_v1_team_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1372,7 +1881,7 @@ func (x *GetDelegationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDelegationRequest.ProtoReflect.Descriptor instead.
 func (*GetDelegationRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{14}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetDelegationRequest) GetDelegationId() string {
@@ -1391,7 +1900,7 @@ type PrepareDelegationEgressRequest struct {
 
 func (x *PrepareDelegationEgressRequest) Reset() {
 	*x = PrepareDelegationEgressRequest{}
-	mi := &file_turing_v1_team_proto_msgTypes[15]
+	mi := &file_turing_v1_team_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1403,7 +1912,7 @@ func (x *PrepareDelegationEgressRequest) String() string {
 func (*PrepareDelegationEgressRequest) ProtoMessage() {}
 
 func (x *PrepareDelegationEgressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[15]
+	mi := &file_turing_v1_team_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1416,7 +1925,7 @@ func (x *PrepareDelegationEgressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareDelegationEgressRequest.ProtoReflect.Descriptor instead.
 func (*PrepareDelegationEgressRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{15}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PrepareDelegationEgressRequest) GetDelegationId() string {
@@ -1438,7 +1947,7 @@ type PrepareDelegationEgressResponse struct {
 
 func (x *PrepareDelegationEgressResponse) Reset() {
 	*x = PrepareDelegationEgressResponse{}
-	mi := &file_turing_v1_team_proto_msgTypes[16]
+	mi := &file_turing_v1_team_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1450,7 +1959,7 @@ func (x *PrepareDelegationEgressResponse) String() string {
 func (*PrepareDelegationEgressResponse) ProtoMessage() {}
 
 func (x *PrepareDelegationEgressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[16]
+	mi := &file_turing_v1_team_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1463,7 +1972,7 @@ func (x *PrepareDelegationEgressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrepareDelegationEgressResponse.ProtoReflect.Descriptor instead.
 func (*PrepareDelegationEgressResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{16}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PrepareDelegationEgressResponse) GetDisclosure() *RemoteEgressDisclosure {
@@ -1486,7 +1995,7 @@ type DecideDelegationEgressRequest struct {
 
 func (x *DecideDelegationEgressRequest) Reset() {
 	*x = DecideDelegationEgressRequest{}
-	mi := &file_turing_v1_team_proto_msgTypes[17]
+	mi := &file_turing_v1_team_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1498,7 +2007,7 @@ func (x *DecideDelegationEgressRequest) String() string {
 func (*DecideDelegationEgressRequest) ProtoMessage() {}
 
 func (x *DecideDelegationEgressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_team_proto_msgTypes[17]
+	mi := &file_turing_v1_team_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1511,7 +2020,7 @@ func (x *DecideDelegationEgressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideDelegationEgressRequest.ProtoReflect.Descriptor instead.
 func (*DecideDelegationEgressRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_team_proto_rawDescGZIP(), []int{17}
+	return file_turing_v1_team_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DecideDelegationEgressRequest) GetDelegationId() string {
@@ -1535,8 +2044,7 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\x14turing/v1/team.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"G\n" +
 	"\x19AgentProfileToolExclusion\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x90\n" +
-	"\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x80\v\n" +
 	"\fAgentProfile\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x12\n" +
@@ -1570,10 +2078,50 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\x0eexternal_agent\x18\x1b \x01(\tR\rexternalAgent\x12;\n" +
 	"\x1aresolved_external_agent_id\x18\x1c \x01(\tR\x17resolvedExternalAgentId\x12?\n" +
 	"\x1cresolved_external_agent_name\x18\x1d \x01(\tR\x19resolvedExternalAgentName\x12P\n" +
-	"%resolved_external_agent_endpoint_host\x18\x1e \x01(\tR!resolvedExternalAgentEndpointHost\"\x1a\n" +
-	"\x18ListAgentProfilesRequest\"P\n" +
+	"%resolved_external_agent_endpoint_host\x18\x1e \x01(\tR!resolvedExternalAgentEndpointHost\x12!\n" +
+	"\fcontent_hash\x18\x1f \x01(\tR\vcontentHash\x12K\n" +
+	"\x0edefault_status\x18  \x01(\x0e2$.turing.v1.AgentProfileDefaultStatusR\rdefaultStatus\"\x1a\n" +
+	"\x18ListAgentProfilesRequest\"~\n" +
 	"\x19ListAgentProfilesResponse\x123\n" +
-	"\bprofiles\x18\x01 \x03(\v2\x17.turing.v1.AgentProfileR\bprofiles\"X\n" +
+	"\bprofiles\x18\x01 \x03(\v2\x17.turing.v1.AgentProfileR\bprofiles\x12,\n" +
+	"\x12team_root_writable\x18\x02 \x01(\bR\x10teamRootWritable\"?\n" +
+	"\x1eGetAgentProfileDocumentRequest\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x01 \x01(\tR\tprofileId\"\xae\x02\n" +
+	"\x14AgentProfileDocument\x121\n" +
+	"\aprofile\x18\x01 \x01(\v2\x17.turing.v1.AgentProfileR\aprofile\x12\x1f\n" +
+	"\vraw_content\x18\x02 \x01(\tR\n" +
+	"rawContent\x12!\n" +
+	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\x12\x1a\n" +
+	"\bwritable\x18\x04 \x01(\bR\bwritable\x12K\n" +
+	"\x0edefault_status\x18\x05 \x01(\x0e2$.turing.v1.AgentProfileDefaultStatusR\rdefaultStatus\x126\n" +
+	"\x17shipped_default_content\x18\x06 \x01(\tR\x15shippedDefaultContent\"\x94\x01\n" +
+	"\x1ePreviewAgentProfileEditRequest\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x1f\n" +
+	"\vraw_content\x18\x02 \x01(\tR\n" +
+	"rawContent\x122\n" +
+	"\x15expected_content_hash\x18\x03 \x01(\tR\x13expectedContentHash\"\xf9\x01\n" +
+	"\x1fPreviewAgentProfileEditResponse\x121\n" +
+	"\apreview\x18\x01 \x01(\v2\x17.turing.v1.AgentProfileR\apreview\x12\x12\n" +
+	"\x04diff\x18\x02 \x01(\tR\x04diff\x12+\n" +
+	"\x11authority_changed\x18\x03 \x01(\bR\x10authorityChanged\x12\x14\n" +
+	"\x05stale\x18\x04 \x01(\bR\x05stale\x120\n" +
+	"\x14current_content_hash\x18\x05 \x01(\tR\x12currentContentHash\x12\x1a\n" +
+	"\bwritable\x18\x06 \x01(\bR\bwritable\"\xb4\x01\n" +
+	"\x1fSaveAgentProfileDocumentRequest\x12\x1d\n" +
+	"\n" +
+	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x1f\n" +
+	"\vraw_content\x18\x02 \x01(\tR\n" +
+	"rawContent\x122\n" +
+	"\x15expected_content_hash\x18\x03 \x01(\tR\x13expectedContentHash\x12\x1d\n" +
+	"\n" +
+	"create_new\x18\x04 \x01(\bR\tcreateNew\"\xbc\x01\n" +
+	" SaveAgentProfileDocumentResponse\x12;\n" +
+	"\bdocument\x18\x01 \x01(\v2\x1f.turing.v1.AgentProfileDocumentR\bdocument\x12\x14\n" +
+	"\x05stale\x18\x02 \x01(\bR\x05stale\x12\x18\n" +
+	"\achanged\x18\x03 \x01(\bR\achanged\x12+\n" +
+	"\x11authority_changed\x18\x04 \x01(\bR\x10authorityChanged\"X\n" +
 	"\x1dSetAgentProfileEnabledRequest\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x18\n" +
@@ -1662,11 +2210,20 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"'AGENT_PROFILE_MEMORY_ACCESS_UNSPECIFIED\x10\x00\x12$\n" +
 	" AGENT_PROFILE_MEMORY_ACCESS_NONE\x10\x01\x12$\n" +
 	" AGENT_PROFILE_MEMORY_ACCESS_READ\x10\x02\x12'\n" +
-	"#AGENT_PROFILE_MEMORY_ACCESS_PROPOSE\x10\x032\xb2\x06\n" +
+	"#AGENT_PROFILE_MEMORY_ACCESS_PROPOSE\x10\x03*\xfd\x01\n" +
+	"\x19AgentProfileDefaultStatus\x12,\n" +
+	"(AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED\x10\x00\x12'\n" +
+	"#AGENT_PROFILE_DEFAULT_STATUS_CUSTOM\x10\x01\x12(\n" +
+	"$AGENT_PROFILE_DEFAULT_STATUS_CURRENT\x10\x02\x126\n" +
+	"2AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT\x10\x03\x12'\n" +
+	"#AGENT_PROFILE_DEFAULT_STATUS_EDITED\x10\x042\x80\t\n" +
 	"\vTeamService\x12^\n" +
 	"\x11ListAgentProfiles\x12#.turing.v1.ListAgentProfilesRequest\x1a$.turing.v1.ListAgentProfilesResponse\x12[\n" +
 	"\x16SetAgentProfileEnabled\x12(.turing.v1.SetAgentProfileEnabledRequest\x1a\x17.turing.v1.AgentProfile\x12Q\n" +
-	"\x11GrantAgentProfile\x12#.turing.v1.GrantAgentProfileRequest\x1a\x17.turing.v1.AgentProfile\x12R\n" +
+	"\x11GrantAgentProfile\x12#.turing.v1.GrantAgentProfileRequest\x1a\x17.turing.v1.AgentProfile\x12e\n" +
+	"\x17GetAgentProfileDocument\x12).turing.v1.GetAgentProfileDocumentRequest\x1a\x1f.turing.v1.AgentProfileDocument\x12p\n" +
+	"\x17PreviewAgentProfileEdit\x12).turing.v1.PreviewAgentProfileEditRequest\x1a*.turing.v1.PreviewAgentProfileEditResponse\x12s\n" +
+	"\x18SaveAgentProfileDocument\x12*.turing.v1.SaveAgentProfileDocumentRequest\x1a+.turing.v1.SaveAgentProfileDocumentResponse\x12R\n" +
 	"\rListTeamTools\x12\x1f.turing.v1.ListTeamToolsRequest\x1a .turing.v1.ListTeamToolsResponse\x12O\n" +
 	"\fCallTeamTool\x12\x1e.turing.v1.CallTeamToolRequest\x1a\x1f.turing.v1.CallTeamToolResponse\x12X\n" +
 	"\x0fListDelegations\x12!.turing.v1.ListDelegationsRequest\x1a\".turing.v1.ListDelegationsResponse\x12G\n" +
@@ -1686,73 +2243,91 @@ func file_turing_v1_team_proto_rawDescGZIP() []byte {
 	return file_turing_v1_team_proto_rawDescData
 }
 
-var file_turing_v1_team_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_turing_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_turing_v1_team_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_turing_v1_team_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_turing_v1_team_proto_goTypes = []any{
-	(AgentProfileState)(0),                  // 0: turing.v1.AgentProfileState
-	(AgentProfileMemoryAccess)(0),           // 1: turing.v1.AgentProfileMemoryAccess
-	(*AgentProfileToolExclusion)(nil),       // 2: turing.v1.AgentProfileToolExclusion
-	(*AgentProfile)(nil),                    // 3: turing.v1.AgentProfile
-	(*ListAgentProfilesRequest)(nil),        // 4: turing.v1.ListAgentProfilesRequest
-	(*ListAgentProfilesResponse)(nil),       // 5: turing.v1.ListAgentProfilesResponse
-	(*SetAgentProfileEnabledRequest)(nil),   // 6: turing.v1.SetAgentProfileEnabledRequest
-	(*GrantAgentProfileRequest)(nil),        // 7: turing.v1.GrantAgentProfileRequest
-	(*TeamToolDescriptor)(nil),              // 8: turing.v1.TeamToolDescriptor
-	(*ListTeamToolsRequest)(nil),            // 9: turing.v1.ListTeamToolsRequest
-	(*ListTeamToolsResponse)(nil),           // 10: turing.v1.ListTeamToolsResponse
-	(*CallTeamToolRequest)(nil),             // 11: turing.v1.CallTeamToolRequest
-	(*CallTeamToolResponse)(nil),            // 12: turing.v1.CallTeamToolResponse
-	(*Delegation)(nil),                      // 13: turing.v1.Delegation
-	(*ListDelegationsRequest)(nil),          // 14: turing.v1.ListDelegationsRequest
-	(*ListDelegationsResponse)(nil),         // 15: turing.v1.ListDelegationsResponse
-	(*GetDelegationRequest)(nil),            // 16: turing.v1.GetDelegationRequest
-	(*PrepareDelegationEgressRequest)(nil),  // 17: turing.v1.PrepareDelegationEgressRequest
-	(*PrepareDelegationEgressResponse)(nil), // 18: turing.v1.PrepareDelegationEgressResponse
-	(*DecideDelegationEgressRequest)(nil),   // 19: turing.v1.DecideDelegationEgressRequest
-	(ToolPolicy)(0),                         // 20: turing.v1.ToolPolicy
-	(*structpb.Struct)(nil),                 // 21: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),           // 22: google.protobuf.Timestamp
-	(*RemoteEgressDisclosure)(nil),          // 23: turing.v1.RemoteEgressDisclosure
-	(*RemoteEgressConsent)(nil),             // 24: turing.v1.RemoteEgressConsent
+	(AgentProfileState)(0),                   // 0: turing.v1.AgentProfileState
+	(AgentProfileMemoryAccess)(0),            // 1: turing.v1.AgentProfileMemoryAccess
+	(AgentProfileDefaultStatus)(0),           // 2: turing.v1.AgentProfileDefaultStatus
+	(*AgentProfileToolExclusion)(nil),        // 3: turing.v1.AgentProfileToolExclusion
+	(*AgentProfile)(nil),                     // 4: turing.v1.AgentProfile
+	(*ListAgentProfilesRequest)(nil),         // 5: turing.v1.ListAgentProfilesRequest
+	(*ListAgentProfilesResponse)(nil),        // 6: turing.v1.ListAgentProfilesResponse
+	(*GetAgentProfileDocumentRequest)(nil),   // 7: turing.v1.GetAgentProfileDocumentRequest
+	(*AgentProfileDocument)(nil),             // 8: turing.v1.AgentProfileDocument
+	(*PreviewAgentProfileEditRequest)(nil),   // 9: turing.v1.PreviewAgentProfileEditRequest
+	(*PreviewAgentProfileEditResponse)(nil),  // 10: turing.v1.PreviewAgentProfileEditResponse
+	(*SaveAgentProfileDocumentRequest)(nil),  // 11: turing.v1.SaveAgentProfileDocumentRequest
+	(*SaveAgentProfileDocumentResponse)(nil), // 12: turing.v1.SaveAgentProfileDocumentResponse
+	(*SetAgentProfileEnabledRequest)(nil),    // 13: turing.v1.SetAgentProfileEnabledRequest
+	(*GrantAgentProfileRequest)(nil),         // 14: turing.v1.GrantAgentProfileRequest
+	(*TeamToolDescriptor)(nil),               // 15: turing.v1.TeamToolDescriptor
+	(*ListTeamToolsRequest)(nil),             // 16: turing.v1.ListTeamToolsRequest
+	(*ListTeamToolsResponse)(nil),            // 17: turing.v1.ListTeamToolsResponse
+	(*CallTeamToolRequest)(nil),              // 18: turing.v1.CallTeamToolRequest
+	(*CallTeamToolResponse)(nil),             // 19: turing.v1.CallTeamToolResponse
+	(*Delegation)(nil),                       // 20: turing.v1.Delegation
+	(*ListDelegationsRequest)(nil),           // 21: turing.v1.ListDelegationsRequest
+	(*ListDelegationsResponse)(nil),          // 22: turing.v1.ListDelegationsResponse
+	(*GetDelegationRequest)(nil),             // 23: turing.v1.GetDelegationRequest
+	(*PrepareDelegationEgressRequest)(nil),   // 24: turing.v1.PrepareDelegationEgressRequest
+	(*PrepareDelegationEgressResponse)(nil),  // 25: turing.v1.PrepareDelegationEgressResponse
+	(*DecideDelegationEgressRequest)(nil),    // 26: turing.v1.DecideDelegationEgressRequest
+	(ToolPolicy)(0),                          // 27: turing.v1.ToolPolicy
+	(*structpb.Struct)(nil),                  // 28: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),            // 29: google.protobuf.Timestamp
+	(*RemoteEgressDisclosure)(nil),           // 30: turing.v1.RemoteEgressDisclosure
+	(*RemoteEgressConsent)(nil),              // 31: turing.v1.RemoteEgressConsent
 }
 var file_turing_v1_team_proto_depIdxs = []int32{
 	1,  // 0: turing.v1.AgentProfile.memory:type_name -> turing.v1.AgentProfileMemoryAccess
 	0,  // 1: turing.v1.AgentProfile.state:type_name -> turing.v1.AgentProfileState
-	2,  // 2: turing.v1.AgentProfile.excluded_tools:type_name -> turing.v1.AgentProfileToolExclusion
-	3,  // 3: turing.v1.ListAgentProfilesResponse.profiles:type_name -> turing.v1.AgentProfile
-	20, // 4: turing.v1.TeamToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
-	21, // 5: turing.v1.TeamToolDescriptor.schema:type_name -> google.protobuf.Struct
-	8,  // 6: turing.v1.ListTeamToolsResponse.tools:type_name -> turing.v1.TeamToolDescriptor
-	21, // 7: turing.v1.CallTeamToolRequest.args:type_name -> google.protobuf.Struct
-	21, // 8: turing.v1.CallTeamToolResponse.result:type_name -> google.protobuf.Struct
-	22, // 9: turing.v1.Delegation.created_at:type_name -> google.protobuf.Timestamp
-	22, // 10: turing.v1.Delegation.finished_at:type_name -> google.protobuf.Timestamp
-	13, // 11: turing.v1.ListDelegationsResponse.delegations:type_name -> turing.v1.Delegation
-	23, // 12: turing.v1.PrepareDelegationEgressResponse.disclosure:type_name -> turing.v1.RemoteEgressDisclosure
-	24, // 13: turing.v1.DecideDelegationEgressRequest.consent:type_name -> turing.v1.RemoteEgressConsent
-	4,  // 14: turing.v1.TeamService.ListAgentProfiles:input_type -> turing.v1.ListAgentProfilesRequest
-	6,  // 15: turing.v1.TeamService.SetAgentProfileEnabled:input_type -> turing.v1.SetAgentProfileEnabledRequest
-	7,  // 16: turing.v1.TeamService.GrantAgentProfile:input_type -> turing.v1.GrantAgentProfileRequest
-	9,  // 17: turing.v1.TeamService.ListTeamTools:input_type -> turing.v1.ListTeamToolsRequest
-	11, // 18: turing.v1.TeamService.CallTeamTool:input_type -> turing.v1.CallTeamToolRequest
-	14, // 19: turing.v1.TeamService.ListDelegations:input_type -> turing.v1.ListDelegationsRequest
-	16, // 20: turing.v1.TeamService.GetDelegation:input_type -> turing.v1.GetDelegationRequest
-	17, // 21: turing.v1.TeamService.PrepareDelegationEgress:input_type -> turing.v1.PrepareDelegationEgressRequest
-	19, // 22: turing.v1.TeamService.DecideDelegationEgress:input_type -> turing.v1.DecideDelegationEgressRequest
-	5,  // 23: turing.v1.TeamService.ListAgentProfiles:output_type -> turing.v1.ListAgentProfilesResponse
-	3,  // 24: turing.v1.TeamService.SetAgentProfileEnabled:output_type -> turing.v1.AgentProfile
-	3,  // 25: turing.v1.TeamService.GrantAgentProfile:output_type -> turing.v1.AgentProfile
-	10, // 26: turing.v1.TeamService.ListTeamTools:output_type -> turing.v1.ListTeamToolsResponse
-	12, // 27: turing.v1.TeamService.CallTeamTool:output_type -> turing.v1.CallTeamToolResponse
-	15, // 28: turing.v1.TeamService.ListDelegations:output_type -> turing.v1.ListDelegationsResponse
-	13, // 29: turing.v1.TeamService.GetDelegation:output_type -> turing.v1.Delegation
-	18, // 30: turing.v1.TeamService.PrepareDelegationEgress:output_type -> turing.v1.PrepareDelegationEgressResponse
-	13, // 31: turing.v1.TeamService.DecideDelegationEgress:output_type -> turing.v1.Delegation
-	23, // [23:32] is the sub-list for method output_type
-	14, // [14:23] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	3,  // 2: turing.v1.AgentProfile.excluded_tools:type_name -> turing.v1.AgentProfileToolExclusion
+	2,  // 3: turing.v1.AgentProfile.default_status:type_name -> turing.v1.AgentProfileDefaultStatus
+	4,  // 4: turing.v1.ListAgentProfilesResponse.profiles:type_name -> turing.v1.AgentProfile
+	4,  // 5: turing.v1.AgentProfileDocument.profile:type_name -> turing.v1.AgentProfile
+	2,  // 6: turing.v1.AgentProfileDocument.default_status:type_name -> turing.v1.AgentProfileDefaultStatus
+	4,  // 7: turing.v1.PreviewAgentProfileEditResponse.preview:type_name -> turing.v1.AgentProfile
+	8,  // 8: turing.v1.SaveAgentProfileDocumentResponse.document:type_name -> turing.v1.AgentProfileDocument
+	27, // 9: turing.v1.TeamToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
+	28, // 10: turing.v1.TeamToolDescriptor.schema:type_name -> google.protobuf.Struct
+	15, // 11: turing.v1.ListTeamToolsResponse.tools:type_name -> turing.v1.TeamToolDescriptor
+	28, // 12: turing.v1.CallTeamToolRequest.args:type_name -> google.protobuf.Struct
+	28, // 13: turing.v1.CallTeamToolResponse.result:type_name -> google.protobuf.Struct
+	29, // 14: turing.v1.Delegation.created_at:type_name -> google.protobuf.Timestamp
+	29, // 15: turing.v1.Delegation.finished_at:type_name -> google.protobuf.Timestamp
+	20, // 16: turing.v1.ListDelegationsResponse.delegations:type_name -> turing.v1.Delegation
+	30, // 17: turing.v1.PrepareDelegationEgressResponse.disclosure:type_name -> turing.v1.RemoteEgressDisclosure
+	31, // 18: turing.v1.DecideDelegationEgressRequest.consent:type_name -> turing.v1.RemoteEgressConsent
+	5,  // 19: turing.v1.TeamService.ListAgentProfiles:input_type -> turing.v1.ListAgentProfilesRequest
+	13, // 20: turing.v1.TeamService.SetAgentProfileEnabled:input_type -> turing.v1.SetAgentProfileEnabledRequest
+	14, // 21: turing.v1.TeamService.GrantAgentProfile:input_type -> turing.v1.GrantAgentProfileRequest
+	7,  // 22: turing.v1.TeamService.GetAgentProfileDocument:input_type -> turing.v1.GetAgentProfileDocumentRequest
+	9,  // 23: turing.v1.TeamService.PreviewAgentProfileEdit:input_type -> turing.v1.PreviewAgentProfileEditRequest
+	11, // 24: turing.v1.TeamService.SaveAgentProfileDocument:input_type -> turing.v1.SaveAgentProfileDocumentRequest
+	16, // 25: turing.v1.TeamService.ListTeamTools:input_type -> turing.v1.ListTeamToolsRequest
+	18, // 26: turing.v1.TeamService.CallTeamTool:input_type -> turing.v1.CallTeamToolRequest
+	21, // 27: turing.v1.TeamService.ListDelegations:input_type -> turing.v1.ListDelegationsRequest
+	23, // 28: turing.v1.TeamService.GetDelegation:input_type -> turing.v1.GetDelegationRequest
+	24, // 29: turing.v1.TeamService.PrepareDelegationEgress:input_type -> turing.v1.PrepareDelegationEgressRequest
+	26, // 30: turing.v1.TeamService.DecideDelegationEgress:input_type -> turing.v1.DecideDelegationEgressRequest
+	6,  // 31: turing.v1.TeamService.ListAgentProfiles:output_type -> turing.v1.ListAgentProfilesResponse
+	4,  // 32: turing.v1.TeamService.SetAgentProfileEnabled:output_type -> turing.v1.AgentProfile
+	4,  // 33: turing.v1.TeamService.GrantAgentProfile:output_type -> turing.v1.AgentProfile
+	8,  // 34: turing.v1.TeamService.GetAgentProfileDocument:output_type -> turing.v1.AgentProfileDocument
+	10, // 35: turing.v1.TeamService.PreviewAgentProfileEdit:output_type -> turing.v1.PreviewAgentProfileEditResponse
+	12, // 36: turing.v1.TeamService.SaveAgentProfileDocument:output_type -> turing.v1.SaveAgentProfileDocumentResponse
+	17, // 37: turing.v1.TeamService.ListTeamTools:output_type -> turing.v1.ListTeamToolsResponse
+	19, // 38: turing.v1.TeamService.CallTeamTool:output_type -> turing.v1.CallTeamToolResponse
+	22, // 39: turing.v1.TeamService.ListDelegations:output_type -> turing.v1.ListDelegationsResponse
+	20, // 40: turing.v1.TeamService.GetDelegation:output_type -> turing.v1.Delegation
+	25, // 41: turing.v1.TeamService.PrepareDelegationEgress:output_type -> turing.v1.PrepareDelegationEgressResponse
+	20, // 42: turing.v1.TeamService.DecideDelegationEgress:output_type -> turing.v1.Delegation
+	31, // [31:43] is the sub-list for method output_type
+	19, // [19:31] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_team_proto_init() }
@@ -1766,8 +2341,8 @@ func file_turing_v1_team_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_team_proto_rawDesc), len(file_turing_v1_team_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   18,
+			NumEnums:      3,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

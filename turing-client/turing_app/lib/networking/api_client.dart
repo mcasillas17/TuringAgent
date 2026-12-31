@@ -23,6 +23,7 @@ import '../models/remote_egress.dart';
 import '../models/remote_operation.dart';
 import '../models/run_cancellation.dart';
 import '../models/search_hit.dart';
+import '../models/server_settings.dart';
 import '../models/session.dart';
 import '../models/session_page.dart';
 import '../models/session_deletion.dart';
@@ -336,6 +337,18 @@ abstract class TuringApi implements RemoteEgressApi {
   /// Every SKILL.md discovered under the backend's skills directory.
   Future<List<Skill>> listSkills();
 
+  /// Whether SKILLS_ROOT was reported writable by the last [listSkills] call.
+  bool get skillsRootWritable => true;
+
+  /// Lists skills along with whether SKILLS_ROOT is writable (OPS-003).
+  Future<SkillLibrarySnapshot> listSkillLibrary() async {
+    final skills = await listSkills();
+    return SkillLibrarySnapshot(
+      skills: skills,
+      skillsRootWritable: skillsRootWritable,
+    );
+  }
+
   /// Enabling a skill does not implicitly approve any capability.
   Future<Skill> setSkillEnabled({
     required String skillId,
@@ -348,6 +361,90 @@ abstract class TuringApi implements RemoteEgressApi {
     required bool granted,
   });
 
+  /// Stages an incoming skill bundle in quarantine for review (SKL-002).
+  Future<StagedSkillImport> stageSkillImport({
+    required String skillId,
+    required List<SkillBundleFile> files,
+    String sourceUrl = '',
+    String expectedExistingBundleHash = '',
+  }) {
+    throw const TuringApiException(
+      code: 'skills_quarantine_unsupported',
+      message: 'This client cannot stage skill imports',
+    );
+  }
+
+  /// Lists pending quarantined skill imports and rollback snapshots (SKL-002).
+  Future<StagedSkillImportsSnapshot> listStagedSkillImports() async {
+    throw const TuringApiException(
+      code: 'skills_quarantine_unsupported',
+      message: 'This client cannot read staged skill imports',
+    );
+  }
+
+  /// Installs a reviewed staged skill disabled with zero capability grants.
+  Future<InstallStagedSkillResult> installStagedSkill({
+    required String importId,
+    required String expectedBundleHash,
+  }) {
+    throw const TuringApiException(
+      code: 'skills_quarantine_unsupported',
+      message: 'This client cannot install staged skills',
+    );
+  }
+
+  /// Discards a pending quarantined skill bundle.
+  Future<void> discardStagedSkillImport({required String importId}) {
+    throw const TuringApiException(
+      code: 'skills_quarantine_unsupported',
+      message: 'This client cannot discard staged skills',
+    );
+  }
+
+  /// Rolls back a prior skill install or edit using its rollback snapshot.
+  Future<RollbackSkillInstallResult> rollbackSkillInstall({
+    required String rollbackId,
+    String expectedCurrentBundleHash = '',
+  }) {
+    throw const TuringApiException(
+      code: 'skills_quarantine_unsupported',
+      message: 'This client cannot roll back skill installs',
+    );
+  }
+
+  /// Reads raw SKILL.md bytes and content hash for the OPS-003 editor.
+  Future<SkillDocument> getSkillDocument({required String skillId}) {
+    throw const TuringApiException(
+      code: 'skills_editor_unsupported',
+      message: 'This client cannot read raw skill documents',
+    );
+  }
+
+  /// Validates an edited SKILL.md and computes diff and findings without writing.
+  Future<PreviewSkillEditResult> previewSkillEdit({
+    required String skillId,
+    required String rawContent,
+    required String expectedContentHash,
+  }) {
+    throw const TuringApiException(
+      code: 'skills_editor_unsupported',
+      message: 'This client cannot preview skill edits',
+    );
+  }
+
+  /// Saves SKILL.md with compare-and-set on [expectedContentHash] (OPS-003).
+  Future<SaveSkillDocumentResult> saveSkillDocument({
+    required String skillId,
+    required String rawContent,
+    required String expectedContentHash,
+    bool createNew = false,
+  }) {
+    throw const TuringApiException(
+      code: 'skills_editor_unsupported',
+      message: 'This client cannot save skill documents',
+    );
+  }
+
   /// Every `team/<id>/AGENT.md` the backend found, resolved against the tools,
   /// models and policy it has now.
   ///
@@ -357,6 +454,76 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'team_unsupported',
       message: 'This client cannot read the team',
+    );
+  }
+
+  /// Lists specialist profiles along with whether TEAM_ROOT is writable.
+  Future<AgentProfileLibrarySnapshot> listAgentProfileLibrary() async {
+    final profiles = await listAgentProfiles();
+    return AgentProfileLibrarySnapshot(
+      profiles: profiles,
+      teamRootWritable: false,
+    );
+  }
+
+  /// Reads raw AGENT.md bytes, content hash, and F8 default status (OPS-003).
+  Future<AgentProfileDocument> getAgentProfileDocument({
+    required String profileId,
+  }) {
+    throw const TuringApiException(
+      code: 'team_editor_unsupported',
+      message: 'This client cannot read specialist profile documents',
+    );
+  }
+
+  /// Validates an edited AGENT.md, returning unified diff and whether authority
+  /// fields changed without modifying disk.
+  Future<PreviewAgentProfileEditResult> previewAgentProfileEdit({
+    required String profileId,
+    required String rawContent,
+    required String expectedContentHash,
+  }) {
+    throw const TuringApiException(
+      code: 'team_editor_unsupported',
+      message: 'This client cannot preview specialist profile edits',
+    );
+  }
+
+  /// Atomically saves AGENT.md with compare-and-set on [expectedContentHash].
+  Future<SaveAgentProfileDocumentResult> saveAgentProfileDocument({
+    required String profileId,
+    required String rawContent,
+    required String expectedContentHash,
+    bool createNew = false,
+  }) {
+    throw const TuringApiException(
+      code: 'team_editor_unsupported',
+      message: 'This client cannot save specialist profile documents',
+    );
+  }
+
+  /// Reads orchestrator-owned live runtime settings groups (OPS-002 / F22).
+  Future<ServerSettingsSnapshot> getServerSettings() {
+    throw const TuringApiException(
+      code: 'server_settings_unsupported',
+      message: 'This client cannot read server settings',
+    );
+  }
+
+  /// Saves one orchestrator-owned settings group compare-and-set on its
+  /// [expectedRevision] and optional [dependencyRevisions] (OPS-002 / F22).
+  Future<ServerSettingsUpdateResult> updateServerSettingsGroup({
+    required ServerSettingsGroup group,
+    required int expectedRevision,
+    Map<String, int> dependencyRevisions = const {},
+    DelegationServerSettings? delegation,
+    ApprovalsServerSettings? approvals,
+    StreamingServerSettings? streaming,
+    QueueServerSettings? queue,
+  }) {
+    throw const TuringApiException(
+      code: 'server_settings_unsupported',
+      message: 'This client cannot update server settings',
     );
   }
 

@@ -67,8 +67,12 @@ type DelegationEgressResult struct {
 // queued, their consent still pending. The queue bound is all that ends one
 // nobody answers.
 func (r *Repository) DelegationsWaitingForConsent(ctx context.Context) (int, error) {
+	return delegationsWaitingForConsentTx(ctx, r.db)
+}
+
+func delegationsWaitingForConsentTx(ctx context.Context, q rowQuerier) (int, error) {
 	var waiting int
-	err := r.db.QueryRowContext(ctx, `
+	err := q.QueryRowContext(ctx, `
 		SELECT COUNT(*) FROM delegations d JOIN agent_runs run ON run.id = d.child_run_id
 		WHERE d.egress_consent = ? AND run.status = ?`, egressConsentPending, lifecycleQueued).Scan(&waiting)
 	return waiting, err

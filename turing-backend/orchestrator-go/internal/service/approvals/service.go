@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -34,7 +35,7 @@ type Server struct {
 	notifier       Notifier
 	runControl     RunControl
 	jwtSecret      string
-	approvalTTL    time.Duration
+	approvalTTL    atomic.Int64
 	previewBaseURL string
 }
 
@@ -74,7 +75,29 @@ func New(repo *repository.Repository, bus *events.Bus, jwtSecret string, approva
 	if len(approvalTTLs) > 0 && approvalTTLs[0] > 0 {
 		approvalTTL = approvalTTLs[0]
 	}
-	return &Server{repo: repo, bus: bus, audit: audit.New(repo), jwtSecret: jwtSecret, approvalTTL: approvalTTL}
+	server := &Server{repo: repo, bus: bus, audit: audit.New(repo), jwtSecret: jwtSecret}
+	server.approvalTTL.Store(int64(approvalTTL))
+	return server
+}
+
+// ApprovalTTL returns the live approval expiry duration.
+func (s *Server) ApprovalTTL() time.Duration {
+	if s == nil {
+		return defaultApprovalTTL
+	}
+	if ttl := time.Duration(s.approvalTTL.Load()); ttl > 0 {
+		return ttl
+	}
+	return defaultApprovalTTL
+}
+
+// SetApprovalTTL updates the approval expiry duration live for newly created
+// approvals (OPS-002).
+func (s *Server) SetApprovalTTL(ttl time.Duration) {
+	if s == nil || ttl <= 0 {
+		return
+	}
+	s.approvalTTL.Store(int64(ttl))
 }
 
 func NewPublicServer(service *Server) *PublicServer {
@@ -184,7 +207,7 @@ func (s *Server) CreateApprovalForTool(ctx context.Context, runID string, toolCa
 	if err != nil {
 		return "", status.Error(codes.InvalidArgument, "tool args are not valid JSON")
 	}
-	approval, events, err := s.repo.CreateApprovalWithEvents(ctx, runID, toolCallID, agentID, toolName, argsJSON, argsHash, repository.FormatTimestamp(approvalExpiry(time.Now(), s.approvalTTL)))
+	approval, events, err := s.repo.CreateApprovalWithEvents(ctx, runID, toolCallID, agentID, toolName, argsJSON, argsHash, repository.FormatTimestamp(approvalExpiry(time.Now(), s.ApprovalTTL())))
 	if err != nil {
 		return "", err
 	}

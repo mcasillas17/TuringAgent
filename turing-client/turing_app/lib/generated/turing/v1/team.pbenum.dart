@@ -92,5 +92,53 @@ class AgentProfileMemoryAccess extends $pb.ProtobufEnum {
   const AgentProfileMemoryAccess._(super.value, super.name);
 }
 
+/// How a specialist profile compares to Turing's shipped seed templates (F8).
+class AgentProfileDefaultStatus extends $pb.ProtobufEnum {
+  static const AgentProfileDefaultStatus
+      AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED = AgentProfileDefaultStatus._(
+          0, _omitEnumNames ? '' : 'AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED');
+
+  /// Not one of the seeded template IDs (dev, inbox, research).
+  static const AgentProfileDefaultStatus AGENT_PROFILE_DEFAULT_STATUS_CUSTOM =
+      AgentProfileDefaultStatus._(
+          1, _omitEnumNames ? '' : 'AGENT_PROFILE_DEFAULT_STATUS_CUSTOM');
+
+  /// Matches the current shipped template byte-for-byte.
+  static const AgentProfileDefaultStatus AGENT_PROFILE_DEFAULT_STATUS_CURRENT =
+      AgentProfileDefaultStatus._(
+          2, _omitEnumNames ? '' : 'AGENT_PROFILE_DEFAULT_STATUS_CURRENT');
+
+  /// Matches an older shipped template hash; an updated default is available
+  /// for optional review and is never overwritten unasked.
+  static const AgentProfileDefaultStatus
+      AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT =
+      AgentProfileDefaultStatus._(
+          3,
+          _omitEnumNames
+              ? ''
+              : 'AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT');
+
+  /// A seeded template ID that the owner has edited.
+  static const AgentProfileDefaultStatus AGENT_PROFILE_DEFAULT_STATUS_EDITED =
+      AgentProfileDefaultStatus._(
+          4, _omitEnumNames ? '' : 'AGENT_PROFILE_DEFAULT_STATUS_EDITED');
+
+  static const $core.List<AgentProfileDefaultStatus> values =
+      <AgentProfileDefaultStatus>[
+    AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED,
+    AGENT_PROFILE_DEFAULT_STATUS_CUSTOM,
+    AGENT_PROFILE_DEFAULT_STATUS_CURRENT,
+    AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT,
+    AGENT_PROFILE_DEFAULT_STATUS_EDITED,
+  ];
+
+  static final $core.List<AgentProfileDefaultStatus?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static AgentProfileDefaultStatus? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const AgentProfileDefaultStatus._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

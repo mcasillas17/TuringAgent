@@ -24,6 +24,15 @@ enum AgentProfileMemoryAccess {
   unknown,
 }
 
+/// Classification against Turing's shipped seed templates (F8).
+enum AgentProfileDefaultStatus {
+  custom,
+  current,
+  unchangedOldDefault,
+  edited,
+  unknown,
+}
+
 /// A registered tool the profile's patterns match that its runs would still
 /// not receive, and why.
 class AgentProfileToolExclusion {
@@ -70,6 +79,8 @@ class AgentProfile {
     this.resolvedExternalAgentId = '',
     this.resolvedExternalAgentName = '',
     this.resolvedExternalAgentEndpointHost = '',
+    this.contentHash = '',
+    this.defaultStatus = AgentProfileDefaultStatus.custom,
   });
 
   final String profileId;
@@ -143,6 +154,11 @@ class AgentProfile {
   final String resolvedExternalAgentId;
   final String resolvedExternalAgentName;
   final String resolvedExternalAgentEndpointHost;
+  final String contentHash;
+  final AgentProfileDefaultStatus defaultStatus;
+
+  bool get hasUpdatedDefault =>
+      defaultStatus == AgentProfileDefaultStatus.unchangedOldDefault;
 
   bool get usesExternalAgent => externalAgent.isNotEmpty;
 
@@ -162,4 +178,64 @@ class AgentProfile {
   /// The name as the user knows it, falling back to the folder name for a
   /// file that did not parse far enough to have one.
   String get label => name.isEmpty ? profileId : name;
+}
+
+class AgentProfileLibrarySnapshot {
+  const AgentProfileLibrarySnapshot({
+    required this.profiles,
+    required this.teamRootWritable,
+  });
+
+  final List<AgentProfile> profiles;
+  final bool teamRootWritable;
+}
+
+class AgentProfileDocument {
+  const AgentProfileDocument({
+    this.profile,
+    required this.rawContent,
+    required this.contentHash,
+    required this.writable,
+    required this.defaultStatus,
+    this.shippedDefaultContent = '',
+  });
+
+  final AgentProfile? profile;
+  final String rawContent;
+  final String contentHash;
+  final bool writable;
+  final AgentProfileDefaultStatus defaultStatus;
+  final String shippedDefaultContent;
+}
+
+class PreviewAgentProfileEditResult {
+  const PreviewAgentProfileEditResult({
+    required this.preview,
+    required this.diff,
+    required this.authorityChanged,
+    required this.stale,
+    required this.currentContentHash,
+    required this.writable,
+  });
+
+  final AgentProfile preview;
+  final String diff;
+  final bool authorityChanged;
+  final bool stale;
+  final String currentContentHash;
+  final bool writable;
+}
+
+class SaveAgentProfileDocumentResult {
+  const SaveAgentProfileDocumentResult({
+    required this.document,
+    required this.stale,
+    required this.changed,
+    required this.authorityChanged,
+  });
+
+  final AgentProfileDocument document;
+  final bool stale;
+  final bool changed;
+  final bool authorityChanged;
 }

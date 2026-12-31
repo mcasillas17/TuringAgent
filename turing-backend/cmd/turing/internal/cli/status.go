@@ -382,9 +382,9 @@ func checkAgentTeam(r *statusReport, file *envfile.File, fileErr error) {
 	case fileErr != nil:
 		r.line("Agent team", "not known: .env cannot be read")
 	case envValue(file, "TURING_AGENT_TEAM_ENABLED") == "true":
-		r.line("Agent team", "on (experimental)")
+		r.line("Agent team", "on (experimental) [.env baseline; app settings may override]")
 	default:
-		r.line("Agent team", "off")
+		r.line("Agent team", "off [.env baseline; app settings may override]")
 	}
 }
 

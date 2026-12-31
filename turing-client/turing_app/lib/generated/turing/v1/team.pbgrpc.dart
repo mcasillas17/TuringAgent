@@ -57,6 +57,32 @@ class TeamServiceClient extends $grpc.Client {
     return $createUnaryCall(_$grantAgentProfile, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.AgentProfileDocument> getAgentProfileDocument(
+    $0.GetAgentProfileDocumentRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getAgentProfileDocument, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.PreviewAgentProfileEditResponse>
+      previewAgentProfileEdit(
+    $0.PreviewAgentProfileEditRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$previewAgentProfileEdit, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SaveAgentProfileDocumentResponse>
+      saveAgentProfileDocument(
+    $0.SaveAgentProfileDocumentRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$saveAgentProfileDocument, request,
+        options: options);
+  }
+
   $grpc.ResponseFuture<$0.ListTeamToolsResponse> listTeamTools(
     $0.ListTeamToolsRequest request, {
     $grpc.CallOptions? options,
@@ -126,6 +152,23 @@ class TeamServiceClient extends $grpc.Client {
           '/turing.v1.TeamService/GrantAgentProfile',
           ($0.GrantAgentProfileRequest value) => value.writeToBuffer(),
           $0.AgentProfile.fromBuffer);
+  static final _$getAgentProfileDocument = $grpc.ClientMethod<
+          $0.GetAgentProfileDocumentRequest, $0.AgentProfileDocument>(
+      '/turing.v1.TeamService/GetAgentProfileDocument',
+      ($0.GetAgentProfileDocumentRequest value) => value.writeToBuffer(),
+      $0.AgentProfileDocument.fromBuffer);
+  static final _$previewAgentProfileEdit = $grpc.ClientMethod<
+          $0.PreviewAgentProfileEditRequest,
+          $0.PreviewAgentProfileEditResponse>(
+      '/turing.v1.TeamService/PreviewAgentProfileEdit',
+      ($0.PreviewAgentProfileEditRequest value) => value.writeToBuffer(),
+      $0.PreviewAgentProfileEditResponse.fromBuffer);
+  static final _$saveAgentProfileDocument = $grpc.ClientMethod<
+          $0.SaveAgentProfileDocumentRequest,
+          $0.SaveAgentProfileDocumentResponse>(
+      '/turing.v1.TeamService/SaveAgentProfileDocument',
+      ($0.SaveAgentProfileDocumentRequest value) => value.writeToBuffer(),
+      $0.SaveAgentProfileDocumentResponse.fromBuffer);
   static final _$listTeamTools =
       $grpc.ClientMethod<$0.ListTeamToolsRequest, $0.ListTeamToolsResponse>(
           '/turing.v1.TeamService/ListTeamTools',
@@ -191,6 +234,33 @@ abstract class TeamServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.GrantAgentProfileRequest.fromBuffer(value),
             ($0.AgentProfile value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.GetAgentProfileDocumentRequest,
+            $0.AgentProfileDocument>(
+        'GetAgentProfileDocument',
+        getAgentProfileDocument_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.GetAgentProfileDocumentRequest.fromBuffer(value),
+        ($0.AgentProfileDocument value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.PreviewAgentProfileEditRequest,
+            $0.PreviewAgentProfileEditResponse>(
+        'PreviewAgentProfileEdit',
+        previewAgentProfileEdit_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.PreviewAgentProfileEditRequest.fromBuffer(value),
+        ($0.PreviewAgentProfileEditResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SaveAgentProfileDocumentRequest,
+            $0.SaveAgentProfileDocumentResponse>(
+        'SaveAgentProfileDocument',
+        saveAgentProfileDocument_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SaveAgentProfileDocumentRequest.fromBuffer(value),
+        ($0.SaveAgentProfileDocumentResponse value) => value.writeToBuffer()));
     $addMethod(
         $grpc.ServiceMethod<$0.ListTeamToolsRequest, $0.ListTeamToolsResponse>(
             'ListTeamTools',
@@ -271,6 +341,33 @@ abstract class TeamServiceBase extends $grpc.Service {
 
   $async.Future<$0.AgentProfile> grantAgentProfile(
       $grpc.ServiceCall call, $0.GrantAgentProfileRequest request);
+
+  $async.Future<$0.AgentProfileDocument> getAgentProfileDocument_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.GetAgentProfileDocumentRequest> $request) async {
+    return getAgentProfileDocument($call, await $request);
+  }
+
+  $async.Future<$0.AgentProfileDocument> getAgentProfileDocument(
+      $grpc.ServiceCall call, $0.GetAgentProfileDocumentRequest request);
+
+  $async.Future<$0.PreviewAgentProfileEditResponse> previewAgentProfileEdit_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.PreviewAgentProfileEditRequest> $request) async {
+    return previewAgentProfileEdit($call, await $request);
+  }
+
+  $async.Future<$0.PreviewAgentProfileEditResponse> previewAgentProfileEdit(
+      $grpc.ServiceCall call, $0.PreviewAgentProfileEditRequest request);
+
+  $async.Future<$0.SaveAgentProfileDocumentResponse>
+      saveAgentProfileDocument_Pre($grpc.ServiceCall $call,
+          $async.Future<$0.SaveAgentProfileDocumentRequest> $request) async {
+    return saveAgentProfileDocument($call, await $request);
+  }
+
+  $async.Future<$0.SaveAgentProfileDocumentResponse> saveAgentProfileDocument(
+      $grpc.ServiceCall call, $0.SaveAgentProfileDocumentRequest request);
 
   $async.Future<$0.ListTeamToolsResponse> listTeamTools_Pre(
       $grpc.ServiceCall $call,

@@ -104,7 +104,7 @@ func (s *Server) IssueToolProvenance(ctx context.Context, req ProvenanceRequest)
 	}
 	generation := state.DeletionGeneration
 	now := time.Now()
-	ttl := max(defaultProvenanceTTL, s.approvalTTL)
+	ttl := max(defaultProvenanceTTL, s.ApprovalTTL())
 	payload := provenancePayload{
 		Iss:      "turing.orchestrator",
 		Sub:      req.AgentID,

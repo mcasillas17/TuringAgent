@@ -33,6 +33,20 @@ enum AgentProfileMemoryAccess {
   AGENT_PROFILE_MEMORY_ACCESS_PROPOSE = 3;
 }
 
+// How a specialist profile compares to Turing's shipped seed templates (F8).
+enum AgentProfileDefaultStatus {
+  AGENT_PROFILE_DEFAULT_STATUS_UNSPECIFIED = 0;
+  // Not one of the seeded template IDs (dev, inbox, research).
+  AGENT_PROFILE_DEFAULT_STATUS_CUSTOM = 1;
+  // Matches the current shipped template byte-for-byte.
+  AGENT_PROFILE_DEFAULT_STATUS_CURRENT = 2;
+  // Matches an older shipped template hash; an updated default is available
+  // for optional review and is never overwritten unasked.
+  AGENT_PROFILE_DEFAULT_STATUS_UNCHANGED_OLD_DEFAULT = 3;
+  // A seeded template ID that the owner has edited.
+  AGENT_PROFILE_DEFAULT_STATUS_EDITED = 4;
+}
+
 // A registered tool the profile's patterns match that its runs would still
 // not receive, and why.
 message AgentProfileToolExclusion {
@@ -102,12 +116,73 @@ message AgentProfile {
   string resolved_external_agent_id = 28;
   string resolved_external_agent_name = 29;
   string resolved_external_agent_endpoint_host = 30;
+  // SHA-256 hex hash of the raw AGENT.md bytes on disk, used for compare-and-set
+  // saves (OPS-003 / F8b). Empty when the file could not be read.
+  string content_hash = 31;
+  // Classification against Turing's shipped seed templates (F8).
+  AgentProfileDefaultStatus default_status = 32;
 }
 
 message ListAgentProfilesRequest {}
 
 message ListAgentProfilesResponse {
   repeated AgentProfile profiles = 1;
+  // Whether TEAM_ROOT is writable by the orchestrator. Compose mounts /team
+  // read-only by default; when false, the editor opens read-only and saves
+  // fail cleanly with FailedPrecondition.
+  bool team_root_writable = 2;
+}
+
+message GetAgentProfileDocumentRequest {
+  string profile_id = 1;
+}
+
+// Raw AGENT.md document for the in-app specialist editor (OPS-003 / F8).
+message AgentProfileDocument {
+  AgentProfile profile = 1;
+  string raw_content = 2;
+  string content_hash = 3;
+  bool writable = 4;
+  AgentProfileDefaultStatus default_status = 5;
+  // Current shipped template bytes when profile_id is a seeded specialist
+  // (dev, inbox, research), empty for custom profiles.
+  string shipped_default_content = 6;
+}
+
+message PreviewAgentProfileEditRequest {
+  string profile_id = 1;
+  string raw_content = 2;
+  string expected_content_hash = 3;
+}
+
+message PreviewAgentProfileEditResponse {
+  AgentProfile preview = 1;
+  string diff = 2;
+  // True when saving would change authority fields (model, external_agent,
+  // tools, skills, memory, requires, max_tool_calls, max_tool_iterations) and
+  // therefore require a fresh owner grant.
+  bool authority_changed = 3;
+  bool stale = 4;
+  string current_content_hash = 5;
+  bool writable = 6;
+}
+
+message SaveAgentProfileDocumentRequest {
+  string profile_id = 1;
+  string raw_content = 2;
+  // Compare-and-set against AgentProfileDocument.content_hash. Empty when
+  // create_new=true.
+  string expected_content_hash = 3;
+  bool create_new = 4;
+}
+
+message SaveAgentProfileDocumentResponse {
+  AgentProfileDocument document = 1;
+  // True when expected_content_hash did not match disk; nothing was written and
+  // document holds the current bytes and hash (F8b).
+  bool stale = 2;
+  bool changed = 3;
+  bool authority_changed = 4;
 }
 
 message SetAgentProfileEnabledRequest {
@@ -257,6 +332,9 @@ service TeamService {
   rpc ListAgentProfiles(ListAgentProfilesRequest) returns (ListAgentProfilesResponse);
   rpc SetAgentProfileEnabled(SetAgentProfileEnabledRequest) returns (AgentProfile);
   rpc GrantAgentProfile(GrantAgentProfileRequest) returns (AgentProfile);
+  rpc GetAgentProfileDocument(GetAgentProfileDocumentRequest) returns (AgentProfileDocument);
+  rpc PreviewAgentProfileEdit(PreviewAgentProfileEditRequest) returns (PreviewAgentProfileEditResponse);
+  rpc SaveAgentProfileDocument(SaveAgentProfileDocumentRequest) returns (SaveAgentProfileDocumentResponse);
   rpc ListTeamTools(ListTeamToolsRequest) returns (ListTeamToolsResponse);
   rpc CallTeamTool(CallTeamToolRequest) returns (CallTeamToolResponse);
   // Every task a conversation delegated. NotFound for a conversation that

@@ -41,12 +41,17 @@ message Skill {
   // Unsupported executable or script files detected inside the skill bundle.
   // Never executed; scripts and non-reference files are excluded from prompts.
   repeated SkillUnsupportedContent unsupported_content = 18;
+  // SHA-256 hex hash of the raw SKILL.md bytes on disk, used for compare-and-set
+  // edits (OPS-003). Empty when SKILL.md could not be read.
+  string content_hash = 19;
 }
 
 message ListSkillsRequest {}
 
 message ListSkillsResponse {
   repeated Skill skills = 1;
+  // Whether SKILLS_ROOT is writable for in-app skill import and editing.
+  bool skills_root_writable = 2;
 }
 
 message GetSkillRequest {
@@ -64,9 +69,180 @@ message SetSkillCapabilityGrantRequest {
   bool granted = 3;
 }
 
+// One file inside an incoming skill bundle staged for quarantine review
+// (SKL-002). Paths are bundle-relative (e.g. "SKILL.md", "references/guide.md").
+message SkillBundleFile {
+  string path = 1;
+  bytes content = 2;
+  // Informational flag when the incoming source marked this file executable;
+  // Turing always strips execute bits on disk and records a warning finding.
+  bool executable = 3;
+}
+
+enum SkillImportFindingSeverity {
+  SKILL_IMPORT_FINDING_SEVERITY_UNSPECIFIED = 0;
+  SKILL_IMPORT_FINDING_SEVERITY_INFO = 1;
+  SKILL_IMPORT_FINDING_SEVERITY_WARNING = 2;
+}
+
+// A scanner diagnostic attached to a staged skill bundle or edit preview.
+message SkillImportFinding {
+  SkillImportFindingSeverity severity = 1;
+  string code = 2;
+  string path = 3;
+  string message = 4;
+}
+
+// Unified diff for one non-SKILL.md UTF-8 text file (such as references/*.md).
+message SkillFileDiff {
+  string path = 1;
+  string diff = 2;
+}
+
+// Reviewable diff between an existing installed skill bundle (if any) and a
+// staged bundle or edited SKILL.md.
+message SkillImportDiff {
+  bool is_new_skill = 1;
+  string existing_bundle_hash = 2;
+  string staged_bundle_hash = 3;
+  string skill_md_diff = 4;
+  repeated string added_files = 5;
+  repeated string modified_files = 6;
+  repeated string removed_files = 7;
+  repeated string added_requires = 8;
+  repeated string removed_requires = 9;
+  // Per-file unified diffs for added, modified, or removed reference files.
+  repeated SkillFileDiff file_diffs = 10;
+}
+
+// A validated skill bundle held in quarantine until the owner explicitly
+// installs (disabled, zero grants) or discards it (SKL-002). Staged bundles
+// are never discoverable by runs.
+message StagedSkillImport {
+  string import_id = 1;
+  string skill_id = 2;
+  string bundle_hash = 3;
+  string source_url = 4;
+  string license = 5;
+  string origin = 6;
+  string staged_at = 7;
+  bool idempotent_no_change = 8;
+  Skill preview = 9;
+  repeated SkillImportFinding findings = 10;
+  SkillImportDiff diff = 11;
+}
+
+// Reversible snapshot captured immediately before installing a staged skill
+// bundle or saving a SKILL.md edit.
+message SkillRollbackRecord {
+  string rollback_id = 1;
+  string skill_id = 2;
+  string previous_bundle_hash = 3;
+  string installed_bundle_hash = 4;
+  bool had_previous = 5;
+  string created_at = 6;
+}
+
+message StageSkillImportRequest {
+  string skill_id = 1;
+  repeated SkillBundleFile files = 2;
+  string source_url = 3;
+  // Optional compare-and-set preimage hash of the currently installed bundle.
+  string expected_existing_bundle_hash = 4;
+}
+
+message ListStagedSkillImportsRequest {}
+
+message ListStagedSkillImportsResponse {
+  repeated StagedSkillImport imports = 1;
+  repeated SkillRollbackRecord rollbacks = 2;
+}
+
+message InstallStagedSkillRequest {
+  string import_id = 1;
+  // Must match StagedSkillImport.bundle_hash from review.
+  string expected_bundle_hash = 2;
+}
+
+message InstallStagedSkillResponse {
+  Skill skill = 1;
+  string rollback_id = 2;
+  bool idempotent_no_change = 3;
+}
+
+message DiscardStagedSkillImportRequest {
+  string import_id = 1;
+}
+
+message DiscardStagedSkillImportResponse {}
+
+message RollbackSkillInstallRequest {
+  string rollback_id = 1;
+  // Must match the current installed bundle hash (compare-and-set).
+  string expected_current_bundle_hash = 2;
+}
+
+message RollbackSkillInstallResponse {
+  Skill skill = 1;
+  // True when rolling back a brand-new install removed the skill folder.
+  bool removed = 2;
+}
+
+message GetSkillDocumentRequest {
+  string skill_id = 1;
+}
+
+// Raw SKILL.md document for the in-app editor (OPS-003).
+message SkillDocument {
+  Skill skill = 1;
+  string raw_content = 2;
+  string content_hash = 3;
+  bool writable = 4;
+}
+
+message PreviewSkillEditRequest {
+  string skill_id = 1;
+  string raw_content = 2;
+  string expected_content_hash = 3;
+}
+
+message PreviewSkillEditResponse {
+  Skill preview = 1;
+  repeated SkillImportFinding findings = 2;
+  SkillImportDiff diff = 3;
+  bool stale = 4;
+  string current_content_hash = 5;
+  bool writable = 6;
+}
+
+message SaveSkillDocumentRequest {
+  string skill_id = 1;
+  string raw_content = 2;
+  // Compare-and-set against SkillDocument.content_hash. Empty when create_new=true.
+  string expected_content_hash = 3;
+  bool create_new = 4;
+}
+
+message SaveSkillDocumentResponse {
+  SkillDocument document = 1;
+  // True when expected_content_hash did not match disk; nothing was written and
+  // document holds the current bytes and hash (F8b).
+  bool stale = 2;
+  bool changed = 3;
+  string rollback_id = 4;
+}
+
 service SkillService {
   rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
   rpc GetSkill(GetSkillRequest) returns (Skill);
   rpc SetSkillEnabled(SetSkillEnabledRequest) returns (Skill);
   rpc SetSkillCapabilityGrant(SetSkillCapabilityGrantRequest) returns (Skill);
+  rpc StageSkillImport(StageSkillImportRequest) returns (StagedSkillImport);
+  rpc ListStagedSkillImports(ListStagedSkillImportsRequest) returns (ListStagedSkillImportsResponse);
+  rpc InstallStagedSkill(InstallStagedSkillRequest) returns (InstallStagedSkillResponse);
+  rpc DiscardStagedSkillImport(DiscardStagedSkillImportRequest) returns (DiscardStagedSkillImportResponse);
+  rpc RollbackSkillInstall(RollbackSkillInstallRequest) returns (RollbackSkillInstallResponse);
+  rpc GetSkillDocument(GetSkillDocumentRequest) returns (SkillDocument);
+  rpc PreviewSkillEdit(PreviewSkillEditRequest) returns (PreviewSkillEditResponse);
+  rpc SaveSkillDocument(SaveSkillDocumentRequest) returns (SaveSkillDocumentResponse);
 }

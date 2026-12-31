@@ -4,6 +4,7 @@ import '../../constants/app_colors.dart';
 import '../../models/agent_profile.dart';
 import '../../models/tool_descriptor.dart';
 import '../../networking/api_client.dart';
+import 'profile_editor_dialog.dart';
 import 'workspace_pages.dart';
 
 const String _teamPseudoServerName = 'team';
@@ -26,6 +27,7 @@ class TeamSection extends StatefulWidget {
 
 class _TeamSectionState extends State<TeamSection> {
   List<AgentProfile>? _profiles;
+  bool _teamRootWritable = false;
   Object? _error;
   bool _loading = true;
   int _profilesEpoch = 0;
@@ -100,10 +102,11 @@ class _TeamSectionState extends State<TeamSection> {
       _error = null;
     });
     try {
-      final profiles = await widget.apiClient.listAgentProfiles();
+      final library = await widget.apiClient.listAgentProfileLibrary();
       if (!mounted || epoch != _profilesEpoch) return;
       setState(() {
-        _profiles = profiles;
+        _profiles = library.profiles;
+        _teamRootWritable = library.teamRootWritable;
         _loading = false;
       });
     } catch (error) {
@@ -239,6 +242,54 @@ class _TeamSectionState extends State<TeamSection> {
     await _review(profile);
   }
 
+  Future<void> _openNewProfileEditor() async {
+    if (_locked) return;
+    final changed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ProfileEditorDialog(
+        apiClient: widget.apiClient,
+        writable: _teamRootWritable,
+      ),
+    );
+    if (changed == true && mounted) {
+      await _load();
+    }
+  }
+
+  Future<void> _openProfileEditor(AgentProfile profile) async {
+    if (_locked) return;
+    final epoch = _profilesEpoch;
+    setState(() => _changing = true);
+    try {
+      final doc = await widget.apiClient.getAgentProfileDocument(
+        profileId: profile.profileId,
+      );
+      if (!mounted || epoch != _profilesEpoch) return;
+      setState(() => _changing = false);
+      final changed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => ProfileEditorDialog(
+          apiClient: widget.apiClient,
+          existingDocument: doc,
+          writable: doc.writable,
+        ),
+      );
+      if (changed == true && mounted) {
+        await _load();
+      }
+    } catch (error) {
+      if (!mounted || epoch != _profilesEpoch) return;
+      setState(() => _changing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open ${profile.label} document: $error'),
+        ),
+      );
+    }
+  }
+
   /// Shows what the current revision asks for and grants exactly that
   /// revision. Turning the profile on comes second, so a grant the backend
   /// refuses leaves it off.
@@ -332,6 +383,13 @@ class _TeamSectionState extends State<TeamSection> {
                 ),
               ),
             ),
+            if (_teamRootWritable)
+              OutlinedButton.icon(
+                key: const Key('team-new-profile-button'),
+                onPressed: _locked ? null : _openNewProfileEditor,
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('New specialist'),
+              ),
             IconButton(
               icon: const Icon(Icons.refresh, size: 18),
               tooltip: 'Read the team folder again',
@@ -348,14 +406,41 @@ class _TeamSectionState extends State<TeamSection> {
           'to grant the tools, skills, memory and model that file lists, '
           'unless you already granted them; turning it off keeps the grant, '
           'and changing any of those asks again. Delegation is not switched on '
-          'by default (experimental; enable TURING_AGENT_TEAM_ENABLED=true in '
-          '.env to let Turing delegate tasks in conversations).',
+          'by default (experimental; enable it live in Settings → Server '
+          'settings or set TURING_AGENT_TEAM_ENABLED=true in .env to let '
+          'Turing delegate tasks in conversations).',
           style: TextStyle(
             fontSize: 13,
             height: 1.55,
             color: palette.textMuted,
           ),
         ),
+        if (!_loading && _error == null && !_teamRootWritable) ...[
+          const SizedBox(height: 8),
+          Container(
+            key: const Key('team-readonly-notice'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: palette.raised,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: palette.border),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.lock_outline, size: 15, color: palette.textMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'team/ is mounted read-only (default Compose /team:ro). '
+                    'Profiles can be inspected here; edit on the host or mount '
+                    'TEAM_ROOT read-write to save from the app.',
+                    style: TextStyle(fontSize: 12, color: palette.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         ..._policyBody(palette),
         ..._body(palette),
@@ -432,8 +517,10 @@ class _TeamSectionState extends State<TeamSection> {
             profile: profile,
             palette: palette,
             busy: _locked,
+            writable: _teamRootWritable,
             onToggle: (enabled) => _onToggle(profile, enabled),
             onReview: () => _review(profile),
+            onEdit: () => _openProfileEditor(profile),
           ),
         ),
     ];
@@ -590,15 +677,19 @@ class _ProfileCard extends StatelessWidget {
     required this.profile,
     required this.palette,
     required this.busy,
+    required this.writable,
     required this.onToggle,
     required this.onReview,
+    required this.onEdit,
   });
 
   final AgentProfile profile;
   final AppPalette palette;
   final bool busy;
+  final bool writable;
   final ValueChanged<bool> onToggle;
   final VoidCallback onReview;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -650,7 +741,17 @@ class _ProfileCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
+              IconButton(
+                key: ValueKey('team-profile-edit-${profile.profileId}'),
+                tooltip: writable ? 'Edit AGENT.md' : 'Inspect AGENT.md',
+                icon: Icon(
+                  writable ? Icons.edit_outlined : Icons.visibility_outlined,
+                  size: 18,
+                ),
+                onPressed: busy ? null : onEdit,
+              ),
+              const SizedBox(width: 4),
               Semantics(
                 label: 'Use ${profile.label}',
                 child: Switch(
@@ -663,7 +764,18 @@ class _ProfileCard extends StatelessWidget {
           // On its own line: the longest status is wider than a phone leaves
           // beside the name and the switch.
           const SizedBox(height: 4),
-          _StateChip(label: state.$1, color: state.$2 ?? palette.textMuted),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              _StateChip(label: state.$1, color: state.$2 ?? palette.textMuted),
+              if (profile.hasUpdatedDefault)
+                _StateChip(
+                  label: 'Default updated',
+                  color: palette.cyan,
+                ),
+            ],
+          ),
           if (profile.description.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(

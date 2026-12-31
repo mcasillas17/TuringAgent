@@ -327,6 +327,47 @@ class _TeamService extends teamgrpc.TeamServiceBase {
     );
   }
 
+  @override
+  Future<teampb.AgentProfileDocument> getAgentProfileDocument(
+    grpc.ServiceCall call,
+    teampb.GetAgentProfileDocumentRequest request,
+  ) async {
+    return teampb.AgentProfileDocument(
+      profile: teampb.AgentProfile(
+        profileId: request.profileId,
+        name: 'Dev',
+        revision: 'rev-1',
+      ),
+      rawContent: '---\nname: Dev\ndescription: Dev\n---\nBody\n',
+      contentHash: 'hash-1',
+      writable: false,
+      defaultStatus: teampb
+          .AgentProfileDefaultStatus
+          .AGENT_PROFILE_DEFAULT_STATUS_CURRENT,
+    );
+  }
+
+  @override
+  Future<teampb.PreviewAgentProfileEditResponse> previewAgentProfileEdit(
+    grpc.ServiceCall call,
+    teampb.PreviewAgentProfileEditRequest request,
+  ) async {
+    return teampb.PreviewAgentProfileEditResponse(
+      preview: teampb.AgentProfile(profileId: request.profileId, name: 'Dev'),
+      diff: '--- a/AGENT.md\n+++ b/AGENT.md\n',
+      authorityChanged: false,
+      writable: false,
+    );
+  }
+
+  @override
+  Future<teampb.SaveAgentProfileDocumentResponse> saveAgentProfileDocument(
+    grpc.ServiceCall call,
+    teampb.SaveAgentProfileDocumentRequest request,
+  ) async {
+    throw const grpc.GrpcError.failedPrecondition('team root is read-only');
+  }
+
   // The internal facet. A public client must never reach it, and this fake
   // refuses it the way the real server's public facet does.
   @override

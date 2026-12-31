@@ -74,8 +74,47 @@ func newDeltaBatcher(cfg DeltaBatchConfig, persist func(ctx context.Context, run
 	}
 }
 
+func (b *deltaBatcher) currentConfig() DeltaBatchConfig {
+	if b == nil {
+		return DeltaBatchConfig{}
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.cfg
+}
+
 func (b *deltaBatcher) enabled() bool {
-	return b != nil && b.cfg.enabled()
+	return b.currentConfig().enabled()
+}
+
+// UpdateConfig applies a new coalescing configuration live (OPS-002). Any
+// already-buffered runs are flushed on a detached bounded context so disabling
+// coalescing or cancelling the settings RPC never strands buffered text
+// (Issue 8).
+func (b *deltaBatcher) UpdateConfig(ctx context.Context, next DeltaBatchConfig) {
+	if b == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	b.mu.Lock()
+	b.cfg = next
+	if b.closed || len(b.runs) == 0 {
+		b.mu.Unlock()
+		return
+	}
+	runIDs := make([]string, 0, len(b.runs))
+	for runID := range b.runs {
+		runIDs = append(runIDs, runID)
+	}
+	b.mu.Unlock()
+
+	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
+	defer cancel()
+	for _, runID := range runIDs {
+		_ = b.flushRun(flushCtx, "", runID, false)
+	}
 }
 
 // HasBuffered reports whether runID already holds un-flushed text. Used by
@@ -88,7 +127,7 @@ func (b *deltaBatcher) HasBuffered(runID string) bool {
 // BufferedBytes returns the content-free byte count currently buffered (or
 // awaiting retry) for runID.
 func (b *deltaBatcher) BufferedBytes(runID string) int {
-	if !b.enabled() || runID == "" {
+	if b == nil || runID == "" {
 		return 0
 	}
 	b.mu.Lock()
@@ -121,13 +160,19 @@ func (state *deltaRunState) isIdleLocked() bool {
 // active, pending text is flushed synchronously under runID's flushMu;
 // otherwise an anchored FlushInterval timer guarantees bounded latency.
 func (b *deltaBatcher) Add(ctx context.Context, runID, sessionID, messageID, delta string) error {
-	if !b.enabled() {
-		return b.persist(ctx, runID, messageID, delta)
+	if b == nil {
+		return nil
 	}
 
 	b.mu.Lock()
-	if b.closed {
+	if b.closed || !b.cfg.enabled() {
+		hasExisting := b.runs[runID] != nil
 		b.mu.Unlock()
+		if hasExisting {
+			if err := b.flushRun(ctx, sessionID, runID, false); err != nil {
+				return err
+			}
+		}
 		return b.persist(ctx, runID, messageID, delta)
 	}
 	state := b.getOrCreateLocked(runID)
@@ -160,6 +205,12 @@ func (b *deltaBatcher) Add(ctx context.Context, runID, sessionID, messageID, del
 	if b.closed {
 		b.mu.Unlock()
 		return b.persist(ctx, runID, messageID, delta)
+	}
+	if !b.cfg.enabled() {
+		toPersist = append(toPersist, b.popAllLocked(state)...)
+		toPersist = append(toPersist, deltaChunk{messageID: messageID, text: delta})
+		b.mu.Unlock()
+		return b.persistChunksLocked(ctx, runID, state, toPersist, false)
 	}
 	if current, exists := b.runs[runID]; !exists {
 		b.runs[runID] = state
@@ -230,11 +281,11 @@ func (b *deltaBatcher) Add(ctx context.Context, runID, sessionID, messageID, del
 // in-flight fragments.
 func (b *deltaBatcher) BeginSyncFlush(ctx context.Context, sessionID, runID string) (func(), error) {
 	noop := func() {}
-	if !b.enabled() || runID == "" {
+	if b == nil || runID == "" {
 		return noop, nil
 	}
 	b.mu.Lock()
-	if b.closed {
+	if b.closed || (!b.cfg.enabled() && b.runs[runID] == nil) {
 		b.mu.Unlock()
 		return noop, nil
 	}
@@ -283,7 +334,7 @@ func (b *deltaBatcher) FlushRunForSession(ctx context.Context, sessionID, runID 
 }
 
 func (b *deltaBatcher) flushRun(ctx context.Context, sessionID, runID string, removeAfter bool) error {
-	if !b.enabled() || runID == "" {
+	if b == nil || runID == "" {
 		return nil
 	}
 	b.mu.Lock()
@@ -458,10 +509,14 @@ func (b *deltaBatcher) armTimerLocked(runID string, state *deltaRunState) {
 	if state.timer != nil || b.closed {
 		return
 	}
+	interval := b.cfg.FlushInterval
+	if interval <= 0 {
+		interval = 50 * time.Millisecond
+	}
 	state.generation++
 	gen := state.generation
 	b.wg.Add(1)
-	state.timer = time.AfterFunc(b.cfg.FlushInterval, func() {
+	state.timer = time.AfterFunc(interval, func() {
 		b.flushOnTimer(runID, gen)
 	})
 }

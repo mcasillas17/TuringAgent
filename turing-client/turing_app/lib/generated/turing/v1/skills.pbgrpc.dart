@@ -61,6 +61,66 @@ class SkillServiceClient extends $grpc.Client {
         options: options);
   }
 
+  $grpc.ResponseFuture<$0.StagedSkillImport> stageSkillImport(
+    $0.StageSkillImportRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$stageSkillImport, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ListStagedSkillImportsResponse>
+      listStagedSkillImports(
+    $0.ListStagedSkillImportsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listStagedSkillImports, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.InstallStagedSkillResponse> installStagedSkill(
+    $0.InstallStagedSkillRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$installStagedSkill, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.DiscardStagedSkillImportResponse>
+      discardStagedSkillImport(
+    $0.DiscardStagedSkillImportRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$discardStagedSkillImport, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.RollbackSkillInstallResponse> rollbackSkillInstall(
+    $0.RollbackSkillInstallRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$rollbackSkillInstall, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SkillDocument> getSkillDocument(
+    $0.GetSkillDocumentRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getSkillDocument, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.PreviewSkillEditResponse> previewSkillEdit(
+    $0.PreviewSkillEditRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$previewSkillEdit, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SaveSkillDocumentResponse> saveSkillDocument(
+    $0.SaveSkillDocumentRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$saveSkillDocument, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listSkills =
@@ -82,6 +142,47 @@ class SkillServiceClient extends $grpc.Client {
           '/turing.v1.SkillService/SetSkillCapabilityGrant',
           ($0.SetSkillCapabilityGrantRequest value) => value.writeToBuffer(),
           $0.Skill.fromBuffer);
+  static final _$stageSkillImport =
+      $grpc.ClientMethod<$0.StageSkillImportRequest, $0.StagedSkillImport>(
+          '/turing.v1.SkillService/StageSkillImport',
+          ($0.StageSkillImportRequest value) => value.writeToBuffer(),
+          $0.StagedSkillImport.fromBuffer);
+  static final _$listStagedSkillImports = $grpc.ClientMethod<
+          $0.ListStagedSkillImportsRequest, $0.ListStagedSkillImportsResponse>(
+      '/turing.v1.SkillService/ListStagedSkillImports',
+      ($0.ListStagedSkillImportsRequest value) => value.writeToBuffer(),
+      $0.ListStagedSkillImportsResponse.fromBuffer);
+  static final _$installStagedSkill = $grpc.ClientMethod<
+          $0.InstallStagedSkillRequest, $0.InstallStagedSkillResponse>(
+      '/turing.v1.SkillService/InstallStagedSkill',
+      ($0.InstallStagedSkillRequest value) => value.writeToBuffer(),
+      $0.InstallStagedSkillResponse.fromBuffer);
+  static final _$discardStagedSkillImport = $grpc.ClientMethod<
+          $0.DiscardStagedSkillImportRequest,
+          $0.DiscardStagedSkillImportResponse>(
+      '/turing.v1.SkillService/DiscardStagedSkillImport',
+      ($0.DiscardStagedSkillImportRequest value) => value.writeToBuffer(),
+      $0.DiscardStagedSkillImportResponse.fromBuffer);
+  static final _$rollbackSkillInstall = $grpc.ClientMethod<
+          $0.RollbackSkillInstallRequest, $0.RollbackSkillInstallResponse>(
+      '/turing.v1.SkillService/RollbackSkillInstall',
+      ($0.RollbackSkillInstallRequest value) => value.writeToBuffer(),
+      $0.RollbackSkillInstallResponse.fromBuffer);
+  static final _$getSkillDocument =
+      $grpc.ClientMethod<$0.GetSkillDocumentRequest, $0.SkillDocument>(
+          '/turing.v1.SkillService/GetSkillDocument',
+          ($0.GetSkillDocumentRequest value) => value.writeToBuffer(),
+          $0.SkillDocument.fromBuffer);
+  static final _$previewSkillEdit = $grpc.ClientMethod<
+          $0.PreviewSkillEditRequest, $0.PreviewSkillEditResponse>(
+      '/turing.v1.SkillService/PreviewSkillEdit',
+      ($0.PreviewSkillEditRequest value) => value.writeToBuffer(),
+      $0.PreviewSkillEditResponse.fromBuffer);
+  static final _$saveSkillDocument = $grpc.ClientMethod<
+          $0.SaveSkillDocumentRequest, $0.SaveSkillDocumentResponse>(
+      '/turing.v1.SkillService/SaveSkillDocument',
+      ($0.SaveSkillDocumentRequest value) => value.writeToBuffer(),
+      $0.SaveSkillDocumentResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('turing.v1.SkillService')
@@ -119,6 +220,78 @@ abstract class SkillServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.SetSkillCapabilityGrantRequest.fromBuffer(value),
         ($0.Skill value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.StageSkillImportRequest, $0.StagedSkillImport>(
+            'StageSkillImport',
+            stageSkillImport_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.StageSkillImportRequest.fromBuffer(value),
+            ($0.StagedSkillImport value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListStagedSkillImportsRequest,
+            $0.ListStagedSkillImportsResponse>(
+        'ListStagedSkillImports',
+        listStagedSkillImports_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListStagedSkillImportsRequest.fromBuffer(value),
+        ($0.ListStagedSkillImportsResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.InstallStagedSkillRequest,
+            $0.InstallStagedSkillResponse>(
+        'InstallStagedSkill',
+        installStagedSkill_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.InstallStagedSkillRequest.fromBuffer(value),
+        ($0.InstallStagedSkillResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.DiscardStagedSkillImportRequest,
+            $0.DiscardStagedSkillImportResponse>(
+        'DiscardStagedSkillImport',
+        discardStagedSkillImport_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.DiscardStagedSkillImportRequest.fromBuffer(value),
+        ($0.DiscardStagedSkillImportResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RollbackSkillInstallRequest,
+            $0.RollbackSkillInstallResponse>(
+        'RollbackSkillInstall',
+        rollbackSkillInstall_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RollbackSkillInstallRequest.fromBuffer(value),
+        ($0.RollbackSkillInstallResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.GetSkillDocumentRequest, $0.SkillDocument>(
+            'GetSkillDocument',
+            getSkillDocument_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.GetSkillDocumentRequest.fromBuffer(value),
+            ($0.SkillDocument value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.PreviewSkillEditRequest,
+            $0.PreviewSkillEditResponse>(
+        'PreviewSkillEdit',
+        previewSkillEdit_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.PreviewSkillEditRequest.fromBuffer(value),
+        ($0.PreviewSkillEditResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SaveSkillDocumentRequest,
+            $0.SaveSkillDocumentResponse>(
+        'SaveSkillDocument',
+        saveSkillDocument_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SaveSkillDocumentRequest.fromBuffer(value),
+        ($0.SaveSkillDocumentResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListSkillsResponse> listSkills_Pre($grpc.ServiceCall $call,
@@ -152,4 +325,75 @@ abstract class SkillServiceBase extends $grpc.Service {
 
   $async.Future<$0.Skill> setSkillCapabilityGrant(
       $grpc.ServiceCall call, $0.SetSkillCapabilityGrantRequest request);
+
+  $async.Future<$0.StagedSkillImport> stageSkillImport_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.StageSkillImportRequest> $request) async {
+    return stageSkillImport($call, await $request);
+  }
+
+  $async.Future<$0.StagedSkillImport> stageSkillImport(
+      $grpc.ServiceCall call, $0.StageSkillImportRequest request);
+
+  $async.Future<$0.ListStagedSkillImportsResponse> listStagedSkillImports_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListStagedSkillImportsRequest> $request) async {
+    return listStagedSkillImports($call, await $request);
+  }
+
+  $async.Future<$0.ListStagedSkillImportsResponse> listStagedSkillImports(
+      $grpc.ServiceCall call, $0.ListStagedSkillImportsRequest request);
+
+  $async.Future<$0.InstallStagedSkillResponse> installStagedSkill_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.InstallStagedSkillRequest> $request) async {
+    return installStagedSkill($call, await $request);
+  }
+
+  $async.Future<$0.InstallStagedSkillResponse> installStagedSkill(
+      $grpc.ServiceCall call, $0.InstallStagedSkillRequest request);
+
+  $async.Future<$0.DiscardStagedSkillImportResponse>
+      discardStagedSkillImport_Pre($grpc.ServiceCall $call,
+          $async.Future<$0.DiscardStagedSkillImportRequest> $request) async {
+    return discardStagedSkillImport($call, await $request);
+  }
+
+  $async.Future<$0.DiscardStagedSkillImportResponse> discardStagedSkillImport(
+      $grpc.ServiceCall call, $0.DiscardStagedSkillImportRequest request);
+
+  $async.Future<$0.RollbackSkillInstallResponse> rollbackSkillInstall_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RollbackSkillInstallRequest> $request) async {
+    return rollbackSkillInstall($call, await $request);
+  }
+
+  $async.Future<$0.RollbackSkillInstallResponse> rollbackSkillInstall(
+      $grpc.ServiceCall call, $0.RollbackSkillInstallRequest request);
+
+  $async.Future<$0.SkillDocument> getSkillDocument_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetSkillDocumentRequest> $request) async {
+    return getSkillDocument($call, await $request);
+  }
+
+  $async.Future<$0.SkillDocument> getSkillDocument(
+      $grpc.ServiceCall call, $0.GetSkillDocumentRequest request);
+
+  $async.Future<$0.PreviewSkillEditResponse> previewSkillEdit_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.PreviewSkillEditRequest> $request) async {
+    return previewSkillEdit($call, await $request);
+  }
+
+  $async.Future<$0.PreviewSkillEditResponse> previewSkillEdit(
+      $grpc.ServiceCall call, $0.PreviewSkillEditRequest request);
+
+  $async.Future<$0.SaveSkillDocumentResponse> saveSkillDocument_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SaveSkillDocumentRequest> $request) async {
+    return saveSkillDocument($call, await $request);
+  }
+
+  $async.Future<$0.SaveSkillDocumentResponse> saveSkillDocument(
+      $grpc.ServiceCall call, $0.SaveSkillDocumentRequest request);
 }

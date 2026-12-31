@@ -64,10 +64,18 @@ var publicMethodScopes = map[string][]string{
 	turingv1.ApprovalService_DenyApproval_FullMethodName:       {repository.DeviceScopeApprovals},
 
 	// SkillService
-	turingv1.SkillService_ListSkills_FullMethodName:              {repository.DeviceScopeRead},
-	turingv1.SkillService_GetSkill_FullMethodName:                {repository.DeviceScopeRead},
-	turingv1.SkillService_SetSkillEnabled_FullMethodName:         {repository.DeviceScopeWorkspace},
-	turingv1.SkillService_SetSkillCapabilityGrant_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_ListSkills_FullMethodName:               {repository.DeviceScopeRead},
+	turingv1.SkillService_GetSkill_FullMethodName:                 {repository.DeviceScopeRead},
+	turingv1.SkillService_ListStagedSkillImports_FullMethodName:   {repository.DeviceScopeRead},
+	turingv1.SkillService_GetSkillDocument_FullMethodName:         {repository.DeviceScopeRead},
+	turingv1.SkillService_SetSkillEnabled_FullMethodName:          {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_SetSkillCapabilityGrant_FullMethodName:  {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_StageSkillImport_FullMethodName:         {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_InstallStagedSkill_FullMethodName:       {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_DiscardStagedSkillImport_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_RollbackSkillInstall_FullMethodName:     {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_PreviewSkillEdit_FullMethodName:         {repository.DeviceScopeWorkspace},
+	turingv1.SkillService_SaveSkillDocument_FullMethodName:        {repository.DeviceScopeWorkspace},
 
 	// ExternalAgentService
 	turingv1.ExternalAgentService_ListExternalAgents_FullMethodName:  {repository.DeviceScopeRead},
@@ -150,13 +158,20 @@ var publicMethodScopes = map[string][]string{
 	turingv1.TelemetryService_GetTelemetrySummary_FullMethodName: {repository.DeviceScopeRead},
 
 	// TeamService (public facet only)
-	turingv1.TeamService_ListAgentProfiles_FullMethodName:       {repository.DeviceScopeRead},
-	turingv1.TeamService_ListDelegations_FullMethodName:         {repository.DeviceScopeRead},
-	turingv1.TeamService_GetDelegation_FullMethodName:           {repository.DeviceScopeRead},
-	turingv1.TeamService_SetAgentProfileEnabled_FullMethodName:  {repository.DeviceScopeWorkspace},
-	turingv1.TeamService_GrantAgentProfile_FullMethodName:       {repository.DeviceScopeWorkspace},
-	turingv1.TeamService_PrepareDelegationEgress_FullMethodName: {repository.DeviceScopeApprovals},
-	turingv1.TeamService_DecideDelegationEgress_FullMethodName:  {repository.DeviceScopeApprovals},
+	turingv1.TeamService_ListAgentProfiles_FullMethodName:        {repository.DeviceScopeRead},
+	turingv1.TeamService_GetAgentProfileDocument_FullMethodName:  {repository.DeviceScopeRead},
+	turingv1.TeamService_ListDelegations_FullMethodName:          {repository.DeviceScopeRead},
+	turingv1.TeamService_GetDelegation_FullMethodName:            {repository.DeviceScopeRead},
+	turingv1.TeamService_SetAgentProfileEnabled_FullMethodName:   {repository.DeviceScopeWorkspace},
+	turingv1.TeamService_GrantAgentProfile_FullMethodName:        {repository.DeviceScopeWorkspace},
+	turingv1.TeamService_PreviewAgentProfileEdit_FullMethodName:  {repository.DeviceScopeWorkspace},
+	turingv1.TeamService_SaveAgentProfileDocument_FullMethodName: {repository.DeviceScopeWorkspace},
+	turingv1.TeamService_PrepareDelegationEgress_FullMethodName:  {repository.DeviceScopeApprovals},
+	turingv1.TeamService_DecideDelegationEgress_FullMethodName:   {repository.DeviceScopeApprovals},
+
+	// SettingsService (public-only orchestrator settings, OPS-002)
+	turingv1.SettingsService_GetServerSettings_FullMethodName:         {repository.DeviceScopeRead},
+	turingv1.SettingsService_UpdateServerSettingsGroup_FullMethodName: {repository.DeviceScopeWorkspace},
 
 	// AuditService
 	turingv1.AuditService_ListAuditEntries_FullMethodName: {repository.DeviceScopeRead},

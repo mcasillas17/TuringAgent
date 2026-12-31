@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -66,16 +67,26 @@ type Profile struct {
 	Instructions      string
 	// Revision hashes the authority fields only, so a grant survives edits to
 	// the instructions and display fields. Empty whenever ParseError is set.
-	Revision   string
-	ParseError string
+	Revision      string
+	ContentHash   string
+	DefaultStatus DefaultStatus
+	ParseError    string
 }
 
 type Store struct {
 	root string
+	mu   sync.Mutex
 }
 
 func New(root string) *Store {
 	return &Store{root: filepath.Clean(root)}
+}
+
+// Writable reports whether the team profiles root is a real writable directory.
+// Under Docker Compose `/team` is mounted read-only by default, so Writable
+// returns false and in-app saves fail cleanly with ErrTeamRootReadOnly.
+func (s *Store) Writable() bool {
+	return rootedfile.DirWritable(s.root)
 }
 
 // Scan reads every profile folder directly under the root. A missing root is
@@ -167,11 +178,17 @@ func (s *Store) load(id string) (Profile, bool) {
 		profile.ParseError = fmt.Sprintf("read %s: %v", agentFileName, withoutPath(err))
 		return profile, true
 	}
+	contentHash := rootedfile.ContentHash(data)
+	defaultStatus := ClassifyDefault(id, data)
 	parsed, err := parse(id, data)
 	if err != nil {
+		profile.ContentHash = contentHash
+		profile.DefaultStatus = defaultStatus
 		profile.ParseError = err.Error()
 		return profile, true
 	}
+	parsed.ContentHash = contentHash
+	parsed.DefaultStatus = defaultStatus
 	return parsed, true
 }
 

@@ -14,7 +14,7 @@ import (
 // profiles, ordered by ID, each with the tools its child would receive. It is
 // nil while the team is off.
 func (s *Server) Roster(ctx context.Context) ([]repository.TeamRosterEntry, error) {
-	if !s.enabled {
+	if !s.Enabled() {
 		return nil, nil
 	}
 	profiles, err := s.repo.ListAgentProfiles(ctx)
@@ -48,7 +48,7 @@ func (s *Server) Roster(ctx context.Context) ([]repository.TeamRosterEntry, erro
 // which of them it may call is the user's choice, not a profile's. It is
 // frozen onto the run beside its roster, so the join reads only the database.
 func (s *Server) Continuation(ctx context.Context, route repository.RoutingRequirements) (repository.TeamContinuation, error) {
-	continuation := repository.TeamContinuation{Tools: []string{}, ResultMaxBytes: s.delegationResultMaxBytes}
+	continuation := repository.TeamContinuation{Tools: []string{}, ResultMaxBytes: s.DelegationResultMaxBytes()}
 	if s.routes == nil {
 		return continuation, nil
 	}

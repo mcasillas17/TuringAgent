@@ -56,6 +56,7 @@ type Server struct {
 	toolsMu            sync.Mutex
 	toolsets           map[string]workerToolset
 	registryMu         sync.RWMutex
+	dispatchMu         sync.RWMutex
 	dispatch           DispatchConfig
 	deltas             *deltaBatcher
 	// afterAssignmentSend is a test seam fired between a successful RunAssigned
@@ -375,6 +376,47 @@ func NewWithConfig(repo *repository.Repository, bus *events.Bus, dispatch Dispat
 		setter.SetRunControl(server)
 	}
 	return server
+}
+
+// ApplyQueueSettings updates the queue wait policy and job max attempts live
+// without restarting the orchestrator (OPS-002).
+func (s *Server) ApplyQueueSettings(policy QueueWaitPolicy, maxAttempts int) {
+	if s == nil {
+		return
+	}
+	s.dispatchMu.Lock()
+	s.dispatch.QueueWait = policy
+	if maxAttempts > 0 {
+		s.dispatch.MaxAttempts = maxAttempts
+	}
+	s.dispatchMu.Unlock()
+}
+
+// ApplyDeltaBatchConfig updates the model delta coalescing settings live
+// without restarting the orchestrator (OPS-002).
+func (s *Server) ApplyDeltaBatchConfig(ctx context.Context, cfg DeltaBatchConfig) {
+	if s == nil {
+		return
+	}
+	s.dispatchMu.Lock()
+	s.dispatch.DeltaBatch = cfg
+	s.dispatchMu.Unlock()
+	s.deltas.UpdateConfig(ctx, cfg)
+}
+
+func (s *Server) maxAttempts() int {
+	s.dispatchMu.RLock()
+	defer s.dispatchMu.RUnlock()
+	if s.dispatch.MaxAttempts <= 0 {
+		return defaultJobMaxAttempts
+	}
+	return s.dispatch.MaxAttempts
+}
+
+func (s *Server) queueWaitPolicy() QueueWaitPolicy {
+	s.dispatchMu.RLock()
+	defer s.dispatchMu.RUnlock()
+	return s.dispatch.QueueWait
 }
 
 func (s *Server) ConnectWorker(stream turingv1.RuntimeService_ConnectWorkerServer) (returnErr error) {
@@ -722,7 +764,7 @@ func (s *Server) CloseDeltaBatcher(ctx context.Context) {
 // for runID on a detached bounded context so a cancelled RPC context cannot
 // drop accepted text.
 func (s *Server) FlushRunDeltas(ctx context.Context, sessionID, runID string) error {
-	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+	if s.deltas == nil || runID == "" {
 		return nil
 	}
 	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
@@ -750,7 +792,7 @@ func (s *Server) BeginRunTerminalFlush(ctx context.Context, sessionID, runID str
 }
 
 func (s *Server) beginRunTerminalFlush(ctx context.Context, sessionID, runID string) (func(), error) {
-	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+	if s.deltas == nil || runID == "" {
 		return func() {}, nil
 	}
 	barrierCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
@@ -802,18 +844,6 @@ func (s *Server) persistCoalescedDelta(ctx context.Context, runID, messageID, de
 }
 
 func (s *Server) handleDeltaEvent(ctx context.Context, event *turingv1.TuringEvent) error {
-	if !s.deltas.enabled() {
-		eventUpdate, err := s.normalizeRuntimeEvent(ctx, event)
-		if err != nil {
-			return err
-		}
-		appended, err := s.repo.AppendRuntimeEvent(ctx, eventUpdate)
-		if err != nil {
-			return mapRunStateError(err)
-		}
-		s.publishEvent(appended)
-		return nil
-	}
 	if event == nil || event.RunId == "" {
 		return status.Error(codes.InvalidArgument, "runtime event run_id is required")
 	}
@@ -824,6 +854,27 @@ func (s *Server) handleDeltaEvent(ctx context.Context, event *turingv1.TuringEve
 			return err
 		}
 		if err := s.flushRunDeltas(ctx, eventUpdate.RunId, false); err != nil {
+			return err
+		}
+		appended, err := s.repo.AppendRuntimeEvent(ctx, eventUpdate)
+		if err != nil {
+			return mapRunStateError(err)
+		}
+		s.publishEvent(appended)
+		return nil
+	}
+	if !s.deltas.enabled() {
+		// Issue 8: If batching was just disabled mid-run while text was still
+		// buffered for this run, route through Add so the batcher drains older
+		// buffered fragments under flushMu strictly ahead of this delta.
+		if s.deltas.HasBuffered(event.RunId) {
+			if delta == "" {
+				return s.flushRunDeltas(ctx, event.RunId, false)
+			}
+			return s.deltas.Add(ctx, event.RunId, "", messageID, delta)
+		}
+		eventUpdate, err := s.normalizeRuntimeEvent(ctx, event)
+		if err != nil {
 			return err
 		}
 		appended, err := s.repo.AppendRuntimeEvent(ctx, eventUpdate)
@@ -851,14 +902,14 @@ func (s *Server) handleDeltaEvent(ctx context.Context, event *turingv1.TuringEve
 }
 
 func (s *Server) flushRunDeltas(ctx context.Context, runID string, removeAfter bool) error {
-	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+	if s.deltas == nil || runID == "" {
 		return nil
 	}
 	return s.deltas.FlushRun(ctx, runID, removeAfter)
 }
 
 func (s *Server) flushRunDeltasForTerminal(ctx context.Context, runID string) error {
-	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+	if s.deltas == nil || runID == "" {
 		return nil
 	}
 	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
@@ -871,7 +922,7 @@ func (s *Server) flushRunDeltasForTerminal(ctx context.Context, runID string) er
 }
 
 func (s *Server) flushRunDeltasBestEffort(ctx context.Context, runID string, removeAfter bool) {
-	if s.deltas == nil || !s.deltas.enabled() || runID == "" {
+	if s.deltas == nil || runID == "" {
 		return
 	}
 	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deltaBarrierFlushTimeout)
@@ -1165,7 +1216,7 @@ func (s *Server) reconcileHeartbeatState(
 		if _, ok := renewedSet[assignment]; ok {
 			continue
 		}
-		result, err := s.repo.ReconcileHeartbeatAssignment(ctx, assignment, s.dispatch.MaxAttempts)
+		result, err := s.repo.ReconcileHeartbeatAssignment(ctx, assignment, s.maxAttempts())
 		if err != nil {
 			return nil, false, err
 		}
@@ -1774,7 +1825,7 @@ func (s *Server) reconcileAssignments(assignments []assignment, workerID string)
 		s.flushRunDeltasBestEffort(ctx, assignment.runID, true)
 		result, err := s.repo.ReconcileAssignmentWithLimit(ctx, repository.Assignment{
 			JobID: assignment.jobID, RunID: assignment.runID, WorkerID: workerID, AttemptID: assignment.attemptID,
-		}, s.dispatch.MaxAttempts)
+		}, s.maxAttempts())
 		if err != nil {
 			errs = append(errs, fmt.Errorf("reconcile run %s for job %s: %w", assignment.runID, assignment.jobID, err))
 			continue
@@ -1865,7 +1916,7 @@ func (s *Server) RecoverOrphanedAssignments(ctx context.Context) error {
 			}
 		}
 		s.flushRunDeltasBestEffort(recoveryCtx, candidate.RunID, true)
-		result, err := s.repo.RecoverAssignmentAtCutoffWithLimit(recoveryCtx, candidate, cutoff, s.dispatch.MaxAttempts)
+		result, err := s.repo.RecoverAssignmentAtCutoffWithLimit(recoveryCtx, candidate, cutoff, s.maxAttempts())
 		if err != nil {
 			return err
 		}
@@ -3230,7 +3281,7 @@ func (s *Server) handleRunFailed(ctx context.Context, failed *turingv1.RuntimeRu
 			WorkerID:             owner.workerID,
 			AssignmentAttemptID:  owner.attemptID,
 			Failure:              failure,
-			MaxAttempts:          s.dispatch.MaxAttempts,
+			MaxAttempts:          s.maxAttempts(),
 		})
 		if err != nil {
 			return false, mapRunStateError(err)

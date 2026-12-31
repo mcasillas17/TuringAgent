@@ -916,7 +916,7 @@ func (s *Server) expireOverdueQueuedRun(
 	item repository.PendingRoutingWork,
 	observed runoutcome.QueueWaitReason,
 ) (bool, queueExpiryFollowUp, error) {
-	policy := s.dispatch.QueueWait
+	policy := s.queueWaitPolicy()
 	nowNanos := s.queueWaitNow().UnixNano()
 	code := ""
 	switch {
