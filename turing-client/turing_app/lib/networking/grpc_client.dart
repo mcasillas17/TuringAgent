@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:grpc/grpc.dart' as grpc;
@@ -89,6 +90,7 @@ import '../models/watch.dart';
 import '../models/webhook.dart';
 import '../utils/protobuf_enum.dart';
 import 'api_client.dart';
+import 'tls_config.dart';
 
 const _startupUnaryTimeout = Duration(seconds: 10);
 const _approvalUnaryTimeout = Duration(seconds: 10);
@@ -98,7 +100,8 @@ class GrpcAuthMetadata {
 
   final String apiKey;
 
-  Map<String, String> headers() => {'authorization': 'Bearer $apiKey'};
+  Map<String, String> headers() =>
+      apiKey.isEmpty ? const {} : {'authorization': 'Bearer $apiKey'};
 }
 
 class GrpcMetadataInterceptor extends grpc.ClientInterceptor {
@@ -146,8 +149,10 @@ class TuringGrpcApi
   TuringGrpcApi({
     required this.baseUrl,
     required this.apiKey,
+    this.tlsConfig,
     grpc.ClientChannel? channel,
-  }) : _channel = channel ?? createTuringGrpcChannel(baseUrl),
+  }) : _channel =
+           channel ?? createTuringGrpcChannel(baseUrl, tlsConfig: tlsConfig),
        _ownsChannel = channel == null {
     final options = grpc.CallOptions(metadata: _metadata.headers());
     _health = healthgrpc.HealthServiceClient(_channel, options: options);
@@ -203,6 +208,7 @@ class TuringGrpcApi
 
   final String baseUrl;
   final String apiKey;
+  final TuringTlsConfig? tlsConfig;
   final grpc.ClientChannel _channel;
   final bool _ownsChannel;
   late final healthgrpc.HealthServiceClient _health;
@@ -1694,10 +1700,16 @@ class TuringGrpcApi
     switch (code) {
       case grpc.StatusCode.invalidArgument:
         return 'invalid_argument';
+      case grpc.StatusCode.unauthenticated:
+        return 'unauthenticated';
       case grpc.StatusCode.notFound:
         return 'not_found';
+      case grpc.StatusCode.alreadyExists:
+        return 'already_exists';
       case grpc.StatusCode.permissionDenied:
         return 'permission_denied';
+      case grpc.StatusCode.resourceExhausted:
+        return 'resource_exhausted';
       case grpc.StatusCode.failedPrecondition:
         return 'failed_precondition';
       case grpc.StatusCode.aborted:
@@ -1706,6 +1718,8 @@ class TuringGrpcApi
         return 'unimplemented';
       case grpc.StatusCode.unavailable:
         return 'unavailable';
+      case grpc.StatusCode.deadlineExceeded:
+        return 'deadline_exceeded';
       default:
         return fallback;
     }
@@ -2662,6 +2676,63 @@ class TuringGrpcApi
   }
 
   @override
+  Future<PairedDeviceCredential> completePairing({
+    required String challengeId,
+    required String pairingCode,
+    String displayName = '',
+    required Uint8List publicKey,
+    required Uint8List signature,
+  }) {
+    return _statusCall('devices', () async {
+      final response = await _devices.completePairing(
+        devicepb.CompletePairingRequest(
+          challengeId: challengeId,
+          pairingCode: pairingCode,
+          displayName: displayName,
+          publicKey: publicKey,
+          signature: signature,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.completePairingToModel(response);
+    });
+  }
+
+  @override
+  Future<DeviceTokenRefreshChallenge> requestTokenRefreshChallenge({
+    required String deviceId,
+  }) {
+    return _statusCall('devices', () async {
+      final response = await _devices.requestTokenRefreshChallenge(
+        devicepb.RequestTokenRefreshChallengeRequest(deviceId: deviceId),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.refreshChallengeToModel(response);
+    });
+  }
+
+  @override
+  Future<RefreshedDeviceToken> refreshDeviceToken({
+    required String deviceId,
+    required String challengeId,
+    required Uint8List signature,
+    bool revokePreviousTokens = true,
+  }) {
+    return _statusCall('devices', () async {
+      final response = await _devices.refreshDeviceToken(
+        devicepb.RefreshDeviceTokenRequest(
+          deviceId: deviceId,
+          challengeId: challengeId,
+          signature: signature,
+          revokePreviousTokens: revokePreviousTokens,
+        ),
+        options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+      );
+      return GrpcMappers.refreshedTokenToModel(response);
+    });
+  }
+
+  @override
   Future<AuditEntryPage> listAuditEntries({
     String? correlationId,
     String? action,
@@ -3388,24 +3459,36 @@ class TuringGrpcApi
     }
   }
 
-  static grpc.ClientChannel createChannel(String baseUrl) {
+  static grpc.ClientChannel createChannel(
+    String baseUrl, {
+    TuringTlsConfig? tlsConfig,
+  }) {
     final uri = parseBaseUrl(baseUrl);
     final secure = uri.scheme == 'https';
     return grpc.ClientChannel(
       uri.host,
       port: uri.hasPort ? uri.port : (secure ? 443 : 80),
       options: grpc.ChannelOptions(
-        credentials: secure
-            ? const grpc.ChannelCredentials.secure()
-            : const grpc.ChannelCredentials.insecure(),
+        credentials: TuringTlsConfig.buildChannelCredentials(
+          uri,
+          tlsConfig: tlsConfig,
+        ),
       ),
     );
   }
 
   static Uri parseBaseUrl(String baseUrl) {
     final trimmed = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
-    final candidate = trimmed.contains('://') ? trimmed : 'http://$trimmed';
-    return Uri.parse(candidate);
+    if (trimmed.contains('://')) {
+      return Uri.parse(trimmed);
+    }
+    // Default bare loopback hosts to http:// for local dev, and every
+    // non-loopback host to https:// so credentials never default to cleartext.
+    final probe = Uri.parse('https://$trimmed');
+    final scheme = TuringTlsConfig.isLoopbackHost(probe.host)
+        ? 'http'
+        : 'https';
+    return Uri.parse('$scheme://$trimmed');
   }
 
   static bool _isTerminalChatEvent(chatpb.ChatStreamEvent event) {
@@ -3415,6 +3498,9 @@ class TuringGrpcApi
   }
 }
 
-grpc.ClientChannel createTuringGrpcChannel(String baseUrl) {
-  return TuringGrpcApi.createChannel(baseUrl);
+grpc.ClientChannel createTuringGrpcChannel(
+  String baseUrl, {
+  TuringTlsConfig? tlsConfig,
+}) {
+  return TuringGrpcApi.createChannel(baseUrl, tlsConfig: tlsConfig);
 }

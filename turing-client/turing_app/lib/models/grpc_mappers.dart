@@ -3222,6 +3222,46 @@ class GrpcMappers {
     );
   }
 
+  static model_device.PairedDeviceCredential completePairingToModel(
+    devicepb.CompletePairingResponse response,
+  ) {
+    return model_device.PairedDeviceCredential(
+      device: deviceToModel(response.device),
+      accessToken: response.accessToken,
+      tokenExpiresAt: response.hasTokenExpiresAt()
+          ? response.tokenExpiresAt.toDateTime(toLocal: false)
+          : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      tokenId: response.tokenId,
+    );
+  }
+
+  static model_device.DeviceTokenRefreshChallenge refreshChallengeToModel(
+    devicepb.RequestTokenRefreshChallengeResponse response,
+  ) {
+    return model_device.DeviceTokenRefreshChallenge(
+      challengeId: response.challengeId,
+      challengeNonce: Uint8List.fromList(response.challengeNonce),
+      expiresAt: response.hasExpiresAt()
+          ? response.expiresAt.toDateTime(toLocal: false)
+          : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+    );
+  }
+
+  static model_device.RefreshedDeviceToken refreshedTokenToModel(
+    devicepb.RefreshDeviceTokenResponse response,
+  ) {
+    return model_device.RefreshedDeviceToken(
+      accessToken: response.accessToken,
+      tokenExpiresAt: response.hasTokenExpiresAt()
+          ? response.tokenExpiresAt.toDateTime(toLocal: false)
+          : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      tokenId: response.tokenId,
+      scopes: response.scopes
+          .map(deviceScopeFromProto)
+          .toList(growable: false),
+    );
+  }
+
   static dynamic _valueToDart(structpb.Value value) {
     switch (value.whichKind()) {
       case structpb.Value_Kind.nullValue:

@@ -204,12 +204,18 @@ HOST_UID="$(id -u)" HOST_GID="$(id -g)" \
 
 ### Current client scope
 
-This slice ships the complete server-side device identity, scoped authorization,
+`SEC-001` shipped the server-side device identity, scoped authorization,
 immediate stream/token revocation, TLS/mTLS transport contract, and the
-owner-side **Paired devices** management section in the Flutter desktop app's
-Settings screen (create pairing challenges, inspect paired devices, and revoke
-devices). Client-side Ed25519 key storage, automated device-token refresh, and
-custom-CA / mTLS client certificate configuration in the Flutter app are
-follow-up work (alongside `MOB-001`); until then, non-loopback Flutter clients
-should not use `TURING_CLIENT_API_KEY`, which the TLS listener refuses from
-non-loopback peers.
+owner-side **Paired devices** management section in Settings (create pairing
+challenges, inspect paired devices, and revoke devices). `MOB-001` added the
+Flutter client half: on-device RFC 8032 Ed25519 key generation and secure
+storage (`PairedDeviceStorage`), the **Pair this device** onboarding/Settings
+flow (JSON pairing bundle or manual fields), custom trusted CA PEM / SHA-256
+certificate fingerprint pinning (`TlsTrustStorage`), non-loopback `https://`
+enforcement, proactive and resume-triggered short-lived token rotation, and
+explicit revocation/offline recovery banners. Mutual-TLS client certificate
+presentation, Android release distribution signing keys, mobile CI builds,
+physical-device hardware sign-off, and private hub reachability (`MOB-002`)
+remain separate follow-up work; non-loopback clients must never use
+`TURING_CLIENT_API_KEY`, which the TLS listener refuses from non-loopback
+peers.

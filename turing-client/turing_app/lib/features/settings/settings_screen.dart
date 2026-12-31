@@ -4,11 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
 import '../../logic/theme_logic.dart';
+import '../../models/device.dart';
 import '../../models/model_provider.dart';
 import '../../networking/api_client.dart';
 import '../../networking/auth_storage.dart';
+import '../../networking/device_auth_controller.dart';
+import '../../networking/tls_config.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../chat/model_provider_selector.dart';
+import 'device_pairing_sheet.dart';
 import 'devices_section.dart';
 import 'readiness_panel.dart';
 import 'server_settings_section.dart';
@@ -17,6 +21,13 @@ typedef BackendConnectionTester =
     Future<BackendHealth> Function({
       required String backendUrl,
       required String apiKey,
+    });
+
+typedef BackendTlsConnectionTester =
+    Future<BackendHealth> Function({
+      required String backendUrl,
+      required String apiKey,
+      TuringTlsConfig? tlsConfig,
     });
 
 class SettingsScreen extends StatefulWidget {
@@ -29,6 +40,9 @@ class SettingsScreen extends StatefulWidget {
     this.embedded = false,
     this.loadLocalEngine,
     this.testConnection,
+    this.testConnectionWithTls,
+    this.pairingApiFactory,
+    this.deviceAuthStatus = DeviceAuthStatus.notPaired,
     this.apiClient,
   });
 
@@ -45,6 +59,17 @@ class SettingsScreen extends StatefulWidget {
   /// Probes the backend URL and API key typed in the form via `HealthService`.
   final BackendConnectionTester? testConnection;
 
+  /// Optional TLS-aware connection tester used when custom CA PEM or
+  /// certificate fingerprint pinning is configured.
+  final BackendTlsConnectionTester? testConnectionWithTls;
+
+  /// Optional API factory injected into the SEC-001 **Pair this device** flow.
+  final PairingApiFactory? pairingApiFactory;
+
+  /// Current paired-device authentication status when connected as a paired
+  /// device.
+  final DeviceAuthStatus deviceAuthStatus;
+
   /// Authenticated backend API for managing paired remote devices. Absent
   /// before the app is configured.
   final TuringApi? apiClient;
@@ -56,14 +81,20 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _backendUrl;
   late final TextEditingController _apiKey;
+  final TextEditingController _tlsFingerprint = TextEditingController();
+  final TextEditingController _tlsCaPem = TextEditingController();
   String _modelProvider = localModelProvider;
   LocalEngine? _localEngine;
+  PairedDeviceIdentity? _pairedDevice;
+  TuringTlsConfig? _loadedTlsConfig;
   bool _saving = false;
   bool _testing = false;
   bool _obscureApiKey = true;
   int _healthCheckGeneration = 0;
   String _lastUrlText = '';
   String _lastApiKeyText = '';
+  String _lastTlsFingerprintText = '';
+  String _lastTlsCaPemText = '';
   BackendHealth? _healthResult;
   String? _healthError;
   BackendHealth? _liveHealth;
@@ -79,17 +110,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _lastApiKeyText = _apiKey.text;
     _backendUrl.addListener(_invalidateHealthBadge);
     _apiKey.addListener(_invalidateHealthBadge);
+    _tlsFingerprint.addListener(_invalidateHealthBadge);
+    _tlsCaPem.addListener(_invalidateHealthBadge);
     unawaited(_loadModelProvider());
     unawaited(_loadLocalEngine());
     unawaited(_loadLiveHealth());
+    unawaited(_loadMobileTrustAndPairing());
   }
 
   void _invalidateHealthBadge() {
     final nextUrl = _backendUrl.text;
     final nextKey = _apiKey.text;
-    if (nextUrl == _lastUrlText && nextKey == _lastApiKeyText) return;
+    final nextPin = _tlsFingerprint.text;
+    final nextCa = _tlsCaPem.text;
+    if (nextUrl == _lastUrlText &&
+        nextKey == _lastApiKeyText &&
+        nextPin == _lastTlsFingerprintText &&
+        nextCa == _lastTlsCaPemText) {
+      return;
+    }
     _lastUrlText = nextUrl;
     _lastApiKeyText = nextKey;
+    _lastTlsFingerprintText = nextPin;
+    _lastTlsCaPemText = nextCa;
     _healthCheckGeneration++;
     if (_testing || _healthResult != null || _healthError != null) {
       setState(() {
@@ -144,6 +187,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 14),
+              ],
+              if (_showMobilePairingAboveConnection) ...[
+                _buildMobilePairingCard(context, palette),
                 const SizedBox(height: 14),
               ],
               Container(
@@ -204,7 +251,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       obscureText: _obscureApiKey,
                     ),
-                    if (widget.testConnection != null) ...[
+                    if (widget.authStorage is TlsTrustStorage) ...[
+                      const SizedBox(height: 10),
+                      Material(
+                        type: MaterialType.transparency,
+                        child: ExpansionTile(
+                          key: const Key('settings-tls-expansion'),
+                          tilePadding: EdgeInsets.zero,
+                          leading: Icon(
+                            Icons.verified_user_outlined,
+                            size: 16,
+                            color: palette.cyan,
+                          ),
+                          title: Text(
+                            'Server TLS certificate (optional)',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          children: [
+                            const SizedBox(height: 6),
+                            Text(
+                              'Pin your hub\'s SHA-256 certificate fingerprint '
+                              'or paste a private CA PEM. TLS verification is '
+                              'never disabled.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              key: const Key('settings-tls-fingerprint'),
+                              controller: _tlsFingerprint,
+                              decoration: const InputDecoration(
+                                labelText: 'Certificate SHA-256 fingerprint',
+                                hintText: 'sha256:aa:bb:cc:...',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              key: const Key('settings-tls-ca-pem'),
+                              controller: _tlsCaPem,
+                              minLines: 3,
+                              maxLines: 5,
+                              decoration: const InputDecoration(
+                                labelText: 'Trusted server CA PEM',
+                                hintText: '-----BEGIN CERTIFICATE-----',
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (widget.testConnection != null ||
+                        widget.testConnectionWithTls != null) ...[
                       const SizedBox(height: 14),
                       Wrap(
                         spacing: 12,
@@ -356,6 +453,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   label: Text(_saving ? 'Saving...' : 'Save'),
                 ),
               ),
+              if (!_showMobilePairingAboveConnection) ...[
+                const SizedBox(height: 16),
+                _buildMobilePairingCard(context, palette),
+              ],
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -417,7 +518,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 24),
                 ServerSettingsSection(apiClient: widget.apiClient!),
                 const SizedBox(height: 24),
-                DevicesSection(apiClient: widget.apiClient!),
+                DevicesSection(
+                  apiClient: widget.apiClient!,
+                  backendUrl: _backendUrl.text.trim(),
+                  tlsConfig: _loadedTlsConfig,
+                ),
               ],
             ],
           ),
@@ -434,6 +539,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: body,
     );
   }
+
+  bool get _showMobilePairingAboveConnection =>
+      widget.deviceAuthStatus == DeviceAuthStatus.revoked ||
+      (!widget.embedded &&
+          widget.initialApiKey.isEmpty &&
+          widget.apiClient == null &&
+          widget.loadLocalEngine == null);
 
   BackendHealth? get _displayedReadiness {
     final probed = _healthResult;
@@ -489,8 +601,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _testConnection() async {
+    final tlsTester = widget.testConnectionWithTls;
     final tester = widget.testConnection;
-    if (tester == null || _testing) return;
+    if ((tlsTester == null && tester == null) || _testing) return;
     final url = _backendUrl.text.trim();
     final key = _apiKey.text.trim();
     final generation = ++_healthCheckGeneration;
@@ -501,13 +614,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
       });
       return;
     }
+    try {
+      TuringTlsConfig.validateBackendUrl(url);
+    } on FormatException catch (error) {
+      setState(() {
+        _healthResult = null;
+        _healthError = error.message;
+      });
+      return;
+    }
+    TuringTlsConfig? tlsConfig;
+    if (widget.authStorage is TlsTrustStorage) {
+      try {
+        tlsConfig = TuringTlsConfig.parseAndValidate(
+          trustedCaPem: _tlsCaPem.text,
+          certificateFingerprintSha256: _tlsFingerprint.text,
+        );
+      } on FormatException catch (error) {
+        setState(() {
+          _healthResult = null;
+          _healthError = error.message;
+        });
+        return;
+      }
+    }
     setState(() {
       _testing = true;
       _healthResult = null;
       _healthError = null;
     });
     try {
-      final result = await tester(backendUrl: url, apiKey: key);
+      final result = tlsTester != null
+          ? await tlsTester(
+              backendUrl: url,
+              apiKey: key,
+              tlsConfig: tlsConfig,
+            )
+          : await tester!(backendUrl: url, apiKey: key);
       if (!mounted || generation != _healthCheckGeneration) return;
       setState(() {
         _healthResult = result;
@@ -526,6 +669,243 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _testing = false;
       });
     }
+  }
+
+  Future<void> _loadMobileTrustAndPairing() async {
+    final storage = widget.authStorage;
+    TuringTlsConfig? tls;
+    PairedDeviceIdentity? paired;
+    if (storage is TlsTrustStorage) {
+      try {
+        tls = await (storage as TlsTrustStorage).readTlsConfig();
+      } catch (_) {}
+    }
+    if (storage is PairedDeviceStorage) {
+      try {
+        paired = await (storage as PairedDeviceStorage).readPairedDevice();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _loadedTlsConfig = tls;
+      _pairedDevice = paired;
+      if (tls?.certificateFingerprintSha256 != null) {
+        _tlsFingerprint.text = tls!.certificateFingerprintSha256!;
+        _lastTlsFingerprintText = _tlsFingerprint.text;
+      }
+      if (tls?.trustedCaPem != null) {
+        _tlsCaPem.text = tls!.trustedCaPem!;
+        _lastTlsCaPemText = _tlsCaPem.text;
+      }
+    });
+  }
+
+  Future<void> _openPairThisDevice() async {
+    TuringTlsConfig? currentTls;
+    try {
+      currentTls = TuringTlsConfig.parseAndValidate(
+        trustedCaPem: _tlsCaPem.text,
+        certificateFingerprintSha256: _tlsFingerprint.text,
+      );
+    } on FormatException {
+      currentTls = _loadedTlsConfig;
+    }
+    final credential = await showDevicePairingDialog(
+      context,
+      authStorage: widget.authStorage,
+      initialBackendUrl: _backendUrl.text.trim(),
+      initialTlsConfig: currentTls,
+      apiFactory: widget.pairingApiFactory,
+    );
+    if (credential == null || !mounted) return;
+    await _loadMobileTrustAndPairing();
+    if (!mounted) return;
+    final savedUrl = await widget.authStorage.readBackendUrl();
+    final savedKey = await widget.authStorage.readApiKey();
+    if (!mounted) return;
+    setState(() {
+      if (savedUrl != null) _backendUrl.text = savedUrl;
+      if (savedKey != null) _apiKey.text = savedKey;
+    });
+    widget.onSaved?.call();
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _unpairThisDevice() async {
+    await DeviceAuthController.clearLocalPairing(widget.authStorage);
+    if (!mounted) return;
+    setState(() {
+      _pairedDevice = null;
+      _apiKey.text = '';
+    });
+    widget.onSaved?.call();
+  }
+
+  Widget _buildMobilePairingCard(BuildContext context, AppPalette palette) {
+    final paired = _pairedDevice;
+    final revoked = widget.deviceAuthStatus == DeviceAuthStatus.revoked;
+    final offline = widget.deviceAuthStatus == DeviceAuthStatus.offline;
+    final authError = widget.deviceAuthStatus == DeviceAuthStatus.error;
+    final refreshing = widget.deviceAuthStatus == DeviceAuthStatus.refreshing;
+
+    return Container(
+      key: const Key('settings-mobile-pairing-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: revoked
+              ? palette.danger.withValues(alpha: 0.6)
+              : palette.border,
+          width: 1.25,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.phonelink_lock_outlined,
+                    size: 16,
+                    color: revoked ? palette.danger : palette.brand,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    paired != null ? 'This paired device' : 'Mobile pairing',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w600,
+                      color: palette.text,
+                    ),
+                  ),
+                ],
+              ),
+              if (paired == null)
+                OutlinedButton.icon(
+                  key: const Key('settings-pair-this-device'),
+                  onPressed: _openPairThisDevice,
+                  icon: const Icon(Icons.qr_code_2_outlined, size: 16),
+                  label: const Text('Pair this device'),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const Key('settings-pair-again'),
+                      onPressed: _openPairThisDevice,
+                      icon: const Icon(Icons.sync_lock_outlined, size: 15),
+                      label: Text(revoked ? 'Pair again' : 'Re-pair'),
+                    ),
+                    TextButton(
+                      key: const Key('settings-unpair-device'),
+                      onPressed: _unpairThisDevice,
+                      child: const Text('Unpair'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (paired == null)
+            Text(
+              'Connecting from a phone or remote device? Pair with a one-time '
+              'challenge from your Turing hub using an on-device Ed25519 key '
+              'and TLS instead of copying the loopback desktop API key.',
+              style: Theme.of(context).textTheme.bodySmall,
+            )
+          else ...[
+            if (revoked) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: palette.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'This device was revoked or its credential is no longer '
+                  'valid. Pair again with a fresh one-time challenge from '
+                  'your hub to reconnect.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: palette.onErrorContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ] else if (authError) ...[
+              Text(
+                'Could not refresh device credentials on this device. Retry '
+                'or pair again.',
+                style: TextStyle(fontSize: 12.5, color: palette.danger),
+              ),
+              const SizedBox(height: 6),
+            ] else if (offline) ...[
+              Text(
+                'Hub unreachable — keeping this device\'s Ed25519 identity '
+                'ready to refresh automatically once back online.',
+                style: TextStyle(fontSize: 12.5, color: palette.warning),
+              ),
+              const SizedBox(height: 6),
+            ] else if (refreshing) ...[
+              Text(
+                'Refreshing short-lived device token…',
+                style: TextStyle(fontSize: 12.5, color: palette.cyan),
+              ),
+              const SizedBox(height: 6),
+            ],
+            Text(
+              '${paired.displayName} · Key ${paired.shortFingerprint}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: palette.text,
+              ),
+            ),
+            if (paired.scopes.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final scope in paired.scopes)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: palette.raised,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: palette.border),
+                      ),
+                      child: Text(
+                        scope.label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: palette.textMuted,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
   }
 
   /// Where the local route runs, naming the engine and model once known.
@@ -562,9 +942,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // failure below escapes as an unhandled async error, leaving the user with
     // no result and no reason.
     try {
+      final canonicalUrl = TuringTlsConfig.validateBackendUrl(
+        _backendUrl.text,
+      ).toString();
+      final trimmedKey = _apiKey.text.trim();
+      if (widget.authStorage is TlsTrustStorage) {
+        final tlsConfig = TuringTlsConfig.parseAndValidate(
+          trustedCaPem: _tlsCaPem.text,
+          certificateFingerprintSha256: _tlsFingerprint.text,
+        );
+        await (widget.authStorage as TlsTrustStorage).saveTlsConfig(tlsConfig);
+        _loadedTlsConfig = tlsConfig;
+      }
+      // If the user manually edited credentials away from a paired device's
+      // token or hub URL, clear the old paired identity so token refresh
+      // cannot overwrite the manual key or send the old device ID to a new hub.
+      if (widget.authStorage is PairedDeviceStorage && _pairedDevice != null) {
+        final previousKey = (await widget.authStorage.readApiKey())?.trim();
+        final previousUrl = (await widget.authStorage.readBackendUrl())
+            ?.trim()
+            .replaceFirst(RegExp(r'/+$'), '');
+        if (trimmedKey != previousKey || canonicalUrl != previousUrl) {
+          await (widget.authStorage as PairedDeviceStorage).clearPairedDevice();
+          _pairedDevice = null;
+        }
+      }
       await widget.authStorage.save(
-        backendUrl: _backendUrl.text,
-        apiKey: _apiKey.text,
+        backendUrl: canonicalUrl,
+        apiKey: trimmedKey,
       );
       await widget.authStorage.saveModelProvider(_modelProvider);
       if (!mounted) return;
@@ -572,6 +977,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       }
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -586,8 +996,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void dispose() {
     _backendUrl.removeListener(_invalidateHealthBadge);
     _apiKey.removeListener(_invalidateHealthBadge);
+    _tlsFingerprint.removeListener(_invalidateHealthBadge);
+    _tlsCaPem.removeListener(_invalidateHealthBadge);
     _backendUrl.dispose();
     _apiKey.dispose();
+    _tlsFingerprint.dispose();
+    _tlsCaPem.dispose();
     super.dispose();
   }
 }

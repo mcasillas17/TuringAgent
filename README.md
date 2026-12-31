@@ -302,11 +302,15 @@ not an in-process loopback check.
 `init.sh`, then builds the stack and runs it in your terminal with its log
 output. Use `./turing` to run Turing in the background.
 
-The supported client setup runs on that same host. A LAN/Tailscale client URL
-alone does not expose the loopback service. iOS/Android scaffolding and
-responsive layouts are not production mobile support: device pairing and
-non-loopback identity/TLS remain future work, and Android's main manifest
-lacks network permission. See the [Flutter deployment limits](turing-client/turing_app/README.md#run-locally);
+The supported local setup runs on that same host. A LAN/Tailscale client URL
+alone does not expose the loopback service. `SEC-001` (per-device Ed25519
+identity and opt-in public TLS/mTLS) and `MOB-001` (Android/iOS `dev.turingagent.app`
+packaging with release `INTERNET`, TLS-by-default ATS/network security config,
+custom CA/SHA-256 pinning, on-device Ed25519 pairing/rotation/revocation UX,
+and resume resync) are shipped, while private hub reachability / optional blind
+relay (`MOB-002`), release signing keys, mobile CI builds, and manual
+physical-device sign-off remain separate. See the
+[Flutter deployment limits](turing-client/turing_app/README.md#run-locally);
 do not widen the host publication or add a public tunnel as a shortcut.
 
 Use `./turing` or the repository scripts rather than invoking this Compose file directly.

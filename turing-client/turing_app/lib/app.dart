@@ -3,15 +3,19 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'constants/app_colors.dart';
+import 'features/settings/device_pairing_sheet.dart';
 import 'features/settings/settings_screen.dart';
 import 'logic/theme_logic.dart';
 import 'l10n/app_localizations_delegates.dart';
 import 'l10n/generated/app_localizations.dart';
+import 'models/device.dart';
 import 'networking/api_client.dart';
 import 'networking/auth_storage.dart';
+import 'networking/device_auth_controller.dart';
 import 'networking/grpc_client.dart';
 import 'networking/grpc_event_source.dart';
 import 'networking/event_source.dart';
+import 'networking/tls_config.dart';
 import 'ui/shell/responsive_shell.dart';
 
 typedef TuringApiFactory =
@@ -26,26 +30,28 @@ class TuringApp extends StatefulWidget {
   const TuringApp({
     super.key,
     this.authStorage = const AuthStorage(),
-    this.apiFactory = _createGrpcApi,
-    this.eventSourceFactory = _createGrpcEventSource,
+    this.apiFactory,
+    this.eventSourceFactory,
   });
 
   final ClientAuthStorage authStorage;
-  final TuringApiFactory apiFactory;
-  final TuringEventSourceFactory eventSourceFactory;
+  final TuringApiFactory? apiFactory;
+  final TuringEventSourceFactory? eventSourceFactory;
 
   @override
   State<TuringApp> createState() => _TuringAppState();
 }
 
 class _TuringAppState extends State<TuringApp> {
-  late Future<_ClientConfig?> _configFuture;
+  _ClientConfig? _config;
+  bool _initialLoadComplete = false;
+  int _configLoadGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     unawaited(ThemeLogic().attachStorage(widget.authStorage));
-    _configFuture = _loadConfig();
+    unawaited(_refreshConfig());
   }
 
   @override
@@ -53,16 +59,24 @@ class _TuringAppState extends State<TuringApp> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.authStorage != widget.authStorage) {
       unawaited(ThemeLogic().attachStorage(widget.authStorage));
+      unawaited(_refreshConfig());
     }
   }
 
   void _reloadConfig() {
-    // Braces, not an arrow: `() => _configFuture = _loadConfig()` RETURNS the
-    // assigned Future, and setState asserts its callback returns nothing. With
-    // the arrow form saving credentials threw here, so the app never left the
-    // Settings screen even though the write had succeeded.
+    // Reload credentials in place without swapping the shell out for a loading
+    // spinner, so short-lived paired-device token rotations preserve the active
+    // conversation and composer draft via didUpdateWidget.
+    unawaited(_refreshConfig());
+  }
+
+  Future<void> _refreshConfig() async {
+    final generation = ++_configLoadGeneration;
+    final loaded = await _loadConfig();
+    if (!mounted || generation != _configLoadGeneration) return;
     setState(() {
-      _configFuture = _loadConfig();
+      _config = loaded;
+      _initialLoadComplete = true;
     });
   }
 
@@ -71,6 +85,7 @@ class _TuringAppState extends State<TuringApp> {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: ThemeLogic().mode,
       builder: (context, currentMode, _) {
+        final config = _config;
         return MaterialApp(
           title: 'Project Turing',
           debugShowCheckedModeBanner: false,
@@ -79,44 +94,64 @@ class _TuringAppState extends State<TuringApp> {
           theme: _buildTheme(Brightness.light),
           darkTheme: _buildTheme(Brightness.dark),
           themeMode: currentMode,
-          home: FutureBuilder<_ClientConfig?>(
-            future: _configFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Scaffold(
+          home: !_initialLoadComplete
+              ? const Scaffold(
                   body: Center(child: CircularProgressIndicator()),
-                );
-              }
-
-              final config = snapshot.data;
-              if (config == null) {
-                return SettingsScreen(
+                )
+              : config == null
+              ? SettingsScreen(
                   authStorage: widget.authStorage,
                   onSaved: _reloadConfig,
                   testConnection: _probeBackendHealth,
-                );
-              }
-
-              return _ConfiguredTuringShell(
-                config: config,
-                authStorage: widget.authStorage,
-                onSettingsChanged: _reloadConfig,
-                apiFactory: widget.apiFactory,
-                eventSourceFactory: widget.eventSourceFactory,
-                testConnection: _probeBackendHealth,
-              );
-            },
-          ),
+                  testConnectionWithTls: _probeBackendHealthWithTls,
+                  pairingApiFactory: _buildPairingApi,
+                )
+              : _ConfiguredTuringShell(
+                  config: config,
+                  authStorage: widget.authStorage,
+                  onSettingsChanged: _reloadConfig,
+                  apiFactory: widget.apiFactory,
+                  eventSourceFactory: widget.eventSourceFactory,
+                  testConnection: _probeBackendHealth,
+                  testConnectionWithTls: _probeBackendHealthWithTls,
+                  pairingApiFactory: _buildPairingApi,
+                ),
         );
       },
     );
   }
 
+  TuringApi _buildPairingApi({
+    required String baseUrl,
+    TuringTlsConfig? tlsConfig,
+  }) {
+    final override = widget.apiFactory;
+    if (override != null) {
+      return override(baseUrl: baseUrl, apiKey: '');
+    }
+    return TuringGrpcApi(baseUrl: baseUrl, apiKey: '', tlsConfig: tlsConfig);
+  }
+
   Future<BackendHealth> _probeBackendHealth({
     required String backendUrl,
     required String apiKey,
+  }) {
+    return _probeBackendHealthWithTls(backendUrl: backendUrl, apiKey: apiKey);
+  }
+
+  Future<BackendHealth> _probeBackendHealthWithTls({
+    required String backendUrl,
+    required String apiKey,
+    TuringTlsConfig? tlsConfig,
   }) async {
-    final client = widget.apiFactory(baseUrl: backendUrl, apiKey: apiKey);
+    final override = widget.apiFactory;
+    final client = override != null
+        ? override(baseUrl: backendUrl, apiKey: apiKey)
+        : TuringGrpcApi(
+            baseUrl: backendUrl,
+            apiKey: apiKey,
+            tlsConfig: tlsConfig,
+          );
     try {
       if (client is BackendHealthApi) {
         return await (client as BackendHealthApi).checkHealth();
@@ -141,7 +176,26 @@ class _TuringAppState extends State<TuringApp> {
         apiKey.isEmpty) {
       return null;
     }
-    return _ClientConfig(backendUrl: backendUrl, apiKey: apiKey);
+    TuringTlsConfig? tlsConfig;
+    if (widget.authStorage is TlsTrustStorage) {
+      try {
+        tlsConfig = await (widget.authStorage as TlsTrustStorage)
+            .readTlsConfig();
+      } catch (_) {}
+    }
+    PairedDeviceIdentity? pairedDevice;
+    if (widget.authStorage is PairedDeviceStorage) {
+      try {
+        pairedDevice = await (widget.authStorage as PairedDeviceStorage)
+            .readPairedDevice();
+      } catch (_) {}
+    }
+    return _ClientConfig(
+      backendUrl: backendUrl,
+      apiKey: apiKey,
+      tlsConfig: tlsConfig,
+      pairedDevice: pairedDevice,
+    );
   }
 
   ThemeData _buildTheme(Brightness brightness) {
@@ -519,10 +573,17 @@ class _TuringAppState extends State<TuringApp> {
 }
 
 class _ClientConfig {
-  const _ClientConfig({required this.backendUrl, required this.apiKey});
+  const _ClientConfig({
+    required this.backendUrl,
+    required this.apiKey,
+    this.tlsConfig,
+    this.pairedDevice,
+  });
 
   final String backendUrl;
   final String apiKey;
+  final TuringTlsConfig? tlsConfig;
+  final PairedDeviceIdentity? pairedDevice;
 }
 
 class _ConfiguredTuringShell extends StatefulWidget {
@@ -533,14 +594,18 @@ class _ConfiguredTuringShell extends StatefulWidget {
     required this.apiFactory,
     required this.eventSourceFactory,
     required this.testConnection,
+    required this.testConnectionWithTls,
+    required this.pairingApiFactory,
   });
 
   final _ClientConfig config;
   final ClientAuthStorage authStorage;
   final VoidCallback onSettingsChanged;
-  final TuringApiFactory apiFactory;
-  final TuringEventSourceFactory eventSourceFactory;
+  final TuringApiFactory? apiFactory;
+  final TuringEventSourceFactory? eventSourceFactory;
   final BackendConnectionTester testConnection;
+  final BackendTlsConnectionTester testConnectionWithTls;
+  final PairingApiFactory pairingApiFactory;
 
   @override
   State<_ConfiguredTuringShell> createState() => _ConfiguredTuringShellState();
@@ -548,11 +613,18 @@ class _ConfiguredTuringShell extends StatefulWidget {
 
 class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
   late TuringApi _apiClient;
+  final ValueNotifier<DeviceAuthStatus> _deviceAuthStatus = ValueNotifier(
+    DeviceAuthStatus.notPaired,
+  );
+  Timer? _proactiveRefreshTimer;
+  Future<DeviceAuthStatus>? _refreshInFlight;
+  int _refreshBackoffAttempts = 0;
 
   @override
   void initState() {
     super.initState();
     _apiClient = _createApiClient();
+    _syncPairedDeviceState();
   }
 
   @override
@@ -560,9 +632,139 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.config.backendUrl != widget.config.backendUrl ||
         oldWidget.config.apiKey != widget.config.apiKey ||
+        oldWidget.config.tlsConfig != widget.config.tlsConfig ||
         oldWidget.apiFactory != widget.apiFactory) {
       _closeApiClient(_apiClient);
       _apiClient = _createApiClient();
+    }
+    final identityChanged =
+        oldWidget.config.pairedDevice?.deviceId !=
+            widget.config.pairedDevice?.deviceId ||
+        oldWidget.config.pairedDevice?.publicKeyFingerprint !=
+            widget.config.pairedDevice?.publicKeyFingerprint;
+    if (identityChanged ||
+        oldWidget.config.pairedDevice?.tokenId !=
+            widget.config.pairedDevice?.tokenId ||
+        oldWidget.config.pairedDevice?.tokenExpiresAt !=
+            widget.config.pairedDevice?.tokenExpiresAt ||
+        oldWidget.config.apiKey != widget.config.apiKey) {
+      _syncPairedDeviceState(identityChanged: identityChanged);
+    }
+  }
+
+  void _syncPairedDeviceState({bool identityChanged = false}) {
+    _proactiveRefreshTimer?.cancel();
+    _proactiveRefreshTimer = null;
+    _refreshBackoffAttempts = 0;
+    final paired = widget.config.pairedDevice;
+    if (paired == null) {
+      _deviceAuthStatus.value = DeviceAuthStatus.notPaired;
+      return;
+    }
+    // Revocation is permanent for a given keypair: only a newly paired
+    // identity may clear the revoked state.
+    if (!identityChanged &&
+        _deviceAuthStatus.value == DeviceAuthStatus.revoked) {
+      return;
+    }
+    _deviceAuthStatus.value = DeviceAuthStatus.active;
+    final expiresAt = paired.tokenExpiresAt;
+    if (expiresAt == null) return;
+    final refreshAt = expiresAt.subtract(
+      DeviceAuthController.defaultRefreshLeadTime,
+    );
+    final delay = refreshAt.difference(DateTime.now().toUtc());
+    if (delay <= Duration.zero) {
+      unawaited(_ensureDeviceAuth(force: false));
+      return;
+    }
+    _proactiveRefreshTimer = Timer(delay, () {
+      _proactiveRefreshTimer = null;
+      if (mounted) unawaited(_ensureDeviceAuth(force: false));
+    });
+  }
+
+  void _scheduleRefreshRetryBackoff() {
+    if (!mounted ||
+        widget.config.pairedDevice == null ||
+        _deviceAuthStatus.value == DeviceAuthStatus.revoked) {
+      return;
+    }
+    _proactiveRefreshTimer?.cancel();
+    final exponent = _refreshBackoffAttempts.clamp(0, 4);
+    final seconds = (2 << exponent).clamp(2, 60);
+    _refreshBackoffAttempts++;
+    _proactiveRefreshTimer = Timer(Duration(seconds: seconds), () {
+      _proactiveRefreshTimer = null;
+      if (mounted) unawaited(_ensureDeviceAuth(force: true));
+    });
+  }
+
+  Future<DeviceAuthStatus> _ensureDeviceAuth({bool force = false}) {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+    if (widget.config.pairedDevice == null) {
+      return Future.value(DeviceAuthStatus.notPaired);
+    }
+    // Revocation is permanent for the paired Ed25519 keypair: never clear
+    // revoked status from a local clock check on resume.
+    if (_deviceAuthStatus.value == DeviceAuthStatus.revoked) {
+      return Future.value(DeviceAuthStatus.revoked);
+    }
+    // When currently offline or errored, require an actual hub round-trip
+    // instead of letting a future local expiry clear the warning banner.
+    final effectiveForce =
+        force ||
+        _deviceAuthStatus.value == DeviceAuthStatus.offline ||
+        _deviceAuthStatus.value == DeviceAuthStatus.error;
+    final future = _runDeviceAuthCheck(force: effectiveForce);
+    _refreshInFlight = future;
+    future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
+    return future;
+  }
+
+  Future<DeviceAuthStatus> _runDeviceAuthCheck({required bool force}) async {
+    if (force && _deviceAuthStatus.value != DeviceAuthStatus.revoked) {
+      _deviceAuthStatus.value = DeviceAuthStatus.refreshing;
+    }
+    final outcome = await DeviceAuthController.refreshIfNeeded(
+      authStorage: widget.authStorage,
+      apiClient: _apiClient,
+      backendUrl: widget.config.backendUrl,
+      force: force,
+    );
+    if (!mounted) return outcome.status;
+    _deviceAuthStatus.value = outcome.status;
+    if (outcome.status == DeviceAuthStatus.revoked) {
+      _proactiveRefreshTimer?.cancel();
+      _proactiveRefreshTimer = null;
+      _refreshBackoffAttempts = 0;
+    } else if (outcome.status == DeviceAuthStatus.offline ||
+        outcome.status == DeviceAuthStatus.error) {
+      _scheduleRefreshRetryBackoff();
+    } else {
+      _refreshBackoffAttempts = 0;
+    }
+    if (outcome.didRefresh) {
+      widget.onSettingsChanged();
+    }
+    return outcome.status;
+  }
+
+  Future<void> _repairDevice(BuildContext context) async {
+    final credential = await showDevicePairingDialog(
+      context,
+      authStorage: widget.authStorage,
+      initialBackendUrl: widget.config.backendUrl,
+      initialTlsConfig: widget.config.tlsConfig,
+      apiFactory: widget.pairingApiFactory,
+    );
+    if (credential != null && mounted) {
+      widget.onSettingsChanged();
     }
   }
 
@@ -575,15 +777,14 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
       initialApiKey: widget.config.apiKey,
       onSettingsChanged: widget.onSettingsChanged,
       testConnection: widget.testConnection,
-      eventSourceFactory: () => widget.eventSourceFactory(
-        baseUrl: widget.config.backendUrl,
-        apiKey: widget.config.apiKey,
-      ),
+      testConnectionWithTls: widget.testConnectionWithTls,
+      pairingApiFactory: widget.pairingApiFactory,
+      deviceAuthStatus: _deviceAuthStatus,
+      onCheckDeviceAuth: _ensureDeviceAuth,
+      onRepairDevice: _repairDevice,
+      eventSourceFactory: _createEventSource,
       sessionUpdateSourceFactory: () {
-        final source = widget.eventSourceFactory(
-          baseUrl: widget.config.backendUrl,
-          apiKey: widget.config.apiKey,
-        );
+        final source = _createEventSource();
         if (source is TuringSessionUpdateSource) {
           return source as TuringSessionUpdateSource;
         }
@@ -595,14 +796,39 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
 
   @override
   void dispose() {
+    _proactiveRefreshTimer?.cancel();
+    _deviceAuthStatus.dispose();
     _closeApiClient(_apiClient);
     super.dispose();
   }
 
   TuringApi _createApiClient() {
-    return widget.apiFactory(
+    final override = widget.apiFactory;
+    if (override != null) {
+      return override(
+        baseUrl: widget.config.backendUrl,
+        apiKey: widget.config.apiKey,
+      );
+    }
+    return TuringGrpcApi(
       baseUrl: widget.config.backendUrl,
       apiKey: widget.config.apiKey,
+      tlsConfig: widget.config.tlsConfig,
+    );
+  }
+
+  TuringEventSource _createEventSource() {
+    final override = widget.eventSourceFactory;
+    if (override != null) {
+      return override(
+        baseUrl: widget.config.backendUrl,
+        apiKey: widget.config.apiKey,
+      );
+    }
+    return TuringGrpcEventSource(
+      baseUrl: widget.config.backendUrl,
+      apiKey: widget.config.apiKey,
+      tlsConfig: widget.config.tlsConfig,
     );
   }
 
@@ -611,15 +837,4 @@ class _ConfiguredTuringShellState extends State<_ConfiguredTuringShell> {
       unawaited(apiClient.close());
     }
   }
-}
-
-TuringApi _createGrpcApi({required String baseUrl, required String apiKey}) {
-  return TuringGrpcApi(baseUrl: baseUrl, apiKey: apiKey);
-}
-
-TuringEventSource _createGrpcEventSource({
-  required String baseUrl,
-  required String apiKey,
-}) {
-  return TuringGrpcEventSource(baseUrl: baseUrl, apiKey: apiKey);
 }

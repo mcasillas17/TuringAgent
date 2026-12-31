@@ -1,4 +1,4 @@
-package com.example.turing_app
+package dev.turingagent.app
 
 import io.flutter.embedding.android.FlutterActivity
 
