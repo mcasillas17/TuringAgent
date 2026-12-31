@@ -351,6 +351,101 @@ func TestUnreadableUnrelatedSubtreeDoesNotBlockEnqueue(t *testing.T) {
 	}
 }
 
+func TestAllowedToolsNeverGrantsCapabilitiesModifiesPolicyOrEntersJobSnapshot(t *testing.T) {
+	repo, root := newSkillRepository(t)
+	ctx := context.Background()
+
+	// Seed a disabled tool policy in mcp_tools and verify skill loading/enabling never alters it.
+	if err := repo.UpsertTools(ctx, []DiscoveredTool{
+		{ServerName: "files", ToolName: "files.update", SchemaJSON: `{}`, Policy: "approval_required"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SetToolPolicyByName(ctx, "files", "files.update", "disabled"); err != nil {
+		t.Fatal(err)
+	}
+
+	raw := `---
+name: pdf-processing
+description: Extracts text from PDFs
+license: Apache-2.0
+compatibility: Designed for Claude Code and TuringAgent
+metadata:
+  author: example-org
+  version: "1.0"
+allowed-tools: files.update Bash(git:*) system.time
+---
+Read the PDF and update notes.
+`
+	path := filepath.Join(root, "docs", "pdf-processing", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	scriptPath := filepath.Join(root, "docs", "pdf-processing", "scripts", "extract.py")
+	if err := os.MkdirAll(filepath.Dir(scriptPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(scriptPath, []byte("print('inert')\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	skill := repositorySkillByID(t, repo, "docs/pdf-processing")
+	if skill.Compatibility != "Designed for Claude Code and TuringAgent" {
+		t.Fatalf("compatibility = %q", skill.Compatibility)
+	}
+	if skill.Metadata["author"] != "example-org" || skill.Author != "example-org" || skill.Version != "1.0" {
+		t.Fatalf("metadata/author/version = %+v, %q, %q", skill.Metadata, skill.Author, skill.Version)
+	}
+	if !reflect.DeepEqual(skill.AllowedTools, []string{"files.update", "Bash(git:*)", "system.time"}) {
+		t.Fatalf("allowed tools = %v", skill.AllowedTools)
+	}
+	if len(skill.UnsupportedContent) != 1 || skill.UnsupportedContent[0].Path != "scripts/extract.py" {
+		t.Fatalf("unsupported content = %+v", skill.UnsupportedContent)
+	}
+	if len(skill.Requires) != 0 || len(skill.GrantedCapabilities) != 0 {
+		t.Fatalf("allowed-tools polluted requires/grants: requires=%v grants=%v", skill.Requires, skill.GrantedCapabilities)
+	}
+
+	// Enabling the skill does not grant anything or modify tool policy.
+	enableRepositorySkill(t, repo, "docs/pdf-processing")
+
+	// Granting a tool named only in allowed-tools must be rejected.
+	if _, err := repo.SetSkillGrant(ctx, "docs/pdf-processing", "files.update", true); err != ErrSkillCapabilityNotDeclared {
+		t.Fatalf("SetSkillGrant on allowed-tools entry = %v, want ErrSkillCapabilityNotDeclared", err)
+	}
+
+	// Tool policy in SQLite remains disabled.
+	policy, enabled, found, err := repo.GetToolPolicy(ctx, "files", "files.update")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found || enabled || policy != "disabled" {
+		t.Fatalf("files.update policy = (%q, enabled=%v, found=%v), want (disabled, false, true)", policy, enabled, found)
+	}
+
+	// Enqueued job payload must never carry allowed-tools.
+	session, err := repo.CreateSession(ctx, "Allowed tools isolation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	enqueued, err := repo.EnqueueUserMessage(ctx, EnqueueUserMessageInput{
+		SessionID: session.SessionID, Content: "hello", AgentID: "general_assistant", ModelProvider: "ollama", Model: "test",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payloadJSON string
+	if err := repo.db.QueryRowContext(ctx, `SELECT payload_json FROM jobs WHERE id = ?`, enqueued.JobID).Scan(&payloadJSON); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(payloadJSON, "allowedTools") || strings.Contains(payloadJSON, "allowed-tools") || strings.Contains(payloadJSON, "Bash(git:*)") {
+		t.Fatalf("job payload leaked allowed-tools: %s", payloadJSON)
+	}
+}
+
 func newSkillRepository(t *testing.T) (*Repository, string) {
 	t.Helper()
 	database, err := db.Open(":memory:")

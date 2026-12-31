@@ -16,6 +16,80 @@ import 'package:protobuf/protobuf.dart' as $pb;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
+/// An unsupported executable or script file detected inside a skill bundle.
+/// TuringAgent never executes files from a skill bundle; scripts and
+/// non-reference files are also excluded from prompts.
+class SkillUnsupportedContent extends $pb.GeneratedMessage {
+  factory SkillUnsupportedContent({
+    $core.String? path,
+    $core.String? reason,
+  }) {
+    final result = SkillUnsupportedContent._();
+    if (path != null) result.path = path;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  SkillUnsupportedContent._();
+
+  factory SkillUnsupportedContent.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillUnsupportedContent()..mergeFromBuffer(data, registry);
+  factory SkillUnsupportedContent.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SkillUnsupportedContent()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SkillUnsupportedContent',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SkillUnsupportedContent.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'path')
+    ..aOS(2, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillUnsupportedContent clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkillUnsupportedContent copyWith(
+          void Function(SkillUnsupportedContent) updates) =>
+      super.copyWith((message) => updates(message as SkillUnsupportedContent))
+          as SkillUnsupportedContent;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SkillUnsupportedContent() / SkillUnsupportedContent.new instead')
+  static SkillUnsupportedContent create() => SkillUnsupportedContent._();
+  static $pb.GeneratedMessage $_createMessage() => SkillUnsupportedContent._();
+  @$core.override
+  SkillUnsupportedContent createEmptyInstance() => SkillUnsupportedContent._();
+  @$core.pragma('dart2js:noInline')
+  static SkillUnsupportedContent getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SkillUnsupportedContent>(
+          SkillUnsupportedContent.$_createMessage);
+  static SkillUnsupportedContent? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get path => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set path($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasPath() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearPath() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get reason => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
+}
+
 /// A SKILL.md file and the user's decisions about whether it may load.
 /// Metadata and body come from disk on every read; only enabled and capability
 /// grants are persisted in SQLite.
@@ -35,6 +109,10 @@ class Skill extends $pb.GeneratedMessage {
     $core.bool? enabled,
     $core.String? parseError,
     $core.String? folderPath,
+    $core.String? compatibility,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? metadata,
+    $core.Iterable<$core.String>? allowedTools,
+    $core.Iterable<SkillUnsupportedContent>? unsupportedContent,
   }) {
     final result = Skill._();
     if (skillId != null) result.skillId = skillId;
@@ -53,6 +131,11 @@ class Skill extends $pb.GeneratedMessage {
     if (enabled != null) result.enabled = enabled;
     if (parseError != null) result.parseError = parseError;
     if (folderPath != null) result.folderPath = folderPath;
+    if (compatibility != null) result.compatibility = compatibility;
+    if (metadata != null) result.metadata.addEntries(metadata);
+    if (allowedTools != null) result.allowedTools.addAll(allowedTools);
+    if (unsupportedContent != null)
+      result.unsupportedContent.addAll(unsupportedContent);
     return result;
   }
 
@@ -83,6 +166,16 @@ class Skill extends $pb.GeneratedMessage {
     ..aOB(12, _omitFieldNames ? '' : 'enabled')
     ..aOS(13, _omitFieldNames ? '' : 'parseError')
     ..aOS(14, _omitFieldNames ? '' : 'folderPath')
+    ..aOS(15, _omitFieldNames ? '' : 'compatibility')
+    ..m<$core.String, $core.String>(16, _omitFieldNames ? '' : 'metadata',
+        entryClassName: 'Skill.MetadataEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('turing.v1'))
+    ..pPS(17, _omitFieldNames ? '' : 'allowedTools')
+    ..pPM<SkillUnsupportedContent>(
+        18, _omitFieldNames ? '' : 'unsupportedContent',
+        subBuilder: SkillUnsupportedContent.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -212,6 +305,31 @@ class Skill extends $pb.GeneratedMessage {
   $core.bool hasFolderPath() => $_has(13);
   @$pb.TagNumber(14)
   void clearFolderPath() => $_clearField(14);
+
+  /// Standard Agent Skills compatibility note (untrusted informational metadata).
+  @$pb.TagNumber(15)
+  $core.String get compatibility => $_getSZ(14);
+  @$pb.TagNumber(15)
+  set compatibility($core.String value) => $_setString(14, value);
+  @$pb.TagNumber(15)
+  $core.bool hasCompatibility() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearCompatibility() => $_clearField(15);
+
+  /// Standard Agent Skills arbitrary string metadata map (untrusted metadata).
+  @$pb.TagNumber(16)
+  $pb.PbMap<$core.String, $core.String> get metadata => $_getMap(15);
+
+  /// Standard Agent Skills `allowed-tools` entries parsed from SKILL.md.
+  /// Strictly untrusted requested metadata for owner inspection; never enables
+  /// a tool, grants a capability, modifies tool policy, or authorizes a call.
+  @$pb.TagNumber(17)
+  $pb.PbList<$core.String> get allowedTools => $_getList(16);
+
+  /// Unsupported executable or script files detected inside the skill bundle.
+  /// Never executed; scripts and non-reference files are excluded from prompts.
+  @$pb.TagNumber(18)
+  $pb.PbList<SkillUnsupportedContent> get unsupportedContent => $_getList(17);
 }
 
 class ListSkillsRequest extends $pb.GeneratedMessage {

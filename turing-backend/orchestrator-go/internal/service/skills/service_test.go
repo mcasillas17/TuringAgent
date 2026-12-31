@@ -105,6 +105,59 @@ func TestNilMutationRequestsAreRejected(t *testing.T) {
 	}
 }
 
+func TestListAndGetSkillExposeAgentSkillsCompatibilityMetadataAndRejectAllowedToolsGrant(t *testing.T) {
+	server, _, root := newSkillService(t)
+	writeServiceSkill(t, root, "docs/pdf-processing", `---
+name: pdf-processing
+description: Extracts text from PDFs
+license: Apache-2.0
+compatibility: Requires pdftotext on host
+metadata:
+  author: example-org
+  version: "2.0"
+  tier: portable
+allowed-tools: Bash(git:*) files.update Read
+requires:
+  - files.read
+---
+Use references before editing.
+`)
+	scriptPath := filepath.Join(root, "docs", "pdf-processing", "scripts", "extract.py")
+	if err := os.MkdirAll(filepath.Dir(scriptPath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(scriptPath, []byte("print('hi')\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := server.GetSkill(context.Background(), &turingv1.GetSkillRequest{SkillId: "docs/pdf-processing"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.GetCompatibility() != "Requires pdftotext on host" {
+		t.Fatalf("compatibility = %q", got.GetCompatibility())
+	}
+	if got.GetAuthor() != "example-org" || got.GetVersion() != "2.0" || got.GetMetadata()["tier"] != "portable" {
+		t.Fatalf("metadata/author/version = %+v, %q, %q", got.GetMetadata(), got.GetAuthor(), got.GetVersion())
+	}
+	if len(got.GetAllowedTools()) != 3 || got.GetAllowedTools()[0] != "Bash(git:*)" || got.GetAllowedTools()[1] != "files.update" || got.GetAllowedTools()[2] != "Read" {
+		t.Fatalf("allowed_tools = %v", got.GetAllowedTools())
+	}
+	if len(got.GetUnsupportedContent()) != 1 || got.GetUnsupportedContent()[0].GetPath() != "scripts/extract.py" {
+		t.Fatalf("unsupported_content = %+v", got.GetUnsupportedContent())
+	}
+	if len(got.GetRequires()) != 1 || got.GetRequires()[0] != "files.read" {
+		t.Fatalf("requires = %v, want only files.read", got.GetRequires())
+	}
+
+	// Granting a tool listed only in allowed-tools must fail with InvalidArgument.
+	if _, err := server.SetSkillCapabilityGrant(context.Background(), &turingv1.SetSkillCapabilityGrantRequest{
+		SkillId: "docs/pdf-processing", Capability: "files.update", Granted: true,
+	}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("SetSkillCapabilityGrant on allowed-tools = %v, want InvalidArgument", err)
+	}
+}
+
 func newSkillService(t *testing.T) (*Server, *repository.Repository, string) {
 	t.Helper()
 	database, err := db.Open(":memory:")

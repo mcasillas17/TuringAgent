@@ -21,6 +21,15 @@ void main() {
         enabled: true,
         parseError: 'example error',
         folderPath: '/skills/writing/tone',
+        compatibility: 'Requires git and jq',
+        metadata: {'author': 'Ada', 'domain': 'writing'}.entries,
+        allowedTools: ['Bash(git:*)', 'Read'],
+        unsupportedContent: [
+          skillpb.SkillUnsupportedContent(
+            path: 'scripts/extract.py',
+            reason: 'script in scripts/ directory (inert)',
+          ),
+        ],
       ),
     );
 
@@ -38,5 +47,14 @@ void main() {
     expect(model.enabled, isTrue);
     expect(model.parseError, 'example error');
     expect(model.folderPath, '/skills/writing/tone');
+    expect(model.compatibility, 'Requires git and jq');
+    expect(model.metadata, {'author': 'Ada', 'domain': 'writing'});
+    expect(model.allowedTools, ['Bash(git:*)', 'Read']);
+    expect(model.unsupportedContent, hasLength(1));
+    expect(model.unsupportedContent.first.path, 'scripts/extract.py');
+    expect(
+      model.unsupportedContent.first.reason,
+      'script in scripts/ directory (inert)',
+    );
   });
 }

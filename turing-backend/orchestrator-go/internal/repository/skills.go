@@ -15,6 +15,11 @@ var (
 	ErrSkillCapabilityNotDeclared = errors.New("skill does not declare that capability")
 )
 
+type SkillUnsupportedContent struct {
+	Path   string
+	Reason string
+}
+
 type Skill struct {
 	SkillID             string
 	Name                string
@@ -24,8 +29,12 @@ type Skill struct {
 	Version             string
 	Author              string
 	License             string
+	Compatibility       string
+	Metadata            map[string]string
+	AllowedTools        []string
 	Requires            []string
 	References          map[string]string
+	UnsupportedContent  []SkillUnsupportedContent
 	Enabled             bool
 	GrantedCapabilities []string
 	MissingCapabilities []string
@@ -403,8 +412,12 @@ func decorateSkillsTx(ctx context.Context, tx *sql.Tx, files []skillfiles.Skill)
 			Version:             fileSkill.Version,
 			Author:              fileSkill.Author,
 			License:             fileSkill.License,
+			Compatibility:       fileSkill.Compatibility,
+			Metadata:            cloneStringMap(fileSkill.Metadata),
+			AllowedTools:        append([]string(nil), fileSkill.AllowedTools...),
 			Requires:            append([]string(nil), fileSkill.Requires...),
 			References:          cloneStringMap(fileSkill.References),
+			UnsupportedContent:  cloneUnsupportedContent(fileSkill.UnsupportedContent),
 			Enabled:             enabled == 1,
 			GrantedCapabilities: grants,
 			MissingCapabilities: missing,
@@ -473,6 +486,20 @@ func cloneStringMap(source map[string]string) map[string]string {
 	clone := make(map[string]string, len(source))
 	for key, value := range source {
 		clone[key] = value
+	}
+	return clone
+}
+
+func cloneUnsupportedContent(source []skillfiles.UnsupportedContent) []SkillUnsupportedContent {
+	if len(source) == 0 {
+		return nil
+	}
+	clone := make([]SkillUnsupportedContent, len(source))
+	for index, item := range source {
+		clone[index] = SkillUnsupportedContent{
+			Path:   item.Path,
+			Reason: item.Reason,
+		}
 	}
 	return clone
 }

@@ -167,7 +167,7 @@ claims.
 | Recall evaluation | MEM-003 provides a deterministic synthetic baseline for search, runtime selection and budgeted request evidence, with independent safety gates; it does not judge model answers. |
 | Context control | Provider context limits, output reserves, explicit omissions, and terminal notices are implemented. |
 | Memory vault | `persona.md`, `profile.md`, `inbox/`, and `beliefs/` are user-owned Markdown; `memory.search`, `memory.read`, and `memory.remember` exist. |
-| Skills | File-backed `SKILL.md` loading, progressive disclosure, enablement, and Turing capability grants exist. |
+| Skills | File-backed `SKILL.md` loading with the Agent Skills compatibility profile (`SKL-001`: `compatibility`, `metadata`, untrusted `allowed-tools` inspection, fail-closed bundle/path/size validation, inert executable-content diagnostics), progressive disclosure, enablement, and Turing capability grants exist. |
 | Automations | Interval and daily unattended runs with per-automation tool allowlists exist. |
 | Specialist team (experimental) | File-defined specialist profiles (Dev, Inbox, Research) with revision-bound grants. With `TURING_AGENT_TEAM_ENABLED=true` (default `false`), Turing delegates bounded tasks to them: each runs in a hidden child session with its own frozen tool set and approvals, asks the user before using a tool that leaves the machine, stops with its turn or conversation, and returns its result for Turing to answer from. The app shows each task as a card. Runs execute one at a time, and automations cannot delegate. |
 | Audit and telemetry | Redacted audit read APIs, the Flutter Audit viewer (`AUD-001`), and local-only usage aggregation exist. |
@@ -190,7 +190,7 @@ contract) are shipped on the inspected baseline.
 | Capability | Honest status |
 |---|---|
 | Personal learning | The vault and proposal workflow exist, but normal conversation does not automatically extract candidates, revise beliefs, or measure learning quality. |
-| Skills ecosystem | The parser accepts a Turing-specific subset. It rejects several standard Agent Skills fields and has no import, quarantine, authoring, or marketplace flow. |
+| Skills ecosystem | Standard Agent Skills metadata, fail-closed bundle validation, inert script diagnostics, and untrusted `allowed-tools` display shipped (`SKL-001`), but there is still no import, quarantine, authoring, or marketplace flow (`SKL-002`–`SKL-004`). |
 | Multi-agent | Specialists are file-defined profiles under the one `AgentId` and run on the same general executor. Delegation is experimental and off by default until EVAL-001, tasks run one at a time (concurrency one), and specialists cannot ask each other. |
 
 ### Not implemented
@@ -702,6 +702,7 @@ separate lifecycle, visibility and evaluation gates.
 
 ### 9. SKL-001 - Agent Skills compatibility profile
 
+- **Status:** Shipped.
 - **Outcome:** Portable skills can be read without importing their authority.
 - **Scope:** Parse standard Agent Skills metadata, validate names and bundle
   paths, preserve Turing extensions, expose unsupported executable content, and

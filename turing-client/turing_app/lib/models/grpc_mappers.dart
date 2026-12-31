@@ -378,6 +378,16 @@ class GrpcMappers {
       enabled: skill.enabled,
       parseError: skill.parseError,
       folderPath: skill.folderPath,
+      compatibility: skill.compatibility,
+      metadata: Map.unmodifiable(skill.metadata),
+      allowedTools: List.unmodifiable(skill.allowedTools),
+      unsupportedContent: List.unmodifiable([
+        for (final item in skill.unsupportedContent)
+          model_skill.SkillUnsupportedContent(
+            path: item.path,
+            reason: item.reason,
+          ),
+      ]),
     );
   }
 
