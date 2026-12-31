@@ -1880,7 +1880,7 @@ class _AuditPayloadSection extends StatelessWidget {
     if (action == 'watch.created' || action == 'watch.updated') {
       return l10n.auditFieldWatchActorScope;
     }
-    if (action == 'watch.mode.changed' || action == 'watch.auto.enabled') {
+    if (action == 'watch.auto.enabled') {
       return l10n.auditFieldWatchConsent;
     }
     if (action.startsWith('memory.sensitivity.')) {

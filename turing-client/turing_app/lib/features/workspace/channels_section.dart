@@ -231,9 +231,11 @@ class _ChannelsSectionState extends State<ChannelsSection> {
   Future<void> _confirmAndRevoke(ChannelBinding binding) async {
     if (_locked || !binding.isActive) return;
     final l10n = AppLocalizations.of(context);
-    final confirmBody = binding.platform == ChannelPlatform.telegram
-        ? l10n.channelsRevokeConfirmBodyTelegram
-        : l10n.channelsRevokeConfirmBody;
+    final confirmBody = switch (binding.platform) {
+      ChannelPlatform.slack => l10n.channelsRevokeConfirmBody,
+      ChannelPlatform.telegram => l10n.channelsRevokeConfirmBodyTelegram,
+      ChannelPlatform.unknown => l10n.channelsRevokeConfirmBodyGeneric,
+    };
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(

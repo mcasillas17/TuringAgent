@@ -1697,11 +1697,11 @@
   "channelsSessionIdLabel": "Chat session ID (optional)",
   "channelsSessionIdHelper": "Leave empty to create a dedicated chat session with minimal-context defaults",
   "channelsAppTokenLabel": "Socket Mode app token (xapp-…)",
-  "channelsAppTokenHelper": "Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again.",
+  "channelsAppTokenHelper": "Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again. Requires TURING_SLACK_SOCKET_MODE_ENABLED=true on the backend to connect.",
   "channelsBotTokenLabel": "Slack bot token (xoxb-…)",
   "channelsBotTokenHelper": "Write-only Slack bot token starting with xoxb-. Sealed on the backend and never shown again.",
   "channelsTelegramBotTokenLabel": "Telegram Bot API token",
-  "channelsTelegramBotTokenHelper": "Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed.",
+  "channelsTelegramBotTokenHelper": "Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed; requires TURING_TELEGRAM_POLLING_ENABLED=true on the backend to poll.",
   "channelsSigningSecretLabel": "Signing secret (optional)",
   "channelsSigningSecretHelper": "Optional write-only Slack signing secret. Sealed on the backend and never shown again.",
   "channelsPointerFallbackCheckboxTitle": "Send a short pointer to the Turing app when replies exceed Slack size limits",
@@ -1758,6 +1758,7 @@
   },
   "channelsRevokeConfirmBody": "Revoking immediately destroys the sealed Slack tokens and stops Socket Mode ingestion and delivery for this binding. Revoking here does not delete the app or tokens inside Slack.",
   "channelsRevokeConfirmBodyTelegram": "Revoking immediately destroys the sealed Telegram bot token and stops long-polling ingestion and delivery for this binding. Revoking here does not revoke the bot token in BotFather.",
+  "channelsRevokeConfirmBodyGeneric": "Revoking immediately destroys the sealed tokens and stops channel ingestion and delivery for this binding.",
   "channelsDeleteConfirmTitle": "Delete \"{name}\"?",
   "@channelsDeleteConfirmTitle": {
     "placeholders": {

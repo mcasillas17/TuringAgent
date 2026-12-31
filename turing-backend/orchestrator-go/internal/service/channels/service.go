@@ -391,7 +391,7 @@ func (s *Server) RotateChannelBindingTokens(ctx context.Context, req *turingv1.R
 		return nil, status.Error(codes.InvalidArgument, "at least one token to rotate is required")
 	}
 	var appCipher, botCipher, signCipher []byte
-	var appHint, botHint, signHint string
+	var appHint, botHint, signHint, scopeSnapshot string
 	updateSigning := false
 	switch existing.Platform {
 	case repository.ChannelPlatformSlack:
@@ -441,11 +441,12 @@ func (s *Server) RotateChannelBindingTokens(ctx context.Context, req *turingv1.R
 			return nil, status.Error(codes.Internal, "could not seal bot token")
 		}
 		botHint = redactToken(botToken)
+		scopeSnapshot = marshalTelegramScopeSnapshot(existing.ScopeSnapshotJSON, telegramBotIDFromToken(botToken))
 	default:
 		return nil, status.Error(codes.InvalidArgument, "unsupported channel platform")
 	}
 	updated, err := s.repo.RotateChannelBindingTokens(
-		ctx, bindingID, appCipher, appHint, botCipher, botHint, signCipher, signHint, updateSigning,
+		ctx, bindingID, appCipher, appHint, botCipher, botHint, signCipher, signHint, updateSigning, scopeSnapshot,
 	)
 	if err != nil {
 		return nil, channelError(err, "rotate channel binding tokens failed")

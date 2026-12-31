@@ -5562,7 +5562,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelsAppTokenHelper.
   ///
   /// In en, this message translates to:
-  /// **'Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again.'**
+  /// **'Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again. Requires TURING_SLACK_SOCKET_MODE_ENABLED=true on the backend to connect.'**
   String get channelsAppTokenHelper;
 
   /// No description provided for @channelsBotTokenLabel.
@@ -5586,7 +5586,7 @@ abstract class AppLocalizations {
   /// No description provided for @channelsTelegramBotTokenHelper.
   ///
   /// In en, this message translates to:
-  /// **'Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed.'**
+  /// **'Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed; requires TURING_TELEGRAM_POLLING_ENABLED=true on the backend to poll.'**
   String get channelsTelegramBotTokenHelper;
 
   /// No description provided for @channelsSigningSecretLabel.
@@ -5798,6 +5798,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Revoking immediately destroys the sealed Telegram bot token and stops long-polling ingestion and delivery for this binding. Revoking here does not revoke the bot token in BotFather.'**
   String get channelsRevokeConfirmBodyTelegram;
+
+  /// No description provided for @channelsRevokeConfirmBodyGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoking immediately destroys the sealed tokens and stops channel ingestion and delivery for this binding.'**
+  String get channelsRevokeConfirmBodyGeneric;
 
   /// No description provided for @channelsDeleteConfirmTitle.
   ///

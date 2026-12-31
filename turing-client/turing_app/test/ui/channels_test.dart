@@ -710,7 +710,12 @@ void main() {
           find.byKey(const Key('channelsAddBindingButton')),
         );
 
-        // Tick Slack consent first, then switch to Telegram — consent must reset!
+        // Enter a Slack bot token and tick Slack consent, then switch to
+        // Telegram — both the shared bot-token controller and consent must reset!
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateBotToken')),
+          'xoxb-stale-slack-secret-1234',
+        );
         await _tapVisible(tester, find.byKey(const Key('channelsCreateConsent')));
         expect(
           tester
@@ -724,6 +729,13 @@ void main() {
         await _tapVisible(
           tester,
           find.byKey(const Key('channelsCreatePlatform-telegram')),
+        );
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('channelsCreateBotToken')))
+              .controller!
+              .text,
+          isEmpty,
         );
         expect(
           tester
@@ -997,6 +1009,174 @@ void main() {
         await tester.tap(find.byKey(const Key('channelsConfirmRevoke')));
         await tester.pumpAndSettle();
         expect(api.revokedBindingIds, ['chb_tg']);
+      },
+    );
+
+    testWidgets(
+      'disables rotate button and uses generic revoke copy for unknown platform bindings',
+      (tester) async {
+        final api = _ChannelsApi(
+          bindings: [
+            ChannelBinding(
+              bindingId: 'chb_unk',
+              platform: ChannelPlatform.unknown,
+              displayName: 'Future Platform DM',
+              workspaceId: 'future',
+              ownerUserId: 'owner_1',
+              dmChannelId: 'dm_1',
+              sessionId: 'sess_unk',
+              status: ChannelBindingStatus.active,
+            ),
+          ],
+        );
+        await _pumpSection(tester, api);
+
+        expect(
+          tester
+              .widget<TextButton>(
+                find.byKey(const Key('channelsRotateTokens-chb_unk')),
+              )
+              .onPressed,
+          isNull,
+        );
+
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsRevokeBinding-chb_unk')),
+        );
+        expect(
+          find.text(
+            'Revoking immediately destroys the sealed tokens and stops channel ingestion and delivery for this binding.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.textContaining('Slack'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.textContaining('BotFather'),
+          ),
+          findsNothing,
+        );
+        await tester.tap(find.byKey(const Key('channelsConfirmRevoke')));
+        await tester.pumpAndSettle();
+        expect(api.revokedBindingIds, ['chb_unk']);
+      },
+    );
+
+    testWidgets(
+      'enforces exact Telegram numeric ID and Bot API token boundary conditions',
+      (tester) async {
+        final api = _ChannelsApi();
+        await _pumpSection(tester, api);
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsAddBindingButton')),
+        );
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsCreatePlatform-telegram')),
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateConsent')));
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDisplayName')),
+          'Boundary Telegram DM',
+        );
+
+        // Invalid owner IDs: 0 and leading zero.
+        for (final badId in const ['0', '012345']) {
+          await tester.enterText(
+            find.byKey(const Key('channelsCreateOwnerUserId')),
+            badId,
+          );
+          await tester.enterText(
+            find.byKey(const Key('channelsCreateDmChannelId')),
+            badId,
+          );
+          await tester.enterText(
+            find.byKey(const Key('channelsCreateBotToken')),
+            '12345:${'A' * 20}',
+          );
+          await _tapVisible(
+            tester,
+            find.byKey(const Key('channelsCreateSubmit')),
+          );
+          expect(
+            find.text(
+              'Owner user ID must be a positive numeric Telegram user ID.',
+            ),
+            findsOneWidget,
+            reason: 'badId=$badId must be rejected',
+          );
+          expect(api.createCalls, isEmpty);
+        }
+
+        // Exact max int64 ID (9223372036854775807) is valid, so invalid tokens
+        // hit token validation rather than ID validation.
+        const maxInt64 = '9223372036854775807';
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateOwnerUserId')),
+          maxInt64,
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateDmChannelId')),
+          maxInt64,
+        );
+        for (final badToken in [
+          'nocolontoken12345678901234567890',
+          '0:${'A' * 20}',
+          '12345:${'A' * 19}!',
+          '12345:${'A' * 19}',
+          '12345:${'A' * 257}',
+        ]) {
+          await tester.enterText(
+            find.byKey(const Key('channelsCreateBotToken')),
+            badToken,
+          );
+          await _tapVisible(
+            tester,
+            find.byKey(const Key('channelsCreateSubmit')),
+          );
+          expect(
+            find.text(
+              'Bot token must match Telegram Bot API format (<bot_id>:<secret>) with a 20–256 character secret.',
+            ),
+            findsOneWidget,
+            reason: 'badToken=$badToken must be rejected',
+          );
+          expect(api.createCalls, isEmpty);
+        }
+
+        // Exact 20-char and 256-char secrets with maxInt64 ID both succeed.
+        final minSecretToken = '12345:${'A' * 20}';
+        await tester.enterText(
+          find.byKey(const Key('channelsCreateBotToken')),
+          minSecretToken,
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsCreateSubmit')));
+        expect(api.createCalls, hasLength(1));
+        expect(api.createCalls.single.ownerUserId, maxInt64);
+        expect(api.createCalls.single.botToken, minSecretToken);
+
+        // Rotate with exact 256-char secret succeeds too.
+        final maxSecretToken = '12345:${'Z' * 256}';
+        await _tapVisible(
+          tester,
+          find.byKey(const Key('channelsRotateTokens-chb_1')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('channelsRotateBotToken')),
+          maxSecretToken,
+        );
+        await _tapVisible(tester, find.byKey(const Key('channelsRotateSubmit')));
+        expect(api.rotateCalls, hasLength(1));
+        expect(api.rotateCalls.single.botToken, maxSecretToken);
       },
     );
 

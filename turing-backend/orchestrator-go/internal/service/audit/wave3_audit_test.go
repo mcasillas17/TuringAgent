@@ -26,18 +26,20 @@ func TestWave3AndWatchAuditProjectionsAllowlistSafeFieldsAndDropSecrets(t *testi
 	}{
 		// MCPP-007 MCP 2026-07-28 user-answered form elicitation (4 actions)
 		{
-			id:        "w3_elicit_req",
-			actorType: "system",
-			action:    "mcp.elicitation.requested",
-			target:    "elicit_1",
-			payload:   `{"elicitation_id":"elicit_1","session_id":"sess_1","run_id":"run_1","operation_id":"mcpop_1","server_id":"mcpsrv_1","server_name":"forms-server","tool_name":"forms.search","endpoint_host":"mcp.forms.example","mode":"deferred_task","round_number":1,"request_count":1,"field_names":["environment","region"],"requestState":"SENTINEL_REQUEST_STATE","request_state":"SENTINEL_REQUEST_STATE","sealed_request_state":"SENTINEL_SEALED_STATE","task_id":"SENTINEL_TASK_HANDLE","answers":{"environment":"SENTINEL_USER_ANSWER"}}`,
+			id:            "w3_elicit_req",
+			correlationID: "run_1",
+			actorType:     "system",
+			action:        "mcp.elicitation.requested",
+			target:        "elicit_1",
+			payload:       `{"elicitation_id":"elicit_1","session_id":"sess_1","run_id":"run_1","operation_id":"mcpop_1","server_id":"mcpsrv_1","server_name":"forms-server","tool_name":"forms.search","endpoint_host":"mcp.forms.example","mode":"deferred_task","round_number":1,"request_count":1,"field_names":["step1.environment","step1.region"],"requestState":"SENTINEL_REQUEST_STATE","request_state":"SENTINEL_REQUEST_STATE","sealed_request_state":"SENTINEL_SEALED_STATE","task_id":"SENTINEL_TASK_HANDLE","answers":{"environment":"SENTINEL_USER_ANSWER"}}`,
 		},
 		{
-			id:        "w3_elicit_sub",
-			actorType: "client",
-			action:    "mcp.elicitation.submitted",
-			target:    "elicit_1",
-			payload:   `{"elicitation_id":"elicit_1","session_id":"sess_1","run_id":"run_1","operation_id":"mcpop_1","server_id":"mcpsrv_1","server_name":"forms-server","tool_name":"forms.search","endpoint_host":"mcp.forms.example","mode":"deferred_task","round_number":2,"action":"accept","egress_acknowledged":true,"answered_keys":["step1"],"answered_field_names":["environment","region"],"answer_bytes":42,"answers":{"environment":"SENTINEL_USER_ANSWER"},"content":{"region":"SENTINEL_FORM_VALUE"},"requestState":"SENTINEL_REQUEST_STATE","form_values":"SENTINEL_USER_ANSWER"}`,
+			id:            "w3_elicit_sub",
+			correlationID: "run_1",
+			actorType:     "client",
+			action:        "mcp.elicitation.submitted",
+			target:        "elicit_1",
+			payload:       `{"elicitation_id":"elicit_1","session_id":"sess_1","run_id":"run_1","operation_id":"mcpop_1","server_id":"mcpsrv_1","server_name":"forms-server","tool_name":"forms.search","endpoint_host":"mcp.forms.example","mode":"deferred_task","round_number":2,"action":"accept","egress_acknowledged":true,"answered_keys":["step1"],"answered_field_names":["step1.environment","step1.region"],"answer_bytes":42,"answers":{"environment":"SENTINEL_USER_ANSWER"},"content":{"region":"SENTINEL_FORM_VALUE"},"requestState":"SENTINEL_REQUEST_STATE","form_values":"SENTINEL_USER_ANSWER"}`,
 		},
 		{
 			id:        "w3_elicit_dec",
@@ -205,8 +207,8 @@ func TestWave3AndWatchAuditProjectionsAllowlistSafeFieldsAndDropSecrets(t *testi
 		elicitReq.Payload.GetPhase() != "round 1" ||
 		elicitReq.Payload.GetRequestId() != "mcpop_1" ||
 		len(elicitReq.Payload.GetScopes()) != 2 ||
-		elicitReq.Payload.GetScopes()[0] != "environment" ||
-		elicitReq.Payload.GetScopes()[1] != "region" {
+		elicitReq.Payload.GetScopes()[0] != "step1.environment" ||
+		elicitReq.Payload.GetScopes()[1] != "step1.region" {
 		t.Fatalf("unexpected mcp.elicitation.requested payload: %+v", elicitReq.Payload)
 	}
 
@@ -219,8 +221,8 @@ func TestWave3AndWatchAuditProjectionsAllowlistSafeFieldsAndDropSecrets(t *testi
 		elicitSub.Payload.GetStatus() != "accept" ||
 		elicitSub.Payload.GetRequestId() != "mcpop_1" ||
 		len(elicitSub.Payload.GetScopes()) != 2 ||
-		elicitSub.Payload.GetScopes()[0] != "environment" ||
-		elicitSub.Payload.GetScopes()[1] != "region" {
+		elicitSub.Payload.GetScopes()[0] != "step1.environment" ||
+		elicitSub.Payload.GetScopes()[1] != "step1.region" {
 		t.Fatalf("unexpected mcp.elicitation.submitted payload: %+v", elicitSub.Payload)
 	}
 
@@ -263,8 +265,8 @@ func TestWave3AndWatchAuditProjectionsAllowlistSafeFieldsAndDropSecrets(t *testi
 		p.GetStatus() != "disabled" {
 		t.Fatalf("watch.disabled payload = %+v", p)
 	}
-	if p := byID["w3_watch_mode"].Payload; p.GetStatus() != "observe" || p.GetPhase() != "unacknowledged" {
-		t.Fatalf("watch.mode.changed payload = %+v", p)
+	if p := byID["w3_watch_mode"].Payload; p.GetStatus() != "observe" || p.Phase != nil {
+		t.Fatalf("watch.mode.changed payload = %+v, want status=observe and nil phase", p)
 	}
 	if p := byID["w3_watch_auto"].Payload; p.GetStatus() != "auto" || p.GetPhase() != "acknowledged" {
 		t.Fatalf("watch.auto.enabled payload = %+v", p)
@@ -307,16 +309,26 @@ func TestMCPElicitationRoundAndFieldListBoundsFailClosed(t *testing.T) {
 
 	// Over-limit field_names (>32) and non-positive / malformed round_number
 	// must be omitted cleanly without failing the read or leaking other keys,
-	// while an exact 32-field form must be preserved in full.
+	// while an exact 32-field form, maximum 257-byte `<128>.<128>` qualified
+	// names, and dot-colliding duplicates (`"a.b.c"`, `"a.b.c"`) must all
+	// project cleanly (and 258-byte items must fail closed).
 	var exactFields []string
 	for i := 0; i < maxAuditElicitationFields; i++ {
-		exactFields = append(exactFields, `"f`+string(rune('a'+(i%26)))+string(rune('0'+(i/26)))+`"`)
+		exactFields = append(exactFields, `"req.f`+string(rune('a'+(i%26)))+string(rune('0'+(i/26)))+`"`)
 	}
-	tooManyFields := append(append([]string{}, exactFields...), `"f_overflow"`)
+	tooManyFields := append(append([]string{}, exactFields...), `"req.f_overflow"`)
+	maxQualified := strings.Repeat("k", 128) + "." + strings.Repeat("f", 128) // 257 bytes
+	overQualified := maxQualified + "x"                                       // 258 bytes
+
 	overPayload := `{"server_name":"forms","tool_name":"forms.run","round_number":0,"field_names":[` + strings.Join(tooManyFields, ",") + `],"answers":"SENTINEL_NEVER_LEAK"}`
 	exactPayload := `{"server_name":"forms","tool_name":"forms.run","round_number":2,"field_names":[` + strings.Join(exactFields, ",") + `],"requestState":"SENTINEL_NEVER_LEAK"}`
+	maxAndCollisionPayload := `{"server_name":"forms","tool_name":"forms.run","round_number":1,"action":"accept","answered_field_names":["` + maxQualified + `","a.b.c","a.b.c"],"answers":"SENTINEL_NEVER_LEAK"}`
+	overBytePayload := `{"server_name":"forms","tool_name":"forms.run","round_number":1,"field_names":["` + overQualified + `"],"answers":"SENTINEL_NEVER_LEAK"}`
+
 	insertAuditRow(t, database, "w3_elicit_bounds", "", "system", "", "mcp.elicitation.requested", "elicit_b", overPayload, canonicalTime(0))
 	insertAuditRow(t, database, "w3_elicit_exact", "", "system", "", "mcp.elicitation.requested", "elicit_e", exactPayload, canonicalTime(1))
+	insertAuditRow(t, database, "w3_elicit_max_coll", "", "client", "", "mcp.elicitation.submitted", "elicit_m", maxAndCollisionPayload, canonicalTime(2))
+	insertAuditRow(t, database, "w3_elicit_over_byte", "", "system", "", "mcp.elicitation.requested", "elicit_o", overBytePayload, canonicalTime(3))
 
 	resp, err := srv.ListAuditEntries(ctx, &turingv1.ListAuditEntriesRequest{
 		Order: turingv1.AuditOrder_AUDIT_ORDER_ASCENDING,
@@ -325,8 +337,8 @@ func TestMCPElicitationRoundAndFieldListBoundsFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListAuditEntries: %v", err)
 	}
-	if len(resp.Entries) != 2 {
-		t.Fatalf("got %d entries, want 2", len(resp.Entries))
+	if len(resp.Entries) != 4 {
+		t.Fatalf("got %d entries, want 4", len(resp.Entries))
 	}
 	raw, err := protojson.Marshal(resp)
 	if err != nil {
@@ -348,5 +360,13 @@ func TestMCPElicitationRoundAndFieldListBoundsFailClosed(t *testing.T) {
 	exact := resp.Entries[1].Payload
 	if exact.GetPhase() != "round 2" || len(exact.GetScopes()) != maxAuditElicitationFields {
 		t.Fatalf("exact-limit field_names should be preserved, got %+v", exact)
+	}
+	maxColl := resp.Entries[2].Payload
+	if len(maxColl.GetScopes()) != 2 || maxColl.GetScopes()[0] != maxQualified || maxColl.GetScopes()[1] != "a.b.c" {
+		t.Fatalf("257-byte qualified name and dot-collision dedup failed: got %v", maxColl.GetScopes())
+	}
+	overByte := resp.Entries[3].Payload
+	if len(overByte.GetScopes()) != 0 {
+		t.Fatalf("258-byte qualified field name should fail closed, got %v", overByte.GetScopes())
 	}
 }

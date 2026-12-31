@@ -182,11 +182,13 @@ const (
 	maxAuditFingerprintBytes = 64
 	maxAuditDeviceScopeBytes = 64
 	maxAuditDeviceScopes     = 16
-	// MCP form elicitation audit field bounds (MCPP-007). Match
-	// mcpwire.MaxElicitationTotalFieldsPerRound and
-	// mcpwire.MaxElicitationFieldNameBytes so valid forms are never dropped.
+	// MCP form elicitation audit field bounds (MCPP-007). Writers emit
+	// qualified `<requestKey>.<fieldName>` entries where each side is capped
+	// at 128 bytes (mcpwire.MaxElicitationInputKeyBytes + "." +
+	// mcpwire.MaxElicitationFieldNameBytes = 257) and up to 32 fields per
+	// round (mcpwire.MaxElicitationTotalFieldsPerRound).
 	maxAuditElicitationFields     = 32
-	maxAuditElicitationFieldBytes = 128
+	maxAuditElicitationFieldBytes = 257
 )
 
 // auditTimestampLayout is repository.FormatTimestamp's fixed-width layout. The
@@ -1037,7 +1039,7 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Method = auditString(object, "mode", maxAuditMethodBytes)
 		payload.Phase = auditElicitationRound(object)
 		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
-		payload.Scopes = auditStringList(object, "field_names", maxAuditElicitationFields, maxAuditElicitationFieldBytes)
+		payload.Scopes = auditElicitationFieldList(object, "field_names", maxAuditElicitationFields, maxAuditElicitationFieldBytes)
 	case "mcp.elicitation.submitted":
 		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
@@ -1046,7 +1048,7 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Phase = auditElicitationRound(object)
 		payload.Status = auditString(object, "action", maxAuditStatusBytes)
 		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
-		payload.Scopes = auditStringList(object, "answered_field_names", maxAuditElicitationFields, maxAuditElicitationFieldBytes)
+		payload.Scopes = auditElicitationFieldList(object, "answered_field_names", maxAuditElicitationFields, maxAuditElicitationFieldBytes)
 	case "mcp.elicitation.declined":
 		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
@@ -1068,7 +1070,9 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.RequestId = auditString(object, "connectionId", maxAuditRequestIDBytes)
 		payload.EndpointHost = auditString(object, "destination", maxAuditTargetMetadataBytes)
 		payload.Status = auditBoolStatus(object, "enabled", "enabled", "disabled")
-	case "watch.mode.changed", "watch.auto.enabled":
+	case "watch.mode.changed":
+		payload.Status = auditString(object, "mode", maxAuditStatusBytes)
+	case "watch.auto.enabled":
 		payload.Status = auditString(object, "mode", maxAuditStatusBytes)
 		payload.Phase = auditBoolStatus(object, "acknowledged", "acknowledged", "unacknowledged")
 	case "watch.resumed", "watch.deleted":
@@ -1326,6 +1330,33 @@ func auditInt64(object map[string]any, key string) *int64 {
 		return nil
 	}
 	return &value
+}
+
+// auditElicitationFieldList projects bounded `<requestKey>.<fieldName>` lists.
+// Unlike auditStringList (which rejects duplicates), dots are valid in both
+// request keys and field names so distinct pairs like ("a.b", "c") and
+// ("a", "b.c") legitimately produce the same joined string; duplicates are
+// collapsed rather than dropping the entire list, while non-strings, empty
+// values, over-bound entries, and control characters still fail closed.
+func auditElicitationFieldList(object map[string]any, key string, maxItems int, maxItemBytes int) []string {
+	raw, ok := object[key].([]any)
+	if !ok || len(raw) == 0 || len(raw) > maxItems {
+		return nil
+	}
+	out := make([]string, 0, len(raw))
+	seen := make(map[string]struct{}, len(raw))
+	for _, item := range raw {
+		value, ok := item.(string)
+		if !ok || value == "" || !structurallySafeAuditMetadata(value, maxItemBytes) {
+			return nil
+		}
+		if _, dup := seen[value]; dup {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 func auditElicitationRound(object map[string]any) *string {

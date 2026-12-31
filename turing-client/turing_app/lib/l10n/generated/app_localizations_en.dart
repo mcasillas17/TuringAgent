@@ -3286,7 +3286,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelsAppTokenHelper =>
-      'Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again.';
+      'Write-only Slack app-level token starting with xapp-. Sealed on the backend and never shown again. Requires TURING_SLACK_SOCKET_MODE_ENABLED=true on the backend to connect.';
 
   @override
   String get channelsBotTokenLabel => 'Slack bot token (xoxb-…)';
@@ -3300,7 +3300,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get channelsTelegramBotTokenHelper =>
-      'Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed.';
+      'Write-only token from BotFather in <bot_id>:<secret> format. Sealed on the backend and never shown again. Only one active poller per bot is allowed; requires TURING_TELEGRAM_POLLING_ENABLED=true on the backend to poll.';
 
   @override
   String get channelsSigningSecretLabel => 'Signing secret (optional)';
@@ -3437,6 +3437,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get channelsRevokeConfirmBodyTelegram =>
       'Revoking immediately destroys the sealed Telegram bot token and stops long-polling ingestion and delivery for this binding. Revoking here does not revoke the bot token in BotFather.';
+
+  @override
+  String get channelsRevokeConfirmBodyGeneric =>
+      'Revoking immediately destroys the sealed tokens and stops channel ingestion and delivery for this binding.';
 
   @override
   String channelsDeleteConfirmTitle(String name) {

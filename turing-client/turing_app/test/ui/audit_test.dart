@@ -1695,6 +1695,10 @@ void main() {
         await tapVisible(tester, find.text('MCP form input submitted'));
         expect(find.text('Answered fields'), findsOneWidget);
 
+        await tapVisible(tester, find.text('MCP form input refused'));
+        expect(find.text('Reason'), findsOneWidget);
+        expect(find.text('sensitive_field_refused'), findsOneWidget);
+
         await tapVisible(tester, find.text('Watch created'));
         expect(find.text('Actor scope'), findsOneWidget);
 
@@ -1715,6 +1719,133 @@ void main() {
 
         await tapVisible(tester, find.text('Watch thread detached'));
         expect(find.text('Watch thread ID'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renders the remaining 8 watch.* actions and quick-picks elicitation and watch actions from the filter menu',
+      (tester) async {
+        final api = _FakeAuditApi()
+          ..pages = [
+            AuditEntryPage(
+              entries: [
+                _entry(
+                  auditId: 'wt_upd',
+                  action: 'watch.updated',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    phase: 'anyone',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_dis',
+                  action: 'watch.disabled',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    requestId: 'conn_gh_2',
+                    endpointHost: 'https://api.github.com',
+                    status: 'disabled',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_mode',
+                  action: 'watch.mode.changed',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    status: 'observe',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_res',
+                  action: 'watch.resumed',
+                  actorType: 'client',
+                  payload: const AuditPayload(state: AuditPayloadState.present),
+                ),
+                _entry(
+                  auditId: 'wt_del',
+                  action: 'watch.deleted',
+                  actorType: 'client',
+                  payload: const AuditPayload(state: AuditPayloadState.present),
+                ),
+                _entry(
+                  auditId: 'wt_pd',
+                  action: 'watch.proposal.dismissed',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'wat_2',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_rw',
+                  action: 'watch.thread.rewatched',
+                  actorType: 'client',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'wat_2',
+                  ),
+                ),
+                _entry(
+                  auditId: 'wt_full',
+                  action: 'watch.thread.session_full',
+                  actorType: 'automation',
+                  payload: const AuditPayload(
+                    state: AuditPayloadState.present,
+                    displayName: 'wat_2',
+                    reason: 'thread_session_full',
+                  ),
+                ),
+              ],
+            ),
+          ];
+
+        await pumpAudit(tester, api, size: const Size(1200, 1400));
+        await tester.pumpAndSettle();
+
+        final palette = AppColors.of(tester.element(find.byType(AuditPage)));
+        Icon iconInRow(String rowKey) => tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(ValueKey(rowKey)),
+            matching: find.byType(Icon),
+          ).first,
+        );
+
+        expect(iconInRow('audit-row-0-wt_upd').icon, Icons.visibility_outlined);
+        expect(iconInRow('audit-row-0-wt_upd').color, palette.success);
+        expect(iconInRow('audit-row-1-wt_dis').color, palette.warning);
+        expect(iconInRow('audit-row-2-wt_mode').color, palette.success);
+        expect(iconInRow('audit-row-3-wt_res').color, palette.success);
+        expect(iconInRow('audit-row-4-wt_del').color, palette.warning);
+        expect(iconInRow('audit-row-5-wt_pd').color, palette.warning);
+        expect(iconInRow('audit-row-6-wt_rw').color, palette.success);
+        expect(iconInRow('audit-row-7-wt_full').color, palette.warning);
+
+        await tapVisible(tester, find.text('Watch updated'));
+        expect(find.text('Actor scope'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch disabled'));
+        expect(find.text('Connection ID'), findsOneWidget);
+        expect(find.text('Destination'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch mode changed'));
+        expect(find.text('Auto consent'), findsNothing);
+        expect(find.text('observe'), findsOneWidget);
+
+        await tapVisible(tester, find.text('Watch thread reached run limit'));
+        expect(find.text('Watch ID'), findsOneWidget);
+        expect(find.text('Reason'), findsOneWidget);
+
+        // Quick-pick mcp.elicitation.requested and watch.suspended from menu.
+        await tapVisible(tester, find.byKey(const ValueKey('audit-action-picker')));
+        await tapVisible(tester, find.text('mcp.elicitation.requested').last);
+        expect(api.calls.last.action, 'mcp.elicitation.requested');
+
+        await tapVisible(tester, find.byKey(const ValueKey('audit-action-picker')));
+        await tapVisible(tester, find.text('watch.suspended').last);
+        expect(api.calls.last.action, 'watch.suspended');
       },
     );
   });

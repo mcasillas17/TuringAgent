@@ -650,6 +650,42 @@ func TestTelegramChannelBindingValidationRotationAndMultiListenerCallbacks(t *te
 		t.Fatalf("rotated telegram binding = %+v, err=%v", rotated, err)
 	}
 
+	// Rotating to a different bot ID must update scope_snapshot_json so the
+	// one-poller-per-bot guard blocks the new bot ID and releases the old one.
+	const botBToken = "999888777:ZZZZyyyyXXXXwwwwVVVVuuuu1111"
+	if _, err := srv.RotateChannelBindingTokens(ctx, &turingv1.RotateChannelBindingTokensRequest{
+		BindingId: created.GetBindingId(),
+		BotToken:  botBToken,
+	}); err != nil {
+		t.Fatalf("rotate to bot B: %v", err)
+	}
+	if _, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Conflict Bot B",
+		OwnerUserId:         "789012",
+		DmChannelId:         "789012",
+		BotToken:            botBToken,
+		ConsentAcknowledged: true,
+	}); status.Code(err) != codes.AlreadyExists {
+		t.Fatalf("second binding on rotated bot B = %v, want AlreadyExists", err)
+	}
+	secondOnOldBot, err := srv.CreateChannelBinding(ctx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Reused Old Bot A",
+		OwnerUserId:         "789012",
+		DmChannelId:         "789012",
+		BotToken:            validToken2,
+		ConsentAcknowledged: true,
+	})
+	if err != nil {
+		t.Fatalf("second binding on freed old bot A failed: %v", err)
+	}
+	if _, err := srv.DeleteChannelBinding(ctx, &turingv1.DeleteChannelBindingRequest{
+		BindingId: secondOnOldBot.GetBindingId(),
+	}); err != nil {
+		t.Fatalf("cleanup second telegram binding: %v", err)
+	}
+
 	// Remote-routed session refuses channel turn (requires native TUR-003 consent).
 	extAgent, err := repo.CreateExternalAgent(ctx, repository.ExternalAgentInput{
 		DisplayName: "remote-test", Provider: "openai", BaseURL: "https://api.openai.com/v1", Model: "gpt-4o", CredentialRef: "OPENAI_API_KEY",
