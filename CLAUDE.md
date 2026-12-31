@@ -132,4 +132,6 @@ Act on the findings (or state why one is rejected) before pushing. Do not treat 
 
 ## Repo etiquette
 
-Work on an isolated git worktree + feature branch; open a PR into `main` (recent history is squash-merged PRs). Do not commit directly to `main`.
+Work on an isolated git worktree + feature branch; open a PR into `main` (recent history is squash-merged PRs). Do not commit directly to `main`. Multi-agent collaboration, worktree isolation, sync/rebase checks, and PR merge rules are imported from:
+
+@AGENTS.md
