@@ -7,10 +7,15 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/sessions"
 	"google.golang.org/grpc"
 )
+
+// RecallEmbedder aliases the orchestrator's local embedder interface for
+// cross-package deterministic evaluation tests without exposing internal packages.
+type RecallEmbedder = embeddings.Embedder
 
 // RecallStore exposes the real migrated store and SessionService to
 // cross-internal-package tests. It starts no app workers or external services.
@@ -49,6 +54,20 @@ func (s *RecallStore) Server() *grpc.Server {
 	server := grpc.NewServer()
 	turingv1.RegisterSessionServiceServer(server, s.service)
 	return server
+}
+
+func (s *RecallStore) SetEmbedder(embedder RecallEmbedder) {
+	s.service.SetEmbedder(embedder)
+}
+
+func (s *RecallStore) SyncPendingEmbeddings(ctx context.Context, embedder RecallEmbedder, limit int) (int, error) {
+	return s.repo.SyncPendingEmbeddings(ctx, embedder, limit)
+}
+
+func (s *RecallStore) EmbeddingCountForSession(ctx context.Context, sessionID string) (int, error) {
+	var count int
+	err := s.database.QueryRowContext(ctx, `SELECT COUNT(*) FROM message_embeddings WHERE session_id = ?`, sessionID).Scan(&count)
+	return count, err
 }
 
 // Seed is deliberately only corpus insertion, not retrieval. Binding explicit

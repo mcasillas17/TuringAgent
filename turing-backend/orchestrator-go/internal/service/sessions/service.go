@@ -13,6 +13,7 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/config"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/persisttime"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
@@ -32,6 +33,7 @@ type Server struct {
 	bus              *eventsvc.Bus
 	artifactCleaners []SessionArtifactCleaner
 	memoryCompletion repository.SessionDeletionCompletion
+	embedder         embeddings.Embedder
 	// artifactFinalizeTimeoutOverride replaces artifactCleanupTimeout for the
 	// detached manifest write when set (test-only, zero value unused in
 	// production). It lets a test prove the wrapper itself bounds a manifest
@@ -120,6 +122,12 @@ func (s *Server) RegisterArtifactCleaners(cleaners ...SessionArtifactCleaner) {
 // conversation Turing has just told them no longer exists.
 func (s *Server) SetMemoryReconcileCompletion(completion repository.SessionDeletionCompletion) {
 	s.memoryCompletion = completion
+}
+
+// SetEmbedder attaches an optional strictly local embedder for hybrid semantic
+// recall (MEM-013). Nil disables semantic retrieval and keeps lexical recall.
+func (s *Server) SetEmbedder(embedder embeddings.Embedder) {
+	s.embedder = embedder
 }
 
 // ResumePendingDeletions retries durable non-completed receipts. It is safe to
@@ -817,6 +825,92 @@ func (s *Server) SearchMessages(ctx context.Context, req *turingv1.SearchMessage
 	default:
 		return nil, status.Error(codes.InvalidArgument, "response_format is invalid")
 	}
+}
+
+// RecallMessages serves structured, one-call, server-ranked recall (MEM-004,
+// MEM-016, MEM-013). Every term is bound safely as literal text; FTS5 operators
+// cannot be injected.
+func (s *Server) RecallMessages(ctx context.Context, req *turingv1.RecallMessagesRequest) (*turingv1.RecallMessagesResponse, error) {
+	if req == nil {
+		return nil, status.Error(codes.InvalidArgument, "request is required")
+	}
+	var matchMode string
+	switch req.GetMatchMode() {
+	case turingv1.RecallMatchMode_RECALL_MATCH_MODE_UNSPECIFIED,
+		turingv1.RecallMatchMode_RECALL_MATCH_MODE_TERMS:
+		matchMode = repository.RecallMatchModeTerms
+	case turingv1.RecallMatchMode_RECALL_MATCH_MODE_PHRASE:
+		matchMode = repository.RecallMatchModePhrase
+	default:
+		return nil, status.Error(codes.InvalidArgument, "match_mode is invalid")
+	}
+	for _, field := range []struct {
+		name  string
+		value string
+	}{
+		{"include_session_id", req.GetIncludeSessionId()},
+		{"exclude_session_id", req.GetExcludeSessionId()},
+		{"current_session_id", req.GetCurrentSessionId()},
+	} {
+		if field.value != "" && !validSessionID(field.value) {
+			return nil, status.Errorf(codes.InvalidArgument, "%s is invalid", field.name)
+		}
+	}
+	var createdAfter, createdBefore *time.Time
+	if ts := req.GetCreatedAfter(); ts != nil {
+		if !ts.IsValid() {
+			return nil, status.Error(codes.InvalidArgument, "created_after is invalid")
+		}
+		t := ts.AsTime().UTC()
+		createdAfter = &t
+	}
+	if ts := req.GetCreatedBefore(); ts != nil {
+		if !ts.IsValid() {
+			return nil, status.Error(codes.InvalidArgument, "created_before is invalid")
+		}
+		t := ts.AsTime().UTC()
+		createdBefore = &t
+	}
+	var roles, contentTypes []string
+	if filter := req.GetFilter(); filter != nil {
+		roles = filter.GetRoles()
+		contentTypes = filter.GetContentTypes()
+	}
+	hits, err := s.repo.RecallMessages(ctx, repository.RecallMessagesInput{
+		Terms:            req.GetTerms(),
+		MatchMode:        matchMode,
+		IncludeSessionID: req.GetIncludeSessionId(),
+		ExcludeSessionID: req.GetExcludeSessionId(),
+		CurrentSessionID: req.GetCurrentSessionId(),
+		Roles:            roles,
+		ContentTypes:     contentTypes,
+		CreatedAfter:     createdAfter,
+		CreatedBefore:    createdBefore,
+		Limit:            int(req.GetLimit()),
+		SemanticQuery:    req.GetSemanticQuery(),
+		Embedder:         s.embedder,
+	})
+	if err != nil {
+		if errors.Is(err, repository.ErrInvalidRecallRequest) {
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		}
+		return nil, searchMessagesError(err)
+	}
+	return &turingv1.RecallMessagesResponse{Hits: mapRecallHits(hits)}, nil
+}
+
+func mapRecallHits(hits []repository.RecallHit) []*turingv1.RecallHit {
+	out := make([]*turingv1.RecallHit, 0, len(hits))
+	for _, hit := range hits {
+		out = append(out, &turingv1.RecallHit{
+			Message:      mapMessage(hit.Message.SessionID, hit.Message),
+			Score:        hit.Score,
+			MatchedTerms: int32(hit.MatchedTerms),
+			Snippet:      hit.Snippet,
+			MatchSources: append([]string(nil), hit.MatchSources...),
+		})
+	}
+	return out
 }
 
 // searchMessagesError turns any search failure into one opaque status.

@@ -90,6 +90,13 @@ class SessionServiceClient extends $grpc.Client {
     return $createUnaryCall(_$searchMessages, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.RecallMessagesResponse> recallMessages(
+    $0.RecallMessagesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$recallMessages, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.GetConfigResponse> getConfig(
     $0.GetConfigRequest request, {
     $grpc.CallOptions? options,
@@ -175,6 +182,11 @@ class SessionServiceClient extends $grpc.Client {
           '/turing.v1.SessionService/SearchMessages',
           ($0.SearchMessagesRequest value) => value.writeToBuffer(),
           $0.SearchMessagesResponse.fromBuffer);
+  static final _$recallMessages =
+      $grpc.ClientMethod<$0.RecallMessagesRequest, $0.RecallMessagesResponse>(
+          '/turing.v1.SessionService/RecallMessages',
+          ($0.RecallMessagesRequest value) => value.writeToBuffer(),
+          $0.RecallMessagesResponse.fromBuffer);
   static final _$getConfig =
       $grpc.ClientMethod<$0.GetConfigRequest, $0.GetConfigResponse>(
           '/turing.v1.SessionService/GetConfig',
@@ -283,6 +295,15 @@ abstract class SessionServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.SearchMessagesRequest.fromBuffer(value),
         ($0.SearchMessagesResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RecallMessagesRequest,
+            $0.RecallMessagesResponse>(
+        'RecallMessages',
+        recallMessages_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RecallMessagesRequest.fromBuffer(value),
+        ($0.RecallMessagesResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.GetConfigRequest, $0.GetConfigResponse>(
         'GetConfig',
         getConfig_Pre,
@@ -404,6 +425,15 @@ abstract class SessionServiceBase extends $grpc.Service {
 
   $async.Future<$0.SearchMessagesResponse> searchMessages(
       $grpc.ServiceCall call, $0.SearchMessagesRequest request);
+
+  $async.Future<$0.RecallMessagesResponse> recallMessages_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RecallMessagesRequest> $request) async {
+    return recallMessages($call, await $request);
+  }
+
+  $async.Future<$0.RecallMessagesResponse> recallMessages(
+      $grpc.ServiceCall call, $0.RecallMessagesRequest request);
 
   $async.Future<$0.GetConfigResponse> getConfig_Pre($grpc.ServiceCall $call,
       $async.Future<$0.GetConfigRequest> $request) async {

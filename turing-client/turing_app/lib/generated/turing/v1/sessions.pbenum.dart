@@ -109,5 +109,35 @@ class SearchMessagesResponseFormat extends $pb.ProtobufEnum {
   const SearchMessagesResponseFormat._(super.value, super.name);
 }
 
+/// Selects how RecallMessages matches repeated validated terms.
+class RecallMatchMode extends $pb.ProtobufEnum {
+  /// Defaults to RECALL_MATCH_MODE_TERMS.
+  static const RecallMatchMode RECALL_MATCH_MODE_UNSPECIFIED =
+      RecallMatchMode._(
+          0, _omitEnumNames ? '' : 'RECALL_MATCH_MODE_UNSPECIFIED');
+
+  /// Matches any validated term, ranked by distinct matched terms, recency, and
+  /// relevance (plus optional local semantic similarity when enabled).
+  static const RecallMatchMode RECALL_MATCH_MODE_TERMS =
+      RecallMatchMode._(1, _omitEnumNames ? '' : 'RECALL_MATCH_MODE_TERMS');
+
+  /// Matches every validated term as a literal phrase.
+  static const RecallMatchMode RECALL_MATCH_MODE_PHRASE =
+      RecallMatchMode._(2, _omitEnumNames ? '' : 'RECALL_MATCH_MODE_PHRASE');
+
+  static const $core.List<RecallMatchMode> values = <RecallMatchMode>[
+    RECALL_MATCH_MODE_UNSPECIFIED,
+    RECALL_MATCH_MODE_TERMS,
+    RECALL_MATCH_MODE_PHRASE,
+  ];
+
+  static final $core.List<RecallMatchMode?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static RecallMatchMode? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const RecallMatchMode._(super.value, super.name);
+}
+
 const $core.bool _omitEnumNames =
     $core.bool.fromEnvironment('protobuf.omit_enum_names');

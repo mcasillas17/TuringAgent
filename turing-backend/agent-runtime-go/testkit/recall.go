@@ -60,6 +60,13 @@ func (s observedSearcher) SearchMessages(ctx context.Context, query, sessionID, 
 	return rows, err
 }
 
+func (s observedSearcher) RecallMessages(ctx context.Context, req memory.RecallRequest) ([]memory.RecalledHit, error) {
+	s.result.Queries++
+	hits, err := s.client.RecallMessages(ctx, req)
+	s.result.Rows += len(hits)
+	return hits, err
+}
+
 type observedRecaller struct {
 	real     *memory.Recaller
 	result   *RecallExecution

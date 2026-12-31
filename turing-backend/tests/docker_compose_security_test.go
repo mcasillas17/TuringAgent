@@ -281,6 +281,11 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"OLLAMA_CONTEXT_WINDOW_TOKENS",
 			"TURING_LOCAL_MODEL",
 			"TURING_LOCAL_CONTEXT_WINDOW_TOKENS",
+			"TURING_LOCAL_EMBEDDINGS_ENABLED",
+			"TURING_LOCAL_EMBEDDINGS_ENGINE",
+			"TURING_LOCAL_EMBEDDINGS_URL",
+			"TURING_LOCAL_EMBEDDINGS_MODEL",
+			"TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS",
 			"OPENAI_BASE_URL",
 			"OPENAI_MODEL",
 			"OPENAI_CONTEXT_WINDOW_TOKENS",
@@ -605,12 +610,13 @@ func TestEveryComposeServiceUsesLeastPrivilegeRuntime(t *testing.T) {
 	}
 	policies := map[string]composeRuntimePolicy{
 		"turing-orchestrator": {
-			user:     "${HOST_UID:?Use scripts/compose.sh to launch}:${HOST_GID:?Use scripts/compose.sh to launch}",
-			volumes:  []string{"../data:/app/data", "../skills:/skills", "../mcp:/mcp:ro", "../memory:/memory", "../team:/team:ro"},
-			tmpfs:    []string{"/dev/shm:ro,nosuid,nodev,noexec,size=64k"},
-			ports:    []string{"127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}"},
-			expose:   []string{"3001"},
-			networks: []string{"net-system", "net-files", "net-mcp-registry"},
+			user:       "${HOST_UID:?Use scripts/compose.sh to launch}:${HOST_GID:?Use scripts/compose.sh to launch}",
+			volumes:    []string{"../data:/app/data", "../skills:/skills", "../mcp:/mcp:ro", "../memory:/memory", "../team:/team:ro"},
+			tmpfs:      []string{"/dev/shm:ro,nosuid,nodev,noexec,size=64k"},
+			ports:      []string{"127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}"},
+			expose:     []string{"3001"},
+			networks:   []string{"net-system", "net-files", "net-mcp-registry"},
+			extraHosts: []string{"host.docker.internal:host-gateway"},
 		},
 		"turing-agent-runtime-general": {
 			user:       "turing-agent-runtime:turing-agent-runtime",

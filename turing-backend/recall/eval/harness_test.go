@@ -256,7 +256,7 @@ func TestRealRecallAdapters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.RequestCount != 1 || got.Queries != 2 || got.Rows != 2 || len(got.Passes) != 1 {
+	if got.RequestCount != 1 || got.Queries != 1 || got.Rows != 2 || len(got.Passes) != 1 {
 		t.Fatalf("real execution observations: %+v", got)
 	}
 	pass := got.Passes[0]

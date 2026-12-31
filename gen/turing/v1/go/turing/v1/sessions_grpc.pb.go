@@ -27,6 +27,7 @@ const (
 	SessionService_ListMessages_FullMethodName                = "/turing.v1.SessionService/ListMessages"
 	SessionService_DeleteMessage_FullMethodName               = "/turing.v1.SessionService/DeleteMessage"
 	SessionService_SearchMessages_FullMethodName              = "/turing.v1.SessionService/SearchMessages"
+	SessionService_RecallMessages_FullMethodName              = "/turing.v1.SessionService/RecallMessages"
 	SessionService_GetConfig_FullMethodName                   = "/turing.v1.SessionService/GetConfig"
 	SessionService_ListAgents_FullMethodName                  = "/turing.v1.SessionService/ListAgents"
 	SessionService_ListTools_FullMethodName                   = "/turing.v1.SessionService/ListTools"
@@ -47,6 +48,7 @@ type SessionServiceClient interface {
 	ListMessages(ctx context.Context, in *ListMessagesRequest, opts ...grpc.CallOption) (*ListMessagesResponse, error)
 	DeleteMessage(ctx context.Context, in *DeleteMessageRequest, opts ...grpc.CallOption) (*DeleteMessageResponse, error)
 	SearchMessages(ctx context.Context, in *SearchMessagesRequest, opts ...grpc.CallOption) (*SearchMessagesResponse, error)
+	RecallMessages(ctx context.Context, in *RecallMessagesRequest, opts ...grpc.CallOption) (*RecallMessagesResponse, error)
 	GetConfig(ctx context.Context, in *GetConfigRequest, opts ...grpc.CallOption) (*GetConfigResponse, error)
 	ListAgents(ctx context.Context, in *ListAgentsRequest, opts ...grpc.CallOption) (*ListAgentsResponse, error)
 	ListTools(ctx context.Context, in *ListToolsRequest, opts ...grpc.CallOption) (*ListToolsResponse, error)
@@ -143,6 +145,16 @@ func (c *sessionServiceClient) SearchMessages(ctx context.Context, in *SearchMes
 	return out, nil
 }
 
+func (c *sessionServiceClient) RecallMessages(ctx context.Context, in *RecallMessagesRequest, opts ...grpc.CallOption) (*RecallMessagesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecallMessagesResponse)
+	err := c.cc.Invoke(ctx, SessionService_RecallMessages_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *sessionServiceClient) GetConfig(ctx context.Context, in *GetConfigRequest, opts ...grpc.CallOption) (*GetConfigResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetConfigResponse)
@@ -215,6 +227,7 @@ type SessionServiceServer interface {
 	ListMessages(context.Context, *ListMessagesRequest) (*ListMessagesResponse, error)
 	DeleteMessage(context.Context, *DeleteMessageRequest) (*DeleteMessageResponse, error)
 	SearchMessages(context.Context, *SearchMessagesRequest) (*SearchMessagesResponse, error)
+	RecallMessages(context.Context, *RecallMessagesRequest) (*RecallMessagesResponse, error)
 	GetConfig(context.Context, *GetConfigRequest) (*GetConfigResponse, error)
 	ListAgents(context.Context, *ListAgentsRequest) (*ListAgentsResponse, error)
 	ListTools(context.Context, *ListToolsRequest) (*ListToolsResponse, error)
@@ -254,6 +267,9 @@ func (UnimplementedSessionServiceServer) DeleteMessage(context.Context, *DeleteM
 }
 func (UnimplementedSessionServiceServer) SearchMessages(context.Context, *SearchMessagesRequest) (*SearchMessagesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SearchMessages not implemented")
+}
+func (UnimplementedSessionServiceServer) RecallMessages(context.Context, *RecallMessagesRequest) (*RecallMessagesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecallMessages not implemented")
 }
 func (UnimplementedSessionServiceServer) GetConfig(context.Context, *GetConfigRequest) (*GetConfigResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetConfig not implemented")
@@ -438,6 +454,24 @@ func _SessionService_SearchMessages_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SessionService_RecallMessages_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecallMessagesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SessionServiceServer).RecallMessages(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SessionService_RecallMessages_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SessionServiceServer).RecallMessages(ctx, req.(*RecallMessagesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _SessionService_GetConfig_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetConfigRequest)
 	if err := dec(in); err != nil {
@@ -584,6 +618,10 @@ var SessionService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SearchMessages",
 			Handler:    _SessionService_SearchMessages_Handler,
+		},
+		{
+			MethodName: "RecallMessages",
+			Handler:    _SessionService_RecallMessages_Handler,
 		},
 		{
 			MethodName: "GetConfig",

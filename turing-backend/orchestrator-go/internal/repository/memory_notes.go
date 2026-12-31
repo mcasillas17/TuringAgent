@@ -12,6 +12,7 @@ import (
 	"time"
 
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/embeddings"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/memoryfiles"
 )
@@ -119,6 +120,20 @@ func (r *Repository) SearchMemoryNotes(ctx context.Context, query string, limit 
 // sensitivity rules and explicit destination overrides. Unknown destinations
 // fail closed to an empty result.
 func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, limit int, scope MemorySearchScope) ([]MemorySearchHit, error) {
+	return r.SearchMemoryNotesHybrid(ctx, query, limit, scope, nil)
+}
+
+// SearchMemoryNotesHybrid searches accepted memory using FTS5, explicit CJK
+// bigrams (MEM-016), and optional strictly local semantic cosine retrieval
+// (MEM-013) under the exact same destination sensitivity and override policy.
+// When embedder is nil, fails, or times out, it returns lexical matches only.
+func (r *Repository) SearchMemoryNotesHybrid(
+	ctx context.Context,
+	query string,
+	limit int,
+	scope MemorySearchScope,
+	embedder embeddings.Embedder,
+) ([]MemorySearchHit, error) {
 	if limit <= 0 || limit > maxMemorySearchLimit {
 		return nil, fmt.Errorf("%w: limit is outside 1..%d", ErrMemorySearchQuery, maxMemorySearchLimit)
 	}
@@ -135,6 +150,52 @@ func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, 
 	if destKind == "" {
 		destKind = backendegress.DestinationLocal
 	}
+	if destKind != backendegress.DestinationLocal && !backendegress.ValidSensitivityDestinationKind(destKind) {
+		return []MemorySearchHit{}, nil
+	}
+	normDest := strings.TrimSpace(scope.Destination)
+	if destKind == backendegress.DestinationRemoteModel {
+		normDest = strings.ToLower(normDest)
+	}
+
+	hits, err := r.searchMemoryNotesFTS(ctx, sanitized, limit, destKind, normDest)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]struct{}, len(hits))
+	for _, hit := range hits {
+		seen[hit.Note.NoteID] = struct{}{}
+	}
+
+	if containsCJK(sanitized) && len(hits) < limit {
+		cjkHits, err := r.searchMemoryNotesCJK(ctx, sanitized, limit-len(hits), destKind, normDest, seen)
+		if err != nil {
+			return nil, err
+		}
+		for _, hit := range cjkHits {
+			seen[hit.Note.NoteID] = struct{}{}
+			hits = append(hits, hit)
+		}
+	}
+
+	if embedder != nil && len(hits) < limit {
+		semanticHits := r.searchMemoryNotesSemantic(ctx, sanitized, limit-len(hits), destKind, normDest, seen, embedder)
+		hits = append(hits, semanticHits...)
+	}
+
+	if len(hits) > limit {
+		hits = hits[:limit]
+	}
+	return hits, nil
+}
+
+func (r *Repository) searchMemoryNotesFTS(
+	ctx context.Context,
+	sanitized string,
+	limit int,
+	destKind string,
+	normDest string,
+) ([]MemorySearchHit, error) {
 	if destKind == backendegress.DestinationLocal {
 		rows, err := r.db.QueryContext(ctx, `
 			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
@@ -171,13 +232,6 @@ func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, 
 		return hits, rows.Err()
 	}
 
-	if !backendegress.ValidSensitivityDestinationKind(destKind) {
-		return []MemorySearchHit{}, nil
-	}
-	normDest := strings.TrimSpace(scope.Destination)
-	if destKind == backendegress.DestinationRemoteModel {
-		normDest = strings.ToLower(normDest)
-	}
 	sensitivityPredicate := `n.sensitivity = 'agent_shareable'`
 	if destKind == backendegress.DestinationRemoteModel {
 		sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
@@ -234,6 +288,263 @@ func (r *Repository) SearchMemoryNotesScoped(ctx context.Context, query string, 
 		hits = append(hits, MemorySearchHit{Note: note, OverrideUsed: overrideUsed})
 	}
 	return hits, rows.Err()
+}
+
+func (r *Repository) searchMemoryNotesCJK(
+	ctx context.Context,
+	sanitized string,
+	remaining int,
+	destKind string,
+	normDest string,
+	seen map[string]struct{},
+) ([]MemorySearchHit, error) {
+	grams := cjkBigrams(sanitized)
+	if len(grams) == 0 || remaining <= 0 {
+		return nil, nil
+	}
+	placeholders := make([]string, len(grams))
+	args := make([]any, 0, len(grams)+10)
+	for i, gram := range grams {
+		placeholders[i] = "?"
+		args = append(args, gram)
+	}
+
+	var sb strings.Builder
+	if destKind == backendegress.DestinationLocal {
+		sb.WriteString(`
+			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
+			       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
+			       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at, -1
+			FROM memory_note_cjk_bigrams b
+			JOIN memory_notes n ON n.id = b.note_id
+			WHERE b.gram IN (` + strings.Join(placeholders, ",") + `)
+			  AND n.status IN (?, ?)
+			  AND n.superseded_at IS NULL
+			  AND n.superseded_by_note_id IS NULL
+			  AND n.path LIKE ? ESCAPE '\'`)
+		args = append(args, MemoryNoteStatusManaged, MemoryNoteStatusUnmanaged, memoryfiles.BeliefsDirName+"/%")
+	} else {
+		sensitivityPredicate := `n.sensitivity = 'agent_shareable'`
+		if destKind == backendegress.DestinationRemoteModel {
+			sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
+		}
+		sb.WriteString(`
+			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
+			       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
+			       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at,
+			       COALESCE(ov.allowed, -1)
+			FROM memory_note_cjk_bigrams b
+			JOIN memory_notes n ON n.id = b.note_id
+			LEFT JOIN memory_sensitivity_overrides ov
+			  ON ov.target_kind = 'note'
+			 AND ov.target_id = n.id
+			 AND ov.destination_kind = ?
+			 AND ov.destination = ?
+			 AND ? <> ''
+			WHERE b.gram IN (` + strings.Join(placeholders, ",") + `)
+			  AND n.status IN (?, ?)
+			  AND n.superseded_at IS NULL
+			  AND n.superseded_by_note_id IS NULL
+			  AND n.path LIKE ? ESCAPE '\'
+			  AND (ov.allowed = 1 OR (ov.allowed IS NULL AND ` + sensitivityPredicate + `))`)
+		// Prepend override join args before the WHERE IN placeholders.
+		joinArgs := []any{destKind, normDest, normDest}
+		args = append(joinArgs, args...)
+		args = append(args, MemoryNoteStatusManaged, MemoryNoteStatusUnmanaged, memoryfiles.BeliefsDirName+"/%")
+	}
+	for _, tok := range nonCJKTokens(sanitized) {
+		sb.WriteString(` AND instr(lower(n.content), lower(?)) > 0`)
+		args = append(args, tok)
+	}
+	sb.WriteString(`
+		GROUP BY n.id
+		HAVING COUNT(DISTINCT b.gram) = ?
+		ORDER BY SUM(b.tf) DESC, length(n.content) ASC, n.id ASC
+		LIMIT ?`)
+	args = append(args, len(grams), max(remaining*4, 100))
+
+	rows, err := r.db.QueryContext(ctx, sb.String(), args...)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	hits := make([]MemorySearchHit, 0, remaining)
+	for rows.Next() {
+		var note MemoryNote
+		var overrideAllowed int
+		if err := rows.Scan(
+			&note.NoteID, &note.Path, &note.Content, &note.ContentHash,
+			&note.Status, &note.Sensitivity,
+			&note.CurrentRevisionID, &note.SupersededByNoteID,
+			&note.SupersededAt, &note.CreatedAt, &note.UpdatedAt,
+			&overrideAllowed,
+		); err != nil {
+			return nil, err
+		}
+		if _, exists := seen[note.NoteID]; exists {
+			continue
+		}
+		if !cjkPhraseMatches(note.Content, sanitized) {
+			continue
+		}
+		overrideUsed := destKind != backendegress.DestinationLocal &&
+			overrideAllowed == 1 && !backendegress.SensitivityPermitsDestination(note.Sensitivity, destKind)
+		hits = append(hits, MemorySearchHit{Note: note, OverrideUsed: overrideUsed})
+		if len(hits) >= remaining {
+			break
+		}
+	}
+	return hits, rows.Err()
+}
+
+func (r *Repository) searchMemoryNotesSemantic(
+	ctx context.Context,
+	query string,
+	remaining int,
+	destKind string,
+	normDest string,
+	seen map[string]struct{},
+	embedder embeddings.Embedder,
+) []MemorySearchHit {
+	if remaining <= 0 || embedder == nil {
+		return nil
+	}
+	model := strings.TrimSpace(embedder.Model())
+	if model == "" {
+		return nil
+	}
+	embedCtx, embedCancel := boundedEmbedContext(ctx)
+	queryVec, err := embeddings.EmbedQueryText(embedCtx, embedder, query)
+	embedCancel()
+	if err != nil {
+		return nil
+	}
+	_, queryNorm, err := embeddings.EncodeVector(queryVec)
+	if err != nil || queryNorm <= 0 {
+		return nil
+	}
+
+	var (
+		sqlQuery string
+		args     []any
+	)
+	if destKind == backendegress.DestinationLocal {
+		sqlQuery = `
+			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
+			       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
+			       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at,
+			       -1, e.dimensions, e.content_hash, e.vector_blob, e.norm
+			FROM memory_embeddings e
+			JOIN memory_notes n ON n.id = e.note_id
+			WHERE e.model = ?
+			  AND n.status IN (?, ?)
+			  AND n.superseded_at IS NULL
+			  AND n.superseded_by_note_id IS NULL
+			  AND n.path LIKE ? ESCAPE '\'
+			ORDER BY n.updated_at DESC, n.id ASC
+			LIMIT ?`
+		args = []any{model, MemoryNoteStatusManaged, MemoryNoteStatusUnmanaged, memoryfiles.BeliefsDirName + "/%", maxSemanticScanRows}
+	} else {
+		sensitivityPredicate := `n.sensitivity = 'agent_shareable'`
+		if destKind == backendegress.DestinationRemoteModel {
+			sensitivityPredicate = `n.sensitivity IN ('remote_ok', 'agent_shareable')`
+		}
+		sqlQuery = `
+			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
+			       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
+			       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at,
+			       COALESCE(ov.allowed, -1), e.dimensions, e.content_hash, e.vector_blob, e.norm
+			FROM memory_embeddings e
+			JOIN memory_notes n ON n.id = e.note_id
+			LEFT JOIN memory_sensitivity_overrides ov
+			  ON ov.target_kind = 'note'
+			 AND ov.target_id = n.id
+			 AND ov.destination_kind = ?
+			 AND ov.destination = ?
+			 AND ? <> ''
+			WHERE e.model = ?
+			  AND n.status IN (?, ?)
+			  AND n.superseded_at IS NULL
+			  AND n.superseded_by_note_id IS NULL
+			  AND n.path LIKE ? ESCAPE '\'
+			  AND (ov.allowed = 1 OR (ov.allowed IS NULL AND ` + sensitivityPredicate + `))
+			ORDER BY n.updated_at DESC, n.id ASC
+			LIMIT ?`
+		args = []any{
+			destKind, normDest, normDest,
+			model, MemoryNoteStatusManaged, MemoryNoteStatusUnmanaged,
+			memoryfiles.BeliefsDirName + "/%", maxSemanticScanRows,
+		}
+	}
+
+	rows, err := r.db.QueryContext(ctx, sqlQuery, args...)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = rows.Close() }()
+
+	type scoredNote struct {
+		hit   MemorySearchHit
+		score float64
+	}
+	var candidates []scoredNote
+	for rows.Next() {
+		var (
+			note            MemoryNote
+			overrideAllowed int
+			dims            int
+			storedHash      string
+			blob            []byte
+			norm            float64
+		)
+		if err := rows.Scan(
+			&note.NoteID, &note.Path, &note.Content, &note.ContentHash,
+			&note.Status, &note.Sensitivity,
+			&note.CurrentRevisionID, &note.SupersededByNoteID,
+			&note.SupersededAt, &note.CreatedAt, &note.UpdatedAt,
+			&overrideAllowed, &dims, &storedHash, &blob, &norm,
+		); err != nil {
+			return nil
+		}
+		if _, exists := seen[note.NoteID]; exists {
+			continue
+		}
+		if dims != len(queryVec) || storedHash != embeddings.ContentHash(note.Content) {
+			continue
+		}
+		vec, err := embeddings.DecodeVector(blob, dims)
+		if err != nil {
+			continue
+		}
+		sim := embeddings.CosineSimilarity(queryVec, queryNorm, vec, norm)
+		if sim < minSemanticCosine {
+			continue
+		}
+		overrideUsed := destKind != backendegress.DestinationLocal &&
+			overrideAllowed == 1 && !backendegress.SensitivityPermitsDestination(note.Sensitivity, destKind)
+		candidates = append(candidates, scoredNote{
+			hit:   MemorySearchHit{Note: note, OverrideUsed: overrideUsed},
+			score: sim,
+		})
+	}
+	if rows.Err() != nil || len(candidates) == 0 {
+		return nil
+	}
+	sort.Slice(candidates, func(i, j int) bool {
+		if candidates[i].score != candidates[j].score {
+			return candidates[i].score > candidates[j].score
+		}
+		return candidates[i].hit.Note.NoteID < candidates[j].hit.Note.NoteID
+	})
+	if len(candidates) > remaining {
+		candidates = candidates[:remaining]
+	}
+	out := make([]MemorySearchHit, len(candidates))
+	for i, c := range candidates {
+		out[i] = c.hit
+	}
+	return out
 }
 
 // MemoryNoteByID reads one index row.

@@ -109,6 +109,11 @@ var table = []Key{
 	setting("OLLAMA_KEEP_ALIVE", sectionLocal, Duration),
 	setting("TURING_LOCAL_CONTEXT_WINDOW_TOKENS", sectionLocal, Number).replaces("OLLAMA_CONTEXT_WINDOW_TOKENS"),
 	setting("TURING_LOCAL_MAX_OUTPUT_TOKENS", sectionLocal, Number).replaces("OLLAMA_MAX_OUTPUT_TOKENS"),
+	wiring("TURING_LOCAL_EMBEDDINGS_ENABLED", Boolean),
+	wiring("TURING_LOCAL_EMBEDDINGS_ENGINE", Choice).withChoices("ollama", "openai"),
+	wiring("TURING_LOCAL_EMBEDDINGS_URL", URL),
+	wiring("TURING_LOCAL_EMBEDDINGS_MODEL", Text),
+	wiring("TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS", Number),
 
 	setting("OPENAI_BASE_URL", sectionRemote, URL),
 	setting("OPENAI_API_KEY", sectionRemote, Secret),

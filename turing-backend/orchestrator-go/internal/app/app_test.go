@@ -412,6 +412,14 @@ func TestApprovalConsumerIdentityCannotReachRuntimeOnlyMethods(t *testing.T) {
 	if _, err := sessionClient.SearchMessages(approvalConsumerCtx, &turingv1.SearchMessagesRequest{Query: "x"}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("approval-consumer SearchMessages error = %v, want PermissionDenied", err)
 	}
+	if _, err := sessionClient.RecallMessages(approvalConsumerCtx, &turingv1.RecallMessagesRequest{Terms: []string{"x"}}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("approval-consumer RecallMessages error = %v, want PermissionDenied", err)
+	}
+	// Runtime identity MUST be allowed to reach RecallMessages (MEM-004).
+	runtimeCtx := metadata.NewOutgoingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+"internal"))
+	if _, err := sessionClient.RecallMessages(runtimeCtx, &turingv1.RecallMessagesRequest{Terms: []string{"x"}}); err != nil {
+		t.Fatalf("runtime RecallMessages error = %v, want nil", err)
+	}
 
 	approvalClient := turingv1.NewApprovalServiceClient(conn)
 	if _, err := approvalClient.GetApprovalForRuntime(approvalConsumerCtx, &turingv1.GetApprovalForRuntimeRequest{ApprovalId: "missing"}); status.Code(err) != codes.PermissionDenied {

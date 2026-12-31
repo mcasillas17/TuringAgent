@@ -863,6 +863,14 @@ func (r *Repository) searchMessageHits(
 	limit int,
 	entropy io.Reader,
 ) ([]SearchHit, error) {
+	if containsCJK(query) {
+		return r.searchMessagesCJK(ctx, searchMessagesInput{
+			sessionID:         sessionID,
+			excludedSessionID: excludedSessionID,
+			query:             query,
+			limit:             limit,
+		}, true, entropy)
+	}
 	predicate, predicateArgs, ok := searchMessagesPredicate(searchMessagesInput{
 		sessionID:         sessionID,
 		excludedSessionID: excludedSessionID,

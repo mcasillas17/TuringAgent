@@ -69,13 +69,14 @@ identity, role and content.
 
 ## Corpus and labels
 
-Version 1 contains **8 sessions, 76 persisted messages and 21 cases**. Each
-case seeds its own database, including its own live anchor; cases cannot
-pollute one another. IDs are stable, timestamps are explicit canonical UTC
-seconds, and insertion order defines per-session sequence. Active/archived,
-withdrawing and deleted sessions coexist. Setup first confirms that the
-withdrawn messages are searchable, then uses the real withdrawal/deletion
-lifecycle and reopens the database before measuring.
+Version 1 contains **8 sessions, 80 persisted messages and 25 cases**, including
+labelled Chinese, Japanese, Korean, and mixed CJK + exact-ID Recall@5 cases
+(`MEM-016`). Each case seeds its own database, including its own live anchor;
+cases cannot pollute one another. IDs are stable, timestamps are explicit
+canonical UTC seconds, and insertion order defines per-session sequence.
+Active/archived, withdrawing and deleted sessions coexist. Setup first confirms
+that the withdrawn messages are searchable, then uses the real
+withdrawal/deletion lifecycle and reopens the database before measuring.
 
 Each case explicitly supplies `judgments`, including `[]` for a reviewed
 no-support case. A judgment names an existing source, an exact source `span`,
@@ -152,12 +153,20 @@ counts and cost. All keys must be present, including explicit zero constraints.
 Comparisons use a `1e-12` numerical tolerance. Macro improvements cannot offset
 a per-case regression.
 
-The measured version-1 quality macros at k=5 are:
+The measured version-1 quality macros at k=5 (23 supported cases, with MEM-004
+one-call recall and MEM-016 explicit CJK lexical recall, semantic disabled) are:
 
-| Stage (19 supported cases) | Recall@5 | MRR@5 | nDCG@5 |
+| Stage (23 supported cases) | Recall@5 | MRR@5 | nDCG@5 |
 | --- | --- | --- | --- |
-| Phrase search | 0.894737 | 0.815789 | 0.835604 |
-| Runtime selection | 0.754386 | 0.710526 | 0.706091 |
+| Phrase search | 0.956522 | 0.891304 | 0.907673 |
+| Runtime selection (1 RPC/turn) | 0.884058 | 0.847826 | 0.844162 |
+
+`semantic_eval_test.go` and `testdata/semantic_metrics.v1.json` additionally
+verify deterministic offline enabled-vs-disabled local semantic retrieval
+(`MEM-013`, raising paraphrase Recall@5 from `0.00` to `1.00` and macro runtime
+Recall@5 from `0.884058` to `0.927536` with no live model, proving lexical
+fallback on failure/timeout and transactional vector cascade on session
+deletion).
 
 These selection metrics do not imply that all evidence reached the final
 request. The late excerpt and whole-omission cases have zero final evidence

@@ -35,6 +35,11 @@ func TestLoadFromEnvRequiresSecretsAndDefaultsPorts(t *testing.T) {
 	if cfg.InboundA2AEnabled || cfg.InboundA2APort != 3003 || cfg.InboundA2APublicURL != "" || len(cfg.InboundA2AAllowedOrigins) != 0 {
 		t.Fatalf("Inbound A2A defaults must be disabled/3003/empty: %+v", cfg)
 	}
+	if cfg.LocalEmbeddingsEnabled || cfg.LocalEmbeddingsEngine != "ollama" ||
+		cfg.LocalEmbeddingsURL != "http://host.docker.internal:11434" ||
+		cfg.LocalEmbeddingsModel != "nomic-embed-text" || cfg.LocalEmbeddingsTimeoutMS != 1500 {
+		t.Fatalf("unexpected local embeddings defaults: %+v", cfg)
+	}
 }
 
 func TestLoadFromMapValidatesDeltaFlushSettings(t *testing.T) {
@@ -171,6 +176,63 @@ func TestLoadFromMapValidatesOAuthAndInboundA2ASettings(t *testing.T) {
 			mutate(env)
 			if _, err := LoadFromMap(env); err == nil {
 				t.Fatalf("%s: expected error", name)
+			}
+		})
+	}
+}
+
+func TestLoadFromMapValidatesLocalEmbeddingsSettings(t *testing.T) {
+	t.Run("valid enabled openai local embeddings", func(t *testing.T) {
+		env := requiredEnv()
+		env["TURING_LOCAL_EMBEDDINGS_ENABLED"] = "true"
+		env["TURING_LOCAL_EMBEDDINGS_ENGINE"] = "openai"
+		env["TURING_LOCAL_EMBEDDINGS_URL"] = "http://127.0.0.1:8000/v1"
+		env["TURING_LOCAL_EMBEDDINGS_MODEL"] = "bge-m3"
+		env["TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS"] = "2500"
+		cfg, err := LoadFromMap(env)
+		if err != nil {
+			t.Fatalf("LoadFromMap: %v", err)
+		}
+		if !cfg.LocalEmbeddingsEnabled || cfg.LocalEmbeddingsEngine != "openai" ||
+			cfg.LocalEmbeddingsURL != "http://127.0.0.1:8000/v1" ||
+			cfg.LocalEmbeddingsModel != "bge-m3" || cfg.LocalEmbeddingsTimeoutMS != 2500 {
+			t.Fatalf("unexpected config: %+v", cfg)
+		}
+	})
+
+	for name, mutate := range map[string]func(map[string]string){
+		"remote url rejected": func(env map[string]string) {
+			env["TURING_LOCAL_EMBEDDINGS_ENABLED"] = "true"
+			env["TURING_LOCAL_EMBEDDINGS_URL"] = "https://api.openai.com/v1"
+		},
+		"invalid engine": func(env map[string]string) {
+			env["TURING_LOCAL_EMBEDDINGS_ENGINE"] = "remote"
+		},
+		"openai enabled missing url": func(env map[string]string) {
+			env["TURING_LOCAL_EMBEDDINGS_ENABLED"] = "true"
+			env["TURING_LOCAL_EMBEDDINGS_ENGINE"] = "openai"
+			env["TURING_LOCAL_EMBEDDINGS_MODEL"] = "bge-m3"
+		},
+		"openai enabled missing model": func(env map[string]string) {
+			env["TURING_LOCAL_EMBEDDINGS_ENABLED"] = "true"
+			env["TURING_LOCAL_EMBEDDINGS_ENGINE"] = "openai"
+			env["TURING_LOCAL_EMBEDDINGS_URL"] = "http://127.0.0.1:8000/v1"
+		},
+		"timeout too low": func(env map[string]string) {
+			env["TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS"] = "50"
+		},
+		"timeout too high": func(env map[string]string) {
+			env["TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS"] = "40000"
+		},
+		"invalid enabled bool": func(env map[string]string) {
+			env["TURING_LOCAL_EMBEDDINGS_ENABLED"] = "1"
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := requiredEnv()
+			mutate(env)
+			if _, err := LoadFromMap(env); err == nil {
+				t.Fatalf("%s: expected validation error", name)
 			}
 		})
 	}

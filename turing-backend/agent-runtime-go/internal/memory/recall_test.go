@@ -299,25 +299,158 @@ func TestTermsHandlesNonASCIIScripts(t *testing.T) {
 	}
 }
 
-// Pins the known CJK limitation rather than claiming it works. FTS5's unicode61
-// tokeniser treats kana and ideographs as letters and splits only on
-// non-alphanumerics, so a contiguous CJK run is one token in the index too:
-// terms yields the whole unbroken run, which as a one-token phrase matches only
-// a message containing that identical run — not the substantive words inside
-// it. Runs shorter than minTermLen runes are dropped outright, which is most
-// two-character CJK words. Change this test only alongside a real segmenter on
-// both sides; it is here so the limit is measured, not assumed away.
-func TestTermsDoesNotSegmentCJK(t *testing.T) {
+// MEM-016: CJK runs stay whole (split only from non-CJK tokens) with a 2-rune
+// minimum so mixed Kanji+kana words (買い物, 引っ越し, 締め切り, 佐々木) and
+// 2-character words (東京, 部署, 배포) remain intact for the server's CJK bigram
+// index, while oversized tokens (>256B) never fail RecallMessages validation.
+func TestTermsSegmentsCJKAndPreservesShortCJKWords(t *testing.T) {
 	got := terms("デプロイの手順を教えて")
 	want := []string{"デプロイの手順を教えて"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("terms = %v, want %v", got, want)
+		t.Fatalf("terms(Japanese) = %v, want %v", got, want)
 	}
-	// 東京 is two runes, below minTermLen, so it never becomes a query.
+	for _, word := range []string{"買い物", "引っ越し", "締め切り", "食べ物", "申し込み", "佐々木"} {
+		if got := terms(word); len(got) != 1 || got[0] != word {
+			t.Fatalf("terms(%q) = %v, want [%s]", word, got, word)
+		}
+	}
 	got = terms("naïve café ☕ 東京")
-	want = []string{"naïve", "café"}
+	want = []string{"naïve", "café", "東京"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("terms = %v, want %v", got, want)
+		t.Fatalf("terms(mixed) = %v, want %v", got, want)
+	}
+	got = terms("部署工单CN402")
+	want = []string{"部署工单", "cn402"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("terms(mixed CJK+ID) = %v, want %v", got, want)
+	}
+	got = terms("서울특별시 배포 일정")
+	want = []string{"서울특별시", "배포", "일정"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("terms(Korean) = %v, want %v", got, want)
+	}
+	// Oversized ASCII blob is dropped rather than failing the whole RPC.
+	got = terms("staging cluster " + strings.Repeat("a", 300))
+	want = []string{"staging", "cluster"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("terms(oversized ascii) = %v, want %v", got, want)
+	}
+	// Oversized CJK paragraph is truncated on a valid UTF-8 boundary <= 256 bytes.
+	longCJK := strings.Repeat("東京", 60) // 120 runes, 360 bytes
+	got = terms(longCJK)
+	if len(got) != 1 || len(got[0]) > maxTermBytes || !utf8.ValidString(got[0]) {
+		t.Fatalf("terms(oversized cjk) = %v (len=%d)", got, len(got[0]))
+	}
+}
+
+func TestRankServerPreparedKeepsLexicalMatchesAheadOfSemanticOnlyAcrossScopes(t *testing.T) {
+	hits := []RecalledHit{
+		{
+			Excerpt:      Excerpt{MessageID: "sem-old", SessionID: "session-old", Role: "user", Content: "earlier semantic only", CreatedAt: at(5)},
+			MatchedTerms: 0,
+			Score:        0.70,
+			MatchSources: []string{"semantic"},
+		},
+		{
+			Excerpt:      Excerpt{MessageID: "lex-curr", SessionID: "session-now", Role: "user", Content: "omitted current exact lexical", CreatedAt: at(1)},
+			MatchedTerms: 2,
+			Score:        21.0,
+			MatchSources: []string{"lexical"},
+		},
+	}
+	prepared := prepareServerRecallHits(hits, defaultMaxChars)
+	got := rankServerPrepared(prepared, "session-now", inContextKeys([]llm.ChatMessage{{MessageID: "other", Role: "user", Content: "other"}}), 1, defaultMaxChars)
+	if len(got) != 1 || got[0].MessageID != "lex-curr" {
+		t.Fatalf("rankServerPrepared = %+v, want exact lexical match lex-curr ahead of earlier semantic-only hit", got)
+	}
+}
+
+type fakeStructuredSearcher struct {
+	fakeSearcher
+	recallCalls []RecallRequest
+	recallHits  []RecalledHit
+	recallErr   error
+}
+
+func (f *fakeStructuredSearcher) RecallMessages(ctx context.Context, req RecallRequest) ([]RecalledHit, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	f.recallCalls = append(f.recallCalls, req)
+	if f.recallErr != nil {
+		return nil, f.recallErr
+	}
+	return f.recallHits, nil
+}
+
+func TestPrepareRecallUsesSingleStructuredRPCPreservingServerRankAndInContextDedup(t *testing.T) {
+	search := &fakeStructuredSearcher{
+		recallHits: []RecalledHit{
+			{
+				Excerpt: Excerpt{
+					MessageID:   "m-earlier-1",
+					SessionID:   "session-old",
+					Role:        "system",
+					ContentType: backendegress.DelegationResultsContentType,
+					Content:     "Research: staging cluster quorum findings",
+					CreatedAt:   at(2),
+				},
+				Score:        20.5,
+				MatchedTerms: 2,
+				MatchSources: []string{"lexical"},
+			},
+			{
+				Excerpt: Excerpt{
+					MessageID:   "m-current-1",
+					SessionID:   "session-now",
+					Role:        "user",
+					ContentType: "text",
+					Content:     "staging cluster current detail",
+					CreatedAt:   at(3),
+				},
+				Score:        15.0,
+				MatchedTerms: 2,
+				MatchSources: []string{"lexical"},
+			},
+			{
+				Excerpt: Excerpt{
+					MessageID:   "m-notice-skip",
+					SessionID:   "session-old",
+					Role:        "system",
+					ContentType: backendegress.DelegationNoticeContentType,
+					Content:     "stopped task notice must not be recalled",
+					CreatedAt:   at(4),
+				},
+				Score: 10.0,
+			},
+		},
+	}
+
+	recaller := NewRecaller(search)
+	prepare := recaller.PrepareRecall(context.Background(), "session-now", "How did we deploy the staging cluster?")
+	if len(search.recallCalls) != 1 || len(search.queries) != 0 {
+		t.Fatalf("recallCalls=%d legacyQueries=%d, want exactly 1 structured RecallMessages call and 0 legacy calls", len(search.recallCalls), len(search.queries))
+	}
+	gotReq := search.recallCalls[0]
+	if gotReq.CurrentSessionID != "session-now" || gotReq.MatchMode != "terms" || strings.Join(gotReq.Terms, ",") != "deploy,staging,cluster" {
+		t.Fatalf("unexpected RecallRequest: %+v", gotReq)
+	}
+
+	// Pass 1: current-session message is admitted in context -> suppressed.
+	block1, ok := prepare(context.Background(), []llm.ChatMessage{{MessageID: "m-current-1", Role: "user", Content: "staging cluster current detail"}})
+	if !ok || !strings.Contains(block1.Content, "specialist_findings: Research: staging cluster quorum findings") ||
+		strings.Contains(block1.Content, "staging cluster current detail") ||
+		strings.Contains(block1.Content, "stopped task notice") {
+		t.Fatalf("pass 1 rendered unexpectedly: %q", block1.Content)
+	}
+
+	// Pass 2: current-session message evicted by context budget -> becomes recallable without extra RPCs.
+	block2, ok := prepare(context.Background(), []llm.ChatMessage{{MessageID: "m-other", Role: "user", Content: "other"}})
+	if !ok || !strings.Contains(block2.Content, "staging cluster current detail") {
+		t.Fatalf("pass 2 missed evicted current-session excerpt: %q", block2.Content)
+	}
+	if len(search.recallCalls) != 1 {
+		t.Fatalf("second convergence pass issued extra RPC: %d", len(search.recallCalls))
 	}
 }
 

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "corpus_sha256": "cd144712da8952b23b03671bf96e838c730be0b570c94a4731a61c0459f809a1",
+  "disabled": {
+    "macro_recall_at_5": 0.884058,
+    "macro_mrr_at_5": 0.847826,
+    "macro_ndcg_at_5": 0.844162,
+    "paraphrase_recall_at_5": 0,
+    "exact_id_recall_at_5": 1,
+    "cjk_macro_recall_at_5": 1,
+    "no_support_abstained": true,
+    "total_stale_sources": 2
+  },
+  "enabled": {
+    "macro_recall_at_5": 0.927536,
+    "macro_mrr_at_5": 0.891304,
+    "macro_ndcg_at_5": 0.88764,
+    "paraphrase_recall_at_5": 1,
+    "exact_id_recall_at_5": 1,
+    "cjk_macro_recall_at_5": 1,
+    "no_support_abstained": true,
+    "total_stale_sources": 2
+  }
+}
