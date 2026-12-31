@@ -185,30 +185,75 @@ func handleMCP(w http.ResponseWriter, r *http.Request, filesTools tools.FilesToo
 		return
 	}
 
-	if req.Notification && !notificationAllowed(req.Method) {
-		// A request that is not one of the lifecycle notifications, sent
-		// without an id, is dropped without doing any work. The transport
-		// answers every notification 202 with no body, so serving it would
-		// perform the method and discard both its result and its error.
-		w.WriteHeader(http.StatusAccepted)
-		return
+	if req.Notification {
+		if failure := validateNotificationHeaders(r, req); failure != nil {
+			writeJSONRPCStatus(w, failure.status, failure.response(nil))
+			return
+		}
+		if !notificationAllowed(req.Method) {
+			// A request that is not one of the lifecycle notifications, sent
+			// without an id, is dropped without doing any work. The transport
+			// answers every notification 202 with no body, so serving it would
+			// perform the method and discard both its result and its error.
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
 	}
-	if !req.Notification && notificationAllowed(req.Method) {
-		// And the inverse: a `notifications/*` method has no request form, so
-		// an id-bearing one is an unsupported shape and gets the same
-		// -32601 every other unsupported method gets. Answering it with a
-		// result would let a caller drive the cancellation through a shape the
-		// protocol does not define.
-		writeJSONRPC(w, jsonrpc.Response{
-			JSONRPC: "2.0",
-			ID:      req.ID,
-			Error:   map[string]any{"code": -32601, "message": "method not found"},
-		})
-		return
+
+	var (
+		modern bool
+		meta   map[string]any
+	)
+	if !req.Notification {
+		var failure *rpcFailure
+		modern, meta, failure = validateCallProtocol(r, req)
+		if failure != nil {
+			writeJSONRPCStatus(w, failure.status, failure.response(req.ID))
+			return
+		}
+		if notificationAllowed(req.Method) {
+			// And the inverse: a `notifications/*` method has no request form, so
+			// an id-bearing one is an unsupported shape and gets the same
+			// -32601 every other unsupported method gets. Answering it with a
+			// result would let a caller drive the cancellation through a shape the
+			// protocol does not define.
+			writeJSONRPC(w, jsonrpc.Response{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   map[string]any{"code": -32601, "message": "method not found"},
+			})
+			return
+		}
 	}
 
 	switch req.Method {
+	case methodServerDiscover:
+		if !modern {
+			writeJSONRPC(w, jsonrpc.Response{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   map[string]any{"code": -32601, "message": "method not found"},
+			})
+			return
+		}
+		if paramsErr := validateDiscoverParams(req, meta); paramsErr != nil {
+			writeJSONRPC(w, jsonrpc.Response{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   map[string]any{"code": paramsErr.Code, "message": paramsErr.Message},
+			})
+			return
+		}
+		writeJSONRPC(w, jsonrpc.Response{JSONRPC: "2.0", ID: req.ID, Result: discoverResult()})
 	case "initialize":
+		if modern {
+			writeJSONRPC(w, jsonrpc.Response{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   map[string]any{"code": -32601, "message": "method not found"},
+			})
+			return
+		}
 		if paramsErr := validateInitializeParams(req); paramsErr != nil {
 			writeJSONRPC(w, jsonrpc.Response{
 				JSONRPC: "2.0",
@@ -232,6 +277,14 @@ func handleMCP(w http.ResponseWriter, r *http.Request, filesTools tools.FilesToo
 		}
 		acceptNotification(w)
 	case "ping":
+		if modern {
+			writeJSONRPC(w, jsonrpc.Response{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Error:   map[string]any{"code": -32601, "message": "method not found"},
+			})
+			return
+		}
 		if paramsErr := rejectUnknownParams(req, "_meta"); paramsErr != nil {
 			writeJSONRPC(w, jsonrpc.Response{
 				JSONRPC: "2.0",
@@ -242,7 +295,7 @@ func handleMCP(w http.ResponseWriter, r *http.Request, filesTools tools.FilesToo
 		}
 		writeJSONRPC(w, jsonrpc.Response{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}})
 	case "tools/list":
-		if paramsErr := validateToolsListParams(req); paramsErr != nil {
+		if paramsErr := validateToolsListParams(req, modern, meta); paramsErr != nil {
 			writeJSONRPC(w, jsonrpc.Response{
 				JSONRPC: "2.0",
 				ID:      req.ID,
@@ -250,9 +303,13 @@ func handleMCP(w http.ResponseWriter, r *http.Request, filesTools tools.FilesToo
 			})
 			return
 		}
+		if modern {
+			writeJSONRPC(w, jsonrpc.Response{JSONRPC: "2.0", ID: req.ID, Result: modernToolsListResult(listTools())})
+			return
+		}
 		writeJSONRPC(w, jsonrpc.Response{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{"tools": listTools()}})
 	case "tools/call":
-		call, paramsErr := parseToolCallParams(req)
+		call, paramsErr := parseToolCallParams(req, modern, meta)
 		if paramsErr != nil {
 			writeJSONRPC(w, jsonrpc.Response{
 				JSONRPC: "2.0",
@@ -288,7 +345,11 @@ func handleMCP(w http.ResponseWriter, r *http.Request, filesTools tools.FilesToo
 			writeJSONRPC(w, jsonrpc.Response{JSONRPC: "2.0", ID: req.ID, Error: map[string]any{"code": code, "message": err.Error()}})
 			return
 		}
-		writeJSONRPC(w, jsonrpc.Response{JSONRPC: "2.0", ID: req.ID, Result: callToolResult(result)})
+		out := callToolResult(result)
+		if modern {
+			attachModernResultMeta(out)
+		}
+		writeJSONRPC(w, jsonrpc.Response{JSONRPC: "2.0", ID: req.ID, Result: out})
 	default:
 		writeJSONRPC(w, jsonrpc.Response{JSONRPC: "2.0", ID: req.ID, Error: map[string]any{"code": -32601, "message": "method not found"}})
 	}
@@ -444,7 +505,7 @@ func writeJSONRPCStatus(w http.ResponseWriter, statusCode int, res jsonrpc.Respo
 	_, _ = w.Write(payload.Bytes())
 }
 
-func parseToolCallParams(req jsonrpc.Request) (tools.CallRequest, *jsonrpc.RequestError) {
+func parseToolCallParams(req jsonrpc.Request, modern bool, meta map[string]any) (tools.CallRequest, *jsonrpc.RequestError) {
 	if paramsErr := rejectUnknownParams(req, "name", "arguments", "_meta"); paramsErr != nil {
 		return tools.CallRequest{}, paramsErr
 	}
@@ -461,11 +522,7 @@ func parseToolCallParams(req jsonrpc.Request) (tools.CallRequest, *jsonrpc.Reque
 		}
 	}
 	call := tools.CallRequest{Name: name, Args: args}
-	if value, present := req.Params["_meta"]; present {
-		meta, object := value.(map[string]any)
-		if !object || meta == nil {
-			return tools.CallRequest{}, jsonrpc.InvalidParams(req.ID, "_meta must be an object")
-		}
+	if meta != nil {
 		// The allowlist is fail-closed on purpose: a capability this server is
 		// not issued must be refused, not silently ignored, which is what lets
 		// the orchestrator decline to send a provenance capability to a server
@@ -473,11 +530,18 @@ func parseToolCallParams(req jsonrpc.Request) (tools.CallRequest, *jsonrpc.Reque
 		// protocol's own member and a stock client attaches it when it asks for
 		// progress, so refusing it would fail an ordinary conforming call; it is
 		// accepted and ignored, because progress notifications are not
-		// implemented.
-		for key := range meta {
-			if key != "approvalToken" && key != "provenanceToken" && key != "progressToken" {
-				return tools.CallRequest{}, jsonrpc.InvalidParams(req.ID, "unknown _meta key")
-			}
+		// implemented. Modern 2026-07-28 requests additionally allow the exact
+		// three SEP-2575 reserved keys, never a wildcard.
+		allowedMeta := []string{"approvalToken", "provenanceToken", "progressToken"}
+		if modern {
+			allowedMeta = append(allowedMeta,
+				metaKeyProtocolVersion,
+				metaKeyClientCapabilities,
+				metaKeyClientInfo,
+			)
+		}
+		if paramsErr := validateMetaKeys(req, meta, allowedMeta...); paramsErr != nil {
+			return tools.CallRequest{}, paramsErr
 		}
 		token, paramsErr := metaString(req, meta, "approvalToken")
 		if paramsErr != nil {
@@ -505,7 +569,7 @@ func metaString(req jsonrpc.Request, meta map[string]any, key string) (string, *
 	return text, nil
 }
 
-func validateToolsListParams(req jsonrpc.Request) *jsonrpc.RequestError {
+func validateToolsListParams(req jsonrpc.Request, modern bool, meta map[string]any) *jsonrpc.RequestError {
 	if paramsErr := rejectUnknownParams(req, "cursor", "_meta"); paramsErr != nil {
 		return paramsErr
 	}
@@ -522,9 +586,14 @@ func validateToolsListParams(req jsonrpc.Request) *jsonrpc.RequestError {
 			return jsonrpc.InvalidParams(req.ID, "cursor is not supported: this server returns a single page")
 		}
 	}
-	if meta, present := req.Params["_meta"]; present {
-		if object, valid := meta.(map[string]any); !valid || object == nil {
-			return jsonrpc.InvalidParams(req.ID, "_meta must be an object")
+	if modern {
+		if paramsErr := validateMetaKeys(req, meta,
+			metaKeyProtocolVersion,
+			metaKeyClientCapabilities,
+			metaKeyClientInfo,
+			"progressToken",
+		); paramsErr != nil {
+			return paramsErr
 		}
 	}
 	return nil

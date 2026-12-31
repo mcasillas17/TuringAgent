@@ -14,6 +14,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/mcp"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/tools"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 )
 
 // ToolLister discovers and invokes tools for an MCP server.
@@ -138,6 +139,10 @@ func BuildToolRegistry(ctx context.Context, servers map[string]ToolLister) (*Too
 				}
 			}
 
+			if err := mcpwire.CheckToolExecutionSupport(raw, false); err != nil {
+				return nil, permanentToolDiscoveryError(fmt.Errorf("MCP server %q tool %q has unsupported execution metadata: %w", serverName, name, err))
+			}
+
 			description := ""
 			if value, present := raw["description"]; present {
 				var valid bool
@@ -182,6 +187,49 @@ func BuildToolRegistry(ctx context.Context, servers map[string]ToolLister) (*Too
 					if err := validateInputSchemaShape(parameters); err != nil {
 						return nil, permanentToolDiscoveryError(fmt.Errorf(
 							"MCP server %q tool %q has invalid inputSchema: %w",
+							serverName,
+							name,
+							err,
+						))
+					}
+					if err := mcpwire.ValidateToolSchemaRefs(parameters); err != nil {
+						return nil, permanentToolDiscoveryError(fmt.Errorf(
+							"MCP server %q tool %q has invalid inputSchema: %w",
+							serverName,
+							name,
+							err,
+						))
+					}
+					if err := mcpwire.ValidateParamHeaderAnnotations(parameters); err != nil {
+						return nil, permanentToolDiscoveryError(fmt.Errorf(
+							"MCP server %q tool %q has invalid inputSchema: %w",
+							serverName,
+							name,
+							err,
+						))
+					}
+				}
+			}
+
+			if value, present := raw["outputSchema"]; present && value != nil {
+				outputSchema, valid := value.(map[string]any)
+				if !valid {
+					return nil, permanentToolDiscoveryError(fmt.Errorf("MCP server %q tool %q has invalid outputSchema: must be an object", serverName, name))
+				}
+				if outputSchema != nil {
+					outputSchema, err = normalizeJSONMap(outputSchema)
+					if err != nil {
+						if ctxErr := ctx.Err(); ctxErr != nil {
+							return nil, ctxErr
+						}
+						return nil, permanentToolDiscoveryError(fmt.Errorf("MCP server %q tool %q has invalid outputSchema: %w", serverName, name, err))
+					}
+					if ctxErr := ctx.Err(); ctxErr != nil {
+						return nil, ctxErr
+					}
+					if err := mcpwire.ValidateToolSchemaRefs(outputSchema); err != nil {
+						return nil, permanentToolDiscoveryError(fmt.Errorf(
+							"MCP server %q tool %q has invalid outputSchema: %w",
 							serverName,
 							name,
 							err,

@@ -22,6 +22,255 @@ export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 export 'mcp.pbenum.dart';
 
+/// Write-only OAuth 2.0/2.1 client configuration for a registered remote MCP
+/// server. Secrets (client_secret, refresh_token) are sealed at rest with
+/// TURING_INTEGRATION_KEY and never echoed by any response.
+class McpOAuthConfigInput extends $pb.GeneratedMessage {
+  factory McpOAuthConfigInput({
+    McpOAuthGrantType? grantType,
+    $core.String? tokenUrl,
+    $core.String? clientId,
+    $core.String? clientSecret,
+    $core.String? refreshToken,
+    $core.Iterable<$core.String>? scopes,
+    $core.String? resource,
+  }) {
+    final result = McpOAuthConfigInput._();
+    if (grantType != null) result.grantType = grantType;
+    if (tokenUrl != null) result.tokenUrl = tokenUrl;
+    if (clientId != null) result.clientId = clientId;
+    if (clientSecret != null) result.clientSecret = clientSecret;
+    if (refreshToken != null) result.refreshToken = refreshToken;
+    if (scopes != null) result.scopes.addAll(scopes);
+    if (resource != null) result.resource = resource;
+    return result;
+  }
+
+  McpOAuthConfigInput._();
+
+  factory McpOAuthConfigInput.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpOAuthConfigInput()..mergeFromBuffer(data, registry);
+  factory McpOAuthConfigInput.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpOAuthConfigInput()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'McpOAuthConfigInput',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: McpOAuthConfigInput.$_createMessage)
+    ..aE<McpOAuthGrantType>(1, _omitFieldNames ? '' : 'grantType',
+        enumValues: McpOAuthGrantType.values)
+    ..aOS(2, _omitFieldNames ? '' : 'tokenUrl')
+    ..aOS(3, _omitFieldNames ? '' : 'clientId')
+    ..aOS(4, _omitFieldNames ? '' : 'clientSecret')
+    ..aOS(5, _omitFieldNames ? '' : 'refreshToken')
+    ..pPS(6, _omitFieldNames ? '' : 'scopes')
+    ..aOS(7, _omitFieldNames ? '' : 'resource')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpOAuthConfigInput clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpOAuthConfigInput copyWith(void Function(McpOAuthConfigInput) updates) =>
+      super.copyWith((message) => updates(message as McpOAuthConfigInput))
+          as McpOAuthConfigInput;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use McpOAuthConfigInput() / McpOAuthConfigInput.new instead')
+  static McpOAuthConfigInput create() => McpOAuthConfigInput._();
+  static $pb.GeneratedMessage $_createMessage() => McpOAuthConfigInput._();
+  @$core.override
+  McpOAuthConfigInput createEmptyInstance() => McpOAuthConfigInput._();
+  @$core.pragma('dart2js:noInline')
+  static McpOAuthConfigInput getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<McpOAuthConfigInput>(
+          McpOAuthConfigInput.$_createMessage);
+  static McpOAuthConfigInput? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  McpOAuthGrantType get grantType => $_getN(0);
+  @$pb.TagNumber(1)
+  set grantType(McpOAuthGrantType value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasGrantType() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearGrantType() => $_clearField(1);
+
+  /// Canonical public HTTPS token endpoint URL (no userinfo, query, or fragment).
+  @$pb.TagNumber(2)
+  $core.String get tokenUrl => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set tokenUrl($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasTokenUrl() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearTokenUrl() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get clientId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set clientId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClientId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClientId() => $_clearField(3);
+
+  /// Write-only: required for client_credentials; optional for public
+  /// refresh_token clients.
+  @$pb.TagNumber(4)
+  $core.String get clientSecret => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set clientSecret($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasClientSecret() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearClientSecret() => $_clearField(4);
+
+  /// Write-only: required for refresh_token grant.
+  @$pb.TagNumber(5)
+  $core.String get refreshToken => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set refreshToken($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRefreshToken() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRefreshToken() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $pb.PbList<$core.String> get scopes => $_getList(5);
+
+  /// Optional RFC 8707 resource indicator (canonical public HTTPS URL when set).
+  @$pb.TagNumber(7)
+  $core.String get resource => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set resource($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasResource() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearResource() => $_clearField(7);
+}
+
+/// Read-only, non-sensitive summary of a server's OAuth client configuration.
+/// Never carries client_secret, refresh_token, or access tokens.
+class McpOAuthConfigSummary extends $pb.GeneratedMessage {
+  factory McpOAuthConfigSummary({
+    $core.bool? configured,
+    McpOAuthGrantType? grantType,
+    $core.String? tokenUrl,
+    $core.String? clientId,
+    $core.Iterable<$core.String>? scopes,
+    $core.String? resource,
+  }) {
+    final result = McpOAuthConfigSummary._();
+    if (configured != null) result.configured = configured;
+    if (grantType != null) result.grantType = grantType;
+    if (tokenUrl != null) result.tokenUrl = tokenUrl;
+    if (clientId != null) result.clientId = clientId;
+    if (scopes != null) result.scopes.addAll(scopes);
+    if (resource != null) result.resource = resource;
+    return result;
+  }
+
+  McpOAuthConfigSummary._();
+
+  factory McpOAuthConfigSummary.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpOAuthConfigSummary()..mergeFromBuffer(data, registry);
+  factory McpOAuthConfigSummary.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      McpOAuthConfigSummary()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'McpOAuthConfigSummary',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: McpOAuthConfigSummary.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'configured')
+    ..aE<McpOAuthGrantType>(2, _omitFieldNames ? '' : 'grantType',
+        enumValues: McpOAuthGrantType.values)
+    ..aOS(3, _omitFieldNames ? '' : 'tokenUrl')
+    ..aOS(4, _omitFieldNames ? '' : 'clientId')
+    ..pPS(5, _omitFieldNames ? '' : 'scopes')
+    ..aOS(6, _omitFieldNames ? '' : 'resource')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpOAuthConfigSummary clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  McpOAuthConfigSummary copyWith(
+          void Function(McpOAuthConfigSummary) updates) =>
+      super.copyWith((message) => updates(message as McpOAuthConfigSummary))
+          as McpOAuthConfigSummary;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use McpOAuthConfigSummary() / McpOAuthConfigSummary.new instead')
+  static McpOAuthConfigSummary create() => McpOAuthConfigSummary._();
+  static $pb.GeneratedMessage $_createMessage() => McpOAuthConfigSummary._();
+  @$core.override
+  McpOAuthConfigSummary createEmptyInstance() => McpOAuthConfigSummary._();
+  @$core.pragma('dart2js:noInline')
+  static McpOAuthConfigSummary getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<McpOAuthConfigSummary>(
+          McpOAuthConfigSummary.$_createMessage);
+  static McpOAuthConfigSummary? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.bool get configured => $_getBF(0);
+  @$pb.TagNumber(1)
+  set configured($core.bool value) => $_setBool(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasConfigured() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearConfigured() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  McpOAuthGrantType get grantType => $_getN(1);
+  @$pb.TagNumber(2)
+  set grantType(McpOAuthGrantType value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGrantType() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGrantType() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get tokenUrl => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set tokenUrl($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasTokenUrl() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearTokenUrl() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get clientId => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set clientId($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasClientId() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearClientId() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $pb.PbList<$core.String> get scopes => $_getList(4);
+
+  @$pb.TagNumber(6)
+  $core.String get resource => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set resource($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasResource() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearResource() => $_clearField(6);
+}
+
 class McpToolDescriptor extends $pb.GeneratedMessage {
   factory McpToolDescriptor({
     $core.String? toolName,
@@ -143,6 +392,9 @@ class McpServerDescriptor extends $pb.GeneratedMessage {
     $core.String? statusMessage,
     $core.bool? sandboxConfined,
     $core.Iterable<McpToolDescriptor>? tools,
+    $core.Iterable<$core.String>? customHeaderNames,
+    McpOAuthConfigSummary? oauth,
+    $core.bool? bearerTokenConfigured,
   }) {
     final result = McpServerDescriptor._();
     if (serverId != null) result.serverId = serverId;
@@ -155,6 +407,11 @@ class McpServerDescriptor extends $pb.GeneratedMessage {
     if (statusMessage != null) result.statusMessage = statusMessage;
     if (sandboxConfined != null) result.sandboxConfined = sandboxConfined;
     if (tools != null) result.tools.addAll(tools);
+    if (customHeaderNames != null)
+      result.customHeaderNames.addAll(customHeaderNames);
+    if (oauth != null) result.oauth = oauth;
+    if (bearerTokenConfigured != null)
+      result.bearerTokenConfigured = bearerTokenConfigured;
     return result;
   }
 
@@ -184,6 +441,10 @@ class McpServerDescriptor extends $pb.GeneratedMessage {
     ..aOB(9, _omitFieldNames ? '' : 'sandboxConfined')
     ..pPM<McpToolDescriptor>(10, _omitFieldNames ? '' : 'tools',
         subBuilder: McpToolDescriptor.$_createMessage)
+    ..pPS(11, _omitFieldNames ? '' : 'customHeaderNames')
+    ..aOM<McpOAuthConfigSummary>(12, _omitFieldNames ? '' : 'oauth',
+        subBuilder: McpOAuthConfigSummary.$_createMessage)
+    ..aOB(13, _omitFieldNames ? '' : 'bearerTokenConfigured')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -292,6 +553,32 @@ class McpServerDescriptor extends $pb.GeneratedMessage {
 
   @$pb.TagNumber(10)
   $pb.PbList<McpToolDescriptor> get tools => $_getList(9);
+
+  /// Sorted names (never values) of configured write-only custom HTTP headers.
+  @$pb.TagNumber(11)
+  $pb.PbList<$core.String> get customHeaderNames => $_getList(10);
+
+  /// Non-sensitive summary of configured OAuth client authentication, if any.
+  @$pb.TagNumber(12)
+  McpOAuthConfigSummary get oauth => $_getN(11);
+  @$pb.TagNumber(12)
+  set oauth(McpOAuthConfigSummary value) => $_setField(12, value);
+  @$pb.TagNumber(12)
+  $core.bool hasOauth() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearOauth() => $_clearField(12);
+  @$pb.TagNumber(12)
+  McpOAuthConfigSummary ensureOauth() => $_ensure(11);
+
+  /// True when a static bearer token is configured for this server.
+  @$pb.TagNumber(13)
+  $core.bool get bearerTokenConfigured => $_getBF(12);
+  @$pb.TagNumber(13)
+  set bearerTokenConfigured($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasBearerTokenConfigured() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearBearerTokenConfigured() => $_clearField(13);
 }
 
 class UnsupportedMcpServer extends $pb.GeneratedMessage {
@@ -991,12 +1278,16 @@ class RegisterMcpServerRequest extends $pb.GeneratedMessage {
     $core.String? url,
     $core.String? bearerToken,
     McpServerTier? tier,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? customHeaders,
+    McpOAuthConfigInput? oauth,
   }) {
     final result = RegisterMcpServerRequest._();
     if (name != null) result.name = name;
     if (url != null) result.url = url;
     if (bearerToken != null) result.bearerToken = bearerToken;
     if (tier != null) result.tier = tier;
+    if (customHeaders != null) result.customHeaders.addEntries(customHeaders);
+    if (oauth != null) result.oauth = oauth;
     return result;
   }
 
@@ -1018,6 +1309,13 @@ class RegisterMcpServerRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'bearerToken')
     ..aE<McpServerTier>(4, _omitFieldNames ? '' : 'tier',
         enumValues: McpServerTier.values)
+    ..m<$core.String, $core.String>(5, _omitFieldNames ? '' : 'customHeaders',
+        entryClassName: 'RegisterMcpServerRequest.CustomHeadersEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('turing.v1'))
+    ..aOM<McpOAuthConfigInput>(6, _omitFieldNames ? '' : 'oauth',
+        subBuilder: McpOAuthConfigInput.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1088,6 +1386,193 @@ class RegisterMcpServerRequest extends $pb.GeneratedMessage {
   $core.bool hasTier() => $_has(3);
   @$pb.TagNumber(4)
   void clearTier() => $_clearField(4);
+
+  /// Optional write-only custom HTTP headers (e.g. API key headers). Values are
+  /// sealed at rest and never echoed; only header names appear on
+  /// McpServerDescriptor.custom_header_names.
+  @$pb.TagNumber(5)
+  $pb.PbMap<$core.String, $core.String> get customHeaders => $_getMap(4);
+
+  /// Optional write-only OAuth 2.0/2.1 client configuration (remote_url tier
+  /// only; mutually exclusive with bearer_token).
+  @$pb.TagNumber(6)
+  McpOAuthConfigInput get oauth => $_getN(5);
+  @$pb.TagNumber(6)
+  set oauth(McpOAuthConfigInput value) => $_setField(6, value);
+  @$pb.TagNumber(6)
+  $core.bool hasOauth() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearOauth() => $_clearField(6);
+  @$pb.TagNumber(6)
+  McpOAuthConfigInput ensureOauth() => $_ensure(5);
+}
+
+class SetMcpServerCustomHeadersRequest extends $pb.GeneratedMessage {
+  factory SetMcpServerCustomHeadersRequest({
+    $core.String? serverId,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? customHeaders,
+  }) {
+    final result = SetMcpServerCustomHeadersRequest._();
+    if (serverId != null) result.serverId = serverId;
+    if (customHeaders != null) result.customHeaders.addEntries(customHeaders);
+    return result;
+  }
+
+  SetMcpServerCustomHeadersRequest._();
+
+  factory SetMcpServerCustomHeadersRequest.fromBuffer(
+          $core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMcpServerCustomHeadersRequest()..mergeFromBuffer(data, registry);
+  factory SetMcpServerCustomHeadersRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMcpServerCustomHeadersRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetMcpServerCustomHeadersRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SetMcpServerCustomHeadersRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'serverId')
+    ..m<$core.String, $core.String>(2, _omitFieldNames ? '' : 'customHeaders',
+        entryClassName: 'SetMcpServerCustomHeadersRequest.CustomHeadersEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('turing.v1'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMcpServerCustomHeadersRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMcpServerCustomHeadersRequest copyWith(
+          void Function(SetMcpServerCustomHeadersRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SetMcpServerCustomHeadersRequest))
+          as SetMcpServerCustomHeadersRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetMcpServerCustomHeadersRequest() / SetMcpServerCustomHeadersRequest.new instead')
+  static SetMcpServerCustomHeadersRequest create() =>
+      SetMcpServerCustomHeadersRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetMcpServerCustomHeadersRequest._();
+  @$core.override
+  SetMcpServerCustomHeadersRequest createEmptyInstance() =>
+      SetMcpServerCustomHeadersRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetMcpServerCustomHeadersRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetMcpServerCustomHeadersRequest>(
+          SetMcpServerCustomHeadersRequest.$_createMessage);
+  static SetMcpServerCustomHeadersRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get serverId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set serverId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasServerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearServerId() => $_clearField(1);
+
+  /// Replaces all stored custom headers for this server. Empty map clears them.
+  /// Write-only: sealed at rest, never echoed.
+  @$pb.TagNumber(2)
+  $pb.PbMap<$core.String, $core.String> get customHeaders => $_getMap(1);
+}
+
+class SetMcpServerOAuthConfigRequest extends $pb.GeneratedMessage {
+  factory SetMcpServerOAuthConfigRequest({
+    $core.String? serverId,
+    McpOAuthConfigInput? oauth,
+    $core.bool? clear_3,
+  }) {
+    final result = SetMcpServerOAuthConfigRequest._();
+    if (serverId != null) result.serverId = serverId;
+    if (oauth != null) result.oauth = oauth;
+    if (clear_3 != null) result.clear_3 = clear_3;
+    return result;
+  }
+
+  SetMcpServerOAuthConfigRequest._();
+
+  factory SetMcpServerOAuthConfigRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMcpServerOAuthConfigRequest()..mergeFromBuffer(data, registry);
+  factory SetMcpServerOAuthConfigRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetMcpServerOAuthConfigRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetMcpServerOAuthConfigRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: SetMcpServerOAuthConfigRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'serverId')
+    ..aOM<McpOAuthConfigInput>(2, _omitFieldNames ? '' : 'oauth',
+        subBuilder: McpOAuthConfigInput.$_createMessage)
+    ..aOB(3, _omitFieldNames ? '' : 'clear')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMcpServerOAuthConfigRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetMcpServerOAuthConfigRequest copyWith(
+          void Function(SetMcpServerOAuthConfigRequest) updates) =>
+      super.copyWith(
+              (message) => updates(message as SetMcpServerOAuthConfigRequest))
+          as SetMcpServerOAuthConfigRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use SetMcpServerOAuthConfigRequest() / SetMcpServerOAuthConfigRequest.new instead')
+  static SetMcpServerOAuthConfigRequest create() =>
+      SetMcpServerOAuthConfigRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      SetMcpServerOAuthConfigRequest._();
+  @$core.override
+  SetMcpServerOAuthConfigRequest createEmptyInstance() =>
+      SetMcpServerOAuthConfigRequest._();
+  @$core.pragma('dart2js:noInline')
+  static SetMcpServerOAuthConfigRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetMcpServerOAuthConfigRequest>(
+          SetMcpServerOAuthConfigRequest.$_createMessage);
+  static SetMcpServerOAuthConfigRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get serverId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set serverId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasServerId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearServerId() => $_clearField(1);
+
+  /// Replaces the stored OAuth client configuration. Set `clear = true` (or
+  /// omit `oauth`) to remove stored OAuth credentials.
+  @$pb.TagNumber(2)
+  McpOAuthConfigInput get oauth => $_getN(1);
+  @$pb.TagNumber(2)
+  set oauth(McpOAuthConfigInput value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasOauth() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearOauth() => $_clearField(2);
+  @$pb.TagNumber(2)
+  McpOAuthConfigInput ensureOauth() => $_ensure(1);
+
+  @$pb.TagNumber(3)
+  $core.bool get clear_3 => $_getBF(2);
+  @$pb.TagNumber(3)
+  set clear_3($core.bool value) => $_setBool(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasClear_3() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearClear_3() => $_clearField(3);
 }
 
 class ReimportMcpJsonRequest extends $pb.GeneratedMessage {

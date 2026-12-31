@@ -280,6 +280,16 @@ type Server struct {
 	// deleted-id-recreation interleaving proof, via SetMcpServerEnabled's
 	// enable-time discovery instead of CallTool.
 	discoverCredentialLockBarrier func()
+	// Protocol era and opt-in inline Tasks flags (configured in app.New from
+	// TURING_MCP_CLIENT_ERA and TURING_MCP_TASKS_ENABLED).
+	clientEra    mcpwire.ClientEra
+	tasksEnabled bool
+	// Per-server context-cancellable OAuth refresh serialization gates.
+	oauthLocksMu sync.Mutex
+	oauthGates   map[string]chan struct{}
+	// Test-injectable clock and sleep hooks (nil in production).
+	nowFunc       func() time.Time
+	taskSleepFunc func(context.Context, time.Duration) error
 }
 
 // credentialLock returns the one *sync.RWMutex that fences reading/using

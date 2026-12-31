@@ -110,6 +110,9 @@ services:
       TURING_WEB_MAX_RESPONSE_BYTES: ${TURING_WEB_MAX_RESPONSE_BYTES:-1048576}
       TURING_WEB_TIMEOUT_MS: ${TURING_WEB_TIMEOUT_MS:-15000}
       TURING_APPROVAL_TIMEOUT_MS: ${TURING_APPROVAL_TIMEOUT_MS:-65000}
+      # MCP client protocol era (legacy|dual) and opt-in inline Tasks extension.
+      TURING_MCP_CLIENT_ERA: ${TURING_MCP_CLIENT_ERA:-legacy}
+      TURING_MCP_TASKS_ENABLED: ${TURING_MCP_TASKS_ENABLED:-false}
     ports:
       - "127.0.0.1:${ORCHESTRATOR_PUBLIC_PORT:-3000}:${ORCHESTRATOR_PUBLIC_PORT:-3000}"
     expose:
@@ -163,6 +166,7 @@ services:
       MCP_FILES_BASE_URL: ${MCP_FILES_BASE_URL:-http://turing-mcp-files:7110/mcp}
       MCP_SYSTEM_TOKEN_GENERAL: ${MCP_SYSTEM_TOKEN_GENERAL}
       MCP_FILES_TOKEN_GENERAL: ${MCP_FILES_TOKEN_GENERAL}
+      TURING_MCP_CLIENT_ERA: ${TURING_MCP_CLIENT_ERA:-legacy}
       # The local engine: Ollama, or an OpenAI-compatible server on this
       # machine. Empty when unset, like the orchestrator's: the runtime owns
       # the defaults.

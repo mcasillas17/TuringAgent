@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 )
 
 func TestBuildRegistryDiscoversToolsAndSupportsLookup(t *testing.T) {
@@ -1074,4 +1075,219 @@ func TestRegistryDiscoveredSnapshotIsACopy(t *testing.T) {
 	if second := registry.Discovered(); second[0].Schema["type"] != "object" {
 		t.Fatalf("snapshot shares state with the registry: %+v", second[0].Schema)
 	}
+}
+
+func TestBuildRegistryRejectsTaskRequiredAndMalformedExecutionMetadata(t *testing.T) {
+	t.Run("taskSupport required", func(t *testing.T) {
+		_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+			"legacy": &registryTestClient{tools: []map[string]any{{
+				"name":      "slow.job",
+				"execution": map[string]any{"taskSupport": "required"},
+			}}},
+		})
+		if err == nil || !errors.Is(err, mcpwire.ErrLegacyTaskRequiredTool) {
+			t.Fatalf("err = %v, want ErrLegacyTaskRequiredTool", err)
+		}
+		if ToolDiscoveryRetryable(err) {
+			t.Fatalf("err = %v, want permanent discovery error", err)
+		}
+	})
+
+	t.Run("malformed execution block", func(t *testing.T) {
+		for name, execVal := range map[string]any{
+			"non-object":      "required",
+			"non-string":      map[string]any{"taskSupport": 42},
+			"unknown support": map[string]any{"taskSupport": "always"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+					"legacy": &registryTestClient{tools: []map[string]any{{
+						"name":      "bad.exec",
+						"execution": execVal,
+					}}},
+				})
+				if err == nil || !errors.Is(err, mcpwire.ErrInvalidToolExecution) || ToolDiscoveryRetryable(err) {
+					t.Fatalf("err = %v, want permanent ErrInvalidToolExecution", err)
+				}
+			})
+		}
+	})
+
+	t.Run("optional and forbidden accepted", func(t *testing.T) {
+		registry, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+			"legacy": &registryTestClient{tools: []map[string]any{
+				{"name": "opt.tool", "execution": map[string]any{"taskSupport": "optional"}},
+				{"name": "forbid.tool", "execution": map[string]any{"taskSupport": "forbidden"}},
+			}},
+		})
+		if err != nil {
+			t.Fatalf("BuildToolRegistry returned error: %v", err)
+		}
+		if got := definitionNames(registry.Definitions()); !reflect.DeepEqual(got, []string{"opt.tool", "forbid.tool"}) {
+			t.Fatalf("definition names = %v", got)
+		}
+	})
+}
+
+func TestBuildRegistryValidatesSchemaRefsOutputSchemaAndParamHeaders(t *testing.T) {
+	t.Run("inputSchema external ref rejected", func(t *testing.T) {
+		_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+			"server": &registryTestClient{tools: []map[string]any{{
+				"name": "ext.ref",
+				"inputSchema": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"target": map[string]any{"$ref": "https://evil.invalid/schema.json"},
+					},
+				},
+			}}},
+		})
+		if err == nil || ToolDiscoveryRetryable(err) || !strings.Contains(err.Error(), "external $ref") {
+			t.Fatalf("err = %v, want permanent external $ref rejection", err)
+		}
+	})
+
+	t.Run("inputSchema local ref accepted", func(t *testing.T) {
+		_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+			"server": &registryTestClient{tools: []map[string]any{{
+				"name": "local.ref",
+				"inputSchema": map[string]any{
+					"type": "object",
+					"$defs": map[string]any{
+						"Path": map[string]any{"type": "string"},
+					},
+					"properties": map[string]any{
+						"path": map[string]any{"$ref": "#/$defs/Path"},
+					},
+				},
+			}}},
+		})
+		if err != nil {
+			t.Fatalf("BuildToolRegistry rejected local $ref: %v", err)
+		}
+	})
+
+	t.Run("outputSchema non-object rejected", func(t *testing.T) {
+		for name, out := range map[string]any{
+			"string": "not-an-object",
+			"array":  []any{"string"},
+			"number": 7,
+		} {
+			t.Run(name, func(t *testing.T) {
+				_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+					"server": &registryTestClient{tools: []map[string]any{{
+						"name":         "bad.out",
+						"outputSchema": out,
+					}}},
+				})
+				if err == nil || ToolDiscoveryRetryable(err) || !strings.Contains(err.Error(), "outputSchema") {
+					t.Fatalf("err = %v, want permanent outputSchema rejection", err)
+				}
+			})
+		}
+	})
+
+	t.Run("outputSchema external ref rejected", func(t *testing.T) {
+		_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+			"server": &registryTestClient{tools: []map[string]any{{
+				"name": "bad.out.ref",
+				"outputSchema": map[string]any{
+					"type":  "array",
+					"items": map[string]any{"$ref": "file:///etc/passwd"},
+				},
+			}}},
+		})
+		if err == nil || ToolDiscoveryRetryable(err) || !strings.Contains(err.Error(), "outputSchema") || !strings.Contains(err.Error(), "external $ref") {
+			t.Fatalf("err = %v, want permanent outputSchema external $ref rejection", err)
+		}
+	})
+
+	t.Run("outputSchema arbitrary JSON target type accepted", func(t *testing.T) {
+		_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+			"server": &registryTestClient{tools: []map[string]any{{
+				"name": "array.out",
+				"outputSchema": map[string]any{
+					"type":  "array",
+					"items": map[string]any{"$ref": "#/$defs/Item"},
+					"$defs": map[string]any{"Item": map[string]any{"type": "string"}},
+				},
+			}}},
+		})
+		if err != nil {
+			t.Fatalf("BuildToolRegistry rejected valid array outputSchema: %v", err)
+		}
+	})
+
+	t.Run("x-mcp-header valid annotations accepted", func(t *testing.T) {
+		_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+			"server": &registryTestClient{tools: []map[string]any{{
+				"name": "header.ok",
+				"inputSchema": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"tenant": map[string]any{"type": "string", "x-mcp-header": "Tenant-Id"},
+						"limit":  map[string]any{"type": "integer", "x-mcp-header": "Limit"},
+						"nested": map[string]any{
+							"type": "object",
+							"properties": map[string]any{
+								"dryRun": map[string]any{"type": "boolean", "x-mcp-header": "Dry-Run"},
+							},
+						},
+					},
+				},
+			}}},
+		})
+		if err != nil {
+			t.Fatalf("BuildToolRegistry rejected valid x-mcp-header annotations: %v", err)
+		}
+	})
+
+	t.Run("x-mcp-header invalid annotations rejected", func(t *testing.T) {
+		cases := map[string]map[string]any{
+			"on root": {
+				"type":         "object",
+				"x-mcp-header": "Root",
+			},
+			"on non-primitive": {
+				"type": "object",
+				"properties": map[string]any{
+					"obj": map[string]any{"type": "object", "x-mcp-header": "Obj"},
+				},
+			},
+			"inside oneOf": {
+				"type": "object",
+				"oneOf": []any{map[string]any{
+					"properties": map[string]any{
+						"a": map[string]any{"type": "string", "x-mcp-header": "A"},
+					},
+				}},
+			},
+			"duplicate case-insensitive": {
+				"type": "object",
+				"properties": map[string]any{
+					"a": map[string]any{"type": "string", "x-mcp-header": "Tenant"},
+					"b": map[string]any{"type": "string", "x-mcp-header": "tenant"},
+				},
+			},
+			"invalid header token": {
+				"type": "object",
+				"properties": map[string]any{
+					"a": map[string]any{"type": "string", "x-mcp-header": "Bad Header:Name"},
+				},
+			},
+		}
+		for name, schema := range cases {
+			t.Run(name, func(t *testing.T) {
+				_, err := BuildToolRegistry(context.Background(), map[string]ToolLister{
+					"server": &registryTestClient{tools: []map[string]any{{
+						"name":        "header.bad",
+						"inputSchema": schema,
+					}}},
+				})
+				if err == nil || ToolDiscoveryRetryable(err) {
+					t.Fatalf("case %q: err = %v, want permanent x-mcp-header error", name, err)
+				}
+			})
+		}
+	})
 }

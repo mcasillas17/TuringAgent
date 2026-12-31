@@ -298,6 +298,18 @@ func TestAdvertisedReadLimitFitsTransportAndAggregateBudgets(t *testing.T) {
 			expectedAggregateToolResultLimit,
 		)
 	}
+
+	modernEncoded, err := json.Marshal(jsonrpc.Response{
+		JSONRPC: "2.0",
+		ID:      float64(1),
+		Result:  attachModernResultMeta(callToolResult(result)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(modernEncoded) > expectedMCPResponseLimit {
+		t.Errorf("modern worst-case files.read response = %d bytes, exceeds %d-byte MCP cap", len(modernEncoded), expectedMCPResponseLimit)
+	}
 }
 
 func TestWorstCaseCollectionResultFitsTheTransportBudget(t *testing.T) {
@@ -376,6 +388,18 @@ func TestWorstCaseCollectionResultFitsTheTransportBudget(t *testing.T) {
 				len(encodedResponse),
 			)
 		}
+	}
+
+	modernEncoded, err := json.Marshal(jsonrpc.Response{
+		JSONRPC: "2.0",
+		ID:      float64(1),
+		Result:  attachModernResultMeta(callToolResult(result)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(modernEncoded) > expectedMCPResponseLimit {
+		t.Errorf("modern worst-case files.search response = %d bytes, exceeds %d-byte MCP cap", len(modernEncoded), expectedMCPResponseLimit)
 	}
 }
 

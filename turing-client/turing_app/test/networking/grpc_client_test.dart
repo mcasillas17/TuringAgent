@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fixnum/fixnum.dart';
 import 'package:grpc/grpc.dart' as grpc;
+import 'package:protobuf/protobuf.dart' as pb;
 import 'package:protobuf/well_known_types/google/protobuf/timestamp.pb.dart'
     as timestamppb;
 import 'package:turing_flutter_app/generated/turing/v1/agents.pb.dart'
@@ -1005,6 +1006,389 @@ void main() {
       expect(updated.maxOutputTokens, 16384);
     },
   );
+
+  test(
+    'listMcpServers maps customHeaderNames, configured oauth summary, and '
+    'bearerTokenConfigured onto McpServer',
+    () async {
+      final service = _CapturingMcpRegistryService()
+        ..listMcpServersResponse = mcppb.ListMcpServersResponse(
+          servers: [
+            mcppb.McpServerDescriptor(
+              serverId: 'server-oauth',
+              name: 'oauth-vendor',
+              transport: 'http',
+              url: 'https://vendor.example.com/mcp',
+              tier: mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL,
+              enabled: true,
+              liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UP,
+              sandboxConfined: false,
+              customHeaderNames: const ['X-API-Key', 'X-Tenant-ID'],
+              oauth: mcppb.McpOAuthConfigSummary(
+                configured: true,
+                grantType:
+                    mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS,
+                tokenUrl: 'https://auth.example.com/oauth/token',
+                clientId: 'client-abc',
+                scopes: const ['mcp:read', 'mcp:call'],
+                resource: 'https://vendor.example.com/mcp',
+              ),
+              bearerTokenConfigured: false,
+            ),
+            mcppb.McpServerDescriptor(
+              serverId: 'server-bearer',
+              name: 'bearer-vendor',
+              transport: 'http',
+              url: 'https://bearer.example.com/mcp',
+              tier: mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL,
+              enabled: true,
+              liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UP,
+              sandboxConfined: false,
+              oauth: mcppb.McpOAuthConfigSummary(configured: false),
+              bearerTokenConfigured: true,
+            ),
+            mcppb.McpServerDescriptor(
+              serverId: 'server-plain',
+              name: 'plain-vendor',
+              transport: 'http',
+              url: 'http://plain.local/mcp',
+              tier: mcppb.McpServerTier.MCP_SERVER_TIER_LOCAL_CONTAINER,
+              enabled: false,
+              liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UNKNOWN,
+              sandboxConfined: true,
+            ),
+          ],
+        );
+      final api = await _startMcpRegistryApi(service);
+
+      final snapshot = await api.listMcpServers();
+
+      expect(snapshot.servers, hasLength(3));
+
+      final oauthServer = snapshot.servers[0];
+      expect(oauthServer.customHeaderNames, ['X-API-Key', 'X-Tenant-ID']);
+      expect(oauthServer.bearerTokenConfigured, isFalse);
+      expect(oauthServer.oauth, isNotNull);
+      expect(oauthServer.oauth!.configured, isTrue);
+      expect(
+        oauthServer.oauth!.grantType,
+        McpOAuthGrantType.clientCredentials,
+      );
+      expect(
+        oauthServer.oauth!.tokenUrl,
+        'https://auth.example.com/oauth/token',
+      );
+      expect(oauthServer.oauth!.clientId, 'client-abc');
+      expect(oauthServer.oauth!.scopes, ['mcp:read', 'mcp:call']);
+      expect(oauthServer.oauth!.resource, 'https://vendor.example.com/mcp');
+
+      // An explicit configured=false summary maps to null so callers can
+      // rely on non-null oauth meaning configured.
+      final bearerServer = snapshot.servers[1];
+      expect(bearerServer.customHeaderNames, isEmpty);
+      expect(bearerServer.oauth, isNull);
+      expect(bearerServer.bearerTokenConfigured, isTrue);
+
+      final plainServer = snapshot.servers[2];
+      expect(plainServer.customHeaderNames, isEmpty);
+      expect(plainServer.oauth, isNull);
+      expect(plainServer.bearerTokenConfigured, isFalse);
+    },
+  );
+
+  test(
+    'registerMcpServer forwards customHeaders and oauth without retaining '
+    'secrets on the returned model',
+    () async {
+      const sentinelHeaderValue = 'shh-api-key-value';
+      const sentinelClientSecret = 'shh-client-secret';
+      const sentinelRefreshToken = 'shh-refresh-token';
+      final service = _CapturingMcpRegistryService()
+        ..registerMcpServerResponse = mcppb.McpServerDescriptor(
+          serverId: 'server-remote-2',
+          name: 'oauth-tool',
+          transport: 'http',
+          url: 'https://tools.example.com/mcp',
+          tier: mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL,
+          enabled: false,
+          liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UNKNOWN,
+          sandboxConfined: false,
+          customHeaderNames: const ['X-API-Key'],
+          oauth: mcppb.McpOAuthConfigSummary(
+            configured: true,
+            grantType:
+                mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN,
+            tokenUrl: 'https://auth.example.com/oauth/token',
+            clientId: 'client-rt',
+            scopes: const ['offline_access', 'mcp:call'],
+            resource: 'https://tools.example.com/mcp',
+          ),
+        );
+      final api = await _startMcpRegistryApi(service);
+
+      final registered = await api.registerMcpServer(
+        name: 'oauth-tool',
+        url: 'https://tools.example.com/mcp',
+        tier: McpServerTier.remoteUrl,
+        customHeaders: const {'X-API-Key': sentinelHeaderValue},
+        oauth: McpOAuthConfigInput(
+          grantType: McpOAuthGrantType.refreshToken,
+          tokenUrl: 'https://auth.example.com/oauth/token',
+          clientId: 'client-rt',
+          clientSecret: sentinelClientSecret,
+          refreshToken: sentinelRefreshToken,
+          scopes: const ['offline_access', 'mcp:call'],
+          resource: 'https://tools.example.com/mcp',
+        ),
+      );
+
+      final sent = service.registerMcpServerRequest;
+      expect(sent, isNotNull);
+      expect(sent!.customHeaders, {'X-API-Key': sentinelHeaderValue});
+      expect(sent.hasOauth(), isTrue);
+      expect(
+        sent.oauth.grantType,
+        mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN,
+      );
+      expect(sent.oauth.tokenUrl, 'https://auth.example.com/oauth/token');
+      expect(sent.oauth.clientId, 'client-rt');
+      expect(sent.oauth.clientSecret, sentinelClientSecret);
+      expect(sent.oauth.refreshToken, sentinelRefreshToken);
+      expect(sent.oauth.scopes, ['offline_access', 'mcp:call']);
+      expect(sent.oauth.resource, 'https://tools.example.com/mcp');
+
+      expect(registered.customHeaderNames, ['X-API-Key']);
+      expect(registered.oauth, isNotNull);
+      expect(registered.oauth!.configured, isTrue);
+      expect(registered.oauth!.grantType, McpOAuthGrantType.refreshToken);
+      expect(registered.oauth!.clientId, 'client-rt');
+      expect(registered.toString(), isNot(contains(sentinelHeaderValue)));
+      expect(registered.toString(), isNot(contains(sentinelClientSecret)));
+      expect(registered.toString(), isNot(contains(sentinelRefreshToken)));
+    },
+  );
+
+  test(
+    'setMcpServerCustomHeaders sends exact headers (and empty map to clear) '
+    'and maps the returned descriptor',
+    () async {
+      const sentinelValue = 'shh-custom-header-secret';
+      final service = _CapturingMcpRegistryService()
+        ..setMcpServerCustomHeadersResponse = mcppb.McpServerDescriptor(
+          serverId: 'server-remote-1',
+          name: 'remote-tool',
+          transport: 'http',
+          url: 'https://tools.example.com/mcp',
+          tier: mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL,
+          enabled: true,
+          liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UNKNOWN,
+          sandboxConfined: false,
+          customHeaderNames: const ['X-API-Key', 'X-Org-ID'],
+        );
+      final api = await _startMcpRegistryApi(service);
+
+      final updated = await api.setMcpServerCustomHeaders(
+        serverId: 'server-remote-1',
+        customHeaders: const {
+          'X-API-Key': sentinelValue,
+          'X-Org-ID': 'org-42',
+        },
+      );
+
+      expect(service.setMcpServerCustomHeadersCallCount, 1);
+      final sent = service.setMcpServerCustomHeadersRequest;
+      expect(sent, isNotNull);
+      expect(sent!.serverId, 'server-remote-1');
+      expect(sent.customHeaders, {
+        'X-API-Key': sentinelValue,
+        'X-Org-ID': 'org-42',
+      });
+      expect(updated.customHeaderNames, ['X-API-Key', 'X-Org-ID']);
+      expect(updated.toString(), isNot(contains(sentinelValue)));
+
+      service.setMcpServerCustomHeadersResponse = mcppb.McpServerDescriptor(
+        serverId: 'server-remote-1',
+        name: 'remote-tool',
+        transport: 'http',
+        url: 'https://tools.example.com/mcp',
+        tier: mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL,
+        enabled: true,
+        liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UNKNOWN,
+        sandboxConfined: false,
+      );
+
+      final cleared = await api.setMcpServerCustomHeaders(
+        serverId: 'server-remote-1',
+        customHeaders: const {},
+      );
+      expect(service.setMcpServerCustomHeadersCallCount, 2);
+      expect(service.setMcpServerCustomHeadersRequest!.customHeaders, isEmpty);
+      expect(cleared.customHeaderNames, isEmpty);
+    },
+  );
+
+  test(
+    'setMcpServerOAuthConfig configures and clears OAuth and maps the '
+    'returned summary',
+    () async {
+      const sentinelSecret = 'shh-oauth-client-secret';
+      final service = _CapturingMcpRegistryService()
+        ..setMcpServerOAuthConfigResponse = mcppb.McpServerDescriptor(
+          serverId: 'server-remote-1',
+          name: 'remote-tool',
+          transport: 'http',
+          url: 'https://tools.example.com/mcp',
+          tier: mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL,
+          enabled: true,
+          liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UNKNOWN,
+          sandboxConfined: false,
+          oauth: mcppb.McpOAuthConfigSummary(
+            configured: true,
+            grantType:
+                mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS,
+            tokenUrl: 'https://auth.example.com/oauth/token',
+            clientId: 'client-1',
+            scopes: const ['mcp:call'],
+            resource: 'https://tools.example.com/mcp',
+          ),
+        );
+      final api = await _startMcpRegistryApi(service);
+
+      final updated = await api.setMcpServerOAuthConfig(
+        serverId: 'server-remote-1',
+        oauth: McpOAuthConfigInput(
+          grantType: McpOAuthGrantType.clientCredentials,
+          tokenUrl: 'https://auth.example.com/oauth/token',
+          clientId: 'client-1',
+          clientSecret: sentinelSecret,
+          scopes: const ['mcp:call'],
+          resource: 'https://tools.example.com/mcp',
+        ),
+      );
+
+      expect(service.setMcpServerOAuthConfigCallCount, 1);
+      final sent = service.setMcpServerOAuthConfigRequest;
+      expect(sent, isNotNull);
+      expect(sent!.serverId, 'server-remote-1');
+      expect(sent.clear_3, isFalse);
+      expect(sent.hasOauth(), isTrue);
+      expect(
+        sent.oauth.grantType,
+        mcppb.McpOAuthGrantType.MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS,
+      );
+      expect(sent.oauth.tokenUrl, 'https://auth.example.com/oauth/token');
+      expect(sent.oauth.clientId, 'client-1');
+      expect(sent.oauth.clientSecret, sentinelSecret);
+      expect(sent.oauth.scopes, ['mcp:call']);
+      expect(sent.oauth.resource, 'https://tools.example.com/mcp');
+      expect(updated.oauth, isNotNull);
+      expect(updated.oauth!.configured, isTrue);
+      expect(updated.oauth!.grantType, McpOAuthGrantType.clientCredentials);
+      expect(updated.oauth!.clientId, 'client-1');
+      expect(updated.toString(), isNot(contains(sentinelSecret)));
+
+      service.setMcpServerOAuthConfigResponse = mcppb.McpServerDescriptor(
+        serverId: 'server-remote-1',
+        name: 'remote-tool',
+        transport: 'http',
+        url: 'https://tools.example.com/mcp',
+        tier: mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL,
+        enabled: true,
+        liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UNKNOWN,
+        sandboxConfined: false,
+      );
+
+      final cleared = await api.setMcpServerOAuthConfig(
+        serverId: 'server-remote-1',
+        clear: true,
+      );
+
+      expect(service.setMcpServerOAuthConfigCallCount, 2);
+      final clearSent = service.setMcpServerOAuthConfigRequest;
+      expect(clearSent, isNotNull);
+      expect(clearSent!.serverId, 'server-remote-1');
+      expect(clearSent.hasOauth(), isFalse);
+      expect(clearSent.clear_3, isTrue);
+      expect(cleared.oauth, isNull);
+    },
+  );
+
+  test(
+    'listMcpServers decodes an unknown OAuth grant type as unspecified',
+    () async {
+      final unknownSummary = mcppb.McpOAuthConfigSummary(
+        configured: true,
+        tokenUrl: 'https://auth.example.com/oauth/token',
+        clientId: 'client-future',
+      );
+      unknownSummary.unknownFields.addField(
+        2,
+        pb.UnknownFieldSetField()..addVarint(Int64(99)),
+      );
+      final service = _CapturingMcpRegistryService()
+        ..listMcpServersResponse = mcppb.ListMcpServersResponse(
+          servers: [
+            mcppb.McpServerDescriptor(
+              serverId: 'server-future-oauth',
+              name: 'future-vendor',
+              transport: 'http',
+              url: 'https://future.example.com/mcp',
+              tier: mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL,
+              enabled: true,
+              liveness: mcppb.McpServerLiveness.MCP_SERVER_LIVENESS_UP,
+              oauth: unknownSummary,
+            ),
+          ],
+        );
+      final api = await _startMcpRegistryApi(service);
+
+      final snapshot = await api.listMcpServers();
+
+      expect(snapshot.servers, hasLength(1));
+      expect(snapshot.servers.single.oauth, isNotNull);
+      expect(snapshot.servers.single.oauth!.configured, isTrue);
+      expect(
+        snapshot.servers.single.oauth!.grantType,
+        McpOAuthGrantType.unspecified,
+      );
+    },
+  );
+
+  test(
+    'TuringApi defaults for setMcpServerCustomHeaders and '
+    'setMcpServerOAuthConfig throw mcp_registry_unsupported',
+    () {
+      final api = _MinimalTuringApi();
+      expect(
+        () => api.setMcpServerCustomHeaders(
+          serverId: 'server-1',
+          customHeaders: const {'X-API-Key': 'val'},
+        ),
+        throwsA(
+          isA<TuringApiException>().having(
+            (e) => e.code,
+            'code',
+            'mcp_registry_unsupported',
+          ),
+        ),
+      );
+      expect(
+        () => api.setMcpServerOAuthConfig(serverId: 'server-1', clear: true),
+        throwsA(
+          isA<TuringApiException>().having(
+            (e) => e.code,
+            'code',
+            'mcp_registry_unsupported',
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _MinimalTuringApi extends TuringApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// Starts an in-process MCP registry server bound to a client for one test
@@ -1236,6 +1620,16 @@ class _CapturingMcpRegistryService extends mcpgrpc.McpRegistryServiceBase {
   mcppb.McpServerDescriptor rotateMcpServerTokenResponse =
       mcppb.McpServerDescriptor();
 
+  mcppb.SetMcpServerCustomHeadersRequest? setMcpServerCustomHeadersRequest;
+  int setMcpServerCustomHeadersCallCount = 0;
+  mcppb.McpServerDescriptor setMcpServerCustomHeadersResponse =
+      mcppb.McpServerDescriptor();
+
+  mcppb.SetMcpServerOAuthConfigRequest? setMcpServerOAuthConfigRequest;
+  int setMcpServerOAuthConfigCallCount = 0;
+  mcppb.McpServerDescriptor setMcpServerOAuthConfigResponse =
+      mcppb.McpServerDescriptor();
+
   mcppb.ListMcpServersRequest? listMcpServersRequest;
   int listMcpServersCallCount = 0;
   mcppb.ListMcpServersResponse listMcpServersResponse =
@@ -1279,6 +1673,26 @@ class _CapturingMcpRegistryService extends mcpgrpc.McpRegistryServiceBase {
     rotateMcpServerTokenRequest = request;
     rotateMcpServerTokenCallCount++;
     return rotateMcpServerTokenResponse;
+  }
+
+  @override
+  Future<mcppb.McpServerDescriptor> setMcpServerCustomHeaders(
+    grpc.ServiceCall call,
+    mcppb.SetMcpServerCustomHeadersRequest request,
+  ) async {
+    setMcpServerCustomHeadersRequest = request;
+    setMcpServerCustomHeadersCallCount++;
+    return setMcpServerCustomHeadersResponse;
+  }
+
+  @override
+  Future<mcppb.McpServerDescriptor> setMcpServerOAuthConfig(
+    grpc.ServiceCall call,
+    mcppb.SetMcpServerOAuthConfigRequest request,
+  ) async {
+    setMcpServerOAuthConfigRequest = request;
+    setMcpServerOAuthConfigCallCount++;
+    return setMcpServerOAuthConfigResponse;
   }
 
   @override

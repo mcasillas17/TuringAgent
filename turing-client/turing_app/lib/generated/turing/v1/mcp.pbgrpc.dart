@@ -96,6 +96,22 @@ class McpRegistryServiceClient extends $grpc.Client {
     return $createUnaryCall(_$rotateMcpServerToken, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.McpServerDescriptor> setMcpServerCustomHeaders(
+    $0.SetMcpServerCustomHeadersRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setMcpServerCustomHeaders, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.McpServerDescriptor> setMcpServerOAuthConfig(
+    $0.SetMcpServerOAuthConfigRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$setMcpServerOAuthConfig, request,
+        options: options);
+  }
+
   $grpc.ResponseFuture<$0.CallRegisteredMcpToolResponse> callRegisteredMcpTool(
     $0.CallRegisteredMcpToolRequest request, {
     $grpc.CallOptions? options,
@@ -149,6 +165,16 @@ class McpRegistryServiceClient extends $grpc.Client {
           $0.RotateMcpServerTokenRequest, $0.McpServerDescriptor>(
       '/turing.v1.McpRegistryService/RotateMcpServerToken',
       ($0.RotateMcpServerTokenRequest value) => value.writeToBuffer(),
+      $0.McpServerDescriptor.fromBuffer);
+  static final _$setMcpServerCustomHeaders = $grpc.ClientMethod<
+          $0.SetMcpServerCustomHeadersRequest, $0.McpServerDescriptor>(
+      '/turing.v1.McpRegistryService/SetMcpServerCustomHeaders',
+      ($0.SetMcpServerCustomHeadersRequest value) => value.writeToBuffer(),
+      $0.McpServerDescriptor.fromBuffer);
+  static final _$setMcpServerOAuthConfig = $grpc.ClientMethod<
+          $0.SetMcpServerOAuthConfigRequest, $0.McpServerDescriptor>(
+      '/turing.v1.McpRegistryService/SetMcpServerOAuthConfig',
+      ($0.SetMcpServerOAuthConfigRequest value) => value.writeToBuffer(),
       $0.McpServerDescriptor.fromBuffer);
   static final _$callRegisteredMcpTool = $grpc.ClientMethod<
           $0.CallRegisteredMcpToolRequest, $0.CallRegisteredMcpToolResponse>(
@@ -243,6 +269,24 @@ abstract class McpRegistryServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.RotateMcpServerTokenRequest.fromBuffer(value),
         ($0.McpServerDescriptor value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetMcpServerCustomHeadersRequest,
+            $0.McpServerDescriptor>(
+        'SetMcpServerCustomHeaders',
+        setMcpServerCustomHeaders_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SetMcpServerCustomHeadersRequest.fromBuffer(value),
+        ($0.McpServerDescriptor value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.SetMcpServerOAuthConfigRequest,
+            $0.McpServerDescriptor>(
+        'SetMcpServerOAuthConfig',
+        setMcpServerOAuthConfig_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.SetMcpServerOAuthConfigRequest.fromBuffer(value),
+        ($0.McpServerDescriptor value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.CallRegisteredMcpToolRequest,
             $0.CallRegisteredMcpToolResponse>(
         'CallRegisteredMcpTool',
@@ -334,6 +378,24 @@ abstract class McpRegistryServiceBase extends $grpc.Service {
 
   $async.Future<$0.McpServerDescriptor> rotateMcpServerToken(
       $grpc.ServiceCall call, $0.RotateMcpServerTokenRequest request);
+
+  $async.Future<$0.McpServerDescriptor> setMcpServerCustomHeaders_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetMcpServerCustomHeadersRequest> $request) async {
+    return setMcpServerCustomHeaders($call, await $request);
+  }
+
+  $async.Future<$0.McpServerDescriptor> setMcpServerCustomHeaders(
+      $grpc.ServiceCall call, $0.SetMcpServerCustomHeadersRequest request);
+
+  $async.Future<$0.McpServerDescriptor> setMcpServerOAuthConfig_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.SetMcpServerOAuthConfigRequest> $request) async {
+    return setMcpServerOAuthConfig($call, await $request);
+  }
+
+  $async.Future<$0.McpServerDescriptor> setMcpServerOAuthConfig(
+      $grpc.ServiceCall call, $0.SetMcpServerOAuthConfigRequest request);
 
   $async.Future<$0.CallRegisteredMcpToolResponse> callRegisteredMcpTool_Pre(
       $grpc.ServiceCall $call,

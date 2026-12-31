@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -9,28 +10,96 @@ import (
 	"github.com/project-turing/mcp-files/internal/jsonrpc"
 )
 
-// supportedProtocolVersion is the one MCP revision this server implements.
-// Turing advertises exactly one, and claiming a range it has not exercised
-// would be the kind of unearned conformance claim CON-001 exists to remove.
-//
-// It is the shared constant, not a copy: this module already depends on the
-// root module, so the compiler keeps the server and both client paths on one
-// revision string. mcp-system keeps its own copy for the same reason
-// internal/jsonrpc and internal/auth are duplicated there: its *shipped binary*
-// imports only the standard library, a property two tests in that module pin.
-// The module itself does carry one pinned test-only dependency.
+// supportedProtocolVersion is the legacy handshake-based MCP revision this
+// server implements alongside modernProtocolVersion (the stateless 2026-07-28
+// revision). Both are aliases of mcpwire's constants so the compiler keeps this
+// server and both client paths on the same dated revision strings; mcp-system
+// keeps its own literals because its shipped binary is stdlib-only.
 const supportedProtocolVersion = mcpwire.ProtocolVersion
+const modernProtocolVersion = mcpwire.ModernProtocolVersion
 
 const (
 	protocolVersionHeader = mcpwire.ProtocolVersionHeader
-	serverImplementation  = "turing-mcp-files"
-	serverVersion         = "1.0.0"
+	methodHeader          = mcpwire.MethodHeader
+	nameHeader            = mcpwire.NameHeader
+
+	metaKeyProtocolVersion    = mcpwire.MetaKeyProtocolVersion
+	metaKeyClientCapabilities = mcpwire.MetaKeyClientCapabilities
+	metaKeyClientInfo         = mcpwire.MetaKeyClientInfo
+	metaKeyServerInfo         = mcpwire.MetaKeyServerInfo
+
+	methodServerDiscover = mcpwire.MethodServerDiscover
+	resultTypeComplete   = mcpwire.ResultTypeComplete
+
+	codeHeaderMismatch             = mcpwire.CodeHeaderMismatch
+	codeUnsupportedProtocolVersion = mcpwire.CodeUnsupportedProtocolVersion
+
+	serverImplementation = "turing-mcp-files"
+	serverVersion        = "1.0.0"
 
 	// maxInflightCancellableRequests bounds the cancellation bookkeeping. It
 	// is a ceiling on concurrently *cancellable* work, not on work: past it a
 	// request is still served, it simply cannot be stopped by id.
 	maxInflightCancellableRequests = 1024
 )
+
+type rpcFailure struct {
+	status  int
+	code    int64
+	message string
+	data    any
+}
+
+func (f *rpcFailure) response(id any) jsonrpc.Response {
+	errObj := map[string]any{
+		"code":    f.code,
+		"message": f.message,
+	}
+	if f.data != nil {
+		errObj["data"] = f.data
+	}
+	return jsonrpc.Response{
+		JSONRPC: "2.0",
+		ID:      id,
+		Error:   errObj,
+	}
+}
+
+func singletonHeader(header http.Header, name string) (string, bool, error) {
+	values := header.Values(name)
+	switch len(values) {
+	case 0:
+		return "", false, nil
+	case 1:
+		return values[0], true, nil
+	default:
+		return "", false, fmt.Errorf("header mismatch: %s header must not be repeated", name)
+	}
+}
+
+func writeHeaderMismatch(w http.ResponseWriter, message string) {
+	writeJSONRPCStatus(w, http.StatusBadRequest, jsonrpc.Response{
+		JSONRPC: "2.0",
+		Error: map[string]any{
+			"code":    codeHeaderMismatch,
+			"message": message,
+		},
+	})
+}
+
+func writeUnsupportedProtocolVersion(w http.ResponseWriter, requested string) {
+	writeJSONRPCStatus(w, http.StatusBadRequest, jsonrpc.Response{
+		JSONRPC: "2.0",
+		Error: map[string]any{
+			"code":    codeUnsupportedProtocolVersion,
+			"message": "unsupported MCP protocol version; this server implements " + modernProtocolVersion + " and " + supportedProtocolVersion,
+			"data": map[string]any{
+				"supported": []string{modernProtocolVersion, supportedProtocolVersion},
+				"requested": requested,
+			},
+		},
+	})
+}
 
 // checkTransportHeaders applies the three Streamable HTTP header rules this
 // server enforces, and reports whether the request may proceed.
@@ -47,12 +116,10 @@ const (
 // work today for no protocol benefit. The comparison folds case, media types
 // being case-insensitive.
 //
-// Mcp-Protocol-Version: a header naming a revision this server does not
-// implement must be refused with 400, so an unsupported combination fails
-// loudly instead of being served under assumed semantics. An *absent* header is
-// accepted, which is what the reference implementation does too: it keeps a
-// client that has not yet been upgraded to send the header working, so
-// deploying this server does not force a coordinated upgrade of its callers.
+// Mcp-Protocol-Version: accepts an absent header (legacy compat), the legacy
+// revision, or the modern stateless revision. Repeated headers are refused with
+// 400 / -32020, and any other version is refused with 400 / -32022 naming both
+// supported revisions.
 func checkTransportHeaders(w http.ResponseWriter, r *http.Request) bool {
 	if r.Header.Get("Origin") != "" {
 		http.Error(w, "forbidden", http.StatusForbidden)
@@ -73,12 +140,277 @@ func checkTransportHeaders(w http.ResponseWriter, r *http.Request) bool {
 		http.Error(w, "Accept must allow application/json or text/event-stream", http.StatusBadRequest)
 		return false
 	}
-	if version := r.Header.Get(protocolVersionHeader); version != "" && version != supportedProtocolVersion {
-		http.Error(w, "unsupported MCP protocol version; this server implements "+supportedProtocolVersion,
-			http.StatusBadRequest)
+	versions := r.Header.Values(protocolVersionHeader)
+	if len(versions) > 1 {
+		writeHeaderMismatch(w, "header mismatch: "+protocolVersionHeader+" header must not be repeated")
+		return false
+	}
+	if len(versions) == 1 && versions[0] != "" && versions[0] != supportedProtocolVersion && versions[0] != modernProtocolVersion {
+		writeUnsupportedProtocolVersion(w, versions[0])
 		return false
 	}
 	return true
+}
+
+func validateNotificationHeaders(r *http.Request, req jsonrpc.Request) *rpcFailure {
+	if r.Header.Get(protocolVersionHeader) != modernProtocolVersion {
+		return nil
+	}
+	methodInHeader, present, err := singletonHeader(r.Header, methodHeader)
+	if err != nil {
+		return &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    codeHeaderMismatch,
+			message: err.Error(),
+		}
+	}
+	if present && methodInHeader != req.Method {
+		return &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    codeHeaderMismatch,
+			message: "header mismatch: " + methodHeader + " header does not match body method",
+		}
+	}
+	return nil
+}
+
+// validateCallProtocol inspects the Mcp-Protocol-Version header and per-request
+// _meta to classify a JSON-RPC call as modern (2026-07-28) or legacy
+// (2025-11-25) and enforce modern header/metadata invariants.
+func validateCallProtocol(r *http.Request, req jsonrpc.Request) (bool, map[string]any, *rpcFailure) {
+	headerVersion := r.Header.Get(protocolVersionHeader)
+
+	var meta map[string]any
+	if rawMeta, present := req.Params["_meta"]; present {
+		obj, ok := rawMeta.(map[string]any)
+		if !ok || obj == nil {
+			return false, nil, &rpcFailure{
+				status:  http.StatusOK,
+				code:    -32602,
+				message: "_meta must be an object",
+			}
+		}
+		meta = obj
+	}
+
+	var metaVersion string
+	if meta != nil {
+		if rawVersion, present := meta[metaKeyProtocolVersion]; present {
+			version, ok := rawVersion.(string)
+			if !ok {
+				return false, nil, &rpcFailure{
+					status:  http.StatusOK,
+					code:    -32602,
+					message: "_meta." + metaKeyProtocolVersion + " must be a string",
+				}
+			}
+			if version == "" {
+				status := http.StatusOK
+				if headerVersion == modernProtocolVersion {
+					status = http.StatusBadRequest
+				}
+				return false, nil, &rpcFailure{
+					status:  status,
+					code:    -32602,
+					message: "_meta." + metaKeyProtocolVersion + " must be a non-empty string",
+				}
+			}
+			metaVersion = version
+		}
+	}
+
+	if metaVersion != "" && metaVersion != modernProtocolVersion && metaVersion != supportedProtocolVersion {
+		return false, nil, &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    codeUnsupportedProtocolVersion,
+			message: "Unsupported protocol version",
+			data: map[string]any{
+				"supported": []string{modernProtocolVersion, supportedProtocolVersion},
+				"requested": metaVersion,
+			},
+		}
+	}
+
+	if headerVersion != modernProtocolVersion && metaVersion != modernProtocolVersion {
+		return false, meta, nil
+	}
+
+	if headerVersion == "" {
+		return false, nil, &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    codeHeaderMismatch,
+			message: protocolVersionHeader + " header is required for " + modernProtocolVersion + " requests",
+		}
+	}
+	if metaVersion == "" {
+		return false, nil, &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    -32602,
+			message: "_meta." + metaKeyProtocolVersion + " is required for " + modernProtocolVersion + " requests",
+		}
+	}
+	if headerVersion != metaVersion {
+		return false, nil, &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    codeHeaderMismatch,
+			message: "header mismatch: " + protocolVersionHeader + " header does not match _meta." + metaKeyProtocolVersion,
+		}
+	}
+
+	rawCaps, hasCaps := meta[metaKeyClientCapabilities]
+	if !hasCaps {
+		return false, nil, &rpcFailure{
+			status:  http.StatusOK,
+			code:    -32602,
+			message: "_meta." + metaKeyClientCapabilities + " is required",
+		}
+	}
+	if caps, ok := rawCaps.(map[string]any); !ok || caps == nil {
+		return false, nil, &rpcFailure{
+			status:  http.StatusOK,
+			code:    -32602,
+			message: "_meta." + metaKeyClientCapabilities + " must be an object",
+		}
+	}
+	if rawInfo, hasInfo := meta[metaKeyClientInfo]; hasInfo {
+		if info, ok := rawInfo.(map[string]any); !ok || info == nil {
+			return false, nil, &rpcFailure{
+				status:  http.StatusOK,
+				code:    -32602,
+				message: "_meta." + metaKeyClientInfo + " must be an object",
+			}
+		}
+	}
+
+	methodInHeader, present, err := singletonHeader(r.Header, methodHeader)
+	if err != nil {
+		return false, nil, &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    codeHeaderMismatch,
+			message: err.Error(),
+		}
+	}
+	if !present || methodInHeader == "" {
+		return false, nil, &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    codeHeaderMismatch,
+			message: "missing required " + methodHeader + " header",
+		}
+	}
+	if methodInHeader != req.Method {
+		return false, nil, &rpcFailure{
+			status:  http.StatusBadRequest,
+			code:    codeHeaderMismatch,
+			message: "header mismatch: " + methodHeader + " header does not match body method",
+		}
+	}
+
+	if req.Method == "tools/call" {
+		nameInHeader, namePresent, err := singletonHeader(r.Header, nameHeader)
+		if err != nil {
+			return false, nil, &rpcFailure{
+				status:  http.StatusBadRequest,
+				code:    codeHeaderMismatch,
+				message: err.Error(),
+			}
+		}
+		if !namePresent {
+			return false, nil, &rpcFailure{
+				status:  http.StatusBadRequest,
+				code:    codeHeaderMismatch,
+				message: "missing required " + nameHeader + " header for tools/call",
+			}
+		}
+		decodedName, ok := mcpwire.DecodeHeaderValue(nameInHeader)
+		if !ok {
+			return false, nil, &rpcFailure{
+				status:  http.StatusBadRequest,
+				code:    codeHeaderMismatch,
+				message: "header mismatch: " + nameHeader + " header contains invalid Base64 encoding",
+			}
+		}
+		nameInBody, ok := req.Params["name"].(string)
+		if !ok {
+			return false, nil, &rpcFailure{
+				status:  http.StatusOK,
+				code:    -32602,
+				message: "name must be a non-empty string",
+			}
+		}
+		if decodedName != nameInBody {
+			return false, nil, &rpcFailure{
+				status:  http.StatusBadRequest,
+				code:    codeHeaderMismatch,
+				message: "header mismatch: " + nameHeader + " header does not match body name",
+			}
+		}
+	}
+
+	return true, meta, nil
+}
+
+func modernResponseMeta() map[string]any {
+	return map[string]any{
+		metaKeyServerInfo: map[string]any{
+			"name":    serverImplementation,
+			"version": serverVersion,
+		},
+	}
+}
+
+func discoverResult() map[string]any {
+	return map[string]any{
+		"resultType":        resultTypeComplete,
+		"_meta":             modernResponseMeta(),
+		"ttlMs":             0,
+		"cacheScope":        "public",
+		"supportedVersions": []string{modernProtocolVersion, supportedProtocolVersion},
+		"capabilities":      map[string]any{"tools": map[string]any{}},
+	}
+}
+
+func validateDiscoverParams(req jsonrpc.Request, meta map[string]any) *jsonrpc.RequestError {
+	if paramsErr := rejectUnknownParams(req, "_meta"); paramsErr != nil {
+		return paramsErr
+	}
+	return validateMetaKeys(req, meta,
+		metaKeyProtocolVersion,
+		metaKeyClientCapabilities,
+		metaKeyClientInfo,
+		"progressToken",
+	)
+}
+
+func modernToolsListResult(listed []map[string]any) map[string]any {
+	return map[string]any{
+		"resultType": resultTypeComplete,
+		"_meta":      modernResponseMeta(),
+		"ttlMs":      0,
+		"cacheScope": "public",
+		"tools":      listed,
+	}
+}
+
+func attachModernResultMeta(result map[string]any) map[string]any {
+	result["resultType"] = resultTypeComplete
+	result["_meta"] = modernResponseMeta()
+	return result
+}
+
+func validateMetaKeys(req jsonrpc.Request, meta map[string]any, allowed ...string) *jsonrpc.RequestError {
+	if meta == nil {
+		return nil
+	}
+	allowedSet := make(map[string]struct{}, len(allowed))
+	for _, key := range allowed {
+		allowedSet[key] = struct{}{}
+	}
+	for key := range meta {
+		if _, ok := allowedSet[key]; !ok {
+			return jsonrpc.InvalidParams(req.ID, "unknown _meta key")
+		}
+	}
+	return nil
 }
 
 // initializeResult answers the `initialize` request.

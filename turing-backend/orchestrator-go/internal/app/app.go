@@ -315,6 +315,8 @@ func New(cfg config.Config) (*App, error) {
 	mcpRegistryService := mcpregistrysvc.New(repo, integrationSealer, nil)
 	mcpRegistryService.SetAuditRecorder(auditService)
 	mcpRegistryService.SetMCPConfigRoot(cfg.MCPConfigRoot)
+	mcpRegistryService.SetClientEra(cfg.MCPClientEra)
+	mcpRegistryService.SetTasksEnabled(cfg.MCPTasksEnabled)
 	mcpRegistryService.SetApprovalEnforcer(approvalService)
 	// A registered-MCP call an unattended run may not make is failed and
 	// published by the runtime, which owns the event bus.

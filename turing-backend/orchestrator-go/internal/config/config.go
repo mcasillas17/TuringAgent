@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/secretbox"
 )
@@ -179,6 +180,13 @@ type Config struct {
 	WebMaxResponseBytes int
 	// WebTimeoutMS caps each outbound HTTP request made by web tools.
 	WebTimeoutMS int
+	// MCPClientEra selects whether MCP clients speak legacy 2025-11-25 only
+	// ("legacy", default) or probe modern 2026-07-28 via server/discover first
+	// with legacy fallback ("dual").
+	MCPClientEra mcpwire.ClientEra
+	// MCPTasksEnabled opts in to inline io.modelcontextprotocol/tasks support
+	// on registered third-party MCP servers (default false; requires dual era).
+	MCPTasksEnabled bool
 }
 
 func Load() (Config, error) {
@@ -339,6 +347,17 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if webTimeoutMS > maxWebTimeoutMS {
 		return Config{}, fmt.Errorf("TURING_WEB_TIMEOUT_MS must be between 1 and %d", maxWebTimeoutMS)
 	}
+	mcpClientEra, err := mcpwire.ParseClientEra(env["TURING_MCP_CLIENT_ERA"])
+	if err != nil {
+		return Config{}, err
+	}
+	mcpTasksEnabled, err := boolValue("TURING_MCP_TASKS_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	if mcpTasksEnabled && mcpClientEra != mcpwire.ClientEraDual {
+		return Config{}, errors.New("TURING_MCP_TASKS_ENABLED requires TURING_MCP_CLIENT_ERA=dual")
+	}
 	approvalSecret, err := required("TURING_APPROVAL_JWT_SECRET")
 	if err != nil {
 		return Config{}, err
@@ -363,6 +382,9 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		if _, err := secretbox.ParseKey(integrationKey); err != nil {
 			return Config{}, fmt.Errorf("invalid TURING_INTEGRATION_KEY: %w", err)
 		}
+	}
+	if mcpTasksEnabled && integrationKey == "" {
+		return Config{}, errors.New("TURING_MCP_TASKS_ENABLED requires TURING_INTEGRATION_KEY so remote task handles are stored sealed")
 	}
 	publicPort, err := intValue("ORCHESTRATOR_PUBLIC_PORT", 3000)
 	if err != nil {
@@ -586,6 +608,8 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		WebDeniedDomains:          webDeniedDomains,
 		WebMaxResponseBytes:       webMaxResponseBytes,
 		WebTimeoutMS:              webTimeoutMS,
+		MCPClientEra:              mcpClientEra,
+		MCPTasksEnabled:           mcpTasksEnabled,
 	}, nil
 }
 

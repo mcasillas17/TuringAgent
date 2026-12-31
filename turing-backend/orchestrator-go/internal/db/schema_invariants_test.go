@@ -77,6 +77,9 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 		rationale: "MCP servers are user-managed capability destinations with explicit enablement.",
 	},
 	{table: "mcp_server_status", kind: schemaTableCascadeOwned, sourceTable: "mcp_servers"},
+	{table: "mcp_server_headers", kind: schemaTableCascadeOwned, sourceTable: "mcp_servers"},
+	{table: "mcp_server_oauth", kind: schemaTableCascadeOwned, sourceTable: "mcp_servers"},
+	{table: "mcp_inline_tasks", kind: schemaTableCascadeOwned, sourceTable: "agent_runs"},
 	{
 		table:     "mcp_import_issues",
 		kind:      schemaTableIndependent,

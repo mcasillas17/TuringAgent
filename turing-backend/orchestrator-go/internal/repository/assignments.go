@@ -481,8 +481,20 @@ func terminalizeStaleApprovedAuthorizationTx(
 	if err := rows.Close(); err != nil {
 		return AssignmentReconciliation{}, false, err
 	}
-	if len(approvals) == 0 {
+	hasOrphanedInlineTask, err := hasOrphanedMCPInlineTasksTx(ctx, tx, runID)
+	if err != nil {
+		return AssignmentReconciliation{}, false, err
+	}
+	if len(approvals) == 0 && !hasOrphanedInlineTask {
 		return AssignmentReconciliation{}, false, nil
+	}
+	if hasOrphanedInlineTask {
+		// MCPP-004 has no post-run custody: an orphaned inline task handle is
+		// purged immediately and the run fails as side_effect_uncertain with no
+		// replay or recovery polling.
+		if err := purgeMCPInlineTasksForRunTx(ctx, tx, runID); err != nil {
+			return AssignmentReconciliation{}, false, err
+		}
 	}
 
 	type openToolCall struct {
@@ -788,7 +800,24 @@ func (r *Repository) RecoverAllActiveAssignmentsWithLimit(ctx context.Context, m
 	if err != nil {
 		return nil, err
 	}
-	return r.recoverAssignments(ctx, assignments, maxAttempts)
+	events, err := r.recoverAssignments(ctx, assignments, maxAttempts)
+	if err != nil {
+		return nil, err
+	}
+	// Purge any remaining orphaned MCPP-004 inline task handles whose run had
+	// already ended before process restart.
+	purgeTx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = purgeTx.Rollback() }()
+	if err := purgeAllMCPInlineTasksTx(ctx, purgeTx); err != nil {
+		return nil, err
+	}
+	if err := purgeTx.Commit(); err != nil {
+		return nil, err
+	}
+	return events, nil
 }
 
 func (r *Repository) RecoverableAssignments(ctx context.Context, cutoff time.Time) ([]Assignment, error) {

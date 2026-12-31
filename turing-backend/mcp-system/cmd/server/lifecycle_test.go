@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -71,12 +72,16 @@ func TestInitializeNegotiatesTheSupportedRevisionAndAdvertisesOnlyTools(t *testi
 func TestThisServerSpeaksThePinnedRevision(t *testing.T) {
 	// Both operands are literals in this module, so this cannot see mcp-files or
 	// mcpwire and must not claim to: it pins only that nobody edits this file's
-	// constant by accident. The cross-module invariant — that mcpwire, mcp-files
-	// and mcp-system name one revision — is enforced from the root module by
-	// TestEveryModuleNamesTheSameMCPRevision in tools/docs/versions_test.go,
-	// which is the only place that can read all three files.
+	// constants by accident. The cross-module invariant — that mcpwire,
+	// mcp-files and mcp-system name the same revisions — is enforced from the
+	// root module by TestEveryModuleNamesTheSameMCPRevision in
+	// tools/docs/versions_test.go, which is the only place that can read all
+	// three files.
 	if supportedProtocolVersion != "2025-11-25" {
-		t.Fatalf("supportedProtocolVersion = %q, want the pinned revision", supportedProtocolVersion)
+		t.Fatalf("supportedProtocolVersion = %q, want the pinned legacy revision", supportedProtocolVersion)
+	}
+	if modernProtocolVersion != "2026-07-28" {
+		t.Fatalf("modernProtocolVersion = %q, want the pinned modern revision", modernProtocolVersion)
 	}
 }
 
@@ -159,14 +164,14 @@ func TestAnUnsupportedProtocolVersionHeaderIsRefused(t *testing.T) {
 	handler := newHandler("system-token")
 	request := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
 	request.Header.Set("Authorization", "Bearer system-token")
-	request.Header.Set("Mcp-Protocol-Version", "2026-07-28")
+	request.Header.Set("Mcp-Protocol-Version", "2099-01-01")
 	response := httptest.NewRecorder()
 	handler.ServeHTTP(response, request)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", response.Code)
 	}
-	if !strings.Contains(response.Body.String(), supportedProtocolVersion) {
-		t.Fatalf("body = %s, want the supported revision named", response.Body.String())
+	if !strings.Contains(response.Body.String(), modernProtocolVersion) || !strings.Contains(response.Body.String(), supportedProtocolVersion) {
+		t.Fatalf("body = %s, want both supported revisions (%s and %s) named", response.Body.String(), modernProtocolVersion, supportedProtocolVersion)
 	}
 }
 
@@ -422,5 +427,485 @@ func TestAPostThatAcceptsNeitherMediaTypeIsRefused(t *testing.T) {
 		if response.Code == http.StatusBadRequest {
 			t.Errorf("Accept %q was refused; it names a type this server answers with", accept)
 		}
+	}
+}
+
+func callModernSystemMCP(t *testing.T, handler http.Handler, method string, name string, params map[string]any, headers map[string][]string) (int, []byte) {
+	t.Helper()
+	payload := map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  method,
+	}
+	if params != nil {
+		payload["params"] = params
+	}
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/mcp", bytes.NewReader(encoded))
+	request.Header.Set("Authorization", "Bearer system-token")
+	request.Header.Set(protocolVersionHeader, modernProtocolVersion)
+	request.Header.Set(methodHeader, method)
+	if name != "" {
+		request.Header.Set(nameHeader, name)
+	}
+	for k, vals := range headers {
+		request.Header.Del(k)
+		for _, v := range vals {
+			request.Header.Add(k, v)
+		}
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	return response.Code, response.Body.Bytes()
+}
+
+func modernSystemMeta(extra map[string]any) map[string]any {
+	meta := map[string]any{
+		metaKeyProtocolVersion:    modernProtocolVersion,
+		metaKeyClientCapabilities: map[string]any{},
+		metaKeyClientInfo:         map[string]any{"name": "modern-test", "version": "1.0.0"},
+	}
+	for k, v := range extra {
+		meta[k] = v
+	}
+	return meta
+}
+
+func assertModernServerInfo(t *testing.T, result map[string]any) {
+	t.Helper()
+	if result["resultType"] != resultTypeComplete {
+		t.Fatalf("resultType = %#v, want %q", result["resultType"], resultTypeComplete)
+	}
+	meta, ok := result["_meta"].(map[string]any)
+	if !ok {
+		t.Fatalf("_meta = %#v, want object", result["_meta"])
+	}
+	info, ok := meta[metaKeyServerInfo].(map[string]any)
+	if !ok {
+		t.Fatalf("_meta.%s = %#v, want object", metaKeyServerInfo, meta[metaKeyServerInfo])
+	}
+	if info["name"] != serverImplementation || info["version"] != serverVersion {
+		t.Fatalf("serverInfo = %#v, want %s %s", info, serverImplementation, serverVersion)
+	}
+}
+
+func TestModernServerDiscoverReturnsCompleteResultAndAdvertisesOnlyTools(t *testing.T) {
+	handler := newHandler("system-token")
+	status, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+		"_meta": modernSystemMeta(nil),
+	}, nil)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", status, body)
+	}
+	result := decodeResult(t, body)
+	assertModernServerInfo(t, result)
+	if result["ttlMs"] != float64(0) {
+		t.Fatalf("ttlMs = %#v, want 0", result["ttlMs"])
+	}
+	if result["cacheScope"] != "public" {
+		t.Fatalf("cacheScope = %#v, want public", result["cacheScope"])
+	}
+	versions, ok := result["supportedVersions"].([]any)
+	if !ok || len(versions) != 2 || versions[0] != modernProtocolVersion || versions[1] != supportedProtocolVersion {
+		t.Fatalf("supportedVersions = %#v, want [%s %s]", result["supportedVersions"], modernProtocolVersion, supportedProtocolVersion)
+	}
+	caps, ok := result["capabilities"].(map[string]any)
+	if !ok {
+		t.Fatalf("capabilities = %#v, want object", result["capabilities"])
+	}
+	if _, hasTools := caps["tools"]; !hasTools {
+		t.Fatalf("capabilities = %#v, want tools", caps)
+	}
+	for _, unimplemented := range []string{"tasks", "extensions", "resources", "prompts", "logging", "completions", "experimental"} {
+		if _, present := caps[unimplemented]; present {
+			t.Errorf("server/discover advertises %q, which this server must not advertise", unimplemented)
+		}
+	}
+
+	// Optional clientInfo may be omitted and progressToken is allowed.
+	status, body = callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+		"_meta": map[string]any{
+			metaKeyProtocolVersion:    modernProtocolVersion,
+			metaKeyClientCapabilities: map[string]any{},
+			"progressToken":           "p-1",
+		},
+	}, nil)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", status, body)
+	}
+	_ = decodeResult(t, body)
+
+	// Unknown top-level param and unknown _meta keys are rejected.
+	_, unknownParam := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+		"_meta":    modernSystemMeta(nil),
+		"surprise": true,
+	}, nil)
+	assertRPCErrorCode(t, unknownParam, -32602)
+
+	for _, badKey := range []string{"unexpected", "approvalToken", "provenanceToken", "io.modelcontextprotocol/tasks"} {
+		_, badMeta := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+			"_meta": modernSystemMeta(map[string]any{badKey: "x"}),
+		}, nil)
+		assertRPCErrorCode(t, badMeta, -32602)
+	}
+}
+
+func TestModernToolsListReturnsTypedCompleteResultAndEnforcesMetaAllowlist(t *testing.T) {
+	handler := newHandler("system-token")
+	status, body := callModernSystemMCP(t, handler, "tools/list", "", map[string]any{
+		"_meta": modernSystemMeta(map[string]any{"progressToken": 7}),
+	}, nil)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", status, body)
+	}
+	result := decodeResult(t, body)
+	assertModernServerInfo(t, result)
+	if result["ttlMs"] != float64(0) || result["cacheScope"] != "public" {
+		t.Fatalf("cache fields = ttlMs:%v cacheScope:%v, want 0/public", result["ttlMs"], result["cacheScope"])
+	}
+	listed, ok := result["tools"].([]any)
+	if !ok || len(listed) != 4 {
+		t.Fatalf("tools = %#v, want 4 tools", result["tools"])
+	}
+
+	for _, badKey := range []string{"unexpected", "provenanceToken", "io.modelcontextprotocol/extra"} {
+		_, badMeta := callModernSystemMCP(t, handler, "tools/list", "", map[string]any{
+			"_meta": modernSystemMeta(map[string]any{badKey: "x"}),
+		}, nil)
+		assertRPCErrorCode(t, badMeta, -32602)
+	}
+}
+
+func TestModernToolsCallReturnsTypedCompleteResultAndRejectsProvenanceToken(t *testing.T) {
+	handler := newHandler("system-token")
+
+	// Plain Mcp-Name succeeds with approvalToken and progressToken.
+	status, body := callModernSystemMCP(t, handler, "tools/call", "system.echo", map[string]any{
+		"name":      "system.echo",
+		"arguments": map[string]any{"text": "hello"},
+		"_meta":     modernSystemMeta(map[string]any{"approvalToken": "tok", "progressToken": "p-1"}),
+	}, nil)
+	if status != http.StatusOK {
+		t.Fatalf("status = %d, want 200; body=%s", status, body)
+	}
+	result := decodeResult(t, body)
+	assertModernServerInfo(t, result)
+	structured, ok := result["structuredContent"].(map[string]any)
+	if !ok || structured["text"] != "hello" {
+		t.Fatalf("structuredContent = %#v, want text=hello", result["structuredContent"])
+	}
+
+	// Base64-encoded Mcp-Name decodes and succeeds.
+	b64Name := "=?base64?" + base64.StdEncoding.EncodeToString([]byte("system.health")) + "?="
+	status, body = callModernSystemMCP(t, handler, "tools/call", b64Name, map[string]any{
+		"name":      "system.health",
+		"arguments": map[string]any{},
+		"_meta":     modernSystemMeta(nil),
+	}, nil)
+	if status != http.StatusOK {
+		t.Fatalf("base64 Mcp-Name status = %d, want 200; body=%s", status, body)
+	}
+	assertModernServerInfo(t, decodeResult(t, body))
+
+	// provenanceToken MUST still be rejected on modern 2026-07-28 calls,
+	// along with any other unknown _meta key (no io.modelcontextprotocol/* wildcard).
+	for _, badKey := range []string{"provenanceToken", "unexpectedCapability", "io.modelcontextprotocol/extra", "io.modelcontextprotocol/tasks"} {
+		_, badMeta := callModernSystemMCP(t, handler, "tools/call", "system.health", map[string]any{
+			"name":      "system.health",
+			"arguments": map[string]any{},
+			"_meta":     modernSystemMeta(map[string]any{badKey: "x"}),
+		}, nil)
+		assertRPCErrorCode(t, badMeta, -32602)
+	}
+
+	// Legacy calls still reject modern _meta keys.
+	_, legacyWithModernMeta := callSystemMCP(t, handler, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"system.health","arguments":{},"_meta":{"io.modelcontextprotocol/clientCapabilities":{}}}}`)
+	assertRPCErrorCode(t, legacyWithModernMeta, -32602)
+}
+
+func TestModernHeaderAndMetaValidation(t *testing.T) {
+	handler := newHandler("system-token")
+
+	t.Run("repeated Mcp-Protocol-Version header", func(t *testing.T) {
+		status, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+			"_meta": modernSystemMeta(nil),
+		}, map[string][]string{
+			protocolVersionHeader: {modernProtocolVersion, modernProtocolVersion},
+		})
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", status, body)
+		}
+		assertRPCErrorCode(t, body, int(codeHeaderMismatch))
+	})
+
+	t.Run("missing Mcp-Protocol-Version header with modern _meta", func(t *testing.T) {
+		status, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+			"_meta": modernSystemMeta(nil),
+		}, map[string][]string{
+			protocolVersionHeader: nil,
+		})
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", status, body)
+		}
+		assertRPCErrorCode(t, body, int(codeHeaderMismatch))
+	})
+
+	t.Run("missing _meta protocolVersion with modern header", func(t *testing.T) {
+		status, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+			"_meta": map[string]any{metaKeyClientCapabilities: map[string]any{}},
+		}, nil)
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", status, body)
+		}
+		assertRPCErrorCode(t, body, -32602)
+	})
+
+	t.Run("empty _meta protocolVersion with modern header", func(t *testing.T) {
+		status, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+			"_meta": map[string]any{
+				metaKeyProtocolVersion:    "",
+				metaKeyClientCapabilities: map[string]any{},
+			},
+		}, nil)
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", status, body)
+		}
+		assertRPCErrorCode(t, body, -32602)
+	})
+
+	t.Run("non-string _meta protocolVersion", func(t *testing.T) {
+		_, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+			"_meta": map[string]any{
+				metaKeyProtocolVersion:    20260728,
+				metaKeyClientCapabilities: map[string]any{},
+			},
+		}, nil)
+		assertRPCErrorCode(t, body, -32602)
+	})
+
+	t.Run("header vs _meta protocolVersion mismatch (modern header, legacy meta)", func(t *testing.T) {
+		status, body := callModernSystemMCP(t, handler, "tools/list", "", map[string]any{
+			"_meta": map[string]any{
+				metaKeyProtocolVersion:    supportedProtocolVersion,
+				metaKeyClientCapabilities: map[string]any{},
+			},
+		}, nil)
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", status, body)
+		}
+		assertRPCErrorCode(t, body, int(codeHeaderMismatch))
+	})
+
+	t.Run("header vs _meta protocolVersion mismatch (legacy header, modern meta)", func(t *testing.T) {
+		status, body := callModernSystemMCP(t, handler, "tools/list", "", map[string]any{
+			"_meta": modernSystemMeta(nil),
+		}, map[string][]string{
+			protocolVersionHeader: {supportedProtocolVersion},
+		})
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", status, body)
+		}
+		assertRPCErrorCode(t, body, int(codeHeaderMismatch))
+	})
+
+	t.Run("unsupported _meta protocolVersion returns -32022 with data.supported", func(t *testing.T) {
+		status, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+			"_meta": map[string]any{
+				metaKeyProtocolVersion:    "2099-01-01",
+				metaKeyClientCapabilities: map[string]any{},
+			},
+		}, nil)
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", status, body)
+		}
+		assertRPCErrorCode(t, body, int(codeUnsupportedProtocolVersion))
+		var envelope struct {
+			Error struct {
+				Data struct {
+					Supported []string `json:"supported"`
+					Requested string   `json:"requested"`
+				} `json:"data"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(body, &envelope); err != nil {
+			t.Fatal(err)
+		}
+		if envelope.Error.Data.Requested != "2099-01-01" {
+			t.Fatalf("data.requested = %q, want 2099-01-01", envelope.Error.Data.Requested)
+		}
+		if len(envelope.Error.Data.Supported) != 2 ||
+			envelope.Error.Data.Supported[0] != modernProtocolVersion ||
+			envelope.Error.Data.Supported[1] != supportedProtocolVersion {
+			t.Fatalf("data.supported = %v, want [%s %s]", envelope.Error.Data.Supported, modernProtocolVersion, supportedProtocolVersion)
+		}
+	})
+
+	t.Run("unsupported header and _meta protocolVersion returns typed -32022 with data.supported", func(t *testing.T) {
+		status, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+			"_meta": map[string]any{
+				metaKeyProtocolVersion:    "2099-01-01",
+				metaKeyClientCapabilities: map[string]any{},
+			},
+		}, map[string][]string{
+			protocolVersionHeader: {"2099-01-01"},
+		})
+		if status != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", status, body)
+		}
+		assertRPCErrorCode(t, body, int(codeUnsupportedProtocolVersion))
+		var envelope struct {
+			Error struct {
+				Data struct {
+					Supported []string `json:"supported"`
+					Requested string   `json:"requested"`
+				} `json:"data"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(body, &envelope); err != nil {
+			t.Fatal(err)
+		}
+		if envelope.Error.Data.Requested != "2099-01-01" {
+			t.Fatalf("data.requested = %q, want 2099-01-01", envelope.Error.Data.Requested)
+		}
+		if len(envelope.Error.Data.Supported) != 2 ||
+			envelope.Error.Data.Supported[0] != modernProtocolVersion ||
+			envelope.Error.Data.Supported[1] != supportedProtocolVersion {
+			t.Fatalf("data.supported = %v, want [%s %s]", envelope.Error.Data.Supported, modernProtocolVersion, supportedProtocolVersion)
+		}
+	})
+
+	t.Run("missing or malformed clientCapabilities and clientInfo", func(t *testing.T) {
+		for name, meta := range map[string]map[string]any{
+			"missing clientCapabilities": {metaKeyProtocolVersion: modernProtocolVersion},
+			"array clientCapabilities":   {metaKeyProtocolVersion: modernProtocolVersion, metaKeyClientCapabilities: []any{}},
+			"null clientCapabilities":    {metaKeyProtocolVersion: modernProtocolVersion, metaKeyClientCapabilities: nil},
+			"non-object clientInfo":      {metaKeyProtocolVersion: modernProtocolVersion, metaKeyClientCapabilities: map[string]any{}, metaKeyClientInfo: "bad"},
+			"null clientInfo":            {metaKeyProtocolVersion: modernProtocolVersion, metaKeyClientCapabilities: map[string]any{}, metaKeyClientInfo: nil},
+		} {
+			t.Run(name, func(t *testing.T) {
+				_, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{"_meta": meta}, nil)
+				assertRPCErrorCode(t, body, -32602)
+			})
+		}
+	})
+
+	t.Run("Mcp-Method missing, repeated, or mismatched", func(t *testing.T) {
+		for name, vals := range map[string][]string{
+			"missing":       nil,
+			"empty":         {""},
+			"repeated":      {methodServerDiscover, methodServerDiscover},
+			"wrong method":  {"tools/list"},
+			"case mismatch": {"SERVER/DISCOVER"},
+		} {
+			t.Run(name, func(t *testing.T) {
+				status, body := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+					"_meta": modernSystemMeta(nil),
+				}, map[string][]string{methodHeader: vals})
+				if status != http.StatusBadRequest {
+					t.Fatalf("status = %d, want 400; body=%s", status, body)
+				}
+				assertRPCErrorCode(t, body, int(codeHeaderMismatch))
+			})
+		}
+	})
+
+	t.Run("Mcp-Name missing, repeated, mismatched, or invalid base64", func(t *testing.T) {
+		wrongB64 := "=?base64?" + base64.StdEncoding.EncodeToString([]byte("system.time")) + "?="
+		for name, vals := range map[string][]string{
+			"missing":        nil,
+			"repeated":       {"system.health", "system.health"},
+			"wrong plain":    {"system.time"},
+			"wrong base64":   {wrongB64},
+			"invalid base64": {"=?base64?not!valid!base64?="},
+		} {
+			t.Run(name, func(t *testing.T) {
+				status, body := callModernSystemMCP(t, handler, "tools/call", "", map[string]any{
+					"name":      "system.health",
+					"arguments": map[string]any{},
+					"_meta":     modernSystemMeta(nil),
+				}, map[string][]string{nameHeader: vals})
+				if status != http.StatusBadRequest {
+					t.Fatalf("status = %d, want 400; body=%s", status, body)
+				}
+				assertRPCErrorCode(t, body, int(codeHeaderMismatch))
+			})
+		}
+	})
+
+	t.Run("modern notification with mismatched Mcp-Method is rejected", func(t *testing.T) {
+		request := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(
+			`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}`))
+		request.Header.Set("Authorization", "Bearer system-token")
+		request.Header.Set(protocolVersionHeader, modernProtocolVersion)
+		request.Header.Set(methodHeader, "notifications/initialized")
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, request)
+		if response.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want 400; body=%s", response.Code, response.Body.String())
+		}
+		assertRPCErrorCode(t, response.Body.Bytes(), int(codeHeaderMismatch))
+	})
+
+	t.Run("modern notification with matching or absent Mcp-Method is accepted", func(t *testing.T) {
+		for _, hdr := range []string{"", "notifications/cancelled"} {
+			request := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(
+				`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}`))
+			request.Header.Set("Authorization", "Bearer system-token")
+			request.Header.Set(protocolVersionHeader, modernProtocolVersion)
+			if hdr != "" {
+				request.Header.Set(methodHeader, hdr)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != http.StatusAccepted {
+				t.Fatalf("Mcp-Method=%q status = %d, want 202; body=%s", hdr, response.Code, response.Body.String())
+			}
+		}
+	})
+}
+
+func TestModernRemovedLifecycleMethodsReturnMethodNotFound(t *testing.T) {
+	handler := newHandler("system-token")
+	for _, tc := range []struct {
+		method string
+		params map[string]any
+	}{
+		{
+			method: "initialize",
+			params: map[string]any{
+				"protocolVersion": modernProtocolVersion,
+				"capabilities":    map[string]any{},
+				"_meta":           modernSystemMeta(nil),
+			},
+		},
+		{
+			method: "ping",
+			params: map[string]any{
+				"_meta": modernSystemMeta(nil),
+			},
+		},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			status, body := callModernSystemMCP(t, handler, tc.method, "", tc.params, nil)
+			if status != http.StatusOK {
+				t.Fatalf("status = %d, want 200; body=%s", status, body)
+			}
+			assertRPCErrorCode(t, body, -32601)
+		})
+	}
+}
+
+func TestModernRequestCarryingOriginHeaderIsStillForbidden(t *testing.T) {
+	handler := newHandler("system-token")
+	status, _ := callModernSystemMCP(t, handler, methodServerDiscover, "", map[string]any{
+		"_meta": modernSystemMeta(nil),
+	}, map[string][]string{
+		"Origin": {"https://evil.example"},
+	})
+	if status != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", status)
 	}
 }

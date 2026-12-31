@@ -118,6 +118,10 @@ type ImportedMCPServer struct {
 	URL         string
 	SealedToken []byte
 	Tier        MCPServerTier
+	// Headers and OAuth are optional write-only sealed auth settings accepted
+	// by RegisterMCPServer (stored atomically with the server row).
+	Headers []MCPServerHeader
+	OAuth   *MCPServerOAuthRecord
 	// Tools is an optional static tools snapshot — already fully
 	// validated and policy-defaulted by the caller — that ImportMCPServer
 	// reconciles atomically with the server row itself. A nil slice
@@ -267,6 +271,12 @@ func (r *Repository) ImportMCPServer(ctx context.Context, input ImportedMCPServe
 		}
 		if uerr := expectOneRow(statusResult, "MCP server status not found"); uerr != nil {
 			return MCPImportResult{}, uerr
+		}
+		if herr := replaceServerHeadersTx(ctx, tx, existingID, nil); herr != nil {
+			return MCPImportResult{}, herr
+		}
+		if oerr := upsertServerOAuthTx(ctx, tx, existingID, nil); oerr != nil {
+			return MCPImportResult{}, oerr
 		}
 		record, ferr := mcpServerByName(ctx, tx, input.Name)
 		if ferr != nil {
@@ -420,6 +430,19 @@ func (r *Repository) RegisterMCPServer(ctx context.Context, input ImportedMCPSer
 	`, serverID); err != nil {
 		return MCPRegisterResult{}, err
 	}
+	if len(input.Headers) > 0 {
+		if err := replaceServerHeadersTx(ctx, tx, serverID, input.Headers); err != nil {
+			return MCPRegisterResult{}, err
+		}
+	}
+	if input.OAuth != nil {
+		if input.Tier != MCPServerTierRemoteURL {
+			return MCPRegisterResult{}, ErrMCPServerOAuthTierUnsupported
+		}
+		if err := upsertServerOAuthTx(ctx, tx, serverID, input.OAuth); err != nil {
+			return MCPRegisterResult{}, err
+		}
+	}
 	record, err := mcpServerByName(ctx, tx, input.Name)
 	if err != nil {
 		return MCPRegisterResult{}, err
@@ -466,6 +489,15 @@ func (r *Repository) adoptMCPServerPlaceholder(ctx context.Context, tx *sql.Tx, 
 	if err := expectOneRow(statusResult, "MCP server status not found"); err != nil {
 		return MCPRegisterResult{}, err
 	}
+	if err := replaceServerHeadersTx(ctx, tx, existingID, input.Headers); err != nil {
+		return MCPRegisterResult{}, err
+	}
+	if input.OAuth != nil && input.Tier != MCPServerTierRemoteURL {
+		return MCPRegisterResult{}, ErrMCPServerOAuthTierUnsupported
+	}
+	if err := upsertServerOAuthTx(ctx, tx, existingID, input.OAuth); err != nil {
+		return MCPRegisterResult{}, err
+	}
 	record, err := mcpServerByID(ctx, tx, existingID)
 	if err != nil {
 		return MCPRegisterResult{}, err
@@ -506,6 +538,15 @@ func (r *Repository) ReplaceMCPServerToken(ctx context.Context, serverID string,
 	}
 	if server.Tier == MCPServerTierBundled {
 		return MCPServerRecord{}, ErrMCPServerBundled
+	}
+	if len(sealedToken) > 0 {
+		oauth, oerr := getMCPServerOAuthSummaryRow(ctx, tx, serverID)
+		if oerr != nil {
+			return MCPServerRecord{}, oerr
+		}
+		if oauth != nil {
+			return MCPServerRecord{}, ErrMCPServerOAuthActive
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE mcp_servers SET sealed_token = ? WHERE id = ?
@@ -969,8 +1010,10 @@ func (r *Repository) ListMCPImportIssues(ctx context.Context) ([]MCPImportIssue,
 // ServersOverCap/IssuesOverCap fields) — never partially populated for
 // some servers and not others.
 type MCPServerWithTools struct {
-	Server MCPServerRecord
-	Tools  []MCPServerTool
+	Server            MCPServerRecord
+	Tools             []MCPServerTool
+	CustomHeaderNames []string
+	OAuthSummary      *MCPServerOAuthSummary
 }
 
 // MCPRegistrySnapshot is the complete, point-in-time registry state
@@ -1097,7 +1140,20 @@ func (r *Repository) MCPRegistrySnapshot(ctx context.Context) (MCPRegistrySnapsh
 				return MCPRegistrySnapshot{}, err
 			}
 		}
-		snapshot.Servers = append(snapshot.Servers, MCPServerWithTools{Server: server, Tools: tools})
+		headerNames, err := listMCPServerHeaderNamesRows(ctx, tx, server.ID)
+		if err != nil {
+			return MCPRegistrySnapshot{}, err
+		}
+		oauthSummary, err := getMCPServerOAuthSummaryRow(ctx, tx, server.ID)
+		if err != nil {
+			return MCPRegistrySnapshot{}, err
+		}
+		snapshot.Servers = append(snapshot.Servers, MCPServerWithTools{
+			Server:            server,
+			Tools:             tools,
+			CustomHeaderNames: headerNames,
+			OAuthSummary:      oauthSummary,
+		})
 	}
 
 	if err := tx.Commit(); err != nil {

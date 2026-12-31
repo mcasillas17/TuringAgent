@@ -30,6 +30,8 @@ mixin NoMcpRegistryApi {
     required String url,
     required McpServerTier tier,
     String bearerToken = '',
+    Map<String, String> customHeaders = const {},
+    McpOAuthConfigInput? oauth,
   }) async => throw UnimplementedError(
     'this test does not exercise MCP server registration',
   );
@@ -42,5 +44,20 @@ mixin NoMcpRegistryApi {
     required String bearerToken,
   }) async => throw UnimplementedError(
     'this test does not exercise MCP server token rotation',
+  );
+
+  Future<McpServer> setMcpServerCustomHeaders({
+    required String serverId,
+    required Map<String, String> customHeaders,
+  }) async => throw UnimplementedError(
+    'this test does not exercise MCP server custom headers',
+  );
+
+  Future<McpServer> setMcpServerOAuthConfig({
+    required String serverId,
+    McpOAuthConfigInput? oauth,
+    bool clear = false,
+  }) async => throw UnimplementedError(
+    'this test does not exercise MCP server OAuth configuration',
   );
 }

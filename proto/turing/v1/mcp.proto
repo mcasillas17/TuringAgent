@@ -21,6 +21,41 @@ enum McpServerLiveness {
   MCP_SERVER_LIVENESS_DOWN = 3;
 }
 
+enum McpOAuthGrantType {
+  MCP_OAUTH_GRANT_TYPE_UNSPECIFIED = 0;
+  MCP_OAUTH_GRANT_TYPE_CLIENT_CREDENTIALS = 1;
+  MCP_OAUTH_GRANT_TYPE_REFRESH_TOKEN = 2;
+}
+
+// Write-only OAuth 2.0/2.1 client configuration for a registered remote MCP
+// server. Secrets (client_secret, refresh_token) are sealed at rest with
+// TURING_INTEGRATION_KEY and never echoed by any response.
+message McpOAuthConfigInput {
+  McpOAuthGrantType grant_type = 1;
+  // Canonical public HTTPS token endpoint URL (no userinfo, query, or fragment).
+  string token_url = 2;
+  string client_id = 3;
+  // Write-only: required for client_credentials; optional for public
+  // refresh_token clients.
+  string client_secret = 4;
+  // Write-only: required for refresh_token grant.
+  string refresh_token = 5;
+  repeated string scopes = 6;
+  // Optional RFC 8707 resource indicator (canonical public HTTPS URL when set).
+  string resource = 7;
+}
+
+// Read-only, non-sensitive summary of a server's OAuth client configuration.
+// Never carries client_secret, refresh_token, or access tokens.
+message McpOAuthConfigSummary {
+  bool configured = 1;
+  McpOAuthGrantType grant_type = 2;
+  string token_url = 3;
+  string client_id = 4;
+  repeated string scopes = 5;
+  string resource = 6;
+}
+
 message McpToolDescriptor {
   string tool_name = 1;
   ToolPolicy policy = 2;
@@ -40,6 +75,12 @@ message McpServerDescriptor {
   string status_message = 8;
   bool sandbox_confined = 9;
   repeated McpToolDescriptor tools = 10;
+  // Sorted names (never values) of configured write-only custom HTTP headers.
+  repeated string custom_header_names = 11;
+  // Non-sensitive summary of configured OAuth client authentication, if any.
+  McpOAuthConfigSummary oauth = 12;
+  // True when a static bearer token is configured for this server.
+  bool bearer_token_configured = 13;
 }
 
 message UnsupportedMcpServer {
@@ -120,6 +161,28 @@ message RegisterMcpServerRequest {
   // tier derived from `url`; any other value must match that derivation or the
   // request is refused. MCP_SERVER_TIER_BUNDLED is never accepted.
   McpServerTier tier = 4;
+  // Optional write-only custom HTTP headers (e.g. API key headers). Values are
+  // sealed at rest and never echoed; only header names appear on
+  // McpServerDescriptor.custom_header_names.
+  map<string, string> custom_headers = 5;
+  // Optional write-only OAuth 2.0/2.1 client configuration (remote_url tier
+  // only; mutually exclusive with bearer_token).
+  McpOAuthConfigInput oauth = 6;
+}
+
+message SetMcpServerCustomHeadersRequest {
+  string server_id = 1;
+  // Replaces all stored custom headers for this server. Empty map clears them.
+  // Write-only: sealed at rest, never echoed.
+  map<string, string> custom_headers = 2;
+}
+
+message SetMcpServerOAuthConfigRequest {
+  string server_id = 1;
+  // Replaces the stored OAuth client configuration. Set `clear = true` (or
+  // omit `oauth`) to remove stored OAuth credentials.
+  McpOAuthConfigInput oauth = 2;
+  bool clear = 3;
 }
 
 message ReimportMcpJsonRequest {}
@@ -171,5 +234,7 @@ service McpRegistryService {
   rpc RegisterMcpServer(RegisterMcpServerRequest) returns (McpServerDescriptor);
   rpc ReimportMcpJson(ReimportMcpJsonRequest) returns (ReimportMcpJsonResponse);
   rpc RotateMcpServerToken(RotateMcpServerTokenRequest) returns (McpServerDescriptor);
+  rpc SetMcpServerCustomHeaders(SetMcpServerCustomHeadersRequest) returns (McpServerDescriptor);
+  rpc SetMcpServerOAuthConfig(SetMcpServerOAuthConfigRequest) returns (McpServerDescriptor);
   rpc CallRegisteredMcpTool(CallRegisteredMcpToolRequest) returns (CallRegisteredMcpToolResponse);
 }

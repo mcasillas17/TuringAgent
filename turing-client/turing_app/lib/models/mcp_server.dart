@@ -4,6 +4,51 @@ enum McpServerTier { unspecified, bundled, localContainer, remoteUrl }
 
 enum McpServerLiveness { unspecified, unknown, up, down }
 
+enum McpOAuthGrantType { unspecified, clientCredentials, refreshToken }
+
+/// Write-only OAuth 2.0/2.1 client configuration for a registered remote MCP
+/// server. Secrets ([clientSecret], [refreshToken]) are sent once to the
+/// backend and never echoed back.
+class McpOAuthConfigInput {
+  McpOAuthConfigInput({
+    required this.grantType,
+    required this.tokenUrl,
+    required this.clientId,
+    this.clientSecret = '',
+    this.refreshToken = '',
+    List<String> scopes = const [],
+    this.resource = '',
+  }) : scopes = List.unmodifiable(scopes);
+
+  final McpOAuthGrantType grantType;
+  final String tokenUrl;
+  final String clientId;
+  final String clientSecret;
+  final String refreshToken;
+  final List<String> scopes;
+  final String resource;
+}
+
+/// Read-only, non-sensitive summary of a server's OAuth client configuration.
+/// Never carries client secrets, refresh tokens, or access tokens.
+class McpOAuthConfigSummary {
+  McpOAuthConfigSummary({
+    required this.configured,
+    this.grantType = McpOAuthGrantType.unspecified,
+    this.tokenUrl = '',
+    this.clientId = '',
+    List<String> scopes = const [],
+    this.resource = '',
+  }) : scopes = List.unmodifiable(scopes);
+
+  final bool configured;
+  final McpOAuthGrantType grantType;
+  final String tokenUrl;
+  final String clientId;
+  final List<String> scopes;
+  final String resource;
+}
+
 class McpServer {
   McpServer({
     required this.serverId,
@@ -16,7 +61,11 @@ class McpServer {
     required this.statusMessage,
     required this.sandboxConfined,
     required List<ToolDescriptor> tools,
-  }) : tools = List.unmodifiable(tools);
+    List<String> customHeaderNames = const [],
+    this.oauth,
+    this.bearerTokenConfigured = false,
+  }) : tools = List.unmodifiable(tools),
+       customHeaderNames = List.unmodifiable(customHeaderNames);
 
   final String serverId;
   final String name;
@@ -28,6 +77,9 @@ class McpServer {
   final String statusMessage;
   final bool sandboxConfined;
   final List<ToolDescriptor> tools;
+  final List<String> customHeaderNames;
+  final McpOAuthConfigSummary? oauth;
+  final bool bearerTokenConfigured;
 }
 
 class UnsupportedMcpServer {

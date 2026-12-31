@@ -10,6 +10,7 @@ package mcpwire
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,17 +22,14 @@ import (
 )
 
 const (
-	// ProtocolVersion is the one MCP revision Turing implements.
-	//
-	// It is the latest *handshake-based* revision. The current revision at the
-	// time of writing, 2026-07-28, removes `initialize`/`initialized` entirely
-	// in favour of a stateless per-request core; 2025-11-25 is what the
-	// specification's own versioning page calls a "legacy" revision, and it is
-	// the one whose lifecycle Turing supports. A stock dual-era client probes
-	// for the modern era first, receives a non-modern error, and falls back to
-	// this revision, so pinning it here does not cut Turing off from current
-	// clients.
+	// ProtocolVersion is the legacy handshake-based MCP revision Turing
+	// implements. Modern stateless peers speak ModernProtocolVersion
+	// (2026-07-28); dual-era clients probe for the modern revision first via
+	// server/discover and fall back to this revision for legacy peers.
 	ProtocolVersion = "2025-11-25"
+
+	// ModernProtocolVersion is the stateless MCP 2026-07-28 revision.
+	ModernProtocolVersion = "2026-07-28"
 
 	// AcceptHeader is what every Streamable HTTP POST must send. The obligation
 	// is the client's: the transport requires both media types on every POST,
@@ -42,17 +40,49 @@ const (
 	AcceptHeader = "application/json, text/event-stream"
 
 	// ProtocolVersionHeader carries the negotiated revision on every request
-	// after initialization. SessionHeader carries a server-assigned session,
-	// when the peer chose to use one; it is an addressing token, never a
-	// credential.
+	// after initialization (and on every modern 2026-07-28 request, matching
+	// _meta["io.modelcontextprotocol/protocolVersion"]). SessionHeader carries
+	// a server-assigned session for legacy peers; it is an addressing token,
+	// never a credential, and is never sent on 2026-07-28 requests.
 	ProtocolVersionHeader = "Mcp-Protocol-Version"
 	SessionHeader         = "Mcp-Session-Id"
+	MethodHeader          = "Mcp-Method"
+	NameHeader            = "Mcp-Name"
+	ParamHeaderPrefix     = "Mcp-Param-"
 
-	// MethodInitialize and friends are the lifecycle methods Turing speaks.
+	// Modern 2026-07-28 per-request and per-response _meta keys (SEP-2575).
+	MetaKeyProtocolVersion    = "io.modelcontextprotocol/protocolVersion"
+	MetaKeyClientCapabilities = "io.modelcontextprotocol/clientCapabilities"
+	MetaKeyClientInfo         = "io.modelcontextprotocol/clientInfo"
+	MetaKeyServerInfo         = "io.modelcontextprotocol/serverInfo"
+
+	// TasksExtensionKey is the official io.modelcontextprotocol/tasks
+	// capability extension identifier (2026-07-28).
+	TasksExtensionKey = "io.modelcontextprotocol/tasks"
+
+	// MethodInitialize and friends are the lifecycle and operation methods
+	// Turing speaks across both protocol eras.
+	MethodServerDiscover    = "server/discover"
 	MethodInitialize        = "initialize"
 	MethodPing              = "ping"
+	MethodToolsList         = "tools/list"
+	MethodToolsCall         = "tools/call"
+	MethodTasksGet          = "tasks/get"
+	MethodTasksCancel       = "tasks/cancel"
 	NotificationInitialized = "notifications/initialized"
 	NotificationCancelled   = "notifications/cancelled"
+
+	// Modern 2026-07-28 typed result discriminators.
+	ResultTypeComplete      = "complete"
+	ResultTypeInputRequired = "input_required"
+	ResultTypeTask          = "task"
+
+	// Modern 2026-07-28 reserved JSON-RPC error codes.
+	CodeHeaderMismatch                    int64 = -32020
+	CodeMissingRequiredClientCapabilities int64 = -32021
+	CodeUnsupportedProtocolVersion        int64 = -32022
+	CodeModernReservedMin                 int64 = -32099
+	CodeModernReservedMax                 int64 = -32020
 
 	jsonMediaType = "application/json"
 	sseMediaType  = "text/event-stream"
@@ -226,12 +256,16 @@ func ReadResponseMessage(contentType string, body io.Reader, maxBytes int64) ([]
 
 // readSSEResponse parses the Server-Sent Events framing far enough to find the
 // response: `data:` lines accumulate into one payload, a blank line dispatches
-// the event, and everything else (`event:`, `id:`, `retry:`, comments) is
-// framing this client does not need. Only the `data` payload is JSON.
+// the event, and framing fields (`id:`, `retry:`) are noted so a premature EOF
+// without a JSON-RPC response can be distinguished explicitly from normal
+// completion without ever reconnecting or replaying a potentially executed call.
 func readSSEResponse(body io.Reader, maxBytes int64) ([]byte, error) {
 	reader := bufio.NewReader(body)
 	var data []byte
 	read := int64(0)
+	sawEventID := false
+	sawRetryHint := false
+	eventsSkipped := 0
 	dispatch := func() ([]byte, bool) {
 		defer func() { data = nil }()
 		if len(data) == 0 {
@@ -242,6 +276,7 @@ func readSSEResponse(body io.Reader, maxBytes int64) ([]byte, error) {
 			Method string          `json:"method"`
 		}
 		if err := json.Unmarshal(data, &probe); err != nil {
+			eventsSkipped++
 			return nil, false
 		}
 		// A response has an id and no method. A notification has no id; a
@@ -249,6 +284,7 @@ func readSSEResponse(body io.Reader, maxBytes int64) ([]byte, error) {
 		// an id alone would hand the caller the peer's own request as if it
 		// were the answer.
 		if len(probe.ID) == 0 || probe.Method != "" {
+			eventsSkipped++
 			return nil, false
 		}
 		return data, true
@@ -269,15 +305,36 @@ func readSSEResponse(body io.Reader, maxBytes int64) ([]byte, error) {
 				data = append(data, '\n')
 			}
 			data = append(data, strings.TrimPrefix(payload, " ")...)
+		} else if idVal, isID := strings.CutPrefix(trimmed, "id:"); isID {
+			if strings.TrimSpace(idVal) != "" {
+				sawEventID = true
+			}
+		} else if retryVal, isRetry := strings.CutPrefix(trimmed, "retry:"); isRetry {
+			if strings.TrimSpace(retryVal) != "" {
+				sawRetryHint = true
+			}
 		}
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				if message, ok := dispatch(); ok {
 					return message, nil
 				}
-				return nil, errors.New("MCP event stream ended without a response")
+				return nil, &PrematureStreamClosureError{
+					SawEventID:    sawEventID,
+					SawRetryHint:  sawRetryHint,
+					EventsSkipped: eventsSkipped,
+					Cause:         io.EOF,
+				}
 			}
-			return nil, err
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+				return nil, err
+			}
+			return nil, &PrematureStreamClosureError{
+				SawEventID:    sawEventID,
+				SawRetryHint:  sawRetryHint,
+				EventsSkipped: eventsSkipped,
+				Cause:         err,
+			}
 		}
 	}
 }

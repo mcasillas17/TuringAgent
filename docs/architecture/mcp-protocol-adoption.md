@@ -19,6 +19,27 @@ the original research baseline. Child consent does not authorize a new
 remote-provider continuation; that boundary is unchanged. This addendum does
 not re-date the external specification research.
 
+**Implementation-status addendum, 2026-12-31:** `MCPP-001` through `MCPP-004`
+are now implemented alongside write-only sealed custom HTTP headers and OAuth
+2.0/2.1 client authentication (`client_credentials` and `refresh_token`) in
+`McpRegistryService`:
+- `TURING_MCP_CLIENT_ERA=legacy|dual` (default `legacy`) enables modern-first
+  `2026-07-28` `server/discover` negotiation with clean fallback to legacy
+  `2025-11-25` `initialize`/`notifications/initialized` across both client
+  paths; both bundled servers (`mcp-files` and `mcp-system`) now serve dual-era
+  `2026-07-28` and `2025-11-25` while preserving `Origin` refusal, exact `_meta`
+  allowlists, approval/provenance bindings, and `mcp-system`'s stdlib-only
+  shipped binary invariant.
+- `TURING_MCP_TASKS_ENABLED=true` (orchestrator-only, default `false`, requires
+  `TURING_MCP_CLIENT_ERA=dual` and `TURING_INTEGRATION_KEY`) opts in to inline
+  `io.modelcontextprotocol/tasks` polling (`mcp_inline_tasks` sealed custody,
+  `tasks/get` pacing with 2s floor / 5s default / no downward cap, bounded
+  retry on transient status-read faults, authorized `tasks/cancel`, and
+  restart purge as `side_effect_uncertain`).
+- `MCPP-005` (deferred results releasing worker slots), `MCPP-006` (reopenable
+  operation UI), `MCPP-007` (MRTR form input), `MCPP-008` and `MCPP-009`
+  remain pending.
+
 ## Findings in brief
 
 The current published MCP revision is **2026-07-28**, not Turing's implemented

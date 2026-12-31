@@ -343,27 +343,50 @@ func TestTheDocumentedCollectionBudgetMatchesTheConstant(t *testing.T) {
 // edited mcp-system, watched that module pass, and learned about the real
 // coupling from an unrelated-looking failure somewhere else.
 func TestEveryModuleNamesTheSameMCPRevision(t *testing.T) {
-	declared := regexp.MustCompile(`ProtocolVersion\s+=\s+"([0-9]{4}-[0-9]{2}-[0-9]{2})"`).
-		FindStringSubmatch(repoFile(t, "turing-backend/mcpwire/mcpwire.go"))
+	wire := repoFile(t, "turing-backend/mcpwire/mcpwire.go")
+	files := repoFile(t, "turing-backend/mcp-files/cmd/server/lifecycle.go")
+	systemFile := repoFile(t, "turing-backend/mcp-system/cmd/server/lifecycle.go")
+
+	declared := regexp.MustCompile(`\bProtocolVersion\s+=\s+"([0-9]{4}-[0-9]{2}-[0-9]{2})"`).
+		FindStringSubmatch(wire)
 	if declared == nil {
 		t.Fatal("mcpwire does not declare ProtocolVersion as a dated revision; this guard reads it from there")
 	}
 	revision := declared[1]
 
 	// mcp-files takes it from the compiler, so the witness is the alias itself.
-	files := repoFile(t, "turing-backend/mcp-files/cmd/server/lifecycle.go")
 	if !strings.Contains(files, "supportedProtocolVersion = mcpwire.ProtocolVersion") {
 		t.Error("mcp-files no longer aliases mcpwire.ProtocolVersion; if it now keeps its own literal, this guard must compare it")
 	}
 
 	// mcp-system cannot, so its literal is compared here.
-	system := regexp.MustCompile(`supportedProtocolVersion = "([0-9]{4}-[0-9]{2}-[0-9]{2})"`).
-		FindStringSubmatch(repoFile(t, "turing-backend/mcp-system/cmd/server/lifecycle.go"))
+	system := regexp.MustCompile(`\bsupportedProtocolVersion\s*=\s*"([0-9]{4}-[0-9]{2}-[0-9]{2})"`).
+		FindStringSubmatch(systemFile)
 	if system == nil {
 		t.Fatal("mcp-system does not declare supportedProtocolVersion as a dated revision")
 	}
 	if system[1] != revision {
 		t.Errorf("mcp-system speaks MCP %s but mcpwire declares %s; the bundled servers must not diverge", system[1], revision)
+	}
+
+	declaredModern := regexp.MustCompile(`\bModernProtocolVersion\s+=\s+"([0-9]{4}-[0-9]{2}-[0-9]{2})"`).
+		FindStringSubmatch(wire)
+	if declaredModern == nil {
+		t.Fatal("mcpwire does not declare ModernProtocolVersion as a dated revision; this guard reads it from there")
+	}
+	modernRevision := declaredModern[1]
+
+	if !strings.Contains(files, "modernProtocolVersion = mcpwire.ModernProtocolVersion") {
+		t.Error("mcp-files no longer aliases mcpwire.ModernProtocolVersion; if it now keeps its own literal, this guard must compare it")
+	}
+
+	systemModern := regexp.MustCompile(`\bmodernProtocolVersion\s*=\s*"([0-9]{4}-[0-9]{2}-[0-9]{2})"`).
+		FindStringSubmatch(systemFile)
+	if systemModern == nil {
+		t.Fatal("mcp-system does not declare modernProtocolVersion as a dated revision")
+	}
+	if systemModern[1] != modernRevision {
+		t.Errorf("mcp-system speaks modern MCP %s but mcpwire declares %s; the bundled servers must not diverge", systemModern[1], modernRevision)
 	}
 }
 
