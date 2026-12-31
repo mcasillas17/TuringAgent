@@ -66,22 +66,20 @@ MarkdownStyleSheet markdownStyleSheetFromTheme(ThemeData theme) {
     tableColumnWidth: const FlexColumnWidth(),
     tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
     tableCellsDecoration: const BoxDecoration(),
-    blockquotePadding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+    blockquotePadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
     blockquoteDecoration: BoxDecoration(
-      color: palette.surface,
-      border: Border(
-        left: BorderSide(color: palette.brand.withValues(alpha: 0.75), width: 3),
+      color: palette.raised,
+      border: Border.all(
+        color: palette.violet.withValues(alpha: palette.isDark ? 0.42 : 0.32),
+        width: 1.25,
       ),
-      borderRadius: const BorderRadius.only(
-        topRight: Radius.circular(6),
-        bottomRight: Radius.circular(6),
-      ),
+      borderRadius: BorderRadius.circular(8),
     ),
-    codeblockPadding: const EdgeInsets.all(12.0),
+    codeblockPadding: const EdgeInsets.all(14.0),
     codeblockDecoration: BoxDecoration(
       color: palette.raised,
       borderRadius: BorderRadius.circular(8.0),
-      border: Border.all(color: palette.border),
+      border: Border.all(color: palette.border, width: 1.25),
     ),
     horizontalRuleDecoration: BoxDecoration(
       border: Border(top: BorderSide(width: 1.0, color: palette.border)),

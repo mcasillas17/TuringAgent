@@ -976,6 +976,26 @@ abstract interface class PseudoServerPolicyApi {
   });
 }
 
+/// Snapshot returned by the backend's `HealthService.Check` and `Version`
+/// RPCs, used by Settings to verify connectivity and display the server build.
+class BackendHealth {
+  const BackendHealth({
+    required this.ok,
+    this.version = '',
+    this.schemaVersion = '',
+  });
+
+  final bool ok;
+  final String version;
+  final String schemaVersion;
+}
+
+/// Opt-in health probe interface so Settings can verify a backend URL and API
+/// key without breaking test fakes that implement [TuringApi].
+abstract interface class BackendHealthApi {
+  Future<BackendHealth> checkHealth();
+}
+
 class TuringApiException implements Exception {
   const TuringApiException({
     required this.code,

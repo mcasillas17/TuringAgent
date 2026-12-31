@@ -15,7 +15,15 @@ abstract class ClientAuthStorage {
   Future<void> saveModelProvider(String provider);
 }
 
-class AuthStorage implements ClientAuthStorage {
+/// Opt-in persistence for the owner's dark/light theme preference so existing
+/// [ClientAuthStorage] test fakes remain unaffected.
+abstract interface class ThemePreferenceStorage {
+  Future<String?> readThemeMode();
+
+  Future<void> saveThemeMode(String mode);
+}
+
+class AuthStorage implements ClientAuthStorage, ThemePreferenceStorage {
   const AuthStorage([this._storage = _defaultStorage]);
 
   /// macOS defaults to the data-protection keychain, which only works for an
@@ -32,6 +40,7 @@ class AuthStorage implements ClientAuthStorage {
   static const _backendUrlKey = 'turing_backend_url';
   static const _apiKeyKey = 'turing_api_key';
   static const _modelProviderKey = 'turing_model_provider';
+  static const _themeModeKey = 'turing_theme_mode';
 
   @override
   Future<void> save({
@@ -48,6 +57,13 @@ class AuthStorage implements ClientAuthStorage {
   @override
   Future<void> saveModelProvider(String provider) =>
       _storage.write(key: _modelProviderKey, value: provider.trim());
+
+  @override
+  Future<String?> readThemeMode() => _storage.read(key: _themeModeKey);
+
+  @override
+  Future<void> saveThemeMode(String mode) =>
+      _storage.write(key: _themeModeKey, value: mode.trim());
 
   @override
   Future<String?> readBackendUrl() => _storage.read(key: _backendUrlKey);

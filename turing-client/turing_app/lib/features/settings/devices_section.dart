@@ -128,7 +128,7 @@ class _DevicesSectionState extends State<DevicesSection> {
                     icon: const Icon(Icons.refresh, size: 18),
                     onPressed: _reload,
                   ),
-                  FilledButton.icon(
+                  OutlinedButton.icon(
                     onPressed: _openCreateChallengeDialog,
                     icon: const Icon(Icons.add_link, size: 16),
                     label: const Text('Pair device'),

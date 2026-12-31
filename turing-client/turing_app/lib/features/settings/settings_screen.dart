@@ -3,12 +3,19 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../constants/app_colors.dart';
+import '../../logic/theme_logic.dart';
 import '../../models/model_provider.dart';
 import '../../networking/api_client.dart';
 import '../../networking/auth_storage.dart';
 import '../../ui/widgets/turing_mark.dart';
 import '../chat/model_provider_selector.dart';
 import 'devices_section.dart';
+
+typedef BackendConnectionTester =
+    Future<BackendHealth> Function({
+      required String backendUrl,
+      required String apiKey,
+    });
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -19,6 +26,7 @@ class SettingsScreen extends StatefulWidget {
     this.initialApiKey = '',
     this.embedded = false,
     this.loadLocalEngine,
+    this.testConnection,
     this.apiClient,
   });
 
@@ -31,6 +39,9 @@ class SettingsScreen extends StatefulWidget {
   /// Reads which engine and model serve the local route. Absent before the
   /// app has a backend to ask; the local entry then reads only "Local".
   final Future<LocalEngine?> Function()? loadLocalEngine;
+
+  /// Probes the backend URL and API key typed in the form via `HealthService`.
+  final BackendConnectionTester? testConnection;
 
   /// Authenticated backend API for managing paired remote devices. Absent
   /// before the app is configured.
@@ -46,22 +57,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _modelProvider = localModelProvider;
   LocalEngine? _localEngine;
   bool _saving = false;
+  bool _testing = false;
   bool _obscureApiKey = true;
+  int _healthCheckGeneration = 0;
+  String _lastUrlText = '';
+  String _lastApiKeyText = '';
+  BackendHealth? _healthResult;
+  String? _healthError;
 
   @override
   void initState() {
     super.initState();
     _backendUrl = TextEditingController(text: widget.initialBackendUrl);
     _apiKey = TextEditingController(text: widget.initialApiKey);
+    _lastUrlText = _backendUrl.text;
+    _lastApiKeyText = _apiKey.text;
+    _backendUrl.addListener(_invalidateHealthBadge);
+    _apiKey.addListener(_invalidateHealthBadge);
     unawaited(_loadModelProvider());
     unawaited(_loadLocalEngine());
+  }
+
+  void _invalidateHealthBadge() {
+    final nextUrl = _backendUrl.text;
+    final nextKey = _apiKey.text;
+    if (nextUrl == _lastUrlText && nextKey == _lastApiKeyText) return;
+    _lastUrlText = nextUrl;
+    _lastApiKeyText = nextKey;
+    _healthCheckGeneration++;
+    if (_testing || _healthResult != null || _healthError != null) {
+      setState(() {
+        _testing = false;
+        _healthResult = null;
+        _healthError = null;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = AppColors.of(context);
     final body = SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 36),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
@@ -101,14 +138,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 14),
               ],
               Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: palette.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: palette.border),
+                  border: Border.all(color: palette.border, width: 1.25),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,7 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Icon(
                           Icons.dns_outlined,
                           size: 16,
-                          color: palette.brand,
+                          color: palette.violet,
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -161,16 +198,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       obscureText: _obscureApiKey,
                     ),
+                    if (widget.testConnection != null) ...[
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const Key('settings-test-connection'),
+                            onPressed: _testing ? null : _testConnection,
+                            icon: _testing
+                                ? SizedBox.square(
+                                    dimension: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: palette.cyan,
+                                    ),
+                                  )
+                                : Icon(
+                                    Icons.network_check_outlined,
+                                    size: 16,
+                                    color: palette.cyan,
+                                  ),
+                            label: Text(
+                              _testing ? 'Checking...' : 'Test connection',
+                            ),
+                          ),
+                          if (_healthResult != null)
+                            _HealthPill(
+                              ok: _healthResult!.ok,
+                              label: _describeHealth(_healthResult!),
+                              palette: palette,
+                            ),
+                          if (_healthError != null)
+                            _HealthPill(
+                              ok: false,
+                              label: _healthError!,
+                              palette: palette,
+                            ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: 14),
               Container(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: palette.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: palette.border),
+                  border: Border.all(color: palette.border, width: 1.25),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -204,13 +283,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Align(
                 alignment: Alignment.centerLeft,
                 child: FilledButton.icon(
                   onPressed: _saving ? null : _save,
                   icon: const Icon(Icons.save, size: 18),
                   label: Text(_saving ? 'Saving...' : 'Save'),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: palette.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: palette.border, width: 1.25),
+                ),
+                child: ValueListenableBuilder<ThemeMode>(
+                  valueListenable: ThemeLogic().mode,
+                  builder: (context, mode, _) {
+                    final isDark = mode == ThemeMode.dark;
+                    return Row(
+                      children: [
+                        Icon(
+                          Icons.palette_outlined,
+                          size: 16,
+                          color: palette.violet,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Appearance',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: palette.text,
+                            ),
+                          ),
+                        ),
+                        _ThemeChoice(
+                          key: const Key('settings-theme-dark'),
+                          label: 'Dark',
+                          icon: Icons.dark_mode_outlined,
+                          selected: isDark,
+                          palette: palette,
+                          onTap: () =>
+                              ThemeLogic().setThemeMode(ThemeMode.dark),
+                        ),
+                        const SizedBox(width: 6),
+                        _ThemeChoice(
+                          key: const Key('settings-theme-light'),
+                          label: 'Light',
+                          icon: Icons.light_mode_outlined,
+                          selected: !isDark,
+                          palette: palette,
+                          onTap: () =>
+                              ThemeLogic().setThemeMode(ThemeMode.light),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
               if (widget.apiClient != null) ...[
@@ -231,6 +367,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: const Text('Project Turing Settings')),
       body: body,
     );
+  }
+
+  static String _describeHealth(BackendHealth health) {
+    if (!health.ok) return 'Backend reported unhealthy';
+    final parts = <String>[
+      'Connected',
+      if (health.version.isNotEmpty) health.version,
+      if (health.schemaVersion.isNotEmpty) 'schema ${health.schemaVersion}',
+    ];
+    return parts.join(' · ');
+  }
+
+  Future<void> _testConnection() async {
+    final tester = widget.testConnection;
+    if (tester == null || _testing) return;
+    final url = _backendUrl.text.trim();
+    final key = _apiKey.text.trim();
+    final generation = ++_healthCheckGeneration;
+    if (url.isEmpty || key.isEmpty) {
+      setState(() {
+        _healthResult = null;
+        _healthError = 'Enter both a backend URL and API key first.';
+      });
+      return;
+    }
+    setState(() {
+      _testing = true;
+      _healthResult = null;
+      _healthError = null;
+    });
+    try {
+      final result = await tester(backendUrl: url, apiKey: key);
+      if (!mounted || generation != _healthCheckGeneration) return;
+      setState(() {
+        _healthResult = result;
+        _testing = false;
+      });
+    } on TuringApiException catch (error) {
+      if (!mounted || generation != _healthCheckGeneration) return;
+      setState(() {
+        _healthError = 'Connection failed: ${error.message}';
+        _testing = false;
+      });
+    } on Exception catch (error) {
+      if (!mounted || generation != _healthCheckGeneration) return;
+      setState(() {
+        _healthError = 'Connection failed: $error';
+        _testing = false;
+      });
+    }
   }
 
   /// Where the local route runs, naming the engine and model once known.
@@ -289,8 +475,125 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
+    _backendUrl.removeListener(_invalidateHealthBadge);
+    _apiKey.removeListener(_invalidateHealthBadge);
     _backendUrl.dispose();
     _apiKey.dispose();
     super.dispose();
+  }
+}
+
+class _HealthPill extends StatelessWidget {
+  const _HealthPill({
+    required this.ok,
+    required this.label,
+    required this.palette,
+  });
+
+  final bool ok;
+  final String label;
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = ok ? palette.success : palette.danger;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: tone.withValues(alpha: 0.13),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: tone.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              ok ? Icons.check_circle_outline : Icons.error_outline,
+              size: 14,
+              color: tone,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: tone,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeChoice extends StatelessWidget {
+  const _ThemeChoice({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected
+            ? palette.violet.withValues(alpha: palette.isDark ? 0.18 : 0.11)
+            : palette.raised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: selected
+                ? palette.brand.withValues(alpha: 0.55)
+                : palette.border,
+            width: 1.25,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 15,
+                  color: selected ? palette.brand : palette.textMuted,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected ? palette.text : palette.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

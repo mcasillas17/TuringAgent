@@ -1,38 +1,40 @@
 ---
 version: alpha
 name: Turing Multiverse Workbench
-description: Local-first AI orchestration workbench inspired by Spider-Man Beyond the Spider-Verse — pairing Earth-42 Void Ink surfaces with electric Prowler Magenta, Dimensional Cyan, Portal Emerald, chromatic registration splits, and strict Operate-mode legibility.
+description: Local-first AI orchestration workbench inspired by Spider-Man Beyond the Spider-Verse — pairing Beyond Void cobalt-indigo ink surfaces and Earth-1610 Daylight Print paper with four-voice chromatic semantics (Prowler Magenta, Electric Ultraviolet, Dimensional Rift Cyan, Miles Spider-Crimson), anaglyph registration on the TuringMark crest, and strict Operate-mode legibility.
 colors:
-  primary: "#C8146A"
+  primary: "#C91282"
   on-primary: "#FFFFFF"
-  brand-accent: "#FF4D9D"
-  brand-muted: "#9C1053"
-  cyan: "#33E1FF"
-  background: "#08090F"
-  surface: "#10131E"
-  surface-raised: "#171C2B"
-  border: "#262D42"
-  on-surface: "#F1F4FC"
-  on-surface-muted: "#9CA6C2"
-  success: "#2CE5A8"
-  warning: "#FFB838"
-  danger: "#FF5C77"
-  on-danger: "#1A050A"
-  error-container: "#33101B"
-  on-error-container: "#FFD0D9"
-  light-primary: "#BF1264"
-  light-cyan: "#006D87"
-  light-background: "#F6F5FB"
+  brand-accent: "#FF48C4"
+  brand-muted: "#9A0C63"
+  violet: "#A678FF"
+  cyan: "#24E5FF"
+  background: "#06070F"
+  surface: "#0D1021"
+  surface-raised: "#161A33"
+  border: "#283054"
+  on-surface: "#F2F4FF"
+  on-surface-muted: "#9EA9CC"
+  success: "#22E3A6"
+  warning: "#FFC42E"
+  danger: "#FF4D6A"
+  on-danger: "#1A040A"
+  error-container: "#340F1D"
+  on-error-container: "#FFD2DC"
+  light-primary: "#B81077"
+  light-violet: "#6628D6"
+  light-cyan: "#006A8C"
+  light-background: "#F4F3FC"
   light-surface: "#FFFFFF"
-  light-surface-raised: "#ECEAF6"
-  light-border: "#D5D1E8"
-  light-on-surface: "#10111A"
-  light-on-surface-muted: "#57566E"
-  light-success: "#0C7350"
-  light-warning: "#945800"
-  light-danger: "#B81D38"
+  light-surface-raised: "#EAE8F9"
+  light-border: "#CFCBE8"
+  light-on-surface: "#0D0E1B"
+  light-on-surface-muted: "#53526E"
+  light-success: "#0A704E"
+  light-warning: "#915600"
+  light-danger: "#BE1534"
   light-error-container: "#FDEBF0"
-  light-on-error-container: "#7D1128"
+  light-on-error-container: "#7B1028"
 typography:
   page-title:
     fontFamily: System UI
@@ -118,7 +120,7 @@ components:
     rounded: "{rounded.DEFAULT}"
     padding: "{spacing.sm}"
   sidebar-nav-item-selected:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.surface-raised}"
     textColor: "{colors.on-surface}"
     typography: "{typography.label-action}"
     rounded: "{rounded.DEFAULT}"
@@ -159,6 +161,18 @@ components:
     typography: "{typography.label-action}"
     rounded: "{rounded.sm}"
     padding: "{spacing.sm}"
+  specialist-chip:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.violet}"
+    typography: "{typography.label-chip}"
+    rounded: "{rounded.pill}"
+    padding: "{spacing.xs}"
+  specialist-chip-light:
+    backgroundColor: "{colors.light-surface}"
+    textColor: "{colors.light-violet}"
+    typography: "{typography.label-chip}"
+    rounded: "{rounded.pill}"
+    padding: "{spacing.xs}"
   composer-field:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.on-surface}"
@@ -315,81 +329,84 @@ components:
 
 ## Overview
 
-TuringAgent fuses the discipline of a local-first AI orchestration workbench with the electric print-craft of **Spider-Man: Beyond the Spider-Verse** — Earth-42 Void Ink panels, Prowler Magenta conviction, Dimensional Cyan execution energy, Portal Emerald local trust, razor-sharp ink borders, and whisper-subtle Ben-Day halftone and tile-grid atmosphere. Dark appearance ("Earth-42 Void Ink") is the primary target for long dim-room sessions; light appearance ("Earth-65 Print Paper") derives from the luminous lavender-skyline poster palette with dedicated WCAG AA contrast ratios.
+**Creative North Star: "Anaglyph Chromatic Portal Ledger"** — TuringAgent fuses the discipline of a local-first AI orchestration workbench with the graphic print-craft of **Spider-Man: Beyond the Spider-Verse**: deep **Beyond Void** cobalt-indigo ink panels, electric **Prowler Magenta** conviction, **Electric Ultraviolet** dimensional structure, **Dimensional Rift Cyan** execution energy, **Miles Spider-Crimson** failure and anaglyph registration accents, **Portal Emerald** local trust, and **Solar Gold** approval gates. Dark appearance (**Beyond Void**) is the primary target for long dim-room desktop sessions; light appearance (**Earth-1610 Daylight Print**) derives from the luminous sky-lavender skyline palette with dedicated WCAG AA contrast pairs, and theme choices persist across restarts through local client storage.
 
-The surface remains firmly in **Operate** mode. Chromatic split offsets and Ben-Day halftones live strictly on brand marks, empty canvases, active selection rails, and high-stakes gates — never over reading prose, diffs, or dense forms. Every hue carries concrete operational truth: what Turing answered, which portal or specialist is running, and whether any byte leaves your machine.
+The surface stays strictly in **Operate** mode. Chromatic registration splits, radial dimensional warp rays, concentric rift rings, and Ben-Day halftones live exclusively on the `TuringMark` crest, empty launchpad canvases, shell hairlines, and telemetry activity ramps — never over reading prose, diffs, hashes, or dense forms.
 
 ## Colors
 
-Colors pair deep ink neutrals with high-voltage Spider-Verse chromatic roles, verified mathematically to exceed WCAG AA 4.5:1 across both appearances.
+Colors pair deep cobalt-indigo ink neutrals with a four-voice Beyond the Spider-Verse chromatic system, verified mathematically to exceed WCAG AA 4.5:1 across all 58 dark and light contrast pairs (`test/ui/design_system_test.dart`).
 
-- **Earth-42 Void Ink Ladder (Dark):** Canvas {colors.background}, primary panels and sidebar {colors.surface}, elevated code wells and notices {colors.surface-raised}, crisp indigo-ink borders {colors.border}.
-- **Prowler Magenta (Primary Interactive):** Filled primary actions and Needs-you badges use {colors.primary} with {colors.on-primary} ink (5.58:1); pressed fills step to {colors.brand-muted}; dark-mode accent icons and highlights use {colors.brand-accent} (6.00:1 on surface).
-- **Dimensional Cyan (Focus, Links & Active Execution):** Running tool calls, live delegation streams, markdown links, text buttons, and input focus rings use {colors.cyan} (11.78:1 on surface).
-- **Typography Ink (Dark):** Cool comic white {colors.on-surface} (18.07:1 on canvas) paired with lavender-slate metadata {colors.on-surface-muted} (7.63:1 on surface).
-- **Semantic Portal Ink (Dark):** Portal Emerald {colors.success} (11.36:1) confirms local-only trust, active specialists, and completed tools; Kinetic Amber {colors.warning} (10.73:1) marks approvals and remote egress; Spider Crimson {colors.danger} (6.22:1, with {colors.on-danger} at 6.59:1) signals failures and denials; error containers pair deep garnet {colors.error-container} with blush ink {colors.on-error-container} (12.41:1).
-- **Earth-65 Print Paper (Light, WCAG AA):** Cool paper {colors.light-background}, crisp white cards {colors.light-surface}, fog-lilac wells {colors.light-surface-raised}, hairline borders {colors.light-border}, ink black {colors.light-on-surface}, slate muted {colors.light-on-surface-muted}, and print-saturated AA inks: Prowler Magenta {colors.light-primary} (6.02:1), Dimensional Teal-Cyan {colors.light-cyan} (5.94:1), Portal Emerald {colors.light-success} (5.86:1), Kinetic Ochre {colors.light-warning} (5.75:1), Spider Crimson {colors.light-danger} (6.42:1), and rose containers {colors.light-error-container} / {colors.light-on-error-container} (9.24:1).
+- **Beyond Void Ink Ladder (Dark):** Canvas {colors.background}, primary panels and sidebar {colors.surface}, elevated code wells and notices {colors.surface-raised}, crisp indigo-violet borders {colors.border}.
+- **Prowler Magenta (Primary Interactive):** Solid filled primary actions (`New chat`, `Send`, `Approve`, `Save`) and Needs-you badges use {colors.primary} with {colors.on-primary} ink (5.40:1); pressed fills step to {colors.brand-muted} (8.06:1); dark-mode active accents use {colors.brand-accent} (6.27:1 on surface).
+- **Electric Ultraviolet (Dimensional & Specialist Structure):** Specialist continuation chips, memory/settings section glyphs, active pill tints, opaque user-prompt surfaces, full-bordered Markdown blockquotes, and the midpoint of the shell hairline and telemetry chart ramp use {colors.violet} (6.07:1 on surface).
+- **Dimensional Rift Cyan (Focus, Links & Live Execution):** Running tool calls, live delegation streams, markdown links, text buttons, connection probes, and input focus rings use {colors.cyan} (12.33:1 on surface).
+- **Typography Ink (Dark):** Cool comic white {colors.on-surface} (18.33:1 on canvas) paired with lavender-slate metadata {colors.on-surface-muted} (8.09:1 on surface).
+- **Semantic Portal Ink (Dark):** Portal Emerald {colors.success} (11.32:1) confirms local-only trust, healthy connections, copied state, and completed tools; Solar Gold {colors.warning} (11.85:1) marks approvals and remote egress; Miles Spider-Crimson {colors.danger} (5.86:1, with {colors.on-danger} at 6.12:1) signals failures, denials, and the crimson edge of the `TuringMark` registration split; error containers pair {colors.error-container} with {colors.on-error-container} (12.58:1).
+- **Earth-1610 Daylight Print (Light, WCAG AA):** Sky-lavender paper {colors.light-background}, print-white cards {colors.light-surface}, cobalt-lilac wells {colors.light-surface-raised}, ink-violet borders {colors.light-border}, comic-ink black {colors.light-on-surface}, slate muted {colors.light-on-surface-muted}, and print-saturated AA inks: Prowler Magenta {colors.light-primary} (6.22:1), Electric Ultraviolet {colors.light-violet} (7.40:1), Dimensional Rift Cyan {colors.light-cyan} (6.10:1), Portal Emerald {colors.light-success} (6.10:1), Solar Ochre {colors.light-warning} (5.94:1), Spider-Crimson {colors.light-danger} (6.28:1), and rose containers {colors.light-error-container} / {colors.light-on-error-container} (9.41:1).
+
+**The Single-Fill Action Rule.** Reserve solid Prowler Magenta fills exclusively for the single primary action per view (`New chat` on Home, `Send` when a draft is non-empty, `Approve`, `Save`); secondary and persistent utility controls (sidebar `New chat`, `Test connection`, `Pair device`, `Deny`, `Load earlier messages`, empty-composer `Send`) stay outlined, tonal, or text-only.
 
 ## Typography
 
-One crisp system sans family handles UI hierarchy and long-form reading, paired with monospace (`Menlo` with platform `monospace` fallback) exclusively for tool names, diffs, hashes, URLs, and code blocks.
+One crisp platform sans family inherited from `ThemeData`'s base `textTheme` handles UI hierarchy and long-form reading, paired with monospace (`Menlo` with `monospace` fallback) exclusively for tool names, diffs, hashes, shortcut badges, URLs, and code blocks.
 
-- **Reading Priority:** Assistant answers sit at {typography.body-reading} (15px, 1.6 line-height) directly on the Void Ink canvas so long technical transcripts stay effortless to scan.
+- **Reading Priority:** Assistant answers sit at {typography.body-reading} (15px, 1.6 line-height) directly on the Beyond Void canvas with a full-contrast one-click copy action aligned cleanly beside the reply.
 - **Tight UI Scale:** Workspace titles sit at {typography.page-title} (24px, `-0.3px` tracking), section headers at {typography.section-title}, card headings at {typography.card-title}, UI copy at {typography.body-ui}, metadata at {typography.body-muted}, and status chips at {typography.label-chip}.
 - **Tabular Figures:** Telemetry counts, durations, and dates enforce tabular numerals (`tnum`, {typography.metric-value}).
 - **Sentence Case:** All buttons, navigation items, and headings stay in sentence case with zero uppercase eyebrow kickers.
 
 ## Layout & Spacing
 
-Built on a strict {spacing.unit} base rhythm with generous reading margins and compact, deterministic navigation chrome.
+Built on a strict {spacing.unit} base rhythm with generous reading margins and deterministic desktop/compact adaptation.
 
-- **Adaptive Two-Zone Shell:** Above `840px`, a {spacing.sidebar-width} Void Ink sidebar topped by a `2px` chromatic hairline sits beside the content canvas; below `840px`, it collapses into a drawer with an adaptive top bar carrying the active title and Needs-you badge.
-- **Unified Reading Measure:** Chat transcript, docked composer, and `SessionAgentBar` share a centered {spacing.reading-measure} measure (`28px` edge padding below `876px`). Workspace pages center inside {spacing.workspace-measure} with {spacing.page-pad} padding; `Search` (`20px` padding), `DelegationTranscript` (`24px` padding), and `Settings` (`640px` max, `24px` padding) follow the same centered column rhythm.
-- **Responsive Wrapping:** Controls, policy dropdowns, and metadata pills wrap cleanly without overflowing down to `300px` logical width.
+- **Adaptive Two-Zone Shell:** Above `840px`, a {spacing.sidebar-width} cobalt-ink sidebar topped by a `2.5px` four-voice `ChromaticHairline` sits beside the content canvas; below `840px`, it collapses into a drawer with an adaptive top bar carrying the active title and Needs-you badge.
+- **Explicit Rail Grouping:** Sidebar navigation separates primary workbench destinations (`Needs you`, `Skills`, `Memory`, `Automations`) from engine, connection, and observability destinations (`Integrations`, `MCPs`, `Agents`, `Telemetry`, `Audit`) with a quiet horizontal hairline and platform-aware shortcut cues (`⌘K` / `Ctrl+K`, `⌘N` / `Ctrl+N`, `⌘,` / `Ctrl+,`).
+- **Unified Reading Measure:** Chat transcript, docked multiline composer, and `SessionAgentBar` share a centered {spacing.reading-measure} measure (`28px` edge padding below `876px`). Workspace pages center inside {spacing.workspace-measure} with {spacing.page-pad} padding; `Search` (`20px`), `DelegationTranscript` (`24px`), and `Settings` (`640px` max, `20px` horizontal) follow the same centered column rhythm.
+- **Responsive Wrapping:** Controls, policy dropdowns, starter prompt chips, and metadata pills wrap cleanly without overflowing down to `300px` logical width.
 
 ## Elevation & Depth
 
-Depth blends **stepped ink surfaces**, crisp `1.25px` comic-panel borders, and surgical **chromatic print-registration offsets** on focal moments — never muddy drop shadows or glass blur.
+Depth uses **stepped cobalt-ink surfaces**, crisp `1.25px` full-perimeter borders, and restrained soft-blur chromatic elevation — never nested card boxes, one-sided left bars on rounded containers, hard zero-blur block shadows, or decorative glass blur.
 
-- **Three Ink Steps:** Void Ink canvas ({colors.background}) -> Panel/Sidebar/Card ({colors.surface}) -> Raised code well/Notice ({colors.surface-raised}).
-- **Chromatic & Dimensional Accents:** `TuringMark` is a faceted hexagonal portal crest with a tri-color (magenta, cyan, emerald) sweep ring and central diamond authority core linked to three orbital nodes; user bubbles carry a crisp graphic `2px` cyan offset shadow so high-priority moments feel physically inked off the page.
-- **Restrained Atmosphere:** Empty canvases (`_EmptyState` and `_EmptyConversation`) sit over a `RepaintBoundary`-isolated Spider-Verse tile grid (`4.5–5.5%` alpha), corner portal auras (`6–9%` alpha), and radiating Ben-Day halftone stipple (peaking at `11–14%` alpha near center and fading to `0%`), keeping foreground text contrast well above WCAG AA.
+- **Three Ink Steps:** Beyond Void canvas ({colors.background}) -> Panel/Sidebar/Card ({colors.surface}) -> Raised code well/Notice ({colors.surface-raised}).
+- **The Zero-Nesting Rule.** Never place bordered stat tiles or sub-cards inside an outer bordered card; Telemetry's `Tokens` section sits directly on the canvas matching `Conversations` and `Automations`.
+- **Anaglyph & Dimensional Atmosphere:** `TuringMark` pairs a faceted hexagonal portal crest with a crisp Spider-Crimson / Rift Cyan anaglyph registration split and a four-voice sweep ring. Empty canvases (`_EmptyState` and `_EmptyConversation`) sit over a `RepaintBoundary`-isolated, bounds-clipped `SpiderVerseBackdrop` combining tri-corner Cyan/Ultraviolet/Magenta auras (`6–10%` alpha), radially faded warp rays (`5.5–6.5%` alpha), faint concentric rift rings, and dual-channel Ben-Day halftone stippling (`11–14%` peak alpha).
 
 ## Shapes
 
 Sharp, architectural comic-panel geometry gives the workbench kinetic precision.
 
 - **Panels & Modals:** `Card` surfaces use {rounded.md} (`10px`); `WorkspaceNotice`, workspace containers, and dialogs use {rounded.lg} (`12px`); bottom sheets use {rounded.xl} (`14px`).
-- **Controls & Inputs:** Buttons, text inputs, navigation rows, and code blocks use {rounded.DEFAULT} (`8px`); telemetry stat tiles use `9px`; text buttons and tooltips use {rounded.sm} (`6px`).
-- **Status Chips:** Policy selectors, state pills, and Needs-you badges use {rounded.pill}.
+- **Controls & Inputs:** Buttons, text inputs, navigation pills, blockquotes, and code blocks use {rounded.DEFAULT} (`8px`); telemetry stat tiles use `9px`; text buttons, shortcut badges, and tooltips use {rounded.sm} (`6px`).
+- **Status Chips & Pills:** Policy selectors, state pills, capability cues, `Load earlier messages` header pill, connection health pills, and Needs-you badges use {rounded.pill}.
 
 ## Components
 
-### Hexagonal TuringMark & Navigation Rail
+### Anaglyph TuringMark & Grouped Navigation Rail
 
-The sidebar opens beneath a `2px` magenta-to-cyan-to-emerald `ChromaticHairline` with the faceted hexagonal **TuringMark** portal crest beside the `Turing` wordmark, leaving the sparkle glyph exclusively for `Skills`. Selected navigation rows show a `3px` vertical magenta-to-cyan gradient indicator bar with crisp ink contrast. Desktop shortcuts (`Cmd/Ctrl+K` Search, `Cmd/Ctrl+N` New chat, `Cmd/Ctrl+,` Settings) stay live inside a shell-owned `FocusScope`.
+The sidebar opens beneath a `2.5px` Prowler Magenta -> Electric Ultraviolet -> Dimensional Rift Cyan -> Portal Emerald `ChromaticHairline` with the anaglyph-registered hexagonal **TuringMark** beside `Turing`, a clickable platform shortcut badge (`⌘K` / `Ctrl+K`), and an outlined `New chat` utility button so each canvas keeps its own single solid primary CTA. Selected navigation and session rows use a full `1.25px` Prowler Magenta perimeter border over an Electric Ultraviolet tint — never a one-sided bar — and keep true `28×28` shrink-wrapped row action icons (without compact density shrinkage) so hover/selection never jumps row height or crowds touch targets. Desktop shortcuts stay live inside a shell-owned `FocusScope`, and the sidebar footer persists Dark/Light appearance toggles across restarts.
 
-### Conversation Stage, Egress Strip & Composer
+### Conversation Stage, Multiline Composer & Pagination
 
-`SessionAgentBar` stays anchored above every chat with Portal Emerald (`{colors.success}`) when local-only and Kinetic Amber (`{colors.warning}`) when messages leave the machine. User prompts sit right-aligned in magenta-tinted ink blocks with a crisp `2px` cyan graphic offset; assistant replies flow left-aligned directly on Void Ink as selectable Markdown with Dimensional Cyan links and magenta-ruled blockquotes. The docked composer features a cyan focus ring and electric Prowler Magenta send control.
+`SessionAgentBar` stays anchored above every chat with Portal Emerald (`{colors.success}`) when local-only and Solar Gold (`{colors.warning}`) when messages leave the machine. Empty chats offer concise clickable starter prompt chips (`List sandbox files`, `Check memory vault`, `Show enabled skills`) that seed an empty composer without auto-sending and disable cleanly whenever the composer is disabled. User turns sit right-aligned on an opaque ultraviolet-blended surface (`AppPalette.userBubbleFill`) with a `1.25px` magenta border and subtle soft elevation; assistant replies flow left-aligned directly on Beyond Void as selectable Markdown with full-bordered ultraviolet blockquotes, Rift Cyan links, and a full-contrast one-click Copy button beside each answer. Scrolling to the top of a 50+ message thread (`pixels <= 12`) reveals a slim `Load earlier messages` bar above the transcript (zero row occlusion) that fetches `listMessages(before: ...)` without running pending-send adoption and, when the reader stays at the top while loading, steps to align the prior top row via `GlobalObjectKey` + `Scrollable.ensureVisible`. The auto-growing multiline composer (`1–6` lines) sends on plain `Enter` (lighting up solid Prowler Magenta once non-empty), inserts newlines on `Shift+Enter`, respects active IME composition, swallows key repeats, and returns focus when the route remains current.
 
-### Inline Execution, Approval & Delegation Cards
+### Inline Execution, Approval, Delegation, Settings & Telemetry
 
-- **ToolCallCard:** Renders monospace tool names with Dimensional Cyan (`{colors.cyan}`) while running, Portal Emerald (`{colors.success}`) on completion, and Spider Crimson (`{colors.danger}`) on failure or denial.
-- **ApprovalCard:** Framed with a `1.5px` amber comic-panel border, recessed `{colors.background}` monospace diff/argument wells, and unmistakable `Approve` / `Deny` actions.
-- **DelegationCard:** Pairs every delegation state with its semantic icon and ink (`running` cyan, `waiting_approval` / `waiting_consent` amber, `completed` emerald, `failed` crimson) plus inline approval relay.
-- **TelemetryPage:** Renders daily activity bars with a vertical Dimensional Cyan to Prowler Magenta gradient and hover tooltips.
-
-### Stitch Generation Notes
-
-For future Stitch explorations, describe: *"Local-first desktop AI workbench inspired by Spider-Man Beyond the Spider-Verse: deep Earth-42 Void Ink canvas (#08090F), panel surfaces (#10131E), raised code wells (#171C2B), crisp 1.25px indigo-slate borders (#262D42), Prowler Magenta primary actions (#C8146A fill, #FF4D9D accents), Dimensional Cyan live execution and links (#33E1FF), Portal Emerald local trust (#2CE5A8), Kinetic Amber approvals (#FFB838), Spider Crimson errors (#FF5C77), razor-sharp comic-panel 8–10px corners, faceted hexagonal tri-color portal Turing hub crest, subtle empty-state Ben-Day halftone tile grid, centered 820px reading measure, zero glass blur or eyebrow kickers."*
+- **ToolCallCard:** Monospace tool names with Rift Cyan (`{colors.cyan}`) while running, Portal Emerald (`{colors.success}`) on completion, and Miles Spider-Crimson (`{colors.danger}`) on failure or denial.
+- **ApprovalCard:** Aligned flush with the `820px` transcript column, framed with a `1.5px` Solar Gold border, recessed `{colors.background}` monospace diff wells coloring `+` additions in Portal Emerald, `-` removals in Miles Spider-Crimson, and `@@` hunks in Rift Cyan, and unmistakable `Approve` / `Deny` actions.
+- **DelegationCard & ContinuationChip:** Semantic state ink (`running` cyan, `waiting_*` gold, `completed` emerald, `failed` crimson) paired with Electric Ultraviolet specialist continuation chips.
+- **SettingsScreen:** Explicit `Connection` (`Backend URL`, `API key`, live `Test connection` health/version probe that clears only on actual text edits) + themed `ModelProviderSelector` (no Material grey underline) saved by `Save`, followed by an immediate persisted `Appearance` (`Dark` / `Light`) selector and outlined `Pair device` controls.
+- **TelemetryPage & AuditPage:** Flat non-nested metric sections, full-width tool/model rows, a three-voice Prowler Magenta -> Electric Ultraviolet -> Rift Cyan daily activity bar chart, and the redacted `Audit` log viewer.
 
 ## Do's and Don'ts
 
-- **Do** resolve every brand, cyan, and semantic ink through `AppPalette` (`AppColors.of(context)`) so both Earth-42 Dark and Earth-65 Light exceed WCAG AA 4.5:1.
-- **Do** reserve chromatic split offsets, Ben-Day halftones, and gradient hairlines for brand marks, empty canvases, active selection rails, and telemetry bars — keeping transcript prose, diffs, and forms razor-clean.
-- **Do** keep Dimensional Cyan strictly for focus, links, and active/running execution, Portal Emerald for local trust and completion, Amber for approval/egress gates, and Crimson for failures.
+- **Do** resolve every brand, violet, cyan, and semantic ink through `AppPalette` (`AppColors.of(context)`) so both Beyond Void Dark and Earth-1610 Daylight Print exceed WCAG AA 4.5:1.
+- **Do** clip custom backdrop painters to `Offset.zero & size` and shade radial rays along their own vector (`ui.Gradient.linear(start, end, ...)`).
+- **Do** keep chromatic registration splits, warp rays, and Ben-Day halftones strictly on `TuringMark`, empty canvases, hairlines, and telemetry bars — keeping transcript prose, diffs, and forms razor-clean.
+- **Do** use opaque `Color.alphaBlend` fills behind elevated surfaces so shadows never muddy bubble hue.
 - **Don't** apply chromatic glitch text effects to body prose, diffs, hashes, or error messages.
-- **Don't** add decorative glass blur, uppercase eyebrow kickers, fake telemetry, or hard-coded dark-only colors on light backgrounds.
+- **Don't** use one-sided accent bars inside rounded boxes, hard zero-blur block shadows, nested cards, uppercase eyebrow kickers, decorative glass blur, or fake telemetry.
 - **Don't** obscure or soften local-first trust and remote egress disclosures.
+
 

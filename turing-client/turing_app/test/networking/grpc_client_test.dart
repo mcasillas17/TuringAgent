@@ -20,6 +20,10 @@ import 'package:turing_flutter_app/generated/turing/v1/events.pb.dart'
     as eventpb;
 import 'package:turing_flutter_app/generated/turing/v1/events.pbgrpc.dart'
     as eventgrpc;
+import 'package:turing_flutter_app/generated/turing/v1/health.pb.dart'
+    as healthpb;
+import 'package:turing_flutter_app/generated/turing/v1/health.pbgrpc.dart'
+    as healthgrpc;
 import 'package:turing_flutter_app/generated/turing/v1/mcp.pb.dart' as mcppb;
 import 'package:turing_flutter_app/generated/turing/v1/mcp.pbgrpc.dart'
     as mcpgrpc;
@@ -40,6 +44,73 @@ void main() {
     final metadata = GrpcAuthMetadata(apiKey: 'client-key').headers();
 
     expect(metadata['authorization'], 'Bearer client-key');
+  });
+
+  group('checkHealth', () {
+    Future<TuringGrpcApi> startHealthApi(_FakeHealthService service) async {
+      final server = grpc.Server.create(services: [service]);
+      await server.serve(address: '127.0.0.1', port: 0);
+      final channel = grpc.ClientChannel(
+        '127.0.0.1',
+        port: server.port!,
+        options: const grpc.ChannelOptions(
+          credentials: grpc.ChannelCredentials.insecure(),
+        ),
+      );
+      addTearDown(() async {
+        await channel.shutdown();
+        await server.shutdown();
+      });
+      return TuringGrpcApi(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        apiKey: 'client-key',
+        channel: channel,
+      );
+    }
+
+    test('returns ok, version, and schemaVersion with bearer auth', () async {
+      final service = _FakeHealthService(
+        ok: true,
+        serverVersion: '1.0.0-go',
+        schemaVersion: '0033',
+      );
+      final api = await startHealthApi(service);
+
+      final result = await api.checkHealth();
+      expect(result.ok, isTrue);
+      expect(result.version, '1.0.0-go');
+      expect(result.schemaVersion, '0033');
+      expect(service.lastAuthHeader, 'Bearer client-key');
+    });
+
+    test('falls back cleanly when Version RPC fails', () async {
+      final service = _FakeHealthService(ok: true, failVersion: true);
+      final api = await startHealthApi(service);
+
+      final result = await api.checkHealth();
+      expect(result.ok, isTrue);
+      expect(result.version, isEmpty);
+      expect(result.schemaVersion, isEmpty);
+    });
+
+    test('maps Check gRPC failures to TuringApiException', () async {
+      final service = _FakeHealthService(
+        ok: false,
+        checkError: const grpc.GrpcError.unauthenticated('bad key'),
+      );
+      final api = await startHealthApi(service);
+
+      await expectLater(
+        api.checkHealth(),
+        throwsA(
+          isA<TuringApiException>().having(
+            (e) => e.message,
+            'message',
+            'bad key',
+          ),
+        ),
+      );
+    });
   });
 
   test('prepareRemoteEgress maps every disclosed skill field', () async {
@@ -1931,6 +2002,47 @@ class _RemoteEgressChatService extends chatgrpc.ChatServiceBase {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeHealthService extends healthgrpc.HealthServiceBase {
+  _FakeHealthService({
+    required this.ok,
+    this.serverVersion = '',
+    this.schemaVersion = '',
+    this.failVersion = false,
+    this.checkError,
+  });
+
+  final bool ok;
+  final String serverVersion;
+  final String schemaVersion;
+  final bool failVersion;
+  final grpc.GrpcError? checkError;
+  String? lastAuthHeader;
+
+  @override
+  Future<healthpb.HealthCheckResponse> check(
+    grpc.ServiceCall call,
+    healthpb.HealthCheckRequest request,
+  ) async {
+    lastAuthHeader = call.clientMetadata?['authorization'];
+    if (checkError != null) throw checkError!;
+    return healthpb.HealthCheckResponse(ok: ok);
+  }
+
+  @override
+  Future<healthpb.VersionResponse> version(
+    grpc.ServiceCall call,
+    healthpb.VersionRequest request,
+  ) async {
+    if (failVersion) {
+      throw const grpc.GrpcError.unimplemented('no version');
+    }
+    return healthpb.VersionResponse(
+      version: serverVersion,
+      schemaVersion: schemaVersion,
+    );
+  }
 }
 
 class _CapturingExternalAgentService

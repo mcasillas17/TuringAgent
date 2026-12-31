@@ -14,6 +14,7 @@ class ApprovalCard extends StatefulWidget {
     required this.onApprove,
     required this.onDeny,
     this.loadDetails,
+    this.onDetailsLoaded,
     this.busy = false,
     this.requester,
   });
@@ -21,6 +22,7 @@ class ApprovalCard extends StatefulWidget {
   final String approvalId;
   final String toolName;
   final Future<ApprovalDetails> Function(bool refresh)? loadDetails;
+  final VoidCallback? onDetailsLoaded;
   final ValueChanged<ApprovalDetails> onApprove;
   final VoidCallback onDeny;
   final bool busy;
@@ -31,6 +33,40 @@ class ApprovalCard extends StatefulWidget {
 
   @override
   State<ApprovalCard> createState() => _ApprovalCardState();
+
+  /// Styles unified diff lines with Portal Emerald for additions, Spider-Crimson
+  /// for removals, and Rift Cyan for hunk headers while preserving exact text
+  /// characters for selection and clipboard copy. `---`/`+++` lines are treated
+  /// as muted file headers only before the first `@@` hunk so removed/added
+  /// lines starting with `--` or `++` keep their semantic colour.
+  @visibleForTesting
+  static TextSpan styledDiffSpan(
+    String unifiedDiff,
+    TextStyle baseStyle,
+    AppPalette palette,
+  ) {
+    final lines = unifiedDiff.split('\n');
+    final spans = <TextSpan>[];
+    var seenHunk = false;
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final suffix = i < lines.length - 1 ? '\n' : '';
+      TextStyle style = baseStyle;
+      if (line.startsWith('@@')) {
+        seenHunk = true;
+        style = baseStyle.copyWith(color: palette.cyan);
+      } else if (!seenHunk &&
+          (line.startsWith('---') || line.startsWith('+++'))) {
+        style = baseStyle.copyWith(color: palette.textMuted);
+      } else if (line.startsWith('+')) {
+        style = baseStyle.copyWith(color: palette.success);
+      } else if (line.startsWith('-')) {
+        style = baseStyle.copyWith(color: palette.danger);
+      }
+      spans.add(TextSpan(text: '$line$suffix', style: style));
+    }
+    return TextSpan(style: baseStyle, children: spans);
+  }
 }
 
 class _ApprovalCardState extends State<ApprovalCard> {
@@ -38,6 +74,7 @@ class _ApprovalCardState extends State<ApprovalCard> {
   bool _loading = false;
   bool _failed = false;
   bool _expired = false;
+  bool _hasReportedLoaded = false;
   int _readVersion = 0;
   Timer? _expiryTimer;
 
@@ -53,6 +90,7 @@ class _ApprovalCardState extends State<ApprovalCard> {
     if (oldWidget.approvalId != widget.approvalId) {
       _readVersion++;
       _loading = false;
+      _hasReportedLoaded = false;
       unawaited(_load(false));
     }
   }
@@ -86,6 +124,10 @@ class _ApprovalCardState extends State<ApprovalCard> {
         _details = details;
         _loading = false;
       });
+      if (!refresh && !_hasReportedLoaded) {
+        _hasReportedLoaded = true;
+        widget.onDetailsLoaded?.call();
+      }
       final expiry = details.expiresAt;
       if (expiry != null && expiry.isAfter(DateTime.now())) {
         _expiryTimer = Timer(expiry.difference(DateTime.now()), () {
@@ -148,7 +190,7 @@ class _ApprovalCardState extends State<ApprovalCard> {
       ),
       child: Card(
         color: palette.surface,
-        margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        margin: const EdgeInsets.fromLTRB(0, 8, 0, 4),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
           side: BorderSide(
@@ -246,12 +288,17 @@ class _ApprovalCardState extends State<ApprovalCard> {
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(color: palette.border),
                                 ),
-                                child: SelectableText(
-                                  file.unifiedDiff,
-                                  style: monoStyle,
+                                child: SelectableText.rich(
+                                  ApprovalCard.styledDiffSpan(
+                                    file.unifiedDiff,
+                                    monoStyle,
+                                    palette,
+                                  ),
                                 ),
                               ),
                               ExpansionTile(
+                                dense: true,
+                                visualDensity: VisualDensity.compact,
                                 tilePadding: EdgeInsets.zero,
                                 childrenPadding: const EdgeInsets.only(
                                   bottom: 8,
@@ -286,6 +333,8 @@ class _ApprovalCardState extends State<ApprovalCard> {
                                 ),
                               ),
                             ExpansionTile(
+                              dense: true,
+                              visualDensity: VisualDensity.compact,
                               tilePadding: EdgeInsets.zero,
                               childrenPadding: const EdgeInsets.only(bottom: 8),
                               expandedCrossAxisAlignment:

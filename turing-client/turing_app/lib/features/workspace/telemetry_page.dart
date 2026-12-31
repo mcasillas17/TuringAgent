@@ -240,8 +240,8 @@ class _Summary extends StatelessWidget {
           ),
           const SizedBox(height: 18),
         ],
-        _TokenCard(tokens: summary.tokens, palette: palette),
-        const SizedBox(height: 18),
+        _TokenSection(tokens: summary.tokens, palette: palette),
+        const SizedBox(height: 22),
         _Section(
           title: 'Conversations',
           palette: palette,
@@ -301,6 +301,7 @@ class _Summary extends StatelessWidget {
                   palette: palette,
                 )
               : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final tool in summary.tools)
                       Padding(
@@ -320,6 +321,7 @@ class _Summary extends StatelessWidget {
                   palette: palette,
                 )
               : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final model in summary.models)
                       Padding(
@@ -341,6 +343,7 @@ class _Summary extends StatelessWidget {
                   palette: palette,
                 )
               : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final agent in summary.externalAgents)
                       Padding(
@@ -445,35 +448,22 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// Tokens, given a card of their own because they are the number the user
-/// asked for and the number most easily misread.
-class _TokenCard extends StatelessWidget {
-  const _TokenCard({required this.tokens, required this.palette});
+/// Tokens, given a dedicated flat section without nested card borders so
+/// figures sit cleanly on the stepped ink canvas with their provenance line.
+class _TokenSection extends StatelessWidget {
+  const _TokenSection({required this.tokens, required this.palette});
 
   final TelemetryTokenTotals tokens;
   final AppPalette palette;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: palette.border),
-      ),
+    return _Section(
+      title: 'Tokens',
+      palette: palette,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Tokens',
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-              color: palette.text,
-            ),
-          ),
-          const SizedBox(height: 12),
           Wrap(
             spacing: 10,
             runSpacing: 10,
@@ -492,7 +482,7 @@ class _TokenCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           _Note(text: describeTokenProvenance(tokens), palette: palette),
         ],
       ),
@@ -555,10 +545,15 @@ class _DailyChart extends StatelessWidget {
                               gradient: LinearGradient(
                                 begin: Alignment.bottomCenter,
                                 end: Alignment.topCenter,
-                                colors: [palette.brand, palette.cyan],
+                                colors: [
+                                  palette.brand,
+                                  palette.violet,
+                                  palette.cyan,
+                                ],
+                                stops: const [0.0, 0.52, 1.0],
                               ),
                               borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(3),
+                                top: Radius.circular(4),
                               ),
                             ),
                           ),

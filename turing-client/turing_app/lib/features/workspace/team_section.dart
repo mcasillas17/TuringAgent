@@ -198,7 +198,8 @@ class _TeamSectionState extends State<TeamSection> {
           'to grant the tools, skills, memory and model that file lists, '
           'unless you already granted them; turning it off keeps the grant, '
           'and changing any of those asks again. Delegation is not switched on '
-          'in this build, so the team does not take part in conversations yet.',
+          'by default (experimental; enable TURING_AGENT_TEAM_ENABLED=true in '
+          '.env to let Turing delegate tasks in conversations).',
           style: TextStyle(
             fontSize: 13,
             height: 1.55,
@@ -619,8 +620,9 @@ class AgentProfileGrantSheet extends StatelessWidget {
               'This grants revision ${_shortRevision(profile.revision)} of '
               'team/${profile.profileId}/AGENT.md. If what it asks for '
               'changes, the grant stops applying until you review it again. '
-              'Delegation is not switched on in this build, so this changes no '
-              'conversation yet.',
+              'Delegation is not switched on by default (experimental; enable '
+              'TURING_AGENT_TEAM_ENABLED=true in .env), so this changes no '
+              'conversation until enabled.',
               style: TextStyle(
                 fontSize: 13,
                 height: 1.55,
