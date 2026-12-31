@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode"
 
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/db"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/ids"
@@ -126,10 +127,19 @@ type Repository struct {
 	// write can never interleave with (or be interleaved by) it. See
 	// MCPRegistrySnapshot's own comment.
 	mcpRegistrySnapshotBarrier func()
+	// toolEvidenceMu guards the MEM-015 read-only tool evidence allowlist and
+	// per-excerpt byte ceiling configured at startup (or overridden in tests).
+	toolEvidenceMu        sync.RWMutex
+	toolEvidenceAllowlist []string
+	toolEvidenceMaxBytes  int
 }
 
 func New(database *db.DB) *Repository {
-	return &Repository{db: database}
+	return &Repository{
+		db:                    database,
+		toolEvidenceAllowlist: backendegress.DefaultToolEvidenceAllowlist(),
+		toolEvidenceMaxBytes:  backendegress.DefaultToolEvidenceMaxBytes,
+	}
 }
 
 func (r *Repository) SetSkillStore(store *skillfiles.Store) {

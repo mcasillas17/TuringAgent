@@ -155,7 +155,9 @@ func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolR
 		},
 		// Turing is offered the team tool its run was given, and delegates
 		// through the same internal connection.
-		Team: client,
+		Team:         client,
+		MemoryTraces: client,
+		ToolEvidence: client,
 	}
 }
 

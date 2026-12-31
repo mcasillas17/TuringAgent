@@ -5194,6 +5194,918 @@ class DeleteMemoryNoteResponse extends $pb.GeneratedMessage {
   void clearDeleted() => $_clearField(2);
 }
 
+/// One content-free memory lifecycle trace event (MEM-012).
+/// Never carries private memory prose, message bodies, queries, or tool text.
+class MemoryTrace extends $pb.GeneratedMessage {
+  factory MemoryTrace({
+    $core.String? traceId,
+    $core.String? sessionId,
+    $core.String? runId,
+    MemoryTraceEventKind? eventKind,
+    MemoryTraceSourceKind? sourceKind,
+    $core.String? reason,
+    MemoryTraceScoreBucket? scoreBucket,
+    $core.int? rank,
+    $core.String? noteId,
+    $core.String? candidateId,
+    $core.String? revisionId,
+    $core.String? messageId,
+    $core.String? toolEvidenceId,
+    $core.String? targetTier,
+    $3.MemorySensitivity? sensitivity,
+    $core.String? destinationKind,
+    $1.Timestamp? createdAt,
+  }) {
+    final result = MemoryTrace._();
+    if (traceId != null) result.traceId = traceId;
+    if (sessionId != null) result.sessionId = sessionId;
+    if (runId != null) result.runId = runId;
+    if (eventKind != null) result.eventKind = eventKind;
+    if (sourceKind != null) result.sourceKind = sourceKind;
+    if (reason != null) result.reason = reason;
+    if (scoreBucket != null) result.scoreBucket = scoreBucket;
+    if (rank != null) result.rank = rank;
+    if (noteId != null) result.noteId = noteId;
+    if (candidateId != null) result.candidateId = candidateId;
+    if (revisionId != null) result.revisionId = revisionId;
+    if (messageId != null) result.messageId = messageId;
+    if (toolEvidenceId != null) result.toolEvidenceId = toolEvidenceId;
+    if (targetTier != null) result.targetTier = targetTier;
+    if (sensitivity != null) result.sensitivity = sensitivity;
+    if (destinationKind != null) result.destinationKind = destinationKind;
+    if (createdAt != null) result.createdAt = createdAt;
+    return result;
+  }
+
+  MemoryTrace._();
+
+  factory MemoryTrace.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryTrace()..mergeFromBuffer(data, registry);
+  factory MemoryTrace.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryTrace()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MemoryTrace',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: MemoryTrace.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'traceId')
+    ..aOS(2, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(3, _omitFieldNames ? '' : 'runId')
+    ..aE<MemoryTraceEventKind>(4, _omitFieldNames ? '' : 'eventKind',
+        enumValues: MemoryTraceEventKind.values)
+    ..aE<MemoryTraceSourceKind>(5, _omitFieldNames ? '' : 'sourceKind',
+        enumValues: MemoryTraceSourceKind.values)
+    ..aOS(6, _omitFieldNames ? '' : 'reason')
+    ..aE<MemoryTraceScoreBucket>(7, _omitFieldNames ? '' : 'scoreBucket',
+        enumValues: MemoryTraceScoreBucket.values)
+    ..aI(8, _omitFieldNames ? '' : 'rank')
+    ..aOS(9, _omitFieldNames ? '' : 'noteId')
+    ..aOS(10, _omitFieldNames ? '' : 'candidateId')
+    ..aOS(11, _omitFieldNames ? '' : 'revisionId')
+    ..aOS(12, _omitFieldNames ? '' : 'messageId')
+    ..aOS(13, _omitFieldNames ? '' : 'toolEvidenceId')
+    ..aOS(14, _omitFieldNames ? '' : 'targetTier')
+    ..aE<$3.MemorySensitivity>(15, _omitFieldNames ? '' : 'sensitivity',
+        enumValues: $3.MemorySensitivity.values)
+    ..aOS(16, _omitFieldNames ? '' : 'destinationKind')
+    ..aOM<$1.Timestamp>(17, _omitFieldNames ? '' : 'createdAt',
+        subBuilder: $1.Timestamp.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryTrace clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryTrace copyWith(void Function(MemoryTrace) updates) =>
+      super.copyWith((message) => updates(message as MemoryTrace))
+          as MemoryTrace;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MemoryTrace() / MemoryTrace.new instead')
+  static MemoryTrace create() => MemoryTrace._();
+  static $pb.GeneratedMessage $_createMessage() => MemoryTrace._();
+  @$core.override
+  MemoryTrace createEmptyInstance() => MemoryTrace._();
+  @$core.pragma('dart2js:noInline')
+  static MemoryTrace getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MemoryTrace>(
+          MemoryTrace.$_createMessage);
+  static MemoryTrace? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get traceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set traceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasTraceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearTraceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get sessionId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set sessionId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSessionId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSessionId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get runId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set runId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasRunId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearRunId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  MemoryTraceEventKind get eventKind => $_getN(3);
+  @$pb.TagNumber(4)
+  set eventKind(MemoryTraceEventKind value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEventKind() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEventKind() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  MemoryTraceSourceKind get sourceKind => $_getN(4);
+  @$pb.TagNumber(5)
+  set sourceKind(MemoryTraceSourceKind value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSourceKind() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSourceKind() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get reason => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set reason($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasReason() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearReason() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  MemoryTraceScoreBucket get scoreBucket => $_getN(6);
+  @$pb.TagNumber(7)
+  set scoreBucket(MemoryTraceScoreBucket value) => $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasScoreBucket() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearScoreBucket() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get rank => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set rank($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasRank() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearRank() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.String get noteId => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set noteId($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasNoteId() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearNoteId() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.String get candidateId => $_getSZ(9);
+  @$pb.TagNumber(10)
+  set candidateId($core.String value) => $_setString(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasCandidateId() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearCandidateId() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get revisionId => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set revisionId($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasRevisionId() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearRevisionId() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.String get messageId => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set messageId($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasMessageId() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearMessageId() => $_clearField(12);
+
+  @$pb.TagNumber(13)
+  $core.String get toolEvidenceId => $_getSZ(12);
+  @$pb.TagNumber(13)
+  set toolEvidenceId($core.String value) => $_setString(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasToolEvidenceId() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearToolEvidenceId() => $_clearField(13);
+
+  @$pb.TagNumber(14)
+  $core.String get targetTier => $_getSZ(13);
+  @$pb.TagNumber(14)
+  set targetTier($core.String value) => $_setString(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasTargetTier() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearTargetTier() => $_clearField(14);
+
+  @$pb.TagNumber(15)
+  $3.MemorySensitivity get sensitivity => $_getN(14);
+  @$pb.TagNumber(15)
+  set sensitivity($3.MemorySensitivity value) => $_setField(15, value);
+  @$pb.TagNumber(15)
+  $core.bool hasSensitivity() => $_has(14);
+  @$pb.TagNumber(15)
+  void clearSensitivity() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.String get destinationKind => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set destinationKind($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasDestinationKind() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearDestinationKind() => $_clearField(16);
+
+  @$pb.TagNumber(17)
+  $1.Timestamp get createdAt => $_getN(16);
+  @$pb.TagNumber(17)
+  set createdAt($1.Timestamp value) => $_setField(17, value);
+  @$pb.TagNumber(17)
+  $core.bool hasCreatedAt() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearCreatedAt() => $_clearField(17);
+  @$pb.TagNumber(17)
+  $1.Timestamp ensureCreatedAt() => $_ensure(16);
+}
+
+class ListMemoryTracesRequest extends $pb.GeneratedMessage {
+  factory ListMemoryTracesRequest({
+    $core.String? sessionId,
+    $core.String? runId,
+    $core.String? noteId,
+    MemoryTraceEventKind? eventKind,
+    $3.PageRequest? page,
+  }) {
+    final result = ListMemoryTracesRequest._();
+    if (sessionId != null) result.sessionId = sessionId;
+    if (runId != null) result.runId = runId;
+    if (noteId != null) result.noteId = noteId;
+    if (eventKind != null) result.eventKind = eventKind;
+    if (page != null) result.page = page;
+    return result;
+  }
+
+  ListMemoryTracesRequest._();
+
+  factory ListMemoryTracesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemoryTracesRequest()..mergeFromBuffer(data, registry);
+  factory ListMemoryTracesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemoryTracesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMemoryTracesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListMemoryTracesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'sessionId')
+    ..aOS(2, _omitFieldNames ? '' : 'runId')
+    ..aOS(3, _omitFieldNames ? '' : 'noteId')
+    ..aE<MemoryTraceEventKind>(4, _omitFieldNames ? '' : 'eventKind',
+        enumValues: MemoryTraceEventKind.values)
+    ..aOM<$3.PageRequest>(5, _omitFieldNames ? '' : 'page',
+        subBuilder: $3.PageRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemoryTracesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemoryTracesRequest copyWith(
+          void Function(ListMemoryTracesRequest) updates) =>
+      super.copyWith((message) => updates(message as ListMemoryTracesRequest))
+          as ListMemoryTracesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMemoryTracesRequest() / ListMemoryTracesRequest.new instead')
+  static ListMemoryTracesRequest create() => ListMemoryTracesRequest._();
+  static $pb.GeneratedMessage $_createMessage() => ListMemoryTracesRequest._();
+  @$core.override
+  ListMemoryTracesRequest createEmptyInstance() => ListMemoryTracesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static ListMemoryTracesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMemoryTracesRequest>(
+          ListMemoryTracesRequest.$_createMessage);
+  static ListMemoryTracesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get sessionId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set sessionId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasSessionId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearSessionId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get runId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set runId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRunId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRunId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get noteId => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set noteId($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasNoteId() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearNoteId() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  MemoryTraceEventKind get eventKind => $_getN(3);
+  @$pb.TagNumber(4)
+  set eventKind(MemoryTraceEventKind value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasEventKind() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearEventKind() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $3.PageRequest get page => $_getN(4);
+  @$pb.TagNumber(5)
+  set page($3.PageRequest value) => $_setField(5, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPage() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPage() => $_clearField(5);
+  @$pb.TagNumber(5)
+  $3.PageRequest ensurePage() => $_ensure(4);
+}
+
+class ListMemoryTracesResponse extends $pb.GeneratedMessage {
+  factory ListMemoryTracesResponse({
+    $core.Iterable<MemoryTrace>? traces,
+    $3.PageResponse? page,
+  }) {
+    final result = ListMemoryTracesResponse._();
+    if (traces != null) result.traces.addAll(traces);
+    if (page != null) result.page = page;
+    return result;
+  }
+
+  ListMemoryTracesResponse._();
+
+  factory ListMemoryTracesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemoryTracesResponse()..mergeFromBuffer(data, registry);
+  factory ListMemoryTracesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListMemoryTracesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListMemoryTracesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: ListMemoryTracesResponse.$_createMessage)
+    ..pPM<MemoryTrace>(1, _omitFieldNames ? '' : 'traces',
+        subBuilder: MemoryTrace.$_createMessage)
+    ..aOM<$3.PageResponse>(2, _omitFieldNames ? '' : 'page',
+        subBuilder: $3.PageResponse.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemoryTracesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListMemoryTracesResponse copyWith(
+          void Function(ListMemoryTracesResponse) updates) =>
+      super.copyWith((message) => updates(message as ListMemoryTracesResponse))
+          as ListMemoryTracesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use ListMemoryTracesResponse() / ListMemoryTracesResponse.new instead')
+  static ListMemoryTracesResponse create() => ListMemoryTracesResponse._();
+  static $pb.GeneratedMessage $_createMessage() => ListMemoryTracesResponse._();
+  @$core.override
+  ListMemoryTracesResponse createEmptyInstance() =>
+      ListMemoryTracesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static ListMemoryTracesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<ListMemoryTracesResponse>(
+          ListMemoryTracesResponse.$_createMessage);
+  static ListMemoryTracesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<MemoryTrace> get traces => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $3.PageResponse get page => $_getN(1);
+  @$pb.TagNumber(2)
+  set page($3.PageResponse value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasPage() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearPage() => $_clearField(2);
+  @$pb.TagNumber(2)
+  $3.PageResponse ensurePage() => $_ensure(1);
+}
+
+/// One content-free trace entry reported by the runtime after prompt assembly.
+class MemoryTraceInput extends $pb.GeneratedMessage {
+  factory MemoryTraceInput({
+    MemoryTraceEventKind? eventKind,
+    MemoryTraceSourceKind? sourceKind,
+    $core.String? reason,
+    MemoryTraceScoreBucket? scoreBucket,
+    $core.int? rank,
+    $core.String? messageId,
+    $core.String? toolEvidenceId,
+    $core.String? targetTier,
+  }) {
+    final result = MemoryTraceInput._();
+    if (eventKind != null) result.eventKind = eventKind;
+    if (sourceKind != null) result.sourceKind = sourceKind;
+    if (reason != null) result.reason = reason;
+    if (scoreBucket != null) result.scoreBucket = scoreBucket;
+    if (rank != null) result.rank = rank;
+    if (messageId != null) result.messageId = messageId;
+    if (toolEvidenceId != null) result.toolEvidenceId = toolEvidenceId;
+    if (targetTier != null) result.targetTier = targetTier;
+    return result;
+  }
+
+  MemoryTraceInput._();
+
+  factory MemoryTraceInput.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryTraceInput()..mergeFromBuffer(data, registry);
+  factory MemoryTraceInput.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MemoryTraceInput()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MemoryTraceInput',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: MemoryTraceInput.$_createMessage)
+    ..aE<MemoryTraceEventKind>(1, _omitFieldNames ? '' : 'eventKind',
+        enumValues: MemoryTraceEventKind.values)
+    ..aE<MemoryTraceSourceKind>(2, _omitFieldNames ? '' : 'sourceKind',
+        enumValues: MemoryTraceSourceKind.values)
+    ..aOS(3, _omitFieldNames ? '' : 'reason')
+    ..aE<MemoryTraceScoreBucket>(4, _omitFieldNames ? '' : 'scoreBucket',
+        enumValues: MemoryTraceScoreBucket.values)
+    ..aI(5, _omitFieldNames ? '' : 'rank')
+    ..aOS(6, _omitFieldNames ? '' : 'messageId')
+    ..aOS(7, _omitFieldNames ? '' : 'toolEvidenceId')
+    ..aOS(8, _omitFieldNames ? '' : 'targetTier')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryTraceInput clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MemoryTraceInput copyWith(void Function(MemoryTraceInput) updates) =>
+      super.copyWith((message) => updates(message as MemoryTraceInput))
+          as MemoryTraceInput;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MemoryTraceInput() / MemoryTraceInput.new instead')
+  static MemoryTraceInput create() => MemoryTraceInput._();
+  static $pb.GeneratedMessage $_createMessage() => MemoryTraceInput._();
+  @$core.override
+  MemoryTraceInput createEmptyInstance() => MemoryTraceInput._();
+  @$core.pragma('dart2js:noInline')
+  static MemoryTraceInput getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<MemoryTraceInput>(
+          MemoryTraceInput.$_createMessage);
+  static MemoryTraceInput? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  MemoryTraceEventKind get eventKind => $_getN(0);
+  @$pb.TagNumber(1)
+  set eventKind(MemoryTraceEventKind value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEventKind() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEventKind() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  MemoryTraceSourceKind get sourceKind => $_getN(1);
+  @$pb.TagNumber(2)
+  set sourceKind(MemoryTraceSourceKind value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasSourceKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearSourceKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get reason => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set reason($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasReason() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearReason() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  MemoryTraceScoreBucket get scoreBucket => $_getN(3);
+  @$pb.TagNumber(4)
+  set scoreBucket(MemoryTraceScoreBucket value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasScoreBucket() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearScoreBucket() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.int get rank => $_getIZ(4);
+  @$pb.TagNumber(5)
+  set rank($core.int value) => $_setSignedInt32(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasRank() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearRank() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get messageId => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set messageId($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasMessageId() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearMessageId() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.String get toolEvidenceId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set toolEvidenceId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasToolEvidenceId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearToolEvidenceId() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.String get targetTier => $_getSZ(7);
+  @$pb.TagNumber(8)
+  set targetTier($core.String value) => $_setString(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasTargetTier() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearTargetTier() => $_clearField(8);
+}
+
+class RecordMemoryTracesRequest extends $pb.GeneratedMessage {
+  factory RecordMemoryTracesRequest({
+    $core.String? runId,
+    $core.Iterable<MemoryTraceInput>? traces,
+  }) {
+    final result = RecordMemoryTracesRequest._();
+    if (runId != null) result.runId = runId;
+    if (traces != null) result.traces.addAll(traces);
+    return result;
+  }
+
+  RecordMemoryTracesRequest._();
+
+  factory RecordMemoryTracesRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordMemoryTracesRequest()..mergeFromBuffer(data, registry);
+  factory RecordMemoryTracesRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordMemoryTracesRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecordMemoryTracesRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RecordMemoryTracesRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'runId')
+    ..pPM<MemoryTraceInput>(2, _omitFieldNames ? '' : 'traces',
+        subBuilder: MemoryTraceInput.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordMemoryTracesRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordMemoryTracesRequest copyWith(
+          void Function(RecordMemoryTracesRequest) updates) =>
+      super.copyWith((message) => updates(message as RecordMemoryTracesRequest))
+          as RecordMemoryTracesRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RecordMemoryTracesRequest() / RecordMemoryTracesRequest.new instead')
+  static RecordMemoryTracesRequest create() => RecordMemoryTracesRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RecordMemoryTracesRequest._();
+  @$core.override
+  RecordMemoryTracesRequest createEmptyInstance() =>
+      RecordMemoryTracesRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RecordMemoryTracesRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecordMemoryTracesRequest>(
+          RecordMemoryTracesRequest.$_createMessage);
+  static RecordMemoryTracesRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get runId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set runId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRunId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRunId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $pb.PbList<MemoryTraceInput> get traces => $_getList(1);
+}
+
+class RecordMemoryTracesResponse extends $pb.GeneratedMessage {
+  factory RecordMemoryTracesResponse({
+    $core.int? recordedCount,
+  }) {
+    final result = RecordMemoryTracesResponse._();
+    if (recordedCount != null) result.recordedCount = recordedCount;
+    return result;
+  }
+
+  RecordMemoryTracesResponse._();
+
+  factory RecordMemoryTracesResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordMemoryTracesResponse()..mergeFromBuffer(data, registry);
+  factory RecordMemoryTracesResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordMemoryTracesResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecordMemoryTracesResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RecordMemoryTracesResponse.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'recordedCount')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordMemoryTracesResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordMemoryTracesResponse copyWith(
+          void Function(RecordMemoryTracesResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as RecordMemoryTracesResponse))
+          as RecordMemoryTracesResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RecordMemoryTracesResponse() / RecordMemoryTracesResponse.new instead')
+  static RecordMemoryTracesResponse create() => RecordMemoryTracesResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RecordMemoryTracesResponse._();
+  @$core.override
+  RecordMemoryTracesResponse createEmptyInstance() =>
+      RecordMemoryTracesResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RecordMemoryTracesResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecordMemoryTracesResponse>(
+          RecordMemoryTracesResponse.$_createMessage);
+  static RecordMemoryTracesResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get recordedCount => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set recordedCount($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRecordedCount() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRecordedCount() => $_clearField(1);
+}
+
+/// Internal-facet capture of an allowlisted read-only external tool output
+/// (MEM-015). The orchestrator validates run/tool_call ownership and enforces
+/// its own read-only allowlist before persisting bounded untrusted evidence.
+class RecordToolEvidenceRequest extends $pb.GeneratedMessage {
+  factory RecordToolEvidenceRequest({
+    $core.String? runId,
+    $core.String? toolCallId,
+    $core.String? serverName,
+    $core.String? toolName,
+    $core.String? sourceLabel,
+    $core.String? content,
+  }) {
+    final result = RecordToolEvidenceRequest._();
+    if (runId != null) result.runId = runId;
+    if (toolCallId != null) result.toolCallId = toolCallId;
+    if (serverName != null) result.serverName = serverName;
+    if (toolName != null) result.toolName = toolName;
+    if (sourceLabel != null) result.sourceLabel = sourceLabel;
+    if (content != null) result.content = content;
+    return result;
+  }
+
+  RecordToolEvidenceRequest._();
+
+  factory RecordToolEvidenceRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordToolEvidenceRequest()..mergeFromBuffer(data, registry);
+  factory RecordToolEvidenceRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordToolEvidenceRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecordToolEvidenceRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RecordToolEvidenceRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'runId')
+    ..aOS(2, _omitFieldNames ? '' : 'toolCallId')
+    ..aOS(3, _omitFieldNames ? '' : 'serverName')
+    ..aOS(4, _omitFieldNames ? '' : 'toolName')
+    ..aOS(5, _omitFieldNames ? '' : 'sourceLabel')
+    ..aOS(6, _omitFieldNames ? '' : 'content')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordToolEvidenceRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordToolEvidenceRequest copyWith(
+          void Function(RecordToolEvidenceRequest) updates) =>
+      super.copyWith((message) => updates(message as RecordToolEvidenceRequest))
+          as RecordToolEvidenceRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RecordToolEvidenceRequest() / RecordToolEvidenceRequest.new instead')
+  static RecordToolEvidenceRequest create() => RecordToolEvidenceRequest._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RecordToolEvidenceRequest._();
+  @$core.override
+  RecordToolEvidenceRequest createEmptyInstance() =>
+      RecordToolEvidenceRequest._();
+  @$core.pragma('dart2js:noInline')
+  static RecordToolEvidenceRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecordToolEvidenceRequest>(
+          RecordToolEvidenceRequest.$_createMessage);
+  static RecordToolEvidenceRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get runId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set runId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasRunId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearRunId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get toolCallId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set toolCallId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasToolCallId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearToolCallId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get serverName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set serverName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasServerName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearServerName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get toolName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set toolName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasToolName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearToolName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get sourceLabel => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set sourceLabel($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSourceLabel() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSourceLabel() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get content => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set content($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasContent() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearContent() => $_clearField(6);
+}
+
+class RecordToolEvidenceResponse extends $pb.GeneratedMessage {
+  factory RecordToolEvidenceResponse({
+    $core.String? evidenceId,
+    $core.bool? recorded,
+  }) {
+    final result = RecordToolEvidenceResponse._();
+    if (evidenceId != null) result.evidenceId = evidenceId;
+    if (recorded != null) result.recorded = recorded;
+    return result;
+  }
+
+  RecordToolEvidenceResponse._();
+
+  factory RecordToolEvidenceResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordToolEvidenceResponse()..mergeFromBuffer(data, registry);
+  factory RecordToolEvidenceResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      RecordToolEvidenceResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'RecordToolEvidenceResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: RecordToolEvidenceResponse.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'evidenceId')
+    ..aOB(2, _omitFieldNames ? '' : 'recorded')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordToolEvidenceResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  RecordToolEvidenceResponse copyWith(
+          void Function(RecordToolEvidenceResponse) updates) =>
+      super.copyWith(
+              (message) => updates(message as RecordToolEvidenceResponse))
+          as RecordToolEvidenceResponse;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use RecordToolEvidenceResponse() / RecordToolEvidenceResponse.new instead')
+  static RecordToolEvidenceResponse create() => RecordToolEvidenceResponse._();
+  static $pb.GeneratedMessage $_createMessage() =>
+      RecordToolEvidenceResponse._();
+  @$core.override
+  RecordToolEvidenceResponse createEmptyInstance() =>
+      RecordToolEvidenceResponse._();
+  @$core.pragma('dart2js:noInline')
+  static RecordToolEvidenceResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<RecordToolEvidenceResponse>(
+          RecordToolEvidenceResponse.$_createMessage);
+  static RecordToolEvidenceResponse? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get evidenceId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set evidenceId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEvidenceId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEvidenceId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get recorded => $_getBF(1);
+  @$pb.TagNumber(2)
+  set recorded($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasRecorded() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearRecorded() => $_clearField(2);
+}
+
 const $core.bool _omitFieldNames =
     $core.bool.fromEnvironment('protobuf.omit_field_names');
 const $core.bool _omitMessageNames =

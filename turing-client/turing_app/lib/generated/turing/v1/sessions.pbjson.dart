@@ -690,6 +690,14 @@ const RecallMessagesRequest$json = {
     },
     {'1': 'limit', '3': 9, '4': 1, '5': 5, '10': 'limit'},
     {'1': 'semantic_query', '3': 10, '4': 1, '5': 9, '10': 'semanticQuery'},
+    {'1': 'run_id', '3': 11, '4': 1, '5': 9, '10': 'runId'},
+    {
+      '1': 'exclude_tool_evidence',
+      '3': 12,
+      '4': 1,
+      '5': 8,
+      '10': 'excludeToolEvidence'
+    },
   ],
 };
 
@@ -703,7 +711,42 @@ final $typed_data.Uint8List recallMessagesRequestDescriptor = $convert.base64Dec
     'NvbnRlbnRGaWx0ZXJSBmZpbHRlchI/Cg1jcmVhdGVkX2FmdGVyGAcgASgLMhouZ29vZ2xlLnBy'
     'b3RvYnVmLlRpbWVzdGFtcFIMY3JlYXRlZEFmdGVyEkEKDmNyZWF0ZWRfYmVmb3JlGAggASgLMh'
     'ouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFINY3JlYXRlZEJlZm9yZRIUCgVsaW1pdBgJIAEo'
-    'BVIFbGltaXQSJQoOc2VtYW50aWNfcXVlcnkYCiABKAlSDXNlbWFudGljUXVlcnk=');
+    'BVIFbGltaXQSJQoOc2VtYW50aWNfcXVlcnkYCiABKAlSDXNlbWFudGljUXVlcnkSFQoGcnVuX2'
+    'lkGAsgASgJUgVydW5JZBIyChVleGNsdWRlX3Rvb2xfZXZpZGVuY2UYDCABKAhSE2V4Y2x1ZGVU'
+    'b29sRXZpZGVuY2U=');
+
+@$core.Deprecated('Use toolEvidenceAttributionDescriptor instead')
+const ToolEvidenceAttribution$json = {
+  '1': 'ToolEvidenceAttribution',
+  '2': [
+    {'1': 'evidence_id', '3': 1, '4': 1, '5': 9, '10': 'evidenceId'},
+    {'1': 'session_id', '3': 2, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'run_id', '3': 3, '4': 1, '5': 9, '10': 'runId'},
+    {'1': 'tool_call_id', '3': 4, '4': 1, '5': 9, '10': 'toolCallId'},
+    {'1': 'server_name', '3': 5, '4': 1, '5': 9, '10': 'serverName'},
+    {'1': 'tool_name', '3': 6, '4': 1, '5': 9, '10': 'toolName'},
+    {'1': 'source_label', '3': 7, '4': 1, '5': 9, '10': 'sourceLabel'},
+    {'1': 'trust_class', '3': 8, '4': 1, '5': 9, '10': 'trustClass'},
+    {
+      '1': 'created_at',
+      '3': 9,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+  ],
+};
+
+/// Descriptor for `ToolEvidenceAttribution`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List toolEvidenceAttributionDescriptor = $convert.base64Decode(
+    'ChdUb29sRXZpZGVuY2VBdHRyaWJ1dGlvbhIfCgtldmlkZW5jZV9pZBgBIAEoCVIKZXZpZGVuY2'
+    'VJZBIdCgpzZXNzaW9uX2lkGAIgASgJUglzZXNzaW9uSWQSFQoGcnVuX2lkGAMgASgJUgVydW5J'
+    'ZBIgCgx0b29sX2NhbGxfaWQYBCABKAlSCnRvb2xDYWxsSWQSHwoLc2VydmVyX25hbWUYBSABKA'
+    'lSCnNlcnZlck5hbWUSGwoJdG9vbF9uYW1lGAYgASgJUgh0b29sTmFtZRIhCgxzb3VyY2VfbGFi'
+    'ZWwYByABKAlSC3NvdXJjZUxhYmVsEh8KC3RydXN0X2NsYXNzGAggASgJUgp0cnVzdENsYXNzEj'
+    'kKCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVhdGVk'
+    'QXQ=');
 
 @$core.Deprecated('Use recallHitDescriptor instead')
 const RecallHit$json = {
@@ -721,6 +764,14 @@ const RecallHit$json = {
     {'1': 'matched_terms', '3': 3, '4': 1, '5': 5, '10': 'matchedTerms'},
     {'1': 'snippet', '3': 4, '4': 1, '5': 9, '10': 'snippet'},
     {'1': 'match_sources', '3': 5, '4': 3, '5': 9, '10': 'matchSources'},
+    {
+      '1': 'tool_evidence',
+      '3': 6,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.ToolEvidenceAttribution',
+      '10': 'toolEvidence'
+    },
   ],
 };
 
@@ -729,7 +780,8 @@ final $typed_data.Uint8List recallHitDescriptor = $convert.base64Decode(
     'CglSZWNhbGxIaXQSLAoHbWVzc2FnZRgBIAEoCzISLnR1cmluZy52MS5NZXNzYWdlUgdtZXNzYW'
     'dlEhQKBXNjb3JlGAIgASgBUgVzY29yZRIjCg1tYXRjaGVkX3Rlcm1zGAMgASgFUgxtYXRjaGVk'
     'VGVybXMSGAoHc25pcHBldBgEIAEoCVIHc25pcHBldBIjCg1tYXRjaF9zb3VyY2VzGAUgAygJUg'
-    'xtYXRjaFNvdXJjZXM=');
+    'xtYXRjaFNvdXJjZXMSRwoNdG9vbF9ldmlkZW5jZRgGIAEoCzIiLnR1cmluZy52MS5Ub29sRXZp'
+    'ZGVuY2VBdHRyaWJ1dGlvblIMdG9vbEV2aWRlbmNl');
 
 @$core.Deprecated('Use recallMessagesResponseDescriptor instead')
 const RecallMessagesResponse$json = {

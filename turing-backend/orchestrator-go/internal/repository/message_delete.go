@@ -214,7 +214,7 @@ func (r *Repository) commitMessageDeletionTx(
 
 	// Withdraw beliefs whose ONLY surviving evidence came from the deleted
 	// message(s), and purge non-current revision snapshots citing those messages.
-	withdrawnNotes, err := withdrawMemoryNotesLosingMessageEvidenceTx(ctx, tx, plan.deleteMessageIDs)
+	withdrawnNotes, err := withdrawMemoryNotesLosingMessageEvidenceTx(ctx, tx, sessionID, plan.deleteMessageIDs)
 	if err != nil {
 		return DeleteMessageResult{}, false, err
 	}
@@ -259,6 +259,11 @@ func (r *Repository) commitMessageDeletionTx(
 			DELETE FROM events
 			WHERE run_id = ? AND type IN ('message.delta', 'message.completed')
 		`, runID); err != nil {
+			return DeleteMessageResult{}, false, err
+		}
+		// Deleting an assistant reply also withdraws any attributed tool
+		// evidence captured by its run (triggers tool_evidence_fts_ad).
+		if _, err := tx.ExecContext(ctx, `DELETE FROM tool_evidence WHERE run_id = ?`, runID); err != nil {
 			return DeleteMessageResult{}, false, err
 		}
 	}
@@ -595,7 +600,7 @@ func delegationChildrenForRunsTx(ctx context.Context, tx *sql.Tx, runIDs []strin
 	return sortedUniqueStrings(children), activeChild, nil
 }
 
-func withdrawMemoryNotesLosingMessageEvidenceTx(ctx context.Context, tx *sql.Tx, messageIDs []string) ([]string, error) {
+func withdrawMemoryNotesLosingMessageEvidenceTx(ctx context.Context, tx *sql.Tx, sessionID string, messageIDs []string) ([]string, error) {
 	if len(messageIDs) == 0 {
 		return nil, nil
 	}
@@ -638,6 +643,16 @@ func withdrawMemoryNotesLosingMessageEvidenceTx(ctx context.Context, tx *sql.Tx,
 			return nil, err
 		}
 		if err := recordMemoryReconcileTx(ctx, tx, memoryNoteWithdrawnAction, noteID, "evidence_gone"); err != nil {
+			return nil, err
+		}
+		if _, err := insertMemoryTraceTx(ctx, tx, MemoryTraceInput{
+			SessionID:  sessionID,
+			EventKind:  MemoryTraceEventSuppressed,
+			SourceKind: MemoryTraceSourceVault,
+			Reason:     MemoryTraceReasonWithdrawn,
+			NoteID:     noteID,
+			TargetTier: MemoryTraceTierBelief,
+		}); err != nil {
 			return nil, err
 		}
 	}

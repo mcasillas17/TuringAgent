@@ -134,6 +134,174 @@ String localizedMemoryRevisionActionCopy(
   }
 }
 
+String localizedMemoryTraceEventKindCopy(
+  AppLocalizations l10n,
+  MemoryTraceEventKind kind,
+) {
+  switch (kind) {
+    case MemoryTraceEventKind.unspecified:
+      return l10n.memoryTraceEventUnspecified;
+    case MemoryTraceEventKind.retrieved:
+      return l10n.memoryTraceEventRetrieved;
+    case MemoryTraceEventKind.injected:
+      return l10n.memoryTraceEventInjected;
+    case MemoryTraceEventKind.suppressed:
+      return l10n.memoryTraceEventSuppressed;
+    case MemoryTraceEventKind.extracted:
+      return l10n.memoryTraceEventExtracted;
+    case MemoryTraceEventKind.promoted:
+      return l10n.memoryTraceEventPromoted;
+    case MemoryTraceEventKind.rejected:
+      return l10n.memoryTraceEventRejected;
+    case MemoryTraceEventKind.superseded:
+      return l10n.memoryTraceEventSuperseded;
+    case MemoryTraceEventKind.reverted:
+      return l10n.memoryTraceEventReverted;
+    case MemoryTraceEventKind.deleted:
+      return l10n.memoryTraceEventDeleted;
+  }
+}
+
+String localizedMemoryTraceSourceKindCopy(
+  AppLocalizations l10n,
+  MemoryTraceSourceKind source,
+) {
+  switch (source) {
+    case MemoryTraceSourceKind.unspecified:
+      return l10n.memoryTraceSourceUnspecified;
+    case MemoryTraceSourceKind.pinned:
+      return l10n.memoryTraceSourcePinned;
+    case MemoryTraceSourceKind.lexical:
+      return l10n.memoryTraceSourceLexical;
+    case MemoryTraceSourceKind.cjk:
+      return l10n.memoryTraceSourceCjk;
+    case MemoryTraceSourceKind.semantic:
+      return l10n.memoryTraceSourceSemantic;
+    case MemoryTraceSourceKind.toolEvidence:
+      return l10n.memoryTraceSourceToolEvidence;
+    case MemoryTraceSourceKind.vault:
+      return l10n.memoryTraceSourceVault;
+  }
+}
+
+String localizedMemoryTraceScoreBucketCopy(
+  AppLocalizations l10n,
+  MemoryTraceScoreBucket bucket,
+) {
+  switch (bucket) {
+    case MemoryTraceScoreBucket.high:
+      return l10n.memoryTraceScoreHigh;
+    case MemoryTraceScoreBucket.medium:
+      return l10n.memoryTraceScoreMedium;
+    case MemoryTraceScoreBucket.low:
+      return l10n.memoryTraceScoreLow;
+    case MemoryTraceScoreBucket.pinned:
+      return l10n.memoryTraceScorePinned;
+    case MemoryTraceScoreBucket.unspecified:
+      return l10n.memoryTraceScoreUnspecified;
+  }
+}
+
+String localizedMemoryTraceReasonCopy(AppLocalizations l10n, String reason) {
+  switch (reason) {
+    case 'pinned_persona':
+      return l10n.memoryTraceReasonPinnedPersona;
+    case 'pinned_profile':
+      return l10n.memoryTraceReasonPinnedProfile;
+    case 'memory_search':
+      return l10n.memoryTraceReasonMemorySearch;
+    case 'memory_read':
+      return l10n.memoryTraceReasonMemoryRead;
+    case 'conversation_recall':
+      return l10n.memoryTraceReasonConversationRecall;
+    case 'tool_evidence_recall':
+      return l10n.memoryTraceReasonToolEvidenceRecall;
+    case 'memory_disabled':
+      return l10n.memoryTraceReasonMemoryDisabled;
+    case 'tier_disabled':
+      return l10n.memoryTraceReasonTierDisabled;
+    case 'session_control_off':
+      return l10n.memoryTraceReasonSessionControlOff;
+    case 'turn_control_off':
+      return l10n.memoryTraceReasonTurnControlOff;
+    case 'sensitivity_local_only':
+      return l10n.memoryTraceReasonSensitivityLocalOnly;
+    case 'sensitivity_remote_ok':
+      return l10n.memoryTraceReasonSensitivityRemoteOk;
+    case 'sensitivity_blocked':
+      return l10n.memoryTraceReasonSensitivityBlocked;
+    case 'remote_egress_excluded':
+      return l10n.memoryTraceReasonRemoteEgressExcluded;
+    case 'context_budget_omitted':
+      return l10n.memoryTraceReasonContextBudgetOmitted;
+    case 'withdrawn':
+      return l10n.memoryTraceReasonWithdrawn;
+    case 'superseded':
+      return l10n.memoryTraceReasonSuperseded;
+    case 'content_unreadable':
+      return l10n.memoryTraceReasonContentUnreadable;
+    case 'auto_extract':
+      return l10n.memoryTraceReasonAutoExtract;
+    case 'memory_remember':
+      return l10n.memoryTraceReasonMemoryRemember;
+    case 'user_promoted':
+      return l10n.memoryTraceReasonUserPromoted;
+    case 'profile_applied':
+      return l10n.memoryTraceReasonProfileApplied;
+    case 'user_rejected':
+      return l10n.memoryTraceReasonUserRejected;
+    case 'user_superseded':
+      return l10n.memoryTraceReasonUserSuperseded;
+    case 'superseded_by_newer':
+      return l10n.memoryTraceReasonSupersededByNewer;
+    case 'user_reverted':
+      return l10n.memoryTraceReasonUserReverted;
+    case 'user_deleted':
+      return l10n.memoryTraceReasonUserDeleted;
+    case 'expired_auto_extract':
+      return l10n.memoryTraceReasonExpiredAutoExtract;
+    default:
+      return l10n.memoryTraceReasonUnknown;
+  }
+}
+
+String localizedMemoryTraceTierCopy(AppLocalizations l10n, String tier) {
+  switch (tier) {
+    case 'persona':
+      return l10n.memoryTraceTierPersona;
+    case 'profile':
+      return l10n.memoryTraceTierProfile;
+    case 'belief':
+      return l10n.memoryTraceTierBelief;
+    case 'recall':
+      return l10n.memoryTraceTierRecall;
+    case 'tool_evidence':
+      return l10n.memoryTraceTierToolEvidence;
+    default:
+      return tier;
+  }
+}
+
+String localizedMemoryTraceDestinationCopy(
+  AppLocalizations l10n,
+  String destinationKind,
+) {
+  switch (destinationKind) {
+    case 'local':
+      return l10n.memoryTraceDestLocal;
+    case 'remote_model':
+      return l10n.memoryTraceDestRemoteModel;
+    case 'channel':
+      return l10n.memoryTraceDestChannel;
+    case 'mcp_export':
+      return l10n.memoryTraceDestMcpExport;
+    case 'a2a':
+      return l10n.memoryTraceDestA2a;
+    default:
+      return destinationKind;
+  }
+}
+
 /// The categories the consent dialog lists, in the user's words.
 ///
 /// Exhaustive for the same reason as the rest of this file: a category added

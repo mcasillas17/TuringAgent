@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -277,6 +278,9 @@ func (s *Server) CallWebTool(ctx context.Context, req *turingv1.CallWebToolReque
 	}
 	if err != nil {
 		return nil, mapWebExecutionError(err)
+	}
+	if _, _, evErr := s.repo.RecordToolEvidenceIfAllowed(ctx, req.GetRunId(), req.GetApprovalId(), ServerName, tool.name, args, content); evErr != nil {
+		log.Printf("record tool evidence for %s/%s run %s: %v", ServerName, tool.name, req.GetRunId(), evErr)
 	}
 	result, err := structpb.NewStruct(map[string]any{"content": content})
 	if err != nil {

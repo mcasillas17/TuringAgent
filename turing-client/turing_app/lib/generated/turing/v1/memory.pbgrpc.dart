@@ -21,8 +21,8 @@ import 'memory.pb.dart' as $0;
 export 'memory.pb.dart';
 
 /// The public facet is everything a client needs to read and decide; the
-/// internal facet is ListMemoryTools and CallMemoryTool, which the runtime
-/// calls over the internal channel to wire and run memory tools dynamically.
+/// internal facet is ListMemoryTools, CallMemoryTool, RecordMemoryTraces, and
+/// RecordToolEvidence, which the runtime calls over the internal channel.
 /// The split is enforced by method name at the identity layer, so all of these
 /// names must stay stable.
 @$pb.GrpcServiceName('turing.v1.MemoryService')
@@ -188,8 +188,8 @@ class MemoryServiceClient extends $grpc.Client {
   }
 
   /// Local candidate extraction toggle (MEM-009), reversible belief revisions &
-  /// supersession (MEM-010), and single-fact forgetting (MEM-011). Public facet
-  /// only.
+  /// supersession (MEM-010), single-fact forgetting (MEM-011), and content-free
+  /// memory lifecycle observability (MEM-012). Public facet only.
   $grpc.ResponseFuture<$0.MemorySettings> setMemoryAutoExtractEnabled(
     $0.SetMemoryAutoExtractEnabledRequest request, {
     $grpc.CallOptions? options,
@@ -230,6 +230,13 @@ class MemoryServiceClient extends $grpc.Client {
     return $createUnaryCall(_$deleteMemoryNote, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.ListMemoryTracesResponse> listMemoryTraces(
+    $0.ListMemoryTracesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listMemoryTraces, request, options: options);
+  }
+
   /// Internal facet only.
   $grpc.ResponseFuture<$0.ListMemoryToolsResponse> listMemoryTools(
     $0.ListMemoryToolsRequest request, {
@@ -243,6 +250,20 @@ class MemoryServiceClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$callMemoryTool, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.RecordMemoryTracesResponse> recordMemoryTraces(
+    $0.RecordMemoryTracesRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$recordMemoryTraces, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.RecordToolEvidenceResponse> recordToolEvidence(
+    $0.RecordToolEvidenceRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$recordToolEvidence, request, options: options);
   }
 
   // method descriptors
@@ -372,6 +393,11 @@ class MemoryServiceClient extends $grpc.Client {
       '/turing.v1.MemoryService/DeleteMemoryNote',
       ($0.DeleteMemoryNoteRequest value) => value.writeToBuffer(),
       $0.DeleteMemoryNoteResponse.fromBuffer);
+  static final _$listMemoryTraces = $grpc.ClientMethod<
+          $0.ListMemoryTracesRequest, $0.ListMemoryTracesResponse>(
+      '/turing.v1.MemoryService/ListMemoryTraces',
+      ($0.ListMemoryTracesRequest value) => value.writeToBuffer(),
+      $0.ListMemoryTracesResponse.fromBuffer);
   static final _$listMemoryTools =
       $grpc.ClientMethod<$0.ListMemoryToolsRequest, $0.ListMemoryToolsResponse>(
           '/turing.v1.MemoryService/ListMemoryTools',
@@ -382,6 +408,16 @@ class MemoryServiceClient extends $grpc.Client {
           '/turing.v1.MemoryService/CallMemoryTool',
           ($0.CallMemoryToolRequest value) => value.writeToBuffer(),
           $0.CallMemoryToolResponse.fromBuffer);
+  static final _$recordMemoryTraces = $grpc.ClientMethod<
+          $0.RecordMemoryTracesRequest, $0.RecordMemoryTracesResponse>(
+      '/turing.v1.MemoryService/RecordMemoryTraces',
+      ($0.RecordMemoryTracesRequest value) => value.writeToBuffer(),
+      $0.RecordMemoryTracesResponse.fromBuffer);
+  static final _$recordToolEvidence = $grpc.ClientMethod<
+          $0.RecordToolEvidenceRequest, $0.RecordToolEvidenceResponse>(
+      '/turing.v1.MemoryService/RecordToolEvidence',
+      ($0.RecordToolEvidenceRequest value) => value.writeToBuffer(),
+      $0.RecordToolEvidenceResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('turing.v1.MemoryService')
@@ -607,6 +643,15 @@ abstract class MemoryServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.DeleteMemoryNoteRequest.fromBuffer(value),
         ($0.DeleteMemoryNoteResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListMemoryTracesRequest,
+            $0.ListMemoryTracesResponse>(
+        'ListMemoryTraces',
+        listMemoryTraces_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListMemoryTracesRequest.fromBuffer(value),
+        ($0.ListMemoryTracesResponse value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.ListMemoryToolsRequest,
             $0.ListMemoryToolsResponse>(
         'ListMemoryTools',
@@ -625,6 +670,24 @@ abstract class MemoryServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.CallMemoryToolRequest.fromBuffer(value),
         ($0.CallMemoryToolResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RecordMemoryTracesRequest,
+            $0.RecordMemoryTracesResponse>(
+        'RecordMemoryTraces',
+        recordMemoryTraces_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RecordMemoryTracesRequest.fromBuffer(value),
+        ($0.RecordMemoryTracesResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RecordToolEvidenceRequest,
+            $0.RecordToolEvidenceResponse>(
+        'RecordToolEvidence',
+        recordToolEvidence_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RecordToolEvidenceRequest.fromBuffer(value),
+        ($0.RecordToolEvidenceResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListMemoryStateResponse> listMemoryState_Pre(
@@ -846,6 +909,15 @@ abstract class MemoryServiceBase extends $grpc.Service {
   $async.Future<$0.DeleteMemoryNoteResponse> deleteMemoryNote(
       $grpc.ServiceCall call, $0.DeleteMemoryNoteRequest request);
 
+  $async.Future<$0.ListMemoryTracesResponse> listMemoryTraces_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListMemoryTracesRequest> $request) async {
+    return listMemoryTraces($call, await $request);
+  }
+
+  $async.Future<$0.ListMemoryTracesResponse> listMemoryTraces(
+      $grpc.ServiceCall call, $0.ListMemoryTracesRequest request);
+
   $async.Future<$0.ListMemoryToolsResponse> listMemoryTools_Pre(
       $grpc.ServiceCall $call,
       $async.Future<$0.ListMemoryToolsRequest> $request) async {
@@ -863,4 +935,22 @@ abstract class MemoryServiceBase extends $grpc.Service {
 
   $async.Future<$0.CallMemoryToolResponse> callMemoryTool(
       $grpc.ServiceCall call, $0.CallMemoryToolRequest request);
+
+  $async.Future<$0.RecordMemoryTracesResponse> recordMemoryTraces_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RecordMemoryTracesRequest> $request) async {
+    return recordMemoryTraces($call, await $request);
+  }
+
+  $async.Future<$0.RecordMemoryTracesResponse> recordMemoryTraces(
+      $grpc.ServiceCall call, $0.RecordMemoryTracesRequest request);
+
+  $async.Future<$0.RecordToolEvidenceResponse> recordToolEvidence_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RecordToolEvidenceRequest> $request) async {
+    return recordToolEvidence($call, await $request);
+  }
+
+  $async.Future<$0.RecordToolEvidenceResponse> recordToolEvidence(
+      $grpc.ServiceCall call, $0.RecordToolEvidenceRequest request);
 }

@@ -99,11 +99,22 @@ type MemorySearchScope struct {
 	AllowedNoteOverrides []string
 }
 
-// MemorySearchHit pairs a matched note with whether an explicit destination
-// sensitivity override was required to include it.
+// MemorySearchHit pairs a matched note with retrieval provenance and whether
+// an explicit destination sensitivity override was required to include it.
 type MemorySearchHit struct {
 	Note         MemoryNote
 	OverrideUsed bool
+	MatchSource  string
+	Score        float64
+}
+
+// SuppressedMemoryNote identifies a belief note that matched a search query
+// lexically but was excluded by lifecycle status (withdrawn/superseded) or
+// destination sensitivity policy. Strictly content-free for MEM-012 traces.
+type SuppressedMemoryNote struct {
+	NoteID      string
+	Reason      string
+	Sensitivity string
 }
 
 // SearchMemoryNotes searches accepted memory for local use.
@@ -225,7 +236,8 @@ func (r *Repository) searchMemoryNotesFTS(
 		rows, err := r.db.QueryContext(ctx, `
 			SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
 			       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
-			       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at
+			       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at,
+			       bm25(memory_notes_fts)
 			FROM memory_notes_fts
 			JOIN memory_notes n ON n.rowid = memory_notes_fts.rowid
 			WHERE memory_notes_fts MATCH ?
@@ -248,11 +260,25 @@ func (r *Repository) searchMemoryNotesFTS(
 		defer func() { _ = rows.Close() }()
 		hits := make([]MemorySearchHit, 0, limit)
 		for rows.Next() {
-			note, err := scanMemoryNote(rows)
-			if err != nil {
+			var (
+				note     MemoryNote
+				rawScore float64
+			)
+			if err := rows.Scan(
+				&note.NoteID, &note.Path, &note.Content, &note.ContentHash,
+				&note.Status, &note.Sensitivity,
+				&note.CurrentRevisionID, &note.SupersededByNoteID,
+				&note.SupersededAt, &note.CreatedAt, &note.UpdatedAt,
+				&rawScore,
+			); err != nil {
 				return nil, err
 			}
-			hits = append(hits, MemorySearchHit{Note: note})
+			norm, _ := normalizeSearchScore(rawScore)
+			hits = append(hits, MemorySearchHit{
+				Note:        note,
+				MatchSource: MemoryTraceSourceLexical,
+				Score:       norm,
+			})
 		}
 		return hits, rows.Err()
 	}
@@ -265,7 +291,7 @@ func (r *Repository) searchMemoryNotesFTS(
 		SELECT n.id, n.path, n.content, n.content_hash, n.status, n.sensitivity,
 		       COALESCE(n.current_revision_id, ''), COALESCE(n.superseded_by_note_id, ''),
 		       COALESCE(n.superseded_at, ''), n.created_at, n.updated_at,
-		       COALESCE(ov.allowed, -1)
+		       COALESCE(ov.allowed, -1), bm25(memory_notes_fts)
 		FROM memory_notes_fts
 		JOIN memory_notes n ON n.rowid = memory_notes_fts.rowid
 		LEFT JOIN memory_sensitivity_overrides ov
@@ -301,19 +327,28 @@ func (r *Repository) searchMemoryNotesFTS(
 	defer func() { _ = rows.Close() }()
 	hits := make([]MemorySearchHit, 0, limit)
 	for rows.Next() {
-		var note MemoryNote
-		var overrideAllowed int
+		var (
+			note            MemoryNote
+			overrideAllowed int
+			rawScore        float64
+		)
 		if err := rows.Scan(
 			&note.NoteID, &note.Path, &note.Content, &note.ContentHash,
 			&note.Status, &note.Sensitivity,
 			&note.CurrentRevisionID, &note.SupersededByNoteID,
 			&note.SupersededAt, &note.CreatedAt, &note.UpdatedAt,
-			&overrideAllowed,
+			&overrideAllowed, &rawScore,
 		); err != nil {
 			return nil, err
 		}
+		norm, _ := normalizeSearchScore(rawScore)
 		overrideUsed := overrideAllowed == 1 && !backendegress.SensitivityPermitsDestination(note.Sensitivity, destKind)
-		hits = append(hits, MemorySearchHit{Note: note, OverrideUsed: overrideUsed})
+		hits = append(hits, MemorySearchHit{
+			Note:         note,
+			OverrideUsed: overrideUsed,
+			MatchSource:  MemoryTraceSourceLexical,
+			Score:        norm,
+		})
 	}
 	return hits, rows.Err()
 }
@@ -420,7 +455,12 @@ func (r *Repository) searchMemoryNotesCJK(
 		}
 		overrideUsed := destKind != backendegress.DestinationLocal &&
 			overrideAllowed == 1 && !backendegress.SensitivityPermitsDestination(note.Sensitivity, destKind)
-		hits = append(hits, MemorySearchHit{Note: note, OverrideUsed: overrideUsed})
+		hits = append(hits, MemorySearchHit{
+			Note:         note,
+			OverrideUsed: overrideUsed,
+			MatchSource:  MemoryTraceSourceCJK,
+			Score:        10.0,
+		})
 		if len(hits) >= remaining {
 			break
 		}
@@ -557,7 +597,12 @@ func (r *Repository) searchMemoryNotesSemantic(
 		overrideUsed := destKind != backendegress.DestinationLocal &&
 			overrideAllowed == 1 && !backendegress.SensitivityPermitsDestination(note.Sensitivity, destKind)
 		candidates = append(candidates, scoredNote{
-			hit:   MemorySearchHit{Note: note, OverrideUsed: overrideUsed},
+			hit: MemorySearchHit{
+				Note:         note,
+				OverrideUsed: overrideUsed,
+				MatchSource:  MemoryTraceSourceSemantic,
+				Score:        sim,
+			},
 			score: sim,
 		})
 	}
@@ -578,6 +623,81 @@ func (r *Repository) searchMemoryNotesSemantic(
 		out[i] = c.hit
 	}
 	return out
+}
+
+// FindSuppressedMemoryNotes returns bounded, content-free suppression reasons
+// for beliefs that lexically matched query but were excluded from hits by
+// withdrawn status, supersession, or destination sensitivity rules (MEM-012).
+func (r *Repository) FindSuppressedMemoryNotes(
+	ctx context.Context,
+	query string,
+	limit int,
+	scope MemorySearchScope,
+	returnedIDs map[string]struct{},
+) ([]SuppressedMemoryNote, error) {
+	if limit <= 0 || limit > maxMemorySearchLimit {
+		limit = 10
+	}
+	if len(query) > maxMemorySearchQueryBytes {
+		return nil, nil
+	}
+	sanitized := strings.ReplaceAll(query, "\x00", " ")
+	if !hasFTS5Token(sanitized) {
+		return nil, nil
+	}
+	destKind := scope.DestinationKind
+	if destKind == "" {
+		destKind = backendegress.DestinationLocal
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT n.id, n.status, n.sensitivity,
+		       COALESCE(n.superseded_by_note_id, ''), COALESCE(n.superseded_at, '')
+		FROM memory_notes_fts
+		JOIN memory_notes n ON n.rowid = memory_notes_fts.rowid
+		WHERE memory_notes_fts MATCH ?
+		  AND n.path LIKE ? ESCAPE '\'
+		ORDER BY bm25(memory_notes_fts), n.id
+		LIMIT ?
+	`, fts5Phrase(sanitized), memoryfiles.BeliefsDirName+"/%", max(limit*3, 30))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	suppressed := make([]SuppressedMemoryNote, 0, limit)
+	for rows.Next() {
+		var (
+			noteID, status, sensitivity, supersededBy, supersededAt string
+		)
+		if err := rows.Scan(&noteID, &status, &sensitivity, &supersededBy, &supersededAt); err != nil {
+			return nil, err
+		}
+		if _, returned := returnedIDs[noteID]; returned {
+			continue
+		}
+		normSens := backendegress.NormalizeSensitivity(sensitivity)
+		var reason string
+		switch {
+		case status == MemoryNoteStatusWithdrawn:
+			reason = MemoryTraceReasonWithdrawn
+		case supersededBy != "" || supersededAt != "":
+			reason = MemoryTraceReasonSuperseded
+		case destKind != backendegress.DestinationLocal:
+			reason = MemorySensitivitySuppressionReason(normSens)
+		default:
+			continue
+		}
+		suppressed = append(suppressed, SuppressedMemoryNote{
+			NoteID:      noteID,
+			Reason:      reason,
+			Sensitivity: normSens,
+		})
+		if len(suppressed) >= limit {
+			break
+		}
+	}
+	return suppressed, rows.Err()
 }
 
 // MemoryNoteByID reads one index row.

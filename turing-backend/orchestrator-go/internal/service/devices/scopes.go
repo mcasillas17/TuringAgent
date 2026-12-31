@@ -144,6 +144,7 @@ var publicMethodScopes = map[string][]string{
 	turingv1.MemoryService_SupersedeMemoryNote_FullMethodName:             {repository.DeviceScopeWorkspace},
 	turingv1.MemoryService_RevertMemoryNoteRevision_FullMethodName:        {repository.DeviceScopeWorkspace},
 	turingv1.MemoryService_DeleteMemoryNote_FullMethodName:                {repository.DeviceScopeWorkspace},
+	turingv1.MemoryService_ListMemoryTraces_FullMethodName:                {repository.DeviceScopeRead},
 
 	// AutomationService
 	turingv1.AutomationService_ListAutomations_FullMethodName:      {repository.DeviceScopeRead},

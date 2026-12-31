@@ -243,7 +243,9 @@ func applyPinnedSensitivityTx(
 		return MemoryPinnedDocument{}, err
 	}
 	if !allowed {
-		return withheldPinnedDocument(doc.RelPath, memoryUnavailableSensitivityBlocked), nil
+		blocked := withheldPinnedDocument(doc.RelPath, memoryUnavailableSensitivityBlocked)
+		blocked.Sensitivity = effective
+		return blocked, nil
 	}
 	doc.SensitivityOverride = overrideUsed
 	return doc, nil

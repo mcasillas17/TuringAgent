@@ -34,6 +34,37 @@ enum MemoryNoteRevisionAction {
   MEMORY_NOTE_REVISION_ACTION_RECONCILED = 4;
 }
 
+enum MemoryTraceEventKind {
+  MEMORY_TRACE_EVENT_KIND_UNSPECIFIED = 0;
+  MEMORY_TRACE_EVENT_KIND_RETRIEVED = 1;
+  MEMORY_TRACE_EVENT_KIND_INJECTED = 2;
+  MEMORY_TRACE_EVENT_KIND_SUPPRESSED = 3;
+  MEMORY_TRACE_EVENT_KIND_EXTRACTED = 4;
+  MEMORY_TRACE_EVENT_KIND_PROMOTED = 5;
+  MEMORY_TRACE_EVENT_KIND_REJECTED = 6;
+  MEMORY_TRACE_EVENT_KIND_SUPERSEDED = 7;
+  MEMORY_TRACE_EVENT_KIND_REVERTED = 8;
+  MEMORY_TRACE_EVENT_KIND_DELETED = 9;
+}
+
+enum MemoryTraceSourceKind {
+  MEMORY_TRACE_SOURCE_KIND_UNSPECIFIED = 0;
+  MEMORY_TRACE_SOURCE_KIND_PINNED = 1;
+  MEMORY_TRACE_SOURCE_KIND_LEXICAL = 2;
+  MEMORY_TRACE_SOURCE_KIND_CJK = 3;
+  MEMORY_TRACE_SOURCE_KIND_SEMANTIC = 4;
+  MEMORY_TRACE_SOURCE_KIND_TOOL_EVIDENCE = 5;
+  MEMORY_TRACE_SOURCE_KIND_VAULT = 6;
+}
+
+enum MemoryTraceScoreBucket {
+  MEMORY_TRACE_SCORE_BUCKET_UNSPECIFIED = 0;
+  MEMORY_TRACE_SCORE_BUCKET_HIGH = 1;
+  MEMORY_TRACE_SCORE_BUCKET_MEDIUM = 2;
+  MEMORY_TRACE_SCORE_BUCKET_LOW = 3;
+  MEMORY_TRACE_SCORE_BUCKET_PINNED = 4;
+}
+
 enum MemoryCandidateState {
   MEMORY_CANDIDATE_STATE_UNSPECIFIED = 0;
   MEMORY_CANDIDATE_STATE_PENDING = 1;
@@ -601,9 +632,82 @@ message DeleteMemoryNoteResponse {
   bool deleted = 2;
 }
 
+// One content-free memory lifecycle trace event (MEM-012).
+// Never carries private memory prose, message bodies, queries, or tool text.
+message MemoryTrace {
+  string trace_id = 1;
+  string session_id = 2;
+  string run_id = 3;
+  MemoryTraceEventKind event_kind = 4;
+  MemoryTraceSourceKind source_kind = 5;
+  string reason = 6;
+  MemoryTraceScoreBucket score_bucket = 7;
+  int32 rank = 8;
+  string note_id = 9;
+  string candidate_id = 10;
+  string revision_id = 11;
+  string message_id = 12;
+  string tool_evidence_id = 13;
+  string target_tier = 14;
+  MemorySensitivity sensitivity = 15;
+  string destination_kind = 16;
+  google.protobuf.Timestamp created_at = 17;
+}
+
+message ListMemoryTracesRequest {
+  string session_id = 1;
+  string run_id = 2;
+  string note_id = 3;
+  MemoryTraceEventKind event_kind = 4;
+  PageRequest page = 5;
+}
+
+message ListMemoryTracesResponse {
+  repeated MemoryTrace traces = 1;
+  PageResponse page = 2;
+}
+
+// One content-free trace entry reported by the runtime after prompt assembly.
+message MemoryTraceInput {
+  MemoryTraceEventKind event_kind = 1;
+  MemoryTraceSourceKind source_kind = 2;
+  string reason = 3;
+  MemoryTraceScoreBucket score_bucket = 4;
+  int32 rank = 5;
+  string message_id = 6;
+  string tool_evidence_id = 7;
+  string target_tier = 8;
+}
+
+message RecordMemoryTracesRequest {
+  string run_id = 1;
+  repeated MemoryTraceInput traces = 2;
+}
+
+message RecordMemoryTracesResponse {
+  int32 recorded_count = 1;
+}
+
+// Internal-facet capture of an allowlisted read-only external tool output
+// (MEM-015). The orchestrator validates run/tool_call ownership and enforces
+// its own read-only allowlist before persisting bounded untrusted evidence.
+message RecordToolEvidenceRequest {
+  string run_id = 1;
+  string tool_call_id = 2;
+  string server_name = 3;
+  string tool_name = 4;
+  string source_label = 5;
+  string content = 6;
+}
+
+message RecordToolEvidenceResponse {
+  string evidence_id = 1;
+  bool recorded = 2;
+}
+
 // The public facet is everything a client needs to read and decide; the
-// internal facet is ListMemoryTools and CallMemoryTool, which the runtime
-// calls over the internal channel to wire and run memory tools dynamically.
+// internal facet is ListMemoryTools, CallMemoryTool, RecordMemoryTraces, and
+// RecordToolEvidence, which the runtime calls over the internal channel.
 // The split is enforced by method name at the identity layer, so all of these
 // names must stay stable.
 service MemoryService {
@@ -632,15 +736,18 @@ service MemoryService {
   rpc SetMemorySensitivityOverride(SetMemorySensitivityOverrideRequest) returns (MemorySensitivityOverride);
   rpc DeleteMemorySensitivityOverride(DeleteMemorySensitivityOverrideRequest) returns (DeleteMemorySensitivityOverrideResponse);
   // Local candidate extraction toggle (MEM-009), reversible belief revisions &
-  // supersession (MEM-010), and single-fact forgetting (MEM-011). Public facet
-  // only.
+  // supersession (MEM-010), single-fact forgetting (MEM-011), and content-free
+  // memory lifecycle observability (MEM-012). Public facet only.
   rpc SetMemoryAutoExtractEnabled(SetMemoryAutoExtractEnabledRequest) returns (MemorySettings);
   rpc ListMemoryNoteRevisions(ListMemoryNoteRevisionsRequest) returns (ListMemoryNoteRevisionsResponse);
   rpc SupersedeMemoryNote(SupersedeMemoryNoteRequest) returns (SupersedeMemoryNoteResponse);
   rpc RevertMemoryNoteRevision(RevertMemoryNoteRevisionRequest) returns (RevertMemoryNoteRevisionResponse);
   rpc DeleteMemoryNote(DeleteMemoryNoteRequest) returns (DeleteMemoryNoteResponse);
+  rpc ListMemoryTraces(ListMemoryTracesRequest) returns (ListMemoryTracesResponse);
 
   // Internal facet only.
   rpc ListMemoryTools(ListMemoryToolsRequest) returns (ListMemoryToolsResponse);
   rpc CallMemoryTool(CallMemoryToolRequest) returns (CallMemoryToolResponse);
+  rpc RecordMemoryTraces(RecordMemoryTracesRequest) returns (RecordMemoryTracesResponse);
+  rpc RecordToolEvidence(RecordToolEvidenceRequest) returns (RecordToolEvidenceResponse);
 }

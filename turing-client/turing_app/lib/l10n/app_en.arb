@@ -1,9 +1,24 @@
 {
   "@@locale": "en",
   "approvalRequested": "Approval requested: {tool}",
-  "@approvalRequested": {"placeholders": {"tool": {"type": "String"}}},
+  "@approvalRequested": {
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
   "approvalRequestedBy": "{requester} wants to use {tool}",
-  "@approvalRequestedBy": {"placeholders": {"requester": {"type": "String"}, "tool": {"type": "String"}}},
+  "@approvalRequestedBy": {
+    "placeholders": {
+      "requester": {
+        "type": "String"
+      },
+      "tool": {
+        "type": "String"
+      }
+    }
+  },
   "approvalLoading": "Loading approval preview",
   "approvalUnavailable": "Preview unavailable. Retry or deny this request.",
   "approvalReviewInstructions": "Review the complete change below. Scroll to inspect all content.",
@@ -15,23 +30,65 @@
   "approvalStale": "The file changed. Refresh and review the new preview before approving.",
   "approvalTerminal": "This approval is no longer pending.",
   "approvalTarget": "Target: {path}",
-  "@approvalTarget": {"placeholders": {"path": {"type": "String"}}},
+  "@approvalTarget": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "approvalExistingFile": "Before: existing file",
   "approvalAbsentFile": "Before: file absent. Creation will not overwrite an existing file.",
   "approvalBeforeAfter": "Before and after content",
   "approvalBefore": "Before:\n{content}",
-  "@approvalBefore": {"placeholders": {"content": {"type": "String"}}},
+  "@approvalBefore": {
+    "placeholders": {
+      "content": {
+        "type": "String"
+      }
+    }
+  },
   "approvalAfter": "After:\n{content}",
-  "@approvalAfter": {"placeholders": {"content": {"type": "String"}}},
+  "@approvalAfter": {
+    "placeholders": {
+      "content": {
+        "type": "String"
+      }
+    }
+  },
   "approvalBinding": "Reviewed content identity",
   "approvalArgumentsHash": "Arguments hash: {hash}",
-  "@approvalArgumentsHash": {"placeholders": {"hash": {"type": "String"}}},
+  "@approvalArgumentsHash": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
   "approvalPreviewHash": "Preview hash: {hash}",
-  "@approvalPreviewHash": {"placeholders": {"hash": {"type": "String"}}},
+  "@approvalPreviewHash": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
   "approvalBeforeHash": "Before hash: {hash}",
-  "@approvalBeforeHash": {"placeholders": {"hash": {"type": "String"}}},
+  "@approvalBeforeHash": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
   "approvalAfterHash": "After hash: {hash}",
-  "@approvalAfterHash": {"placeholders": {"hash": {"type": "String"}}},
+  "@approvalAfterHash": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
   "approvalApprove": "Approve",
   "approvalDeny": "Deny",
   "approvalRetry": "Retry preview",
@@ -332,11 +389,32 @@
   "egressDialogLocalProvider": "Local",
   "egressDialogAllow": "Allow",
   "egressDialogRequester": "{requester} asks to use these tools for this one task.",
-  "@egressDialogRequester": {"placeholders": {"requester": {"type": "String"}}},
+  "@egressDialogRequester": {
+    "placeholders": {
+      "requester": {
+        "type": "String"
+      }
+    }
+  },
   "egressDialogRequesterRemoteHost": "{requester} asks to run this task on {host}.",
-  "@egressDialogRequesterRemoteHost": {"placeholders": {"requester": {"type": "String"}, "host": {"type": "String"}}},
+  "@egressDialogRequesterRemoteHost": {
+    "placeholders": {
+      "requester": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "egressDialogRequesterRemote": "{requester} asks to run this task off this machine.",
-  "@egressDialogRequesterRemote": {"placeholders": {"requester": {"type": "String"}}},
+  "@egressDialogRequesterRemote": {
+    "placeholders": {
+      "requester": {
+        "type": "String"
+      }
+    }
+  },
   "egressCategoryCurrentMessage": "Current message",
   "egressCategoryConversationHistory": "Conversation history",
   "egressCategoryCrossSessionRecall": "Cross-session recall",
@@ -1751,5 +1829,140 @@
         "type": "int"
       }
     }
-  }
+  },
+  "memoryActivityHeading": "Memory activity",
+  "memoryActivitySubtitle": "Content-free trace of why memory was retrieved, injected, suppressed, or changed. Private prose is never logged here.",
+  "memoryActivityEmpty": "No memory activity recorded yet.",
+  "memoryActivityFilterLabel": "Filter activity",
+  "memoryActivityFilterAll": "All events",
+  "memoryActivityRefreshAction": "Refresh",
+  "memoryActivityLoadMoreAction": "Load more",
+  "memoryNoteWhyUsedAction": "Why used?",
+  "memoryNoteWhyUsedDialogTitle": "Why was this belief used?",
+  "memoryNoteWhyUsedEmpty": "No activity recorded for this belief yet.",
+  "memoryTraceEventUnspecified": "Activity",
+  "memoryTraceEventRetrieved": "Retrieved",
+  "memoryTraceEventInjected": "Injected",
+  "memoryTraceEventSuppressed": "Suppressed",
+  "memoryTraceEventExtracted": "Extracted",
+  "memoryTraceEventPromoted": "Promoted",
+  "memoryTraceEventRejected": "Rejected",
+  "memoryTraceEventSuperseded": "Superseded",
+  "memoryTraceEventReverted": "Reverted",
+  "memoryTraceEventDeleted": "Deleted",
+  "memoryTraceSourceUnspecified": "Memory",
+  "memoryTraceSourcePinned": "Pinned",
+  "memoryTraceSourceLexical": "Lexical",
+  "memoryTraceSourceCjk": "CJK",
+  "memoryTraceSourceSemantic": "Semantic",
+  "memoryTraceSourceToolEvidence": "External tool evidence",
+  "memoryTraceSourceVault": "Vault",
+  "memoryTraceScoreHigh": "High match",
+  "memoryTraceScoreMedium": "Medium match",
+  "memoryTraceScoreLow": "Low match",
+  "memoryTraceScorePinned": "Pinned",
+  "memoryTraceScoreUnspecified": "",
+  "memoryTraceReasonPinnedPersona": "Pinned persona included in run prompt",
+  "memoryTraceReasonPinnedProfile": "Pinned profile included in run prompt",
+  "memoryTraceReasonMemorySearch": "Matched belief during memory.search",
+  "memoryTraceReasonMemoryRead": "Belief read via memory.read",
+  "memoryTraceReasonConversationRecall": "Matched earlier conversation during recall",
+  "memoryTraceReasonToolEvidenceRecall": "Matched attributed external tool evidence during recall",
+  "memoryTraceReasonMemoryDisabled": "Suppressed because memory is turned off globally",
+  "memoryTraceReasonTierDisabled": "Suppressed because this memory tier is turned off",
+  "memoryTraceReasonSessionControlOff": "Suppressed by this conversation's memory settings",
+  "memoryTraceReasonTurnControlOff": "Suppressed by this turn's memory controls",
+  "memoryTraceReasonSensitivityLocalOnly": "Suppressed because local-only sensitivity excludes this destination",
+  "memoryTraceReasonSensitivityRemoteOk": "Suppressed because remote-ok sensitivity excludes this destination",
+  "memoryTraceReasonSensitivityBlocked": "Suppressed by destination sensitivity policy",
+  "memoryTraceReasonRemoteEgressExcluded": "Suppressed because external tool evidence is excluded from remote egress",
+  "memoryTraceReasonContextBudgetOmitted": "Omitted because the model context budget was full",
+  "memoryTraceReasonWithdrawn": "Suppressed because supporting evidence was withdrawn",
+  "memoryTraceReasonSuperseded": "Suppressed because a newer belief superseded it",
+  "memoryTraceReasonContentUnreadable": "Suppressed because the vault document could not be read",
+  "memoryTraceReasonAutoExtract": "Proposed locally from your message after the run",
+  "memoryTraceReasonMemoryRemember": "Proposed via memory.remember during chat",
+  "memoryTraceReasonUserPromoted": "Promoted to an active belief by you",
+  "memoryTraceReasonProfileApplied": "Applied to your profile by you",
+  "memoryTraceReasonUserRejected": "Rejected from your inbox by you",
+  "memoryTraceReasonUserSuperseded": "Updated with a new belief revision",
+  "memoryTraceReasonSupersededByNewer": "Marked superseded by another belief",
+  "memoryTraceReasonUserReverted": "Reverted to an earlier revision",
+  "memoryTraceReasonUserDeleted": "Deleted from your vault and search index",
+  "memoryTraceReasonExpiredAutoExtract": "Expired unreviewed auto-extracted draft removed",
+  "memoryTraceReasonUnknown": "Recorded memory lifecycle decision",
+  "memoryTraceMetaTier": "Tier: {value}",
+  "@memoryTraceMetaTier": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTraceMetaDestination": "Destination: {value}",
+  "@memoryTraceMetaDestination": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTraceMetaNote": "Belief: {id}",
+  "@memoryTraceMetaNote": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTraceMetaCandidate": "Proposal: {id}",
+  "@memoryTraceMetaCandidate": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTraceMetaRevision": "Revision: {id}",
+  "@memoryTraceMetaRevision": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTraceMetaEvidence": "Evidence: {id}",
+  "@memoryTraceMetaEvidence": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTraceMetaRun": "Run: {id}",
+  "@memoryTraceMetaRun": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTraceMetaSession": "Session: {id}",
+  "@memoryTraceMetaSession": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryTraceTierPersona": "Persona",
+  "memoryTraceTierProfile": "Profile",
+  "memoryTraceTierBelief": "Belief",
+  "memoryTraceTierRecall": "Recall",
+  "memoryTraceTierToolEvidence": "Tool evidence",
+  "memoryTraceDestLocal": "Local",
+  "memoryTraceDestRemoteModel": "Remote model",
+  "memoryTraceDestChannel": "Channel",
+  "memoryTraceDestMcpExport": "MCP export",
+  "memoryTraceDestA2a": "A2A"
 }

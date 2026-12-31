@@ -90,6 +90,7 @@ func (r *Runner) Run(ctx context.Context, input RunInput) (map[string]any, error
 }
 
 type RunOutcome struct {
+	ToolCallID    string
 	Result        map[string]any
 	SideEffecting bool
 }
@@ -240,7 +241,7 @@ func (r *Runner) RunWithOutcome(ctx context.Context, input RunInput) (RunOutcome
 		}
 		return RunOutcome{}, operationErr
 	}
-	outcome := RunOutcome{Result: result, SideEffecting: sideEffecting}
+	outcome := RunOutcome{ToolCallID: toolCallID, Result: result, SideEffecting: sideEffecting}
 	if err := r.postAfter(ctx, input, toolCallID, turingv1.ToolCallStatus_TOOL_CALL_STATUS_COMPLETED, safejson.Summary(result, 500), nil, started); err != nil {
 		if sideEffecting {
 			return outcome, SideEffectCommittedError{err: err}

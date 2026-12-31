@@ -516,6 +516,21 @@ func (s *Server) ExtractRunSync(ctx context.Context, runID string) (int, error) 
 		}); auditErr != nil {
 			log.Printf("record auto-extract audit for %s: %v", candidate.CandidateID, auditErr)
 		}
+		targetTier := repository.MemoryTraceTierBelief
+		if candidate.Kind == repository.MemoryCandidateKindProfileEdit {
+			targetTier = repository.MemoryTraceTierProfile
+		}
+		_, _ = s.repo.RecordMemoryTrace(ctx, repository.MemoryTraceInput{
+			SessionID:   evidence.SessionID,
+			RunID:       evidence.RunID,
+			EventKind:   repository.MemoryTraceEventExtracted,
+			SourceKind:  repository.MemoryTraceSourceVault,
+			Reason:      repository.MemoryTraceReasonAutoExtract,
+			CandidateID: candidate.CandidateID,
+			MessageID:   evidence.UserMessageID,
+			TargetTier:  targetTier,
+			Sensitivity: backendegress.SensitivityLocalOnly,
+		})
 		created++
 	}
 	return created, nil

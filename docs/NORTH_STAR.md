@@ -1335,6 +1335,13 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-012 - Memory observability
 
+- **Status:** Shipped (migration `0055_memory_observability_and_tool_evidence.sql`).
+  Cascade-owned `memory_traces` records content-free lifecycle events
+  (`retrieved`, `injected`, `suppressed`, `extracted`, `promoted`, `rejected`,
+  `superseded`, `reverted`, `deleted`) with closed reason codes, source kinds,
+  and coarse score buckets; exposed via public cursor-paginated
+  `MemoryService.ListMemoryTraces` (`DeviceScopeRead`) and inspected in
+  Flutter's `MemoryPage` (**Memory activity** & per-belief **Why used?**).
 - **Outcome:** The user can answer why Turing remembered or used something.
 - **Scope:** Trace retrieval, injection, extraction, promotion, supersession,
   retraction, and index deletion.
@@ -1344,6 +1351,15 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MEM-015 - Tool results as attributed evidence
 
+- **Status:** Shipped (migration `0055_memory_observability_and_tool_evidence.sql`).
+  Cascade-owned `tool_evidence` + external-content `tool_evidence_fts` retain
+  bounded, redacted outputs from allowlisted read-only tools (`web.fetch`,
+  `web.search`, `github.get_issue`, `files.read` by default;
+  `TURING_TOOL_EVIDENCE_ALLOWLIST` / `TURING_TOOL_EVIDENCE_MAX_BYTES`) tagged
+  `trust_class = 'external_tool_evidence'`, surfaced in `RecallMessages` and
+  runtime recall as explicitly untrusted attributed lines, excluded from
+  `MEM-009` extraction and remote egress by default, and transactionally erased
+  on session or message deletion.
 - **Outcome:** Selected tool knowledge can be recalled without becoming trusted
   belief.
 - **Scope:** Allowlisted bounded evidence with tool/run/session/source

@@ -76,6 +76,11 @@ services:
       TURING_LOCAL_EMBEDDINGS_URL: ${TURING_LOCAL_EMBEDDINGS_URL:-}
       TURING_LOCAL_EMBEDDINGS_MODEL: ${TURING_LOCAL_EMBEDDINGS_MODEL:-}
       TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS: ${TURING_LOCAL_EMBEDDINGS_TIMEOUT_MS:-}
+      # Allowlisted read-only external tool outputs retained as attributed
+      # untrusted evidence (MEM-015). Passed empty so the orchestrator owns
+      # defaults and rejects mutating or secret-bearing tool names.
+      TURING_TOOL_EVIDENCE_ALLOWLIST: ${TURING_TOOL_EVIDENCE_ALLOWLIST:-}
+      TURING_TOOL_EVIDENCE_MAX_BYTES: ${TURING_TOOL_EVIDENCE_MAX_BYTES:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       OLLAMA_CONTEXT_WINDOW_TOKENS: ${OLLAMA_CONTEXT_WINDOW_TOKENS:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}

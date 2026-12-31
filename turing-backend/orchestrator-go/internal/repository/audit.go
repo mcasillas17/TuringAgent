@@ -214,8 +214,12 @@ func recordAuditForExistingRun(ctx context.Context, exec auditExecer, correlatio
 // and deletes a session in one transaction, and its own audit row has to
 // either land with that or not at all.
 func recordAuditTx(ctx context.Context, tx *sql.Tx, correlationID string, actorType string, actorID string, action string, target string, payloadJSON string) error {
+	return recordAuditAtTx(ctx, tx, correlationID, actorType, actorID, action, target, payloadJSON, now())
+}
+
+func recordAuditAtTx(ctx context.Context, tx *sql.Tx, correlationID string, actorType string, actorID string, action string, target string, payloadJSON string, createdAt string) error {
 	_, err := tx.ExecContext(ctx, `INSERT INTO audit_logs (id, correlation_id, actor_type, actor_id, action, target, payload_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		ids.New("audit"), nullableText(correlationID), actorType, nullableText(actorID), action, nullableText(target), nullableText(payloadJSON), now())
+		ids.New("audit"), nullableText(correlationID), actorType, nullableText(actorID), action, nullableText(target), nullableText(payloadJSON), createdAt)
 	return err
 }
 

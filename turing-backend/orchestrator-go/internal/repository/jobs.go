@@ -1180,10 +1180,15 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if delegated {
 		resolvedRoute.requirements.MinimumTeamProtocolVersion = 1
 	}
-	memoryPolicy, err := resolveSessionMemoryPolicyTx(ctx, tx, input.SessionID, input.MemoryControl)
+	globalMemorySettings, err := memorySettingsTx(ctx, tx)
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
+	sessionMemorySettings, err := sessionMemorySettingsTx(ctx, tx, input.SessionID)
+	if err != nil {
+		return EnqueueUserMessageResult{}, err
+	}
+	memoryPolicy := ResolveEffectiveMemoryPolicy(globalMemorySettings, sessionMemorySettings.Control, input.MemoryControl)
 	if !memoryPolicy.Recall || input.EnforceSelectedTools {
 		// Only a protocol-v1 worker honors skip_automatic_recall and enforce_selected_tools.
 		resolvedRoute.requirements.MinimumTeamProtocolVersion = 1
@@ -1444,6 +1449,21 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		Destination:     memDest,
 	})
 	if err != nil {
+		return EnqueueUserMessageResult{}, err
+	}
+	if err := recordPinnedMemoryTracesTx(
+		ctx,
+		tx,
+		input.SessionID,
+		runID,
+		memDestKind,
+		globalMemorySettings,
+		sessionMemorySettings.Control,
+		input.MemoryControl,
+		memoryPolicy,
+		memorySnapshot,
+		createdAt,
+	); err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
 	memoryPreimage := memorySnapshot.Preimage(selectedTools)

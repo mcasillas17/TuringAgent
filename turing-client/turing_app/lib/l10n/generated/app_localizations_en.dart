@@ -3378,4 +3378,284 @@ class AppLocalizationsEn extends AppLocalizations {
   String channelsDeliveriesTruncatedNote(int limit) {
     return 'Showing the most recent $limit deliveries.';
   }
+
+  @override
+  String get memoryActivityHeading => 'Memory activity';
+
+  @override
+  String get memoryActivitySubtitle =>
+      'Content-free trace of why memory was retrieved, injected, suppressed, or changed. Private prose is never logged here.';
+
+  @override
+  String get memoryActivityEmpty => 'No memory activity recorded yet.';
+
+  @override
+  String get memoryActivityFilterLabel => 'Filter activity';
+
+  @override
+  String get memoryActivityFilterAll => 'All events';
+
+  @override
+  String get memoryActivityRefreshAction => 'Refresh';
+
+  @override
+  String get memoryActivityLoadMoreAction => 'Load more';
+
+  @override
+  String get memoryNoteWhyUsedAction => 'Why used?';
+
+  @override
+  String get memoryNoteWhyUsedDialogTitle => 'Why was this belief used?';
+
+  @override
+  String get memoryNoteWhyUsedEmpty =>
+      'No activity recorded for this belief yet.';
+
+  @override
+  String get memoryTraceEventUnspecified => 'Activity';
+
+  @override
+  String get memoryTraceEventRetrieved => 'Retrieved';
+
+  @override
+  String get memoryTraceEventInjected => 'Injected';
+
+  @override
+  String get memoryTraceEventSuppressed => 'Suppressed';
+
+  @override
+  String get memoryTraceEventExtracted => 'Extracted';
+
+  @override
+  String get memoryTraceEventPromoted => 'Promoted';
+
+  @override
+  String get memoryTraceEventRejected => 'Rejected';
+
+  @override
+  String get memoryTraceEventSuperseded => 'Superseded';
+
+  @override
+  String get memoryTraceEventReverted => 'Reverted';
+
+  @override
+  String get memoryTraceEventDeleted => 'Deleted';
+
+  @override
+  String get memoryTraceSourceUnspecified => 'Memory';
+
+  @override
+  String get memoryTraceSourcePinned => 'Pinned';
+
+  @override
+  String get memoryTraceSourceLexical => 'Lexical';
+
+  @override
+  String get memoryTraceSourceCjk => 'CJK';
+
+  @override
+  String get memoryTraceSourceSemantic => 'Semantic';
+
+  @override
+  String get memoryTraceSourceToolEvidence => 'External tool evidence';
+
+  @override
+  String get memoryTraceSourceVault => 'Vault';
+
+  @override
+  String get memoryTraceScoreHigh => 'High match';
+
+  @override
+  String get memoryTraceScoreMedium => 'Medium match';
+
+  @override
+  String get memoryTraceScoreLow => 'Low match';
+
+  @override
+  String get memoryTraceScorePinned => 'Pinned';
+
+  @override
+  String get memoryTraceScoreUnspecified => '';
+
+  @override
+  String get memoryTraceReasonPinnedPersona =>
+      'Pinned persona included in run prompt';
+
+  @override
+  String get memoryTraceReasonPinnedProfile =>
+      'Pinned profile included in run prompt';
+
+  @override
+  String get memoryTraceReasonMemorySearch =>
+      'Matched belief during memory.search';
+
+  @override
+  String get memoryTraceReasonMemoryRead => 'Belief read via memory.read';
+
+  @override
+  String get memoryTraceReasonConversationRecall =>
+      'Matched earlier conversation during recall';
+
+  @override
+  String get memoryTraceReasonToolEvidenceRecall =>
+      'Matched attributed external tool evidence during recall';
+
+  @override
+  String get memoryTraceReasonMemoryDisabled =>
+      'Suppressed because memory is turned off globally';
+
+  @override
+  String get memoryTraceReasonTierDisabled =>
+      'Suppressed because this memory tier is turned off';
+
+  @override
+  String get memoryTraceReasonSessionControlOff =>
+      'Suppressed by this conversation\'s memory settings';
+
+  @override
+  String get memoryTraceReasonTurnControlOff =>
+      'Suppressed by this turn\'s memory controls';
+
+  @override
+  String get memoryTraceReasonSensitivityLocalOnly =>
+      'Suppressed because local-only sensitivity excludes this destination';
+
+  @override
+  String get memoryTraceReasonSensitivityRemoteOk =>
+      'Suppressed because remote-ok sensitivity excludes this destination';
+
+  @override
+  String get memoryTraceReasonSensitivityBlocked =>
+      'Suppressed by destination sensitivity policy';
+
+  @override
+  String get memoryTraceReasonRemoteEgressExcluded =>
+      'Suppressed because external tool evidence is excluded from remote egress';
+
+  @override
+  String get memoryTraceReasonContextBudgetOmitted =>
+      'Omitted because the model context budget was full';
+
+  @override
+  String get memoryTraceReasonWithdrawn =>
+      'Suppressed because supporting evidence was withdrawn';
+
+  @override
+  String get memoryTraceReasonSuperseded =>
+      'Suppressed because a newer belief superseded it';
+
+  @override
+  String get memoryTraceReasonContentUnreadable =>
+      'Suppressed because the vault document could not be read';
+
+  @override
+  String get memoryTraceReasonAutoExtract =>
+      'Proposed locally from your message after the run';
+
+  @override
+  String get memoryTraceReasonMemoryRemember =>
+      'Proposed via memory.remember during chat';
+
+  @override
+  String get memoryTraceReasonUserPromoted =>
+      'Promoted to an active belief by you';
+
+  @override
+  String get memoryTraceReasonProfileApplied =>
+      'Applied to your profile by you';
+
+  @override
+  String get memoryTraceReasonUserRejected => 'Rejected from your inbox by you';
+
+  @override
+  String get memoryTraceReasonUserSuperseded =>
+      'Updated with a new belief revision';
+
+  @override
+  String get memoryTraceReasonSupersededByNewer =>
+      'Marked superseded by another belief';
+
+  @override
+  String get memoryTraceReasonUserReverted => 'Reverted to an earlier revision';
+
+  @override
+  String get memoryTraceReasonUserDeleted =>
+      'Deleted from your vault and search index';
+
+  @override
+  String get memoryTraceReasonExpiredAutoExtract =>
+      'Expired unreviewed auto-extracted draft removed';
+
+  @override
+  String get memoryTraceReasonUnknown => 'Recorded memory lifecycle decision';
+
+  @override
+  String memoryTraceMetaTier(String value) {
+    return 'Tier: $value';
+  }
+
+  @override
+  String memoryTraceMetaDestination(String value) {
+    return 'Destination: $value';
+  }
+
+  @override
+  String memoryTraceMetaNote(String id) {
+    return 'Belief: $id';
+  }
+
+  @override
+  String memoryTraceMetaCandidate(String id) {
+    return 'Proposal: $id';
+  }
+
+  @override
+  String memoryTraceMetaRevision(String id) {
+    return 'Revision: $id';
+  }
+
+  @override
+  String memoryTraceMetaEvidence(String id) {
+    return 'Evidence: $id';
+  }
+
+  @override
+  String memoryTraceMetaRun(String id) {
+    return 'Run: $id';
+  }
+
+  @override
+  String memoryTraceMetaSession(String id) {
+    return 'Session: $id';
+  }
+
+  @override
+  String get memoryTraceTierPersona => 'Persona';
+
+  @override
+  String get memoryTraceTierProfile => 'Profile';
+
+  @override
+  String get memoryTraceTierBelief => 'Belief';
+
+  @override
+  String get memoryTraceTierRecall => 'Recall';
+
+  @override
+  String get memoryTraceTierToolEvidence => 'Tool evidence';
+
+  @override
+  String get memoryTraceDestLocal => 'Local';
+
+  @override
+  String get memoryTraceDestRemoteModel => 'Remote model';
+
+  @override
+  String get memoryTraceDestChannel => 'Channel';
+
+  @override
+  String get memoryTraceDestMcpExport => 'MCP export';
+
+  @override
+  String get memoryTraceDestA2a => 'A2A';
 }

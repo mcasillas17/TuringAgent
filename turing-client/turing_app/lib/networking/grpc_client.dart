@@ -1519,6 +1519,29 @@ class TuringGrpcApi
   }
 
   @override
+  Future<MemoryTracesPage> listMemoryTraces({
+    String sessionId = '',
+    String runId = '',
+    String noteId = '',
+    MemoryTraceEventKind eventKind = MemoryTraceEventKind.unspecified,
+    int limit = 25,
+    String cursor = '',
+  }) {
+    return _statusCall('memory', () async {
+      final response = await _memory.listMemoryTraces(
+        memorypb.ListMemoryTracesRequest(
+          sessionId: sessionId,
+          runId: runId,
+          noteId: noteId,
+          eventKind: GrpcMappers.memoryTraceEventKindToProto(eventKind),
+          page: commonpb.PageRequest(limit: limit, cursor: cursor),
+        ),
+      );
+      return GrpcMappers.memoryTracesPageToModel(response);
+    });
+  }
+
+  @override
   Future<MemoryNoteMutationResult> supersedeMemoryNote({
     required String noteId,
     required String expectedContentHash,

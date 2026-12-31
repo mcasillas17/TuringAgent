@@ -5677,6 +5677,480 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Showing the most recent {limit} deliveries.'**
   String channelsDeliveriesTruncatedNote(int limit);
+
+  /// No description provided for @memoryActivityHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory activity'**
+  String get memoryActivityHeading;
+
+  /// No description provided for @memoryActivitySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Content-free trace of why memory was retrieved, injected, suppressed, or changed. Private prose is never logged here.'**
+  String get memoryActivitySubtitle;
+
+  /// No description provided for @memoryActivityEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No memory activity recorded yet.'**
+  String get memoryActivityEmpty;
+
+  /// No description provided for @memoryActivityFilterLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter activity'**
+  String get memoryActivityFilterLabel;
+
+  /// No description provided for @memoryActivityFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All events'**
+  String get memoryActivityFilterAll;
+
+  /// No description provided for @memoryActivityRefreshAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get memoryActivityRefreshAction;
+
+  /// No description provided for @memoryActivityLoadMoreAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get memoryActivityLoadMoreAction;
+
+  /// No description provided for @memoryNoteWhyUsedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Why used?'**
+  String get memoryNoteWhyUsedAction;
+
+  /// No description provided for @memoryNoteWhyUsedDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why was this belief used?'**
+  String get memoryNoteWhyUsedDialogTitle;
+
+  /// No description provided for @memoryNoteWhyUsedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity recorded for this belief yet.'**
+  String get memoryNoteWhyUsedEmpty;
+
+  /// No description provided for @memoryTraceEventUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get memoryTraceEventUnspecified;
+
+  /// No description provided for @memoryTraceEventRetrieved.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrieved'**
+  String get memoryTraceEventRetrieved;
+
+  /// No description provided for @memoryTraceEventInjected.
+  ///
+  /// In en, this message translates to:
+  /// **'Injected'**
+  String get memoryTraceEventInjected;
+
+  /// No description provided for @memoryTraceEventSuppressed.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed'**
+  String get memoryTraceEventSuppressed;
+
+  /// No description provided for @memoryTraceEventExtracted.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted'**
+  String get memoryTraceEventExtracted;
+
+  /// No description provided for @memoryTraceEventPromoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Promoted'**
+  String get memoryTraceEventPromoted;
+
+  /// No description provided for @memoryTraceEventRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected'**
+  String get memoryTraceEventRejected;
+
+  /// No description provided for @memoryTraceEventSuperseded.
+  ///
+  /// In en, this message translates to:
+  /// **'Superseded'**
+  String get memoryTraceEventSuperseded;
+
+  /// No description provided for @memoryTraceEventReverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverted'**
+  String get memoryTraceEventReverted;
+
+  /// No description provided for @memoryTraceEventDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get memoryTraceEventDeleted;
+
+  /// No description provided for @memoryTraceSourceUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory'**
+  String get memoryTraceSourceUnspecified;
+
+  /// No description provided for @memoryTraceSourcePinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get memoryTraceSourcePinned;
+
+  /// No description provided for @memoryTraceSourceLexical.
+  ///
+  /// In en, this message translates to:
+  /// **'Lexical'**
+  String get memoryTraceSourceLexical;
+
+  /// No description provided for @memoryTraceSourceCjk.
+  ///
+  /// In en, this message translates to:
+  /// **'CJK'**
+  String get memoryTraceSourceCjk;
+
+  /// No description provided for @memoryTraceSourceSemantic.
+  ///
+  /// In en, this message translates to:
+  /// **'Semantic'**
+  String get memoryTraceSourceSemantic;
+
+  /// No description provided for @memoryTraceSourceToolEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'External tool evidence'**
+  String get memoryTraceSourceToolEvidence;
+
+  /// No description provided for @memoryTraceSourceVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get memoryTraceSourceVault;
+
+  /// No description provided for @memoryTraceScoreHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High match'**
+  String get memoryTraceScoreHigh;
+
+  /// No description provided for @memoryTraceScoreMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium match'**
+  String get memoryTraceScoreMedium;
+
+  /// No description provided for @memoryTraceScoreLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low match'**
+  String get memoryTraceScoreLow;
+
+  /// No description provided for @memoryTraceScorePinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get memoryTraceScorePinned;
+
+  /// No description provided for @memoryTraceScoreUnspecified.
+  ///
+  /// In en, this message translates to:
+  /// **''**
+  String get memoryTraceScoreUnspecified;
+
+  /// No description provided for @memoryTraceReasonPinnedPersona.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned persona included in run prompt'**
+  String get memoryTraceReasonPinnedPersona;
+
+  /// No description provided for @memoryTraceReasonPinnedProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned profile included in run prompt'**
+  String get memoryTraceReasonPinnedProfile;
+
+  /// No description provided for @memoryTraceReasonMemorySearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched belief during memory.search'**
+  String get memoryTraceReasonMemorySearch;
+
+  /// No description provided for @memoryTraceReasonMemoryRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Belief read via memory.read'**
+  String get memoryTraceReasonMemoryRead;
+
+  /// No description provided for @memoryTraceReasonConversationRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched earlier conversation during recall'**
+  String get memoryTraceReasonConversationRecall;
+
+  /// No description provided for @memoryTraceReasonToolEvidenceRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched attributed external tool evidence during recall'**
+  String get memoryTraceReasonToolEvidenceRecall;
+
+  /// No description provided for @memoryTraceReasonMemoryDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed because memory is turned off globally'**
+  String get memoryTraceReasonMemoryDisabled;
+
+  /// No description provided for @memoryTraceReasonTierDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed because this memory tier is turned off'**
+  String get memoryTraceReasonTierDisabled;
+
+  /// No description provided for @memoryTraceReasonSessionControlOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed by this conversation\'s memory settings'**
+  String get memoryTraceReasonSessionControlOff;
+
+  /// No description provided for @memoryTraceReasonTurnControlOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed by this turn\'s memory controls'**
+  String get memoryTraceReasonTurnControlOff;
+
+  /// No description provided for @memoryTraceReasonSensitivityLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed because local-only sensitivity excludes this destination'**
+  String get memoryTraceReasonSensitivityLocalOnly;
+
+  /// No description provided for @memoryTraceReasonSensitivityRemoteOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed because remote-ok sensitivity excludes this destination'**
+  String get memoryTraceReasonSensitivityRemoteOk;
+
+  /// No description provided for @memoryTraceReasonSensitivityBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed by destination sensitivity policy'**
+  String get memoryTraceReasonSensitivityBlocked;
+
+  /// No description provided for @memoryTraceReasonRemoteEgressExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed because external tool evidence is excluded from remote egress'**
+  String get memoryTraceReasonRemoteEgressExcluded;
+
+  /// No description provided for @memoryTraceReasonContextBudgetOmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Omitted because the model context budget was full'**
+  String get memoryTraceReasonContextBudgetOmitted;
+
+  /// No description provided for @memoryTraceReasonWithdrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed because supporting evidence was withdrawn'**
+  String get memoryTraceReasonWithdrawn;
+
+  /// No description provided for @memoryTraceReasonSuperseded.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed because a newer belief superseded it'**
+  String get memoryTraceReasonSuperseded;
+
+  /// No description provided for @memoryTraceReasonContentUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Suppressed because the vault document could not be read'**
+  String get memoryTraceReasonContentUnreadable;
+
+  /// No description provided for @memoryTraceReasonAutoExtract.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed locally from your message after the run'**
+  String get memoryTraceReasonAutoExtract;
+
+  /// No description provided for @memoryTraceReasonMemoryRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposed via memory.remember during chat'**
+  String get memoryTraceReasonMemoryRemember;
+
+  /// No description provided for @memoryTraceReasonUserPromoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Promoted to an active belief by you'**
+  String get memoryTraceReasonUserPromoted;
+
+  /// No description provided for @memoryTraceReasonProfileApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied to your profile by you'**
+  String get memoryTraceReasonProfileApplied;
+
+  /// No description provided for @memoryTraceReasonUserRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Rejected from your inbox by you'**
+  String get memoryTraceReasonUserRejected;
+
+  /// No description provided for @memoryTraceReasonUserSuperseded.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated with a new belief revision'**
+  String get memoryTraceReasonUserSuperseded;
+
+  /// No description provided for @memoryTraceReasonSupersededByNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked superseded by another belief'**
+  String get memoryTraceReasonSupersededByNewer;
+
+  /// No description provided for @memoryTraceReasonUserReverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverted to an earlier revision'**
+  String get memoryTraceReasonUserReverted;
+
+  /// No description provided for @memoryTraceReasonUserDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted from your vault and search index'**
+  String get memoryTraceReasonUserDeleted;
+
+  /// No description provided for @memoryTraceReasonExpiredAutoExtract.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired unreviewed auto-extracted draft removed'**
+  String get memoryTraceReasonExpiredAutoExtract;
+
+  /// No description provided for @memoryTraceReasonUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded memory lifecycle decision'**
+  String get memoryTraceReasonUnknown;
+
+  /// No description provided for @memoryTraceMetaTier.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier: {value}'**
+  String memoryTraceMetaTier(String value);
+
+  /// No description provided for @memoryTraceMetaDestination.
+  ///
+  /// In en, this message translates to:
+  /// **'Destination: {value}'**
+  String memoryTraceMetaDestination(String value);
+
+  /// No description provided for @memoryTraceMetaNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Belief: {id}'**
+  String memoryTraceMetaNote(String id);
+
+  /// No description provided for @memoryTraceMetaCandidate.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposal: {id}'**
+  String memoryTraceMetaCandidate(String id);
+
+  /// No description provided for @memoryTraceMetaRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Revision: {id}'**
+  String memoryTraceMetaRevision(String id);
+
+  /// No description provided for @memoryTraceMetaEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Evidence: {id}'**
+  String memoryTraceMetaEvidence(String id);
+
+  /// No description provided for @memoryTraceMetaRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run: {id}'**
+  String memoryTraceMetaRun(String id);
+
+  /// No description provided for @memoryTraceMetaSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Session: {id}'**
+  String memoryTraceMetaSession(String id);
+
+  /// No description provided for @memoryTraceTierPersona.
+  ///
+  /// In en, this message translates to:
+  /// **'Persona'**
+  String get memoryTraceTierPersona;
+
+  /// No description provided for @memoryTraceTierProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile'**
+  String get memoryTraceTierProfile;
+
+  /// No description provided for @memoryTraceTierBelief.
+  ///
+  /// In en, this message translates to:
+  /// **'Belief'**
+  String get memoryTraceTierBelief;
+
+  /// No description provided for @memoryTraceTierRecall.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall'**
+  String get memoryTraceTierRecall;
+
+  /// No description provided for @memoryTraceTierToolEvidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool evidence'**
+  String get memoryTraceTierToolEvidence;
+
+  /// No description provided for @memoryTraceDestLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local'**
+  String get memoryTraceDestLocal;
+
+  /// No description provided for @memoryTraceDestRemoteModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remote model'**
+  String get memoryTraceDestRemoteModel;
+
+  /// No description provided for @memoryTraceDestChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Channel'**
+  String get memoryTraceDestChannel;
+
+  /// No description provided for @memoryTraceDestMcpExport.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP export'**
+  String get memoryTraceDestMcpExport;
+
+  /// No description provided for @memoryTraceDestA2a.
+  ///
+  /// In en, this message translates to:
+  /// **'A2A'**
+  String get memoryTraceDestA2a;
 }
 
 class _AppLocalizationsDelegate

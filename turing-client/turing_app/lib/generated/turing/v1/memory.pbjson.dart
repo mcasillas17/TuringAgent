@@ -69,6 +69,76 @@ final $typed_data.Uint8List memoryNoteRevisionActionDescriptor = $convert.base64
     'lfTk9URV9SRVZJU0lPTl9BQ1RJT05fUkVWRVJURUQQAxIqCiZNRU1PUllfTk9URV9SRVZJU0lP'
     'Tl9BQ1RJT05fUkVDT05DSUxFRBAE');
 
+@$core.Deprecated('Use memoryTraceEventKindDescriptor instead')
+const MemoryTraceEventKind$json = {
+  '1': 'MemoryTraceEventKind',
+  '2': [
+    {'1': 'MEMORY_TRACE_EVENT_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_RETRIEVED', '2': 1},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_INJECTED', '2': 2},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_SUPPRESSED', '2': 3},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_EXTRACTED', '2': 4},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_PROMOTED', '2': 5},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_REJECTED', '2': 6},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_SUPERSEDED', '2': 7},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_REVERTED', '2': 8},
+    {'1': 'MEMORY_TRACE_EVENT_KIND_DELETED', '2': 9},
+  ],
+};
+
+/// Descriptor for `MemoryTraceEventKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List memoryTraceEventKindDescriptor = $convert.base64Decode(
+    'ChRNZW1vcnlUcmFjZUV2ZW50S2luZBInCiNNRU1PUllfVFJBQ0VfRVZFTlRfS0lORF9VTlNQRU'
+    'NJRklFRBAAEiUKIU1FTU9SWV9UUkFDRV9FVkVOVF9LSU5EX1JFVFJJRVZFRBABEiQKIE1FTU9S'
+    'WV9UUkFDRV9FVkVOVF9LSU5EX0lOSkVDVEVEEAISJgoiTUVNT1JZX1RSQUNFX0VWRU5UX0tJTk'
+    'RfU1VQUFJFU1NFRBADEiUKIU1FTU9SWV9UUkFDRV9FVkVOVF9LSU5EX0VYVFJBQ1RFRBAEEiQK'
+    'IE1FTU9SWV9UUkFDRV9FVkVOVF9LSU5EX1BST01PVEVEEAUSJAogTUVNT1JZX1RSQUNFX0VWRU'
+    '5UX0tJTkRfUkVKRUNURUQQBhImCiJNRU1PUllfVFJBQ0VfRVZFTlRfS0lORF9TVVBFUlNFREVE'
+    'EAcSJAogTUVNT1JZX1RSQUNFX0VWRU5UX0tJTkRfUkVWRVJURUQQCBIjCh9NRU1PUllfVFJBQ0'
+    'VfRVZFTlRfS0lORF9ERUxFVEVEEAk=');
+
+@$core.Deprecated('Use memoryTraceSourceKindDescriptor instead')
+const MemoryTraceSourceKind$json = {
+  '1': 'MemoryTraceSourceKind',
+  '2': [
+    {'1': 'MEMORY_TRACE_SOURCE_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'MEMORY_TRACE_SOURCE_KIND_PINNED', '2': 1},
+    {'1': 'MEMORY_TRACE_SOURCE_KIND_LEXICAL', '2': 2},
+    {'1': 'MEMORY_TRACE_SOURCE_KIND_CJK', '2': 3},
+    {'1': 'MEMORY_TRACE_SOURCE_KIND_SEMANTIC', '2': 4},
+    {'1': 'MEMORY_TRACE_SOURCE_KIND_TOOL_EVIDENCE', '2': 5},
+    {'1': 'MEMORY_TRACE_SOURCE_KIND_VAULT', '2': 6},
+  ],
+};
+
+/// Descriptor for `MemoryTraceSourceKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List memoryTraceSourceKindDescriptor = $convert.base64Decode(
+    'ChVNZW1vcnlUcmFjZVNvdXJjZUtpbmQSKAokTUVNT1JZX1RSQUNFX1NPVVJDRV9LSU5EX1VOU1'
+    'BFQ0lGSUVEEAASIwofTUVNT1JZX1RSQUNFX1NPVVJDRV9LSU5EX1BJTk5FRBABEiQKIE1FTU9S'
+    'WV9UUkFDRV9TT1VSQ0VfS0lORF9MRVhJQ0FMEAISIAocTUVNT1JZX1RSQUNFX1NPVVJDRV9LSU'
+    '5EX0NKSxADEiUKIU1FTU9SWV9UUkFDRV9TT1VSQ0VfS0lORF9TRU1BTlRJQxAEEioKJk1FTU9S'
+    'WV9UUkFDRV9TT1VSQ0VfS0lORF9UT09MX0VWSURFTkNFEAUSIgoeTUVNT1JZX1RSQUNFX1NPVV'
+    'JDRV9LSU5EX1ZBVUxUEAY=');
+
+@$core.Deprecated('Use memoryTraceScoreBucketDescriptor instead')
+const MemoryTraceScoreBucket$json = {
+  '1': 'MemoryTraceScoreBucket',
+  '2': [
+    {'1': 'MEMORY_TRACE_SCORE_BUCKET_UNSPECIFIED', '2': 0},
+    {'1': 'MEMORY_TRACE_SCORE_BUCKET_HIGH', '2': 1},
+    {'1': 'MEMORY_TRACE_SCORE_BUCKET_MEDIUM', '2': 2},
+    {'1': 'MEMORY_TRACE_SCORE_BUCKET_LOW', '2': 3},
+    {'1': 'MEMORY_TRACE_SCORE_BUCKET_PINNED', '2': 4},
+  ],
+};
+
+/// Descriptor for `MemoryTraceScoreBucket`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List memoryTraceScoreBucketDescriptor = $convert.base64Decode(
+    'ChZNZW1vcnlUcmFjZVNjb3JlQnVja2V0EikKJU1FTU9SWV9UUkFDRV9TQ09SRV9CVUNLRVRfVU'
+    '5TUEVDSUZJRUQQABIiCh5NRU1PUllfVFJBQ0VfU0NPUkVfQlVDS0VUX0hJR0gQARIkCiBNRU1P'
+    'UllfVFJBQ0VfU0NPUkVfQlVDS0VUX01FRElVTRACEiEKHU1FTU9SWV9UUkFDRV9TQ09SRV9CVU'
+    'NLRVRfTE9XEAMSJAogTUVNT1JZX1RSQUNFX1NDT1JFX0JVQ0tFVF9QSU5ORUQQBA==');
+
 @$core.Deprecated('Use memoryCandidateStateDescriptor instead')
 const MemoryCandidateState$json = {
   '1': 'MemoryCandidateState',
@@ -1846,3 +1916,257 @@ final $typed_data.Uint8List deleteMemoryNoteResponseDescriptor =
     $convert.base64Decode(
         'ChhEZWxldGVNZW1vcnlOb3RlUmVzcG9uc2USFwoHbm90ZV9pZBgBIAEoCVIGbm90ZUlkEhgKB2'
         'RlbGV0ZWQYAiABKAhSB2RlbGV0ZWQ=');
+
+@$core.Deprecated('Use memoryTraceDescriptor instead')
+const MemoryTrace$json = {
+  '1': 'MemoryTrace',
+  '2': [
+    {'1': 'trace_id', '3': 1, '4': 1, '5': 9, '10': 'traceId'},
+    {'1': 'session_id', '3': 2, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'run_id', '3': 3, '4': 1, '5': 9, '10': 'runId'},
+    {
+      '1': 'event_kind',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryTraceEventKind',
+      '10': 'eventKind'
+    },
+    {
+      '1': 'source_kind',
+      '3': 5,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryTraceSourceKind',
+      '10': 'sourceKind'
+    },
+    {'1': 'reason', '3': 6, '4': 1, '5': 9, '10': 'reason'},
+    {
+      '1': 'score_bucket',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryTraceScoreBucket',
+      '10': 'scoreBucket'
+    },
+    {'1': 'rank', '3': 8, '4': 1, '5': 5, '10': 'rank'},
+    {'1': 'note_id', '3': 9, '4': 1, '5': 9, '10': 'noteId'},
+    {'1': 'candidate_id', '3': 10, '4': 1, '5': 9, '10': 'candidateId'},
+    {'1': 'revision_id', '3': 11, '4': 1, '5': 9, '10': 'revisionId'},
+    {'1': 'message_id', '3': 12, '4': 1, '5': 9, '10': 'messageId'},
+    {'1': 'tool_evidence_id', '3': 13, '4': 1, '5': 9, '10': 'toolEvidenceId'},
+    {'1': 'target_tier', '3': 14, '4': 1, '5': 9, '10': 'targetTier'},
+    {
+      '1': 'sensitivity',
+      '3': 15,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemorySensitivity',
+      '10': 'sensitivity'
+    },
+    {'1': 'destination_kind', '3': 16, '4': 1, '5': 9, '10': 'destinationKind'},
+    {
+      '1': 'created_at',
+      '3': 17,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+  ],
+};
+
+/// Descriptor for `MemoryTrace`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List memoryTraceDescriptor = $convert.base64Decode(
+    'CgtNZW1vcnlUcmFjZRIZCgh0cmFjZV9pZBgBIAEoCVIHdHJhY2VJZBIdCgpzZXNzaW9uX2lkGA'
+    'IgASgJUglzZXNzaW9uSWQSFQoGcnVuX2lkGAMgASgJUgVydW5JZBI+CgpldmVudF9raW5kGAQg'
+    'ASgOMh8udHVyaW5nLnYxLk1lbW9yeVRyYWNlRXZlbnRLaW5kUglldmVudEtpbmQSQQoLc291cm'
+    'NlX2tpbmQYBSABKA4yIC50dXJpbmcudjEuTWVtb3J5VHJhY2VTb3VyY2VLaW5kUgpzb3VyY2VL'
+    'aW5kEhYKBnJlYXNvbhgGIAEoCVIGcmVhc29uEkQKDHNjb3JlX2J1Y2tldBgHIAEoDjIhLnR1cm'
+    'luZy52MS5NZW1vcnlUcmFjZVNjb3JlQnVja2V0UgtzY29yZUJ1Y2tldBISCgRyYW5rGAggASgF'
+    'UgRyYW5rEhcKB25vdGVfaWQYCSABKAlSBm5vdGVJZBIhCgxjYW5kaWRhdGVfaWQYCiABKAlSC2'
+    'NhbmRpZGF0ZUlkEh8KC3JldmlzaW9uX2lkGAsgASgJUgpyZXZpc2lvbklkEh0KCm1lc3NhZ2Vf'
+    'aWQYDCABKAlSCW1lc3NhZ2VJZBIoChB0b29sX2V2aWRlbmNlX2lkGA0gASgJUg50b29sRXZpZG'
+    'VuY2VJZBIfCgt0YXJnZXRfdGllchgOIAEoCVIKdGFyZ2V0VGllchI+CgtzZW5zaXRpdml0eRgP'
+    'IAEoDjIcLnR1cmluZy52MS5NZW1vcnlTZW5zaXRpdml0eVILc2Vuc2l0aXZpdHkSKQoQZGVzdG'
+    'luYXRpb25fa2luZBgQIAEoCVIPZGVzdGluYXRpb25LaW5kEjkKCmNyZWF0ZWRfYXQYESABKAsy'
+    'Gi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wUgljcmVhdGVkQXQ=');
+
+@$core.Deprecated('Use listMemoryTracesRequestDescriptor instead')
+const ListMemoryTracesRequest$json = {
+  '1': 'ListMemoryTracesRequest',
+  '2': [
+    {'1': 'session_id', '3': 1, '4': 1, '5': 9, '10': 'sessionId'},
+    {'1': 'run_id', '3': 2, '4': 1, '5': 9, '10': 'runId'},
+    {'1': 'note_id', '3': 3, '4': 1, '5': 9, '10': 'noteId'},
+    {
+      '1': 'event_kind',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryTraceEventKind',
+      '10': 'eventKind'
+    },
+    {
+      '1': 'page',
+      '3': 5,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.PageRequest',
+      '10': 'page'
+    },
+  ],
+};
+
+/// Descriptor for `ListMemoryTracesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMemoryTracesRequestDescriptor = $convert.base64Decode(
+    'ChdMaXN0TWVtb3J5VHJhY2VzUmVxdWVzdBIdCgpzZXNzaW9uX2lkGAEgASgJUglzZXNzaW9uSW'
+    'QSFQoGcnVuX2lkGAIgASgJUgVydW5JZBIXCgdub3RlX2lkGAMgASgJUgZub3RlSWQSPgoKZXZl'
+    'bnRfa2luZBgEIAEoDjIfLnR1cmluZy52MS5NZW1vcnlUcmFjZUV2ZW50S2luZFIJZXZlbnRLaW'
+    '5kEioKBHBhZ2UYBSABKAsyFi50dXJpbmcudjEuUGFnZVJlcXVlc3RSBHBhZ2U=');
+
+@$core.Deprecated('Use listMemoryTracesResponseDescriptor instead')
+const ListMemoryTracesResponse$json = {
+  '1': 'ListMemoryTracesResponse',
+  '2': [
+    {
+      '1': 'traces',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.MemoryTrace',
+      '10': 'traces'
+    },
+    {
+      '1': 'page',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.PageResponse',
+      '10': 'page'
+    },
+  ],
+};
+
+/// Descriptor for `ListMemoryTracesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listMemoryTracesResponseDescriptor = $convert.base64Decode(
+    'ChhMaXN0TWVtb3J5VHJhY2VzUmVzcG9uc2USLgoGdHJhY2VzGAEgAygLMhYudHVyaW5nLnYxLk'
+    '1lbW9yeVRyYWNlUgZ0cmFjZXMSKwoEcGFnZRgCIAEoCzIXLnR1cmluZy52MS5QYWdlUmVzcG9u'
+    'c2VSBHBhZ2U=');
+
+@$core.Deprecated('Use memoryTraceInputDescriptor instead')
+const MemoryTraceInput$json = {
+  '1': 'MemoryTraceInput',
+  '2': [
+    {
+      '1': 'event_kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryTraceEventKind',
+      '10': 'eventKind'
+    },
+    {
+      '1': 'source_kind',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryTraceSourceKind',
+      '10': 'sourceKind'
+    },
+    {'1': 'reason', '3': 3, '4': 1, '5': 9, '10': 'reason'},
+    {
+      '1': 'score_bucket',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.MemoryTraceScoreBucket',
+      '10': 'scoreBucket'
+    },
+    {'1': 'rank', '3': 5, '4': 1, '5': 5, '10': 'rank'},
+    {'1': 'message_id', '3': 6, '4': 1, '5': 9, '10': 'messageId'},
+    {'1': 'tool_evidence_id', '3': 7, '4': 1, '5': 9, '10': 'toolEvidenceId'},
+    {'1': 'target_tier', '3': 8, '4': 1, '5': 9, '10': 'targetTier'},
+  ],
+};
+
+/// Descriptor for `MemoryTraceInput`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List memoryTraceInputDescriptor = $convert.base64Decode(
+    'ChBNZW1vcnlUcmFjZUlucHV0Ej4KCmV2ZW50X2tpbmQYASABKA4yHy50dXJpbmcudjEuTWVtb3'
+    'J5VHJhY2VFdmVudEtpbmRSCWV2ZW50S2luZBJBCgtzb3VyY2Vfa2luZBgCIAEoDjIgLnR1cmlu'
+    'Zy52MS5NZW1vcnlUcmFjZVNvdXJjZUtpbmRSCnNvdXJjZUtpbmQSFgoGcmVhc29uGAMgASgJUg'
+    'ZyZWFzb24SRAoMc2NvcmVfYnVja2V0GAQgASgOMiEudHVyaW5nLnYxLk1lbW9yeVRyYWNlU2Nv'
+    'cmVCdWNrZXRSC3Njb3JlQnVja2V0EhIKBHJhbmsYBSABKAVSBHJhbmsSHQoKbWVzc2FnZV9pZB'
+    'gGIAEoCVIJbWVzc2FnZUlkEigKEHRvb2xfZXZpZGVuY2VfaWQYByABKAlSDnRvb2xFdmlkZW5j'
+    'ZUlkEh8KC3RhcmdldF90aWVyGAggASgJUgp0YXJnZXRUaWVy');
+
+@$core.Deprecated('Use recordMemoryTracesRequestDescriptor instead')
+const RecordMemoryTracesRequest$json = {
+  '1': 'RecordMemoryTracesRequest',
+  '2': [
+    {'1': 'run_id', '3': 1, '4': 1, '5': 9, '10': 'runId'},
+    {
+      '1': 'traces',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.MemoryTraceInput',
+      '10': 'traces'
+    },
+  ],
+};
+
+/// Descriptor for `RecordMemoryTracesRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recordMemoryTracesRequestDescriptor =
+    $convert.base64Decode(
+        'ChlSZWNvcmRNZW1vcnlUcmFjZXNSZXF1ZXN0EhUKBnJ1bl9pZBgBIAEoCVIFcnVuSWQSMwoGdH'
+        'JhY2VzGAIgAygLMhsudHVyaW5nLnYxLk1lbW9yeVRyYWNlSW5wdXRSBnRyYWNlcw==');
+
+@$core.Deprecated('Use recordMemoryTracesResponseDescriptor instead')
+const RecordMemoryTracesResponse$json = {
+  '1': 'RecordMemoryTracesResponse',
+  '2': [
+    {'1': 'recorded_count', '3': 1, '4': 1, '5': 5, '10': 'recordedCount'},
+  ],
+};
+
+/// Descriptor for `RecordMemoryTracesResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recordMemoryTracesResponseDescriptor =
+    $convert.base64Decode(
+        'ChpSZWNvcmRNZW1vcnlUcmFjZXNSZXNwb25zZRIlCg5yZWNvcmRlZF9jb3VudBgBIAEoBVINcm'
+        'Vjb3JkZWRDb3VudA==');
+
+@$core.Deprecated('Use recordToolEvidenceRequestDescriptor instead')
+const RecordToolEvidenceRequest$json = {
+  '1': 'RecordToolEvidenceRequest',
+  '2': [
+    {'1': 'run_id', '3': 1, '4': 1, '5': 9, '10': 'runId'},
+    {'1': 'tool_call_id', '3': 2, '4': 1, '5': 9, '10': 'toolCallId'},
+    {'1': 'server_name', '3': 3, '4': 1, '5': 9, '10': 'serverName'},
+    {'1': 'tool_name', '3': 4, '4': 1, '5': 9, '10': 'toolName'},
+    {'1': 'source_label', '3': 5, '4': 1, '5': 9, '10': 'sourceLabel'},
+    {'1': 'content', '3': 6, '4': 1, '5': 9, '10': 'content'},
+  ],
+};
+
+/// Descriptor for `RecordToolEvidenceRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recordToolEvidenceRequestDescriptor = $convert.base64Decode(
+    'ChlSZWNvcmRUb29sRXZpZGVuY2VSZXF1ZXN0EhUKBnJ1bl9pZBgBIAEoCVIFcnVuSWQSIAoMdG'
+    '9vbF9jYWxsX2lkGAIgASgJUgp0b29sQ2FsbElkEh8KC3NlcnZlcl9uYW1lGAMgASgJUgpzZXJ2'
+    'ZXJOYW1lEhsKCXRvb2xfbmFtZRgEIAEoCVIIdG9vbE5hbWUSIQoMc291cmNlX2xhYmVsGAUgAS'
+    'gJUgtzb3VyY2VMYWJlbBIYCgdjb250ZW50GAYgASgJUgdjb250ZW50');
+
+@$core.Deprecated('Use recordToolEvidenceResponseDescriptor instead')
+const RecordToolEvidenceResponse$json = {
+  '1': 'RecordToolEvidenceResponse',
+  '2': [
+    {'1': 'evidence_id', '3': 1, '4': 1, '5': 9, '10': 'evidenceId'},
+    {'1': 'recorded', '3': 2, '4': 1, '5': 8, '10': 'recorded'},
+  ],
+};
+
+/// Descriptor for `RecordToolEvidenceResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List recordToolEvidenceResponseDescriptor =
+    $convert.base64Decode(
+        'ChpSZWNvcmRUb29sRXZpZGVuY2VSZXNwb25zZRIfCgtldmlkZW5jZV9pZBgBIAEoCVIKZXZpZG'
+        'VuY2VJZBIaCghyZWNvcmRlZBgCIAEoCFIIcmVjb3JkZWQ=');

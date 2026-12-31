@@ -163,6 +163,30 @@ table in the same change that created it:
 - `memory_note_revision_evidence` — **cascade_owned**, source `sessions` (and
   cascading from `memory_note_revisions` and `messages`). Excerpt hashes linking
   a revision to supporting conversations/messages.
+- `memory_traces` — **cascade_owned**, source `sessions` (migration `0055`,
+  `MEM-012`). Strictly content-free lifecycle trace rows (closed enum kinds,
+  sources, reasons, score buckets, and opaque IDs — never private prose,
+  queries, or snippets), cascading on session, run, message, or tool-evidence
+  deletion, and exposed via `MemoryService.ListMemoryTraces`. Retained per
+  active session until session/message deletion; automatic age-based pruning is
+  deferred to `TUR-017`.
+- `tool_evidence` — **cascade_owned**, source `sessions` (migration `0055`,
+  `MEM-015`). Bounded, credential-redacted outputs from explicitly allowlisted
+  read-only tools (`web.fetch`, `web.search`, `github.get_issue`, `files.read`
+  by default, skipping sensitive file names like `.env`/`*.pem`/`*.key`;
+  configurable via `TURING_TOOL_EVIDENCE_ALLOWLIST`, hard-capped to read-only
+  non-secret tools), tagged `trust_class = 'external_tool_evidence'`, cascading
+  on both `sessions` and `agent_runs` (and explicitly removed on single-message
+  assistant-reply deletion too), never eligible for `MEM-009` extraction, never
+  trusted beliefs, propagating `FlowTaintLocalSandboxFiles` when `files.*`
+  evidence is recalled, and unconditionally excluded from remote egress today
+  (no public consent category unlocks remote tool-evidence egress). Retained
+  per active session until session/message deletion; age-based pruning is
+  deferred to `TUR-017`.
+- `tool_evidence_fts` — an **external-content FTS5 projection** over
+  `tool_evidence.content` with `AFTER INSERT`, `AFTER DELETE`, and `AFTER
+  UPDATE` triggers verified by the same behavioral delete guard as
+  `messages_fts` and `memory_notes_fts`.
 
 Two further boundaries, kept honest: `memory.remember` writes bounded
 distillations, refused legibly when over the limit rather than truncated, and

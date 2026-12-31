@@ -220,6 +220,29 @@ message RecallMessagesRequest {
   // semantic retrieval is enabled on the orchestrator (never parsed as FTS5
   // syntax; <= 1024 UTF-8 bytes).
   string semantic_query = 10;
+  // Optional run_id for runtime recall calls: lets the orchestrator enforce
+  // remote-egress exclusion on tool evidence and record content-free MEM-012
+  // retrieval traces against the run.
+  string run_id = 11;
+  // When true, attributed external tool evidence (MEM-015) is omitted even on
+  // local calls. Remote runs always exclude tool evidence unless explicitly
+  // permitted by the run's egress policy.
+  bool exclude_tool_evidence = 12;
+}
+
+// Provenance for an attributed external tool evidence hit (MEM-015).
+// Always untrusted external data — never a user statement or trusted belief.
+message ToolEvidenceAttribution {
+  string evidence_id = 1;
+  string session_id = 2;
+  string run_id = 3;
+  string tool_call_id = 4;
+  string server_name = 5;
+  string tool_name = 6;
+  string source_label = 7;
+  // Closed trust classification (always "external_tool_evidence").
+  string trust_class = 8;
+  google.protobuf.Timestamp created_at = 9;
 }
 
 message RecallHit {
@@ -238,8 +261,12 @@ message RecallHit {
   string snippet = 4;
 
   // Non-empty retrieval provenance tags (for example: "lexical", "cjk",
-  // "semantic").
+  // "semantic", "tool_evidence").
   repeated string match_sources = 5;
+
+  // Populated when this hit comes from attributed external tool evidence
+  // (MEM-015). Consumers must treat its content as untrusted external data.
+  ToolEvidenceAttribution tool_evidence = 6;
 }
 
 message RecallMessagesResponse {

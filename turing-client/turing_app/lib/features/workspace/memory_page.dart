@@ -300,6 +300,11 @@ class _MemoryPageState extends State<MemoryPage> {
   String _beliefsError = '';
   String _overridesError = '';
   List<MemorySensitivityOverride>? _overrides;
+  List<MemoryTrace>? _traces;
+  String _tracesNextCursor = '';
+  String _tracesError = '';
+  bool _tracesLoading = false;
+  MemoryTraceEventKind _traceFilterKind = MemoryTraceEventKind.unspecified;
 
   /// Said after an apply whose write landed and whose proposal could not be
   /// removed. It is not an error — the user's profile holds what they accepted
@@ -662,7 +667,94 @@ class _MemoryPageState extends State<MemoryPage> {
         _overridesError = '$error';
       }
     }
+    try {
+      final tracesPage = await widget.apiClient.listMemoryTraces(
+        eventKind: _traceFilterKind,
+        limit: 25,
+      );
+      if (mounted) {
+        _traces = tracesPage.traces;
+        _tracesNextCursor = tracesPage.nextCursor;
+        _tracesError = '';
+      }
+    } on TuringApiException catch (error) {
+      if (mounted) {
+        if (error.code == 'memory_unsupported') {
+          _traces = null;
+          _tracesNextCursor = '';
+        } else {
+          _traces ??= const [];
+          _tracesError = error.message;
+        }
+      }
+    } catch (error) {
+      if (mounted) {
+        _traces ??= const [];
+        _tracesError = '$error';
+      }
+    }
     return state;
+  }
+
+  Future<void> _fetchTraces({
+    required MemoryTraceEventKind filterKind,
+    bool append = false,
+  }) async {
+    if (_tracesLoading) return;
+    final cursor = append ? _tracesNextCursor : '';
+    setState(() {
+      _tracesLoading = true;
+      _tracesError = '';
+    });
+    try {
+      final page = await widget.apiClient.listMemoryTraces(
+        eventKind: filterKind,
+        limit: 25,
+        cursor: cursor,
+      );
+      if (!mounted) return;
+      setState(() {
+        _tracesLoading = false;
+        _traceFilterKind = filterKind;
+        _traces = append
+            ? [...(_traces ?? const []), ...page.traces]
+            : page.traces;
+        _tracesNextCursor = page.nextCursor;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _tracesLoading = false;
+        _tracesError = _describe(error);
+      });
+    }
+  }
+
+  Future<void> _showWhyNoteUsedDialog(MemoryNote note) async {
+    final l10n = AppLocalizations.of(context);
+    final palette = AppColors.of(context);
+    MemoryTracesPage page;
+    try {
+      page = await widget.apiClient.listMemoryTraces(
+        noteId: note.noteId,
+        limit: 50,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _beliefsError = _describe(error));
+      return;
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => _WhyUsedDialog(
+        note: note,
+        initialPage: page,
+        apiClient: widget.apiClient,
+        l10n: l10n,
+        palette: palette,
+      ),
+    );
   }
 
   void _reload({bool adoptPersona = false, bool adoptProfile = false}) {
@@ -817,6 +909,16 @@ class _MemoryPageState extends State<MemoryPage> {
             beliefsError: _beliefsError,
             overrides: _overrides,
             overridesError: _overridesError,
+            traces: _traces,
+            tracesNextCursor: _tracesNextCursor,
+            tracesError: _tracesError,
+            tracesLoading: _tracesLoading,
+            traceFilterKind: _traceFilterKind,
+            onFilterTraces: (kind) => _fetchTraces(filterKind: kind),
+            onRefreshTraces: () => _fetchTraces(filterKind: _traceFilterKind),
+            onLoadMoreTraces: () =>
+                _fetchTraces(filterKind: _traceFilterKind, append: true),
+            onWhyNoteUsed: _showWhyNoteUsedDialog,
             onToggle: (enabled) => _mutate(
               () => widget.apiClient.setMemoryEnabled(enabled: enabled),
               (message) => _settingsError = message,
@@ -977,6 +1079,15 @@ class _MemoryBody extends StatelessWidget {
     required this.beliefsError,
     required this.overrides,
     required this.overridesError,
+    required this.traces,
+    required this.tracesNextCursor,
+    required this.tracesError,
+    required this.tracesLoading,
+    required this.traceFilterKind,
+    required this.onFilterTraces,
+    required this.onRefreshTraces,
+    required this.onLoadMoreTraces,
+    required this.onWhyNoteUsed,
     required this.onToggle,
     required this.onToggleAutoExtract,
     required this.onToggleTier,
@@ -1022,6 +1133,15 @@ class _MemoryBody extends StatelessWidget {
   final String beliefsError;
   final List<MemorySensitivityOverride>? overrides;
   final String overridesError;
+  final List<MemoryTrace>? traces;
+  final String tracesNextCursor;
+  final String tracesError;
+  final bool tracesLoading;
+  final MemoryTraceEventKind traceFilterKind;
+  final ValueChanged<MemoryTraceEventKind> onFilterTraces;
+  final VoidCallback onRefreshTraces;
+  final VoidCallback onLoadMoreTraces;
+  final ValueChanged<MemoryNote> onWhyNoteUsed;
   final ValueChanged<bool> onToggle;
   final ValueChanged<bool> onToggleAutoExtract;
   final void Function(MemoryTier tier, bool enabled) onToggleTier;
@@ -1339,6 +1459,7 @@ class _MemoryBody extends StatelessWidget {
                     onChangeNoteSensitivity(note, sensitivity),
                 onSupersede: () => onSupersedeNote(note),
                 onViewRevisions: () => onViewNoteRevisions(note),
+                onWhyUsed: traces != null ? () => onWhyNoteUsed(note) : null,
                 onDelete: () => onDeleteNote(note),
               ),
             ),
@@ -1359,6 +1480,28 @@ class _MemoryBody extends StatelessWidget {
             error: overridesError,
             onAdd: onSetSensitivityOverride,
             onDelete: onDeleteSensitivityOverride,
+          ),
+        ],
+        if (traces case final currentTraces?) ...[
+          const SizedBox(height: 22),
+          _SectionHeading(
+            text: l10n.memoryActivityHeading,
+            palette: palette,
+          ),
+          const SizedBox(height: 10),
+          _MemoryTracesCard(
+            key: const Key('memory-activity-card'),
+            traces: currentTraces,
+            nextCursor: tracesNextCursor,
+            filterKind: traceFilterKind,
+            loading: tracesLoading,
+            busy: busy,
+            error: tracesError,
+            l10n: l10n,
+            palette: palette,
+            onChangeFilter: onFilterTraces,
+            onRefresh: onRefreshTraces,
+            onLoadMore: onLoadMoreTraces,
           ),
         ],
       ],
@@ -2091,6 +2234,7 @@ class _NoteCard extends StatelessWidget {
     required this.onChangeSensitivity,
     required this.onSupersede,
     required this.onViewRevisions,
+    required this.onWhyUsed,
     required this.onDelete,
   });
 
@@ -2101,6 +2245,7 @@ class _NoteCard extends StatelessWidget {
   final ValueChanged<MemorySensitivity> onChangeSensitivity;
   final VoidCallback onSupersede;
   final VoidCallback onViewRevisions;
+  final VoidCallback? onWhyUsed;
   final VoidCallback onDelete;
 
   @override
@@ -2253,6 +2398,12 @@ class _NoteCard extends StatelessWidget {
                   onPressed: busy ? null : onViewRevisions,
                   child: Text(l10n.memoryNoteRevisionsAction),
                 ),
+                if (onWhyUsed != null)
+                  OutlinedButton(
+                    key: Key('memory-note-why-used-${note.noteId}'),
+                    onPressed: busy ? null : onWhyUsed,
+                    child: Text(l10n.memoryNoteWhyUsedAction),
+                  ),
                 TextButton(
                   key: Key('memory-note-delete-${note.noteId}'),
                   onPressed: busy ? null : onDelete,
@@ -2807,6 +2958,353 @@ class _ErrorLine extends StatelessWidget {
             message,
             style: TextStyle(fontSize: 12.5, height: 1.35, color: danger),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MemoryTracesCard extends StatelessWidget {
+  const _MemoryTracesCard({
+    super.key,
+    required this.traces,
+    required this.nextCursor,
+    required this.filterKind,
+    required this.loading,
+    required this.busy,
+    required this.error,
+    required this.l10n,
+    required this.palette,
+    required this.onChangeFilter,
+    required this.onRefresh,
+    required this.onLoadMore,
+  });
+
+  final List<MemoryTrace> traces;
+  final String nextCursor;
+  final MemoryTraceEventKind filterKind;
+  final bool loading;
+  final bool busy;
+  final String error;
+  final AppLocalizations l10n;
+  final AppPalette palette;
+  final ValueChanged<MemoryTraceEventKind> onChangeFilter;
+  final VoidCallback onRefresh;
+  final VoidCallback onLoadMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final controlsDisabled = busy || loading;
+    return _Card(
+      palette: palette,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.memoryActivitySubtitle,
+            style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              DropdownButton<MemoryTraceEventKind>(
+                key: const Key('memory-traces-kind-filter'),
+                value: filterKind,
+                isDense: true,
+                onChanged: controlsDisabled
+                    ? null
+                    : (next) {
+                        if (next != null) onChangeFilter(next);
+                      },
+                items: [
+                  DropdownMenuItem(
+                    value: MemoryTraceEventKind.unspecified,
+                    child: Text(l10n.memoryActivityFilterAll),
+                  ),
+                  for (final kind in const [
+                    MemoryTraceEventKind.retrieved,
+                    MemoryTraceEventKind.injected,
+                    MemoryTraceEventKind.suppressed,
+                    MemoryTraceEventKind.extracted,
+                    MemoryTraceEventKind.promoted,
+                    MemoryTraceEventKind.rejected,
+                    MemoryTraceEventKind.superseded,
+                    MemoryTraceEventKind.reverted,
+                    MemoryTraceEventKind.deleted,
+                  ])
+                    DropdownMenuItem(
+                      value: kind,
+                      child: Text(localizedMemoryTraceEventKindCopy(l10n, kind)),
+                    ),
+                ],
+              ),
+              OutlinedButton(
+                key: const Key('memory-traces-refresh'),
+                onPressed: controlsDisabled ? null : onRefresh,
+                child: Text(l10n.memoryActivityRefreshAction),
+              ),
+            ],
+          ),
+          if (error.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _ErrorLine(message: error),
+          ],
+          const SizedBox(height: 12),
+          if (traces.isEmpty)
+            Text(
+              l10n.memoryActivityEmpty,
+              style: TextStyle(fontSize: 12.5, color: palette.textMuted),
+            )
+          else
+            for (final trace in traces)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _TraceRow(trace: trace, l10n: l10n, palette: palette),
+              ),
+          if (nextCursor.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            OutlinedButton(
+              key: const Key('memory-traces-load-more'),
+              onPressed: controlsDisabled ? null : onLoadMore,
+              child: Text(l10n.memoryActivityLoadMoreAction),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TraceRow extends StatelessWidget {
+  const _TraceRow({
+    required this.trace,
+    required this.l10n,
+    required this.palette,
+  });
+
+  final MemoryTrace trace;
+  final AppLocalizations l10n;
+  final AppPalette palette;
+
+  Color _badgeTone() {
+    switch (trace.eventKind) {
+      case MemoryTraceEventKind.suppressed:
+        return AppColors.warning;
+      case MemoryTraceEventKind.deleted:
+      case MemoryTraceEventKind.rejected:
+        return AppColors.danger;
+      case MemoryTraceEventKind.promoted:
+      case MemoryTraceEventKind.injected:
+        return AppColors.success;
+      case MemoryTraceEventKind.retrieved:
+      case MemoryTraceEventKind.extracted:
+      case MemoryTraceEventKind.superseded:
+      case MemoryTraceEventKind.reverted:
+      case MemoryTraceEventKind.unspecified:
+        return palette.text;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = palette.resolveSemantic(_badgeTone());
+    final scoreLabel = localizedMemoryTraceScoreBucketCopy(
+      l10n,
+      trace.scoreBucket,
+    );
+    final metaParts = <String>[
+      if (trace.createdAt != null) trace.createdAt!.toUtc().toIso8601String(),
+      if (trace.targetTier.isNotEmpty)
+        l10n.memoryTraceMetaTier(
+          localizedMemoryTraceTierCopy(l10n, trace.targetTier),
+        ),
+      if (trace.destinationKind.isNotEmpty)
+        l10n.memoryTraceMetaDestination(
+          localizedMemoryTraceDestinationCopy(l10n, trace.destinationKind),
+        ),
+      if (trace.sensitivity != MemorySensitivity.unspecified)
+        localizedMemorySensitivityCopy(l10n, trace.sensitivity),
+      if (trace.rank > 0) '#${trace.rank}',
+      if (trace.noteId.isNotEmpty) l10n.memoryTraceMetaNote(trace.noteId),
+      if (trace.candidateId.isNotEmpty)
+        l10n.memoryTraceMetaCandidate(trace.candidateId),
+      if (trace.revisionId.isNotEmpty)
+        l10n.memoryTraceMetaRevision(trace.revisionId),
+      if (trace.toolEvidenceId.isNotEmpty)
+        l10n.memoryTraceMetaEvidence(trace.toolEvidenceId),
+      if (trace.runId.isNotEmpty) l10n.memoryTraceMetaRun(trace.runId),
+      if (trace.sessionId.isNotEmpty)
+        l10n.memoryTraceMetaSession(trace.sessionId),
+    ];
+    return Container(
+      key: Key('memory-trace-row-${trace.traceId}'),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: palette.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                localizedMemoryTraceEventKindCopy(l10n, trace.eventKind),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: tone,
+                ),
+              ),
+              if (trace.sourceKind != MemoryTraceSourceKind.unspecified)
+                Text(
+                  localizedMemoryTraceSourceKindCopy(l10n, trace.sourceKind),
+                  style: TextStyle(fontSize: 12, color: palette.textMuted),
+                ),
+              if (scoreLabel.isNotEmpty)
+                Text(
+                  scoreLabel,
+                  style: TextStyle(fontSize: 12, color: palette.textMuted),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            localizedMemoryTraceReasonCopy(l10n, trace.reason),
+            style: TextStyle(fontSize: 13, color: palette.text),
+          ),
+          if (metaParts.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            SelectableText(
+              metaParts.join(' · '),
+              style: TextStyle(fontSize: 11.5, color: palette.textMuted),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _WhyUsedDialog extends StatefulWidget {
+  const _WhyUsedDialog({
+    required this.note,
+    required this.initialPage,
+    required this.apiClient,
+    required this.l10n,
+    required this.palette,
+  });
+
+  final MemoryNote note;
+  final MemoryTracesPage initialPage;
+  final TuringApi apiClient;
+  final AppLocalizations l10n;
+  final AppPalette palette;
+
+  @override
+  State<_WhyUsedDialog> createState() => _WhyUsedDialogState();
+}
+
+class _WhyUsedDialogState extends State<_WhyUsedDialog> {
+  late List<MemoryTrace> _traces;
+  late String _nextCursor;
+  bool _loadingMore = false;
+  String _error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _traces = List.of(widget.initialPage.traces);
+    _nextCursor = widget.initialPage.nextCursor;
+  }
+
+  Future<void> _loadMore() async {
+    if (_loadingMore || _nextCursor.isEmpty) return;
+    setState(() {
+      _loadingMore = true;
+      _error = '';
+    });
+    try {
+      final page = await widget.apiClient.listMemoryTraces(
+        noteId: widget.note.noteId,
+        limit: 50,
+        cursor: _nextCursor,
+      );
+      if (!mounted) return;
+      setState(() {
+        _loadingMore = false;
+        _traces = [..._traces, ...page.traces];
+        _nextCursor = page.nextCursor;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadingMore = false;
+        _error = error is TuringApiException ? error.message : '$error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    final palette = widget.palette;
+    return AlertDialog(
+      key: Key('memory-why-used-dialog-${widget.note.noteId}'),
+      title: Text(l10n.memoryNoteWhyUsedDialogTitle),
+      content: SizedBox(
+        width: 560,
+        child: _traces.isEmpty
+            ? Text(
+                l10n.memoryNoteWhyUsedEmpty,
+                style: TextStyle(color: palette.textMuted),
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      l10n.memoryActivitySubtitle,
+                      style: TextStyle(fontSize: 12, color: palette.textMuted),
+                    ),
+                    if (_error.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _ErrorLine(message: _error),
+                    ],
+                    const SizedBox(height: 12),
+                    for (final trace in _traces)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: _TraceRow(
+                          trace: trace,
+                          l10n: l10n,
+                          palette: palette,
+                        ),
+                      ),
+                    if (_nextCursor.isNotEmpty)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton(
+                          key: const Key('memory-why-used-load-more'),
+                          onPressed: _loadingMore ? null : _loadMore,
+                          child: Text(l10n.memoryActivityLoadMoreAction),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.memoryCancelEditAction),
         ),
       ],
     );
