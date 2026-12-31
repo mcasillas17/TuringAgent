@@ -33,7 +33,7 @@ func TestShippedSeedTemplatesLoadAsSpecified(t *testing.T) {
 		"research": {
 			tools:        []string{"files.*", "memory.read", "memory.search", "skill_view", "skills_list", "system.time", "web.*"},
 			memory:       MemoryRead,
-			maxToolCalls: 12,
+			maxToolCalls: 10,
 		},
 	}
 	if len(profiles) != len(expected) {

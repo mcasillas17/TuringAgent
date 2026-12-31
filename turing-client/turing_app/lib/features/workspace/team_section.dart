@@ -287,6 +287,7 @@ class _ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = _stateLabel(profile);
+    final limitsSummary = _limitsSummary(profile);
     // A file that does not parse cannot be turned on, but one that was on
     // before it broke can still be turned off.
     final canToggle =
@@ -399,6 +400,42 @@ class _ProfileCard extends StatelessWidget {
                   color: palette.textMuted,
                 ),
               ),
+            if (limitsSummary != null)
+              Text(
+                limitsSummary,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: palette.textMuted,
+                ),
+              ),
+            if (profile.isToolCallsClamped)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Tool calls capped at ${profile.effectiveMaxToolCalls} by '
+                  'the worker (profile asks for ${profile.maxToolCalls}).',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.5,
+                    color: palette.warning,
+                  ),
+                ),
+              ),
+            if (profile.isToolIterationsClamped)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  'Tool turns capped at ${profile.effectiveMaxToolIterations} '
+                  'by the worker (profile asks for '
+                  '${profile.maxToolIterations}).',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.5,
+                    color: palette.warning,
+                  ),
+                ),
+              ),
           ],
           for (final reason in profile.unavailableReasons)
             Padding(
@@ -424,6 +461,43 @@ class _ProfileCard extends StatelessWidget {
       ),
     );
   }
+
+  static String? _limitsSummary(AgentProfile profile) {
+    final effectiveParts = <String>[];
+    final declaredParts = <String>[];
+    if (!profile.isToolCallsClamped) {
+      if (profile.effectiveMaxToolCalls > 0) {
+        effectiveParts.add(
+          _count(profile.effectiveMaxToolCalls, 'tool call', 'tool calls'),
+        );
+      } else if (profile.maxToolCalls > 0) {
+        declaredParts.add(
+          _count(profile.maxToolCalls, 'tool call', 'tool calls'),
+        );
+      }
+    }
+    if (!profile.isToolIterationsClamped) {
+      if (profile.effectiveMaxToolIterations > 0) {
+        effectiveParts.add(
+          _count(profile.effectiveMaxToolIterations, 'tool turn', 'tool turns'),
+        );
+      } else if (profile.maxToolIterations > 0) {
+        declaredParts.add(
+          _count(profile.maxToolIterations, 'tool turn', 'tool turns'),
+        );
+      }
+    }
+    final segments = <String>[
+      if (effectiveParts.isNotEmpty) 'up to ${effectiveParts.join(', ')}',
+      if (declaredParts.isNotEmpty)
+        'asks for up to ${declaredParts.join(', ')}',
+    ];
+    if (segments.isEmpty) return null;
+    return 'Limits: ${segments.join('; ')}';
+  }
+
+  static String _count(int value, String singular, String plural) =>
+      '$value ${value == 1 ? singular : plural}';
 
   static (String, Color?) _stateLabel(AgentProfile profile) {
     switch (profile.state) {
@@ -542,10 +616,23 @@ class AgentProfileGrantSheet extends StatelessWidget {
             _GrantRow(label: 'Skills', value: _listOrNone(profile.skills)),
             _GrantRow(
               label: 'Tool calls per task',
-              value: profile.maxToolCalls > 0
-                  ? 'Asks for up to ${profile.maxToolCalls}; the worker\'s '
-                        'own limit still applies'
-                  : 'The worker\'s own limit',
+              value: _limitText(
+                declared: profile.maxToolCalls,
+                effective: profile.effectiveMaxToolCalls,
+                worker: profile.workerMaxToolCalls,
+                clamped: profile.isToolCallsClamped,
+              ),
+              warning: profile.isToolCallsClamped,
+            ),
+            _GrantRow(
+              label: 'Tool turns per task',
+              value: _limitText(
+                declared: profile.maxToolIterations,
+                effective: profile.effectiveMaxToolIterations,
+                worker: profile.workerMaxToolIterations,
+                clamped: profile.isToolIterationsClamped,
+              ),
+              warning: profile.isToolIterationsClamped,
             ),
             if (profile.unavailableReasons.isNotEmpty)
               _GrantRow(
@@ -573,6 +660,33 @@ class AgentProfileGrantSheet extends StatelessWidget {
 
   static String _listOrNone(List<String> values) =>
       values.isEmpty ? 'None' : values.join(', ');
+
+  static String _limitText({
+    required int declared,
+    required int effective,
+    required int worker,
+    required bool clamped,
+  }) {
+    if (clamped) {
+      return worker > 0
+          ? 'Up to $effective right now (profile asks for $declared, '
+                'capped by the worker\'s limit of $worker)'
+          : 'Up to $effective right now (profile asks for $declared, '
+                'capped by the worker\'s limit)';
+    }
+    if (declared > 0 && effective > 0) {
+      return worker > 0
+          ? 'Up to $effective (worker\'s limit is $worker)'
+          : 'Up to $effective';
+    }
+    if (declared > 0) {
+      return 'Asks for up to $declared; the worker\'s own limit still applies';
+    }
+    if (effective > 0) {
+      return 'Up to $effective (the worker\'s own limit)';
+    }
+    return 'The worker\'s own limit';
+  }
 
   static String _modelText(AgentProfile profile) {
     if (profile.model.isEmpty) {
@@ -611,10 +725,15 @@ class AgentProfileGrantSheet extends StatelessWidget {
 }
 
 class _GrantRow extends StatelessWidget {
-  const _GrantRow({required this.label, required this.value});
+  const _GrantRow({
+    required this.label,
+    required this.value,
+    this.warning = false,
+  });
 
   final String label;
   final String value;
+  final bool warning;
 
   @override
   Widget build(BuildContext context) {
@@ -638,7 +757,7 @@ class _GrantRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
-              color: palette.textMuted,
+              color: warning ? palette.warning : palette.textMuted,
             ),
           ),
         ],

@@ -115,6 +115,9 @@ func newHandler(cfg serverConfig) http.Handler {
 	mux.Handle("/internal/session-cleanup", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handleInternalSessionCleanup(w, r, filesTools, cfg.cleanupToken)
 	}))
+	mux.Handle("/internal/artifact-copy", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handleInternalArtifactCopy(w, r, filesTools, cfg.cleanupToken)
+	}))
 	// One registry per handler, so a cancellation can only ever reach a request
 	// this same server process is currently running.
 	inflight := newInflightRegistry(maxInflightCancellableRequests)

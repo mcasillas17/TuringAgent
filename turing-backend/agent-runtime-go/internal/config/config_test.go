@@ -113,6 +113,41 @@ func TestLoadFromEnvRejectsNonPositiveMaxToolCallsPerRun(t *testing.T) {
 	}
 }
 
+func TestLoadFromEnvMaxToolIterationsDefaultAndBounds(t *testing.T) {
+	cfg, err := LoadFromEnv(mapEnv(map[string]string{
+		"TURING_RUNTIME_TOKEN": "internal",
+	}))
+	if err != nil {
+		t.Fatalf("LoadFromEnv failed: %v", err)
+	}
+	if cfg.MaxToolIterations != 5 {
+		t.Fatalf("MaxToolIterations = %d, want default 5", cfg.MaxToolIterations)
+	}
+
+	cfg, err = LoadFromEnv(mapEnv(map[string]string{
+		"TURING_RUNTIME_TOKEN":       "internal",
+		"TURING_MAX_TOOL_ITERATIONS": "12",
+	}))
+	if err != nil {
+		t.Fatalf("LoadFromEnv(12) failed: %v", err)
+	}
+	if cfg.MaxToolIterations != 12 {
+		t.Fatalf("MaxToolIterations = %d, want 12", cfg.MaxToolIterations)
+	}
+
+	for _, value := range []string{"0", "-1", "65", "notanint"} {
+		t.Run(value, func(t *testing.T) {
+			_, err := LoadFromEnv(mapEnv(map[string]string{
+				"TURING_RUNTIME_TOKEN":       "internal",
+				"TURING_MAX_TOOL_ITERATIONS": value,
+			}))
+			if err == nil || !strings.Contains(err.Error(), "TURING_MAX_TOOL_ITERATIONS") {
+				t.Fatalf("LoadFromEnv(%q) error = %v, want TURING_MAX_TOOL_ITERATIONS validation error", value, err)
+			}
+		})
+	}
+}
+
 func TestLoadFromEnvDefaultsTimeouts(t *testing.T) {
 	cfg, err := LoadFromEnv(mapEnv(map[string]string{
 		"TURING_RUNTIME_TOKEN": "internal",

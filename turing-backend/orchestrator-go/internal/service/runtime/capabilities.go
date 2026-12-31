@@ -45,6 +45,8 @@ type registeredWorkerCapabilities struct {
 	maxConcurrentRuns           int
 	remoteEgressDecisionVersion int
 	teamProtocolVersion         int
+	maxToolCallsPerRun          int
+	maxToolIterations           int
 }
 
 func cloneRegisteredWorkerCapabilities(input *registeredWorkerCapabilities) *registeredWorkerCapabilities {
@@ -59,6 +61,8 @@ func cloneRegisteredWorkerCapabilities(input *registeredWorkerCapabilities) *reg
 		maxConcurrentRuns:           input.maxConcurrentRuns,
 		remoteEgressDecisionVersion: input.remoteEgressDecisionVersion,
 		teamProtocolVersion:         input.teamProtocolVersion,
+		maxToolCallsPerRun:          input.maxToolCallsPerRun,
+		maxToolIterations:           input.maxToolIterations,
 	}
 	for value := range input.agentIDs {
 		cloned.agentIDs[value] = struct{}{}
@@ -155,6 +159,12 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 		}
 		credentialRefs[credentialRef] = struct{}{}
 	}
+	if snapshot.GetMaxToolCallsPerRun() < 0 {
+		return nil, nil, fmt.Errorf("max_tool_calls_per_run must be non-negative")
+	}
+	if snapshot.GetMaxToolIterations() < 0 {
+		return nil, nil, fmt.Errorf("max_tool_iterations must be non-negative")
+	}
 	return &registeredWorkerCapabilities{
 		models:                      models,
 		agentIDs:                    agentIDs,
@@ -163,6 +173,8 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 		maxConcurrentRuns:           int(snapshot.GetMaxConcurrentRuns()),
 		remoteEgressDecisionVersion: int(snapshot.GetRemoteEgressDecisionVersion()),
 		teamProtocolVersion:         int(snapshot.GetTeamProtocolVersion()),
+		maxToolCallsPerRun:          int(snapshot.GetMaxToolCallsPerRun()),
+		maxToolIterations:           int(snapshot.GetMaxToolIterations()),
 	}, discovered, nil
 }
 
@@ -475,9 +487,9 @@ func (s *Server) LiveToolNames() []string {
 	return tools
 }
 
-func (s *Server) EgressToolNames(route repository.RoutingRequirements) []string {
+func (s *Server) matchingRoutingCandidates(route repository.RoutingRequirements) []routingCandidate {
 	candidates := s.liveRoutingCandidates(time.Now().UTC())
-	candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+	return filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 		if _, ok := capabilities.agentIDs[route.AgentID]; !ok {
 			return false
 		}
@@ -516,6 +528,10 @@ func (s *Server) EgressToolNames(route repository.RoutingRequirements) []string 
 		}
 		return capabilities.maxConcurrentRuns >= minimumCapacity
 	})
+}
+
+func (s *Server) EgressToolNames(route repository.RoutingRequirements) []string {
+	candidates := s.matchingRoutingCandidates(route)
 	if len(candidates) == 0 {
 		return nil
 	}
@@ -536,6 +552,33 @@ func (s *Server) EgressToolNames(route repository.RoutingRequirements) []string 
 	}
 	sort.Strings(tools)
 	return tools
+}
+
+// RouteMaxToolCalls returns the tightest per-run tool-call ceiling advertised
+// by live workers matching route, or 0 when no matching worker advertises one.
+func (s *Server) RouteMaxToolCalls(route repository.RoutingRequirements) int {
+	limit := 0
+	for _, candidate := range s.matchingRoutingCandidates(route) {
+		workerCap := candidate.capabilities.maxToolCallsPerRun
+		if workerCap > 0 && (limit == 0 || workerCap < limit) {
+			limit = workerCap
+		}
+	}
+	return limit
+}
+
+// RouteMaxToolIterations returns the tightest per-run tool-iteration ceiling
+// advertised by live workers matching route, or 0 when no matching worker
+// advertises one.
+func (s *Server) RouteMaxToolIterations(route repository.RoutingRequirements) int {
+	limit := 0
+	for _, candidate := range s.matchingRoutingCandidates(route) {
+		workerCap := candidate.capabilities.maxToolIterations
+		if workerCap > 0 && (limit == 0 || workerCap < limit) {
+			limit = workerCap
+		}
+	}
+	return limit
 }
 
 func (s *Server) AgentAvailable(agentID turingv1.AgentId) bool {

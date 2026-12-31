@@ -14,14 +14,14 @@ func TestMapJobSendsTheSpecialistContract(t *testing.T) {
 		AgentID: "general_assistant", SelectedTools: []string{"files/files.read"},
 		AgentProfile: &repository.AgentProfileSnapshot{
 			ProfileID: "research", Revision: "rev-1", DisplayName: "Research", Emoji: "🔬",
-			Instructions: "Find sources.", MaxToolCalls: 4,
+			Instructions: "Find sources.", MaxToolCalls: 4, MaxToolIterations: 3,
 		},
 		EnforceSelectedTools: true,
 		SkipAutomaticRecall:  true,
 	})
 	want := &turingv1.AgentProfileSnapshot{
 		ProfileId: "research", Revision: "rev-1", DisplayName: "Research", Emoji: "🔬",
-		Instructions: "Find sources.", MaxToolCalls: 4,
+		Instructions: "Find sources.", MaxToolCalls: 4, MaxToolIterations: 3,
 	}
 	if !proto.Equal(mapped.GetAgentProfile(), want) {
 		t.Fatalf("agent profile = %v, want %v", mapped.GetAgentProfile(), want)

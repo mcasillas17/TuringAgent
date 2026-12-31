@@ -186,7 +186,10 @@ type Job struct {
 	// run that is not a delegated task.
 	DelegationProfileID       string
 	DelegationProfileRevision string
-	StartedEvent              Event
+	// ContinuesRunID is the parent run ID when this job is a delegation join's
+	// continuation run, or empty otherwise.
+	ContinuesRunID string
+	StartedEvent   Event
 	// DelegationEvents are what starting a delegated task reported on its
 	// parent's stream.
 	DelegationEvents []Event
@@ -195,12 +198,13 @@ type Job struct {
 // AgentProfileSnapshot is the specialist a delegated job runs as, frozen when
 // the delegation was created so a later profile edit cannot rewrite it.
 type AgentProfileSnapshot struct {
-	ProfileID    string `json:"profileId"`
-	Revision     string `json:"revision"`
-	DisplayName  string `json:"displayName"`
-	Emoji        string `json:"emoji"`
-	Instructions string `json:"instructions"`
-	MaxToolCalls int    `json:"maxToolCalls"`
+	ProfileID         string `json:"profileId"`
+	Revision          string `json:"revision"`
+	DisplayName       string `json:"displayName"`
+	Emoji             string `json:"emoji"`
+	Instructions      string `json:"instructions"`
+	MaxToolCalls      int    `json:"maxToolCalls"`
+	MaxToolIterations int    `json:"maxToolIterations,omitempty"`
 }
 
 // PinnedPersonaSnapshot and PinnedProfileSnapshot are the frozen halves of one
@@ -1466,7 +1470,8 @@ func claimProbeQuery(attendedOnly bool, routingFilter string) string {
 			j.payload_json,
 			j.attempt,
 			COALESCE(task.profile_id, ''),
-			COALESCE(task.profile_revision, '')
+			COALESCE(task.profile_revision, ''),
+			COALESCE(r.continues_run_id, '')
 		FROM jobs j
 		JOIN agent_runs r ON r.id = j.run_id
 		LEFT JOIN delegations task ON task.child_run_id = r.id
@@ -1498,10 +1503,11 @@ func claimProbeQuery(attendedOnly bool, routingFilter string) string {
 					)
 			)
 			-- A delegated task waiting for the user's consent to tools that
-			-- leave the machine is not run until they decide, and one whose
-			-- specialist no longer holds the grant it was created under is
-			-- not run at all: a revocation batch withdraws it.
-			AND (task.id IS NULL OR (task.egress_consent <> 'pending' AND ` + delegationGrantHeldSQL("task") + `))` + routingFilter + `
+			-- leave the machine is not run until they decide, one whose
+			-- sandbox file handoff is still copying is held until ready, and
+			-- one whose specialist no longer holds the grant it was created
+			-- under is not run at all: a revocation batch withdraws it.
+			AND (task.id IS NULL OR (task.egress_consent <> 'pending' AND task.handoff_state IN ('', 'ready') AND ` + delegationGrantHeldSQL("task") + `))` + routingFilter + `
 		ORDER BY j.created_at_ns, j.id
 		LIMIT 1
 	`
@@ -1535,6 +1541,7 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 			&candidate.Attempt,
 			&candidate.DelegationProfileID,
 			&candidate.DelegationProfileRevision,
+			&candidate.ContinuesRunID,
 		); err != nil {
 			return Job{}, err
 		}

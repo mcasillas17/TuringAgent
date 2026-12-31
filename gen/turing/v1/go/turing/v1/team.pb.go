@@ -234,9 +234,25 @@ type AgentProfile struct {
 	// Declared tools that leave the machine (connected-account integrations
 	// and remote MCP servers), qualified as server/tool. A delegated run
 	// receives them only after the user consents for that one task.
-	ConsentTools  []string `protobuf:"bytes,21,rep,name=consent_tools,json=consentTools,proto3" json:"consent_tools,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ConsentTools []string `protobuf:"bytes,21,rep,name=consent_tools,json=consentTools,proto3" json:"consent_tools,omitempty"`
+	// The per-run tool-call limit a delegated run would actually receive now,
+	// after applying live workers' TURING_MAX_TOOL_CALLS_PER_RUN ceiling.
+	// Zero when no live worker on the profile's route advertises a ceiling.
+	EffectiveMaxToolCalls int32 `protobuf:"varint,22,opt,name=effective_max_tool_calls,json=effectiveMaxToolCalls,proto3" json:"effective_max_tool_calls,omitempty"`
+	// The tightest per-run tool-call ceiling advertised by live workers on the
+	// profile's route. Zero when none advertise one.
+	WorkerMaxToolCalls int32 `protobuf:"varint,23,opt,name=worker_max_tool_calls,json=workerMaxToolCalls,proto3" json:"worker_max_tool_calls,omitempty"`
+	// The declared tool-iteration limit. Zero means the worker's own limit.
+	MaxToolIterations int32 `protobuf:"varint,24,opt,name=max_tool_iterations,json=maxToolIterations,proto3" json:"max_tool_iterations,omitempty"`
+	// The per-run tool-iteration limit a delegated run would actually receive
+	// now, after applying live workers' TURING_MAX_TOOL_ITERATIONS ceiling.
+	// Zero when no live worker on the profile's route advertises a ceiling.
+	EffectiveMaxToolIterations int32 `protobuf:"varint,25,opt,name=effective_max_tool_iterations,json=effectiveMaxToolIterations,proto3" json:"effective_max_tool_iterations,omitempty"`
+	// The tightest per-run tool-iteration ceiling advertised by live workers on
+	// the profile's route. Zero when none advertise one.
+	WorkerMaxToolIterations int32 `protobuf:"varint,26,opt,name=worker_max_tool_iterations,json=workerMaxToolIterations,proto3" json:"worker_max_tool_iterations,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *AgentProfile) Reset() {
@@ -414,6 +430,41 @@ func (x *AgentProfile) GetConsentTools() []string {
 		return x.ConsentTools
 	}
 	return nil
+}
+
+func (x *AgentProfile) GetEffectiveMaxToolCalls() int32 {
+	if x != nil {
+		return x.EffectiveMaxToolCalls
+	}
+	return 0
+}
+
+func (x *AgentProfile) GetWorkerMaxToolCalls() int32 {
+	if x != nil {
+		return x.WorkerMaxToolCalls
+	}
+	return 0
+}
+
+func (x *AgentProfile) GetMaxToolIterations() int32 {
+	if x != nil {
+		return x.MaxToolIterations
+	}
+	return 0
+}
+
+func (x *AgentProfile) GetEffectiveMaxToolIterations() int32 {
+	if x != nil {
+		return x.EffectiveMaxToolIterations
+	}
+	return 0
+}
+
+func (x *AgentProfile) GetWorkerMaxToolIterations() int32 {
+	if x != nil {
+		return x.WorkerMaxToolIterations
+	}
+	return 0
 }
 
 type ListAgentProfilesRequest struct {
@@ -1414,7 +1465,7 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\x14turing/v1/team.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x16turing/v1/common.proto\"G\n" +
 	"\x19AgentProfileToolExclusion\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xfd\x05\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"\x99\b\n" +
 	"\fAgentProfile\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x12\x12\n" +
@@ -1439,7 +1490,12 @@ const file_turing_v1_team_proto_rawDesc = "" +
 	"\x0eexcluded_tools\x18\x13 \x03(\v2$.turing.v1.AgentProfileToolExclusionR\rexcludedTools\x12\x1f\n" +
 	"\vparse_error\x18\x14 \x01(\tR\n" +
 	"parseError\x12#\n" +
-	"\rconsent_tools\x18\x15 \x03(\tR\fconsentTools\"\x1a\n" +
+	"\rconsent_tools\x18\x15 \x03(\tR\fconsentTools\x127\n" +
+	"\x18effective_max_tool_calls\x18\x16 \x01(\x05R\x15effectiveMaxToolCalls\x121\n" +
+	"\x15worker_max_tool_calls\x18\x17 \x01(\x05R\x12workerMaxToolCalls\x12.\n" +
+	"\x13max_tool_iterations\x18\x18 \x01(\x05R\x11maxToolIterations\x12A\n" +
+	"\x1deffective_max_tool_iterations\x18\x19 \x01(\x05R\x1aeffectiveMaxToolIterations\x12;\n" +
+	"\x1aworker_max_tool_iterations\x18\x1a \x01(\x05R\x17workerMaxToolIterations\"\x1a\n" +
 	"\x18ListAgentProfilesRequest\"P\n" +
 	"\x19ListAgentProfilesResponse\x123\n" +
 	"\bprofiles\x18\x01 \x03(\v2\x17.turing.v1.AgentProfileR\bprofiles\"X\n" +

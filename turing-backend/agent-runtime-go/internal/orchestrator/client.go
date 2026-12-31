@@ -139,11 +139,12 @@ func (c *Client) SearchMessages(
 		out = append(out, memory.Excerpt{
 			// Carry the row id through: recall dedupes on it, and two distinct rows
 			// can share a session, a timestamp and a body.
-			MessageID: message.GetMessageId(),
-			SessionID: message.GetSessionId(),
-			Role:      role,
-			Content:   message.GetContent(),
-			CreatedAt: message.GetCreatedAt().AsTime(),
+			MessageID:   message.GetMessageId(),
+			SessionID:   message.GetSessionId(),
+			Role:        role,
+			ContentType: message.GetContentType(),
+			Content:     message.GetContent(),
+			CreatedAt:   message.GetCreatedAt().AsTime(),
 		})
 	}
 	return out, nil

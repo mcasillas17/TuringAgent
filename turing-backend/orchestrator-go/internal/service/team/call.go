@@ -2,11 +2,15 @@ package team
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
+	"path"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
@@ -66,12 +70,27 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 		return nil, status.Error(codes.FailedPrecondition, "this run no longer holds its assignment")
 	}
 	// A retry of a call that already delegated answers with what it created,
-	// whatever has changed since, and spends nothing.
+	// whatever has changed since, and spends nothing. If a prior attempt died
+	// while its sandbox file handoff was still pending, finish the idempotent
+	// copy before returning.
 	if existing, found, err := s.repo.DelegationForToolCall(ctx, runID, req.GetToolCallId()); err != nil {
 		return nil, status.Error(codes.Internal, "read delegation failed")
 	} else if found {
 		if existing.ArgsHash != argsHash {
 			return nil, status.Error(codes.FailedPrecondition, repository.ErrDelegationArgumentsChanged.Error())
+		}
+		switch existing.HandoffState {
+		case repository.DelegationHandoffStatePending:
+			copies, err := s.repo.DelegationHandoffCopies(ctx, existing.ID)
+			if err != nil {
+				return nil, status.Error(codes.Internal, "resolve pending sandbox handoff failed")
+			}
+			if err := s.completeParentHandoff(ctx, existing, copies, nil); err != nil {
+				return nil, err
+			}
+			s.nudgeDispatch(ctx, existing.ChildRunID)
+		case repository.DelegationHandoffStateFailed:
+			return nil, status.Error(codes.FailedPrecondition, "sandbox file handoff failed for this delegation")
 		}
 		return delegationResult(existing)
 	}
@@ -119,25 +138,124 @@ func (s *Server) CallTeamTool(ctx context.Context, req *turingv1.CallTeamToolReq
 		return nil, status.Error(codes.FailedPrecondition, "this run no longer holds its assignment")
 	case errors.Is(err, repository.ErrDelegationArgumentsChanged), errors.Is(err, repository.ErrDelegationPolicyChanged),
 		errors.Is(err, repository.ErrDelegationProfileChanged), errors.Is(err, repository.ErrDelegationCapReached),
-		errors.Is(err, repository.ErrTeamNameCollision):
+		errors.Is(err, repository.ErrTeamNameCollision), errors.Is(err, repository.ErrDelegationHandoffArtifactNotFound):
 		return nil, status.Error(codes.FailedPrecondition, err.Error())
 	case err != nil:
 		return nil, status.Error(codes.Internal, "create delegation failed")
+	}
+	if len(created.HandoffCopies) > 0 {
+		if err := s.completeParentHandoff(ctx, created.Delegation, created.HandoffCopies, created.Events); err != nil {
+			return nil, err
+		}
+	} else if created.Replayed && created.Delegation.HandoffState == repository.DelegationHandoffStatePending {
+		copies, err := s.repo.DelegationHandoffCopies(ctx, created.Delegation.ID)
+		if err != nil {
+			return nil, status.Error(codes.Internal, "resolve pending sandbox handoff failed")
+		}
+		if err := s.completeParentHandoff(ctx, created.Delegation, copies, nil); err != nil {
+			return nil, err
+		}
+	} else if created.Replayed && created.Delegation.HandoffState == repository.DelegationHandoffStateFailed {
+		return nil, status.Error(codes.FailedPrecondition, "sandbox file handoff failed for this delegation")
 	}
 	if s.events != nil {
 		for _, event := range created.Events {
 			s.events.Publish(events.FromRepositoryEvent(event))
 		}
 	}
+	s.nudgeDispatch(ctx, created.Delegation.ChildRunID)
+	return delegationResult(created.Delegation)
+}
+
+func (s *Server) nudgeDispatch(ctx context.Context, childRunID string) {
+	if s.routes == nil {
+		return
+	}
 	// The child is durable either way; this only lets a free worker claim it
 	// now instead of at the next dispatch. Both are idempotent.
 	if err := s.routes.DispatchPending(context.WithoutCancel(ctx)); err != nil {
-		log.Printf("team: dispatch delegated run %s: %v", created.Delegation.ChildRunID, err)
+		log.Printf("team: dispatch delegated run %s: %v", childRunID, err)
 	}
 	if err := s.routes.RefreshPendingRoutingState(context.WithoutCancel(ctx), "delegation enqueued"); err != nil {
-		log.Printf("team: refresh routing state for delegated run %s: %v", created.Delegation.ChildRunID, err)
+		log.Printf("team: refresh routing state for delegated run %s: %v", childRunID, err)
 	}
-	return delegationResult(created.Delegation)
+}
+
+// completeParentHandoff copies the reserved parent sandbox files read-only into
+// the child workspace via mcp-files and finalizes the child's manifest rows.
+// On failure, it fails the queued child run (keeping the child's manifest
+// reservations so session deletion removes any partial copy) and publishes all
+// committed events.
+func (s *Server) completeParentHandoff(
+	ctx context.Context,
+	delegation repository.Delegation,
+	copies []repository.DelegationArtifactCopy,
+	createdEvents []repository.Event,
+) error {
+	if s.artifactCopier == nil {
+		return status.Error(codes.FailedPrecondition, "sandbox file handoff is not configured")
+	}
+	files := make([]ArtifactCopyFile, 0, len(copies))
+	artifactIDs := make([]string, 0, len(copies))
+	for _, item := range copies {
+		files = append(files, ArtifactCopyFile{
+			LogicalPath:        item.LogicalPath,
+			TargetLogicalPath:  item.TargetLogicalPath,
+			SourcePhysicalPath: item.SourcePhysicalPath,
+		})
+		artifactIDs = append(artifactIDs, item.ArtifactID)
+	}
+	failAndPublish := func() {
+		failed, failErr := s.repo.FailDelegationHandoff(context.WithoutCancel(ctx), delegation.ID, delegation.ChildRunID)
+		if failErr != nil {
+			log.Printf("team: fail handoff for delegation %s: %v", delegation.ID, failErr)
+		}
+		if s.events != nil {
+			for _, event := range createdEvents {
+				s.events.Publish(events.FromRepositoryEvent(event))
+			}
+			for _, event := range failed.Events {
+				s.events.Publish(events.FromRepositoryEvent(event))
+			}
+			for _, event := range failed.Delegation {
+				s.events.Publish(events.FromRepositoryEvent(event))
+			}
+		}
+		if failed.ContinuationRunID != "" {
+			s.nudgeDispatch(ctx, failed.ContinuationRunID)
+		}
+	}
+	if err := s.artifactCopier.CopySessionArtifacts(ctx, ArtifactCopyRequest{
+		SourceSessionID: delegation.ParentSessionID,
+		TargetSessionID: delegation.ChildSessionID,
+		TargetRunID:     delegation.ChildRunID,
+		Files:           files,
+	}); err != nil {
+		failAndPublish()
+		return status.Error(codes.FailedPrecondition, "failed to copy sandbox files into the specialist's workspace")
+	}
+	if err := s.repo.CompleteDelegationHandoff(
+		context.WithoutCancel(ctx),
+		delegation.ID,
+		delegation.ChildSessionID,
+		delegation.ChildRunID,
+		artifactIDs,
+	); err != nil {
+		if errors.Is(err, repository.ErrSessionDeleting) {
+			// A concurrent session deletion raced the HTTP copy: immediately
+			// remove any files that landed in the child's namespace so nothing
+			// survives withdrawal.
+			var generation int64 = 1
+			if state, stateErr := s.repo.SessionWithdrawalState(context.WithoutCancel(ctx), delegation.ChildSessionID); stateErr == nil && state.DeletionGeneration > 0 {
+				generation = state.DeletionGeneration
+			}
+			s.cleanupRacedSessionCopy(ctx, delegation.ChildSessionID, generation)
+			return status.Error(codes.FailedPrecondition, "session is being deleted")
+		}
+		failAndPublish()
+		return status.Error(codes.Internal, "finalize sandbox file handoff failed")
+	}
+	return nil
 }
 
 // admitDelegation runs the read-only gates and resolves the child the call
@@ -147,10 +265,11 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 	if !s.enabled {
 		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, "the team is turned off")
 	}
-	agent, task, briefContext, err := delegationArguments(args)
+	parsed, err := delegationArguments(args)
 	if err != nil {
 		return repository.CreateDelegationInput{}, status.Error(codes.InvalidArgument, err.Error())
 	}
+	agent, task, briefContext := parsed.agent, parsed.task, parsed.briefContext
 	// The repository freezes a roster only onto an attended run on a local
 	// model, never an external agent's, and, when a decision froze the run's
 	// tools, only if that set names team.delegate. The run's roster therefore
@@ -192,6 +311,11 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 		return repository.CreateDelegationInput{}, status.Error(codes.FailedPrecondition, repository.ErrDelegationCapReached.Error())
 	}
 	tools := resolved.GetResolvedTools()
+	if len(parsed.files) > 0 {
+		if err := s.validateFileHandoff(ctx, runID, entry.Name, tools, parsed.files); err != nil {
+			return repository.CreateDelegationInput{}, err
+		}
+	}
 	// The profile is active, so each requires pattern is met; one met only by
 	// a tool behind consent is one declining leaves the task without.
 	required := false
@@ -208,7 +332,7 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 	}); err != nil {
 		return repository.CreateDelegationInput{}, err
 	}
-	brief, err := backendegress.FrameDelegationBrief(task, briefContext)
+	brief, err := backendegress.FrameDelegationBriefWithFiles(task, briefContext, parsed.files)
 	if err != nil {
 		return repository.CreateDelegationInput{}, status.Error(codes.Internal, "frame the brief failed")
 	}
@@ -218,46 +342,182 @@ func (s *Server) admitDelegation(ctx context.Context, runID string, args map[str
 		Profile: repository.AgentProfileSnapshot{
 			ProfileID: profile.ID, Revision: entry.Revision, DisplayName: profile.Name, Emoji: profile.Emoji,
 			Instructions: profile.Instructions, MaxToolCalls: profile.MaxToolCalls,
+			MaxToolIterations: profile.MaxToolIterations,
 		},
-		SkillPatterns:  profile.Skills,
-		ModelProvider:  childProvider,
-		Model:          resolved.GetResolvedModel(),
-		SelectedTools:  tools,
-		Brief:          brief,
-		Task:           task,
-		EgressTools:    resolved.GetConsentTools(),
-		EgressRequired: required,
+		SkillPatterns:      profile.Skills,
+		ModelProvider:      childProvider,
+		Model:              resolved.GetResolvedModel(),
+		SelectedTools:      tools,
+		Brief:              brief,
+		Task:               task,
+		EgressTools:        resolved.GetConsentTools(),
+		EgressRequired:     required,
+		IncludeUserMessage: parsed.includeUserMessage,
+		HandoffFiles:       parsed.files,
 	}, nil
+}
+
+func (s *Server) validateFileHandoff(ctx context.Context, runID, specialistName string, specialistTools, files []string) error {
+	if s.artifactCopier == nil {
+		return status.Error(codes.FailedPrecondition, "sandbox file handoff is not configured")
+	}
+	if !specialistHasFileReadTool(specialistTools) {
+		return status.Error(codes.FailedPrecondition, fmt.Sprintf("%s has no sandbox file-reading tool", specialistName))
+	}
+	policy, enabled, found, err := s.repo.GetToolPolicy(ctx, "files", "files.read")
+	if err != nil {
+		return status.Error(codes.Internal, "read files.read policy failed")
+	}
+	if found && (!enabled || policy == "disabled") {
+		return status.Error(codes.FailedPrecondition, "files.read is disabled")
+	}
+	selection, err := s.repo.RunToolSelection(ctx, runID)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return status.Error(codes.Internal, "read parent tool selection failed")
+	}
+	if err == nil && !selection.Allows("files/files.read") {
+		return status.Error(codes.FailedPrecondition, "this run may not read sandbox files")
+	}
+	parentSessionID, err := s.repo.ParentSessionForRun(ctx, runID)
+	if err != nil {
+		return status.Error(codes.Internal, "read parent session failed")
+	}
+	for _, file := range files {
+		if _, err := s.repo.LatestOwnedSandboxArtifact(ctx, parentSessionID, file); errors.Is(err, repository.ErrSandboxArtifactNotFound) {
+			return status.Errorf(codes.FailedPrecondition, "%s: %s", repository.ErrDelegationHandoffArtifactNotFound.Error(), file)
+		} else if err != nil {
+			return status.Error(codes.Internal, "inspect parent sandbox artifacts failed")
+		}
+	}
+	return nil
+}
+
+func specialistHasFileReadTool(tools []string) bool {
+	for _, tool := range tools {
+		switch tool {
+		case "files/files.read", "files/files.list", "files/files.search":
+			return true
+		}
+	}
+	return false
+}
+
+type parsedDelegationArgs struct {
+	agent              string
+	task               string
+	briefContext       string
+	files              []string
+	includeUserMessage bool
 }
 
 // delegationArguments refuses anything team.delegate does not declare. The
 // messages are this package's own words, never the caller's bytes.
-func delegationArguments(args map[string]any) (agent, task, briefContext string, err error) {
+func delegationArguments(args map[string]any) (parsedDelegationArgs, error) {
 	for name := range args {
-		if name != "agent" && name != "task" && name != "context" {
-			return "", "", "", errors.New("team.delegate takes only these arguments: agent, task, context")
+		switch name {
+		case "agent", "task", "context", "files", "include_user_message":
+		default:
+			return parsedDelegationArgs{}, errors.New("team.delegate takes only these arguments: agent, task, context, files, include_user_message")
 		}
 	}
 	agent, ok := args["agent"].(string)
 	if !ok || agent == "" {
-		return "", "", "", errors.New("agent must name a specialist on the team")
+		return parsedDelegationArgs{}, errors.New("agent must name a specialist on the team")
 	}
-	task, ok = args["task"].(string)
+	task, ok := args["task"].(string)
 	if !ok || strings.TrimSpace(task) == "" {
-		return "", "", "", errors.New("task is required")
+		return parsedDelegationArgs{}, errors.New("task is required")
 	}
 	if len(task) > backendegress.DelegationBriefMaxTaskBytes {
-		return "", "", "", fmt.Errorf("task is at most %d bytes of UTF-8", backendegress.DelegationBriefMaxTaskBytes)
+		return parsedDelegationArgs{}, fmt.Errorf("task is at most %d bytes of UTF-8", backendegress.DelegationBriefMaxTaskBytes)
 	}
+	var briefContext string
 	if raw, present := args["context"]; present {
 		if briefContext, ok = raw.(string); !ok {
-			return "", "", "", errors.New("context must be text")
+			return parsedDelegationArgs{}, errors.New("context must be text")
 		}
 	}
 	if len(briefContext) > backendegress.DelegationBriefMaxContextBytes {
-		return "", "", "", fmt.Errorf("context is at most %d bytes of UTF-8", backendegress.DelegationBriefMaxContextBytes)
+		return parsedDelegationArgs{}, fmt.Errorf("context is at most %d bytes of UTF-8", backendegress.DelegationBriefMaxContextBytes)
 	}
-	return agent, task, briefContext, nil
+	var includeUserMessage bool
+	if raw, present := args["include_user_message"]; present {
+		if includeUserMessage, ok = raw.(bool); !ok {
+			return parsedDelegationArgs{}, errors.New("include_user_message must be true or false")
+		}
+	}
+	var files []string
+	if raw, present := args["files"]; present {
+		items, ok := raw.([]any)
+		if !ok {
+			return parsedDelegationArgs{}, errors.New("files must be a list of relative sandbox file paths")
+		}
+		if len(items) > backendegress.DelegationHandoffMaxFiles {
+			return parsedDelegationArgs{}, fmt.Errorf("files may name at most %d paths", backendegress.DelegationHandoffMaxFiles)
+		}
+		seen := make(map[string]struct{}, len(items))
+		files = make([]string, 0, len(items))
+		for _, item := range items {
+			rawPath, ok := item.(string)
+			if !ok {
+				return parsedDelegationArgs{}, errors.New("each entry in files must be a string path")
+			}
+			clean, err := normalizeHandoffPath(rawPath)
+			if err != nil {
+				return parsedDelegationArgs{}, err
+			}
+			key := strings.ToLower(clean)
+			if _, dup := seen[key]; dup {
+				return parsedDelegationArgs{}, errors.New("files must not contain duplicate paths")
+			}
+			seen[key] = struct{}{}
+			files = append(files, clean)
+		}
+	}
+	return parsedDelegationArgs{
+		agent:              agent,
+		task:               task,
+		briefContext:       briefContext,
+		files:              files,
+		includeUserMessage: includeUserMessage,
+	}, nil
+}
+
+func normalizeHandoffPath(raw string) (string, error) {
+	if raw == "" || !utf8.ValidString(raw) {
+		return "", errors.New("each file path must be non-empty UTF-8 text")
+	}
+	if len(raw) > backendegress.DelegationHandoffMaxPathBytes {
+		return "", fmt.Errorf("each file path is at most %d bytes", backendegress.DelegationHandoffMaxPathBytes)
+	}
+	if strings.ContainsAny(raw, "\x00\\") || strings.IndexFunc(raw, unicode.IsControl) >= 0 {
+		return "", errors.New("file path contains invalid characters")
+	}
+	if strings.HasPrefix(raw, "/") {
+		return "", errors.New("file path must be relative to the sandbox")
+	}
+	parts := strings.Split(raw, "/")
+	for _, part := range parts {
+		if part == ".." {
+			return "", errors.New("file path must not traverse outside the sandbox")
+		}
+		if strings.HasPrefix(part, ".turing-create-") || strings.HasPrefix(part, ".turing-update-") {
+			return "", errors.New("file path must not name internal staging files")
+		}
+	}
+	clean := path.Clean("/" + raw)[1:]
+	if clean == "" || clean == "." {
+		return "", errors.New("file path must name a file")
+	}
+	first, _, _ := strings.Cut(clean, "/")
+	if strings.EqualFold(first, "sessions") {
+		return "", errors.New("file path must not name server-managed session storage")
+	}
+	// Reserve room for sessions/<sid>/runs/<rid>/files/ (5 components, <=64 total matching mcp-files safe_fs.go).
+	if len(strings.Split(clean, "/"))+5 > 64 {
+		return "", errors.New("file path is nested too deeply for sandbox storage")
+	}
+	return clean, nil
 }
 
 func delegationResult(delegation repository.Delegation) (*turingv1.CallTeamToolResponse, error) {

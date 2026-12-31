@@ -281,6 +281,83 @@ func (r *Repository) ReserveSandboxArtifact(ctx context.Context, input ReserveSa
 	return artifact, true, nil
 }
 
+// reserveSandboxArtifactTx records a durable reservation inside an existing
+// write transaction. Used by delegation artifact handoff so the child session,
+// delegation row, and artifact reservations commit atomically.
+func reserveSandboxArtifactTx(ctx context.Context, tx *sql.Tx, input ReserveSandboxArtifactInput) (SandboxArtifact, bool, error) {
+	if input.SessionID == "" || input.RunID == "" || input.PhysicalPath == "" {
+		return SandboxArtifact{}, false, errors.New("sandbox artifact reservation requires a session, run and physical path")
+	}
+	var deletionState string
+	if err := tx.QueryRowContext(ctx, `SELECT deletion_state FROM sessions WHERE id = ?`, input.SessionID).Scan(&deletionState); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return SandboxArtifact{}, false, ErrSessionNotFound
+		}
+		return SandboxArtifact{}, false, err
+	}
+	if deletionState != "active" {
+		return SandboxArtifact{}, false, ErrSessionDeleting
+	}
+	var runSessionID string
+	if err := tx.QueryRowContext(ctx, `SELECT session_id FROM agent_runs WHERE id = ?`, input.RunID).Scan(&runSessionID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return SandboxArtifact{}, false, ErrSandboxArtifactUnowned
+		}
+		return SandboxArtifact{}, false, err
+	}
+	if runSessionID != input.SessionID {
+		return SandboxArtifact{}, false, ErrSandboxArtifactUnowned
+	}
+	generation, err := sessionDeletionGeneration(ctx, tx, input.SessionID)
+	if err != nil {
+		return SandboxArtifact{}, false, err
+	}
+	if generation != input.DeletionGeneration {
+		return SandboxArtifact{}, false, ErrSandboxArtifactGenerationStale
+	}
+	policy, err := sandboxArtifactPolicy(ctx, tx, input)
+	if err != nil {
+		return SandboxArtifact{}, false, err
+	}
+	existing, err := sandboxArtifactByPath(ctx, tx, input.SessionID, input.RunID, input.PhysicalPath)
+	if err != nil && !errors.Is(err, ErrSandboxArtifactNotFound) {
+		return SandboxArtifact{}, false, err
+	}
+	if err == nil {
+		return existing, false, nil
+	}
+	artifact := SandboxArtifact{
+		ArtifactID:         ids.New("sbxa"),
+		SessionID:          input.SessionID,
+		RunID:              input.RunID,
+		LogicalPathHash:    hashLogicalPath(input.LogicalPath),
+		PhysicalPath:       input.PhysicalPath,
+		State:              SandboxArtifactStateWriting,
+		Policy:             policy,
+		DeletionGeneration: generation,
+		CreatedAt:          now(),
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO sandbox_artifacts (
+			id, session_id, run_id, logical_path_hash, physical_path, state, policy,
+			deletion_generation, created_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`,
+		artifact.ArtifactID,
+		artifact.SessionID,
+		artifact.RunID,
+		artifact.LogicalPathHash,
+		artifact.PhysicalPath,
+		artifact.State,
+		artifact.Policy,
+		artifact.DeletionGeneration,
+		artifact.CreatedAt,
+	); err != nil {
+		return SandboxArtifact{}, false, err
+	}
+	return artifact, true, nil
+}
+
 // sandboxArtifactPolicy classifies the write from paths the server can derive
 // itself. A caller cannot claim "legacy, so do not delete it" for a file it is
 // writing into a session subtree, and cannot name a run-scoped location that
@@ -572,4 +649,117 @@ func scanSandboxArtifact(row *sql.Row) (SandboxArtifact, error) {
 func hashLogicalPath(logicalPath string) string {
 	sum := sha256.Sum256([]byte(logicalPath))
 	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
+// LatestOwnedSandboxArtifact returns the newest finalized session-owned
+// artifact for logicalPath in sessionID, or ErrSandboxArtifactNotFound when no
+// such artifact exists.
+func (r *Repository) LatestOwnedSandboxArtifact(ctx context.Context, sessionID, logicalPath string) (SandboxArtifact, error) {
+	return latestOwnedSandboxArtifactTx(ctx, r.db, sessionID, logicalPath)
+}
+
+func latestOwnedSandboxArtifactTx(ctx context.Context, q rowQuerier, sessionID, logicalPath string) (SandboxArtifact, error) {
+	clean := path.Clean("/" + logicalPath)[1:]
+	if clean == "" || clean == "." {
+		return SandboxArtifact{}, ErrSandboxArtifactPathScope
+	}
+	artifact, err := scanSandboxArtifact(q.QueryRowContext(ctx, `
+		SELECT id, session_id, run_id, logical_path_hash, physical_path, state, policy,
+			deletion_generation, created_at, COALESCE(finalized_at, '')
+		FROM sandbox_artifacts
+		WHERE session_id = ?
+			AND logical_path_hash = ?
+			AND state = ?
+			AND policy = ?
+		ORDER BY COALESCE(finalized_at, created_at) DESC, created_at DESC, id DESC
+		LIMIT 1
+	`, sessionID, hashLogicalPath(clean), SandboxArtifactStateReady, SandboxArtifactPolicyDeleteOnSessionDelete))
+	if err != nil {
+		return SandboxArtifact{}, err
+	}
+	if !strings.HasPrefix(artifact.PhysicalPath, SessionOwnedSandboxPrefix(sessionID)) ||
+		!SandboxArtifactPathCoversLogicalPath(sessionID, artifact.PhysicalPath, clean) {
+		return SandboxArtifact{}, ErrSandboxArtifactPathScope
+	}
+	return artifact, nil
+}
+
+// ChildAuthoredArtifact describes one finalized sandbox file a delegated child
+// run created itself (excluding read-only parent handoffs).
+type ChildAuthoredArtifact struct {
+	LogicalPath  string
+	PhysicalPath string
+}
+
+type rowsQuerier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// childAuthoredSandboxArtifactsTx returns finalized session-owned files written
+// by childRunID in childSessionID, excluding any logical path handed off from
+// the parent session, capped to limit entries. It also returns how many
+// additional eligible files were omitted because of limit or case-folded path
+// collisions so the join never drops child outputs silently.
+func childAuthoredSandboxArtifactsTx(
+	ctx context.Context,
+	q rowsQuerier,
+	childSessionID, childRunID string,
+	excludeLogical map[string]struct{},
+	limit int,
+) ([]ChildAuthoredArtifact, int, error) {
+	rows, err := q.QueryContext(ctx, `
+		SELECT physical_path, logical_path_hash
+		FROM sandbox_artifacts
+		WHERE session_id = ?
+			AND run_id = ?
+			AND state = ?
+			AND policy = ?
+		ORDER BY created_at, id
+	`, childSessionID, childRunID, SandboxArtifactStateReady, SandboxArtifactPolicyDeleteOnSessionDelete)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	prefix := path.Join(sessionsPathRoot, childSessionID, "runs", childRunID, "files") + "/"
+	seenExact := make(map[string]struct{})
+	seenFolded := make(map[string]struct{})
+	var out []ChildAuthoredArtifact
+	omitted := 0
+	for rows.Next() {
+		var physicalPath, logicalHash string
+		if err := rows.Scan(&physicalPath, &logicalHash); err != nil {
+			return nil, 0, err
+		}
+		if !strings.HasPrefix(physicalPath, prefix) {
+			continue
+		}
+		logicalPath := strings.TrimPrefix(physicalPath, prefix)
+		clean := path.Clean("/" + logicalPath)[1:]
+		if clean == "" || clean == "." || clean != logicalPath || hashLogicalPath(clean) != logicalHash {
+			continue
+		}
+		if _, excluded := excludeLogical[clean]; excluded {
+			continue
+		}
+		if _, dup := seenExact[clean]; dup {
+			continue
+		}
+		seenExact[clean] = struct{}{}
+		folded := strings.ToLower(clean)
+		if _, dupFolded := seenFolded[folded]; dupFolded {
+			omitted++
+			continue
+		}
+		if limit <= 0 || len(out) >= limit {
+			omitted++
+			continue
+		}
+		seenFolded[folded] = struct{}{}
+		out = append(out, ChildAuthoredArtifact{
+			LogicalPath:  clean,
+			PhysicalPath: physicalPath,
+		})
+	}
+	return out, omitted, rows.Err()
 }

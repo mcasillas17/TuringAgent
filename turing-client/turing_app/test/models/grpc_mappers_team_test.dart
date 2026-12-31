@@ -21,6 +21,11 @@ void main() {
             teampb.AgentProfileMemoryAccess.AGENT_PROFILE_MEMORY_ACCESS_READ,
         requires: ['memory.read'],
         maxToolCalls: 12,
+        effectiveMaxToolCalls: 10,
+        workerMaxToolCalls: 10,
+        maxToolIterations: 8,
+        effectiveMaxToolIterations: 6,
+        workerMaxToolIterations: 6,
         revision: 'rev-2',
         enabled: true,
         grantedRevision: 'rev-1',
@@ -50,6 +55,13 @@ void main() {
     expect(model.memory, AgentProfileMemoryAccess.read);
     expect(model.requires, ['memory.read']);
     expect(model.maxToolCalls, 12);
+    expect(model.effectiveMaxToolCalls, 10);
+    expect(model.workerMaxToolCalls, 10);
+    expect(model.maxToolIterations, 8);
+    expect(model.effectiveMaxToolIterations, 6);
+    expect(model.workerMaxToolIterations, 6);
+    expect(model.isToolCallsClamped, isTrue);
+    expect(model.isToolIterationsClamped, isTrue);
     expect(model.revision, 'rev-2');
     expect(model.enabled, isTrue);
     expect(model.grantedRevision, 'rev-1');
@@ -127,5 +139,42 @@ void main() {
 
     expect(model.label, 'broken');
     expect(model.grantsCurrentRevision, isFalse);
+  });
+
+  test('clamping helpers are false unless a live ceiling cuts the request', () {
+    final withinCeiling = GrpcMappers.agentProfileToModel(
+      teampb.AgentProfile(
+        profileId: 'within',
+        maxToolCalls: 10,
+        effectiveMaxToolCalls: 10,
+        workerMaxToolCalls: 16,
+        maxToolIterations: 6,
+        effectiveMaxToolIterations: 6,
+        workerMaxToolIterations: 8,
+      ),
+    );
+    final noLiveWorker = GrpcMappers.agentProfileToModel(
+      teampb.AgentProfile(
+        profileId: 'offline',
+        maxToolCalls: 12,
+        maxToolIterations: 8,
+      ),
+    );
+    final workerDefault = GrpcMappers.agentProfileToModel(
+      teampb.AgentProfile(
+        profileId: 'default',
+        effectiveMaxToolCalls: 10,
+        workerMaxToolCalls: 10,
+        effectiveMaxToolIterations: 6,
+        workerMaxToolIterations: 6,
+      ),
+    );
+
+    expect(withinCeiling.isToolCallsClamped, isFalse);
+    expect(withinCeiling.isToolIterationsClamped, isFalse);
+    expect(noLiveWorker.isToolCallsClamped, isFalse);
+    expect(noLiveWorker.isToolIterationsClamped, isFalse);
+    expect(workerDefault.isToolCallsClamped, isFalse);
+    expect(workerDefault.isToolIterationsClamped, isFalse);
   });
 }

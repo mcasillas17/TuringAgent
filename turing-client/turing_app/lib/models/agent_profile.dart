@@ -52,6 +52,11 @@ class AgentProfile {
     required this.memory,
     required this.requires,
     required this.maxToolCalls,
+    this.effectiveMaxToolCalls = 0,
+    this.workerMaxToolCalls = 0,
+    this.maxToolIterations = 0,
+    this.effectiveMaxToolIterations = 0,
+    this.workerMaxToolIterations = 0,
     required this.revision,
     required this.enabled,
     required this.grantedRevision,
@@ -87,6 +92,27 @@ class AgentProfile {
 
   /// The declared limit. Zero means the worker's own per-run limit.
   final int maxToolCalls;
+
+  /// The per-run tool-call limit a delegated run would actually receive now,
+  /// after applying live workers' ceiling. Zero when no live worker on the
+  /// profile's route advertises a ceiling.
+  final int effectiveMaxToolCalls;
+
+  /// The tightest per-run tool-call ceiling advertised by live workers on the
+  /// profile's route. Zero when none advertise one.
+  final int workerMaxToolCalls;
+
+  /// The declared tool-iteration limit. Zero means the worker's own limit.
+  final int maxToolIterations;
+
+  /// The per-run tool-iteration limit a delegated run would actually receive
+  /// now, after applying live workers' ceiling. Zero when no live worker on
+  /// the profile's route advertises a ceiling.
+  final int effectiveMaxToolIterations;
+
+  /// The tightest per-run tool-iteration ceiling advertised by live workers on
+  /// the profile's route. Zero when none advertise one.
+  final int workerMaxToolIterations;
   final String revision;
   final bool enabled;
 
@@ -106,6 +132,16 @@ class AgentProfile {
 
   bool get grantsCurrentRevision =>
       revision.isNotEmpty && grantedRevision == revision;
+
+  bool get isToolCallsClamped =>
+      maxToolCalls > 0 &&
+      effectiveMaxToolCalls > 0 &&
+      maxToolCalls > effectiveMaxToolCalls;
+
+  bool get isToolIterationsClamped =>
+      maxToolIterations > 0 &&
+      effectiveMaxToolIterations > 0 &&
+      maxToolIterations > effectiveMaxToolIterations;
 
   /// The name as the user knows it, falling back to the folder name for a
   /// file that did not parse far enough to have one.

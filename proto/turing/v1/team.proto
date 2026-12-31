@@ -78,6 +78,22 @@ message AgentProfile {
   // and remote MCP servers), qualified as server/tool. A delegated run
   // receives them only after the user consents for that one task.
   repeated string consent_tools = 21;
+  // The per-run tool-call limit a delegated run would actually receive now,
+  // after applying live workers' TURING_MAX_TOOL_CALLS_PER_RUN ceiling.
+  // Zero when no live worker on the profile's route advertises a ceiling.
+  int32 effective_max_tool_calls = 22;
+  // The tightest per-run tool-call ceiling advertised by live workers on the
+  // profile's route. Zero when none advertise one.
+  int32 worker_max_tool_calls = 23;
+  // The declared tool-iteration limit. Zero means the worker's own limit.
+  int32 max_tool_iterations = 24;
+  // The per-run tool-iteration limit a delegated run would actually receive
+  // now, after applying live workers' TURING_MAX_TOOL_ITERATIONS ceiling.
+  // Zero when no live worker on the profile's route advertises a ceiling.
+  int32 effective_max_tool_iterations = 25;
+  // The tightest per-run tool-iteration ceiling advertised by live workers on
+  // the profile's route. Zero when none advertise one.
+  int32 worker_max_tool_iterations = 26;
 }
 
 message ListAgentProfilesRequest {}

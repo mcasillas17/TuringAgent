@@ -75,6 +75,9 @@ type Server struct {
 	// profile file before the task is sent. Production wires the team
 	// service; with none wired, the claim's setting fence is the only check.
 	delegationAuthority DelegationAuthority
+	// continuationArtifacts promotes child-authored sandbox files read-only
+	// into a continuation run's workspace before the continuation is sent.
+	continuationArtifacts ContinuationArtifactPreparer
 }
 
 // DelegationAuthority says whether a delegated task's specialist still
@@ -85,10 +88,22 @@ type DelegationAuthority interface {
 	DelegatedProfileActive(ctx context.Context, profileID, revision string) (bool, error)
 }
 
+// ContinuationArtifactPreparer materializes read-only return copies of files
+// specialists created during delegated tasks before the continuation runs.
+type ContinuationArtifactPreparer interface {
+	PrepareContinuationArtifacts(ctx context.Context, job repository.Job) error
+}
+
 // SetDelegationAuthority wires the profile check every delegated task passes
 // between its claim and its send.
 func (s *Server) SetDelegationAuthority(authority DelegationAuthority) {
 	s.delegationAuthority = authority
+}
+
+// SetContinuationArtifactPreparer wires child -> parent sandbox artifact
+// promotion before a delegation continuation run is sent to a worker.
+func (s *Server) SetContinuationArtifactPreparer(preparer ContinuationArtifactPreparer) {
+	s.continuationArtifacts = preparer
 }
 
 type approvalCreator interface {
@@ -1721,6 +1736,17 @@ func (s *Server) dispatchToWorker(
 			// continuation, so dispatch starts over.
 			return false, false, withdrawErr == nil, withdrawErr
 		}
+		if s.continuationArtifacts != nil && job.ContinuesRunID != "" {
+			failedContinuation, prepErr := s.prepareContinuationArtifacts(ctx, workerID, job)
+			if failedContinuation || prepErr != nil {
+				worker.mu.Lock()
+				worker.pendingClaims--
+				worker.mu.Unlock()
+				// Failing one continuation must never disconnect the worker or
+				// block dispatch for unrelated chats: continue dispatching.
+				return false, false, prepErr == nil, prepErr
+			}
+		}
 	}
 	worker.mu.Lock()
 	worker.pendingClaims--
@@ -1806,6 +1832,49 @@ func (s *Server) withdrawRevokedTask(ctx context.Context, workerID string, job r
 	}
 	// The claim's own events are durable already; publishing them first keeps
 	// each stream in order.
+	s.publishEvent(job.StartedEvent)
+	for _, event := range job.DelegationEvents {
+		s.publishEvent(event)
+	}
+	for _, event := range result.Events {
+		s.publishEvent(event)
+	}
+	return true, nil
+}
+
+// prepareContinuationArtifacts materializes child -> parent read-only return
+// files for a claimed-but-unsent continuation run, outside every lock and
+// transaction. On copy failure it fails ONLY this continuation run (releasing
+// its pending_send execution) and returns (true, nil) so the worker stays
+// connected and DispatchPending immediately continues serving other chats.
+func (s *Server) prepareContinuationArtifacts(ctx context.Context, workerID string, job repository.Job) (bool, error) {
+	if s.continuationArtifacts == nil || job.ContinuesRunID == "" {
+		return false, nil
+	}
+	release := func() error {
+		return s.releaseClaimedAssignment(assignment{jobID: job.JobID, runID: job.RunID, attemptID: job.AssignmentAttemptID})
+	}
+	prepCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	err := s.continuationArtifacts.PrepareContinuationArtifacts(prepCtx, job)
+	if err == nil {
+		return false, nil
+	}
+	if ctx.Err() != nil {
+		return true, errors.Join(ctx.Err(), release())
+	}
+	log.Printf("runtime: prepare continuation artifacts for run %s: %v; failing continuation", job.RunID, err)
+	failCtx, failCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer failCancel()
+	result, failErr := s.repo.FailUnsentContinuationArtifacts(failCtx, repository.Assignment{
+		JobID: job.JobID, RunID: job.RunID, WorkerID: workerID, AttemptID: job.AssignmentAttemptID,
+	})
+	if errors.Is(failErr, repository.ErrAssignmentFenced) {
+		return true, release()
+	}
+	if failErr != nil {
+		return true, errors.Join(fmt.Errorf("fail continuation %s after artifact handoff error: %w", job.RunID, failErr), release())
+	}
 	s.publishEvent(job.StartedEvent)
 	for _, event := range job.DelegationEvents {
 		s.publishEvent(event)
@@ -3809,12 +3878,13 @@ func toProtoAgentProfile(snapshot *repository.AgentProfileSnapshot) *turingv1.Ag
 		return nil
 	}
 	return &turingv1.AgentProfileSnapshot{
-		ProfileId:    snapshot.ProfileID,
-		Revision:     snapshot.Revision,
-		DisplayName:  snapshot.DisplayName,
-		Emoji:        snapshot.Emoji,
-		Instructions: snapshot.Instructions,
-		MaxToolCalls: int32(snapshot.MaxToolCalls),
+		ProfileId:         snapshot.ProfileID,
+		Revision:          snapshot.Revision,
+		DisplayName:       snapshot.DisplayName,
+		Emoji:             snapshot.Emoji,
+		Instructions:      snapshot.Instructions,
+		MaxToolCalls:      int32(snapshot.MaxToolCalls),
+		MaxToolIterations: int32(snapshot.MaxToolIterations),
 	}
 }
 

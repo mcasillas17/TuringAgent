@@ -49,18 +49,19 @@ const (
 var profileIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
 
 type Profile struct {
-	ID           string
-	Name         string
-	Emoji        string
-	Description  string
-	Version      string
-	Model        string
-	Tools        []string
-	Skills       []string
-	Requires     []string
-	Memory       string
-	MaxToolCalls int
-	Instructions string
+	ID                string
+	Name              string
+	Emoji             string
+	Description       string
+	Version           string
+	Model             string
+	Tools             []string
+	Skills            []string
+	Requires          []string
+	Memory            string
+	MaxToolCalls      int
+	MaxToolIterations int
+	Instructions      string
 	// Revision hashes the authority fields only, so a grant survives edits to
 	// the instructions and display fields. Empty whenever ParseError is set.
 	Revision   string
@@ -173,16 +174,17 @@ func (s *Store) load(id string) (Profile, bool) {
 }
 
 type frontmatter struct {
-	Name         string        `yaml:"name"`
-	Emoji        string        `yaml:"emoji"`
-	Description  string        `yaml:"description"`
-	Version      string        `yaml:"version"`
-	Model        string        `yaml:"model"`
-	Tools        []string      `yaml:"tools"`
-	Skills       []string      `yaml:"skills"`
-	Memory       string        `yaml:"memory"`
-	Requires     []string      `yaml:"requires"`
-	MaxToolCalls toolCallLimit `yaml:"max_tool_calls"`
+	Name              string             `yaml:"name"`
+	Emoji             string             `yaml:"emoji"`
+	Description       string             `yaml:"description"`
+	Version           string             `yaml:"version"`
+	Model             string             `yaml:"model"`
+	Tools             []string           `yaml:"tools"`
+	Skills            []string           `yaml:"skills"`
+	Memory            string             `yaml:"memory"`
+	Requires          []string           `yaml:"requires"`
+	MaxToolCalls      toolCallLimit      `yaml:"max_tool_calls"`
+	MaxToolIterations toolIterationLimit `yaml:"max_tool_iterations"`
 }
 
 // toolCallLimit is an integer the file wrote as one. yaml.v3 would otherwise
@@ -191,15 +193,34 @@ type frontmatter struct {
 type toolCallLimit int
 
 func (limit *toolCallLimit) UnmarshalYAML(node *yaml.Node) error {
-	if node.Kind != yaml.ScalarNode || node.ShortTag() != "!!int" {
-		return errors.New("frontmatter max_tool_calls must be a whole number")
-	}
-	var value int
-	if err := node.Decode(&value); err != nil {
+	value, err := decodeWholeNumber(node, "max_tool_calls")
+	if err != nil {
 		return err
 	}
 	*limit = toolCallLimit(value)
 	return nil
+}
+
+type toolIterationLimit int
+
+func (limit *toolIterationLimit) UnmarshalYAML(node *yaml.Node) error {
+	value, err := decodeWholeNumber(node, "max_tool_iterations")
+	if err != nil {
+		return err
+	}
+	*limit = toolIterationLimit(value)
+	return nil
+}
+
+func decodeWholeNumber(node *yaml.Node, field string) (int, error) {
+	if node.Kind != yaml.ScalarNode || node.ShortTag() != "!!int" {
+		return 0, fmt.Errorf("frontmatter %s must be a whole number", field)
+	}
+	var value int
+	if err := node.Decode(&value); err != nil {
+		return 0, err
+	}
+	return value, nil
 }
 
 func parse(id string, data []byte) (Profile, error) {
@@ -235,15 +256,16 @@ func parse(id string, data []byte) (Profile, error) {
 	}
 
 	profile := Profile{
-		ID:           id,
-		Name:         strings.TrimSpace(metadata.Name),
-		Emoji:        strings.TrimSpace(metadata.Emoji),
-		Description:  strings.TrimSpace(metadata.Description),
-		Version:      strings.TrimSpace(metadata.Version),
-		Model:        strings.TrimSpace(metadata.Model),
-		Memory:       strings.TrimSpace(metadata.Memory),
-		MaxToolCalls: int(metadata.MaxToolCalls),
-		Instructions: strings.TrimSpace(body),
+		ID:                id,
+		Name:              strings.TrimSpace(metadata.Name),
+		Emoji:             strings.TrimSpace(metadata.Emoji),
+		Description:       strings.TrimSpace(metadata.Description),
+		Version:           strings.TrimSpace(metadata.Version),
+		Model:             strings.TrimSpace(metadata.Model),
+		Memory:            strings.TrimSpace(metadata.Memory),
+		MaxToolCalls:      int(metadata.MaxToolCalls),
+		MaxToolIterations: int(metadata.MaxToolIterations),
+		Instructions:      strings.TrimSpace(body),
 	}
 	switch {
 	case profile.Name == "":
@@ -260,6 +282,10 @@ func parse(id string, data []byte) (Profile, error) {
 		return Profile{}, errors.New("frontmatter max_tool_calls must not be negative")
 	case profile.MaxToolCalls > math.MaxInt32:
 		return Profile{}, fmt.Errorf("frontmatter max_tool_calls must be at most %d", math.MaxInt32)
+	case profile.MaxToolIterations < 0:
+		return Profile{}, errors.New("frontmatter max_tool_iterations must not be negative")
+	case profile.MaxToolIterations > math.MaxInt32:
+		return Profile{}, fmt.Errorf("frontmatter max_tool_iterations must be at most %d", math.MaxInt32)
 	}
 	if profile.Model != "" && (utf8.RuneCountInString(profile.Model) > maxModelRunes || strings.IndexFunc(profile.Model, invalidPatternRune) >= 0) {
 		return Profile{}, fmt.Errorf("frontmatter model %q is invalid", profile.Model)
@@ -337,14 +363,15 @@ func invalidPatternRune(r rune) bool {
 
 func revision(profile Profile) (string, error) {
 	canonical, err := json.Marshal(struct {
-		Format       string   `json:"format"`
-		Tools        []string `json:"tools"`
-		Skills       []string `json:"skills"`
-		Memory       string   `json:"memory"`
-		Model        string   `json:"model"`
-		Requires     []string `json:"requires"`
-		MaxToolCalls int      `json:"max_tool_calls"`
-	}{revisionFormat, profile.Tools, profile.Skills, profile.Memory, profile.Model, profile.Requires, profile.MaxToolCalls})
+		Format            string   `json:"format"`
+		Tools             []string `json:"tools"`
+		Skills            []string `json:"skills"`
+		Memory            string   `json:"memory"`
+		Model             string   `json:"model"`
+		Requires          []string `json:"requires"`
+		MaxToolCalls      int      `json:"max_tool_calls"`
+		MaxToolIterations int      `json:"max_tool_iterations,omitempty"`
+	}{revisionFormat, profile.Tools, profile.Skills, profile.Memory, profile.Model, profile.Requires, profile.MaxToolCalls, profile.MaxToolIterations})
 	if err != nil {
 		return "", fmt.Errorf("hash profile declaration: %w", err)
 	}

@@ -223,6 +223,53 @@ func (f FilesTools) resolveRead(ctx context.Context, scope callScope, clean stri
 	return clean, nil
 }
 
+// resolveReadPaths returns every existing copy of clean visible to this
+// session in precedence order (current run first, then earlier runs of the
+// SAME session newest-first), falling back to the sandbox root only when no
+// run of this session has clean. Used by files.list and files.search so a new
+// run's directory (such as a continuation receiving returned delegation files)
+// never hides artifacts written by earlier runs of the same session.
+func (f FilesTools) resolveReadPaths(ctx context.Context, scope callScope, clean string) ([]string, error) {
+	if !scope.active {
+		return []string{clean}, nil
+	}
+	owned, err := scope.ownedPath(clean)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	if f.pathExists(ctx, owned) {
+		paths = append(paths, owned)
+	}
+	runs, err := f.readDirectoryNames(ctx, scope.sessionRunsRoot())
+	if err != nil {
+		if !errors.Is(err, unix.ENOENT) && !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("inspect session artifact storage: %w", err)
+		}
+	} else {
+		sort.Sort(sort.Reverse(sort.StringSlice(runs)))
+		for _, run := range runs {
+			if run == scope.claims.RunID {
+				continue
+			}
+			candidate := path.Join(scope.sessionRunsRoot(), run, "files")
+			if clean != "." {
+				candidate = path.Join(candidate, clean)
+			}
+			if f.pathExists(ctx, candidate) {
+				paths = append(paths, candidate)
+			}
+		}
+	}
+	if len(paths) > 0 {
+		return paths, nil
+	}
+	if err := requireSessionStorageIsPrivate(clean); err != nil {
+		return nil, err
+	}
+	return []string{clean}, nil
+}
+
 // artifactFromAnotherRun looks for the same logical path under a different run
 // of the SAME session, newest first. Run ids are time-ordered, so the highest
 // name is the most recent write.

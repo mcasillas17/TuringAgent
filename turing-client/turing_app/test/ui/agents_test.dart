@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:turing_flutter_app/constants/app_colors.dart';
 import 'package:turing_flutter_app/features/workspace/agents_page.dart';
 import 'package:turing_flutter_app/features/workspace/session_agent_bar.dart';
 import 'package:turing_flutter_app/features/workspace/team_section.dart';
@@ -1554,6 +1555,269 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'a profile card warns when the worker caps its tool limits and stays '
+      'quiet when unclamped',
+      (tester) async {
+        final api = _TeamAgentApi([
+          _profile(
+            'clamped',
+            name: 'Clamped',
+            granted: true,
+            enabled: true,
+            maxToolCalls: 12,
+            effectiveMaxToolCalls: 10,
+            workerMaxToolCalls: 10,
+            maxToolIterations: 8,
+            effectiveMaxToolIterations: 5,
+            workerMaxToolIterations: 5,
+          ),
+          _profile(
+            'unclamped',
+            name: 'Unclamped',
+            granted: true,
+            enabled: true,
+            maxToolCalls: 10,
+            effectiveMaxToolCalls: 10,
+            workerMaxToolCalls: 16,
+            maxToolIterations: 6,
+            effectiveMaxToolIterations: 6,
+            workerMaxToolIterations: 8,
+          ),
+          _profile(
+            'broken',
+            parseError: 'bad yaml',
+            maxToolCalls: 12,
+            effectiveMaxToolCalls: 10,
+            workerMaxToolCalls: 10,
+          ),
+        ]);
+        await _pumpAgents(tester, api);
+
+        final callsWarning = find.descendant(
+          of: _card('clamped'),
+          matching: find.text(
+            'Tool calls capped at 10 by the worker (profile asks for 12).',
+          ),
+        );
+        final turnsWarning = find.descendant(
+          of: _card('clamped'),
+          matching: find.text(
+            'Tool turns capped at 5 by the worker (profile asks for 8).',
+          ),
+        );
+        expect(callsWarning, findsOneWidget);
+        expect(turnsWarning, findsOneWidget);
+        final palette = AppColors.of(tester.element(callsWarning));
+        expect(tester.widget<Text>(callsWarning).style?.color, palette.warning);
+        expect(tester.widget<Text>(turnsWarning).style?.color, palette.warning);
+
+        final summary = find.descendant(
+          of: _card('unclamped'),
+          matching: find.text('Limits: up to 10 tool calls, 6 tool turns'),
+        );
+        expect(summary, findsOneWidget);
+        expect(tester.widget<Text>(summary).style?.color, palette.textMuted);
+        expect(
+          find.descendant(
+            of: _card('unclamped'),
+            matching: find.textContaining('capped at'),
+          ),
+          findsNothing,
+        );
+
+        expect(
+          find.descendant(
+            of: _card('broken'),
+            matching: find.textContaining('capped at'),
+          ),
+          findsNothing,
+        );
+        expect(
+          find.descendant(
+            of: _card('broken'),
+            matching: find.textContaining('Limits:'),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'the grant sheet highlights clamped effective tool-call and tool-turn '
+      'limits',
+      (tester) async {
+        final api = _TeamAgentApi([
+          _profile(
+            'research',
+            name: 'Research',
+            maxToolCalls: 12,
+            effectiveMaxToolCalls: 10,
+            workerMaxToolCalls: 10,
+            maxToolIterations: 9,
+            effectiveMaxToolIterations: 6,
+            workerMaxToolIterations: 6,
+          ),
+        ]);
+        await _pumpAgents(tester, api);
+
+        await _toggle(tester, 'research');
+
+        final sheet = find.byType(AgentProfileGrantSheet);
+        final callsText = find.descendant(
+          of: sheet,
+          matching: find.text(
+            'Up to 10 right now (profile asks for 12, '
+            'capped by the worker\'s limit of 10)',
+          ),
+        );
+        final turnsText = find.descendant(
+          of: sheet,
+          matching: find.text(
+            'Up to 6 right now (profile asks for 9, '
+            'capped by the worker\'s limit of 6)',
+          ),
+        );
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text('Tool calls per task'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text('Tool turns per task'),
+          ),
+          findsOneWidget,
+        );
+        expect(callsText, findsOneWidget);
+        expect(turnsText, findsOneWidget);
+        final palette = AppColors.of(tester.element(sheet));
+        expect(
+          tester
+              .widget<SelectableText>(
+                find.ancestor(
+                  of: callsText,
+                  matching: find.byType(SelectableText),
+                ),
+              )
+              .style
+              ?.color,
+          palette.warning,
+        );
+        expect(
+          tester
+              .widget<SelectableText>(
+                find.ancestor(
+                  of: turnsText,
+                  matching: find.byType(SelectableText),
+                ),
+              )
+              .style
+              ?.color,
+          palette.warning,
+        );
+      },
+    );
+
+    testWidgets(
+      'the grant sheet displays unclamped and worker-default tool limits '
+      'without warning',
+      (tester) async {
+        final api = _TeamAgentApi([
+          _profile(
+            'within',
+            name: 'Within',
+            maxToolCalls: 10,
+            effectiveMaxToolCalls: 10,
+            workerMaxToolCalls: 16,
+            maxToolIterations: 6,
+            effectiveMaxToolIterations: 6,
+            workerMaxToolIterations: 8,
+          ),
+          _profile(
+            'worker-default',
+            name: 'Worker Default',
+            effectiveMaxToolCalls: 16,
+            workerMaxToolCalls: 16,
+            effectiveMaxToolIterations: 8,
+            workerMaxToolIterations: 8,
+          ),
+          _profile('offline', name: 'Offline'),
+        ]);
+        await _pumpAgents(tester, api);
+
+        await _toggle(tester, 'within');
+        final sheet = find.byType(AgentProfileGrantSheet);
+        final callsText = find.descendant(
+          of: sheet,
+          matching: find.text('Up to 10 (worker\'s limit is 16)'),
+        );
+        final turnsText = find.descendant(
+          of: sheet,
+          matching: find.text('Up to 6 (worker\'s limit is 8)'),
+        );
+        expect(callsText, findsOneWidget);
+        expect(turnsText, findsOneWidget);
+        final palette = AppColors.of(tester.element(sheet));
+        expect(
+          tester
+              .widget<SelectableText>(
+                find.ancestor(
+                  of: callsText,
+                  matching: find.byType(SelectableText),
+                ),
+              )
+              .style
+              ?.color,
+          palette.textMuted,
+        );
+        expect(
+          tester
+              .widget<SelectableText>(
+                find.ancestor(
+                  of: turnsText,
+                  matching: find.byType(SelectableText),
+                ),
+              )
+              .style
+              ?.color,
+          palette.textMuted,
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        await _toggle(tester, 'worker-default');
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text('Up to 16 (the worker\'s own limit)'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text('Up to 8 (the worker\'s own limit)'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        await _toggle(tester, 'offline');
+        expect(
+          find.descendant(
+            of: sheet,
+            matching: find.text('The worker\'s own limit'),
+          ),
+          findsNWidgets(2),
+        );
+      },
+    );
   });
 }
 
@@ -1854,6 +2118,11 @@ AgentProfile _profile(
   List<String> consentTools = const [],
   List<String> skills = const [],
   int maxToolCalls = 0,
+  int effectiveMaxToolCalls = 0,
+  int workerMaxToolCalls = 0,
+  int maxToolIterations = 0,
+  int effectiveMaxToolIterations = 0,
+  int workerMaxToolIterations = 0,
   String parseError = '',
   String revision = _revision,
   List<String> requires = const [],
@@ -1872,6 +2141,11 @@ AgentProfile _profile(
     memory: memory,
     requires: requires,
     maxToolCalls: maxToolCalls,
+    effectiveMaxToolCalls: effectiveMaxToolCalls,
+    workerMaxToolCalls: workerMaxToolCalls,
+    maxToolIterations: maxToolIterations,
+    effectiveMaxToolIterations: effectiveMaxToolIterations,
+    workerMaxToolIterations: workerMaxToolIterations,
     revision: revision,
     enabled: enabled,
     grantedRevision: grantedRevision ?? (granted ? revision : ''),
@@ -1965,6 +2239,11 @@ class _TeamAgentApi extends _AgentApi {
       memory: p.memory,
       requires: p.requires,
       maxToolCalls: p.maxToolCalls,
+      effectiveMaxToolCalls: p.effectiveMaxToolCalls,
+      workerMaxToolCalls: p.workerMaxToolCalls,
+      maxToolIterations: p.maxToolIterations,
+      effectiveMaxToolIterations: p.effectiveMaxToolIterations,
+      workerMaxToolIterations: p.workerMaxToolIterations,
       revision: rev,
       enabled: on,
       grantedRevision: grant,

@@ -125,6 +125,11 @@ class AgentProfile extends $pb.GeneratedMessage {
     $core.Iterable<AgentProfileToolExclusion>? excludedTools,
     $core.String? parseError,
     $core.Iterable<$core.String>? consentTools,
+    $core.int? effectiveMaxToolCalls,
+    $core.int? workerMaxToolCalls,
+    $core.int? maxToolIterations,
+    $core.int? effectiveMaxToolIterations,
+    $core.int? workerMaxToolIterations,
   }) {
     final result = AgentProfile._();
     if (profileId != null) result.profileId = profileId;
@@ -149,6 +154,15 @@ class AgentProfile extends $pb.GeneratedMessage {
     if (excludedTools != null) result.excludedTools.addAll(excludedTools);
     if (parseError != null) result.parseError = parseError;
     if (consentTools != null) result.consentTools.addAll(consentTools);
+    if (effectiveMaxToolCalls != null)
+      result.effectiveMaxToolCalls = effectiveMaxToolCalls;
+    if (workerMaxToolCalls != null)
+      result.workerMaxToolCalls = workerMaxToolCalls;
+    if (maxToolIterations != null) result.maxToolIterations = maxToolIterations;
+    if (effectiveMaxToolIterations != null)
+      result.effectiveMaxToolIterations = effectiveMaxToolIterations;
+    if (workerMaxToolIterations != null)
+      result.workerMaxToolIterations = workerMaxToolIterations;
     return result;
   }
 
@@ -189,6 +203,11 @@ class AgentProfile extends $pb.GeneratedMessage {
         subBuilder: AgentProfileToolExclusion.$_createMessage)
     ..aOS(20, _omitFieldNames ? '' : 'parseError')
     ..pPS(21, _omitFieldNames ? '' : 'consentTools')
+    ..aI(22, _omitFieldNames ? '' : 'effectiveMaxToolCalls')
+    ..aI(23, _omitFieldNames ? '' : 'workerMaxToolCalls')
+    ..aI(24, _omitFieldNames ? '' : 'maxToolIterations')
+    ..aI(25, _omitFieldNames ? '' : 'effectiveMaxToolIterations')
+    ..aI(26, _omitFieldNames ? '' : 'workerMaxToolIterations')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -372,6 +391,63 @@ class AgentProfile extends $pb.GeneratedMessage {
   /// receives them only after the user consents for that one task.
   @$pb.TagNumber(21)
   $pb.PbList<$core.String> get consentTools => $_getList(20);
+
+  /// The per-run tool-call limit a delegated run would actually receive now,
+  /// after applying live workers' TURING_MAX_TOOL_CALLS_PER_RUN ceiling.
+  /// Zero when no live worker on the profile's route advertises a ceiling.
+  @$pb.TagNumber(22)
+  $core.int get effectiveMaxToolCalls => $_getIZ(21);
+  @$pb.TagNumber(22)
+  set effectiveMaxToolCalls($core.int value) => $_setSignedInt32(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasEffectiveMaxToolCalls() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearEffectiveMaxToolCalls() => $_clearField(22);
+
+  /// The tightest per-run tool-call ceiling advertised by live workers on the
+  /// profile's route. Zero when none advertise one.
+  @$pb.TagNumber(23)
+  $core.int get workerMaxToolCalls => $_getIZ(22);
+  @$pb.TagNumber(23)
+  set workerMaxToolCalls($core.int value) => $_setSignedInt32(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasWorkerMaxToolCalls() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearWorkerMaxToolCalls() => $_clearField(23);
+
+  /// The declared tool-iteration limit. Zero means the worker's own limit.
+  @$pb.TagNumber(24)
+  $core.int get maxToolIterations => $_getIZ(23);
+  @$pb.TagNumber(24)
+  set maxToolIterations($core.int value) => $_setSignedInt32(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasMaxToolIterations() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearMaxToolIterations() => $_clearField(24);
+
+  /// The per-run tool-iteration limit a delegated run would actually receive
+  /// now, after applying live workers' TURING_MAX_TOOL_ITERATIONS ceiling.
+  /// Zero when no live worker on the profile's route advertises a ceiling.
+  @$pb.TagNumber(25)
+  $core.int get effectiveMaxToolIterations => $_getIZ(24);
+  @$pb.TagNumber(25)
+  set effectiveMaxToolIterations($core.int value) =>
+      $_setSignedInt32(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasEffectiveMaxToolIterations() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearEffectiveMaxToolIterations() => $_clearField(25);
+
+  /// The tightest per-run tool-iteration ceiling advertised by live workers on
+  /// the profile's route. Zero when none advertise one.
+  @$pb.TagNumber(26)
+  $core.int get workerMaxToolIterations => $_getIZ(25);
+  @$pb.TagNumber(26)
+  set workerMaxToolIterations($core.int value) => $_setSignedInt32(25, value);
+  @$pb.TagNumber(26)
+  $core.bool hasWorkerMaxToolIterations() => $_has(25);
+  @$pb.TagNumber(26)
+  void clearWorkerMaxToolIterations() => $_clearField(26);
 }
 
 class ListAgentProfilesRequest extends $pb.GeneratedMessage {
