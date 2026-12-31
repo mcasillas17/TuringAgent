@@ -173,6 +173,10 @@ Desktop.ini
 turing-backend/.runtime/
 data/turing.db*
 turing-backend/data/turing.db*
+turing-backend/data/backups/
+turing-backend/data/pre-restore-*/
+turing-backend/data/.turing-restore-*
+turing-backend/data/.turing-export-*
 turing-backend/data/team-seeded
 # The turing wrapper's build output, and the lock `turing config` holds while
 # it changes .env.

@@ -25,5 +25,5 @@ USER turing-orchestrator:turing-orchestrator
 # reads this label before running a check: an image without it predates
 # check-config, and its binary would ignore the argument and start a second
 # orchestrator on the live database. A test in cmd/server keeps it exact.
-LABEL org.turing.checks="config"
+LABEL org.turing.checks="config,database,backup,restore,export"
 ENTRYPOINT ["/app/turing-orchestrator-go"]

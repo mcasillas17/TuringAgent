@@ -149,18 +149,34 @@ func (c Compose) capture(ctx context.Context, extra map[string]string, name stri
 // the servicecmd.LabelKey label, which an image built before the label existed
 // does not carry: that is nil, nil. The image is the one Compose would run.
 func ImageChecks(ctx context.Context, c Compose, service string) ([]string, error) {
+	_, checks, err := ServiceImageAndChecks(ctx, c, service)
+	return checks, err
+}
+
+// ServiceImageAndChecks resolves Compose's image name for service and inspects
+// its servicecmd.LabelKey label.
+func ServiceImageAndChecks(ctx context.Context, c Compose, service string) (string, []string, error) {
 	stdout, stderr, code, err := c.Output(ctx, nil, "config", "--images", service)
 	if err != nil {
-		return nil, fmt.Errorf("could not ask compose for the %s image: %w", service, err)
+		return "", nil, fmt.Errorf("could not ask compose for the %s image: %w", service, err)
 	}
 	if code != 0 {
-		return nil, fmt.Errorf("compose could not name the %s image (exit %d): %s", service, code, LastLines(stderr, 5))
+		return "", nil, fmt.Errorf("compose could not name the %s image (exit %d): %s", service, code, LastLines(stderr, 5))
 	}
 	image, err := serviceImage(strings.Fields(stdout), service)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
+	checks, err := InspectImageChecks(ctx, c, image)
+	if err != nil {
+		return "", nil, err
+	}
+	return image, checks, nil
+}
 
+// InspectImageChecks reads the servicecmd.LabelKey label directly from a named
+// Docker image without requiring Compose interpolation.
+func InspectImageChecks(ctx context.Context, c Compose, image string) ([]string, error) {
 	format := fmt.Sprintf(`{{ index .Config.Labels %q }}`, servicecmd.LabelKey)
 	label, _, code, err := c.capture(ctx, nil, "docker", "image", "inspect", "--format", format, image)
 	if err != nil {

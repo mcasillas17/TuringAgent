@@ -2,8 +2,10 @@ package db
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"sort"
@@ -13,6 +15,10 @@ import (
 
 //go:embed schema/*.sql
 var migrationFS embed.FS
+
+// readMigrationSQL reads an embedded migration file. Tests may swap it to
+// simulate an altered already-applied migration without mutating schema/*.sql.
+var readMigrationSQL = migrationFS.ReadFile
 
 // afterLegacySkillsExportHook is set only by the cross-system migration race
 // regression, at the exact boundary between filesystem export and SQL commit.
@@ -30,6 +36,27 @@ const sessionLifecycleMigrationVersion = "0015_session_lifecycle"
 // holds tables beside a missing or empty ledger, which no Turing build leaves.
 var ErrDatabaseNewerThanBuild = errors.New("database refused")
 
+// ErrMigrationChecksumMismatch is the refusal returned before any write when
+// an already-applied migration's recorded SHA-256 checksum disagrees with the
+// SQL embedded in this build.
+var ErrMigrationChecksumMismatch = errors.New("migration checksum mismatch")
+
+// MigrationChecksumReport summarizes migration ledger checksum verification.
+type MigrationChecksumReport struct {
+	AppliedCount    int
+	VerifiedCount   int
+	UnrecordedCount int
+	PendingCount    int
+	RetiredCount    int
+}
+
+// MigrationChecksum returns the lowercase hex SHA-256 digest of a migration's
+// SQL bytes.
+func MigrationChecksum(sqlBytes []byte) string {
+	sum := sha256.Sum256(sqlBytes)
+	return hex.EncodeToString(sum[:])
+}
+
 // databaseRecoveries is the whole recovery, stated once (spec section 17):
 // there is no override, and deleting a ledger row reverses none of its
 // migration's changes.
@@ -45,76 +72,298 @@ func ApplyMigrations(ctx context.Context, database *DB) error {
 // the migration that removes their tables. The filesystem side effect happens
 // first and is idempotent, so a crash before the database transaction commits
 // can safely retry without duplicating or overwriting a skill. Ahead of both,
-// it refuses a database it cannot account for (ErrDatabaseNewerThanBuild).
+// it refuses a database it cannot account for (ErrDatabaseNewerThanBuild) or
+// one whose already-applied migration checksums disagree with this build
+// (ErrMigrationChecksumMismatch).
 func ApplyMigrationsWithSkillsRoot(ctx context.Context, database *DB, skillsRoot string) error {
+	_, err := ApplyMigrationsWithReport(ctx, database, skillsRoot)
+	return err
+}
+
+// ApplyMigrationsWithReport runs the same guarded migration pass as
+// ApplyMigrationsWithSkillsRoot and returns the names of migrations newly
+// applied during this call.
+func ApplyMigrationsWithReport(ctx context.Context, database *DB, skillsRoot string) ([]string, error) {
 	if err := refuseDatabaseNewerThanBuild(ctx, database); err != nil {
-		return err
+		return nil, err
+	}
+	if _, err := VerifyMigrationChecksums(ctx, database); err != nil {
+		return nil, err
 	}
 	if err := recoverPendingLegacySkills(ctx, database, skillsRoot); err != nil {
-		return fmt.Errorf("recover legacy skill export: %w", err)
+		return nil, fmt.Errorf("recover legacy skill export: %w", err)
 	}
-	if _, err := database.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TEXT NOT NULL)`); err != nil {
-		return err
+	if err := ensureSchemaMigrationsTable(ctx, database); err != nil {
+		return nil, err
 	}
 	names, err := migrationNames()
 	if err != nil {
-		return err
+		return nil, err
 	}
+	var newlyApplied []string
 	for _, name := range names {
 		version := strings.TrimSuffix(name, ".sql")
-		var exists int
-		if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE version = ?`, version).Scan(&exists); err != nil {
-			return err
+		sqlBytes, err := readMigrationSQL("schema/" + name)
+		if err != nil {
+			return nil, err
 		}
-		if exists > 0 {
+		checksum := MigrationChecksum(sqlBytes)
+
+		var recordedChecksum sql.NullString
+		err = database.QueryRowContext(ctx,
+			`SELECT checksum FROM schema_migrations WHERE version = ?`,
+			version,
+		).Scan(&recordedChecksum)
+		switch {
+		case err == nil:
+			recorded := strings.TrimSpace(recordedChecksum.String)
+			if recorded == "" {
+				if _, err := database.ExecContext(ctx,
+					`UPDATE schema_migrations SET checksum = ? WHERE version = ? AND COALESCE(checksum, '') = ''`,
+					checksum, version,
+				); err != nil {
+					return nil, fmt.Errorf("backfill checksum for %s: %w", version, err)
+				}
+			} else if recorded != checksum {
+				return nil, fmt.Errorf("%w: already-applied migration %s differs from this build (recorded %s, embedded %s); %s",
+					ErrMigrationChecksumMismatch, version, recorded, checksum, databaseRecoveries)
+			}
 			continue
+		case !errors.Is(err, sql.ErrNoRows):
+			return nil, err
 		}
+
 		if version == "0011_file_skills" {
 			if err := exportLegacySkills(ctx, database, skillsRoot); err != nil {
-				return fmt.Errorf("%s export: %w", name, err)
+				return nil, fmt.Errorf("%s export: %w", name, err)
 			}
 			if afterLegacySkillsExportHook != nil {
 				afterLegacySkillsExportHook()
 			}
 		}
-		sqlText, err := migrationFS.ReadFile("schema/" + name)
-		if err != nil {
-			return err
-		}
 		if hook, hooked := migrationHooks[version]; hooked {
-			if err := applyHookedMigration(ctx, database, version, string(sqlText), hook); err != nil {
-				return err
+			if err := applyHookedMigration(ctx, database, version, string(sqlBytes), hook); err != nil {
+				return nil, err
 			}
+			newlyApplied = append(newlyApplied, version)
 			continue
 		}
 		tx, err := database.BeginTx(ctx, nil)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if version == sessionLifecycleMigrationVersion {
 			if err := normalizeSessionTimestamps(ctx, tx); err != nil {
 				_ = tx.Rollback()
-				return fmt.Errorf("%s: normalize session timestamps: %w", name, err)
+				return nil, fmt.Errorf("%s: normalize session timestamps: %w", name, err)
 			}
 		}
-		if _, err := tx.ExecContext(ctx, string(sqlText)); err != nil {
+		if _, err := tx.ExecContext(ctx, string(sqlBytes)); err != nil {
 			_ = tx.Rollback()
-			return fmt.Errorf("%s: %w", name, err)
+			return nil, fmt.Errorf("%s: %w", name, err)
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations (version, applied_at) VALUES (?, datetime('now'))`, version); err != nil {
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO schema_migrations (version, applied_at, checksum) VALUES (?, datetime('now'), ?)`,
+			version, checksum,
+		); err != nil {
 			_ = tx.Rollback()
-			return err
+			return nil, err
 		}
 		if err := tx.Commit(); err != nil {
-			return err
+			return nil, err
 		}
+		newlyApplied = append(newlyApplied, version)
 		if version == "0011_file_skills" {
 			if err := dropEmptyLegacySkillRecovery(ctx, database); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
+	return newlyApplied, nil
+}
+
+// VerifyMigrationChecksums validates the ledger without modifying the database.
+// It runs the newer-build refusal first, then checks every recorded checksum
+// against the embedded migration SQL. Legacy rows written before checksum
+// tracking existed (missing column or empty checksum) are counted as
+// UnrecordedCount rather than rejected so pre-TUR-016b databases upgrade
+// cleanly and get backfilled on the next migration pass.
+func VerifyMigrationChecksums(ctx context.Context, database *DB) (MigrationChecksumReport, error) {
+	if err := refuseDatabaseNewerThanBuild(ctx, database); err != nil {
+		return MigrationChecksumReport{}, err
+	}
+	names, err := migrationNames()
+	if err != nil {
+		return MigrationChecksumReport{}, err
+	}
+	embedded := make(map[string]string, len(names))
+	for _, name := range names {
+		version := strings.TrimSuffix(name, ".sql")
+		sqlBytes, err := readMigrationSQL("schema/" + name)
+		if err != nil {
+			return MigrationChecksumReport{}, err
+		}
+		embedded[version] = MigrationChecksum(sqlBytes)
+	}
+
+	var hasLedger int
+	if err := database.QueryRowContext(ctx, `
+		SELECT COUNT(*) FROM sqlite_master
+		WHERE type = 'table' AND name = 'schema_migrations'
+	`).Scan(&hasLedger); err != nil {
+		return MigrationChecksumReport{}, fmt.Errorf("read schema_migrations presence: %w", err)
+	}
+	if hasLedger == 0 {
+		return MigrationChecksumReport{PendingCount: len(embedded)}, nil
+	}
+
+	hasChecksum, err := schemaMigrationsHasChecksumColumn(ctx, database)
+	if err != nil {
+		return MigrationChecksumReport{}, err
+	}
+
+	query := `SELECT version, '' FROM schema_migrations ORDER BY version`
+	if hasChecksum {
+		query = `SELECT version, COALESCE(checksum, '') FROM schema_migrations ORDER BY version`
+	}
+	rows, err := database.QueryContext(ctx, query)
+	if err != nil {
+		return MigrationChecksumReport{}, fmt.Errorf("read schema_migrations checksums: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	var (
+		report     MigrationChecksumReport
+		mismatches []string
+		appliedSet = make(map[string]struct{}, len(embedded))
+	)
+	for rows.Next() {
+		var (
+			version  string
+			recorded string
+		)
+		if err := rows.Scan(&version, &recorded); err != nil {
+			return MigrationChecksumReport{}, fmt.Errorf("scan schema_migrations checksum: %w", err)
+		}
+		report.AppliedCount++
+		if _, retired := retiredMigrationVersions[version]; retired {
+			report.RetiredCount++
+			continue
+		}
+		appliedSet[version] = struct{}{}
+		expected, ok := embedded[version]
+		if !ok {
+			// refuseDatabaseNewerThanBuild already checked unknown versions.
+			continue
+		}
+		recorded = strings.TrimSpace(recorded)
+		if recorded == "" {
+			report.UnrecordedCount++
+			continue
+		}
+		if recorded != expected {
+			mismatches = append(mismatches, fmt.Sprintf("%s (recorded %s, embedded %s)", version, recorded, expected))
+			continue
+		}
+		report.VerifiedCount++
+	}
+	if err := rows.Err(); err != nil {
+		return MigrationChecksumReport{}, fmt.Errorf("read schema_migrations checksums: %w", err)
+	}
+	for version := range embedded {
+		if _, ok := appliedSet[version]; !ok {
+			report.PendingCount++
+		}
+	}
+	if len(mismatches) > 0 {
+		return report, fmt.Errorf("%w: already-applied migrations differ from this build (%s); %s",
+			ErrMigrationChecksumMismatch, strings.Join(mismatches, "; "), databaseRecoveries)
+	}
+	return report, nil
+}
+
+func ensureSchemaMigrationsTable(ctx context.Context, database *DB) error {
+	if _, err := database.ExecContext(ctx, `
+		CREATE TABLE IF NOT EXISTS schema_migrations (
+			version TEXT PRIMARY KEY,
+			applied_at TEXT NOT NULL,
+			checksum TEXT NOT NULL DEFAULT ''
+		)
+	`); err != nil {
+		return err
+	}
+	hasChecksum, err := schemaMigrationsHasChecksumColumn(ctx, database)
+	if err != nil {
+		return err
+	}
+	if !hasChecksum {
+		if _, err := database.ExecContext(ctx,
+			`ALTER TABLE schema_migrations ADD COLUMN checksum TEXT NOT NULL DEFAULT ''`,
+		); err != nil {
+			return fmt.Errorf("add schema_migrations checksum column: %w", err)
+		}
+	}
 	return nil
+}
+
+type sqlQueryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+func schemaMigrationsHasChecksumColumn(ctx context.Context, q sqlQueryer) (bool, error) {
+	rows, err := q.QueryContext(ctx, `PRAGMA table_info(schema_migrations)`)
+	if err != nil {
+		return false, fmt.Errorf("inspect schema_migrations columns: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var (
+			cid      int
+			name     string
+			colType  string
+			notNull  int
+			defValue sql.NullString
+			pk       int
+		)
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &defValue, &pk); err != nil {
+			return false, fmt.Errorf("scan schema_migrations columns: %w", err)
+		}
+		if name == "checksum" {
+			return true, nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return false, fmt.Errorf("inspect schema_migrations columns: %w", err)
+	}
+	return false, nil
+}
+
+// AppliedSchemaVersion reads the numeric prefix of the highest migration
+// recorded in database's own schema_migrations table (rather than the binary's
+// embedded latest version), returning "" when no migrations are recorded.
+func AppliedSchemaVersion(ctx context.Context, database *DB) (string, error) {
+	exists, err := tableExists(ctx, database, "schema_migrations")
+	if err != nil {
+		return "", err
+	}
+	if !exists {
+		return "", nil
+	}
+	var latest sql.NullString
+	err = database.QueryRowContext(ctx,
+		`SELECT version FROM schema_migrations WHERE version IS NOT NULL ORDER BY version DESC LIMIT 1`,
+	).Scan(&latest)
+	if errors.Is(err, sql.ErrNoRows) || !latest.Valid {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read applied schema version: %w", err)
+	}
+	version := latest.String
+	if sep := strings.IndexByte(version, '_'); sep >= 0 {
+		version = version[:sep]
+	}
+	return version, nil
 }
 
 // refuseDatabaseNewerThanBuild reads before the runner writes anything: one

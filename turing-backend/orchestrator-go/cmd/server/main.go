@@ -19,9 +19,16 @@ import (
 	"google.golang.org/grpc"
 )
 
-// checks are the subcommands that validate without serving. The Dockerfile's
-// org.turing.checks label must list exactly these; a test enforces it.
-var checks = []servicecmd.Check{{Name: "config", Run: checkConfig}}
+// checks are the subcommands that run offline operational checks without
+// serving. The Dockerfile's org.turing.checks label must list exactly these;
+// a test enforces it.
+var checks = []servicecmd.Check{
+	{Name: "config", Run: checkConfig},
+	{Name: "database", Success: "database check passed", Run: checkDatabase},
+	{Name: "backup", Success: "backup operation completed", Run: checkBackup},
+	{Name: "restore", Success: "database restored and verified", Run: checkRestore},
+	{Name: "export", Success: "export completed", Run: checkExport},
+}
 
 func main() {
 	os.Exit(servicecmd.Main(os.Args[1:], os.Environ(), checks, run, os.Stdout, os.Stderr))
