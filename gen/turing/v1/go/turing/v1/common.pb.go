@@ -790,6 +790,174 @@ func (QueueWaitReason) EnumDescriptor() ([]byte, []int) {
 	return file_turing_v1_common_proto_rawDescGZIP(), []int{11}
 }
 
+type TranscriptItemKind int32
+
+const (
+	TranscriptItemKind_TRANSCRIPT_ITEM_KIND_UNSPECIFIED TranscriptItemKind = 0
+	TranscriptItemKind_TRANSCRIPT_ITEM_KIND_TEXT        TranscriptItemKind = 1
+	TranscriptItemKind_TRANSCRIPT_ITEM_KIND_TOOL_CALL   TranscriptItemKind = 2
+	TranscriptItemKind_TRANSCRIPT_ITEM_KIND_RUN_NOTICE  TranscriptItemKind = 3
+	TranscriptItemKind_TRANSCRIPT_ITEM_KIND_APPROVAL    TranscriptItemKind = 4
+)
+
+// Enum value maps for TranscriptItemKind.
+var (
+	TranscriptItemKind_name = map[int32]string{
+		0: "TRANSCRIPT_ITEM_KIND_UNSPECIFIED",
+		1: "TRANSCRIPT_ITEM_KIND_TEXT",
+		2: "TRANSCRIPT_ITEM_KIND_TOOL_CALL",
+		3: "TRANSCRIPT_ITEM_KIND_RUN_NOTICE",
+		4: "TRANSCRIPT_ITEM_KIND_APPROVAL",
+	}
+	TranscriptItemKind_value = map[string]int32{
+		"TRANSCRIPT_ITEM_KIND_UNSPECIFIED": 0,
+		"TRANSCRIPT_ITEM_KIND_TEXT":        1,
+		"TRANSCRIPT_ITEM_KIND_TOOL_CALL":   2,
+		"TRANSCRIPT_ITEM_KIND_RUN_NOTICE":  3,
+		"TRANSCRIPT_ITEM_KIND_APPROVAL":    4,
+	}
+)
+
+func (x TranscriptItemKind) Enum() *TranscriptItemKind {
+	p := new(TranscriptItemKind)
+	*p = x
+	return p
+}
+
+func (x TranscriptItemKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TranscriptItemKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_common_proto_enumTypes[12].Descriptor()
+}
+
+func (TranscriptItemKind) Type() protoreflect.EnumType {
+	return &file_turing_v1_common_proto_enumTypes[12]
+}
+
+func (x TranscriptItemKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TranscriptItemKind.Descriptor instead.
+func (TranscriptItemKind) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{12}
+}
+
+type TranscriptToolStatus int32
+
+const (
+	TranscriptToolStatus_TRANSCRIPT_TOOL_STATUS_UNSPECIFIED TranscriptToolStatus = 0
+	TranscriptToolStatus_TRANSCRIPT_TOOL_STATUS_RUNNING     TranscriptToolStatus = 1
+	TranscriptToolStatus_TRANSCRIPT_TOOL_STATUS_COMPLETED   TranscriptToolStatus = 2
+	TranscriptToolStatus_TRANSCRIPT_TOOL_STATUS_FAILED      TranscriptToolStatus = 3
+	TranscriptToolStatus_TRANSCRIPT_TOOL_STATUS_DENIED      TranscriptToolStatus = 4
+)
+
+// Enum value maps for TranscriptToolStatus.
+var (
+	TranscriptToolStatus_name = map[int32]string{
+		0: "TRANSCRIPT_TOOL_STATUS_UNSPECIFIED",
+		1: "TRANSCRIPT_TOOL_STATUS_RUNNING",
+		2: "TRANSCRIPT_TOOL_STATUS_COMPLETED",
+		3: "TRANSCRIPT_TOOL_STATUS_FAILED",
+		4: "TRANSCRIPT_TOOL_STATUS_DENIED",
+	}
+	TranscriptToolStatus_value = map[string]int32{
+		"TRANSCRIPT_TOOL_STATUS_UNSPECIFIED": 0,
+		"TRANSCRIPT_TOOL_STATUS_RUNNING":     1,
+		"TRANSCRIPT_TOOL_STATUS_COMPLETED":   2,
+		"TRANSCRIPT_TOOL_STATUS_FAILED":      3,
+		"TRANSCRIPT_TOOL_STATUS_DENIED":      4,
+	}
+)
+
+func (x TranscriptToolStatus) Enum() *TranscriptToolStatus {
+	p := new(TranscriptToolStatus)
+	*p = x
+	return p
+}
+
+func (x TranscriptToolStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TranscriptToolStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_common_proto_enumTypes[13].Descriptor()
+}
+
+func (TranscriptToolStatus) Type() protoreflect.EnumType {
+	return &file_turing_v1_common_proto_enumTypes[13]
+}
+
+func (x TranscriptToolStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TranscriptToolStatus.Descriptor instead.
+func (TranscriptToolStatus) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{13}
+}
+
+type TranscriptApprovalStatus int32
+
+const (
+	TranscriptApprovalStatus_TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED TranscriptApprovalStatus = 0
+	TranscriptApprovalStatus_TRANSCRIPT_APPROVAL_STATUS_PENDING     TranscriptApprovalStatus = 1
+	TranscriptApprovalStatus_TRANSCRIPT_APPROVAL_STATUS_APPROVED    TranscriptApprovalStatus = 2
+	TranscriptApprovalStatus_TRANSCRIPT_APPROVAL_STATUS_DENIED      TranscriptApprovalStatus = 3
+	TranscriptApprovalStatus_TRANSCRIPT_APPROVAL_STATUS_EXPIRED     TranscriptApprovalStatus = 4
+	TranscriptApprovalStatus_TRANSCRIPT_APPROVAL_STATUS_CONSUMED    TranscriptApprovalStatus = 5
+)
+
+// Enum value maps for TranscriptApprovalStatus.
+var (
+	TranscriptApprovalStatus_name = map[int32]string{
+		0: "TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED",
+		1: "TRANSCRIPT_APPROVAL_STATUS_PENDING",
+		2: "TRANSCRIPT_APPROVAL_STATUS_APPROVED",
+		3: "TRANSCRIPT_APPROVAL_STATUS_DENIED",
+		4: "TRANSCRIPT_APPROVAL_STATUS_EXPIRED",
+		5: "TRANSCRIPT_APPROVAL_STATUS_CONSUMED",
+	}
+	TranscriptApprovalStatus_value = map[string]int32{
+		"TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED": 0,
+		"TRANSCRIPT_APPROVAL_STATUS_PENDING":     1,
+		"TRANSCRIPT_APPROVAL_STATUS_APPROVED":    2,
+		"TRANSCRIPT_APPROVAL_STATUS_DENIED":      3,
+		"TRANSCRIPT_APPROVAL_STATUS_EXPIRED":     4,
+		"TRANSCRIPT_APPROVAL_STATUS_CONSUMED":    5,
+	}
+)
+
+func (x TranscriptApprovalStatus) Enum() *TranscriptApprovalStatus {
+	p := new(TranscriptApprovalStatus)
+	*p = x
+	return p
+}
+
+func (x TranscriptApprovalStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TranscriptApprovalStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_turing_v1_common_proto_enumTypes[14].Descriptor()
+}
+
+func (TranscriptApprovalStatus) Type() protoreflect.EnumType {
+	return &file_turing_v1_common_proto_enumTypes[14]
+}
+
+func (x TranscriptApprovalStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TranscriptApprovalStatus.Descriptor instead.
+func (TranscriptApprovalStatus) EnumDescriptor() ([]byte, []int) {
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{14}
+}
+
 // Per-session or per-turn memory controls. Every field is optional: unset
 // inherits the enclosing scope (turn inherits session, session inherits global
 // memory settings). Setting a field to false disables that channel; global
@@ -2523,6 +2691,212 @@ func (x *AgentDescriptor) GetAvailable() bool {
 	return false
 }
 
+// One durable, chronologically interleaved entry belonging to a run's
+// assistant turn (EVT-001). Projected strictly through the public event
+// allowlist without duplicating agent_runs lifecycle truth: RunState stays
+// exclusively on Message.run_state and lifecycle carrier events.
+type TranscriptItem struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  TranscriptItemKind     `protobuf:"varint,1,opt,name=kind,proto3,enum=turing.v1.TranscriptItemKind" json:"kind,omitempty"`
+	// Session-monotonic event sequence where this entry first appeared in the
+	// transcript (the durable interleaving order key).
+	EventSequence int64 `protobuf:"varint,2,opt,name=event_sequence,json=eventSequence,proto3" json:"event_sequence,omitempty"`
+	// Latest session-monotonic event sequence folded into this entry (e.g., the
+	// last coalesced delta in a text segment, a tool call's terminal event, or
+	// an approval's resolution event).
+	LastEventSequence int64                  `protobuf:"varint,3,opt,name=last_event_sequence,json=lastEventSequence,proto3" json:"last_event_sequence,omitempty"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Populated for TRANSCRIPT_ITEM_KIND_TEXT (partial or final assistant text
+	// segment bounded by tool calls or run notices).
+	Text string `protobuf:"bytes,5,opt,name=text,proto3" json:"text,omitempty"`
+	// Populated for TRANSCRIPT_ITEM_KIND_TOOL_CALL.
+	ToolCallId string               `protobuf:"bytes,6,opt,name=tool_call_id,json=toolCallId,proto3" json:"tool_call_id,omitempty"`
+	ToolName   string               `protobuf:"bytes,7,opt,name=tool_name,json=toolName,proto3" json:"tool_name,omitempty"`
+	ServerName string               `protobuf:"bytes,8,opt,name=server_name,json=serverName,proto3" json:"server_name,omitempty"`
+	ToolStatus TranscriptToolStatus `protobuf:"varint,9,opt,name=tool_status,json=toolStatus,proto3,enum=turing.v1.TranscriptToolStatus" json:"tool_status,omitempty"`
+	// Allowlisted outcome category for failed/denied tool calls (never raw
+	// provider or tool prose).
+	ToolCategory string `protobuf:"bytes,10,opt,name=tool_category,json=toolCategory,proto3" json:"tool_category,omitempty"`
+	// Populated for TRANSCRIPT_ITEM_KIND_RUN_NOTICE.
+	// Either a governed freeform note (notice_note) OR one of the allowlisted
+	// failure-adjacent categories (notice_category + bounded attempt counters).
+	NoticeNote         string `protobuf:"bytes,11,opt,name=notice_note,json=noticeNote,proto3" json:"notice_note,omitempty"`
+	NoticeCategory     string `protobuf:"bytes,12,opt,name=notice_category,json=noticeCategory,proto3" json:"notice_category,omitempty"`
+	NoticeAttempt      int32  `protobuf:"varint,13,opt,name=notice_attempt,json=noticeAttempt,proto3" json:"notice_attempt,omitempty"`
+	NoticeMaxAttempts  int32  `protobuf:"varint,14,opt,name=notice_max_attempts,json=noticeMaxAttempts,proto3" json:"notice_max_attempts,omitempty"`
+	NoticeStateVersion int64  `protobuf:"varint,15,opt,name=notice_state_version,json=noticeStateVersion,proto3" json:"notice_state_version,omitempty"`
+	// Populated for TRANSCRIPT_ITEM_KIND_APPROVAL.
+	ApprovalId         string                   `protobuf:"bytes,16,opt,name=approval_id,json=approvalId,proto3" json:"approval_id,omitempty"`
+	ApprovalToolCallId string                   `protobuf:"bytes,17,opt,name=approval_tool_call_id,json=approvalToolCallId,proto3" json:"approval_tool_call_id,omitempty"`
+	ApprovalToolName   string                   `protobuf:"bytes,18,opt,name=approval_tool_name,json=approvalToolName,proto3" json:"approval_tool_name,omitempty"`
+	ApprovalStatus     TranscriptApprovalStatus `protobuf:"varint,19,opt,name=approval_status,json=approvalStatus,proto3,enum=turing.v1.TranscriptApprovalStatus" json:"approval_status,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *TranscriptItem) Reset() {
+	*x = TranscriptItem{}
+	mi := &file_turing_v1_common_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TranscriptItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TranscriptItem) ProtoMessage() {}
+
+func (x *TranscriptItem) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_common_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TranscriptItem.ProtoReflect.Descriptor instead.
+func (*TranscriptItem) Descriptor() ([]byte, []int) {
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *TranscriptItem) GetKind() TranscriptItemKind {
+	if x != nil {
+		return x.Kind
+	}
+	return TranscriptItemKind_TRANSCRIPT_ITEM_KIND_UNSPECIFIED
+}
+
+func (x *TranscriptItem) GetEventSequence() int64 {
+	if x != nil {
+		return x.EventSequence
+	}
+	return 0
+}
+
+func (x *TranscriptItem) GetLastEventSequence() int64 {
+	if x != nil {
+		return x.LastEventSequence
+	}
+	return 0
+}
+
+func (x *TranscriptItem) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *TranscriptItem) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetToolCallId() string {
+	if x != nil {
+		return x.ToolCallId
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetToolName() string {
+	if x != nil {
+		return x.ToolName
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetServerName() string {
+	if x != nil {
+		return x.ServerName
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetToolStatus() TranscriptToolStatus {
+	if x != nil {
+		return x.ToolStatus
+	}
+	return TranscriptToolStatus_TRANSCRIPT_TOOL_STATUS_UNSPECIFIED
+}
+
+func (x *TranscriptItem) GetToolCategory() string {
+	if x != nil {
+		return x.ToolCategory
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetNoticeNote() string {
+	if x != nil {
+		return x.NoticeNote
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetNoticeCategory() string {
+	if x != nil {
+		return x.NoticeCategory
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetNoticeAttempt() int32 {
+	if x != nil {
+		return x.NoticeAttempt
+	}
+	return 0
+}
+
+func (x *TranscriptItem) GetNoticeMaxAttempts() int32 {
+	if x != nil {
+		return x.NoticeMaxAttempts
+	}
+	return 0
+}
+
+func (x *TranscriptItem) GetNoticeStateVersion() int64 {
+	if x != nil {
+		return x.NoticeStateVersion
+	}
+	return 0
+}
+
+func (x *TranscriptItem) GetApprovalId() string {
+	if x != nil {
+		return x.ApprovalId
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetApprovalToolCallId() string {
+	if x != nil {
+		return x.ApprovalToolCallId
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetApprovalToolName() string {
+	if x != nil {
+		return x.ApprovalToolName
+	}
+	return ""
+}
+
+func (x *TranscriptItem) GetApprovalStatus() TranscriptApprovalStatus {
+	if x != nil {
+		return x.ApprovalStatus
+	}
+	return TranscriptApprovalStatus_TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED
+}
+
 type Message struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	MessageId   string                 `protobuf:"bytes,1,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
@@ -2536,14 +2910,23 @@ type Message struct {
 	// The authoritative state of the run that produced this message, so reopened
 	// history needs no separate query to know the outcome. Absent when the
 	// message has no run correlation, or when legacy correlation is inconsistent.
-	RunState      *RunState `protobuf:"bytes,9,opt,name=run_state,json=runState,proto3" json:"run_state,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RunState *RunState `protobuf:"bytes,9,opt,name=run_state,json=runState,proto3" json:"run_state,omitempty"`
+	// Durable session event sequence anchoring this message in the session's
+	// monotonic event timeline (0 when absent on legacy rows with no events).
+	EventSequence int64 `protobuf:"varint,10,opt,name=event_sequence,json=eventSequence,proto3" json:"event_sequence,omitempty"`
+	// Chronologically ordered interleaved transcript entries (partial/final text
+	// segments, tool calls, run notices, and pending/resolved approvals)
+	// projected for this run's canonical assistant message. Empty for plain
+	// single-segment completed answers, user/system messages, legacy runs
+	// without durable events, and search results.
+	TranscriptItems []*TranscriptItem `protobuf:"bytes,11,rep,name=transcript_items,json=transcriptItems,proto3" json:"transcript_items,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Message) Reset() {
 	*x = Message{}
-	mi := &file_turing_v1_common_proto_msgTypes[20]
+	mi := &file_turing_v1_common_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2555,7 +2938,7 @@ func (x *Message) String() string {
 func (*Message) ProtoMessage() {}
 
 func (x *Message) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_common_proto_msgTypes[20]
+	mi := &file_turing_v1_common_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2568,7 +2951,7 @@ func (x *Message) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Message.ProtoReflect.Descriptor instead.
 func (*Message) Descriptor() ([]byte, []int) {
-	return file_turing_v1_common_proto_rawDescGZIP(), []int{20}
+	return file_turing_v1_common_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *Message) GetMessageId() string {
@@ -2630,6 +3013,20 @@ func (x *Message) GetCreatedAt() *timestamppb.Timestamp {
 func (x *Message) GetRunState() *RunState {
 	if x != nil {
 		return x.RunState
+	}
+	return nil
+}
+
+func (x *Message) GetEventSequence() int64 {
+	if x != nil {
+		return x.EventSequence
+	}
+	return 0
+}
+
+func (x *Message) GetTranscriptItems() []*TranscriptItem {
+	if x != nil {
+		return x.TranscriptItems
 	}
 	return nil
 }
@@ -2798,7 +3195,34 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x0fAgentDescriptor\x12\"\n" +
 	"\x02id\x18\x01 \x01(\x0e2\x12.turing.v1.AgentIdR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1c\n" +
-	"\tavailable\x18\x03 \x01(\bR\tavailable\"\xd0\x02\n" +
+	"\tavailable\x18\x03 \x01(\bR\tavailable\"\xd3\x06\n" +
+	"\x0eTranscriptItem\x121\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x1d.turing.v1.TranscriptItemKindR\x04kind\x12%\n" +
+	"\x0eevent_sequence\x18\x02 \x01(\x03R\reventSequence\x12.\n" +
+	"\x13last_event_sequence\x18\x03 \x01(\x03R\x11lastEventSequence\x129\n" +
+	"\n" +
+	"created_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x12\n" +
+	"\x04text\x18\x05 \x01(\tR\x04text\x12 \n" +
+	"\ftool_call_id\x18\x06 \x01(\tR\n" +
+	"toolCallId\x12\x1b\n" +
+	"\ttool_name\x18\a \x01(\tR\btoolName\x12\x1f\n" +
+	"\vserver_name\x18\b \x01(\tR\n" +
+	"serverName\x12@\n" +
+	"\vtool_status\x18\t \x01(\x0e2\x1f.turing.v1.TranscriptToolStatusR\n" +
+	"toolStatus\x12#\n" +
+	"\rtool_category\x18\n" +
+	" \x01(\tR\ftoolCategory\x12\x1f\n" +
+	"\vnotice_note\x18\v \x01(\tR\n" +
+	"noticeNote\x12'\n" +
+	"\x0fnotice_category\x18\f \x01(\tR\x0enoticeCategory\x12%\n" +
+	"\x0enotice_attempt\x18\r \x01(\x05R\rnoticeAttempt\x12.\n" +
+	"\x13notice_max_attempts\x18\x0e \x01(\x05R\x11noticeMaxAttempts\x120\n" +
+	"\x14notice_state_version\x18\x0f \x01(\x03R\x12noticeStateVersion\x12\x1f\n" +
+	"\vapproval_id\x18\x10 \x01(\tR\n" +
+	"approvalId\x121\n" +
+	"\x15approval_tool_call_id\x18\x11 \x01(\tR\x12approvalToolCallId\x12,\n" +
+	"\x12approval_tool_name\x18\x12 \x01(\tR\x10approvalToolName\x12L\n" +
+	"\x0fapproval_status\x18\x13 \x01(\x0e2#.turing.v1.TranscriptApprovalStatusR\x0eapprovalStatus\"\xbd\x03\n" +
 	"\aMessage\x12\x1d\n" +
 	"\n" +
 	"message_id\x18\x01 \x01(\tR\tmessageId\x12\x1d\n" +
@@ -2811,7 +3235,10 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\bsequence\x18\a \x01(\x03R\bsequence\x129\n" +
 	"\n" +
 	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x120\n" +
-	"\trun_state\x18\t \x01(\v2\x13.turing.v1.RunStateR\brunState*C\n" +
+	"\trun_state\x18\t \x01(\v2\x13.turing.v1.RunStateR\brunState\x12%\n" +
+	"\x0eevent_sequence\x18\n" +
+	" \x01(\x03R\reventSequence\x12D\n" +
+	"\x10transcript_items\x18\v \x03(\v2\x19.turing.v1.TranscriptItemR\x0ftranscriptItems*C\n" +
 	"\aAgentId\x12\x18\n" +
 	"\x14AGENT_ID_UNSPECIFIED\x10\x00\x12\x1e\n" +
 	"\x1aAGENT_ID_GENERAL_ASSISTANT\x10\x01*p\n" +
@@ -2905,7 +3332,26 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x19QUEUE_WAIT_REASON_UNKNOWN\x10\x01\x12\x1a\n" +
 	"\x16QUEUE_WAIT_REASON_NONE\x10\x02\x12*\n" +
 	"&QUEUE_WAIT_REASON_NO_COMPATIBLE_WORKER\x10\x03\x12#\n" +
-	"\x1fQUEUE_WAIT_REASON_QUEUE_TIMEOUT\x10\x04B>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
+	"\x1fQUEUE_WAIT_REASON_QUEUE_TIMEOUT\x10\x04*\xc5\x01\n" +
+	"\x12TranscriptItemKind\x12$\n" +
+	" TRANSCRIPT_ITEM_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19TRANSCRIPT_ITEM_KIND_TEXT\x10\x01\x12\"\n" +
+	"\x1eTRANSCRIPT_ITEM_KIND_TOOL_CALL\x10\x02\x12#\n" +
+	"\x1fTRANSCRIPT_ITEM_KIND_RUN_NOTICE\x10\x03\x12!\n" +
+	"\x1dTRANSCRIPT_ITEM_KIND_APPROVAL\x10\x04*\xce\x01\n" +
+	"\x14TranscriptToolStatus\x12&\n" +
+	"\"TRANSCRIPT_TOOL_STATUS_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eTRANSCRIPT_TOOL_STATUS_RUNNING\x10\x01\x12$\n" +
+	" TRANSCRIPT_TOOL_STATUS_COMPLETED\x10\x02\x12!\n" +
+	"\x1dTRANSCRIPT_TOOL_STATUS_FAILED\x10\x03\x12!\n" +
+	"\x1dTRANSCRIPT_TOOL_STATUS_DENIED\x10\x04*\x8f\x02\n" +
+	"\x18TranscriptApprovalStatus\x12*\n" +
+	"&TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"TRANSCRIPT_APPROVAL_STATUS_PENDING\x10\x01\x12'\n" +
+	"#TRANSCRIPT_APPROVAL_STATUS_APPROVED\x10\x02\x12%\n" +
+	"!TRANSCRIPT_APPROVAL_STATUS_DENIED\x10\x03\x12&\n" +
+	"\"TRANSCRIPT_APPROVAL_STATUS_EXPIRED\x10\x04\x12'\n" +
+	"#TRANSCRIPT_APPROVAL_STATUS_CONSUMED\x10\x05B>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
 var (
 	file_turing_v1_common_proto_rawDescOnce sync.Once
@@ -2919,8 +3365,8 @@ func file_turing_v1_common_proto_rawDescGZIP() []byte {
 	return file_turing_v1_common_proto_rawDescData
 }
 
-var file_turing_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
-var file_turing_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_turing_v1_common_proto_enumTypes = make([]protoimpl.EnumInfo, 15)
+var file_turing_v1_common_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_turing_v1_common_proto_goTypes = []any{
 	(AgentId)(0),                         // 0: turing.v1.AgentId
 	(ModelProvider)(0),                   // 1: turing.v1.ModelProvider
@@ -2934,71 +3380,80 @@ var file_turing_v1_common_proto_goTypes = []any{
 	(RunLifecycle)(0),                    // 9: turing.v1.RunLifecycle
 	(RunOutcomeReason)(0),                // 10: turing.v1.RunOutcomeReason
 	(QueueWaitReason)(0),                 // 11: turing.v1.QueueWaitReason
-	(*MemoryControl)(nil),                // 12: turing.v1.MemoryControl
-	(*RunState)(nil),                     // 13: turing.v1.RunState
-	(*RequestMetadata)(nil),              // 14: turing.v1.RequestMetadata
-	(*PageRequest)(nil),                  // 15: turing.v1.PageRequest
-	(*PageResponse)(nil),                 // 16: turing.v1.PageResponse
-	(*ErrorDetail)(nil),                  // 17: turing.v1.ErrorDetail
-	(*RoutingUnavailableDetail)(nil),     // 18: turing.v1.RoutingUnavailableDetail
-	(*ModelCapability)(nil),              // 19: turing.v1.ModelCapability
-	(*ProviderConfig)(nil),               // 20: turing.v1.ProviderConfig
-	(*RemoteEgressDisclosure)(nil),       // 21: turing.v1.RemoteEgressDisclosure
-	(*WebEgressDestination)(nil),         // 22: turing.v1.WebEgressDestination
-	(*MemoryEgressDisclosure)(nil),       // 23: turing.v1.MemoryEgressDisclosure
-	(*SkillEgressDisclosure)(nil),        // 24: turing.v1.SkillEgressDisclosure
-	(*RemoteMcpEgressDestination)(nil),   // 25: turing.v1.RemoteMcpEgressDestination
-	(*IntegrationEgressDestination)(nil), // 26: turing.v1.IntegrationEgressDestination
-	(*WebhookEgressDestination)(nil),     // 27: turing.v1.WebhookEgressDestination
-	(*A2APeerEgressDestination)(nil),     // 28: turing.v1.A2aPeerEgressDestination
-	(*RemoteEgressConsent)(nil),          // 29: turing.v1.RemoteEgressConsent
-	(*RunEgressDecision)(nil),            // 30: turing.v1.RunEgressDecision
-	(*AgentDescriptor)(nil),              // 31: turing.v1.AgentDescriptor
-	(*Message)(nil),                      // 32: turing.v1.Message
-	(*timestamppb.Timestamp)(nil),        // 33: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),              // 34: google.protobuf.Struct
+	(TranscriptItemKind)(0),              // 12: turing.v1.TranscriptItemKind
+	(TranscriptToolStatus)(0),            // 13: turing.v1.TranscriptToolStatus
+	(TranscriptApprovalStatus)(0),        // 14: turing.v1.TranscriptApprovalStatus
+	(*MemoryControl)(nil),                // 15: turing.v1.MemoryControl
+	(*RunState)(nil),                     // 16: turing.v1.RunState
+	(*RequestMetadata)(nil),              // 17: turing.v1.RequestMetadata
+	(*PageRequest)(nil),                  // 18: turing.v1.PageRequest
+	(*PageResponse)(nil),                 // 19: turing.v1.PageResponse
+	(*ErrorDetail)(nil),                  // 20: turing.v1.ErrorDetail
+	(*RoutingUnavailableDetail)(nil),     // 21: turing.v1.RoutingUnavailableDetail
+	(*ModelCapability)(nil),              // 22: turing.v1.ModelCapability
+	(*ProviderConfig)(nil),               // 23: turing.v1.ProviderConfig
+	(*RemoteEgressDisclosure)(nil),       // 24: turing.v1.RemoteEgressDisclosure
+	(*WebEgressDestination)(nil),         // 25: turing.v1.WebEgressDestination
+	(*MemoryEgressDisclosure)(nil),       // 26: turing.v1.MemoryEgressDisclosure
+	(*SkillEgressDisclosure)(nil),        // 27: turing.v1.SkillEgressDisclosure
+	(*RemoteMcpEgressDestination)(nil),   // 28: turing.v1.RemoteMcpEgressDestination
+	(*IntegrationEgressDestination)(nil), // 29: turing.v1.IntegrationEgressDestination
+	(*WebhookEgressDestination)(nil),     // 30: turing.v1.WebhookEgressDestination
+	(*A2APeerEgressDestination)(nil),     // 31: turing.v1.A2aPeerEgressDestination
+	(*RemoteEgressConsent)(nil),          // 32: turing.v1.RemoteEgressConsent
+	(*RunEgressDecision)(nil),            // 33: turing.v1.RunEgressDecision
+	(*AgentDescriptor)(nil),              // 34: turing.v1.AgentDescriptor
+	(*TranscriptItem)(nil),               // 35: turing.v1.TranscriptItem
+	(*Message)(nil),                      // 36: turing.v1.Message
+	(*timestamppb.Timestamp)(nil),        // 37: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),              // 38: google.protobuf.Struct
 }
 var file_turing_v1_common_proto_depIdxs = []int32{
 	9,  // 0: turing.v1.RunState.lifecycle:type_name -> turing.v1.RunLifecycle
 	10, // 1: turing.v1.RunState.outcome_reason:type_name -> turing.v1.RunOutcomeReason
-	33, // 2: turing.v1.RunState.state_updated_at:type_name -> google.protobuf.Timestamp
-	33, // 3: turing.v1.RunState.finished_at:type_name -> google.protobuf.Timestamp
+	37, // 2: turing.v1.RunState.state_updated_at:type_name -> google.protobuf.Timestamp
+	37, // 3: turing.v1.RunState.finished_at:type_name -> google.protobuf.Timestamp
 	11, // 4: turing.v1.RunState.queue_wait_reason:type_name -> turing.v1.QueueWaitReason
-	34, // 5: turing.v1.ErrorDetail.details:type_name -> google.protobuf.Struct
+	38, // 5: turing.v1.ErrorDetail.details:type_name -> google.protobuf.Struct
 	5,  // 6: turing.v1.RoutingUnavailableDetail.kind:type_name -> turing.v1.RoutingRequirementKind
 	1,  // 7: turing.v1.ModelCapability.provider:type_name -> turing.v1.ModelProvider
 	1,  // 8: turing.v1.ProviderConfig.provider:type_name -> turing.v1.ModelProvider
-	19, // 9: turing.v1.ProviderConfig.models:type_name -> turing.v1.ModelCapability
+	22, // 9: turing.v1.ProviderConfig.models:type_name -> turing.v1.ModelCapability
 	1,  // 10: turing.v1.RemoteEgressDisclosure.provider:type_name -> turing.v1.ModelProvider
 	2,  // 11: turing.v1.RemoteEgressDisclosure.data_categories:type_name -> turing.v1.EgressDataCategory
-	33, // 12: turing.v1.RemoteEgressDisclosure.expires_at:type_name -> google.protobuf.Timestamp
-	25, // 13: turing.v1.RemoteEgressDisclosure.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
-	26, // 14: turing.v1.RemoteEgressDisclosure.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
-	24, // 15: turing.v1.RemoteEgressDisclosure.skills:type_name -> turing.v1.SkillEgressDisclosure
-	23, // 16: turing.v1.RemoteEgressDisclosure.memory_notes:type_name -> turing.v1.MemoryEgressDisclosure
-	22, // 17: turing.v1.RemoteEgressDisclosure.web_destinations:type_name -> turing.v1.WebEgressDestination
-	27, // 18: turing.v1.RemoteEgressDisclosure.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
-	28, // 19: turing.v1.RemoteEgressDisclosure.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
+	37, // 12: turing.v1.RemoteEgressDisclosure.expires_at:type_name -> google.protobuf.Timestamp
+	28, // 13: turing.v1.RemoteEgressDisclosure.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
+	29, // 14: turing.v1.RemoteEgressDisclosure.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
+	27, // 15: turing.v1.RemoteEgressDisclosure.skills:type_name -> turing.v1.SkillEgressDisclosure
+	26, // 16: turing.v1.RemoteEgressDisclosure.memory_notes:type_name -> turing.v1.MemoryEgressDisclosure
+	25, // 17: turing.v1.RemoteEgressDisclosure.web_destinations:type_name -> turing.v1.WebEgressDestination
+	30, // 18: turing.v1.RemoteEgressDisclosure.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
+	31, // 19: turing.v1.RemoteEgressDisclosure.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
 	3,  // 20: turing.v1.MemoryEgressDisclosure.tier:type_name -> turing.v1.MemoryTier
 	4,  // 21: turing.v1.MemoryEgressDisclosure.sensitivity:type_name -> turing.v1.MemorySensitivity
 	2,  // 22: turing.v1.RemoteEgressConsent.acknowledged_data_categories:type_name -> turing.v1.EgressDataCategory
 	1,  // 23: turing.v1.RunEgressDecision.provider:type_name -> turing.v1.ModelProvider
 	2,  // 24: turing.v1.RunEgressDecision.data_categories:type_name -> turing.v1.EgressDataCategory
-	33, // 25: turing.v1.RunEgressDecision.consent_granted_at:type_name -> google.protobuf.Timestamp
-	25, // 26: turing.v1.RunEgressDecision.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
-	26, // 27: turing.v1.RunEgressDecision.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
-	22, // 28: turing.v1.RunEgressDecision.web_destinations:type_name -> turing.v1.WebEgressDestination
-	27, // 29: turing.v1.RunEgressDecision.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
-	28, // 30: turing.v1.RunEgressDecision.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
+	37, // 25: turing.v1.RunEgressDecision.consent_granted_at:type_name -> google.protobuf.Timestamp
+	28, // 26: turing.v1.RunEgressDecision.remote_mcp_servers:type_name -> turing.v1.RemoteMcpEgressDestination
+	29, // 27: turing.v1.RunEgressDecision.integration_endpoints:type_name -> turing.v1.IntegrationEgressDestination
+	25, // 28: turing.v1.RunEgressDecision.web_destinations:type_name -> turing.v1.WebEgressDestination
+	30, // 29: turing.v1.RunEgressDecision.webhook_endpoints:type_name -> turing.v1.WebhookEgressDestination
+	31, // 30: turing.v1.RunEgressDecision.a2a_peers:type_name -> turing.v1.A2aPeerEgressDestination
 	0,  // 31: turing.v1.AgentDescriptor.id:type_name -> turing.v1.AgentId
-	6,  // 32: turing.v1.Message.role:type_name -> turing.v1.MessageRole
-	33, // 33: turing.v1.Message.created_at:type_name -> google.protobuf.Timestamp
-	13, // 34: turing.v1.Message.run_state:type_name -> turing.v1.RunState
-	35, // [35:35] is the sub-list for method output_type
-	35, // [35:35] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	12, // 32: turing.v1.TranscriptItem.kind:type_name -> turing.v1.TranscriptItemKind
+	37, // 33: turing.v1.TranscriptItem.created_at:type_name -> google.protobuf.Timestamp
+	13, // 34: turing.v1.TranscriptItem.tool_status:type_name -> turing.v1.TranscriptToolStatus
+	14, // 35: turing.v1.TranscriptItem.approval_status:type_name -> turing.v1.TranscriptApprovalStatus
+	6,  // 36: turing.v1.Message.role:type_name -> turing.v1.MessageRole
+	37, // 37: turing.v1.Message.created_at:type_name -> google.protobuf.Timestamp
+	16, // 38: turing.v1.Message.run_state:type_name -> turing.v1.RunState
+	35, // 39: turing.v1.Message.transcript_items:type_name -> turing.v1.TranscriptItem
+	40, // [40:40] is the sub-list for method output_type
+	40, // [40:40] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_common_proto_init() }
@@ -3012,8 +3467,8 @@ func file_turing_v1_common_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_common_proto_rawDesc), len(file_turing_v1_common_proto_rawDesc)),
-			NumEnums:      12,
-			NumMessages:   21,
+			NumEnums:      15,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -1171,10 +1171,14 @@ func (x *ListMessagesRequest) GetBeforeMessageId() string {
 }
 
 type ListMessagesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Messages      []*Message             `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Messages []*Message             `protobuf:"bytes,1,rep,name=messages,proto3" json:"messages,omitempty"`
+	// Session's latest durable event sequence captured atomically in the same
+	// read snapshot as messages and their transcript_items. Clients use this as
+	// the exact replay deduplication boundary for live-to-reopen handoff.
+	LatestEventSequence int64 `protobuf:"varint,2,opt,name=latest_event_sequence,json=latestEventSequence,proto3" json:"latest_event_sequence,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListMessagesResponse) Reset() {
@@ -1212,6 +1216,13 @@ func (x *ListMessagesResponse) GetMessages() []*Message {
 		return x.Messages
 	}
 	return nil
+}
+
+func (x *ListMessagesResponse) GetLatestEventSequence() int64 {
+	if x != nil {
+		return x.LatestEventSequence
+	}
+	return 0
 }
 
 type DeleteMessageRequest struct {
@@ -2244,9 +2255,10 @@ const file_turing_v1_sessions_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12*\n" +
-	"\x11before_message_id\x18\x03 \x01(\tR\x0fbeforeMessageId\"F\n" +
+	"\x11before_message_id\x18\x03 \x01(\tR\x0fbeforeMessageId\"z\n" +
 	"\x14ListMessagesResponse\x12.\n" +
-	"\bmessages\x18\x01 \x03(\v2\x12.turing.v1.MessageR\bmessages\"T\n" +
+	"\bmessages\x18\x01 \x03(\v2\x12.turing.v1.MessageR\bmessages\x122\n" +
+	"\x15latest_event_sequence\x18\x02 \x01(\x03R\x13latestEventSequence\"T\n" +
 	"\x14DeleteMessageRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +

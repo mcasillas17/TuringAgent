@@ -272,6 +272,65 @@ final $typed_data.Uint8List queueWaitReasonDescriptor = $convert.base64Decode(
     'EioKJlFVRVVFX1dBSVRfUkVBU09OX05PX0NPTVBBVElCTEVfV09SS0VSEAMSIwofUVVFVUVfV0'
     'FJVF9SRUFTT05fUVVFVUVfVElNRU9VVBAE');
 
+@$core.Deprecated('Use transcriptItemKindDescriptor instead')
+const TranscriptItemKind$json = {
+  '1': 'TranscriptItemKind',
+  '2': [
+    {'1': 'TRANSCRIPT_ITEM_KIND_UNSPECIFIED', '2': 0},
+    {'1': 'TRANSCRIPT_ITEM_KIND_TEXT', '2': 1},
+    {'1': 'TRANSCRIPT_ITEM_KIND_TOOL_CALL', '2': 2},
+    {'1': 'TRANSCRIPT_ITEM_KIND_RUN_NOTICE', '2': 3},
+    {'1': 'TRANSCRIPT_ITEM_KIND_APPROVAL', '2': 4},
+  ],
+};
+
+/// Descriptor for `TranscriptItemKind`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List transcriptItemKindDescriptor = $convert.base64Decode(
+    'ChJUcmFuc2NyaXB0SXRlbUtpbmQSJAogVFJBTlNDUklQVF9JVEVNX0tJTkRfVU5TUEVDSUZJRU'
+    'QQABIdChlUUkFOU0NSSVBUX0lURU1fS0lORF9URVhUEAESIgoeVFJBTlNDUklQVF9JVEVNX0tJ'
+    'TkRfVE9PTF9DQUxMEAISIwofVFJBTlNDUklQVF9JVEVNX0tJTkRfUlVOX05PVElDRRADEiEKHV'
+    'RSQU5TQ1JJUFRfSVRFTV9LSU5EX0FQUFJPVkFMEAQ=');
+
+@$core.Deprecated('Use transcriptToolStatusDescriptor instead')
+const TranscriptToolStatus$json = {
+  '1': 'TranscriptToolStatus',
+  '2': [
+    {'1': 'TRANSCRIPT_TOOL_STATUS_UNSPECIFIED', '2': 0},
+    {'1': 'TRANSCRIPT_TOOL_STATUS_RUNNING', '2': 1},
+    {'1': 'TRANSCRIPT_TOOL_STATUS_COMPLETED', '2': 2},
+    {'1': 'TRANSCRIPT_TOOL_STATUS_FAILED', '2': 3},
+    {'1': 'TRANSCRIPT_TOOL_STATUS_DENIED', '2': 4},
+  ],
+};
+
+/// Descriptor for `TranscriptToolStatus`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List transcriptToolStatusDescriptor = $convert.base64Decode(
+    'ChRUcmFuc2NyaXB0VG9vbFN0YXR1cxImCiJUUkFOU0NSSVBUX1RPT0xfU1RBVFVTX1VOU1BFQ0'
+    'lGSUVEEAASIgoeVFJBTlNDUklQVF9UT09MX1NUQVRVU19SVU5OSU5HEAESJAogVFJBTlNDUklQ'
+    'VF9UT09MX1NUQVRVU19DT01QTEVURUQQAhIhCh1UUkFOU0NSSVBUX1RPT0xfU1RBVFVTX0ZBSU'
+    'xFRBADEiEKHVRSQU5TQ1JJUFRfVE9PTF9TVEFUVVNfREVOSUVEEAQ=');
+
+@$core.Deprecated('Use transcriptApprovalStatusDescriptor instead')
+const TranscriptApprovalStatus$json = {
+  '1': 'TranscriptApprovalStatus',
+  '2': [
+    {'1': 'TRANSCRIPT_APPROVAL_STATUS_UNSPECIFIED', '2': 0},
+    {'1': 'TRANSCRIPT_APPROVAL_STATUS_PENDING', '2': 1},
+    {'1': 'TRANSCRIPT_APPROVAL_STATUS_APPROVED', '2': 2},
+    {'1': 'TRANSCRIPT_APPROVAL_STATUS_DENIED', '2': 3},
+    {'1': 'TRANSCRIPT_APPROVAL_STATUS_EXPIRED', '2': 4},
+    {'1': 'TRANSCRIPT_APPROVAL_STATUS_CONSUMED', '2': 5},
+  ],
+};
+
+/// Descriptor for `TranscriptApprovalStatus`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List transcriptApprovalStatusDescriptor = $convert.base64Decode(
+    'ChhUcmFuc2NyaXB0QXBwcm92YWxTdGF0dXMSKgomVFJBTlNDUklQVF9BUFBST1ZBTF9TVEFUVV'
+    'NfVU5TUEVDSUZJRUQQABImCiJUUkFOU0NSSVBUX0FQUFJPVkFMX1NUQVRVU19QRU5ESU5HEAES'
+    'JwojVFJBTlNDUklQVF9BUFBST1ZBTF9TVEFUVVNfQVBQUk9WRUQQAhIlCiFUUkFOU0NSSVBUX0'
+    'FQUFJPVkFMX1NUQVRVU19ERU5JRUQQAxImCiJUUkFOU0NSSVBUX0FQUFJPVkFMX1NUQVRVU19F'
+    'WFBJUkVEEAQSJwojVFJBTlNDUklQVF9BUFBST1ZBTF9TVEFUVVNfQ09OU1VNRUQQBQ==');
+
 @$core.Deprecated('Use memoryControlDescriptor instead')
 const MemoryControl$json = {
   '1': 'MemoryControl',
@@ -1064,6 +1123,109 @@ final $typed_data.Uint8List agentDescriptorDescriptor = $convert.base64Decode(
     'oMZGlzcGxheV9uYW1lGAIgASgJUgtkaXNwbGF5TmFtZRIcCglhdmFpbGFibGUYAyABKAhSCWF2'
     'YWlsYWJsZQ==');
 
+@$core.Deprecated('Use transcriptItemDescriptor instead')
+const TranscriptItem$json = {
+  '1': 'TranscriptItem',
+  '2': [
+    {
+      '1': 'kind',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.TranscriptItemKind',
+      '10': 'kind'
+    },
+    {'1': 'event_sequence', '3': 2, '4': 1, '5': 3, '10': 'eventSequence'},
+    {
+      '1': 'last_event_sequence',
+      '3': 3,
+      '4': 1,
+      '5': 3,
+      '10': 'lastEventSequence'
+    },
+    {
+      '1': 'created_at',
+      '3': 4,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'createdAt'
+    },
+    {'1': 'text', '3': 5, '4': 1, '5': 9, '10': 'text'},
+    {'1': 'tool_call_id', '3': 6, '4': 1, '5': 9, '10': 'toolCallId'},
+    {'1': 'tool_name', '3': 7, '4': 1, '5': 9, '10': 'toolName'},
+    {'1': 'server_name', '3': 8, '4': 1, '5': 9, '10': 'serverName'},
+    {
+      '1': 'tool_status',
+      '3': 9,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.TranscriptToolStatus',
+      '10': 'toolStatus'
+    },
+    {'1': 'tool_category', '3': 10, '4': 1, '5': 9, '10': 'toolCategory'},
+    {'1': 'notice_note', '3': 11, '4': 1, '5': 9, '10': 'noticeNote'},
+    {'1': 'notice_category', '3': 12, '4': 1, '5': 9, '10': 'noticeCategory'},
+    {'1': 'notice_attempt', '3': 13, '4': 1, '5': 5, '10': 'noticeAttempt'},
+    {
+      '1': 'notice_max_attempts',
+      '3': 14,
+      '4': 1,
+      '5': 5,
+      '10': 'noticeMaxAttempts'
+    },
+    {
+      '1': 'notice_state_version',
+      '3': 15,
+      '4': 1,
+      '5': 3,
+      '10': 'noticeStateVersion'
+    },
+    {'1': 'approval_id', '3': 16, '4': 1, '5': 9, '10': 'approvalId'},
+    {
+      '1': 'approval_tool_call_id',
+      '3': 17,
+      '4': 1,
+      '5': 9,
+      '10': 'approvalToolCallId'
+    },
+    {
+      '1': 'approval_tool_name',
+      '3': 18,
+      '4': 1,
+      '5': 9,
+      '10': 'approvalToolName'
+    },
+    {
+      '1': 'approval_status',
+      '3': 19,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.TranscriptApprovalStatus',
+      '10': 'approvalStatus'
+    },
+  ],
+};
+
+/// Descriptor for `TranscriptItem`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List transcriptItemDescriptor = $convert.base64Decode(
+    'Cg5UcmFuc2NyaXB0SXRlbRIxCgRraW5kGAEgASgOMh0udHVyaW5nLnYxLlRyYW5zY3JpcHRJdG'
+    'VtS2luZFIEa2luZBIlCg5ldmVudF9zZXF1ZW5jZRgCIAEoA1INZXZlbnRTZXF1ZW5jZRIuChNs'
+    'YXN0X2V2ZW50X3NlcXVlbmNlGAMgASgDUhFsYXN0RXZlbnRTZXF1ZW5jZRI5CgpjcmVhdGVkX2'
+    'F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcFIJY3JlYXRlZEF0EhIKBHRleHQY'
+    'BSABKAlSBHRleHQSIAoMdG9vbF9jYWxsX2lkGAYgASgJUgp0b29sQ2FsbElkEhsKCXRvb2xfbm'
+    'FtZRgHIAEoCVIIdG9vbE5hbWUSHwoLc2VydmVyX25hbWUYCCABKAlSCnNlcnZlck5hbWUSQAoL'
+    'dG9vbF9zdGF0dXMYCSABKA4yHy50dXJpbmcudjEuVHJhbnNjcmlwdFRvb2xTdGF0dXNSCnRvb2'
+    'xTdGF0dXMSIwoNdG9vbF9jYXRlZ29yeRgKIAEoCVIMdG9vbENhdGVnb3J5Eh8KC25vdGljZV9u'
+    'b3RlGAsgASgJUgpub3RpY2VOb3RlEicKD25vdGljZV9jYXRlZ29yeRgMIAEoCVIObm90aWNlQ2'
+    'F0ZWdvcnkSJQoObm90aWNlX2F0dGVtcHQYDSABKAVSDW5vdGljZUF0dGVtcHQSLgoTbm90aWNl'
+    'X21heF9hdHRlbXB0cxgOIAEoBVIRbm90aWNlTWF4QXR0ZW1wdHMSMAoUbm90aWNlX3N0YXRlX3'
+    'ZlcnNpb24YDyABKANSEm5vdGljZVN0YXRlVmVyc2lvbhIfCgthcHByb3ZhbF9pZBgQIAEoCVIK'
+    'YXBwcm92YWxJZBIxChVhcHByb3ZhbF90b29sX2NhbGxfaWQYESABKAlSEmFwcHJvdmFsVG9vbE'
+    'NhbGxJZBIsChJhcHByb3ZhbF90b29sX25hbWUYEiABKAlSEGFwcHJvdmFsVG9vbE5hbWUSTAoP'
+    'YXBwcm92YWxfc3RhdHVzGBMgASgOMiMudHVyaW5nLnYxLlRyYW5zY3JpcHRBcHByb3ZhbFN0YX'
+    'R1c1IOYXBwcm92YWxTdGF0dXM=');
+
 @$core.Deprecated('Use messageDescriptor instead')
 const Message$json = {
   '1': 'Message',
@@ -1098,6 +1260,15 @@ const Message$json = {
       '6': '.turing.v1.RunState',
       '10': 'runState'
     },
+    {'1': 'event_sequence', '3': 10, '4': 1, '5': 3, '10': 'eventSequence'},
+    {
+      '1': 'transcript_items',
+      '3': 11,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.TranscriptItem',
+      '10': 'transcriptItems'
+    },
   ],
 };
 
@@ -1109,4 +1280,6 @@ final $typed_data.Uint8List messageDescriptor = $convert.base64Decode(
     'oMY29udGVudF90eXBlGAYgASgJUgtjb250ZW50VHlwZRIaCghzZXF1ZW5jZRgHIAEoA1IIc2Vx'
     'dWVuY2USOQoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBSCW'
     'NyZWF0ZWRBdBIwCglydW5fc3RhdGUYCSABKAsyEy50dXJpbmcudjEuUnVuU3RhdGVSCHJ1blN0'
-    'YXRl');
+    'YXRlEiUKDmV2ZW50X3NlcXVlbmNlGAogASgDUg1ldmVudFNlcXVlbmNlEkQKEHRyYW5zY3JpcH'
+    'RfaXRlbXMYCyADKAsyGS50dXJpbmcudjEuVHJhbnNjcmlwdEl0ZW1SD3RyYW5zY3JpcHRJdGVt'
+    'cw==');

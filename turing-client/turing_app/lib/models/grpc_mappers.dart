@@ -1407,6 +1407,93 @@ class GrpcMappers {
     );
   }
 
+  static model_message.MessagePage messagePageToModel(
+    sessionpb.ListMessagesResponse response,
+  ) {
+    return model_message.MessagePage(
+      messages: response.messages.map(messageToModel).toList(),
+      latestEventSequence: response.latestEventSequence.toInt(),
+    );
+  }
+
+  static model_message.TranscriptItem transcriptItemToModel(
+    commonpb.TranscriptItem item,
+  ) {
+    final kind = decodeClosedEnum(
+      message: item,
+      fieldNumber: 1,
+      unknownValue: model_message.TranscriptItemKind.unknown,
+      readValue: () => switch (item.kind) {
+        commonpb.TranscriptItemKind.TRANSCRIPT_ITEM_KIND_TEXT =>
+          model_message.TranscriptItemKind.text,
+        commonpb.TranscriptItemKind.TRANSCRIPT_ITEM_KIND_TOOL_CALL =>
+          model_message.TranscriptItemKind.toolCall,
+        commonpb.TranscriptItemKind.TRANSCRIPT_ITEM_KIND_RUN_NOTICE =>
+          model_message.TranscriptItemKind.runNotice,
+        commonpb.TranscriptItemKind.TRANSCRIPT_ITEM_KIND_APPROVAL =>
+          model_message.TranscriptItemKind.approval,
+        _ => model_message.TranscriptItemKind.unknown,
+      },
+    );
+    final toolStatus = decodeClosedEnum(
+      message: item,
+      fieldNumber: 9,
+      unknownValue: model_message.TranscriptToolStatus.unknown,
+      readValue: () => switch (item.toolStatus) {
+        commonpb.TranscriptToolStatus.TRANSCRIPT_TOOL_STATUS_RUNNING =>
+          model_message.TranscriptToolStatus.running,
+        commonpb.TranscriptToolStatus.TRANSCRIPT_TOOL_STATUS_COMPLETED =>
+          model_message.TranscriptToolStatus.completed,
+        commonpb.TranscriptToolStatus.TRANSCRIPT_TOOL_STATUS_FAILED =>
+          model_message.TranscriptToolStatus.failed,
+        commonpb.TranscriptToolStatus.TRANSCRIPT_TOOL_STATUS_DENIED =>
+          model_message.TranscriptToolStatus.denied,
+        _ => model_message.TranscriptToolStatus.unknown,
+      },
+    );
+    final approvalStatus = decodeClosedEnum(
+      message: item,
+      fieldNumber: 19,
+      unknownValue: model_message.TranscriptApprovalStatus.unknown,
+      readValue: () => switch (item.approvalStatus) {
+        commonpb.TranscriptApprovalStatus.TRANSCRIPT_APPROVAL_STATUS_PENDING =>
+          model_message.TranscriptApprovalStatus.pending,
+        commonpb.TranscriptApprovalStatus.TRANSCRIPT_APPROVAL_STATUS_APPROVED =>
+          model_message.TranscriptApprovalStatus.approved,
+        commonpb.TranscriptApprovalStatus.TRANSCRIPT_APPROVAL_STATUS_DENIED =>
+          model_message.TranscriptApprovalStatus.denied,
+        commonpb.TranscriptApprovalStatus.TRANSCRIPT_APPROVAL_STATUS_EXPIRED =>
+          model_message.TranscriptApprovalStatus.expired,
+        commonpb.TranscriptApprovalStatus.TRANSCRIPT_APPROVAL_STATUS_CONSUMED =>
+          model_message.TranscriptApprovalStatus.consumed,
+        _ => model_message.TranscriptApprovalStatus.unknown,
+      },
+    );
+    return model_message.TranscriptItem(
+      kind: kind,
+      eventSequence: item.eventSequence.toInt(),
+      lastEventSequence: item.lastEventSequence.toInt(),
+      createdAt: item.hasCreatedAt()
+          ? _timestampToDateTime(item.createdAt)
+          : null,
+      text: item.text,
+      toolCallId: item.toolCallId,
+      toolName: item.toolName,
+      serverName: item.serverName,
+      toolStatus: toolStatus,
+      toolCategory: item.toolCategory,
+      noticeNote: item.noticeNote,
+      noticeCategory: item.noticeCategory,
+      noticeAttempt: item.noticeAttempt,
+      noticeMaxAttempts: item.noticeMaxAttempts,
+      noticeStateVersion: item.noticeStateVersion.toInt(),
+      approvalId: item.approvalId,
+      approvalToolCallId: item.approvalToolCallId,
+      approvalToolName: item.approvalToolName,
+      approvalStatus: approvalStatus,
+    );
+  }
+
   static model_message.Message messageToModel(commonpb.Message message) {
     return model_message.Message(
       messageId: message.messageId,
@@ -1418,6 +1505,10 @@ class GrpcMappers {
       content: message.content,
       contentType: message.contentType.isEmpty ? 'text' : message.contentType,
       sequence: message.sequence.toInt(),
+      eventSequence: message.eventSequence.toInt(),
+      transcriptItems: message.transcriptItems
+          .map(transcriptItemToModel)
+          .toList(growable: false),
       createdAt: _timestampToDateTime(message.createdAt),
     );
   }

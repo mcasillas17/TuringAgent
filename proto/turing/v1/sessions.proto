@@ -112,6 +112,10 @@ message ListMessagesRequest {
 
 message ListMessagesResponse {
   repeated Message messages = 1;
+  // Session's latest durable event sequence captured atomically in the same
+  // read snapshot as messages and their transcript_items. Clients use this as
+  // the exact replay deduplication boundary for live-to-reopen handoff.
+  int64 latest_event_sequence = 2;
 }
 
 message DeleteMessageRequest {

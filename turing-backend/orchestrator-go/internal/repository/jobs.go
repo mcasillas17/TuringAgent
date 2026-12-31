@@ -1528,6 +1528,12 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE messages SET event_sequence = ? WHERE id IN (?, ?)`,
+		queuedEvent.Sequence, userMessageID, assistantMessageID,
+	); err != nil {
+		return EnqueueUserMessageResult{}, err
+	}
 	// Written into the transcript, in the same transaction that accepts the
 	// message, because a conversation that leaves this machine has to say so
 	// where it happens rather than only in a settings screen the user is not
