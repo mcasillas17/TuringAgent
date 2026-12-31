@@ -79,7 +79,7 @@ func ConservativeCapabilities(engine string, contextWindowTokens, maxOutputToken
 	if maxOutputTokens <= 0 || maxOutputTokens >= contextWindowTokens {
 		maxOutputTokens = min(DefaultMaxOutputTokens, max(1, contextWindowTokens/4))
 	}
-	nativeUsage := engine == LocalEngineOllama || engine == "openai_compatible"
+	nativeUsage := engine == LocalEngineOllama || engine == LocalEngineOpenAI || engine == "openai_compatible"
 	return ProviderCapabilities{
 		Version:             CapabilitySchemaVersion,
 		Source:              turingv1.CapabilitySource_CAPABILITY_SOURCE_FALLBACK,
@@ -228,12 +228,20 @@ func extractOllamaContextLength(modelInfo map[string]any) int {
 	return best
 }
 
+const ds4ModelOwner = "ds4.c"
+
+type openAIModelDiscoveryEntry struct {
+	ID                  string          `json:"id"`
+	OwnedBy             json.RawMessage `json:"owned_by"`
+	ContextLength       json.RawMessage `json:"context_length"`
+	MaxModelLen         json.RawMessage `json:"max_model_len"`
+	TopProvider         json.RawMessage `json:"top_provider"`
+	Architecture        json.RawMessage `json:"architecture"`
+	SupportedParameters json.RawMessage `json:"supported_parameters"`
+}
+
 type openAIModelsDiscoveryResponse struct {
-	Data []struct {
-		ID            string `json:"id"`
-		ContextLength int    `json:"context_length"`
-		MaxModelLen   int    `json:"max_model_len"`
-	} `json:"data"`
+	Data []openAIModelDiscoveryEntry `json:"data"`
 }
 
 func discoverLocalOpenAICapabilities(
@@ -268,26 +276,172 @@ func discoverLocalOpenAICapabilities(
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return fallback, false
 	}
-	for _, entry := range parsed.Data {
-		if entry.ID != model {
-			continue
+	entry, ok := selectLocalOpenAIModelEntry(parsed.Data, model)
+	if !ok {
+		return fallback, false
+	}
+	out := fallback
+	out.Source = turingv1.CapabilitySource_CAPABILITY_SOURCE_DISCOVERED
+	out.DiscoveredAt = time.Now().UTC()
+
+	topCtx, topMaxOut := parseTopProviderLimits(entry.TopProvider)
+	reportedCtx := smallestPositiveInt(
+		positiveDiscoveryInt(entry.ContextLength),
+		topCtx,
+		positiveDiscoveryInt(entry.MaxModelLen),
+	)
+	if reportedCtx > 1 && reportedCtx < out.ContextWindowTokens {
+		out.ContextWindowTokens = reportedCtx
+		if out.MaxOutputTokens >= out.ContextWindowTokens {
+			out.MaxOutputTokens = max(1, out.ContextWindowTokens/4)
 		}
-		out := fallback
-		out.Source = turingv1.CapabilitySource_CAPABILITY_SOURCE_DISCOVERED
-		out.DiscoveredAt = time.Now().UTC()
-		reported := entry.ContextLength
-		if reported <= 0 {
-			reported = entry.MaxModelLen
-		}
-		if reported > 1 && reported < out.ContextWindowTokens {
-			out.ContextWindowTokens = reported
-			if out.MaxOutputTokens >= out.ContextWindowTokens {
-				out.MaxOutputTokens = max(1, out.ContextWindowTokens/4)
+	}
+	if topMaxOut > 0 && topMaxOut < out.MaxOutputTokens && topMaxOut < out.ContextWindowTokens {
+		out.MaxOutputTokens = topMaxOut
+	}
+
+	if modalities := parseArchitectureInputModalities(entry.Architecture); len(modalities) > 0 {
+		out.Modalities = modalities
+	}
+	if params := parseJSONStringSlice(entry.SupportedParameters); len(params) > 0 {
+		out.SupportsTools = containsFold(params, "tools")
+		// ds4-server advertises "reasoning_effort" on every /v1/models entry,
+		// but forces thinking off for non-thinking aliases (deepseek-chat,
+		// *-chat, *-no-think, *-nothink), so do not claim reasoning support
+		// when the configured model is one of those aliases.
+		ds4NonThinking := optionalDiscoveryString(entry.OwnedBy) == ds4ModelOwner && ds4AliasDisablesThinking(model)
+		if containsFold(params, "reasoning_effort") && !ds4NonThinking {
+			out.ReasoningSupported = true
+			out.ReasoningEfforts = []turingv1.ReasoningEffort{
+				turingv1.ReasoningEffort_REASONING_EFFORT_LOW,
+				turingv1.ReasoningEffort_REASONING_EFFORT_MEDIUM,
+				turingv1.ReasoningEffort_REASONING_EFFORT_HIGH,
 			}
 		}
-		return out, true
 	}
-	return fallback, false
+	return out, true
+}
+
+func smallestPositiveInt(values ...int) int {
+	best := 0
+	for _, value := range values {
+		if value > 0 && (best == 0 || value < best) {
+			best = value
+		}
+	}
+	return best
+}
+
+func ds4AliasDisablesThinking(model string) bool {
+	lower := strings.ToLower(strings.TrimSpace(model))
+	return lower == "deepseek-chat" ||
+		strings.HasSuffix(lower, "-chat") ||
+		strings.HasSuffix(lower, "-no-think") ||
+		strings.HasSuffix(lower, "-nothink")
+}
+
+// selectLocalOpenAIModelEntry matches the exact configured model ID first. For
+// ds4-server (where every /v1/models entry has owned_by "ds4.c" and describes
+// the single loaded GGUF), an unlisted compatibility alias such as
+// deepseek-chat resolves to the server's loaded model entry.
+func selectLocalOpenAIModelEntry(entries []openAIModelDiscoveryEntry, model string) (openAIModelDiscoveryEntry, bool) {
+	for _, entry := range entries {
+		if entry.ID == model {
+			return entry, true
+		}
+	}
+	if len(entries) == 0 {
+		return openAIModelDiscoveryEntry{}, false
+	}
+	for _, entry := range entries {
+		if optionalDiscoveryString(entry.OwnedBy) != ds4ModelOwner {
+			return openAIModelDiscoveryEntry{}, false
+		}
+	}
+	return entries[0], true
+}
+
+func optionalDiscoveryString(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var value string
+	if json.Unmarshal(raw, &value) != nil {
+		return ""
+	}
+	return strings.TrimSpace(value)
+}
+
+func positiveDiscoveryInt(raw json.RawMessage) int {
+	if len(raw) == 0 {
+		return 0
+	}
+	var value int
+	if json.Unmarshal(raw, &value) != nil || value <= 0 || value > MaxContextWindowTokens {
+		return 0
+	}
+	return value
+}
+
+func parseTopProviderLimits(raw json.RawMessage) (contextLength, maxCompletionTokens int) {
+	if len(raw) == 0 {
+		return 0, 0
+	}
+	var top struct {
+		ContextLength       json.RawMessage `json:"context_length"`
+		MaxCompletionTokens json.RawMessage `json:"max_completion_tokens"`
+	}
+	if json.Unmarshal(raw, &top) != nil {
+		return 0, 0
+	}
+	return positiveDiscoveryInt(top.ContextLength), positiveDiscoveryInt(top.MaxCompletionTokens)
+}
+
+func parseArchitectureInputModalities(raw json.RawMessage) []turingv1.ModelModality {
+	if len(raw) == 0 {
+		return nil
+	}
+	var arch struct {
+		InputModalities json.RawMessage `json:"input_modalities"`
+	}
+	if json.Unmarshal(raw, &arch) != nil {
+		return nil
+	}
+	names := parseJSONStringSlice(arch.InputModalities)
+	if len(names) == 0 {
+		return nil
+	}
+	modalities := []turingv1.ModelModality{turingv1.ModelModality_MODEL_MODALITY_TEXT}
+	for _, name := range names {
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "image", "vision":
+			if !slices.Contains(modalities, turingv1.ModelModality_MODEL_MODALITY_VISION) {
+				modalities = append(modalities, turingv1.ModelModality_MODEL_MODALITY_VISION)
+			}
+		}
+	}
+	sort.Slice(modalities, func(i, j int) bool { return modalities[i] < modalities[j] })
+	return modalities
+}
+
+func parseJSONStringSlice(raw json.RawMessage) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var items []string
+	if json.Unmarshal(raw, &items) != nil {
+		return nil
+	}
+	return items
+}
+
+func containsFold(items []string, target string) bool {
+	for _, item := range items {
+		if strings.EqualFold(strings.TrimSpace(item), target) {
+			return true
+		}
+	}
+	return false
 }
 
 func normalizedReasoningEffort(effort string) string {

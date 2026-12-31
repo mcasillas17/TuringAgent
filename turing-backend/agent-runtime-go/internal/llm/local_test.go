@@ -216,6 +216,31 @@ func TestTheLocalOpenAIEngineAlwaysSendsMaxTokens(t *testing.T) {
 	}
 }
 
+func TestTheLocalOpenAIEngineForwardsReasoningEffortWithMaxTokens(t *testing.T) {
+	engine := &fakeLocalEngine{}
+	url := engine.serve(t, `{"choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":"stop"}]}`)
+	events, err := newLocalOpenAI(t, url, "").StreamChat(context.Background(), ChatRequest{
+		Model:           "deepseek-v4-flash",
+		Messages:        []ChatMessage{{Role: "user", Content: "solve"}},
+		ReasoningEffort: "high",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	collectEvents(events)
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	if engine.body["max_tokens"] != float64(512) {
+		t.Fatalf("max_tokens = %v, want 512", engine.body["max_tokens"])
+	}
+	if _, hasCompletion := engine.body["max_completion_tokens"]; hasCompletion {
+		t.Fatalf("unexpected max_completion_tokens in body %v", engine.body)
+	}
+	if engine.body["reasoning_effort"] != "high" {
+		t.Fatalf("reasoning_effort = %v, want \"high\" (body = %v)", engine.body["reasoning_effort"], engine.body)
+	}
+}
+
 // ds4-server sends SSE keepalive comments during hidden reasoning, streams
 // DSML tool calls as a start delta (arguments:"") followed by argument
 // fragments without id/name, reports cached_tokens + cache_write_tokens in the

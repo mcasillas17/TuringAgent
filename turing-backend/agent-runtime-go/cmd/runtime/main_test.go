@@ -501,3 +501,91 @@ func TestGeneralAssistantToolsWiresConfiguredMCPClientEra(t *testing.T) {
 		t.Fatalf("legacy FilesMCP.ListTools err = %v, want -32022", err)
 	}
 }
+
+func TestDiscoverAdvertisedModelsSyncsSupportsVisionFromEngineCapabilities(t *testing.T) {
+	t.Run("ds4 vision discovered via /v1/models sets SupportsVision", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"qwen4-35b-a3b-chat","owned_by":"ds4.c","context_length":16384,"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}}]}`)
+		}))
+		t.Cleanup(srv.Close)
+
+		models := discoverAdvertisedModels(context.Background(), config.Config{
+			LocalEngine:              llm.LocalEngineOpenAI,
+			LocalEngineURL:           srv.URL + "/v1",
+			LocalModel:               "deepseek-chat",
+			LocalEngineLabel:         "ds4",
+			LocalContextWindowTokens: 32768,
+			LocalMaxOutputTokens:     2048,
+			LocalVisionEnabled:       false,
+		}, srv.Client())
+		if len(models) != 1 || !models[0].GetSupportsVision() {
+			t.Fatalf("models = %+v, want SupportsVision=true from ds4 discovery", models)
+		}
+		if !slices.Contains(models[0].GetCapabilities().GetSupportedModalities(), turingv1.ModelModality_MODEL_MODALITY_VISION) {
+			t.Fatalf("capabilities modalities = %v, want VISION", models[0].GetCapabilities().GetSupportedModalities())
+		}
+	})
+
+	t.Run("ollama vision discovered via /api/show sets SupportsVision", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, `{"capabilities":["completion","tools","vision"]}`)
+		}))
+		t.Cleanup(srv.Close)
+
+		models := discoverAdvertisedModels(context.Background(), config.Config{
+			LocalEngine:              llm.LocalEngineOllama,
+			LocalEngineURL:           srv.URL,
+			LocalModel:               "gemma4",
+			LocalEngineLabel:         "Ollama",
+			LocalContextWindowTokens: 32768,
+			LocalMaxOutputTokens:     2048,
+			LocalVisionEnabled:       false,
+		}, srv.Client())
+		if len(models) != 1 || !models[0].GetSupportsVision() {
+			t.Fatalf("models = %+v, want SupportsVision=true from Ollama discovery", models)
+		}
+	})
+
+	t.Run("text-only model leaves SupportsVision false", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"deepseek-v4-flash","owned_by":"ds4.c","architecture":{"input_modalities":["text"]}}]}`)
+		}))
+		t.Cleanup(srv.Close)
+
+		models := discoverAdvertisedModels(context.Background(), config.Config{
+			LocalEngine:              llm.LocalEngineOpenAI,
+			LocalEngineURL:           srv.URL + "/v1",
+			LocalModel:               "deepseek-chat",
+			LocalContextWindowTokens: 32768,
+			LocalMaxOutputTokens:     2048,
+			LocalVisionEnabled:       false,
+		}, srv.Client())
+		if len(models) != 1 || models[0].GetSupportsVision() {
+			t.Fatalf("models = %+v, want SupportsVision=false for text-only model", models)
+		}
+	})
+
+	t.Run("config flags enable vision even when discovery fails", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+		}))
+		t.Cleanup(srv.Close)
+
+		models := discoverAdvertisedModels(context.Background(), config.Config{
+			LocalEngine:               llm.LocalEngineOpenAI,
+			LocalEngineURL:            srv.URL + "/v1",
+			LocalModel:                "deepseek-chat",
+			LocalContextWindowTokens:  32768,
+			LocalMaxOutputTokens:      2048,
+			LocalVisionEnabled:        true,
+			OpenAIAPIKey:              "sk-test",
+			OpenAIModel:               "gpt-4o",
+			OpenAIContextWindowTokens: 32768,
+			OpenAIMaxOutputTokens:     2048,
+			OpenAIVisionEnabled:       true,
+		}, srv.Client())
+		if len(models) != 2 || !models[0].GetSupportsVision() || !models[1].GetSupportsVision() {
+			t.Fatalf("models = %+v, want both local and OpenAI SupportsVision=true from config", models)
+		}
+	})
+}

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"sort"
 	"syscall"
 	"time"
@@ -261,12 +262,14 @@ func buildAdvertisedModels(cfg config.Config, localCaps llm.ProviderCapabilities
 	if cfg.LocalVisionEnabled {
 		ensureProtoModality(localProto, turingv1.ModelModality_MODEL_MODALITY_VISION)
 	}
+	localSupportsVision := cfg.LocalVisionEnabled ||
+		slices.Contains(localProto.GetSupportedModalities(), turingv1.ModelModality_MODEL_MODALITY_VISION)
 	models := []*turingv1.ModelCapability{{
 		Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
 		Model:            cfg.LocalModel,
 		MaxContextTokens: int32(localCaps.ContextWindowTokens),
 		Engine:           cfg.LocalEngineLabel,
-		SupportsVision:   cfg.LocalVisionEnabled,
+		SupportsVision:   localSupportsVision,
 		Capabilities:     localProto,
 	}}
 	if cfg.OpenAIAPIKey != "" {
@@ -275,11 +278,13 @@ func buildAdvertisedModels(cfg config.Config, localCaps llm.ProviderCapabilities
 		if cfg.OpenAIVisionEnabled {
 			ensureProtoModality(openAIProto, turingv1.ModelModality_MODEL_MODALITY_VISION)
 		}
+		openAISupportsVision := cfg.OpenAIVisionEnabled ||
+			slices.Contains(openAIProto.GetSupportedModalities(), turingv1.ModelModality_MODEL_MODALITY_VISION)
 		models = append(models, &turingv1.ModelCapability{
 			Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE,
 			Model:            cfg.OpenAIModel,
 			MaxContextTokens: int32(openAICaps.ContextWindowTokens),
-			SupportsVision:   cfg.OpenAIVisionEnabled,
+			SupportsVision:   openAISupportsVision,
 			Capabilities:     openAIProto,
 		})
 	}
