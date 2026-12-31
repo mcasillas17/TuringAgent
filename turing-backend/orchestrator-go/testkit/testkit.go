@@ -18,6 +18,7 @@ import (
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	approvalsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/approvals"
 	automationsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/automations"
+	telegramadapter "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/channels/telegram"
 	"google.golang.org/grpc"
 )
 
@@ -33,6 +34,8 @@ type Config struct {
 	SkillsRoot                  string
 	MemoryRoot                  string
 	MemoryDisplayRoot           string
+	ToolEvidenceAllowlist       []string
+	ToolEvidenceMaxBytes        int
 	LocalModel                  string
 	LocalEmbeddingsEnabled      bool
 	LocalEmbeddingsEngine       string
@@ -50,8 +53,10 @@ type Config struct {
 	MCPTasksEnabled             bool
 	MCPDeferredResultsEnabled   bool
 	MCPDeferredTimeoutMS        int
+	MCPElicitationEnabled       bool
 	TeamRoot                    string
 	AgentTeamEnabled            bool
+	ProactiveAutoEnabled        bool
 	MaxDelegationsPerRun        int
 	DelegationResultMaxBytes    int
 	QueueMaxWaitMS              int
@@ -142,6 +147,8 @@ func NewApp(cfg Config) (*App, error) {
 		SkillsRoot:                  cfg.SkillsRoot,
 		MemoryRoot:                  cfg.MemoryRoot,
 		MemoryDisplayRoot:           cfg.MemoryDisplayRoot,
+		ToolEvidenceAllowlist:       cfg.ToolEvidenceAllowlist,
+		ToolEvidenceMaxBytes:        cfg.ToolEvidenceMaxBytes,
 		LocalModel:                  cfg.LocalModel,
 		LocalEmbeddingsEnabled:      cfg.LocalEmbeddingsEnabled,
 		LocalEmbeddingsEngine:       cfg.LocalEmbeddingsEngine,
@@ -159,8 +166,10 @@ func NewApp(cfg Config) (*App, error) {
 		MCPTasksEnabled:             cfg.MCPTasksEnabled,
 		MCPDeferredResultsEnabled:   cfg.MCPDeferredResultsEnabled,
 		MCPDeferredTimeoutMS:        cfg.MCPDeferredTimeoutMS,
+		MCPElicitationEnabled:       cfg.MCPElicitationEnabled,
 		TeamRoot:                    cfg.TeamRoot,
 		AgentTeamEnabled:            cfg.AgentTeamEnabled,
+		ProactiveAutoEnabled:        cfg.ProactiveAutoEnabled,
 		MaxDelegationsPerRun:        cfg.MaxDelegationsPerRun,
 		DelegationResultMaxBytes:    cfg.DelegationResultMaxBytes,
 		QueueMaxWaitMS:              cfg.QueueMaxWaitMS,
@@ -393,6 +402,58 @@ func (a *App) SetWebHTTPClient(client *http.Client) {
 	a.inner.WebService.SetHTTPClient(client)
 }
 
+func (a *App) SetWatchHTTPClient(client *http.Client) {
+	a.inner.WatchService.SetHTTPClient(client)
+}
+
+func (a *App) DisableWatchPacer() {
+	a.inner.WatchService.DisablePacer()
+}
+
+func (a *App) SetWatchClock(now func() time.Time) {
+	a.inner.WatchService.SetClock(now)
+}
+
+func (a *App) PollWatch(ctx context.Context, watchID string) error {
+	return a.inner.WatchService.PollWatch(ctx, watchID)
+}
+
+func (a *App) SetMCPElicitationWaitTTL(ttl time.Duration) {
+	a.inner.MCPRegistryService.SetElicitationWaitTTL(ttl)
+}
+
+func (a *App) ExpirePendingElicitations(ctx context.Context) error {
+	return a.inner.MCPRegistryService.ExpirePendingElicitations(ctx)
+}
+
+// PollTelegramBindingOnce runs one deterministic offline Telegram getUpdates
+// poll against apiBaseURL using client and returns the advanced offset.
+func (a *App) PollTelegramBindingOnce(
+	ctx context.Context,
+	apiBaseURL string,
+	client *http.Client,
+	bindingID string,
+	offset int64,
+) (int64, error) {
+	adapter := a.inner.NewTelegramAdapter(telegramadapter.Options{
+		APIBaseURL:      apiBaseURL,
+		HTTPClient:      client,
+		LongPollTimeout: 1,
+	})
+	return adapter.PollBindingOnce(ctx, bindingID, offset)
+}
+
+// DeliverTelegramOnce drains pending outbound Telegram deliveries once against
+// apiBaseURL using client.
+func (a *App) DeliverTelegramOnce(ctx context.Context, apiBaseURL string, client *http.Client) error {
+	adapter := a.inner.NewTelegramAdapter(telegramadapter.Options{
+		APIBaseURL:      apiBaseURL,
+		HTTPClient:      client,
+		LongPollTimeout: 1,
+	})
+	return adapter.DeliverPendingOnce(ctx)
+}
+
 func (a *App) InboundMCPHandler() http.Handler {
 	return a.inner.InboundMCPService.Handler()
 }
@@ -468,6 +529,58 @@ func (r *Repository) MemoryNoteDerivedIndexCounts(ctx context.Context, noteID st
 
 func (r *Repository) ChannelInboundEventCount(ctx context.Context) (int, error) {
 	return r.inner.ChannelInboundEventCount(ctx)
+}
+
+func (r *Repository) ToolEvidenceCounts(ctx context.Context, token string) (int, int, error) {
+	return r.inner.ToolEvidenceCounts(ctx, token)
+}
+
+func (r *Repository) EffectiveRunFlowTaints(ctx context.Context, runID string) ([]string, error) {
+	return r.inner.EffectiveRunFlowTaints(ctx, runID)
+}
+
+func (r *Repository) MCPElicitationSealedCount(ctx context.Context) (int, error) {
+	return r.inner.MCPElicitationSealedCount(ctx)
+}
+
+func (r *Repository) MCPElicitationPlaintextLeakCount(ctx context.Context, sentinel string) (int, error) {
+	return r.inner.MCPElicitationPlaintextLeakCount(ctx, sentinel)
+}
+
+type IntegrationWrite struct {
+	ID          string
+	RunID       string
+	SessionID   string
+	Repository  string
+	IssueNumber int
+	CommentID   int64
+	BodySHA256  string
+	State       string
+}
+
+func (r *Repository) ListIntegrationWritesForRun(ctx context.Context, runID string) ([]IntegrationWrite, error) {
+	rows, err := r.inner.ListIntegrationWritesForRun(ctx, runID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]IntegrationWrite, 0, len(rows))
+	for _, row := range rows {
+		var cid int64
+		if row.CommentID.Valid {
+			cid = row.CommentID.Int64
+		}
+		out = append(out, IntegrationWrite{
+			ID:          row.ID,
+			RunID:       row.RunID,
+			SessionID:   row.SessionID,
+			Repository:  row.Repository,
+			IssueNumber: row.IssueNumber,
+			CommentID:   cid,
+			BodySHA256:  row.BodySHA256,
+			State:       row.State,
+		})
+	}
+	return out, nil
 }
 
 // RegisterLocalMCPServerWithTools registers and enables a local-container MCP

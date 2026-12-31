@@ -1775,3 +1775,96 @@ func TestCancelActionWordingAndPolicyUpgradeFencing(t *testing.T) {
 		}
 	})
 }
+
+func TestElicitationUnexpectedInputRequiredAuditsDelegationAndUnattendedRefusals(t *testing.T) {
+	cases := []struct {
+		name       string
+		setup      func(t *testing.T, h *elicitHarness)
+		wantReason string
+	}{
+		{
+			name: "delegation session",
+			setup: func(t *testing.T, h *elicitHarness) {
+				if _, err := h.database.ExecContext(context.Background(), `UPDATE sessions SET kind = 'delegation' WHERE id = ?`, h.session.SessionID); err != nil {
+					t.Fatal(err)
+				}
+			},
+			wantReason: "delegation_session_refused",
+		},
+		{
+			name: "unattended automation run",
+			setup: func(t *testing.T, h *elicitHarness) {
+				ctx := context.Background()
+				h.svc.SetUnattendedRefuser(&recordingRefuser{})
+				auto, err := h.repo.CreateAutomation(ctx, repository.AutomationInput{
+					Name:         "Auto Elicit",
+					Prompt:       "run",
+					Schedule:     repository.Schedule{Kind: repository.ScheduleInterval, Interval: 60 * time.Minute},
+					Enabled:      true,
+					AllowedTools: []repository.AutomationTool{{ServerName: "elicit", ToolName: "lookup"}},
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := h.database.ExecContext(ctx, `
+					INSERT INTO automation_runs (run_id, automation_id, automation_name, allowed_tools_json, fired_at)
+					VALUES (?, ?, 'Auto Elicit', '[{"serverName":"elicit","toolName":"lookup"}]', '2026-12-31T00:00:00Z')
+				`, h.runID, auto.AutomationID); err != nil {
+					t.Fatal(err)
+				}
+			},
+			wantReason: "unattended_run_refused",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var sawCap atomic.Bool
+			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var req map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&req)
+				params, _ := req["params"].(map[string]any)
+				meta, _ := params["_meta"].(map[string]any)
+				caps, _ := meta[mcpwire.MetaKeyClientCapabilities].(map[string]any)
+				if _, has := caps["elicitation"]; has {
+					sawCap.Store(true)
+				}
+				switch req["method"] {
+				case mcpwire.MethodServerDiscover:
+					respondJSONRPC(w, req["id"], map[string]any{
+						"resultType": "complete", "supportedVersions": []string{mcpwire.ModernProtocolVersion},
+						"capabilities": map[string]any{"tools": map[string]any{}},
+					})
+				case mcpwire.MethodToolsCall:
+					respondJSONRPC(w, req["id"], map[string]any{
+						"resultType":    "input_required",
+						"inputRequests": sampleFormInputRequests("k_unexp", "Unexpected prompt"),
+					})
+				}
+			})
+			h := newElicitHarness(t, handler, "lookup", "safe", true, false, false)
+			tc.setup(t, h)
+
+			_, err := h.svc.CallTool(context.Background(), CallInput{
+				ServerID: h.serverID, RunID: h.runID, ToolName: "lookup",
+				Args: map[string]any{}, AssignmentAttemptID: h.attempt, ToolCallID: "tc_refuse_" + tc.wantReason,
+			})
+			if !errors.Is(err, mcpwire.ErrUnexpectedInputRequired) {
+				t.Fatalf("CallTool = %v, want ErrUnexpectedInputRequired", err)
+			}
+			if sawCap.Load() {
+				t.Fatalf("%s must never advertise elicitation capability", tc.name)
+			}
+			var count int
+			if err := h.database.QueryRowContext(context.Background(), `
+				SELECT COUNT(*) FROM audit_logs
+				WHERE action = 'mcp.elicitation.refused' AND instr(payload_json, ?) > 0
+			`, `"reason":"`+tc.wantReason+`"`).Scan(&count); err != nil {
+				t.Fatal(err)
+			}
+			if count != 1 {
+				t.Fatalf("mcp.elicitation.refused count for %q = %d, want 1", tc.wantReason, count)
+			}
+		})
+	}
+}

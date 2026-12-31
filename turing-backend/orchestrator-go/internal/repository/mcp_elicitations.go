@@ -1116,3 +1116,48 @@ func cancelPendingMCPElicitationsWhereTx(ctx context.Context, tx *sql.Tx, filter
 	}
 	return events, nil
 }
+
+// MCPElicitationSealedCount reports how many mcp_elicitation_requests rows
+// currently hold a non-null sealed_request_state.
+func (r *Repository) MCPElicitationSealedCount(ctx context.Context) (int, error) {
+	var count int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM mcp_elicitation_requests WHERE sealed_request_state IS NOT NULL`).Scan(&count)
+	return count, err
+}
+
+// MCPElicitationPlaintextLeakCount counts occurrences of sentinel across
+// mcp_elicitation_requests (all text/blob columns), tool_calls, events, and
+// audit_logs to prove raw form answers and opaque requestState are never
+// persisted in plaintext.
+func (r *Repository) MCPElicitationPlaintextLeakCount(ctx context.Context, sentinel string) (int, error) {
+	if sentinel == "" {
+		return 0, nil
+	}
+	queries := []string{
+		`SELECT COUNT(*) FROM mcp_elicitation_requests
+		 WHERE instr(requests_json, ?) > 0
+		    OR instr(resolution_note, ?) > 0
+		    OR instr(disclosure_summary, ?) > 0
+		    OR (sealed_request_state IS NOT NULL AND instr(CAST(sealed_request_state AS TEXT), ?) > 0)`,
+		`SELECT COUNT(*) FROM tool_calls
+		 WHERE instr(args_json, ?) > 0
+		    OR instr(COALESCE(result_summary, ''), ?) > 0
+		    OR instr(COALESCE(error_message, ''), ?) > 0`,
+		`SELECT COUNT(*) FROM events WHERE instr(COALESCE(payload_json, ''), ?) > 0`,
+		`SELECT COUNT(*) FROM audit_logs WHERE instr(COALESCE(payload_json, ''), ?) > 0`,
+	}
+	argCounts := []int{4, 3, 1, 1}
+	total := 0
+	for i, q := range queries {
+		args := make([]any, argCounts[i])
+		for j := range args {
+			args[j] = sentinel
+		}
+		var n int
+		if err := r.db.QueryRowContext(ctx, q, args...).Scan(&n); err != nil {
+			return 0, err
+		}
+		total += n
+	}
+	return total, nil
+}

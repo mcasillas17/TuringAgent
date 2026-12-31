@@ -42,7 +42,7 @@ const (
 // watches into the bounded 4-slot FIFO poll pool without blocking the
 // maintenance goroutine.
 func (s *Server) PollDueWatchesDuty(ctx context.Context) error {
-	due, err := s.repo.ListDueWatches(ctx, s.nowFn(), 32)
+	due, err := s.repo.ListDueWatches(ctx, s.currentNow(), 32)
 	if err != nil {
 		return err
 	}
@@ -50,7 +50,7 @@ func (s *Server) PollDueWatchesDuty(ctx context.Context) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if s.connectionReserveActive(watch.ConnectionID, s.nowFn()) {
+		if s.connectionReserveActive(watch.ConnectionID, s.currentNow()) {
 			continue
 		}
 		s.launchPollAsync(watch.WatchID)
@@ -122,7 +122,7 @@ func (s *Server) PollWatch(ctx context.Context, watchID string) error {
 }
 
 func (s *Server) runWatchPoll(pollCtx context.Context, watchID string) error {
-	pollStart := s.nowFn().UTC()
+	pollStart := s.currentNow()
 	snap, err := s.repo.ReadWatchPollSnapshot(pollCtx, watchID)
 	if err != nil {
 		if errors.Is(err, repository.ErrConnectionNotFound) || errors.Is(err, repository.ErrConnectionNotUsable) {
@@ -188,7 +188,7 @@ func (s *Server) runWatchPoll(pollCtx context.Context, watchID string) error {
 		finishCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if !stopped && !rateLimited && begunAny {
-			nextPoll := s.nowFn().UTC().Add(time.Duration(watch.PollIntervalSeconds) * time.Second)
+			nextPoll := s.currentNow().Add(time.Duration(watch.PollIntervalSeconds) * time.Second)
 			_ = s.repo.CommitWatchRotation(finishCtx, watch.WatchID, watch.Generation, lastRepoBegun, nextPoll, true)
 		} else if begunAny && lastRepoBegun != watch.LastRepositoryBegun {
 			_ = s.repo.CommitWatchRotation(finishCtx, watch.WatchID, watch.Generation, lastRepoBegun, time.Time{}, false)
@@ -265,7 +265,7 @@ func (s *Server) runWatchPoll(pollCtx context.Context, watchID string) error {
 			if outcome.updatedDisplayName != "" {
 				repo.DisplayName = outcome.updatedDisplayName
 				nameRefreshedThisPoll = true
-				s.markRepoNameChecked(watch.WatchID, repo.RepoID, s.nowFn().UTC())
+				s.markRepoNameChecked(watch.WatchID, repo.RepoID, s.currentNow())
 			}
 			if outcome.proposalsChanged {
 				proposalsChanged = true
@@ -296,7 +296,7 @@ func (s *Server) runWatchPoll(pollCtx context.Context, watchID string) error {
 				nextBackoff := watch.RateLimitBackoffCount + 1
 				if rateLimitReset.IsZero() {
 					backoff := time.Minute << min(nextBackoff-1, 6)
-					rateLimitReset = s.nowFn().UTC().Add(backoff)
+					rateLimitReset = s.currentNow().Add(backoff)
 				}
 				_ = s.repo.SetWatchRateLimitBackoff(context.WithoutCancel(pollCtx), watch.WatchID, watch.Generation, rateLimitReset, nextBackoff)
 				return nil
@@ -308,7 +308,7 @@ func (s *Server) runWatchPoll(pollCtx context.Context, watchID string) error {
 
 		// Optional unconditional repository display-name refresh (at most 1/hour
 		// when no issue object or successful repo request checked it in the last hour).
-		if !nameRefreshedThisPoll && s.repoNameCheckDue(watch.WatchID, repo.RepoID, s.nowFn().UTC()) {
+		if !nameRefreshedThisPoll && s.repoNameCheckDue(watch.WatchID, repo.RepoID, s.currentNow()) {
 			if err := s.checkFenceBeforeRequest(pollCtx, watch, snap.SealedCiphertext); err != nil {
 				stopped = true
 				return nil
@@ -455,7 +455,7 @@ func (s *Server) pollOneStream(
 		}
 
 		lastStatus = resp.StatusCode
-		if s.observeRateLimitHeaders(watch.ConnectionID, resp.Header, s.nowFn().UTC()) {
+		if s.observeRateLimitHeaders(watch.ConnectionID, resp.Header, s.currentNow()) {
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 			_ = resp.Body.Close()
 			reqCancel()
@@ -480,7 +480,7 @@ func (s *Server) pollOneStream(
 		}
 		if isRateLimitResponse(resp.StatusCode, resp.Header) {
 			outcome.rateLimited = true
-			outcome.rateLimitReset = parseRateLimitReset(resp.Header, s.nowFn().UTC())
+			outcome.rateLimitReset = parseRateLimitReset(resp.Header, s.currentNow())
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 			_ = resp.Body.Close()
 			reqCancel()
@@ -657,7 +657,7 @@ func (s *Server) pollOneStream(
 			UpdatedRepoDisplayName: pageObservedName,
 			Stream:                 state.Stream,
 			PollStart:              pollStart,
-			PageReadAt:             s.nowFn().UTC(),
+			PageReadAt:             s.currentNow(),
 			ClampedFrom:            clampedFrom,
 			ClampedTo:              clampedTo,
 			Items:                  pageItems,
@@ -872,7 +872,7 @@ func (s *Server) hydrateIssueLabels(
 		return nil, "", false, err
 	}
 	defer func() { _ = resp.Body.Close() }()
-	s.observeRateLimitHeaders(watch.ConnectionID, resp.Header, s.nowFn().UTC())
+	s.observeRateLimitHeaders(watch.ConnectionID, resp.Header, s.currentNow())
 	if resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone || isRedirectStatus(resp.StatusCode) {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return nil, "", true, nil
@@ -923,7 +923,7 @@ func (s *Server) refreshRepoDisplayName(
 		return streamPollOutcome{}
 	}
 	defer func() { _ = resp.Body.Close() }()
-	s.observeRateLimitHeaders(watch.ConnectionID, resp.Header, s.nowFn().UTC())
+	s.observeRateLimitHeaders(watch.ConnectionID, resp.Header, s.currentNow())
 	if resp.StatusCode == http.StatusUnauthorized {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 		return streamPollOutcome{suspendedCause: repository.WatchSuspendHTTP401}
@@ -943,7 +943,7 @@ func (s *Server) refreshRepoDisplayName(
 	}
 	if payload.FullName == repo.DisplayName {
 		// Unchanged name: commit ZERO transactions, advance in-memory timer.
-		s.markRepoNameChecked(watch.WatchID, repo.RepoID, s.nowFn().UTC())
+		s.markRepoNameChecked(watch.WatchID, repo.RepoID, s.currentNow())
 		return streamPollOutcome{}
 	}
 	if _, err := s.repo.CommitWatchRepoDisplayName(pollCtx, watch.WatchID, watch.Generation, expectedCiphertext, repo.RepoID, payload.FullName); err != nil {
@@ -955,7 +955,7 @@ func (s *Server) refreshRepoDisplayName(
 		}
 		return streamPollOutcome{}
 	}
-	s.markRepoNameChecked(watch.WatchID, repo.RepoID, s.nowFn().UTC())
+	s.markRepoNameChecked(watch.WatchID, repo.RepoID, s.currentNow())
 	return streamPollOutcome{updatedDisplayName: payload.FullName}
 }
 
@@ -1016,7 +1016,7 @@ func (s *Server) suspendWatchAndHint(ctx context.Context, watchID string, genera
 // or 1 second has elapsed in this tick.
 func (s *Server) SweepRetentionDuty(ctx context.Context) error {
 	deadline := time.Now().Add(retentionSweepTickBudget)
-	now := s.nowFn().UTC()
+	now := s.currentNow()
 	receiptCutoff := now.Add(-repository.WatchRefusalReceiptRetention)
 	thirtyDayCutoff := now.Add(-repository.WatchExcerptRetention)
 
@@ -1331,10 +1331,10 @@ func suspensionCauseForStatus(code int) string {
 }
 
 func (s *Server) pollHTTPClient() *http.Client {
-	if s.opts.HTTPClient != nil {
+	if client := s.getHTTPClient(); client != nil {
 		// Copy without whole-request Timeout so slow streaming pages can finish
 		// under the per-request 5m context deadline and 30s idle read timeout.
-		cp := *s.opts.HTTPClient
+		cp := *client
 		cp.Timeout = 0
 		return backendegress.NoRedirectClient(&cp)
 	}
@@ -1389,10 +1389,11 @@ func (s *Server) markRepoNameChecked(watchID string, repoID int64, at time.Time)
 }
 
 func (s *Server) waitForPacer(ctx context.Context) error {
-	if s.pacer == nil {
+	p := s.getPacer()
+	if p == nil {
 		return nil
 	}
-	return s.pacer.Wait(ctx)
+	return p.Wait(ctx)
 }
 
 // --- Process-local token bucket pacer (300 req/min, burst 10) ---

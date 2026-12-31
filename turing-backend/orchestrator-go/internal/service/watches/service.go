@@ -134,6 +134,54 @@ func (s *Server) SetAttentionHints(hints AttentionHints)     { s.hints = hints }
 func (s *Server) SetEventPublisher(pub EventPublisher)       { s.events = pub }
 func (s *Server) SetDispatcher(dispatcher PendingDispatcher) { s.dispatcher = dispatcher }
 
+// SetHTTPClient overrides the HTTP client used for GitHub lookups and watch
+// polling (used by deterministic offline tests).
+func (s *Server) SetHTTPClient(client *http.Client) {
+	s.mu.Lock()
+	s.opts.HTTPClient = client
+	s.mu.Unlock()
+}
+
+// DisablePacer disables the process-local GitHub request pacer (used by fast
+// deterministic offline tests).
+func (s *Server) DisablePacer() {
+	s.mu.Lock()
+	s.pacer = nil
+	s.mu.Unlock()
+}
+
+// SetClock overrides the clock used for poll windows and retention sweeps
+// (used by deterministic offline tests).
+func (s *Server) SetClock(now func() time.Time) {
+	if now == nil {
+		return
+	}
+	s.mu.Lock()
+	s.nowFn = now
+	s.mu.Unlock()
+}
+
+func (s *Server) currentNow() time.Time {
+	s.mu.Lock()
+	fn := s.nowFn
+	s.mu.Unlock()
+	return fn().UTC()
+}
+
+func (s *Server) getHTTPClient() *http.Client {
+	s.mu.Lock()
+	client := s.opts.HTTPClient
+	s.mu.Unlock()
+	return client
+}
+
+func (s *Server) getPacer() *tokenBucket {
+	s.mu.Lock()
+	p := s.pacer
+	s.mu.Unlock()
+	return p
+}
+
 // SetSessionWithdrawer wires durable session withdrawal for 30-day thread
 // session expiry and watch deletion sweeps.
 func (s *Server) SetSessionWithdrawer(fn func(context.Context, string) error) {
@@ -704,8 +752,8 @@ func isValidGitHubLogin(login string) bool {
 }
 
 func (s *Server) lookupHTTPClient() *http.Client {
-	if s.opts.HTTPClient != nil {
-		return backendegress.NoRedirectClient(s.opts.HTTPClient)
+	if client := s.getHTTPClient(); client != nil {
+		return backendegress.NoRedirectClient(client)
 	}
 	return backendegress.NoRedirectClient(&http.Client{
 		Transport: s.newSafeTransport(),

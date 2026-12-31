@@ -194,7 +194,7 @@ claims.
 | Approvals | Authenticated bounded details bind human decisions to canonical arguments and file preconditions; stale writes are refused under the documented filesystem assumptions. |
 | Session management | Stable titles, pagination, search, rename, archive, restore, granular single-message deletion (`MEM-011`), and durable whole-session withdrawal are implemented. |
 | Recall | One-call structured `RecallMessages` (`MEM-004`), cross-session FTS5 recall with CJK lexical bigrams (`MEM-016`), opt-in strictly local semantic retrieval (`MEM-013`), and attributed untrusted external tool-result evidence (`MEM-015`, #246) are implemented and attributed. |
-| Evaluation (`MEM-003`, `EVAL-001`/`001a`) | `MEM-003` provides a deterministic synthetic recall baseline; `EVAL-001` and `EVAL-001a` (#228) add a deterministic 16-scenario whole-run personal-agent benchmark (separate Capability, Safety, Privacy, and Latency gates across Ollama, OpenAI, Anthropic, and Gemini scripted providers) and a 9-role raw-wire prompt/tool byte ratchet in CI. |
+| Evaluation (`MEM-003`, `EVAL-001`/`001a`) | `MEM-003` provides a deterministic synthetic recall baseline; `EVAL-001` and `EVAL-001a` (#228, expanded in #245 and Wave 4) provide a deterministic 27-scenario whole-run personal-agent benchmark (separate Capability, Safety, Privacy, and Latency gates across Ollama, OpenAI, Anthropic, and Gemini scripted providers plus Wave 2/3 bridges and `PRO-001` watches) and a 17-role raw-wire prompt/tool byte ratchet in CI; see `docs/architecture/evaluation.md`. |
 | Context control | Provider context limits, output reserves, explicit omissions, and terminal notices are implemented. |
 | Memory vault | `persona.md`, `profile.md`, `inbox/`, and `beliefs/` are user-owned Markdown with `memory.search`, `memory.read`, `memory.remember`, per-tier/session/turn scoping (`MEM-008`), sensitivity classes and destination overrides (`MEM-017`), opt-in local post-run candidate extraction (`MEM-009`), inline candidate editing, immutable belief revision/supersession/revert (`MEM-010`), single-fact deletion (`MEM-011`), content-free memory lifecycle observability traces (`MEM-012`, #246), and attributed tool-result evidence (`MEM-015`, #246). |
 | Skills | File-backed `SKILL.md` loading with the Agent Skills compatibility profile (`SKL-001`), confined `.turing-quarantine/` import staging with scanner findings, diffs, install-disabled, and rollback (`SKL-002`), compare-and-set in-app authoring (`OPS-003`), progressive disclosure, enablement, and Turing capability grants exist. |
@@ -1215,14 +1215,16 @@ separate lifecycle, visibility and evaluation gates.
 
 #### EVAL-001 - End-to-end personal-agent benchmark
 
-- **Status:** Shipped on `main` in #228 (`EVAL-001a` deterministic 9-role
-  model-surface contract & raw-wire byte ratchet in CI including standalone
-  `mcp-files`/`mcp-system` tool-list ratchets, plus `EVAL-001` 16-scenario
-  whole-run benchmark across Ollama, OpenAI Chat/Responses, Anthropic, and
-  Gemini scripted providers with separate Capability, Safety, Privacy, and
-  Latency hard gates; see `docs/architecture/evaluation.md`. Opt-in live local
-  model runs remain the release gate for flipping `TURING_AGENT_TEAM_ENABLED`
-  and `TURING_MCP_DEFERRED_RESULTS_ENABLED` to default-on).
+- **Status:** Shipped on `main` in #228 and expanded through #245 and Wave 4
+  (`EVAL-001a` deterministic 17-role model-surface contract & raw-wire byte
+  ratchet in CI including standalone `mcp-files`/`mcp-system` tool-list
+  ratchets, plus `EVAL-001` 27-scenario whole-run benchmark across Ollama,
+  OpenAI Chat/Responses, Anthropic, and Gemini scripted providers, Wave 2/3
+  trust boundaries, and `PRO-001` GitHub watches with separate Capability,
+  Safety, Privacy, and Latency hard gates; see `docs/architecture/evaluation.md`.
+  Opt-in live local model runs remain the release gate for flipping
+  `TURING_AGENT_TEAM_ENABLED` and `TURING_MCP_DEFERRED_RESULTS_ENABLED` to
+  default-on).
 - **Outcome:** Turing's usefulness and safety are measured across whole runs.
 - **Scope:** Scenario fixtures for tool selection, consent, abstention,
   personalization, channel isolation, latency, and small-model recovery.

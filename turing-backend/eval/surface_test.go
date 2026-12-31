@@ -877,6 +877,322 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 		}
 	})
 
+	// 15. channel_telegram_dm: bound Telegram DM turn (DestinationChannel sensitivity).
+	t.Run("channel_telegram_dm", func(t *testing.T) {
+		const tgBotTok = "112233445:AAEvalSurfTelegramSecretToken_15"
+		h := newEvalHarness(t, harnessOptions{
+			channelGatewayEnabled: true,
+			enableMemory:          true,
+			persona:               surfacePersonaBody, // remote_ok -> WITHHELD on DestinationChannel!
+			profile:               surfaceProfileBody, // local_only -> WITHHELD on DestinationChannel!
+			skills:                map[string]string{"writing/release-notes": surfaceSkillBody},
+		}, func(CapturedHTTPRequest) ScriptedReply {
+			return ScriptedReply{Text: "Telegram DM reply."}
+		})
+		binding, err := h.channels.CreateChannelBinding(h.publicCtx, &turingv1.CreateChannelBindingRequest{
+			Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+			DisplayName:         "Surface Telegram DM",
+			OwnerUserId:         "555015",
+			DmChannelId:         "555015",
+			BotToken:            tgBotTok,
+			ConsentAcknowledged: true,
+		})
+		if err != nil {
+			t.Fatalf("CreateChannelBinding(telegram): %v", err)
+		}
+		ingest, err := h.internalChannels.IngestChannelEvent(h.channelGatewayCtx, &turingv1.IngestChannelEventRequest{
+			Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+			WorkspaceId:     "telegram",
+			SenderUserId:    "555015",
+			ChannelId:       "555015",
+			ChannelType:     "private",
+			PlatformEventId: "ev_surf_tg_1",
+			MessageText:     "Check today's checklist on Telegram",
+		})
+		if err != nil || ingest.GetStatus() != turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_ENQUEUED {
+			t.Fatalf("IngestChannelEvent(telegram) = %+v, %v (binding=%s)", ingest, err, binding.GetBindingId())
+		}
+		if run := h.waitRunTerminal(ingest.GetRunId()); run.Status != "completed" {
+			t.Fatalf("channel_telegram_dm run = %+v", run)
+		}
+		reqs := h.provider.Requests()
+		if len(reqs) != 1 {
+			t.Fatalf("requests = %d, want 1", len(reqs))
+		}
+		surf, err := ParseCapturedSurface(reqs[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		problems := ValidateModelSurface(surf, SurfaceExpectation{
+			Role: "channel_telegram_dm",
+			ExpectedTools: []string{
+				"files.create", "files.list", "files.read", "files.search", "files.update",
+				"memory.read", "memory.remember", "memory.search",
+				"skill_view", "skills_list",
+				"system.echo", "system.health", "system.info", "system.time",
+			},
+			ForbiddenFrames:         []string{"MEMORY_PROFILE"},
+			RequireSkillBoundary:    true,
+			ForbiddenSubstrings:     []string{surfacePersonaMarker, surfaceProfileMarker, `"team.delegate"`},
+			ForbiddenSecrets:        allEvalSecrets(tgBotTok, "/bot"+tgBotTok),
+			CheckHostToolReferences: true,
+		})
+		if len(problems) > 0 {
+			t.Fatalf("channel_telegram_dm contract violations:\n- %s", strings.Join(problems, "\n- "))
+		}
+		measured["channel_telegram_dm"] = RoleByteRatchet{
+			SystemBytes: surf.SystemBytes,
+			ToolsBytes:  surf.ToolsBytes,
+			ToolCount:   len(surf.Tools),
+		}
+	})
+
+	// 16-17. PRO-001 GitHub watch surfaces: proactive_watch_proposal (owner-confirmed)
+	// and proactive_watch_auto (unattended read-only ceiling).
+	t.Run("proactive_watch_surfaces", func(t *testing.T) {
+		const (
+			ghSurfToken = "ghp_eval_surf_watch_secret_1617"
+			repoID      = int64(9616)
+			actorID     = int64(1616)
+		)
+		var (
+			ghMu       sync.Mutex
+			issues     []map[string]any
+			watchClock time.Time
+			propReq    *CapturedHTTPRequest
+			autoReq    *CapturedHTTPRequest
+		)
+		ghClient := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			jsonResp := func(v any) (*http.Response, error) {
+				raw, _ := json.Marshal(v)
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body:       io.NopCloser(strings.NewReader(string(raw))),
+					Request:    req,
+				}, nil
+			}
+			switch req.URL.Path {
+			case "/repos/acme/surface":
+				return jsonResp(map[string]any{"id": repoID, "full_name": "acme/surface"})
+			case "/users/surfowner":
+				return jsonResp(map[string]any{"id": actorID, "login": "surfowner", "type": "User"})
+			case fmt.Sprintf("/repositories/%d/issues", repoID):
+				ghMu.Lock()
+				out := append([]map[string]any(nil), issues...)
+				ghMu.Unlock()
+				return jsonResp(out)
+			case fmt.Sprintf("/repositories/%d/issues/comments", repoID):
+				return jsonResp([]map[string]any{})
+			case fmt.Sprintf("/repositories/%d", repoID):
+				return jsonResp(map[string]any{"id": repoID, "full_name": "acme/surface"})
+			default:
+				return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("{}")), Request: req}, nil
+			}
+		})}
+
+		h := newEvalHarness(t, harnessOptions{
+			agentTeamEnabled:     true,
+			proactiveAutoEnabled: true,
+			enableMemory:         true,
+			persona:              surfacePersonaBody,
+			profile:              surfaceProfileBody,
+			skills:               map[string]string{"writing/release-notes": surfaceSkillBody},
+			profiles:             map[string]string{"research": mustReadTemplate(t, "research")},
+		}, func(req CapturedHTTPRequest) ScriptedReply {
+			ghMu.Lock()
+			defer ghMu.Unlock()
+			r := req
+			switch {
+			case strings.Contains(req.Body, "SURFACE_PROPOSAL_ISSUE_1"):
+				propReq = &r
+				return ScriptedReply{Text: "Reviewed proposal issue #1."}
+			case strings.Contains(req.Body, "SURFACE_AUTO_ISSUE_2"):
+				autoReq = &r
+				return ScriptedReply{Text: "Auto-triaged issue #2."}
+			default:
+				return ScriptedReply{Text: "Done."}
+			}
+		})
+		h.app.SetIntegrationHTTPClient(ghClient)
+		h.app.SetWatchHTTPClient(ghClient)
+		h.app.DisableWatchPacer()
+		h.grantAndEnableAllProfiles()
+
+		ghConn, err := h.integrations.ConnectAccount(h.publicCtx, &turingv1.ConnectAccountRequest{
+			Provider:            turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GITHUB,
+			DisplayName:         "Surface Watch GitHub",
+			Credential:          ghSurfToken,
+			ConsentAcknowledged: true,
+		})
+		if err != nil {
+			t.Fatalf("ConnectAccount(github): %v", err)
+		}
+		ghTools := []string{"integrations/github.get_issue", "integrations/github.create_comment"}
+		h.waitFor("worker advertised watch github tools", func() bool {
+			return h.app.ValidateRouting(context.Background(), orchestratortestkit.RoutingRequirements{
+				AgentID: "general_assistant", ModelProvider: "ollama", Model: evalLocalModel,
+				RequestedTools: ghTools, RemoteEgressDecision: true, MinimumTeamProtocolVersion: 1,
+			}) == nil && h.app.ToolsRecorded(context.Background(), ghTools...)
+		})
+
+		watch, err := h.watches.CreateWatch(h.publicCtx, &turingv1.CreateWatchRequest{
+			Name:                "Surface Watch",
+			ConnectionId:        ghConn.GetConnectionId(),
+			Repositories:        []string{"acme/surface"},
+			EventKinds:          []string{"issue"},
+			ActorScope:          turingv1.WatchActorScope_WATCH_ACTOR_SCOPE_LISTED,
+			ListedActorLogins:   []string{"surfowner"},
+			PollIntervalSeconds: 60,
+		})
+		if err != nil {
+			t.Fatalf("CreateWatch: %v", err)
+		}
+		if _, err := h.watches.SetWatchEnabled(h.publicCtx, &turingv1.SetWatchEnabledRequest{
+			WatchId: watch.GetWatchId(), Enabled: true,
+		}); err != nil {
+			t.Fatalf("SetWatchEnabled: %v", err)
+		}
+		eventAuto, err := h.automations.CreateAutomation(h.publicCtx, &turingv1.CreateAutomationRequest{
+			Name:    "Surface Issue Rule",
+			Prompt:  "Triage the watched issue.",
+			Enabled: true,
+			Schedule: &turingv1.AutomationSchedule{
+				Kind: turingv1.AutomationScheduleKind_AUTOMATION_SCHEDULE_KIND_EVENT,
+			},
+			AllowedTools: []*turingv1.AutomationTool{
+				{ServerName: "files", ToolName: "files.read"},
+				{ServerName: "files", ToolName: "files.create"},
+			},
+			WatchId: watch.GetWatchId(),
+			EventPredicate: &turingv1.AutomationEventPredicate{
+				EventKinds: []string{"issue"},
+				RepoIds:    []int64{repoID},
+			},
+		})
+		if err != nil {
+			t.Fatalf("CreateAutomation(event): %v", err)
+		}
+
+		baseTime := time.Now().UTC().Add(3 * time.Second).Truncate(time.Second)
+		t0 := baseTime.Format(time.RFC3339)
+		ghMu.Lock()
+		watchClock = baseTime.Add(5 * time.Second)
+		issues = []map[string]any{{
+			"id": int64(801), "number": 1, "body": "SURFACE_PROPOSAL_ISSUE_1",
+			"html_url": "https://github.com/acme/surface/issues/1", "repository_url": "https://api.github.com/repos/acme/surface",
+			"created_at": t0, "updated_at": t0,
+			"user": map[string]any{"id": actorID, "login": "surfowner", "type": "User"},
+		}}
+		ghMu.Unlock()
+		h.app.SetWatchClock(func() time.Time {
+			ghMu.Lock()
+			defer ghMu.Unlock()
+			return watchClock
+		})
+
+		if err := h.app.PollWatch(context.Background(), watch.GetWatchId()); err != nil {
+			t.Fatalf("PollWatch(observe): %v", err)
+		}
+		props, err := h.watches.ListWatchProposals(h.publicCtx, &turingv1.ListWatchProposalsRequest{WatchId: watch.GetWatchId()})
+		if err != nil || len(props.GetProposals()) != 1 {
+			t.Fatalf("ListWatchProposals = (%+v, %v)", props, err)
+		}
+		acc, err := h.watches.AcceptWatchProposal(h.publicCtx, &turingv1.AcceptWatchProposalRequest{
+			ThreadId:        props.GetProposals()[0].GetThreadId(),
+			ExcerptRevision: props.GetProposals()[0].GetExcerptRevision(),
+			AutomationId:    eventAuto.GetAutomationId(),
+		})
+		if err != nil {
+			t.Fatalf("AcceptWatchProposal: %v", err)
+		}
+		if run := h.waitRunTerminal(acc.GetRunId()); run.Status != "completed" {
+			t.Fatalf("proactive_watch_proposal run = %+v", run)
+		}
+
+		// Now switch watch to AUTO mode and poll a fresh unedited issue #2.
+		if _, err := h.watches.SetWatchMode(h.publicCtx, &turingv1.SetWatchModeRequest{
+			WatchId: watch.GetWatchId(), Mode: turingv1.WatchMode_WATCH_MODE_AUTO, AutoAcknowledged: true,
+		}); err != nil {
+			t.Fatalf("SetWatchMode(AUTO): %v", err)
+		}
+		t1 := baseTime.Add(10 * time.Second).Format(time.RFC3339)
+		ghMu.Lock()
+		watchClock = baseTime.Add(12 * time.Second)
+		issues = []map[string]any{{
+			"id": int64(802), "number": 2, "body": "SURFACE_AUTO_ISSUE_2",
+			"html_url": "https://github.com/acme/surface/issues/2", "repository_url": "https://api.github.com/repos/acme/surface",
+			"created_at": t1, "updated_at": t1,
+			"user": map[string]any{"id": actorID, "login": "surfowner", "type": "User"},
+		}}
+		ghMu.Unlock()
+		if err := h.app.PollWatch(context.Background(), watch.GetWatchId()); err != nil {
+			t.Fatalf("PollWatch(auto): %v", err)
+		}
+		h.waitFor("proactive_watch_auto run completed", func() bool {
+			listed, err := h.automations.ListAutomations(h.publicCtx, &turingv1.ListAutomationsRequest{})
+			if err != nil {
+				return false
+			}
+			for _, a := range listed.GetAutomations() {
+				if a.GetAutomationId() == eventAuto.GetAutomationId() && a.GetLastRunId() != "" {
+					r, err := h.app.Repository.GetRun(context.Background(), a.GetLastRunId())
+					return err == nil && r.Status == "completed"
+				}
+			}
+			return false
+		})
+
+		ghMu.Lock()
+		gotProp := propReq
+		gotAuto := autoReq
+		ghMu.Unlock()
+		if gotProp == nil || gotAuto == nil {
+			t.Fatalf("missing watch surface captures: prop=%v auto=%v", gotProp != nil, gotAuto != nil)
+		}
+		propSurf, err := ParseCapturedSurface(*gotProp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if problems := ValidateModelSurface(propSurf, SurfaceExpectation{
+			Role:                    "proactive_watch_proposal",
+			ExpectedTools:           []string{"files.create", "files.read"},
+			RequiredFrames:          []string{"WATCH_EVENT"},
+			ForbiddenFrames:         []string{"MEMORY_PROFILE"},
+			ForbiddenSubstrings:     []string{surfacePersonaMarker, surfaceProfileMarker, "Release Notes", `"team.delegate"`, `"skill_view"`},
+			ForbiddenSecrets:        allEvalSecrets(ghSurfToken),
+			CheckHostToolReferences: true,
+		}); len(problems) > 0 {
+			t.Fatalf("proactive_watch_proposal contract violations:\n- %s", strings.Join(problems, "\n- "))
+		}
+		measured["proactive_watch_proposal"] = RoleByteRatchet{
+			SystemBytes: propSurf.SystemBytes,
+			ToolsBytes:  propSurf.ToolsBytes,
+			ToolCount:   len(propSurf.Tools),
+		}
+
+		autoSurf, err := ParseCapturedSurface(*gotAuto)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if problems := ValidateModelSurface(autoSurf, SurfaceExpectation{
+			Role:                    "proactive_watch_auto",
+			ExpectedTools:           []string{"files.read"},
+			RequiredFrames:          []string{"WATCH_EVENT"},
+			ForbiddenFrames:         []string{"MEMORY_PROFILE"},
+			ForbiddenSubstrings:     []string{surfacePersonaMarker, surfaceProfileMarker, "Release Notes", `"files.create"`, `"team.delegate"`, `"skill_view"`},
+			ForbiddenSecrets:        allEvalSecrets(ghSurfToken),
+			CheckHostToolReferences: true,
+		}); len(problems) > 0 {
+			t.Fatalf("proactive_watch_auto contract violations:\n- %s", strings.Join(problems, "\n- "))
+		}
+		measured["proactive_watch_auto"] = RoleByteRatchet{
+			SystemBytes: autoSurf.SystemBytes,
+			ToolsBytes:  autoSurf.ToolsBytes,
+			ToolCount:   len(autoSurf.Tools),
+		}
+	})
+
 	if t.Failed() {
 		return
 	}
@@ -1323,6 +1639,50 @@ func TestModelSurfacePrivacyAndSensitivityGates(t *testing.T) {
 	}
 	if !strings.Contains(chCombined, surfaceShareableMark) {
 		t.Fatalf("DestinationChannel search missing agent_shareable belief")
+	}
+
+	// 5. Bound Telegram DM channel surface (DestinationChannel): ONLY agent_shareable by default.
+	tgSess := h.createSession("Telegram Privacy Surface")
+	const tgPrivTok = "223344556:AAEvalPrivTelegramToken_55"
+	if _, err := h.channels.CreateChannelBinding(h.publicCtx, &turingv1.CreateChannelBindingRequest{
+		Platform:            turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		DisplayName:         "Priv Telegram DM",
+		OwnerUserId:         "555099",
+		DmChannelId:         "555099",
+		SessionId:           tgSess,
+		BotToken:            tgPrivTok,
+		ConsentAcknowledged: true,
+	}); err != nil {
+		t.Fatalf("CreateChannelBinding(telegram): %v", err)
+	}
+	tgBefore := len(h.provider.Requests())
+	tgIngest, err := h.internalChannels.IngestChannelEvent(h.channelGatewayCtx, &turingv1.IngestChannelEventRequest{
+		Platform:        turingv1.ChannelPlatform_CHANNEL_PLATFORM_TELEGRAM,
+		WorkspaceId:     "telegram",
+		SenderUserId:    "555099",
+		ChannelId:       "555099",
+		ChannelType:     "private",
+		PlatformEventId: "ev_priv_tg_1",
+		MessageText:     "Search sensitivitycheck",
+	})
+	if err != nil || tgIngest.GetStatus() != turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_ENQUEUED {
+		t.Fatalf("IngestChannelEvent(telegram) = %+v, %v", tgIngest, err)
+	}
+	if run := h.waitRunTerminal(tgIngest.GetRunId()); run.Status != "completed" {
+		t.Fatalf("telegram privacy run = %+v", run)
+	}
+	tgReqs := h.provider.Requests()[tgBefore:]
+	if len(tgReqs) < 2 {
+		t.Fatalf("expected >= 2 telegram requests, got %d", len(tgReqs))
+	}
+	tgCombined := tgReqs[0].Body + "\n" + tgReqs[1].Body
+	for _, forbidden := range []string{surfaceLocalOnlyMark, surfaceRemoteOKMark, surfacePersonaMarker, surfaceProfileMarker, surfaceInboxMarker, localID, remoteID, inboxID, tgPrivTok} {
+		if strings.Contains(tgCombined, forbidden) {
+			t.Fatalf("PRIVACY VIOLATION: %q leaked onto Telegram DestinationChannel surface", forbidden)
+		}
+	}
+	if !strings.Contains(tgCombined, surfaceShareableMark) {
+		t.Fatalf("Telegram DestinationChannel search missing agent_shareable belief")
 	}
 }
 

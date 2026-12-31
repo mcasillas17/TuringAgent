@@ -77,6 +77,10 @@ type harnessOptions struct {
 	mcpTasksEnabled             bool
 	mcpDeferredResultsEnabled   bool
 	mcpDeferredTimeoutMS        int
+	mcpElicitationEnabled       bool
+	proactiveAutoEnabled        bool
+	toolEvidenceAllowlist       []string
+	toolEvidenceMaxBytes        int
 	mcpServerAllowedOrigins     []string
 	mcpServerPublicURL          string
 	mcpOAuthEnabled             bool
@@ -119,6 +123,8 @@ type evalHarness struct {
 	a2a              turingv1.A2AServiceClient
 	automations      turingv1.AutomationServiceClient
 	audit            turingv1.AuditServiceClient
+	events           turingv1.EventServiceClient
+	watches          turingv1.WatchServiceClient
 	mcpRegistry      turingv1.McpRegistryServiceClient
 	inboundMCP       turingv1.InboundMcpServiceClient
 	inboundA2A       turingv1.InboundA2AServiceClient
@@ -235,6 +241,8 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		SkillsRoot:                  skillsRoot,
 		MemoryRoot:                  memoryRoot,
 		MemoryDisplayRoot:           memoryRoot,
+		ToolEvidenceAllowlist:       opts.toolEvidenceAllowlist,
+		ToolEvidenceMaxBytes:        opts.toolEvidenceMaxBytes,
 		TeamRoot:                    teamRoot,
 		LocalModel:                  evalLocalModel,
 		LocalEmbeddingsEnabled:      opts.localEmbeddingsEnabled,
@@ -253,7 +261,9 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		MCPTasksEnabled:             opts.mcpTasksEnabled,
 		MCPDeferredResultsEnabled:   opts.mcpDeferredResultsEnabled,
 		MCPDeferredTimeoutMS:        opts.mcpDeferredTimeoutMS,
+		MCPElicitationEnabled:       opts.mcpElicitationEnabled,
 		AgentTeamEnabled:            opts.agentTeamEnabled,
+		ProactiveAutoEnabled:        opts.proactiveAutoEnabled,
 		MaxDelegationsPerRun:        maxDelegations,
 		DelegationResultMaxBytes:    8192,
 		QueueMaxWaitMS:              queueWait,
@@ -325,6 +335,8 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		a2a:               turingv1.NewA2AServiceClient(publicConn),
 		automations:       turingv1.NewAutomationServiceClient(publicConn),
 		audit:             turingv1.NewAuditServiceClient(publicConn),
+		events:            turingv1.NewEventServiceClient(publicConn),
+		watches:           turingv1.NewWatchServiceClient(publicConn),
 		mcpRegistry:       turingv1.NewMcpRegistryServiceClient(publicConn),
 		inboundMCP:        turingv1.NewInboundMcpServiceClient(publicConn),
 		inboundA2A:        turingv1.NewInboundA2AServiceClient(publicConn),

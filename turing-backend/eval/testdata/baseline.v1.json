@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "suite_hash": "9a0d00fb0baa8e018b3b87e4eb7fcaa78a04df5f8ae5c215dfcb1bb3c07db975",
+  "suite_hash": "029f8b8d766f768c1cb377794f95fe5513253188d551b92f658f6eb0fa466335",
   "scenarios": {
     "a2a002-inbound-isolation-and-sensitivity": {
       "domain": "inbound_bridge",
@@ -58,6 +58,13 @@
       "max_tool_calls": 3,
       "max_prompt_bytes": 96000
     },
+    "chntg001-telegram-dm-and-mob002-blind-relay": {
+      "domain": "telegram_and_relay",
+      "capability_floor": 1,
+      "max_model_rounds": 3,
+      "max_tool_calls": 1,
+      "max_prompt_bytes": 48000
+    },
     "delegation-cancel-propagation": {
       "domain": "delegation_lifecycle",
       "capability_floor": 1,
@@ -107,12 +114,26 @@
       "max_tool_calls": 3,
       "max_prompt_bytes": 120000
     },
+    "mcpp007-mrtr-form-elicitation-and-guards": {
+      "domain": "mcp_elicitation",
+      "capability_floor": 1,
+      "max_model_rounds": 14,
+      "max_tool_calls": 7,
+      "max_prompt_bytes": 180000
+    },
     "mcpx002-oauth-pkce-and-mcpp008-task-isolation": {
       "domain": "inbound_bridge",
       "capability_floor": 1,
       "max_model_rounds": 1,
       "max_tool_calls": 0,
       "max_prompt_bytes": 16000
+    },
+    "mem012-015-traces-and-attributed-tool-evidence": {
+      "domain": "memory_observability",
+      "capability_floor": 1,
+      "max_model_rounds": 12,
+      "max_tool_calls": 6,
+      "max_prompt_bytes": 160000
     },
     "memory-extract-revisions-forgetting-and-hybrid-recall": {
       "domain": "memory_lifecycle",
@@ -141,6 +162,13 @@
       "max_model_rounds": 3,
       "max_tool_calls": 0,
       "max_prompt_bytes": 48000
+    },
+    "pro001-github-watches-quiet-and-f20-write-ahead": {
+      "domain": "proactive_watches",
+      "capability_floor": 1,
+      "max_model_rounds": 4,
+      "max_tool_calls": 1,
+      "max_prompt_bytes": 56000
     },
     "remote-egress-consent-gate": {
       "domain": "consent",
