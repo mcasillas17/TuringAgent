@@ -65,6 +65,30 @@ func (r *Repository) ListTranscriptPage(
 		return TranscriptPage{}, closeErr
 	}
 
+	if len(messages) > 0 {
+		msgIDs := make([]string, 0, len(messages))
+		for _, m := range messages {
+			msgIDs = append(msgIDs, m.MessageID)
+		}
+		attachments, attErr := loadMessageAttachmentsTx(ctx, tx, sessionID, msgIDs)
+		if attErr != nil {
+			return TranscriptPage{}, attErr
+		}
+		if len(attachments) > 0 {
+			byMsg := make(map[string][]Attachment)
+			for _, a := range attachments {
+				if a.State == AttachmentStateBound {
+					byMsg[a.MessageID] = append(byMsg[a.MessageID], a)
+				}
+			}
+			for i := range messages {
+				if bound := byMsg[messages[i].MessageID]; len(bound) > 0 {
+					messages[i].Attachments = bound
+				}
+			}
+		}
+	}
+
 	var latestSeq int64
 	if err := tx.QueryRowContext(ctx, `
 		SELECT COALESCE(MAX(sequence), 0)

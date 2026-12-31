@@ -13,6 +13,8 @@ import '../generated/turing/v1/agents.pb.dart' as agentpb;
 import '../generated/turing/v1/agents.pbgrpc.dart' as agentgrpc;
 import '../generated/turing/v1/approvals.pb.dart' as approvalpb;
 import '../generated/turing/v1/approvals.pbgrpc.dart' as approvalgrpc;
+import '../generated/turing/v1/attachments.pb.dart' as attachmentpb;
+import '../generated/turing/v1/attachments.pbgrpc.dart' as attachmentgrpc;
 import '../generated/turing/v1/attention.pbgrpc.dart' as attentiongrpc;
 import '../generated/turing/v1/audit.pb.dart' as auditpb;
 import '../generated/turing/v1/audit.pbgrpc.dart' as auditgrpc;
@@ -62,6 +64,7 @@ import '../models/device.dart';
 import '../models/mcp_elicitation.dart';
 import '../models/remote_operation.dart';
 import '../models/approval.dart';
+import '../models/attachment.dart';
 import '../models/attention.dart';
 import '../models/audit.dart';
 import '../models/automation.dart';
@@ -205,6 +208,10 @@ class TuringGrpcApi
     _webhooks = webhookgrpc.WebhookServiceClient(_channel, options: options);
     _settings = settingsgrpc.SettingsServiceClient(_channel, options: options);
     _watches = watchgrpc.WatchServiceClient(_channel, options: options);
+    _attachments = attachmentgrpc.AttachmentServiceClient(
+      _channel,
+      options: options,
+    );
   }
 
   final String baseUrl;
@@ -235,6 +242,7 @@ class TuringGrpcApi
   late final webhookgrpc.WebhookServiceClient _webhooks;
   late final settingsgrpc.SettingsServiceClient _settings;
   late final watchgrpc.WatchServiceClient _watches;
+  late final attachmentgrpc.AttachmentServiceClient _attachments;
   bool _skillsRootWritable = true;
 
   @override
@@ -616,6 +624,24 @@ class TuringGrpcApi
     String modelProvider = localModelProvider,
     required String idempotencyKey,
     MemoryControl? memoryControl,
+  }) {
+    return prepareRemoteEgressWithAttachments(
+      sessionId: sessionId,
+      content: content,
+      modelProvider: modelProvider,
+      idempotencyKey: idempotencyKey,
+      memoryControl: memoryControl,
+    );
+  }
+
+  @override
+  Future<RemoteEgressDisclosure?> prepareRemoteEgressWithAttachments({
+    required String sessionId,
+    required String content,
+    String modelProvider = localModelProvider,
+    required String idempotencyKey,
+    MemoryControl? memoryControl,
+    List<String> attachmentIds = const [],
   }) async {
     final request = chatpb.PrepareRemoteEgressRequest(
       sessionId: sessionId,
@@ -624,6 +650,7 @@ class TuringGrpcApi
       agentId: commonpb.AgentId.AGENT_ID_GENERAL_ASSISTANT,
       modelProvider: GrpcMappers.modelProviderFromString(modelProvider),
       idempotencyKey: idempotencyKey,
+      attachmentIds: attachmentIds,
     );
     final protoControl = GrpcMappers.memoryControlToProto(memoryControl);
     if (protoControl != null) {
@@ -731,6 +758,11 @@ class TuringGrpcApi
           )
           .toList(growable: false),
       memoryProfileMayBeSent: disclosure.memoryProfileMayBeSent,
+      attachments: disclosure.hasAttachments()
+          ? GrpcMappers.attachmentEgressDisclosureToModel(
+              disclosure.attachments,
+            )
+          : null,
       expiresAt: disclosure.expiresAt.toDateTime().toUtc(),
     );
   }
@@ -801,6 +833,26 @@ class TuringGrpcApi
     RemoteEgressConsent? consent,
     MemoryControl? memoryControl,
   }) {
+    return sendMessageWithAttachments(
+      sessionId: sessionId,
+      content: content,
+      modelProvider: modelProvider,
+      idempotencyKey: idempotencyKey,
+      consent: consent,
+      memoryControl: memoryControl,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> sendMessageWithAttachments({
+    required String sessionId,
+    required String content,
+    String modelProvider = localModelProvider,
+    required String idempotencyKey,
+    RemoteEgressConsent? consent,
+    MemoryControl? memoryControl,
+    List<String> attachmentIds = const [],
+  }) {
     return _sendMessage(
       sessionId: sessionId,
       content: content,
@@ -815,6 +867,7 @@ class TuringGrpcApi
                   .map(_egressCategoryToProto),
             ),
       memoryControl: GrpcMappers.memoryControlToProto(memoryControl),
+      attachmentIds: attachmentIds,
     );
   }
 
@@ -825,6 +878,7 @@ class TuringGrpcApi
     String? idempotencyKey,
     commonpb.RemoteEgressConsent? remoteEgressConsent,
     commonpb.MemoryControl? memoryControl,
+    List<String> attachmentIds = const [],
   }) {
     final request = chatpb.SendMessageRequest(
       sessionId: sessionId,
@@ -834,6 +888,7 @@ class TuringGrpcApi
       modelProvider: GrpcMappers.modelProviderFromString(modelProvider),
       idempotencyKey: idempotencyKey ?? '',
       remoteEgressConsent: remoteEgressConsent,
+      attachmentIds: attachmentIds,
     );
     if (memoryControl != null) {
       request.memoryControl = memoryControl;
@@ -902,6 +957,12 @@ class TuringGrpcApi
         return EgressDataCategory.toolResults;
       case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_ATTACHMENTS:
         return EgressDataCategory.attachments;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_IMAGES:
+        return EgressDataCategory.images;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_AUDIO:
+        return EgressDataCategory.audio;
+      case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_FILES:
+        return EgressDataCategory.files;
       case commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_UNSPECIFIED:
         throw const TuringApiException(
           code: 'invalid_egress_category',
@@ -940,7 +1001,152 @@ class TuringGrpcApi
         return commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_TOOL_RESULTS;
       case EgressDataCategory.attachments:
         return commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_ATTACHMENTS;
+      case EgressDataCategory.images:
+        return commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_IMAGES;
+      case EgressDataCategory.audio:
+        return commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_AUDIO;
+      case EgressDataCategory.files:
+        return commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_FILES;
     }
+  }
+
+  @override
+  Future<Attachment> uploadAttachment({
+    required String sessionId,
+    required String displayName,
+    required Uint8List content,
+    String declaredMimeType = '',
+    AttachmentRetention retention = AttachmentRetention.unspecified,
+  }) async {
+    final response = await _attachments.uploadAttachment(
+      attachmentpb.UploadAttachmentRequest(
+        sessionId: sessionId,
+        displayName: displayName,
+        declaredMimeType: declaredMimeType,
+        content: content,
+        retention: GrpcMappers.attachmentRetentionToProto(retention),
+      ),
+    );
+    return GrpcMappers.attachmentToModel(response.attachment);
+  }
+
+  @override
+  Future<List<Attachment>> listAttachments({
+    required String sessionId,
+    String? messageId,
+  }) async {
+    final response = await _attachments.listAttachments(
+      attachmentpb.ListAttachmentsRequest(
+        sessionId: sessionId,
+        messageId: messageId ?? '',
+      ),
+      options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+    );
+    return response.attachments
+        .map(GrpcMappers.attachmentToModel)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<AttachmentContent> getAttachment({
+    required String sessionId,
+    required String attachmentId,
+    bool includeContent = true,
+  }) async {
+    final response = await _attachments.getAttachment(
+      attachmentpb.GetAttachmentRequest(
+        sessionId: sessionId,
+        attachmentId: attachmentId,
+        includeContent: includeContent,
+      ),
+    );
+    return AttachmentContent(
+      attachment: GrpcMappers.attachmentToModel(response.attachment),
+      bytes: Uint8List.fromList(response.content),
+    );
+  }
+
+  @override
+  Future<void> deleteAttachment({
+    required String sessionId,
+    required String attachmentId,
+  }) async {
+    await _attachments.deleteAttachment(
+      attachmentpb.DeleteAttachmentRequest(
+        sessionId: sessionId,
+        attachmentId: attachmentId,
+      ),
+    );
+  }
+
+  @override
+  Future<VoiceCapabilities> getVoiceCapabilities() async {
+    final response = await _attachments.getVoiceCapabilities(
+      attachmentpb.GetVoiceCapabilitiesRequest(),
+      options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+    );
+    return GrpcMappers.voiceCapabilitiesToModel(response);
+  }
+
+  @override
+  Future<TranscribeAudioResult> transcribeAudio({
+    required String sessionId,
+    String? attachmentId,
+    String displayName = '',
+    String declaredMimeType = '',
+    Uint8List? audioContent,
+    String language = '',
+    bool stageAttachment = false,
+    AttachmentRetention retention = AttachmentRetention.ephemeral,
+    VoiceCancelToken? cancelToken,
+  }) async {
+    final call = _attachments.transcribeAudio(
+      attachmentpb.TranscribeAudioRequest(
+        sessionId: sessionId,
+        attachmentId: attachmentId ?? '',
+        displayName: displayName,
+        declaredMimeType: declaredMimeType,
+        audioContent: audioContent ?? const <int>[],
+        language: language,
+        stageAttachment: stageAttachment,
+        retention: GrpcMappers.attachmentRetentionToProto(retention),
+      ),
+    );
+    cancelToken?.onCancel(() => unawaited(call.cancel()));
+    final response = await call;
+    return TranscribeAudioResult(
+      transcript: response.transcript,
+      language: response.language,
+      durationMs: response.durationMs.toInt(),
+      attachment: response.hasAttachment()
+          ? GrpcMappers.attachmentToModel(response.attachment)
+          : null,
+    );
+  }
+
+  @override
+  Future<SpeechSynthesisResult> synthesizeSpeech({
+    required String sessionId,
+    required String text,
+    String voice = '',
+    String format = 'wav',
+    VoiceCancelToken? cancelToken,
+  }) async {
+    final call = _attachments.synthesizeSpeech(
+      attachmentpb.SynthesizeSpeechRequest(
+        sessionId: sessionId,
+        text: text,
+        voice: voice,
+        format: format,
+      ),
+    );
+    cancelToken?.onCancel(() => unawaited(call.cancel()));
+    final response = await call;
+    return SpeechSynthesisResult(
+      audioBytes: Uint8List.fromList(response.audioContent),
+      mimeType: response.mimeType,
+      durationMs: response.durationMs.toInt(),
+    );
   }
 
   @override
@@ -2442,6 +2648,7 @@ class TuringGrpcApi
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   }) async {
     final response = await _externalAgents.createExternalAgent(
       agentpb.CreateExternalAgentRequest(
@@ -2455,6 +2662,7 @@ class TuringGrpcApi
         ),
         contextWindowTokens: contextWindowTokens,
         maxOutputTokens: maxOutputTokens,
+        supportsVision: supportsVision,
       ),
     );
     return GrpcMappers.externalAgentToModel(response);
@@ -2471,6 +2679,7 @@ class TuringGrpcApi
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   }) async {
     final response = await _externalAgents.updateExternalAgent(
       agentpb.UpdateExternalAgentRequest(
@@ -2485,6 +2694,7 @@ class TuringGrpcApi
         ),
         contextWindowTokens: contextWindowTokens,
         maxOutputTokens: maxOutputTokens,
+        supportsVision: supportsVision,
       ),
     );
     return GrpcMappers.externalAgentToModel(response);

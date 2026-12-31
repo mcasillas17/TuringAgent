@@ -110,6 +110,30 @@ message AgentJob {
   // cross-session recall and its RunEgressDecision discloses and acknowledges
   // EGRESS_DATA_CATEGORY_CROSS_SESSION_RECALL.
   bool allow_external_agent_recall = 28;
+  // Frozen metadata for typed attachments bound to this run's user message.
+  // Bytes are never embedded in the job payload; the runtime fetches verified
+  // content on demand via AttachmentService.FetchAttachmentForRuntime.
+  repeated JobAttachment attachments = 29;
+}
+
+message JobAttachment {
+  string attachment_id = 1;
+  string kind = 2;
+  string mime_type = 3;
+  string display_name = 4;
+  int64 size_bytes = 5;
+  string sha256 = 6;
+  int32 width = 7;
+  int32 height = 8;
+  // Deprecated on new jobs: raw transcripts are never stored in jobs.payload_json
+  // so attachment deletion/expiry leaves zero surviving transcript text. The
+  // runtime fetches live transcripts via FetchAttachmentForRuntime and verifies
+  // them against transcript_sha256.
+  string transcript = 9;
+  bool metadata_stripped = 10;
+  // SHA-256 hex digest of the trimmed transcript bound at enqueue/consent time
+  // (empty when the attachment has no transcript).
+  string transcript_sha256 = 11;
 }
 
 // Effective memory channels allowed for one run, frozen at enqueue.
@@ -177,6 +201,7 @@ message ExternalAgentTarget {
   // Zero means inherit the runtime's default remote budget.
   int32 context_window_tokens = 7;
   int32 max_output_tokens = 8;
+  bool supports_vision = 9;
 }
 
 // A frozen skill snapshot as the runtime sees it. instructions retains field 2
@@ -231,6 +256,9 @@ message WorkerCapabilities {
   // Per-run tool-iteration ceiling this worker enforces (TURING_MAX_TOOL_ITERATIONS).
   // Zero means an older worker that did not advertise its cap.
   int32 max_tool_iterations = 10;
+  // True when this worker honors AgentJob.attachments and fetches verified
+  // attachment bytes via AttachmentService.FetchAttachmentForRuntime.
+  bool supports_attachments = 11;
 }
 
 enum ToolDiscoveryStatus {

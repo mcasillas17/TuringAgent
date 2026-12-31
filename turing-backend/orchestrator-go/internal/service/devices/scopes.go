@@ -261,6 +261,15 @@ var publicMethodScopes = map[string][]string{
 	turingv1.WatchService_DeleteWatch_FullMethodName:              {repository.DeviceScopeWorkspace},
 	turingv1.WatchService_RewatchThread_FullMethodName:            {repository.DeviceScopeWorkspace},
 	turingv1.WatchService_DetachWatchThreadSession_FullMethodName: {repository.DeviceScopeWorkspace},
+
+	// AttachmentService (public facet only; FetchAttachmentForRuntime stays unmapped -> denied)
+	turingv1.AttachmentService_UploadAttachment_FullMethodName:     {repository.DeviceScopeChat},
+	turingv1.AttachmentService_ListAttachments_FullMethodName:      {repository.DeviceScopeRead},
+	turingv1.AttachmentService_GetAttachment_FullMethodName:        {repository.DeviceScopeRead},
+	turingv1.AttachmentService_DeleteAttachment_FullMethodName:     {repository.DeviceScopeChat},
+	turingv1.AttachmentService_GetVoiceCapabilities_FullMethodName: {repository.DeviceScopeRead},
+	turingv1.AttachmentService_TranscribeAudio_FullMethodName:      {repository.DeviceScopeChat},
+	turingv1.AttachmentService_SynthesizeSpeech_FullMethodName:     {repository.DeviceScopeChat},
 }
 
 // MethodAllowedScopes returns the read-only slice of scopes that permit a

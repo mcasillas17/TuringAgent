@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/memory_localizations.dart';
+import '../../models/attachment.dart';
 import '../../models/memory.dart';
 import '../../models/model_provider.dart';
 import '../../models/remote_egress.dart';
@@ -245,6 +246,35 @@ Future<bool> showRemoteEgressDialog(
                           ),
                         ),
                     ],
+                    if (disclosure.attachments case final attDisclosure?
+                        when attDisclosure.totalCount > 0) ...[
+                      const SizedBox(height: 8),
+                      _Heading(l10n.egressDialogAttachmentsHeading),
+                      const SizedBox(height: 4),
+                      Text(
+                        _attachmentCountsSummary(l10n, attDisclosure),
+                        key: const Key('egress-attachments-summary'),
+                        style: small,
+                      ),
+                      const SizedBox(height: 6),
+                      for (final item in attDisclosure.items)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(item.displayName),
+                              Text(
+                                '${item.mimeType} · '
+                                '${formatAttachmentBytes(item.sizeBytes)}'
+                                '${item.metadataStripped ? ' · ${l10n.egressAttachmentExifStripped}' : ''}'
+                                '${item.hasTranscript ? ' · ${l10n.egressAttachmentIncludesTranscript}' : ''}',
+                                style: small,
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                     if (disclosure.mentionsMemory)
                       _MemorySection(disclosure: disclosure),
                     if (disclosure.provider != localModelProvider &&
@@ -422,4 +452,21 @@ class _Heading extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(text, style: const TextStyle(fontWeight: FontWeight.bold));
   }
+}
+
+String _attachmentCountsSummary(
+  AppLocalizations l10n,
+  AttachmentEgressDisclosure disclosure,
+) {
+  final parts = <String>[];
+  if (disclosure.imageCount > 0) {
+    parts.add(l10n.egressAttachmentImagesCount(disclosure.imageCount));
+  }
+  if (disclosure.audioCount > 0) {
+    parts.add(l10n.egressAttachmentAudioCount(disclosure.audioCount));
+  }
+  if (disclosure.fileCount > 0) {
+    parts.add(l10n.egressAttachmentFilesCount(disclosure.fileCount));
+  }
+  return '${parts.join(', ')} (${formatAttachmentBytes(disclosure.totalBytes)})';
 }

@@ -111,18 +111,20 @@ func (r *Repository) DeleteMessage(ctx context.Context, sessionID string, messag
 	defer unlockSession()
 
 	cleaned := map[string]derivedCandidateForDelete{}
+	cleanedAttachments := map[string]Attachment{}
 	const maxCandidateConvergenceAttempts = 3
 	for attempt := 0; attempt < maxCandidateConvergenceAttempts; attempt++ {
 		// Phase 1: plan inside a short read-only transaction (no filesystem I/O
 		// while SQLite is open).
-		plan, derivedCandidates, err := r.planMessageDeletion(ctx, sessionID, messageID)
+		plan, derivedCandidates, boundAttachments, err := r.planMessageDeletion(ctx, sessionID, messageID)
 		if err != nil {
 			return DeleteMessageResult{}, err
 		}
 
-		// Phase 2: remove inbox files for newly seen derived candidates BEFORE
-		// dropping DB rows, failing closed when the vault is unavailable or
-		// when a file no longer matches the manifest hash Turing wrote.
+		// Phase 2a: remove inbox files for newly seen derived candidates BEFORE
+		// touching attachment blobs or DB rows. Inbox removal can refuse fail-
+		// closed when the user edited a note in their vault, so doing it first
+		// guarantees a refused message deletion never destroys attachments.
 		if len(derivedCandidates) > 0 && r.memoryVault == nil {
 			return DeleteMessageResult{}, ErrMemoryVaultUnavailable
 		}
@@ -144,11 +146,27 @@ func (r *Repository) DeleteMessage(ctx context.Context, sessionID string, messag
 			cleaned[item.candidate.CandidateID] = item
 		}
 
+		// Phase 2b: remove confined attachment blobs BEFORE dropping DB rows,
+		// failing closed when the store is unavailable or unlink fails so
+		// deleted message media can never survive on disk.
+		if len(boundAttachments) > 0 && r.attachmentStore == nil {
+			return DeleteMessageResult{}, ErrAttachmentStoreUnavailable
+		}
+		for _, att := range boundAttachments {
+			if _, done := cleanedAttachments[att.AttachmentID]; done {
+				continue
+			}
+			if err := r.attachmentStore.Remove(att.StorageRelPath); err != nil {
+				return DeleteMessageResult{}, err
+			}
+			cleanedAttachments[att.AttachmentID] = att
+		}
+
 		// Phase 3: atomic transactional withdrawal. Re-checks derived
-		// candidates inside the write tx; if a concurrent extraction committed
-		// one between Phase 1 and Phase 3, roll back and loop to clean its
-		// inbox file before committing.
-		result, retry, err := r.commitMessageDeletionTx(ctx, sessionID, messageID, plan, cleaned)
+		// candidates and bound attachments inside the write tx; if a concurrent
+		// writer committed one between Phase 1 and Phase 3, roll back and loop
+		// to clean its file before committing.
+		result, retry, err := r.commitMessageDeletionTx(ctx, sessionID, messageID, plan, cleaned, cleanedAttachments)
 		if err != nil {
 			return DeleteMessageResult{}, err
 		}
@@ -166,6 +184,7 @@ func (r *Repository) commitMessageDeletionTx(
 	messageID string,
 	_ messageDeletePlan,
 	cleaned map[string]derivedCandidateForDelete,
+	cleanedAttachments map[string]Attachment,
 ) (DeleteMessageResult, bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -200,8 +219,17 @@ func (r *Repository) commitMessageDeletionTx(
 		}
 	}
 
-	// Re-query derived candidates inside the write transaction so a concurrent
-	// extraction cannot orphan an inbox file on disk.
+	// Re-query derived candidates and bound attachments inside the write
+	// transaction so a concurrent write cannot orphan a file on disk.
+	currentAttachments, err := loadMessageAttachmentsTx(ctx, tx, sessionID, plan.deleteMessageIDs)
+	if err != nil {
+		return DeleteMessageResult{}, false, err
+	}
+	for _, att := range currentAttachments {
+		if _, ok := cleanedAttachments[att.AttachmentID]; !ok {
+			return DeleteMessageResult{}, true, nil
+		}
+	}
 	currentCandidates, err := loadDerivedCandidatesTx(ctx, tx, sessionID, plan.deleteMessageIDs)
 	if err != nil {
 		return DeleteMessageResult{}, false, err
@@ -346,45 +374,49 @@ func (r *Repository) commitMessageDeletionTx(
 	}, false, nil
 }
 
-func (r *Repository) planMessageDeletion(ctx context.Context, sessionID string, messageID string) (messageDeletePlan, []derivedCandidateForDelete, error) {
+func (r *Repository) planMessageDeletion(ctx context.Context, sessionID string, messageID string) (messageDeletePlan, []derivedCandidateForDelete, []Attachment, error) {
 	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return messageDeletePlan{}, nil, err
+		return messageDeletePlan{}, nil, nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if err := requireChatSessionTx(ctx, tx, sessionID); err != nil {
-		return messageDeletePlan{}, nil, err
+		return messageDeletePlan{}, nil, nil, err
 	}
 	plan, err := buildMessageDeletePlanTx(ctx, tx, sessionID, messageID)
 	if err != nil {
-		return messageDeletePlan{}, nil, err
+		return messageDeletePlan{}, nil, nil, err
 	}
 	if len(plan.deleteRunIDs) > 0 {
 		hasSandbox, err := runsHaveSandboxArtifactsTx(ctx, tx, plan.deleteRunIDs)
 		if err != nil {
-			return messageDeletePlan{}, nil, err
+			return messageDeletePlan{}, nil, nil, err
 		}
 		if hasSandbox {
-			return messageDeletePlan{}, nil, ErrMessageHasSandboxArtifacts
+			return messageDeletePlan{}, nil, nil, ErrMessageHasSandboxArtifacts
 		}
 		children, activeChild, err := delegationChildrenForRunsTx(ctx, tx, plan.deleteRunIDs)
 		if err != nil {
-			return messageDeletePlan{}, nil, err
+			return messageDeletePlan{}, nil, nil, err
 		}
 		if activeChild {
-			return messageDeletePlan{}, nil, ErrMessageAnchoredToActiveRun
+			return messageDeletePlan{}, nil, nil, ErrMessageAnchoredToActiveRun
 		}
 		if len(children) > 0 {
-			return messageDeletePlan{}, nil, ErrMessageDelegationPending
+			return messageDeletePlan{}, nil, nil, ErrMessageDelegationPending
 		}
 	}
 
 	candidates, err := loadDerivedCandidatesTx(ctx, tx, sessionID, plan.deleteMessageIDs)
 	if err != nil {
-		return messageDeletePlan{}, nil, err
+		return messageDeletePlan{}, nil, nil, err
 	}
-	return plan, candidates, tx.Commit()
+	boundAttachments, err := loadMessageAttachmentsTx(ctx, tx, sessionID, plan.deleteMessageIDs)
+	if err != nil {
+		return messageDeletePlan{}, nil, nil, err
+	}
+	return plan, candidates, boundAttachments, tx.Commit()
 }
 
 func loadDerivedCandidatesTx(ctx context.Context, q contextQuerier, sessionID string, messageIDs []string) ([]derivedCandidateForDelete, error) {

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -343,11 +344,12 @@ func (p *OpenAICompatible) StreamChat(ctx context.Context, req ChatRequest) (<-c
 }
 
 func (p *OpenAICompatible) EstimateRequestTokens(req ChatRequest) (int, error) {
-	body, _, err := p.marshalRequest(req)
+	imageCount := countMessageImages(req.Messages)
+	body, _, err := p.marshalRequest(stripMessageImages(req))
 	if err != nil {
 		return 0, err
 	}
-	return EstimateWireTokens(body), nil
+	return EstimateWireTokens(body) + imageCount*estimatedTokensPerImage, nil
 }
 
 func (p *OpenAICompatible) marshalRequest(req ChatRequest) ([]byte, openAIToolAliases, error) {
@@ -463,9 +465,19 @@ type openAIStreamOptions struct {
 	IncludeUsage bool `json:"include_usage"`
 }
 
+type openAIContentPart struct {
+	Type     string          `json:"type"`
+	Text     string          `json:"text,omitempty"`
+	ImageURL *openAIImageURL `json:"image_url,omitempty"`
+}
+
+type openAIImageURL struct {
+	URL string `json:"url"`
+}
+
 type openAIMessage struct {
 	Role       string                  `json:"role"`
-	Content    *string                 `json:"content"`
+	Content    any                     `json:"content"`
 	Name       string                  `json:"name,omitempty"`
 	ToolCallID string                  `json:"tool_call_id,omitempty"`
 	ToolCalls  []openAIMessageToolCall `json:"tool_calls,omitempty"`
@@ -485,10 +497,25 @@ type openAIMessageFunctionCall struct {
 func openAIMessages(messages []ChatMessage, aliases map[string]string) ([]openAIMessage, error) {
 	converted := make([]openAIMessage, 0, len(messages))
 	for _, message := range messages {
-		content := message.Content
+		var content any = message.Content
+		if len(message.Images) > 0 && message.Role == "user" {
+			parts := make([]openAIContentPart, 0, len(message.Images)+1)
+			if message.Content != "" {
+				parts = append(parts, openAIContentPart{Type: "text", Text: message.Content})
+			}
+			for _, img := range message.Images {
+				parts = append(parts, openAIContentPart{
+					Type: "image_url",
+					ImageURL: &openAIImageURL{
+						URL: "data:" + img.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(img.Data),
+					},
+				})
+			}
+			content = parts
+		}
 		result := openAIMessage{
 			Role:    message.Role,
-			Content: &content,
+			Content: content,
 			Name:    message.Name,
 		}
 		switch message.Role {

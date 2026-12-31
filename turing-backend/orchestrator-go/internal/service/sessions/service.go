@@ -480,12 +480,12 @@ func (o artifactCleanupOutcome) failed() bool {
 // under a scope this withdrawal has no manifest for.
 func (o artifactCleanupOutcome) unsupportedScope() bool {
 	for _, scope := range o.cleanupFailures {
-		if scope != ArtifactScopeSandbox && scope != ArtifactScopeVault {
+		if scope != ArtifactScopeSandbox && scope != ArtifactScopeVault && scope != ArtifactScopeAttachments {
 			return true
 		}
 	}
 	for _, scope := range o.finalizeFailures {
-		if scope != ArtifactScopeSandbox && scope != ArtifactScopeVault {
+		if scope != ArtifactScopeSandbox && scope != ArtifactScopeVault && scope != ArtifactScopeAttachments {
 			return true
 		}
 	}
@@ -606,6 +606,12 @@ func (s *Server) recordArtifactCleanupFailure(
 		}
 		marked = true
 	}
+	if failed[ArtifactScopeAttachments] {
+		if err := s.repo.MarkSessionDeletionAttachmentsFailure(failureCtx, sessionID, errorCode); err != nil {
+			return repository.SessionDeletionReceipt{}, status.Error(codes.Internal, "record session artifact cleanup failure")
+		}
+		marked = true
+	}
 	// Nothing was marked, so nothing has recorded the failure yet. Leaving it
 	// there hands back the pending gate — a withdrawal that looks like it is
 	// politely waiting for a cleaner which has in fact already failed, and it
@@ -647,6 +653,9 @@ func artifactCleanupErrorCode(outcome artifactCleanupOutcome) string {
 	}
 	if len(outcome.cleanupFailures) == 1 && outcome.cleanupFailures[0] == ArtifactScopeVault {
 		return repository.SessionDeletionVaultCleanupFailed
+	}
+	if len(outcome.cleanupFailures) == 1 && outcome.cleanupFailures[0] == ArtifactScopeAttachments {
+		return repository.SessionDeletionAttachmentsCleanupFailed
 	}
 	return repository.SessionDeletionSandboxCleanupFailed
 }
@@ -1153,6 +1162,23 @@ func mapMessage(sessionID string, message repository.Message) *turingv1.Message 
 	// absence neutrally instead of inventing a terminal result.
 	if message.RunState != nil {
 		mapped.RunState = runstate.Project(*message.RunState)
+	}
+	if len(message.Attachments) > 0 {
+		mapped.Attachments = make([]*turingv1.AttachmentSummary, 0, len(message.Attachments))
+		for _, att := range message.Attachments {
+			mapped.Attachments = append(mapped.Attachments, &turingv1.AttachmentSummary{
+				AttachmentId:     att.AttachmentID,
+				Kind:             att.Kind,
+				MimeType:         att.MIMEType,
+				DisplayName:      att.DisplayName,
+				SizeBytes:        att.SizeBytes,
+				Sha256:           att.SHA256,
+				Width:            int32(att.Width),
+				Height:           int32(att.Height),
+				Transcript:       att.Transcript,
+				MetadataStripped: att.MetadataStripped,
+			})
+		}
 	}
 	return mapped
 }

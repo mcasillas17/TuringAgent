@@ -37,6 +37,7 @@ func runtimeProducerPairs() map[producerPair]string {
 	return map[producerPair]string{
 		// internal/agent: context and provider selection.
 		{OriginContextAssembly, "message_fetch_failed"}:             "message fetch",
+		{OriginContextAssembly, "attachment_fetch_failed"}:          "attachment fetch",
 		{OriginContextAssembly, "context_budget_exceeded"}:          "context budget",
 		{OriginExternalProvider, "external_agent_unavailable"}:      "external agent routing",
 		{OriginProviderConfiguration, "model_provider_unavailable"}: "unconfigured provider",

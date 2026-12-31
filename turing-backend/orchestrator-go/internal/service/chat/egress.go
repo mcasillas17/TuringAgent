@@ -83,6 +83,11 @@ type egressContext struct {
 	MemorySnapshot                repository.MemoryEgressSnapshot
 	HasRemoteNoteOverride         bool
 	RemoteNoteOverrideFingerprint string
+	Attachments                   []repository.Attachment
+	AttachmentSnapshotFingerprint string
+	ImageAttachmentCount          int
+	AudioAttachmentCount          int
+	FileAttachmentCount           int
 	RemoteMCPServers              []repository.RemoteMCPServerEgress
 	RemoteMCPDeferredPolling      bool
 	IntegrationEndpoints          []repository.IntegrationEndpointEgress
@@ -119,6 +124,10 @@ type egressChallengePayload struct {
 	MemorySnapshotFingerprint     string                                 `json:"memory_snapshot_fingerprint"`
 	HasRemoteNoteOverride         bool                                   `json:"has_remote_note_override,omitempty"`
 	RemoteNoteOverrideFingerprint string                                 `json:"remote_note_override_fingerprint,omitempty"`
+	AttachmentSnapshotFingerprint string                                 `json:"attachment_snapshot_fingerprint,omitempty"`
+	ImageAttachmentCount          int                                    `json:"image_attachment_count,omitempty"`
+	AudioAttachmentCount          int                                    `json:"audio_attachment_count,omitempty"`
+	FileAttachmentCount           int                                    `json:"file_attachment_count,omitempty"`
 	RemoteMCPServers              []remoteMCPChallengeDestination        `json:"remote_mcp_servers,omitempty"`
 	RemoteMCPDeferredPolling      bool                                   `json:"remote_mcp_deferred_polling,omitempty"`
 	IntegrationEndpoints          []repository.IntegrationEndpointEgress `json:"integration_endpoints,omitempty"`
@@ -188,6 +197,10 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 		MemorySnapshotFingerprint:     resolved.MemorySnapshotFingerprint,
 		HasRemoteNoteOverride:         resolved.HasRemoteNoteOverride,
 		RemoteNoteOverrideFingerprint: resolved.RemoteNoteOverrideFingerprint,
+		AttachmentSnapshotFingerprint: resolved.AttachmentSnapshotFingerprint,
+		ImageAttachmentCount:          resolved.ImageAttachmentCount,
+		AudioAttachmentCount:          resolved.AudioAttachmentCount,
+		FileAttachmentCount:           resolved.FileAttachmentCount,
 		RemoteMCPServers:              toChallengeRemoteMCPServers(resolved.RemoteMCPServers),
 		RemoteMCPDeferredPolling:      resolved.RemoteMCPDeferredPolling,
 		IntegrationEndpoints:          cloneChallengeIntegrationEndpoints(resolved.IntegrationEndpoints),
@@ -227,8 +240,37 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 			// "memory may be sent" while naming nothing, or name a tier on a run
 			// that will send none of it.
 			MemoryProfileMayBeSent: resolved.MemoryProfileApplicable,
+			Attachments:            toProtoAttachmentEgressDisclosure(*resolved),
 		},
 	}, nil
+}
+
+func toProtoAttachmentEgressDisclosure(resolved egressContext) *turingv1.AttachmentEgressDisclosure {
+	if len(resolved.Attachments) == 0 {
+		return nil
+	}
+	items := make([]*turingv1.AttachmentEgressItem, 0, len(resolved.Attachments))
+	var totalBytes int64
+	for _, att := range resolved.Attachments {
+		totalBytes += att.SizeBytes
+		items = append(items, &turingv1.AttachmentEgressItem{
+			AttachmentId:     att.AttachmentID,
+			Kind:             att.Kind,
+			MimeType:         att.MIMEType,
+			DisplayName:      att.DisplayName,
+			SizeBytes:        att.SizeBytes,
+			Sha256:           att.SHA256,
+			MetadataStripped: att.MetadataStripped,
+			HasTranscript:    strings.TrimSpace(att.Transcript) != "",
+		})
+	}
+	return &turingv1.AttachmentEgressDisclosure{
+		ImageCount: int32(resolved.ImageAttachmentCount),
+		AudioCount: int32(resolved.AudioAttachmentCount),
+		FileCount:  int32(resolved.FileAttachmentCount),
+		TotalBytes: totalBytes,
+		Items:      items,
+	}
 }
 
 // toProtoMemoryEgressDisclosures names the pinned tiers a person is consenting
@@ -397,6 +439,10 @@ func (s *Server) applyRemoteEgress(
 		MemoryProfileApplicable:       payload.MemoryProfileApplicable,
 		MemorySnapshotFingerprint:     payload.MemorySnapshotFingerprint,
 		RemoteNoteOverrideFingerprint: payload.RemoteNoteOverrideFingerprint,
+		AttachmentSnapshotFingerprint: payload.AttachmentSnapshotFingerprint,
+		ImageAttachmentCount:          payload.ImageAttachmentCount,
+		AudioAttachmentCount:          payload.AudioAttachmentCount,
+		FileAttachmentCount:           payload.FileAttachmentCount,
 		RemoteMCPServers:              fromChallengeRemoteMCPServers(payload.RemoteMCPServers),
 		RemoteMCPDeferredPolling:      payload.RemoteMCPDeferredPolling,
 		IntegrationEndpoints:          cloneChallengeIntegrationEndpoints(payload.IntegrationEndpoints),
@@ -451,6 +497,10 @@ func (s *Server) applyRemoteEgress(
 			return repository.EnqueueUserMessageResult{}, false,
 				status.Error(codes.FailedPrecondition, memoryDriftMessage)
 		}
+		if resolved != nil && payload.AttachmentSnapshotFingerprint != resolved.AttachmentSnapshotFingerprint {
+			return repository.EnqueueUserMessageResult{}, false,
+				status.Error(codes.FailedPrecondition, "the attachments changed since consent was prepared; prepare the send again")
+		}
 		return repository.EnqueueUserMessageResult{}, false,
 			status.Error(codes.FailedPrecondition, "remote egress context changed; prepare the send again")
 	}
@@ -503,7 +553,11 @@ func (s *Server) prepareEgressInput(req *turingv1.PrepareRemoteEgressRequest) (r
 	if req.GetSessionId() == "" || len(req.GetSessionId()) > maxEgressIDBytes {
 		return repository.EnqueueUserMessageInput{}, status.Error(codes.InvalidArgument, "session_id is required and must be bounded")
 	}
-	if req.GetContent() == "" || len(req.GetContent()) > maxEgressContentBytes {
+	attachmentIDs, err := requestAttachmentIDs(req.GetAttachmentIds())
+	if err != nil {
+		return repository.EnqueueUserMessageInput{}, err
+	}
+	if (req.GetContent() == "" && len(attachmentIDs) == 0) || len(req.GetContent()) > maxEgressContentBytes {
 		return repository.EnqueueUserMessageInput{}, status.Error(codes.InvalidArgument, "content is required and must be bounded")
 	}
 	if len(req.GetIdempotencyKey()) > maxEgressIDBytes || len(req.GetModel()) > maxEgressModelBytes {
@@ -556,6 +610,7 @@ func (s *Server) prepareEgressInput(req *turingv1.PrepareRemoteEgressRequest) (r
 		RequiredContextTokens:          int(req.GetRequiredContextTokens()),
 		MinimumWorkerMaxConcurrentRuns: int(req.GetMinimumWorkerMaxConcurrentRuns()),
 		MemoryControl:                  memoryControlFromProto(req.GetMemoryControl()),
+		AttachmentIDs:                  attachmentIDs,
 	}, nil
 }
 
@@ -617,12 +672,26 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	} else {
 		resolved.RecallApplicable = resolved.RecallApplicable && memoryPolicy.Recall
 	}
+	stagedAttachments, err := s.repo.ResolveStagedAttachments(ctx, input.SessionID, input.AttachmentIDs)
+	if err != nil {
+		return nil, mapEnqueueError(ctx, err)
+	}
+	hasImageAttachments := false
+	for _, att := range stagedAttachments {
+		if att.Kind == backendegress.AttachmentKindImage {
+			hasImageAttachments = true
+			break
+		}
+	}
 	route := repository.RoutingRequirements{
 		AgentID: input.AgentID, ModelProvider: resolved.Provider, Model: resolved.Model,
 		RequestedTools:                 input.RequestedTools,
 		RequiredContextTokens:          input.RequiredContextTokens,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		ExternalAgent:                  routed, ExternalAgentCredentialRef: externalCredentialRef,
+		ExternalAgentSupportsVision: agent.SupportsVision,
+		RequiresAttachments:         len(stagedAttachments) > 0,
+		RequiresVision:              hasImageAttachments,
 	}
 	if !memoryPolicy.Recall {
 		route.MinimumTeamProtocolVersion = 1
@@ -846,6 +915,29 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			resolved.DataCategories = append(resolved.DataCategories,
 				turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_SKILL_CONTENT)
 		}
+		if len(stagedAttachments) > 0 {
+			resolved.Attachments = stagedAttachments
+			bindings := make([]backendegress.AttachmentBinding, len(stagedAttachments))
+			for i, att := range stagedAttachments {
+				bindings[i] = att.Binding()
+			}
+			fp, fpErr := backendegress.AttachmentSnapshotFingerprint(bindings)
+			if fpErr != nil {
+				return nil, status.Error(codes.Internal, "resolve remote egress attachment context failed")
+			}
+			resolved.AttachmentSnapshotFingerprint = fp
+			resolved.ImageAttachmentCount, resolved.AudioAttachmentCount, resolved.FileAttachmentCount = backendegress.CountAttachmentKinds(bindings)
+			resolved.DataCategories = append(resolved.DataCategories, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_ATTACHMENTS)
+			if resolved.ImageAttachmentCount > 0 {
+				resolved.DataCategories = append(resolved.DataCategories, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_IMAGES)
+			}
+			if resolved.AudioAttachmentCount > 0 {
+				resolved.DataCategories = append(resolved.DataCategories, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_AUDIO)
+			}
+			if resolved.FileAttachmentCount > 0 {
+				resolved.DataCategories = append(resolved.DataCategories, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_FILES)
+			}
+		}
 	}
 	if resolved.RecallApplicable {
 		resolved.DataCategories = append(resolved.DataCategories,
@@ -910,6 +1002,11 @@ func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, erro
 		copyCtrl := *input.MemoryControl
 		memCtrl = &copyCtrl
 	}
+	var attachmentIDs []string
+	if len(input.AttachmentIDs) > 0 {
+		attachmentIDs = append([]string(nil), input.AttachmentIDs...)
+		slices.Sort(attachmentIDs)
+	}
 	canonical, err := json.Marshal(struct {
 		Version                        int                       `json:"version"`
 		SessionID                      string                    `json:"session_id"`
@@ -923,6 +1020,7 @@ func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, erro
 		RequiredContextTokens          int                       `json:"required_context_tokens"`
 		MinimumWorkerMaxConcurrentRuns int                       `json:"minimum_worker_max_concurrent_runs"`
 		MemoryControl                  *repository.MemoryControl `json:"memory_control,omitempty"`
+		AttachmentIDs                  []string                  `json:"attachment_ids,omitempty"`
 	}{
 		Version: 1, SessionID: input.SessionID, Content: input.Content,
 		ContentType: input.ContentType, AgentID: input.AgentID,
@@ -932,6 +1030,7 @@ func egressRequestDigest(input repository.EnqueueUserMessageInput) (string, erro
 		RequiredContextTokens:          input.RequiredContextTokens,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
 		MemoryControl:                  memCtrl,
+		AttachmentIDs:                  attachmentIDs,
 	})
 	if err != nil {
 		return "", err
@@ -987,6 +1086,9 @@ func validChallengePayload(payload egressChallengePayload) bool {
 		(payload.ExternalAgentID != "" && payload.ExternalCredentialRefHash == "") ||
 		(payload.ExternalAgentID == "" && payload.ExternalCredentialRefHash != "") ||
 		payload.ExpiresAtUnixNano <= payload.IssuedAtUnixNano ||
+		payload.ImageAttachmentCount < 0 ||
+		payload.AudioAttachmentCount < 0 ||
+		payload.FileAttachmentCount < 0 ||
 		len(payload.SelectedTools) > maxEgressTools ||
 		!slices.IsSorted(payload.SelectedTools) ||
 		!slices.IsSorted(payload.DataCategories) {
@@ -998,6 +1100,8 @@ func validChallengePayload(payload egressChallengePayload) bool {
 		}
 	} else if payload.Endpoint != "" || payload.EndpointHost != "" ||
 		payload.ExternalAgentID != "" || payload.ExternalCredentialRefHash != "" ||
+		payload.AttachmentSnapshotFingerprint != "" ||
+		payload.ImageAttachmentCount != 0 || payload.AudioAttachmentCount != 0 || payload.FileAttachmentCount != 0 ||
 		(payload.RemoteMCPDeferredPolling && len(payload.RemoteMCPServers) == 0) ||
 		(len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 &&
 			len(payload.WebDestinations) == 0 && len(payload.WebhookEndpoints) == 0 &&
@@ -1006,7 +1110,7 @@ func validChallengePayload(payload egressChallengePayload) bool {
 	}
 	for index, category := range payload.DataCategories {
 		if category <= int32(turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_UNSPECIFIED) ||
-			category > int32(turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_ATTACHMENTS) ||
+			category > int32(turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_FILES) ||
 			(index > 0 && payload.DataCategories[index-1] == category) {
 			return false
 		}
@@ -1137,6 +1241,10 @@ func payloadMatchesEgressContext(payload egressChallengePayload, resolved egress
 		payload.MemorySnapshotFingerprint == resolved.MemorySnapshotFingerprint &&
 		payload.HasRemoteNoteOverride == resolved.HasRemoteNoteOverride &&
 		payload.RemoteNoteOverrideFingerprint == resolved.RemoteNoteOverrideFingerprint &&
+		payload.AttachmentSnapshotFingerprint == resolved.AttachmentSnapshotFingerprint &&
+		payload.ImageAttachmentCount == resolved.ImageAttachmentCount &&
+		payload.AudioAttachmentCount == resolved.AudioAttachmentCount &&
+		payload.FileAttachmentCount == resolved.FileAttachmentCount &&
 		slices.Equal(payload.SelectedTools, resolved.SelectedTools) &&
 		slices.Equal(payload.RemoteMCPServers, toChallengeRemoteMCPServers(resolved.RemoteMCPServers)) &&
 		payload.RemoteMCPDeferredPolling == resolved.RemoteMCPDeferredPolling &&

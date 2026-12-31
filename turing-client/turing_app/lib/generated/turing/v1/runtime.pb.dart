@@ -56,6 +56,7 @@ class AgentJob extends $pb.GeneratedMessage {
     $core.bool? skipAutomaticRecall,
     RunMemoryPolicy? memoryPolicy,
     $core.bool? allowExternalAgentRecall,
+    $core.Iterable<JobAttachment>? attachments,
   }) {
     final result = AgentJob._();
     if (jobId != null) result.jobId = jobId;
@@ -95,6 +96,7 @@ class AgentJob extends $pb.GeneratedMessage {
     if (memoryPolicy != null) result.memoryPolicy = memoryPolicy;
     if (allowExternalAgentRecall != null)
       result.allowExternalAgentRecall = allowExternalAgentRecall;
+    if (attachments != null) result.attachments.addAll(attachments);
     return result;
   }
 
@@ -148,6 +150,8 @@ class AgentJob extends $pb.GeneratedMessage {
     ..aOM<RunMemoryPolicy>(27, _omitFieldNames ? '' : 'memoryPolicy',
         subBuilder: RunMemoryPolicy.$_createMessage)
     ..aOB(28, _omitFieldNames ? '' : 'allowExternalAgentRecall')
+    ..pPM<JobAttachment>(29, _omitFieldNames ? '' : 'attachments',
+        subBuilder: JobAttachment.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -447,6 +451,195 @@ class AgentJob extends $pb.GeneratedMessage {
   $core.bool hasAllowExternalAgentRecall() => $_has(27);
   @$pb.TagNumber(28)
   void clearAllowExternalAgentRecall() => $_clearField(28);
+
+  /// Frozen metadata for typed attachments bound to this run's user message.
+  /// Bytes are never embedded in the job payload; the runtime fetches verified
+  /// content on demand via AttachmentService.FetchAttachmentForRuntime.
+  @$pb.TagNumber(29)
+  $pb.PbList<JobAttachment> get attachments => $_getList(28);
+}
+
+class JobAttachment extends $pb.GeneratedMessage {
+  factory JobAttachment({
+    $core.String? attachmentId,
+    $core.String? kind,
+    $core.String? mimeType,
+    $core.String? displayName,
+    $fixnum.Int64? sizeBytes,
+    $core.String? sha256,
+    $core.int? width,
+    $core.int? height,
+    $core.String? transcript,
+    $core.bool? metadataStripped,
+    $core.String? transcriptSha256,
+  }) {
+    final result = JobAttachment._();
+    if (attachmentId != null) result.attachmentId = attachmentId;
+    if (kind != null) result.kind = kind;
+    if (mimeType != null) result.mimeType = mimeType;
+    if (displayName != null) result.displayName = displayName;
+    if (sizeBytes != null) result.sizeBytes = sizeBytes;
+    if (sha256 != null) result.sha256 = sha256;
+    if (width != null) result.width = width;
+    if (height != null) result.height = height;
+    if (transcript != null) result.transcript = transcript;
+    if (metadataStripped != null) result.metadataStripped = metadataStripped;
+    if (transcriptSha256 != null) result.transcriptSha256 = transcriptSha256;
+    return result;
+  }
+
+  JobAttachment._();
+
+  factory JobAttachment.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      JobAttachment()..mergeFromBuffer(data, registry);
+  factory JobAttachment.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      JobAttachment()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'JobAttachment',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: JobAttachment.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'attachmentId')
+    ..aOS(2, _omitFieldNames ? '' : 'kind')
+    ..aOS(3, _omitFieldNames ? '' : 'mimeType')
+    ..aOS(4, _omitFieldNames ? '' : 'displayName')
+    ..aInt64(5, _omitFieldNames ? '' : 'sizeBytes')
+    ..aOS(6, _omitFieldNames ? '' : 'sha256')
+    ..aI(7, _omitFieldNames ? '' : 'width')
+    ..aI(8, _omitFieldNames ? '' : 'height')
+    ..aOS(9, _omitFieldNames ? '' : 'transcript')
+    ..aOB(10, _omitFieldNames ? '' : 'metadataStripped')
+    ..aOS(11, _omitFieldNames ? '' : 'transcriptSha256')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  JobAttachment clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  JobAttachment copyWith(void Function(JobAttachment) updates) =>
+      super.copyWith((message) => updates(message as JobAttachment))
+          as JobAttachment;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use JobAttachment() / JobAttachment.new instead')
+  static JobAttachment create() => JobAttachment._();
+  static $pb.GeneratedMessage $_createMessage() => JobAttachment._();
+  @$core.override
+  JobAttachment createEmptyInstance() => JobAttachment._();
+  @$core.pragma('dart2js:noInline')
+  static JobAttachment getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<JobAttachment>(
+          JobAttachment.$_createMessage);
+  static JobAttachment? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get attachmentId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set attachmentId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAttachmentId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAttachmentId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get kind => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set kind($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get mimeType => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set mimeType($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasMimeType() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearMimeType() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get displayName => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set displayName($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasDisplayName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearDisplayName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $fixnum.Int64 get sizeBytes => $_getI64(4);
+  @$pb.TagNumber(5)
+  set sizeBytes($fixnum.Int64 value) => $_setInt64(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasSizeBytes() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearSizeBytes() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get sha256 => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set sha256($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasSha256() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearSha256() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get width => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set width($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasWidth() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearWidth() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.int get height => $_getIZ(7);
+  @$pb.TagNumber(8)
+  set height($core.int value) => $_setSignedInt32(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasHeight() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearHeight() => $_clearField(8);
+
+  /// Deprecated on new jobs: raw transcripts are never stored in jobs.payload_json
+  /// so attachment deletion/expiry leaves zero surviving transcript text. The
+  /// runtime fetches live transcripts via FetchAttachmentForRuntime and verifies
+  /// them against transcript_sha256.
+  @$pb.TagNumber(9)
+  $core.String get transcript => $_getSZ(8);
+  @$pb.TagNumber(9)
+  set transcript($core.String value) => $_setString(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasTranscript() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearTranscript() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.bool get metadataStripped => $_getBF(9);
+  @$pb.TagNumber(10)
+  set metadataStripped($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasMetadataStripped() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearMetadataStripped() => $_clearField(10);
+
+  /// SHA-256 hex digest of the trimmed transcript bound at enqueue/consent time
+  /// (empty when the attachment has no transcript).
+  @$pb.TagNumber(11)
+  $core.String get transcriptSha256 => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set transcriptSha256($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasTranscriptSha256() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearTranscriptSha256() => $_clearField(11);
 }
 
 /// Effective memory channels allowed for one run, frozen at enqueue.
@@ -979,6 +1172,7 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
     $5.ExternalAgentWireProtocol? wireProtocol,
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
+    $core.bool? supportsVision,
   }) {
     final result = ExternalAgentTarget._();
     if (displayName != null) result.displayName = displayName;
@@ -990,6 +1184,7 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
     if (contextWindowTokens != null)
       result.contextWindowTokens = contextWindowTokens;
     if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
+    if (supportsVision != null) result.supportsVision = supportsVision;
     return result;
   }
 
@@ -1016,6 +1211,7 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
         enumValues: $5.ExternalAgentWireProtocol.values)
     ..aI(7, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(8, _omitFieldNames ? '' : 'maxOutputTokens')
+    ..aOB(9, _omitFieldNames ? '' : 'supportsVision')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1113,6 +1309,15 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
   $core.bool hasMaxOutputTokens() => $_has(7);
   @$pb.TagNumber(8)
   void clearMaxOutputTokens() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get supportsVision => $_getBF(8);
+  @$pb.TagNumber(9)
+  set supportsVision($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasSupportsVision() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearSupportsVision() => $_clearField(9);
 }
 
 /// A frozen skill snapshot as the runtime sees it. instructions retains field 2
@@ -1352,6 +1557,7 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     $core.int? teamProtocolVersion,
     $core.int? maxToolCallsPerRun,
     $core.int? maxToolIterations,
+    $core.bool? supportsAttachments,
   }) {
     final result = WorkerCapabilities._();
     if (models != null) result.models.addAll(models);
@@ -1369,6 +1575,8 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     if (maxToolCallsPerRun != null)
       result.maxToolCallsPerRun = maxToolCallsPerRun;
     if (maxToolIterations != null) result.maxToolIterations = maxToolIterations;
+    if (supportsAttachments != null)
+      result.supportsAttachments = supportsAttachments;
     return result;
   }
 
@@ -1400,6 +1608,7 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     ..aI(8, _omitFieldNames ? '' : 'teamProtocolVersion')
     ..aI(9, _omitFieldNames ? '' : 'maxToolCallsPerRun')
     ..aI(10, _omitFieldNames ? '' : 'maxToolIterations')
+    ..aOB(11, _omitFieldNames ? '' : 'supportsAttachments')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1507,6 +1716,17 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
   $core.bool hasMaxToolIterations() => $_has(9);
   @$pb.TagNumber(10)
   void clearMaxToolIterations() => $_clearField(10);
+
+  /// True when this worker honors AgentJob.attachments and fetches verified
+  /// attachment bytes via AttachmentService.FetchAttachmentForRuntime.
+  @$pb.TagNumber(11)
+  $core.bool get supportsAttachments => $_getBF(10);
+  @$pb.TagNumber(11)
+  set supportsAttachments($core.bool value) => $_setBool(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasSupportsAttachments() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearSupportsAttachments() => $_clearField(11);
 }
 
 class RuntimeWorkerReady extends $pb.GeneratedMessage {

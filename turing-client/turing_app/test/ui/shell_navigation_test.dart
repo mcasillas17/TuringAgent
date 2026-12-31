@@ -2953,6 +2953,7 @@ class _FakeApi extends TuringApi
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   }) async {
     if (externalAgents.any(
       (a) => a.displayName.toLowerCase() == displayName.toLowerCase(),
@@ -2970,6 +2971,7 @@ class _FakeApi extends TuringApi
       wireProtocol: wireProtocol,
       contextWindowTokens: contextWindowTokens,
       maxOutputTokens: maxOutputTokens,
+      supportsVision: supportsVision,
     );
     externalAgents.add(agent);
     return agent;
@@ -2986,6 +2988,7 @@ class _FakeApi extends TuringApi
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   }) async {
     final index = externalAgents.indexWhere((a) => a.agentId == agentId);
     if (index < 0) throw StateError('agent not found');
@@ -3000,6 +3003,7 @@ class _FakeApi extends TuringApi
       wireProtocol: wireProtocol,
       contextWindowTokens: contextWindowTokens,
       maxOutputTokens: maxOutputTokens,
+      supportsVision: supportsVision,
     );
     externalAgents[index] = updated;
     return updated;

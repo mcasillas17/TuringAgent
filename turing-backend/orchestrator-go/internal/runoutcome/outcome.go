@@ -443,6 +443,7 @@ type failureKey struct {
 var failureReasons = map[failureKey]Reason{
 	// Run-terminal codes.
 	{OriginContextAssembly, "message_fetch_failed"}:             ReasonInternalFailure,
+	{OriginContextAssembly, "attachment_fetch_failed"}:          ReasonInternalFailure,
 	{OriginExternalProvider, "external_agent_unavailable"}:      ReasonProviderFailure,
 	{OriginProviderConfiguration, "model_provider_unavailable"}: ReasonProviderFailure,
 	{OriginToolInfrastructure, "tool_discovery_failed"}:         ReasonToolFailure,

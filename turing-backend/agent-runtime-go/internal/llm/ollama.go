@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -258,11 +259,12 @@ func (p *Ollama) StreamChat(ctx context.Context, req ChatRequest) (<-chan Stream
 }
 
 func (p *Ollama) EstimateRequestTokens(req ChatRequest) (int, error) {
-	body, err := p.marshalRequest(req)
+	imageCount := countMessageImages(req.Messages)
+	body, err := p.marshalRequest(stripMessageImages(req))
 	if err != nil {
 		return 0, err
 	}
-	return len(body), nil
+	return len(body) + imageCount*estimatedTokensPerImage, nil
 }
 
 func (p *Ollama) marshalRequest(req ChatRequest) ([]byte, error) {
@@ -275,6 +277,11 @@ func (p *Ollama) marshalRequest(req ChatRequest) ([]byte, error) {
 	}
 	tools := ollamaTools(req.Tools)
 	messages := ollamaMessages(req.Messages)
+	imageCount := countMessageImages(req.Messages)
+	var textMessages []ollamaMessage
+	if imageCount > 0 {
+		textMessages = ollamaMessages(stripMessageImages(req).Messages)
+	}
 	contextWindowTokens := p.contextWindowTokens
 	var body []byte
 	var err error
@@ -291,6 +298,20 @@ func (p *Ollama) marshalRequest(req ChatRequest) ([]byte, error) {
 			return nil, err
 		}
 		required := len(body) + maxTokens
+		if imageCount > 0 {
+			textBody, textErr := json.Marshal(ollamaChatRequest{
+				Model:     req.Model,
+				Messages:  textMessages,
+				Stream:    true,
+				Options:   ollamaRequestOptions(req.Temperature, maxTokens, contextWindowTokens),
+				Tools:     tools,
+				KeepAlive: p.keepAlive,
+			})
+			if textErr != nil {
+				return nil, textErr
+			}
+			required = len(textBody) + imageCount*estimatedTokensPerImage + maxTokens
+		}
 		targetContext := ollamaContextBucket(required, p.contextWindowTokens)
 		if targetContext == contextWindowTokens {
 			return body, nil
@@ -658,6 +679,7 @@ func ollamaRequestOptions(temperature float64, maxTokens int, contextWindowToken
 type ollamaMessage struct {
 	Role       string                  `json:"role"`
 	Content    string                  `json:"content"`
+	Images     []string                `json:"images,omitempty"`
 	ToolName   string                  `json:"tool_name,omitempty"`
 	ToolCallID string                  `json:"tool_call_id,omitempty"`
 	ToolCalls  []ollamaMessageToolCall `json:"tool_calls,omitempty"`
@@ -679,6 +701,12 @@ func ollamaMessages(messages []ChatMessage) []ollamaMessage {
 	converted := make([]ollamaMessage, 0, len(messages))
 	for _, message := range messages {
 		result := ollamaMessage{Role: message.Role, Content: message.Content}
+		if len(message.Images) > 0 {
+			result.Images = make([]string, len(message.Images))
+			for idx, img := range message.Images {
+				result.Images[idx] = base64.StdEncoding.EncodeToString(img.Data)
+			}
+		}
 		switch message.Role {
 		case "tool":
 			result.ToolName = message.Name

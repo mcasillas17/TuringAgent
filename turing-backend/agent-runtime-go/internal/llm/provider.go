@@ -15,15 +15,44 @@ const (
 	DefaultContextWindowTokens = 32768
 	DefaultMaxOutputTokens     = 2048
 	MaxContextWindowTokens     = 16 * 1024 * 1024
+	estimatedTokensPerImage    = 1024
 )
 
+// ImagePart carries verified image bytes for multimodal vision model requests.
+type ImagePart struct {
+	MIMEType string
+	Data     []byte
+}
+
 type ChatMessage struct {
-	MessageID  string     `json:"-"`
-	Role       string     `json:"role"`
-	Content    string     `json:"content"`
-	Name       string     `json:"name,omitempty"`
-	ToolCallID string     `json:"tool_call_id,omitempty"`
-	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+	MessageID  string      `json:"-"`
+	Role       string      `json:"role"`
+	Content    string      `json:"content"`
+	Name       string      `json:"name,omitempty"`
+	ToolCallID string      `json:"tool_call_id,omitempty"`
+	ToolCalls  []ToolCall  `json:"tool_calls,omitempty"`
+	Images     []ImagePart `json:"-"`
+}
+
+func countMessageImages(messages []ChatMessage) int {
+	total := 0
+	for _, m := range messages {
+		total += len(m.Images)
+	}
+	return total
+}
+
+func stripMessageImages(req ChatRequest) ChatRequest {
+	if countMessageImages(req.Messages) == 0 {
+		return req
+	}
+	copied := req
+	copied.Messages = make([]ChatMessage, len(req.Messages))
+	copy(copied.Messages, req.Messages)
+	for i := range copied.Messages {
+		copied.Messages[i].Images = nil
+	}
+	return copied
 }
 
 // ToolDefinition describes a provider-neutral callable tool and its JSON Schema parameters.

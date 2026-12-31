@@ -46,6 +46,7 @@ func approvedFailureMappings() []failureMappingCase {
 	return []failureMappingCase{
 		// Existing run-terminal code mapping.
 		{name: "message_fetch_failed", origin: OriginContextAssembly, code: "message_fetch_failed", wantReason: ReasonInternalFailure},
+		{name: "attachment_fetch_failed", origin: OriginContextAssembly, code: "attachment_fetch_failed", wantReason: ReasonInternalFailure},
 		{name: "external_agent_unavailable", origin: OriginExternalProvider, code: "external_agent_unavailable", wantReason: ReasonProviderFailure},
 		{name: "model_provider_unavailable", origin: OriginProviderConfiguration, code: "model_provider_unavailable", wantReason: ReasonProviderFailure},
 		{name: "tool_discovery_failed", origin: OriginToolInfrastructure, code: "tool_discovery_failed", wantReason: ReasonToolFailure},

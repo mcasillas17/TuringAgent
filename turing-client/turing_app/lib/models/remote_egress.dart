@@ -1,3 +1,4 @@
+import 'attachment.dart';
 import 'memory.dart';
 
 enum EgressDataCategory {
@@ -9,7 +10,10 @@ enum EgressDataCategory {
   toolSchemas('tool_schemas'),
   toolArguments('tool_arguments'),
   toolResults('tool_results'),
-  attachments('attachments');
+  attachments('attachments'),
+  images('images'),
+  audio('audio'),
+  files('files');
 
   const EgressDataCategory(this.wireName);
 
@@ -70,6 +74,7 @@ class RemoteEgressDisclosure {
     List<MemoryEgressDisclosure> memoryNotes = const [],
     this.memoryProfileMayBeSent = false,
     this.remoteMcpDeferredPolling = false,
+    this.attachments,
   }) : dataCategories = List.unmodifiable(dataCategories),
        remoteMcpServers = List.unmodifiable(remoteMcpServers),
        selectedTools = List.unmodifiable(selectedTools),
@@ -108,6 +113,8 @@ class RemoteEgressDisclosure {
   /// cancellation (`tasks/cancel`) may continue to the disclosed remote MCP
   /// endpoint(s) after the initial turn completes, up to the operation deadline.
   final bool remoteMcpDeferredPolling;
+  /// Explicit attachment counts and sanitized metadata disclosed for this run.
+  final AttachmentEgressDisclosure? attachments;
   final DateTime expiresAt;
 
   /// The memory tools frozen into this run, if any. Derived from the selected

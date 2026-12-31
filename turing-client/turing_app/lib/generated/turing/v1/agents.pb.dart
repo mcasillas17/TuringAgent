@@ -43,6 +43,7 @@ class ExternalAgent extends $pb.GeneratedMessage {
     ExternalAgentWireProtocol? wireProtocol,
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
+    $core.bool? supportsVision,
   }) {
     final result = ExternalAgent._();
     if (agentId != null) result.agentId = agentId;
@@ -59,6 +60,7 @@ class ExternalAgent extends $pb.GeneratedMessage {
     if (contextWindowTokens != null)
       result.contextWindowTokens = contextWindowTokens;
     if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
+    if (supportsVision != null) result.supportsVision = supportsVision;
     return result;
   }
 
@@ -91,6 +93,7 @@ class ExternalAgent extends $pb.GeneratedMessage {
         enumValues: ExternalAgentWireProtocol.values)
     ..aI(11, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(12, _omitFieldNames ? '' : 'maxOutputTokens')
+    ..aOB(13, _omitFieldNames ? '' : 'supportsVision')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -237,6 +240,17 @@ class ExternalAgent extends $pb.GeneratedMessage {
   $core.bool hasMaxOutputTokens() => $_has(11);
   @$pb.TagNumber(12)
   void clearMaxOutputTokens() => $_clearField(12);
+
+  /// Operator-declared vision support for this external agent's model. Image
+  /// attachments are refused before enqueue unless this is true.
+  @$pb.TagNumber(13)
+  $core.bool get supportsVision => $_getBF(12);
+  @$pb.TagNumber(13)
+  set supportsVision($core.bool value) => $_setBool(12, value);
+  @$pb.TagNumber(13)
+  $core.bool hasSupportsVision() => $_has(12);
+  @$pb.TagNumber(13)
+  void clearSupportsVision() => $_clearField(13);
 }
 
 class CreateExternalAgentRequest extends $pb.GeneratedMessage {
@@ -249,6 +263,7 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
     ExternalAgentWireProtocol? wireProtocol,
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
+    $core.bool? supportsVision,
   }) {
     final result = CreateExternalAgentRequest._();
     if (displayName != null) result.displayName = displayName;
@@ -260,6 +275,7 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
     if (contextWindowTokens != null)
       result.contextWindowTokens = contextWindowTokens;
     if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
+    if (supportsVision != null) result.supportsVision = supportsVision;
     return result;
   }
 
@@ -286,6 +302,7 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
         enumValues: ExternalAgentWireProtocol.values)
     ..aI(7, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(8, _omitFieldNames ? '' : 'maxOutputTokens')
+    ..aOB(9, _omitFieldNames ? '' : 'supportsVision')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -386,6 +403,15 @@ class CreateExternalAgentRequest extends $pb.GeneratedMessage {
   $core.bool hasMaxOutputTokens() => $_has(7);
   @$pb.TagNumber(8)
   void clearMaxOutputTokens() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get supportsVision => $_getBF(8);
+  @$pb.TagNumber(9)
+  set supportsVision($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasSupportsVision() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearSupportsVision() => $_clearField(9);
 }
 
 class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
@@ -399,6 +425,7 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
     ExternalAgentWireProtocol? wireProtocol,
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
+    $core.bool? supportsVision,
   }) {
     final result = UpdateExternalAgentRequest._();
     if (agentId != null) result.agentId = agentId;
@@ -411,6 +438,7 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
     if (contextWindowTokens != null)
       result.contextWindowTokens = contextWindowTokens;
     if (maxOutputTokens != null) result.maxOutputTokens = maxOutputTokens;
+    if (supportsVision != null) result.supportsVision = supportsVision;
     return result;
   }
 
@@ -438,6 +466,7 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
         enumValues: ExternalAgentWireProtocol.values)
     ..aI(8, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(9, _omitFieldNames ? '' : 'maxOutputTokens')
+    ..aOB(10, _omitFieldNames ? '' : 'supportsVision')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -547,6 +576,15 @@ class UpdateExternalAgentRequest extends $pb.GeneratedMessage {
   $core.bool hasMaxOutputTokens() => $_has(8);
   @$pb.TagNumber(9)
   void clearMaxOutputTokens() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $core.bool get supportsVision => $_getBF(9);
+  @$pb.TagNumber(10)
+  set supportsVision($core.bool value) => $_setBool(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasSupportsVision() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearSupportsVision() => $_clearField(10);
 }
 
 class DeleteExternalAgentRequest extends $pb.GeneratedMessage {

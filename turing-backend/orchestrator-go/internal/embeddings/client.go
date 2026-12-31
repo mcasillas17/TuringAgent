@@ -140,7 +140,7 @@ func NewLocalClient(cfg LocalConfig, httpClient *http.Client) (*LocalClient, err
 			requestURL = endpoint.Canonical + "/v1/embeddings"
 		}
 	}
-	baseClient := directLocalHTTPClient(httpClient)
+	baseClient := egress.DirectLocalHTTPClient(httpClient)
 	return &LocalClient{
 		engine:  engine,
 		url:     requestURL,
@@ -148,28 +148,6 @@ func NewLocalClient(cfg LocalConfig, httpClient *http.Client) (*LocalClient, err
 		timeout: timeout,
 		http:    egress.NoRedirectClient(baseClient),
 	}, nil
-}
-
-// directLocalHTTPClient clones the client and clears Transport.Proxy so
-// HTTP_PROXY/HTTPS_PROXY (which Go honors for host.docker.internal) can never
-// carry local messages or beliefs off-machine.
-func directLocalHTTPClient(base *http.Client) *http.Client {
-	var cloned http.Client
-	if base != nil {
-		cloned = *base
-	}
-	if cloned.Transport == nil {
-		if def, ok := http.DefaultTransport.(*http.Transport); ok {
-			t := def.Clone()
-			t.Proxy = nil
-			cloned.Transport = t
-		}
-	} else if t, ok := cloned.Transport.(*http.Transport); ok {
-		ct := t.Clone()
-		ct.Proxy = nil
-		cloned.Transport = ct
-	}
-	return &cloned
 }
 
 func (c *LocalClient) Model() string { return c.model }

@@ -3,6 +3,7 @@ package llm
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -75,11 +76,12 @@ func (p *OpenAIResponses) responsesURL() string {
 }
 
 func (p *OpenAIResponses) EstimateRequestTokens(req ChatRequest) (int, error) {
-	body, _, err := p.marshalRequest(req)
+	imageCount := countMessageImages(req.Messages)
+	body, _, err := p.marshalRequest(stripMessageImages(req))
 	if err != nil {
 		return 0, err
 	}
-	return EstimateWireTokens(body), nil
+	return EstimateWireTokens(body) + imageCount*estimatedTokensPerImage, nil
 }
 
 func (p *OpenAIResponses) StreamChat(ctx context.Context, req ChatRequest) (<-chan StreamEvent, error) {
@@ -211,10 +213,27 @@ func (p *OpenAIResponses) marshalRequest(req ChatRequest) ([]byte, openAIToolAli
 				instructions = append(instructions, msg.Content)
 			}
 		case "user":
+			var content any = msg.Content
+			if len(msg.Images) > 0 {
+				parts := make([]map[string]any, 0, len(msg.Images)+1)
+				if msg.Content != "" {
+					parts = append(parts, map[string]any{
+						"type": "input_text",
+						"text": msg.Content,
+					})
+				}
+				for _, img := range msg.Images {
+					parts = append(parts, map[string]any{
+						"type":      "input_image",
+						"image_url": "data:" + img.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(img.Data),
+					})
+				}
+				content = parts
+			}
 			input = append(input, map[string]any{
 				"type":    "message",
 				"role":    "user",
-				"content": msg.Content,
+				"content": content,
 			})
 		case "assistant":
 			if msg.Content != "" || len(msg.ToolCalls) == 0 {

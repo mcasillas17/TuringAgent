@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
+import '../models/attachment.dart';
 import '../models/backend_health.dart';
 
 export '../models/backend_health.dart';
@@ -1094,6 +1095,165 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
+  /// Preflight remote egress disclosure with optional per-turn memory controls
+  /// and staged attachment IDs (MOD-001/MOD-002/MOD-003). Delegates cleanly to
+  /// existing methods when [attachmentIds] is empty so legacy test fakes stay
+  /// compatible without overrides.
+  Future<RemoteEgressDisclosure?> prepareRemoteEgressWithAttachments({
+    required String sessionId,
+    required String content,
+    String modelProvider = localModelProvider,
+    required String idempotencyKey,
+    MemoryControl? memoryControl,
+    List<String> attachmentIds = const [],
+  }) {
+    if (attachmentIds.isEmpty) {
+      if (memoryControl == null || memoryControl.isEmpty) {
+        return prepareRemoteEgress(
+          sessionId: sessionId,
+          content: content,
+          modelProvider: modelProvider,
+          idempotencyKey: idempotencyKey,
+        );
+      }
+      return prepareRemoteEgressWithMemoryControl(
+        sessionId: sessionId,
+        content: content,
+        modelProvider: modelProvider,
+        idempotencyKey: idempotencyKey,
+        memoryControl: memoryControl,
+      );
+    }
+    throw const TuringApiException(
+      code: 'attachments_unsupported',
+      message: 'This client cannot prepare remote egress with attachments',
+    );
+  }
+
+  /// Sends a message with optional staged attachment IDs, per-turn memory
+  /// controls, and remote egress consent.
+  Future<Map<String, dynamic>> sendMessageWithAttachments({
+    required String sessionId,
+    required String content,
+    String modelProvider = localModelProvider,
+    required String idempotencyKey,
+    RemoteEgressConsent? consent,
+    MemoryControl? memoryControl,
+    List<String> attachmentIds = const [],
+  }) {
+    if (attachmentIds.isEmpty) {
+      if (memoryControl != null && !memoryControl.isEmpty) {
+        return sendMessageWithMemoryControl(
+          sessionId: sessionId,
+          content: content,
+          modelProvider: modelProvider,
+          idempotencyKey: idempotencyKey,
+          consent: consent,
+          memoryControl: memoryControl,
+        );
+      }
+      if (consent != null) {
+        return sendMessageWithRemoteEgressConsent(
+          sessionId: sessionId,
+          content: content,
+          modelProvider: modelProvider,
+          idempotencyKey: idempotencyKey,
+          consent: consent,
+        );
+      }
+      return sendMessage(
+        sessionId: sessionId,
+        content: content,
+        modelProvider: modelProvider,
+        idempotencyKey: idempotencyKey,
+      );
+    }
+    throw const TuringApiException(
+      code: 'attachments_unsupported',
+      message: 'This client cannot send messages with attachments',
+    );
+  }
+
+  /// Stages a typed local attachment in [sessionId] (MOD-001).
+  Future<Attachment> uploadAttachment({
+    required String sessionId,
+    required String displayName,
+    required Uint8List content,
+    String declaredMimeType = '',
+    AttachmentRetention retention = AttachmentRetention.unspecified,
+  }) {
+    throw const TuringApiException(
+      code: 'attachments_unsupported',
+      message: 'This client cannot upload attachments',
+    );
+  }
+
+  /// Lists active attachments owned by [sessionId], optionally filtered by [messageId].
+  Future<List<Attachment>> listAttachments({
+    required String sessionId,
+    String? messageId,
+  }) async => const [];
+
+  /// Fetches metadata and verified bytes for one attachment.
+  Future<AttachmentContent> getAttachment({
+    required String sessionId,
+    required String attachmentId,
+    bool includeContent = true,
+  }) {
+    throw const TuringApiException(
+      code: 'attachments_unsupported',
+      message: 'This client cannot read attachments',
+    );
+  }
+
+  /// Immediately deletes a staged or bound attachment and its confined bytes.
+  Future<void> deleteAttachment({
+    required String sessionId,
+    required String attachmentId,
+  }) {
+    throw const TuringApiException(
+      code: 'attachments_unsupported',
+      message: 'This client cannot delete attachments',
+    );
+  }
+
+  /// Reads local-first voice STT/TTS capability status (MOD-003). Defaults to
+  /// unavailable so fakes without voice support degrade cleanly.
+  Future<VoiceCapabilities> getVoiceCapabilities() async =>
+      const VoiceCapabilities();
+
+  /// Transcribes an audio attachment or inline audio bytes via local STT.
+  Future<TranscribeAudioResult> transcribeAudio({
+    required String sessionId,
+    String? attachmentId,
+    String displayName = '',
+    String declaredMimeType = '',
+    Uint8List? audioContent,
+    String language = '',
+    bool stageAttachment = false,
+    AttachmentRetention retention = AttachmentRetention.ephemeral,
+    VoiceCancelToken? cancelToken,
+  }) {
+    throw const TuringApiException(
+      code: 'voice_unsupported',
+      message: 'This client cannot transcribe audio',
+    );
+  }
+
+  /// Synthesizes ephemeral speech audio via local TTS.
+  Future<SpeechSynthesisResult> synthesizeSpeech({
+    required String sessionId,
+    required String text,
+    String voice = '',
+    String format = 'wav',
+    VoiceCancelToken? cancelToken,
+  }) {
+    throw const TuringApiException(
+      code: 'voice_unsupported',
+      message: 'This client cannot synthesize speech',
+    );
+  }
+
   /// The assistants the user has configured that do NOT run on this machine.
   /// Turing's own assistant is not among them: it is the default, and it is
   /// the only destination that keeps a conversation local.
@@ -1108,6 +1268,7 @@ abstract class TuringApi implements RemoteEgressApi {
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   });
 
   Future<ExternalAgent> updateExternalAgent({
@@ -1120,6 +1281,7 @@ abstract class TuringApi implements RemoteEgressApi {
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   });
 
   /// Removes an agent, which also returns every conversation routed to it to

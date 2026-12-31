@@ -86,6 +86,43 @@ func TestEachFetchFramesDelegationResultsWithAFreshDelimiter(t *testing.T) {
 	}
 }
 
+func TestFetchMessagesAppendsMetadataOnlyMarkersForHistoricalAttachments(t *testing.T) {
+	sessions := &messageListClient{messages: []*turingv1.Message{
+		{
+			MessageId:   "msg_att_only",
+			Role:        turingv1.MessageRole_MESSAGE_ROLE_USER,
+			Content:     "",
+			ContentType: "text",
+			Attachments: []*turingv1.AttachmentSummary{
+				{AttachmentId: "att_1", Kind: "image", DisplayName: "chart.png", MimeType: "image/png"},
+			},
+		},
+		{
+			MessageId:   "msg_with_text",
+			Role:        turingv1.MessageRole_MESSAGE_ROLE_USER,
+			Content:     "See file",
+			ContentType: "text",
+			Attachments: []*turingv1.AttachmentSummary{
+				{AttachmentId: "att_2", Kind: "file", DisplayName: "spec.txt", MimeType: "text/plain"},
+			},
+		},
+	}}
+	client := &Client{sessions: sessions}
+	got, err := client.FetchMessages(context.Background(), "session_1", "msg_next")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d messages, want 2", len(got))
+	}
+	if !strings.Contains(got[0].Content, "chart.png") || !strings.Contains(got[0].Content, "image/png") {
+		t.Fatalf("expected non-empty attachment marker for attachment-only history row, got %q", got[0].Content)
+	}
+	if !strings.HasPrefix(got[1].Content, "See file\n") || !strings.Contains(got[1].Content, "spec.txt") {
+		t.Fatalf("expected attachment marker appended after text, got %q", got[1].Content)
+	}
+}
+
 // A join is framed under its own ceiling, not the 16 KiB default for one
 // retrieval: results well past the default arrive whole, byte for byte.
 func TestFetchMessagesKeepsDelegationResultsPastTheDefaultCeilingWhole(t *testing.T) {

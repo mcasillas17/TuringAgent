@@ -79,6 +79,7 @@ type ExternalAgent struct {
 	WireProtocol        string
 	ContextWindowTokens int
 	MaxOutputTokens     int
+	SupportsVision      bool
 	CreatedAt           string
 	UpdatedAt           string
 }
@@ -86,7 +87,7 @@ type ExternalAgent struct {
 // externalAgentColumns is the one place the column list lives. Every read below
 // selects exactly this and scans it with scanExternalAgent, so adding a column
 // is one edit rather than four that must agree.
-const externalAgentColumns = `id, display_name, provider, base_url, model, credential_ref, wire_protocol, context_window_tokens, max_output_tokens, created_at, updated_at`
+const externalAgentColumns = `id, display_name, provider, base_url, model, credential_ref, wire_protocol, context_window_tokens, max_output_tokens, supports_vision, created_at, updated_at`
 
 // scanRow is what *sql.Row and *sql.Rows have in common, so one scan serves
 // single-row reads inside and outside a transaction as well as list reads.
@@ -96,10 +97,12 @@ type scanRow interface {
 
 func scanExternalAgent(row scanRow) (ExternalAgent, error) {
 	var agent ExternalAgent
+	var supportsVision int
 	err := row.Scan(&agent.AgentID, &agent.DisplayName, &agent.Provider, &agent.BaseURL,
 		&agent.Model, &agent.CredentialRef, &agent.WireProtocol,
-		&agent.ContextWindowTokens, &agent.MaxOutputTokens,
+		&agent.ContextWindowTokens, &agent.MaxOutputTokens, &supportsVision,
 		&agent.CreatedAt, &agent.UpdatedAt)
+	agent.SupportsVision = supportsVision != 0
 	return agent, err
 }
 
@@ -113,6 +116,7 @@ type ExternalAgentInput struct {
 	WireProtocol        string
 	ContextWindowTokens int
 	MaxOutputTokens     int
+	SupportsVision      bool
 }
 
 // ExternalAgentTarget is what a queued job carries: enough to reach the agent
@@ -132,6 +136,7 @@ type ExternalAgentTarget struct {
 	WireProtocol        string `json:"wireProtocol,omitempty"`
 	ContextWindowTokens int    `json:"contextWindowTokens,omitempty"`
 	MaxOutputTokens     int    `json:"maxOutputTokens,omitempty"`
+	SupportsVision      bool   `json:"supportsVision,omitempty"`
 }
 
 func validateExternalAgent(input ExternalAgentInput) (ExternalAgentInput, error) {
@@ -148,6 +153,7 @@ func validateExternalAgent(input ExternalAgentInput) (ExternalAgentInput, error)
 		WireProtocol:        wireProtocol,
 		ContextWindowTokens: input.ContextWindowTokens,
 		MaxOutputTokens:     input.MaxOutputTokens,
+		SupportsVision:      input.SupportsVision,
 	}
 	switch {
 	case cleaned.DisplayName == "":
@@ -272,14 +278,19 @@ func (r *Repository) CreateExternalAgent(ctx context.Context, input ExternalAgen
 		WireProtocol:        cleaned.WireProtocol,
 		ContextWindowTokens: cleaned.ContextWindowTokens,
 		MaxOutputTokens:     cleaned.MaxOutputTokens,
+		SupportsVision:      cleaned.SupportsVision,
 		CreatedAt:           createdAt,
 		UpdatedAt:           createdAt,
 	}
+	supportsVision := 0
+	if agent.SupportsVision {
+		supportsVision = 1
+	}
 	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO external_agents (id, display_name, provider, base_url, model, credential_ref, wire_protocol, context_window_tokens, max_output_tokens, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		INSERT INTO external_agents (id, display_name, provider, base_url, model, credential_ref, wire_protocol, context_window_tokens, max_output_tokens, supports_vision, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		agent.AgentID, agent.DisplayName, agent.Provider, agent.BaseURL, agent.Model, agent.CredentialRef,
-		agent.WireProtocol, agent.ContextWindowTokens, agent.MaxOutputTokens, createdAt, createdAt)
+		agent.WireProtocol, agent.ContextWindowTokens, agent.MaxOutputTokens, supportsVision, createdAt, createdAt)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return ExternalAgent{}, ErrExternalAgentNameTaken
@@ -294,12 +305,16 @@ func (r *Repository) UpdateExternalAgent(ctx context.Context, agentID string, in
 	if err != nil {
 		return ExternalAgent{}, err
 	}
+	supportsVision := 0
+	if cleaned.SupportsVision {
+		supportsVision = 1
+	}
 	result, err := r.db.ExecContext(ctx, `
 		UPDATE external_agents
-		SET display_name = ?, provider = ?, base_url = ?, model = ?, credential_ref = ?, wire_protocol = ?, context_window_tokens = ?, max_output_tokens = ?, updated_at = ?
+		SET display_name = ?, provider = ?, base_url = ?, model = ?, credential_ref = ?, wire_protocol = ?, context_window_tokens = ?, max_output_tokens = ?, supports_vision = ?, updated_at = ?
 		WHERE id = ?`,
 		cleaned.DisplayName, cleaned.Provider, cleaned.BaseURL, cleaned.Model, cleaned.CredentialRef,
-		cleaned.WireProtocol, cleaned.ContextWindowTokens, cleaned.MaxOutputTokens, now(), agentID)
+		cleaned.WireProtocol, cleaned.ContextWindowTokens, cleaned.MaxOutputTokens, supportsVision, now(), agentID)
 	if err != nil {
 		if isUniqueViolation(err) {
 			return ExternalAgent{}, ErrExternalAgentNameTaken
@@ -526,7 +541,7 @@ func (r *Repository) GetSessionAgent(ctx context.Context, sessionID string) (Ext
 // the enqueue transaction, so the two can never disagree about what a
 // conversation's destination is.
 const sessionAgentQuery = `
-	SELECT a.id, a.display_name, a.provider, a.base_url, a.model, a.credential_ref, a.wire_protocol, a.context_window_tokens, a.max_output_tokens, a.created_at, a.updated_at
+	SELECT a.id, a.display_name, a.provider, a.base_url, a.model, a.credential_ref, a.wire_protocol, a.context_window_tokens, a.max_output_tokens, a.supports_vision, a.created_at, a.updated_at
 	FROM session_external_agent r
 	JOIN external_agents a ON a.id = r.agent_id
 	WHERE r.session_id = ?`

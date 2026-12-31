@@ -1289,6 +1289,60 @@ abstract class AppLocalizations {
   /// **'Attachments'**
   String get egressCategoryAttachments;
 
+  /// No description provided for @egressCategoryImages.
+  ///
+  /// In en, this message translates to:
+  /// **'Image attachments (vision)'**
+  String get egressCategoryImages;
+
+  /// No description provided for @egressCategoryAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio attachments and transcripts'**
+  String get egressCategoryAudio;
+
+  /// No description provided for @egressCategoryFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Document and text file attachments'**
+  String get egressCategoryFiles;
+
+  /// No description provided for @egressDialogAttachmentsHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments that may leave this machine:'**
+  String get egressDialogAttachmentsHeading;
+
+  /// No description provided for @egressAttachmentImagesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 image} other{{count} images}}'**
+  String egressAttachmentImagesCount(int count);
+
+  /// No description provided for @egressAttachmentAudioCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 audio clip} other{{count} audio clips}}'**
+  String egressAttachmentAudioCount(int count);
+
+  /// No description provided for @egressAttachmentFilesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String egressAttachmentFilesCount(int count);
+
+  /// No description provided for @egressAttachmentExifStripped.
+  ///
+  /// In en, this message translates to:
+  /// **'EXIF stripped'**
+  String get egressAttachmentExifStripped;
+
+  /// No description provided for @egressAttachmentIncludesTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'includes transcript'**
+  String get egressAttachmentIncludesTranscript;
+
   /// No description provided for @egressMemoryTierUnspecified.
   ///
   /// In en, this message translates to:

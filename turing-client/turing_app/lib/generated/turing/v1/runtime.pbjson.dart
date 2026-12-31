@@ -242,6 +242,14 @@ const AgentJob$json = {
       '5': 8,
       '10': 'allowExternalAgentRecall'
     },
+    {
+      '1': 'attachments',
+      '3': 29,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.JobAttachment',
+      '10': 'attachments'
+    },
   ],
 };
 
@@ -272,7 +280,48 @@ final $typed_data.Uint8List agentJobDescriptor = $convert.base64Decode(
     'cmNlU2VsZWN0ZWRUb29scxIyChVza2lwX2F1dG9tYXRpY19yZWNhbGwYGiABKAhSE3NraXBBdX'
     'RvbWF0aWNSZWNhbGwSPwoNbWVtb3J5X3BvbGljeRgbIAEoCzIaLnR1cmluZy52MS5SdW5NZW1v'
     'cnlQb2xpY3lSDG1lbW9yeVBvbGljeRI9ChthbGxvd19leHRlcm5hbF9hZ2VudF9yZWNhbGwYHC'
-    'ABKAhSGGFsbG93RXh0ZXJuYWxBZ2VudFJlY2FsbA==');
+    'ABKAhSGGFsbG93RXh0ZXJuYWxBZ2VudFJlY2FsbBI6CgthdHRhY2htZW50cxgdIAMoCzIYLnR1'
+    'cmluZy52MS5Kb2JBdHRhY2htZW50UgthdHRhY2htZW50cw==');
+
+@$core.Deprecated('Use jobAttachmentDescriptor instead')
+const JobAttachment$json = {
+  '1': 'JobAttachment',
+  '2': [
+    {'1': 'attachment_id', '3': 1, '4': 1, '5': 9, '10': 'attachmentId'},
+    {'1': 'kind', '3': 2, '4': 1, '5': 9, '10': 'kind'},
+    {'1': 'mime_type', '3': 3, '4': 1, '5': 9, '10': 'mimeType'},
+    {'1': 'display_name', '3': 4, '4': 1, '5': 9, '10': 'displayName'},
+    {'1': 'size_bytes', '3': 5, '4': 1, '5': 3, '10': 'sizeBytes'},
+    {'1': 'sha256', '3': 6, '4': 1, '5': 9, '10': 'sha256'},
+    {'1': 'width', '3': 7, '4': 1, '5': 5, '10': 'width'},
+    {'1': 'height', '3': 8, '4': 1, '5': 5, '10': 'height'},
+    {'1': 'transcript', '3': 9, '4': 1, '5': 9, '10': 'transcript'},
+    {
+      '1': 'metadata_stripped',
+      '3': 10,
+      '4': 1,
+      '5': 8,
+      '10': 'metadataStripped'
+    },
+    {
+      '1': 'transcript_sha256',
+      '3': 11,
+      '4': 1,
+      '5': 9,
+      '10': 'transcriptSha256'
+    },
+  ],
+};
+
+/// Descriptor for `JobAttachment`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List jobAttachmentDescriptor = $convert.base64Decode(
+    'Cg1Kb2JBdHRhY2htZW50EiMKDWF0dGFjaG1lbnRfaWQYASABKAlSDGF0dGFjaG1lbnRJZBISCg'
+    'RraW5kGAIgASgJUgRraW5kEhsKCW1pbWVfdHlwZRgDIAEoCVIIbWltZVR5cGUSIQoMZGlzcGxh'
+    'eV9uYW1lGAQgASgJUgtkaXNwbGF5TmFtZRIdCgpzaXplX2J5dGVzGAUgASgDUglzaXplQnl0ZX'
+    'MSFgoGc2hhMjU2GAYgASgJUgZzaGEyNTYSFAoFd2lkdGgYByABKAVSBXdpZHRoEhYKBmhlaWdo'
+    'dBgIIAEoBVIGaGVpZ2h0Eh4KCnRyYW5zY3JpcHQYCSABKAlSCnRyYW5zY3JpcHQSKwoRbWV0YW'
+    'RhdGFfc3RyaXBwZWQYCiABKAhSEG1ldGFkYXRhU3RyaXBwZWQSKwoRdHJhbnNjcmlwdF9zaGEy'
+    'NTYYCyABKAlSEHRyYW5zY3JpcHRTaGEyNTY=');
 
 @$core.Deprecated('Use runMemoryPolicyDescriptor instead')
 const RunMemoryPolicy$json = {
@@ -438,6 +487,7 @@ const ExternalAgentTarget$json = {
       '10': 'contextWindowTokens'
     },
     {'1': 'max_output_tokens', '3': 8, '4': 1, '5': 5, '10': 'maxOutputTokens'},
+    {'1': 'supports_vision', '3': 9, '4': 1, '5': 8, '10': 'supportsVision'},
   ],
 };
 
@@ -449,7 +499,8 @@ final $typed_data.Uint8List externalAgentTargetDescriptor = $convert.base64Decod
     '4yIC50dXJpbmcudjEuRXh0ZXJuYWxBZ2VudFByb3ZpZGVyUghwcm92aWRlchJJCg13aXJlX3By'
     'b3RvY29sGAYgASgOMiQudHVyaW5nLnYxLkV4dGVybmFsQWdlbnRXaXJlUHJvdG9jb2xSDHdpcm'
     'VQcm90b2NvbBIyChVjb250ZXh0X3dpbmRvd190b2tlbnMYByABKAVSE2NvbnRleHRXaW5kb3dU'
-    'b2tlbnMSKgoRbWF4X291dHB1dF90b2tlbnMYCCABKAVSD21heE91dHB1dFRva2Vucw==');
+    'b2tlbnMSKgoRbWF4X291dHB1dF90b2tlbnMYCCABKAVSD21heE91dHB1dFRva2VucxInCg9zdX'
+    'Bwb3J0c192aXNpb24YCSABKAhSDnN1cHBvcnRzVmlzaW9u');
 
 @$core.Deprecated('Use skillSnapshotDescriptor instead')
 const SkillSnapshot$json = {
@@ -600,6 +651,13 @@ const WorkerCapabilities$json = {
       '5': 5,
       '10': 'maxToolIterations'
     },
+    {
+      '1': 'supports_attachments',
+      '3': 11,
+      '4': 1,
+      '5': 8,
+      '10': 'supportsAttachments'
+    },
   ],
 };
 
@@ -615,7 +673,8 @@ final $typed_data.Uint8List workerCapabilitiesDescriptor = $convert.base64Decode
     'Vtb3RlRWdyZXNzRGVjaXNpb25WZXJzaW9uEjIKFXRlYW1fcHJvdG9jb2xfdmVyc2lvbhgIIAEo'
     'BVITdGVhbVByb3RvY29sVmVyc2lvbhIyChZtYXhfdG9vbF9jYWxsc19wZXJfcnVuGAkgASgFUh'
     'JtYXhUb29sQ2FsbHNQZXJSdW4SLgoTbWF4X3Rvb2xfaXRlcmF0aW9ucxgKIAEoBVIRbWF4VG9v'
-    'bEl0ZXJhdGlvbnM=');
+    'bEl0ZXJhdGlvbnMSMQoUc3VwcG9ydHNfYXR0YWNobWVudHMYCyABKAhSE3N1cHBvcnRzQXR0YW'
+    'NobWVudHM=');
 
 @$core.Deprecated('Use runtimeWorkerReadyDescriptor instead')
 const RuntimeWorkerReady$json = {

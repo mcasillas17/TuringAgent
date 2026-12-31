@@ -234,7 +234,7 @@ contract) are shipped on the inspected baseline.
 - MCP user-input elicitation (`MCPP-007`) and ACP editor integration (`ACP-001`);
 - agent-authored skills (`SKL-003`–`004`) or sandboxed executable tool generation (`XTOOL-001`–`002`);
 - bounded retention (`TUR-017`) and database encryption (`TUR-022`) — streaming export (`TUR-015`) and WAL-aware backup/restore/rehearsal (`TUR-016`) are shipped;
-- evidence-gated vision, voice, and prospective memory (`MOD-001`–`003`, `PRS-001`).
+- prospective memory and reminders (`PRS-001`), live microphone capture and mobile voice routing (`MOB-001`), and live-model modality benchmarks (`EVAL-001`).
 
 ## Envisioned scenarios: what works now
 
@@ -2056,6 +2056,29 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MOD-001 - Typed attachments and media safety
 
+- **Status:** Shipped. Migration `0058_attachments_and_modalities.sql` adds the
+  session-cascade-owned `attachments` table and attachment bindings on
+  `run_egress_decisions`. `proto/turing/v1/attachments.proto` introduces the
+  split public/internal `AttachmentService` (`UploadAttachment`,
+  `ListAttachments`, `GetAttachment`, `DeleteAttachment`, plus runtime-only
+  `FetchAttachmentForRuntime` fenced by `assignment_attempt_id`), backed by the
+  `os.Root`-confined local blob store (`internal/attachmentstore`) with strict
+  magic-byte/MIME verification (`png`/`jpeg`/`webp`/`gif`,
+  `wav`/`ogg`/`mp3`/`m4a`, safe UTF-8 text and active-content-checked PDF),
+  lossless PNG/JPEG/WebP/GIF metadata stripping (preserving JPEG orientation),
+  pixel-bomb/size ceilings, startup orphan blob sweeping, and path-free display
+  names. `PrepareRemoteEgress` explicitly discloses
+  `EGRESS_DATA_CATEGORY_ATTACHMENTS`, `IMAGES`, `AUDIO`, `FILES`, transcript
+  presence, and exact counts (`AttachmentEgressDisclosure`) bound by
+  `attachment_snapshot_fingerprint`. `DeleteAttachment`, `DeleteMessage`,
+  `withdrawSessionTree` (`AttachmentArtifactCleaner`), and `maintenance.Loop`
+  (`PurgeExpiredAttachments`) remove staged bytes, rows, and derived
+  transcripts and scrub attachment names/transcripts from job payloads with
+  zero surviving artifacts. Attachment blobs live under `data/attachments/`
+  beside `turing.db` (outside SQLite-only `TUR-016` backups). Flutter
+  `ChatScreen` renders staged chips, inline `Image.memory` thumbnails loaded
+  from sanitized server bytes, and localized attachment counts in
+  `RemoteEgressDialog`.
 - **Outcome:** Images, audio, and files have a bounded, attributable lifecycle.
 - **Scope:** Content types, size limits, local staging, malware/type checks,
   deletion, egress categories, and client rendering.
@@ -2065,6 +2088,19 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MOD-002 - Vision
 
+- **Status:** Shipped (provider capability routing, local/remote multimodal
+  paths, EXIF stripping, separate image egress disclosure, and runtime
+  enforcement; benchmark suite remains tracked by `EVAL-001`).
+  `ModelCapability.supports_vision` (`TURING_LOCAL_VISION_ENABLED` /
+  `OPENAI_VISION_ENABLED`), `ExternalAgent.supports_vision`, and
+  `WorkerCapabilities.supports_attachments` gate image turns before enqueue
+  (`ROUTING_REQUIREMENT_KIND_VISION`), while `agent-runtime-go` hydrates
+  SHA-256-verified image bytes via `FetchAttachmentForRuntime`, enforces
+  `EGRESS_DATA_CATEGORY_IMAGES` before remote provider I/O, estimates vision
+  tokens without base64 blow-up, and serializes native multimodal payloads for
+  Ollama (`images`), LocalOpenAI/OpenAICompatible (`image_url`), OpenAI
+  Responses (`input_image`), Anthropic (`image` base64 source), and Gemini
+  (`inlineData`).
 - **Outcome:** Turing can inspect user-selected images locally or through an
   explicitly disclosed provider.
 - **Scope:** Provider capability routing, local-model path, redaction preview,
@@ -2075,6 +2111,22 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MOD-003 - Local-first voice
 
+- **Status:** Shipped (local-first STT/TTS provider abstraction, explicit
+  ephemeral retention & maintenance expiry, real gRPC + playback cancellation,
+  and Flutter voice controls with graceful unconfigured fallback; live
+  microphone capture and mobile audio routing remain tracked by `MOB-001` and
+  evaluation by `EVAL-001`). `internal/voice` speaks local OpenAI-compatible
+  STT (`/audio/transcriptions`) and TTS (`/audio/speech`) configured via
+  `TURING_VOICE_STT_URL` / `TURING_VOICE_TTS_URL` (strictly local endpoints via
+  `ParseLocalEndpoint` and proxy-bypassed `DirectLocalHTTPClient`, with
+  `EGRESS_DATA_CATEGORY_AUDIO` disclosure when audio or transcripts enter a
+  remote chat), honors immediate context cancellation, defaults recordings to
+  ephemeral retention (`TURING_VOICE_AUDIO_TTL_SECONDS`, default 300s; `0`
+  disables audio staging and deletes ephemeral clips immediately after
+  transcription) swept by `maintenance.Loop`, and wires `GetVoiceCapabilities`,
+  `TranscribeAudio`, and `SynthesizeSpeech` into Flutter `ChatScreen` with real
+  `ResponseFuture.cancel()` + local player process cancellation on `Stop voice`
+  and clean unconfigured status messaging.
 - **Outcome:** The native app can transcribe and speak without requiring remote
   processing by default.
 - **Scope:** Local STT/TTS providers, push-to-talk, interruption, audio

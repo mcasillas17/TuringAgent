@@ -90,6 +90,15 @@ class EgressDataCategory extends $pb.ProtobufEnum {
   static const EgressDataCategory EGRESS_DATA_CATEGORY_ATTACHMENTS =
       EgressDataCategory._(
           9, _omitEnumNames ? '' : 'EGRESS_DATA_CATEGORY_ATTACHMENTS');
+  static const EgressDataCategory EGRESS_DATA_CATEGORY_IMAGES =
+      EgressDataCategory._(
+          10, _omitEnumNames ? '' : 'EGRESS_DATA_CATEGORY_IMAGES');
+  static const EgressDataCategory EGRESS_DATA_CATEGORY_AUDIO =
+      EgressDataCategory._(
+          11, _omitEnumNames ? '' : 'EGRESS_DATA_CATEGORY_AUDIO');
+  static const EgressDataCategory EGRESS_DATA_CATEGORY_FILES =
+      EgressDataCategory._(
+          12, _omitEnumNames ? '' : 'EGRESS_DATA_CATEGORY_FILES');
 
   static const $core.List<EgressDataCategory> values = <EgressDataCategory>[
     EGRESS_DATA_CATEGORY_UNSPECIFIED,
@@ -102,10 +111,13 @@ class EgressDataCategory extends $pb.ProtobufEnum {
     EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
     EGRESS_DATA_CATEGORY_TOOL_RESULTS,
     EGRESS_DATA_CATEGORY_ATTACHMENTS,
+    EGRESS_DATA_CATEGORY_IMAGES,
+    EGRESS_DATA_CATEGORY_AUDIO,
+    EGRESS_DATA_CATEGORY_FILES,
   ];
 
   static final $core.List<EgressDataCategory?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 9);
+      $pb.ProtobufEnum.$_initByValueList(values, 12);
   static EgressDataCategory? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -201,6 +213,12 @@ class RoutingRequirementKind extends $pb.ProtobufEnum {
           _omitEnumNames
               ? ''
               : 'ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL');
+  static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_VISION =
+      RoutingRequirementKind._(
+          8, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_VISION');
+  static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_ATTACHMENTS =
+      RoutingRequirementKind._(
+          9, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_ATTACHMENTS');
 
   static const $core.List<RoutingRequirementKind> values =
       <RoutingRequirementKind>[
@@ -212,10 +230,12 @@ class RoutingRequirementKind extends $pb.ProtobufEnum {
     ROUTING_REQUIREMENT_KIND_AGENT,
     ROUTING_REQUIREMENT_KIND_CAPACITY,
     ROUTING_REQUIREMENT_KIND_EXTERNAL_AGENT_CREDENTIAL,
+    ROUTING_REQUIREMENT_KIND_VISION,
+    ROUTING_REQUIREMENT_KIND_ATTACHMENTS,
   ];
 
   static final $core.List<RoutingRequirementKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 7);
+      $pb.ProtobufEnum.$_initByValueList(values, 9);
   static RoutingRequirementKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

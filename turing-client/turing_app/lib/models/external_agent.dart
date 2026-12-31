@@ -155,6 +155,7 @@ class ExternalAgent {
     this.wireProtocol = ExternalAgentWireProtocol.auto,
     this.contextWindowTokens = 0,
     this.maxOutputTokens = 0,
+    this.supportsVision = false,
   });
 
   final String agentId;
@@ -181,6 +182,9 @@ class ExternalAgent {
 
   /// Per-agent output token reservation, or 0 to inherit the backend default.
   final int maxOutputTokens;
+
+  /// Operator-declared vision capability for this external agent.
+  final bool supportsVision;
 
   /// The part of the endpoint worth showing: who receives the conversation.
   String get endpointHost {

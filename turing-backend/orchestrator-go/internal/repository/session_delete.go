@@ -483,7 +483,15 @@ func (r *Repository) AdvanceSessionDeletion(ctx context.Context, sessionID strin
 	`, sessionID).Scan(&pendingVaultArtifacts); err != nil {
 		return SessionDeletionReceipt{}, err
 	}
-	if pendingSandboxArtifacts+pendingVaultArtifacts > 0 {
+	var pendingAttachments int
+	if err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*)
+		FROM attachments
+		WHERE session_id = ?
+	`, sessionID).Scan(&pendingAttachments); err != nil {
+		return SessionDeletionReceipt{}, err
+	}
+	if pendingSandboxArtifacts+pendingVaultArtifacts+pendingAttachments > 0 {
 		receipt.State = "failed_external"
 		receipt.Retryable = true
 		receipt.ErrorCode = SessionDeletionArtifactCleanupPending

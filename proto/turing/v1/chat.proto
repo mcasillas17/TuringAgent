@@ -26,6 +26,8 @@ message SendMessageRequest {
   // Optional per-turn memory overrides. Unset inherits session and global
   // memory settings; global disables remain a hard ceiling.
   MemoryControl memory_control = 12;
+  // Staged attachment IDs belonging to session_id to bind to this user turn.
+  repeated string attachment_ids = 13;
 }
 
 // Side-effect-free preflight for the exact SendMessage payload that may leave
@@ -42,6 +44,8 @@ message PrepareRemoteEgressRequest {
   int32 required_context_tokens = 9;
   int32 minimum_worker_max_concurrent_runs = 10;
   MemoryControl memory_control = 11;
+  // Staged attachment IDs belonging to session_id to bind to this user turn.
+  repeated string attachment_ids = 12;
 }
 
 message PrepareRemoteEgressResponse {

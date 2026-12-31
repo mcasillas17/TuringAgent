@@ -1,3 +1,4 @@
+import 'attachment.dart';
 import 'run_state.dart';
 
 enum TranscriptItemKind { unknown, text, toolCall, runNotice, approval }
@@ -82,6 +83,7 @@ class Message {
     required this.sequence,
     this.eventSequence = 0,
     this.transcriptItems = const [],
+    this.attachments = const [],
     required this.createdAt,
   });
 
@@ -104,6 +106,10 @@ class Message {
   /// message's run (empty for user/system messages, plain single-segment
   /// completed answers, legacy rows without events, and search results).
   final List<TranscriptItem> transcriptItems;
+
+  /// Sanitized typed attachments bound to this message (metadata only; bytes
+  /// load on demand via AttachmentService).
+  final List<AttachmentSummary> attachments;
   final DateTime createdAt;
 
   factory Message.fromJson(Map<String, dynamic> json) {

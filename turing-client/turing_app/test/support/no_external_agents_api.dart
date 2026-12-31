@@ -24,6 +24,7 @@ mixin NoExternalAgentsApi {
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   }) async => throw UnimplementedError('this test does not exercise agents');
 
   Future<ExternalAgent> updateExternalAgent({
@@ -36,6 +37,7 @@ mixin NoExternalAgentsApi {
     ExternalAgentWireProtocol wireProtocol = ExternalAgentWireProtocol.auto,
     int contextWindowTokens = 0,
     int maxOutputTokens = 0,
+    bool supportsVision = false,
   }) async => throw UnimplementedError('this test does not exercise agents');
 
   Future<void> deleteExternalAgent({required String agentId}) async =>

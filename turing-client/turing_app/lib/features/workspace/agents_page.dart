@@ -491,6 +491,7 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
       widget.existing?.provider ?? ExternalAgentProvider.anthropic;
   late ExternalAgentWireProtocol _wireProtocol =
       widget.existing?.wireProtocol ?? ExternalAgentWireProtocol.auto;
+  late bool _supportsVision = widget.existing?.supportsVision ?? false;
   bool _saving = false;
   String? _error;
 
@@ -675,6 +676,7 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
           wireProtocol: _wireProtocol,
           contextWindowTokens: contextWindowTokens,
           maxOutputTokens: maxOutputTokens,
+          supportsVision: _supportsVision,
         );
       } else {
         await widget.apiClient.updateExternalAgent(
@@ -687,6 +689,7 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
           wireProtocol: _wireProtocol,
           contextWindowTokens: contextWindowTokens,
           maxOutputTokens: maxOutputTokens,
+          supportsVision: _supportsVision,
         );
       }
       if (!mounted) return;
@@ -822,6 +825,20 @@ class _ExternalAgentEditorState extends State<ExternalAgentEditor> {
                   helperText:
                       'Optional. Leave blank to inherit the backend default.',
                 ),
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile(
+                key: const Key('agent-supports-vision-toggle'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Supports vision (image attachments)'),
+                subtitle: const Text(
+                  'Enable only if this model accepts image inputs. Images '
+                  'still require explicit remote egress consent on every run.',
+                ),
+                value: _supportsVision,
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _supportsVision = value),
               ),
               if (_error != null) ...[
                 const SizedBox(height: 14),
