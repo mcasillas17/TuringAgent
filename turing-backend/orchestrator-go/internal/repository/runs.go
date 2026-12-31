@@ -52,6 +52,7 @@ type Run struct {
 	CancellationReason string
 	ModelProvider      string
 	ExternalAgentName  string
+	TriggerOrigin      string
 }
 
 // HasDisplayableContent reports whether this run's assistant message would
@@ -181,6 +182,7 @@ func (r *Repository) GetRun(ctx context.Context, runID string) (Run, error) {
 			r.execution_active, COALESCE(r.worker_id, ''), COALESCE(r.execution_attempt_id, ''), r.execution_state,
 			r.state_version, r.outcome_reason, r.assistant_content_sha256, COALESCE(r.cancellation_reason, ''),
 			COALESCE(r.model_provider, ''), COALESCE(r.external_agent_name, ''),
+			COALESCE(r.trigger_origin, 'chat'),
 			(SELECT CASE WHEN COUNT(*) = 1 THEN MAX(j.attempt) ELSE 0 END
 				FROM jobs j
 				WHERE j.run_id = r.id AND j.assignment_attempt_id = r.execution_attempt_id)
@@ -207,6 +209,7 @@ func (r *Repository) GetRun(ctx context.Context, runID string) (Run, error) {
 		&run.CancellationReason,
 		&run.ModelProvider,
 		&run.ExternalAgentName,
+		&run.TriggerOrigin,
 		&run.ExecutionAttemptNumber,
 	)
 	return run, err

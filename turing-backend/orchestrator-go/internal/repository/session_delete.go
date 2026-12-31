@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/skillfiles"
 )
 
 // ErrSessionNotFound reports a delete for a session id that does not exist, so
@@ -293,8 +294,51 @@ func (r *Repository) beginSessionDeletion(ctx context.Context, sessionID, wantKi
 	); err != nil {
 		return SessionDeletionReceipt{}, err
 	}
+	var pendingSkillImportIDs []string
+	propRows, propErr := tx.QueryContext(ctx, `
+		SELECT import_id FROM skill_proposals
+		WHERE source_session_id = ? AND status = 'pending'
+	`, sessionID)
+	if propErr != nil {
+		return SessionDeletionReceipt{}, propErr
+	}
+	for propRows.Next() {
+		var impID string
+		if scanErr := propRows.Scan(&impID); scanErr != nil {
+			_ = propRows.Close()
+			return SessionDeletionReceipt{}, scanErr
+		}
+		if impID != "" {
+			pendingSkillImportIDs = append(pendingSkillImportIDs, impID)
+		}
+	}
+	if err := propRows.Err(); err != nil {
+		_ = propRows.Close()
+		return SessionDeletionReceipt{}, err
+	}
+	if err := propRows.Close(); err != nil {
+		return SessionDeletionReceipt{}, err
+	}
+	if len(pendingSkillImportIDs) > 0 {
+		withdrawStamp := now()
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE skill_proposals
+			SET status = 'withdrawn', resolved_at = ?, updated_at = ?
+			WHERE source_session_id = ? AND status = 'pending'
+		`, withdrawStamp, withdrawStamp, sessionID); err != nil {
+			return SessionDeletionReceipt{}, err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return SessionDeletionReceipt{}, err
+	}
+	// Best-effort eager cleanup; AdvanceSessionDeletion enforces retryable
+	// completion before deleting the session row so no quarantined draft can
+	// survive a crash or temporary read-only root.
+	if r.skillStore != nil {
+		for _, impID := range pendingSkillImportIDs {
+			_, _ = r.skillStore.DiscardStaged(impID)
+		}
 	}
 	return receipt, nil
 }
@@ -341,7 +385,46 @@ func cancelSessionWorkTx(ctx context.Context, tx *sql.Tx, sessionID string) erro
 //
 // completion is the on-disk work the withdrawal owes once its rows are gone.
 // Pass nil when there is none.
+func (r *Repository) sessionSkillProposalImportIDs(ctx context.Context, sessionID string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT import_id FROM skill_proposals
+		WHERE source_session_id = ? AND status IN ('pending', 'withdrawn')
+	`, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var impID string
+		if err := rows.Scan(&impID); err != nil {
+			return nil, err
+		}
+		if impID != "" {
+			out = append(out, impID)
+		}
+	}
+	return out, rows.Err()
+}
+
 func (r *Repository) AdvanceSessionDeletion(ctx context.Context, sessionID string, completion SessionDeletionCompletion) (SessionDeletionReceipt, error) {
+	// Purge any quarantined skill proposal drafts owned by this session BEFORE
+	// opening the write transaction (preserving lock order: DB query -> close
+	// rows -> skillStore.mu -> DB BeginTx). If removal fails, fail the receipt
+	// retryably so orphaned drafts never survive a completed deletion.
+	skillProposalCleanupFailed := false
+	if r.skillStore != nil {
+		importIDs, err := r.sessionSkillProposalImportIDs(ctx, sessionID)
+		if err != nil {
+			return SessionDeletionReceipt{}, err
+		}
+		for _, impID := range importIDs {
+			if _, dErr := r.skillStore.DiscardStaged(impID); dErr != nil && !errors.Is(dErr, skillfiles.ErrSkillStagedNotFound) {
+				skillProposalCleanupFailed = true
+			}
+		}
+	}
+
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return SessionDeletionReceipt{}, err
@@ -371,6 +454,22 @@ func (r *Repository) AdvanceSessionDeletion(ctx context.Context, sessionID strin
 		return SessionDeletionReceipt{}, err
 	}
 	if receipt.State == "completed" {
+		if err := tx.Commit(); err != nil {
+			return SessionDeletionReceipt{}, err
+		}
+		return receipt, nil
+	}
+	if skillProposalCleanupFailed {
+		receipt.State = "failed_external"
+		receipt.Retryable = true
+		receipt.ErrorCode = "skill_proposal_cleanup_failed"
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE session_deletions
+			SET state = 'failed_external', retryable = 1, error_code = ?, updated_at = ?
+			WHERE session_id = ?
+		`, receipt.ErrorCode, now(), sessionID); err != nil {
+			return SessionDeletionReceipt{}, err
+		}
 		if err := tx.Commit(); err != nil {
 			return SessionDeletionReceipt{}, err
 		}

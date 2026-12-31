@@ -378,6 +378,7 @@ func TestShippedMigrationChecksumsArePinned(t *testing.T) {
 		"0058_attachments_and_modalities.sql":                    "7bfb2b8874e3b3ed8a225df852e7834cc34e9a6ca3418a9d8c40c3b94f8627bc",
 		"0059_bounded_retention_and_replay_watermarks.sql":       "1b76e44ab1b0c617110d9a118d1e6a1470a355f905f7b67dc3f3957f38d9c637",
 		"0060_provider_capabilities_summaries_and_reminders.sql": "5c31d1f59683d364e289005bad05a7c033cada8ccdc6077f1aab70da8b30c112",
+		"0062_skill_proposals.sql":                               "c5ef495f2de443d8482419bbcbf73fa856a9beba54da5732b6348137130b3c1c",
 	}
 
 	names, err := migrationNames()

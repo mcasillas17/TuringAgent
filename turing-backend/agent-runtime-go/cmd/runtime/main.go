@@ -152,6 +152,9 @@ func generalAssistantTools(cfg config.Config, client *orchestrator.Client, toolR
 		MemoryTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewMemoryClient(client), nil
 		},
+		SkillTools: func(context.Context) (agent.ToolLister, error) {
+			return mcp.NewSkillClient(client), nil
+		},
 		WebTools: func(context.Context) (agent.ToolLister, error) {
 			return mcp.NewWebClient(client), nil
 		},

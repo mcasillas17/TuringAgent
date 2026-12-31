@@ -135,3 +135,65 @@ class McpImportReport {
   final List<String> skipped;
   final List<UnsupportedMcpServer> refused;
 }
+
+/// One read-only curated MCP server manifest entry (CON-REG-001).
+class CuratedMcpCatalogEntry {
+  CuratedMcpCatalogEntry({
+    required this.entryId,
+    required this.namespace,
+    required this.name,
+    required this.displayName,
+    required this.description,
+    required this.category,
+    required this.version,
+    required this.sha256,
+    required this.sourceUrl,
+    this.homepageUrl = '',
+    required this.license,
+    required this.tier,
+    required this.endpointUrl,
+    this.authHint = '',
+    List<String> capabilities = const [],
+    this.trustNote = '',
+    this.sourceOrigin = '',
+    this.alreadyRegistered = false,
+  }) : capabilities = List.unmodifiable(capabilities);
+
+  final String entryId;
+  final String namespace;
+  final String name;
+  final String displayName;
+  final String description;
+  final String category;
+  final String version;
+  final String sha256;
+  final String sourceUrl;
+  final String homepageUrl;
+  final String license;
+  final McpServerTier tier;
+  final String endpointUrl;
+  final String authHint;
+  final List<String> capabilities;
+  final String trustNote;
+  final String sourceOrigin;
+  final bool alreadyRegistered;
+}
+
+class CuratedMcpCatalogSnapshot {
+  CuratedMcpCatalogSnapshot({
+    List<CuratedMcpCatalogEntry> entries = const [],
+    this.catalogVersion = '',
+    this.manifestSha256 = '',
+    this.refreshedAt = '',
+    this.refreshPolicy = '',
+    List<String> warnings = const [],
+  }) : entries = List.unmodifiable(entries),
+       warnings = List.unmodifiable(warnings);
+
+  final List<CuratedMcpCatalogEntry> entries;
+  final String catalogVersion;
+  final String manifestSha256;
+  final String refreshedAt;
+  final String refreshPolicy;
+  final List<String> warnings;
+}

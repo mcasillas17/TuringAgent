@@ -77,6 +77,10 @@ type AttentionRow struct {
 	ReminderTitle          string
 	ReminderDueNanos       int64
 	ReminderDeliveryStatus string
+	SkillProposalID        string
+	SkillID                string
+	SkillImportID          string
+	SkillProposalKind      string
 }
 
 // Cursor is the row's place in the queue's total order. An unclassifiable
@@ -230,7 +234,8 @@ const attentionColumns = `source_id, since_ns, qualifies, session_id, session_ti
 	delegation_id, automation_id, automation_name, occurrence_key, cause,
 	watch_id, watch_name, watch_thread_id, repository, issue_number, event_kind,
 	elicitation_id, operation_id, server_name, tool_name,
-	reminder_id, reminder_title, reminder_due_ns, reminder_delivery_status`
+	reminder_id, reminder_title, reminder_due_ns, reminder_delivery_status,
+	skill_proposal_id, skill_id, skill_import_id, skill_proposal_kind`
 
 type attentionSource struct {
 	kind attention.Kind
@@ -249,6 +254,7 @@ var attentionSources = []attentionSource{
 	{kind: attention.KindProposal, read: proposalAttentionRead},
 	{kind: attention.KindMCPElicitation, read: mcpElicitationAttentionRead},
 	{kind: attention.KindReminder, read: reminderAttentionRead},
+	{kind: attention.KindSkillProposal, read: skillProposalAttentionRead},
 }
 
 // approvalAttentionRead lists pending approvals by idx_approvals_status. A
@@ -266,7 +272,8 @@ func approvalAttentionRead(now int64) (string, []any) {
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, '' AS cause,
 			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
 			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
-			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status
+			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+			'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind
 		FROM approvals a
 		JOIN agent_runs run ON run.id = a.run_id
 		LEFT JOIN delegations d ON d.child_run_id = a.run_id OR d.result_run_id = a.run_id
@@ -290,7 +297,8 @@ func consentAttentionRead(int64) (string, []any) {
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, '' AS cause,
 			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
 			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
-			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status
+			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+			'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind
 		FROM delegations d INDEXED BY idx_delegations_consent_pending
 		JOIN agent_runs child ON child.id = d.child_run_id
 		JOIN sessions s ON s.id = d.parent_session_id
@@ -320,7 +328,8 @@ func automationAttentionRead(int64) (string, []any) {
 			END AS cause,
 			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
 			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
-			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status` + automationOccurrenceFrom + `
+			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+			'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind` + automationOccurrenceFrom + `
 		LEFT JOIN sessions s ON s.id = a.session_id AND s.deletion_state = 'active'
 		WHERE a.enabled = 1
 			AND ` + automationOccurrenceFailing + `
@@ -341,7 +350,8 @@ func deletionAttentionRead(int64) (string, []any) {
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, COALESCE(d.error_code, '') AS cause,
 			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
 			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
-			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status
+			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+			'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind
 		FROM session_deletions d
 		WHERE d.state = 'failed_external'
 			AND d.retryable = 1
@@ -361,7 +371,8 @@ func watchAttentionRead(int64) (string, []any) {
 			'' AS automation_id, '' AS automation_name, '' AS occurrence_key, COALESCE(w.suspended_cause, '') AS cause,
 			w.id AS watch_id, w.name AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
 			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
-			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status
+			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+			'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind
 		FROM watches w
 		WHERE w.enabled = 1
 			AND w.suspended = 1
@@ -384,7 +395,8 @@ func proposalAttentionRead(int64) (string, []any) {
 			t.issue_number AS issue_number,
 			COALESCE(e.event_kind, '') AS event_kind,
 			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
-			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status
+			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+			'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind
 		FROM watch_threads t
 		JOIN watches w ON w.id = t.watch_id AND w.deleting = 0
 		JOIN watch_events e ON e.id = t.proposal_event_id AND e.excerpt_held = 1 AND e.dismiss_generation >= t.dismiss_generation
@@ -407,7 +419,8 @@ func mcpElicitationAttentionRead(now int64) (string, []any) {
 			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
 			e.id AS elicitation_id, COALESCE(e.operation_id, '') AS operation_id,
 			e.server_name AS server_name, e.tool_name AS tool_name,
-			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status
+			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+			'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind
 		FROM mcp_elicitation_requests e
 		JOIN sessions s ON s.id = e.session_id AND s.deletion_state = 'active' AND s.kind = 'chat'
 		WHERE e.status = 'pending'
@@ -428,10 +441,34 @@ func reminderAttentionRead(int64) (string, []any) {
 			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
 			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
 			r.id AS reminder_id, r.title AS reminder_title, r.due_at_ns AS reminder_due_ns,
-			COALESCE(r.delivery_status, '') AS reminder_delivery_status
+			COALESCE(r.delivery_status, '') AS reminder_delivery_status,
+			'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind
 		FROM reminders r
 		LEFT JOIN sessions s ON s.id = r.session_id AND s.deletion_state = 'active'
 		WHERE r.status = 'due'`, nil
+}
+
+// skillProposalAttentionRead lists pending self-authored skill candidates
+// (SKL-003) and skill improvement proposals (SKL-004) staged in SKL-002
+// quarantine, via idx_skill_proposals_pending_attention. Carries only summary
+// identifiers — never SKILL.md bytes or transcripts.
+func skillProposalAttentionRead(int64) (string, []any) {
+	return `
+		SELECT p.id AS source_id,
+			p.created_at_ns AS since_ns,
+			1 AS qualifies,
+			COALESCE(s.id, '') AS session_id, COALESCE(s.title, '') AS session_title,
+			'' AS approval_id, p.source_run_id AS run_id, '' AS delegation_id,
+			'' AS automation_id, '' AS automation_name, '' AS occurrence_key,
+			CASE WHEN p.capability_changed = 1 THEN 'capability_changed' ELSE '' END AS cause,
+			'' AS watch_id, '' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
+			'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
+			'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+			p.id AS skill_proposal_id, p.skill_id AS skill_id, p.import_id AS skill_import_id,
+			p.proposal_kind AS skill_proposal_kind
+		FROM skill_proposals p
+		JOIN sessions s ON s.id = p.source_session_id AND s.deletion_state = 'active'
+		WHERE p.status = 'pending'`, nil
 }
 
 // statement is the source's read for one page: its rows after the cursor in
@@ -485,7 +522,8 @@ func readAttentionRows(ctx context.Context, tx *sql.Tx, kind attention.Kind, sta
 			&row.RunID, &row.DelegationID, &row.AutomationID, &row.AutomationName, &row.OccurrenceKey, &row.Cause,
 			&row.WatchID, &row.WatchName, &row.WatchThreadID, &row.Repository, &row.IssueNumber, &row.EventKind,
 			&row.ElicitationID, &row.OperationID, &row.ServerName, &row.ToolName,
-			&row.ReminderID, &row.ReminderTitle, &row.ReminderDueNanos, &row.ReminderDeliveryStatus); err != nil {
+			&row.ReminderID, &row.ReminderTitle, &row.ReminderDueNanos, &row.ReminderDeliveryStatus,
+			&row.SkillProposalID, &row.SkillID, &row.SkillImportID, &row.SkillProposalKind); err != nil {
 			return nil, err
 		}
 		switch kind {
@@ -505,6 +543,8 @@ func readAttentionRows(ctx context.Context, tx *sql.Tx, kind attention.Kind, sta
 			row.Conditions.OpenProposal = qualifies
 		case attention.KindReminder:
 			row.Conditions.DueReminder = qualifies
+		case attention.KindSkillProposal:
+			row.Conditions.PendingSkillProposal = qualifies
 		}
 		read = append(read, row)
 	}

@@ -171,6 +171,10 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	// and nothing has accepted them, so they live and die with the session
 	// that produced them.
 	{table: "memory_candidates", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	// Self-authored skill candidates and improvement proposals (SKL-003/SKL-004)
+	// are conversation-derived quarantine drafts; accepted skills live on disk
+	// as user-owned files under SKILLS_ROOT.
+	{table: "skill_proposals", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 	{
 		table: "memory_notes",
 		kind:  schemaTableIndependent,

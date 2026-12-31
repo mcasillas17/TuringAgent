@@ -776,7 +776,8 @@ func TestKeysetComparesSinceBeforeKindWithinAStage(t *testing.T) {
 				'' AS occurrence_key, '' AS cause,
 				'%s' AS watch_id, 'Watch' AS watch_name, '' AS watch_thread_id, '' AS repository, 0 AS issue_number, '' AS event_kind,
 				'' AS elicitation_id, '' AS operation_id, '' AS server_name, '' AS tool_name,
-				'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status`, id, since.UnixNano(), id)
+				'' AS reminder_id, '' AS reminder_title, 0 AS reminder_due_ns, '' AS reminder_delivery_status,
+				'' AS skill_proposal_id, '' AS skill_id, '' AS skill_import_id, '' AS skill_proposal_kind`, id, since.UnixNano(), id)
 		}
 		return row("watch_newer", at.Add(time.Minute)) + ` UNION ALL ` + row("watch_same", at) + ` UNION ALL ` +
 			row("watch_older", at.Add(-time.Minute)), nil

@@ -179,6 +179,8 @@ func automationError(err error, fallback string) error {
 		return status.Error(codes.FailedPrecondition, "only read-only memory tools (memory.search, memory.read) are available to automations")
 	case errors.Is(err, repository.ErrAutomationTeamToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "team tools are not available to automations")
+	case errors.Is(err, repository.ErrAutomationSkillProposalToolUnsupported):
+		return status.Error(codes.FailedPrecondition, "skill proposal tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationWebToolUnsupported):
 		return status.Error(codes.FailedPrecondition, "web tools are not available to automations")
 	case errors.Is(err, repository.ErrAutomationA2AToolUnsupported):

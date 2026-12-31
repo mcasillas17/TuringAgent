@@ -38,6 +38,8 @@ const (
 	McpRegistryService_GetElicitation_FullMethodName            = "/turing.v1.McpRegistryService/GetElicitation"
 	McpRegistryService_SubmitElicitationResponse_FullMethodName = "/turing.v1.McpRegistryService/SubmitElicitationResponse"
 	McpRegistryService_DeclineElicitation_FullMethodName        = "/turing.v1.McpRegistryService/DeclineElicitation"
+	McpRegistryService_ListCuratedMcpCatalog_FullMethodName     = "/turing.v1.McpRegistryService/ListCuratedMcpCatalog"
+	McpRegistryService_ImportCuratedMcpServer_FullMethodName    = "/turing.v1.McpRegistryService/ImportCuratedMcpServer"
 )
 
 // McpRegistryServiceClient is the client API for McpRegistryService service.
@@ -63,6 +65,8 @@ type McpRegistryServiceClient interface {
 	GetElicitation(ctx context.Context, in *GetElicitationRequest, opts ...grpc.CallOption) (*McpElicitationRequest, error)
 	SubmitElicitationResponse(ctx context.Context, in *SubmitElicitationResponseRequest, opts ...grpc.CallOption) (*SubmitElicitationResponseResponse, error)
 	DeclineElicitation(ctx context.Context, in *DeclineElicitationRequest, opts ...grpc.CallOption) (*DeclineElicitationResponse, error)
+	ListCuratedMcpCatalog(ctx context.Context, in *ListCuratedMcpCatalogRequest, opts ...grpc.CallOption) (*ListCuratedMcpCatalogResponse, error)
+	ImportCuratedMcpServer(ctx context.Context, in *ImportCuratedMcpServerRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error)
 }
 
 type mcpRegistryServiceClient struct {
@@ -263,6 +267,26 @@ func (c *mcpRegistryServiceClient) DeclineElicitation(ctx context.Context, in *D
 	return out, nil
 }
 
+func (c *mcpRegistryServiceClient) ListCuratedMcpCatalog(ctx context.Context, in *ListCuratedMcpCatalogRequest, opts ...grpc.CallOption) (*ListCuratedMcpCatalogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCuratedMcpCatalogResponse)
+	err := c.cc.Invoke(ctx, McpRegistryService_ListCuratedMcpCatalog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *mcpRegistryServiceClient) ImportCuratedMcpServer(ctx context.Context, in *ImportCuratedMcpServerRequest, opts ...grpc.CallOption) (*McpServerDescriptor, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(McpServerDescriptor)
+	err := c.cc.Invoke(ctx, McpRegistryService_ImportCuratedMcpServer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // McpRegistryServiceServer is the server API for McpRegistryService service.
 // All implementations must embed UnimplementedMcpRegistryServiceServer
 // for forward compatibility.
@@ -286,6 +310,8 @@ type McpRegistryServiceServer interface {
 	GetElicitation(context.Context, *GetElicitationRequest) (*McpElicitationRequest, error)
 	SubmitElicitationResponse(context.Context, *SubmitElicitationResponseRequest) (*SubmitElicitationResponseResponse, error)
 	DeclineElicitation(context.Context, *DeclineElicitationRequest) (*DeclineElicitationResponse, error)
+	ListCuratedMcpCatalog(context.Context, *ListCuratedMcpCatalogRequest) (*ListCuratedMcpCatalogResponse, error)
+	ImportCuratedMcpServer(context.Context, *ImportCuratedMcpServerRequest) (*McpServerDescriptor, error)
 	mustEmbedUnimplementedMcpRegistryServiceServer()
 }
 
@@ -352,6 +378,12 @@ func (UnimplementedMcpRegistryServiceServer) SubmitElicitationResponse(context.C
 }
 func (UnimplementedMcpRegistryServiceServer) DeclineElicitation(context.Context, *DeclineElicitationRequest) (*DeclineElicitationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeclineElicitation not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) ListCuratedMcpCatalog(context.Context, *ListCuratedMcpCatalogRequest) (*ListCuratedMcpCatalogResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListCuratedMcpCatalog not implemented")
+}
+func (UnimplementedMcpRegistryServiceServer) ImportCuratedMcpServer(context.Context, *ImportCuratedMcpServerRequest) (*McpServerDescriptor, error) {
+	return nil, status.Error(codes.Unimplemented, "method ImportCuratedMcpServer not implemented")
 }
 func (UnimplementedMcpRegistryServiceServer) mustEmbedUnimplementedMcpRegistryServiceServer() {}
 func (UnimplementedMcpRegistryServiceServer) testEmbeddedByValue()                            {}
@@ -716,6 +748,42 @@ func _McpRegistryService_DeclineElicitation_Handler(srv interface{}, ctx context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _McpRegistryService_ListCuratedMcpCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCuratedMcpCatalogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).ListCuratedMcpCatalog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_ListCuratedMcpCatalog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).ListCuratedMcpCatalog(ctx, req.(*ListCuratedMcpCatalogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _McpRegistryService_ImportCuratedMcpServer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportCuratedMcpServerRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(McpRegistryServiceServer).ImportCuratedMcpServer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: McpRegistryService_ImportCuratedMcpServer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(McpRegistryServiceServer).ImportCuratedMcpServer(ctx, req.(*ImportCuratedMcpServerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // McpRegistryService_ServiceDesc is the grpc.ServiceDesc for McpRegistryService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -798,6 +866,14 @@ var McpRegistryService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeclineElicitation",
 			Handler:    _McpRegistryService_DeclineElicitation_Handler,
+		},
+		{
+			MethodName: "ListCuratedMcpCatalog",
+			Handler:    _McpRegistryService_ListCuratedMcpCatalog_Handler,
+		},
+		{
+			MethodName: "ImportCuratedMcpServer",
+			Handler:    _McpRegistryService_ImportCuratedMcpServer_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

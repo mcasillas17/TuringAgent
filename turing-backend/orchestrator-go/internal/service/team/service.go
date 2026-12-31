@@ -677,6 +677,8 @@ func exclusionReasonFor(entry repository.ToolCatalogEntry, memory string, onRout
 		return ""
 	case strings.HasPrefix(entry.ToolName, "team."):
 		return "nested delegation is not allowed: specialists cannot delegate"
+	case entry.ServerName == "skills" && strings.HasPrefix(strings.ToLower(entry.ToolName), "skills."):
+		return "skill proposal tools are available only on attended chat turns"
 	case entry.Policy == "disabled":
 		return "disabled by policy"
 	case !entry.Enabled:

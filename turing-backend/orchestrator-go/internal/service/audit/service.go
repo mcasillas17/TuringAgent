@@ -1113,21 +1113,32 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.DisplayName = auditString(object, "profileId", maxAuditDisplayNameBytes)
 		payload.Status = auditBoolStatus(object, "created", "created", "updated")
 	case "skill.import.staged", "skill.import.installed", "skill.import.discarded",
-		"skill.import.rolled_back", "skill.document.saved":
+		"skill.import.rolled_back", "skill.document.saved", "skill.catalog.staged",
+		"skill.proposal.created", "skill.proposal.accepted", "skill.proposal.rejected",
+		"skill.proposal.rolled_back":
 		payload.DisplayName = auditString(object, "skillId", maxAuditDisplayNameBytes)
-		if importID := auditString(object, "importId", maxAuditRequestIDBytes); importID != nil {
+		if proposalID := auditString(object, "proposalId", maxAuditRequestIDBytes); proposalID != nil {
+			payload.RequestId = proposalID
+		} else if importID := auditString(object, "importId", maxAuditRequestIDBytes); importID != nil {
 			payload.RequestId = importID
 		} else if rollbackID := auditString(object, "rollbackId", maxAuditRequestIDBytes); rollbackID != nil {
 			payload.RequestId = rollbackID
 		}
 		switch action {
-		case "skill.import.staged":
+		case "skill.import.staged", "skill.catalog.staged":
 			payload.Status = auditBoolStatus(object, "isNew", "new", "update")
-		case "skill.import.rolled_back":
+		case "skill.import.rolled_back", "skill.proposal.rolled_back":
 			payload.Status = auditBoolStatus(object, "removed", "removed", "restored")
 		case "skill.document.saved":
 			payload.Status = auditBoolStatus(object, "created", "created", "updated")
+		case "skill.proposal.created", "skill.proposal.accepted", "skill.proposal.rejected":
+			payload.Phase = auditString(object, "kind", maxAuditPhaseBytes)
 		}
+	case "mcp.catalog.imported":
+		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
+		payload.DisplayName = auditString(object, "entryId", maxAuditDisplayNameBytes)
+		payload.McpServerTier = auditString(object, "tier", maxAuditMCPServerTierBytes)
+		payload.McpServerUrl = auditString(object, "registeredUrl", maxAuditMCPServerURLBytes)
 	case "server.settings.updated":
 		payload.Phase = auditString(object, "group", maxAuditPhaseBytes)
 		payload.Scopes = auditStringList(object, "changedFields", maxAuditDeviceScopes, maxAuditDeviceScopeBytes)

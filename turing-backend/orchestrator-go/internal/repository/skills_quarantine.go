@@ -28,10 +28,24 @@ func (r *Repository) StageSkillImport(
 	sourceURL string,
 	expectedExistingBundleHash string,
 ) (skillfiles.StagedImport, error) {
+	return r.StageSkillImportWithOrigin(ctx, skillID, files, sourceURL, expectedExistingBundleHash, "import")
+}
+
+// StageSkillImportWithOrigin validates and stages an incoming skill bundle
+// with an explicit provenance origin ("import", "curated_registry", etc.) and
+// writes a content-free audit row.
+func (r *Repository) StageSkillImportWithOrigin(
+	ctx context.Context,
+	skillID string,
+	files []skillfiles.BundleFile,
+	sourceURL string,
+	expectedExistingBundleHash string,
+	origin string,
+) (skillfiles.StagedImport, error) {
 	if r.skillStore == nil {
 		return skillfiles.StagedImport{}, skillfiles.ErrSkillsRootReadOnly
 	}
-	staged, err := r.skillStore.StageImport(skillID, files, sourceURL, expectedExistingBundleHash, "import")
+	staged, err := r.skillStore.StageImport(skillID, files, sourceURL, expectedExistingBundleHash, origin)
 	if err != nil {
 		return skillfiles.StagedImport{}, err
 	}
@@ -42,9 +56,14 @@ func (r *Repository) StageSkillImport(
 			"bundleHash":   staged.BundleHash,
 			"findingCount": len(staged.Findings),
 			"isNew":        staged.Diff.IsNewSkill,
+			"origin":       staged.Origin,
 		})
 		if marshalErr == nil {
-			_ = r.recordSkillAudit(ctx, "skill.import.staged", staged.SkillID, string(payload))
+			action := "skill.import.staged"
+			if origin == "curated_registry" {
+				action = "skill.catalog.staged"
+			}
+			_ = r.recordSkillAudit(ctx, action, staged.SkillID, string(payload))
 		}
 	}
 	return staged, nil
@@ -75,6 +94,14 @@ func (r *Repository) InstallStagedSkill(ctx context.Context, importID, expectedB
 		return Skill{}, "", false, err
 	}
 	if installed.IdempotentNoChange {
+		stamp := now()
+		if _, syncErr := r.db.ExecContext(detached, `
+			UPDATE skill_proposals
+			SET status = 'installed', resolved_at = ?, updated_at = ?
+			WHERE import_id = ? AND status = 'pending'
+		`, stamp, stamp, importID); syncErr != nil {
+			return Skill{}, "", true, syncErr
+		}
 		skill, getErr := r.GetSkill(detached, installed.SkillID)
 		return skill, "", true, getErr
 	}
@@ -93,6 +120,16 @@ func (r *Repository) InstallStagedSkill(ctx context.Context, importID, expectedB
 		return Skill{}, "", false, err
 	}
 	if err := resetInstalledSkillStateTx(detached, tx, installed.SkillID); err != nil {
+		return Skill{}, "", false, err
+	}
+	// Keep any linked SKL-003/SKL-004 proposal row synchronized when installed
+	// directly via SKL-002 InstallStagedSkill.
+	stamp := now()
+	if _, err := tx.ExecContext(detached, `
+		UPDATE skill_proposals
+		SET status = 'installed', rollback_id = ?, resolved_at = ?, updated_at = ?
+		WHERE import_id = ? AND status = 'pending'
+	`, installed.RollbackID, stamp, stamp, importID); err != nil {
 		return Skill{}, "", false, err
 	}
 	payload, err := json.Marshal(map[string]any{
@@ -127,6 +164,12 @@ func (r *Repository) DiscardStagedSkillImport(ctx context.Context, importID stri
 	if err != nil {
 		return err
 	}
+	stamp := now()
+	_, _ = r.db.ExecContext(context.WithoutCancel(ctx), `
+		UPDATE skill_proposals
+		SET status = 'discarded', resolved_at = ?, updated_at = ?
+		WHERE import_id = ? AND status = 'pending'
+	`, stamp, stamp, importID)
 	payload, marshalErr := json.Marshal(map[string]any{
 		"importId": importID,
 		"skillId":  skillID,
@@ -175,6 +218,14 @@ func (r *Repository) RollbackSkillInstall(ctx context.Context, rollbackID, expec
 		if err := resetInstalledSkillStateTx(detached, tx, result.SkillID); err != nil {
 			return Skill{}, false, err
 		}
+	}
+	stamp := now()
+	if _, err := tx.ExecContext(detached, `
+		UPDATE skill_proposals
+		SET status = 'rolled_back', updated_at = ?
+		WHERE rollback_id = ? AND status = 'installed'
+	`, stamp, rollbackID); err != nil {
+		return Skill{}, false, err
 	}
 	payload, err := json.Marshal(map[string]any{
 		"rollbackId": rollbackID,

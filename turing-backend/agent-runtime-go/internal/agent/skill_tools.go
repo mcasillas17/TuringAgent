@@ -18,14 +18,20 @@ const (
 	skillViewToolName  = "skill_view"
 )
 
-type skillToolLister struct{}
+type skillToolLister struct {
+	proposal ToolLister
+}
 
 func newSkillToolLister() ToolLister {
 	return skillToolLister{}
 }
 
-func (skillToolLister) ListTools(context.Context) ([]map[string]any, error) {
-	return []map[string]any{
+func newSkillToolListerWithProposals(proposal ToolLister) ToolLister {
+	return skillToolLister{proposal: proposal}
+}
+
+func (l skillToolLister) ListTools(ctx context.Context) ([]map[string]any, error) {
+	base := []map[string]any{
 		{
 			"name":        skillsListToolName,
 			"description": "List the enabled skills available to this run. Returns metadata only, never skill bodies.",
@@ -50,7 +56,15 @@ func (skillToolLister) ListTools(context.Context) ([]map[string]any, error) {
 				"additionalProperties": false,
 			},
 		},
-	}, nil
+	}
+	if l.proposal != nil {
+		extra, err := l.proposal.ListTools(ctx)
+		if err != nil {
+			return nil, err
+		}
+		base = append(base, extra...)
+	}
+	return base, nil
 }
 
 func (skillToolLister) CallTool(context.Context, string, map[string]any, ...string) (map[string]any, error) {

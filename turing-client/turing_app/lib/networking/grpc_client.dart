@@ -1531,6 +1531,79 @@ class TuringGrpcApi
     return _mcpServerToModel(response);
   }
 
+  @override
+  Future<CuratedMcpCatalogSnapshot> listCuratedMcpCatalog({
+    String query = '',
+    String namespace = '',
+  }) {
+    return _statusCall('mcp_catalog', () async {
+      final response = await _mcpRegistry.listCuratedMcpCatalog(
+        mcppb.ListCuratedMcpCatalogRequest(query: query, namespace: namespace),
+      );
+      return CuratedMcpCatalogSnapshot(
+        entries: response.entries
+            .map(
+              (entry) => CuratedMcpCatalogEntry(
+                entryId: entry.entryId,
+                namespace: entry.namespace,
+                name: entry.name,
+                displayName: entry.displayName,
+                description: entry.description,
+                category: entry.category,
+                version: entry.version,
+                sha256: entry.sha256,
+                sourceUrl: entry.sourceUrl,
+                homepageUrl: entry.homepageUrl,
+                license: entry.license,
+                tier: _mcpTierToModel(entry.tier),
+                endpointUrl: entry.endpointUrl,
+                authHint: entry.authHint,
+                capabilities: entry.capabilities,
+                trustNote: entry.trustNote,
+                sourceOrigin: entry.sourceOrigin,
+                alreadyRegistered: entry.alreadyRegistered,
+              ),
+            )
+            .toList(growable: false),
+        catalogVersion: response.catalogVersion,
+        manifestSha256: response.manifestSha256,
+        refreshedAt: response.refreshedAt,
+        refreshPolicy: response.refreshPolicy,
+        warnings: response.warnings,
+      );
+    });
+  }
+
+  @override
+  Future<McpServer> importCuratedMcpServer({
+    required String entryId,
+    required String expectedSha256,
+    String overrideName = '',
+    String overrideUrl = '',
+  }) {
+    return _statusCall('mcp_catalog', () async {
+      final response = await _mcpRegistry.importCuratedMcpServer(
+        mcppb.ImportCuratedMcpServerRequest(
+          entryId: entryId,
+          expectedSha256: expectedSha256,
+          overrideName: overrideName,
+          overrideUrl: overrideUrl,
+        ),
+      );
+      return _mcpServerToModel(response);
+    });
+  }
+
+  McpServerTier _mcpTierToModel(mcppb.McpServerTier tier) {
+    return switch (tier) {
+      mcppb.McpServerTier.MCP_SERVER_TIER_BUNDLED => McpServerTier.bundled,
+      mcppb.McpServerTier.MCP_SERVER_TIER_LOCAL_CONTAINER =>
+        McpServerTier.localContainer,
+      mcppb.McpServerTier.MCP_SERVER_TIER_REMOTE_URL => McpServerTier.remoteUrl,
+      _ => McpServerTier.unspecified,
+    };
+  }
+
   mcppb.McpOAuthGrantType _oauthGrantTypeToProto(McpOAuthGrantType grantType) {
     return switch (grantType) {
       McpOAuthGrantType.clientCredentials =>
@@ -2246,6 +2319,119 @@ class TuringGrpcApi
         stale: response.stale,
         changed: response.changed,
         rollbackId: response.rollbackId,
+      );
+    });
+  }
+
+  @override
+  Future<CuratedSkillCatalogSnapshot> listCuratedSkillCatalog({
+    String query = '',
+    String category = '',
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.listCuratedSkillCatalog(
+        skillpb.ListCuratedSkillCatalogRequest(
+          query: query,
+          category: category,
+        ),
+      );
+      return GrpcMappers.curatedSkillCatalogSnapshotToModel(response);
+    });
+  }
+
+  @override
+  Future<StagedSkillImport> stageCuratedSkill({
+    required String entryId,
+    required String expectedBundleSha256,
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.stageCuratedSkill(
+        skillpb.StageCuratedSkillRequest(
+          entryId: entryId,
+          expectedBundleSha256: expectedBundleSha256,
+        ),
+      );
+      return GrpcMappers.stagedSkillImportToModel(response);
+    });
+  }
+
+  @override
+  Future<List<SkillProposal>> listSkillProposals({
+    SkillProposalStatus? status,
+    String skillId = '',
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.listSkillProposals(
+        skillpb.ListSkillProposalsRequest(
+          status: GrpcMappers.skillProposalStatusToProto(status),
+          skillId: skillId,
+        ),
+      );
+      return response.proposals
+          .map(GrpcMappers.skillProposalToModel)
+          .toList(growable: false);
+    });
+  }
+
+  @override
+  Future<SkillProposal> getSkillProposal({required String proposalId}) {
+    return _statusCall('skills', () async {
+      final response = await _skills.getSkillProposal(
+        skillpb.GetSkillProposalRequest(proposalId: proposalId),
+      );
+      return GrpcMappers.skillProposalToModel(response);
+    });
+  }
+
+  @override
+  Future<AcceptSkillProposalResult> acceptSkillProposal({
+    required String proposalId,
+    required String expectedBundleHash,
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.acceptSkillProposal(
+        skillpb.AcceptSkillProposalRequest(
+          proposalId: proposalId,
+          expectedBundleHash: expectedBundleHash,
+        ),
+      );
+      return AcceptSkillProposalResult(
+        proposal: GrpcMappers.skillProposalToModel(response.proposal),
+        skill: GrpcMappers.skillToModel(response.skill),
+        rollbackId: response.rollbackId,
+        requiresCapabilityRegrant: response.requiresCapabilityRegrant,
+      );
+    });
+  }
+
+  @override
+  Future<SkillProposal> rejectSkillProposal({required String proposalId}) {
+    return _statusCall('skills', () async {
+      final response = await _skills.rejectSkillProposal(
+        skillpb.RejectSkillProposalRequest(proposalId: proposalId),
+      );
+      return GrpcMappers.skillProposalToModel(response.proposal);
+    });
+  }
+
+  @override
+  Future<RollbackSkillProposalResult> rollbackSkillProposal({
+    required String proposalId,
+    String expectedCurrentBundleHash = '',
+  }) {
+    return _statusCall('skills', () async {
+      final response = await _skills.rollbackSkillProposal(
+        skillpb.RollbackSkillProposalRequest(
+          proposalId: proposalId,
+          expectedCurrentBundleHash: expectedCurrentBundleHash,
+        ),
+      );
+      return RollbackSkillProposalResult(
+        proposal: GrpcMappers.skillProposalToModel(response.proposal),
+        skill: response.hasSkill()
+            ? GrpcMappers.skillToModel(response.skill)
+            : null,
+        removed: response.removed,
       );
     });
   }

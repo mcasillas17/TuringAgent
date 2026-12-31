@@ -10,6 +10,7 @@ import '../../models/attention.dart';
 import '../../models/delegation.dart';
 import '../../models/mcp_elicitation.dart';
 import '../../models/remote_egress.dart';
+import '../../models/skill.dart';
 import '../../models/watch.dart';
 import '../../networking/api_client.dart';
 import '../approvals/approval_card.dart';
@@ -18,6 +19,7 @@ import '../chat/elicitation_form_card.dart';
 import '../chat/remote_egress_dialog.dart';
 import '../workspace/automations_page.dart'
     show describeOccurrenceFailure, formatWhen;
+import '../workspace/skill_proposal_review_panel.dart';
 import '../workspace/workspace_pages.dart';
 import 'attention_queue.dart';
 
@@ -124,7 +126,8 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
       row.stage == AttentionStage.approval ||
       row.stage == AttentionStage.consent ||
       row.stage == AttentionStage.input ||
-      (row.stage == AttentionStage.proposal && row.watchThreadId.isNotEmpty);
+      (row.stage == AttentionStage.proposal &&
+          (row.watchThreadId.isNotEmpty || row.skillProposalId.isNotEmpty));
 
   void _toggle(String key) {
     setState(() => _expanded = _expanded == key ? null : key);
@@ -173,6 +176,14 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
     key,
     () => widget.apiClient.dismissWatchProposal(threadId: row.watchThreadId),
     failure: 'Could not dismiss the proposal',
+  );
+
+  Future<void> _rejectSkillProposal(String key, AttentionRow row) => _act(
+    key,
+    () => widget.apiClient.rejectSkillProposal(
+      proposalId: row.skillProposalId,
+    ),
+    failure: 'Could not discard the skill proposal',
   );
 
   Future<void> _resumeWatch(String key, AttentionRow row) => _act(
@@ -271,6 +282,7 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
                 onToggle: () => _toggle(key),
                 onDismiss: () => _dismiss(key, row),
                 onDismissProposal: () => _dismissProposal(key, row),
+                onRejectSkillProposal: () => _rejectSkillProposal(key, row),
                 onResumeWatch: () => _resumeWatch(key, row),
                 onRetryDeletion: () => _retryDeletion(key, row),
                 onCompleteReminder: () => _completeReminder(key, row),
@@ -330,6 +342,15 @@ class _NeedsYouPageState extends State<NeedsYouPage> {
           onStale: widget.queue.requestRefresh,
           onProblem: _report,
         ),
+      AttentionStage.proposal when row.skillProposalId.isNotEmpty =>
+        _SkillProposalAttentionReview(
+          key: ValueKey('review-$key'),
+          row: row,
+          apiClient: widget.apiClient,
+          onResolved: () => _resolved(key),
+          onStale: widget.queue.requestRefresh,
+          onProblem: _report,
+        ),
       AttentionStage.input => _ElicitationReview(
         key: ValueKey('review-$key'),
         row: row,
@@ -373,6 +394,7 @@ class _AttentionRowCard extends StatelessWidget {
     required this.onToggle,
     required this.onDismiss,
     required this.onDismissProposal,
+    required this.onRejectSkillProposal,
     required this.onResumeWatch,
     required this.onRetryDeletion,
     required this.onCompleteReminder,
@@ -388,6 +410,7 @@ class _AttentionRowCard extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onDismiss;
   final VoidCallback onDismissProposal;
+  final VoidCallback onRejectSkillProposal;
   final VoidCallback onResumeWatch;
   final VoidCallback onRetryDeletion;
   final VoidCallback onCompleteReminder;
@@ -418,6 +441,10 @@ class _AttentionRowCard extends StatelessWidget {
           row.reminderDeliveryStatus == 'refused' ||
           row.reminderDeliveryStatus == 'skipped_quiet');
 
+  bool get _isSkillProposal =>
+      row.stage == AttentionStage.proposal &&
+      row.kind == AttentionSourceKind.skillProposal;
+
   String _headline(BuildContext context) {
     final l10n = Localizations.of<AppLocalizations>(context, AppLocalizations);
     return switch (row.stage) {
@@ -434,7 +461,12 @@ class _AttentionRowCard extends StatelessWidget {
       AttentionStage.blocked =>
         _isAutomation ? 'Automation blocked' : 'Watch suspended',
       AttentionStage.deletion => 'Deletion did not finish',
-      AttentionStage.proposal => 'Watch proposal',
+      AttentionStage.proposal =>
+        _isSkillProposal
+            ? (row.skillProposalKind == 'improvement'
+                  ? 'Skill improvement proposal'
+                  : 'Self-authored skill candidate')
+            : 'Watch proposal',
       AttentionStage.reminder =>
         _isMissedReminder ? 'Missed reminder delivery' : 'Reminder due',
       AttentionStage.unavailable => "Turing couldn't read this item",
@@ -449,6 +481,9 @@ class _AttentionRowCard extends StatelessWidget {
     }
     if (_isWatch && row.watchName.isNotEmpty) {
       return row.watchName;
+    }
+    if (_isSkillProposal && row.skillId.isNotEmpty) {
+      return row.skillId;
     }
     if (_isProposal) {
       if (row.repository.isNotEmpty && row.issueNumber > 0) {
@@ -475,6 +510,7 @@ class _AttentionRowCard extends StatelessWidget {
             : 'Since ${formatWhen(since.toLocal())}',
       if (_isProposal && row.watchName.isNotEmpty) row.watchName,
       if (_isProposal && row.eventKind.isNotEmpty) row.eventKind,
+      if (_isSkillProposal && row.sessionTitle.isNotEmpty) row.sessionTitle,
       ?cause,
     ].join(' · ');
   }
@@ -494,6 +530,10 @@ class _AttentionRowCard extends StatelessWidget {
         row.reminderDeliveryStatus,
         row.cause,
       ),
+      AttentionStage.proposal when _isSkillProposal =>
+        row.cause == 'capability_changed'
+            ? 'Staged in quarantine; capability changes require explicit re-grant.'
+            : 'Staged in SKL-002 quarantine; installs disabled until you enable it.',
       _ when row.cause.isNotEmpty => 'Reason: ${row.cause}',
       _ => null,
     };
@@ -506,7 +546,12 @@ class _AttentionRowCard extends StatelessWidget {
     AttentionStage.blocked =>
       _isAutomation ? Icons.event_busy_outlined : Icons.visibility_off_outlined,
     AttentionStage.deletion => Icons.delete_sweep_outlined,
-    AttentionStage.proposal => Icons.lightbulb_outline,
+    AttentionStage.proposal =>
+      _isSkillProposal
+          ? (row.skillProposalKind == 'improvement'
+                ? Icons.auto_fix_high_outlined
+                : Icons.note_add_outlined)
+          : Icons.lightbulb_outline,
     AttentionStage.reminder =>
       _isMissedReminder ? Icons.alarm_off_outlined : Icons.alarm_on_outlined,
     AttentionStage.unavailable => Icons.help_outline,
@@ -518,7 +563,8 @@ class _AttentionRowCard extends StatelessWidget {
       if (row.stage == AttentionStage.approval ||
           row.stage == AttentionStage.consent ||
           row.stage == AttentionStage.input ||
-          (_isProposal && row.watchThreadId.isNotEmpty))
+          (_isProposal && row.watchThreadId.isNotEmpty) ||
+          (_isSkillProposal && row.skillProposalId.isNotEmpty))
         FilledButton.tonal(
           onPressed: onToggle,
           child: Text(expanded ? 'Hide' : 'Review'),
@@ -532,6 +578,11 @@ class _AttentionRowCard extends StatelessWidget {
         OutlinedButton(
           onPressed: busy ? null : onDismissProposal,
           child: const Text('Dismiss'),
+        ),
+      if (_isSkillProposal && row.skillProposalId.isNotEmpty)
+        OutlinedButton(
+          onPressed: busy ? null : onRejectSkillProposal,
+          child: const Text('Discard'),
         ),
       if (_isWatch && row.watchId.isNotEmpty)
         FilledButton.tonal(
@@ -1403,6 +1454,92 @@ class _ElicitationReviewState extends State<_ElicitationReview> {
       busy: _busy,
       onSubmit: _submit,
       onDecline: _decline,
+    );
+  }
+}
+
+/// Reads `GetSkillProposal` only when a pending skill candidate/improvement
+/// Needs-you row is expanded, then mounts [SkillProposalReviewPanel].
+class _SkillProposalAttentionReview extends StatefulWidget {
+  const _SkillProposalAttentionReview({
+    super.key,
+    required this.row,
+    required this.apiClient,
+    required this.onResolved,
+    required this.onStale,
+    required this.onProblem,
+  });
+
+  final AttentionRow row;
+  final TuringApi apiClient;
+  final VoidCallback onResolved;
+  final VoidCallback onStale;
+  final ValueChanged<String> onProblem;
+
+  @override
+  State<_SkillProposalAttentionReview> createState() =>
+      _SkillProposalAttentionReviewState();
+}
+
+class _SkillProposalAttentionReviewState
+    extends State<_SkillProposalAttentionReview> {
+  SkillProposal? _proposal;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  Future<void> _read() async {
+    setState(() {
+      _failed = false;
+      _proposal = null;
+    });
+    try {
+      final fetched = await widget.apiClient.getSkillProposal(
+        proposalId: widget.row.skillProposalId,
+      );
+      if (!mounted) return;
+      if (fetched.status != SkillProposalStatus.pending) {
+        setState(() => _proposal = fetched);
+        widget.onStale();
+        return;
+      }
+      setState(() => _proposal = fetched);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _failed = true);
+      widget.onStale();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final proposal = _proposal;
+    if (_failed) {
+      return _ReviewProblem(
+        message: 'This skill proposal could not be loaded.',
+        onRetry: _read,
+      );
+    }
+    if (proposal == null) return const _ReviewLoading();
+    final palette = AppColors.of(context);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: palette.raised,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: palette.border),
+      ),
+      child: SkillProposalReviewPanel(
+        proposal: proposal,
+        apiClient: widget.apiClient,
+        onAccepted: (_) => widget.onResolved(),
+        onRejected: widget.onResolved,
+        onProblem: widget.onProblem,
+      ),
     );
   }
 }

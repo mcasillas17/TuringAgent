@@ -50,6 +50,10 @@ enum AttentionSourceKind {
   ATTENTION_SOURCE_KIND_MCP_ELICITATION = 7;
   // A due or missed prospective-memory reminder (PRS-001).
   ATTENTION_SOURCE_KIND_REMINDER = 8;
+  // A pending self-authored skill candidate or improvement proposal staged in
+  // SKL-002 quarantine (SKL-003 / SKL-004). Number 10 avoids colliding with
+  // concurrent XTOOL-002 work on 9.
+  ATTENTION_SOURCE_KIND_SKILL_PROPOSAL = 10;
 }
 
 // One owner obligation. It never carries tool arguments, message content or
@@ -106,6 +110,13 @@ message AttentionRow {
   string reminder_title = 24;
   google.protobuf.Timestamp reminder_due_at = 25;
   string reminder_delivery_status = 26;
+  // Set on a pending skill proposal row (SKL-003 / SKL-004). Field numbers
+  // 31..34 avoid overlapping concurrent XTOOL-002 fields 27..30.
+  string skill_proposal_id = 31;
+  string skill_id = 32;
+  string skill_import_id = 33;
+  // "candidate" (SKL-003) or "improvement" (SKL-004).
+  string skill_proposal_kind = 34;
 }
 
 message ListAttentionRequest {

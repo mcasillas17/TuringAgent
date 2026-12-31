@@ -24,6 +24,7 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/curatedcatalog"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/secretbox"
@@ -176,6 +177,7 @@ type Server struct {
 	notifier          RegistryChangeNotifier
 	audit             AuditRecorder
 	configRoot        string
+	catalogLoader     *curatedcatalog.Loader
 	// beforeConfigFileOpen, when set (test-only, nil in production), is
 	// invoked by ReimportConfiguredJSON with mcp.json's full path
 	// immediately before it opens that path. It lets a test win a

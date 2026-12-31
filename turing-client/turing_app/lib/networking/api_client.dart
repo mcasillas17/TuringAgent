@@ -401,6 +401,32 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
+  /// Read-only curated MCP server discovery (CON-REG-001). Never installs,
+  /// enables, or performs unapproved network requests.
+  Future<CuratedMcpCatalogSnapshot> listCuratedMcpCatalog({
+    String query = '',
+    String namespace = '',
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_catalog_unsupported',
+      message: 'This client cannot read the curated MCP catalog',
+    );
+  }
+
+  /// Registers a reviewed curated MCP catalog entry (starts disabled with zero
+  /// credentials and approval-required tool policies).
+  Future<McpServer> importCuratedMcpServer({
+    required String entryId,
+    required String expectedSha256,
+    String overrideName = '',
+    String overrideUrl = '',
+  }) {
+    throw const TuringApiException(
+      code: 'mcp_catalog_unsupported',
+      message: 'This client cannot import curated MCP servers',
+    );
+  }
+
   /// The agents the backend can route a run to.
   Future<List<AgentDescriptor>> listAgents();
 
@@ -512,6 +538,79 @@ abstract class TuringApi implements RemoteEgressApi {
     throw const TuringApiException(
       code: 'skills_editor_unsupported',
       message: 'This client cannot save skill documents',
+    );
+  }
+
+  /// Read-only curated Agent Skill catalog discovery (CON-REG-001).
+  Future<CuratedSkillCatalogSnapshot> listCuratedSkillCatalog({
+    String query = '',
+    String category = '',
+  }) {
+    throw const TuringApiException(
+      code: 'skills_catalog_unsupported',
+      message: 'This client cannot read the curated skill catalog',
+    );
+  }
+
+  /// Stages a reviewed curated Agent Skill strictly into SKL-002 quarantine.
+  Future<StagedSkillImport> stageCuratedSkill({
+    required String entryId,
+    required String expectedBundleSha256,
+  }) {
+    throw const TuringApiException(
+      code: 'skills_catalog_unsupported',
+      message: 'This client cannot stage curated skills',
+    );
+  }
+
+  /// Lists self-authored skill candidates (SKL-003) and improvement proposals
+  /// (SKL-004).
+  Future<List<SkillProposal>> listSkillProposals({
+    SkillProposalStatus? status,
+    String skillId = '',
+  }) {
+    throw const TuringApiException(
+      code: 'skills_proposals_unsupported',
+      message: 'This client cannot list skill proposals',
+    );
+  }
+
+  /// Reads one skill proposal including live quarantine diff and side-by-side
+  /// SKILL.md content while pending.
+  Future<SkillProposal> getSkillProposal({required String proposalId}) {
+    throw const TuringApiException(
+      code: 'skills_proposals_unsupported',
+      message: 'This client cannot read skill proposals',
+    );
+  }
+
+  /// Installs a pending skill proposal disabled with zero capability grants.
+  Future<AcceptSkillProposalResult> acceptSkillProposal({
+    required String proposalId,
+    required String expectedBundleHash,
+  }) {
+    throw const TuringApiException(
+      code: 'skills_proposals_unsupported',
+      message: 'This client cannot accept skill proposals',
+    );
+  }
+
+  /// Discards a pending skill proposal and removes its quarantined bundle.
+  Future<SkillProposal> rejectSkillProposal({required String proposalId}) {
+    throw const TuringApiException(
+      code: 'skills_proposals_unsupported',
+      message: 'This client cannot reject skill proposals',
+    );
+  }
+
+  /// Reverses an installed skill proposal back to its prior revision.
+  Future<RollbackSkillProposalResult> rollbackSkillProposal({
+    required String proposalId,
+    String expectedCurrentBundleHash = '',
+  }) {
+    throw const TuringApiException(
+      code: 'skills_proposals_unsupported',
+      message: 'This client cannot roll back skill proposals',
     );
   }
 

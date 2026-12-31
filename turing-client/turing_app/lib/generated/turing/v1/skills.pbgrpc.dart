@@ -121,6 +121,71 @@ class SkillServiceClient extends $grpc.Client {
     return $createUnaryCall(_$saveSkillDocument, request, options: options);
   }
 
+  $grpc.ResponseFuture<$0.ListCuratedSkillCatalogResponse>
+      listCuratedSkillCatalog(
+    $0.ListCuratedSkillCatalogRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listCuratedSkillCatalog, request,
+        options: options);
+  }
+
+  $grpc.ResponseFuture<$0.StagedSkillImport> stageCuratedSkill(
+    $0.StageCuratedSkillRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$stageCuratedSkill, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ListSkillProposalsResponse> listSkillProposals(
+    $0.ListSkillProposalsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listSkillProposals, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SkillProposal> getSkillProposal(
+    $0.GetSkillProposalRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$getSkillProposal, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.AcceptSkillProposalResponse> acceptSkillProposal(
+    $0.AcceptSkillProposalRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$acceptSkillProposal, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.RejectSkillProposalResponse> rejectSkillProposal(
+    $0.RejectSkillProposalRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$rejectSkillProposal, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.RollbackSkillProposalResponse> rollbackSkillProposal(
+    $0.RollbackSkillProposalRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$rollbackSkillProposal, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.ListSkillToolsResponse> listSkillTools(
+    $0.ListSkillToolsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$listSkillTools, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.CallSkillToolResponse> callSkillTool(
+    $0.CallSkillToolRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$callSkillTool, request, options: options);
+  }
+
   // method descriptors
 
   static final _$listSkills =
@@ -183,6 +248,52 @@ class SkillServiceClient extends $grpc.Client {
       '/turing.v1.SkillService/SaveSkillDocument',
       ($0.SaveSkillDocumentRequest value) => value.writeToBuffer(),
       $0.SaveSkillDocumentResponse.fromBuffer);
+  static final _$listCuratedSkillCatalog = $grpc.ClientMethod<
+          $0.ListCuratedSkillCatalogRequest,
+          $0.ListCuratedSkillCatalogResponse>(
+      '/turing.v1.SkillService/ListCuratedSkillCatalog',
+      ($0.ListCuratedSkillCatalogRequest value) => value.writeToBuffer(),
+      $0.ListCuratedSkillCatalogResponse.fromBuffer);
+  static final _$stageCuratedSkill =
+      $grpc.ClientMethod<$0.StageCuratedSkillRequest, $0.StagedSkillImport>(
+          '/turing.v1.SkillService/StageCuratedSkill',
+          ($0.StageCuratedSkillRequest value) => value.writeToBuffer(),
+          $0.StagedSkillImport.fromBuffer);
+  static final _$listSkillProposals = $grpc.ClientMethod<
+          $0.ListSkillProposalsRequest, $0.ListSkillProposalsResponse>(
+      '/turing.v1.SkillService/ListSkillProposals',
+      ($0.ListSkillProposalsRequest value) => value.writeToBuffer(),
+      $0.ListSkillProposalsResponse.fromBuffer);
+  static final _$getSkillProposal =
+      $grpc.ClientMethod<$0.GetSkillProposalRequest, $0.SkillProposal>(
+          '/turing.v1.SkillService/GetSkillProposal',
+          ($0.GetSkillProposalRequest value) => value.writeToBuffer(),
+          $0.SkillProposal.fromBuffer);
+  static final _$acceptSkillProposal = $grpc.ClientMethod<
+          $0.AcceptSkillProposalRequest, $0.AcceptSkillProposalResponse>(
+      '/turing.v1.SkillService/AcceptSkillProposal',
+      ($0.AcceptSkillProposalRequest value) => value.writeToBuffer(),
+      $0.AcceptSkillProposalResponse.fromBuffer);
+  static final _$rejectSkillProposal = $grpc.ClientMethod<
+          $0.RejectSkillProposalRequest, $0.RejectSkillProposalResponse>(
+      '/turing.v1.SkillService/RejectSkillProposal',
+      ($0.RejectSkillProposalRequest value) => value.writeToBuffer(),
+      $0.RejectSkillProposalResponse.fromBuffer);
+  static final _$rollbackSkillProposal = $grpc.ClientMethod<
+          $0.RollbackSkillProposalRequest, $0.RollbackSkillProposalResponse>(
+      '/turing.v1.SkillService/RollbackSkillProposal',
+      ($0.RollbackSkillProposalRequest value) => value.writeToBuffer(),
+      $0.RollbackSkillProposalResponse.fromBuffer);
+  static final _$listSkillTools =
+      $grpc.ClientMethod<$0.ListSkillToolsRequest, $0.ListSkillToolsResponse>(
+          '/turing.v1.SkillService/ListSkillTools',
+          ($0.ListSkillToolsRequest value) => value.writeToBuffer(),
+          $0.ListSkillToolsResponse.fromBuffer);
+  static final _$callSkillTool =
+      $grpc.ClientMethod<$0.CallSkillToolRequest, $0.CallSkillToolResponse>(
+          '/turing.v1.SkillService/CallSkillTool',
+          ($0.CallSkillToolRequest value) => value.writeToBuffer(),
+          $0.CallSkillToolResponse.fromBuffer);
 }
 
 @$pb.GrpcServiceName('turing.v1.SkillService')
@@ -292,6 +403,87 @@ abstract class SkillServiceBase extends $grpc.Service {
         ($core.List<$core.int> value) =>
             $0.SaveSkillDocumentRequest.fromBuffer(value),
         ($0.SaveSkillDocumentResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListCuratedSkillCatalogRequest,
+            $0.ListCuratedSkillCatalogResponse>(
+        'ListCuratedSkillCatalog',
+        listCuratedSkillCatalog_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListCuratedSkillCatalogRequest.fromBuffer(value),
+        ($0.ListCuratedSkillCatalogResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.StageCuratedSkillRequest, $0.StagedSkillImport>(
+            'StageCuratedSkill',
+            stageCuratedSkill_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.StageCuratedSkillRequest.fromBuffer(value),
+            ($0.StagedSkillImport value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListSkillProposalsRequest,
+            $0.ListSkillProposalsResponse>(
+        'ListSkillProposals',
+        listSkillProposals_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListSkillProposalsRequest.fromBuffer(value),
+        ($0.ListSkillProposalsResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.GetSkillProposalRequest, $0.SkillProposal>(
+            'GetSkillProposal',
+            getSkillProposal_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.GetSkillProposalRequest.fromBuffer(value),
+            ($0.SkillProposal value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.AcceptSkillProposalRequest,
+            $0.AcceptSkillProposalResponse>(
+        'AcceptSkillProposal',
+        acceptSkillProposal_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.AcceptSkillProposalRequest.fromBuffer(value),
+        ($0.AcceptSkillProposalResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RejectSkillProposalRequest,
+            $0.RejectSkillProposalResponse>(
+        'RejectSkillProposal',
+        rejectSkillProposal_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RejectSkillProposalRequest.fromBuffer(value),
+        ($0.RejectSkillProposalResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.RollbackSkillProposalRequest,
+            $0.RollbackSkillProposalResponse>(
+        'RollbackSkillProposal',
+        rollbackSkillProposal_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.RollbackSkillProposalRequest.fromBuffer(value),
+        ($0.RollbackSkillProposalResponse value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.ListSkillToolsRequest,
+            $0.ListSkillToolsResponse>(
+        'ListSkillTools',
+        listSkillTools_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.ListSkillToolsRequest.fromBuffer(value),
+        ($0.ListSkillToolsResponse value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.CallSkillToolRequest, $0.CallSkillToolResponse>(
+            'CallSkillTool',
+            callSkillTool_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.CallSkillToolRequest.fromBuffer(value),
+            ($0.CallSkillToolResponse value) => value.writeToBuffer()));
   }
 
   $async.Future<$0.ListSkillsResponse> listSkills_Pre($grpc.ServiceCall $call,
@@ -396,4 +588,84 @@ abstract class SkillServiceBase extends $grpc.Service {
 
   $async.Future<$0.SaveSkillDocumentResponse> saveSkillDocument(
       $grpc.ServiceCall call, $0.SaveSkillDocumentRequest request);
+
+  $async.Future<$0.ListCuratedSkillCatalogResponse> listCuratedSkillCatalog_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListCuratedSkillCatalogRequest> $request) async {
+    return listCuratedSkillCatalog($call, await $request);
+  }
+
+  $async.Future<$0.ListCuratedSkillCatalogResponse> listCuratedSkillCatalog(
+      $grpc.ServiceCall call, $0.ListCuratedSkillCatalogRequest request);
+
+  $async.Future<$0.StagedSkillImport> stageCuratedSkill_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.StageCuratedSkillRequest> $request) async {
+    return stageCuratedSkill($call, await $request);
+  }
+
+  $async.Future<$0.StagedSkillImport> stageCuratedSkill(
+      $grpc.ServiceCall call, $0.StageCuratedSkillRequest request);
+
+  $async.Future<$0.ListSkillProposalsResponse> listSkillProposals_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListSkillProposalsRequest> $request) async {
+    return listSkillProposals($call, await $request);
+  }
+
+  $async.Future<$0.ListSkillProposalsResponse> listSkillProposals(
+      $grpc.ServiceCall call, $0.ListSkillProposalsRequest request);
+
+  $async.Future<$0.SkillProposal> getSkillProposal_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.GetSkillProposalRequest> $request) async {
+    return getSkillProposal($call, await $request);
+  }
+
+  $async.Future<$0.SkillProposal> getSkillProposal(
+      $grpc.ServiceCall call, $0.GetSkillProposalRequest request);
+
+  $async.Future<$0.AcceptSkillProposalResponse> acceptSkillProposal_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.AcceptSkillProposalRequest> $request) async {
+    return acceptSkillProposal($call, await $request);
+  }
+
+  $async.Future<$0.AcceptSkillProposalResponse> acceptSkillProposal(
+      $grpc.ServiceCall call, $0.AcceptSkillProposalRequest request);
+
+  $async.Future<$0.RejectSkillProposalResponse> rejectSkillProposal_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RejectSkillProposalRequest> $request) async {
+    return rejectSkillProposal($call, await $request);
+  }
+
+  $async.Future<$0.RejectSkillProposalResponse> rejectSkillProposal(
+      $grpc.ServiceCall call, $0.RejectSkillProposalRequest request);
+
+  $async.Future<$0.RollbackSkillProposalResponse> rollbackSkillProposal_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.RollbackSkillProposalRequest> $request) async {
+    return rollbackSkillProposal($call, await $request);
+  }
+
+  $async.Future<$0.RollbackSkillProposalResponse> rollbackSkillProposal(
+      $grpc.ServiceCall call, $0.RollbackSkillProposalRequest request);
+
+  $async.Future<$0.ListSkillToolsResponse> listSkillTools_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.ListSkillToolsRequest> $request) async {
+    return listSkillTools($call, await $request);
+  }
+
+  $async.Future<$0.ListSkillToolsResponse> listSkillTools(
+      $grpc.ServiceCall call, $0.ListSkillToolsRequest request);
+
+  $async.Future<$0.CallSkillToolResponse> callSkillTool_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.CallSkillToolRequest> $request) async {
+    return callSkillTool($call, await $request);
+  }
+
+  $async.Future<$0.CallSkillToolResponse> callSkillTool(
+      $grpc.ServiceCall call, $0.CallSkillToolRequest request);
 }

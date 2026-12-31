@@ -103,6 +103,9 @@ func NormalizeInboundAllowedTools(tools []string) ([]string, error) {
 		if _, blocked := forbiddenInboundToolServers[strings.ToLower(server)]; blocked {
 			return nil, ErrInboundMCPAllowedToolsInvalid
 		}
+		if strings.EqualFold(server, "skills") && strings.HasPrefix(strings.ToLower(tool), "skills.") {
+			return nil, ErrInboundMCPAllowedToolsInvalid
+		}
 		cleaned = append(cleaned, server+"/"+tool)
 	}
 	slices.Sort(cleaned)

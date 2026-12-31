@@ -4,6 +4,9 @@ package turing.v1;
 
 option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
 
+import "google/protobuf/struct.proto";
+import "turing/v1/common.proto";
+
 // An unsupported executable or script file detected inside a skill bundle.
 // TuringAgent never executes files from a skill bundle; scripts and
 // non-reference files are also excluded from prompts.
@@ -232,6 +235,179 @@ message SaveSkillDocumentResponse {
   string rollback_id = 4;
 }
 
+// One read-only curated Agent Skill manifest entry (CON-REG-001).
+// Staging routes strictly through SKL-002 quarantine review (disabled, zero
+// granted capabilities).
+message CuratedSkillCatalogEntry {
+  string entry_id = 1;
+  string namespace = 2;
+  string skill_id = 3;
+  string name = 4;
+  string description = 5;
+  string category = 6;
+  string version = 7;
+  string bundle_sha256 = 8;
+  string source_url = 9;
+  string license = 10;
+  string author = 11;
+  string compatibility = 12;
+  repeated string requires = 13;
+  string trust_note = 14;
+  string source_origin = 15;
+  bool already_installed = 16;
+  string installed_bundle_hash = 17;
+}
+
+message ListCuratedSkillCatalogRequest {
+  string query = 1;
+  string category = 2;
+}
+
+message ListCuratedSkillCatalogResponse {
+  repeated CuratedSkillCatalogEntry entries = 1;
+  string catalog_version = 2;
+  string manifest_sha256 = 3;
+  string refreshed_at = 4;
+  string refresh_policy = 5;
+  repeated string warnings = 6;
+}
+
+message StageCuratedSkillRequest {
+  string entry_id = 1;
+  // Must match CuratedSkillCatalogEntry.bundle_sha256 from discovery review.
+  string expected_bundle_sha256 = 2;
+}
+
+enum SkillProposalKind {
+  SKILL_PROPOSAL_KIND_UNSPECIFIED = 0;
+  SKILL_PROPOSAL_KIND_CANDIDATE = 1;
+  SKILL_PROPOSAL_KIND_IMPROVEMENT = 2;
+}
+
+enum SkillProposalStatus {
+  SKILL_PROPOSAL_STATUS_UNSPECIFIED = 0;
+  SKILL_PROPOSAL_STATUS_PENDING = 1;
+  SKILL_PROPOSAL_STATUS_INSTALLED = 2;
+  SKILL_PROPOSAL_STATUS_DISCARDED = 3;
+  SKILL_PROPOSAL_STATUS_ROLLED_BACK = 4;
+  SKILL_PROPOSAL_STATUS_WITHDRAWN = 5;
+}
+
+message SkillRegressionExample {
+  string input = 1;
+  string expected_behavior = 2;
+  string observed_issue = 3;
+}
+
+// Durable provenance and review record for a self-authored skill candidate
+// (SKL-003) or skill improvement proposal (SKL-004) staged in SKL-002
+// quarantine. Active SKILL.md bytes never change before owner acceptance.
+message SkillProposal {
+  string proposal_id = 1;
+  SkillProposalKind kind = 2;
+  SkillProposalStatus status = 3;
+  string skill_id = 4;
+  string import_id = 5;
+  string bundle_hash = 6;
+  // SHA-256 hex digest of the installed SKILL.md preimage for SKL-004.
+  string base_revision_sha256 = 7;
+  string base_bundle_hash = 8;
+  string source_session_id = 9;
+  string source_session_title = 10;
+  string source_run_id = 11;
+  repeated string source_message_ids = 12;
+  string rationale = 13;
+  string evidence_summary = 14;
+  int32 repeated_workflow_runs = 15;
+  repeated SkillRegressionExample regression_examples = 16;
+  bool capability_changed = 17;
+  repeated string added_requires = 18;
+  repeated string removed_requires = 19;
+  string rollback_id = 20;
+  string created_at = 21;
+  string updated_at = 22;
+  string resolved_at = 23;
+  // Live quarantine preview, scanner findings, and unified diff while PENDING.
+  StagedSkillImport staged = 24;
+  // Current installed SKILL.md raw content for side-by-side diff (SKL-004).
+  string base_skill_md = 25;
+  // Proposed SKILL.md raw content from quarantine for side-by-side diff.
+  string proposed_skill_md = 26;
+}
+
+message ListSkillProposalsRequest {
+  SkillProposalStatus status = 1;
+  string skill_id = 2;
+}
+
+message ListSkillProposalsResponse {
+  repeated SkillProposal proposals = 1;
+}
+
+message GetSkillProposalRequest {
+  string proposal_id = 1;
+}
+
+message AcceptSkillProposalRequest {
+  string proposal_id = 1;
+  // Must match SkillProposal.bundle_hash from review.
+  string expected_bundle_hash = 2;
+}
+
+message AcceptSkillProposalResponse {
+  SkillProposal proposal = 1;
+  Skill skill = 2;
+  string rollback_id = 3;
+  bool requires_capability_regrant = 4;
+}
+
+message RejectSkillProposalRequest {
+  string proposal_id = 1;
+}
+
+message RejectSkillProposalResponse {
+  SkillProposal proposal = 1;
+}
+
+message RollbackSkillProposalRequest {
+  string proposal_id = 1;
+  // Optional compare-and-set hash of the currently installed bundle.
+  string expected_current_bundle_hash = 2;
+}
+
+message RollbackSkillProposalResponse {
+  SkillProposal proposal = 1;
+  Skill skill = 2;
+  bool removed = 3;
+}
+
+message SkillToolDescriptor {
+  string tool_name = 1;
+  ToolPolicy policy = 2;
+  google.protobuf.Struct schema = 3;
+  bool enabled = 4;
+  string description = 5;
+}
+
+message ListSkillToolsRequest {}
+
+message ListSkillToolsResponse {
+  repeated SkillToolDescriptor tools = 1;
+}
+
+message CallSkillToolRequest {
+  string run_id = 1;
+  string approval_id = 2;
+  string tool_name = 3;
+  google.protobuf.Struct args = 4;
+  string assignment_attempt_id = 5;
+  string tool_call_id = 6;
+}
+
+message CallSkillToolResponse {
+  google.protobuf.Struct result = 1;
+}
+
 service SkillService {
   rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse);
   rpc GetSkill(GetSkillRequest) returns (Skill);
@@ -245,4 +421,13 @@ service SkillService {
   rpc GetSkillDocument(GetSkillDocumentRequest) returns (SkillDocument);
   rpc PreviewSkillEdit(PreviewSkillEditRequest) returns (PreviewSkillEditResponse);
   rpc SaveSkillDocument(SaveSkillDocumentRequest) returns (SaveSkillDocumentResponse);
+  rpc ListCuratedSkillCatalog(ListCuratedSkillCatalogRequest) returns (ListCuratedSkillCatalogResponse);
+  rpc StageCuratedSkill(StageCuratedSkillRequest) returns (StagedSkillImport);
+  rpc ListSkillProposals(ListSkillProposalsRequest) returns (ListSkillProposalsResponse);
+  rpc GetSkillProposal(GetSkillProposalRequest) returns (SkillProposal);
+  rpc AcceptSkillProposal(AcceptSkillProposalRequest) returns (AcceptSkillProposalResponse);
+  rpc RejectSkillProposal(RejectSkillProposalRequest) returns (RejectSkillProposalResponse);
+  rpc RollbackSkillProposal(RollbackSkillProposalRequest) returns (RollbackSkillProposalResponse);
+  rpc ListSkillTools(ListSkillToolsRequest) returns (ListSkillToolsResponse);
+  rpc CallSkillTool(CallSkillToolRequest) returns (CallSkillToolResponse);
 }

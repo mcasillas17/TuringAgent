@@ -1317,3 +1317,116 @@ const McpResult$json = {
 final $typed_data.Uint8List mcpResultDescriptor = $convert.base64Decode(
     'CglNY3BSZXN1bHQSLwoGcmVzdWx0GAEgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdFIGcm'
     'VzdWx0');
+
+@$core.Deprecated('Use curatedMcpCatalogEntryDescriptor instead')
+const CuratedMcpCatalogEntry$json = {
+  '1': 'CuratedMcpCatalogEntry',
+  '2': [
+    {'1': 'entry_id', '3': 1, '4': 1, '5': 9, '10': 'entryId'},
+    {'1': 'namespace', '3': 2, '4': 1, '5': 9, '10': 'namespace'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'display_name', '3': 4, '4': 1, '5': 9, '10': 'displayName'},
+    {'1': 'description', '3': 5, '4': 1, '5': 9, '10': 'description'},
+    {'1': 'category', '3': 6, '4': 1, '5': 9, '10': 'category'},
+    {'1': 'version', '3': 7, '4': 1, '5': 9, '10': 'version'},
+    {'1': 'sha256', '3': 8, '4': 1, '5': 9, '10': 'sha256'},
+    {'1': 'source_url', '3': 9, '4': 1, '5': 9, '10': 'sourceUrl'},
+    {'1': 'homepage_url', '3': 10, '4': 1, '5': 9, '10': 'homepageUrl'},
+    {'1': 'license', '3': 11, '4': 1, '5': 9, '10': 'license'},
+    {
+      '1': 'tier',
+      '3': 12,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.McpServerTier',
+      '10': 'tier'
+    },
+    {'1': 'endpoint_url', '3': 13, '4': 1, '5': 9, '10': 'endpointUrl'},
+    {'1': 'auth_hint', '3': 14, '4': 1, '5': 9, '10': 'authHint'},
+    {'1': 'capabilities', '3': 15, '4': 3, '5': 9, '10': 'capabilities'},
+    {'1': 'trust_note', '3': 16, '4': 1, '5': 9, '10': 'trustNote'},
+    {'1': 'source_origin', '3': 17, '4': 1, '5': 9, '10': 'sourceOrigin'},
+    {
+      '1': 'already_registered',
+      '3': 18,
+      '4': 1,
+      '5': 8,
+      '10': 'alreadyRegistered'
+    },
+  ],
+};
+
+/// Descriptor for `CuratedMcpCatalogEntry`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List curatedMcpCatalogEntryDescriptor = $convert.base64Decode(
+    'ChZDdXJhdGVkTWNwQ2F0YWxvZ0VudHJ5EhkKCGVudHJ5X2lkGAEgASgJUgdlbnRyeUlkEhwKCW'
+    '5hbWVzcGFjZRgCIAEoCVIJbmFtZXNwYWNlEhIKBG5hbWUYAyABKAlSBG5hbWUSIQoMZGlzcGxh'
+    'eV9uYW1lGAQgASgJUgtkaXNwbGF5TmFtZRIgCgtkZXNjcmlwdGlvbhgFIAEoCVILZGVzY3JpcH'
+    'Rpb24SGgoIY2F0ZWdvcnkYBiABKAlSCGNhdGVnb3J5EhgKB3ZlcnNpb24YByABKAlSB3ZlcnNp'
+    'b24SFgoGc2hhMjU2GAggASgJUgZzaGEyNTYSHQoKc291cmNlX3VybBgJIAEoCVIJc291cmNlVX'
+    'JsEiEKDGhvbWVwYWdlX3VybBgKIAEoCVILaG9tZXBhZ2VVcmwSGAoHbGljZW5zZRgLIAEoCVIH'
+    'bGljZW5zZRIsCgR0aWVyGAwgASgOMhgudHVyaW5nLnYxLk1jcFNlcnZlclRpZXJSBHRpZXISIQ'
+    'oMZW5kcG9pbnRfdXJsGA0gASgJUgtlbmRwb2ludFVybBIbCglhdXRoX2hpbnQYDiABKAlSCGF1'
+    'dGhIaW50EiIKDGNhcGFiaWxpdGllcxgPIAMoCVIMY2FwYWJpbGl0aWVzEh0KCnRydXN0X25vdG'
+    'UYECABKAlSCXRydXN0Tm90ZRIjCg1zb3VyY2Vfb3JpZ2luGBEgASgJUgxzb3VyY2VPcmlnaW4S'
+    'LQoSYWxyZWFkeV9yZWdpc3RlcmVkGBIgASgIUhFhbHJlYWR5UmVnaXN0ZXJlZA==');
+
+@$core.Deprecated('Use listCuratedMcpCatalogRequestDescriptor instead')
+const ListCuratedMcpCatalogRequest$json = {
+  '1': 'ListCuratedMcpCatalogRequest',
+  '2': [
+    {'1': 'query', '3': 1, '4': 1, '5': 9, '10': 'query'},
+    {'1': 'namespace', '3': 2, '4': 1, '5': 9, '10': 'namespace'},
+  ],
+};
+
+/// Descriptor for `ListCuratedMcpCatalogRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCuratedMcpCatalogRequestDescriptor =
+    $convert.base64Decode(
+        'ChxMaXN0Q3VyYXRlZE1jcENhdGFsb2dSZXF1ZXN0EhQKBXF1ZXJ5GAEgASgJUgVxdWVyeRIcCg'
+        'luYW1lc3BhY2UYAiABKAlSCW5hbWVzcGFjZQ==');
+
+@$core.Deprecated('Use listCuratedMcpCatalogResponseDescriptor instead')
+const ListCuratedMcpCatalogResponse$json = {
+  '1': 'ListCuratedMcpCatalogResponse',
+  '2': [
+    {
+      '1': 'entries',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.CuratedMcpCatalogEntry',
+      '10': 'entries'
+    },
+    {'1': 'catalog_version', '3': 2, '4': 1, '5': 9, '10': 'catalogVersion'},
+    {'1': 'manifest_sha256', '3': 3, '4': 1, '5': 9, '10': 'manifestSha256'},
+    {'1': 'refreshed_at', '3': 4, '4': 1, '5': 9, '10': 'refreshedAt'},
+    {'1': 'refresh_policy', '3': 5, '4': 1, '5': 9, '10': 'refreshPolicy'},
+    {'1': 'warnings', '3': 6, '4': 3, '5': 9, '10': 'warnings'},
+  ],
+};
+
+/// Descriptor for `ListCuratedMcpCatalogResponse`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List listCuratedMcpCatalogResponseDescriptor = $convert.base64Decode(
+    'Ch1MaXN0Q3VyYXRlZE1jcENhdGFsb2dSZXNwb25zZRI7CgdlbnRyaWVzGAEgAygLMiEudHVyaW'
+    '5nLnYxLkN1cmF0ZWRNY3BDYXRhbG9nRW50cnlSB2VudHJpZXMSJwoPY2F0YWxvZ192ZXJzaW9u'
+    'GAIgASgJUg5jYXRhbG9nVmVyc2lvbhInCg9tYW5pZmVzdF9zaGEyNTYYAyABKAlSDm1hbmlmZX'
+    'N0U2hhMjU2EiEKDHJlZnJlc2hlZF9hdBgEIAEoCVILcmVmcmVzaGVkQXQSJQoOcmVmcmVzaF9w'
+    'b2xpY3kYBSABKAlSDXJlZnJlc2hQb2xpY3kSGgoId2FybmluZ3MYBiADKAlSCHdhcm5pbmdz');
+
+@$core.Deprecated('Use importCuratedMcpServerRequestDescriptor instead')
+const ImportCuratedMcpServerRequest$json = {
+  '1': 'ImportCuratedMcpServerRequest',
+  '2': [
+    {'1': 'entry_id', '3': 1, '4': 1, '5': 9, '10': 'entryId'},
+    {'1': 'expected_sha256', '3': 2, '4': 1, '5': 9, '10': 'expectedSha256'},
+    {'1': 'override_name', '3': 3, '4': 1, '5': 9, '10': 'overrideName'},
+    {'1': 'override_url', '3': 4, '4': 1, '5': 9, '10': 'overrideUrl'},
+  ],
+};
+
+/// Descriptor for `ImportCuratedMcpServerRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List importCuratedMcpServerRequestDescriptor = $convert.base64Decode(
+    'Ch1JbXBvcnRDdXJhdGVkTWNwU2VydmVyUmVxdWVzdBIZCghlbnRyeV9pZBgBIAEoCVIHZW50cn'
+    'lJZBInCg9leHBlY3RlZF9zaGEyNTYYAiABKAlSDmV4cGVjdGVkU2hhMjU2EiMKDW92ZXJyaWRl'
+    'X25hbWUYAyABKAlSDG92ZXJyaWRlTmFtZRIhCgxvdmVycmlkZV91cmwYBCABKAlSC292ZXJyaW'
+    'RlVXJs');

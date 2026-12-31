@@ -8,19 +8,60 @@ import (
 	"strings"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/curatedcatalog"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/skillfiles"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
+// AttentionHintPublisher notifies connected clients that the Needs-you queue
+// may have changed (UX-002a).
+type AttentionHintPublisher interface {
+	PublishAttentionChanged()
+}
+
+// ApprovalEnforcer consumes a single-use approval bound to exact arguments
+// before a policy=approval_required skill proposal tool executes.
+type ApprovalEnforcer interface {
+	ConsumeApprovalForThirdParty(ctx context.Context, approvalID, runID, serverName, serverID, toolName string, args map[string]any) error
+}
+
+// UnattendedRefuser fails and publishes an unattended run whose skill proposal
+// call was refused.
+type UnattendedRefuser interface {
+	RefuseUnattendedCall(ctx context.Context, runID string, block repository.UnattendedToolBlock) error
+}
+
 type Server struct {
 	turingv1.UnimplementedSkillServiceServer
-	repo *repository.Repository
+	repo              *repository.Repository
+	catalogLoader     *curatedcatalog.Loader
+	hints             AttentionHintPublisher
+	approvals         ApprovalEnforcer
+	unattendedRefuser UnattendedRefuser
 }
 
 func New(repo *repository.Repository) *Server {
 	return &Server{repo: repo}
+}
+
+func (s *Server) SetCatalogLoader(loader *curatedcatalog.Loader) { s.catalogLoader = loader }
+func (s *Server) SetAttentionHints(hints AttentionHintPublisher) { s.hints = hints }
+func (s *Server) SetApprovalEnforcer(enforcer ApprovalEnforcer)  { s.approvals = enforcer }
+func (s *Server) SetUnattendedRefuser(refuser UnattendedRefuser) { s.unattendedRefuser = refuser }
+
+func (s *Server) effectiveCatalogLoader() *curatedcatalog.Loader {
+	if s.catalogLoader != nil {
+		return s.catalogLoader
+	}
+	return curatedcatalog.NewLoader("")
+}
+
+func (s *Server) notifyAttentionChanged() {
+	if s.hints != nil {
+		s.hints.PublishAttentionChanged()
+	}
 }
 
 func (s *Server) ListSkills(ctx context.Context, _ *turingv1.ListSkillsRequest) (*turingv1.ListSkillsResponse, error) {
@@ -122,6 +163,7 @@ func (s *Server) InstallStagedSkill(ctx context.Context, req *turingv1.InstallSt
 	if err != nil {
 		return nil, skillError(err, "install staged skill failed")
 	}
+	s.notifyAttentionChanged()
 	return &turingv1.InstallStagedSkillResponse{
 		Skill:              toProto(skill),
 		RollbackId:         rollbackID,
@@ -136,6 +178,7 @@ func (s *Server) DiscardStagedSkillImport(ctx context.Context, req *turingv1.Dis
 	if err := s.repo.DiscardStagedSkillImport(ctx, req.GetImportId()); err != nil {
 		return nil, skillError(err, "discard staged skill import failed")
 	}
+	s.notifyAttentionChanged()
 	return &turingv1.DiscardStagedSkillImportResponse{}, nil
 }
 
@@ -218,10 +261,190 @@ func (s *Server) SaveSkillDocument(ctx context.Context, req *turingv1.SaveSkillD
 	}, nil
 }
 
+// ListCuratedSkillCatalog serves CON-REG-001 read-only curated Agent Skill
+// discovery without ever installing, enabling, or fetching over the network.
+func (s *Server) ListCuratedSkillCatalog(_ context.Context, req *turingv1.ListCuratedSkillCatalogRequest) (*turingv1.ListCuratedSkillCatalogResponse, error) {
+	cat, err := s.effectiveCatalogLoader().Load()
+	if err != nil {
+		return nil, status.Error(codes.Internal, "load curated skill catalog failed")
+	}
+	filtered := cat.FilterSkills(req.GetQuery(), req.GetCategory())
+	entries := make([]*turingv1.CuratedSkillCatalogEntry, 0, len(filtered))
+	for _, item := range filtered {
+		installed, installedHash, _, _, inspectErr := s.repo.InspectInstalledSkillBundle(item.SkillID)
+		if inspectErr != nil {
+			installed = false
+			installedHash = ""
+		}
+		entries = append(entries, &turingv1.CuratedSkillCatalogEntry{
+			EntryId:             item.EntryID,
+			Namespace:           item.Namespace,
+			SkillId:             item.SkillID,
+			Name:                item.Name,
+			Description:         item.Description,
+			Category:            item.Category,
+			Version:             item.Version,
+			BundleSha256:        item.BundleSHA256,
+			SourceUrl:           item.SourceURL,
+			License:             item.License,
+			Author:              item.Author,
+			Compatibility:       item.Compatibility,
+			Requires:            append([]string(nil), item.Requires...),
+			TrustNote:           item.TrustNote,
+			SourceOrigin:        item.SourceOrigin,
+			AlreadyInstalled:    installed,
+			InstalledBundleHash: installedHash,
+		})
+	}
+	return &turingv1.ListCuratedSkillCatalogResponse{
+		Entries:        entries,
+		CatalogVersion: cat.CatalogVersion,
+		ManifestSha256: cat.ManifestSHA256,
+		RefreshedAt:    cat.RefreshedAt,
+		RefreshPolicy:  cat.RefreshPolicy,
+		Warnings:       append([]string(nil), cat.Warnings...),
+	}, nil
+}
+
+// StageCuratedSkill verifies the reviewed bundle_sha256 digest and stages the
+// curated skill strictly through SKL-002 quarantine (never directly into active
+// skills/, never auto-enabled, zero grants).
+func (s *Server) StageCuratedSkill(ctx context.Context, req *turingv1.StageCuratedSkillRequest) (*turingv1.StagedSkillImport, error) {
+	if req == nil || strings.TrimSpace(req.GetEntryId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "entry_id is required")
+	}
+	if strings.TrimSpace(req.GetExpectedBundleSha256()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "expected_bundle_sha256 is required")
+	}
+	cat, err := s.effectiveCatalogLoader().Load()
+	if err != nil {
+		return nil, status.Error(codes.Internal, "load curated skill catalog failed")
+	}
+	entry, err := cat.LookupSkill(req.GetEntryId(), req.GetExpectedBundleSha256())
+	if err != nil {
+		return nil, skillError(err, "lookup curated skill failed")
+	}
+	staged, err := s.repo.StageSkillImportWithOrigin(ctx, entry.SkillID, entry.Files, entry.SourceURL, "", "curated_registry")
+	if err != nil {
+		return nil, skillError(err, "stage curated skill failed")
+	}
+	return stagedToProto(staged), nil
+}
+
+func (s *Server) ListSkillProposals(ctx context.Context, req *turingv1.ListSkillProposalsRequest) (*turingv1.ListSkillProposalsResponse, error) {
+	statusFilter, err := proposalStatusFromProto(req.GetStatus())
+	if err != nil {
+		return nil, err
+	}
+	proposals, err := s.repo.ListSkillProposals(ctx, statusFilter, strings.TrimSpace(req.GetSkillId()))
+	if err != nil {
+		return nil, skillError(err, "list skill proposals failed")
+	}
+	out := make([]*turingv1.SkillProposal, 0, len(proposals))
+	for _, prop := range proposals {
+		out = append(out, proposalToProto(prop))
+	}
+	return &turingv1.ListSkillProposalsResponse{Proposals: out}, nil
+}
+
+func (s *Server) GetSkillProposal(ctx context.Context, req *turingv1.GetSkillProposalRequest) (*turingv1.SkillProposal, error) {
+	if req == nil || strings.TrimSpace(req.GetProposalId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "proposal_id is required")
+	}
+	prop, err := s.repo.GetSkillProposal(ctx, strings.TrimSpace(req.GetProposalId()))
+	if err != nil {
+		return nil, skillError(err, "get skill proposal failed")
+	}
+	return proposalToProto(prop), nil
+}
+
+func (s *Server) AcceptSkillProposal(ctx context.Context, req *turingv1.AcceptSkillProposalRequest) (*turingv1.AcceptSkillProposalResponse, error) {
+	if req == nil || strings.TrimSpace(req.GetProposalId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "proposal_id is required")
+	}
+	if strings.TrimSpace(req.GetExpectedBundleHash()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "expected_bundle_hash is required")
+	}
+	prop, skill, rollbackID, requiresRegrant, err := s.repo.AcceptSkillProposal(
+		ctx,
+		strings.TrimSpace(req.GetProposalId()),
+		strings.TrimSpace(req.GetExpectedBundleHash()),
+	)
+	if err != nil {
+		return nil, skillError(err, "accept skill proposal failed")
+	}
+	s.notifyAttentionChanged()
+	return &turingv1.AcceptSkillProposalResponse{
+		Proposal:                  proposalToProto(prop),
+		Skill:                     toProto(skill),
+		RollbackId:                rollbackID,
+		RequiresCapabilityRegrant: requiresRegrant,
+	}, nil
+}
+
+func (s *Server) RejectSkillProposal(ctx context.Context, req *turingv1.RejectSkillProposalRequest) (*turingv1.RejectSkillProposalResponse, error) {
+	if req == nil || strings.TrimSpace(req.GetProposalId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "proposal_id is required")
+	}
+	prop, err := s.repo.RejectSkillProposal(ctx, strings.TrimSpace(req.GetProposalId()))
+	if err != nil {
+		return nil, skillError(err, "reject skill proposal failed")
+	}
+	s.notifyAttentionChanged()
+	return &turingv1.RejectSkillProposalResponse{Proposal: proposalToProto(prop)}, nil
+}
+
+func (s *Server) RollbackSkillProposal(ctx context.Context, req *turingv1.RollbackSkillProposalRequest) (*turingv1.RollbackSkillProposalResponse, error) {
+	if req == nil || strings.TrimSpace(req.GetProposalId()) == "" {
+		return nil, status.Error(codes.InvalidArgument, "proposal_id is required")
+	}
+	prop, skill, removed, err := s.repo.RollbackSkillProposal(
+		ctx,
+		strings.TrimSpace(req.GetProposalId()),
+		strings.TrimSpace(req.GetExpectedCurrentBundleHash()),
+	)
+	if err != nil {
+		return nil, skillError(err, "rollback skill proposal failed")
+	}
+	s.notifyAttentionChanged()
+	resp := &turingv1.RollbackSkillProposalResponse{
+		Proposal: proposalToProto(prop),
+		Removed:  removed,
+	}
+	if !removed {
+		resp.Skill = toProto(skill)
+	}
+	return resp, nil
+}
+
 func skillError(err error, fallback string) error {
 	switch {
 	case errors.Is(err, repository.ErrSkillNotFound):
 		return status.Error(codes.NotFound, "skill not found")
+	case errors.Is(err, curatedcatalog.ErrEntryNotFound):
+		return status.Error(codes.NotFound, "curated skill catalog entry not found")
+	case errors.Is(err, curatedcatalog.ErrDigestMismatch):
+		return status.Error(codes.Aborted, "curated skill digest changed; review again before staging")
+	case errors.Is(err, repository.ErrSkillProposalNotFound):
+		return status.Error(codes.NotFound, "skill proposal not found")
+	case errors.Is(err, repository.ErrSkillProposalNotPending):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, repository.ErrSkillProposalNotInstalled):
+		return status.Error(codes.FailedPrecondition, err.Error())
+	case errors.Is(err, repository.ErrSkillProposalCapReached):
+		return status.Error(codes.ResourceExhausted, err.Error())
+	case errors.Is(err, repository.ErrSkillProposalBaseMismatch):
+		return status.Error(codes.Aborted, err.Error())
+	case errors.Is(err, repository.ErrSkillAlreadyExists):
+		return status.Error(codes.AlreadyExists, err.Error())
+	case errors.Is(err, repository.ErrSkillProposalNoChange):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, repository.ErrSkillProposalInvalidEvidence):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, repository.ErrSkillProposalInvalidInput):
+		return status.Error(codes.InvalidArgument, err.Error())
+	case errors.Is(err, repository.ErrSessionDeleting):
+		return status.Error(codes.FailedPrecondition, "session deletion is in progress")
 	case errors.Is(err, skillfiles.ErrSkillStagedNotFound):
 		return status.Error(codes.NotFound, "staged skill import not found")
 	case errors.Is(err, skillfiles.ErrSkillRollbackNotFound):
@@ -240,6 +463,99 @@ func skillError(err error, fallback string) error {
 		return status.Error(codes.PermissionDenied, "path violates skills directory confinement")
 	default:
 		return status.Error(codes.Internal, fallback)
+	}
+}
+
+func proposalStatusFromProto(st turingv1.SkillProposalStatus) (string, error) {
+	switch st {
+	case turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_UNSPECIFIED:
+		return "", nil
+	case turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_PENDING:
+		return repository.SkillProposalStatusPending, nil
+	case turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_INSTALLED:
+		return repository.SkillProposalStatusInstalled, nil
+	case turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_DISCARDED:
+		return repository.SkillProposalStatusDiscarded, nil
+	case turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_ROLLED_BACK:
+		return repository.SkillProposalStatusRolledBack, nil
+	case turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_WITHDRAWN:
+		return repository.SkillProposalStatusWithdrawn, nil
+	default:
+		return "", status.Error(codes.InvalidArgument, "unsupported proposal status filter")
+	}
+}
+
+func proposalKindToProto(kind string) turingv1.SkillProposalKind {
+	switch kind {
+	case repository.SkillProposalKindCandidate:
+		return turingv1.SkillProposalKind_SKILL_PROPOSAL_KIND_CANDIDATE
+	case repository.SkillProposalKindImprovement:
+		return turingv1.SkillProposalKind_SKILL_PROPOSAL_KIND_IMPROVEMENT
+	default:
+		return turingv1.SkillProposalKind_SKILL_PROPOSAL_KIND_UNSPECIFIED
+	}
+}
+
+func proposalStatusToProto(st string) turingv1.SkillProposalStatus {
+	switch st {
+	case repository.SkillProposalStatusPending:
+		return turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_PENDING
+	case repository.SkillProposalStatusInstalled:
+		return turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_INSTALLED
+	case repository.SkillProposalStatusDiscarded:
+		return turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_DISCARDED
+	case repository.SkillProposalStatusRolledBack:
+		return turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_ROLLED_BACK
+	case repository.SkillProposalStatusWithdrawn:
+		return turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_WITHDRAWN
+	default:
+		return turingv1.SkillProposalStatus_SKILL_PROPOSAL_STATUS_UNSPECIFIED
+	}
+}
+
+func proposalToProto(prop repository.SkillProposal) *turingv1.SkillProposal {
+	var examples []*turingv1.SkillRegressionExample
+	if len(prop.RegressionExamples) > 0 {
+		examples = make([]*turingv1.SkillRegressionExample, len(prop.RegressionExamples))
+		for i, ex := range prop.RegressionExamples {
+			examples[i] = &turingv1.SkillRegressionExample{
+				Input:            ex.Input,
+				ExpectedBehavior: ex.ExpectedBehavior,
+				ObservedIssue:    ex.ObservedIssue,
+			}
+		}
+	}
+	var stagedProto *turingv1.StagedSkillImport
+	if prop.Staged != nil {
+		stagedProto = stagedToProto(*prop.Staged)
+	}
+	return &turingv1.SkillProposal{
+		ProposalId:           prop.ProposalID,
+		Kind:                 proposalKindToProto(prop.Kind),
+		Status:               proposalStatusToProto(prop.Status),
+		SkillId:              prop.SkillID,
+		ImportId:             prop.ImportID,
+		BundleHash:           prop.BundleHash,
+		BaseRevisionSha256:   prop.BaseRevisionSHA256,
+		BaseBundleHash:       prop.BaseBundleHash,
+		SourceSessionId:      prop.SourceSessionID,
+		SourceSessionTitle:   prop.SourceSessionTitle,
+		SourceRunId:          prop.SourceRunID,
+		SourceMessageIds:     append([]string(nil), prop.SourceMessageIDs...),
+		Rationale:            prop.Rationale,
+		EvidenceSummary:      prop.EvidenceSummary,
+		RepeatedWorkflowRuns: int32(prop.RepeatedWorkflowRuns),
+		RegressionExamples:   examples,
+		CapabilityChanged:    prop.CapabilityChanged,
+		AddedRequires:        append([]string(nil), prop.AddedRequires...),
+		RemovedRequires:      append([]string(nil), prop.RemovedRequires...),
+		RollbackId:           prop.RollbackID,
+		CreatedAt:            prop.CreatedAt,
+		UpdatedAt:            prop.UpdatedAt,
+		ResolvedAt:           prop.ResolvedAt,
+		Staged:               stagedProto,
+		BaseSkillMd:          prop.BaseSkillMD,
+		ProposedSkillMd:      prop.ProposedSkillMD,
 	}
 }
 

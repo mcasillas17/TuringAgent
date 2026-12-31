@@ -426,6 +426,55 @@ message McpResult {
   google.protobuf.Struct result = 1;
 }
 
+// One read-only curated MCP server manifest entry (CON-REG-001).
+// Registry presence is never trust: importing registers the server disabled
+// with zero stored credentials and approval-required tool policies.
+message CuratedMcpCatalogEntry {
+  string entry_id = 1;
+  string namespace = 2;
+  string name = 3;
+  string display_name = 4;
+  string description = 5;
+  string category = 6;
+  string version = 7;
+  string sha256 = 8;
+  string source_url = 9;
+  string homepage_url = 10;
+  string license = 11;
+  McpServerTier tier = 12;
+  string endpoint_url = 13;
+  string auth_hint = 14;
+  repeated string capabilities = 15;
+  string trust_note = 16;
+  string source_origin = 17;
+  bool already_registered = 18;
+}
+
+message ListCuratedMcpCatalogRequest {
+  string query = 1;
+  string namespace = 2;
+}
+
+message ListCuratedMcpCatalogResponse {
+  repeated CuratedMcpCatalogEntry entries = 1;
+  string catalog_version = 2;
+  string manifest_sha256 = 3;
+  string refreshed_at = 4;
+  string refresh_policy = 5;
+  repeated string warnings = 6;
+}
+
+message ImportCuratedMcpServerRequest {
+  string entry_id = 1;
+  // Must match CuratedMcpCatalogEntry.sha256 from discovery review.
+  string expected_sha256 = 2;
+  // Optional override for the registered server name.
+  string override_name = 3;
+  // Optional override endpoint URL; validated through McpRegistryService URL
+  // hardening exactly like RegisterMcpServer.
+  string override_url = 4;
+}
+
 service McpRegistryService {
   rpc ListMcpServers(ListMcpServersRequest) returns (ListMcpServersResponse);
   rpc SetMcpServerEnabled(SetMcpServerEnabledRequest) returns (McpServerDescriptor);
@@ -446,4 +495,6 @@ service McpRegistryService {
   rpc GetElicitation(GetElicitationRequest) returns (McpElicitationRequest);
   rpc SubmitElicitationResponse(SubmitElicitationResponseRequest) returns (SubmitElicitationResponseResponse);
   rpc DeclineElicitation(DeclineElicitationRequest) returns (DeclineElicitationResponse);
+  rpc ListCuratedMcpCatalog(ListCuratedMcpCatalogRequest) returns (ListCuratedMcpCatalogResponse);
+  rpc ImportCuratedMcpServer(ImportCuratedMcpServerRequest) returns (McpServerDescriptor);
 }
