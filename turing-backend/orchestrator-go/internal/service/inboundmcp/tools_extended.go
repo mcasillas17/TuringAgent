@@ -255,6 +255,11 @@ func (s *Server) callTasksDelegate(
 	if routed {
 		return toolErrorResult("external MCP clients cannot delegate tasks in sessions routed to remote agents"), nil, "", sessionID, "", profileID, "remote_session_forbidden"
 	}
+	if _, harnessRouted, err := s.repo.GetSessionAgentHarness(ctx, sessionID); err != nil {
+		return toolErrorResult("could not verify session routing"), nil, "", sessionID, "", profileID, "routing_check_failed"
+	} else if harnessRouted {
+		return toolErrorResult("external MCP clients cannot delegate tasks in sessions routed to external agent harnesses"), nil, "", sessionID, "", profileID, "remote_session_forbidden"
+	}
 	if len(client.AllowedTools) > 0 {
 		hasRemote, err := s.repo.HasRemoteMCPServerInTools(ctx, client.AllowedTools)
 		if err != nil {

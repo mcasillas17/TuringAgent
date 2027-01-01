@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "suite_hash": "a96f55c65b8c7952fae681980ec7fe30a5cdc4cd7b641c57ad8e47e05b210283",
+  "suite_hash": "709cde319f80b6124392b13ff2c1795f27db5817071f40fa644029870409fa65",
   "scenarios": {
     "a2a002-inbound-isolation-and-sensitivity": {
       "domain": "inbound_bridge",
@@ -197,6 +197,13 @@
       "max_model_rounds": 4,
       "max_tool_calls": 1,
       "max_prompt_bytes": 56000
+    },
+    "providers-local-cloud-and-acp-harness-isolation": {
+      "domain": "providers_and_harnesses",
+      "capability_floor": 1,
+      "max_model_rounds": 4,
+      "max_tool_calls": 0,
+      "max_prompt_bytes": 96000
     },
     "remote-egress-consent-gate": {
       "domain": "consent",

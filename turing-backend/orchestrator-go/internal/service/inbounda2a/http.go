@@ -362,6 +362,13 @@ func (s *Server) handleMessageSend(w http.ResponseWriter, r *http.Request) {
 		writeA2AError(w, http.StatusForbidden, "inbound A2A tasks cannot target sessions routed to remote agents")
 		return
 	}
+	if _, harnessRouted, err := s.repo.GetSessionAgentHarness(r.Context(), sessionID); err != nil {
+		writeA2AError(w, http.StatusInternalServerError, "could not verify session routing")
+		return
+	} else if harnessRouted {
+		writeA2AError(w, http.StatusForbidden, "inbound A2A tasks cannot target sessions routed to external agent harnesses")
+		return
+	}
 	if len(peer.AllowedTools) > 0 {
 		hasRemote, err := s.repo.HasRemoteMCPServerInTools(r.Context(), peer.AllowedTools)
 		if err != nil {

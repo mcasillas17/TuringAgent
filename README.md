@@ -56,9 +56,17 @@ The Flutter desktop client ships with **Beyond Void** (dark, primary) and **Eart
 Current capability status and future work are separated in the
 [canonical roadmap](docs/NORTH_STAR.md#current-status). The Flutter shell has
 backend-connected Chats, Skills, Memory, Integrations, MCPs, Automations,
-Agents, Telemetry and Audit surfaces. Agents manages model endpoint records and
-Turing's team of specialist profiles (enablement and revision-bound grants;
-delegation is off by default and experimental);
+Providers, Agents, Telemetry and Audit surfaces. **Providers** manages what
+powers Turing itself — concurrent local engines (DS4, Ollama, local
+OpenAI-compatible) with zero remote egress, cloud LLM APIs (Anthropic, OpenAI,
+Google Gemini, xAI, Other), and opt-in external agent harnesses
+(`TURING_AGENT_HARNESS_ENABLED=true`, Claude/Codex/Copilot/Antigravity/ACP via
+`AgentHarnessService`, `./turing harness detect`, and
+`cmd/turing-harness-worker`) — while **Agents** manages Turing's specialist
+team (enablement and revision-bound grants; delegation is off by default and
+experimental) and integrations with other standalone agents (A2A peers, OpenAI
+Dots, Claude Duet, Grok Bots, Gemini Spark). See
+[Providers, external agent harnesses, and other-agent integrations](docs/architecture/providers-and-harnesses.md);
 [integration and routing limits](docs/NORTH_STAR.md#guarded-capability-inventory)
 distinguish credential storage, functional tools, inference and delegation.
 
@@ -258,9 +266,12 @@ Remove it, or that tool, and the next worker registration restores the name. See
   [`material_ui`](https://pub.dev/packages/material_ui). The app's widgets come
   from that package because Flutter 3.50 deprecated `package:flutter/material.dart`.
   CI tracks the `stable` channel rather than pinning a Flutter version.
-- A local inference engine on the host: Ollama for the default path, or any
-  OpenAI-compatible server on the same machine (ds4, llama.cpp's
-  `llama-server`, LM Studio, Lemonade, vLLM) with `TURING_LOCAL_ENGINE=openai`
+- A local inference engine on the host: Ollama for the default path, DS4
+  (`TURING_LOCAL_ENGINE=ds4`), or any OpenAI-compatible server on the same
+  machine (llama.cpp's `llama-server`, LM Studio, Lemonade, vLLM) with
+  `TURING_LOCAL_ENGINE=openai`. Multiple local engines (such as DS4 and Ollama)
+  can run concurrently via `TURING_DS4_*` / `TURING_OLLAMA_*` and be selected
+  per conversation without remote-egress consent.
 - A non-root host account for backend initialization and Compose launches
 
 By default, containers reach Ollama at `http://host.docker.internal:11434`.
@@ -425,7 +436,7 @@ your `PATH` to run it from anywhere. `./turing help` prints the full usage.
 
 | Command | What it does |
 |---|---|
-| `./turing setup [--yes] [--engine ollama\|openai] [--url URL] [--model M] [--label L] [--remote-url URL] [--remote-model M] [--remote-key-stdin] [--team on\|off]` | Sets Turing up, or goes through its main choices again, as described below. |
+| `./turing setup [--yes] [--engine ollama\|ds4\|openai] [--url URL] [--model M] [--label L] [--remote-url URL] [--remote-model M] [--remote-key-stdin] [--team on\|off]` | Sets Turing up, or goes through its main choices again, as described below. |
 | `./turing start [--build]` | Starts Turing and waits until it is healthy. `--build` rebuilds the images first; run it after pulling a new version. Before you pull, `./turing stop` and copy `data/turing.db*`: that copy is your pre-upgrade backup, because a version's migrations cannot be undone and an older build refuses the database they changed. |
 | `./turing stop` | Stops Turing. It stays stopped after a reboot. |
 | `./turing restart [--build] [--yes]` | Stops, then starts. This ends a reply in progress, so it asks first. |
@@ -437,7 +448,7 @@ your `PATH` to run it from anywhere. `./turing help` prints the full usage.
 | `./turing config show`, `get KEY` | Lists the settings you can change, or prints one. A secret shows only as set or not set, and is never printed. |
 | `./turing config set KEY [VALUE]`, `unset KEY` | Changes one setting, as described below. `--no-apply` saves without restarting, and `--yes` answers the questions. `KEY` may be `TURING_AGENT_API_KEYS.<name>` for one agent's key. |
 | `./turing engine detect [--url URL]` | Shows this machine's memory and GPU, the local model engines that answer on it, and the one Turing recommends. It changes nothing. `--url` also asks that address; `localhost` and `127.0.0.1` become `host.docker.internal`, which is how the containers name this machine. |
-| `./turing engine use <ollama\|openai> [--url URL] [--model M] [--context N] [--label L] [--api-key-stdin] [--yes] [--no-apply]` | Points Turing at a local engine, saved and applied as `config set` does, then runs `engine check`. `openai` needs `--url` and `--model`. The engine's API key is never taken on the command line: `--api-key-stdin` reads it from standard input, or asks with typing hidden at a terminal. |
+| `./turing engine use <ollama\|ds4\|openai> [--url URL] [--model M] [--context N] [--label L] [--api-key-stdin] [--yes] [--no-apply]` | Points Turing at a local engine, saved and applied as `config set` does, then runs `engine check`. `openai` needs `--url` and `--model`, while `ollama` and `ds4` use defaults when omitted. The engine's API key is never taken on the command line: `--api-key-stdin` reads it from standard input, or asks with typing hidden at a terminal. |
 | `./turing engine check` | Proves the configured engine works for Turing from inside the runtime: it answers, lists the model, streams a reply and calls a tool. |
 | `./turing harness detect [--json]` | Discovers installed external agent harness CLIs (`claude`, `codex`, `copilot`, `antigravity`) on this machine without executing them and prints example `TURING_HARNESS_PROFILES_JSON` configuration. |
 | `./turing export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox]` | Streams allowlisted active chat sessions, user/assistant messages, and confined memory vault files to a private (0600) open JSONL file without credentials, tokens, or approval identifiers. |

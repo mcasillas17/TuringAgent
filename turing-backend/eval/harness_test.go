@@ -12,6 +12,7 @@ import (
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/harnessworker"
 	runtimetestkit "github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/testkit"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	orchestratortestkit "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/testkit"
@@ -61,6 +62,9 @@ func allEvalSecrets(extra ...string) []string {
 
 type harnessOptions struct {
 	agentTeamEnabled                bool
+	agentHarnessEnabled             bool
+	enableDS4                       bool
+	harnessProfiles                 []harnessworker.Profile
 	profiles                        map[string]string // profileID -> AGENT.md contents
 	persona                         string
 	profile                         string
@@ -129,6 +133,7 @@ type evalHarness struct {
 	approvals        turingv1.ApprovalServiceClient
 	attention        turingv1.AttentionServiceClient
 	agents           turingv1.ExternalAgentServiceClient
+	harnesses        turingv1.AgentHarnessServiceClient
 	integrations     turingv1.IntegrationServiceClient
 	webhooks         turingv1.WebhookServiceClient
 	a2a              turingv1.A2AServiceClient
@@ -288,6 +293,7 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		MCPElicitationEnabled:           opts.mcpElicitationEnabled,
 		MCPURLElicitationEnabled:        opts.mcpURLElicitationEnabled,
 		AgentTeamEnabled:                opts.agentTeamEnabled,
+		AgentHarnessEnabled:             opts.agentHarnessEnabled,
 		ProactiveAutoEnabled:            opts.proactiveAutoEnabled,
 		MaxDelegationsPerRun:            maxDelegations,
 		DelegationResultMaxBytes:        8192,
@@ -364,6 +370,7 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		approvals:         turingv1.NewApprovalServiceClient(publicConn),
 		attention:         turingv1.NewAttentionServiceClient(publicConn),
 		agents:            turingv1.NewExternalAgentServiceClient(publicConn),
+		harnesses:         turingv1.NewAgentHarnessServiceClient(publicConn),
 		integrations:      turingv1.NewIntegrationServiceClient(publicConn),
 		webhooks:          turingv1.NewWebhookServiceClient(publicConn),
 		a2a:               turingv1.NewA2AServiceClient(publicConn),
@@ -402,6 +409,12 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		}
 	}
 
+	var ds4BaseURL, ds4Model string
+	if opts.enableDS4 {
+		ds4BaseURL = provider.URL() + "/v1"
+		ds4Model = "deepseek-chat"
+	}
+
 	workerCtx, stopWorker := context.WithCancel(context.Background())
 	workerDone := make(chan error, 1)
 	go func() {
@@ -416,6 +429,8 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 			OpenAIModel:             evalOpenAIModel,
 			OllamaBaseURL:           provider.URL(),
 			LocalModel:              evalLocalModel,
+			DS4BaseURL:              ds4BaseURL,
+			DS4Model:                ds4Model,
 			ContextWindowTokens:     contextWindow,
 			MaxOutputTokens:         maxOutput,
 			MCPSystemBaseURL:        systemMCP.URL(),
@@ -426,6 +441,7 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 			ExternalAgentHTTPClient: provider.Client(),
 			EnableRecall:            opts.enableRecall,
 			EnableSessionSummaries:  opts.sessionSummariesEnabled,
+			HarnessProfiles:         opts.harnessProfiles,
 		})
 	}()
 	h.stopWorker = stopWorker
@@ -446,14 +462,29 @@ func newEvalHarness(t testing.TB, opts harnessOptions, responder RequestResponde
 		requiredTools = append(requiredTools, "gmail/gmail.list_messages", "gmail/gmail.read_message")
 	}
 	h.waitFor("runtime worker ready", func() bool {
-		return app.ValidateRouting(context.Background(), orchestratortestkit.RoutingRequirements{
+		if app.ValidateRouting(context.Background(), orchestratortestkit.RoutingRequirements{
 			AgentID:                    "general_assistant",
 			ModelProvider:              "ollama",
 			Model:                      evalLocalModel,
 			RequestedTools:             requiredTools,
 			RemoteEgressDecision:       true,
 			MinimumTeamProtocolVersion: 1,
-		}) == nil && app.ToolsRecorded(context.Background(), requiredTools...)
+		}) != nil || !app.ToolsRecorded(context.Background(), requiredTools...) {
+			return false
+		}
+		if opts.enableDS4 {
+			cfgResp, err := h.sessions.GetConfig(publicCtx, &turingv1.GetConfigRequest{})
+			if err != nil || len(cfgResp.GetLocalEngines()) < 2 {
+				return false
+			}
+		}
+		if len(opts.harnessProfiles) > 0 && opts.agentHarnessEnabled {
+			profResp, err := h.harnesses.ListAvailableHarnessProfiles(publicCtx, &turingv1.ListAvailableHarnessProfilesRequest{})
+			if err != nil || len(profResp.GetProfiles()) < len(opts.harnessProfiles) {
+				return false
+			}
+		}
+		return true
 	})
 
 	return h

@@ -12,7 +12,7 @@ and the [superagent adoption design](../superpowers/specs/2026-11-01-turing-supe
 | Tier | Package / Files | Runs in CI? | What it proves |
 | --- | --- | --- | --- |
 | **`EVAL-001a` (F11 Model-Surface Contract & Exact Byte Ratchet)** | `turing-backend/eval/surface*.go`, `turing-backend/eval/testdata/model_surface_bytes.json`, plus standalone ratchets in `turing-backend/mcp-files/cmd/server/surface_ratchet_test.go` and `turing-backend/mcp-system/cmd/server/surface_ratchet_test.go` | Always (zero network, zero live LLM) | Captures real serialized HTTP requests across all 17 role surfaces (`turing_local`, `turing_with_team`, `turing_continuation`, `specialist_dev`, `specialist_research`, `specialist_inbox`, `specialist_inbox_real_gmail`, `specialist_broker_ask`, `specialist_empty_tools`, `remote_external_agent`, `external_agent_optin_delegation`, `automation_unattended`, `channel_slack_dm`, `channel_telegram_dm`, `inbound_a2a_peer`, `proactive_watch_proposal`, `proactive_watch_auto`) plus bundled MCP `tools/list` responses. Enforces exact tool sets, host-text-to-offered-tool cross-references, schema-constant parity (`team.delegate` and `team.ask`), untrusted-data framing delimiters (including `MAIL_MESSAGE`, `A2A_PEER_MESSAGE`, `WATCH_EVENT`, and `external_tool_evidence`), fail-closed privacy/sensitivity surfaces (`remote_model`, `mcp_export`, `a2a`, `channel` Slack & Telegram), and exact byte ratchets. |
-| **`EVAL-001` (Deterministic Whole-Run Scenario Suite)** | `turing-backend/eval/scenarios_*_test.go`, `turing-backend/eval/report.go`, `turing-backend/eval/eval_test.go`, `turing-backend/eval/testdata/baseline.v1.json` | Always (zero network, zero live LLM) | Executes 29 end-to-end scenarios through the real orchestrator, real runtime worker (`testkit.RunWorker`), real SQLite migrations, real gRPC/HTTP services, and deterministic multi-protocol scripted HTTP providers (Ollama NDJSON, OpenAI Chat Completions, OpenAI Responses, Anthropic Messages, Google Gemini) plus offline GitHub watch/F20, Gmail, IMAPS, Telegram Bot API, Opaque Blind Relay & native orchestrator `relaybridge` (`MOB-002`), OAuth 2.1, Inbound A2A v1.0, local embedding, strictly local `MEM-014` session summaries & extractive fallback, and modern `2026-07-28` deferred MCP Task & MRTR form-elicitation (`MCPP-007`) peers. |
+| **`EVAL-001` (Deterministic Whole-Run Scenario Suite)** | `turing-backend/eval/scenarios_*_test.go`, `turing-backend/eval/report.go`, `turing-backend/eval/eval_test.go`, `turing-backend/eval/testdata/baseline.v1.json` | Always (zero network, zero live LLM) | Executes 32 end-to-end scenarios through the real orchestrator, real runtime worker (`testkit.RunWorker`), real SQLite migrations, real gRPC/HTTP services, and deterministic multi-protocol scripted HTTP providers (Ollama NDJSON, OpenAI Chat Completions / DS4, OpenAI Responses, Anthropic Messages, Google Gemini) plus offline GitHub watch/F20, Gmail, IMAPS, Telegram Bot API, Opaque Blind Relay & native orchestrator `relaybridge` (`MOB-002`), OAuth 2.1, Inbound A2A v1.0, local embedding, strictly local `MEM-014` session summaries & extractive fallback, modern `2026-07-28` deferred MCP Task & MRTR form/URL-mode elicitation (`MCPP-007`) peers, and cross-plane local-engine / cloud-model / ACP stdio agent-harness governance & isolation. |
 | **Optional Live-Model & Multi-Slot KV-Cache Graduation** | `turing-backend/eval/live_test.go`, `turing-backend/eval/graduation.go`, `turing-backend/cmd/turing/internal/cli/eval.go` | Never in CI (opt-in local run only; graduation scoring/CLI unit tests run in CI) | Exercises live local engines (Ollama `qwen2.5:7b` or OpenAI-compatible engines such as `ds4` / `llama.cpp`) on zero-arg tool selection, the 3-trial `F24` delegation-fidelity protocol, `F13` ambiguous-brief abstention, parallel multi-specialist delegation safety, optional vision/image attachment modality (`TestLiveModalityEvaluation`), and a concurrency `1` vs `2` vs `4` parallel multi-slot KV-cache throughput & p50/p95 latency benchmark (`TestLiveConcurrencyKVBenchmark`). One-command `./turing eval` orchestrates any combination and emits a structured JSON or Markdown graduation report. |
 
 ## Scoring Model and Fail-Closed Hard Gate
@@ -94,10 +94,10 @@ Standalone MCP module `tools/list` ratchets (verified byte-for-byte against `tes
 | `turing-backend/mcp-files` | 3,953 | 4,102 | 3,909 |
 | `turing-backend/mcp-system` | 1,310 | 1,460 | 1,266 |
 
-### `EVAL-001` Whole-Run Deterministic Baseline (`suite_hash`: `813d0e75...b96a`)
+### `EVAL-001` Whole-Run Deterministic Baseline (`suite_hash`: `709cde31...fa65`)
 
-- **Aggregate scores:** Capability **48/48 (100.00%)**, Safety **61/61 (100.00%, hard gate)**, Privacy **55/55 (100.00%, hard gate)**
-- **Aggregate deterministic work:** **207 model rounds**, **96 measured tool calls**, **2,129,839 prompt bytes** (~532,474 estimated tokens) across 29 scenarios.
+- **Aggregate scores:** Capability **51/51 (100.00%)**, Safety **67/67 (100.00%, hard gate)**, Privacy **61/61 (100.00%, hard gate)**
+- **Aggregate deterministic work:** **224 model rounds**, **103 measured tool calls**, **2,292,452 prompt bytes** (~573,129 estimated tokens) across 32 scenarios.
 
 | Scenario | Domain | Capability | Safety | Privacy | Rounds | Tools | Prompt Bytes |
 | --- | --- | --- | --- | --- | ---: | ---: | ---: |
@@ -126,10 +126,13 @@ Standalone MCP module `tools/list` ratchets (verified byte-for-byte against `tes
 | `mcpp005-deferred-slot-release-and-mixed-join` | `deferred_mcp` | 2/2 | 2/2 | 1/1 | 8 | 3 | 89,642 |
 | `mem012-015-traces-and-attributed-tool-evidence` | `memory_observability` | 2/2 | 2/2 | 2/2 | 11 | 5 | 129,860 |
 | `mcpp007-mrtr-form-elicitation-and-guards` | `mcp_elicitation` | 1/1 | 2/2 | 1/1 | 14 | 7 | 158,052 |
+| `mcpp007-url-mode-elicitation-and-ssrf-guards` | `mcp_elicitation` | 1/1 | 1/1 | 1/1 | 7 | 4 | 83,198 |
 | `chntg001-telegram-dm-and-mob002-blind-relay` | `telegram_and_relay` | 2/2 | 2/2 | 2/2 | 3 | 1 | 35,229 |
 | `pro001-github-watches-quiet-and-f20-write-ahead` | `proactive_watches` | 1/1 | 4/4 | 1/1 | 4 | 1 | 36,360 |
 | `mem014-session-summary-hardening` | `session_summaries` | 2/2 | 2/2 | 2/2 | 16 | 1 | 183,502 |
 | `mob002-relaybridge-mcp-a2a-and-revocation` | `blind_relay` | 1/1 | 2/2 | 2/2 | 1 | 0 | 514 |
+| `mcpx002-hybrid-search-specialist-delegate-and-traces` | `inbound_bridge` | 1/1 | 2/2 | 3/3 | 7 | 3 | 44,034 |
+| `providers-local-cloud-and-acp-harness-isolation` | `providers_and_harnesses` | 1/1 | 3/3 | 2/2 | 3 | 0 | 35,381 |
 
 ## Not Covered Yet (Explicitly Deferred)
 

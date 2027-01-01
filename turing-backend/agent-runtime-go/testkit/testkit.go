@@ -7,7 +7,9 @@ import (
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/harnessworker"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/agent"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/harness"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/mcp"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/memory"
@@ -73,6 +75,12 @@ type WorkerConfig struct {
 	// EnableSessionSummaries opts into strictly local token-aware source-linked
 	// session summaries (MEM-014).
 	EnableSessionSummaries bool
+	// HarnessProfiles registers host-configured external agent harness profiles
+	// on the worker so tests can exercise local engines, cloud model providers,
+	// and external agent harnesses through one worker or alongside a dedicated
+	// harness worker.
+	HarnessProfiles  []harnessworker.Profile
+	HarnessMCPBridge *harnessworker.MCPBridgeConfig
 }
 
 type WorkerExecutor interface {
@@ -208,7 +216,22 @@ func RunWorker(ctx context.Context, cfg WorkerConfig) error {
 			extClient,
 		))
 	}
-	runtimeWorker := worker.New(generalAssistantWorkerOptions(cfg, executor.AdvertisedTools), runtimeClientAdapter{client: client}, executor)
+	if len(cfg.HarnessProfiles) > 0 {
+		reg, err := harness.NewRegistry(cfg.HarnessProfiles)
+		if err != nil {
+			return err
+		}
+		executor.SetHarnessRegistry(reg)
+		if cfg.HarnessMCPBridge != nil {
+			executor.SetHarnessMCPBridge(cfg.HarnessMCPBridge)
+		}
+	}
+	opts := generalAssistantWorkerOptions(cfg, executor.AdvertisedTools)
+	if advertised := executor.AdvertisedHarnessProfiles(); len(advertised) > 0 {
+		opts.SupportsAgentHarnesses = true
+		opts.AdvertisedHarnessProfiles = advertised
+	}
+	runtimeWorker := worker.New(opts, runtimeClientAdapter{client: client}, executor)
 	return runtimeWorker.Run(ctx)
 }
 
