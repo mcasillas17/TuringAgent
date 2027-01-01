@@ -50,6 +50,35 @@ brief is ambiguous, say what you assumed.
 	if got := ClassifyDefault("planner", []byte(currentResearch)); got != DefaultStatusCustom {
 		t.Fatalf("custom profile = %q, want %q", got, DefaultStatusCustom)
 	}
+	// Exact #150 Gmail-only inbox/AGENT.md classifies as unchanged_old_default.
+	oldInbox := `---
+name: Inbox
+emoji: "📨"
+description: Triages, summarizes and drafts your communication.
+version: 1
+model: ""
+tools:
+  - gmail.*
+skills: []
+memory: read
+requires:
+  - gmail.*
+---
+You are Inbox, a communication specialist working for Turing. You receive a
+brief, not a conversation. Triage, summarize and draft; never send, accept or
+delete anything on your own. You cannot ask the user questions; if the brief is
+ambiguous, say what you assumed.
+`
+	if got := ClassifyDefault("inbox", []byte(oldInbox)); got != DefaultStatusUnchangedOldDefault {
+		t.Fatalf("historical inbox = %q, want %q", got, DefaultStatusUnchangedOldDefault)
+	}
+	currentInbox, ok := ShippedTemplate("inbox")
+	if !ok {
+		t.Fatal("missing shipped inbox template")
+	}
+	if got := ClassifyDefault("inbox", []byte(currentInbox)); got != DefaultStatusCurrent {
+		t.Fatalf("current inbox = %q, want %q", got, DefaultStatusCurrent)
+	}
 }
 
 func TestProfileEditorCompareAndSetReadOnlyAndConfinement(t *testing.T) {

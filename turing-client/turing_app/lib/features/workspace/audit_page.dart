@@ -22,6 +22,7 @@ const List<String> _knownAuditActions = [
   'automation.tool.blocked',
   'automation.remote_egress_blocked',
   'automation.routing_unavailable',
+  'automation.blocked.database_locked',
   'unattended.quiet.changed',
   'watch.created',
   'watch.updated',
@@ -40,6 +41,13 @@ const List<String> _knownAuditActions = [
   'integration.connected',
   'integration.revoked',
   'integration.deleted',
+  'integration.oauth_client.registered',
+  'integration.oauth_client.revoked',
+  'integration.oauth_client.deleted',
+  'integration.oauth.auth_started',
+  'integration.oauth.authorized',
+  'integration.credential.rotated',
+  'connector.source_deleted',
   'mcp.server.registered',
   'mcp.server.enabled',
   'mcp.server.disabled',
@@ -52,6 +60,7 @@ const List<String> _knownAuditActions = [
   'mcp.server.oauth_updated',
   'mcp.server.oauth_cleared',
   'mcp.server.reimported',
+  'mcp.catalog.imported',
   'mcp.operation.started',
   'mcp.operation.updated',
   'mcp.operation.cancel_requested',
@@ -136,6 +145,44 @@ const List<String> _knownAuditActions = [
   'skill.import.discarded',
   'skill.import.rolled_back',
   'skill.document.saved',
+  'skill.catalog.staged',
+  'skill.proposal.created',
+  'skill.proposal.accepted',
+  'skill.proposal.rejected',
+  'skill.proposal.rolled_back',
+  'xtool.candidate.created',
+  'xtool.candidate.proposed',
+  'xtool.candidate.updated',
+  'xtool.candidate.approved',
+  'xtool.candidate.rejected',
+  'xtool.candidate.enabled',
+  'xtool.candidate.disabled',
+  'xtool.candidate.deleted',
+  'xtool.executed',
+  'retention.sweep.completed',
+  'database.encryption.migrated',
+  'database.encryption.rolled_back',
+  'database.key.rotated',
+  'database.legacy_skill_recovery.dropped',
+  'database.key_loss.recovered',
+  'database.retired',
+  'database.backup.created',
+  'database.predecessor.destroyed',
+  'voice.transcribed',
+  'voice.synthesized',
+  'attachment.uploaded',
+  'attachment.deleted',
+  'attachment.expired',
+  'attachment.cleanup.failed',
+  'reminder.created',
+  'reminder.updated',
+  'reminder.snoozed',
+  'reminder.completed',
+  'reminder.cancelled',
+  'reminder.deleted',
+  'local_import.committed',
+  'local_import.item_promoted',
+  'local_import.rolled_back',
   'server.settings.updated',
   'memory.enabled_changed',
   'memory.auto_extract.changed',
@@ -213,9 +260,12 @@ const Set<String> _dangerAuditActions = {
   'automation.tool.blocked',
   'automation.remote_egress_blocked',
   'automation.routing_unavailable',
+  'automation.blocked.database_locked',
   'mcp.elicitation.refused',
   'watch.suspended',
   'team.handoff.failed',
+  'database.retired',
+  'attachment.cleanup.failed',
   'session.artifact.cleanup.failed',
   'session.vault_artifact.cleanup.failed',
 };
@@ -265,16 +315,43 @@ const Set<String> _warningAuditActions = {
   'session.summary.invalidated',
   'skill.import.discarded',
   'skill.import.rolled_back',
+  'skill.proposal.created',
+  'skill.proposal.rejected',
+  'skill.proposal.rolled_back',
+  'xtool.candidate.created',
+  'xtool.candidate.proposed',
+  'xtool.candidate.updated',
+  'xtool.candidate.rejected',
+  'xtool.candidate.disabled',
+  'xtool.candidate.deleted',
+  'database.encryption.rolled_back',
+  'database.legacy_skill_recovery.dropped',
+  'database.key_loss.recovered',
+  'database.predecessor.destroyed',
+  'attachment.deleted',
+  'attachment.expired',
+  'reminder.snoozed',
+  'reminder.cancelled',
+  'reminder.deleted',
+  'integration.oauth_client.revoked',
+  'integration.oauth_client.deleted',
+  'integration.oauth.auth_started',
+  'connector.source_deleted',
+  'local_import.rolled_back',
   'server.settings.updated',
 };
 
 const Set<String> _successAuditActions = {
   'tool.call.after',
   'integration.connected',
+  'integration.oauth_client.registered',
+  'integration.oauth.authorized',
+  'integration.credential.rotated',
   'mcp.server.registered',
   'mcp.server.enabled',
   'mcp.server.headers_updated',
   'mcp.server.oauth_updated',
+  'mcp.catalog.imported',
   'mcp.operation.started',
   'mcp.operation.finished',
   'mcp.elicitation.submitted',
@@ -316,6 +393,23 @@ const Set<String> _successAuditActions = {
   'skill.import.staged',
   'skill.import.installed',
   'skill.document.saved',
+  'skill.catalog.staged',
+  'skill.proposal.accepted',
+  'xtool.candidate.approved',
+  'xtool.candidate.enabled',
+  'xtool.executed',
+  'retention.sweep.completed',
+  'database.encryption.migrated',
+  'database.key.rotated',
+  'database.backup.created',
+  'voice.transcribed',
+  'voice.synthesized',
+  'attachment.uploaded',
+  'reminder.created',
+  'reminder.updated',
+  'reminder.completed',
+  'local_import.committed',
+  'local_import.item_promoted',
   'webhook.created',
   'webhook.triggered',
   'a2a.peer.registered',
@@ -1515,6 +1609,11 @@ class _AuditEntryCard extends StatelessWidget {
     if (_dangerAuditActions.contains(action) ||
         (action == 'mcp.operation.finished' &&
             (status == 'failed' || status == 'unknown_outcome')) ||
+        (action == 'xtool.executed' &&
+            (status == 'error' ||
+                status == 'nonzero_exit' ||
+                status == 'timed_out' ||
+                status == 'output_limit_exceeded')) ||
         (action == 'inbound_mcp.tool.called' && status != 'ok') ||
         ((action == 'tool.call.after' || action == 'webhook.triggered') &&
             failedStatus)) {
@@ -1523,7 +1622,8 @@ class _AuditEntryCard extends StatelessWidget {
     if (action.startsWith('approval.') ||
         action.startsWith('memory.sensitivity.') ||
         _warningAuditActions.contains(action) ||
-        (action == 'mcp.operation.finished' && status == 'cancelled')) {
+        (action == 'mcp.operation.finished' && status == 'cancelled') ||
+        (action == 'xtool.executed' && status == 'cancelled')) {
       return palette.warning;
     }
     if (_successAuditActions.contains(action)) {
@@ -1566,7 +1666,18 @@ class _AuditEntryCard extends StatelessWidget {
     if (action.startsWith('message.') || action.startsWith('session.')) {
       return Icons.forum_outlined;
     }
-    if (action.startsWith('integration.')) return Icons.extension_outlined;
+    if (action.startsWith('integration.') || action.startsWith('connector.')) {
+      return Icons.extension_outlined;
+    }
+    if (action.startsWith('xtool.')) return Icons.terminal_outlined;
+    if (action.startsWith('retention.')) return Icons.auto_delete_outlined;
+    if (action.startsWith('database.')) {
+      return Icons.enhanced_encryption_outlined;
+    }
+    if (action.startsWith('voice.')) return Icons.graphic_eq_outlined;
+    if (action.startsWith('attachment.')) return Icons.attach_file_outlined;
+    if (action.startsWith('reminder.')) return Icons.notifications_outlined;
+    if (action.startsWith('local_import.')) return Icons.upload_file_outlined;
     if (action.startsWith('mcp.elicitation.')) return Icons.assignment_outlined;
     if (action.startsWith('mcp.operation.')) return Icons.sync_alt_outlined;
     if (action.startsWith('mcp.server.oauth_') ||
@@ -1960,12 +2071,37 @@ class _AuditPayloadSection extends StatelessWidget {
     if (action == 'server.settings.updated') {
       return l10n.auditFieldSettingsGroup;
     }
+    if (action.startsWith('skill.proposal.')) {
+      return l10n.auditFieldProposalKind;
+    }
+    if (action == 'database.backup.created') {
+      return l10n.auditFieldBackupId;
+    }
+    if (action.startsWith('database.')) {
+      return l10n.auditFieldOperationStage;
+    }
+    if (action.startsWith('attachment.')) {
+      return l10n.auditFieldAttachmentKind;
+    }
+    if (action.startsWith('reminder.')) {
+      return l10n.auditFieldTimezone;
+    }
     return l10n.auditFieldPhase;
+  }
+
+  String get _statusLabel {
+    if (action == 'attachment.uploaded' || action == 'attachment.expired') {
+      return l10n.auditFieldRetention;
+    }
+    return l10n.auditFieldStatus;
   }
 
   String get _providerLabel {
     if (action == 'session.summary.saved') {
       return l10n.auditFieldSummaryProvider;
+    }
+    if (action.startsWith('xtool.')) {
+      return l10n.auditFieldToolRuntime;
     }
     if (action.startsWith('memory.sensitivity.')) {
       return l10n.auditFieldDestinationType;
@@ -1982,6 +2118,12 @@ class _AuditPayloadSection extends StatelessWidget {
   String get _methodLabel {
     if (action == 'blind_relay.envelope.rejected') {
       return l10n.auditFieldRelayStageOrTarget;
+    }
+    if (action.startsWith('voice.') || action.startsWith('attachment.')) {
+      return l10n.auditFieldMimeType;
+    }
+    if (action.startsWith('local_import.')) {
+      return l10n.auditFieldImportFormat;
     }
     if (action.startsWith('mcp.elicitation.')) {
       return l10n.auditFieldElicitationMode;
@@ -2001,6 +2143,9 @@ class _AuditPayloadSection extends StatelessWidget {
 
   String get _reasonLabel {
     if (action == 'watch.suspended') return l10n.auditFieldSuspensionCause;
+    if (action.startsWith('retention.')) {
+      return l10n.auditFieldRetentionSummary;
+    }
     if (action.startsWith('inbound_mcp.') ||
         action.startsWith('inbound_a2a.') ||
         action.startsWith('blind_relay.') ||
@@ -2009,6 +2154,8 @@ class _AuditPayloadSection extends StatelessWidget {
         action.startsWith('device.') ||
         action.startsWith('mcp.elicitation.') ||
         action.startsWith('watch.') ||
+        action.startsWith('database.') ||
+        action == 'automation.blocked.database_locked' ||
         action == 'auth.failed') {
       return l10n.auditFieldDetailReason;
     }
@@ -2019,6 +2166,7 @@ class _AuditPayloadSection extends StatelessWidget {
     if (action.startsWith('watch.')) return l10n.auditFieldWatchId;
     if (action.startsWith('team.')) return l10n.auditFieldSpecialist;
     if (action.startsWith('skill.')) return l10n.auditFieldSkillId;
+    if (action == 'mcp.catalog.imported') return l10n.auditFieldCatalogEntryId;
     return l10n.auditFieldDisplayName;
   }
 
@@ -2042,7 +2190,16 @@ class _AuditPayloadSection extends StatelessWidget {
         action == 'memory.note.reverted') {
       return l10n.auditFieldRevisionRef;
     }
+    if (action.startsWith('skill.proposal.')) {
+      return l10n.auditFieldProposalId;
+    }
     if (action.startsWith('skill.')) return l10n.auditFieldImportOrRollbackId;
+    if (action == 'integration.oauth.auth_started') {
+      return l10n.auditFieldOAuthRegistrationId;
+    }
+    if (action.startsWith('local_import.')) {
+      return l10n.auditFieldImportId;
+    }
     return l10n.auditFieldRequestId;
   }
 
@@ -2208,7 +2365,7 @@ class _AuditPayloadSection extends StatelessWidget {
                 ),
               if (payload.status != null)
                 _DetailRow(
-                  label: l10n.auditFieldStatus,
+                  label: _statusLabel,
                   value: payload.status!,
                   palette: palette,
                   monospace: true,
@@ -2245,7 +2402,9 @@ class _AuditPayloadSection extends StatelessWidget {
                   label: _displayNameLabel,
                   value: payload.displayName!,
                   palette: palette,
-                  monospace: action.startsWith('watch.'),
+                  monospace:
+                      action.startsWith('watch.') ||
+                      action == 'mcp.catalog.imported',
                 ),
               if (payload.unattended != null)
                 _DetailRow(

@@ -135,24 +135,27 @@ Turing is the orchestrator agent. The specialists it can hand work to are
 profiles, one Markdown file each at `turing-backend/team/<id>/AGENT.md`: front
 matter names the model, tool patterns (the tool name without its server:
 `files.read`, not `files/files.read`), skills, memory access
-(`none`, `read` or `propose`), the tools it `requires`, and an optional
-`max_tool_calls`; the body is its instructions. The file starts with `---`
-front matter in which `name` and `description` are required, `emoji` and
-`version` are display-only, and an unknown key is an error. The folder name is
-the profile's ID: a lowercase letter, then lowercase letters, digits or hyphens,
-2–32 characters in all, and `turing` is reserved. The templates are the
-reference format to copy. A fresh install gets three, from
-`turing-backend/scripts/team-templates/`:
+(`none`, `read` or `propose`), the tools it `requires` (where `|` expresses an
+any-of alternative, such as `gmail.*|imap.*`, valid only in `requires` and
+rejected in `tools` and `skills`), and an optional `max_tool_calls`; the body is
+its instructions. The file starts with `---` front matter in which `name` and
+`description` are required, `emoji` and `version` are display-only, and an
+unknown key is an error. The folder name is the profile's ID: a lowercase
+letter, then lowercase letters, digits or hyphens, 2–32 characters in all, and
+`turing` is reserved. The templates are the reference format to copy. A fresh
+install gets three, from `turing-backend/scripts/team-templates/`:
 
 - 💻 **Dev** — `files.*`, `system.*` and `github.*`. GitHub calls leave the
   machine, so once GitHub is connected its card says it asks you before each
   task, and each task it is given waits for you to allow those tools or run
   without them.
-- 📨 **Inbox** — `gmail.*` only, and it requires it. Until you connect a Google
-  (Gmail) account, its card explains why it is unavailable; once connected,
-  enabled, and granted, it becomes Active with `gmail.list_messages`,
-  `gmail.get_message`, and `gmail.create_draft` under per-task egress consent
-  (drafts require approval and never auto-send).
+- 📨 **Inbox** — `gmail.*`, `imap.*`, `m365.*`, `gcal.*`, `caldav.*`, and
+  `slack.*`, requiring any one of them (`gmail.*|imap.*|m365.*|gcal.*|caldav.*|slack.*`).
+  Until you connect at least one mail, calendar, or Slack workspace account, its
+  card explains why it is unavailable; once any one of those providers is
+  connected, enabled, and granted, Inbox becomes Active with that provider's
+  tools under per-task egress consent (drafts and external writes require
+  approval and never auto-send).
 - 🔬 **Research** — memory search and read, `files.*`, skills, the time, and
   optional `web.*`, and asks for up to 12 tool calls per task (the worker's own
   per-run limit still applies). When `TURING_WEB_ENABLED=true`, web calls leave
@@ -169,9 +172,10 @@ matches the template, no new review is asked for, so a profile that was on can
 be Active again at once; otherwise it needs a new grant first. Dev and Research
 require nothing, so on and granted they are Active whenever a worker that
 speaks the team protocol serves their model and nothing else claims the name
-`team` (below); Inbox requires `gmail.*`, so its card lists that tool, and on and
-granted it shows Unavailable until it resolves. Turning it off keeps the
-grant, so turning it on again does not ask.
+`team` (below); Inbox requires any one of `caldav.*`, `gcal.*`, `gmail.*`,
+`imap.*`, `m365.*`, or `slack.*`, so on and granted it shows Unavailable until
+at least one resolves. Turning it off keeps the grant, so turning it on again
+does not ask.
 
 To forget one profile's setting and grant, stop the stack, back up
 `data/turing.db`, and run

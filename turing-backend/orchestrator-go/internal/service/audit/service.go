@@ -786,9 +786,18 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.ServerName = auditString(object, "serverName", maxAuditServerNameBytes)
 		payload.AutomationId = auditString(object, "automationId", maxAuditAutomationIDBytes)
 		payload.AutomationName = auditString(object, "automationName", maxAuditAutomationNameBytes)
-	case "integration.connected", "integration.revoked", "integration.deleted":
+	case "integration.connected", "integration.revoked", "integration.deleted",
+		"integration.oauth_client.registered", "integration.oauth_client.revoked",
+		"integration.oauth_client.deleted", "integration.oauth.authorized",
+		"integration.credential.rotated":
 		payload.Provider = auditString(object, "provider", maxAuditProviderBytes)
 		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
+	case "integration.oauth.auth_started":
+		payload.Provider = auditString(object, "provider", maxAuditProviderBytes)
+		payload.RequestId = auditString(object, "registrationId", maxAuditRequestIDBytes)
+		payload.Status = auditBoolStatus(object, "requiresReconsent", "reconsent_required", "initial_consent")
+	case "connector.source_deleted":
+		// Content-free lifecycle row; connection_id is in target.
 	case "auth.failed":
 		payload.Method = auditString(object, "method", maxAuditMethodBytes)
 		payload.RequestId = auditString(object, "requestId", maxAuditRequestIDBytes)
@@ -1201,6 +1210,46 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.Phase = auditString(object, "phase", maxAuditPhaseBytes)
 		payload.Status = auditString(object, "status", maxAuditStatusBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
+	case "voice.transcribed":
+		payload.Method = auditString(object, "mimeType", maxAuditMethodBytes)
+		payload.DurationMs = auditInt64(object, "latencyMs")
+		payload.Status = auditBoolStatus(object, "staged", "staged", "inline")
+	case "voice.synthesized":
+		payload.Method = auditString(object, "mimeType", maxAuditMethodBytes)
+		payload.DurationMs = auditInt64(object, "latencyMs")
+	case "attachment.uploaded":
+		payload.Phase = auditString(object, "kind", maxAuditPhaseBytes)
+		payload.Method = auditString(object, "mimeType", maxAuditMethodBytes)
+		payload.Status = auditString(object, "retention", maxAuditStatusBytes)
+	case "attachment.deleted":
+		payload.Phase = auditString(object, "kind", maxAuditPhaseBytes)
+	case "attachment.expired":
+		payload.Phase = auditString(object, "kind", maxAuditPhaseBytes)
+		payload.Status = auditString(object, "retention", maxAuditStatusBytes)
+	case "attachment.cleanup.failed":
+		payload.Status = auditString(object, "state", maxAuditStatusBytes)
+		payload.ErrorCode = auditString(object, "errorCode", maxAuditErrorCodeBytes)
+	case "reminder.created":
+		payload.Phase = auditString(object, "timezone", maxAuditPhaseBytes)
+		payload.Status = auditBoolStatus(object, "hasChannelTarget", "channel_targeted", "in_app_only")
+	case "reminder.updated":
+		payload.Phase = auditString(object, "timezone", maxAuditPhaseBytes)
+	case "reminder.snoozed", "reminder.completed", "reminder.cancelled":
+		if auditInt64(object, "stateVersion") != nil {
+			st := strings.TrimPrefix(action, "reminder.")
+			payload.Status = &st
+		}
+	case "reminder.deleted":
+		// Content-free metadata-only lifecycle row ({}); reminder_id is in target.
+	case "local_import.committed":
+		payload.Method = auditString(object, "format", maxAuditMethodBytes)
+	case "local_import.item_promoted":
+		payload.RequestId = auditString(object, "importId", maxAuditRequestIDBytes)
+	case "local_import.rolled_back":
+		if auditInt64(object, "inboxFilesRemoved") != nil || auditInt64(object, "beliefsRemoved") != nil {
+			st := "rolled_back"
+			payload.Status = &st
+		}
 	default:
 		// Unknown / future action: metadata only, no payload fields.
 	}

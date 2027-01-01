@@ -395,6 +395,45 @@ func TestMatchPattern(t *testing.T) {
 	}
 }
 
+func TestRequiresAnyOfDisjunctionCanonicalizationAndValidation(t *testing.T) {
+	a := scanOne(t, "---\nname: Inbox\ndescription: d\ntools: [gmail.*, imap.*, m365.*]\nrequires: [m365.*|gmail.*|imap.*|gmail.*]\n---\n")
+	if a.ParseError != "" {
+		t.Fatalf("unexpected parse error: %s", a.ParseError)
+	}
+	want := []string{"gmail.*|imap.*|m365.*"}
+	if !slices.Equal(a.Requires, want) {
+		t.Fatalf("Requires = %v, want %v", a.Requires, want)
+	}
+	b := scanOne(t, "---\nname: Inbox\ndescription: d\ntools: [gmail.*, imap.*, m365.*]\nrequires: [gmail.*|imap.*|m365.*]\n---\n")
+	if b.Revision != a.Revision {
+		t.Fatalf("reordering alternatives changed revision: %s vs %s", a.Revision, b.Revision)
+	}
+	if !MatchRequirement(a.Requires[0], "imap.list_messages") ||
+		!MatchRequirement(a.Requires[0], "m365.list_messages") ||
+		!MatchRequirement(a.Requires[0], "gmail.create_draft") ||
+		MatchRequirement(a.Requires[0], "slack.list_channels") {
+		t.Fatalf("MatchRequirement failed for %q", a.Requires[0])
+	}
+
+	invalidCases := map[string]string{
+		"empty leading alt":  "---\nname: R\ndescription: d\nrequires: ['|gmail.*']\n---\n",
+		"empty trailing alt": "---\nname: R\ndescription: d\nrequires: ['gmail.*|']\n---\n",
+		"empty middle alt":   "---\nname: R\ndescription: d\nrequires: ['gmail.*||imap.*']\n---\n",
+		"bare star alt":      "---\nname: R\ndescription: d\nrequires: ['gmail.*|*']\n---\n",
+		"spaced pipe":        "---\nname: R\ndescription: d\nrequires: ['gmail.* | imap.*']\n---\n",
+		"qualified alt":      "---\nname: R\ndescription: d\nrequires: ['gmail.*|integrations/imap.*']\n---\n",
+		"pipe in tools":      "---\nname: R\ndescription: d\ntools: ['gmail.*|imap.*']\n---\n",
+		"pipe in skills":     "---\nname: R\ndescription: d\nskills: ['writing/*|ops/*']\n---\n",
+	}
+	for name, content := range invalidCases {
+		t.Run(name, func(t *testing.T) {
+			if p := scanOne(t, content); p.ParseError == "" {
+				t.Fatalf("accepted invalid %s: %+v", name, p)
+			}
+		})
+	}
+}
+
 // The wire field is int32, and the hash covers the parsed value: a larger
 // limit would be granted under one number and shown in review as another.
 func TestScanAcceptsTheLargestToolCallLimitTheWireCarries(t *testing.T) {

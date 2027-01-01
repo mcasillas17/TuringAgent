@@ -644,7 +644,7 @@ func TestModelSurfaceContractAndRatchet(t *testing.T) {
 			Provider:            turingv1.IntegrationProvider_INTEGRATION_PROVIDER_GOOGLE_WORKSPACE,
 			DisplayName:         "Eval Gmail Surface",
 			AccountLabel:        "owner@example.com",
-			Credential:          fmt.Sprintf(`{"client_id":"cid-surf","client_secret":%q,"refresh_token":%q}`, gmailClientSecret, gmailRefresh),
+			Credential:          fmt.Sprintf(`{"client_id":"cid-surf","client_secret":%q,"refresh_token":%q,"scopes":["https://www.googleapis.com/auth/gmail.readonly","https://www.googleapis.com/auth/gmail.compose"]}`, gmailClientSecret, gmailRefresh),
 			ConsentAcknowledged: true,
 		}); err != nil {
 			t.Fatalf("ConnectAccount(google_workspace): %v", err)

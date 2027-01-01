@@ -1070,7 +1070,7 @@ class AgentProfileGrantSheet extends StatelessWidget {
             ),
             _GrantRow(
               label: 'Tools it requires',
-              value: _listOrNone(profile.requires),
+              value: _formatRequires(profile.requires),
             ),
             _GrantRow(
               label: 'Tools it would get now',
@@ -1137,6 +1137,16 @@ class AgentProfileGrantSheet extends StatelessWidget {
 
   static String _listOrNone(List<String> values) =>
       values.isEmpty ? 'None' : values.join(', ');
+
+  static String _formatRequires(List<String> values) {
+    if (values.isEmpty) return 'None';
+    return values
+        .map((entry) {
+          if (!entry.contains('|')) return entry;
+          return 'any of ${entry.split('|').join(', ')}';
+        })
+        .join('; ');
+  }
 
   static String _limitText({
     required int declared,

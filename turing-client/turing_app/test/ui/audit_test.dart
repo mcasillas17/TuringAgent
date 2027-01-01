@@ -2142,6 +2142,508 @@ void main() {
       },
     );
   });
+
+  group(
+    'Wave 6 xtool.*, skill.proposal.*, retention.*, database.*, voice.*, attachment.*, reminder.*, oauth, and local_import.* audit entries',
+    () {
+      testWidgets(
+        'renders Wave 6 labels, families, icons, accents, context-accurate payload fields, and filter quick-picks',
+        (tester) async {
+          final api = _FakeAuditApi()
+            ..pages = [
+              AuditEntryPage(
+                entries: [
+                  _entry(
+                    auditId: 'xt_prop',
+                    action: 'xtool.candidate.proposed',
+                    actorType: 'runtime',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      toolName: 'xtools.csv_sum',
+                      provider: 'python3',
+                      status: 'pending_review',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'xt_ok',
+                    action: 'xtool.executed',
+                    actorType: 'runtime',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      toolName: 'xtools.csv_sum',
+                      provider: 'python3',
+                      status: 'succeeded',
+                      durationMs: 42,
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'xt_cxl',
+                    action: 'xtool.executed',
+                    actorType: 'runtime',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      toolName: 'xtools.csv_sum',
+                      provider: 'python3',
+                      status: 'cancelled',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'xt_to',
+                    action: 'xtool.executed',
+                    actorType: 'runtime',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      toolName: 'xtools.csv_sum',
+                      provider: 'python3',
+                      status: 'timed_out',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'sk_prop',
+                    action: 'skill.proposal.created',
+                    actorType: 'runtime',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      displayName: 'engineering/pr-review',
+                      phase: 'candidate',
+                      requestId: 'sklprop_9',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'mcp_cat',
+                    action: 'mcp.catalog.imported',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      serverName: 'github-remote',
+                      displayName: 'mcp:official/github-remote',
+                      mcpServerTier: 'remote_url',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'ret_sw',
+                    action: 'retention.sweep.completed',
+                    actorType: 'system',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      status: 'completed',
+                      reason: 'events=3 audit=1',
+                      durationMs: 14,
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'db_mig',
+                    action: 'database.encryption.migrated',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      phase: 'encrypt',
+                      status: 'completed',
+                      reason: 'tables=10 rows=25',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'db_ret',
+                    action: 'database.retired',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      phase: 'retire',
+                      status: 'retired',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'v_stt',
+                    action: 'voice.transcribed',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      method: 'audio/wav',
+                      status: 'staged',
+                      durationMs: 210,
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'att_up',
+                    action: 'attachment.uploaded',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      phase: 'image',
+                      method: 'image/png',
+                      status: 'session',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'rem_cr',
+                    action: 'reminder.created',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      phase: 'America/Los_Angeles',
+                      status: 'channel_targeted',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'oauth_st',
+                    action: 'integration.oauth.auth_started',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      provider: 'microsoft_365',
+                      requestId: 'oauthcli_7',
+                      status: 'initial_consent',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'imp_cm',
+                    action: 'local_import.committed',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      method: 'chatgpt',
+                    ),
+                  ),
+                ],
+              ),
+            ];
+
+          await pumpAudit(tester, api, size: const Size(1200, 1800));
+          await tester.pumpAndSettle();
+
+          final palette = AppColors.of(tester.element(find.byType(AuditPage)));
+          Icon iconInRow(String rowKey) => tester.widget<Icon>(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey(rowKey)),
+                  matching: find.byType(Icon),
+                )
+                .first,
+          );
+
+          expect(find.text('Custom tool candidate proposed'), findsOneWidget);
+          expect(find.text('Custom tool executed'), findsNWidgets(3));
+          expect(find.text('Skill proposal created'), findsOneWidget);
+          expect(find.text('Curated MCP server imported'), findsOneWidget);
+          expect(find.text('Retention sweep completed'), findsOneWidget);
+          expect(find.text('Database encryption migrated'), findsOneWidget);
+          expect(
+            find.text('Database cryptographically retired'),
+            findsOneWidget,
+          );
+          expect(find.text('Local audio transcribed'), findsOneWidget);
+          expect(find.text('Attachment uploaded'), findsOneWidget);
+          expect(find.text('Reminder created'), findsOneWidget);
+          expect(find.text('Integration OAuth started'), findsOneWidget);
+          expect(find.text('Local memory import committed'), findsOneWidget);
+
+          expect(iconInRow('audit-row-0-xt_prop').icon, Icons.terminal_outlined);
+          expect(iconInRow('audit-row-0-xt_prop').color, palette.warning);
+          expect(iconInRow('audit-row-1-xt_ok').color, palette.success);
+          expect(iconInRow('audit-row-2-xt_cxl').color, palette.warning);
+          expect(iconInRow('audit-row-3-xt_to').color, palette.danger);
+          expect(
+            iconInRow('audit-row-6-ret_sw').icon,
+            Icons.auto_delete_outlined,
+          );
+          expect(iconInRow('audit-row-6-ret_sw').color, palette.success);
+          expect(
+            iconInRow('audit-row-7-db_mig').icon,
+            Icons.enhanced_encryption_outlined,
+          );
+          expect(iconInRow('audit-row-7-db_mig').color, palette.success);
+          expect(iconInRow('audit-row-8-db_ret').color, palette.danger);
+          expect(
+            iconInRow('audit-row-9-v_stt').icon,
+            Icons.graphic_eq_outlined,
+          );
+          expect(iconInRow('audit-row-9-v_stt').color, palette.success);
+          expect(
+            iconInRow('audit-row-10-att_up').icon,
+            Icons.attach_file_outlined,
+          );
+          expect(
+            iconInRow('audit-row-11-rem_cr').icon,
+            Icons.notifications_outlined,
+          );
+          expect(
+            iconInRow('audit-row-13-imp_cm').icon,
+            Icons.upload_file_outlined,
+          );
+
+          // Expand rows to verify context-accurate redacted payload field labels.
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-1-xt_ok')));
+          final xtRow = find.byKey(const ValueKey('audit-row-1-xt_ok'));
+          expect(
+            find.descendant(of: xtRow, matching: find.text('Tool runtime')),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: xtRow, matching: find.text('python3')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-4-sk_prop')));
+          final skRow = find.byKey(const ValueKey('audit-row-4-sk_prop'));
+          expect(
+            find.descendant(of: skRow, matching: find.text('Proposal kind')),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: skRow, matching: find.text('Proposal ID')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-5-mcp_cat')));
+          final catRow = find.byKey(const ValueKey('audit-row-5-mcp_cat'));
+          expect(
+            find.descendant(of: catRow, matching: find.text('Catalog entry')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-6-ret_sw')));
+          final retRow = find.byKey(const ValueKey('audit-row-6-ret_sw'));
+          expect(
+            find.descendant(of: retRow, matching: find.text('Sweep summary')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-7-db_mig')));
+          final dbRow = find.byKey(const ValueKey('audit-row-7-db_mig'));
+          expect(
+            find.descendant(of: dbRow, matching: find.text('Operation')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-9-v_stt')));
+          final voiceRow = find.byKey(const ValueKey('audit-row-9-v_stt'));
+          expect(
+            find.descendant(of: voiceRow, matching: find.text('MIME type')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-10-att_up')));
+          final attRow = find.byKey(const ValueKey('audit-row-10-att_up'));
+          expect(
+            find.descendant(of: attRow, matching: find.text('Attachment kind')),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: attRow, matching: find.text('Retention')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-11-rem_cr')));
+          final remRow = find.byKey(const ValueKey('audit-row-11-rem_cr'));
+          expect(
+            find.descendant(of: remRow, matching: find.text('Timezone')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-12-oauth_st')));
+          final oauthRow = find.byKey(const ValueKey('audit-row-12-oauth_st'));
+          expect(
+            find.descendant(
+              of: oauthRow,
+              matching: find.text('OAuth registration ID'),
+            ),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-13-imp_cm')));
+          final impRow = find.byKey(const ValueKey('audit-row-13-imp_cm'));
+          expect(
+            find.descendant(of: impRow, matching: find.text('Import format')),
+            findsOneWidget,
+          );
+
+          // Quick-pick voice.transcribed and xtool.executed from filter menu.
+          await tapVisible(
+            tester,
+            find.byKey(const ValueKey('audit-action-picker')),
+          );
+          await tapVisible(tester, find.text('voice.transcribed').last);
+          expect(api.calls.last.action, 'voice.transcribed');
+
+          await tapVisible(
+            tester,
+            find.byKey(const ValueKey('audit-action-picker')),
+          );
+          await tapVisible(tester, find.text('xtool.executed').last);
+          expect(api.calls.last.action, 'xtool.executed');
+        },
+      );
+
+      testWidgets(
+        'renders Wave 6 danger/warning accents, Backup ID, Import ID, and connector icon',
+        (tester) async {
+          final api = _FakeAuditApi()
+            ..pages = [
+              AuditEntryPage(
+                entries: [
+                  _entry(
+                    auditId: 'xt_err',
+                    action: 'xtool.executed',
+                    actorType: 'runtime',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      toolName: 'xtools.csv_sum',
+                      provider: 'python3',
+                      status: 'error',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'xt_nz',
+                    action: 'xtool.executed',
+                    actorType: 'runtime',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      toolName: 'xtools.csv_sum',
+                      provider: 'python3',
+                      status: 'nonzero_exit',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'xt_lim',
+                    action: 'xtool.executed',
+                    actorType: 'runtime',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      toolName: 'xtools.csv_sum',
+                      provider: 'python3',
+                      status: 'output_limit_exceeded',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'db_bkp',
+                    action: 'database.backup.created',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      phase: 'bkp_20270101',
+                      status: 'completed',
+                      reason: 'encrypted=true',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'auto_lk',
+                    action: 'automation.blocked.database_locked',
+                    actorType: 'system',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      status: 'blocked',
+                      reason: 'automation_blocked_database_locked',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'att_fail',
+                    action: 'attachment.cleanup.failed',
+                    actorType: 'system',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      status: 'delete_failed',
+                      errorCode: 'attachment_artifact_cleanup_failed',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'rem_snz',
+                    action: 'reminder.snoozed',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      status: 'snoozed',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'rem_cxl',
+                    action: 'reminder.cancelled',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      status: 'cancelled',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'conn_del',
+                    action: 'connector.source_deleted',
+                    actorType: 'client',
+                  ),
+                  _entry(
+                    auditId: 'imp_prom',
+                    action: 'local_import.item_promoted',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      requestId: 'imp_42',
+                    ),
+                  ),
+                  _entry(
+                    auditId: 'imp_rb',
+                    action: 'local_import.rolled_back',
+                    actorType: 'client',
+                    payload: const AuditPayload(
+                      state: AuditPayloadState.present,
+                      status: 'rolled_back',
+                    ),
+                  ),
+                ],
+              ),
+            ];
+
+          await pumpAudit(tester, api, size: const Size(1200, 1800));
+          await tester.pumpAndSettle();
+
+          final palette = AppColors.of(tester.element(find.byType(AuditPage)));
+          Icon iconInRow(String rowKey) => tester.widget<Icon>(
+            find
+                .descendant(
+                  of: find.byKey(ValueKey(rowKey)),
+                  matching: find.byType(Icon),
+                )
+                .first,
+          );
+
+          expect(iconInRow('audit-row-0-xt_err').color, palette.danger);
+          expect(iconInRow('audit-row-1-xt_nz').color, palette.danger);
+          expect(iconInRow('audit-row-2-xt_lim').color, palette.danger);
+          expect(iconInRow('audit-row-3-db_bkp').color, palette.success);
+          expect(iconInRow('audit-row-4-auto_lk').color, palette.danger);
+          expect(iconInRow('audit-row-5-att_fail').color, palette.danger);
+          expect(iconInRow('audit-row-6-rem_snz').color, palette.warning);
+          expect(iconInRow('audit-row-7-rem_cxl').color, palette.warning);
+          expect(
+            iconInRow('audit-row-8-conn_del').icon,
+            Icons.extension_outlined,
+          );
+          expect(iconInRow('audit-row-8-conn_del').color, palette.warning);
+          expect(iconInRow('audit-row-9-imp_prom').color, palette.success);
+          expect(iconInRow('audit-row-10-imp_rb').color, palette.warning);
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-3-db_bkp')));
+          final bkpRow = find.byKey(const ValueKey('audit-row-3-db_bkp'));
+          expect(
+            find.descendant(of: bkpRow, matching: find.text('Backup ID')),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: bkpRow, matching: find.text('bkp_20270101')),
+            findsOneWidget,
+          );
+
+          await tapVisible(tester, find.byKey(const ValueKey('audit-row-9-imp_prom')));
+          final promRow = find.byKey(const ValueKey('audit-row-9-imp_prom'));
+          expect(
+            find.descendant(of: promRow, matching: find.text('Import ID')),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: promRow, matching: find.text('imp_42')),
+            findsOneWidget,
+          );
+        },
+      );
+    },
+  );
 }
 
 AuditEntry _entry({

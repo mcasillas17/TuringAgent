@@ -52,8 +52,8 @@ func TestShippedSeedTemplatesLoadAsSpecified(t *testing.T) {
 			memory: MemoryNone,
 		},
 		"inbox": {
-			tools:    []string{"gmail.*"},
-			requires: []string{"gmail.*"},
+			tools:    []string{"caldav.*", "gcal.*", "gmail.*", "imap.*", "m365.*", "slack.*"},
+			requires: []string{"caldav.*|gcal.*|gmail.*|imap.*|m365.*|slack.*"},
 			memory:   MemoryRead,
 		},
 		"research": {
