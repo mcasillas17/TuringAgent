@@ -39,20 +39,21 @@ func documentationPreparationProblem(data []byte) string {
 	if err := yaml.Unmarshal(data, &workflow); err != nil {
 		return "malformed workflow"
 	}
-	job, exists := workflow.Jobs["go"]
+	job, exists := workflow.Jobs["docs-guards"]
 	if !exists {
-		return "missing root Go job"
+		return "missing documentation guards job"
 	}
 	if !unconditionalPreparationSetting(job.If, true) || !unconditionalPreparationSetting(job.Continue, false) {
-		return "root Go job must be unconditional and gating"
+		return "documentation guards job must be unconditional and gating"
 	}
 	if job.Needs.Kind != 0 && (job.Needs.Kind != yaml.SequenceNode || len(job.Needs.Content) != 0) {
-		return "root Go job must not depend on an unmodeled job"
+		return "documentation guards job must not depend on an unmodeled job"
 	}
 	setup, preparation, tests := -1, -1, -1
-	const downloads = "(cd turing-backend/mcp-files && go mod download)\n(cd turing-backend/mcp-system && go mod download)"
+	const downloads = "go mod download\n(cd turing-backend/mcp-files && go mod download)\n(cd turing-backend/mcp-system && go mod download)"
+	const docsTestCommand = "go test -tags sqlite_fts5 ./tools/docs -count=1"
 	for index, step := range job.Steps {
-		if strings.TrimSpace(step.Run) == downloads || strings.TrimSpace(step.Run) == "go test -tags sqlite_fts5 -race ./... -count=1" {
+		if strings.TrimSpace(step.Run) == downloads || strings.TrimSpace(step.Run) == docsTestCommand {
 			shell := preparationSetting(step.Settings.Shell, job.Defaults.Run.Shell, workflow.Defaults.Run.Shell)
 			if shell.Kind != 0 && (shell.Tag != "!!str" || (shell.Value != "bash" && shell.Value != "sh")) {
 				return "unmodeled preparation/test execution shell"
@@ -84,15 +85,15 @@ func documentationPreparationProblem(data []byte) string {
 			}
 			preparation = index
 		}
-		if strings.TrimSpace(step.Run) == "go test -tags sqlite_fts5 -race ./... -count=1" {
+		if strings.TrimSpace(step.Run) == docsTestCommand {
 			if !unconditionalPreparationSetting(step.If, true) || !unconditionalPreparationSetting(step.Continue, false) {
-				return "root tests must be unconditional and gating"
+				return "documentation tests must be unconditional and gating"
 			}
 			tests = index
 		}
 	}
 	if setup < 0 || preparation <= setup || tests <= preparation {
-		return "require active setup, module preparation and root tests in order"
+		return "require active setup, module preparation and documentation tests in order"
 	}
 	return ""
 }
@@ -122,22 +123,23 @@ func TestDocumentationPreparationFixtures(t *testing.T) {
 	for _, fixture := range []struct{ name, old, replacement, want string }{
 		{"baseline", "", "", ""},
 		{"commented cache path", "            turing-backend/mcp-system/go.sum", "            # turing-backend/mcp-system/go.sum", "cache paths"},
+		{"missing root download", "          go mod download\n", "", "module preparation"},
 		{"commented download", "          (cd turing-backend/mcp-files && go mod download)", "          # (cd turing-backend/mcp-files && go mod download)", "module preparation"},
 		{"conditional preparation", "- name: Prepare documentation guard module caches", "- name: Prepare documentation guard module caches\n        if: false", "unconditional"},
 		{"ignored preparation error", "- name: Prepare documentation guard module caches", "- name: Prepare documentation guard module caches\n        continue-on-error: true", "gating"},
-		{"disabled root job", "  go:\n", "  go:\n    if: false\n", "root Go job"},
-		{"non-gating root job", "  go:\n", "  go:\n    continue-on-error: true\n", "root Go job"},
+		{"disabled docs-guards job", "  docs-guards:\n", "  docs-guards:\n    if: false\n", "documentation guards job"},
+		{"non-gating docs-guards job", "  docs-guards:\n", "  docs-guards:\n    continue-on-error: true\n", "documentation guards job"},
 		{"disabled setup", "- name: Set up Go", "- name: Set up Go\n        if: false", "setup-go"},
 		{"disabled cache", "cache: true", "cache: false", "caching enabled"},
-		{"disabled root tests", "- name: Run Go race tests", "- name: Run Go race tests\n        if: false", "root tests"},
-		{"non-gating root tests", "- name: Run Go race tests", "- name: Run Go race tests\n        continue-on-error: true", "root tests"},
-		{"dependent root job", "  go:\n", "  go:\n    needs: optional\n", "unmodeled job"},
+		{"disabled docs tests", "- name: Run documentation and version guards", "- name: Run documentation and version guards\n        if: false", "documentation tests"},
+		{"non-gating docs tests", "- name: Run documentation and version guards", "- name: Run documentation and version guards\n        continue-on-error: true", "documentation tests"},
+		{"dependent docs-guards job", "  docs-guards:\n", "  docs-guards:\n    needs: optional\n", "unmodeled job"},
 		{"custom prep shell", "- name: Prepare documentation guard module caches", "- name: Prepare documentation guard module caches\n        shell: 'true {0}'", "execution shell"},
-		{"custom root defaults", "  go:\n", "  go:\n    defaults:\n      run:\n        shell: 'true {0}'\n", "execution shell"},
+		{"custom docs-guards defaults", "  docs-guards:\n", "  docs-guards:\n    defaults:\n      run:\n        shell: 'true {0}'\n", "execution shell"},
 		{"wrong prep directory", "- name: Prepare documentation guard module caches", "- name: Prepare documentation guard module caches\n        working-directory: /tmp", "root directory"},
 		{"workflow shell", "jobs:\n", "defaults:\n  run:\n    shell: 'true {0}'\njobs:\n", "execution shell"},
 		{"workflow directory", "jobs:\n", "defaults:\n  run:\n    working-directory: /tmp\njobs:\n", "root directory"},
-		{"job directory", "  go:\n", "  go:\n    defaults:\n      run:\n        working-directory: /tmp\n", "root directory"},
+		{"job directory", "  docs-guards:\n", "  docs-guards:\n    defaults:\n      run:\n        working-directory: /tmp\n", "root directory"},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			source := string(baseline)

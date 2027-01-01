@@ -213,9 +213,10 @@ storage (`PairedDeviceStorage`), the **Pair this device** onboarding/Settings
 flow (JSON pairing bundle or manual fields), custom trusted CA PEM / SHA-256
 certificate fingerprint pinning (`TlsTrustStorage`), non-loopback `https://`
 enforcement, proactive and resume-triggered short-lived token rotation, and
-explicit revocation/offline recovery banners. Mutual-TLS client certificate
-presentation, Android release distribution signing keys, mobile CI builds,
-physical-device hardware sign-off, and private hub reachability (`MOB-002`)
-remain separate follow-up work; non-loopback clients must never use
+explicit revocation/offline recovery banners. Mutual-TLS client certificate presentation, Android release distribution signing
+keys, iOS CI builds, and physical-device hardware sign-off remain separate
+follow-up work (Android debug APK pre-releases ship via
+`.github/workflows/android-debug-apk.yml` and `MOB-002` blind relay is shipped);
+non-loopback clients must never use
 `TURING_CLIENT_API_KEY`, which the TLS listener refuses from non-loopback
 peers.

@@ -3,6 +3,8 @@ set -euo pipefail
 
 emit_all_true() {
   cat <<'EOF'
+go=true
+go_sqlcipher=true
 flutter=true
 mcp_files=true
 mcp_system=true
@@ -12,6 +14,8 @@ EOF
 
 classify_paths() {
   local saw_any=0
+  local go=false
+  local go_sqlcipher=false
   local flutter=false
   local mcp_files=false
   local mcp_system=false
@@ -24,10 +28,29 @@ classify_paths() {
 
     case "$path" in
       .github/workflows/ci.yml|.github/scripts/ci-changes.sh)
+        go=true
+        go_sqlcipher=true
         flutter=true
         mcp_files=true
         mcp_system=true
         lint=true
+        ;;
+    esac
+
+    case "$path" in
+      turing-backend/mcp-files/Dockerfile|turing-backend/mcp-system/Dockerfile|turing-backend/mcp-files/cmd/server/testdata/*|turing-backend/mcp-system/cmd/server/testdata/*)
+        go=true
+        ;;
+      turing-backend/mcp-files/*|turing-backend/mcp-system/*|tools/docs/*)
+        ;;
+      turing-backend/*|gen/*|proto/*|tools/*|go.mod|go.sum|.dockerignore|.gitignore|data.backup-*|data.worktree-backup-*)
+        go=true
+        ;;
+    esac
+
+    case "$path" in
+      turing-backend/orchestrator-go/*|turing-backend/internal/*|turing-backend/approvalpreview/*|turing-backend/mcpwire/*|tools/sqlcipher/*|gen/*|proto/*|go.mod|go.sum)
+        go_sqlcipher=true
         ;;
     esac
 
@@ -41,9 +64,7 @@ classify_paths() {
       turing-backend/mcp-system/*)
         mcp_system=true
         ;;
-      turing-backend/scripts/*|turing-backend/turing)
-        ;;
-      turing-backend/*|gen/*|proto/*|go.mod|go.sum)
+      turing-backend/mcp-files/*|turing-backend/approvalpreview/*|turing-backend/mcpwire/*|turing-backend/orchestrator-go/*|turing-backend/internal/*|gen/*|proto/*|go.mod|go.sum)
         mcp_files=true
         ;;
     esac
@@ -60,6 +81,8 @@ classify_paths() {
     return 0
   fi
 
+  printf 'go=%s\n' "$go"
+  printf 'go_sqlcipher=%s\n' "$go_sqlcipher"
   printf 'flutter=%s\n' "$flutter"
   printf 'mcp_files=%s\n' "$mcp_files"
   printf 'mcp_system=%s\n' "$mcp_system"

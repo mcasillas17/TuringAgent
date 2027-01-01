@@ -172,8 +172,8 @@ probe are not live end-to-end product proof; see
 | agent-delegation | shipped | Outbound A2A v1.0 client (`A2A-001`), opt-in loopback inbound A2A v1.0 server (`A2A-002`), remote-model specialists under per-task child egress consent, and orchestrator-brokered specialist requests (`AGT-004` `team.ask` with private-to-egress flow-taint and cycle/depth/tree budgets) are shipped; vendor product-conversation access remains separate. |
 | github-tools | shipped | Connected GitHub credentials support issue listing/reading, file reading and issue comments under egress and approval policy. |
 | other-integration-tools | shipped | All seven built-in account providers are shipped under per-run egress consent, default `approval_required` policy with argument-bound write previews, user-owned OAuth (`INT-002`), reversible local imports (`CON-003`), shared connector lifecycle & source deletion (`CON-004`), and `MEM-017` private-event/restricted-file `local_only` sensitivity: Google Workspace (`gmail.list_messages`, `gmail.get_message`, `gmail.create_draft`, `gcal.list_calendars`, `gcal.list_events`, `gcal.get_event`, `gcal.create_event`, `gdrive.list_files`, `gdrive.get_file_metadata`, `gdrive.read_file_text` with product-separated, independently revocable OAuth scopes and per-product endpoints), Microsoft 365 (`m365.list_messages`, `m365.get_message`, `m365.create_draft`, `m365.list_events`, `m365.get_event`, `m365.list_files`, `m365.read_file_text` under explicit Entra tenant/account identity and platform retention disclosure), Slack workspace account (`slack.list_channels`, `slack.search_messages`, `slack.read_thread`, `slack.post_message`, strictly isolated from `CHN-SL-001` Slack DM Channel Gateway credentials), Mail (IMAP over TLS), Calendar (CalDAV with ETags), and Notion (shared pages). Earlier-release rows lacking current tool consent remain inert until reconnected while staying available for explicit local revoke/remove. |
-| mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, and compact viewport tests (`360×780`, `390×844`, `740×360`). Android release distribution signing keys, mobile CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
-| mobile-reachability | shipped | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active); MOB-001 (#247) shipped mobile packaging/pairing UX; and MOB-002 shipped end-to-end: standalone opaque-envelope blind relay (`cmd/turing-relay` `serve` + `edge-proxy`, #244/#252), opt-in outbound-only orchestrator hub bridge (`TURING_BLIND_RELAY_ENABLED`, `service/relaybridge`, zero public port), and native pure-Dart Flutter blind-relay client transport (`BlindRelayCrypto`, `BlindRelayClient`, `BlindRelayGrpcChannel`, opt-in `BlindRelayStorage`, Settings **Private relay (MOB-002)** card, and shell outage/revoked banners with verified Go↔Dart interop vectors). Compose stays strictly loopback-only (`127.0.0.1`) by default; release distribution signing keys, mobile CI builds, and manual physical-device sign-off remain separate. |
+| mobile-client | shipped | MOB-001: Android/iOS client packaging (`dev.turingagent.app`, release `INTERNET`, Android `network_security_config.xml` + `allowBackup="false"`, strict iOS ATS), non-loopback `https://` enforcement, custom CA PEM / SHA-256 certificate pinning, on-device RFC 8032 Ed25519 SEC-001 pairing, short-lived token rotation, revocation recovery, `WidgetsBindingObserver` resume resync, compact viewport tests (`360×780`, `390×844`, `740×360`), and Android debug APK CI build/pre-release (`.github/workflows/android-debug-apk.yml`). Android release distribution signing keys, iOS CI builds, manual physical-device sign-off, and private hub reachability (`MOB-002`) remain separate. |
+| mobile-reachability | shipped | SEC-001 (#210) shipped per-device Ed25519 identity, scoped short-lived tokens, revocation, and opt-in public TLS/mTLS (confining the desktop key to loopback when TLS is active); MOB-001 (#247) shipped mobile packaging/pairing UX; and MOB-002 shipped end-to-end: standalone opaque-envelope blind relay (`cmd/turing-relay` `serve` + `edge-proxy`, #244/#252), opt-in outbound-only orchestrator hub bridge (`TURING_BLIND_RELAY_ENABLED`, `service/relaybridge`, zero public port), and native pure-Dart Flutter blind-relay client transport (`BlindRelayCrypto`, `BlindRelayClient`, `BlindRelayGrpcChannel`, opt-in `BlindRelayStorage`, Settings **Private relay (MOB-002)** card, and shell outage/revoked banners with verified Go↔Dart interop vectors). Compose stays strictly loopback-only (`127.0.0.1`) by default; Android debug APK pre-releases ship via `.github/workflows/android-debug-apk.yml`, while release distribution signing keys, iOS CI builds, and manual physical-device sign-off remain separate. |
 <!-- status-guard:end -->
 
 ### Additional shipped capabilities
@@ -227,7 +227,7 @@ contract) are shipped on the inspected baseline.
 ### Not implemented
 
 - live-model evaluation runs gating default-on delegation and default worker concurrency > 1 (deterministic `EVAL-001`/`EVAL-001a` and `AGT-000` SQLite/lease benchmarks are shipped);
-- Android release distribution signing keys, dedicated mobile CI builds, and manual physical-device hardware sign-off (`MOB-001` packaging/pairing, `SEC-001` device identity/TLS, and `MOB-002` Go relay/hub bridge + native Flutter/Dart blind-relay client transport are shipped while Compose stays loopback-only by default);
+- Android release distribution signing keys, iOS CI builds, and manual physical-device hardware sign-off (`MOB-001` packaging/pairing, Android debug APK CI builds/pre-releases via `.github/workflows/android-debug-apk.yml`, `SEC-001` device identity/TLS, and `MOB-002` Go relay/hub bridge + native Flutter/Dart blind-relay client transport are shipped while Compose stays loopback-only by default);
 - WhatsApp or Teams channels (opt-in outbound-only Slack Socket Mode DM adapter, Telegram Bot API long-polling DM adapter in #244, and service-scoped Channel Gateway are shipped);
 - URL-mode MCP elicitation — opt-in user-answered MCP form elicitation (`MCPP-007`) shipped in #248, and the opt-in local loopback/stdio ACP editor adapter (`ACP-001`, `turing-backend/cmd/turing-acp`) is shipped;
 - dedicated container/microVM process, filesystem, and network-namespace isolation for custom executable tools (`XTOOL-001`–`002` — opt-in candidate staging, hash-bound review/approval, `F7` empty-allowlist env scrubbing, ephemeral `0700` subprocess runner, and `TUR-021` approval previews shipped behind `TURING_XTOOLS_ENABLED=false`, while separate-UID container/cgroup/netns isolation, automated sandbox test fixtures, and one-click revision rollback remain pending); curated registry discovery (`CON-REG-001`), quarantine-only self-authored skill candidates (`SKL-003`), and hash-bound skill improvement proposals (`SKL-004`) are shipped;
@@ -249,7 +249,7 @@ inventory; the example wording itself is not machine-checked.
 | "Run this report every morning." | Partial | The automation runs under its exact allowlist, attended-first claims, quiet switch, and optional owner-DM result routing (`PRS-001`), while push notification delivery to mobile (`MOB-001`) remains pending. |
 | "Ask Claude/Gemini/ChatGPT instead." | Partial | Native Anthropic Messages, Google Gemini, OpenAI Responses, and OpenAI-compatible remote model endpoints answer under per-run disclosure with per-agent budgets; this is model inference, not a conversation with another agent product. |
 | "Delegate this coding task to Copilot." | Partial | Outbound A2A v1.0 peers (`A2A-001`), opt-in loopback inbound A2A v1.0 (`A2A-002`), remote-model specialists, and brokered `team.ask` (`AGT-004`) work under explicit grants/consent; vendor product-conversation adapters do not exist. |
-| "Use Turing from my phone." | Partial | `SEC-001` device identity/TLS, `MOB-001` mobile packaging, custom CA/fingerprint validation, Ed25519 pairing/refresh/revocation UX, and resume resync, plus the standalone blind relay (`cmd/turing-relay` `serve` + `edge-proxy`), the opt-in native orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, serving paired-device unary gRPC, MCP, and A2A with zero public port), and the private reachability runbook are shipped (automated Go/Flutter tests), while Compose still publishes loopback `127.0.0.1` by default and native Flutter/Dart mobile blind-relay client transport, release signing keys, mobile CI builds, and manual physical-device sign-off remain separate. |
+| "Use Turing from my phone." | Partial | `SEC-001` device identity/TLS, `MOB-001` mobile packaging, custom CA/fingerprint validation, Ed25519 pairing/refresh/revocation UX, resume resync, and Android debug APK pre-releases (`.github/workflows/android-debug-apk.yml`), plus the standalone blind relay (`cmd/turing-relay` `serve` + `edge-proxy`), the opt-in native orchestrator blind-relay hub bridge (`TURING_BLIND_RELAY_ENABLED`, serving paired-device unary gRPC, MCP, and A2A with zero public port), and the native Flutter/Dart blind-relay client transport are shipped (automated Go/Flutter tests), while Compose still publishes loopback `127.0.0.1` by default and Android release signing keys, iOS CI builds, and manual physical-device sign-off remain separate. |
 | "Message Turing in Slack or Telegram." | Works with setup | Opt-in outbound-only Slack Socket Mode (`CHN-SL-001`) and Telegram Bot API long-polling (`CHN-TG-001`) DM adapters work over the service-scoped Channel Gateway (`CHN-000`–`CHN-002`) for an exact paired owner DM with durable F14/F21 delivery ledger, non-extractable minimal-context defaults, and native-app approvals; WhatsApp and Teams remain unimplemented. |
 | "Learn this workflow and make a skill." | Works with review | Attended chat runs can draft new candidates (`skills.propose_candidate`, `SKL-003`) or hash-bound revisions (`skills.propose_improvement`, `SKL-004`) strictly into `SKL-002` quarantine; drafts surface in `Needs you` and `Skills` with diff, capability-change detection, install-disabled acceptance, and one-click rollback, never modifying active `skills/` before approval. |
 | "Build a new tool for yourself." | Partial | Opt-in `xtools.propose_candidate` and the Flutter Custom Tools / Needs-you UI stage inert, disabled, SHA-256 hash-bound candidates for owner review, approval, and separate enablement behind `TURING_XTOOLS_ENABLED=false`, with `TUR-021` per-call approval previews and `F7` scrubbed child environments; execution currently runs as a same-UID subprocess of the orchestrator without OS network/mount/PID namespaces or cgroup resource limits (honestly disclosed on every approval card), and automated sandbox test suites plus one-click rollback remain pending. |
@@ -1671,10 +1671,11 @@ separate lifecycle, visibility and evaluation gates.
 
 #### MOB-001 - Production mobile client
 
-- **Status:** Shipped in Flutter client code and automated tests; Android
-  release distribution signing keys (debug signing remains configured in
-  `build.gradle.kts` for local release builds), dedicated Android/iOS CI build
-  jobs, and manual physical-device hardware sign-off remain separate.
+- **Status:** Shipped in Flutter client code, automated tests, and Android
+  debug APK CI builds/pre-releases (`.github/workflows/android-debug-apk.yml`);
+  Android release distribution signing keys (debug signing remains configured in
+  `build.gradle.kts` for local release builds), iOS CI build jobs, and manual
+  physical-device hardware sign-off remain separate.
 - **Outcome:** The Flutter app is a supported paired iOS/Android client.
 - **Scope:** Release network entitlements, secure key storage, pairing UX,
   certificate validation, reconnect, lifecycle parity, and mobile CI.
@@ -1683,8 +1684,8 @@ separate lifecycle, visibility and evaluation gates.
   (automated platform, TLS, Ed25519, pairing, lifecycle, and compact-viewport
   widget tests verify chat/replay/cancel/approval/memory/pairing across
   `360×780`, `390×844`, and `740×360`, plus offline resume and revocation
-  recovery flows; physical-device sign-off and mobile CI builds remain
-  separate).
+  recovery flows; Android debug APK builds/pre-releases run in CI, while
+  iOS CI builds and physical-device sign-off remain separate).
 - **Dependencies:** SEC-001, CXL-001, and EVT-001.
 
 #### MOB-002 - Private reachability and optional blind relay
@@ -2714,10 +2715,10 @@ This is a dependency-aware recommendation, not a second immutable queue:
 4. Concurrency evidence and provider metadata: AGT-000 SQLite/lease benchmarks
    and attended reserve slots have shipped; PROV-002 and reference-machine
    parallel KV-cache measurement follow.
-5. Ship native mobile: MOB-001 (#247) and MOB-002 end-to-end blind relay
-   (standalone relay #244, native hub bridge #252, and Flutter/Dart blind-relay
-   client transport) have shipped; release signing, mobile CI builds, and
-   physical-device sign-off remain.
+5. Ship native mobile: MOB-001 (#247), Android debug APK CI builds/pre-releases,
+   and MOB-002 end-to-end blind relay (standalone relay #244, native hub bridge
+   #252, and Flutter/Dart blind-relay client transport) have shipped; Android
+   release signing, iOS CI builds, and physical-device sign-off remain.
 6. Complete safe skill import/authoring: SKL-001, SKL-002, SKL-003, and
    SKL-004 have shipped.
 7. Add outbound-only channels: CHN-000 through CHN-002, Slack (`CHN-SL-001`),
