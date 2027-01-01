@@ -104,6 +104,22 @@ def _make_squircle_svg(
 </svg>"""
 
 
+def _make_transparent_centered_svg(
+    defs_inner: str, body_inner: str, *, mark_scale: float = 0.56
+) -> str:
+    """Transparent 1024x1024 canvas for Android adaptive foreground / monochrome layers."""
+    target_px = 1024.0 * mark_scale
+    scale = target_px / 128.0
+    tx = (1024.0 - 128.0 * scale) / 2.0
+    ty = (1024.0 - 128.0 * scale) / 2.0 - (0.5 * scale)
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>{defs_inner}</defs>
+  <g transform="translate({tx:.3f} {ty:.3f}) scale({scale:.6f})">
+    {body_inner}
+  </g>
+</svg>"""
+
+
 def _render_svg_png(svg_text: str, size: int, *, supersample: int = 2) -> Image.Image:
     render_sz = min(2048, max(size * supersample, size))
     png_bytes = cairosvg.svg2png(
@@ -142,11 +158,15 @@ def main() -> int:
     app_dir = pathlib.Path(__file__).resolve().parent.parent
     icon_dir = app_dir / "assets" / "icon"
     svg_path = icon_dir / "sovereign_shutter_dark.svg"
-    if not svg_path.is_file():
-        print(f"Missing canonical SVG: {svg_path}", file=sys.stderr)
+    mono_svg_path = icon_dir / "sovereign_shutter_mono.svg"
+    if not svg_path.is_file() or not mono_svg_path.is_file():
+        print(f"Missing canonical SVG under {icon_dir}", file=sys.stderr)
         return 1
 
     defs_inner, body_inner = _extract_svg_parts(svg_path.read_text(encoding="utf-8"))
+    mono_defs, mono_body = _extract_svg_parts(
+        mono_svg_path.read_text(encoding="utf-8").replace("currentColor", "#FFFFFF")
+    )
 
     # 1. Master 1024x1024 opaque RGB asset
     master_svg = _make_fullbleed_tile_svg(defs_inner, body_inner, mark_scale=0.76)
@@ -191,19 +211,32 @@ def main() -> int:
             macos_dir / f"app_icon_{sz}.png", "PNG", optimize=True
         )
 
-    # 4. Android mipmap-* (both launcher_icon.png and ic_launcher.png across 5 densities)
+    # 4. Android mipmap-* legacy icons (API < 26) + adaptive 108dp foreground &
+    # Android 13+ Material You monochrome layers (API 26+ via mipmap-anydpi-v26).
     android_svg = _make_fullbleed_tile_svg(defs_inner, body_inner, mark_scale=0.72)
-    for bucket, sz in (
-        ("mipmap-mdpi", 48),
-        ("mipmap-hdpi", 72),
-        ("mipmap-xhdpi", 96),
-        ("mipmap-xxhdpi", 144),
-        ("mipmap-xxxhdpi", 192),
+    adaptive_fg_svg = _make_transparent_centered_svg(
+        defs_inner, body_inner, mark_scale=0.56
+    )
+    adaptive_mono_svg = _make_transparent_centered_svg(
+        mono_defs, mono_body, mark_scale=0.54
+    )
+    for bucket, legacy_sz, adaptive_sz in (
+        ("mipmap-mdpi", 48, 108),
+        ("mipmap-hdpi", 72, 162),
+        ("mipmap-xhdpi", 96, 216),
+        ("mipmap-xxhdpi", 144, 324),
+        ("mipmap-xxxhdpi", 192, 432),
     ):
-        im = _render_svg_png(android_svg, sz, supersample=4).convert("RGBA")
         res_dir = app_dir / "android" / "app" / "src" / "main" / "res" / bucket
+        legacy_im = _render_svg_png(android_svg, legacy_sz, supersample=4).convert("RGBA")
         for fname in ("launcher_icon.png", "ic_launcher.png"):
-            im.save(res_dir / fname, "PNG", optimize=True)
+            legacy_im.save(res_dir / fname, "PNG", optimize=True)
+        _render_svg_png(adaptive_fg_svg, adaptive_sz, supersample=3).save(
+            res_dir / "launcher_icon_foreground.png", "PNG", optimize=True
+        )
+        _render_svg_png(adaptive_mono_svg, adaptive_sz, supersample=3).save(
+            res_dir / "launcher_icon_monochrome.png", "PNG", optimize=True
+        )
 
     # 5. Web icons: dark rounded-tile favicon (high contrast on both light & dark tabs),
     # standard PWA icons, and safe-zone maskable icons.
@@ -239,7 +272,7 @@ def main() -> int:
         append_images=win_layers[1:],
     )
 
-    print("Generated all 44 PNG icons + Windows multi-size ICO cleanly.")
+    print("Generated all 54 PNG icons + Windows multi-size ICO cleanly.")
     return 0
 
 

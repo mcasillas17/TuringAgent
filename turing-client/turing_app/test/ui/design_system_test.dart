@@ -422,14 +422,11 @@ void main() {
           );
         }
 
-        List<File> visiblePngs(Directory dir) => dir
-            .listSync()
-            .whereType<File>()
-            .where((f) {
+        List<File> visiblePngs(Directory dir) =>
+            dir.listSync().whereType<File>().where((f) {
               final name = f.uri.pathSegments.last;
               return !name.startsWith('.') && name.endsWith('.png');
-            })
-            .toList();
+            }).toList();
 
         // Every iOS PNG must be opaque RGB (PNG IHDR color type 2, no alpha channel).
         final iosPngs = visiblePngs(
@@ -467,6 +464,42 @@ void main() {
         expect(icoBytes.length, greaterThan(22));
         final imageCount = icoBytes[4] | (icoBytes[5] << 8);
         expect(imageCount, equals(4));
+
+        // Android 8+ adaptive icons prevent launchers from boxing the legacy
+        // square icon inside a white plate; verify XML definitions and all 5
+        // density RGBA foreground + Android 13+ monochrome layers.
+        for (final resPath in [
+          'android/app/src/main/res/drawable-v26/ic_launcher_background.xml',
+          'android/app/src/main/res/mipmap-anydpi-v26/launcher_icon.xml',
+          'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+        ]) {
+          expect(
+            File(resPath).existsSync(),
+            isTrue,
+            reason: 'Expected Android adaptive icon resource $resPath to exist',
+          );
+        }
+        for (final bucket in [
+          'mipmap-mdpi',
+          'mipmap-hdpi',
+          'mipmap-xhdpi',
+          'mipmap-xxhdpi',
+          'mipmap-xxxhdpi',
+        ]) {
+          for (final layer in [
+            'launcher_icon_foreground.png',
+            'launcher_icon_monochrome.png',
+          ]) {
+            final file = File('android/app/src/main/res/$bucket/$layer');
+            expect(file.existsSync(), isTrue, reason: 'Missing ${file.path}');
+            final bytes = file.readAsBytesSync();
+            expect(
+              bytes[25],
+              equals(6),
+              reason: '${file.path} must be transparent RGBA (color type 6)',
+            );
+          }
+        }
       },
     );
   });

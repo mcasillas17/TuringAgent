@@ -56,7 +56,8 @@ Implemented in the client:
   background-resume resync for active chats, sessions, and Needs-you attention.
   Android release builds still use debug signing keys in `build.gradle.kts`
   until distribution keys are configured; `.github/workflows/android-debug-apk.yml`
-  builds and publishes a debug APK pre-release (`android-debug-latest`) while
+  builds and publishes a new per-build debug APK pre-release
+  (`android-debug-v<version>-b<run>-<sha>`) on each matching `main` build while
   `ci.yml` builds Linux desktop alongside Flutter unit/widget tests.
 - Backend URL, API key, live `HealthService` connection test, TLS trust
   settings, paired device identity, and model provider settings stored through
@@ -154,14 +155,15 @@ Android and iOS client packaging (`dev.turingagent.app`), non-loopback
 pairing/token rotation/revocation recovery, and lifecycle resume resync are
 shipped (`MOB-001`, verified in automated platform, TLS, Ed25519, and
 compact-viewport widget tests; `.github/workflows/android-debug-apk.yml` builds
-and publishes `turing-agent-android-debug.apk` + `.sha256` under GitHub Releases
-`android-debug-latest`, while Android release distribution signing keys, iOS CI
-builds, and manual physical-device hardware sign-off remain separate).
+and publishes `turing-agent-android-debug.apk` + `.sha256` as a new per-build
+GitHub pre-release (`android-debug-v<version>-b<run>-<sha>`), while
+Android release distribution signing keys, iOS CI builds, and manual
+physical-device hardware sign-off remain separate).
 
 ### Android debug APK
 
 Download `turing-agent-android-debug.apk` and `turing-agent-android-debug.apk.sha256`
-from the repository's `android-debug-latest` GitHub pre-release:
+from the newest `android-debug-v*` GitHub pre-release:
 
 ```bash
 sha256sum -c turing-agent-android-debug.apk.sha256

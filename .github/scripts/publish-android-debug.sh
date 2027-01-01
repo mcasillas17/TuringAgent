@@ -49,15 +49,13 @@ api_resource_state() {
 rel_state="$(api_resource_state "repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}" "release ${RELEASE_TAG}")"
 tag_state="$(api_resource_state "repos/${GITHUB_REPOSITORY}/git/ref/tags/${RELEASE_TAG}" "tag ref ${RELEASE_TAG}")"
 
-if [ "$RELEASE_TAG" != "android-debug-latest" ]; then
-  if [ "$rel_state" = "exists" ]; then
-    echo "release tag ${RELEASE_TAG} already exists; refusing to overwrite a non-rolling release" >&2
-    exit 1
-  fi
-  if [ "$tag_state" = "exists" ]; then
-    echo "git tag ${RELEASE_TAG} already exists; refusing to attach a non-rolling release to an existing tag" >&2
-    exit 1
-  fi
+if [ "$rel_state" = "exists" ]; then
+  echo "release tag ${RELEASE_TAG} already exists; refusing to overwrite an existing release" >&2
+  exit 1
+fi
+if [ "$tag_state" = "exists" ]; then
+  echo "git tag ${RELEASE_TAG} already exists; refusing to attach a release to an existing tag" >&2
+  exit 1
 fi
 
 if [ "$mode" = "validate" ]; then
@@ -83,11 +81,7 @@ apk_sha256="$(awk '{ print $1; exit }' "$sha_file")"
 apk_size_bytes="$(wc -c < "$apk_file" | tr -d '[:space:]')"
 apk_size_mib="$(awk -v b="$apk_size_bytes" 'BEGIN { printf "%.1f", b / 1048576 }')"
 
-if [ "$RELEASE_TAG" = "android-debug-latest" ]; then
-  release_title="Turing Agent Android Debug APK (latest — v${APP_VERSION}, ${short_sha})"
-else
-  release_title="Turing Agent Android Debug APK (${RELEASE_TAG} — v${APP_VERSION})"
-fi
+release_title="Turing Agent Android Debug APK (${RELEASE_TAG} — v${APP_VERSION}, ${short_sha})"
 
 notes_file="${DIST_DIR}/release-notes.md"
 cat <<EOF > "$notes_file"
@@ -111,29 +105,10 @@ adb uninstall dev.turingagent.app && adb install turing-agent-android-debug.apk
 \`\`\`
 EOF
 
-if [ "$rel_state" = "exists" ]; then
-  gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" \
-    -f sha="$GITHUB_SHA" \
-    -F force=true >/dev/null
-  gh release upload --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" \
-    "$apk_file" \
-    "$sha_file" \
-    --clobber
-  gh release edit --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" \
-    --prerelease \
-    --title "$release_title" \
-    --notes-file "$notes_file"
-else
-  if [ "$tag_state" = "exists" ]; then
-    gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" \
-      -f sha="$GITHUB_SHA" \
-      -F force=true >/dev/null
-  fi
-  gh release create --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" \
-    "$apk_file" \
-    "$sha_file" \
-    --target "$GITHUB_SHA" \
-    --prerelease \
-    --title "$release_title" \
-    --notes-file "$notes_file"
-fi
+gh release create --repo "$GITHUB_REPOSITORY" "$RELEASE_TAG" \
+  "$apk_file" \
+  "$sha_file" \
+  --target "$GITHUB_SHA" \
+  --prerelease \
+  --title "$release_title" \
+  --notes-file "$notes_file"
