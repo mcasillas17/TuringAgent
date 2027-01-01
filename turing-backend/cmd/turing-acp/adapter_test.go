@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -945,6 +946,97 @@ func TestACPCancellationEarlyCancelPostTurnDelegationAndEditorDisconnect(t *test
 		if cancels != 0 {
 			t.Fatalf("closing editor called CancelRun %d time(s); durable run must stay intact", cancels)
 		}
+	})
+
+	t.Run("harness-routed session returns -32010 with all 7 harness disclosure fields and externalAgentId parity", func(t *testing.T) {
+		t.Run("agent harness disclosure", func(t *testing.T) {
+			sendCalls := 0
+			backend := &fakeBackend{
+				disclosure: &turingv1.RemoteEgressDisclosure{
+					Challenge:                    "signed-harness-challenge",
+					Provider:                     turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE,
+					Model:                        "claude-sonnet-4-5",
+					EndpointHost:                 "harness:claude/claude-local",
+					DataCategories:               []turingv1.EgressDataCategory{turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_CURRENT_MESSAGE, turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_SCHEMAS},
+					AgentHarnessId:               "harness_1",
+					AgentHarnessVendor:           "claude",
+					AgentHarnessTransport:        "acp_stdio",
+					AgentHarnessProfileId:        "claude-local",
+					AgentHarnessGovernanceMode:   "turing_mcp_only",
+					AgentHarnessEphemeralSession: true,
+					AgentHarnessMcpBridgeEnabled: true,
+				},
+				sendFn: func(context.Context, *turingv1.SendMessageRequest) (ChatEventStream, error) {
+					sendCalls++
+					return nil, errors.New("should not call SendMessage without consent")
+				},
+			}
+			send, recv, _ := startTestAdapter(t, backend)
+			send(map[string]any{
+				"jsonrpc": "2.0", "id": 50, "method": "session/prompt",
+				"params": map[string]any{
+					"sessionId": "sess_acp_1",
+					"prompt":    "Run via harness",
+				},
+			})
+			errResp := recv()
+			rpcErr := errResp["error"].(map[string]any)
+			if rpcErr["code"].(float64) != codeRemoteEgressRequired || sendCalls != 0 {
+				t.Fatalf("expected -32010 without calling SendMessage: err=%+v sendCalls=%d", errResp, sendCalls)
+			}
+			disc := rpcErr["data"].(map[string]any)["disclosure"].(map[string]any)
+			for key, want := range map[string]any{
+				"challenge":                    "signed-harness-challenge",
+				"endpointHost":                 "harness:claude/claude-local",
+				"agentHarnessId":               "harness_1",
+				"agentHarnessVendor":           "claude",
+				"agentHarnessTransport":        "acp_stdio",
+				"agentHarnessProfileId":        "claude-local",
+				"agentHarnessGovernanceMode":   "turing_mcp_only",
+				"agentHarnessEphemeralSession": true,
+				"agentHarnessMcpBridgeEnabled": true,
+			} {
+				if got, ok := disc[key]; !ok || got != want {
+					t.Fatalf("disclosure[%q] = (%v, ok=%v), want %v (full=%+v)", key, got, ok, want, disc)
+				}
+			}
+			if _, hasExt := disc["externalAgentId"]; hasExt {
+				t.Fatalf("unexpected externalAgentId in harness disclosure: %+v", disc)
+			}
+		})
+
+		t.Run("external agent disclosure includes externalAgentId without harness fields", func(t *testing.T) {
+			backend := &fakeBackend{
+				disclosure: &turingv1.RemoteEgressDisclosure{
+					Challenge:       "signed-ext-challenge",
+					Provider:        turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE,
+					Model:           "claude-sonnet-4-5",
+					EndpointHost:    "api.anthropic.com",
+					ExternalAgentId: "ext_agent_1",
+					DataCategories:  []turingv1.EgressDataCategory{turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_CURRENT_MESSAGE},
+				},
+			}
+			send, recv, _ := startTestAdapter(t, backend)
+			send(map[string]any{
+				"jsonrpc": "2.0", "id": 51, "method": "session/prompt",
+				"params": map[string]any{
+					"sessionId": "sess_acp_1",
+					"prompt":    "Run via external agent",
+				},
+			})
+			errResp := recv()
+			rpcErr := errResp["error"].(map[string]any)
+			if rpcErr["code"].(float64) != codeRemoteEgressRequired {
+				t.Fatalf("expected -32010: %+v", errResp)
+			}
+			disc := rpcErr["data"].(map[string]any)["disclosure"].(map[string]any)
+			if disc["externalAgentId"] != "ext_agent_1" {
+				t.Fatalf("disclosure[externalAgentId] = %v, want ext_agent_1", disc["externalAgentId"])
+			}
+			if _, hasHarness := disc["agentHarnessId"]; hasHarness {
+				t.Fatalf("unexpected agentHarnessId in external agent disclosure: %+v", disc)
+			}
+		})
 	})
 }
 

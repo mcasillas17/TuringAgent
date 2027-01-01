@@ -79,14 +79,27 @@ func (r *Repository) SetSessionLocalEngine(ctx context.Context, sessionID string
 	}
 
 	if localEngineID == "" {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID); err != nil {
+		clearedLocal, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID)
+		if err != nil {
 			return err
+		}
+		if localAffected, err := clearedLocal.RowsAffected(); err != nil {
+			return err
+		} else if localAffected > 0 {
+			if err := recordAuditTx(ctx, tx, "", "client", "", "session.local_engine.cleared", sessionID, "{}"); err != nil {
+				return err
+			}
 		}
 	} else {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO session_local_engine (session_id, local_engine_id, updated_at) VALUES (?, ?, ?)
 			ON CONFLICT(session_id) DO UPDATE SET local_engine_id = excluded.local_engine_id, updated_at = excluded.updated_at`,
 			sessionID, localEngineID, now()); err != nil {
+			return err
+		}
+		if err := recordAuditTx(ctx, tx, "", "client", "", "session.local_engine.set", sessionID, auditPayload(map[string]any{
+			"provider": localEngineID,
+		})); err != nil {
 			return err
 		}
 	}
@@ -104,8 +117,16 @@ func (r *Repository) ClearSessionLocalEngine(ctx context.Context, sessionID stri
 	if err := requireChatSessionTx(ctx, tx, sessionID); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID); err != nil {
+	clearedLocal, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID)
+	if err != nil {
 		return err
+	}
+	if localAffected, err := clearedLocal.RowsAffected(); err != nil {
+		return err
+	} else if localAffected > 0 {
+		if err := recordAuditTx(ctx, tx, "", "client", "", "session.local_engine.cleared", sessionID, "{}"); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

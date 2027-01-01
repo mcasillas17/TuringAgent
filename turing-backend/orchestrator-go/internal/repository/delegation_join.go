@@ -404,12 +404,16 @@ func tryJoinParentTx(ctx context.Context, tx *sql.Tx, parentRunID string) (strin
 		policy.ExternalDelegation = false
 		continuationPayload["memoryPolicy"] = policy
 	}
+	contLocalEngineID := strings.TrimSpace(continuation.LocalEngineID)
+	if contLocalEngineID == "" && contProvider == provider && contModel == model {
+		contLocalEngineID = inherited.localEngineID
+	}
+	if contProvider == backendegress.LocalProvider && contLocalEngineID != "" {
+		continuationPayload["localEngineId"] = contLocalEngineID
+	}
 	var contFrozenCaps *ProviderCapabilityRecord
 	if contProvider == provider && contModel == model {
 		contFrozenCaps = inherited.frozenCapabilities
-		if inherited.localEngineID != "" {
-			continuationPayload["localEngineId"] = inherited.localEngineID
-		}
 		if inherited.reasoningEffort != "" {
 			continuationPayload["reasoningEffort"] = inherited.reasoningEffort
 		}

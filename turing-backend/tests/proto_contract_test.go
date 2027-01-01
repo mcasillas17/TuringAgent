@@ -1777,6 +1777,7 @@ func TestAgentHarnessesProtoContract(t *testing.T) {
 	assertProtoFieldMembers(t, profileMsg, map[protoreflect.Name]protoreflect.FieldNumber{
 		"profile_id": 1, "vendor": 2, "transport": 3, "display_name": 4,
 		"default_model": 5, "supports_turing_mcp_only": 6, "endpoint_host": 7,
+		"supports_mcp_bridge": 8,
 	})
 
 	svc := harnesses.Services().ByName("AgentHarnessService")

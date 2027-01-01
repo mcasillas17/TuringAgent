@@ -394,7 +394,28 @@ func TestClaimNextCompatibleJobMatchesExactAgentHarnessProfileOnly(t *testing.T)
 		t.Fatalf("worker without SupportsTuringMCPOnly claimed %+v (err=%v), want none", weakGovJob, err)
 	}
 
-	// 3) Harness worker when AgentHarnessEnabled=false MUST NOT claim.
+	// 3b) Harness worker with SupportsMCPBridge=false MUST NOT claim a
+	// turing_mcp_bridge_enabled=true job.
+	noBridgeJob, err := repo.ClaimNextCompatibleJobWithReserve(ctx, "general_assistant", "worker-no-bridge", 2, 0, time.Minute, &WorkerRoutingCapabilities{
+		MaxConcurrentRuns:           2,
+		RemoteEgressDecisionVersion: RunEgressDecisionVersion,
+		TeamProtocolVersion:         1,
+		SupportsAgentHarnesses:      true,
+		AgentHarnessEnabled:         true,
+		AdvertisedHarnessProfiles: []AdvertisedHarnessProfile{{
+			ProfileID:             "claude-local",
+			Vendor:                backendegress.HarnessVendorClaude,
+			Transport:             backendegress.HarnessTransportCLIExec,
+			DisplayName:           "Claude",
+			SupportsTuringMCPOnly: true,
+			SupportsMCPBridge:     false,
+		}},
+	}, nil)
+	if err != nil || noBridgeJob.JobID != "" {
+		t.Fatalf("worker without SupportsMCPBridge claimed %+v (err=%v), want none", noBridgeJob, err)
+	}
+
+	// 4) Harness worker when AgentHarnessEnabled=false MUST NOT claim.
 	disabledFlagJob, err := repo.ClaimNextCompatibleJobWithReserve(ctx, "general_assistant", "worker-flag-off", 2, 0, time.Minute, &WorkerRoutingCapabilities{
 		MaxConcurrentRuns:           2,
 		RemoteEgressDecisionVersion: RunEgressDecisionVersion,
@@ -407,13 +428,14 @@ func TestClaimNextCompatibleJobMatchesExactAgentHarnessProfileOnly(t *testing.T)
 			Transport:             backendegress.HarnessTransportCLIExec,
 			DisplayName:           "Claude",
 			SupportsTuringMCPOnly: true,
+			SupportsMCPBridge:     true,
 		}},
 	}, nil)
 	if err != nil || disabledFlagJob.JobID != "" {
 		t.Fatalf("worker with flag off claimed %+v (err=%v), want none", disabledFlagJob, err)
 	}
 
-	// 4) Matching harness worker claims cleanly and preserves AgentHarness target.
+	// 5) Matching harness worker advertising SupportsMCPBridge=true claims cleanly and preserves AgentHarness target.
 	claimed, err := repo.ClaimNextCompatibleJobWithReserve(ctx, "general_assistant", "worker-harness", 2, 0, time.Minute, &WorkerRoutingCapabilities{
 		MaxConcurrentRuns:           2,
 		RemoteEgressDecisionVersion: RunEgressDecisionVersion,
@@ -426,6 +448,7 @@ func TestClaimNextCompatibleJobMatchesExactAgentHarnessProfileOnly(t *testing.T)
 			Transport:             backendegress.HarnessTransportCLIExec,
 			DisplayName:           "Claude",
 			SupportsTuringMCPOnly: true,
+			SupportsMCPBridge:     true,
 		}},
 	}, nil)
 	if err != nil {

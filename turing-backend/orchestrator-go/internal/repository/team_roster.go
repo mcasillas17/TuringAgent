@@ -86,13 +86,17 @@ type TeamContinuation struct {
 	// egress.
 	ModelProvider string `json:"modelProvider,omitempty"`
 	Model         string `json:"model,omitempty"`
+	// Optional local engine pin (e.g., "ds4" when "ollama" is default) so
+	// delegation and deferred MCP continuations route back to the session's
+	// pinned local engine instead of falling back to the default engine.
+	LocalEngineID string `json:"localEngineId,omitempty"`
 }
 
 // frozenTeamContinuation is the continuation frozen onto a run that keeps its
 // roster. A continuation never gains a tool its parent lacked, so a parent
 // whose tools a decision froze keeps only the continuation tools that set
 // holds.
-func frozenTeamContinuation(continuation TeamContinuation, frozen bool, selectedTools []string) TeamContinuation {
+func frozenTeamContinuation(continuation TeamContinuation, frozen bool, selectedTools []string, localEngineID string) TeamContinuation {
 	tools := make([]string, 0, len(continuation.Tools))
 	for _, tool := range continuation.Tools {
 		if !frozen || slices.Contains(selectedTools, tool) {
@@ -100,6 +104,9 @@ func frozenTeamContinuation(continuation TeamContinuation, frozen bool, selected
 		}
 	}
 	continuation.Tools = tools
+	if continuation.ModelProvider == "" {
+		continuation.LocalEngineID = localEngineID
+	}
 	return continuation
 }
 

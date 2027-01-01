@@ -110,7 +110,11 @@ func (s *Server) peerRosterExcluding(ctx context.Context, excluded []string, loc
 // which of them it may call is the user's choice, not a profile's. It is
 // frozen onto the run beside its roster, so the join reads only the database.
 func (s *Server) Continuation(ctx context.Context, route repository.RoutingRequirements) (repository.TeamContinuation, error) {
-	continuation := repository.TeamContinuation{Tools: []string{}, ResultMaxBytes: s.DelegationResultMaxBytes()}
+	continuation := repository.TeamContinuation{
+		Tools:          []string{},
+		ResultMaxBytes: s.DelegationResultMaxBytes(),
+		LocalEngineID:  route.LocalEngineID,
+	}
 	if s.routes == nil {
 		return continuation, nil
 	}

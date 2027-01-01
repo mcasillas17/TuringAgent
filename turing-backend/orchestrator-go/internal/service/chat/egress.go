@@ -815,6 +815,7 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 		AgentHarnessTransport:          harness.Transport,
 		AgentHarnessProfileID:          harness.ProfileID,
 		AgentHarnessGovernanceMode:     harness.GovernanceMode,
+		AgentHarnessMCPBridgeEnabled:   harness.TuringMCPBridgeEnabled,
 		AgentHarnessRemoteEndpointHost: harnessRemoteEndpointHost,
 		RequiresAttachments:            len(stagedAttachments) > 0,
 		RequiresVision:                 hasImageAttachments,

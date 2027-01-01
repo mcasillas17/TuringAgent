@@ -175,6 +175,12 @@ func TestAgentHarnessesEndToEndStreamingEgressMEM017AndCancel(t *testing.T) {
 					SupportsTuringMCPOnly: true,
 				},
 			},
+			MCPBridge: &harnessworker.MCPBridgeConfig{
+				EndpointURL:  "http://127.0.0.1:3002/mcp",
+				BearerToken:  "e2e-bridge-token",
+				ServerName:   "turing",
+				AllowedTools: []string{"turing.memory.search"},
+			},
 		})
 	}()
 	t.Cleanup(func() {
@@ -208,7 +214,9 @@ func TestAgentHarnessesEndToEndStreamingEgressMEM017AndCancel(t *testing.T) {
 		}
 		time.Sleep(25 * time.Millisecond)
 	}
-	if availResp == nil || !availResp.GetFeatureEnabled() || len(availResp.GetProfiles()) != 1 || availResp.GetProfiles()[0].GetProfileId() != "claude-e2e" {
+	if availResp == nil || !availResp.GetFeatureEnabled() || len(availResp.GetProfiles()) != 1 ||
+		availResp.GetProfiles()[0].GetProfileId() != "claude-e2e" ||
+		!availResp.GetProfiles()[0].GetSupportsMcpBridge() {
 		t.Fatalf("ListAvailableHarnessProfiles = %+v, err=%v", availResp, err)
 	}
 
@@ -620,5 +628,176 @@ func TestAgentHarnessesRoutingRefusalsFailClosedBeforeEnqueue(t *testing.T) {
 	}
 	if _, ok := application.InternalServer.GetServiceInfo()["turing.v1.AgentHarnessService"]; ok {
 		t.Fatal("InternalServer must not register turing.v1.AgentHarnessService")
+	}
+}
+
+func TestAgentHarnessesFailClosedWhenMCPBridgeRequiredButWorkerLacksBridge(t *testing.T) {
+	const (
+		clientKey     = "e2e-nobridge-client"
+		runtimeToken  = "e2e-nobridge-runtime"
+		consumerToken = "e2e-nobridge-consumer"
+		approvalKey   = "e2e-nobridge-jwt"
+		egressSecret  = "e2e-nobridge-egress"
+	)
+
+	tmpDir := t.TempDir()
+	application, err := New(config.Config{
+		ClientAPIKey:             clientKey,
+		RuntimeToken:             runtimeToken,
+		ApprovalConsumerToken:    consumerToken,
+		ApprovalJWTSecret:        approvalKey,
+		EgressSigningSecret:      egressSecret,
+		DatabasePath:             filepath.Join(tmpDir, "turing.db"),
+		SkillsRoot:               filepath.Join(tmpDir, "skills"),
+		LocalModel:               "qwen2.5:7b",
+		OpenAIModel:              "gpt-4o-mini",
+		OpenAIBaseURL:            "https://api.openai.com/v1",
+		JobTimeoutMS:             60000,
+		JobMaxAttempts:           1,
+		MaxConcurrentRunsGeneral: 1,
+		AgentHarnessEnabled:      true,
+	})
+	if err != nil {
+		t.Fatalf("app.New: %v", err)
+	}
+	t.Cleanup(application.Stop)
+
+	pubLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	intLis, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _ = application.PublicServer.Serve(pubLis) }()
+	go func() { _ = application.InternalServer.Serve(intLis) }()
+	t.Cleanup(func() {
+		_ = pubLis.Close()
+		_ = intLis.Close()
+	})
+
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	workerCtx, stopWorker := context.WithCancel(context.Background())
+	workerDone := make(chan error, 1)
+	go func() {
+		workerDone <- harnessworker.Run(workerCtx, harnessworker.Config{
+			OrchestratorGRPCAddr: intLis.Addr().String(),
+			RuntimeToken:         runtimeToken,
+			WorkerID:             "worker-harness-no-bridge",
+			MaxConcurrentRuns:    1,
+			HeartbeatInterval:    500 * time.Millisecond,
+			DisconnectTimeout:    5 * time.Second,
+			Profiles: []harnessworker.Profile{
+				{
+					ProfileID:             "claude-no-bridge",
+					Vendor:                "claude",
+					DisplayName:           "Claude No Bridge",
+					Transport:             "cli_exec",
+					Command:               exe,
+					FixedArgs:             []string{"-test.run=^TestAgentHarnessE2EHelperProcess$", "--"},
+					DefaultModel:          "claude-sonnet-4-5",
+					SupportsTuringMCPOnly: true,
+				},
+			},
+			// Intentionally no MCPBridge configured.
+		})
+	}()
+	t.Cleanup(func() {
+		stopWorker()
+		<-workerDone
+	})
+
+	pubConn, err := grpc.NewClient(pubLis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pubConn.Close() })
+
+	sessionsClient := turingv1.NewSessionServiceClient(pubConn)
+	harnessesClient := turingv1.NewAgentHarnessServiceClient(pubConn)
+	chatClient := turingv1.NewChatServiceClient(pubConn)
+
+	ctx, cancel := context.WithTimeout(
+		metadata.NewOutgoingContext(context.Background(), metadata.Pairs("authorization", "Bearer "+clientKey)),
+		15*time.Second,
+	)
+	defer cancel()
+
+	var availResp *turingv1.ListAvailableHarnessProfilesResponse
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		availResp, err = harnessesClient.ListAvailableHarnessProfiles(ctx, &turingv1.ListAvailableHarnessProfilesRequest{})
+		if err == nil && len(availResp.GetProfiles()) == 1 {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	if availResp == nil || len(availResp.GetProfiles()) != 1 || availResp.GetProfiles()[0].GetSupportsMcpBridge() {
+		t.Fatalf("ListAvailableHarnessProfiles = %+v, err=%v; want supports_mcp_bridge=false", availResp, err)
+	}
+
+	// Harness requiring MCP bridge MUST report profile_available=false and refuse PrepareRemoteEgress fail-closed.
+	bridgeHarness, err := harnessesClient.CreateAgentHarness(ctx, &turingv1.CreateAgentHarnessRequest{
+		DisplayName:            "Claude Needs Bridge",
+		Vendor:                 turingv1.AgentHarnessVendor_AGENT_HARNESS_VENDOR_CLAUDE,
+		Transport:              turingv1.AgentHarnessTransport_AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+		ProfileId:              "claude-no-bridge",
+		GovernanceMode:         turingv1.AgentHarnessGovernanceMode_AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY,
+		TuringMcpBridgeEnabled: true,
+		EphemeralSessionMode:   true,
+		Enabled:                true,
+	})
+	if err != nil {
+		t.Fatalf("CreateAgentHarness(bridge): %v", err)
+	}
+	if bridgeHarness.GetProfileAvailable() {
+		t.Fatal("expected profile_available=false when harness requires MCP bridge but live worker has none")
+	}
+
+	sess, err := sessionsClient.CreateSession(ctx, &turingv1.CreateSessionRequest{Title: "No Bridge Session"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := harnessesClient.SetSessionAgentHarness(ctx, &turingv1.SetSessionAgentHarnessRequest{
+		SessionId: sess.GetSessionId(),
+		HarnessId: bridgeHarness.GetHarnessId(),
+	}); err != nil {
+		t.Fatalf("SetSessionAgentHarness: %v", err)
+	}
+
+	if _, err := chatClient.PrepareRemoteEgress(ctx, &turingv1.PrepareRemoteEgressRequest{
+		SessionId: sess.GetSessionId(),
+		Content:   "hello without bridge",
+	}); status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("PrepareRemoteEgress without bridge worker code = %v (err=%v), want FailedPrecondition", status.Code(err), err)
+	}
+
+	// Disabling turing_mcp_bridge_enabled on the exact same harness makes it available and routable.
+	updated, err := harnessesClient.UpdateAgentHarness(ctx, &turingv1.UpdateAgentHarnessRequest{
+		HarnessId:              bridgeHarness.GetHarnessId(),
+		DisplayName:            "Claude Needs Bridge",
+		Vendor:                 turingv1.AgentHarnessVendor_AGENT_HARNESS_VENDOR_CLAUDE,
+		Transport:              turingv1.AgentHarnessTransport_AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+		ProfileId:              "claude-no-bridge",
+		GovernanceMode:         turingv1.AgentHarnessGovernanceMode_AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY,
+		TuringMcpBridgeEnabled: false,
+		EphemeralSessionMode:   true,
+		Enabled:                true,
+	})
+	if err != nil {
+		t.Fatalf("UpdateAgentHarness(disable bridge): %v", err)
+	}
+	if !updated.GetProfileAvailable() {
+		t.Fatal("expected profile_available=true once turing_mcp_bridge_enabled=false")
+	}
+	if _, err := chatClient.PrepareRemoteEgress(ctx, &turingv1.PrepareRemoteEgressRequest{
+		SessionId: sess.GetSessionId(),
+		Content:   "hello without bridge",
+	}); err != nil {
+		t.Fatalf("PrepareRemoteEgress after disabling bridge: %v", err)
 	}
 }

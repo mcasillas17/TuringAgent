@@ -147,3 +147,19 @@ func TestAContinuationOnAnUnservedRouteGetsNoTools(t *testing.T) {
 		t.Fatalf("continuation = %+v, %v; want no tools", continuation, err)
 	}
 }
+
+func TestAContinuationPreservesPinnedLocalEngineID(t *testing.T) {
+	h := newHarness(t)
+	h.routes.tools["deepseek-chat"] = slices.Clone(builtinTools)
+	route := repository.RoutingRequirements{
+		AgentID: "general_assistant", ModelProvider: "ollama", LocalEngineID: "ds4",
+		Model: "deepseek-chat", MinimumTeamProtocolVersion: 1,
+	}
+	continuation, err := h.server.Continuation(context.Background(), route)
+	if err != nil {
+		t.Fatalf("Continuation: %v", err)
+	}
+	if continuation.LocalEngineID != "ds4" {
+		t.Fatalf("continuation.LocalEngineID = %q, want ds4", continuation.LocalEngineID)
+	}
+}

@@ -69,6 +69,10 @@ message AdvertisedHarnessProfile {
   // acp_stdio and cli_exec transports). Disclosed in egress consent and bound
   // in claim matching so re-pointing endpoint_url cannot redirect queued runs.
   string endpoint_host = 7;
+  // Whether the advertising worker has a validated loopback Turing MCP bridge
+  // configured (endpoint URL, bearer token, and explicit allowed tool names)
+  // to serve harnesses with turing_mcp_bridge_enabled = true.
+  bool supports_mcp_bridge = 8;
 }
 
 message CreateAgentHarnessRequest {

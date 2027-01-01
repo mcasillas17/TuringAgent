@@ -346,9 +346,13 @@ type AdvertisedHarnessProfile struct {
 	// Canonical remote endpoint host for http_acp profiles only (empty for
 	// acp_stdio and cli_exec transports). Disclosed in egress consent and bound
 	// in claim matching so re-pointing endpoint_url cannot redirect queued runs.
-	EndpointHost  string `protobuf:"bytes,7,opt,name=endpoint_host,json=endpointHost,proto3" json:"endpoint_host,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EndpointHost string `protobuf:"bytes,7,opt,name=endpoint_host,json=endpointHost,proto3" json:"endpoint_host,omitempty"`
+	// Whether the advertising worker has a validated loopback Turing MCP bridge
+	// configured (endpoint URL, bearer token, and explicit allowed tool names)
+	// to serve harnesses with turing_mcp_bridge_enabled = true.
+	SupportsMcpBridge bool `protobuf:"varint,8,opt,name=supports_mcp_bridge,json=supportsMcpBridge,proto3" json:"supports_mcp_bridge,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AdvertisedHarnessProfile) Reset() {
@@ -428,6 +432,13 @@ func (x *AdvertisedHarnessProfile) GetEndpointHost() string {
 		return x.EndpointHost
 	}
 	return ""
+}
+
+func (x *AdvertisedHarnessProfile) GetSupportsMcpBridge() bool {
+	if x != nil {
+		return x.SupportsMcpBridge
+	}
+	return false
 }
 
 type CreateAgentHarnessRequest struct {
@@ -1119,7 +1130,7 @@ const file_turing_v1_harnesses_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xd6\x02\n" +
+	"updated_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x86\x03\n" +
 	"\x18AdvertisedHarnessProfile\x12\x1d\n" +
 	"\n" +
 	"profile_id\x18\x01 \x01(\tR\tprofileId\x125\n" +
@@ -1128,7 +1139,8 @@ const file_turing_v1_harnesses_proto_rawDesc = "" +
 	"\fdisplay_name\x18\x04 \x01(\tR\vdisplayName\x12#\n" +
 	"\rdefault_model\x18\x05 \x01(\tR\fdefaultModel\x127\n" +
 	"\x18supports_turing_mcp_only\x18\x06 \x01(\bR\x15supportsTuringMcpOnly\x12#\n" +
-	"\rendpoint_host\x18\a \x01(\tR\fendpointHost\"\xd6\x03\n" +
+	"\rendpoint_host\x18\a \x01(\tR\fendpointHost\x12.\n" +
+	"\x13supports_mcp_bridge\x18\b \x01(\bR\x11supportsMcpBridge\"\xd6\x03\n" +
 	"\x19CreateAgentHarnessRequest\x12!\n" +
 	"\fdisplay_name\x18\x01 \x01(\tR\vdisplayName\x125\n" +
 	"\x06vendor\x18\x02 \x01(\x0e2\x1d.turing.v1.AgentHarnessVendorR\x06vendor\x12>\n" +

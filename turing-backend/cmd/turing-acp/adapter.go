@@ -1558,6 +1558,18 @@ func disclosureToMap(d *turingv1.RemoteEgressDisclosure) map[string]any {
 		"dataCategories": cats,
 		"selectedTools":  d.GetSelectedTools(),
 	}
+	if d.GetExternalAgentId() != "" {
+		out["externalAgentId"] = d.GetExternalAgentId()
+	}
+	if d.GetAgentHarnessId() != "" {
+		out["agentHarnessId"] = d.GetAgentHarnessId()
+		out["agentHarnessVendor"] = d.GetAgentHarnessVendor()
+		out["agentHarnessTransport"] = d.GetAgentHarnessTransport()
+		out["agentHarnessProfileId"] = d.GetAgentHarnessProfileId()
+		out["agentHarnessGovernanceMode"] = d.GetAgentHarnessGovernanceMode()
+		out["agentHarnessEphemeralSession"] = d.GetAgentHarnessEphemeralSession()
+		out["agentHarnessMcpBridgeEnabled"] = d.GetAgentHarnessMcpBridgeEnabled()
+	}
 	if d.GetExpiresAt() != nil {
 		out["expiresAt"] = d.GetExpiresAt().AsTime().UTC().Format(time.RFC3339Nano)
 	}

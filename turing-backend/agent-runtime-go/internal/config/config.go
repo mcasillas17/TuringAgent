@@ -104,7 +104,10 @@ type Config struct {
 	AgentAPIKeys map[string]string
 	// HarnessProfiles holds optional host-operator-configured external agent
 	// harness profiles loaded from TURING_HARNESS_PROFILES_JSON (empty by default).
-	HarnessProfiles         []harness.Profile
+	HarnessProfiles []harness.Profile
+	// HarnessMCPBridge holds the optional loopback Turing MCP bridge config
+	// loaded from TURING_HARNESS_MCP_BRIDGE_{URL,TOKEN,ALLOWED_TOOLS} (nil by default).
+	HarnessMCPBridge        *harness.MCPBridgeConfig
 	MCPSystemBaseURL        string
 	MCPFilesBaseURL         string
 	MCPSystemToken          string
@@ -274,6 +277,10 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("TURING_HARNESS_PROFILES_JSON: %w", err)
 	}
+	harnessMCPBridge, err := harness.ParseMCPBridgeEnv(getenv)
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
 		OrchestratorGRPCAddr:      grpcAddr(getenv),
 		RuntimeToken:              runtimeToken,
@@ -297,6 +304,7 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		OpenAIVisionEnabled:       openAIVisionEnabled,
 		AgentAPIKeys:              agentAPIKeys,
 		HarnessProfiles:           harnessProfiles,
+		HarnessMCPBridge:          harnessMCPBridge,
 		MCPSystemBaseURL:          mcpSystemBaseURL,
 		MCPFilesBaseURL:           mcpFilesBaseURL,
 		MCPSystemToken:            getenv("MCP_SYSTEM_TOKEN_GENERAL"),

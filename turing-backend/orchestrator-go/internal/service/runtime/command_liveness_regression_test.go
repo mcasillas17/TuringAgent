@@ -12,6 +12,7 @@ import (
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -734,6 +735,201 @@ func TestSendCommandRevalidatesCapabilitiesBeforeAssignmentDelivery(t *testing.T
 	}
 	if attempt != 1 {
 		t.Fatalf("job attempt = %d, want 1 because capability fencing is not an execution failure", attempt)
+	}
+}
+
+func TestSendCommandRevalidatesHarnessMCPBridgeCapabilityBeforeDelivery(t *testing.T) {
+	h := newHarnessWithDispatch(t, DispatchConfig{
+		LeaseDuration:       time.Minute,
+		AgentHarnessEnabled: true,
+	})
+	ctx := context.Background()
+	sess, err := h.repo.CreateSession(ctx, "Harness Delivery Fence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	harnessRec, err := h.repo.CreateAgentHarness(ctx, repository.AgentHarnessInput{
+		DisplayName:            "Claude Bridge Delivery",
+		Vendor:                 backendegress.HarnessVendorClaude,
+		Transport:              backendegress.HarnessTransportCLIExec,
+		ProfileID:              "claude-bridge",
+		ModelOverride:          "claude-sonnet-4-5",
+		GovernanceMode:         backendegress.HarnessGovernanceTuringMCPOnly,
+		TuringMCPBridgeEnabled: true,
+		EphemeralSessionMode:   true,
+		Enabled:                true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.repo.SetSessionAgentHarness(ctx, sess.SessionID, harnessRec.HarnessID); err != nil {
+		t.Fatal(err)
+	}
+	skillFP, _, err := h.repo.EgressSkillSnapshotFingerprint(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	memFP, _, err := h.repo.EgressMemorySnapshotFingerprintForRun(ctx, nil, repository.MemoryEgressOptions{
+		Policy:      repository.EffectiveMemoryPolicy{Persona: true, Profile: true, Belief: true, Recall: true},
+		Remote:      true,
+		Destination: backendegress.AgentHarnessEndpointHost(harnessRec.Vendor, harnessRec.ProfileID),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	enqueued, err := h.repo.EnqueueUserMessage(ctx, repository.EnqueueUserMessageInput{
+		SessionID:     sess.SessionID,
+		Content:       "bridge delivery recheck",
+		AgentID:       "general_assistant",
+		ModelProvider: backendegress.LocalProvider,
+		Model:         "qwen2.5:7b",
+		EgressDecision: &repository.PendingEgressDecision{
+			Version:              repository.RunEgressDecisionVersion,
+			ChallengeNonce:       "nonce-bridge-delivery",
+			ChallengeFingerprint: "fp-bridge-delivery",
+			RequestDigest:        "digest-bridge-delivery",
+			Provider:             "openai_compatible",
+			Model:                "claude-sonnet-4-5",
+			EndpointHost:         backendegress.AgentHarnessEndpointHost(harnessRec.Vendor, harnessRec.ProfileID),
+			DataCategories: []string{
+				"EGRESS_DATA_CATEGORY_CURRENT_MESSAGE",
+				"EGRESS_DATA_CATEGORY_CONVERSATION_HISTORY",
+				"EGRESS_DATA_CATEGORY_TOOL_SCHEMAS",
+				"EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS",
+				"EGRESS_DATA_CATEGORY_TOOL_RESULTS",
+			},
+			SkillSnapshotFingerprint:     skillFP,
+			MemorySnapshotFingerprint:    memFP,
+			ConsentGrantedAt:             repository.FormatTimestamp(time.Now().UTC()),
+			AgentHarnessID:               harnessRec.HarnessID,
+			AgentHarnessVendor:           harnessRec.Vendor,
+			AgentHarnessTransport:        harnessRec.Transport,
+			AgentHarnessProfileID:        harnessRec.ProfileID,
+			AgentHarnessGovernanceMode:   harnessRec.GovernanceMode,
+			AgentHarnessMCPBridgeEnabled: true,
+			AgentHarnessEphemeralSession: true,
+		},
+	})
+	if err != nil {
+		t.Fatalf("EnqueueUserMessage: %v", err)
+	}
+
+	// Claim using a bridge-capable snapshot, then simulate worker capability
+	// downgrade to SupportsMcpBridge=false before sendCommand delivers the job.
+	job, err := h.repo.ClaimNextCompatibleJobWithLimit(ctx, "general_assistant", "worker-harness-fence", 0, time.Minute, &repository.WorkerRoutingCapabilities{
+		MaxConcurrentRuns:           1,
+		RemoteEgressDecisionVersion: repository.RunEgressDecisionVersion,
+		SupportsAgentHarnesses:      true,
+		AgentHarnessEnabled:         true,
+		AdvertisedHarnessProfiles: []repository.AdvertisedHarnessProfile{{
+			ProfileID:             "claude-bridge",
+			Vendor:                backendegress.HarnessVendorClaude,
+			Transport:             backendegress.HarnessTransportCLIExec,
+			DisplayName:           "Claude",
+			SupportsTuringMCPOnly: true,
+			SupportsMCPBridge:     true,
+		}},
+	}, nil)
+	if err != nil || job.RunID != enqueued.RunID {
+		t.Fatalf("claimed job = (%+v, %v), want %s", job, err, enqueued.RunID)
+	}
+
+	downgraded, _, err := decodeWorkerCapabilities(&turingv1.WorkerCapabilities{
+		AgentIds:                    []turingv1.AgentId{turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT},
+		MaxConcurrentRuns:           1,
+		RemoteEgressDecisionVersion: int32(repository.RunEgressDecisionVersion),
+		SupportsAgentHarnesses:      true,
+		AdvertisedHarnessProfiles: []*turingv1.AdvertisedHarnessProfile{{
+			ProfileId:             "claude-bridge",
+			Vendor:                turingv1.AgentHarnessVendor_AGENT_HARNESS_VENDOR_CLAUDE,
+			Transport:             turingv1.AgentHarnessTransport_AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+			DisplayName:           "Claude",
+			SupportsTuringMcpOnly: true,
+			SupportsMcpBridge:     false,
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connected := &worker{
+		commands:      make(chan workerCommand, 1),
+		done:          make(chan struct{}),
+		capabilities:  downgraded,
+		maxConcurrent: 1,
+		lastHeartbeat: time.Now().UTC(),
+		assignments: map[string]assignment{
+			job.RunID: {jobID: job.JobID, runID: job.RunID, attemptID: job.AssignmentAttemptID},
+		},
+	}
+	stream := &reconnectAcceptanceStream{
+		ctx:      ctx,
+		assigned: make(chan struct{}),
+	}
+	command := &turingv1.RuntimeCommand{Command: &turingv1.RuntimeCommand_RunAssigned{RunAssigned: mapJob(job)}}
+	if err := h.service.sendCommand(ctx, stream, workerCommand{command: command}, connected, "worker-harness-fence"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-stream.assigned:
+		t.Fatal("bridge-required harness assignment was delivered to worker with SupportsMcpBridge=false")
+	default:
+	}
+	run, err := h.repo.GetRun(ctx, enqueued.RunID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Status != "queued" || run.ExecutionActive {
+		t.Fatalf("run after harness bridge delivery fence = %+v, want queued and inactive", run)
+	}
+}
+
+func TestAdvertisedHarnessProfilesDoesNotSynthesizeSplitCapabilities(t *testing.T) {
+	h := newHarnessWithDispatch(t, DispatchConfig{
+		LeaseDuration:       time.Minute,
+		AgentHarnessEnabled: true,
+	})
+	makeCaps := func(mcpOnly, bridge bool) *registeredWorkerCapabilities {
+		caps, _, err := decodeWorkerCapabilities(&turingv1.WorkerCapabilities{
+			AgentIds:                    []turingv1.AgentId{turingv1.AgentId_AGENT_ID_GENERAL_ASSISTANT},
+			MaxConcurrentRuns:           1,
+			RemoteEgressDecisionVersion: int32(repository.RunEgressDecisionVersion),
+			SupportsAgentHarnesses:      true,
+			AdvertisedHarnessProfiles: []*turingv1.AdvertisedHarnessProfile{{
+				ProfileId:             "claude-shared",
+				Vendor:                turingv1.AgentHarnessVendor_AGENT_HARNESS_VENDOR_CLAUDE,
+				Transport:             turingv1.AgentHarnessTransport_AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+				DisplayName:           "Claude",
+				SupportsTuringMcpOnly: mcpOnly,
+				SupportsMcpBridge:     bridge,
+			}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return caps
+	}
+
+	nowUTC := time.Now().UTC()
+	h.service.mu.Lock()
+	h.service.workers["worker-a"] = &worker{capabilities: makeCaps(true, false), lastHeartbeat: nowUTC}
+	h.service.workers["worker-b"] = &worker{capabilities: makeCaps(false, true), lastHeartbeat: nowUTC}
+	h.service.mu.Unlock()
+
+	advertised := h.service.AdvertisedHarnessProfiles()
+	if len(advertised) != 1 {
+		t.Fatalf("AdvertisedHarnessProfiles len = %d, want 1", len(advertised))
+	}
+	if advertised[0].SupportsTuringMCPOnly && advertised[0].SupportsMCPBridge {
+		t.Fatalf("AdvertisedHarnessProfiles synthesized unroutable capability pair: %+v", advertised[0])
+	}
+	if h.service.HarnessProfileAvailable("claude-shared", backendegress.HarnessVendorClaude, backendegress.HarnessTransportCLIExec, backendegress.HarnessGovernanceTuringMCPOnly, true) {
+		t.Fatal("HarnessProfileAvailable returned true when no single worker supports both turing_mcp_only and mcp_bridge")
+	}
+	if !h.service.HarnessProfileAvailable("claude-shared", backendegress.HarnessVendorClaude, backendegress.HarnessTransportCLIExec, backendegress.HarnessGovernanceTuringMCPOnly, false) {
+		t.Fatal("HarnessProfileAvailable returned false for turing_mcp_only without bridge (served by worker-a)")
+	}
+	if !h.service.HarnessProfileAvailable("claude-shared", backendegress.HarnessVendorClaude, backendegress.HarnessTransportCLIExec, backendegress.HarnessGovernanceHarnessManagedDisclosed, true) {
+		t.Fatal("HarnessProfileAvailable returned false for harness_managed_disclosed with bridge (served by worker-b)")
 	}
 }
 

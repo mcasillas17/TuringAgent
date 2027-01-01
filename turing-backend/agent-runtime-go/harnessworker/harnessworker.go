@@ -37,6 +37,11 @@ func ParseProfilesJSON(raw string) ([]Profile, error) {
 	return harness.ParseProfilesJSON(raw)
 }
 
+// ParseMCPBridgeEnv parses and validates TURING_HARNESS_MCP_BRIDGE_* env vars.
+func ParseMCPBridgeEnv(getenv func(string) string) (*MCPBridgeConfig, error) {
+	return harness.ParseMCPBridgeEnv(getenv)
+}
+
 // DetectInstalledHarnesses probes PATH (using lookPath, defaulting to
 // exec.LookPath) for known external agent harness binaries without executing
 // them.
@@ -79,6 +84,9 @@ func (c Config) Validate() error {
 	if c.MCPBridge != nil {
 		if err := c.MCPBridge.Validate(); err != nil {
 			return fmt.Errorf("validate MCP bridge config: %w", err)
+		}
+		if len(c.MCPBridge.AllowedTools) == 0 {
+			return errors.New("validate MCP bridge config: allowed_tools must list explicit tool names when MCP bridge is configured")
 		}
 	}
 	return nil

@@ -252,6 +252,7 @@ class AdvertisedHarnessProfile extends $pb.GeneratedMessage {
     $core.String? defaultModel,
     $core.bool? supportsTuringMcpOnly,
     $core.String? endpointHost,
+    $core.bool? supportsMcpBridge,
   }) {
     final result = AdvertisedHarnessProfile._();
     if (profileId != null) result.profileId = profileId;
@@ -262,6 +263,7 @@ class AdvertisedHarnessProfile extends $pb.GeneratedMessage {
     if (supportsTuringMcpOnly != null)
       result.supportsTuringMcpOnly = supportsTuringMcpOnly;
     if (endpointHost != null) result.endpointHost = endpointHost;
+    if (supportsMcpBridge != null) result.supportsMcpBridge = supportsMcpBridge;
     return result;
   }
 
@@ -287,6 +289,7 @@ class AdvertisedHarnessProfile extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'defaultModel')
     ..aOB(6, _omitFieldNames ? '' : 'supportsTuringMcpOnly')
     ..aOS(7, _omitFieldNames ? '' : 'endpointHost')
+    ..aOB(8, _omitFieldNames ? '' : 'supportsMcpBridge')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -379,6 +382,18 @@ class AdvertisedHarnessProfile extends $pb.GeneratedMessage {
   $core.bool hasEndpointHost() => $_has(6);
   @$pb.TagNumber(7)
   void clearEndpointHost() => $_clearField(7);
+
+  /// Whether the advertising worker has a validated loopback Turing MCP bridge
+  /// configured (endpoint URL, bearer token, and explicit allowed tool names)
+  /// to serve harnesses with turing_mcp_bridge_enabled = true.
+  @$pb.TagNumber(8)
+  $core.bool get supportsMcpBridge => $_getBF(7);
+  @$pb.TagNumber(8)
+  set supportsMcpBridge($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSupportsMcpBridge() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSupportsMcpBridge() => $_clearField(8);
 }
 
 class CreateAgentHarnessRequest extends $pb.GeneratedMessage {

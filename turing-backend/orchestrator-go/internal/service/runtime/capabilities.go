@@ -300,13 +300,14 @@ func decodeAdvertisedHarnessProfiles(raw []*turingv1.AdvertisedHarnessProfile) (
 			DefaultModel:          defaultModel,
 			SupportsTuringMCPOnly: item.GetSupportsTuringMcpOnly(),
 			EndpointHost:          endpointHost,
+			SupportsMCPBridge:     item.GetSupportsMcpBridge(),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ProfileID < out[j].ProfileID })
 	return out, nil
 }
 
-func harnessProfileMatches(prof repository.AdvertisedHarnessProfile, profileID, vendor, transport, governanceMode, remoteEndpointHost string) bool {
+func harnessProfileMatches(prof repository.AdvertisedHarnessProfile, profileID, vendor, transport, governanceMode, remoteEndpointHost string, requiresMCPBridge bool) bool {
 	if prof.ProfileID != profileID || prof.Vendor != vendor || prof.Transport != transport {
 		return false
 	}
@@ -314,6 +315,9 @@ func harnessProfileMatches(prof repository.AdvertisedHarnessProfile, profileID, 
 		return false
 	}
 	if governanceMode == backendegress.HarnessGovernanceTuringMCPOnly && !prof.SupportsTuringMCPOnly {
+		return false
+	}
+	if requiresMCPBridge && !prof.SupportsMCPBridge {
 		return false
 	}
 	return true
@@ -324,7 +328,7 @@ func workerSupportsHarnessRoute(capabilities *registeredWorkerCapabilities, rout
 		return false
 	}
 	for _, prof := range capabilities.advertisedHarnessProfiles {
-		if harnessProfileMatches(prof, route.AgentHarnessProfileID, route.AgentHarnessVendor, route.AgentHarnessTransport, route.AgentHarnessGovernanceMode, route.AgentHarnessRemoteEndpointHost) {
+		if harnessProfileMatches(prof, route.AgentHarnessProfileID, route.AgentHarnessVendor, route.AgentHarnessTransport, route.AgentHarnessGovernanceMode, route.AgentHarnessRemoteEndpointHost, route.AgentHarnessMCPBridgeEnabled) {
 			return true
 		}
 	}
@@ -1035,13 +1039,19 @@ func (s *Server) AdvertisedHarnessProfiles() []repository.AdvertisedHarnessProfi
 				byKey[key] = prof
 				continue
 			}
-			if prof.SupportsTuringMCPOnly {
-				existing.SupportsTuringMCPOnly = true
-			}
-			if existing.DefaultModel == "" && prof.DefaultModel != "" {
+			// Keep the single best worker's exact capability pair rather than
+			// OR-ing disjoint flags across workers, so ListAvailableHarnessProfiles
+			// never synthesizes a (supports_turing_mcp_only=true, supports_mcp_bridge=true)
+			// combination that no single worker actually serves.
+			if harnessProfileCapabilityRank(prof) > harnessProfileCapabilityRank(existing) {
+				if prof.DefaultModel == "" {
+					prof.DefaultModel = existing.DefaultModel
+				}
+				byKey[key] = prof
+			} else if existing.DefaultModel == "" && prof.DefaultModel != "" {
 				existing.DefaultModel = prof.DefaultModel
+				byKey[key] = existing
 			}
-			byKey[key] = existing
 		}
 	}
 	out := make([]repository.AdvertisedHarnessProfile, 0, len(byKey))
@@ -1063,10 +1073,23 @@ func (s *Server) AdvertisedHarnessProfiles() []repository.AdvertisedHarnessProfi
 	return out
 }
 
+func harnessProfileCapabilityRank(prof repository.AdvertisedHarnessProfile) int {
+	switch {
+	case prof.SupportsTuringMCPOnly && prof.SupportsMCPBridge:
+		return 3
+	case prof.SupportsTuringMCPOnly:
+		return 2
+	case prof.SupportsMCPBridge:
+		return 1
+	default:
+		return 0
+	}
+}
+
 // HarnessProfileAvailable reports whether at least one live egress-aware worker
 // can currently execute a harness with the given profile, vendor, transport,
-// and governance mode.
-func (s *Server) HarnessProfileAvailable(profileID, vendor, transport, governanceMode string) bool {
+// governance mode, and optional Turing MCP bridge requirement.
+func (s *Server) HarnessProfileAvailable(profileID, vendor, transport, governanceMode string, requiresMCPBridge bool) bool {
 	if !s.agentHarnessEnabled() {
 		return false
 	}
@@ -1076,7 +1099,7 @@ func (s *Server) HarnessProfileAvailable(profileID, vendor, transport, governanc
 			continue
 		}
 		for _, prof := range candidate.capabilities.advertisedHarnessProfiles {
-			if harnessProfileMatches(prof, profileID, vendor, transport, governanceMode, "") {
+			if harnessProfileMatches(prof, profileID, vendor, transport, governanceMode, "", requiresMCPBridge) {
 				return true
 			}
 		}
@@ -1681,6 +1704,7 @@ func routingRequirementsFingerprint(route repository.RoutingRequirements) string
 		route.AgentHarnessTransport,
 		route.AgentHarnessProfileID,
 		route.AgentHarnessGovernanceMode,
+		strconv.FormatBool(route.AgentHarnessMCPBridgeEnabled),
 		route.AgentHarnessRemoteEndpointHost,
 		strconv.Itoa(route.MinimumTeamProtocolVersion),
 		strconv.FormatBool(route.RequiresAttachments),
@@ -1778,7 +1802,11 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 		if len(candidates) == 0 {
 			requested := route.AgentHarnessProfileID
 			if route.AgentHarnessVendor != "" && route.AgentHarnessTransport != "" {
-				requested = fmt.Sprintf("%s (%s/%s, %s)", route.AgentHarnessProfileID, route.AgentHarnessVendor, route.AgentHarnessTransport, route.AgentHarnessGovernanceMode)
+				if route.AgentHarnessMCPBridgeEnabled {
+					requested = fmt.Sprintf("%s (%s/%s, %s, mcp_bridge)", route.AgentHarnessProfileID, route.AgentHarnessVendor, route.AgentHarnessTransport, route.AgentHarnessGovernanceMode)
+				} else {
+					requested = fmt.Sprintf("%s (%s/%s, %s)", route.AgentHarnessProfileID, route.AgentHarnessVendor, route.AgentHarnessTransport, route.AgentHarnessGovernanceMode)
+				}
 			}
 			return routingUnavailable(
 				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_AGENT_HARNESS,

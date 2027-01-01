@@ -42,12 +42,13 @@ func (a *GeneralAssistant) AdvertisedHarnessProfiles() []*turingv1.AdvertisedHar
 	if a == nil || a.harnesses == nil {
 		return nil
 	}
-	return HarnessProfilesToProto(a.harnesses.Profiles())
+	supportsMCPBridge := a.harnessMCPBridge != nil && len(a.harnessMCPBridge.AllowedTools) > 0
+	return HarnessProfilesToProto(a.harnesses.Profiles(), supportsMCPBridge)
 }
 
 // HarnessProfilesToProto projects validated harness.Profiles into capability-only
 // protobuf descriptors for WorkerCapabilities advertisement.
-func HarnessProfilesToProto(profiles []harness.Profile) []*turingv1.AdvertisedHarnessProfile {
+func HarnessProfilesToProto(profiles []harness.Profile, supportsMCPBridge bool) []*turingv1.AdvertisedHarnessProfile {
 	if len(profiles) == 0 {
 		return nil
 	}
@@ -67,6 +68,7 @@ func HarnessProfilesToProto(profiles []harness.Profile) []*turingv1.AdvertisedHa
 			DefaultModel:          p.DefaultModel,
 			SupportsTuringMcpOnly: p.SupportsTuringMCPOnly,
 			EndpointHost:          endpointHost,
+			SupportsMcpBridge:     supportsMCPBridge,
 		})
 	}
 	return out
@@ -109,6 +111,15 @@ func (a *GeneralAssistant) executeAgentHarness(
 	if govMode == harness.GovernanceTuringMCPOnly && !profile.SupportsTuringMCPOnly {
 		return emitRunFailed(emit, job, "harness_governance_violation", turingv1.FailureOrigin_FAILURE_ORIGIN_TOOL_POLICY, retryClass(false))
 	}
+	var bridge *harness.MCPBridgeConfig
+	if target.GetTuringMcpBridgeEnabled() {
+		if a.harnessMCPBridge == nil || len(a.harnessMCPBridge.AllowedTools) == 0 {
+			return emitRunFailed(emit, job, "harness_governance_violation", turingv1.FailureOrigin_FAILURE_ORIGIN_TOOL_POLICY, retryClass(false))
+		}
+		cp := *a.harnessMCPBridge
+		cp.AllowedTools = append([]string(nil), a.harnessMCPBridge.AllowedTools...)
+		bridge = &cp
+	}
 
 	systemInstructions, err := buildHarnessSystemInstructions(job)
 	if err != nil {
@@ -132,13 +143,6 @@ func (a *GeneralAssistant) executeAgentHarness(
 		}
 	}
 	history = boundHarnessHistory(history, maxHarnessHistoryBytes)
-
-	var bridge *harness.MCPBridgeConfig
-	if target.GetTuringMcpBridgeEnabled() && a.harnessMCPBridge != nil && len(a.harnessMCPBridge.AllowedTools) > 0 {
-		cp := *a.harnessMCPBridge
-		cp.AllowedTools = append([]string(nil), a.harnessMCPBridge.AllowedTools...)
-		bridge = &cp
-	}
 
 	var permHandler harness.PermissionHandler
 	if govMode == harness.GovernanceHarnessManagedDisclosed {

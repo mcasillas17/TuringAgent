@@ -209,6 +209,46 @@ func (c *MCPBridgeConfig) Validate() error {
 	return nil
 }
 
+// ParseMCPBridgeEnv parses and validates the optional loopback Turing MCP
+// bridge environment variables (TURING_HARNESS_MCP_BRIDGE_URL,
+// TURING_HARNESS_MCP_BRIDGE_TOKEN, and TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS).
+// Returns (nil, nil) when all three variables are unset/empty, and fails closed
+// when any variable is set without a complete, valid configuration.
+func ParseMCPBridgeEnv(getenv func(string) string) (*MCPBridgeConfig, error) {
+	bridgeURL := strings.TrimSpace(getenv("TURING_HARNESS_MCP_BRIDGE_URL"))
+	bridgeToken := strings.TrimSpace(getenv("TURING_HARNESS_MCP_BRIDGE_TOKEN"))
+	bridgeToolsRaw := strings.TrimSpace(getenv("TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS"))
+	if bridgeURL == "" && bridgeToken == "" && bridgeToolsRaw == "" {
+		return nil, nil
+	}
+	var allowedTools []string
+	seen := make(map[string]struct{})
+	for _, part := range strings.Split(bridgeToolsRaw, ",") {
+		trimmed := strings.TrimSpace(part)
+		if trimmed == "" {
+			continue
+		}
+		if _, dup := seen[trimmed]; dup {
+			continue
+		}
+		seen[trimmed] = struct{}{}
+		allowedTools = append(allowedTools, trimmed)
+	}
+	if len(allowedTools) == 0 {
+		return nil, errors.New("TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS must list explicit tool names when MCP bridge is configured")
+	}
+	bridge := &MCPBridgeConfig{
+		EndpointURL:  bridgeURL,
+		BearerToken:  bridgeToken,
+		ServerName:   "turing",
+		AllowedTools: allowedTools,
+	}
+	if err := bridge.Validate(); err != nil {
+		return nil, fmt.Errorf("TURING_HARNESS_MCP_BRIDGE: %w", err)
+	}
+	return bridge, nil
+}
+
 // PermissionOption describes one choice presented by an ACP harness in a
 // reverse session/request_permission RPC.
 type PermissionOption struct {

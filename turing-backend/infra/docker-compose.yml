@@ -314,6 +314,11 @@ services:
       # Optional JSON array of operator-configured external agent harness
       # profiles (runtime/host-worker only; orchestrator never executes CLIs).
       TURING_HARNESS_PROFILES_JSON: ${TURING_HARNESS_PROFILES_JSON:-}
+      # Optional loopback Turing MCP bridge settings for external harnesses
+      # with turing_mcp_bridge_enabled (runtime/host-worker only).
+      TURING_HARNESS_MCP_BRIDGE_URL: ${TURING_HARNESS_MCP_BRIDGE_URL:-}
+      TURING_HARNESS_MCP_BRIDGE_TOKEN: ${TURING_HARNESS_MCP_BRIDGE_TOKEN:-}
+      TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS: ${TURING_HARNESS_MCP_BRIDGE_ALLOWED_TOOLS:-}
     depends_on:
       turing-orchestrator:
         condition: service_started

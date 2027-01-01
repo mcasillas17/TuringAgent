@@ -88,6 +88,7 @@ func (t *AgentHarnessTarget) ApplyToRouting(req *RoutingRequirements) {
 	req.AgentHarnessTransport = t.Transport
 	req.AgentHarnessProfileID = t.ProfileID
 	req.AgentHarnessGovernanceMode = t.GovernanceMode
+	req.AgentHarnessMCPBridgeEnabled = t.TuringMCPBridgeEnabled
 	req.AgentHarnessRemoteEndpointHost = t.RemoteEndpointHost
 }
 
@@ -101,6 +102,7 @@ type AdvertisedHarnessProfile struct {
 	DefaultModel          string
 	SupportsTuringMCPOnly bool
 	EndpointHost          string
+	SupportsMCPBridge     bool
 }
 
 const agentHarnessColumns = `harness_id, display_name, vendor, transport, profile_id, model_override, governance_mode, turing_mcp_bridge_enabled, ephemeral_session_mode, enabled, created_at, updated_at`
@@ -403,8 +405,16 @@ func (r *Repository) SetSessionAgentHarness(ctx context.Context, sessionID strin
 			return AgentHarness{}, err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID); err != nil {
+	clearedLocal, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID)
+	if err != nil {
 		return AgentHarness{}, err
+	}
+	if localAffected, err := clearedLocal.RowsAffected(); err != nil {
+		return AgentHarness{}, err
+	} else if localAffected > 0 {
+		if err := recordAuditTx(ctx, tx, "", "client", "", "session.local_engine.cleared", sessionID, "{}"); err != nil {
+			return AgentHarness{}, err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO session_agent_harnesses (session_id, harness_id, updated_at) VALUES (?, ?, ?)

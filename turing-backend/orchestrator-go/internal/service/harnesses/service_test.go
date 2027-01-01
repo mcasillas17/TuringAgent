@@ -23,10 +23,13 @@ func (f fakeProfileSource) AdvertisedHarnessProfiles() []repository.AdvertisedHa
 	return f.profiles
 }
 
-func (f fakeProfileSource) HarnessProfileAvailable(profileID, vendor, transport, governanceMode string) bool {
+func (f fakeProfileSource) HarnessProfileAvailable(profileID, vendor, transport, governanceMode string, requiresMCPBridge bool) bool {
 	for _, p := range f.profiles {
 		if p.ProfileID == profileID && p.Vendor == vendor && p.Transport == transport {
 			if governanceMode == backendegress.HarnessGovernanceTuringMCPOnly && !p.SupportsTuringMCPOnly {
+				return false
+			}
+			if requiresMCPBridge && !p.SupportsMCPBridge {
 				return false
 			}
 			return true
@@ -63,6 +66,15 @@ func TestAgentHarnessServiceFeatureFlagAvailabilityAndAudit(t *testing.T) {
 		DisplayName:           "Claude Code",
 		DefaultModel:          "claude-sonnet-4-5",
 		SupportsTuringMCPOnly: true,
+		SupportsMCPBridge:     true,
+	}, {
+		ProfileID:             "claude-no-bridge",
+		Vendor:                backendegress.HarnessVendorClaude,
+		Transport:             backendegress.HarnessTransportCLIExec,
+		DisplayName:           "Claude No Bridge",
+		DefaultModel:          "claude-sonnet-4-5",
+		SupportsTuringMCPOnly: true,
+		SupportsMCPBridge:     false,
 	}}}
 
 	// 1) Feature disabled: List works cleanly (feature_enabled=false, profile_available=false),
@@ -96,12 +108,47 @@ func TestAgentHarnessServiceFeatureFlagAvailabilityAndAudit(t *testing.T) {
 		t.Fatalf("SetSessionAgentHarness(disabled) code = %v, want FailedPrecondition", status.Code(err))
 	}
 
-	// 2) Feature enabled: profile_available=true, ListAvailableHarnessProfiles exposes advertised profiles,
-	// and Set/Get/ClearSessionAgentHarness succeed cleanly.
+	// 2) Feature enabled: profile_available=true, ListAvailableHarnessProfiles exposes advertised profiles
+	// including supports_mcp_bridge, and Set/Get/ClearSessionAgentHarness succeed cleanly.
 	enabledSvc := harnesses.New(repo, profiles, true)
 	availResp, err := enabledSvc.ListAvailableHarnessProfiles(ctx, &turingv1.ListAvailableHarnessProfilesRequest{})
-	if err != nil || !availResp.GetFeatureEnabled() || len(availResp.GetProfiles()) != 1 || availResp.GetProfiles()[0].GetProfileId() != "claude-local" {
+	if err != nil || !availResp.GetFeatureEnabled() || len(availResp.GetProfiles()) != 2 ||
+		availResp.GetProfiles()[0].GetProfileId() != "claude-local" || !availResp.GetProfiles()[0].GetSupportsMcpBridge() ||
+		availResp.GetProfiles()[1].GetProfileId() != "claude-no-bridge" || availResp.GetProfiles()[1].GetSupportsMcpBridge() {
 		t.Fatalf("ListAvailableHarnessProfiles = (%+v, %v)", availResp, err)
+	}
+	// A harness requiring MCP bridge against a profile without SupportsMCPBridge reports profile_available=false.
+	noBridgeNeedBridge, err := enabledSvc.CreateAgentHarness(ctx, &turingv1.CreateAgentHarnessRequest{
+		DisplayName:            "Claude Missing Bridge",
+		Vendor:                 turingv1.AgentHarnessVendor_AGENT_HARNESS_VENDOR_CLAUDE,
+		Transport:              turingv1.AgentHarnessTransport_AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+		ProfileId:              "claude-no-bridge",
+		GovernanceMode:         turingv1.AgentHarnessGovernanceMode_AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY,
+		TuringMcpBridgeEnabled: true,
+		EphemeralSessionMode:   true,
+		Enabled:                true,
+	})
+	if err != nil {
+		t.Fatalf("CreateAgentHarness(no-bridge): %v", err)
+	}
+	if noBridgeNeedBridge.GetProfileAvailable() {
+		t.Fatal("expected profile_available=false when harness requires MCP bridge and worker does not support it")
+	}
+	noBridgeNoNeed, err := enabledSvc.CreateAgentHarness(ctx, &turingv1.CreateAgentHarnessRequest{
+		DisplayName:            "Claude Direct No Bridge",
+		Vendor:                 turingv1.AgentHarnessVendor_AGENT_HARNESS_VENDOR_CLAUDE,
+		Transport:              turingv1.AgentHarnessTransport_AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+		ProfileId:              "claude-no-bridge",
+		GovernanceMode:         turingv1.AgentHarnessGovernanceMode_AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY,
+		TuringMcpBridgeEnabled: false,
+		EphemeralSessionMode:   true,
+		Enabled:                true,
+	})
+	if err != nil {
+		t.Fatalf("CreateAgentHarness(no-bridge-disabled): %v", err)
+	}
+	if !noBridgeNoNeed.GetProfileAvailable() {
+		t.Fatal("expected profile_available=true when harness does not require MCP bridge")
 	}
 	setResp, err := enabledSvc.SetSessionAgentHarness(ctx, &turingv1.SetSessionAgentHarnessRequest{
 		SessionId: sess.SessionID,

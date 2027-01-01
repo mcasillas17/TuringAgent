@@ -9,7 +9,6 @@ import (
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
-	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/harnessproto"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"google.golang.org/grpc/codes"
@@ -21,7 +20,7 @@ import (
 // advertised by live connected workers.
 type ProfileAvailabilitySource interface {
 	AdvertisedHarnessProfiles() []repository.AdvertisedHarnessProfile
-	HarnessProfileAvailable(profileID, vendor, transport, governanceMode string) bool
+	HarnessProfileAvailable(profileID, vendor, transport, governanceMode string, requiresMCPBridge bool) bool
 }
 
 type Server struct {
@@ -126,13 +125,9 @@ func (s *Server) ListAgentHarnesses(ctx context.Context, _ *turingv1.ListAgentHa
 	if err != nil {
 		return nil, status.Error(codes.Internal, "list agent harnesses failed")
 	}
-	var snapshot []repository.AdvertisedHarnessProfile
-	if s.enabled && s.profiles != nil {
-		snapshot = s.profiles.AdvertisedHarnessProfiles()
-	}
 	out := make([]*turingv1.AgentHarness, len(items))
 	for i, item := range items {
-		out[i] = s.toProtoWithSnapshot(item, snapshot)
+		out[i] = s.toProto(item)
 	}
 	return &turingv1.ListAgentHarnessesResponse{
 		Harnesses:      out,
@@ -158,6 +153,7 @@ func (s *Server) ListAvailableHarnessProfiles(_ context.Context, _ *turingv1.Lis
 			DefaultModel:          prof.DefaultModel,
 			SupportsTuringMcpOnly: prof.SupportsTuringMCPOnly,
 			EndpointHost:          prof.EndpointHost,
+			SupportsMcpBridge:     prof.SupportsMCPBridge,
 		}
 	}
 	return resp, nil
@@ -207,22 +203,7 @@ func (s *Server) ClearSessionAgentHarness(ctx context.Context, req *turingv1.Cle
 func (s *Server) toProto(h repository.AgentHarness) *turingv1.AgentHarness {
 	available := false
 	if s.enabled && s.profiles != nil {
-		available = s.profiles.HarnessProfileAvailable(h.ProfileID, h.Vendor, h.Transport, h.GovernanceMode)
-	}
-	return harnessRecordToProto(h, available)
-}
-
-func (s *Server) toProtoWithSnapshot(h repository.AgentHarness, snapshot []repository.AdvertisedHarnessProfile) *turingv1.AgentHarness {
-	available := false
-	if s.enabled {
-		for _, prof := range snapshot {
-			if prof.ProfileID == h.ProfileID && prof.Vendor == h.Vendor && prof.Transport == h.Transport {
-				if h.GovernanceMode != backendegress.HarnessGovernanceTuringMCPOnly || prof.SupportsTuringMCPOnly {
-					available = true
-					break
-				}
-			}
-		}
+		available = s.profiles.HarnessProfileAvailable(h.ProfileID, h.Vendor, h.Transport, h.GovernanceMode, h.TuringMCPBridgeEnabled)
 	}
 	return harnessRecordToProto(h, available)
 }
