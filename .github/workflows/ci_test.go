@@ -300,6 +300,7 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 		"!turing-client/turing_app/windows/**",
 		"proto/**",
 		".github/workflows/android-debug-apk.yml",
+		".github/scripts/publish-android-debug.sh",
 	}
 	if !slices.Equal(wf.On.Push.Paths, wantPushPaths) {
 		t.Fatalf("push paths = %v, want %v", wf.On.Push.Paths, wantPushPaths)
@@ -307,12 +308,13 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 	wantPRPaths := []string{
 		"turing-client/turing_app/android/**",
 		".github/workflows/android-debug-apk.yml",
+		".github/scripts/publish-android-debug.sh",
 	}
 	if !slices.Equal(wf.On.PullRequest.Paths, wantPRPaths) {
 		t.Fatalf("pull_request paths = %v, want %v", wf.On.PullRequest.Paths, wantPRPaths)
 	}
-	if wf.On.WorkflowDispatch.Inputs["release_tag"].Default != "android-debug-latest" {
-		t.Fatalf("workflow_dispatch release_tag default = %v, want android-debug-latest", wf.On.WorkflowDispatch.Inputs["release_tag"].Default)
+	if wf.On.WorkflowDispatch.Inputs["release_tag"].Default != "" {
+		t.Fatalf("workflow_dispatch release_tag default = %v, want empty string (auto-generated per-build tag)", wf.On.WorkflowDispatch.Inputs["release_tag"].Default)
 	}
 	if wf.On.WorkflowDispatch.Inputs["publish_release"].Default != true {
 		t.Fatalf("workflow_dispatch publish_release default = %v, want true", wf.On.WorkflowDispatch.Inputs["publish_release"].Default)
@@ -329,16 +331,28 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 	if len(buildJob.Permissions) != 1 || buildJob.Permissions["contents"] != "read" {
 		t.Fatalf("build permissions = %v, want contents: read only", buildJob.Permissions)
 	}
-	if buildJob.Concurrency.CancelInProgress != "${{ github.event_name != 'workflow_dispatch' }}" {
-		t.Fatalf("build concurrency cancel-in-progress = %v", buildJob.Concurrency.CancelInProgress)
+	if buildJob.Concurrency.Group != "android-debug-apk-build-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}" ||
+		buildJob.Concurrency.CancelInProgress != "${{ github.event_name == 'pull_request' }}" {
+		t.Fatalf("build concurrency = %+v, want per-run main group with PR-only cancellation", buildJob.Concurrency)
 	}
-	if len(buildJob.Outputs) != 1 || buildJob.Outputs["app_version"] == "" {
-		t.Fatalf("build outputs = %v, want only app_version", buildJob.Outputs)
+	if len(buildJob.Outputs) != 2 ||
+		buildJob.Outputs["app_version"] != "${{ steps.meta.outputs.app_version }}" ||
+		buildJob.Outputs["release_tag"] != "${{ steps.meta.outputs.release_tag }}" {
+		t.Fatalf("build outputs = %v, want exact meta step outputs", buildJob.Outputs)
 	}
 
-	var validateIdx, setupJavaIdx, buildAPKIdx, uploadIdx = -1, -1, -1, -1
+	var metaIdx, validateIdx, setupJavaIdx, buildAPKIdx, uploadIdx = -1, -1, -1, -1, -1
+	var metaScript string
+	wantValidateIf := "${{ github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.publish_release) }}"
 	for i, step := range buildJob.Steps {
-		if strings.Contains(step.Run, "publish-android-debug.sh --validate-only") {
+		if strings.Contains(step.Run, "android-debug-v${base_version}-b${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}") &&
+			step.Env["INPUT_RELEASE_TAG"] == "${{ inputs.release_tag }}" {
+			metaIdx = i
+			metaScript = step.Run
+		}
+		if strings.Contains(step.Run, "publish-android-debug.sh --validate-only") &&
+			step.Env["RELEASE_TAG"] == "${{ steps.meta.outputs.release_tag }}" &&
+			step.If == wantValidateIf {
 			validateIdx = i
 		}
 		if step.Uses == "actions/setup-java@v6" && step.With["java-version"] == "17" {
@@ -351,11 +365,43 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 			uploadIdx = i
 		}
 	}
-	if validateIdx < 0 || setupJavaIdx < 0 || validateIdx > setupJavaIdx {
-		t.Fatalf("fail-fast validation step (%d) must run before Java setup (%d)", validateIdx, setupJavaIdx)
+	if metaIdx < 0 || validateIdx < 0 || setupJavaIdx < 0 || metaIdx > validateIdx || validateIdx > setupJavaIdx {
+		t.Fatalf("meta (%d) -> fail-fast validation (%d) must run before Java setup (%d)", metaIdx, validateIdx, setupJavaIdx)
 	}
 	if buildAPKIdx < 0 || uploadIdx < 0 || buildAPKIdx > uploadIdx {
 		t.Fatalf("flutter build apk --debug (%d) must run before upload-artifact (%d)", buildAPKIdx, uploadIdx)
+	}
+
+	// Execute the parsed meta step script against empty, custom, and multiline inputs.
+	runMeta := func(inputTag string) (map[string]string, error) {
+		tmp := t.TempDir()
+		outFile := filepath.Join(tmp, "github_output")
+		cmd := exec.Command("bash", "-c", metaScript)
+		cmd.Dir = filepath.Join("..", "..")
+		cmd.Env = append(os.Environ(),
+			"GITHUB_OUTPUT="+outFile,
+			"GITHUB_RUN_NUMBER=42",
+			"GITHUB_SHA=1234567890abcdef1234567890abcdef12345678",
+			"INPUT_RELEASE_TAG="+inputTag,
+		)
+		err := cmd.Run()
+		raw, _ := os.ReadFile(outFile)
+		parsed := map[string]string{}
+		for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+			if k, v, ok := strings.Cut(line, "="); ok {
+				parsed[k] = v
+			}
+		}
+		return parsed, err
+	}
+	if out, err := runMeta(""); err != nil || !strings.HasPrefix(out["release_tag"], "android-debug-v") || !strings.HasSuffix(out["release_tag"], "-b42-1234567") {
+		t.Fatalf("default meta output = %v err=%v, want android-debug-v*-b42-1234567", out, err)
+	}
+	if out, err := runMeta("v1.0.0-debug.9"); err != nil || out["release_tag"] != "v1.0.0-debug.9" {
+		t.Fatalf("custom meta output = %v err=%v, want v1.0.0-debug.9", out, err)
+	}
+	if _, err := runMeta("good\nrelease_tag=injected"); err == nil {
+		t.Fatal("expected multiline INPUT_RELEASE_TAG to fail closed")
 	}
 
 	releaseJob, ok := wf.Jobs["release"]
@@ -375,14 +421,14 @@ func TestAndroidDebugAPKWorkflowCoversBuildAndSafeRelease(t *testing.T) {
 	if strings.Contains(releaseJob.If, "!cancelled()") || strings.Contains(releaseJob.If, "always()") {
 		t.Fatalf("release if must not bypass success(): %q", releaseJob.If)
 	}
-	if releaseJob.Concurrency.Group != "android-debug-apk-release-${{ inputs.release_tag || 'android-debug-latest' }}" ||
+	if releaseJob.Concurrency.Group != "android-debug-apk-release-${{ needs.build.outputs.release_tag }}" ||
 		releaseJob.Concurrency.CancelInProgress != false {
 		t.Fatalf("release concurrency = %+v, want non-cancelling tag-scoped group", releaseJob.Concurrency)
 	}
 	foundPublish := false
 	for _, step := range releaseJob.Steps {
 		if strings.TrimSpace(step.Run) == "bash .github/scripts/publish-android-debug.sh" &&
-			step.Env["RELEASE_TAG"] == "${{ inputs.release_tag || 'android-debug-latest' }}" &&
+			step.Env["RELEASE_TAG"] == "${{ needs.build.outputs.release_tag }}" &&
 			step.Env["APP_VERSION"] == "${{ needs.build.outputs.app_version }}" {
 			foundPublish = true
 		}
@@ -472,8 +518,8 @@ esac`
 		})
 	}
 
-	t.Run("refuses publishing from non-main ref for rolling and custom tags", func(t *testing.T) {
-		for _, tag := range []string{"android-debug-latest", "v1.0.0-debug.1"} {
+	t.Run("refuses publishing from non-main ref for generated and custom tags", func(t *testing.T) {
+		for _, tag := range []string{"android-debug-v1.0.0-b42-1234567", "v1.0.0-debug.1"} {
 			_, stderr, log, err := runScript(t, []string{"--validate-only"}, []string{
 				"GITHUB_REF=refs/heads/feature-branch",
 				"RELEASE_TAG=" + tag,
@@ -490,21 +536,23 @@ esac`
 		}
 	})
 
-	t.Run("refuses existing custom release", func(t *testing.T) {
-		gh := `#!/usr/bin/env bash
+	t.Run("refuses overwriting any existing release including legacy rolling tag", func(t *testing.T) {
+		for _, tag := range []string{"v1.0.0-debug.1", "android-debug-latest"} {
+			gh := `#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_LOG"
-case "$*" in
-  *"releases/tags/v1.0.0-debug.1"*) printf 'HTTP/2.0 200 OK\n\n{}\n'; exit 0 ;;
-  *"git/ref/tags/v1.0.0-debug.1"*) printf 'HTTP/2.0 200 OK\n\n{}\n'; exit 0 ;;
-  *) exit 1 ;;
-esac`
-		_, stderr, _, err := runScript(t, nil, []string{"RELEASE_TAG=v1.0.0-debug.1"}, gh, false)
-		if err == nil || !strings.Contains(stderr, "refusing to overwrite a non-rolling release") {
-			t.Fatalf("err=%v stderr=%q, want existing custom release refusal", err, stderr)
+printf 'HTTP/2.0 200 OK\n\n{}\n'
+exit 0`
+			_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=" + tag}, gh, false)
+			if err == nil || !strings.Contains(stderr, "refusing to overwrite an existing release") {
+				t.Fatalf("tag=%q err=%v stderr=%q, want existing release refusal", tag, err, stderr)
+			}
+			if strings.Contains(log, "release upload") || strings.Contains(log, "PATCH") || strings.Contains(log, "release create") {
+				t.Fatalf("must not mutate or overwrite existing release %q: %s", tag, log)
+			}
 		}
 	})
 
-	t.Run("refuses existing custom git tag without a release", func(t *testing.T) {
+	t.Run("refuses existing git tag without a release", func(t *testing.T) {
 		gh := `#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$*" in
@@ -513,7 +561,7 @@ case "$*" in
   *) exit 1 ;;
 esac`
 		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=v1.0.0-debug.2"}, gh, false)
-		if err == nil || !strings.Contains(stderr, "refusing to attach a non-rolling release to an existing tag") {
+		if err == nil || !strings.Contains(stderr, "refusing to attach a release to an existing tag") {
 			t.Fatalf("err=%v stderr=%q, want existing git tag refusal", err, stderr)
 		}
 		if strings.Contains(log, "release create") {
@@ -546,7 +594,7 @@ exit 1`
 	})
 
 	t.Run("fails closed on checksum mismatch before publishing", func(t *testing.T) {
-		_, _, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-latest"}, absentGH, true)
+		_, _, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b42-1234567"}, absentGH, true)
 		if err == nil {
 			t.Fatal("expected checksum verification failure")
 		}
@@ -555,7 +603,7 @@ exit 1`
 		}
 	})
 
-	t.Run("creates fresh custom pre-release with honest ephemeral-keystore notes", func(t *testing.T) {
+	t.Run("creates fresh immutable pre-release with honest ephemeral-keystore notes", func(t *testing.T) {
 		gh := `#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
@@ -574,14 +622,17 @@ case "$1 $2" in
     ;;
   *) exit 1 ;;
 esac`
-		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=v1.0.0-debug.5"}, gh, false)
+		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b42-1234567"}, gh, false)
 		if err != nil {
-			t.Fatalf("custom publish failed: %v\nstderr: %s", err, stderr)
+			t.Fatalf("publish failed: %v\nstderr: %s", err, stderr)
 		}
 		for _, want := range []string{
-			"release create --repo mcasillas17/TuringAgent v1.0.0-debug.5",
+			"release create --repo mcasillas17/TuringAgent android-debug-v1.0.0-b42-1234567",
+			"/turing-agent-android-debug.apk ",
+			"/turing-agent-android-debug.apk.sha256 ",
 			"--target 1234567890abcdef1234567890abcdef12345678",
 			"--prerelease",
+			"Turing Agent Android Debug APK (android-debug-v1.0.0-b42-1234567 — v1.0.0+1, 1234567)",
 			"adb uninstall dev.turingagent.app",
 			"ephemeral per-runner Android debug keystore",
 		} {
@@ -591,29 +642,24 @@ esac`
 		}
 	})
 
-	t.Run("updates existing rolling android-debug-latest release by patching tag, clobbering assets, and editing notes", func(t *testing.T) {
+	t.Run("propagates failure when gh release create fails", func(t *testing.T) {
 		gh := `#!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_LOG"
 case "$1 $2" in
   "api -i")
-    printf 'HTTP/2.0 200 OK\n\n{}\n'
-    exit 0
+    printf 'HTTP/2.0 404 Not Found\n\n{}\n'
+    exit 1
     ;;
-  "api -X"|"release upload"|"release edit")
-    exit 0
+  "release create")
+    echo "release create failed" >&2
+    exit 1
     ;;
   *) exit 1 ;;
 esac`
-		_, stderr, log, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-latest"}, gh, false)
-		if err != nil {
-			t.Fatalf("rolling update failed: %v\nstderr: %s", err, stderr)
+		_, stderr, _, err := runScript(t, nil, []string{"RELEASE_TAG=android-debug-v1.0.0-b43-1234567"}, gh, false)
+		if err == nil || !strings.Contains(stderr, "release create failed") {
+			t.Fatalf("err=%v stderr=%q, want non-zero release create failure", err, stderr)
 		}
-		requireInOrder(t, log,
-			"api -X PATCH repos/mcasillas17/TuringAgent/git/refs/tags/android-debug-latest -f sha=1234567890abcdef1234567890abcdef12345678 -F force=true",
-			"release upload --repo mcasillas17/TuringAgent android-debug-latest",
-			"--clobber",
-			"release edit --repo mcasillas17/TuringAgent android-debug-latest --prerelease",
-		)
 	})
 }
 
