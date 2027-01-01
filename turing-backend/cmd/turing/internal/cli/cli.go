@@ -28,7 +28,7 @@ import (
 const Usage = `Usage: ./turing <command> [options]
 
 Commands:
-  setup [--yes] [--engine ollama|openai] [--url URL] [--model M] [--label L]
+  setup [--yes] [--engine ollama|ds4|openai] [--url URL] [--model M] [--label L]
         [--remote-url URL] [--remote-model M] [--remote-key-stdin] [--team on|off]
                              set Turing up, or go through its main choices again: provision with
                              ./scripts/init.sh (no secret is ever regenerated), build the images, choose the
@@ -69,13 +69,13 @@ Commands:
                              and the one Turing recommends; it changes nothing
                              (--url also asks that address; localhost and 127.0.0.1 become host.docker.internal,
                              which is how the containers name this machine)
-  engine use <ollama|openai> [--url URL] [--model M] [--context N] [--label L]
+  engine use <ollama|ds4|openai> [--url URL] [--model M] [--context N] [--label L]
              [--api-key-stdin] [--yes] [--no-apply]
                              point Turing at a local model engine, saved and applied as config set does,
-                             then run engine check; openai needs --url and --model, and ollama without
-                             them uses the runtime's defaults (localhost and 127.0.0.1 in --url become
+                             then run engine check; openai needs --url and --model, while ollama and ds4
+                             without them use the runtime's defaults (localhost and 127.0.0.1 in --url become
                              host.docker.internal; --label names the engine in the app, ds4 by default
-                             for openai on port 8000; --context sets the context window in tokens; the
+                             for ds4 or openai on port 8000; --context sets the context window in tokens; the
                              engine's API key is never taken on the command line: --api-key-stdin reads
                              it from standard input, or asks with typing hidden at a terminal)
   engine check               prove the configured engine works for Turing from inside the runtime:

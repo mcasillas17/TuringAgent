@@ -129,6 +129,7 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		// The local engine's key is the runtime's alone: only it calls the
 		// engine.
 		"TURING_LOCAL_ENGINE_API_KEY:",
+		"TURING_DS4_API_KEY:",
 	)
 
 	agent := composeServiceBlock(t, compose, "turing-agent-runtime-general")
@@ -225,6 +226,9 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		"TURING_LOCAL_ENGINE_API_KEY:",
 		"TURING_LOCAL_ENGINE_URL:",
 		"TURING_LOCAL_MODEL:",
+		"TURING_DS4_API_KEY:",
+		"TURING_DS4_URL:",
+		"TURING_OLLAMA_URL:",
 		"OPENAI_CONTEXT_WINDOW_TOKENS:",
 		"OPENAI_MAX_OUTPUT_TOKENS:",
 		// A tool server has no reason to hold a user's third-party API keys,
@@ -258,6 +262,9 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		"TURING_LOCAL_ENGINE_API_KEY:",
 		"TURING_LOCAL_ENGINE_URL:",
 		"TURING_LOCAL_MODEL:",
+		"TURING_DS4_API_KEY:",
+		"TURING_DS4_URL:",
+		"TURING_OLLAMA_URL:",
 		"OPENAI_CONTEXT_WINDOW_TOKENS:",
 		"OPENAI_MAX_OUTPUT_TOKENS:",
 		"TURING_AGENT_API_KEYS:",
@@ -302,9 +309,14 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"MCP_CONFIG_ROOT",
 			"OLLAMA_MODEL",
 			"OLLAMA_CONTEXT_WINDOW_TOKENS",
+			"TURING_LOCAL_ENGINE",
 			"TURING_LOCAL_MODEL",
 			"TURING_LOCAL_CONTEXT_WINDOW_TOKENS",
 			"TURING_LOCAL_VISION_ENABLED",
+			"TURING_DS4_MODEL",
+			"TURING_DS4_CONTEXT_WINDOW_TOKENS",
+			"TURING_OLLAMA_MODEL",
+			"TURING_OLLAMA_CONTEXT_WINDOW_TOKENS",
 			"TURING_LOCAL_EMBEDDINGS_ENABLED",
 			"TURING_LOCAL_EMBEDDINGS_ENGINE",
 			"TURING_LOCAL_EMBEDDINGS_URL",
@@ -449,6 +461,17 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_LOCAL_CONTEXT_WINDOW_TOKENS",
 			"TURING_LOCAL_MAX_OUTPUT_TOKENS",
 			"TURING_LOCAL_VISION_ENABLED",
+			"TURING_DS4_URL",
+			"TURING_DS4_MODEL",
+			"TURING_DS4_API_KEY",
+			"TURING_DS4_CONTEXT_WINDOW_TOKENS",
+			"TURING_DS4_MAX_OUTPUT_TOKENS",
+			"TURING_DS4_VISION_ENABLED",
+			"TURING_OLLAMA_URL",
+			"TURING_OLLAMA_MODEL",
+			"TURING_OLLAMA_CONTEXT_WINDOW_TOKENS",
+			"TURING_OLLAMA_MAX_OUTPUT_TOKENS",
+			"TURING_OLLAMA_VISION_ENABLED",
 			"OPENAI_BASE_URL",
 			"OPENAI_API_KEY",
 			"OPENAI_MODEL",
@@ -518,7 +541,8 @@ func TestLocalEngineKeysHaveNoComposeDefault(t *testing.T) {
 		block := composeServiceBlock(t, compose, service)
 		for _, line := range strings.Split(block, "\n") {
 			key, value, found := strings.Cut(strings.TrimSpace(line), ": ")
-			localKey := strings.HasPrefix(key, "TURING_LOCAL_") || key == "OLLAMA_BASE_URL" || key == "OLLAMA_MODEL" ||
+			localKey := strings.HasPrefix(key, "TURING_LOCAL_") || strings.HasPrefix(key, "TURING_DS4_") || strings.HasPrefix(key, "TURING_OLLAMA_") ||
+				key == "OLLAMA_BASE_URL" || key == "OLLAMA_MODEL" ||
 				key == "OLLAMA_CONTEXT_WINDOW_TOKENS" || key == "OLLAMA_MAX_OUTPUT_TOKENS"
 			if !found || !localKey {
 				continue

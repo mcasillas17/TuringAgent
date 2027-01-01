@@ -47,6 +47,9 @@ var publicMethodScopes = map[string][]string{
 	turingv1.SessionService_RenameSession_FullMethodName:               {repository.DeviceScopeChat},
 	turingv1.SessionService_ArchiveSession_FullMethodName:              {repository.DeviceScopeChat},
 	turingv1.SessionService_RestoreSession_FullMethodName:              {repository.DeviceScopeChat},
+	turingv1.SessionService_GetSessionLocalEngine_FullMethodName:       {repository.DeviceScopeRead},
+	turingv1.SessionService_SetSessionLocalEngine_FullMethodName:       {repository.DeviceScopeChat},
+	turingv1.SessionService_ClearSessionLocalEngine_FullMethodName:     {repository.DeviceScopeChat},
 
 	// EventService
 	turingv1.EventService_ListEvents_FullMethodName:              {repository.DeviceScopeRead},

@@ -32,6 +32,8 @@ type LegacyCapabilityProfile struct {
 
 type registeredModelCapability struct {
 	provider         string
+	engineID         string
+	engineKind       turingv1.LocalEngineKind
 	model            string
 	maxContextTokens int
 	// engine is the display label of the engine serving the model.
@@ -53,6 +55,7 @@ type registeredWorkerCapabilities struct {
 	maxToolCallsPerRun          int
 	maxToolIterations           int
 	supportsAttachments         bool
+	defaultLocalEngineID        string
 }
 
 func cloneRegisteredWorkerCapabilities(input *registeredWorkerCapabilities) *registeredWorkerCapabilities {
@@ -70,6 +73,7 @@ func cloneRegisteredWorkerCapabilities(input *registeredWorkerCapabilities) *reg
 		maxToolCallsPerRun:          input.maxToolCallsPerRun,
 		maxToolIterations:           input.maxToolIterations,
 		supportsAttachments:         input.supportsAttachments,
+		defaultLocalEngineID:        input.defaultLocalEngineID,
 	}
 	for value := range input.agentIDs {
 		cloned.agentIDs[value] = struct{}{}
@@ -126,7 +130,12 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 				return nil, nil, fmt.Errorf("model capability %s/%s engine %w", provider, model, err)
 			}
 		}
-		key := provider + "\x00" + model
+		engineID := advertised.GetEngineId()
+		engineKind := advertised.GetEngineKind()
+		if err := validateModelLocalEngineMetadata(provider, engineID, engineKind); err != nil {
+			return nil, nil, fmt.Errorf("model capability %s/%s %w", provider, model, err)
+		}
+		key := provider + "\x00" + engineID + "\x00" + model
 		if _, duplicate := seenModels[key]; duplicate {
 			return nil, nil, fmt.Errorf("model capability %s/%s is duplicated", provider, model)
 		}
@@ -150,6 +159,8 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 		}
 		models = append(models, registeredModelCapability{
 			provider:         provider,
+			engineID:         engineID,
+			engineKind:       engineKind,
 			model:            model,
 			maxContextTokens: maxCtx,
 			engine:           advertised.GetEngine(),
@@ -158,10 +169,13 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 		})
 	}
 	sort.Slice(models, func(i, j int) bool {
-		if models[i].provider == models[j].provider {
-			return models[i].model < models[j].model
+		if models[i].provider != models[j].provider {
+			return models[i].provider < models[j].provider
 		}
-		return models[i].provider < models[j].provider
+		if models[i].engineID != models[j].engineID {
+			return models[i].engineID < models[j].engineID
+		}
+		return models[i].model < models[j].model
 	})
 	discovered, err := decodeDiscoveredTools(snapshot.GetTools())
 	if err != nil {
@@ -191,6 +205,12 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 	if snapshot.GetMaxToolIterations() < 0 {
 		return nil, nil, fmt.Errorf("max_tool_iterations must be non-negative")
 	}
+	defaultLocalEngineID := snapshot.GetDefaultLocalEngineId()
+	if defaultLocalEngineID != "" {
+		if err := backendegress.ValidateLocalEngineID(defaultLocalEngineID); err != nil {
+			return nil, nil, fmt.Errorf("default_local_engine_id: %w", err)
+		}
+	}
 	return &registeredWorkerCapabilities{
 		models:                      models,
 		agentIDs:                    agentIDs,
@@ -202,7 +222,53 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 		maxToolCallsPerRun:          int(snapshot.GetMaxToolCallsPerRun()),
 		maxToolIterations:           int(snapshot.GetMaxToolIterations()),
 		supportsAttachments:         snapshot.GetSupportsAttachments(),
+		defaultLocalEngineID:        defaultLocalEngineID,
 	}, discovered, nil
+}
+
+func validateModelLocalEngineMetadata(provider, engineID string, kind turingv1.LocalEngineKind) error {
+	switch kind {
+	case turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED,
+		turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OLLAMA,
+		turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_DS4,
+		turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE:
+	default:
+		return fmt.Errorf("engine_kind %d is unsupported", kind)
+	}
+	if provider != backendegress.LocalProvider {
+		if engineID != "" || kind != turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED {
+			return fmt.Errorf("local engine metadata applies only to local provider")
+		}
+		return nil
+	}
+	if engineID != "" {
+		if err := backendegress.ValidateLocalEngineID(engineID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func modelMatchesProviderAndEngine(model registeredModelCapability, defaultLocalEngineID string, route repository.RoutingRequirements) bool {
+	if model.provider != route.ModelProvider {
+		return false
+	}
+	if route.ModelProvider == backendegress.LocalProvider {
+		if route.LocalEngineID != "" {
+			return model.engineID == route.LocalEngineID
+		}
+		// A local route with no explicit engine ID executes on the worker's
+		// default local engine, so it must only match models served by that
+		// default engine (never a sidecar engine's model).
+		if defaultLocalEngineID != "" && model.engineID != "" {
+			return model.engineID == defaultLocalEngineID
+		}
+	}
+	return true
+}
+
+func modelMatchesRouteIdentity(model registeredModelCapability, defaultLocalEngineID string, route repository.RoutingRequirements) bool {
+	return modelMatchesProviderAndEngine(model, defaultLocalEngineID, route) && model.model == route.Model
 }
 
 func decodeLegacyWorkerCapabilities(profile *LegacyCapabilityProfile, ready *turingv1.RuntimeWorkerReady) (*registeredWorkerCapabilities, []repository.DiscoveredTool, error) {
@@ -398,8 +464,7 @@ func workerCapabilitiesSupportRoute(capabilities *registeredWorkerCapabilities, 
 	} else {
 		modelSupported := false
 		for _, model := range capabilities.models {
-			if model.provider == route.ModelProvider &&
-				model.model == route.Model &&
+			if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) &&
 				(!route.RequiresVision || model.supportsVision) &&
 				modelCapabilitiesMatchRoute(effectiveModelCapabilities(model), model.maxContextTokens, route) {
 				modelSupported = true
@@ -482,10 +547,12 @@ func (s *Server) replaceWorkerCapabilities(
 func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.ModelCapability {
 	type modelKey struct {
 		provider turingv1.ModelProvider
+		engineID string
 		model    string
 	}
 	advertised := make(map[modelKey]int32)
 	engines := make(map[modelKey][]string)
+	engineKinds := make(map[modelKey]turingv1.LocalEngineKind)
 	vision := make(map[modelKey]bool)
 	capRecords := make(map[modelKey][]repository.ProviderCapabilityRecord)
 	for _, candidate := range s.liveRoutingCandidates(time.Now().UTC()) {
@@ -498,13 +565,17 @@ func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.M
 				candidate.capabilities.remoteEgressDecisionVersion < repository.RunEgressDecisionVersion {
 				continue
 			}
-			key := modelKey{provider: provider, model: model.model}
+			key := modelKey{provider: provider, engineID: model.engineID, model: model.model}
 			current, present := advertised[key]
 			if limit := int32(model.maxContextTokens); !present || limit > current {
 				advertised[key] = limit
 			}
 			if model.engine != "" && !slices.Contains(engines[key], model.engine) {
 				engines[key] = append(engines[key], model.engine)
+			}
+			if model.engineKind != turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED &&
+				engineKinds[key] == turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED {
+				engineKinds[key] = model.engineKind
 			}
 			if model.supportsVision {
 				vision[key] = true
@@ -518,25 +589,219 @@ func (s *Server) ProviderCapabilities() map[turingv1.ModelProvider][]*turingv1.M
 		keys = append(keys, key)
 	}
 	sort.Slice(keys, func(i, j int) bool {
-		if keys[i].provider == keys[j].provider {
-			return keys[i].model < keys[j].model
+		if keys[i].provider != keys[j].provider {
+			return keys[i].provider < keys[j].provider
 		}
-		return keys[i].provider < keys[j].provider
+		if keys[i].engineID != keys[j].engineID {
+			return keys[i].engineID < keys[j].engineID
+		}
+		return keys[i].model < keys[j].model
 	})
 	out := make(map[turingv1.ModelProvider][]*turingv1.ModelCapability)
 	for _, key := range keys {
 		slices.Sort(engines[key])
 		mergedCaps := repository.IntersectProviderCapabilities(capRecords[key])
+		kind := engineKinds[key]
+		if kind == turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED && key.engineID != "" {
+			kind = defaultLocalEngineKindForID(key.engineID)
+		}
 		out[key.provider] = append(out[key.provider], &turingv1.ModelCapability{
 			Provider:         key.provider,
 			Model:            key.model,
 			MaxContextTokens: advertised[key],
 			Engine:           strings.Join(engines[key], ", "),
+			EngineId:         key.engineID,
+			EngineKind:       kind,
 			SupportsVision:   vision[key],
 			Capabilities:     agentsvc.CapabilitiesToProto(mergedCaps),
 		})
 	}
 	return out
+}
+
+func defaultLocalEngineKindForID(engineID string) turingv1.LocalEngineKind {
+	switch engineID {
+	case backendegress.LocalEngineIDOllama:
+		return turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OLLAMA
+	case backendegress.LocalEngineIDDS4:
+		return turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_DS4
+	case backendegress.LocalEngineIDOpenAI:
+		return turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE
+	default:
+		return turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE
+	}
+}
+
+func localEngineDisplayName(engineID string, kind turingv1.LocalEngineKind, label string) string {
+	trimmed := strings.TrimSpace(label)
+	switch kind {
+	case turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_DS4:
+		if trimmed == "" || strings.EqualFold(trimmed, "ds4") {
+			return "DS4"
+		}
+		return trimmed
+	case turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OLLAMA:
+		if trimmed == "" || strings.EqualFold(trimmed, "ollama") {
+			return "Ollama"
+		}
+		return trimmed
+	case turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE:
+		if trimmed == "" {
+			return "OpenAI-compatible"
+		}
+		return trimmed
+	default:
+		if trimmed != "" {
+			return trimmed
+		}
+		return engineID
+	}
+}
+
+func localEngineOrderRank(engineID string) int {
+	switch engineID {
+	case backendegress.LocalEngineIDOllama:
+		return 0
+	case backendegress.LocalEngineIDDS4:
+		return 1
+	case backendegress.LocalEngineIDOpenAI:
+		return 2
+	default:
+		return 3
+	}
+}
+
+// DefaultLocalEngineID returns the canonical engine_id of the live default
+// local engine advertised by connected workers, or "" when none is live.
+func (s *Server) DefaultLocalEngineID() string {
+	liveEngines := make(map[string]struct{})
+	declaredDefaults := make([]string, 0)
+	for _, candidate := range s.liveRoutingCandidates(time.Now().UTC()) {
+		for _, model := range candidate.capabilities.models {
+			if model.provider == backendegress.LocalProvider && model.engineID != "" {
+				liveEngines[model.engineID] = struct{}{}
+			}
+		}
+		if candidate.capabilities.defaultLocalEngineID != "" {
+			declaredDefaults = append(declaredDefaults, candidate.capabilities.defaultLocalEngineID)
+		}
+	}
+	if len(liveEngines) == 0 {
+		return ""
+	}
+	sort.Strings(declaredDefaults)
+	for _, candidate := range declaredDefaults {
+		if _, ok := liveEngines[candidate]; ok {
+			return candidate
+		}
+	}
+	if _, ok := liveEngines[backendegress.LocalEngineIDOllama]; ok {
+		return backendegress.LocalEngineIDOllama
+	}
+	ids := make([]string, 0, len(liveEngines))
+	for id := range liveEngines {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids[0]
+}
+
+// LocalEngines returns deterministic descriptors for every local inference
+// engine advertised by live workers, plus unavailable first-class stubs for
+// Ollama and DS4 when not currently live.
+func (s *Server) LocalEngines() []*turingv1.LocalEngineDescriptor {
+	type aggregate struct {
+		kind        turingv1.LocalEngineKind
+		displayName string
+		model       string
+		maxContext  int32
+		vision      bool
+		capRecords  []repository.ProviderCapabilityRecord
+	}
+	byID := make(map[string]*aggregate)
+	for _, candidate := range s.liveRoutingCandidates(time.Now().UTC()) {
+		for _, model := range candidate.capabilities.models {
+			if model.provider != backendegress.LocalProvider || model.engineID == "" {
+				continue
+			}
+			kind := model.engineKind
+			if kind == turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED {
+				kind = defaultLocalEngineKindForID(model.engineID)
+			}
+			agg, exists := byID[model.engineID]
+			if !exists {
+				agg = &aggregate{
+					kind:        kind,
+					displayName: localEngineDisplayName(model.engineID, kind, model.engine),
+					model:       model.model,
+					maxContext:  int32(model.maxContextTokens),
+					vision:      model.supportsVision,
+				}
+				byID[model.engineID] = agg
+			} else {
+				if model.model < agg.model {
+					agg.model = model.model
+				}
+				if limit := int32(model.maxContextTokens); limit > agg.maxContext {
+					agg.maxContext = limit
+				}
+				if model.supportsVision {
+					agg.vision = true
+				}
+			}
+			eff := effectiveModelCapabilities(model)
+			agg.capRecords = append(agg.capRecords, *eff.Clone())
+		}
+	}
+	defaultID := s.DefaultLocalEngineID()
+	descriptors := make([]*turingv1.LocalEngineDescriptor, 0, len(byID)+2)
+	for engineID, agg := range byID {
+		merged := repository.IntersectProviderCapabilities(agg.capRecords)
+		descriptors = append(descriptors, &turingv1.LocalEngineDescriptor{
+			EngineId:         engineID,
+			Kind:             agg.kind,
+			DisplayName:      agg.displayName,
+			Model:            agg.model,
+			Available:        true,
+			IsDefault:        engineID == defaultID,
+			MaxContextTokens: agg.maxContext,
+			SupportsVision:   agg.vision,
+			Capabilities:     agentsvc.CapabilitiesToProto(merged),
+		})
+	}
+	for _, stub := range []struct {
+		id          string
+		kind        turingv1.LocalEngineKind
+		displayName string
+	}{
+		{backendegress.LocalEngineIDOllama, turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OLLAMA, "Ollama"},
+		{backendegress.LocalEngineIDDS4, turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_DS4, "DS4"},
+	} {
+		if _, ok := byID[stub.id]; ok {
+			continue
+		}
+		descriptors = append(descriptors, &turingv1.LocalEngineDescriptor{
+			EngineId:    stub.id,
+			Kind:        stub.kind,
+			DisplayName: stub.displayName,
+			Available:   false,
+			IsDefault:   false,
+		})
+	}
+	sort.Slice(descriptors, func(i, j int) bool {
+		if descriptors[i].GetIsDefault() != descriptors[j].GetIsDefault() {
+			return descriptors[i].GetIsDefault()
+		}
+		if descriptors[i].GetAvailable() != descriptors[j].GetAvailable() {
+			return descriptors[i].GetAvailable()
+		}
+		ri, rj := localEngineOrderRank(descriptors[i].GetEngineId()), localEngineOrderRank(descriptors[j].GetEngineId())
+		if ri != rj {
+			return ri < rj
+		}
+		return descriptors[i].GetEngineId() < descriptors[j].GetEngineId()
+	})
+	return descriptors
 }
 
 // ResolveRouteCapabilities returns the conservative versioned capability
@@ -552,7 +817,7 @@ func (s *Server) ResolveRouteCapabilities(route repository.RoutingRequirements) 
 	for _, candidate := range candidates {
 		for _, model := range candidate.capabilities.models {
 			eff := effectiveModelCapabilities(model)
-			if model.provider == route.ModelProvider && model.model == route.Model &&
+			if modelMatchesRouteIdentity(model, candidate.capabilities.defaultLocalEngineID, route) &&
 				modelCapabilitiesMatchRoute(eff, model.maxContextTokens, route) {
 				records = append(records, *eff.Clone())
 				break
@@ -563,7 +828,42 @@ func (s *Server) ResolveRouteCapabilities(route repository.RoutingRequirements) 
 }
 
 func (s *Server) RoutableDefaultModel(provider string, configured string) string {
+	return s.RoutableDefaultModelForEngine(provider, "", configured)
+}
+
+// RoutableDefaultModelForEngine picks the default routable model for provider
+// (and optional localEngineID). For a specific localEngineID, only models
+// advertised under that engine are eligible. When localEngineID is empty on the
+// local provider and workers advertise a default local engine, that engine's
+// model takes precedence over sidecar local engines.
+func (s *Server) RoutableDefaultModelForEngine(provider string, localEngineID string, configured string) string {
 	advertised := s.ProviderCapabilities()[modelProviderProto(provider)]
+	if provider == backendegress.LocalProvider {
+		targetEngine := strings.TrimSpace(localEngineID)
+		if targetEngine == "" {
+			targetEngine = s.DefaultLocalEngineID()
+		}
+		if targetEngine != "" {
+			firstMatch := ""
+			for _, model := range advertised {
+				if model.GetEngineId() != targetEngine {
+					continue
+				}
+				if model.GetModel() == configured {
+					return configured
+				}
+				if firstMatch == "" {
+					firstMatch = model.GetModel()
+				}
+			}
+			if localEngineID != "" {
+				return firstMatch
+			}
+			if firstMatch != "" {
+				return firstMatch
+			}
+		}
+	}
 	for _, model := range advertised {
 		if model.GetModel() == configured {
 			return configured
@@ -620,7 +920,7 @@ func (s *Server) matchingRoutingCandidates(route repository.RoutingRequirements)
 		} else {
 			matched := false
 			for _, model := range capabilities.models {
-				if model.provider == route.ModelProvider && model.model == route.Model &&
+				if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) &&
 					(!route.RequiresVision || model.supportsVision) &&
 					modelCapabilitiesMatchRoute(effectiveModelCapabilities(model), model.maxContextTokens, route) {
 					matched = true
@@ -859,6 +1159,7 @@ func (s *Server) refreshPendingCapabilityStateLocked(
 					"workerId":                       workerID,
 					"agentId":                        item.Requirements.AgentID,
 					"provider":                       item.Requirements.ModelProvider,
+					"localEngineId":                  item.Requirements.LocalEngineID,
 					"model":                          item.Requirements.Model,
 					"requiredTools":                  append([]string(nil), item.Requirements.RequestedTools...),
 					"requiredContextTokens":          item.Requirements.RequiredContextTokens,
@@ -1111,6 +1412,8 @@ func routingRequirementLabel(kind turingv1.RoutingRequirementKind) string {
 		return "reasoning"
 	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MAX_OUTPUT:
 		return "max output tokens"
+	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE:
+		return "local engine"
 	default:
 		return "routing capability"
 	}
@@ -1120,6 +1423,7 @@ func routingRequirementsFingerprint(route repository.RoutingRequirements) string
 	return strings.Join([]string{
 		route.AgentID,
 		route.ModelProvider,
+		route.LocalEngineID,
 		route.Model,
 		strings.Join(route.RequestedTools, "\x1f"),
 		strings.Join(route.SelectedTools, "\x1f"),
@@ -1254,27 +1558,46 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 				s.availableProviders(),
 			)
 		}
+		if route.LocalEngineID != "" {
+			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+				for _, model := range capabilities.models {
+					if modelMatchesProviderAndEngine(model, capabilities.defaultLocalEngineID, route) {
+						return true
+					}
+				}
+				return false
+			})
+			if len(candidates) == 0 {
+				return routingUnavailable(
+					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE,
+					route.LocalEngineID,
+					s.availableLocalEngines(),
+				)
+			}
+		}
 		candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 			for _, model := range capabilities.models {
-				if model.provider == route.ModelProvider && model.model == route.Model {
+				if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) {
 					return true
 				}
 			}
 			return false
 		})
 		if len(candidates) == 0 {
+			requestedModel := route.ModelProvider + "/" + route.Model
+			if route.LocalEngineID != "" {
+				requestedModel = route.LocalEngineID + "/" + route.Model
+			}
 			return routingUnavailable(
 				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MODEL,
-				route.ModelProvider+"/"+route.Model,
-				s.availableModels(route.ModelProvider),
+				requestedModel,
+				s.availableModelsForEngine(route.ModelProvider, route.LocalEngineID),
 			)
 		}
 		if route.RequiresVision {
 			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 				for _, model := range capabilities.models {
-					if model.provider == route.ModelProvider &&
-						model.model == route.Model &&
-						model.supportsVision {
+					if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) && model.supportsVision {
 						return true
 					}
 				}
@@ -1284,7 +1607,7 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 				return routingUnavailable(
 					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_VISION,
 					route.ModelProvider+"/"+route.Model,
-					s.availableVisionModels(route.ModelProvider),
+					s.availableVisionModelsForEngine(route.ModelProvider, route.LocalEngineID),
 				)
 			}
 		}
@@ -1296,8 +1619,7 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 					if eff.ContextWindowTokens > ctxLimit {
 						ctxLimit = eff.ContextWindowTokens
 					}
-					if model.provider == route.ModelProvider &&
-						model.model == route.Model &&
+					if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) &&
 						ctxLimit >= route.RequiredContextTokens {
 						return true
 					}
@@ -1308,15 +1630,14 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 				return routingUnavailable(
 					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_CONTEXT,
 					strconv.Itoa(route.RequiredContextTokens),
-					s.availableContextLimits(route.ModelProvider, route.Model),
+					s.availableContextLimitsForEngine(route.ModelProvider, route.LocalEngineID, route.Model),
 				)
 			}
 		}
 		if route.RequiredMaxOutputTokens > 0 {
 			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 				for _, model := range capabilities.models {
-					if model.provider == route.ModelProvider &&
-						model.model == route.Model &&
+					if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) &&
 						effectiveModelCapabilities(model).MaxOutputTokens >= route.RequiredMaxOutputTokens {
 						return true
 					}
@@ -1327,15 +1648,14 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 				return routingUnavailable(
 					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MAX_OUTPUT,
 					strconv.Itoa(route.RequiredMaxOutputTokens),
-					s.availableMaxOutputLimits(route.ModelProvider, route.Model),
+					s.availableMaxOutputLimitsForEngine(route.ModelProvider, route.LocalEngineID, route.Model),
 				)
 			}
 		}
 		if len(route.RequestedTools) > 0 || len(route.SelectedTools) > 0 {
 			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 				for _, model := range capabilities.models {
-					if model.provider == route.ModelProvider &&
-						model.model == route.Model &&
+					if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) &&
 						effectiveModelCapabilities(model).SupportsTools {
 						return true
 					}
@@ -1353,8 +1673,7 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 		for _, modality := range route.RequiredModalities {
 			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 				for _, model := range capabilities.models {
-					if model.provider == route.ModelProvider &&
-						model.model == route.Model &&
+					if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) &&
 						effectiveModelCapabilities(model).SupportsModality(modality) {
 						return true
 					}
@@ -1365,15 +1684,14 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 				return routingUnavailable(
 					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MODALITY,
 					modality,
-					s.availableModalities(route.ModelProvider, route.Model),
+					s.availableModalitiesForEngine(route.ModelProvider, route.LocalEngineID, route.Model),
 				)
 			}
 		}
 		if effort := strings.TrimSpace(strings.ToLower(route.ReasoningEffort)); effort != "" && effort != repository.ReasoningEffortNone {
 			candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 				for _, model := range capabilities.models {
-					if model.provider == route.ModelProvider &&
-						model.model == route.Model &&
+					if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) &&
 						effectiveModelCapabilities(model).SupportsReasoningEffort(effort) {
 						return true
 					}
@@ -1384,7 +1702,7 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 				return routingUnavailable(
 					turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_REASONING,
 					effort,
-					s.availableReasoningEfforts(route.ModelProvider, route.Model),
+					s.availableReasoningEffortsForEngine(route.ModelProvider, route.LocalEngineID, route.Model),
 				)
 			}
 		}
@@ -1475,11 +1793,24 @@ func (s *Server) availableProviders() []string {
 	})
 }
 
-func (s *Server) availableModels(provider string) []string {
+func (s *Server) availableLocalEngines() []string {
 	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
 		values := make([]string, 0, len(capabilities.models))
 		for _, model := range capabilities.models {
-			if model.provider == provider {
+			if model.provider == backendegress.LocalProvider && model.engineID != "" {
+				values = append(values, model.engineID)
+			}
+		}
+		return values
+	})
+}
+
+func (s *Server) availableModelsForEngine(provider string, engineID string) []string {
+	route := repository.RoutingRequirements{ModelProvider: provider, LocalEngineID: engineID}
+	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
+		values := make([]string, 0, len(capabilities.models))
+		for _, model := range capabilities.models {
+			if modelMatchesProviderAndEngine(model, capabilities.defaultLocalEngineID, route) {
 				values = append(values, model.model)
 			}
 		}
@@ -1487,11 +1818,12 @@ func (s *Server) availableModels(provider string) []string {
 	})
 }
 
-func (s *Server) availableVisionModels(provider string) []string {
+func (s *Server) availableVisionModelsForEngine(provider string, engineID string) []string {
+	route := repository.RoutingRequirements{ModelProvider: provider, LocalEngineID: engineID}
 	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
 		values := make([]string, 0, len(capabilities.models))
 		for _, model := range capabilities.models {
-			if model.provider == provider && model.supportsVision {
+			if modelMatchesProviderAndEngine(model, capabilities.defaultLocalEngineID, route) && model.supportsVision {
 				values = append(values, model.model)
 			}
 		}
@@ -1499,11 +1831,12 @@ func (s *Server) availableVisionModels(provider string) []string {
 	})
 }
 
-func (s *Server) availableContextLimits(provider string, modelName string) []string {
+func (s *Server) availableContextLimitsForEngine(provider string, engineID string, modelName string) []string {
+	route := repository.RoutingRequirements{ModelProvider: provider, LocalEngineID: engineID, Model: modelName}
 	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
 		values := make([]string, 0, len(capabilities.models))
 		for _, model := range capabilities.models {
-			if model.provider == provider && model.model == modelName {
+			if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) {
 				values = append(values, strconv.Itoa(model.maxContextTokens))
 			}
 		}
@@ -1593,11 +1926,12 @@ func validateCapabilityRecordForRoute(capRec repository.ProviderCapabilityRecord
 	return nil
 }
 
-func (s *Server) availableMaxOutputLimits(provider string, modelName string) []string {
+func (s *Server) availableMaxOutputLimitsForEngine(provider string, engineID string, modelName string) []string {
+	route := repository.RoutingRequirements{ModelProvider: provider, LocalEngineID: engineID, Model: modelName}
 	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
 		values := make([]string, 0, len(capabilities.models))
 		for _, model := range capabilities.models {
-			if model.provider == provider && model.model == modelName && model.capabilities.MaxOutputTokens > 0 {
+			if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) && model.capabilities.MaxOutputTokens > 0 {
 				values = append(values, strconv.Itoa(model.capabilities.MaxOutputTokens))
 			}
 		}
@@ -1605,11 +1939,12 @@ func (s *Server) availableMaxOutputLimits(provider string, modelName string) []s
 	})
 }
 
-func (s *Server) availableModalities(provider string, modelName string) []string {
+func (s *Server) availableModalitiesForEngine(provider string, engineID string, modelName string) []string {
+	route := repository.RoutingRequirements{ModelProvider: provider, LocalEngineID: engineID, Model: modelName}
 	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
 		var values []string
 		for _, model := range capabilities.models {
-			if model.provider == provider && model.model == modelName {
+			if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) {
 				values = append(values, model.capabilities.SupportedModalities...)
 			}
 		}
@@ -1617,11 +1952,12 @@ func (s *Server) availableModalities(provider string, modelName string) []string
 	})
 }
 
-func (s *Server) availableReasoningEfforts(provider string, modelName string) []string {
+func (s *Server) availableReasoningEffortsForEngine(provider string, engineID string, modelName string) []string {
+	route := repository.RoutingRequirements{ModelProvider: provider, LocalEngineID: engineID, Model: modelName}
 	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
 		var values []string
 		for _, model := range capabilities.models {
-			if model.provider == provider && model.model == modelName && model.capabilities.Reasoning.Supported {
+			if modelMatchesRouteIdentity(model, capabilities.defaultLocalEngineID, route) && model.capabilities.Reasoning.Supported {
 				if len(model.capabilities.Reasoning.SupportedEfforts) == 0 {
 					values = append(values, repository.ReasoningEffortLow, repository.ReasoningEffortMedium, repository.ReasoningEffortHigh)
 				} else {

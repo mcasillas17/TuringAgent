@@ -59,6 +59,7 @@ class AgentJob extends $pb.GeneratedMessage {
     $core.Iterable<JobAttachment>? attachments,
     $1.ProviderCapabilityRecord? frozenCapabilities,
     $1.ReasoningEffort? reasoningEffort,
+    $core.String? localEngineId,
   }) {
     final result = AgentJob._();
     if (jobId != null) result.jobId = jobId;
@@ -102,6 +103,7 @@ class AgentJob extends $pb.GeneratedMessage {
     if (frozenCapabilities != null)
       result.frozenCapabilities = frozenCapabilities;
     if (reasoningEffort != null) result.reasoningEffort = reasoningEffort;
+    if (localEngineId != null) result.localEngineId = localEngineId;
     return result;
   }
 
@@ -162,6 +164,7 @@ class AgentJob extends $pb.GeneratedMessage {
         subBuilder: $1.ProviderCapabilityRecord.$_createMessage)
     ..aE<$1.ReasoningEffort>(31, _omitFieldNames ? '' : 'reasoningEffort',
         enumValues: $1.ReasoningEffort.values)
+    ..aOS(32, _omitFieldNames ? '' : 'localEngineId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -491,6 +494,17 @@ class AgentJob extends $pb.GeneratedMessage {
   $core.bool hasReasoningEffort() => $_has(30);
   @$pb.TagNumber(31)
   void clearReasoningEffort() => $_clearField(31);
+
+  /// Optional canonical local engine ID (for example "ollama", "ds4", or
+  /// "openai"). Empty means the worker's default local engine.
+  @$pb.TagNumber(32)
+  $core.String get localEngineId => $_getSZ(31);
+  @$pb.TagNumber(32)
+  set localEngineId($core.String value) => $_setString(31, value);
+  @$pb.TagNumber(32)
+  $core.bool hasLocalEngineId() => $_has(31);
+  @$pb.TagNumber(32)
+  void clearLocalEngineId() => $_clearField(32);
 }
 
 class JobAttachment extends $pb.GeneratedMessage {
@@ -1608,6 +1622,7 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     $core.int? maxToolCallsPerRun,
     $core.int? maxToolIterations,
     $core.bool? supportsAttachments,
+    $core.String? defaultLocalEngineId,
   }) {
     final result = WorkerCapabilities._();
     if (models != null) result.models.addAll(models);
@@ -1627,6 +1642,8 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     if (maxToolIterations != null) result.maxToolIterations = maxToolIterations;
     if (supportsAttachments != null)
       result.supportsAttachments = supportsAttachments;
+    if (defaultLocalEngineId != null)
+      result.defaultLocalEngineId = defaultLocalEngineId;
     return result;
   }
 
@@ -1659,6 +1676,7 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     ..aI(9, _omitFieldNames ? '' : 'maxToolCallsPerRun')
     ..aI(10, _omitFieldNames ? '' : 'maxToolIterations')
     ..aOB(11, _omitFieldNames ? '' : 'supportsAttachments')
+    ..aOS(12, _omitFieldNames ? '' : 'defaultLocalEngineId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1777,6 +1795,17 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
   $core.bool hasSupportsAttachments() => $_has(10);
   @$pb.TagNumber(11)
   void clearSupportsAttachments() => $_clearField(11);
+
+  /// Canonical engine_id of this worker's default local engine (for example
+  /// "ollama", "ds4", or "openai"). Empty for legacy workers.
+  @$pb.TagNumber(12)
+  $core.String get defaultLocalEngineId => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set defaultLocalEngineId($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasDefaultLocalEngineId() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearDefaultLocalEngineId() => $_clearField(12);
 }
 
 class RuntimeWorkerReady extends $pb.GeneratedMessage {

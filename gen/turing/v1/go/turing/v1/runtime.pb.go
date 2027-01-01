@@ -306,8 +306,11 @@ type AgentJob struct {
 	FrozenCapabilities *ProviderCapabilityRecord `protobuf:"bytes,30,opt,name=frozen_capabilities,json=frozenCapabilities,proto3" json:"frozen_capabilities,omitempty"`
 	// Optional validated reasoning effort requested for this run.
 	ReasoningEffort ReasoningEffort `protobuf:"varint,31,opt,name=reasoning_effort,json=reasoningEffort,proto3,enum=turing.v1.ReasoningEffort" json:"reasoning_effort,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Optional canonical local engine ID (for example "ollama", "ds4", or
+	// "openai"). Empty means the worker's default local engine.
+	LocalEngineId string `protobuf:"bytes,32,opt,name=local_engine_id,json=localEngineId,proto3" json:"local_engine_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AgentJob) Reset() {
@@ -555,6 +558,13 @@ func (x *AgentJob) GetReasoningEffort() ReasoningEffort {
 		return x.ReasoningEffort
 	}
 	return ReasoningEffort_REASONING_EFFORT_UNSPECIFIED
+}
+
+func (x *AgentJob) GetLocalEngineId() string {
+	if x != nil {
+		return x.LocalEngineId
+	}
+	return ""
 }
 
 type JobAttachment struct {
@@ -1372,8 +1382,11 @@ type WorkerCapabilities struct {
 	// True when this worker honors AgentJob.attachments and fetches verified
 	// attachment bytes via AttachmentService.FetchAttachmentForRuntime.
 	SupportsAttachments bool `protobuf:"varint,11,opt,name=supports_attachments,json=supportsAttachments,proto3" json:"supports_attachments,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Canonical engine_id of this worker's default local engine (for example
+	// "ollama", "ds4", or "openai"). Empty for legacy workers.
+	DefaultLocalEngineId string `protobuf:"bytes,12,opt,name=default_local_engine_id,json=defaultLocalEngineId,proto3" json:"default_local_engine_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *WorkerCapabilities) Reset() {
@@ -1481,6 +1494,13 @@ func (x *WorkerCapabilities) GetSupportsAttachments() bool {
 		return x.SupportsAttachments
 	}
 	return false
+}
+
+func (x *WorkerCapabilities) GetDefaultLocalEngineId() string {
+	if x != nil {
+		return x.DefaultLocalEngineId
+	}
+	return ""
 }
 
 type RuntimeWorkerReady struct {
@@ -3026,7 +3046,7 @@ var File_turing_v1_runtime_proto protoreflect.FileDescriptor
 
 const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\n" +
-	"\x17turing/v1/runtime.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/agents.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\x1a\x15turing/v1/tools.proto\"\xe2\f\n" +
+	"\x17turing/v1/runtime.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/agents.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\x1a\x15turing/v1/tools.proto\"\x8a\r\n" +
 	"\bAgentJob\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1d\n" +
@@ -3060,7 +3080,8 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x1ballow_external_agent_recall\x18\x1c \x01(\bR\x18allowExternalAgentRecall\x12:\n" +
 	"\vattachments\x18\x1d \x03(\v2\x18.turing.v1.JobAttachmentR\vattachments\x12T\n" +
 	"\x13frozen_capabilities\x18\x1e \x01(\v2#.turing.v1.ProviderCapabilityRecordR\x12frozenCapabilities\x12E\n" +
-	"\x10reasoning_effort\x18\x1f \x01(\x0e2\x1a.turing.v1.ReasoningEffortR\x0freasoningEffort\"\xe7\x02\n" +
+	"\x10reasoning_effort\x18\x1f \x01(\x0e2\x1a.turing.v1.ReasoningEffortR\x0freasoningEffort\x12&\n" +
+	"\x0flocal_engine_id\x18  \x01(\tR\rlocalEngineId\"\xe7\x02\n" +
 	"\rJobAttachment\x12#\n" +
 	"\rattachment_id\x18\x01 \x01(\tR\fattachmentId\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1b\n" +
@@ -3140,7 +3161,7 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\vserver_name\x18\x01 \x01(\tR\n" +
 	"serverName\x12\x1b\n" +
 	"\ttool_name\x18\x02 \x01(\tR\btoolName\x12/\n" +
-	"\x06schema\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x06schema\"\xe9\x04\n" +
+	"\x06schema\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x06schema\"\xa0\x05\n" +
 	"\x12WorkerCapabilities\x122\n" +
 	"\x06models\x18\x01 \x03(\v2\x1a.turing.v1.ModelCapabilityR\x06models\x12/\n" +
 	"\tagent_ids\x18\x02 \x03(\x0e2\x12.turing.v1.AgentIdR\bagentIds\x12/\n" +
@@ -3153,7 +3174,8 @@ const file_turing_v1_runtime_proto_rawDesc = "" +
 	"\x16max_tool_calls_per_run\x18\t \x01(\x05R\x12maxToolCallsPerRun\x12.\n" +
 	"\x13max_tool_iterations\x18\n" +
 	" \x01(\x05R\x11maxToolIterations\x121\n" +
-	"\x14supports_attachments\x18\v \x01(\bR\x13supportsAttachments\"\x81\x03\n" +
+	"\x14supports_attachments\x18\v \x01(\bR\x13supportsAttachments\x125\n" +
+	"\x17default_local_engine_id\x18\f \x01(\tR\x14defaultLocalEngineId\"\x81\x03\n" +
 	"\x12RuntimeWorkerReady\x12\x1b\n" +
 	"\tworker_id\x18\x01 \x01(\tR\bworkerId\x12-\n" +
 	"\bagent_id\x18\x02 \x01(\x0e2\x12.turing.v1.AgentIdR\aagentId\x12.\n" +

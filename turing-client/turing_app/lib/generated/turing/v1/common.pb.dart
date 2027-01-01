@@ -1143,6 +1143,8 @@ class ModelCapability extends $pb.GeneratedMessage {
     $core.String? engine,
     $core.bool? supportsVision,
     ProviderCapabilityRecord? capabilities,
+    $core.String? engineId,
+    LocalEngineKind? engineKind,
   }) {
     final result = ModelCapability._();
     if (provider != null) result.provider = provider;
@@ -1151,6 +1153,8 @@ class ModelCapability extends $pb.GeneratedMessage {
     if (engine != null) result.engine = engine;
     if (supportsVision != null) result.supportsVision = supportsVision;
     if (capabilities != null) result.capabilities = capabilities;
+    if (engineId != null) result.engineId = engineId;
+    if (engineKind != null) result.engineKind = engineKind;
     return result;
   }
 
@@ -1175,6 +1179,9 @@ class ModelCapability extends $pb.GeneratedMessage {
     ..aOB(5, _omitFieldNames ? '' : 'supportsVision')
     ..aOM<ProviderCapabilityRecord>(6, _omitFieldNames ? '' : 'capabilities',
         subBuilder: ProviderCapabilityRecord.$_createMessage)
+    ..aOS(7, _omitFieldNames ? '' : 'engineId')
+    ..aE<LocalEngineKind>(8, _omitFieldNames ? '' : 'engineKind',
+        enumValues: LocalEngineKind.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1262,6 +1269,189 @@ class ModelCapability extends $pb.GeneratedMessage {
   void clearCapabilities() => $_clearField(6);
   @$pb.TagNumber(6)
   ProviderCapabilityRecord ensureCapabilities() => $_ensure(5);
+
+  /// Canonical identifier for the local engine serving this model (for example
+  /// "ollama", "ds4", or "openai"). Empty for remote providers or legacy
+  /// workers.
+  @$pb.TagNumber(7)
+  $core.String get engineId => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set engineId($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasEngineId() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearEngineId() => $_clearField(7);
+
+  /// Closed kind for the local engine serving this model.
+  @$pb.TagNumber(8)
+  LocalEngineKind get engineKind => $_getN(7);
+  @$pb.TagNumber(8)
+  set engineKind(LocalEngineKind value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasEngineKind() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearEngineKind() => $_clearField(8);
+}
+
+/// One local inference engine advertised by the runtime on this machine (or a
+/// first-class local engine stub when not yet configured/running).
+class LocalEngineDescriptor extends $pb.GeneratedMessage {
+  factory LocalEngineDescriptor({
+    $core.String? engineId,
+    LocalEngineKind? kind,
+    $core.String? displayName,
+    $core.String? model,
+    $core.bool? available,
+    $core.bool? isDefault,
+    $core.int? maxContextTokens,
+    $core.bool? supportsVision,
+    ProviderCapabilityRecord? capabilities,
+  }) {
+    final result = LocalEngineDescriptor._();
+    if (engineId != null) result.engineId = engineId;
+    if (kind != null) result.kind = kind;
+    if (displayName != null) result.displayName = displayName;
+    if (model != null) result.model = model;
+    if (available != null) result.available = available;
+    if (isDefault != null) result.isDefault = isDefault;
+    if (maxContextTokens != null) result.maxContextTokens = maxContextTokens;
+    if (supportsVision != null) result.supportsVision = supportsVision;
+    if (capabilities != null) result.capabilities = capabilities;
+    return result;
+  }
+
+  LocalEngineDescriptor._();
+
+  factory LocalEngineDescriptor.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LocalEngineDescriptor()..mergeFromBuffer(data, registry);
+  factory LocalEngineDescriptor.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LocalEngineDescriptor()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LocalEngineDescriptor',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: LocalEngineDescriptor.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'engineId')
+    ..aE<LocalEngineKind>(2, _omitFieldNames ? '' : 'kind',
+        enumValues: LocalEngineKind.values)
+    ..aOS(3, _omitFieldNames ? '' : 'displayName')
+    ..aOS(4, _omitFieldNames ? '' : 'model')
+    ..aOB(5, _omitFieldNames ? '' : 'available')
+    ..aOB(6, _omitFieldNames ? '' : 'isDefault')
+    ..aI(7, _omitFieldNames ? '' : 'maxContextTokens')
+    ..aOB(8, _omitFieldNames ? '' : 'supportsVision')
+    ..aOM<ProviderCapabilityRecord>(9, _omitFieldNames ? '' : 'capabilities',
+        subBuilder: ProviderCapabilityRecord.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LocalEngineDescriptor clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LocalEngineDescriptor copyWith(
+          void Function(LocalEngineDescriptor) updates) =>
+      super.copyWith((message) => updates(message as LocalEngineDescriptor))
+          as LocalEngineDescriptor;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use LocalEngineDescriptor() / LocalEngineDescriptor.new instead')
+  static LocalEngineDescriptor create() => LocalEngineDescriptor._();
+  static $pb.GeneratedMessage $_createMessage() => LocalEngineDescriptor._();
+  @$core.override
+  LocalEngineDescriptor createEmptyInstance() => LocalEngineDescriptor._();
+  @$core.pragma('dart2js:noInline')
+  static LocalEngineDescriptor getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<LocalEngineDescriptor>(
+          LocalEngineDescriptor.$_createMessage);
+  static LocalEngineDescriptor? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get engineId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set engineId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasEngineId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearEngineId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  LocalEngineKind get kind => $_getN(1);
+  @$pb.TagNumber(2)
+  set kind(LocalEngineKind value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get displayName => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set displayName($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasDisplayName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearDisplayName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get model => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set model($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasModel() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearModel() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.bool get available => $_getBF(4);
+  @$pb.TagNumber(5)
+  set available($core.bool value) => $_setBool(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAvailable() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAvailable() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.bool get isDefault => $_getBF(5);
+  @$pb.TagNumber(6)
+  set isDefault($core.bool value) => $_setBool(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasIsDefault() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearIsDefault() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $core.int get maxContextTokens => $_getIZ(6);
+  @$pb.TagNumber(7)
+  set maxContextTokens($core.int value) => $_setSignedInt32(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasMaxContextTokens() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearMaxContextTokens() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.bool get supportsVision => $_getBF(7);
+  @$pb.TagNumber(8)
+  set supportsVision($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasSupportsVision() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearSupportsVision() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  ProviderCapabilityRecord get capabilities => $_getN(8);
+  @$pb.TagNumber(9)
+  set capabilities(ProviderCapabilityRecord value) => $_setField(9, value);
+  @$pb.TagNumber(9)
+  $core.bool hasCapabilities() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearCapabilities() => $_clearField(9);
+  @$pb.TagNumber(9)
+  ProviderCapabilityRecord ensureCapabilities() => $_ensure(8);
 }
 
 class ProviderConfig extends $pb.GeneratedMessage {

@@ -776,6 +776,7 @@ func (s *Server) callTasksSubmit(
 	executionModel := s.localModel
 	var validateRouting func(context.Context, repository.RoutingRequirements) error
 	var resolveCapabilities func(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
+	var resolveLocalModel func(string, string) string
 	if s.dispatcher != nil {
 		if routedModel := strings.TrimSpace(s.dispatcher.RoutableDefaultModel(backendegress.LocalProvider, s.localModel)); routedModel != "" {
 			executionModel = routedModel
@@ -785,6 +786,13 @@ func (s *Server) callTasksSubmit(
 			ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
 		}); ok {
 			resolveCapabilities = capResolver.ResolveRouteCapabilities
+		}
+		if engineModelResolver, ok := s.dispatcher.(interface {
+			RoutableDefaultModelForEngine(string, string, string) string
+		}); ok {
+			resolveLocalModel = func(engineID, configured string) string {
+				return engineModelResolver.RoutableDefaultModelForEngine(backendegress.LocalProvider, engineID, configured)
+			}
 		}
 	}
 
@@ -813,6 +821,7 @@ func (s *Server) callTasksSubmit(
 		},
 		ValidateRouting:     validateRouting,
 		ResolveCapabilities: resolveCapabilities,
+		ResolveLocalModel:   resolveLocalModel,
 		TriggerOrigin:       repository.RunTriggerOriginExternalMCP,
 	}
 	if len(client.AllowedTools) > 0 {

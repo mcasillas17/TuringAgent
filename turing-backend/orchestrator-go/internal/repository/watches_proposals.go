@@ -302,6 +302,7 @@ func (r *Repository) AcceptWatchProposal(ctx context.Context, input AcceptWatchP
 		AgentID:              agentID,
 		ModelProvider:        backendegress.LocalProvider,
 		Model:                input.RunDefaults.Model,
+		ResolveLocalModel:    input.RunDefaults.ResolveLocalModel,
 		SelectedTools:        selectedTools,
 		EnforceSelectedTools: true,
 		watchInternalTools:   true,
@@ -627,6 +628,7 @@ func (r *Repository) fireEventAutomationTx(
 		AgentID:              agentID,
 		ModelProvider:        backendegress.LocalProvider,
 		Model:                defaults.Model,
+		ResolveLocalModel:    defaults.ResolveLocalModel,
 		SelectedTools:        selectedTools,
 		EnforceSelectedTools: true,
 		watchInternalTools:   true,
@@ -774,6 +776,8 @@ func maybeFirePendingWatchTx(ctx context.Context, tx *sql.Tx, runID string, sess
 	if modelProvider != backendegress.LocalProvider {
 		return "", nil, nil
 	}
+	var localEngineID string
+	_ = tx.QueryRowContext(ctx, `SELECT COALESCE(json_extract(payload_json, '$.localEngineId'), '') FROM jobs WHERE run_id = ?`, runID).Scan(&localEngineID)
 	var frozenTools []AutomationTool
 	var selectedTools []string
 	for _, t := range auto.AllowedTools {
@@ -798,6 +802,24 @@ func maybeFirePendingWatchTx(ctx context.Context, tx *sql.Tx, runID string, sess
 		return "", nil, err
 	}
 	disabledMemoryPolicy := EffectiveMemoryPolicy{}
+	followUpPayload := map[string]any{
+		"userText":                   auto.Prompt + "\n\n" + framedEvent,
+		"requestedTools":             []string{},
+		"requiredContextTokens":      0,
+		"skills":                     []SkillSnapshot{},
+		"externalAgent":              nil,
+		"egressDecision":             nil,
+		"selectedTools":              selectedTools,
+		"enforceSelectedTools":       true,
+		"skipAutomaticRecall":        true,
+		"memoryPolicy":               disabledMemoryPolicy,
+		"pinnedPersona":              nil,
+		"pinnedProfile":              nil,
+		"minimumTeamProtocolVersion": 1,
+	}
+	if trimmedEngine := strings.TrimSpace(localEngineID); trimmedEngine != "" {
+		followUpPayload["localEngineId"] = trimmedEngine
+	}
 	jobID, queuedEvent, err := insertQueuedRunWithJobTx(ctx, tx, queuedRun{
 		runID:         nextRunID,
 		sessionID:     sessionID,
@@ -805,21 +827,7 @@ func maybeFirePendingWatchTx(ctx context.Context, tx *sql.Tx, runID string, sess
 		modelProvider: backendegress.LocalProvider,
 		model:         modelName,
 		unattended:    true,
-		payload: map[string]any{
-			"userText":                   auto.Prompt + "\n\n" + framedEvent,
-			"requestedTools":             []string{},
-			"requiredContextTokens":      0,
-			"skills":                     []SkillSnapshot{},
-			"externalAgent":              nil,
-			"egressDecision":             nil,
-			"selectedTools":              selectedTools,
-			"enforceSelectedTools":       true,
-			"skipAutomaticRecall":        true,
-			"memoryPolicy":               disabledMemoryPolicy,
-			"pinnedPersona":              nil,
-			"pinnedProfile":              nil,
-			"minimumTeamProtocolVersion": 1,
-		},
+		payload:       followUpPayload,
 	})
 	if err != nil {
 		return "", nil, err

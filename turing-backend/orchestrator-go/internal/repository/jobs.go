@@ -55,13 +55,15 @@ type EnqueueUserMessageInput struct {
 	// JobUserText, when non-empty, overrides Content in the queued job's
 	// payload.userText while Content is stored in messages.content (used for
 	// framed watch_event messages).
-	JobUserText    string
-	AgentID        string
-	ModelProvider  string
-	Model          string
-	RequestedModel string
-	ExecutionModel string
-	IdempotencyKey string
+	JobUserText            string
+	AgentID                string
+	ModelProvider          string
+	LocalEngineID          string
+	RequestedLocalEngineID string
+	Model                  string
+	RequestedModel         string
+	ExecutionModel         string
+	IdempotencyKey         string
 	// IdempotencyContent overrides Content when hashing the idempotency
 	// fingerprint (for example when Content wraps raw text in a random-nonce
 	// retrieval frame so identical retries must match the unframed payload).
@@ -125,11 +127,13 @@ type EnqueueUserMessageInput struct {
 	AttachmentIDs       []string
 	ValidateRouting     func(context.Context, RoutingRequirements) error
 	ResolveCapabilities func(RoutingRequirements) *ProviderCapabilityRecord
+	ResolveLocalModel   func(localEngineID string, configuredModel string) string
 }
 
 type RoutingRequirements struct {
 	AgentID                        string
 	ModelProvider                  string
+	LocalEngineID                  string
 	Model                          string
 	RequestedTools                 []string
 	SelectedTools                  []string
@@ -163,6 +167,7 @@ type RoutingRequirements struct {
 
 type RoutingModelCapability struct {
 	Provider         string
+	EngineID         string
 	Model            string
 	MaxContextTokens int
 	SupportsVision   bool
@@ -177,6 +182,7 @@ type WorkerRoutingCapabilities struct {
 	RemoteEgressDecisionVersion int
 	TeamProtocolVersion         int
 	SupportsAttachments         bool
+	DefaultLocalEngineID        string
 }
 
 type PendingRoutingWork struct {
@@ -224,6 +230,7 @@ type Job struct {
 	AgentID                        string
 	TraceID                        string
 	ModelProvider                  string
+	LocalEngineID                  string
 	Model                          string
 	UserText                       string
 	RequestedTools                 []string
@@ -324,6 +331,7 @@ type PinnedProfileSnapshot struct {
 
 type queuedJobPayload struct {
 	UserText                       string                    `json:"userText"`
+	LocalEngineID                  string                    `json:"localEngineId,omitempty"`
 	RequestedTools                 []string                  `json:"requestedTools"`
 	RequiredContextTokens          int                       `json:"requiredContextTokens"`
 	RequiredMaxOutputTokens        int                       `json:"requiredMaxOutputTokens,omitempty"`
@@ -502,6 +510,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		ContentType                    string                `json:"content_type"`
 		AgentID                        string                `json:"agent_id"`
 		ModelProvider                  string                `json:"model_provider"`
+		LocalEngineID                  string                `json:"local_engine_id,omitempty"`
 		Model                          string                `json:"model"`
 		RequestedModel                 string                `json:"requested_model,omitempty"`
 		RequestedTools                 []string              `json:"requested_tools"`
@@ -524,6 +533,7 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		ContentType:                    input.ContentType,
 		AgentID:                        input.AgentID,
 		ModelProvider:                  input.ModelProvider,
+		LocalEngineID:                  input.RequestedLocalEngineID,
 		Model:                          input.Model,
 		RequestedModel:                 requestedModel,
 		RequestedTools:                 input.RequestedTools,
@@ -1140,6 +1150,7 @@ func EnqueueRoutingRequirements(input EnqueueUserMessageInput) RoutingRequiremen
 	return RoutingRequirements{
 		AgentID:                        input.AgentID,
 		ModelProvider:                  input.ModelProvider,
+		LocalEngineID:                  input.LocalEngineID,
 		Model:                          model,
 		RequestedTools:                 append([]string(nil), input.RequestedTools...),
 		SelectedTools:                  append([]string(nil), input.SelectedTools...),
@@ -1163,10 +1174,25 @@ func resolveEnqueueRouteTx(ctx context.Context, tx *sql.Tx, input EnqueueUserMes
 		return resolvedEnqueueRoute{}, err
 	}
 	if !routed {
+		if resolved.requirements.ModelProvider == backendegress.LocalProvider && resolved.requirements.LocalEngineID == "" {
+			sessionEngine, err := sessionLocalEngineTx(ctx, tx, input.SessionID)
+			if err != nil {
+				return resolvedEnqueueRoute{}, err
+			}
+			if sessionEngine != "" {
+				resolved.requirements.LocalEngineID = sessionEngine
+				if input.RequestedModel == "" && input.ResolveLocalModel != nil {
+					if engineModel := strings.TrimSpace(input.ResolveLocalModel(sessionEngine, resolved.requirements.Model)); engineModel != "" {
+						resolved.requirements.Model = engineModel
+					}
+				}
+			}
+		}
 		return resolved, nil
 	}
 	effCaps := EffectiveExternalAgentCapabilities(routedAgent)
 	resolved.requirements.ModelProvider = "openai_compatible"
+	resolved.requirements.LocalEngineID = ""
 	resolved.requirements.Model = routedAgent.Model
 	resolved.requirements.ExternalAgent = true
 	resolved.requirements.ExternalAgentCredentialRef = routedAgent.CredentialRef
@@ -1731,6 +1757,9 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		"pinnedProfile":             pinnedProfileSnapshot(memoryPreimage),
 		"memorySnapshotFingerprint": memoryFingerprint,
 	}
+	if resolvedRoute.requirements.LocalEngineID != "" {
+		payload["localEngineId"] = resolvedRoute.requirements.LocalEngineID
+	}
 	if input.RequiredMaxOutputTokens > 0 {
 		payload["requiredMaxOutputTokens"] = input.RequiredMaxOutputTokens
 	}
@@ -1955,6 +1984,8 @@ func normalizeEnqueueUserMessageInput(input EnqueueUserMessageInput) EnqueueUser
 	if input.ContentType == "" {
 		input.ContentType = "text"
 	}
+	input.LocalEngineID = strings.TrimSpace(input.LocalEngineID)
+	input.RequestedLocalEngineID = strings.TrimSpace(input.RequestedLocalEngineID)
 	input.RequestedTools = append([]string{}, input.RequestedTools...)
 	sort.Strings(input.RequestedTools)
 	input.RequestedTools = slices.Compact(input.RequestedTools)
@@ -2084,6 +2115,7 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 			return Job{}, err
 		}
 		candidate.UserText = payload.UserText
+		candidate.LocalEngineID = payload.LocalEngineID
 		candidate.RequestedTools = payload.RequestedTools
 		candidate.RequiredContextTokens = payload.RequiredContextTokens
 		candidate.RequiredMaxOutputTokens = payload.RequiredMaxOutputTokens
@@ -2130,6 +2162,7 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		if compatible != nil && !compatible(RoutingRequirements{
 			AgentID:                        candidate.AgentID,
 			ModelProvider:                  candidate.ModelProvider,
+			LocalEngineID:                  candidate.LocalEngineID,
 			Model:                          candidate.Model,
 			RequestedTools:                 candidate.RequestedTools,
 			SelectedTools:                  candidate.SelectedTools,
@@ -2420,16 +2453,34 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 		if model.SupportsVision {
 			visionClause = ""
 		}
+		engineClause := `
+			AND COALESCE(json_extract(j.payload_json, '$.localEngineId'), '') = ''`
+		if model.EngineID != "" {
+			if capabilities.DefaultLocalEngineID == "" || model.EngineID == capabilities.DefaultLocalEngineID {
+				engineClause = `
+			AND (
+				COALESCE(json_extract(j.payload_json, '$.localEngineId'), '') = ''
+				OR json_extract(j.payload_json, '$.localEngineId') = ?
+			)`
+			} else {
+				engineClause = `
+			AND json_extract(j.payload_json, '$.localEngineId') = ?`
+			}
+		}
 		cond := `(
 			COALESCE(` + externalAgentType + `, 'null') <> 'object'
 			AND r.model_provider = ?
-			AND r.model_name = ?
+			AND r.model_name = ?` + engineClause + `
 			AND COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0) <= ?
 			AND (
 				COALESCE(CAST(json_extract(j.payload_json, '$.requiredMaxOutputTokens') AS INTEGER), 0) <= 0
 				OR COALESCE(CAST(json_extract(j.payload_json, '$.requiredMaxOutputTokens') AS INTEGER), 0) <= ?
 			)` + visionClause
-		args = append(args, model.Provider, model.Model, maxCtx, capRec.MaxOutputTokens)
+		args = append(args, model.Provider, model.Model)
+		if model.EngineID != "" {
+			args = append(args, model.EngineID)
+		}
+		args = append(args, maxCtx, capRec.MaxOutputTokens)
 		if !capRec.SupportsTools {
 			cond += `
 			AND NOT EXISTS (
@@ -2591,6 +2642,7 @@ func (r *Repository) ListPendingRoutingWorkPage(
 		if err := json.Unmarshal([]byte(payloadJSON), &payload); err != nil {
 			return nil, after, err
 		}
+		item.Requirements.LocalEngineID = payload.LocalEngineID
 		item.Requirements.RequestedTools = append([]string(nil), payload.RequestedTools...)
 		item.Requirements.SelectedTools = append([]string(nil), payload.SelectedTools...)
 		item.Requirements.RequiredContextTokens = payload.RequiredContextTokens

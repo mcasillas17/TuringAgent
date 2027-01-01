@@ -253,6 +253,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0063_whatsapp_and_teams_channel_platforms",
 		"0064_xtool_sandbox_tests_and_revisions",
 		"0065_mcp_url_elicitation",
+		"0066_session_local_engine",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -785,8 +786,8 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0065" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0065", got)
+	if got != "0066" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0066", got)
 	}
 }
 
@@ -1993,6 +1994,42 @@ func TestMigration0063WidensChannelBindingsForWhatsAppAndTeamsPreservingFKsAndTr
 	// Verify database invariants (including PRAGMA foreign_key_check).
 	if report, err := VerifyDatabaseInvariants(ctx, database); err != nil || !report.Passed {
 		t.Fatalf("VerifyDatabaseInvariants failed: report=%+v err=%v", report, err)
+	}
+}
+
+func TestMigration0066SessionLocalEngineConstraintsAndCascade(t *testing.T) {
+	ctx := context.Background()
+	database := databaseBeforeMigration(t, ctx, "0066_session_local_engine.sql")
+	insertTestSession(t, ctx, database, "sess-local-eng")
+
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatalf("ApplyMigrations through 0066: %v", err)
+	}
+
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO session_local_engine (session_id, local_engine_id, updated_at)
+		VALUES ('sess-local-eng', '', '2027-01-01T00:00:00Z')
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected empty local_engine_id to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO session_local_engine (session_id, local_engine_id, updated_at)
+		VALUES ('sess-local-eng', ?, '2027-01-01T00:00:00Z')
+	`, strings.Repeat("a", 65)); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected >64-byte local_engine_id to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO session_local_engine (session_id, local_engine_id, updated_at)
+		VALUES ('sess-local-eng', 'ds4', '2027-01-01T00:00:00Z')
+	`); err != nil {
+		t.Fatalf("insert valid session_local_engine: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `DELETE FROM sessions WHERE id = 'sess-local-eng'`); err != nil {
+		t.Fatalf("delete session: %v", err)
+	}
+	var remaining int
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM session_local_engine WHERE session_id = 'sess-local-eng'`).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("expected cascade delete to remove session_local_engine row, remaining=%d err=%v", remaining, err)
 	}
 }
 

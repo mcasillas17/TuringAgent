@@ -2165,8 +2165,15 @@ type GetConfigResponse struct {
 	Providers        []*ProviderConfig      `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
 	ApprovalsEnabled bool                   `protobuf:"varint,2,opt,name=approvals_enabled,json=approvalsEnabled,proto3" json:"approvals_enabled,omitempty"`
 	FilesMcpEnabled  bool                   `protobuf:"varint,3,opt,name=files_mcp_enabled,json=filesMcpEnabled,proto3" json:"files_mcp_enabled,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Local inference engines available on this machine (including first-class
+	// Ollama and DS4 entries), ordered deterministically with the default engine
+	// marked is_default = true.
+	LocalEngines []*LocalEngineDescriptor `protobuf:"bytes,4,rep,name=local_engines,json=localEngines,proto3" json:"local_engines,omitempty"`
+	// Canonical engine_id of the default local engine (empty when no local
+	// engine is currently available).
+	DefaultLocalEngineId string `protobuf:"bytes,5,opt,name=default_local_engine_id,json=defaultLocalEngineId,proto3" json:"default_local_engine_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *GetConfigResponse) Reset() {
@@ -2220,6 +2227,227 @@ func (x *GetConfigResponse) GetFilesMcpEnabled() bool {
 	return false
 }
 
+func (x *GetConfigResponse) GetLocalEngines() []*LocalEngineDescriptor {
+	if x != nil {
+		return x.LocalEngines
+	}
+	return nil
+}
+
+func (x *GetConfigResponse) GetDefaultLocalEngineId() string {
+	if x != nil {
+		return x.DefaultLocalEngineId
+	}
+	return ""
+}
+
+type GetSessionLocalEngineRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSessionLocalEngineRequest) Reset() {
+	*x = GetSessionLocalEngineRequest{}
+	mi := &file_turing_v1_sessions_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSessionLocalEngineRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSessionLocalEngineRequest) ProtoMessage() {}
+
+func (x *GetSessionLocalEngineRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_sessions_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSessionLocalEngineRequest.ProtoReflect.Descriptor instead.
+func (*GetSessionLocalEngineRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *GetSessionLocalEngineRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type SetSessionLocalEngineRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	// Canonical local engine ID (for example "ollama", "ds4", or "openai").
+	// Empty clears the session override and returns it to the default local
+	// engine. Setting a local engine clears any external agent on this session.
+	LocalEngineId string `protobuf:"bytes,2,opt,name=local_engine_id,json=localEngineId,proto3" json:"local_engine_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSessionLocalEngineRequest) Reset() {
+	*x = SetSessionLocalEngineRequest{}
+	mi := &file_turing_v1_sessions_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSessionLocalEngineRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSessionLocalEngineRequest) ProtoMessage() {}
+
+func (x *SetSessionLocalEngineRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_sessions_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSessionLocalEngineRequest.ProtoReflect.Descriptor instead.
+func (*SetSessionLocalEngineRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *SetSessionLocalEngineRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *SetSessionLocalEngineRequest) GetLocalEngineId() string {
+	if x != nil {
+		return x.LocalEngineId
+	}
+	return ""
+}
+
+type ClearSessionLocalEngineRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearSessionLocalEngineRequest) Reset() {
+	*x = ClearSessionLocalEngineRequest{}
+	mi := &file_turing_v1_sessions_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearSessionLocalEngineRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearSessionLocalEngineRequest) ProtoMessage() {}
+
+func (x *ClearSessionLocalEngineRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_sessions_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearSessionLocalEngineRequest.ProtoReflect.Descriptor instead.
+func (*ClearSessionLocalEngineRequest) Descriptor() ([]byte, []int) {
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *ClearSessionLocalEngineRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+type SessionLocalEngineResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Explicit local engine ID pinned on this session, or empty when the session
+	// inherits the default local engine.
+	LocalEngineId string `protobuf:"bytes,1,opt,name=local_engine_id,json=localEngineId,proto3" json:"local_engine_id,omitempty"`
+	// Resolved local engine ID that serves local turns in this session.
+	EffectiveLocalEngineId string `protobuf:"bytes,2,opt,name=effective_local_engine_id,json=effectiveLocalEngineId,proto3" json:"effective_local_engine_id,omitempty"`
+	// Descriptor for effective_local_engine_id when known; absent otherwise.
+	Engine        *LocalEngineDescriptor `protobuf:"bytes,3,opt,name=engine,proto3" json:"engine,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionLocalEngineResponse) Reset() {
+	*x = SessionLocalEngineResponse{}
+	mi := &file_turing_v1_sessions_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionLocalEngineResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionLocalEngineResponse) ProtoMessage() {}
+
+func (x *SessionLocalEngineResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_turing_v1_sessions_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionLocalEngineResponse.ProtoReflect.Descriptor instead.
+func (*SessionLocalEngineResponse) Descriptor() ([]byte, []int) {
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SessionLocalEngineResponse) GetLocalEngineId() string {
+	if x != nil {
+		return x.LocalEngineId
+	}
+	return ""
+}
+
+func (x *SessionLocalEngineResponse) GetEffectiveLocalEngineId() string {
+	if x != nil {
+		return x.EffectiveLocalEngineId
+	}
+	return ""
+}
+
+func (x *SessionLocalEngineResponse) GetEngine() *LocalEngineDescriptor {
+	if x != nil {
+		return x.Engine
+	}
+	return nil
+}
+
 type ListAgentsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2228,7 +2456,7 @@ type ListAgentsRequest struct {
 
 func (x *ListAgentsRequest) Reset() {
 	*x = ListAgentsRequest{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[33]
+	mi := &file_turing_v1_sessions_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2468,7 @@ func (x *ListAgentsRequest) String() string {
 func (*ListAgentsRequest) ProtoMessage() {}
 
 func (x *ListAgentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[33]
+	mi := &file_turing_v1_sessions_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2481,7 @@ func (x *ListAgentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentsRequest.ProtoReflect.Descriptor instead.
 func (*ListAgentsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{33}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{37}
 }
 
 type ListAgentsResponse struct {
@@ -2265,7 +2493,7 @@ type ListAgentsResponse struct {
 
 func (x *ListAgentsResponse) Reset() {
 	*x = ListAgentsResponse{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[34]
+	mi := &file_turing_v1_sessions_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2277,7 +2505,7 @@ func (x *ListAgentsResponse) String() string {
 func (*ListAgentsResponse) ProtoMessage() {}
 
 func (x *ListAgentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[34]
+	mi := &file_turing_v1_sessions_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2290,7 +2518,7 @@ func (x *ListAgentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgentsResponse.ProtoReflect.Descriptor instead.
 func (*ListAgentsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{34}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListAgentsResponse) GetAgents() []*AgentDescriptor {
@@ -2311,7 +2539,7 @@ type ToolDescriptor struct {
 
 func (x *ToolDescriptor) Reset() {
 	*x = ToolDescriptor{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[35]
+	mi := &file_turing_v1_sessions_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2323,7 +2551,7 @@ func (x *ToolDescriptor) String() string {
 func (*ToolDescriptor) ProtoMessage() {}
 
 func (x *ToolDescriptor) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[35]
+	mi := &file_turing_v1_sessions_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2336,7 +2564,7 @@ func (x *ToolDescriptor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolDescriptor.ProtoReflect.Descriptor instead.
 func (*ToolDescriptor) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{35}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ToolDescriptor) GetServerName() string {
@@ -2368,7 +2596,7 @@ type ListToolsRequest struct {
 
 func (x *ListToolsRequest) Reset() {
 	*x = ListToolsRequest{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[36]
+	mi := &file_turing_v1_sessions_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2380,7 +2608,7 @@ func (x *ListToolsRequest) String() string {
 func (*ListToolsRequest) ProtoMessage() {}
 
 func (x *ListToolsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[36]
+	mi := &file_turing_v1_sessions_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2393,7 +2621,7 @@ func (x *ListToolsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolsRequest.ProtoReflect.Descriptor instead.
 func (*ListToolsRequest) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{36}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{40}
 }
 
 type ListToolsResponse struct {
@@ -2405,7 +2633,7 @@ type ListToolsResponse struct {
 
 func (x *ListToolsResponse) Reset() {
 	*x = ListToolsResponse{}
-	mi := &file_turing_v1_sessions_proto_msgTypes[37]
+	mi := &file_turing_v1_sessions_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2417,7 +2645,7 @@ func (x *ListToolsResponse) String() string {
 func (*ListToolsResponse) ProtoMessage() {}
 
 func (x *ListToolsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_turing_v1_sessions_proto_msgTypes[37]
+	mi := &file_turing_v1_sessions_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2430,7 +2658,7 @@ func (x *ListToolsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListToolsResponse.ProtoReflect.Descriptor instead.
 func (*ListToolsResponse) Descriptor() ([]byte, []int) {
-	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{37}
+	return file_turing_v1_sessions_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListToolsResponse) GetTools() []*ToolDescriptor {
@@ -2594,11 +2822,27 @@ const file_turing_v1_sessions_proto_rawDesc = "" +
 	"\rtool_evidence\x18\x06 \x01(\v2\".turing.v1.ToolEvidenceAttributionR\ftoolEvidence\"B\n" +
 	"\x16RecallMessagesResponse\x12(\n" +
 	"\x04hits\x18\x01 \x03(\v2\x14.turing.v1.RecallHitR\x04hits\"\x12\n" +
-	"\x10GetConfigRequest\"\xa5\x01\n" +
+	"\x10GetConfigRequest\"\xa3\x02\n" +
 	"\x11GetConfigResponse\x127\n" +
 	"\tproviders\x18\x01 \x03(\v2\x19.turing.v1.ProviderConfigR\tproviders\x12+\n" +
 	"\x11approvals_enabled\x18\x02 \x01(\bR\x10approvalsEnabled\x12*\n" +
-	"\x11files_mcp_enabled\x18\x03 \x01(\bR\x0ffilesMcpEnabled\"\x13\n" +
+	"\x11files_mcp_enabled\x18\x03 \x01(\bR\x0ffilesMcpEnabled\x12E\n" +
+	"\rlocal_engines\x18\x04 \x03(\v2 .turing.v1.LocalEngineDescriptorR\flocalEngines\x125\n" +
+	"\x17default_local_engine_id\x18\x05 \x01(\tR\x14defaultLocalEngineId\"=\n" +
+	"\x1cGetSessionLocalEngineRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"e\n" +
+	"\x1cSetSessionLocalEngineRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12&\n" +
+	"\x0flocal_engine_id\x18\x02 \x01(\tR\rlocalEngineId\"?\n" +
+	"\x1eClearSessionLocalEngineRequest\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\"\xb9\x01\n" +
+	"\x1aSessionLocalEngineResponse\x12&\n" +
+	"\x0flocal_engine_id\x18\x01 \x01(\tR\rlocalEngineId\x129\n" +
+	"\x19effective_local_engine_id\x18\x02 \x01(\tR\x16effectiveLocalEngineId\x128\n" +
+	"\x06engine\x18\x03 \x01(\v2 .turing.v1.LocalEngineDescriptorR\x06engine\"\x13\n" +
 	"\x11ListAgentsRequest\"H\n" +
 	"\x12ListAgentsResponse\x122\n" +
 	"\x06agents\x18\x01 \x03(\v2\x1a.turing.v1.AgentDescriptorR\x06agents\"}\n" +
@@ -2627,8 +2871,7 @@ const file_turing_v1_sessions_proto_rawDesc = "" +
 	"\x0fRecallMatchMode\x12!\n" +
 	"\x1dRECALL_MATCH_MODE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17RECALL_MATCH_MODE_TERMS\x10\x01\x12\x1c\n" +
-	"\x18RECALL_MATCH_MODE_PHRASE\x10\x022\xe0\n" +
-	"\n" +
+	"\x18RECALL_MATCH_MODE_PHRASE\x10\x022\x9f\r\n" +
 	"\x0eSessionService\x12R\n" +
 	"\rCreateSession\x12\x1f.turing.v1.CreateSessionRequest\x1a .turing.v1.CreateSessionResponse\x12O\n" +
 	"\fListSessions\x12\x1e.turing.v1.ListSessionsRequest\x1a\x1f.turing.v1.ListSessionsResponse\x12>\n" +
@@ -2647,7 +2890,10 @@ const file_turing_v1_sessions_proto_rawDesc = "" +
 	"\tListTools\x12\x1b.turing.v1.ListToolsRequest\x1a\x1c.turing.v1.ListToolsResponse\x12R\n" +
 	"\rRenameSession\x12\x1f.turing.v1.RenameSessionRequest\x1a .turing.v1.RenameSessionResponse\x12U\n" +
 	"\x0eArchiveSession\x12 .turing.v1.ArchiveSessionRequest\x1a!.turing.v1.ArchiveSessionResponse\x12U\n" +
-	"\x0eRestoreSession\x12 .turing.v1.RestoreSessionRequest\x1a!.turing.v1.RestoreSessionResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
+	"\x0eRestoreSession\x12 .turing.v1.RestoreSessionRequest\x1a!.turing.v1.RestoreSessionResponse\x12g\n" +
+	"\x15GetSessionLocalEngine\x12'.turing.v1.GetSessionLocalEngineRequest\x1a%.turing.v1.SessionLocalEngineResponse\x12g\n" +
+	"\x15SetSessionLocalEngine\x12'.turing.v1.SetSessionLocalEngineRequest\x1a%.turing.v1.SessionLocalEngineResponse\x12k\n" +
+	"\x17ClearSessionLocalEngine\x12).turing.v1.ClearSessionLocalEngineRequest\x1a%.turing.v1.SessionLocalEngineResponseB>Z<github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1b\x06proto3"
 
 var (
 	file_turing_v1_sessions_proto_rawDescOnce sync.Once
@@ -2662,7 +2908,7 @@ func file_turing_v1_sessions_proto_rawDescGZIP() []byte {
 }
 
 var file_turing_v1_sessions_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_turing_v1_sessions_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
+var file_turing_v1_sessions_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_turing_v1_sessions_proto_goTypes = []any{
 	(SessionListFilter)(0),                      // 0: turing.v1.SessionListFilter
 	(SessionDeletionState)(0),                   // 1: turing.v1.SessionDeletionState
@@ -2701,89 +2947,102 @@ var file_turing_v1_sessions_proto_goTypes = []any{
 	(*RecallMessagesResponse)(nil),              // 34: turing.v1.RecallMessagesResponse
 	(*GetConfigRequest)(nil),                    // 35: turing.v1.GetConfigRequest
 	(*GetConfigResponse)(nil),                   // 36: turing.v1.GetConfigResponse
-	(*ListAgentsRequest)(nil),                   // 37: turing.v1.ListAgentsRequest
-	(*ListAgentsResponse)(nil),                  // 38: turing.v1.ListAgentsResponse
-	(*ToolDescriptor)(nil),                      // 39: turing.v1.ToolDescriptor
-	(*ListToolsRequest)(nil),                    // 40: turing.v1.ListToolsRequest
-	(*ListToolsResponse)(nil),                   // 41: turing.v1.ListToolsResponse
-	(*timestamppb.Timestamp)(nil),               // 42: google.protobuf.Timestamp
-	(*PageRequest)(nil),                         // 43: turing.v1.PageRequest
-	(*PageResponse)(nil),                        // 44: turing.v1.PageResponse
-	(*Message)(nil),                             // 45: turing.v1.Message
-	(*SessionSummary)(nil),                      // 46: turing.v1.SessionSummary
-	(*ProviderConfig)(nil),                      // 47: turing.v1.ProviderConfig
-	(*AgentDescriptor)(nil),                     // 48: turing.v1.AgentDescriptor
-	(ToolPolicy)(0),                             // 49: turing.v1.ToolPolicy
+	(*GetSessionLocalEngineRequest)(nil),        // 37: turing.v1.GetSessionLocalEngineRequest
+	(*SetSessionLocalEngineRequest)(nil),        // 38: turing.v1.SetSessionLocalEngineRequest
+	(*ClearSessionLocalEngineRequest)(nil),      // 39: turing.v1.ClearSessionLocalEngineRequest
+	(*SessionLocalEngineResponse)(nil),          // 40: turing.v1.SessionLocalEngineResponse
+	(*ListAgentsRequest)(nil),                   // 41: turing.v1.ListAgentsRequest
+	(*ListAgentsResponse)(nil),                  // 42: turing.v1.ListAgentsResponse
+	(*ToolDescriptor)(nil),                      // 43: turing.v1.ToolDescriptor
+	(*ListToolsRequest)(nil),                    // 44: turing.v1.ListToolsRequest
+	(*ListToolsResponse)(nil),                   // 45: turing.v1.ListToolsResponse
+	(*timestamppb.Timestamp)(nil),               // 46: google.protobuf.Timestamp
+	(*PageRequest)(nil),                         // 47: turing.v1.PageRequest
+	(*PageResponse)(nil),                        // 48: turing.v1.PageResponse
+	(*Message)(nil),                             // 49: turing.v1.Message
+	(*SessionSummary)(nil),                      // 50: turing.v1.SessionSummary
+	(*ProviderConfig)(nil),                      // 51: turing.v1.ProviderConfig
+	(*LocalEngineDescriptor)(nil),               // 52: turing.v1.LocalEngineDescriptor
+	(*AgentDescriptor)(nil),                     // 53: turing.v1.AgentDescriptor
+	(ToolPolicy)(0),                             // 54: turing.v1.ToolPolicy
 }
 var file_turing_v1_sessions_proto_depIdxs = []int32{
-	42, // 0: turing.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	42, // 1: turing.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
-	42, // 2: turing.v1.CreateSessionResponse.created_at:type_name -> google.protobuf.Timestamp
-	43, // 3: turing.v1.ListSessionsRequest.page:type_name -> turing.v1.PageRequest
+	46, // 0: turing.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	46, // 1: turing.v1.Session.updated_at:type_name -> google.protobuf.Timestamp
+	46, // 2: turing.v1.CreateSessionResponse.created_at:type_name -> google.protobuf.Timestamp
+	47, // 3: turing.v1.ListSessionsRequest.page:type_name -> turing.v1.PageRequest
 	0,  // 4: turing.v1.ListSessionsRequest.filter:type_name -> turing.v1.SessionListFilter
 	4,  // 5: turing.v1.ListSessionsResponse.sessions:type_name -> turing.v1.Session
-	44, // 6: turing.v1.ListSessionsResponse.page:type_name -> turing.v1.PageResponse
+	48, // 6: turing.v1.ListSessionsResponse.page:type_name -> turing.v1.PageResponse
 	1,  // 7: turing.v1.SessionDeletionReceipt.state:type_name -> turing.v1.SessionDeletionState
 	11, // 8: turing.v1.ListSessionDeletionReceiptsResponse.deletions:type_name -> turing.v1.SessionDeletionReceipt
 	11, // 9: turing.v1.DeleteSessionResponse.deletion:type_name -> turing.v1.SessionDeletionReceipt
 	4,  // 10: turing.v1.RenameSessionResponse.session:type_name -> turing.v1.Session
 	4,  // 11: turing.v1.ArchiveSessionResponse.session:type_name -> turing.v1.Session
 	4,  // 12: turing.v1.RestoreSessionResponse.session:type_name -> turing.v1.Session
-	45, // 13: turing.v1.ListMessagesResponse.messages:type_name -> turing.v1.Message
-	46, // 14: turing.v1.ListSessionSummariesResponse.summaries:type_name -> turing.v1.SessionSummary
-	45, // 15: turing.v1.SearchHit.message:type_name -> turing.v1.Message
+	49, // 13: turing.v1.ListMessagesResponse.messages:type_name -> turing.v1.Message
+	50, // 14: turing.v1.ListSessionSummariesResponse.summaries:type_name -> turing.v1.SessionSummary
+	49, // 15: turing.v1.SearchHit.message:type_name -> turing.v1.Message
 	2,  // 16: turing.v1.SearchMessagesRequest.response_format:type_name -> turing.v1.SearchMessagesResponseFormat
-	45, // 17: turing.v1.SearchMessagesResponse.messages:type_name -> turing.v1.Message
+	49, // 17: turing.v1.SearchMessagesResponse.messages:type_name -> turing.v1.Message
 	27, // 18: turing.v1.SearchMessagesResponse.hits:type_name -> turing.v1.SearchHit
 	3,  // 19: turing.v1.RecallMessagesRequest.match_mode:type_name -> turing.v1.RecallMatchMode
 	30, // 20: turing.v1.RecallMessagesRequest.filter:type_name -> turing.v1.RecallContentFilter
-	42, // 21: turing.v1.RecallMessagesRequest.created_after:type_name -> google.protobuf.Timestamp
-	42, // 22: turing.v1.RecallMessagesRequest.created_before:type_name -> google.protobuf.Timestamp
-	42, // 23: turing.v1.ToolEvidenceAttribution.created_at:type_name -> google.protobuf.Timestamp
-	45, // 24: turing.v1.RecallHit.message:type_name -> turing.v1.Message
+	46, // 21: turing.v1.RecallMessagesRequest.created_after:type_name -> google.protobuf.Timestamp
+	46, // 22: turing.v1.RecallMessagesRequest.created_before:type_name -> google.protobuf.Timestamp
+	46, // 23: turing.v1.ToolEvidenceAttribution.created_at:type_name -> google.protobuf.Timestamp
+	49, // 24: turing.v1.RecallHit.message:type_name -> turing.v1.Message
 	32, // 25: turing.v1.RecallHit.tool_evidence:type_name -> turing.v1.ToolEvidenceAttribution
 	33, // 26: turing.v1.RecallMessagesResponse.hits:type_name -> turing.v1.RecallHit
-	47, // 27: turing.v1.GetConfigResponse.providers:type_name -> turing.v1.ProviderConfig
-	48, // 28: turing.v1.ListAgentsResponse.agents:type_name -> turing.v1.AgentDescriptor
-	49, // 29: turing.v1.ToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
-	39, // 30: turing.v1.ListToolsResponse.tools:type_name -> turing.v1.ToolDescriptor
-	5,  // 31: turing.v1.SessionService.CreateSession:input_type -> turing.v1.CreateSessionRequest
-	7,  // 32: turing.v1.SessionService.ListSessions:input_type -> turing.v1.ListSessionsRequest
-	9,  // 33: turing.v1.SessionService.GetSession:input_type -> turing.v1.GetSessionRequest
-	10, // 34: turing.v1.SessionService.DeleteSession:input_type -> turing.v1.DeleteSessionRequest
-	12, // 35: turing.v1.SessionService.ListSessionDeletionReceipts:input_type -> turing.v1.ListSessionDeletionReceiptsRequest
-	21, // 36: turing.v1.SessionService.ListMessages:input_type -> turing.v1.ListMessagesRequest
-	25, // 37: turing.v1.SessionService.ListSessionSummaries:input_type -> turing.v1.ListSessionSummariesRequest
-	23, // 38: turing.v1.SessionService.DeleteMessage:input_type -> turing.v1.DeleteMessageRequest
-	28, // 39: turing.v1.SessionService.SearchMessages:input_type -> turing.v1.SearchMessagesRequest
-	31, // 40: turing.v1.SessionService.RecallMessages:input_type -> turing.v1.RecallMessagesRequest
-	35, // 41: turing.v1.SessionService.GetConfig:input_type -> turing.v1.GetConfigRequest
-	37, // 42: turing.v1.SessionService.ListAgents:input_type -> turing.v1.ListAgentsRequest
-	40, // 43: turing.v1.SessionService.ListTools:input_type -> turing.v1.ListToolsRequest
-	15, // 44: turing.v1.SessionService.RenameSession:input_type -> turing.v1.RenameSessionRequest
-	17, // 45: turing.v1.SessionService.ArchiveSession:input_type -> turing.v1.ArchiveSessionRequest
-	19, // 46: turing.v1.SessionService.RestoreSession:input_type -> turing.v1.RestoreSessionRequest
-	6,  // 47: turing.v1.SessionService.CreateSession:output_type -> turing.v1.CreateSessionResponse
-	8,  // 48: turing.v1.SessionService.ListSessions:output_type -> turing.v1.ListSessionsResponse
-	4,  // 49: turing.v1.SessionService.GetSession:output_type -> turing.v1.Session
-	14, // 50: turing.v1.SessionService.DeleteSession:output_type -> turing.v1.DeleteSessionResponse
-	13, // 51: turing.v1.SessionService.ListSessionDeletionReceipts:output_type -> turing.v1.ListSessionDeletionReceiptsResponse
-	22, // 52: turing.v1.SessionService.ListMessages:output_type -> turing.v1.ListMessagesResponse
-	26, // 53: turing.v1.SessionService.ListSessionSummaries:output_type -> turing.v1.ListSessionSummariesResponse
-	24, // 54: turing.v1.SessionService.DeleteMessage:output_type -> turing.v1.DeleteMessageResponse
-	29, // 55: turing.v1.SessionService.SearchMessages:output_type -> turing.v1.SearchMessagesResponse
-	34, // 56: turing.v1.SessionService.RecallMessages:output_type -> turing.v1.RecallMessagesResponse
-	36, // 57: turing.v1.SessionService.GetConfig:output_type -> turing.v1.GetConfigResponse
-	38, // 58: turing.v1.SessionService.ListAgents:output_type -> turing.v1.ListAgentsResponse
-	41, // 59: turing.v1.SessionService.ListTools:output_type -> turing.v1.ListToolsResponse
-	16, // 60: turing.v1.SessionService.RenameSession:output_type -> turing.v1.RenameSessionResponse
-	18, // 61: turing.v1.SessionService.ArchiveSession:output_type -> turing.v1.ArchiveSessionResponse
-	20, // 62: turing.v1.SessionService.RestoreSession:output_type -> turing.v1.RestoreSessionResponse
-	47, // [47:63] is the sub-list for method output_type
-	31, // [31:47] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	51, // 27: turing.v1.GetConfigResponse.providers:type_name -> turing.v1.ProviderConfig
+	52, // 28: turing.v1.GetConfigResponse.local_engines:type_name -> turing.v1.LocalEngineDescriptor
+	52, // 29: turing.v1.SessionLocalEngineResponse.engine:type_name -> turing.v1.LocalEngineDescriptor
+	53, // 30: turing.v1.ListAgentsResponse.agents:type_name -> turing.v1.AgentDescriptor
+	54, // 31: turing.v1.ToolDescriptor.policy:type_name -> turing.v1.ToolPolicy
+	43, // 32: turing.v1.ListToolsResponse.tools:type_name -> turing.v1.ToolDescriptor
+	5,  // 33: turing.v1.SessionService.CreateSession:input_type -> turing.v1.CreateSessionRequest
+	7,  // 34: turing.v1.SessionService.ListSessions:input_type -> turing.v1.ListSessionsRequest
+	9,  // 35: turing.v1.SessionService.GetSession:input_type -> turing.v1.GetSessionRequest
+	10, // 36: turing.v1.SessionService.DeleteSession:input_type -> turing.v1.DeleteSessionRequest
+	12, // 37: turing.v1.SessionService.ListSessionDeletionReceipts:input_type -> turing.v1.ListSessionDeletionReceiptsRequest
+	21, // 38: turing.v1.SessionService.ListMessages:input_type -> turing.v1.ListMessagesRequest
+	25, // 39: turing.v1.SessionService.ListSessionSummaries:input_type -> turing.v1.ListSessionSummariesRequest
+	23, // 40: turing.v1.SessionService.DeleteMessage:input_type -> turing.v1.DeleteMessageRequest
+	28, // 41: turing.v1.SessionService.SearchMessages:input_type -> turing.v1.SearchMessagesRequest
+	31, // 42: turing.v1.SessionService.RecallMessages:input_type -> turing.v1.RecallMessagesRequest
+	35, // 43: turing.v1.SessionService.GetConfig:input_type -> turing.v1.GetConfigRequest
+	41, // 44: turing.v1.SessionService.ListAgents:input_type -> turing.v1.ListAgentsRequest
+	44, // 45: turing.v1.SessionService.ListTools:input_type -> turing.v1.ListToolsRequest
+	15, // 46: turing.v1.SessionService.RenameSession:input_type -> turing.v1.RenameSessionRequest
+	17, // 47: turing.v1.SessionService.ArchiveSession:input_type -> turing.v1.ArchiveSessionRequest
+	19, // 48: turing.v1.SessionService.RestoreSession:input_type -> turing.v1.RestoreSessionRequest
+	37, // 49: turing.v1.SessionService.GetSessionLocalEngine:input_type -> turing.v1.GetSessionLocalEngineRequest
+	38, // 50: turing.v1.SessionService.SetSessionLocalEngine:input_type -> turing.v1.SetSessionLocalEngineRequest
+	39, // 51: turing.v1.SessionService.ClearSessionLocalEngine:input_type -> turing.v1.ClearSessionLocalEngineRequest
+	6,  // 52: turing.v1.SessionService.CreateSession:output_type -> turing.v1.CreateSessionResponse
+	8,  // 53: turing.v1.SessionService.ListSessions:output_type -> turing.v1.ListSessionsResponse
+	4,  // 54: turing.v1.SessionService.GetSession:output_type -> turing.v1.Session
+	14, // 55: turing.v1.SessionService.DeleteSession:output_type -> turing.v1.DeleteSessionResponse
+	13, // 56: turing.v1.SessionService.ListSessionDeletionReceipts:output_type -> turing.v1.ListSessionDeletionReceiptsResponse
+	22, // 57: turing.v1.SessionService.ListMessages:output_type -> turing.v1.ListMessagesResponse
+	26, // 58: turing.v1.SessionService.ListSessionSummaries:output_type -> turing.v1.ListSessionSummariesResponse
+	24, // 59: turing.v1.SessionService.DeleteMessage:output_type -> turing.v1.DeleteMessageResponse
+	29, // 60: turing.v1.SessionService.SearchMessages:output_type -> turing.v1.SearchMessagesResponse
+	34, // 61: turing.v1.SessionService.RecallMessages:output_type -> turing.v1.RecallMessagesResponse
+	36, // 62: turing.v1.SessionService.GetConfig:output_type -> turing.v1.GetConfigResponse
+	42, // 63: turing.v1.SessionService.ListAgents:output_type -> turing.v1.ListAgentsResponse
+	45, // 64: turing.v1.SessionService.ListTools:output_type -> turing.v1.ListToolsResponse
+	16, // 65: turing.v1.SessionService.RenameSession:output_type -> turing.v1.RenameSessionResponse
+	18, // 66: turing.v1.SessionService.ArchiveSession:output_type -> turing.v1.ArchiveSessionResponse
+	20, // 67: turing.v1.SessionService.RestoreSession:output_type -> turing.v1.RestoreSessionResponse
+	40, // 68: turing.v1.SessionService.GetSessionLocalEngine:output_type -> turing.v1.SessionLocalEngineResponse
+	40, // 69: turing.v1.SessionService.SetSessionLocalEngine:output_type -> turing.v1.SessionLocalEngineResponse
+	40, // 70: turing.v1.SessionService.ClearSessionLocalEngine:output_type -> turing.v1.SessionLocalEngineResponse
+	52, // [52:71] is the sub-list for method output_type
+	33, // [33:52] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_turing_v1_sessions_proto_init() }
@@ -2798,7 +3057,7 @@ func file_turing_v1_sessions_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_turing_v1_sessions_proto_rawDesc), len(file_turing_v1_sessions_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   38,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

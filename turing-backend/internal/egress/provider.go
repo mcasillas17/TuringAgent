@@ -13,8 +13,40 @@ import (
 // stored rows, job payloads and egress decisions that carry it cannot change.
 const LocalProvider = "ollama"
 
+// Canonical local engine IDs for multi-local-engine routing on this machine.
+const (
+	LocalEngineIDOllama = "ollama"
+	LocalEngineIDDS4    = "ds4"
+	LocalEngineIDOpenAI = "openai"
+)
+
 // maxEngineLabelBytes bounds an engine label a client renders verbatim.
 const maxEngineLabelBytes = 64
+
+// maxLocalEngineIDBytes bounds a canonical local engine identifier.
+const maxLocalEngineIDBytes = 64
+
+// ValidateLocalEngineID accepts a canonical local engine identifier: 1 to 64
+// lowercase ASCII letters, digits, hyphens, or underscores, starting with a
+// letter or digit (for example "ollama", "ds4", or "openai").
+func ValidateLocalEngineID(id string) error {
+	if id == "" || len(id) > maxLocalEngineIDBytes {
+		return errors.New("local_engine_id must be 1 to 64 bytes")
+	}
+	for i := 0; i < len(id); i++ {
+		b := id[i]
+		isLower := b >= 'a' && b <= 'z'
+		isDigit := b >= '0' && b <= '9'
+		isSep := b == '-' || b == '_'
+		if i == 0 && !isLower && !isDigit {
+			return errors.New("local_engine_id must start with a lowercase letter or digit")
+		}
+		if !isLower && !isDigit && !isSep {
+			return errors.New("local_engine_id may contain only lowercase letters, digits, '-' and '_'")
+		}
+	}
+	return nil
+}
 
 // ValidateEngineLabel accepts a display label for the local engine: 1–64
 // bytes of valid UTF-8, every rune printable (letters, marks, numbers,

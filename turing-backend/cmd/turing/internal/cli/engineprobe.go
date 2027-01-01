@@ -27,12 +27,14 @@ const engineTimeout = 3 * time.Second
 
 const (
 	engineOllama = "ollama"
+	engineDS4    = "ds4"
 	engineOpenAI = "openai"
 
 	// These are the values the services fall back to when .env leaves a setting
 	// empty.
 	defaultEngineURL  = "http://host.docker.internal:11434"
 	defaultLocalModel = "qwen2.5:7b"
+	defaultDS4Model   = "deepseek-chat"
 	defaultRemoteURL  = "https://api.openai.com/v1"
 
 	dockerInternalHost = "host.docker.internal"
@@ -70,11 +72,15 @@ type engineSettings struct {
 	engine, urlKey, url, model, apiKey string
 }
 
+func engineUsesOpenAIProtocol(engine string) bool {
+	return engine == engineOpenAI || engine == engineDS4
+}
+
 // resolveEngine reads the local engine's settings the way the runtime does:
-// an empty engine is Ollama, an empty Ollama URL falls back to the deprecated
-// OLLAMA_BASE_URL and then to the usual address, and the model falls back to
-// OLLAMA_MODEL and then to a default. An OpenAI-compatible engine has no
-// usual address, so it must name one.
+// an empty engine is Ollama, an empty Ollama URL falls back to TURING_OLLAMA_URL,
+// the deprecated OLLAMA_BASE_URL, and then to the usual address; ds4 falls back
+// to TURING_DS4_URL and then to ds4's default address; an OpenAI-compatible
+// engine has no usual address, so it must name one.
 func resolveEngine(file *envfile.File) (engineSettings, error) {
 	get := func(name string) string {
 		value, _ := file.Get(name)
@@ -88,27 +94,63 @@ func resolveEngine(file *envfile.File) (engineSettings, error) {
 	if settings.engine == "" {
 		settings.engine = engineOllama
 	}
-	if settings.engine != engineOllama && settings.engine != engineOpenAI {
-		return settings, errors.New("TURING_LOCAL_ENGINE must be ollama or openai; correct it in .env")
+	if settings.engine != engineOllama && settings.engine != engineDS4 && settings.engine != engineOpenAI {
+		return settings, errors.New("TURING_LOCAL_ENGINE must be ollama, ds4, or openai; correct it in .env")
+	}
+	if settings.engine == engineDS4 && settings.apiKey == "" {
+		settings.apiKey = get("TURING_DS4_API_KEY")
 	}
 
 	settings.url = get(settings.urlKey)
-	if settings.engine == engineOllama && settings.url == "" && get("OLLAMA_BASE_URL") != "" {
-		settings.urlKey, settings.url = "OLLAMA_BASE_URL", get("OLLAMA_BASE_URL")
-	}
-	if settings.url == "" {
-		if settings.engine == engineOpenAI {
+	switch settings.engine {
+	case engineOllama:
+		if settings.url == "" && get("TURING_OLLAMA_URL") != "" {
+			settings.urlKey, settings.url = "TURING_OLLAMA_URL", get("TURING_OLLAMA_URL")
+		} else if settings.url == "" && get("OLLAMA_BASE_URL") != "" {
+			settings.urlKey, settings.url = "OLLAMA_BASE_URL", get("OLLAMA_BASE_URL")
+		}
+		if settings.url == "" {
+			settings.url = defaultEngineURL
+		}
+	case engineDS4:
+		if settings.url == "" && get("TURING_DS4_URL") != "" {
+			settings.urlKey, settings.url = "TURING_DS4_URL", get("TURING_DS4_URL")
+		}
+		if settings.url == "" {
+			settings.url = ds4EngineURL
+		}
+	case engineOpenAI:
+		if settings.url == "" {
 			return settings, errors.New("TURING_LOCAL_ENGINE_URL is required when TURING_LOCAL_ENGINE is openai; set it in .env")
 		}
-		settings.url = defaultEngineURL
 	}
 
 	settings.model = get("TURING_LOCAL_MODEL")
-	if settings.model == "" {
-		settings.model = get("OLLAMA_MODEL")
-	}
-	if settings.model == "" {
-		settings.model = defaultLocalModel
+	switch settings.engine {
+	case engineDS4:
+		if settings.model == "" {
+			settings.model = get("TURING_DS4_MODEL")
+		}
+		if settings.model == "" {
+			settings.model = defaultDS4Model
+		}
+	case engineOllama:
+		if settings.model == "" {
+			settings.model = get("TURING_OLLAMA_MODEL")
+		}
+		if settings.model == "" {
+			settings.model = get("OLLAMA_MODEL")
+		}
+		if settings.model == "" {
+			settings.model = defaultLocalModel
+		}
+	default:
+		if settings.model == "" {
+			settings.model = get("OLLAMA_MODEL")
+		}
+		if settings.model == "" {
+			settings.model = defaultLocalModel
+		}
 	}
 	return settings, nil
 }
@@ -166,9 +208,9 @@ func (e Env) engineProbe(ctx context.Context, file *envfile.File) engineResult {
 	if failure == nil {
 		result.Models = listed.models
 		result.Listed = modelListed(settings.engine, settings.model, listed.models)
-		if !result.Listed && settings.engine == engineOpenAI && len(listed.models) > 0 {
+		if !result.Listed && engineUsesOpenAIProtocol(settings.engine) && len(listed.models) > 0 {
 			label := engineLabel(settings.engine, configured.Port(), listed.owners)
-			if label == labelDS4 && machine.IsDS4KnownAlias(settings.model) {
+			if (settings.engine == engineDS4 || label == labelDS4) && machine.IsDS4KnownAlias(settings.model) {
 				result.Alias = true
 			}
 		}
@@ -298,7 +340,7 @@ func (e Env) listModels(ctx context.Context, settings engineSettings, configured
 		return modelListing{}, &engineFailure{clause: fmt.Sprintf("could not be asked at %s", shown)}
 	}
 	request.Header.Set("Accept", "application/json")
-	if settings.engine == engineOpenAI && settings.apiKey != "" {
+	if engineUsesOpenAIProtocol(settings.engine) && settings.apiKey != "" {
 		request.Header.Set("Authorization", "Bearer "+settings.apiKey)
 	}
 

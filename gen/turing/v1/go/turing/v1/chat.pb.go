@@ -152,8 +152,12 @@ type SendMessageRequest struct {
 	RequiredModalities      []ModelModality `protobuf:"varint,14,rep,packed,name=required_modalities,json=requiredModalities,proto3,enum=turing.v1.ModelModality" json:"required_modalities,omitempty"`
 	ReasoningEffort         ReasoningEffort `protobuf:"varint,15,opt,name=reasoning_effort,json=reasoningEffort,proto3,enum=turing.v1.ReasoningEffort" json:"reasoning_effort,omitempty"`
 	RequiredMaxOutputTokens int32           `protobuf:"varint,16,opt,name=required_max_output_tokens,json=requiredMaxOutputTokens,proto3" json:"required_max_output_tokens,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// Optional canonical local engine ID override (for example "ollama", "ds4",
+	// or "openai"). Empty inherits the session's pinned local engine or the
+	// runtime's default local engine. Only valid with the local provider.
+	LocalEngineId string `protobuf:"bytes,17,opt,name=local_engine_id,json=localEngineId,proto3" json:"local_engine_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SendMessageRequest) Reset() {
@@ -298,6 +302,13 @@ func (x *SendMessageRequest) GetRequiredMaxOutputTokens() int32 {
 	return 0
 }
 
+func (x *SendMessageRequest) GetLocalEngineId() string {
+	if x != nil {
+		return x.LocalEngineId
+	}
+	return ""
+}
+
 // Side-effect-free preflight for the exact SendMessage payload that may leave
 // the machine. The exact idempotency_key value is bound, including empty.
 type PrepareRemoteEgressRequest struct {
@@ -318,6 +329,7 @@ type PrepareRemoteEgressRequest struct {
 	RequiredModalities      []ModelModality `protobuf:"varint,13,rep,packed,name=required_modalities,json=requiredModalities,proto3,enum=turing.v1.ModelModality" json:"required_modalities,omitempty"`
 	ReasoningEffort         ReasoningEffort `protobuf:"varint,14,opt,name=reasoning_effort,json=reasoningEffort,proto3,enum=turing.v1.ReasoningEffort" json:"reasoning_effort,omitempty"`
 	RequiredMaxOutputTokens int32           `protobuf:"varint,15,opt,name=required_max_output_tokens,json=requiredMaxOutputTokens,proto3" json:"required_max_output_tokens,omitempty"`
+	LocalEngineId           string          `protobuf:"bytes,16,opt,name=local_engine_id,json=localEngineId,proto3" json:"local_engine_id,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -455,6 +467,13 @@ func (x *PrepareRemoteEgressRequest) GetRequiredMaxOutputTokens() int32 {
 		return x.RequiredMaxOutputTokens
 	}
 	return 0
+}
+
+func (x *PrepareRemoteEgressRequest) GetLocalEngineId() string {
+	if x != nil {
+		return x.LocalEngineId
+	}
+	return ""
 }
 
 type PrepareRemoteEgressResponse struct {
@@ -1791,7 +1810,7 @@ var File_turing_v1_chat_proto protoreflect.FileDescriptor
 
 const file_turing_v1_chat_proto_rawDesc = "" +
 	"\n" +
-	"\x14turing/v1/chat.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\"\xd7\x06\n" +
+	"\x14turing/v1/chat.proto\x12\tturing.v1\x1a\x1cgoogle/protobuf/struct.proto\x1a\x16turing/v1/common.proto\x1a\x16turing/v1/events.proto\"\xff\x06\n" +
 	"\x12SendMessageRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
@@ -1810,7 +1829,8 @@ const file_turing_v1_chat_proto_rawDesc = "" +
 	"\x0eattachment_ids\x18\r \x03(\tR\rattachmentIds\x12I\n" +
 	"\x13required_modalities\x18\x0e \x03(\x0e2\x18.turing.v1.ModelModalityR\x12requiredModalities\x12E\n" +
 	"\x10reasoning_effort\x18\x0f \x01(\x0e2\x1a.turing.v1.ReasoningEffortR\x0freasoningEffort\x12;\n" +
-	"\x1arequired_max_output_tokens\x18\x10 \x01(\x05R\x17requiredMaxOutputTokens\"\x8b\x06\n" +
+	"\x1arequired_max_output_tokens\x18\x10 \x01(\x05R\x17requiredMaxOutputTokens\x12&\n" +
+	"\x0flocal_engine_id\x18\x11 \x01(\tR\rlocalEngineId\"\xb3\x06\n" +
 	"\x1aPrepareRemoteEgressRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x18\n" +
@@ -1828,7 +1848,8 @@ const file_turing_v1_chat_proto_rawDesc = "" +
 	"\x0eattachment_ids\x18\f \x03(\tR\rattachmentIds\x12I\n" +
 	"\x13required_modalities\x18\r \x03(\x0e2\x18.turing.v1.ModelModalityR\x12requiredModalities\x12E\n" +
 	"\x10reasoning_effort\x18\x0e \x01(\x0e2\x1a.turing.v1.ReasoningEffortR\x0freasoningEffort\x12;\n" +
-	"\x1arequired_max_output_tokens\x18\x0f \x01(\x05R\x17requiredMaxOutputTokens\"`\n" +
+	"\x1arequired_max_output_tokens\x18\x0f \x01(\x05R\x17requiredMaxOutputTokens\x12&\n" +
+	"\x0flocal_engine_id\x18\x10 \x01(\tR\rlocalEngineId\"`\n" +
 	"\x1bPrepareRemoteEgressResponse\x12A\n" +
 	"\n" +
 	"disclosure\x18\x01 \x01(\v2!.turing.v1.RemoteEgressDisclosureR\n" +

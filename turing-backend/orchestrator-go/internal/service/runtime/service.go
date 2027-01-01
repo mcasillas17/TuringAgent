@@ -2273,6 +2273,7 @@ func repositoryRoutingCapabilities(capabilities *registeredWorkerCapabilities) *
 		eff := effectiveModelCapabilities(model)
 		models = append(models, repository.RoutingModelCapability{
 			Provider:         model.provider,
+			EngineID:         model.engineID,
 			Model:            model.model,
 			MaxContextTokens: model.maxContextTokens,
 			SupportsVision:   model.supportsVision,
@@ -2295,6 +2296,7 @@ func repositoryRoutingCapabilities(capabilities *registeredWorkerCapabilities) *
 		RemoteEgressDecisionVersion: capabilities.remoteEgressDecisionVersion,
 		TeamProtocolVersion:         capabilities.teamProtocolVersion,
 		SupportsAttachments:         capabilities.supportsAttachments,
+		DefaultLocalEngineID:        capabilities.defaultLocalEngineID,
 	}
 }
 
@@ -2310,6 +2312,7 @@ func routingRequirementsForJob(job repository.Job) repository.RoutingRequirement
 	return repository.RoutingRequirements{
 		AgentID:                        job.AgentID,
 		ModelProvider:                  job.ModelProvider,
+		LocalEngineID:                  job.LocalEngineID,
 		Model:                          job.Model,
 		RequestedTools:                 job.RequestedTools,
 		SelectedTools:                  job.SelectedTools,
@@ -2349,6 +2352,7 @@ func routingRequirementsForAgentJob(job *turingv1.AgentJob) repository.RoutingRe
 	return repository.RoutingRequirements{
 		AgentID:                        agentIDName(job.GetAgentId()),
 		ModelProvider:                  modelProviderName(job.GetModelProvider()),
+		LocalEngineID:                  job.GetLocalEngineId(),
 		Model:                          job.GetModel(),
 		RequestedTools:                 append([]string(nil), job.GetRequestedTools()...),
 		SelectedTools:                  append([]string(nil), job.GetSelectedTools()...),
@@ -4392,6 +4396,7 @@ func mapJob(job repository.Job) *turingv1.AgentJob {
 		AgentId:                        agentID,
 		TraceId:                        job.TraceID,
 		ModelProvider:                  provider,
+		LocalEngineId:                  job.LocalEngineID,
 		Model:                          job.Model,
 		UserText:                       job.UserText,
 		RequestedTools:                 append([]string(nil), job.RequestedTools...),

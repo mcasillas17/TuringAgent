@@ -63,6 +63,23 @@ type capabilityResolver interface {
 	ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
 }
 
+type localEngineModelResolver interface {
+	RoutableDefaultModelForEngine(provider string, localEngineID string, configured string) string
+}
+
+func requestLocalEngineID(raw string, modelProvider string) (string, error) {
+	if raw == "" {
+		return "", nil
+	}
+	if err := backendegress.ValidateLocalEngineID(raw); err != nil {
+		return "", status.Error(codes.InvalidArgument, err.Error())
+	}
+	if modelProvider == "openai_compatible" {
+		return "", status.Error(codes.InvalidArgument, "local_engine_id cannot be used with a remote model provider")
+	}
+	return raw, nil
+}
+
 func requestModalities(values []turingv1.ModelModality) ([]string, error) {
 	if len(values) == 0 {
 		return nil, nil
@@ -158,18 +175,9 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 	if err != nil {
 		return err
 	}
-	model := req.Model
-	executionModel := model
-	if executionModel == "" {
-		configured := s.ollamaModel
-		if modelProvider == "openai_compatible" {
-			configured = s.openAIModel
-		}
-		model = configured
-		executionModel = configured
-		if s.runtime != nil {
-			executionModel = s.runtime.RoutableDefaultModel(modelProvider, configured)
-		}
+	localEngineID, err := requestLocalEngineID(req.GetLocalEngineId(), modelProvider)
+	if err != nil {
+		return err
 	}
 	withdrawalState, err := s.repo.SessionWithdrawalState(ctx, req.SessionId)
 	if err != nil {
@@ -181,6 +189,30 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 	if withdrawalState.Kind != "chat" {
 		return mapSessionError(ctx, repository.ErrDelegationSessionReadOnly)
 	}
+	if modelProvider == backendegress.LocalProvider && localEngineID == "" {
+		sessionEngine, engineErr := s.repo.GetSessionLocalEngine(ctx, req.SessionId)
+		if engineErr != nil {
+			return mapSessionError(ctx, engineErr)
+		}
+		localEngineID = sessionEngine
+	}
+	model := req.Model
+	executionModel := model
+	if executionModel == "" {
+		configured := s.ollamaModel
+		if modelProvider == "openai_compatible" {
+			configured = s.openAIModel
+		}
+		model = configured
+		executionModel = configured
+		if s.runtime != nil {
+			if resolver, ok := s.runtime.(localEngineModelResolver); ok && localEngineID != "" {
+				executionModel = resolver.RoutableDefaultModelForEngine(modelProvider, localEngineID, configured)
+			} else {
+				executionModel = s.runtime.RoutableDefaultModel(modelProvider, configured)
+			}
+		}
+	}
 	ch, unsubscribe := s.bus.Subscribe(req.SessionId)
 	defer unsubscribe()
 	input := repository.EnqueueUserMessageInput{
@@ -189,6 +221,8 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 		ContentType:                    "text",
 		AgentID:                        agentID,
 		ModelProvider:                  modelProvider,
+		LocalEngineID:                  localEngineID,
+		RequestedLocalEngineID:         req.GetLocalEngineId(),
 		Model:                          model,
 		RequestedModel:                 req.GetModel(),
 		ExecutionModel:                 executionModel,
@@ -206,6 +240,11 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 		input.ValidateRouting = s.runtime.ValidateRouting
 		if resolver, ok := s.runtime.(capabilityResolver); ok {
 			input.ResolveCapabilities = resolver.ResolveRouteCapabilities
+		}
+		if modelResolver, ok := s.runtime.(localEngineModelResolver); ok {
+			input.ResolveLocalModel = func(engineID, configured string) string {
+				return modelResolver.RoutableDefaultModelForEngine(backendegress.LocalProvider, engineID, configured)
+			}
 		}
 	}
 	if input.TeamRoster, input.TeamContinuation, input.DeferredMCPAllowed, err = s.teamRosterFor(ctx, input); err != nil {

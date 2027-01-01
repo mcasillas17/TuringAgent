@@ -86,12 +86,48 @@ func TestTheLocalOpenAIEngineIsNotAnEgressProvider(t *testing.T) {
 }
 
 func TestNewLocalRefusesANonLocalURL(t *testing.T) {
-	for _, engine := range []string{LocalEngineOllama, LocalEngineOpenAI} {
+	for _, engine := range []string{LocalEngineOllama, LocalEngineDS4, LocalEngineOpenAI} {
 		if _, err := NewLocal(LocalOptions{
 			Engine: engine, BaseURL: "http://192.168.1.20:8000/v1", ContextWindowTokens: 8192, MaxOutputTokens: 512,
 		}); err == nil {
 			t.Fatalf("%s accepted a LAN address", engine)
 		}
+	}
+}
+
+func TestNewLocalBuildsDS4AsConsentFreeLocalOpenAI(t *testing.T) {
+	engine := &fakeLocalEngine{}
+	url := engine.serve(t, `{"choices":[{"index":0,"delta":{"content":"ds4 ok"},"finish_reason":"stop"}]}`)
+	provider, err := NewLocal(LocalOptions{
+		Engine:              LocalEngineDS4,
+		BaseURL:             url,
+		APIKey:              "ds4-local-key",
+		ContextWindowTokens: 16384,
+		MaxOutputTokens:     1024,
+	})
+	if err != nil {
+		t.Fatalf("NewLocal(ds4): %v", err)
+	}
+	if _, ok := provider.(EgressProvider); ok {
+		t.Fatalf("ds4 provider %T must not implement EgressProvider", provider)
+	}
+	if provider.ID() != egress.LocalProvider || provider.ContextWindowTokens() != 16384 || provider.MaxOutputTokens() != 1024 {
+		t.Fatalf("ds4 provider = %q %d/%d", provider.ID(), provider.ContextWindowTokens(), provider.MaxOutputTokens())
+	}
+	events, err := provider.StreamChat(context.Background(), ChatRequest{
+		Model:    "deepseek-chat",
+		Messages: []ChatMessage{{Role: "user", Content: "ping"}},
+	})
+	if err != nil {
+		t.Fatalf("StreamChat: %v", err)
+	}
+	if got := deltaText(collectEvents(events)); got != "ds4 ok" {
+		t.Fatalf("text = %q, want ds4 ok", got)
+	}
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	if engine.authorization != "Bearer ds4-local-key" || engine.body["max_tokens"] != float64(1024) {
+		t.Fatalf("ds4 request = auth %q body %v", engine.authorization, engine.body)
 	}
 }
 

@@ -504,6 +504,9 @@ func (r *Repository) SetSessionAgent(ctx context.Context, sessionID string, agen
 		}
 		return ExternalAgent{}, err
 	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID); err != nil {
+		return ExternalAgent{}, err
+	}
 	agent, err := scanExternalAgent(tx.QueryRowContext(ctx,
 		`SELECT `+externalAgentColumns+` FROM external_agents WHERE id = ?`, agentID))
 	if errors.Is(err, sql.ErrNoRows) {

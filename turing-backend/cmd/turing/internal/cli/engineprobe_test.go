@@ -472,7 +472,7 @@ func TestEngineProbeNeverAsksALoopbackOllamaURLUnderItsOldName(t *testing.T) {
 
 func TestEngineProbeRefusesSettingsTheServicesRefuse(t *testing.T) {
 	tests := []struct{ name, env, want string }{
-		{"an unknown engine", "TURING_LOCAL_ENGINE=lmstudio\n", "TURING_LOCAL_ENGINE must be ollama or openai"},
+		{"an unknown engine", "TURING_LOCAL_ENGINE=lmstudio\n", "TURING_LOCAL_ENGINE must be ollama, ds4, or openai"},
 		{"openai with no URL", "TURING_LOCAL_ENGINE=openai\n", "TURING_LOCAL_ENGINE_URL is required when TURING_LOCAL_ENGINE is openai"},
 		{"openai with only the old Ollama URL", "TURING_LOCAL_ENGINE=openai\nOLLAMA_BASE_URL=http://host.docker.internal:11434\n", "TURING_LOCAL_ENGINE_URL is required"},
 		{"a URL that is not one", "TURING_LOCAL_ENGINE_URL=host.docker.internal:11434\n", "TURING_LOCAL_ENGINE_URL"},

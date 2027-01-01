@@ -212,6 +212,13 @@ func (s *Scheduler) Tick(ctx context.Context) error {
 		defaults := s.defaults
 		if s.dispatcher != nil {
 			defaults.Model = s.dispatcher.RoutableDefaultModel(defaults.ModelProvider, defaults.Model)
+			if engineModelResolver, ok := s.dispatcher.(interface {
+				RoutableDefaultModelForEngine(string, string, string) string
+			}); ok {
+				defaults.ResolveLocalModel = func(engineID, configured string) string {
+					return engineModelResolver.RoutableDefaultModelForEngine(defaults.ModelProvider, engineID, configured)
+				}
+			}
 		}
 		fire, found, err := s.repo.ClaimDueAutomation(ctx, s.now(), defaults)
 		if err != nil {

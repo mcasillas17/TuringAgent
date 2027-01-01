@@ -266,6 +266,7 @@ const AgentJob$json = {
       '6': '.turing.v1.ReasoningEffort',
       '10': 'reasoningEffort'
     },
+    {'1': 'local_engine_id', '3': 32, '4': 1, '5': 9, '10': 'localEngineId'},
   ],
 };
 
@@ -300,7 +301,8 @@ final $typed_data.Uint8List agentJobDescriptor = $convert.base64Decode(
     'cmluZy52MS5Kb2JBdHRhY2htZW50UgthdHRhY2htZW50cxJUChNmcm96ZW5fY2FwYWJpbGl0aW'
     'VzGB4gASgLMiMudHVyaW5nLnYxLlByb3ZpZGVyQ2FwYWJpbGl0eVJlY29yZFISZnJvemVuQ2Fw'
     'YWJpbGl0aWVzEkUKEHJlYXNvbmluZ19lZmZvcnQYHyABKA4yGi50dXJpbmcudjEuUmVhc29uaW'
-    '5nRWZmb3J0Ug9yZWFzb25pbmdFZmZvcnQ=');
+    '5nRWZmb3J0Ug9yZWFzb25pbmdFZmZvcnQSJgoPbG9jYWxfZW5naW5lX2lkGCAgASgJUg1sb2Nh'
+    'bEVuZ2luZUlk');
 
 @$core.Deprecated('Use jobAttachmentDescriptor instead')
 const JobAttachment$json = {
@@ -686,6 +688,13 @@ const WorkerCapabilities$json = {
       '5': 8,
       '10': 'supportsAttachments'
     },
+    {
+      '1': 'default_local_engine_id',
+      '3': 12,
+      '4': 1,
+      '5': 9,
+      '10': 'defaultLocalEngineId'
+    },
   ],
 };
 
@@ -702,7 +711,8 @@ final $typed_data.Uint8List workerCapabilitiesDescriptor = $convert.base64Decode
     'BVITdGVhbVByb3RvY29sVmVyc2lvbhIyChZtYXhfdG9vbF9jYWxsc19wZXJfcnVuGAkgASgFUh'
     'JtYXhUb29sQ2FsbHNQZXJSdW4SLgoTbWF4X3Rvb2xfaXRlcmF0aW9ucxgKIAEoBVIRbWF4VG9v'
     'bEl0ZXJhdGlvbnMSMQoUc3VwcG9ydHNfYXR0YWNobWVudHMYCyABKAhSE3N1cHBvcnRzQXR0YW'
-    'NobWVudHM=');
+    'NobWVudHMSNQoXZGVmYXVsdF9sb2NhbF9lbmdpbmVfaWQYDCABKAlSFGRlZmF1bHRMb2NhbEVu'
+    'Z2luZUlk');
 
 @$core.Deprecated('Use runtimeWorkerReadyDescriptor instead')
 const RuntimeWorkerReady$json = {

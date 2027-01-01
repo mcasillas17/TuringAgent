@@ -34,6 +34,13 @@ const defaultLocalModel = "qwen2.5:7b"
 // container when nothing is configured.
 const defaultOllamaURL = "http://host.docker.internal:11434"
 
+// defaultDS4URL and defaultDS4Model are the defaults for the first-class ds4
+// local engine when TURING_LOCAL_ENGINE=ds4 or TURING_DS4_URL is configured.
+const (
+	defaultDS4URL   = "http://host.docker.internal:8000/v1"
+	defaultDS4Model = "deepseek-chat"
+)
+
 // defaultOllamaKeepAlive must stay ABOVE the approval wait
 // (TURING_APPROVAL_WAIT_TIMEOUT_MS, 71s by default). A shorter value evicts the
 // model in the middle of a single run while the user is deciding whether to
@@ -42,13 +49,30 @@ const defaultOllamaURL = "http://host.docker.internal:11434"
 // tighter than Ollama's own 5 minutes, so an idle machine gets its memory back.
 const defaultOllamaKeepAlive = "2m"
 
+// LocalEngineConfig describes one configured local inference engine on this
+// machine (Ollama, DS4, or custom local OpenAI-compatible).
+type LocalEngineConfig struct {
+	EngineID            string
+	Protocol            string
+	URL                 string
+	APIKey              string
+	Label               string
+	Model               string
+	ContextWindowTokens int
+	MaxOutputTokens     int
+	VisionEnabled       bool
+	OllamaKeepAlive     string
+	IsDefault           bool
+}
+
 type Config struct {
 	OrchestratorGRPCAddr string
 	RuntimeToken         string
 	WorkerID             string
-	// LocalEngine is the protocol the local route speaks: llm.LocalEngineOllama
-	// or llm.LocalEngineOpenAI. LocalEngineURL passed egress.ParseLocalEndpoint;
-	// LocalEngineAPIKey is set only for the OpenAI engine; LocalEngineLabel is
+	// LocalEngine is the primary local engine configured via TURING_LOCAL_ENGINE:
+	// llm.LocalEngineOllama, llm.LocalEngineDS4, or llm.LocalEngineOpenAI.
+	// LocalEngineURL passed egress.ParseLocalEndpoint; LocalEngineAPIKey is set
+	// only for OpenAI-compatible engines (ds4/openai); LocalEngineLabel is
 	// display text the runtime advertises and never routes on.
 	LocalEngine              string
 	LocalEngineURL           string
@@ -59,6 +83,10 @@ type Config struct {
 	LocalMaxOutputTokens     int
 	LocalVisionEnabled       bool
 	OllamaKeepAlive          string
+	// LocalEngines lists all configured local engines on this machine, with the
+	// primary default engine first (IsDefault == true), followed by any
+	// side-by-side engines configured via TURING_DS4_* / TURING_OLLAMA_*.
+	LocalEngines []LocalEngineConfig
 	// DeprecatedKeys holds one sentence for each OLLAMA_* setting that was read
 	// because its TURING_LOCAL_* replacement was unset, for the runtime to log.
 	DeprecatedKeys            []string
@@ -89,6 +117,46 @@ type Config struct {
 	TotalToolTimeout        time.Duration
 }
 
+// DefaultLocalEngineID returns the canonical engine_id of the primary local
+// engine ("ollama", "ds4", or "openai").
+func (c Config) DefaultLocalEngineID() string {
+	for _, eng := range c.LocalEngines {
+		if eng.IsDefault {
+			return eng.EngineID
+		}
+	}
+	if c.LocalEngine != "" {
+		return c.LocalEngine
+	}
+	return llm.LocalEngineOllama
+}
+
+// ResolvedLocalEngines returns all configured local engines. For synthetic
+// Config literals constructed in tests without populating LocalEngines, it
+// synthesizes the primary entry from the top-level Local* fields.
+func (c Config) ResolvedLocalEngines() []LocalEngineConfig {
+	if len(c.LocalEngines) > 0 {
+		return append([]LocalEngineConfig(nil), c.LocalEngines...)
+	}
+	engine := c.LocalEngine
+	if engine == "" {
+		engine = llm.LocalEngineOllama
+	}
+	return []LocalEngineConfig{{
+		EngineID:            engine,
+		Protocol:            engine,
+		URL:                 c.LocalEngineURL,
+		APIKey:              c.LocalEngineAPIKey,
+		Label:               c.LocalEngineLabel,
+		Model:               c.LocalModel,
+		ContextWindowTokens: c.LocalContextWindowTokens,
+		MaxOutputTokens:     c.LocalMaxOutputTokens,
+		VisionEnabled:       c.LocalVisionEnabled,
+		OllamaKeepAlive:     c.OllamaKeepAlive,
+		IsDefault:           true,
+	}}
+}
+
 func Load() (Config, error) {
 	return LoadFromEnv(os.Getenv)
 }
@@ -102,25 +170,11 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	// Ollama's alone: only that engine reads it. Validated here so a bad value
-	// is a startup failure with a readable message rather than an opaque
-	// "Ollama returned 400" on every chat request.
-	keepAlive := ""
-	if local.LocalEngine == llm.LocalEngineOllama {
-		keepAlive = defaultString(getenv("OLLAMA_KEEP_ALIVE"), defaultOllamaKeepAlive)
-		if _, err := llm.EncodeOllamaKeepAlive(keepAlive); err != nil {
-			return Config{}, fmt.Errorf("OLLAMA_KEEP_ALIVE: %w", err)
-		}
-	}
 	openAIContextWindowTokens, openAIMaxOutputTokens, err := providerContextLimits(
 		getenv,
 		"OPENAI_CONTEXT_WINDOW_TOKENS",
 		"OPENAI_MAX_OUTPUT_TOKENS",
 	)
-	if err != nil {
-		return Config{}, err
-	}
-	localVisionEnabled, err := boolValue(getenv, "TURING_LOCAL_VISION_ENABLED", false)
 	if err != nil {
 		return Config{}, err
 	}
@@ -223,9 +277,10 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		LocalModel:                local.LocalModel,
 		LocalContextWindowTokens:  local.LocalContextWindowTokens,
 		LocalMaxOutputTokens:      local.LocalMaxOutputTokens,
-		LocalVisionEnabled:        localVisionEnabled,
+		LocalVisionEnabled:        local.LocalVisionEnabled,
+		LocalEngines:              local.LocalEngines,
 		DeprecatedKeys:            local.DeprecatedKeys,
-		OllamaKeepAlive:           keepAlive,
+		OllamaKeepAlive:           local.OllamaKeepAlive,
 		OpenAIBaseURL:             openAIBaseURL,
 		OpenAIAPIKey:              openAIAPIKey,
 		OpenAIModel:               defaultString(getenv("OPENAI_MODEL"), "gpt-4o-mini"),
@@ -250,23 +305,39 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	}, nil
 }
 
-// loadLocalEngine reads the local route's settings. Each TURING_LOCAL_* key
+// loadLocalEngine reads the primary local engine and any optional side-by-side
+// local engines (TURING_DS4_* and TURING_OLLAMA_*). Each TURING_LOCAL_* key
 // wins over the OLLAMA_* name it replaces; the old name is read only when the
-// new one is empty, and is reported in DeprecatedKeys.
+// new one is empty, and is reported in DeprecatedKeys. Every local URL must
+// satisfy egress.ParseLocalEndpoint.
 func loadLocalEngine(getenv func(string) string) (Config, error) {
 	var local Config
 	local.LocalEngine = defaultString(getenv("TURING_LOCAL_ENGINE"), llm.LocalEngineOllama)
-	if local.LocalEngine != llm.LocalEngineOllama && local.LocalEngine != llm.LocalEngineOpenAI {
-		return Config{}, fmt.Errorf("TURING_LOCAL_ENGINE must be %q or %q", llm.LocalEngineOllama, llm.LocalEngineOpenAI)
+	if local.LocalEngine != llm.LocalEngineOllama &&
+		local.LocalEngine != llm.LocalEngineDS4 &&
+		local.LocalEngine != llm.LocalEngineOpenAI {
+		return Config{}, fmt.Errorf("TURING_LOCAL_ENGINE must be %q, %q, or %q", llm.LocalEngineOllama, llm.LocalEngineDS4, llm.LocalEngineOpenAI)
 	}
 	urlKey := "TURING_LOCAL_ENGINE_URL"
 	defaultURL := defaultOllamaURL
-	if local.LocalEngine == llm.LocalEngineOllama {
-		urlKey = localKey(getenv, urlKey, "OLLAMA_BASE_URL", &local.DeprecatedKeys)
-	} else if getenv(urlKey) == "" {
-		// An OpenAI-compatible engine has no conventional address, and an
-		// Ollama URL left in place from before is not one.
-		return Config{}, fmt.Errorf("TURING_LOCAL_ENGINE_URL is required when TURING_LOCAL_ENGINE is %q", llm.LocalEngineOpenAI)
+	switch local.LocalEngine {
+	case llm.LocalEngineOllama:
+		if getenv(urlKey) == "" && getenv("TURING_OLLAMA_URL") != "" {
+			urlKey = "TURING_OLLAMA_URL"
+		} else {
+			urlKey = localKey(getenv, urlKey, "OLLAMA_BASE_URL", &local.DeprecatedKeys)
+		}
+	case llm.LocalEngineDS4:
+		defaultURL = defaultDS4URL
+		if getenv(urlKey) == "" && getenv("TURING_DS4_URL") != "" {
+			urlKey = "TURING_DS4_URL"
+		}
+	case llm.LocalEngineOpenAI:
+		if getenv(urlKey) == "" {
+			// An OpenAI-compatible engine has no conventional address, and an
+			// Ollama URL left in place from before is not one.
+			return Config{}, fmt.Errorf("TURING_LOCAL_ENGINE_URL is required when TURING_LOCAL_ENGINE is %q", llm.LocalEngineOpenAI)
+		}
 	}
 	engineURL, err := endpointURLValue(getenv, urlKey, defaultURL)
 	if err != nil {
@@ -278,13 +349,18 @@ func loadLocalEngine(getenv func(string) string) (Config, error) {
 	}
 	local.LocalEngineURL = endpoint.Canonical
 	local.LocalEngineAPIKey = getenv("TURING_LOCAL_ENGINE_API_KEY")
-	if local.LocalEngineAPIKey != "" && local.LocalEngine != llm.LocalEngineOpenAI {
-		return Config{}, fmt.Errorf("TURING_LOCAL_ENGINE_API_KEY applies only when TURING_LOCAL_ENGINE is %q", llm.LocalEngineOpenAI)
+	if local.LocalEngineAPIKey == "" && local.LocalEngine == llm.LocalEngineDS4 {
+		local.LocalEngineAPIKey = getenv("TURING_DS4_API_KEY")
+	}
+	if local.LocalEngineAPIKey != "" && local.LocalEngine == llm.LocalEngineOllama {
+		return Config{}, fmt.Errorf("TURING_LOCAL_ENGINE_API_KEY applies only when TURING_LOCAL_ENGINE is %q or %q", llm.LocalEngineDS4, llm.LocalEngineOpenAI)
 	}
 	local.LocalEngineLabel = getenv("TURING_LOCAL_ENGINE_LABEL")
 	switch {
 	case local.LocalEngineLabel == "" && local.LocalEngine == llm.LocalEngineOllama:
 		local.LocalEngineLabel = "Ollama"
+	case local.LocalEngineLabel == "" && local.LocalEngine == llm.LocalEngineDS4:
+		local.LocalEngineLabel = "ds4"
 	case local.LocalEngineLabel == "":
 		local.LocalEngineLabel = "OpenAI-compatible"
 	default:
@@ -292,14 +368,176 @@ func loadLocalEngine(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("TURING_LOCAL_ENGINE_LABEL %w", err)
 		}
 	}
-	local.LocalModel = defaultString(getenv(localKey(getenv, "TURING_LOCAL_MODEL", "OLLAMA_MODEL", &local.DeprecatedKeys)), defaultLocalModel)
-	local.LocalContextWindowTokens, local.LocalMaxOutputTokens, err = providerContextLimits(
-		getenv,
-		localKey(getenv, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS", "OLLAMA_CONTEXT_WINDOW_TOKENS", &local.DeprecatedKeys),
-		localKey(getenv, "TURING_LOCAL_MAX_OUTPUT_TOKENS", "OLLAMA_MAX_OUTPUT_TOKENS", &local.DeprecatedKeys),
-	)
-	if err != nil {
-		return Config{}, err
+	switch local.LocalEngine {
+	case llm.LocalEngineDS4:
+		modelKey := "TURING_LOCAL_MODEL"
+		if getenv(modelKey) == "" && getenv("TURING_DS4_MODEL") != "" {
+			modelKey = "TURING_DS4_MODEL"
+		}
+		local.LocalModel = defaultString(getenv(modelKey), defaultDS4Model)
+		ctxKey := "TURING_LOCAL_CONTEXT_WINDOW_TOKENS"
+		if getenv(ctxKey) == "" && getenv("TURING_DS4_CONTEXT_WINDOW_TOKENS") != "" {
+			ctxKey = "TURING_DS4_CONTEXT_WINDOW_TOKENS"
+		}
+		outKey := "TURING_LOCAL_MAX_OUTPUT_TOKENS"
+		if getenv(outKey) == "" && getenv("TURING_DS4_MAX_OUTPUT_TOKENS") != "" {
+			outKey = "TURING_DS4_MAX_OUTPUT_TOKENS"
+		}
+		local.LocalContextWindowTokens, local.LocalMaxOutputTokens, err = providerContextLimits(getenv, ctxKey, outKey)
+		if err != nil {
+			return Config{}, err
+		}
+		visionKey := "TURING_LOCAL_VISION_ENABLED"
+		if getenv(visionKey) == "" && getenv("TURING_DS4_VISION_ENABLED") != "" {
+			visionKey = "TURING_DS4_VISION_ENABLED"
+		}
+		local.LocalVisionEnabled, err = boolValue(getenv, visionKey, false)
+		if err != nil {
+			return Config{}, err
+		}
+	case llm.LocalEngineOllama:
+		modelKey := "TURING_LOCAL_MODEL"
+		if getenv(modelKey) == "" && getenv("TURING_OLLAMA_MODEL") != "" {
+			modelKey = "TURING_OLLAMA_MODEL"
+		} else {
+			modelKey = localKey(getenv, modelKey, "OLLAMA_MODEL", &local.DeprecatedKeys)
+		}
+		local.LocalModel = defaultString(getenv(modelKey), defaultLocalModel)
+		ctxKey := "TURING_LOCAL_CONTEXT_WINDOW_TOKENS"
+		if getenv(ctxKey) == "" && getenv("TURING_OLLAMA_CONTEXT_WINDOW_TOKENS") != "" {
+			ctxKey = "TURING_OLLAMA_CONTEXT_WINDOW_TOKENS"
+		} else {
+			ctxKey = localKey(getenv, ctxKey, "OLLAMA_CONTEXT_WINDOW_TOKENS", &local.DeprecatedKeys)
+		}
+		outKey := "TURING_LOCAL_MAX_OUTPUT_TOKENS"
+		if getenv(outKey) == "" && getenv("TURING_OLLAMA_MAX_OUTPUT_TOKENS") != "" {
+			outKey = "TURING_OLLAMA_MAX_OUTPUT_TOKENS"
+		} else {
+			outKey = localKey(getenv, outKey, "OLLAMA_MAX_OUTPUT_TOKENS", &local.DeprecatedKeys)
+		}
+		local.LocalContextWindowTokens, local.LocalMaxOutputTokens, err = providerContextLimits(getenv, ctxKey, outKey)
+		if err != nil {
+			return Config{}, err
+		}
+		visionKey := "TURING_LOCAL_VISION_ENABLED"
+		if getenv(visionKey) == "" && getenv("TURING_OLLAMA_VISION_ENABLED") != "" {
+			visionKey = "TURING_OLLAMA_VISION_ENABLED"
+		}
+		local.LocalVisionEnabled, err = boolValue(getenv, visionKey, false)
+		if err != nil {
+			return Config{}, err
+		}
+	default:
+		local.LocalModel = defaultString(getenv(localKey(getenv, "TURING_LOCAL_MODEL", "OLLAMA_MODEL", &local.DeprecatedKeys)), defaultLocalModel)
+		local.LocalContextWindowTokens, local.LocalMaxOutputTokens, err = providerContextLimits(
+			getenv,
+			localKey(getenv, "TURING_LOCAL_CONTEXT_WINDOW_TOKENS", "OLLAMA_CONTEXT_WINDOW_TOKENS", &local.DeprecatedKeys),
+			localKey(getenv, "TURING_LOCAL_MAX_OUTPUT_TOKENS", "OLLAMA_MAX_OUTPUT_TOKENS", &local.DeprecatedKeys),
+		)
+		if err != nil {
+			return Config{}, err
+		}
+		local.LocalVisionEnabled, err = boolValue(getenv, "TURING_LOCAL_VISION_ENABLED", false)
+		if err != nil {
+			return Config{}, err
+		}
+	}
+
+	// Validate keep-alive whenever any configured engine (primary or sidecar)
+	// speaks Ollama.
+	hasSidecarOllama := local.LocalEngine != llm.LocalEngineOllama && getenv("TURING_OLLAMA_URL") != ""
+	if local.LocalEngine == llm.LocalEngineOllama || hasSidecarOllama {
+		keepAlive := defaultString(getenv("OLLAMA_KEEP_ALIVE"), defaultOllamaKeepAlive)
+		if _, err := llm.EncodeOllamaKeepAlive(keepAlive); err != nil {
+			return Config{}, fmt.Errorf("OLLAMA_KEEP_ALIVE: %w", err)
+		}
+		local.OllamaKeepAlive = keepAlive
+	}
+
+	primaryKeepAlive := ""
+	if local.LocalEngine == llm.LocalEngineOllama {
+		primaryKeepAlive = local.OllamaKeepAlive
+	}
+	local.LocalEngines = []LocalEngineConfig{{
+		EngineID:            local.LocalEngine,
+		Protocol:            local.LocalEngine,
+		URL:                 local.LocalEngineURL,
+		APIKey:              local.LocalEngineAPIKey,
+		Label:               local.LocalEngineLabel,
+		Model:               local.LocalModel,
+		ContextWindowTokens: local.LocalContextWindowTokens,
+		MaxOutputTokens:     local.LocalMaxOutputTokens,
+		VisionEnabled:       local.LocalVisionEnabled,
+		OllamaKeepAlive:     primaryKeepAlive,
+		IsDefault:           true,
+	}}
+
+	// Optional side-by-side DS4 local engine.
+	if local.LocalEngine != llm.LocalEngineDS4 {
+		ds4Ctx, ds4Out, err := providerContextLimits(getenv, "TURING_DS4_CONTEXT_WINDOW_TOKENS", "TURING_DS4_MAX_OUTPUT_TOKENS")
+		if err != nil {
+			return Config{}, err
+		}
+		ds4Vision, err := boolValue(getenv, "TURING_DS4_VISION_ENABLED", false)
+		if err != nil {
+			return Config{}, err
+		}
+		if rawDS4URL := getenv("TURING_DS4_URL"); rawDS4URL != "" {
+			parsedURL, err := endpointURLValue(getenv, "TURING_DS4_URL", "")
+			if err != nil {
+				return Config{}, err
+			}
+			ds4Endpoint, err := egress.ParseLocalEndpoint(parsedURL)
+			if err != nil {
+				return Config{}, fmt.Errorf("TURING_DS4_URL: %w", err)
+			}
+			local.LocalEngines = append(local.LocalEngines, LocalEngineConfig{
+				EngineID:            llm.LocalEngineDS4,
+				Protocol:            llm.LocalEngineDS4,
+				URL:                 ds4Endpoint.Canonical,
+				APIKey:              getenv("TURING_DS4_API_KEY"),
+				Label:               "ds4",
+				Model:               defaultString(getenv("TURING_DS4_MODEL"), defaultDS4Model),
+				ContextWindowTokens: ds4Ctx,
+				MaxOutputTokens:     ds4Out,
+				VisionEnabled:       ds4Vision,
+				IsDefault:           false,
+			})
+		}
+	}
+
+	// Optional side-by-side Ollama local engine.
+	if local.LocalEngine != llm.LocalEngineOllama {
+		ollamaCtx, ollamaOut, err := providerContextLimits(getenv, "TURING_OLLAMA_CONTEXT_WINDOW_TOKENS", "TURING_OLLAMA_MAX_OUTPUT_TOKENS")
+		if err != nil {
+			return Config{}, err
+		}
+		ollamaVision, err := boolValue(getenv, "TURING_OLLAMA_VISION_ENABLED", false)
+		if err != nil {
+			return Config{}, err
+		}
+		if rawOllamaURL := getenv("TURING_OLLAMA_URL"); rawOllamaURL != "" {
+			parsedURL, err := endpointURLValue(getenv, "TURING_OLLAMA_URL", "")
+			if err != nil {
+				return Config{}, err
+			}
+			ollamaEndpoint, err := egress.ParseLocalEndpoint(parsedURL)
+			if err != nil {
+				return Config{}, fmt.Errorf("TURING_OLLAMA_URL: %w", err)
+			}
+			local.LocalEngines = append(local.LocalEngines, LocalEngineConfig{
+				EngineID:            llm.LocalEngineOllama,
+				Protocol:            llm.LocalEngineOllama,
+				URL:                 ollamaEndpoint.Canonical,
+				Label:               "Ollama",
+				Model:               defaultString(getenv("TURING_OLLAMA_MODEL"), defaultLocalModel),
+				ContextWindowTokens: ollamaCtx,
+				MaxOutputTokens:     ollamaOut,
+				VisionEnabled:       ollamaVision,
+				OllamaKeepAlive:     local.OllamaKeepAlive,
+				IsDefault:           false,
+			})
+		}
 	}
 	return local, nil
 }

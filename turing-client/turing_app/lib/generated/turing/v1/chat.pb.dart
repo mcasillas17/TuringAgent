@@ -42,6 +42,7 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     $core.Iterable<$1.ModelModality>? requiredModalities,
     $1.ReasoningEffort? reasoningEffort,
     $core.int? requiredMaxOutputTokens,
+    $core.String? localEngineId,
   }) {
     final result = SendMessageRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -65,6 +66,7 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     if (reasoningEffort != null) result.reasoningEffort = reasoningEffort;
     if (requiredMaxOutputTokens != null)
       result.requiredMaxOutputTokens = requiredMaxOutputTokens;
+    if (localEngineId != null) result.localEngineId = localEngineId;
     return result;
   }
 
@@ -107,6 +109,7 @@ class SendMessageRequest extends $pb.GeneratedMessage {
     ..aE<$1.ReasoningEffort>(15, _omitFieldNames ? '' : 'reasoningEffort',
         enumValues: $1.ReasoningEffort.values)
     ..aI(16, _omitFieldNames ? '' : 'requiredMaxOutputTokens')
+    ..aOS(17, _omitFieldNames ? '' : 'localEngineId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -270,6 +273,18 @@ class SendMessageRequest extends $pb.GeneratedMessage {
   $core.bool hasRequiredMaxOutputTokens() => $_has(15);
   @$pb.TagNumber(16)
   void clearRequiredMaxOutputTokens() => $_clearField(16);
+
+  /// Optional canonical local engine ID override (for example "ollama", "ds4",
+  /// or "openai"). Empty inherits the session's pinned local engine or the
+  /// runtime's default local engine. Only valid with the local provider.
+  @$pb.TagNumber(17)
+  $core.String get localEngineId => $_getSZ(16);
+  @$pb.TagNumber(17)
+  set localEngineId($core.String value) => $_setString(16, value);
+  @$pb.TagNumber(17)
+  $core.bool hasLocalEngineId() => $_has(16);
+  @$pb.TagNumber(17)
+  void clearLocalEngineId() => $_clearField(17);
 }
 
 /// Side-effect-free preflight for the exact SendMessage payload that may leave
@@ -291,6 +306,7 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     $core.Iterable<$1.ModelModality>? requiredModalities,
     $1.ReasoningEffort? reasoningEffort,
     $core.int? requiredMaxOutputTokens,
+    $core.String? localEngineId,
   }) {
     final result = PrepareRemoteEgressRequest._();
     if (sessionId != null) result.sessionId = sessionId;
@@ -312,6 +328,7 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     if (reasoningEffort != null) result.reasoningEffort = reasoningEffort;
     if (requiredMaxOutputTokens != null)
       result.requiredMaxOutputTokens = requiredMaxOutputTokens;
+    if (localEngineId != null) result.localEngineId = localEngineId;
     return result;
   }
 
@@ -351,6 +368,7 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
     ..aE<$1.ReasoningEffort>(14, _omitFieldNames ? '' : 'reasoningEffort',
         enumValues: $1.ReasoningEffort.values)
     ..aI(15, _omitFieldNames ? '' : 'requiredMaxOutputTokens')
+    ..aOS(16, _omitFieldNames ? '' : 'localEngineId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -500,6 +518,15 @@ class PrepareRemoteEgressRequest extends $pb.GeneratedMessage {
   $core.bool hasRequiredMaxOutputTokens() => $_has(14);
   @$pb.TagNumber(15)
   void clearRequiredMaxOutputTokens() => $_clearField(15);
+
+  @$pb.TagNumber(16)
+  $core.String get localEngineId => $_getSZ(15);
+  @$pb.TagNumber(16)
+  set localEngineId($core.String value) => $_setString(15, value);
+  @$pb.TagNumber(16)
+  $core.bool hasLocalEngineId() => $_has(15);
+  @$pb.TagNumber(16)
+  void clearLocalEngineId() => $_clearField(16);
 }
 
 class PrepareRemoteEgressResponse extends $pb.GeneratedMessage {

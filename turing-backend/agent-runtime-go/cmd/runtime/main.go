@@ -64,6 +64,9 @@ func checkConfig(environ []string, _ io.Writer) ([]string, error) {
 	if _, err := buildProviders(cfg, offlineClient, offlineClient); err != nil {
 		return nil, err
 	}
+	if _, err := buildLocalProviders(cfg, offlineClient); err != nil {
+		return nil, err
+	}
 	return cfg.DeprecatedKeys, nil
 }
 
@@ -85,6 +88,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	localProviders, err := buildLocalProviders(cfg, local)
+	if err != nil {
+		return err
+	}
 	toolRunner := &tools.Runner{
 		WaitApproval: func(ctx context.Context, approvalID string) (string, error) {
 			return client.WaitForApprovalToken(ctx, approvalID, worker.DefaultFallbackApprovalPollInterval, cfg.ApprovalTimeout)
@@ -95,6 +102,7 @@ func run() error {
 	}
 	toolset := generalAssistantTools(cfg, client, toolRunner)
 	executor := agent.NewGeneralAssistant(providers, client, toolset)
+	executor.SetLocalProviders(cfg.DefaultLocalEngineID(), localProviders)
 	// The only place a third-party API key exists at runtime. It is read from
 	// this process's environment and used to build a per-job client; nothing
 	// puts it back on a job, an event, or a response.
@@ -188,6 +196,7 @@ func workerOptions(cfg config.Config, discoverTools func(context.Context) ([]*tu
 		ExternalAgentCredentialRefs: agentCredentialRefs(cfg.AgentAPIKeys),
 		SupportsExternalAgents:      len(cfg.AgentAPIKeys) > 0,
 		SupportsAttachments:         true,
+		DefaultLocalEngineID:        cfg.DefaultLocalEngineID(),
 		RemoteEgressDecisionVersion: int32(backendegress.DecisionVersion),
 		TeamProtocolVersion:         agent.TeamProtocolVersion,
 		MaxToolCallsPerRun:          int32(cfg.MaxToolCallsPerRun),
@@ -213,9 +222,9 @@ func reportDeprecatedKeys(cfg config.Config) {
 	}
 }
 
-// newLocalProvider is the local route's engine as the worker serves with it.
-// check-engine probes the provider this builds, so what it proves is what a
-// chat will run on.
+// newLocalProvider is the primary local route's engine as the worker serves
+// with it. check-engine probes the provider this builds, so what it proves is
+// what a chat will run on.
 func newLocalProvider(cfg config.Config, client *http.Client) (llm.Provider, error) {
 	local, err := llm.NewLocal(llm.LocalOptions{
 		Engine: cfg.LocalEngine, BaseURL: cfg.LocalEngineURL, APIKey: cfg.LocalEngineAPIKey,
@@ -226,6 +235,29 @@ func newLocalProvider(cfg config.Config, client *http.Client) (llm.Provider, err
 		return nil, fmt.Errorf("configure the local engine: %w", err)
 	}
 	return local, nil
+}
+
+// buildLocalProviders builds one consent-free local llm.Provider for every
+// configured local engine (primary plus optional side-by-side engines).
+func buildLocalProviders(cfg config.Config, client *http.Client) (map[string]llm.Provider, error) {
+	engines := cfg.ResolvedLocalEngines()
+	providers := make(map[string]llm.Provider, len(engines))
+	for _, eng := range engines {
+		provider, err := llm.NewLocal(llm.LocalOptions{
+			Engine:              eng.Protocol,
+			BaseURL:             eng.URL,
+			APIKey:              eng.APIKey,
+			KeepAlive:           eng.OllamaKeepAlive,
+			Client:              client,
+			ContextWindowTokens: eng.ContextWindowTokens,
+			MaxOutputTokens:     eng.MaxOutputTokens,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("configure local engine %q: %w", eng.EngineID, err)
+		}
+		providers[eng.EngineID] = provider
+	}
+	return providers, nil
 }
 
 // workerClients are the HTTP clients the worker's providers use. The local
@@ -257,21 +289,44 @@ func buildProviders(cfg config.Config, localClient, remoteClient *http.Client) (
 	return providers, nil
 }
 
-func buildAdvertisedModels(cfg config.Config, localCaps llm.ProviderCapabilities) []*turingv1.ModelCapability {
-	localProto := localCaps.ToProto()
-	if cfg.LocalVisionEnabled {
-		ensureProtoModality(localProto, turingv1.ModelModality_MODEL_MODALITY_VISION)
+func localEngineKindProto(protocol string) turingv1.LocalEngineKind {
+	switch protocol {
+	case llm.LocalEngineOllama:
+		return turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OLLAMA
+	case llm.LocalEngineDS4:
+		return turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_DS4
+	case llm.LocalEngineOpenAI:
+		return turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_OPENAI_COMPATIBLE
+	default:
+		return turingv1.LocalEngineKind_LOCAL_ENGINE_KIND_UNSPECIFIED
 	}
-	localSupportsVision := cfg.LocalVisionEnabled ||
-		slices.Contains(localProto.GetSupportedModalities(), turingv1.ModelModality_MODEL_MODALITY_VISION)
-	models := []*turingv1.ModelCapability{{
-		Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
-		Model:            cfg.LocalModel,
-		MaxContextTokens: int32(localCaps.ContextWindowTokens),
-		Engine:           cfg.LocalEngineLabel,
-		SupportsVision:   localSupportsVision,
-		Capabilities:     localProto,
-	}}
+}
+
+func buildAdvertisedModels(cfg config.Config, localCapsByEngine map[string]llm.ProviderCapabilities) []*turingv1.ModelCapability {
+	engines := cfg.ResolvedLocalEngines()
+	models := make([]*turingv1.ModelCapability, 0, len(engines)+1)
+	for _, eng := range engines {
+		localCaps, ok := localCapsByEngine[eng.EngineID]
+		if !ok {
+			localCaps = llm.ConservativeCapabilities(eng.Protocol, eng.ContextWindowTokens, eng.MaxOutputTokens)
+		}
+		localProto := localCaps.ToProto()
+		if eng.VisionEnabled {
+			ensureProtoModality(localProto, turingv1.ModelModality_MODEL_MODALITY_VISION)
+		}
+		localSupportsVision := eng.VisionEnabled ||
+			slices.Contains(localProto.GetSupportedModalities(), turingv1.ModelModality_MODEL_MODALITY_VISION)
+		models = append(models, &turingv1.ModelCapability{
+			Provider:         turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA,
+			Model:            eng.Model,
+			MaxContextTokens: int32(localCaps.ContextWindowTokens),
+			Engine:           eng.Label,
+			EngineId:         eng.EngineID,
+			EngineKind:       localEngineKindProto(eng.Protocol),
+			SupportsVision:   localSupportsVision,
+			Capabilities:     localProto,
+		})
+	}
 	if cfg.OpenAIAPIKey != "" {
 		openAICaps := llm.ConservativeCapabilities("openai_compatible", cfg.OpenAIContextWindowTokens, cfg.OpenAIMaxOutputTokens)
 		openAIProto := openAICaps.ToProto()
@@ -304,22 +359,30 @@ func ensureProtoModality(rec *turingv1.ProviderCapabilityRecord, mod turingv1.Mo
 }
 
 func advertisedModels(cfg config.Config) []*turingv1.ModelCapability {
-	localCaps := llm.ConservativeCapabilities(cfg.LocalEngine, cfg.LocalContextWindowTokens, cfg.LocalMaxOutputTokens)
-	return buildAdvertisedModels(cfg, localCaps)
+	engines := cfg.ResolvedLocalEngines()
+	capsByEngine := make(map[string]llm.ProviderCapabilities, len(engines))
+	for _, eng := range engines {
+		capsByEngine[eng.EngineID] = llm.ConservativeCapabilities(eng.Protocol, eng.ContextWindowTokens, eng.MaxOutputTokens)
+	}
+	return buildAdvertisedModels(cfg, capsByEngine)
 }
 
 func discoverAdvertisedModels(ctx context.Context, cfg config.Config, localClient *http.Client) []*turingv1.ModelCapability {
-	localCaps := llm.DiscoverLocalCapabilities(
-		ctx,
-		cfg.LocalEngine,
-		cfg.LocalEngineURL,
-		cfg.LocalEngineAPIKey,
-		cfg.LocalModel,
-		cfg.LocalContextWindowTokens,
-		cfg.LocalMaxOutputTokens,
-		localClient,
-	)
-	return buildAdvertisedModels(cfg, localCaps)
+	engines := cfg.ResolvedLocalEngines()
+	capsByEngine := make(map[string]llm.ProviderCapabilities, len(engines))
+	for _, eng := range engines {
+		capsByEngine[eng.EngineID] = llm.DiscoverLocalCapabilities(
+			ctx,
+			eng.Protocol,
+			eng.URL,
+			eng.APIKey,
+			eng.Model,
+			eng.ContextWindowTokens,
+			eng.MaxOutputTokens,
+			localClient,
+		)
+	}
+	return buildAdvertisedModels(cfg, capsByEngine)
 }
 
 const (

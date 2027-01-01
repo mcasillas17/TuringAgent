@@ -82,7 +82,10 @@ type Options struct {
 	// SupportsAttachments advertises that this worker hydrates AgentJob.attachments
 	// through AttachmentService.FetchAttachmentForRuntime.
 	SupportsAttachments bool
-	NewRegistrationID   func() (string, error)
+	// DefaultLocalEngineID names this worker's default local engine ("ollama",
+	// "ds4", or "openai").
+	DefaultLocalEngineID string
+	NewRegistrationID    func() (string, error)
 
 	// DiscoverTools enumerates the tools this worker can execute, reported to the
 	// orchestrator on every connect. The orchestrator persists the snapshot as
@@ -725,6 +728,7 @@ func (w *Worker) Run(ctx context.Context) error {
 			MaxToolCallsPerRun:          w.options.MaxToolCallsPerRun,
 			MaxToolIterations:           w.options.MaxToolIterations,
 			SupportsAttachments:         w.options.SupportsAttachments,
+			DefaultLocalEngineId:        w.options.DefaultLocalEngineID,
 		}
 	}
 	if err := w.send(streamCtx, stream, &turingv1.RuntimeUpdate{Update: &turingv1.RuntimeUpdate_WorkerReady{WorkerReady: ready}}, nil); err != nil {
@@ -982,6 +986,7 @@ func (w *Worker) refreshMCPRegistry(
 					MaxToolCallsPerRun:          w.options.MaxToolCallsPerRun,
 					MaxToolIterations:           w.options.MaxToolIterations,
 					SupportsAttachments:         w.options.SupportsAttachments,
+					DefaultLocalEngineId:        w.options.DefaultLocalEngineID,
 				},
 			},
 		},

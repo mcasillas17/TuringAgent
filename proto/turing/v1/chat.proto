@@ -33,6 +33,10 @@ message SendMessageRequest {
   repeated ModelModality required_modalities = 14;
   ReasoningEffort reasoning_effort = 15;
   int32 required_max_output_tokens = 16;
+  // Optional canonical local engine ID override (for example "ollama", "ds4",
+  // or "openai"). Empty inherits the session's pinned local engine or the
+  // runtime's default local engine. Only valid with the local provider.
+  string local_engine_id = 17;
 }
 
 // Side-effect-free preflight for the exact SendMessage payload that may leave
@@ -54,6 +58,7 @@ message PrepareRemoteEgressRequest {
   repeated ModelModality required_modalities = 13;
   ReasoningEffort reasoning_effort = 14;
   int32 required_max_output_tokens = 15;
+  string local_engine_id = 16;
 }
 
 message PrepareRemoteEgressResponse {

@@ -166,6 +166,7 @@ type AutomationRunDefaults struct {
 	Model               string
 	ValidateRouting     func(context.Context, RoutingRequirements) error
 	ResolveCapabilities func(RoutingRequirements) *ProviderCapabilityRecord
+	ResolveLocalModel   func(localEngineID string, configuredModel string) string
 }
 
 // AutomationFire describes what one claim did. A claim either queues a run or
@@ -1050,6 +1051,7 @@ func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defau
 		ModelProvider:       defaults.ModelProvider,
 		Model:               defaults.Model,
 		ResolveCapabilities: defaults.ResolveCapabilities,
+		ResolveLocalModel:   defaults.ResolveLocalModel,
 		// Its automation_runs row is written below, in this transaction.
 		Unattended: true,
 	})

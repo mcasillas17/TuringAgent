@@ -119,6 +119,9 @@ message AgentJob {
   ProviderCapabilityRecord frozen_capabilities = 30;
   // Optional validated reasoning effort requested for this run.
   ReasoningEffort reasoning_effort = 31;
+  // Optional canonical local engine ID (for example "ollama", "ds4", or
+  // "openai"). Empty means the worker's default local engine.
+  string local_engine_id = 32;
 }
 
 message JobAttachment {
@@ -265,6 +268,9 @@ message WorkerCapabilities {
   // True when this worker honors AgentJob.attachments and fetches verified
   // attachment bytes via AttachmentService.FetchAttachmentForRuntime.
   bool supports_attachments = 11;
+  // Canonical engine_id of this worker's default local engine (for example
+  // "ollama", "ds4", or "openai"). Empty for legacy workers.
+  string default_local_engine_id = 12;
 }
 
 enum ToolDiscoveryStatus {

@@ -130,6 +130,7 @@ const SendMessageRequest$json = {
       '5': 5,
       '10': 'requiredMaxOutputTokens'
     },
+    {'1': 'local_engine_id', '3': 17, '4': 1, '5': 9, '10': 'localEngineId'},
   ],
 };
 
@@ -150,7 +151,8 @@ final $typed_data.Uint8List sendMessageRequestDescriptor = $convert.base64Decode
     'aXRpZXMYDiADKA4yGC50dXJpbmcudjEuTW9kZWxNb2RhbGl0eVIScmVxdWlyZWRNb2RhbGl0aW'
     'VzEkUKEHJlYXNvbmluZ19lZmZvcnQYDyABKA4yGi50dXJpbmcudjEuUmVhc29uaW5nRWZmb3J0'
     'Ug9yZWFzb25pbmdFZmZvcnQSOwoacmVxdWlyZWRfbWF4X291dHB1dF90b2tlbnMYECABKAVSF3'
-    'JlcXVpcmVkTWF4T3V0cHV0VG9rZW5z');
+    'JlcXVpcmVkTWF4T3V0cHV0VG9rZW5zEiYKD2xvY2FsX2VuZ2luZV9pZBgRIAEoCVINbG9jYWxF'
+    'bmdpbmVJZA==');
 
 @$core.Deprecated('Use prepareRemoteEgressRequestDescriptor instead')
 const PrepareRemoteEgressRequest$json = {
@@ -224,6 +226,7 @@ const PrepareRemoteEgressRequest$json = {
       '5': 5,
       '10': 'requiredMaxOutputTokens'
     },
+    {'1': 'local_engine_id', '3': 16, '4': 1, '5': 9, '10': 'localEngineId'},
   ],
 };
 
@@ -243,7 +246,7 @@ final $typed_data.Uint8List prepareRemoteEgressRequestDescriptor = $convert.base
     '52MS5Nb2RlbE1vZGFsaXR5UhJyZXF1aXJlZE1vZGFsaXRpZXMSRQoQcmVhc29uaW5nX2VmZm9y'
     'dBgOIAEoDjIaLnR1cmluZy52MS5SZWFzb25pbmdFZmZvcnRSD3JlYXNvbmluZ0VmZm9ydBI7Ch'
     'pyZXF1aXJlZF9tYXhfb3V0cHV0X3Rva2VucxgPIAEoBVIXcmVxdWlyZWRNYXhPdXRwdXRUb2tl'
-    'bnM=');
+    'bnMSJgoPbG9jYWxfZW5naW5lX2lkGBAgASgJUg1sb2NhbEVuZ2luZUlk');
 
 @$core.Deprecated('Use prepareRemoteEgressResponseDescriptor instead')
 const PrepareRemoteEgressResponse$json = {

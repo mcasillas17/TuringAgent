@@ -170,7 +170,7 @@ func (p *engineProbe) modelPresent(ctx context.Context) (string, error) {
 	if alias {
 		notes = append(notes, aliasNote)
 	}
-	if p.engine == llm.LocalEngineOpenAI {
+	if p.engine == llm.LocalEngineOpenAI || p.engine == llm.LocalEngineDS4 {
 		if serverCtx := reportedContextLength(models, p.model, listed); serverCtx > 0 && p.contextWindowTokens > serverCtx {
 			notes = append(notes, fmt.Sprintf(
 				"server context_length is %d, below TURING_LOCAL_CONTEXT_WINDOW_TOKENS=%d; lower TURING_LOCAL_CONTEXT_WINDOW_TOKENS or start the server with a larger context",
@@ -336,10 +336,10 @@ func (p *engineProbe) refused(path string, status int) failure {
 		}
 	}
 	switch {
-	case p.engine != llm.LocalEngineOpenAI:
+	case p.engine != llm.LocalEngineOpenAI && p.engine != llm.LocalEngineDS4:
 		return failure{
 			reason: fmt.Sprintf("the engine answered %d, which Ollama itself does not", status),
-			fix:    "check that TURING_LOCAL_ENGINE_URL points at Ollama, or set TURING_LOCAL_ENGINE=openai and TURING_LOCAL_ENGINE_API_KEY for a server that needs a key",
+			fix:    "check that TURING_LOCAL_ENGINE_URL points at Ollama, or set TURING_LOCAL_ENGINE=openai (or ds4) and TURING_LOCAL_ENGINE_API_KEY for a server that needs a key",
 		}
 	case p.apiKey == "":
 		return failure{

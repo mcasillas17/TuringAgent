@@ -716,6 +716,7 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 
 	executionModel := s.localModel
 	var resolveCapabilities func(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
+	var resolveLocalModel func(string, string) string
 	if s.dispatcher != nil {
 		if routedModel := strings.TrimSpace(s.dispatcher.RoutableDefaultModel(backendegress.LocalProvider, s.localModel)); routedModel != "" {
 			executionModel = routedModel
@@ -724,6 +725,13 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 			ResolveRouteCapabilities(repository.RoutingRequirements) *repository.ProviderCapabilityRecord
 		}); ok {
 			resolveCapabilities = capResolver.ResolveRouteCapabilities
+		}
+		if engineModelResolver, ok := s.dispatcher.(interface {
+			RoutableDefaultModelForEngine(string, string, string) string
+		}); ok {
+			resolveLocalModel = func(engineID, configured string) string {
+				return engineModelResolver.RoutableDefaultModelForEngine(backendegress.LocalProvider, engineID, configured)
+			}
 		}
 	}
 
@@ -742,6 +750,7 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 		Model:               s.localModel,
 		ExecutionModel:      executionModel,
 		ResolveCapabilities: resolveCapabilities,
+		ResolveLocalModel:   resolveLocalModel,
 		IdempotencyKey:      "ch:" + binding.BindingID + ":" + eventID,
 		TriggerOrigin:       repository.RunTriggerOriginChannel,
 		MemoryDestination: &repository.RunMemoryDestination{

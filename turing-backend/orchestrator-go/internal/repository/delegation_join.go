@@ -407,6 +407,9 @@ func tryJoinParentTx(ctx context.Context, tx *sql.Tx, parentRunID string) (strin
 	var contFrozenCaps *ProviderCapabilityRecord
 	if contProvider == provider && contModel == model {
 		contFrozenCaps = inherited.frozenCapabilities
+		if inherited.localEngineID != "" {
+			continuationPayload["localEngineId"] = inherited.localEngineID
+		}
 		if inherited.reasoningEffort != "" {
 			continuationPayload["reasoningEffort"] = inherited.reasoningEffort
 		}
@@ -988,13 +991,14 @@ type continuationInheritance struct {
 	requiredMaxOutputTokens int
 	requiredModalities      []string
 	reasoningEffort         string
+	localEngineID           string
 }
 
 // continuationInheritanceTx reads the parent's frozen skills, pinned persona
 // and profile, optional specialist profile, frozen capabilities, and context/
 // capability requirements, and fingerprints the pins against the continuation's own tools.
 func continuationInheritanceTx(ctx context.Context, tx *sql.Tx, parentRunID string, tools []string) (continuationInheritance, error) {
-	var skills, agentProfile, persona, profile, memoryPolicy, frozenCaps, modalitiesJSON, reasoningEffort sql.NullString
+	var skills, agentProfile, persona, profile, memoryPolicy, frozenCaps, modalitiesJSON, reasoningEffort, localEngineID sql.NullString
 	var inherited continuationInheritance
 	if err := tx.QueryRowContext(ctx, `
 		SELECT json_extract(payload_json, '$.skills'), json_extract(payload_json, '$.agentProfile'),
@@ -1004,13 +1008,17 @@ func continuationInheritanceTx(ctx context.Context, tx *sql.Tx, parentRunID stri
 			COALESCE(json_extract(payload_json, '$.requiredContextTokens'), 0),
 			COALESCE(json_extract(payload_json, '$.requiredMaxOutputTokens'), 0),
 			json_extract(payload_json, '$.requiredModalities'),
-			COALESCE(json_extract(payload_json, '$.reasoningEffort'), '')
+			COALESCE(json_extract(payload_json, '$.reasoningEffort'), ''),
+			COALESCE(json_extract(payload_json, '$.localEngineId'), '')
 		FROM jobs WHERE run_id = ?`, parentRunID).Scan(
 		&skills, &agentProfile, &persona, &profile, &memoryPolicy, &frozenCaps,
 		&inherited.requiredContextTokens, &inherited.requiredMaxOutputTokens,
-		&modalitiesJSON, &reasoningEffort,
+		&modalitiesJSON, &reasoningEffort, &localEngineID,
 	); err != nil {
 		return continuationInheritance{}, err
+	}
+	if localEngineID.Valid {
+		inherited.localEngineID = strings.TrimSpace(localEngineID.String)
 	}
 	if frozenCaps.Valid && frozenCaps.String != "" && frozenCaps.String != "null" {
 		if parsed := unmarshalProviderCapabilitiesJSON(frozenCaps.String); parsed != nil {

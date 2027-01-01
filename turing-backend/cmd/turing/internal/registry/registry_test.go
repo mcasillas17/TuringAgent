@@ -488,7 +488,7 @@ func TestOnlyTheDocumentedKeysAreEditableSecrets(t *testing.T) {
 
 func TestChoicesFollowTheServices(t *testing.T) {
 	engine, _ := Lookup("TURING_LOCAL_ENGINE")
-	if want := []string{"ollama", "openai"}; !reflect.DeepEqual(engine.Choices, want) {
+	if want := []string{"ollama", "ds4", "openai"}; !reflect.DeepEqual(engine.Choices, want) {
 		t.Errorf("TURING_LOCAL_ENGINE choices = %v, want %v", engine.Choices, want)
 	}
 	policy, _ := Lookup("TURING_QUEUE_TIMEOUT_POLICY")

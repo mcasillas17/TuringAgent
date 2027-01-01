@@ -170,7 +170,7 @@ func scopeKeys(current *envfile.File, changes map[string]*string) (map[string]*s
 		if _, removed := engineKeyChange(current, engine, candidateValue(current, changes, engineURLKey)); removed {
 			clearKey(engineAPIKeyKey)
 			// Ollama takes no key, so there is none to give it.
-			if engine == engineOpenAI {
+			if engineUsesOpenAIProtocol(engine) {
 				notices = append(notices, engineKeyRemovedConfigSet)
 			}
 		}

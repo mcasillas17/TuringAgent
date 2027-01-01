@@ -148,15 +148,21 @@ type terminalizedRunExitError struct{}
 func (terminalizedRunExitError) Error() string     { return errRunTerminalized.Error() }
 func (terminalizedRunExitError) RunTerminal() bool { return true }
 
+// ErrLocalEngineUnavailable is returned when a job names a local_engine_id
+// that this worker does not serve.
+var ErrLocalEngineUnavailable = errors.New("requested local engine is not configured on this worker")
+
 type GeneralAssistant struct {
-	providers          map[turingv1.ModelProvider]llm.Provider
-	externalAgents     ExternalAgentProviderFunc
-	messages           MessageClient
-	tools              *GeneralAssistantTools
-	recall             ContextRecaller
-	maxToolCallsPerRun int
-	maxToolIterations  int
-	now                func() time.Time
+	providers            map[turingv1.ModelProvider]llm.Provider
+	localProviders       map[string]llm.Provider
+	defaultLocalEngineID string
+	externalAgents       ExternalAgentProviderFunc
+	messages             MessageClient
+	tools                *GeneralAssistantTools
+	recall               ContextRecaller
+	maxToolCallsPerRun   int
+	maxToolIterations    int
+	now                  func() time.Time
 
 	registryMu         sync.Mutex
 	registry           *ToolRegistry
@@ -223,17 +229,49 @@ func (a *GeneralAssistant) SetExternalAgentProvider(resolve ExternalAgentProvide
 	a.externalAgents = resolve
 }
 
+// SetLocalProviders installs named local inference engine providers (such as
+// "ollama", "ds4", and "openai") and the worker's default local engine ID.
+func (a *GeneralAssistant) SetLocalProviders(defaultEngineID string, localProviders map[string]llm.Provider) {
+	a.defaultLocalEngineID = strings.TrimSpace(defaultEngineID)
+	if len(localProviders) == 0 {
+		a.localProviders = nil
+		return
+	}
+	copied := make(map[string]llm.Provider, len(localProviders))
+	for id, provider := range localProviders {
+		copied[id] = provider
+	}
+	a.localProviders = copied
+}
+
 // providerFor picks where this run's model request goes. The routed case is
 // checked first and is exclusive: a conversation addressed to an external
 // agent is never answered by the local provider map, whatever the job's
-// model_provider says. A nil provider with a nil error means the local map has
-// no entry for the requested provider, which the caller words for itself.
+// model_provider says. When a local job names a specific local_engine_id,
+// routing fails closed with ErrLocalEngineUnavailable if that engine is not
+// registered on this worker. A nil provider with a nil error means the local
+// map has no entry for the requested provider, which the caller words for
+// itself.
 func (a *GeneralAssistant) providerFor(job *turingv1.AgentJob) (llm.Provider, error) {
 	if target := job.GetExternalAgent(); target != nil {
 		if a.externalAgents == nil {
 			return nil, ErrExternalAgentRoutingUnavailable
 		}
 		return a.externalAgents(target)
+	}
+	if job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OLLAMA {
+		if engineID := strings.TrimSpace(job.GetLocalEngineId()); engineID != "" {
+			provider, ok := a.localProviders[engineID]
+			if !ok || llm.ProviderIsNil(provider) {
+				return nil, ErrLocalEngineUnavailable
+			}
+			return provider, nil
+		}
+		if a.defaultLocalEngineID != "" {
+			if provider := a.localProviders[a.defaultLocalEngineID]; !llm.ProviderIsNil(provider) {
+				return provider, nil
+			}
+		}
 	}
 	return a.providers[job.GetModelProvider()], nil
 }
@@ -403,6 +441,9 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 	}
 	provider, err := a.providerFor(job)
 	if err != nil {
+		if errors.Is(err, ErrLocalEngineUnavailable) {
+			return emitRunFailed(emit, job, "model_provider_unavailable", turingv1.FailureOrigin_FAILURE_ORIGIN_PROVIDER_CONFIGURATION, retryClass(false))
+		}
 		// Not retryable: a missing key or an unconfigured runtime is fixed by
 		// a person editing .env, not by another attempt in thirty seconds.
 		return emitRunFailed(emit, job, "external_agent_unavailable", turingv1.FailureOrigin_FAILURE_ORIGIN_EXTERNAL_PROVIDER, retryClass(false))
