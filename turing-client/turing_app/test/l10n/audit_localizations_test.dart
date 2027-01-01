@@ -286,6 +286,14 @@ void main() {
       'local_import.committed',
       'local_import.item_promoted',
       'local_import.rolled_back',
+      // Provider & external agent harness audit actions
+      'agent_harness.created',
+      'agent_harness.updated',
+      'agent_harness.deleted',
+      'session.agent_harness.set',
+      'session.agent_harness.cleared',
+      'session.local_engine.set',
+      'session.local_engine.cleared',
     ];
     for (final action in wave1Actions) {
       expect(
@@ -297,6 +305,29 @@ void main() {
         localizedAuditActionFamilyLabel(l10n, action),
         isNotNull,
         reason: '$action should belong to a localized action family',
+      );
+    }
+    for (final action in const [
+      'agent_harness.created',
+      'agent_harness.updated',
+      'agent_harness.deleted',
+      'session.agent_harness.set',
+      'session.agent_harness.cleared',
+    ]) {
+      expect(
+        localizedAuditActionFamilyLabel(l10n, action),
+        l10n.auditActionFamilyAgentHarness,
+        reason: '$action should map to the Agent harness family',
+      );
+    }
+    for (final action in const [
+      'session.local_engine.set',
+      'session.local_engine.cleared',
+    ]) {
+      expect(
+        localizedAuditActionFamilyLabel(l10n, action),
+        l10n.auditActionFamilyLocalEngine,
+        reason: '$action should map to the Local engine family',
       );
     }
     expect(

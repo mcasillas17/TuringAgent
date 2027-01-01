@@ -1883,6 +1883,18 @@ abstract class AppLocalizations {
   /// **'Local import'**
   String get auditActionFamilyLocalImport;
 
+  /// No description provided for @auditActionFamilyAgentHarness.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent harness'**
+  String get auditActionFamilyAgentHarness;
+
+  /// No description provided for @auditActionFamilyLocalEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Local engine'**
+  String get auditActionFamilyLocalEngine;
+
   /// No description provided for @auditActionInboundMcpClientCreated.
   ///
   /// In en, this message translates to:
@@ -2897,6 +2909,48 @@ abstract class AppLocalizations {
   /// **'Local memory import rolled back'**
   String get auditActionLocalImportRolledBack;
 
+  /// No description provided for @auditActionAgentHarnessCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent harness created'**
+  String get auditActionAgentHarnessCreated;
+
+  /// No description provided for @auditActionAgentHarnessUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent harness updated'**
+  String get auditActionAgentHarnessUpdated;
+
+  /// No description provided for @auditActionAgentHarnessDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Agent harness deleted'**
+  String get auditActionAgentHarnessDeleted;
+
+  /// No description provided for @auditActionSessionAgentHarnessSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation routed to agent harness'**
+  String get auditActionSessionAgentHarnessSet;
+
+  /// No description provided for @auditActionSessionAgentHarnessCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation agent harness cleared'**
+  String get auditActionSessionAgentHarnessCleared;
+
+  /// No description provided for @auditActionSessionLocalEngineSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation local engine set'**
+  String get auditActionSessionLocalEngineSet;
+
+  /// No description provided for @auditActionSessionLocalEngineCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation local engine cleared'**
+  String get auditActionSessionLocalEngineCleared;
+
   /// No description provided for @auditPayloadStateUnspecifiedLabel.
   ///
   /// In en, this message translates to:
@@ -3598,6 +3652,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Import ID'**
   String get auditFieldImportId;
+
+  /// No description provided for @auditFieldHarnessVendor.
+  ///
+  /// In en, this message translates to:
+  /// **'Harness vendor'**
+  String get auditFieldHarnessVendor;
+
+  /// No description provided for @auditFieldGovernanceMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Governance mode'**
+  String get auditFieldGovernanceMode;
+
+  /// No description provided for @auditFieldLocalEngine.
+  ///
+  /// In en, this message translates to:
+  /// **'Local engine'**
+  String get auditFieldLocalEngine;
 
   /// No description provided for @auditUnsupportedTitle.
   ///

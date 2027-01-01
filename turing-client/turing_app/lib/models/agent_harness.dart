@@ -234,6 +234,7 @@ class AdvertisedHarnessProfile {
     this.defaultModel = '',
     this.supportsTuringMcpOnly = false,
     this.endpointHost = '',
+    this.supportsMcpBridge = false,
   });
 
   final String profileId;
@@ -245,6 +246,10 @@ class AdvertisedHarnessProfile {
 
   /// Canonical remote endpoint host for `http_acp` profiles only.
   final String endpointHost;
+
+  /// Whether the advertising worker has a valid loopback Turing MCP bridge
+  /// configured (`TURING_HARNESS_MCP_BRIDGE_*`).
+  final bool supportsMcpBridge;
 
   /// Composite identity matching backend deduplication
   /// `(profile_id, vendor, transport, endpoint_host)`.

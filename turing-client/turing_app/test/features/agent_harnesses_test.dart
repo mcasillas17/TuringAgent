@@ -136,6 +136,31 @@ void main() {
       expect(mapped.transport, AgentHarnessTransport.unknown);
       expect(mapped.governanceMode, AgentHarnessGovernanceMode.unknown);
     });
+
+    test('maps AdvertisedHarnessProfile.supportsMcpBridge for true and false', () {
+      final ready = GrpcMappers.advertisedHarnessProfileToModel(
+        harnesspb.AdvertisedHarnessProfile(
+          profileId: 'claude-bridge',
+          vendor: harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_CLAUDE,
+          transport:
+              harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+          supportsTuringMcpOnly: true,
+          supportsMcpBridge: true,
+        ),
+      );
+      expect(ready.supportsMcpBridge, isTrue);
+
+      final noBridge = GrpcMappers.advertisedHarnessProfileToModel(
+        harnesspb.AdvertisedHarnessProfile(
+          profileId: 'claude-plain',
+          vendor: harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_CLAUDE,
+          transport:
+              harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+          supportsTuringMcpOnly: true,
+        ),
+      );
+      expect(noBridge.supportsMcpBridge, isFalse);
+    });
   });
 
   group('CloudAgentHarnessesSection & AgentHarnessEditor', () {
@@ -189,6 +214,7 @@ void main() {
               displayName: 'Claude Code CLI',
               defaultModel: 'claude-sonnet-4-5',
               supportsTuringMcpOnly: true,
+              supportsMcpBridge: true,
             ),
             AdvertisedHarnessProfile(
               profileId: 'ag-http',
@@ -197,6 +223,7 @@ void main() {
               displayName: 'Antigravity Remote ACP',
               supportsTuringMcpOnly: false,
               endpointHost: 'acp.example.com',
+              supportsMcpBridge: false,
             ),
           ],
           harnesses: [
@@ -223,14 +250,20 @@ void main() {
         expect(find.text('Claude Code CLI'), findsOneWidget);
         expect(find.text('Turing MCP only supported'), findsOneWidget);
         expect(find.text('Harness-managed only'), findsOneWidget);
+        expect(find.text('MCP bridge ready'), findsOneWidget);
+        expect(find.text('No MCP bridge'), findsOneWidget);
         expect(find.text('acp.example.com'), findsOneWidget);
 
-        // Configured harness card badges.
+        // Configured harness card badges (no bridge mismatch when profile supports it).
         expect(find.text('Claude Code'), findsOneWidget);
         expect(find.text('Profile available'), findsOneWidget);
         expect(find.text('Harness-managed (disclosed)'), findsOneWidget);
         expect(find.text('Turing MCP bridge'), findsOneWidget);
         expect(find.text('Vendor session persists'), findsOneWidget);
+        expect(
+          find.byKey(const Key('harness-card-mcp-bridge-mismatch-harness_1')),
+          findsNothing,
+        );
 
         // Toggle enabled switch calls updateAgentHarness.
         await tester.tap(
@@ -410,6 +443,391 @@ void main() {
         expect(
           find.byKey(const Key('harness-editor-profile-governance-mismatch')),
           findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'surfaces supportsMcpBridge chips, card mismatch diagnostics, split-worker detection, and live editor warnings',
+      (tester) async {
+        const noBridgeProfile = AdvertisedHarnessProfile(
+          profileId: 'claude-no-bridge',
+          vendor: AgentHarnessVendor.claude,
+          transport: AgentHarnessTransport.cliExec,
+          displayName: 'Claude Plain',
+          supportsTuringMcpOnly: true,
+          supportsMcpBridge: false,
+        );
+        const bridgeReadyProfile = AdvertisedHarnessProfile(
+          profileId: 'claude-bridge-ready',
+          vendor: AgentHarnessVendor.claude,
+          transport: AgentHarnessTransport.cliExec,
+          displayName: 'Claude Bridge Ready',
+          supportsTuringMcpOnly: true,
+          supportsMcpBridge: true,
+        );
+        const splitGovOnly = AdvertisedHarnessProfile(
+          profileId: 'split-profile',
+          vendor: AgentHarnessVendor.antigravity,
+          transport: AgentHarnessTransport.httpAcp,
+          displayName: 'Split Gov Only',
+          supportsTuringMcpOnly: true,
+          supportsMcpBridge: false,
+          endpointHost: 'gov.acp.example',
+        );
+        const splitBridgeOnly = AdvertisedHarnessProfile(
+          profileId: 'split-profile',
+          vendor: AgentHarnessVendor.antigravity,
+          transport: AgentHarnessTransport.httpAcp,
+          displayName: 'Split Bridge Only',
+          supportsTuringMcpOnly: false,
+          supportsMcpBridge: true,
+          endpointHost: 'bridge.acp.example',
+        );
+
+        final api = _HarnessApi(
+          featureEnabled: true,
+          profiles: const [
+            noBridgeProfile,
+            bridgeReadyProfile,
+            splitGovOnly,
+            splitBridgeOnly,
+          ],
+          harnesses: [
+            _claudeHarness(
+              harnessId: 'h_bridge_mismatch',
+              displayName: 'Claude Bridge Needed',
+              profileId: 'claude-no-bridge',
+              turingMcpBridgeEnabled: true,
+              profileAvailable: false,
+            ),
+            _claudeHarness(
+              harnessId: 'h_bridge_off',
+              displayName: 'Claude Bridge Off',
+              profileId: 'claude-no-bridge',
+              turingMcpBridgeEnabled: false,
+              profileAvailable: true,
+            ),
+            _claudeHarness(
+              harnessId: 'h_bridge_ok',
+              displayName: 'Claude Bridge OK',
+              profileId: 'claude-bridge-ready',
+              turingMcpBridgeEnabled: true,
+              profileAvailable: true,
+            ),
+            _claudeHarness(
+              harnessId: 'h_split_worker',
+              displayName: 'Split Antigravity',
+              vendor: AgentHarnessVendor.antigravity,
+              transport: AgentHarnessTransport.httpAcp,
+              profileId: 'split-profile',
+              governanceMode: AgentHarnessGovernanceMode.turingMcpOnly,
+              turingMcpBridgeEnabled: true,
+              profileAvailable: false,
+            ),
+          ],
+        );
+
+        await _pumpSection(tester, api);
+
+        // Advertised profiles display explicit MCP bridge chips.
+        expect(find.text('MCP bridge ready'), findsNWidgets(2));
+        expect(find.text('No MCP bridge'), findsNWidgets(2));
+
+        // Card with turingMcpBridgeEnabled=true on a supportsMcpBridge=false profile shows chip + inline warning.
+        expect(find.text('Profile lacks MCP bridge'), findsOneWidget);
+        final mismatchCardWarning = find.byKey(
+          const Key('harness-card-mcp-bridge-mismatch-h_bridge_mismatch'),
+        );
+        expect(mismatchCardWarning, findsOneWidget);
+        expect(
+          find.descendant(
+            of: mismatchCardWarning,
+            matching: find.textContaining('TURING_HARNESS_MCP_BRIDGE_*'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: mismatchCardWarning,
+            matching: find.textContaining('fail closed'),
+          ),
+          findsOneWidget,
+        );
+
+        // Card with bridge disabled OR matching bridge-ready profile does NOT show mismatch warning.
+        expect(
+          find.byKey(const Key('harness-card-mcp-bridge-mismatch-h_bridge_off')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('harness-card-mcp-bridge-mismatch-h_bridge_ok')),
+          findsNothing,
+        );
+
+        // Split-worker card where no single profile supports both governance and MCP bridge surfaces diagnostic.
+        expect(
+          find.text('No profile offers MCP-only + bridge'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(
+            const Key('harness-card-mcp-bridge-mismatch-h_split_worker'),
+          ),
+          findsOneWidget,
+        );
+
+        // Editor live diagnostic: edit the mismatch harness -> warning shows immediately.
+        await tester.ensureVisible(
+          find.byKey(const Key('harness-edit-h_bridge_mismatch')),
+        );
+        await tester.tap(
+          find.byKey(const Key('harness-edit-h_bridge_mismatch')),
+        );
+        await tester.pumpAndSettle();
+
+        final editorWarning = find.byKey(
+          const Key('harness-editor-mcp-bridge-mismatch'),
+        );
+        expect(editorWarning, findsOneWidget);
+        expect(
+          find.descendant(
+            of: editorWarning,
+            matching: find.textContaining('TURING_HARNESS_MCP_BRIDGE_*'),
+          ),
+          findsOneWidget,
+        );
+
+        // Switching to a bridge-ready profile clears the editor warning immediately.
+        await tester.ensureVisible(
+          find.byKey(
+            Key('harness-editor-pick-${bridgeReadyProfile.compositeKey}'),
+          ),
+        );
+        await tester.tap(
+          find.byKey(
+            Key('harness-editor-pick-${bridgeReadyProfile.compositeKey}'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(editorWarning, findsNothing);
+
+        // Typing a profile ID without MCP bridge brings the warning back live.
+        await tester.ensureVisible(
+          find.byKey(const Key('harness-editor-profile-id')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('harness-editor-profile-id')),
+          'claude-no-bridge',
+        );
+        await tester.pumpAndSettle();
+        expect(editorWarning, findsOneWidget);
+
+        // Typing an offline/unlisted profile ID clears the mismatch warning.
+        await tester.enterText(
+          find.byKey(const Key('harness-editor-profile-id')),
+          'unlisted-offline-profile',
+        );
+        await tester.pumpAndSettle();
+        expect(editorWarning, findsNothing);
+
+        // Switching back to the no-bridge profile via chip restores the warning.
+        await tester.ensureVisible(
+          find.byKey(
+            Key('harness-editor-pick-${noBridgeProfile.compositeKey}'),
+          ),
+        );
+        await tester.tap(
+          find.byKey(
+            Key('harness-editor-pick-${noBridgeProfile.compositeKey}'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(editorWarning, findsOneWidget);
+
+        // Turning off the MCP bridge toggle clears the warning.
+        await tester.ensureVisible(
+          find.byKey(const Key('harness-editor-mcp-bridge')),
+        );
+        await tester.tap(find.byKey(const Key('harness-editor-mcp-bridge')));
+        await tester.pumpAndSettle();
+        expect(editorWarning, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'suppresses false-positive bridge warning when backend reports profileAvailable=true, feature is off, or profile is offline, and updates live on governance switch',
+      (tester) async {
+        const mergedSharedProfile = AdvertisedHarnessProfile(
+          profileId: 'claude-shared',
+          vendor: AgentHarnessVendor.claude,
+          transport: AgentHarnessTransport.cliExec,
+          displayName: 'Claude Shared',
+          supportsTuringMcpOnly: true,
+          supportsMcpBridge: false,
+        );
+        const splitGovOnly = AdvertisedHarnessProfile(
+          profileId: 'split-acp',
+          vendor: AgentHarnessVendor.antigravity,
+          transport: AgentHarnessTransport.httpAcp,
+          displayName: 'Split Gov Only',
+          supportsTuringMcpOnly: true,
+          supportsMcpBridge: false,
+          endpointHost: 'gov.acp.example',
+        );
+        const splitBridgeOnly = AdvertisedHarnessProfile(
+          profileId: 'split-acp',
+          vendor: AgentHarnessVendor.antigravity,
+          transport: AgentHarnessTransport.httpAcp,
+          displayName: 'Split Bridge Only',
+          supportsTuringMcpOnly: false,
+          supportsMcpBridge: true,
+          endpointHost: 'bridge.acp.example',
+        );
+
+        final api = _HarnessApi(
+          featureEnabled: true,
+          profiles: const [
+            mergedSharedProfile,
+            splitGovOnly,
+            splitBridgeOnly,
+          ],
+          harnesses: [
+            // Backend-merged split-worker case: another worker serves
+            // harness_managed_disclosed + bridge, so backend reports available.
+            _claudeHarness(
+              harnessId: 'h_available_merged',
+              displayName: 'Merged Available',
+              profileId: 'claude-shared',
+              governanceMode:
+                  AgentHarnessGovernanceMode.harnessManagedDisclosed,
+              turingMcpBridgeEnabled: true,
+              profileAvailable: true,
+            ),
+            // Offline profile: never advertised by any worker.
+            _claudeHarness(
+              harnessId: 'h_offline',
+              displayName: 'Offline Bridge Harness',
+              profileId: 'missing-profile',
+              turingMcpBridgeEnabled: true,
+              profileAvailable: false,
+            ),
+            // Disabled harness on feature-enabled host still surfaces mismatch
+            // before re-enabling.
+            _claudeHarness(
+              harnessId: 'h_disabled_mismatch',
+              displayName: 'Disabled Mismatch',
+              profileId: 'claude-shared',
+              turingMcpBridgeEnabled: true,
+              enabled: false,
+              profileAvailable: false,
+            ),
+          ],
+        );
+
+        await _pumpSection(tester, api);
+
+        // Backend-available merged harness shows Profile available and NO false-positive warning.
+        expect(find.text('Profile available'), findsOneWidget);
+        expect(
+          find.byKey(
+            const Key('harness-card-mcp-bridge-mismatch-h_available_merged'),
+          ),
+          findsNothing,
+        );
+
+        // Offline profile shows Profile offline and NO mismatch warning.
+        expect(find.text('Profile offline'), findsOneWidget);
+        expect(
+          find.byKey(const Key('harness-card-mcp-bridge-mismatch-h_offline')),
+          findsNothing,
+        );
+
+        // Disabled harness with profileAvailable=false still warns before enabling.
+        expect(find.text('Disabled'), findsOneWidget);
+        expect(
+          find.byKey(
+            const Key('harness-card-mcp-bridge-mismatch-h_disabled_mismatch'),
+          ),
+          findsOneWidget,
+        );
+
+        // Editing the backend-available harness keeps warning hidden while unchanged,
+        // then surfaces it immediately if governance is switched to Turing MCP only.
+        await tester.ensureVisible(
+          find.byKey(const Key('harness-edit-h_available_merged')),
+        );
+        await tester.tap(
+          find.byKey(const Key('harness-edit-h_available_merged')),
+        );
+        await tester.pumpAndSettle();
+        final editorWarning = find.byKey(
+          const Key('harness-editor-mcp-bridge-mismatch'),
+        );
+        expect(editorWarning, findsNothing);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('harness-editor-governance')),
+        );
+        await tester.tap(find.byKey(const Key('harness-editor-governance')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Turing MCP only').last);
+        await tester.pumpAndSettle();
+        expect(editorWarning, findsOneWidget);
+
+        // Switching to split-acp with Turing MCP only keeps warning on; changing
+        // governance to Harness-managed (disclosed) clears it via splitBridgeOnly.
+        await tester.ensureVisible(
+          find.byKey(Key('harness-editor-pick-${splitGovOnly.compositeKey}')),
+        );
+        await tester.tap(
+          find.byKey(Key('harness-editor-pick-${splitGovOnly.compositeKey}')),
+        );
+        await tester.pumpAndSettle();
+        expect(editorWarning, findsOneWidget);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('harness-editor-governance')),
+        );
+        await tester.tap(find.byKey(const Key('harness-editor-governance')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Harness-managed (disclosed)').last);
+        await tester.pumpAndSettle();
+        expect(editorWarning, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'feature-off host suppresses card MCP bridge mismatch warning even when live profiles are advertised',
+      (tester) async {
+        const mergedSharedProfile = AdvertisedHarnessProfile(
+          profileId: 'claude-shared',
+          vendor: AgentHarnessVendor.claude,
+          transport: AgentHarnessTransport.cliExec,
+          displayName: 'Claude Shared',
+          supportsTuringMcpOnly: true,
+          supportsMcpBridge: false,
+        );
+        final featureOffApi = _HarnessApi(
+          featureEnabled: false,
+          profiles: const [mergedSharedProfile],
+          harnesses: [
+            _claudeHarness(
+              harnessId: 'h_feature_off',
+              displayName: 'Feature Off Bridge',
+              profileId: 'claude-shared',
+              turingMcpBridgeEnabled: true,
+              profileAvailable: false,
+            ),
+          ],
+        );
+        await _pumpSection(tester, featureOffApi);
+        expect(find.text('Feature off on host'), findsOneWidget);
+        expect(
+          find.byKey(
+            const Key('harness-card-mcp-bridge-mismatch-h_feature_off'),
+          ),
+          findsNothing,
         );
       },
     );

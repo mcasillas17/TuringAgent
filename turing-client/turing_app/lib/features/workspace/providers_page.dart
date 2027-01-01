@@ -4,13 +4,14 @@ import '../../constants/app_colors.dart';
 import '../../models/model_provider.dart';
 import '../../networking/api_client.dart';
 import 'agent_harnesses_section.dart';
-import 'agents_page.dart' show CloudModelProvidersSection;
+import 'cloud_model_providers_section.dart';
 import 'provider_section_header.dart';
 import 'workspace_pages.dart';
 
 export 'agent_harnesses_section.dart'
     show AgentHarnessEditor, CloudAgentHarnessesSection;
-export 'agents_page.dart' show CloudModelProvidersSection, ExternalAgentEditor;
+export 'cloud_model_providers_section.dart'
+    show CloudModelProvidersSection, ExternalAgentEditor;
 export 'provider_section_header.dart'
     show ProviderStatusChip, ProvidersSectionHeader, formatProviderTokenCount;
 

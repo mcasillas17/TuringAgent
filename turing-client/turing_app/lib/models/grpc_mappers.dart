@@ -513,6 +513,7 @@ class GrpcMappers {
       defaultModel: profile.defaultModel,
       supportsTuringMcpOnly: profile.supportsTuringMcpOnly,
       endpointHost: profile.endpointHost,
+      supportsMcpBridge: profile.supportsMcpBridge,
     );
   }
 

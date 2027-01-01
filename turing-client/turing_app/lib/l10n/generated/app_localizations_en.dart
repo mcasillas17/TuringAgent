@@ -1094,6 +1094,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActionFamilyLocalImport => 'Local import';
 
   @override
+  String get auditActionFamilyAgentHarness => 'Agent harness';
+
+  @override
+  String get auditActionFamilyLocalEngine => 'Local engine';
+
+  @override
   String get auditActionInboundMcpClientCreated => 'Inbound MCP client created';
 
   @override
@@ -1661,6 +1667,31 @@ class AppLocalizationsEn extends AppLocalizations {
       'Local memory import rolled back';
 
   @override
+  String get auditActionAgentHarnessCreated => 'Agent harness created';
+
+  @override
+  String get auditActionAgentHarnessUpdated => 'Agent harness updated';
+
+  @override
+  String get auditActionAgentHarnessDeleted => 'Agent harness deleted';
+
+  @override
+  String get auditActionSessionAgentHarnessSet =>
+      'Conversation routed to agent harness';
+
+  @override
+  String get auditActionSessionAgentHarnessCleared =>
+      'Conversation agent harness cleared';
+
+  @override
+  String get auditActionSessionLocalEngineSet =>
+      'Conversation local engine set';
+
+  @override
+  String get auditActionSessionLocalEngineCleared =>
+      'Conversation local engine cleared';
+
+  @override
   String get auditPayloadStateUnspecifiedLabel => 'State unknown';
 
   @override
@@ -2015,6 +2046,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldImportId => 'Import ID';
+
+  @override
+  String get auditFieldHarnessVendor => 'Harness vendor';
+
+  @override
+  String get auditFieldGovernanceMode => 'Governance mode';
+
+  @override
+  String get auditFieldLocalEngine => 'Local engine';
 
   @override
   String get auditUnsupportedTitle => 'Audit log unavailable';
