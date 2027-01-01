@@ -577,7 +577,7 @@ func (s *Server) resolveChild(
 	// a tool behind consent is one declining leaves the task without.
 	required := false
 	for _, pattern := range profile.Requires {
-		if !slices.ContainsFunc(tools, func(tool string) bool { return teamfiles.MatchPattern(pattern, toolPart(tool)) }) {
+		if !slices.ContainsFunc(tools, func(tool string) bool { return teamfiles.MatchRequirement(pattern, toolPart(tool)) }) {
 			required = true
 		}
 	}

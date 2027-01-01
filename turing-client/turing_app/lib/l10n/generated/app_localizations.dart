@@ -1841,6 +1841,48 @@ abstract class AppLocalizations {
   /// **'Run lifecycle'**
   String get auditActionFamilyRun;
 
+  /// No description provided for @auditActionFamilyXTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool'**
+  String get auditActionFamilyXTool;
+
+  /// No description provided for @auditActionFamilyRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Retention'**
+  String get auditActionFamilyRetention;
+
+  /// No description provided for @auditActionFamilyDatabaseSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Database security'**
+  String get auditActionFamilyDatabaseSecurity;
+
+  /// No description provided for @auditActionFamilyVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Local voice'**
+  String get auditActionFamilyVoice;
+
+  /// No description provided for @auditActionFamilyAttachment.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment'**
+  String get auditActionFamilyAttachment;
+
+  /// No description provided for @auditActionFamilyReminder.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder'**
+  String get auditActionFamilyReminder;
+
+  /// No description provided for @auditActionFamilyLocalImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Local import'**
+  String get auditActionFamilyLocalImport;
+
   /// No description provided for @auditActionInboundMcpClientCreated.
   ///
   /// In en, this message translates to:
@@ -2561,6 +2603,288 @@ abstract class AppLocalizations {
   /// **'Session summary invalidated'**
   String get auditActionSessionSummaryInvalidated;
 
+  /// No description provided for @auditActionXToolCandidateCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool candidate created'**
+  String get auditActionXToolCandidateCreated;
+
+  /// No description provided for @auditActionXToolCandidateProposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool candidate proposed'**
+  String get auditActionXToolCandidateProposed;
+
+  /// No description provided for @auditActionXToolCandidateUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool candidate updated'**
+  String get auditActionXToolCandidateUpdated;
+
+  /// No description provided for @auditActionXToolCandidateApproved.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool candidate approved'**
+  String get auditActionXToolCandidateApproved;
+
+  /// No description provided for @auditActionXToolCandidateRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool candidate rejected'**
+  String get auditActionXToolCandidateRejected;
+
+  /// No description provided for @auditActionXToolCandidateEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool enabled'**
+  String get auditActionXToolCandidateEnabled;
+
+  /// No description provided for @auditActionXToolCandidateDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool disabled'**
+  String get auditActionXToolCandidateDisabled;
+
+  /// No description provided for @auditActionXToolCandidateDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool candidate deleted'**
+  String get auditActionXToolCandidateDeleted;
+
+  /// No description provided for @auditActionXToolExecuted.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom tool executed'**
+  String get auditActionXToolExecuted;
+
+  /// No description provided for @auditActionSkillCatalogStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Curated skill staged'**
+  String get auditActionSkillCatalogStaged;
+
+  /// No description provided for @auditActionSkillProposalCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill proposal created'**
+  String get auditActionSkillProposalCreated;
+
+  /// No description provided for @auditActionSkillProposalAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill proposal accepted'**
+  String get auditActionSkillProposalAccepted;
+
+  /// No description provided for @auditActionSkillProposalRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill proposal rejected'**
+  String get auditActionSkillProposalRejected;
+
+  /// No description provided for @auditActionSkillProposalRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Skill proposal rolled back'**
+  String get auditActionSkillProposalRolledBack;
+
+  /// No description provided for @auditActionMcpCatalogImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Curated MCP server imported'**
+  String get auditActionMcpCatalogImported;
+
+  /// No description provided for @auditActionRetentionSweepCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Retention sweep completed'**
+  String get auditActionRetentionSweepCompleted;
+
+  /// No description provided for @auditActionDatabaseEncryptionMigrated.
+  ///
+  /// In en, this message translates to:
+  /// **'Database encryption migrated'**
+  String get auditActionDatabaseEncryptionMigrated;
+
+  /// No description provided for @auditActionDatabaseEncryptionRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Database encryption rolled back'**
+  String get auditActionDatabaseEncryptionRolledBack;
+
+  /// No description provided for @auditActionDatabaseKeyRotated.
+  ///
+  /// In en, this message translates to:
+  /// **'Database encryption key rotated'**
+  String get auditActionDatabaseKeyRotated;
+
+  /// No description provided for @auditActionDatabaseLegacySkillRecoveryDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy skill recovery dropped'**
+  String get auditActionDatabaseLegacySkillRecoveryDropped;
+
+  /// No description provided for @auditActionDatabaseKeyLossRecovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Database key-loss recovery completed'**
+  String get auditActionDatabaseKeyLossRecovered;
+
+  /// No description provided for @auditActionDatabaseRetired.
+  ///
+  /// In en, this message translates to:
+  /// **'Database cryptographically retired'**
+  String get auditActionDatabaseRetired;
+
+  /// No description provided for @auditActionDatabaseBackupCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Database backup created'**
+  String get auditActionDatabaseBackupCreated;
+
+  /// No description provided for @auditActionDatabasePredecessorDestroyed.
+  ///
+  /// In en, this message translates to:
+  /// **'Predecessor database destroyed'**
+  String get auditActionDatabasePredecessorDestroyed;
+
+  /// No description provided for @auditActionAutomationBlockedDatabaseLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Automation skipped (database locked)'**
+  String get auditActionAutomationBlockedDatabaseLocked;
+
+  /// No description provided for @auditActionVoiceTranscribed.
+  ///
+  /// In en, this message translates to:
+  /// **'Local audio transcribed'**
+  String get auditActionVoiceTranscribed;
+
+  /// No description provided for @auditActionVoiceSynthesized.
+  ///
+  /// In en, this message translates to:
+  /// **'Local speech synthesized'**
+  String get auditActionVoiceSynthesized;
+
+  /// No description provided for @auditActionAttachmentUploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment uploaded'**
+  String get auditActionAttachmentUploaded;
+
+  /// No description provided for @auditActionAttachmentDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment deleted'**
+  String get auditActionAttachmentDeleted;
+
+  /// No description provided for @auditActionAttachmentExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment expired'**
+  String get auditActionAttachmentExpired;
+
+  /// No description provided for @auditActionAttachmentCleanupFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment cleanup failed'**
+  String get auditActionAttachmentCleanupFailed;
+
+  /// No description provided for @auditActionReminderCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder created'**
+  String get auditActionReminderCreated;
+
+  /// No description provided for @auditActionReminderUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder updated'**
+  String get auditActionReminderUpdated;
+
+  /// No description provided for @auditActionReminderSnoozed.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder snoozed'**
+  String get auditActionReminderSnoozed;
+
+  /// No description provided for @auditActionReminderCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder completed'**
+  String get auditActionReminderCompleted;
+
+  /// No description provided for @auditActionReminderCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder cancelled'**
+  String get auditActionReminderCancelled;
+
+  /// No description provided for @auditActionReminderDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder deleted'**
+  String get auditActionReminderDeleted;
+
+  /// No description provided for @auditActionIntegrationOAuthClientRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth client registered'**
+  String get auditActionIntegrationOAuthClientRegistered;
+
+  /// No description provided for @auditActionIntegrationOAuthClientRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth client revoked'**
+  String get auditActionIntegrationOAuthClientRevoked;
+
+  /// No description provided for @auditActionIntegrationOAuthClientDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth client deleted'**
+  String get auditActionIntegrationOAuthClientDeleted;
+
+  /// No description provided for @auditActionIntegrationOAuthAuthStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Integration OAuth started'**
+  String get auditActionIntegrationOAuthAuthStarted;
+
+  /// No description provided for @auditActionIntegrationOAuthAuthorized.
+  ///
+  /// In en, this message translates to:
+  /// **'Integration OAuth authorized'**
+  String get auditActionIntegrationOAuthAuthorized;
+
+  /// No description provided for @auditActionIntegrationCredentialRotated.
+  ///
+  /// In en, this message translates to:
+  /// **'Integration credential rotated'**
+  String get auditActionIntegrationCredentialRotated;
+
+  /// No description provided for @auditActionConnectorSourceDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Connector source items deleted'**
+  String get auditActionConnectorSourceDeleted;
+
+  /// No description provided for @auditActionLocalImportCommitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Local memory import committed'**
+  String get auditActionLocalImportCommitted;
+
+  /// No description provided for @auditActionLocalImportItemPromoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Local import item promoted'**
+  String get auditActionLocalImportItemPromoted;
+
+  /// No description provided for @auditActionLocalImportRolledBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Local memory import rolled back'**
+  String get auditActionLocalImportRolledBack;
+
   /// No description provided for @auditPayloadStateUnspecifiedLabel.
   ///
   /// In en, this message translates to:
@@ -3178,6 +3502,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scopes'**
   String get auditFieldScopes;
+
+  /// No description provided for @auditFieldToolRuntime.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool runtime'**
+  String get auditFieldToolRuntime;
+
+  /// No description provided for @auditFieldProposalKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposal kind'**
+  String get auditFieldProposalKind;
+
+  /// No description provided for @auditFieldProposalId.
+  ///
+  /// In en, this message translates to:
+  /// **'Proposal ID'**
+  String get auditFieldProposalId;
+
+  /// No description provided for @auditFieldCatalogEntryId.
+  ///
+  /// In en, this message translates to:
+  /// **'Catalog entry'**
+  String get auditFieldCatalogEntryId;
+
+  /// No description provided for @auditFieldOperationStage.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation'**
+  String get auditFieldOperationStage;
+
+  /// No description provided for @auditFieldBackupId.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup ID'**
+  String get auditFieldBackupId;
+
+  /// No description provided for @auditFieldRetention.
+  ///
+  /// In en, this message translates to:
+  /// **'Retention'**
+  String get auditFieldRetention;
+
+  /// No description provided for @auditFieldRetentionSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Sweep summary'**
+  String get auditFieldRetentionSummary;
+
+  /// No description provided for @auditFieldMimeType.
+  ///
+  /// In en, this message translates to:
+  /// **'MIME type'**
+  String get auditFieldMimeType;
+
+  /// No description provided for @auditFieldAttachmentKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachment kind'**
+  String get auditFieldAttachmentKind;
+
+  /// No description provided for @auditFieldTimezone.
+  ///
+  /// In en, this message translates to:
+  /// **'Timezone'**
+  String get auditFieldTimezone;
+
+  /// No description provided for @auditFieldOAuthRegistrationId.
+  ///
+  /// In en, this message translates to:
+  /// **'OAuth registration ID'**
+  String get auditFieldOAuthRegistrationId;
+
+  /// No description provided for @auditFieldImportFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Import format'**
+  String get auditFieldImportFormat;
+
+  /// No description provided for @auditFieldImportId.
+  ///
+  /// In en, this message translates to:
+  /// **'Import ID'**
+  String get auditFieldImportId;
 
   /// No description provided for @auditUnsupportedTitle.
   ///

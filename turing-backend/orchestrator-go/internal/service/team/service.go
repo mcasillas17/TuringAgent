@@ -719,34 +719,83 @@ func memoryAllows(level, tool string) bool {
 // model, which the model's own reason already covers.
 func (r *resolver) requirementReason(pattern string, declared, satisfied []string, excluded map[string]string) string {
 	for _, qualified := range satisfied {
-		if teamfiles.MatchPattern(pattern, toolPart(qualified)) {
+		if teamfiles.MatchRequirement(pattern, toolPart(qualified)) {
 			return ""
 		}
 	}
-	var withheld []string
-	undeclared := false
-	for _, entry := range r.catalog {
-		if !teamfiles.MatchPattern(pattern, entry.ToolName) {
-			continue
-		}
-		if reason, ok := excluded[entry.ServerName+"/"+entry.ToolName]; ok {
-			if !slices.Contains(withheld, reason) {
-				withheld = append(withheld, reason)
+	alts := teamfiles.RequirementAlternatives(pattern)
+	if len(alts) == 1 {
+		var withheld []string
+		undeclared := false
+		for _, entry := range r.catalog {
+			if !teamfiles.MatchPattern(alts[0], entry.ToolName) {
+				continue
 			}
-			continue
+			if reason, ok := excluded[entry.ServerName+"/"+entry.ToolName]; ok {
+				if !slices.Contains(withheld, reason) {
+					withheld = append(withheld, reason)
+				}
+				continue
+			}
+			if !teamfiles.MatchAny(declared, entry.ToolName) {
+				undeclared = true
+			}
 		}
-		if !teamfiles.MatchAny(declared, entry.ToolName) {
-			undeclared = true
+		switch {
+		case len(withheld) > 0:
+			return fmt.Sprintf("needs `%s` — %s", alts[0], strings.Join(withheld, "; "))
+		case undeclared:
+			return fmt.Sprintf("needs `%s` — not in the profile's tools", alts[0])
+		default:
+			return fmt.Sprintf("needs `%s` — not connected or registered", alts[0])
 		}
 	}
+
+	var altDetails []string
+	unconnected := 0
+	for _, alt := range alts {
+		var withheld []string
+		undeclared := false
+		for _, entry := range r.catalog {
+			if !teamfiles.MatchPattern(alt, entry.ToolName) {
+				continue
+			}
+			if reason, ok := excluded[entry.ServerName+"/"+entry.ToolName]; ok {
+				if !slices.Contains(withheld, reason) {
+					withheld = append(withheld, reason)
+				}
+				continue
+			}
+			if !teamfiles.MatchAny(declared, entry.ToolName) {
+				undeclared = true
+			}
+		}
+		switch {
+		case len(withheld) > 0:
+			altDetails = append(altDetails, fmt.Sprintf("`%s` %s", alt, strings.Join(withheld, ", ")))
+		case undeclared:
+			altDetails = append(altDetails, fmt.Sprintf("`%s` not in the profile's tools", alt))
+		default:
+			unconnected++
+		}
+	}
+	label := formatRequirementLabel(alts)
 	switch {
-	case len(withheld) > 0:
-		return fmt.Sprintf("needs `%s` — %s", pattern, strings.Join(withheld, "; "))
-	case undeclared:
-		return fmt.Sprintf("needs `%s` — not in the profile's tools", pattern)
+	case len(altDetails) == 0:
+		return fmt.Sprintf("needs %s — not connected or registered", label)
+	case unconnected > 0:
+		return fmt.Sprintf("needs %s — %s; others not connected or registered", label, strings.Join(altDetails, "; "))
 	default:
-		return fmt.Sprintf("needs `%s` — not connected or registered", pattern)
+		return fmt.Sprintf("needs %s — %s", label, strings.Join(altDetails, "; "))
 	}
+}
+
+func formatRequirementLabel(alts []string) string {
+	quoted := make([]string, len(alts))
+	for i, alt := range alts {
+		quoted[i] = fmt.Sprintf("`%s`", alt)
+	}
+	return "any of " + strings.Join(quoted, ", ")
 }
 
 func toolPart(qualified string) string {

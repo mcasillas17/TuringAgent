@@ -1053,14 +1053,22 @@ void main() {
     testWidgets('a granted profile that cannot run yet says why', (
       tester,
     ) async {
-      const reason = 'requires gmail.* but no connected tool matches it';
+      const reason =
+          'needs any of `caldav.*`, `gcal.*`, `gmail.*`, `imap.*`, `m365.*`, `slack.*` — not connected or registered';
       final api = _TeamAgentApi([
         _profile(
           'inbox',
           name: 'Inbox',
-          tools: const ['gmail.*'],
+          tools: const [
+            'caldav.*',
+            'gcal.*',
+            'gmail.*',
+            'imap.*',
+            'm365.*',
+            'slack.*',
+          ],
           resolvedTools: const [],
-          requires: const ['gmail.*'],
+          requires: const ['caldav.*|gcal.*|gmail.*|imap.*|m365.*|slack.*'],
           unavailable: const [reason],
         ),
       ]);
@@ -1068,6 +1076,15 @@ void main() {
 
       await _toggle(tester, 'inbox');
       final sheet = find.byType(AgentProfileGrantSheet);
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.text(
+            'any of caldav.*, gcal.*, gmail.*, imap.*, m365.*, slack.*',
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(of: sheet, matching: find.text('Not available yet')),
         findsOneWidget,

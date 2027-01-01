@@ -1073,6 +1073,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get auditActionFamilyRun => 'Run lifecycle';
 
   @override
+  String get auditActionFamilyXTool => 'Custom tool';
+
+  @override
+  String get auditActionFamilyRetention => 'Retention';
+
+  @override
+  String get auditActionFamilyDatabaseSecurity => 'Database security';
+
+  @override
+  String get auditActionFamilyVoice => 'Local voice';
+
+  @override
+  String get auditActionFamilyAttachment => 'Attachment';
+
+  @override
+  String get auditActionFamilyReminder => 'Reminder';
+
+  @override
+  String get auditActionFamilyLocalImport => 'Local import';
+
+  @override
   String get auditActionInboundMcpClientCreated => 'Inbound MCP client created';
 
   @override
@@ -1475,6 +1496,165 @@ class AppLocalizationsEn extends AppLocalizations {
       'Session summary invalidated';
 
   @override
+  String get auditActionXToolCandidateCreated =>
+      'Custom tool candidate created';
+
+  @override
+  String get auditActionXToolCandidateProposed =>
+      'Custom tool candidate proposed';
+
+  @override
+  String get auditActionXToolCandidateUpdated =>
+      'Custom tool candidate updated';
+
+  @override
+  String get auditActionXToolCandidateApproved =>
+      'Custom tool candidate approved';
+
+  @override
+  String get auditActionXToolCandidateRejected =>
+      'Custom tool candidate rejected';
+
+  @override
+  String get auditActionXToolCandidateEnabled => 'Custom tool enabled';
+
+  @override
+  String get auditActionXToolCandidateDisabled => 'Custom tool disabled';
+
+  @override
+  String get auditActionXToolCandidateDeleted =>
+      'Custom tool candidate deleted';
+
+  @override
+  String get auditActionXToolExecuted => 'Custom tool executed';
+
+  @override
+  String get auditActionSkillCatalogStaged => 'Curated skill staged';
+
+  @override
+  String get auditActionSkillProposalCreated => 'Skill proposal created';
+
+  @override
+  String get auditActionSkillProposalAccepted => 'Skill proposal accepted';
+
+  @override
+  String get auditActionSkillProposalRejected => 'Skill proposal rejected';
+
+  @override
+  String get auditActionSkillProposalRolledBack => 'Skill proposal rolled back';
+
+  @override
+  String get auditActionMcpCatalogImported => 'Curated MCP server imported';
+
+  @override
+  String get auditActionRetentionSweepCompleted => 'Retention sweep completed';
+
+  @override
+  String get auditActionDatabaseEncryptionMigrated =>
+      'Database encryption migrated';
+
+  @override
+  String get auditActionDatabaseEncryptionRolledBack =>
+      'Database encryption rolled back';
+
+  @override
+  String get auditActionDatabaseKeyRotated => 'Database encryption key rotated';
+
+  @override
+  String get auditActionDatabaseLegacySkillRecoveryDropped =>
+      'Legacy skill recovery dropped';
+
+  @override
+  String get auditActionDatabaseKeyLossRecovered =>
+      'Database key-loss recovery completed';
+
+  @override
+  String get auditActionDatabaseRetired => 'Database cryptographically retired';
+
+  @override
+  String get auditActionDatabaseBackupCreated => 'Database backup created';
+
+  @override
+  String get auditActionDatabasePredecessorDestroyed =>
+      'Predecessor database destroyed';
+
+  @override
+  String get auditActionAutomationBlockedDatabaseLocked =>
+      'Automation skipped (database locked)';
+
+  @override
+  String get auditActionVoiceTranscribed => 'Local audio transcribed';
+
+  @override
+  String get auditActionVoiceSynthesized => 'Local speech synthesized';
+
+  @override
+  String get auditActionAttachmentUploaded => 'Attachment uploaded';
+
+  @override
+  String get auditActionAttachmentDeleted => 'Attachment deleted';
+
+  @override
+  String get auditActionAttachmentExpired => 'Attachment expired';
+
+  @override
+  String get auditActionAttachmentCleanupFailed => 'Attachment cleanup failed';
+
+  @override
+  String get auditActionReminderCreated => 'Reminder created';
+
+  @override
+  String get auditActionReminderUpdated => 'Reminder updated';
+
+  @override
+  String get auditActionReminderSnoozed => 'Reminder snoozed';
+
+  @override
+  String get auditActionReminderCompleted => 'Reminder completed';
+
+  @override
+  String get auditActionReminderCancelled => 'Reminder cancelled';
+
+  @override
+  String get auditActionReminderDeleted => 'Reminder deleted';
+
+  @override
+  String get auditActionIntegrationOAuthClientRegistered =>
+      'OAuth client registered';
+
+  @override
+  String get auditActionIntegrationOAuthClientRevoked => 'OAuth client revoked';
+
+  @override
+  String get auditActionIntegrationOAuthClientDeleted => 'OAuth client deleted';
+
+  @override
+  String get auditActionIntegrationOAuthAuthStarted =>
+      'Integration OAuth started';
+
+  @override
+  String get auditActionIntegrationOAuthAuthorized =>
+      'Integration OAuth authorized';
+
+  @override
+  String get auditActionIntegrationCredentialRotated =>
+      'Integration credential rotated';
+
+  @override
+  String get auditActionConnectorSourceDeleted =>
+      'Connector source items deleted';
+
+  @override
+  String get auditActionLocalImportCommitted => 'Local memory import committed';
+
+  @override
+  String get auditActionLocalImportItemPromoted => 'Local import item promoted';
+
+  @override
+  String get auditActionLocalImportRolledBack =>
+      'Local memory import rolled back';
+
+  @override
   String get auditPayloadStateUnspecifiedLabel => 'State unknown';
 
   @override
@@ -1787,6 +1967,48 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get auditFieldScopes => 'Scopes';
+
+  @override
+  String get auditFieldToolRuntime => 'Tool runtime';
+
+  @override
+  String get auditFieldProposalKind => 'Proposal kind';
+
+  @override
+  String get auditFieldProposalId => 'Proposal ID';
+
+  @override
+  String get auditFieldCatalogEntryId => 'Catalog entry';
+
+  @override
+  String get auditFieldOperationStage => 'Operation';
+
+  @override
+  String get auditFieldBackupId => 'Backup ID';
+
+  @override
+  String get auditFieldRetention => 'Retention';
+
+  @override
+  String get auditFieldRetentionSummary => 'Sweep summary';
+
+  @override
+  String get auditFieldMimeType => 'MIME type';
+
+  @override
+  String get auditFieldAttachmentKind => 'Attachment kind';
+
+  @override
+  String get auditFieldTimezone => 'Timezone';
+
+  @override
+  String get auditFieldOAuthRegistrationId => 'OAuth registration ID';
+
+  @override
+  String get auditFieldImportFormat => 'Import format';
+
+  @override
+  String get auditFieldImportId => 'Import ID';
 
   @override
   String get auditUnsupportedTitle => 'Audit log unavailable';

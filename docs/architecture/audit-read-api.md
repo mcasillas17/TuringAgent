@@ -334,7 +334,9 @@ else in the JSON object is silently ignored, whatever the action:
 | `approval.approved` | the above, plus the **decision comment** the person typed and, when the stored record says so, a **decision comment truncated** flag |
 | `approval.denied` | the above common fields, plus the **denial reason** the person gave and, when the stored record says so, a **denial reason truncated** flag |
 | `automation.tool.blocked` | tool name, server name, automation id, automation name |
-| `integration.connected`, `integration.revoked`, `integration.deleted` | provider, display name |
+| `integration.connected`, `integration.revoked`, `integration.deleted`, `integration.oauth_client.registered`, `integration.oauth_client.revoked`, `integration.oauth_client.deleted`, `integration.oauth.authorized`, `integration.credential.rotated` | provider, display name — never client secrets, access tokens, or refresh tokens |
+| `integration.oauth.auth_started` | provider, request id (`registrationId`, rendered as "OAuth registration ID" in Flutter), status (`reconsent_required` / `initial_consent`) — never OAuth `state`, `nonce`, or PKCE `code_verifier` |
+| `connector.source_deleted` | metadata only — connection ID is in `target` |
 | `auth.failed` | method, request id, device id, reason |
 | `device.paired` | device id, display name, public key fingerprint, scopes |
 | `device.token.issued` | device id, token id, scopes, reason |
@@ -415,7 +417,18 @@ else in the JSON object is silently ignored, whatever the action:
 | `session.summary.invalidated` | reason (`reason`), status (`invalidated`) — never summary prose or deleted message content |
 | `team.ask` | server name, tool name, display name (target specialist profile ID), status, reason — never task or context prose |
 | `team.profile.saved` | display name (`profileId`), status (`created` / `updated`) |
-| `skill.import.staged`, `skill.import.installed`, `skill.import.discarded`, `skill.import.rolled_back`, `skill.document.saved` | display name (`skillId`), request id (`importId` / `rollbackId`), status (`new`/`update`, `removed`/`restored`, `created`/`updated`) |
+| `skill.import.staged`, `skill.import.installed`, `skill.import.discarded`, `skill.import.rolled_back`, `skill.document.saved`, `skill.catalog.staged` | display name (`skillId`), request id (`importId` / `rollbackId`), status (`new`/`update`, `removed`/`restored`, `created`/`updated`) |
+| `skill.proposal.created`, `skill.proposal.accepted`, `skill.proposal.rejected`, `skill.proposal.rolled_back` | display name (`skillId`), request id (`proposalId`, rendered as "Proposal ID" in Flutter), phase (`kind`, rendered as "Proposal kind" in Flutter for `created`/`accepted`/`rejected`), status (`removed`/`restored` for `rolled_back`) — never skill body or rationale prose |
+| `mcp.catalog.imported` | server name (`name`), display name (`entryId`, rendered as "Catalog entry" in Flutter), MCP server tier (`tier`), MCP server URL (`registeredUrl`) — never tokens or credentials |
+| `xtool.candidate.created`, `xtool.candidate.proposed`, `xtool.candidate.updated`, `xtool.candidate.approved`, `xtool.candidate.rejected`, `xtool.candidate.enabled`, `xtool.candidate.disabled`, `xtool.candidate.deleted` | tool name (`toolName`), provider (`runtime`, rendered as "Tool runtime" in Flutter), status (`status`) — never source code, declared env, schemas, or rejection prose |
+| `xtool.executed` | tool name (`toolName`), provider (`runtime`, rendered as "Tool runtime" in Flutter), status (`outcome`), duration (`durationMs`) — never arguments, stdout, stderr, or source code |
+| `retention.sweep.completed` | status (`status`), reason (`reason`, rendered as "Sweep summary" in Flutter), duration (`durationMs`) — content-free counts only |
+| `database.encryption.migrated`, `database.encryption.rolled_back`, `database.key.rotated`, `database.legacy_skill_recovery.dropped`, `database.key_loss.recovered`, `database.retired`, `database.backup.created`, `database.predecessor.destroyed`, `automation.blocked.database_locked` | phase (`phase`, rendered as "Backup ID" on `database.backup.created` and "Operation" on other `database.*` actions in Flutter), status (`status`), reason (`reason`) — never DEK/KEK key material, passphrases, or prompts |
+| `voice.transcribed` | method (`mimeType`, rendered as "MIME type" in Flutter), duration (`latencyMs`), status (`staged` / `inline`) — never transcript text, prompts, or audio bytes |
+| `voice.synthesized` | method (`mimeType`, rendered as "MIME type" in Flutter), duration (`latencyMs`) — never input text, prompts, or audio bytes |
+| `attachment.uploaded`, `attachment.deleted`, `attachment.expired`, `attachment.cleanup.failed` | phase (`kind`, rendered as "Attachment kind" in Flutter), method (`mimeType` on `uploaded`, rendered as "MIME type" in Flutter), status (`retention` on `uploaded`/`expired` rendered as "Retention" in Flutter; `state` on `cleanup.failed`), error code (`errorCode` on `cleanup.failed`) — never filenames, storage paths, transcripts, or raw bytes |
+| `reminder.created`, `reminder.updated`, `reminder.snoozed`, `reminder.completed`, `reminder.cancelled`, `reminder.deleted` | phase (`timezone`, rendered as "Timezone" in Flutter for `created`/`updated`), status (`channel_targeted` / `in_app_only` on `created`; `snoozed` / `completed` / `cancelled` when `stateVersion` is present); `reminder.deleted` is metadata only — never reminder title or body prose |
+| `local_import.committed`, `local_import.item_promoted`, `local_import.rolled_back` | method (`format` on `committed`, rendered as "Import format" in Flutter), request id (`importId` on `item_promoted`, rendered as "Import ID" in Flutter), status (`rolled_back` on `rolled_back`) — never imported source identity or item prose |
 | `server.settings.updated` | phase (`group`), scopes (`changedFields` — rendered as "Changed fields" in Flutter) |
 | `unattended.quiet.changed` | status: `on` or `off`, the way the owner set the quiet switch (TUR-028a) — nothing else |
 | `session.routed`, `session.unrouted`, and any unknown or future action | metadata only — no payload fields at all |
@@ -509,15 +522,14 @@ also scrubs those two rows on disk — see
 "default-deny by action": being retrievable and being disclosed are different
 guarantees, and only the second is action-specific.
 
-This also means any future unreviewed action (for example a future `SKL-003`
-self-authored skill-candidate action) would land here the moment it started
-calling `Record`, and would already be *retrievable* — but strictly
+This also means any future unreviewed action would land here the moment it
+started calling `Record`, and would already be *retrievable* — but strictly
 metadata-only, with the same `PRESENT` state and no fields, until someone adds
 a reviewed row to the table above. Generic proto fields reused across reviewed families
 (such as `scopes` for changed settings fields or `inbound_a2a.denied`'s
 required scope, `token_id` for OAuth token family IDs, and `request_id` for
-memory revision/note or skill import/rollback IDs) carry context-specific
-localized labels in the Flutter Audit viewer.
+memory revision/note, skill proposal/import/rollback, OAuth client, or local
+import IDs) carry context-specific localized labels in the Flutter Audit viewer.
 
 Every value copied out is additionally type- and shape-guarded, never
 truncated or coerced:

@@ -162,8 +162,29 @@ String? localizedAuditActionFamilyLabel(
       action == 'unattended.quiet.changed') {
     return l10n.auditActionFamilyAutomation;
   }
-  if (action.startsWith('integration.')) {
+  if (action.startsWith('integration.') || action.startsWith('connector.')) {
     return l10n.auditActionFamilyIntegration;
+  }
+  if (action.startsWith('xtool.')) {
+    return l10n.auditActionFamilyXTool;
+  }
+  if (action.startsWith('retention.')) {
+    return l10n.auditActionFamilyRetention;
+  }
+  if (action.startsWith('database.')) {
+    return l10n.auditActionFamilyDatabaseSecurity;
+  }
+  if (action.startsWith('voice.')) {
+    return l10n.auditActionFamilyVoice;
+  }
+  if (action.startsWith('attachment.')) {
+    return l10n.auditActionFamilyAttachment;
+  }
+  if (action.startsWith('reminder.')) {
+    return l10n.auditActionFamilyReminder;
+  }
+  if (action.startsWith('local_import.')) {
+    return l10n.auditActionFamilyLocalImport;
   }
   if (action.startsWith('session.summary.')) {
     return l10n.auditActionFamilySessionSummary;
@@ -424,6 +445,100 @@ String? localizedAuditActionLabel(AppLocalizations l10n, String action) {
       return l10n.auditActionSessionSummarySaved;
     case 'session.summary.invalidated':
       return l10n.auditActionSessionSummaryInvalidated;
+    case 'xtool.candidate.created':
+      return l10n.auditActionXToolCandidateCreated;
+    case 'xtool.candidate.proposed':
+      return l10n.auditActionXToolCandidateProposed;
+    case 'xtool.candidate.updated':
+      return l10n.auditActionXToolCandidateUpdated;
+    case 'xtool.candidate.approved':
+      return l10n.auditActionXToolCandidateApproved;
+    case 'xtool.candidate.rejected':
+      return l10n.auditActionXToolCandidateRejected;
+    case 'xtool.candidate.enabled':
+      return l10n.auditActionXToolCandidateEnabled;
+    case 'xtool.candidate.disabled':
+      return l10n.auditActionXToolCandidateDisabled;
+    case 'xtool.candidate.deleted':
+      return l10n.auditActionXToolCandidateDeleted;
+    case 'xtool.executed':
+      return l10n.auditActionXToolExecuted;
+    case 'skill.catalog.staged':
+      return l10n.auditActionSkillCatalogStaged;
+    case 'skill.proposal.created':
+      return l10n.auditActionSkillProposalCreated;
+    case 'skill.proposal.accepted':
+      return l10n.auditActionSkillProposalAccepted;
+    case 'skill.proposal.rejected':
+      return l10n.auditActionSkillProposalRejected;
+    case 'skill.proposal.rolled_back':
+      return l10n.auditActionSkillProposalRolledBack;
+    case 'mcp.catalog.imported':
+      return l10n.auditActionMcpCatalogImported;
+    case 'retention.sweep.completed':
+      return l10n.auditActionRetentionSweepCompleted;
+    case 'database.encryption.migrated':
+      return l10n.auditActionDatabaseEncryptionMigrated;
+    case 'database.encryption.rolled_back':
+      return l10n.auditActionDatabaseEncryptionRolledBack;
+    case 'database.key.rotated':
+      return l10n.auditActionDatabaseKeyRotated;
+    case 'database.legacy_skill_recovery.dropped':
+      return l10n.auditActionDatabaseLegacySkillRecoveryDropped;
+    case 'database.key_loss.recovered':
+      return l10n.auditActionDatabaseKeyLossRecovered;
+    case 'database.retired':
+      return l10n.auditActionDatabaseRetired;
+    case 'database.backup.created':
+      return l10n.auditActionDatabaseBackupCreated;
+    case 'database.predecessor.destroyed':
+      return l10n.auditActionDatabasePredecessorDestroyed;
+    case 'automation.blocked.database_locked':
+      return l10n.auditActionAutomationBlockedDatabaseLocked;
+    case 'voice.transcribed':
+      return l10n.auditActionVoiceTranscribed;
+    case 'voice.synthesized':
+      return l10n.auditActionVoiceSynthesized;
+    case 'attachment.uploaded':
+      return l10n.auditActionAttachmentUploaded;
+    case 'attachment.deleted':
+      return l10n.auditActionAttachmentDeleted;
+    case 'attachment.expired':
+      return l10n.auditActionAttachmentExpired;
+    case 'attachment.cleanup.failed':
+      return l10n.auditActionAttachmentCleanupFailed;
+    case 'reminder.created':
+      return l10n.auditActionReminderCreated;
+    case 'reminder.updated':
+      return l10n.auditActionReminderUpdated;
+    case 'reminder.snoozed':
+      return l10n.auditActionReminderSnoozed;
+    case 'reminder.completed':
+      return l10n.auditActionReminderCompleted;
+    case 'reminder.cancelled':
+      return l10n.auditActionReminderCancelled;
+    case 'reminder.deleted':
+      return l10n.auditActionReminderDeleted;
+    case 'integration.oauth_client.registered':
+      return l10n.auditActionIntegrationOAuthClientRegistered;
+    case 'integration.oauth_client.revoked':
+      return l10n.auditActionIntegrationOAuthClientRevoked;
+    case 'integration.oauth_client.deleted':
+      return l10n.auditActionIntegrationOAuthClientDeleted;
+    case 'integration.oauth.auth_started':
+      return l10n.auditActionIntegrationOAuthAuthStarted;
+    case 'integration.oauth.authorized':
+      return l10n.auditActionIntegrationOAuthAuthorized;
+    case 'integration.credential.rotated':
+      return l10n.auditActionIntegrationCredentialRotated;
+    case 'connector.source_deleted':
+      return l10n.auditActionConnectorSourceDeleted;
+    case 'local_import.committed':
+      return l10n.auditActionLocalImportCommitted;
+    case 'local_import.item_promoted':
+      return l10n.auditActionLocalImportItemPromoted;
+    case 'local_import.rolled_back':
+      return l10n.auditActionLocalImportRolledBack;
     default:
       return null;
   }

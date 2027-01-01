@@ -641,6 +641,35 @@ func TestARequiresPatternOutsideTheDeclaredToolsIsUnavailable(t *testing.T) {
 	wantReason(t, clock, "system.time", "not in the profile's tools")
 }
 
+func TestAnyOfRequiresDisjunctionResolution(t *testing.T) {
+	// Verify any-of requires reports clear withheld vs undeclared vs missing reasons.
+	h := newHarness(t)
+	h.write(t, "comms", "name: Comms\ndescription: d\ntools: [gmail.*, imap.*]\nrequires: [gmail.*|imap.*]\n")
+	h.activate(t, "comms")
+
+	missing := h.profile(t, "comms")
+	wantState(t, missing, turingv1.AgentProfileState_AGENT_PROFILE_STATE_UNAVAILABLE)
+	wantReason(t, missing, "any of", "gmail.*", "imap.*", "not connected")
+
+	// When one alternative is registered and disabled by policy while the other
+	// is unconnected, attribute the disabled reason only to that alternative.
+	h.addTool(t, repository.DiscoveredTool{ServerName: "integrations", ToolName: "imap.list_messages", SchemaJSON: `{}`, Policy: "disabled"})
+	withheld := h.profile(t, "comms")
+	wantState(t, withheld, turingv1.AgentProfileState_AGENT_PROFILE_STATE_UNAVAILABLE)
+	wantReason(t, withheld, "any of", "`imap.*` disabled by policy", "others not connected or registered")
+
+	// Re-enabling that single alternative makes the profile ACTIVE even without gmail.*.
+	if err := h.repo.SetToolPolicyByName(context.Background(), "integrations", "imap.list_messages", "safe"); err != nil {
+		t.Fatal(err)
+	}
+	h.routes.decisionTools = map[string][]string{defaultModel: {"integrations/imap.list_messages"}}
+	active := h.profile(t, "comms")
+	wantState(t, active, turingv1.AgentProfileState_AGENT_PROFILE_STATE_ACTIVE)
+	if !slices.Equal(active.GetConsentTools(), []string{"integrations/imap.list_messages"}) {
+		t.Fatalf("consent_tools = %v, want [integrations/imap.list_messages]", active.GetConsentTools())
+	}
+}
+
 // A server named exactly team would have its rows captured by the team
 // pseudo-tool, so it turns delegation off rather than serving as an ordinary
 // server: even a profile that needs only its tool is unavailable.

@@ -330,7 +330,7 @@ func parse(id string, data []byte) (Profile, error) {
 	if profile.Skills, err = normalizePatterns("skills", metadata.Skills); err != nil {
 		return Profile{}, err
 	}
-	if profile.Requires, err = normalizePatterns("requires", metadata.Requires); err != nil {
+	if profile.Requires, err = normalizeRequires(metadata.Requires); err != nil {
 		return Profile{}, err
 	}
 	profile.Revision, err = revision(profile)
@@ -359,26 +359,72 @@ func MatchAny(patterns []string, name string) bool {
 	return false
 }
 
+// RequirementAlternatives splits a requires entry on '|' into its any-of
+// patterns. Single-pattern requirements return a one-element slice.
+func RequirementAlternatives(requirement string) []string {
+	return strings.Split(requirement, "|")
+}
+
+// MatchRequirement reports whether name satisfies a requires entry, which may
+// be a single tool pattern or a '|'-separated any-of disjunction of tool
+// patterns.
+func MatchRequirement(requirement, name string) bool {
+	return MatchAny(RequirementAlternatives(requirement), name)
+}
+
+func normalizeSinglePattern(field, raw string, rejectServerSlash bool) (string, error) {
+	value := strings.TrimSpace(raw)
+	star := strings.IndexByte(value, '*')
+	switch {
+	case value == "", value == "*",
+		utf8.RuneCountInString(value) > maxPatternRunes,
+		strings.IndexFunc(value, invalidPatternRune) >= 0,
+		strings.ContainsRune(value, '|'),
+		star >= 0 && star != len(value)-1:
+		return "", fmt.Errorf("frontmatter %s pattern %q must be an exact name or a prefix ending in *", field, value)
+	}
+	// Tool patterns name the tool without its server; skill IDs are
+	// folder paths and keep their slashes.
+	if rejectServerSlash {
+		if server, tool, qualified := strings.Cut(value, "/"); qualified {
+			return "", fmt.Errorf("frontmatter %s pattern %q names its server %q: write %s", field, value, server, tool)
+		}
+	}
+	return value, nil
+}
+
 func normalizePatterns(field string, values []string) ([]string, error) {
 	patterns := make([]string, 0, len(values))
-	for _, value := range values {
-		value = strings.TrimSpace(value)
-		star := strings.IndexByte(value, '*')
-		switch {
-		case value == "", value == "*",
-			utf8.RuneCountInString(value) > maxPatternRunes,
-			strings.IndexFunc(value, invalidPatternRune) >= 0,
-			star >= 0 && star != len(value)-1:
-			return nil, fmt.Errorf("frontmatter %s pattern %q must be an exact name or a prefix ending in *", field, value)
-		}
-		// Tool patterns name the tool without its server; skill IDs are
-		// folder paths and keep their slashes.
-		if field != "skills" {
-			if server, tool, qualified := strings.Cut(value, "/"); qualified {
-				return nil, fmt.Errorf("frontmatter %s pattern %q names its server %q: write %s", field, value, server, tool)
-			}
+	for _, raw := range values {
+		value, err := normalizeSinglePattern(field, raw, field != "skills")
+		if err != nil {
+			return nil, err
 		}
 		patterns = append(patterns, value)
+	}
+	slices.Sort(patterns)
+	return slices.Compact(patterns), nil
+}
+
+func normalizeRequires(values []string) ([]string, error) {
+	patterns := make([]string, 0, len(values))
+	for _, raw := range values {
+		value := strings.TrimSpace(raw)
+		if value == "" || utf8.RuneCountInString(value) > maxPatternRunes || strings.IndexFunc(value, invalidPatternRune) >= 0 {
+			return nil, fmt.Errorf("frontmatter requires pattern %q must be an exact name, a prefix ending in *, or '|'-separated alternatives", value)
+		}
+		parts := strings.Split(value, "|")
+		alts := make([]string, 0, len(parts))
+		for _, part := range parts {
+			alt, err := normalizeSinglePattern("requires", part, true)
+			if err != nil {
+				return nil, err
+			}
+			alts = append(alts, alt)
+		}
+		slices.Sort(alts)
+		alts = slices.Compact(alts)
+		patterns = append(patterns, strings.Join(alts, "|"))
 	}
 	slices.Sort(patterns)
 	return slices.Compact(patterns), nil

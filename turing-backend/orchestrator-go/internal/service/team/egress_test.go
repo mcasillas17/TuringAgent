@@ -320,6 +320,14 @@ func TestDecliningRunsOrEndsTheTask(t *testing.T) {
 			t.Fatalf("delegation = %+v, %v; want it queued without the tools", delegation, err)
 		}
 	})
+	t.Run("required by a local tool in an any-of disjunction", func(t *testing.T) {
+		h := newHarness(t)
+		_, id := h.consentTask(t, "github.*|system.*")
+		delegation, err := h.decide(id, nil)
+		if err != nil || delegation.GetEgressRequired() || delegation.GetState() != "queued" {
+			t.Fatalf("delegation = %+v, %v; want it queued without the remote tools", delegation, err)
+		}
+	})
 	t.Run("required", func(t *testing.T) {
 		h := newHarness(t)
 		_, id := h.consentTask(t, "github.*")

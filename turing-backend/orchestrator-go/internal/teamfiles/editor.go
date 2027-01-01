@@ -65,14 +65,20 @@ version: 1
 model: ""
 tools:
   - gmail.*
+  - imap.*
+  - m365.*
+  - gcal.*
+  - caldav.*
+  - slack.*
 skills: []
 memory: read
 requires:
-  - gmail.*
+  - gmail.*|imap.*|m365.*|gcal.*|caldav.*|slack.*
 ---
 You are Inbox, a communication specialist working for Turing. You receive a
-brief, not a conversation. Triage, summarize and draft; never send, accept or
-delete anything on your own. You cannot ask the user questions; if the brief is
+brief, not a conversation. Triage, summarize and draft across your connected
+mail, calendar and workspace accounts; never send, post, accept or delete
+anything on your own. You cannot ask the user questions; if the brief is
 ambiguous, say what you assumed.
 `,
 	"research": `---
@@ -112,8 +118,10 @@ var shippedTemplateHashHistory = map[string][]string{
 		"4eb5b18363c258fe6bd3a08efe0dc9984935a12ed142b9d62de9bdf85fabaf81",
 	},
 	"inbox": {
-		// #150 initial seed (current)
+		// #150 initial seed (Gmail-only)
 		"11a9096418ad5368b5c866320cbe4059e8d30ee825a5f9d2b52b89535d092618",
+		// Multi-connector communications & calendar seed (current)
+		"3ec5098d192692eb8d022f1ca0871645df0657c75c9570462ab9dd0e471c6f43",
 	},
 	"research": {
 		// #150 initial seed (before web.* and max_tool_calls: 10)
