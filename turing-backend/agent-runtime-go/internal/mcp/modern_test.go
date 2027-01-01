@@ -883,7 +883,7 @@ func TestModernParamHeaderMirroringAgainstSDKPeerNeverOverwritesReservedHeaders(
 		"nested":    map[string]any{"region": "us-west"},
 	})
 	if err != nil {
-		t.Fatalf("CallTool against SDK v1.9.0 with x-mcp-header validation failed: %v", err)
+		t.Fatalf("CallTool against SDK v1.9.1 with x-mcp-header validation failed: %v", err)
 	}
 	if result["status"] != "validated" {
 		t.Fatalf("CallTool result = %#v, want status=validated", result)

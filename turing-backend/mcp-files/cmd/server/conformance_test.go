@@ -11,7 +11,7 @@ import (
 )
 
 // These tests drive this server with a client built by the official Model
-// Context Protocol Go SDK, pinned in go.mod at v1.9.0. The stock client is a
+// Context Protocol Go SDK, pinned in go.mod at v1.9.1. The stock client is a
 // dual-era implementation: by default it probes server/discover and negotiates
 // the modern stateless 2026-07-28 revision, and with an explicit
 // ClientSessionOptions.ProtocolVersion it exercises the legacy 2025-11-25
