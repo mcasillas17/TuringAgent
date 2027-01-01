@@ -267,6 +267,14 @@ const AgentJob$json = {
       '10': 'reasoningEffort'
     },
     {'1': 'local_engine_id', '3': 32, '4': 1, '5': 9, '10': 'localEngineId'},
+    {
+      '1': 'agent_harness',
+      '3': 33,
+      '4': 1,
+      '5': 11,
+      '6': '.turing.v1.AgentHarnessTarget',
+      '10': 'agentHarness'
+    },
   ],
 };
 
@@ -302,7 +310,69 @@ final $typed_data.Uint8List agentJobDescriptor = $convert.base64Decode(
     'VzGB4gASgLMiMudHVyaW5nLnYxLlByb3ZpZGVyQ2FwYWJpbGl0eVJlY29yZFISZnJvemVuQ2Fw'
     'YWJpbGl0aWVzEkUKEHJlYXNvbmluZ19lZmZvcnQYHyABKA4yGi50dXJpbmcudjEuUmVhc29uaW'
     '5nRWZmb3J0Ug9yZWFzb25pbmdFZmZvcnQSJgoPbG9jYWxfZW5naW5lX2lkGCAgASgJUg1sb2Nh'
-    'bEVuZ2luZUlk');
+    'bEVuZ2luZUlkEkIKDWFnZW50X2hhcm5lc3MYISABKAsyHS50dXJpbmcudjEuQWdlbnRIYXJuZX'
+    'NzVGFyZ2V0UgxhZ2VudEhhcm5lc3M=');
+
+@$core.Deprecated('Use agentHarnessTargetDescriptor instead')
+const AgentHarnessTarget$json = {
+  '1': 'AgentHarnessTarget',
+  '2': [
+    {'1': 'harness_id', '3': 1, '4': 1, '5': 9, '10': 'harnessId'},
+    {'1': 'display_name', '3': 2, '4': 1, '5': 9, '10': 'displayName'},
+    {
+      '1': 'vendor',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.AgentHarnessVendor',
+      '10': 'vendor'
+    },
+    {
+      '1': 'transport',
+      '3': 4,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.AgentHarnessTransport',
+      '10': 'transport'
+    },
+    {'1': 'profile_id', '3': 5, '4': 1, '5': 9, '10': 'profileId'},
+    {'1': 'model_override', '3': 6, '4': 1, '5': 9, '10': 'modelOverride'},
+    {
+      '1': 'governance_mode',
+      '3': 7,
+      '4': 1,
+      '5': 14,
+      '6': '.turing.v1.AgentHarnessGovernanceMode',
+      '10': 'governanceMode'
+    },
+    {
+      '1': 'turing_mcp_bridge_enabled',
+      '3': 8,
+      '4': 1,
+      '5': 8,
+      '10': 'turingMcpBridgeEnabled'
+    },
+    {
+      '1': 'ephemeral_session_mode',
+      '3': 9,
+      '4': 1,
+      '5': 8,
+      '10': 'ephemeralSessionMode'
+    },
+  ],
+};
+
+/// Descriptor for `AgentHarnessTarget`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List agentHarnessTargetDescriptor = $convert.base64Decode(
+    'ChJBZ2VudEhhcm5lc3NUYXJnZXQSHQoKaGFybmVzc19pZBgBIAEoCVIJaGFybmVzc0lkEiEKDG'
+    'Rpc3BsYXlfbmFtZRgCIAEoCVILZGlzcGxheU5hbWUSNQoGdmVuZG9yGAMgASgOMh0udHVyaW5n'
+    'LnYxLkFnZW50SGFybmVzc1ZlbmRvclIGdmVuZG9yEj4KCXRyYW5zcG9ydBgEIAEoDjIgLnR1cm'
+    'luZy52MS5BZ2VudEhhcm5lc3NUcmFuc3BvcnRSCXRyYW5zcG9ydBIdCgpwcm9maWxlX2lkGAUg'
+    'ASgJUglwcm9maWxlSWQSJQoObW9kZWxfb3ZlcnJpZGUYBiABKAlSDW1vZGVsT3ZlcnJpZGUSTg'
+    'oPZ292ZXJuYW5jZV9tb2RlGAcgASgOMiUudHVyaW5nLnYxLkFnZW50SGFybmVzc0dvdmVybmFu'
+    'Y2VNb2RlUg5nb3Zlcm5hbmNlTW9kZRI5Chl0dXJpbmdfbWNwX2JyaWRnZV9lbmFibGVkGAggAS'
+    'gIUhZ0dXJpbmdNY3BCcmlkZ2VFbmFibGVkEjQKFmVwaGVtZXJhbF9zZXNzaW9uX21vZGUYCSAB'
+    'KAhSFGVwaGVtZXJhbFNlc3Npb25Nb2Rl');
 
 @$core.Deprecated('Use jobAttachmentDescriptor instead')
 const JobAttachment$json = {
@@ -695,6 +765,21 @@ const WorkerCapabilities$json = {
       '5': 9,
       '10': 'defaultLocalEngineId'
     },
+    {
+      '1': 'advertised_harness_profiles',
+      '3': 13,
+      '4': 3,
+      '5': 11,
+      '6': '.turing.v1.AdvertisedHarnessProfile',
+      '10': 'advertisedHarnessProfiles'
+    },
+    {
+      '1': 'supports_agent_harnesses',
+      '3': 14,
+      '4': 1,
+      '5': 8,
+      '10': 'supportsAgentHarnesses'
+    },
   ],
 };
 
@@ -712,7 +797,9 @@ final $typed_data.Uint8List workerCapabilitiesDescriptor = $convert.base64Decode
     'JtYXhUb29sQ2FsbHNQZXJSdW4SLgoTbWF4X3Rvb2xfaXRlcmF0aW9ucxgKIAEoBVIRbWF4VG9v'
     'bEl0ZXJhdGlvbnMSMQoUc3VwcG9ydHNfYXR0YWNobWVudHMYCyABKAhSE3N1cHBvcnRzQXR0YW'
     'NobWVudHMSNQoXZGVmYXVsdF9sb2NhbF9lbmdpbmVfaWQYDCABKAlSFGRlZmF1bHRMb2NhbEVu'
-    'Z2luZUlk');
+    'Z2luZUlkEmMKG2FkdmVydGlzZWRfaGFybmVzc19wcm9maWxlcxgNIAMoCzIjLnR1cmluZy52MS'
+    '5BZHZlcnRpc2VkSGFybmVzc1Byb2ZpbGVSGWFkdmVydGlzZWRIYXJuZXNzUHJvZmlsZXMSOAoY'
+    'c3VwcG9ydHNfYWdlbnRfaGFybmVzc2VzGA4gASgIUhZzdXBwb3J0c0FnZW50SGFybmVzc2Vz');
 
 @$core.Deprecated('Use runtimeWorkerReadyDescriptor instead')
 const RuntimeWorkerReady$json = {

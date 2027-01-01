@@ -14,6 +14,7 @@ import (
 	"time"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/harness"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/mcp"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/memory"
@@ -157,6 +158,8 @@ type GeneralAssistant struct {
 	localProviders       map[string]llm.Provider
 	defaultLocalEngineID string
 	externalAgents       ExternalAgentProviderFunc
+	harnesses            *harness.Registry
+	harnessMCPBridge     *harness.MCPBridgeConfig
 	messages             MessageClient
 	tools                *GeneralAssistantTools
 	recall               ContextRecaller
@@ -434,6 +437,9 @@ func (a *GeneralAssistant) Execute(ctx context.Context, job *turingv1.AgentJob, 
 	}
 	if err := emit(messageEvent(job, turingv1.TuringEventType_TURING_EVENT_TYPE_MESSAGE_STARTED, map[string]any{"messageId": job.GetAssistantMessageId(), "role": "assistant"})); err != nil {
 		return err
+	}
+	if job.GetAgentHarness() != nil {
+		return a.executeAgentHarness(ctx, job, messages, emit)
 	}
 	trimmed := strings.TrimSpace(job.GetUserText())
 	if handled, err := a.tryDebugTool(ctx, job, trimmed, emit); handled || err != nil {

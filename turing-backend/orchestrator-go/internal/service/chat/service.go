@@ -246,6 +246,9 @@ func (s *Server) SendMessage(req *turingv1.SendMessageRequest, stream turingv1.C
 				return modelResolver.RoutableDefaultModelForEngine(backendegress.LocalProvider, engineID, configured)
 			}
 		}
+		if harnessResolver, ok := s.runtime.(harnessRemoteEndpointHostResolver); ok {
+			input.ResolveHarnessRemoteEndpointHost = harnessResolver.HarnessRemoteEndpointHost
+		}
 	}
 	if input.TeamRoster, input.TeamContinuation, input.DeferredMCPAllowed, err = s.teamRosterFor(ctx, input); err != nil {
 		return err
@@ -580,6 +583,10 @@ func mapEnqueueError(ctx context.Context, err error) error {
 	if errors.Is(err, repository.ErrAttachmentInvalid) ||
 		errors.Is(err, repository.ErrAttachmentExpired) ||
 		errors.Is(err, repository.ErrAttachmentMessageLimitExceeded) {
+		return status.Error(codes.FailedPrecondition, err.Error())
+	}
+	if errors.Is(err, repository.ErrAgentHarnessDisabled) ||
+		errors.Is(err, repository.ErrAgentHarnessAttachmentsUnsupported) {
 		return status.Error(codes.FailedPrecondition, err.Error())
 	}
 	if errors.Is(err, repository.ErrRemoteEgressConsentRequired) ||

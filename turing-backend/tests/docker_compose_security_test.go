@@ -130,6 +130,9 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		// engine.
 		"TURING_LOCAL_ENGINE_API_KEY:",
 		"TURING_DS4_API_KEY:",
+		// Harness profile command specs belong strictly to workers; the
+		// orchestrator only gates TURING_AGENT_HARNESS_ENABLED.
+		"TURING_HARNESS_PROFILES_JSON:",
 	)
 
 	agent := composeServiceBlock(t, compose, "turing-agent-runtime-general")
@@ -209,6 +212,8 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 		"TURING_XTOOLS_CONTAINER_PIDS_LIMIT:",
 		"TURING_XTOOLS_CONTAINER_TMPFS_MB:",
 		"TURING_XTOOLS_CONTAINER_NETWORK:",
+		// Agent harness feature gating belongs strictly to the orchestrator.
+		"TURING_AGENT_HARNESS_ENABLED:",
 	)
 
 	system := composeServiceBlock(t, compose, "turing-mcp-system")
@@ -428,6 +433,8 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_XTOOLS_CONTAINER_PIDS_LIMIT",
 			"TURING_XTOOLS_CONTAINER_TMPFS_MB",
 			"TURING_XTOOLS_CONTAINER_NETWORK",
+			// Opt-in external agent harness provider routing (orchestrator only).
+			"TURING_AGENT_HARNESS_ENABLED",
 		},
 		"turing-agent-runtime-general": {
 			"TURING_RUNTIME_TOKEN",
@@ -479,6 +486,7 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"OPENAI_MAX_OUTPUT_TOKENS",
 			"OPENAI_VISION_ENABLED",
 			"TURING_AGENT_API_KEYS",
+			"TURING_HARNESS_PROFILES_JSON",
 		},
 		"turing-mcp-system": {
 			"MCP_SYSTEM_TOKEN_GENERAL",

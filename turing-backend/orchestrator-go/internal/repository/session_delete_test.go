@@ -614,6 +614,8 @@ func TestDeleteSessionRemovesEverythingItProduced(t *testing.T) {
 		{"agent_runs", `SELECT COUNT(*) FROM agent_runs WHERE session_id = ?`},
 		{"events", `SELECT COUNT(*) FROM events WHERE session_id = ?`},
 		{"session_external_agent", `SELECT COUNT(*) FROM session_external_agent WHERE session_id = ?`},
+		{"session_local_engine", `SELECT COUNT(*) FROM session_local_engine WHERE session_id = ?`},
+		{"session_agent_harnesses", `SELECT COUNT(*) FROM session_agent_harnesses WHERE session_id = ?`},
 	} {
 		if got := countRows(t, repo, check.query, enqueued.SessionID); got != 0 {
 			t.Fatalf("%s still has %d rows for the deleted session", check.table, got)

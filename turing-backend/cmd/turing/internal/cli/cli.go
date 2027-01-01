@@ -80,6 +80,9 @@ Commands:
                              it from standard input, or asks with typing hidden at a terminal)
   engine check               prove the configured engine works for Turing from inside the runtime:
                              it answers, lists the model, streams a reply and calls a tool
+  harness detect [--json]    discover installed external agent harness CLIs (claude, codex, copilot,
+                             antigravity) on this machine without executing them and print example
+                             TURING_HARNESS_PROFILES_JSON configuration
   export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox] [--key-stdin]
                              stream allowlisted chat sessions and memory vault files to an open
                              JSONL file (mode 0600) with no secrets, tokens, or approval IDs
@@ -163,6 +166,8 @@ type Env struct {
 	BridgeGateway func(ctx context.Context) (string, error)
 	// Machine reads this computer's operating system, memory and GPUs.
 	Machine machine.Reader
+	// LookPath optionally overrides exec.LookPath for deterministic CLI tests.
+	LookPath func(string) (string, error)
 }
 
 // OSEnv is the Env for this process.
@@ -254,6 +259,8 @@ func Main(args []string, env Env) int {
 		return 0
 	case "engine":
 		return env.engine(ctx, rest)
+	case "harness":
+		return env.harness(ctx, rest)
 	case "setup":
 		return env.setup(ctx, rest)
 	case "export":

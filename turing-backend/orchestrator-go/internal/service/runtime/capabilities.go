@@ -11,9 +11,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/harnessproto"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/runoutcome"
 	agentsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/agents"
@@ -56,6 +58,8 @@ type registeredWorkerCapabilities struct {
 	maxToolIterations           int
 	supportsAttachments         bool
 	defaultLocalEngineID        string
+	supportsAgentHarnesses      bool
+	advertisedHarnessProfiles   []repository.AdvertisedHarnessProfile
 }
 
 func cloneRegisteredWorkerCapabilities(input *registeredWorkerCapabilities) *registeredWorkerCapabilities {
@@ -74,6 +78,8 @@ func cloneRegisteredWorkerCapabilities(input *registeredWorkerCapabilities) *reg
 		maxToolIterations:           input.maxToolIterations,
 		supportsAttachments:         input.supportsAttachments,
 		defaultLocalEngineID:        input.defaultLocalEngineID,
+		supportsAgentHarnesses:      input.supportsAgentHarnesses,
+		advertisedHarnessProfiles:   append([]repository.AdvertisedHarnessProfile(nil), input.advertisedHarnessProfiles...),
 	}
 	for value := range input.agentIDs {
 		cloned.agentIDs[value] = struct{}{}
@@ -105,8 +111,13 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 		}
 		agentIDs[name] = struct{}{}
 	}
-	if len(snapshot.GetModels()) == 0 && len(snapshot.GetExternalAgentCredentialRefs()) == 0 {
-		return nil, nil, fmt.Errorf("at least one model or external-agent credential ref is required")
+	if len(snapshot.GetAdvertisedHarnessProfiles()) > 0 && !snapshot.GetSupportsAgentHarnesses() {
+		return nil, nil, fmt.Errorf("advertised_harness_profiles requires supports_agent_harnesses=true")
+	}
+	if len(snapshot.GetModels()) == 0 &&
+		len(snapshot.GetExternalAgentCredentialRefs()) == 0 &&
+		(!snapshot.GetSupportsAgentHarnesses() || len(snapshot.GetAdvertisedHarnessProfiles()) == 0) {
+		return nil, nil, fmt.Errorf("at least one model, external-agent credential ref, or advertised harness profile is required")
 	}
 	models := make([]registeredModelCapability, 0, len(snapshot.GetModels()))
 	seenModels := make(map[string]struct{}, len(snapshot.GetModels()))
@@ -211,6 +222,10 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 			return nil, nil, fmt.Errorf("default_local_engine_id: %w", err)
 		}
 	}
+	advertisedHarnessProfiles, err := decodeAdvertisedHarnessProfiles(snapshot.GetAdvertisedHarnessProfiles())
+	if err != nil {
+		return nil, nil, err
+	}
 	return &registeredWorkerCapabilities{
 		models:                      models,
 		agentIDs:                    agentIDs,
@@ -223,7 +238,97 @@ func decodeWorkerCapabilities(snapshot *turingv1.WorkerCapabilities) (*registere
 		maxToolIterations:           int(snapshot.GetMaxToolIterations()),
 		supportsAttachments:         snapshot.GetSupportsAttachments(),
 		defaultLocalEngineID:        defaultLocalEngineID,
+		supportsAgentHarnesses:      snapshot.GetSupportsAgentHarnesses(),
+		advertisedHarnessProfiles:   advertisedHarnessProfiles,
 	}, discovered, nil
+}
+
+func decodeAdvertisedHarnessProfiles(raw []*turingv1.AdvertisedHarnessProfile) ([]repository.AdvertisedHarnessProfile, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	if len(raw) > 64 {
+		return nil, fmt.Errorf("advertised_harness_profiles exceeds 64 entries")
+	}
+	seen := make(map[string]struct{}, len(raw))
+	out := make([]repository.AdvertisedHarnessProfile, 0, len(raw))
+	for _, item := range raw {
+		if item == nil {
+			return nil, fmt.Errorf("advertised harness profile entry is required")
+		}
+		profileID := item.GetProfileId()
+		if err := backendegress.ValidateHarnessProfileID(profileID); err != nil {
+			return nil, fmt.Errorf("advertised harness profile: %w", err)
+		}
+		key := strings.ToLower(profileID)
+		if _, dup := seen[key]; dup {
+			return nil, fmt.Errorf("advertised harness profile_id %q is duplicated", profileID)
+		}
+		seen[key] = struct{}{}
+		vendor, err := harnessproto.VendorToString(item.GetVendor())
+		if err != nil {
+			return nil, fmt.Errorf("advertised harness profile %q: vendor is unsupported", profileID)
+		}
+		transport, err := harnessproto.TransportToString(item.GetTransport())
+		if err != nil {
+			return nil, fmt.Errorf("advertised harness profile %q: transport is unsupported", profileID)
+		}
+		if !backendegress.ValidHarnessVendorTransport(vendor, transport) {
+			return nil, fmt.Errorf("advertised harness profile %q: vendor %q does not support transport %q", profileID, vendor, transport)
+		}
+		displayName := strings.TrimSpace(item.GetDisplayName())
+		if displayName == "" || !utf8.ValidString(displayName) || len(displayName) > 128 {
+			return nil, fmt.Errorf("advertised harness profile %q: display_name is invalid", profileID)
+		}
+		defaultModel := strings.TrimSpace(item.GetDefaultModel())
+		if err := backendegress.ValidateHarnessModelOverride(defaultModel); err != nil {
+			return nil, fmt.Errorf("advertised harness profile %q default_model: %w", profileID, err)
+		}
+		endpointHost := strings.TrimSpace(item.GetEndpointHost())
+		if transport == backendegress.HarnessTransportHTTPACP {
+			if err := backendegress.ValidateHarnessRemoteEndpointHost(endpointHost); err != nil {
+				return nil, fmt.Errorf("advertised harness profile %q endpoint_host: %w", profileID, err)
+			}
+		} else if endpointHost != "" {
+			return nil, fmt.Errorf("advertised harness profile %q: endpoint_host applies only to http_acp transport", profileID)
+		}
+		out = append(out, repository.AdvertisedHarnessProfile{
+			ProfileID:             profileID,
+			Vendor:                vendor,
+			Transport:             transport,
+			DisplayName:           displayName,
+			DefaultModel:          defaultModel,
+			SupportsTuringMCPOnly: item.GetSupportsTuringMcpOnly(),
+			EndpointHost:          endpointHost,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ProfileID < out[j].ProfileID })
+	return out, nil
+}
+
+func harnessProfileMatches(prof repository.AdvertisedHarnessProfile, profileID, vendor, transport, governanceMode, remoteEndpointHost string) bool {
+	if prof.ProfileID != profileID || prof.Vendor != vendor || prof.Transport != transport {
+		return false
+	}
+	if transport == backendegress.HarnessTransportHTTPACP && remoteEndpointHost != "" && prof.EndpointHost != remoteEndpointHost {
+		return false
+	}
+	if governanceMode == backendegress.HarnessGovernanceTuringMCPOnly && !prof.SupportsTuringMCPOnly {
+		return false
+	}
+	return true
+}
+
+func workerSupportsHarnessRoute(capabilities *registeredWorkerCapabilities, route repository.RoutingRequirements) bool {
+	if capabilities == nil || !capabilities.supportsAgentHarnesses {
+		return false
+	}
+	for _, prof := range capabilities.advertisedHarnessProfiles {
+		if harnessProfileMatches(prof, route.AgentHarnessProfileID, route.AgentHarnessVendor, route.AgentHarnessTransport, route.AgentHarnessGovernanceMode, route.AgentHarnessRemoteEndpointHost) {
+			return true
+		}
+	}
+	return false
 }
 
 func validateModelLocalEngineMetadata(provider, engineID string, kind turingv1.LocalEngineKind) error {
@@ -398,7 +503,8 @@ const (
 func routeNeedsEgressAwareWorker(route repository.RoutingRequirements) bool {
 	return route.RemoteEgressDecision ||
 		route.ModelProvider == "openai_compatible" ||
-		route.ExternalAgent
+		route.ExternalAgent ||
+		route.AgentHarness
 }
 
 func effectiveModelCapabilities(model registeredModelCapability) repository.ProviderCapabilityRecord {
@@ -447,7 +553,14 @@ func workerCapabilitiesSupportRoute(capabilities *registeredWorkerCapabilities, 
 	if _, ok := capabilities.agentIDs[route.AgentID]; !ok {
 		return false
 	}
-	if route.ExternalAgent {
+	if route.AgentHarness {
+		if route.RequiresAttachments || route.RequiresVision {
+			return false
+		}
+		if !workerSupportsHarnessRoute(capabilities, route) {
+			return false
+		}
+	} else if route.ExternalAgent {
 		if _, ok := capabilities.externalAgentCredentialRefs[route.ExternalAgentCredentialRef]; !ok ||
 			(route.RequiresVision && !route.ExternalAgentSupportsVision) {
 			return false
@@ -809,6 +922,9 @@ func (s *Server) LocalEngines() []*turingv1.LocalEngineDescriptor {
 // refreshes on connected workers or external agents never rewrite an
 // already-frozen snapshot.
 func (s *Server) ResolveRouteCapabilities(route repository.RoutingRequirements) *repository.ProviderCapabilityRecord {
+	if route.AgentHarness {
+		return nil
+	}
 	if route.ExternalAgent {
 		return route.ExternalAgentCapabilities.Clone()
 	}
@@ -890,7 +1006,123 @@ func (s *Server) LiveToolNames() []string {
 	return tools
 }
 
+// AdvertisedHarnessProfiles returns deduplicated harness profile metadata
+// advertised by live egress-aware workers, keyed by exact (profile_id, vendor,
+// transport, endpoint_host) tuple so conflicting workers never synthesize an
+// unroutable combination.
+func (s *Server) AdvertisedHarnessProfiles() []repository.AdvertisedHarnessProfile {
+	type profileKey struct {
+		profileID    string
+		vendor       string
+		transport    string
+		endpointHost string
+	}
+	byKey := make(map[profileKey]repository.AdvertisedHarnessProfile)
+	for _, candidate := range s.liveRoutingCandidates(time.Now().UTC()) {
+		if !candidate.capabilities.supportsAgentHarnesses ||
+			candidate.capabilities.remoteEgressDecisionVersion < repository.RunEgressDecisionVersion {
+			continue
+		}
+		for _, prof := range candidate.capabilities.advertisedHarnessProfiles {
+			key := profileKey{
+				profileID:    prof.ProfileID,
+				vendor:       prof.Vendor,
+				transport:    prof.Transport,
+				endpointHost: prof.EndpointHost,
+			}
+			existing, ok := byKey[key]
+			if !ok {
+				byKey[key] = prof
+				continue
+			}
+			if prof.SupportsTuringMCPOnly {
+				existing.SupportsTuringMCPOnly = true
+			}
+			if existing.DefaultModel == "" && prof.DefaultModel != "" {
+				existing.DefaultModel = prof.DefaultModel
+			}
+			byKey[key] = existing
+		}
+	}
+	out := make([]repository.AdvertisedHarnessProfile, 0, len(byKey))
+	for _, prof := range byKey {
+		out = append(out, prof)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].ProfileID != out[j].ProfileID {
+			return out[i].ProfileID < out[j].ProfileID
+		}
+		if out[i].Vendor != out[j].Vendor {
+			return out[i].Vendor < out[j].Vendor
+		}
+		if out[i].Transport != out[j].Transport {
+			return out[i].Transport < out[j].Transport
+		}
+		return out[i].EndpointHost < out[j].EndpointHost
+	})
+	return out
+}
+
+// HarnessProfileAvailable reports whether at least one live egress-aware worker
+// can currently execute a harness with the given profile, vendor, transport,
+// and governance mode.
+func (s *Server) HarnessProfileAvailable(profileID, vendor, transport, governanceMode string) bool {
+	if !s.agentHarnessEnabled() {
+		return false
+	}
+	for _, candidate := range s.liveRoutingCandidates(time.Now().UTC()) {
+		if !candidate.capabilities.supportsAgentHarnesses ||
+			candidate.capabilities.remoteEgressDecisionVersion < repository.RunEgressDecisionVersion {
+			continue
+		}
+		for _, prof := range candidate.capabilities.advertisedHarnessProfiles {
+			if harnessProfileMatches(prof, profileID, vendor, transport, governanceMode, "") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// HarnessRemoteEndpointHost returns the unambiguous remote endpoint_host for
+// an http_acp profile advertised by live egress-aware workers, or "" when no
+// worker advertises it or multiple workers disagree on the remote recipient
+// host (failing closed so consent never binds an ambiguous remote recipient).
+func (s *Server) HarnessRemoteEndpointHost(profileID, vendor, transport string) string {
+	if transport != backendegress.HarnessTransportHTTPACP {
+		return ""
+	}
+	resolved := ""
+	for _, candidate := range s.liveRoutingCandidates(time.Now().UTC()) {
+		if !candidate.capabilities.supportsAgentHarnesses ||
+			candidate.capabilities.remoteEgressDecisionVersion < repository.RunEgressDecisionVersion {
+			continue
+		}
+		for _, prof := range candidate.capabilities.advertisedHarnessProfiles {
+			if prof.ProfileID != profileID || prof.Vendor != vendor || prof.Transport != transport || prof.EndpointHost == "" {
+				continue
+			}
+			if resolved == "" {
+				resolved = prof.EndpointHost
+			} else if resolved != prof.EndpointHost {
+				return ""
+			}
+		}
+	}
+	return resolved
+}
+
+func (s *Server) agentHarnessEnabled() bool {
+	s.dispatchMu.RLock()
+	enabled := s.dispatch.AgentHarnessEnabled
+	s.dispatchMu.RUnlock()
+	return enabled
+}
+
 func (s *Server) matchingRoutingCandidates(route repository.RoutingRequirements) []routingCandidate {
+	if route.AgentHarness && !s.agentHarnessEnabled() {
+		return nil
+	}
 	candidates := s.liveRoutingCandidates(time.Now().UTC())
 	return filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 		if _, ok := capabilities.agentIDs[route.AgentID]; !ok {
@@ -906,7 +1138,14 @@ func (s *Server) matchingRoutingCandidates(route repository.RoutingRequirements)
 		if route.RequiresAttachments && !capabilities.supportsAttachments {
 			return false
 		}
-		if route.ExternalAgent {
+		if route.AgentHarness {
+			if route.RequiresAttachments || route.RequiresVision {
+				return false
+			}
+			if !workerSupportsHarnessRoute(capabilities, route) {
+				return false
+			}
+		} else if route.ExternalAgent {
 			if _, ok := capabilities.externalAgentCredentialRefs[route.ExternalAgentCredentialRef]; !ok {
 				return false
 			}
@@ -1414,6 +1653,8 @@ func routingRequirementLabel(kind turingv1.RoutingRequirementKind) string {
 		return "max output tokens"
 	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE:
 		return "local engine"
+	case turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_AGENT_HARNESS:
+		return "agent harness"
 	default:
 		return "routing capability"
 	}
@@ -1435,6 +1676,12 @@ func routingRequirementsFingerprint(route repository.RoutingRequirements) string
 		strconv.FormatBool(route.ExternalAgent),
 		route.ExternalAgentCredentialRef,
 		strconv.FormatBool(route.ExternalAgentSupportsVision),
+		strconv.FormatBool(route.AgentHarness),
+		route.AgentHarnessVendor,
+		route.AgentHarnessTransport,
+		route.AgentHarnessProfileID,
+		route.AgentHarnessGovernanceMode,
+		route.AgentHarnessRemoteEndpointHost,
 		strconv.Itoa(route.MinimumTeamProtocolVersion),
 		strconv.FormatBool(route.RequiresAttachments),
 		strconv.FormatBool(route.RequiresVision),
@@ -1510,7 +1757,36 @@ func (s *Server) ValidateRouting(ctx context.Context, route repository.RoutingRe
 			)
 		}
 	}
-	if route.ExternalAgent {
+	if route.AgentHarness {
+		if !s.agentHarnessEnabled() {
+			return routingUnavailable(
+				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_AGENT_HARNESS,
+				"agent_harnesses_disabled",
+				nil,
+			)
+		}
+		if route.RequiresAttachments || route.RequiresVision {
+			return routingUnavailable(
+				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_ATTACHMENTS,
+				"agent_harness_attachments_unsupported",
+				nil,
+			)
+		}
+		candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
+			return workerSupportsHarnessRoute(capabilities, route)
+		})
+		if len(candidates) == 0 {
+			requested := route.AgentHarnessProfileID
+			if route.AgentHarnessVendor != "" && route.AgentHarnessTransport != "" {
+				requested = fmt.Sprintf("%s (%s/%s, %s)", route.AgentHarnessProfileID, route.AgentHarnessVendor, route.AgentHarnessTransport, route.AgentHarnessGovernanceMode)
+			}
+			return routingUnavailable(
+				turingv1.RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_AGENT_HARNESS,
+				requested,
+				s.availableHarnessProfiles(),
+			)
+		}
+	} else if route.ExternalAgent {
 		candidates = filterRoutingCandidates(candidates, func(capabilities *registeredWorkerCapabilities) bool {
 			_, ok := capabilities.externalAgentCredentialRefs[route.ExternalAgentCredentialRef]
 			return ok
@@ -1857,6 +2133,19 @@ func (s *Server) availableTools() []string {
 func (s *Server) availableCapacities() []string {
 	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
 		return []string{strconv.Itoa(capabilities.maxConcurrentRuns)}
+	})
+}
+
+func (s *Server) availableHarnessProfiles() []string {
+	return collectAvailable(s, func(capabilities *registeredWorkerCapabilities) []string {
+		if !capabilities.supportsAgentHarnesses {
+			return nil
+		}
+		values := make([]string, 0, len(capabilities.advertisedHarnessProfiles))
+		for _, prof := range capabilities.advertisedHarnessProfiles {
+			values = append(values, prof.ProfileID)
+		}
+		return values
 	})
 }
 

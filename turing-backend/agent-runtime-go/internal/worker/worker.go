@@ -85,7 +85,11 @@ type Options struct {
 	// DefaultLocalEngineID names this worker's default local engine ("ollama",
 	// "ds4", or "openai").
 	DefaultLocalEngineID string
-	NewRegistrationID    func() (string, error)
+	// SupportsAgentHarnesses and AdvertisedHarnessProfiles declare the
+	// host-configured external agent harness profiles this worker can execute.
+	SupportsAgentHarnesses    bool
+	AdvertisedHarnessProfiles []*turingv1.AdvertisedHarnessProfile
+	NewRegistrationID         func() (string, error)
 
 	// DiscoverTools enumerates the tools this worker can execute, reported to the
 	// orchestrator on every connect. The orchestrator persists the snapshot as
@@ -626,6 +630,20 @@ func cloneCredentialRefs(refs []string) []string {
 	return cloned
 }
 
+func cloneAdvertisedHarnessProfiles(profiles []*turingv1.AdvertisedHarnessProfile) []*turingv1.AdvertisedHarnessProfile {
+	if len(profiles) == 0 {
+		return nil
+	}
+	cloned := make([]*turingv1.AdvertisedHarnessProfile, 0, len(profiles))
+	for _, prof := range profiles {
+		if prof == nil {
+			continue
+		}
+		cloned = append(cloned, proto.Clone(prof).(*turingv1.AdvertisedHarnessProfile))
+	}
+	return cloned
+}
+
 func (w *Worker) Run(ctx context.Context) error {
 	if w.client == nil {
 		return fmt.Errorf("%w: runtime client is required", ErrInvalidConfig)
@@ -644,7 +662,9 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 	modernRegistration := len(w.options.Models) > 0 ||
 		len(w.options.ExternalAgentCredentialRefs) > 0 ||
-		w.options.SupportsExternalAgents
+		w.options.SupportsExternalAgents ||
+		w.options.SupportsAgentHarnesses ||
+		len(w.options.AdvertisedHarnessProfiles) > 0
 	registrationID := ""
 	if modernRegistration {
 		var err error
@@ -729,6 +749,8 @@ func (w *Worker) Run(ctx context.Context) error {
 			MaxToolIterations:           w.options.MaxToolIterations,
 			SupportsAttachments:         w.options.SupportsAttachments,
 			DefaultLocalEngineId:        w.options.DefaultLocalEngineID,
+			SupportsAgentHarnesses:      w.options.SupportsAgentHarnesses || len(w.options.AdvertisedHarnessProfiles) > 0,
+			AdvertisedHarnessProfiles:   cloneAdvertisedHarnessProfiles(w.options.AdvertisedHarnessProfiles),
 		}
 	}
 	if err := w.send(streamCtx, stream, &turingv1.RuntimeUpdate{Update: &turingv1.RuntimeUpdate_WorkerReady{WorkerReady: ready}}, nil); err != nil {
@@ -987,6 +1009,8 @@ func (w *Worker) refreshMCPRegistry(
 					MaxToolIterations:           w.options.MaxToolIterations,
 					SupportsAttachments:         w.options.SupportsAttachments,
 					DefaultLocalEngineId:        w.options.DefaultLocalEngineID,
+					SupportsAgentHarnesses:      w.options.SupportsAgentHarnesses || len(w.options.AdvertisedHarnessProfiles) > 0,
+					AdvertisedHarnessProfiles:   cloneAdvertisedHarnessProfiles(w.options.AdvertisedHarnessProfiles),
 				},
 			},
 		},

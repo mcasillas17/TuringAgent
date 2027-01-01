@@ -222,6 +222,8 @@ var table = []Key{
 	wiring("TURING_XTOOLS_CONTAINER_PIDS_LIMIT", Number),
 	wiring("TURING_XTOOLS_CONTAINER_TMPFS_MB", Number),
 	wiring("TURING_XTOOLS_CONTAINER_NETWORK", Choice).withChoices("none"),
+	wiring("TURING_AGENT_HARNESS_ENABLED", Boolean),
+	wiring("TURING_HARNESS_PROFILES_JSON", Text),
 }
 
 func (k Key) clone() Key {

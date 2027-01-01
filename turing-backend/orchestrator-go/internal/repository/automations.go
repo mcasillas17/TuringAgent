@@ -884,7 +884,8 @@ func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defau
 			})
 			if resolveErr != nil {
 				if errors.Is(resolveErr, ErrExternalAgentBaseURLInsecure) ||
-					errors.Is(resolveErr, ErrExternalAgentBaseURLInvalid) {
+					errors.Is(resolveErr, ErrExternalAgentBaseURLInvalid) ||
+					errors.Is(resolveErr, ErrAgentHarnessDisabled) {
 					result, updateErr := tx.ExecContext(ctx, `
 						UPDATE automations
 						SET next_due_at = ?, updated_at = ?
@@ -927,7 +928,7 @@ func (r *Repository) ClaimDueAutomation(ctx context.Context, at time.Time, defau
 			requirements = resolved.requirements
 		}
 	}
-	if requirements.ModelProvider == "openai_compatible" {
+	if requirements.ModelProvider == "openai_compatible" || requirements.AgentHarness {
 		result, updateErr := tx.ExecContext(ctx, `
 			UPDATE automations
 			SET next_due_at = ?, updated_at = ?

@@ -328,6 +328,7 @@ const (
 	RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_REASONING                 RoutingRequirementKind = 12
 	RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_MAX_OUTPUT                RoutingRequirementKind = 13
 	RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE              RoutingRequirementKind = 14
+	RoutingRequirementKind_ROUTING_REQUIREMENT_KIND_AGENT_HARNESS             RoutingRequirementKind = 15
 )
 
 // Enum value maps for RoutingRequirementKind.
@@ -348,6 +349,7 @@ var (
 		12: "ROUTING_REQUIREMENT_KIND_REASONING",
 		13: "ROUTING_REQUIREMENT_KIND_MAX_OUTPUT",
 		14: "ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE",
+		15: "ROUTING_REQUIREMENT_KIND_AGENT_HARNESS",
 	}
 	RoutingRequirementKind_value = map[string]int32{
 		"ROUTING_REQUIREMENT_KIND_UNSPECIFIED":               0,
@@ -365,6 +367,7 @@ var (
 		"ROUTING_REQUIREMENT_KIND_REASONING":                 12,
 		"ROUTING_REQUIREMENT_KIND_MAX_OUTPUT":                13,
 		"ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE":              14,
+		"ROUTING_REQUIREMENT_KIND_AGENT_HARNESS":             15,
 	}
 )
 
@@ -2340,9 +2343,18 @@ type RemoteEgressDisclosure struct {
 	RemoteMcpDeferredPolling bool `protobuf:"varint,18,opt,name=remote_mcp_deferred_polling,json=remoteMcpDeferredPolling,proto3" json:"remote_mcp_deferred_polling,omitempty"`
 	// Explicit summary of staged attachments (counts by kind and sanitized
 	// metadata) that would leave the machine on this run (MOD-001/MOD-002/MOD-003).
-	Attachments   *AttachmentEgressDisclosure `protobuf:"bytes,19,opt,name=attachments,proto3" json:"attachments,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Attachments *AttachmentEgressDisclosure `protobuf:"bytes,19,opt,name=attachments,proto3" json:"attachments,omitempty"`
+	// External agent harness disclosure fields (non-empty only when the
+	// conversation is routed to a configured AgentHarness).
+	AgentHarnessId               string `protobuf:"bytes,20,opt,name=agent_harness_id,json=agentHarnessId,proto3" json:"agent_harness_id,omitempty"`
+	AgentHarnessVendor           string `protobuf:"bytes,21,opt,name=agent_harness_vendor,json=agentHarnessVendor,proto3" json:"agent_harness_vendor,omitempty"`
+	AgentHarnessProfileId        string `protobuf:"bytes,22,opt,name=agent_harness_profile_id,json=agentHarnessProfileId,proto3" json:"agent_harness_profile_id,omitempty"`
+	AgentHarnessGovernanceMode   string `protobuf:"bytes,23,opt,name=agent_harness_governance_mode,json=agentHarnessGovernanceMode,proto3" json:"agent_harness_governance_mode,omitempty"`
+	AgentHarnessEphemeralSession bool   `protobuf:"varint,24,opt,name=agent_harness_ephemeral_session,json=agentHarnessEphemeralSession,proto3" json:"agent_harness_ephemeral_session,omitempty"`
+	AgentHarnessMcpBridgeEnabled bool   `protobuf:"varint,25,opt,name=agent_harness_mcp_bridge_enabled,json=agentHarnessMcpBridgeEnabled,proto3" json:"agent_harness_mcp_bridge_enabled,omitempty"`
+	AgentHarnessTransport        string `protobuf:"bytes,26,opt,name=agent_harness_transport,json=agentHarnessTransport,proto3" json:"agent_harness_transport,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *RemoteEgressDisclosure) Reset() {
@@ -2506,6 +2518,55 @@ func (x *RemoteEgressDisclosure) GetAttachments() *AttachmentEgressDisclosure {
 		return x.Attachments
 	}
 	return nil
+}
+
+func (x *RemoteEgressDisclosure) GetAgentHarnessId() string {
+	if x != nil {
+		return x.AgentHarnessId
+	}
+	return ""
+}
+
+func (x *RemoteEgressDisclosure) GetAgentHarnessVendor() string {
+	if x != nil {
+		return x.AgentHarnessVendor
+	}
+	return ""
+}
+
+func (x *RemoteEgressDisclosure) GetAgentHarnessProfileId() string {
+	if x != nil {
+		return x.AgentHarnessProfileId
+	}
+	return ""
+}
+
+func (x *RemoteEgressDisclosure) GetAgentHarnessGovernanceMode() string {
+	if x != nil {
+		return x.AgentHarnessGovernanceMode
+	}
+	return ""
+}
+
+func (x *RemoteEgressDisclosure) GetAgentHarnessEphemeralSession() bool {
+	if x != nil {
+		return x.AgentHarnessEphemeralSession
+	}
+	return false
+}
+
+func (x *RemoteEgressDisclosure) GetAgentHarnessMcpBridgeEnabled() bool {
+	if x != nil {
+		return x.AgentHarnessMcpBridgeEnabled
+	}
+	return false
+}
+
+func (x *RemoteEgressDisclosure) GetAgentHarnessTransport() string {
+	if x != nil {
+		return x.AgentHarnessTransport
+	}
+	return ""
 }
 
 type AttachmentEgressDisclosure struct {
@@ -3326,8 +3387,16 @@ type RunEgressDecision struct {
 	ImageAttachmentCount          int32  `protobuf:"varint,24,opt,name=image_attachment_count,json=imageAttachmentCount,proto3" json:"image_attachment_count,omitempty"`
 	AudioAttachmentCount          int32  `protobuf:"varint,25,opt,name=audio_attachment_count,json=audioAttachmentCount,proto3" json:"audio_attachment_count,omitempty"`
 	FileAttachmentCount           int32  `protobuf:"varint,26,opt,name=file_attachment_count,json=fileAttachmentCount,proto3" json:"file_attachment_count,omitempty"`
-	unknownFields                 protoimpl.UnknownFields
-	sizeCache                     protoimpl.SizeCache
+	// External agent harness bindings frozen into the run-owned egress decision.
+	AgentHarnessId               string `protobuf:"bytes,27,opt,name=agent_harness_id,json=agentHarnessId,proto3" json:"agent_harness_id,omitempty"`
+	AgentHarnessVendor           string `protobuf:"bytes,28,opt,name=agent_harness_vendor,json=agentHarnessVendor,proto3" json:"agent_harness_vendor,omitempty"`
+	AgentHarnessProfileId        string `protobuf:"bytes,29,opt,name=agent_harness_profile_id,json=agentHarnessProfileId,proto3" json:"agent_harness_profile_id,omitempty"`
+	AgentHarnessGovernanceMode   string `protobuf:"bytes,30,opt,name=agent_harness_governance_mode,json=agentHarnessGovernanceMode,proto3" json:"agent_harness_governance_mode,omitempty"`
+	AgentHarnessEphemeralSession bool   `protobuf:"varint,31,opt,name=agent_harness_ephemeral_session,json=agentHarnessEphemeralSession,proto3" json:"agent_harness_ephemeral_session,omitempty"`
+	AgentHarnessMcpBridgeEnabled bool   `protobuf:"varint,32,opt,name=agent_harness_mcp_bridge_enabled,json=agentHarnessMcpBridgeEnabled,proto3" json:"agent_harness_mcp_bridge_enabled,omitempty"`
+	AgentHarnessTransport        string `protobuf:"bytes,33,opt,name=agent_harness_transport,json=agentHarnessTransport,proto3" json:"agent_harness_transport,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *RunEgressDecision) Reset() {
@@ -3540,6 +3609,55 @@ func (x *RunEgressDecision) GetFileAttachmentCount() int32 {
 		return x.FileAttachmentCount
 	}
 	return 0
+}
+
+func (x *RunEgressDecision) GetAgentHarnessId() string {
+	if x != nil {
+		return x.AgentHarnessId
+	}
+	return ""
+}
+
+func (x *RunEgressDecision) GetAgentHarnessVendor() string {
+	if x != nil {
+		return x.AgentHarnessVendor
+	}
+	return ""
+}
+
+func (x *RunEgressDecision) GetAgentHarnessProfileId() string {
+	if x != nil {
+		return x.AgentHarnessProfileId
+	}
+	return ""
+}
+
+func (x *RunEgressDecision) GetAgentHarnessGovernanceMode() string {
+	if x != nil {
+		return x.AgentHarnessGovernanceMode
+	}
+	return ""
+}
+
+func (x *RunEgressDecision) GetAgentHarnessEphemeralSession() bool {
+	if x != nil {
+		return x.AgentHarnessEphemeralSession
+	}
+	return false
+}
+
+func (x *RunEgressDecision) GetAgentHarnessMcpBridgeEnabled() bool {
+	if x != nil {
+		return x.AgentHarnessMcpBridgeEnabled
+	}
+	return false
+}
+
+func (x *RunEgressDecision) GetAgentHarnessTransport() string {
+	if x != nil {
+		return x.AgentHarnessTransport
+	}
+	return ""
 }
 
 type AgentDescriptor struct {
@@ -4178,7 +4296,7 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\rdefault_model\x18\x03 \x01(\tR\fdefaultModel\x122\n" +
 	"\x06models\x18\x04 \x03(\v2\x1a.turing.v1.ModelCapabilityR\x06models\x12'\n" +
 	"\x0fremote_endpoint\x18\x05 \x01(\tR\x0eremoteEndpoint\x127\n" +
-	"\x18requires_per_run_consent\x18\x06 \x01(\bR\x15requiresPerRunConsent\"\xf0\b\n" +
+	"\x18requires_per_run_consent\x18\x06 \x01(\bR\x15requiresPerRunConsent\"\x8f\f\n" +
 	"\x16RemoteEgressDisclosure\x12\x1c\n" +
 	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x124\n" +
 	"\bprovider\x18\x02 \x01(\x0e2\x18.turing.v1.ModelProviderR\bprovider\x12\x14\n" +
@@ -4200,7 +4318,14 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x11webhook_endpoints\x18\x10 \x03(\v2#.turing.v1.WebhookEgressDestinationR\x10webhookEndpoints\x12@\n" +
 	"\ta2a_peers\x18\x11 \x03(\v2#.turing.v1.A2aPeerEgressDestinationR\ba2aPeers\x12=\n" +
 	"\x1bremote_mcp_deferred_polling\x18\x12 \x01(\bR\x18remoteMcpDeferredPolling\x12G\n" +
-	"\vattachments\x18\x13 \x01(\v2%.turing.v1.AttachmentEgressDisclosureR\vattachments\"\xd5\x01\n" +
+	"\vattachments\x18\x13 \x01(\v2%.turing.v1.AttachmentEgressDisclosureR\vattachments\x12(\n" +
+	"\x10agent_harness_id\x18\x14 \x01(\tR\x0eagentHarnessId\x120\n" +
+	"\x14agent_harness_vendor\x18\x15 \x01(\tR\x12agentHarnessVendor\x127\n" +
+	"\x18agent_harness_profile_id\x18\x16 \x01(\tR\x15agentHarnessProfileId\x12A\n" +
+	"\x1dagent_harness_governance_mode\x18\x17 \x01(\tR\x1aagentHarnessGovernanceMode\x12E\n" +
+	"\x1fagent_harness_ephemeral_session\x18\x18 \x01(\bR\x1cagentHarnessEphemeralSession\x12F\n" +
+	" agent_harness_mcp_bridge_enabled\x18\x19 \x01(\bR\x1cagentHarnessMcpBridgeEnabled\x126\n" +
+	"\x17agent_harness_transport\x18\x1a \x01(\tR\x15agentHarnessTransport\"\xd5\x01\n" +
 	"\x1aAttachmentEgressDisclosure\x12\x1f\n" +
 	"\vimage_count\x18\x01 \x01(\x05R\n" +
 	"imageCount\x12\x1f\n" +
@@ -4270,7 +4395,7 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x13RemoteEgressConsent\x12\x1c\n" +
 	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12_\n" +
 	"\x1cacknowledged_data_categories\x18\x02 \x03(\x0e2\x1d.turing.v1.EgressDataCategoryR\x1aacknowledgedDataCategories\x12\"\n" +
-	"\facknowledged\x18\x03 \x01(\bR\facknowledged\"\xbf\v\n" +
+	"\facknowledged\x18\x03 \x01(\bR\facknowledged\"\xde\x0e\n" +
 	"\x11RunEgressDecision\x12\x1f\n" +
 	"\vdecision_id\x18\x01 \x01(\tR\n" +
 	"decisionId\x12\x18\n" +
@@ -4299,7 +4424,14 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x1fattachment_snapshot_fingerprint\x18\x17 \x01(\tR\x1dattachmentSnapshotFingerprint\x124\n" +
 	"\x16image_attachment_count\x18\x18 \x01(\x05R\x14imageAttachmentCount\x124\n" +
 	"\x16audio_attachment_count\x18\x19 \x01(\x05R\x14audioAttachmentCount\x122\n" +
-	"\x15file_attachment_count\x18\x1a \x01(\x05R\x13fileAttachmentCount\"v\n" +
+	"\x15file_attachment_count\x18\x1a \x01(\x05R\x13fileAttachmentCount\x12(\n" +
+	"\x10agent_harness_id\x18\x1b \x01(\tR\x0eagentHarnessId\x120\n" +
+	"\x14agent_harness_vendor\x18\x1c \x01(\tR\x12agentHarnessVendor\x127\n" +
+	"\x18agent_harness_profile_id\x18\x1d \x01(\tR\x15agentHarnessProfileId\x12A\n" +
+	"\x1dagent_harness_governance_mode\x18\x1e \x01(\tR\x1aagentHarnessGovernanceMode\x12E\n" +
+	"\x1fagent_harness_ephemeral_session\x18\x1f \x01(\bR\x1cagentHarnessEphemeralSession\x12F\n" +
+	" agent_harness_mcp_bridge_enabled\x18  \x01(\bR\x1cagentHarnessMcpBridgeEnabled\x126\n" +
+	"\x17agent_harness_transport\x18! \x01(\tR\x15agentHarnessTransport\"v\n" +
 	"\x0fAgentDescriptor\x12\"\n" +
 	"\x02id\x18\x01 \x01(\x0e2\x12.turing.v1.AgentIdR\x02id\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12\x1c\n" +
@@ -4396,7 +4528,7 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"\x1eMEMORY_SENSITIVITY_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMEMORY_SENSITIVITY_LOCAL_ONLY\x10\x01\x12 \n" +
 	"\x1cMEMORY_SENSITIVITY_REMOTE_OK\x10\x02\x12&\n" +
-	"\"MEMORY_SENSITIVITY_AGENT_SHAREABLE\x10\x03*\xf6\x04\n" +
+	"\"MEMORY_SENSITIVITY_AGENT_SHAREABLE\x10\x03*\xa2\x05\n" +
 	"\x16RoutingRequirementKind\x12(\n" +
 	"$ROUTING_REQUIREMENT_KIND_UNSPECIFIED\x10\x00\x12%\n" +
 	"!ROUTING_REQUIREMENT_KIND_PROVIDER\x10\x01\x12\"\n" +
@@ -4413,7 +4545,8 @@ const file_turing_v1_common_proto_rawDesc = "" +
 	"%ROUTING_REQUIREMENT_KIND_TOOL_CALLING\x10\v\x12&\n" +
 	"\"ROUTING_REQUIREMENT_KIND_REASONING\x10\f\x12'\n" +
 	"#ROUTING_REQUIREMENT_KIND_MAX_OUTPUT\x10\r\x12)\n" +
-	"%ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE\x10\x0e*\x96\x01\n" +
+	"%ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE\x10\x0e\x12*\n" +
+	"&ROUTING_REQUIREMENT_KIND_AGENT_HARNESS\x10\x0f*\x96\x01\n" +
 	"\x0fLocalEngineKind\x12!\n" +
 	"\x1dLOCAL_ENGINE_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18LOCAL_ENGINE_KIND_OLLAMA\x10\x01\x12\x19\n" +

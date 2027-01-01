@@ -59,6 +59,12 @@ func (s *Server) teamRosterFor(ctx context.Context, input repository.EnqueueUser
 			return nil, none, false, nil
 		}
 	}
+	if _, harnessRouted, err := s.repo.GetSessionAgentHarness(ctx, input.SessionID); err != nil {
+		return nil, none, false, mapSessionError(ctx, err)
+	} else if harnessRouted {
+		// Specialist delegation stays off on external agent harness runs.
+		return nil, none, false, nil
+	}
 	extAgent, routed, err := s.repo.GetSessionAgent(ctx, input.SessionID)
 	if err != nil {
 		return nil, none, false, mapSessionError(ctx, err)

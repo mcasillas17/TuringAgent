@@ -8,6 +8,7 @@ import "google/protobuf/struct.proto";
 import "turing/v1/agents.proto";
 import "turing/v1/common.proto";
 import "turing/v1/events.proto";
+import "turing/v1/harnesses.proto";
 import "turing/v1/tools.proto";
 
 // Where a run failure actually came from, supplied by the reporting call site
@@ -122,6 +123,23 @@ message AgentJob {
   // Optional canonical local engine ID (for example "ollama", "ds4", or
   // "openai"). Empty means the worker's default local engine.
   string local_engine_id = 32;
+  // Frozen external agent harness target for conversations routed to a
+  // host-configured harness profile. Mutually exclusive with external_agent.
+  AgentHarnessTarget agent_harness = 33;
+}
+
+// Frozen external agent harness target carried on a queued job. Contains only
+// routing and governance metadata (profile_id, never commands or secrets).
+message AgentHarnessTarget {
+  string harness_id = 1;
+  string display_name = 2;
+  AgentHarnessVendor vendor = 3;
+  AgentHarnessTransport transport = 4;
+  string profile_id = 5;
+  string model_override = 6;
+  AgentHarnessGovernanceMode governance_mode = 7;
+  bool turing_mcp_bridge_enabled = 8;
+  bool ephemeral_session_mode = 9;
 }
 
 message JobAttachment {
@@ -271,6 +289,11 @@ message WorkerCapabilities {
   // Canonical engine_id of this worker's default local engine (for example
   // "ollama", "ds4", or "openai"). Empty for legacy workers.
   string default_local_engine_id = 12;
+  // Host-configured agent harness profiles this worker can execute.
+  repeated AdvertisedHarnessProfile advertised_harness_profiles = 13;
+  // True when this worker honors AgentJob.agent_harness and validates harness
+  // egress decisions before spawning or dialing any external harness.
+  bool supports_agent_harnesses = 14;
 }
 
 enum ToolDiscoveryStatus {

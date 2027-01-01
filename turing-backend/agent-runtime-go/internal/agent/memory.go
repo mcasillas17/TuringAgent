@@ -116,7 +116,7 @@ func runtimeMemorySnapshotFingerprint(job *turingv1.AgentJob) (string, error) {
 // to and they asked it of this conversation.
 func runtimeMemoryProfileApplicable(job *turingv1.AgentJob) bool {
 	providerRemote := job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE ||
-		job.GetExternalAgent() != nil
+		job.GetExternalAgent() != nil || job.GetAgentHarness() != nil
 	snapshot := runtimeMemorySnapshot(job)
 	return providerRemote &&
 		(snapshot.HasPinnedContent() || snapshot.MemoryToolsSelected)

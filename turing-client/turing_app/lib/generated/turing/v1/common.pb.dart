@@ -1590,6 +1590,13 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     $core.Iterable<A2aPeerEgressDestination>? a2aPeers,
     $core.bool? remoteMcpDeferredPolling,
     AttachmentEgressDisclosure? attachments,
+    $core.String? agentHarnessId,
+    $core.String? agentHarnessVendor,
+    $core.String? agentHarnessProfileId,
+    $core.String? agentHarnessGovernanceMode,
+    $core.bool? agentHarnessEphemeralSession,
+    $core.bool? agentHarnessMcpBridgeEnabled,
+    $core.String? agentHarnessTransport,
   }) {
     final result = RemoteEgressDisclosure._();
     if (challenge != null) result.challenge = challenge;
@@ -1616,6 +1623,19 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     if (remoteMcpDeferredPolling != null)
       result.remoteMcpDeferredPolling = remoteMcpDeferredPolling;
     if (attachments != null) result.attachments = attachments;
+    if (agentHarnessId != null) result.agentHarnessId = agentHarnessId;
+    if (agentHarnessVendor != null)
+      result.agentHarnessVendor = agentHarnessVendor;
+    if (agentHarnessProfileId != null)
+      result.agentHarnessProfileId = agentHarnessProfileId;
+    if (agentHarnessGovernanceMode != null)
+      result.agentHarnessGovernanceMode = agentHarnessGovernanceMode;
+    if (agentHarnessEphemeralSession != null)
+      result.agentHarnessEphemeralSession = agentHarnessEphemeralSession;
+    if (agentHarnessMcpBridgeEnabled != null)
+      result.agentHarnessMcpBridgeEnabled = agentHarnessMcpBridgeEnabled;
+    if (agentHarnessTransport != null)
+      result.agentHarnessTransport = agentHarnessTransport;
     return result;
   }
 
@@ -1668,6 +1688,13 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
     ..aOB(18, _omitFieldNames ? '' : 'remoteMcpDeferredPolling')
     ..aOM<AttachmentEgressDisclosure>(19, _omitFieldNames ? '' : 'attachments',
         subBuilder: AttachmentEgressDisclosure.$_createMessage)
+    ..aOS(20, _omitFieldNames ? '' : 'agentHarnessId')
+    ..aOS(21, _omitFieldNames ? '' : 'agentHarnessVendor')
+    ..aOS(22, _omitFieldNames ? '' : 'agentHarnessProfileId')
+    ..aOS(23, _omitFieldNames ? '' : 'agentHarnessGovernanceMode')
+    ..aOB(24, _omitFieldNames ? '' : 'agentHarnessEphemeralSession')
+    ..aOB(25, _omitFieldNames ? '' : 'agentHarnessMcpBridgeEnabled')
+    ..aOS(26, _omitFieldNames ? '' : 'agentHarnessTransport')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1824,6 +1851,71 @@ class RemoteEgressDisclosure extends $pb.GeneratedMessage {
   void clearAttachments() => $_clearField(19);
   @$pb.TagNumber(19)
   AttachmentEgressDisclosure ensureAttachments() => $_ensure(18);
+
+  /// External agent harness disclosure fields (non-empty only when the
+  /// conversation is routed to a configured AgentHarness).
+  @$pb.TagNumber(20)
+  $core.String get agentHarnessId => $_getSZ(19);
+  @$pb.TagNumber(20)
+  set agentHarnessId($core.String value) => $_setString(19, value);
+  @$pb.TagNumber(20)
+  $core.bool hasAgentHarnessId() => $_has(19);
+  @$pb.TagNumber(20)
+  void clearAgentHarnessId() => $_clearField(20);
+
+  @$pb.TagNumber(21)
+  $core.String get agentHarnessVendor => $_getSZ(20);
+  @$pb.TagNumber(21)
+  set agentHarnessVendor($core.String value) => $_setString(20, value);
+  @$pb.TagNumber(21)
+  $core.bool hasAgentHarnessVendor() => $_has(20);
+  @$pb.TagNumber(21)
+  void clearAgentHarnessVendor() => $_clearField(21);
+
+  @$pb.TagNumber(22)
+  $core.String get agentHarnessProfileId => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set agentHarnessProfileId($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasAgentHarnessProfileId() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearAgentHarnessProfileId() => $_clearField(22);
+
+  @$pb.TagNumber(23)
+  $core.String get agentHarnessGovernanceMode => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set agentHarnessGovernanceMode($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasAgentHarnessGovernanceMode() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearAgentHarnessGovernanceMode() => $_clearField(23);
+
+  @$pb.TagNumber(24)
+  $core.bool get agentHarnessEphemeralSession => $_getBF(23);
+  @$pb.TagNumber(24)
+  set agentHarnessEphemeralSession($core.bool value) => $_setBool(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasAgentHarnessEphemeralSession() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearAgentHarnessEphemeralSession() => $_clearField(24);
+
+  @$pb.TagNumber(25)
+  $core.bool get agentHarnessMcpBridgeEnabled => $_getBF(24);
+  @$pb.TagNumber(25)
+  set agentHarnessMcpBridgeEnabled($core.bool value) => $_setBool(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasAgentHarnessMcpBridgeEnabled() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearAgentHarnessMcpBridgeEnabled() => $_clearField(25);
+
+  @$pb.TagNumber(26)
+  $core.String get agentHarnessTransport => $_getSZ(25);
+  @$pb.TagNumber(26)
+  set agentHarnessTransport($core.String value) => $_setString(25, value);
+  @$pb.TagNumber(26)
+  $core.bool hasAgentHarnessTransport() => $_has(25);
+  @$pb.TagNumber(26)
+  void clearAgentHarnessTransport() => $_clearField(26);
 }
 
 class AttachmentEgressDisclosure extends $pb.GeneratedMessage {
@@ -2933,6 +3025,13 @@ class RunEgressDecision extends $pb.GeneratedMessage {
     $core.int? imageAttachmentCount,
     $core.int? audioAttachmentCount,
     $core.int? fileAttachmentCount,
+    $core.String? agentHarnessId,
+    $core.String? agentHarnessVendor,
+    $core.String? agentHarnessProfileId,
+    $core.String? agentHarnessGovernanceMode,
+    $core.bool? agentHarnessEphemeralSession,
+    $core.bool? agentHarnessMcpBridgeEnabled,
+    $core.String? agentHarnessTransport,
   }) {
     final result = RunEgressDecision._();
     if (decisionId != null) result.decisionId = decisionId;
@@ -2973,6 +3072,19 @@ class RunEgressDecision extends $pb.GeneratedMessage {
       result.audioAttachmentCount = audioAttachmentCount;
     if (fileAttachmentCount != null)
       result.fileAttachmentCount = fileAttachmentCount;
+    if (agentHarnessId != null) result.agentHarnessId = agentHarnessId;
+    if (agentHarnessVendor != null)
+      result.agentHarnessVendor = agentHarnessVendor;
+    if (agentHarnessProfileId != null)
+      result.agentHarnessProfileId = agentHarnessProfileId;
+    if (agentHarnessGovernanceMode != null)
+      result.agentHarnessGovernanceMode = agentHarnessGovernanceMode;
+    if (agentHarnessEphemeralSession != null)
+      result.agentHarnessEphemeralSession = agentHarnessEphemeralSession;
+    if (agentHarnessMcpBridgeEnabled != null)
+      result.agentHarnessMcpBridgeEnabled = agentHarnessMcpBridgeEnabled;
+    if (agentHarnessTransport != null)
+      result.agentHarnessTransport = agentHarnessTransport;
     return result;
   }
 
@@ -3029,6 +3141,13 @@ class RunEgressDecision extends $pb.GeneratedMessage {
     ..aI(24, _omitFieldNames ? '' : 'imageAttachmentCount')
     ..aI(25, _omitFieldNames ? '' : 'audioAttachmentCount')
     ..aI(26, _omitFieldNames ? '' : 'fileAttachmentCount')
+    ..aOS(27, _omitFieldNames ? '' : 'agentHarnessId')
+    ..aOS(28, _omitFieldNames ? '' : 'agentHarnessVendor')
+    ..aOS(29, _omitFieldNames ? '' : 'agentHarnessProfileId')
+    ..aOS(30, _omitFieldNames ? '' : 'agentHarnessGovernanceMode')
+    ..aOB(31, _omitFieldNames ? '' : 'agentHarnessEphemeralSession')
+    ..aOB(32, _omitFieldNames ? '' : 'agentHarnessMcpBridgeEnabled')
+    ..aOS(33, _omitFieldNames ? '' : 'agentHarnessTransport')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3252,6 +3371,70 @@ class RunEgressDecision extends $pb.GeneratedMessage {
   $core.bool hasFileAttachmentCount() => $_has(25);
   @$pb.TagNumber(26)
   void clearFileAttachmentCount() => $_clearField(26);
+
+  /// External agent harness bindings frozen into the run-owned egress decision.
+  @$pb.TagNumber(27)
+  $core.String get agentHarnessId => $_getSZ(26);
+  @$pb.TagNumber(27)
+  set agentHarnessId($core.String value) => $_setString(26, value);
+  @$pb.TagNumber(27)
+  $core.bool hasAgentHarnessId() => $_has(26);
+  @$pb.TagNumber(27)
+  void clearAgentHarnessId() => $_clearField(27);
+
+  @$pb.TagNumber(28)
+  $core.String get agentHarnessVendor => $_getSZ(27);
+  @$pb.TagNumber(28)
+  set agentHarnessVendor($core.String value) => $_setString(27, value);
+  @$pb.TagNumber(28)
+  $core.bool hasAgentHarnessVendor() => $_has(27);
+  @$pb.TagNumber(28)
+  void clearAgentHarnessVendor() => $_clearField(28);
+
+  @$pb.TagNumber(29)
+  $core.String get agentHarnessProfileId => $_getSZ(28);
+  @$pb.TagNumber(29)
+  set agentHarnessProfileId($core.String value) => $_setString(28, value);
+  @$pb.TagNumber(29)
+  $core.bool hasAgentHarnessProfileId() => $_has(28);
+  @$pb.TagNumber(29)
+  void clearAgentHarnessProfileId() => $_clearField(29);
+
+  @$pb.TagNumber(30)
+  $core.String get agentHarnessGovernanceMode => $_getSZ(29);
+  @$pb.TagNumber(30)
+  set agentHarnessGovernanceMode($core.String value) => $_setString(29, value);
+  @$pb.TagNumber(30)
+  $core.bool hasAgentHarnessGovernanceMode() => $_has(29);
+  @$pb.TagNumber(30)
+  void clearAgentHarnessGovernanceMode() => $_clearField(30);
+
+  @$pb.TagNumber(31)
+  $core.bool get agentHarnessEphemeralSession => $_getBF(30);
+  @$pb.TagNumber(31)
+  set agentHarnessEphemeralSession($core.bool value) => $_setBool(30, value);
+  @$pb.TagNumber(31)
+  $core.bool hasAgentHarnessEphemeralSession() => $_has(30);
+  @$pb.TagNumber(31)
+  void clearAgentHarnessEphemeralSession() => $_clearField(31);
+
+  @$pb.TagNumber(32)
+  $core.bool get agentHarnessMcpBridgeEnabled => $_getBF(31);
+  @$pb.TagNumber(32)
+  set agentHarnessMcpBridgeEnabled($core.bool value) => $_setBool(31, value);
+  @$pb.TagNumber(32)
+  $core.bool hasAgentHarnessMcpBridgeEnabled() => $_has(31);
+  @$pb.TagNumber(32)
+  void clearAgentHarnessMcpBridgeEnabled() => $_clearField(32);
+
+  @$pb.TagNumber(33)
+  $core.String get agentHarnessTransport => $_getSZ(32);
+  @$pb.TagNumber(33)
+  set agentHarnessTransport($core.String value) => $_setString(32, value);
+  @$pb.TagNumber(33)
+  $core.bool hasAgentHarnessTransport() => $_has(32);
+  @$pb.TagNumber(33)
+  void clearAgentHarnessTransport() => $_clearField(33);
 }
 
 class AgentDescriptor extends $pb.GeneratedMessage {

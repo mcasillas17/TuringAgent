@@ -124,10 +124,11 @@ type EnqueueUserMessageInput struct {
 	MemoryDestination *RunMemoryDestination
 	// AttachmentIDs names staged attachments in SessionID to bind to this
 	// user message and freeze onto the queued job (MOD-001/MOD-002/MOD-003).
-	AttachmentIDs       []string
-	ValidateRouting     func(context.Context, RoutingRequirements) error
-	ResolveCapabilities func(RoutingRequirements) *ProviderCapabilityRecord
-	ResolveLocalModel   func(localEngineID string, configuredModel string) string
+	AttachmentIDs                    []string
+	ValidateRouting                  func(context.Context, RoutingRequirements) error
+	ResolveCapabilities              func(RoutingRequirements) *ProviderCapabilityRecord
+	ResolveLocalModel                func(localEngineID string, configuredModel string) string
+	ResolveHarnessRemoteEndpointHost func(profileID string, vendor string, transport string) string
 }
 
 type RoutingRequirements struct {
@@ -146,13 +147,20 @@ type RoutingRequirements struct {
 	ExternalAgentCredentialRef     string
 	ExternalAgentSupportsVision    bool
 	ExternalAgentCapabilities      *ProviderCapabilityRecord
+	AgentHarness                   bool
+	AgentHarnessID                 string
+	AgentHarnessVendor             string
+	AgentHarnessTransport          string
+	AgentHarnessProfileID          string
+	AgentHarnessGovernanceMode     string
+	AgentHarnessRemoteEndpointHost string
 	// RemoteEgressDecision is true when the job carries a frozen egress
-	// decision of any shape — a remote model, an external agent, or a local
-	// model whose tools reach a remote MCP server or an integration. The
-	// worker that executes it has to be able to validate one, and the
-	// destination of the *model* says nothing about whether it does: an
-	// Ollama run calling a remote tool sends the user's tool arguments off
-	// the machine exactly as a remote model sends their message.
+	// decision of any shape — a remote model, an external agent, an external
+	// agent harness, or a local model whose tools reach a remote MCP server or
+	// an integration. The worker that executes it has to be able to validate
+	// one, and the destination of the *model* says nothing about whether it
+	// does: an Ollama run calling a remote tool sends the user's tool arguments
+	// off the machine exactly as a remote model sends their message.
 	RemoteEgressDecision bool
 	// MinimumTeamProtocolVersion is the lowest agent-team protocol a worker
 	// must speak to run the job. Zero is every worker.
@@ -183,6 +191,9 @@ type WorkerRoutingCapabilities struct {
 	TeamProtocolVersion         int
 	SupportsAttachments         bool
 	DefaultLocalEngineID        string
+	SupportsAgentHarnesses      bool
+	AdvertisedHarnessProfiles   []AdvertisedHarnessProfile
+	AgentHarnessEnabled         bool
 }
 
 type PendingRoutingWork struct {
@@ -252,6 +263,7 @@ type Job struct {
 	// ExternalAgent is nil for the local assistant, which is the default and
 	// the common case.
 	ExternalAgent  *ExternalAgentTarget
+	AgentHarness   *AgentHarnessTarget
 	EgressDecision *RunEgressDecision
 	SelectedTools  []string
 	// PinnedPersona and PinnedProfile are the vault's two pinned documents as
@@ -343,6 +355,7 @@ type queuedJobPayload struct {
 	MinimumTeamProtocolVersion int                    `json:"minimumTeamProtocolVersion,omitempty"`
 	Skills                     []SkillSnapshot        `json:"skills"`
 	ExternalAgent              *ExternalAgentTarget   `json:"externalAgent"`
+	AgentHarness               *AgentHarnessTarget    `json:"agentHarness,omitempty"`
 	EgressDecision             *RunEgressDecision     `json:"egressDecision"`
 	SelectedTools              []string               `json:"selectedTools"`
 	PinnedPersona              *PinnedPersonaSnapshot `json:"pinnedPersona"`
@@ -453,6 +466,13 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 		WebDestinations               []WebEgressDestination      `json:"web_destinations,omitempty"`
 		WebhookEndpoints              []WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
 		A2APeers                      []A2APeerEgress             `json:"a2a_peers"`
+		AgentHarnessID                string                      `json:"agent_harness_id,omitempty"`
+		AgentHarnessVendor            string                      `json:"agent_harness_vendor,omitempty"`
+		AgentHarnessTransport         string                      `json:"agent_harness_transport,omitempty"`
+		AgentHarnessProfileID         string                      `json:"agent_harness_profile_id,omitempty"`
+		AgentHarnessGovernanceMode    string                      `json:"agent_harness_governance_mode,omitempty"`
+		AgentHarnessMCPBridgeEnabled  bool                        `json:"agent_harness_mcp_bridge_enabled,omitempty"`
+		AgentHarnessEphemeralSession  bool                        `json:"agent_harness_ephemeral_session,omitempty"`
 	}
 	var egressDecision *egressFingerprint
 	if input.EgressDecision != nil {
@@ -481,6 +501,13 @@ func enqueueRequestFingerprint(input EnqueueUserMessageInput) (string, error) {
 			WebDestinations:               CloneWebDestinations(input.EgressDecision.WebDestinations),
 			WebhookEndpoints:              cloneWebhookEndpoints(input.EgressDecision.WebhookEndpoints),
 			A2APeers:                      cloneA2APeerEgress(input.EgressDecision.A2APeers),
+			AgentHarnessID:                input.EgressDecision.AgentHarnessID,
+			AgentHarnessVendor:            input.EgressDecision.AgentHarnessVendor,
+			AgentHarnessTransport:         input.EgressDecision.AgentHarnessTransport,
+			AgentHarnessProfileID:         input.EgressDecision.AgentHarnessProfileID,
+			AgentHarnessGovernanceMode:    input.EgressDecision.AgentHarnessGovernanceMode,
+			AgentHarnessMCPBridgeEnabled:  input.EgressDecision.AgentHarnessMCPBridgeEnabled,
+			AgentHarnessEphemeralSession:  input.EgressDecision.AgentHarnessEphemeralSession,
 		}
 	}
 	version := 7
@@ -1132,11 +1159,13 @@ func (r *Repository) EnqueueUserMessage(ctx context.Context, input EnqueueUserMe
 }
 
 type resolvedEnqueueRoute struct {
-	requirements      RoutingRequirements
-	routedAgent       ExternalAgent
-	externalTarget    *ExternalAgentTarget
-	externalAgentName sql.NullString
-	externalAgentHost sql.NullString
+	requirements       RoutingRequirements
+	routedAgent        ExternalAgent
+	externalTarget     *ExternalAgentTarget
+	routedHarness      AgentHarness
+	agentHarnessTarget *AgentHarnessTarget
+	externalAgentName  sql.NullString
+	externalAgentHost  sql.NullString
 }
 
 // EnqueueRoutingRequirements is the route a message asks for before any
@@ -1169,6 +1198,50 @@ func EnqueueRoutingRequirements(input EnqueueUserMessageInput) RoutingRequiremen
 
 func resolveEnqueueRouteTx(ctx context.Context, tx *sql.Tx, input EnqueueUserMessageInput) (resolvedEnqueueRoute, error) {
 	resolved := resolvedEnqueueRoute{requirements: EnqueueRoutingRequirements(input)}
+	routedHarness, harnessRouted, err := sessionAgentHarnessTx(ctx, tx, input.SessionID)
+	if err != nil {
+		return resolvedEnqueueRoute{}, err
+	}
+	if harnessRouted {
+		if !routedHarness.Enabled {
+			return resolvedEnqueueRoute{}, ErrAgentHarnessDisabled
+		}
+		harnessModel := strings.TrimSpace(routedHarness.ModelOverride)
+		if harnessModel == "" {
+			harnessModel = backendegress.HarnessDefaultModelLabel
+		}
+		remoteHost := ""
+		if routedHarness.Transport == backendegress.HarnessTransportHTTPACP && input.ResolveHarnessRemoteEndpointHost != nil {
+			remoteHost = strings.TrimSpace(input.ResolveHarnessRemoteEndpointHost(
+				routedHarness.ProfileID, routedHarness.Vendor, routedHarness.Transport,
+			))
+		}
+		endpointHost := backendegress.AgentHarnessEndpointHostForTransport(
+			routedHarness.Vendor, routedHarness.ProfileID, routedHarness.Transport, remoteHost,
+		)
+		target := &AgentHarnessTarget{
+			HarnessID:              routedHarness.HarnessID,
+			DisplayName:            routedHarness.DisplayName,
+			Vendor:                 routedHarness.Vendor,
+			Transport:              routedHarness.Transport,
+			ProfileID:              routedHarness.ProfileID,
+			ModelOverride:          routedHarness.ModelOverride,
+			GovernanceMode:         routedHarness.GovernanceMode,
+			TuringMCPBridgeEnabled: routedHarness.TuringMCPBridgeEnabled,
+			EphemeralSessionMode:   routedHarness.EphemeralSessionMode,
+			RemoteEndpointHost:     remoteHost,
+		}
+		resolved.requirements.ModelProvider = "openai_compatible"
+		resolved.requirements.LocalEngineID = ""
+		resolved.requirements.Model = harnessModel
+		resolved.requirements.RemoteEgressDecision = true
+		target.ApplyToRouting(&resolved.requirements)
+		resolved.routedHarness = routedHarness
+		resolved.agentHarnessTarget = target
+		resolved.externalAgentName = sql.NullString{String: routedHarness.DisplayName, Valid: true}
+		resolved.externalAgentHost = sql.NullString{String: endpointHost, Valid: true}
+		return resolved, nil
+	}
 	routedAgent, routed, err := sessionExternalAgentTx(ctx, tx, input.SessionID)
 	if err != nil {
 		return resolvedEnqueueRoute{}, err
@@ -1261,7 +1334,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
 	}
-	if attachedWatchThread && (resolvedRoute.requirements.ModelProvider != backendegress.LocalProvider || resolvedRoute.requirements.ExternalAgent) {
+	if attachedWatchThread && (resolvedRoute.requirements.ModelProvider != backendegress.LocalProvider || resolvedRoute.requirements.ExternalAgent || resolvedRoute.requirements.AgentHarness) {
 		return EnqueueUserMessageResult{}, ErrWatchThreadLocalOnly
 	}
 	// Resolve staged attachments before routing validation so image attachments
@@ -1269,6 +1342,9 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	stagedAttachments, err := resolveStagedAttachmentsTx(ctx, tx, input.SessionID, input.AttachmentIDs, time.Now().UTC())
 	if err != nil {
 		return EnqueueUserMessageResult{}, err
+	}
+	if resolvedRoute.requirements.AgentHarness && len(stagedAttachments) > 0 {
+		return EnqueueUserMessageResult{}, ErrAgentHarnessAttachmentsUnsupported
 	}
 	var attachmentSnapshots []AttachmentSnapshot
 	if len(stagedAttachments) > 0 {
@@ -1374,8 +1450,40 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
 	}
 	if egressDecision != nil {
-		if resolvedRoute.requirements.ExternalAgent {
-			if egressDecision.ExternalAgentID != resolvedRoute.routedAgent.AgentID ||
+		if resolvedRoute.requirements.AgentHarness {
+			wantHost := backendegress.AgentHarnessEndpointHostForTransport(
+				resolvedRoute.routedHarness.Vendor,
+				resolvedRoute.routedHarness.ProfileID,
+				resolvedRoute.routedHarness.Transport,
+				resolvedRoute.requirements.AgentHarnessRemoteEndpointHost,
+			)
+			if egressDecision.AgentHarnessID != resolvedRoute.routedHarness.HarnessID ||
+				egressDecision.AgentHarnessVendor != resolvedRoute.routedHarness.Vendor ||
+				egressDecision.AgentHarnessTransport != resolvedRoute.routedHarness.Transport ||
+				egressDecision.AgentHarnessProfileID != resolvedRoute.routedHarness.ProfileID ||
+				egressDecision.AgentHarnessGovernanceMode != resolvedRoute.routedHarness.GovernanceMode ||
+				egressDecision.AgentHarnessMCPBridgeEnabled != resolvedRoute.routedHarness.TuringMCPBridgeEnabled ||
+				egressDecision.AgentHarnessEphemeralSession != resolvedRoute.routedHarness.EphemeralSessionMode ||
+				egressDecision.ExternalAgentID != "" ||
+				egressDecision.ExternalCredentialRefHash != "" ||
+				egressDecision.Endpoint != "" ||
+				egressDecision.EndpointHost != wantHost {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
+			if resolvedRoute.routedHarness.TuringMCPBridgeEnabled ||
+				resolvedRoute.routedHarness.GovernanceMode == backendegress.HarnessGovernanceHarnessManagedDisclosed {
+				if !slices.Contains(egressDecision.DataCategories, "EGRESS_DATA_CATEGORY_TOOL_SCHEMAS") ||
+					!slices.Contains(egressDecision.DataCategories, "EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS") ||
+					!slices.Contains(egressDecision.DataCategories, "EGRESS_DATA_CATEGORY_TOOL_RESULTS") {
+					return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+				}
+			}
+			if egressDecision.RecallApplicable != memoryPolicy.ExternalRecall {
+				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
+			}
+		} else if resolvedRoute.requirements.ExternalAgent {
+			if egressDecision.AgentHarnessID != "" ||
+				egressDecision.ExternalAgentID != resolvedRoute.routedAgent.AgentID ||
 				egressDecision.ExternalCredentialRefHash != backendegress.HashCredentialReference(resolvedRoute.routedAgent.CredentialRef) ||
 				egressDecision.Endpoint != resolvedRoute.externalTarget.BaseURL {
 				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
@@ -1384,7 +1492,8 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
 			}
 		} else {
-			if egressDecision.ExternalAgentID != "" ||
+			if egressDecision.AgentHarnessID != "" ||
+				egressDecision.ExternalAgentID != "" ||
 				egressDecision.ExternalCredentialRefHash != "" {
 				return EnqueueUserMessageResult{}, ErrEgressDecisionInvalid
 			}
@@ -1629,7 +1738,7 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if input.EnforceSelectedTools && selectedTools == nil {
 		selectedTools = []string{}
 	}
-	remoteModel := modelProvider == "openai_compatible" || resolvedRoute.requirements.ExternalAgent
+	remoteModel := modelProvider == "openai_compatible" || resolvedRoute.requirements.ExternalAgent || resolvedRoute.requirements.AgentHarness
 	remoteDestination := ""
 	if egressDecision != nil && egressDecision.EndpointHost != "" {
 		remoteDestination = egressDecision.EndpointHost
@@ -1757,6 +1866,9 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 		"pinnedProfile":             pinnedProfileSnapshot(memoryPreimage),
 		"memorySnapshotFingerprint": memoryFingerprint,
 	}
+	if resolvedRoute.agentHarnessTarget != nil {
+		payload["agentHarness"] = resolvedRoute.agentHarnessTarget
+	}
 	if resolvedRoute.requirements.LocalEngineID != "" {
 		payload["localEngineId"] = resolvedRoute.requirements.LocalEngineID
 	}
@@ -1792,10 +1904,10 @@ func (r *Repository) enqueueUserMessageTx(ctx context.Context, tx *sql.Tx, input
 	if !memoryPolicy.IsAllEnabled() {
 		payload["memoryPolicy"] = memoryPolicy
 	}
-	if !memoryPolicy.Recall {
+	if !memoryPolicy.Recall || (resolvedRoute.requirements.AgentHarness && !memoryPolicy.ExternalRecall) {
 		payload["skipAutomaticRecall"] = true
 	}
-	if resolvedRoute.requirements.ExternalAgent && memoryPolicy.ExternalRecall {
+	if (resolvedRoute.requirements.ExternalAgent || resolvedRoute.requirements.AgentHarness) && memoryPolicy.ExternalRecall {
 		payload["allowExternalAgentRecall"] = true
 	}
 	if len(attachmentSnapshots) > 0 {
@@ -2131,6 +2243,7 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		// conversation that was never routed away. nil means the local assistant,
 		// which is the only default that keeps the transcript on this machine.
 		candidate.ExternalAgent = payload.ExternalAgent
+		candidate.AgentHarness = payload.AgentHarness
 		candidate.EgressDecision = payload.EgressDecision
 		candidate.SelectedTools = payload.SelectedTools
 		// Absent for every job enqueued before the vault existed. nil is the
@@ -2159,7 +2272,7 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 		}
 		requiresAttachments := payload.RequiresAttachments || len(payload.Attachments) > 0
 		requiresVision := payload.RequiresVision || AttachmentSnapshotsHaveImages(payload.Attachments)
-		if compatible != nil && !compatible(RoutingRequirements{
+		candidateReqs := RoutingRequirements{
 			AgentID:                        candidate.AgentID,
 			ModelProvider:                  candidate.ModelProvider,
 			LocalEngineID:                  candidate.LocalEngineID,
@@ -2179,7 +2292,9 @@ func claimProbeTx(ctx context.Context, tx *sql.Tx, query string, args []any, com
 			MinimumTeamProtocolVersion:     candidate.MinimumTeamProtocolVersion,
 			RequiresAttachments:            requiresAttachments,
 			RequiresVision:                 requiresVision,
-		}) {
+		}
+		candidate.AgentHarness.ApplyToRouting(&candidateReqs)
+		if compatible != nil && !compatible(candidateReqs) {
 			continue
 		}
 		job = candidate
@@ -2411,10 +2526,29 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 		return "", nil
 	}
 	const externalAgentType = `json_type(j.payload_json, '$.externalAgent')`
+	const agentHarnessType = `json_type(j.payload_json, '$.agentHarness')`
 	const egressDecisionType = `json_type(j.payload_json, '$.egressDecision')`
 	var destinations []string
 	var args []any
 	egressAware := capabilities.RemoteEgressDecisionVersion >= RunEgressDecisionVersion
+	if egressAware && capabilities.AgentHarnessEnabled && capabilities.SupportsAgentHarnesses && len(capabilities.AdvertisedHarnessProfiles) > 0 {
+		for _, prof := range capabilities.AdvertisedHarnessProfiles {
+			supportsMCPOnly := 0
+			if prof.SupportsTuringMCPOnly {
+				supportsMCPOnly = 1
+			}
+			destinations = append(destinations, `(
+				`+agentHarnessType+` = 'object'
+				AND COALESCE(`+externalAgentType+`, 'null') <> 'object'
+				AND json_extract(j.payload_json, '$.agentHarness.profileId') = ?
+				AND json_extract(j.payload_json, '$.agentHarness.vendor') = ?
+				AND json_extract(j.payload_json, '$.agentHarness.transport') = ?
+				AND COALESCE(json_extract(j.payload_json, '$.agentHarness.remoteEndpointHost'), '') = ?
+				AND (? = 1 OR COALESCE(json_extract(j.payload_json, '$.agentHarness.governanceMode'), 'turing_mcp_only') <> 'turing_mcp_only')
+			)`)
+			args = append(args, prof.ProfileID, prof.Vendor, prof.Transport, prof.EndpointHost, supportsMCPOnly)
+		}
+	}
 	if egressAware && len(capabilities.ExternalAgentCredentialRefs) > 0 {
 		placeholders := make([]string, len(capabilities.ExternalAgentCredentialRefs))
 		for index, credentialRef := range capabilities.ExternalAgentCredentialRefs {
@@ -2423,6 +2557,7 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 		}
 		destinations = append(destinations, `(
 			`+externalAgentType+` = 'object'
+			AND COALESCE(`+agentHarnessType+`, 'null') <> 'object'
 			AND json_extract(j.payload_json, '$.externalAgent.credentialRef') IN (`+strings.Join(placeholders, ", ")+`)
 			AND (
 				COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0) <= 0
@@ -2469,6 +2604,7 @@ func claimRoutingFilterSQL(capabilities *WorkerRoutingCapabilities) (string, []a
 		}
 		cond := `(
 			COALESCE(` + externalAgentType + `, 'null') <> 'object'
+			AND COALESCE(` + agentHarnessType + `, 'null') <> 'object'
 			AND r.model_provider = ?
 			AND r.model_name = ?` + engineClause + `
 			AND COALESCE(CAST(json_extract(j.payload_json, '$.requiredContextTokens') AS INTEGER), 0) <= ?
@@ -2656,6 +2792,7 @@ func (r *Repository) ListPendingRoutingWorkPage(
 			item.Requirements.ExternalAgentSupportsVision = payload.ExternalAgent.SupportsVision
 			item.Requirements.ExternalAgentCapabilities = payload.ExternalAgent.Capabilities.Clone()
 		}
+		payload.AgentHarness.ApplyToRouting(&item.Requirements)
 		item.Requirements.RemoteEgressDecision = payload.EgressDecision != nil
 		item.Requirements.MinimumTeamProtocolVersion = payload.MinimumTeamProtocolVersion
 		item.Requirements.RequiresAttachments = payload.RequiresAttachments || len(payload.Attachments) > 0

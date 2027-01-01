@@ -5,8 +5,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,16 +19,60 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
+var (
+	testDBTemplateOnce  sync.Once
+	testDBTemplateBytes []byte
+	testDBTemplateErr   error
+)
+
+func migratedTestDBTemplate() ([]byte, error) {
+	testDBTemplateOnce.Do(func() {
+		dir, err := os.MkdirTemp("", "turing-repo-template-*")
+		if err != nil {
+			testDBTemplateErr = err
+			return
+		}
+		defer func() { _ = os.RemoveAll(dir) }()
+		path := filepath.Join(dir, "turing.db")
+		database, err := db.Open(path)
+		if err != nil {
+			testDBTemplateErr = err
+			return
+		}
+		if err := db.ApplyMigrations(context.Background(), database); err != nil {
+			_ = database.Close()
+			testDBTemplateErr = err
+			return
+		}
+		if _, err := database.ExecContext(context.Background(), `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+			_ = database.Close()
+			testDBTemplateErr = err
+			return
+		}
+		if err := database.Close(); err != nil {
+			testDBTemplateErr = err
+			return
+		}
+		testDBTemplateBytes, testDBTemplateErr = os.ReadFile(path)
+	})
+	return testDBTemplateBytes, testDBTemplateErr
+}
+
 func openTestDB(t *testing.T) *db.DB {
 	t.Helper()
-	database, err := db.Open(filepath.Join(t.TempDir(), "turing.db"))
+	templateBytes, err := migratedTestDBTemplate()
+	if err != nil {
+		t.Fatalf("build migrated test db template: %v", err)
+	}
+	path := filepath.Join(t.TempDir(), "turing.db")
+	if err := os.WriteFile(path, templateBytes, 0o600); err != nil {
+		t.Fatalf("copy migrated test db template: %v", err)
+	}
+	database, err := db.Open(path)
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
 	t.Cleanup(func() { _ = database.Close() })
-	if err := db.ApplyMigrations(context.Background(), database); err != nil {
-		t.Fatalf("apply migrations: %v", err)
-	}
 	return database
 }
 

@@ -17,6 +17,7 @@ import (
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/harnessproto"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/health"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/repository"
@@ -261,6 +262,9 @@ type DispatchConfig struct {
 	// SessionSummariesEnabled gates opt-in MEM-014 summary persistence
 	// (TURING_SESSION_SUMMARIES_ENABLED, default false).
 	SessionSummariesEnabled bool
+	// AgentHarnessEnabled gates external agent harness routing and claiming
+	// (TURING_AGENT_HARNESS_ENABLED, default false).
+	AgentHarnessEnabled bool
 }
 
 // QueueWaitPolicy bounds how long accepted queued work may wait, and says what
@@ -2085,8 +2089,11 @@ func (s *Server) dispatchToWorker(
 		s.dispatch.MaxConcurrentRuns,
 		s.dispatch.AttendedReserveSlots,
 		s.dispatch.LeaseDuration,
-		repositoryRoutingCapabilities(capabilities),
+		s.repositoryRoutingCapabilitiesForClaim(capabilities),
 		func(route repository.RoutingRequirements) bool {
+			if route.AgentHarness && !s.agentHarnessEnabled() {
+				return false
+			}
 			return workerCapabilitiesSupportRoute(capabilities, route)
 		},
 	)
@@ -2264,6 +2271,12 @@ func assignmentForClaim(job repository.Job) assignment {
 	}
 }
 
+func (s *Server) repositoryRoutingCapabilitiesForClaim(capabilities *registeredWorkerCapabilities) *repository.WorkerRoutingCapabilities {
+	rc := repositoryRoutingCapabilities(capabilities)
+	rc.AgentHarnessEnabled = s.agentHarnessEnabled()
+	return rc
+}
+
 func repositoryRoutingCapabilities(capabilities *registeredWorkerCapabilities) *repository.WorkerRoutingCapabilities {
 	if capabilities == nil {
 		return &repository.WorkerRoutingCapabilities{}
@@ -2297,6 +2310,8 @@ func repositoryRoutingCapabilities(capabilities *registeredWorkerCapabilities) *
 		TeamProtocolVersion:         capabilities.teamProtocolVersion,
 		SupportsAttachments:         capabilities.supportsAttachments,
 		DefaultLocalEngineID:        capabilities.defaultLocalEngineID,
+		SupportsAgentHarnesses:      capabilities.supportsAgentHarnesses,
+		AdvertisedHarnessProfiles:   append([]repository.AdvertisedHarnessProfile(nil), capabilities.advertisedHarnessProfiles...),
 	}
 }
 
@@ -2309,7 +2324,7 @@ func routingRequirementsForJob(job repository.Job) repository.RoutingRequirement
 		externalAgentSupportsVision = job.ExternalAgent.SupportsVision
 		externalAgentCaps = job.ExternalAgent.Capabilities.Clone()
 	}
-	return repository.RoutingRequirements{
+	reqs := repository.RoutingRequirements{
 		AgentID:                        job.AgentID,
 		ModelProvider:                  job.ModelProvider,
 		LocalEngineID:                  job.LocalEngineID,
@@ -2330,6 +2345,8 @@ func routingRequirementsForJob(job repository.Job) repository.RoutingRequirement
 		RequiresAttachments:            len(job.Attachments) > 0,
 		RequiresVision:                 repository.AttachmentSnapshotsHaveImages(job.Attachments),
 	}
+	job.AgentHarness.ApplyToRouting(&reqs)
+	return reqs
 }
 
 func routingRequirementsForAgentJob(job *turingv1.AgentJob) repository.RoutingRequirements {
@@ -2342,6 +2359,27 @@ func routingRequirementsForAgentJob(job *turingv1.AgentJob) repository.RoutingRe
 		externalAgentCredentialRef = job.GetExternalAgent().GetCredentialRef()
 		externalAgentSupportsVision = job.GetExternalAgent().GetSupportsVision()
 	}
+	var harnessTarget *repository.AgentHarnessTarget
+	if target := job.GetAgentHarness(); target != nil {
+		v, _ := harnessproto.VendorToString(target.GetVendor())
+		tr, _ := harnessproto.TransportToString(target.GetTransport())
+		gm, _ := harnessproto.GovernanceModeToString(target.GetGovernanceMode())
+		remoteHost := ""
+		if tr == backendegress.HarnessTransportHTTPACP && job.GetEgressDecision() != nil {
+			prefix := backendegress.AgentHarnessEndpointHost(v, target.GetProfileId()) + "@"
+			if strings.HasPrefix(job.GetEgressDecision().GetEndpointHost(), prefix) {
+				remoteHost = strings.TrimPrefix(job.GetEgressDecision().GetEndpointHost(), prefix)
+			}
+		}
+		harnessTarget = &repository.AgentHarnessTarget{
+			HarnessID:          target.GetHarnessId(),
+			Vendor:             v,
+			Transport:          tr,
+			ProfileID:          target.GetProfileId(),
+			GovernanceMode:     gm,
+			RemoteEndpointHost: remoteHost,
+		}
+	}
 	requiresVision := false
 	for _, att := range job.GetAttachments() {
 		if att.GetKind() == backendegress.AttachmentKindImage {
@@ -2349,7 +2387,7 @@ func routingRequirementsForAgentJob(job *turingv1.AgentJob) repository.RoutingRe
 			break
 		}
 	}
-	return repository.RoutingRequirements{
+	reqs := repository.RoutingRequirements{
 		AgentID:                        agentIDName(job.GetAgentId()),
 		ModelProvider:                  modelProviderName(job.GetModelProvider()),
 		LocalEngineID:                  job.GetLocalEngineId(),
@@ -2365,6 +2403,8 @@ func routingRequirementsForAgentJob(job *turingv1.AgentJob) repository.RoutingRe
 		RequiresAttachments:            len(job.GetAttachments()) > 0,
 		RequiresVision:                 requiresVision,
 	}
+	harnessTarget.ApplyToRouting(&reqs)
+	return reqs
 }
 
 func (s *Server) CancelRun(ctx context.Context, runID string, reason string) {
@@ -2692,6 +2732,10 @@ func (w *worker) closeLocked() []assignment {
 }
 
 func (s *Server) applyUpdate(ctx context.Context, update *turingv1.RuntimeUpdate) error {
+	return s.applyUpdateWithAssignment(ctx, update, false)
+}
+
+func (s *Server) applyUpdateWithAssignment(ctx context.Context, update *turingv1.RuntimeUpdate, isHarnessAssignment bool) error {
 	if update == nil {
 		return status.Error(codes.InvalidArgument, "runtime update is required")
 	}
@@ -2705,7 +2749,7 @@ func (s *Server) applyUpdate(ctx context.Context, update *turingv1.RuntimeUpdate
 		if value.Event != nil && value.Event.Type == turingv1.TuringEventType_TURING_EVENT_TYPE_MESSAGE_DELTA {
 			return s.handleDeltaEvent(ctx, value.Event)
 		}
-		eventUpdate, err := s.normalizeRuntimeEvent(ctx, value.Event)
+		eventUpdate, err := s.normalizeRuntimeEventForAssignment(ctx, value.Event, isHarnessAssignment)
 		if err != nil {
 			return err
 		}
@@ -2757,7 +2801,7 @@ func (s *Server) applyUpdateForWorker(
 	if failed := update.GetRunFailed(); failed != nil {
 		return s.handleRunFailed(ctx, failed, releasedBy(workerID, owned))
 	}
-	return false, s.applyUpdate(ctx, update)
+	return false, s.applyUpdateWithAssignment(ctx, update, owned.job.GetAgentHarness() != nil)
 }
 
 // runReleaseOwner is the proven holder of a run at the moment it was released.
@@ -2780,6 +2824,10 @@ func releasedBy(workerID string, owned assignment) runReleaseOwner {
 }
 
 func (s *Server) normalizeRuntimeEvent(ctx context.Context, event *turingv1.TuringEvent) (*turingv1.TuringEvent, error) {
+	return s.normalizeRuntimeEventForAssignment(ctx, event, false)
+}
+
+func (s *Server) normalizeRuntimeEventForAssignment(ctx context.Context, event *turingv1.TuringEvent, isHarnessAssignment bool) (*turingv1.TuringEvent, error) {
 	if event == nil || event.RunId == "" {
 		return nil, status.Error(codes.InvalidArgument, "runtime event run_id is required")
 	}
@@ -2804,8 +2852,7 @@ func (s *Server) normalizeRuntimeEvent(ctx context.Context, event *turingv1.Turi
 		// So both are refused before the run is even read, and before
 		// anything is persisted.
 		return nil, status.Error(codes.InvalidArgument, "system and error events have no dedicated writer on the generic channel")
-	case turingv1.TuringEventType_TURING_EVENT_TYPE_TOOL_CALL_COMPLETED,
-		turingv1.TuringEventType_TURING_EVENT_TYPE_TOOL_CALL_DENIED,
+	case turingv1.TuringEventType_TURING_EVENT_TYPE_TOOL_CALL_DENIED,
 		turingv1.TuringEventType_TURING_EVENT_TYPE_APPROVAL_REQUESTED,
 		turingv1.TuringEventType_TURING_EVENT_TYPE_APPROVAL_APPROVED,
 		turingv1.TuringEventType_TURING_EVENT_TYPE_APPROVAL_DENIED,
@@ -2831,6 +2878,14 @@ func (s *Server) normalizeRuntimeEvent(ctx context.Context, event *turingv1.Turi
 		// legitimate report, so instead their payload is rebuilt onto a
 		// bounded safe shape further down rather than accepted verbatim.
 		return nil, status.Error(codes.InvalidArgument, "tool call and approval events are authored by dedicated beacon and approval flows")
+	case turingv1.TuringEventType_TURING_EVENT_TYPE_TOOL_CALL_COMPLETED:
+		// Generic TOOL_CALL_COMPLETED remains refused for all non-harness runs.
+		// External agent harness runs relay bounded harness-side tool identity
+		// telemetry with serverName="harness", sanitized through the exact same
+		// ToolCallIdentityKeys allowlist below.
+		if !isHarnessAssignment || event.GetPayload() == nil || event.GetPayload().GetFields()["serverName"].GetStringValue() != "harness" {
+			return nil, status.Error(codes.InvalidArgument, "tool call and approval events are authored by dedicated beacon and approval flows")
+		}
 	}
 	run, err := s.repo.GetRun(ctx, event.RunId)
 	if err != nil {
@@ -2853,6 +2908,7 @@ func (s *Server) normalizeRuntimeEvent(ctx context.Context, event *turingv1.Turi
 	// exists rather than leaving every reader to defend itself.
 	events.StripRepositoryAuthoredEventFields(out)
 	if event.Type == turingv1.TuringEventType_TURING_EVENT_TYPE_TOOL_CALL_STARTED ||
+		event.Type == turingv1.TuringEventType_TURING_EVENT_TYPE_TOOL_CALL_COMPLETED ||
 		event.Type == turingv1.TuringEventType_TURING_EVENT_TYPE_TOOL_CALL_FAILED {
 		safePayload, err := sanitizeGenericToolCallPayload(event.Type, out.GetPayload())
 		if err != nil {
@@ -4403,6 +4459,7 @@ func mapJob(job repository.Job) *turingv1.AgentJob {
 		Attempt:                        int32(job.Attempt),
 		Skills:                         toProtoSkills(job.Skills),
 		ExternalAgent:                  toProtoExternalAgent(job.ExternalAgent),
+		AgentHarness:                   toProtoAgentHarness(job.AgentHarness),
 		RequiredContextTokens:          int32(job.RequiredContextTokens),
 		MinimumWorkerMaxConcurrentRuns: int32(job.MinimumWorkerMaxConcurrentRuns),
 		ExpectedStateVersion:           job.ExpectedStateVersion,
@@ -4579,6 +4636,30 @@ func toProtoEgressDecision(decision *repository.RunEgressDecision) *turingv1.Run
 		ImageAttachmentCount:          int32(decision.ImageAttachmentCount),
 		AudioAttachmentCount:          int32(decision.AudioAttachmentCount),
 		FileAttachmentCount:           int32(decision.FileAttachmentCount),
+		AgentHarnessId:                decision.AgentHarnessID,
+		AgentHarnessVendor:            decision.AgentHarnessVendor,
+		AgentHarnessTransport:         decision.AgentHarnessTransport,
+		AgentHarnessProfileId:         decision.AgentHarnessProfileID,
+		AgentHarnessGovernanceMode:    decision.AgentHarnessGovernanceMode,
+		AgentHarnessMcpBridgeEnabled:  decision.AgentHarnessMCPBridgeEnabled,
+		AgentHarnessEphemeralSession:  decision.AgentHarnessEphemeralSession,
+	}
+}
+
+func toProtoAgentHarness(target *repository.AgentHarnessTarget) *turingv1.AgentHarnessTarget {
+	if target == nil {
+		return nil
+	}
+	return &turingv1.AgentHarnessTarget{
+		HarnessId:              target.HarnessID,
+		DisplayName:            target.DisplayName,
+		Vendor:                 harnessproto.VendorFromString(target.Vendor),
+		Transport:              harnessproto.TransportFromString(target.Transport),
+		ProfileId:              target.ProfileID,
+		ModelOverride:          target.ModelOverride,
+		GovernanceMode:         harnessproto.GovernanceModeFromString(target.GovernanceMode),
+		TuringMcpBridgeEnabled: target.TuringMCPBridgeEnabled,
+		EphemeralSessionMode:   target.EphemeralSessionMode,
 	}
 }
 

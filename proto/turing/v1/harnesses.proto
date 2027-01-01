@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package turing.v1;
+
+option go_package = "github.com/mcasillas17/TuringAgent/gen/turing/v1/go;turingv1";
+
+import "google/protobuf/timestamp.proto";
+
+// Closed set of supported external agent harness vendors.
+enum AgentHarnessVendor {
+  AGENT_HARNESS_VENDOR_UNSPECIFIED = 0;
+  AGENT_HARNESS_VENDOR_CLAUDE = 1;
+  AGENT_HARNESS_VENDOR_CODEX = 2;
+  AGENT_HARNESS_VENDOR_COPILOT = 3;
+  AGENT_HARNESS_VENDOR_ANTIGRAVITY = 4;
+  AGENT_HARNESS_VENDOR_ACP_CUSTOM = 5;
+}
+
+// Closed set of supported harness execution transports.
+enum AgentHarnessTransport {
+  AGENT_HARNESS_TRANSPORT_UNSPECIFIED = 0;
+  AGENT_HARNESS_TRANSPORT_ACP_STDIO = 1;
+  AGENT_HARNESS_TRANSPORT_CLI_EXEC = 2;
+  AGENT_HARNESS_TRANSPORT_HTTP_ACP = 3;
+}
+
+// Controls tool and permission authority during a harness run.
+// TURING_MCP_ONLY is the safe default; HARNESS_MANAGED_DISCLOSED requires
+// explicit per-run egress & governance disclosure.
+enum AgentHarnessGovernanceMode {
+  AGENT_HARNESS_GOVERNANCE_MODE_UNSPECIFIED = 0;
+  AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY = 1;
+  AGENT_HARNESS_GOVERNANCE_MODE_HARNESS_MANAGED_DISCLOSED = 2;
+}
+
+// An external coding/agent harness (such as Claude Code, Codex, Copilot,
+// Antigravity, or a custom ACP harness) backed by a host-configured worker
+// profile. Never holds arbitrary shell commands or credentials; profile_id
+// selects a pre-configured profile advertised by a live runtime worker.
+message AgentHarness {
+  string harness_id = 1;
+  string display_name = 2;
+  AgentHarnessVendor vendor = 3;
+  AgentHarnessTransport transport = 4;
+  // Host-configured worker profile identifier (never an arbitrary command or secret).
+  string profile_id = 5;
+  string model_override = 6;
+  AgentHarnessGovernanceMode governance_mode = 7;
+  bool turing_mcp_bridge_enabled = 8;
+  bool ephemeral_session_mode = 9;
+  bool enabled = 10;
+  // Whether at least one live connected worker currently advertises profile_id
+  // with a matching vendor, transport, and governance capability.
+  bool profile_available = 11;
+  google.protobuf.Timestamp created_at = 12;
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+// One host-configured harness profile advertised by a connected worker.
+// Contains capability metadata only — never host paths, commands, or secrets.
+message AdvertisedHarnessProfile {
+  string profile_id = 1;
+  AgentHarnessVendor vendor = 2;
+  AgentHarnessTransport transport = 3;
+  string display_name = 4;
+  string default_model = 5;
+  bool supports_turing_mcp_only = 6;
+  // Canonical remote endpoint host for http_acp profiles only (empty for
+  // acp_stdio and cli_exec transports). Disclosed in egress consent and bound
+  // in claim matching so re-pointing endpoint_url cannot redirect queued runs.
+  string endpoint_host = 7;
+}
+
+message CreateAgentHarnessRequest {
+  string display_name = 1;
+  AgentHarnessVendor vendor = 2;
+  AgentHarnessTransport transport = 3;
+  string profile_id = 4;
+  string model_override = 5;
+  AgentHarnessGovernanceMode governance_mode = 6;
+  bool turing_mcp_bridge_enabled = 7;
+  bool ephemeral_session_mode = 8;
+  bool enabled = 9;
+}
+
+message UpdateAgentHarnessRequest {
+  string harness_id = 1;
+  string display_name = 2;
+  AgentHarnessVendor vendor = 3;
+  AgentHarnessTransport transport = 4;
+  string profile_id = 5;
+  string model_override = 6;
+  AgentHarnessGovernanceMode governance_mode = 7;
+  bool turing_mcp_bridge_enabled = 8;
+  bool ephemeral_session_mode = 9;
+  bool enabled = 10;
+}
+
+message DeleteAgentHarnessRequest {
+  string harness_id = 1;
+}
+
+message DeleteAgentHarnessResponse {}
+
+message ListAgentHarnessesRequest {}
+
+message ListAgentHarnessesResponse {
+  repeated AgentHarness harnesses = 1;
+  bool feature_enabled = 2;
+}
+
+message ListAvailableHarnessProfilesRequest {}
+
+message ListAvailableHarnessProfilesResponse {
+  repeated AdvertisedHarnessProfile profiles = 1;
+  bool feature_enabled = 2;
+}
+
+message GetSessionAgentHarnessRequest {
+  string session_id = 1;
+}
+
+message SetSessionAgentHarnessRequest {
+  string session_id = 1;
+  string harness_id = 2;
+}
+
+message ClearSessionAgentHarnessRequest {
+  string session_id = 1;
+}
+
+// Active external agent harness pinned to a conversation, if any.
+// Mutually exclusive with ExternalAgent and LocalEngine overrides.
+message SessionAgentHarnessResponse {
+  AgentHarness harness = 1;
+}
+
+service AgentHarnessService {
+  rpc CreateAgentHarness(CreateAgentHarnessRequest) returns (AgentHarness);
+  rpc UpdateAgentHarness(UpdateAgentHarnessRequest) returns (AgentHarness);
+  rpc DeleteAgentHarness(DeleteAgentHarnessRequest) returns (DeleteAgentHarnessResponse);
+  rpc ListAgentHarnesses(ListAgentHarnessesRequest) returns (ListAgentHarnessesResponse);
+  rpc ListAvailableHarnessProfiles(ListAvailableHarnessProfilesRequest) returns (ListAvailableHarnessProfilesResponse);
+
+  rpc GetSessionAgentHarness(GetSessionAgentHarnessRequest) returns (SessionAgentHarnessResponse);
+  rpc SetSessionAgentHarness(SetSessionAgentHarnessRequest) returns (SessionAgentHarnessResponse);
+  rpc ClearSessionAgentHarness(ClearSessionAgentHarnessRequest) returns (SessionAgentHarnessResponse);
+}

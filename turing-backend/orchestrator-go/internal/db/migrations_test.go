@@ -254,6 +254,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0064_xtool_sandbox_tests_and_revisions",
 		"0065_mcp_url_elicitation",
 		"0066_session_local_engine",
+		"0067_agent_harnesses",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -786,8 +787,8 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0066" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0066", got)
+	if got != "0067" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0067", got)
 	}
 }
 
@@ -2030,6 +2031,122 @@ func TestMigration0066SessionLocalEngineConstraintsAndCascade(t *testing.T) {
 	var remaining int
 	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM session_local_engine WHERE session_id = 'sess-local-eng'`).Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatalf("expected cascade delete to remove session_local_engine row, remaining=%d err=%v", remaining, err)
+	}
+}
+
+func TestMigration0067AgentHarnessesConstraintsAndCascade(t *testing.T) {
+	ctx := context.Background()
+	database := databaseBeforeMigration(t, ctx, "0067_agent_harnesses.sql")
+	insertTestSession(t, ctx, database, "sess-harness")
+
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatalf("ApplyMigrations through 0067: %v", err)
+	}
+
+	// Invalid vendor, invalid transport, antigravity+cli_exec, and empty profile_id must fail CHECK.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO agent_harnesses (harness_id, display_name, vendor, transport, profile_id, governance_mode, created_at, updated_at)
+		VALUES ('h_bad_vendor', 'Bad', 'unknown', 'cli_exec', 'p1', 'turing_mcp_only', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected invalid vendor to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO agent_harnesses (harness_id, display_name, vendor, transport, profile_id, governance_mode, created_at, updated_at)
+		VALUES ('h_bad_combo', 'Bad Combo', 'antigravity', 'cli_exec', 'p1', 'turing_mcp_only', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected antigravity+cli_exec to fail CHECK, got %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO agent_harnesses (harness_id, display_name, vendor, transport, profile_id, governance_mode, created_at, updated_at)
+		VALUES ('h_blank_profile', 'Blank Profile', 'claude', 'cli_exec', '   ', 'turing_mcp_only', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected blank profile_id to fail CHECK, got %v", err)
+	}
+
+	// Valid insert + case-insensitive unique display_name enforcement.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO agent_harnesses (harness_id, display_name, vendor, transport, profile_id, governance_mode, created_at, updated_at)
+		VALUES ('h_claude', 'Claude Code', 'claude', 'cli_exec', 'claude-local', 'turing_mcp_only', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')
+	`); err != nil {
+		t.Fatalf("insert valid agent_harnesses row: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO agent_harnesses (harness_id, display_name, vendor, transport, profile_id, governance_mode, created_at, updated_at)
+		VALUES ('h_claude_dup', 'claude code', 'claude', 'cli_exec', 'claude-local-2', 'turing_mcp_only', '2027-01-01T00:00:00Z', '2027-01-01T00:00:00Z')
+	`); err == nil || !strings.Contains(err.Error(), "UNIQUE constraint failed") {
+		t.Fatalf("expected case-insensitive duplicate display_name to fail UNIQUE, got %v", err)
+	}
+
+	// Verify cascade delete removes session_agent_harnesses.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO session_agent_harnesses (session_id, harness_id, updated_at)
+		VALUES ('sess-harness', 'h_claude', '2027-01-01T00:00:00Z')
+	`); err != nil {
+		t.Fatalf("insert session_agent_harnesses: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `DELETE FROM sessions WHERE id = 'sess-harness'`); err != nil {
+		t.Fatalf("delete session: %v", err)
+	}
+	var remaining int
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM session_agent_harnesses WHERE session_id = 'sess-harness'`).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("expected cascade delete to remove session_agent_harnesses row, remaining=%d err=%v", remaining, err)
+	}
+
+	// Verify run_egress_decisions CHECK constraints reject malformed harness and non-harness combinations.
+	insertTestSession(t, ctx, database, "sess-egress-0067")
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at)
+		VALUES ('m_u67', 'sess-egress-0067', 'user', 'hi', 'text', 1, '2027-01-01T00:00:00Z'),
+		       ('m_a67', 'sess-egress-0067', 'assistant', '', 'text', 2, '2027-01-01T00:00:00Z')
+	`); err != nil {
+		t.Fatalf("seed messages: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO agent_runs (id, session_id, user_message_id, assistant_message_id, agent_id, trace_id, status, model_provider, model_name, created_at, state_version, state_updated_at, outcome_reason, assistant_content_sha256)
+		VALUES ('run_h67', 'sess-egress-0067', 'm_u67', 'm_a67', 'general_assistant', 'tr_h67', 'queued', 'openai_compatible', 'default', '2027-01-01T00:00:00.000000000Z', 1, '2027-01-01T00:00:00.000000000Z', 'none', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
+	`); err != nil {
+		t.Fatalf("seed run: %v", err)
+	}
+	// Non-harness row carrying agent_harness_mcp_bridge_enabled=1 MUST fail CHECK.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO run_egress_decisions (
+			decision_id, decision_version, run_id, challenge_nonce, challenge_fingerprint, request_digest,
+			provider, model_name, external_agent_id, external_credential_ref_hash, endpoint, endpoint_host,
+			data_categories_json, selected_tools_json, skill_snapshot_fingerprint, memory_snapshot_fingerprint,
+			recall_applicable, memory_profile_applicable, consent_granted_at,
+			remote_mcp_servers_json, integration_endpoints_json, web_destinations_json, webhook_endpoints_json, a2a_peers_json,
+			agent_harness_mcp_bridge_enabled
+		) VALUES (
+			'eg_bad_1', 5, 'run_h67', 'n1', 'fp1', 'rd1',
+			'openai_compatible', 'gpt-4o', NULL, '', 'https://api.openai.com/v1', 'api.openai.com',
+			'["EGRESS_DATA_CATEGORY_CURRENT_MESSAGE"]', '[]', 'sfp', 'mfp',
+			0, 0, '2027-01-01T00:00:00Z', '[]', '[]', '[]', '[]', '[]', 1
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected non-harness row with agent_harness_mcp_bridge_enabled=1 to fail CHECK, got %v", err)
+	}
+	// Harness row carrying non-empty endpoint MUST fail CHECK.
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO run_egress_decisions (
+			decision_id, decision_version, run_id, challenge_nonce, challenge_fingerprint, request_digest,
+			provider, model_name, external_agent_id, external_credential_ref_hash, endpoint, endpoint_host,
+			data_categories_json, selected_tools_json, skill_snapshot_fingerprint, memory_snapshot_fingerprint,
+			recall_applicable, memory_profile_applicable, consent_granted_at,
+			remote_mcp_servers_json, integration_endpoints_json, web_destinations_json, webhook_endpoints_json, a2a_peers_json,
+			agent_harness_id, agent_harness_vendor, agent_harness_transport, agent_harness_profile_id, agent_harness_governance_mode
+		) VALUES (
+			'eg_bad_2', 5, 'run_h67', 'n2', 'fp2', 'rd2',
+			'openai_compatible', 'default', NULL, '', 'https://should-be-empty.example', 'harness:claude/claude-local',
+			'["EGRESS_DATA_CATEGORY_CURRENT_MESSAGE"]', '[]', 'sfp', 'mfp',
+			0, 0, '2027-01-01T00:00:00Z', '[]', '[]', '[]', '[]', '[]',
+			'h_claude', 'claude', 'cli_exec', 'claude-local', 'turing_mcp_only'
+		)
+	`); err == nil || !strings.Contains(err.Error(), "CHECK constraint failed") {
+		t.Fatalf("expected harness row with non-empty endpoint to fail CHECK, got %v", err)
+	}
+
+	if report, err := VerifyDatabaseInvariants(ctx, database); err != nil || !report.Passed {
+		t.Fatalf("VerifyDatabaseInvariants failed: report=%+v err=%v", report, err)
 	}
 }
 

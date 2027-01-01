@@ -89,6 +89,7 @@ enum RoutingRequirementKind {
   ROUTING_REQUIREMENT_KIND_REASONING = 12;
   ROUTING_REQUIREMENT_KIND_MAX_OUTPUT = 13;
   ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE = 14;
+  ROUTING_REQUIREMENT_KIND_AGENT_HARNESS = 15;
 }
 
 // Closed kind for a local inference engine on this machine. Every local engine
@@ -412,6 +413,15 @@ message RemoteEgressDisclosure {
   // Explicit summary of staged attachments (counts by kind and sanitized
   // metadata) that would leave the machine on this run (MOD-001/MOD-002/MOD-003).
   AttachmentEgressDisclosure attachments = 19;
+  // External agent harness disclosure fields (non-empty only when the
+  // conversation is routed to a configured AgentHarness).
+  string agent_harness_id = 20;
+  string agent_harness_vendor = 21;
+  string agent_harness_profile_id = 22;
+  string agent_harness_governance_mode = 23;
+  bool agent_harness_ephemeral_session = 24;
+  bool agent_harness_mcp_bridge_enabled = 25;
+  string agent_harness_transport = 26;
 }
 
 message AttachmentEgressDisclosure {
@@ -537,6 +547,14 @@ message RunEgressDecision {
   int32 image_attachment_count = 24;
   int32 audio_attachment_count = 25;
   int32 file_attachment_count = 26;
+  // External agent harness bindings frozen into the run-owned egress decision.
+  string agent_harness_id = 27;
+  string agent_harness_vendor = 28;
+  string agent_harness_profile_id = 29;
+  string agent_harness_governance_mode = 30;
+  bool agent_harness_ephemeral_session = 31;
+  bool agent_harness_mcp_bridge_enabled = 32;
+  string agent_harness_transport = 33;
 }
 
 message AgentDescriptor {

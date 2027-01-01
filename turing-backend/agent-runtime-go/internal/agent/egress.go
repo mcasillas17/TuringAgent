@@ -4,15 +4,21 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/internal/harnessproto"
 )
 
 func validateEgressDecisionShape(job *turingv1.AgentJob) error {
+	isHarness := job.GetAgentHarness() != nil
+	if isHarness && job.GetExternalAgent() != nil {
+		return errors.New("run carries both external_agent and agent_harness targets")
+	}
 	providerRemote := job.GetModelProvider() == turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE ||
-		job.GetExternalAgent() != nil
+		job.GetExternalAgent() != nil || isHarness
 	decision := job.GetEgressDecision()
 	if decision == nil {
 		if providerRemote {
@@ -29,7 +35,7 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 		return errors.New("local run carries an inapplicable egress decision")
 	}
 	if providerRemote && job.GetModelProvider() != turingv1.ModelProvider_MODEL_PROVIDER_OPENAI_COMPATIBLE {
-		return errors.New("external agent run is not routed through the remote provider")
+		return errors.New("remote or harness run is not routed through the remote provider")
 	}
 	if decision.GetVersion() != backendegress.DecisionVersion ||
 		decision.GetDecisionId() == "" ||
@@ -43,13 +49,68 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 		!slices.Equal(decision.GetSelectedTools(), job.GetSelectedTools()) {
 		return errors.New("remote run decision does not match its frozen job")
 	}
-	if providerRemote {
-		if decision.GetEndpoint() == "" || decision.GetEndpointHost() == "" {
-			return errors.New("remote provider decision has no endpoint")
+	if isHarness {
+		target := job.GetAgentHarness()
+		vendor, err := harnessproto.VendorToString(target.GetVendor())
+		if err != nil {
+			return errors.New("agent harness vendor is unsupported")
 		}
-	} else if decision.GetEndpoint() != "" || decision.GetEndpointHost() != "" ||
-		decision.GetExternalAgentId() != "" || decision.GetExternalCredentialRefHash() != "" {
-		return errors.New("local-provider decision contains a remote model destination")
+		transport, err := harnessproto.TransportToString(target.GetTransport())
+		if err != nil || !backendegress.ValidHarnessVendorTransport(vendor, transport) {
+			return errors.New("agent harness transport is unsupported")
+		}
+		governance, err := harnessproto.StrictGovernanceModeToString(target.GetGovernanceMode())
+		if err != nil {
+			return errors.New("agent harness governance_mode is unsupported")
+		}
+		if err := backendegress.ValidateHarnessProfileID(target.GetProfileId()); err != nil {
+			return errors.New("agent harness profile_id is invalid")
+		}
+		baseHost := backendegress.AgentHarnessEndpointHost(vendor, target.GetProfileId())
+		endpointHostOK := false
+		if transport == backendegress.HarnessTransportHTTPACP {
+			prefix := baseHost + "@"
+			if strings.HasPrefix(decision.GetEndpointHost(), prefix) {
+				endpointHostOK = backendegress.ValidateHarnessRemoteEndpointHost(strings.TrimPrefix(decision.GetEndpointHost(), prefix)) == nil
+			}
+		} else {
+			endpointHostOK = decision.GetEndpointHost() == baseHost
+		}
+		if target.GetHarnessId() == "" ||
+			decision.GetAgentHarnessId() != target.GetHarnessId() ||
+			decision.GetAgentHarnessVendor() != vendor ||
+			decision.GetAgentHarnessTransport() != transport ||
+			decision.GetAgentHarnessProfileId() != target.GetProfileId() ||
+			decision.GetAgentHarnessGovernanceMode() != governance ||
+			decision.GetAgentHarnessMcpBridgeEnabled() != target.GetTuringMcpBridgeEnabled() ||
+			decision.GetAgentHarnessEphemeralSession() != target.GetEphemeralSessionMode() ||
+			decision.GetExternalAgentId() != "" ||
+			decision.GetExternalCredentialRefHash() != "" ||
+			decision.GetEndpoint() != "" ||
+			!endpointHostOK {
+			return errors.New("agent harness run decision does not match its frozen target")
+		}
+		if len(job.GetAttachments()) > 0 {
+			return errors.New("agent harness runs do not support attachments")
+		}
+	} else {
+		if decision.GetAgentHarnessId() != "" ||
+			decision.GetAgentHarnessVendor() != "" ||
+			decision.GetAgentHarnessTransport() != "" ||
+			decision.GetAgentHarnessProfileId() != "" ||
+			decision.GetAgentHarnessGovernanceMode() != "" ||
+			decision.GetAgentHarnessMcpBridgeEnabled() ||
+			decision.GetAgentHarnessEphemeralSession() {
+			return errors.New("non-harness decision carries agent harness bindings")
+		}
+		if providerRemote {
+			if decision.GetEndpoint() == "" || decision.GetEndpointHost() == "" {
+				return errors.New("remote provider decision has no endpoint")
+			}
+		} else if decision.GetEndpoint() != "" || decision.GetEndpointHost() != "" ||
+			decision.GetExternalAgentId() != "" || decision.GetExternalCredentialRefHash() != "" {
+			return errors.New("local-provider decision contains a remote model destination")
+		}
 	}
 	skillFingerprint, err := runtimeSkillSnapshotFingerprint(job.GetSkills())
 	if err != nil || skillFingerprint != decision.GetSkillSnapshotFingerprint() {
@@ -70,7 +131,7 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 			return err
 		}
 	}
-	recallAllowedForRoute := job.GetExternalAgent() == nil || job.GetAllowExternalAgentRecall()
+	recallAllowedForRoute := (job.GetExternalAgent() == nil && !isHarness) || job.GetAllowExternalAgentRecall()
 	recallApplicable := providerRemote && recallAllowedForRoute && !job.GetSkipAutomaticRecall() && job.GetAgentProfile() == nil
 	// An equality mirror, not a "must be false" gate. The orchestrator decided
 	// this flag from the vault and the frozen tools; this process decides it
@@ -81,7 +142,7 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 		decision.GetMemoryProfileApplicable() != runtimeMemoryProfileApplicable(job) {
 		return errors.New("remote run context flags differ from the egress decision")
 	}
-	if providerRemote {
+	if providerRemote && !isHarness {
 		endpoint, err := backendegress.ParseKeyedEndpoint(decision.GetEndpoint())
 		if err != nil || endpoint.Canonical != decision.GetEndpoint() || endpoint.Host != decision.GetEndpointHost() {
 			return errors.New("remote run decision endpoint is invalid")
@@ -277,6 +338,12 @@ func validateEgressDecisionShape(job *turingv1.AgentJob) error {
 		}
 	}
 	if providerRemote && len(job.GetSelectedTools()) > 0 {
+		required = append(required,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_SCHEMAS,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
+	}
+	if isHarness && (decision.GetAgentHarnessGovernanceMode() == backendegress.HarnessGovernanceHarnessManagedDisclosed || decision.GetAgentHarnessMcpBridgeEnabled()) {
 		required = append(required,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_SCHEMAS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,

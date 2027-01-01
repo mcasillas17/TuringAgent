@@ -559,7 +559,7 @@ func TestRuntimeApprovalResumeProtoContractUsesApprovedAllocations(t *testing.T)
 		"pinned_persona": 21, "pinned_profile": 22, "memory_snapshot_fingerprint": 23,
 		"agent_profile": 24, "enforce_selected_tools": 25, "skip_automatic_recall": 26,
 		"memory_policy": 27, "allow_external_agent_recall": 28, "attachments": 29,
-		"frozen_capabilities": 30, "reasoning_effort": 31, "local_engine_id": 32,
+		"frozen_capabilities": 30, "reasoning_effort": 31, "local_engine_id": 32, "agent_harness": 33,
 	})
 	assertProtoFieldMembers(t, runtime.Messages().ByName("RuntimeRunCompleted"), map[protoreflect.Name]protoreflect.FieldNumber{
 		"run_id": 1, "assistant_message_id": 2, "content": 3, "usage": 4, "token_usage": 5, "expected_state_version": 6, "provider_timing": 7,
@@ -752,6 +752,10 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"memory_profile_may_be_sent": 14, "web_destinations": 15,
 		"webhook_endpoints": 16, "a2a_peers": 17,
 		"remote_mcp_deferred_polling": 18, "attachments": 19,
+		"agent_harness_id": 20, "agent_harness_vendor": 21,
+		"agent_harness_profile_id": 22, "agent_harness_governance_mode": 23,
+		"agent_harness_ephemeral_session": 24, "agent_harness_mcp_bridge_enabled": 25,
+		"agent_harness_transport": 26,
 	})
 
 	webDest := common.Messages().ByName("WebEgressDestination")
@@ -858,6 +862,10 @@ func TestRemoteEgressProtoContract(t *testing.T) {
 		"web_destinations": 20, "webhook_endpoints": 21, "a2a_peers": 22,
 		"attachment_snapshot_fingerprint": 23, "image_attachment_count": 24,
 		"audio_attachment_count": 25, "file_attachment_count": 26,
+		"agent_harness_id": 27, "agent_harness_vendor": 28,
+		"agent_harness_profile_id": 29, "agent_harness_governance_mode": 30,
+		"agent_harness_ephemeral_session": 31, "agent_harness_mcp_bridge_enabled": 32,
+		"agent_harness_transport": 33,
 	})
 
 	provider := common.Messages().ByName("ProviderConfig")
@@ -1733,6 +1741,95 @@ func assertProtoFieldMembers(t *testing.T, message protoreflect.MessageDescripto
 			t.Fatalf("%s.%s = %v, want field %d", message.Name(), name, field, number)
 		}
 	}
+}
+
+func TestAgentHarnessesProtoContract(t *testing.T) {
+	harnesses := turingv1.File_turing_v1_harnesses_proto
+	assertProtoEnumValues(t, harnesses.Enums().ByName("AgentHarnessVendor"), map[protoreflect.Name]protoreflect.EnumNumber{
+		"AGENT_HARNESS_VENDOR_UNSPECIFIED": 0,
+		"AGENT_HARNESS_VENDOR_CLAUDE":      1,
+		"AGENT_HARNESS_VENDOR_CODEX":       2,
+		"AGENT_HARNESS_VENDOR_COPILOT":     3,
+		"AGENT_HARNESS_VENDOR_ANTIGRAVITY": 4,
+		"AGENT_HARNESS_VENDOR_ACP_CUSTOM":  5,
+	})
+	assertProtoEnumValues(t, harnesses.Enums().ByName("AgentHarnessTransport"), map[protoreflect.Name]protoreflect.EnumNumber{
+		"AGENT_HARNESS_TRANSPORT_UNSPECIFIED": 0,
+		"AGENT_HARNESS_TRANSPORT_ACP_STDIO":   1,
+		"AGENT_HARNESS_TRANSPORT_CLI_EXEC":    2,
+		"AGENT_HARNESS_TRANSPORT_HTTP_ACP":    3,
+	})
+	assertProtoEnumValues(t, harnesses.Enums().ByName("AgentHarnessGovernanceMode"), map[protoreflect.Name]protoreflect.EnumNumber{
+		"AGENT_HARNESS_GOVERNANCE_MODE_UNSPECIFIED":               0,
+		"AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY":           1,
+		"AGENT_HARNESS_GOVERNANCE_MODE_HARNESS_MANAGED_DISCLOSED": 2,
+	})
+
+	harnessMsg := harnesses.Messages().ByName("AgentHarness")
+	assertProtoFieldMembers(t, harnessMsg, map[protoreflect.Name]protoreflect.FieldNumber{
+		"harness_id": 1, "display_name": 2, "vendor": 3, "transport": 4, "profile_id": 5,
+		"model_override": 6, "governance_mode": 7, "turing_mcp_bridge_enabled": 8,
+		"ephemeral_session_mode": 9, "enabled": 10, "profile_available": 11,
+		"created_at": 12, "updated_at": 13,
+	})
+
+	profileMsg := harnesses.Messages().ByName("AdvertisedHarnessProfile")
+	assertProtoFieldMembers(t, profileMsg, map[protoreflect.Name]protoreflect.FieldNumber{
+		"profile_id": 1, "vendor": 2, "transport": 3, "display_name": 4,
+		"default_model": 5, "supports_turing_mcp_only": 6, "endpoint_host": 7,
+	})
+
+	svc := harnesses.Services().ByName("AgentHarnessService")
+	if svc == nil {
+		t.Fatal("AgentHarnessService is missing")
+	}
+	for name, want := range map[protoreflect.Name][2]protoreflect.FullName{
+		"CreateAgentHarness":           {"turing.v1.CreateAgentHarnessRequest", "turing.v1.AgentHarness"},
+		"UpdateAgentHarness":           {"turing.v1.UpdateAgentHarnessRequest", "turing.v1.AgentHarness"},
+		"DeleteAgentHarness":           {"turing.v1.DeleteAgentHarnessRequest", "turing.v1.DeleteAgentHarnessResponse"},
+		"ListAgentHarnesses":           {"turing.v1.ListAgentHarnessesRequest", "turing.v1.ListAgentHarnessesResponse"},
+		"ListAvailableHarnessProfiles": {"turing.v1.ListAvailableHarnessProfilesRequest", "turing.v1.ListAvailableHarnessProfilesResponse"},
+		"GetSessionAgentHarness":       {"turing.v1.GetSessionAgentHarnessRequest", "turing.v1.SessionAgentHarnessResponse"},
+		"SetSessionAgentHarness":       {"turing.v1.SetSessionAgentHarnessRequest", "turing.v1.SessionAgentHarnessResponse"},
+		"ClearSessionAgentHarness":     {"turing.v1.ClearSessionAgentHarnessRequest", "turing.v1.SessionAgentHarnessResponse"},
+	} {
+		method := svc.Methods().ByName(name)
+		if method == nil || method.Input().FullName() != want[0] || method.Output().FullName() != want[1] {
+			t.Fatalf("AgentHarnessService.%s = %v, want %v", name, method, want)
+		}
+	}
+
+	common := turingv1.File_turing_v1_common_proto
+	if common.Enums().ByName("RoutingRequirementKind").Values().ByName("ROUTING_REQUIREMENT_KIND_AGENT_HARNESS") == nil {
+		t.Fatal("RoutingRequirementKind is missing ROUTING_REQUIREMENT_KIND_AGENT_HARNESS")
+	}
+	disclosure := common.Messages().ByName("RemoteEgressDisclosure")
+	assertProtoField(t, disclosure, "agent_harness_id", 20, protoreflect.StringKind, false, "")
+	assertProtoField(t, disclosure, "agent_harness_vendor", 21, protoreflect.StringKind, false, "")
+	assertProtoField(t, disclosure, "agent_harness_profile_id", 22, protoreflect.StringKind, false, "")
+	assertProtoField(t, disclosure, "agent_harness_governance_mode", 23, protoreflect.StringKind, false, "")
+	assertProtoField(t, disclosure, "agent_harness_ephemeral_session", 24, protoreflect.BoolKind, false, "")
+	assertProtoField(t, disclosure, "agent_harness_mcp_bridge_enabled", 25, protoreflect.BoolKind, false, "")
+	assertProtoField(t, disclosure, "agent_harness_transport", 26, protoreflect.StringKind, false, "")
+
+	decision := common.Messages().ByName("RunEgressDecision")
+	assertProtoField(t, decision, "agent_harness_id", 27, protoreflect.StringKind, false, "")
+	assertProtoField(t, decision, "agent_harness_vendor", 28, protoreflect.StringKind, false, "")
+	assertProtoField(t, decision, "agent_harness_profile_id", 29, protoreflect.StringKind, false, "")
+	assertProtoField(t, decision, "agent_harness_governance_mode", 30, protoreflect.StringKind, false, "")
+	assertProtoField(t, decision, "agent_harness_ephemeral_session", 31, protoreflect.BoolKind, false, "")
+	assertProtoField(t, decision, "agent_harness_mcp_bridge_enabled", 32, protoreflect.BoolKind, false, "")
+	assertProtoField(t, decision, "agent_harness_transport", 33, protoreflect.StringKind, false, "")
+
+	runtime := turingv1.File_turing_v1_runtime_proto
+	assertProtoField(t, runtime.Messages().ByName("AgentJob"), "agent_harness", 33, protoreflect.MessageKind, false, "turing.v1.AgentHarnessTarget")
+	assertProtoFieldMembers(t, runtime.Messages().ByName("AgentHarnessTarget"), map[protoreflect.Name]protoreflect.FieldNumber{
+		"harness_id": 1, "display_name": 2, "vendor": 3, "transport": 4, "profile_id": 5,
+		"model_override": 6, "governance_mode": 7, "turing_mcp_bridge_enabled": 8, "ephemeral_session_mode": 9,
+	})
+	caps := runtime.Messages().ByName("WorkerCapabilities")
+	assertProtoField(t, caps, "advertised_harness_profiles", 13, protoreflect.MessageKind, true, "turing.v1.AdvertisedHarnessProfile")
+	assertProtoField(t, caps, "supports_agent_harnesses", 14, protoreflect.BoolKind, false, "")
 }
 
 func TestDynamicFieldsUseStructNotRawJsonStrings(t *testing.T) {

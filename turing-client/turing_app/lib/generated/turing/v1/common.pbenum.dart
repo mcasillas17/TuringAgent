@@ -234,6 +234,9 @@ class RoutingRequirementKind extends $pb.ProtobufEnum {
   static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE =
       RoutingRequirementKind._(
           14, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE');
+  static const RoutingRequirementKind ROUTING_REQUIREMENT_KIND_AGENT_HARNESS =
+      RoutingRequirementKind._(
+          15, _omitEnumNames ? '' : 'ROUTING_REQUIREMENT_KIND_AGENT_HARNESS');
 
   static const $core.List<RoutingRequirementKind> values =
       <RoutingRequirementKind>[
@@ -252,10 +255,11 @@ class RoutingRequirementKind extends $pb.ProtobufEnum {
     ROUTING_REQUIREMENT_KIND_REASONING,
     ROUTING_REQUIREMENT_KIND_MAX_OUTPUT,
     ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE,
+    ROUTING_REQUIREMENT_KIND_AGENT_HARNESS,
   ];
 
   static final $core.List<RoutingRequirementKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 14);
+      $pb.ProtobufEnum.$_initByValueList(values, 15);
   static RoutingRequirementKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
