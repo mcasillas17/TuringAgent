@@ -149,6 +149,7 @@ func (s *Server) tryDeferTask(
 	expectedPolicy string,
 	unattended bool,
 	sessionKind string,
+	isChannelOrExternal bool,
 	initialCredGen [32]byte,
 	initialURL string,
 	peer *mcpClient,
@@ -162,6 +163,7 @@ func (s *Server) tryDeferTask(
 	// If the peer already returned a terminal or unsupported state on creation,
 	// resolve immediately without creating a deferred operation row.
 	var initialParsedElicitation []mcpwire.ElicitationFormRequest
+	var initialElicitMeta validatedElicitationMeta
 	var initialElicitRound int
 	switch initial.Status {
 	case mcpwire.TaskStatusCompleted:
@@ -176,7 +178,7 @@ func (s *Server) tryDeferTask(
 		return nil, true, peer.redactErr(mcpwire.TaskCancelledError{StatusMessage: initial.StatusMessage})
 	case mcpwire.TaskStatusInputRequired:
 		host := endpointHostFor(initialURL)
-		if !s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind) {
+		if !s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind, isChannelOrExternal) {
 			s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, 0, "elicitation_not_allowed")
 			s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, initial.TaskID)
 			if s.elicitationEnabled && expectedPolicy != "safe" {
@@ -199,13 +201,25 @@ func (s *Server) tryDeferTask(
 			s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, initial.TaskID)
 			return nil, true, mcpwire.ErrElicitationRoundsExceeded
 		}
-		parsed, parseErr := mcpwire.ParseInputRequiredFormRequests(initial.InputRequests, peer.redactString)
+		urlAllowed := s.urlElicitationAllowedFor(server, expectedPolicy, unattended, sessionKind, isChannelOrExternal)
+		parsed, parseErr := mcpwire.ParseInputRequiredRequestsWithOptions(initial.InputRequests, peer.redactString, mcpwire.ElicitationParseOptions{
+			AllowURLMode: urlAllowed,
+		})
 		if parseErr != nil {
 			s.auditElicitationRefusal(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, priorRounds+1, elicitationRefusalReason(parseErr))
 			s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, initial.TaskID)
 			return nil, true, parseErr
 		}
+		elicitMeta, metaErr := s.validateAndEnrichElicitationRequests(ctx, parsed, peer)
+		if metaErr != nil {
+			if ctx.Err() == nil {
+				s.auditElicitationRefusalWithMode(ctx, input.RunID, "", input.RunID, "", server.ID, server.Name, input.ToolName, host, priorRounds+1, elicitationRefusalReason(metaErr), parsed[0].EffectiveMode(), "")
+			}
+			s.cancelTaskIfAuthorized(ctx, lock, server, input, expectedPolicy, unattended, initialCredGen, initialURL, peer, initial.TaskID)
+			return nil, true, metaErr
+		}
 		initialParsedElicitation = parsed
+		initialElicitMeta = elicitMeta
 		initialElicitRound = priorRounds + 1
 	case mcpwire.TaskStatusWorking:
 	default:
@@ -254,7 +268,7 @@ func (s *Server) tryDeferTask(
 	nextPollAt := nowTime.Add(pollDelay)
 
 	allowedMethods := []string{mcpwire.MethodTasksGet, mcpwire.MethodTasksCancel}
-	if s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind) {
+	if s.elicitationAllowedFor(server, expectedPolicy, unattended, sessionKind, isChannelOrExternal) {
 		allowedMethods = append(allowedMethods, mcpwire.MethodTasksUpdate)
 	}
 
@@ -275,7 +289,7 @@ func (s *Server) tryDeferTask(
 		CredentialGeneration: initialCredGen,
 		AllowedMethods:       allowedMethods,
 		SealedTaskID:         sealedTaskID,
-		StatusMessage:        initial.StatusMessage,
+		StatusMessage:        peer.redactString(initial.StatusMessage),
 		PollIntervalMS:       pollDelay.Milliseconds(),
 		NextPollAt:           nextPollAt,
 		DeadlineAt:           deadline,
@@ -306,39 +320,44 @@ func (s *Server) tryDeferTask(
 			elicitExpires = deadline
 		}
 		elicitID := ids.New("mcpelicit")
+		var sealedTargetURL []byte
+		if initialElicitMeta.mode == mcpwire.ElicitationModeURL {
+			var sealErr error
+			sealedTargetURL, sealErr = s.sealer.Seal([]byte(initialElicitMeta.targetURL), elicitationURLAAD(elicitID, server.ID, input.RunID))
+			if sealErr != nil {
+				log.Printf("seal initial deferred MCP elicitation target URL for %s failed: %v", created.Operation.ID, sealErr)
+				s.kickDeferredPoller()
+				return deferredReceipt(created.Operation), true, nil
+			}
+		}
 		if elRes, elErr := s.repo.CreateMCPElicitation(ctx, repository.CreateMCPElicitationInput{
-			ElicitationID:        elicitID,
-			RunID:                input.RunID,
-			ToolCallID:           input.ToolCallID,
-			DispatchAttemptID:    input.AssignmentAttemptID,
-			OperationID:          created.Operation.ID,
-			Mode:                 repository.MCPElicitationModeDeferredTask,
-			RoundNumber:          initialElicitRound,
-			MCPServerID:          server.ID,
-			ServerName:           server.Name,
-			ToolName:             input.ToolName,
-			PinnedEndpoint:       initialURL,
-			PinnedEndpointHost:   endpointHostFor(initialURL),
-			CredentialGeneration: initialCredGen,
-			Requests:             initialParsedElicitation,
-			ExpiresAt:            elicitExpires,
-			Now:                  nowTime,
+			ElicitationID:         elicitID,
+			RunID:                 input.RunID,
+			ToolCallID:            input.ToolCallID,
+			DispatchAttemptID:     input.AssignmentAttemptID,
+			OperationID:           created.Operation.ID,
+			Mode:                  repository.MCPElicitationModeDeferredTask,
+			ElicitationMode:       initialElicitMeta.mode,
+			TargetHost:            initialElicitMeta.targetHost,
+			ExternalElicitationID: initialElicitMeta.externalElicitationID,
+			RoundNumber:           initialElicitRound,
+			MCPServerID:           server.ID,
+			ServerName:            server.Name,
+			ToolName:              input.ToolName,
+			PinnedEndpoint:        initialURL,
+			PinnedEndpointHost:    endpointHostFor(initialURL),
+			CredentialGeneration:  initialCredGen,
+			Requests:              initialParsedElicitation,
+			SealedTargetURL:       sealedTargetURL,
+			ExpiresAt:             elicitExpires,
+			Now:                   nowTime,
 		}); elErr == nil {
 			s.publishRepoEvents(elRes.Events)
-			s.recordElicitationAudit(ctx, "system", "mcp.elicitation.requested", elicitID, map[string]any{
-				"elicitation_id": elicitID,
-				"session_id":     created.Operation.SessionID,
-				"run_id":         input.RunID,
-				"operation_id":   created.Operation.ID,
-				"server_id":      server.ID,
-				"server_name":    server.Name,
-				"tool_name":      input.ToolName,
-				"endpoint_host":  created.Operation.PinnedEndpointHost,
-				"mode":           repository.MCPElicitationModeDeferredTask,
-				"round_number":   elRes.Elicitation.RoundNumber,
-				"request_count":  len(initialParsedElicitation),
-				"field_names":    mcpwire.ElicitationFieldNames(initialParsedElicitation),
-			})
+			s.auditElicitationRequested(
+				ctx,
+				elRes.Elicitation,
+				initialParsedElicitation,
+			)
 		}
 	}
 	s.kickDeferredPoller()
@@ -573,7 +592,7 @@ func (s *Server) handleDeferredDeadlineExceeded(
 	}
 	taskID, unsealErr := s.unsealDeferredTaskID(check.Operation)
 	if unsealErr == nil {
-		if peer, _, peerErr := s.buildDeferredPeerLocked(ctx, check.Server, taskID, false); peerErr == nil {
+		if peer, _, peerErr := s.buildDeferredPeerLocked(ctx, check.Server, taskID, false, false); peerErr == nil {
 			cancelCtx, cancel := context.WithTimeout(ctx, deferredCancelRequestTimeout)
 			_, _, _ = peer.cancelTaskModern(cancelCtx, taskID)
 			cancel()
@@ -646,11 +665,13 @@ func (s *Server) pollDeferredStatus(
 		})
 		return
 	}
+	formElicit := s.elicitationEnabled && check.Operation.ExpectedPolicy == "safe" && check.Operation.AllowsMethod(mcpwire.MethodTasksUpdate)
 	peer, resolvedAuth, err := s.buildDeferredPeerLocked(
 		ctx,
 		check.Server,
 		taskID,
-		s.elicitationEnabled && check.Operation.ExpectedPolicy == "safe" && check.Operation.AllowsMethod(mcpwire.MethodTasksUpdate),
+		formElicit,
+		formElicit && s.urlElicitationEnabled,
 	)
 	if err != nil {
 		lock.RUnlock()
@@ -998,7 +1019,7 @@ func (s *Server) dispatchDeferredCancel(
 		})
 		return res.Operation, receipt
 	}
-	peer, _, err := s.buildDeferredPeerLocked(ctx, check.Server, taskID, false)
+	peer, _, err := s.buildDeferredPeerLocked(ctx, check.Server, taskID, false, false)
 	if err != nil {
 		lock.RUnlock()
 		receipt := "Server credentials could not be resolved; remote cancellation was not sent and outcome is unknown."
@@ -1168,6 +1189,7 @@ func (s *Server) buildDeferredPeerLocked(
 	server repository.MCPServerRecord,
 	taskID string,
 	formElicitationEnabled bool,
+	urlElicitationEnabled bool,
 ) (*mcpClient, resolvedServerAuth, error) {
 	resolvedAuth, err := s.resolveServerAuth(ctx, server, false)
 	if err != nil {
@@ -1177,6 +1199,7 @@ func (s *Server) buildDeferredPeerLocked(
 		era:                    mcpwire.ClientEraDual,
 		tasksEnabled:           true,
 		formElicitationEnabled: formElicitationEnabled,
+		urlElicitationEnabled:  formElicitationEnabled && urlElicitationEnabled,
 		customHeaders:          resolvedAuth.customHeaders,
 		secrets:                resolvedAuth.secrets,
 	})

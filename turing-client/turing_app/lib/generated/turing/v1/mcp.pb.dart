@@ -2644,10 +2644,10 @@ class McpElicitationFormPrompt extends $pb.GeneratedMessage {
   $pb.PbList<McpElicitationField> get fields => $_getList(2);
 }
 
-/// Public projection of one MCP 2026-07-28 user-answered form elicitation
-/// request (MCPP-007). Carries ONLY Turing's elicitation_id and bounded form
-/// metadata — NEVER the peer's opaque requestState, remote taskId, or
-/// previously submitted user answers.
+/// Public projection of one MCP 2026-07-28 user-answered elicitation request
+/// (MCPP-007 form mode and opt-in URL mode). Carries ONLY Turing's
+/// elicitation_id and bounded metadata — NEVER the peer's opaque requestState,
+/// remote taskId, or previously submitted user form answers.
 class McpElicitationRequest extends $pb.GeneratedMessage {
   factory McpElicitationRequest({
     $core.String? elicitationId,
@@ -2671,6 +2671,10 @@ class McpElicitationRequest extends $pb.GeneratedMessage {
     $core.String? updatedAt,
     $core.String? expiresAt,
     $core.String? resolvedAt,
+    $core.String? elicitationMode,
+    $core.String? targetUrl,
+    $core.String? targetHost,
+    $core.String? externalElicitationId,
   }) {
     final result = McpElicitationRequest._();
     if (elicitationId != null) result.elicitationId = elicitationId;
@@ -2694,6 +2698,11 @@ class McpElicitationRequest extends $pb.GeneratedMessage {
     if (updatedAt != null) result.updatedAt = updatedAt;
     if (expiresAt != null) result.expiresAt = expiresAt;
     if (resolvedAt != null) result.resolvedAt = resolvedAt;
+    if (elicitationMode != null) result.elicitationMode = elicitationMode;
+    if (targetUrl != null) result.targetUrl = targetUrl;
+    if (targetHost != null) result.targetHost = targetHost;
+    if (externalElicitationId != null)
+      result.externalElicitationId = externalElicitationId;
     return result;
   }
 
@@ -2733,6 +2742,10 @@ class McpElicitationRequest extends $pb.GeneratedMessage {
     ..aOS(19, _omitFieldNames ? '' : 'updatedAt')
     ..aOS(20, _omitFieldNames ? '' : 'expiresAt')
     ..aOS(21, _omitFieldNames ? '' : 'resolvedAt')
+    ..aOS(22, _omitFieldNames ? '' : 'elicitationMode')
+    ..aOS(23, _omitFieldNames ? '' : 'targetUrl')
+    ..aOS(24, _omitFieldNames ? '' : 'targetHost')
+    ..aOS(25, _omitFieldNames ? '' : 'externalElicitationId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2895,7 +2908,8 @@ class McpElicitationRequest extends $pb.GeneratedMessage {
   void clearResolutionNote() => $_clearField(15);
 
   /// Explicit orchestrator-authored egress disclosure explaining which
-  /// destination MCP server and endpoint host will receive the user's answers.
+  /// destination MCP server and endpoint host (or verified target_host for URL
+  /// mode) are involved.
   @$pb.TagNumber(16)
   $core.String get disclosureSummary => $_getSZ(15);
   @$pb.TagNumber(16)
@@ -2943,6 +2957,49 @@ class McpElicitationRequest extends $pb.GeneratedMessage {
   $core.bool hasResolvedAt() => $_has(20);
   @$pb.TagNumber(21)
   void clearResolvedAt() => $_clearField(21);
+
+  /// Interaction mode for this elicitation: "form" (default) or "url".
+  @$pb.TagNumber(22)
+  $core.String get elicitationMode => $_getSZ(21);
+  @$pb.TagNumber(22)
+  set elicitationMode($core.String value) => $_setString(21, value);
+  @$pb.TagNumber(22)
+  $core.bool hasElicitationMode() => $_has(21);
+  @$pb.TagNumber(22)
+  void clearElicitationMode() => $_clearField(22);
+
+  /// Verified, IDNA-normalized public HTTPS URL for explicit user review and
+  /// manual browser opening when elicitation_mode == "url" and status is
+  /// PENDING. Cleared (empty) once terminal because the sealed URL is purged.
+  @$pb.TagNumber(23)
+  $core.String get targetUrl => $_getSZ(22);
+  @$pb.TagNumber(23)
+  set targetUrl($core.String value) => $_setString(22, value);
+  @$pb.TagNumber(23)
+  $core.bool hasTargetUrl() => $_has(22);
+  @$pb.TagNumber(23)
+  void clearTargetUrl() => $_clearField(23);
+
+  /// Verified, IDNA-normalized ASCII destination host (with non-default port if
+  /// present) for URL-mode elicitations. Never carries query parameters.
+  @$pb.TagNumber(24)
+  $core.String get targetHost => $_getSZ(23);
+  @$pb.TagNumber(24)
+  set targetHost($core.String value) => $_setString(23, value);
+  @$pb.TagNumber(24)
+  $core.bool hasTargetHost() => $_has(23);
+  @$pb.TagNumber(24)
+  void clearTargetHost() => $_clearField(24);
+
+  /// Optional bounded server-assigned elicitationId from URL-mode params.
+  @$pb.TagNumber(25)
+  $core.String get externalElicitationId => $_getSZ(24);
+  @$pb.TagNumber(25)
+  set externalElicitationId($core.String value) => $_setString(24, value);
+  @$pb.TagNumber(25)
+  $core.bool hasExternalElicitationId() => $_has(24);
+  @$pb.TagNumber(25)
+  void clearExternalElicitationId() => $_clearField(25);
 }
 
 class ListPendingElicitationsRequest extends $pb.GeneratedMessage {
@@ -3210,12 +3267,14 @@ class SubmitElicitationResponseRequest extends $pb.GeneratedMessage {
     $core.String? elicitationId,
     $core.Iterable<McpElicitationPromptAnswer>? answers,
     $core.bool? egressAcknowledged,
+    $core.bool? urlCompleted,
   }) {
     final result = SubmitElicitationResponseRequest._();
     if (elicitationId != null) result.elicitationId = elicitationId;
     if (answers != null) result.answers.addAll(answers);
     if (egressAcknowledged != null)
       result.egressAcknowledged = egressAcknowledged;
+    if (urlCompleted != null) result.urlCompleted = urlCompleted;
     return result;
   }
 
@@ -3237,6 +3296,7 @@ class SubmitElicitationResponseRequest extends $pb.GeneratedMessage {
     ..pPM<McpElicitationPromptAnswer>(2, _omitFieldNames ? '' : 'answers',
         subBuilder: McpElicitationPromptAnswer.$_createMessage)
     ..aOB(3, _omitFieldNames ? '' : 'egressAcknowledged')
+    ..aOB(4, _omitFieldNames ? '' : 'urlCompleted')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3280,7 +3340,8 @@ class SubmitElicitationResponseRequest extends $pb.GeneratedMessage {
   $pb.PbList<McpElicitationPromptAnswer> get answers => $_getList(1);
 
   /// Must be true, confirming the user reviewed the destination MCP server and
-  /// endpoint host disclosure before their form answers leave the machine.
+  /// endpoint host (and verified target_host for URL mode) disclosure before
+  /// submitting or confirming completion.
   @$pb.TagNumber(3)
   $core.bool get egressAcknowledged => $_getBF(2);
   @$pb.TagNumber(3)
@@ -3289,6 +3350,17 @@ class SubmitElicitationResponseRequest extends $pb.GeneratedMessage {
   $core.bool hasEgressAcknowledged() => $_has(2);
   @$pb.TagNumber(3)
   void clearEgressAcknowledged() => $_clearField(3);
+
+  /// Must be true for URL-mode elicitations to confirm the owner explicitly
+  /// completed the external browser flow; must be false for form-mode requests.
+  @$pb.TagNumber(4)
+  $core.bool get urlCompleted => $_getBF(3);
+  @$pb.TagNumber(4)
+  set urlCompleted($core.bool value) => $_setBool(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasUrlCompleted() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearUrlCompleted() => $_clearField(4);
 }
 
 class SubmitElicitationResponseResponse extends $pb.GeneratedMessage {

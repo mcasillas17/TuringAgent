@@ -349,6 +349,7 @@ func TestDockerComposeKeepsServiceSecretsLeastPrivilege(t *testing.T) {
 			"TURING_MCP_DEFERRED_RESULTS_ENABLED",
 			"TURING_MCP_DEFERRED_TIMEOUT_MS",
 			"TURING_MCP_ELICITATION_ENABLED",
+			"TURING_MCP_URL_ELICITATION_ENABLED",
 			// Opt-in loopback-only inbound MCP server (MCPX-001/MCPX-002),
 			// OAuth 2.1 host bridge, and inbound A2A v1.0 server (A2A-002)
 			// live strictly in the orchestrator; workers and MCP servers never

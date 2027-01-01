@@ -40,9 +40,11 @@ var (
 )
 
 // MCPElicitationRecord is the durable orchestrator record for one MCP
-// 2026-07-28 user-answered form elicitation (MCPP-007). SealedRequestState is
-// populated ONLY by internal custody reads and MUST NEVER be surfaced in logs,
-// events, chat, audit logs, or public RPCs.
+// 2026-07-28 user-answered form or opt-in URL-mode elicitation (MCPP-007).
+// SealedRequestState is populated ONLY by internal custody reads and MUST
+// NEVER be surfaced in logs, events, chat, audit logs, or public RPCs.
+// SealedTargetURL holds the sealed HTTPS URL for pending URL-mode requests
+// and is purged to NULL on every terminal transition.
 type MCPElicitationRecord struct {
 	ID                        string
 	SessionID                 string
@@ -52,6 +54,9 @@ type MCPElicitationRecord struct {
 	DispatchAttemptID         string
 	OperationID               string
 	Mode                      string
+	ElicitationMode           string
+	TargetHost                string
+	ExternalElicitationID     string
 	RoundNumber               int
 	MCPServerID               string
 	ServerName                string
@@ -62,6 +67,7 @@ type MCPElicitationRecord struct {
 	InputKeys                 []string
 	Requests                  []mcpwire.ElicitationFormRequest
 	SealedRequestState        []byte
+	SealedTargetURL           []byte
 	HasRequestState           bool
 	Status                    string
 	ResolutionAction          string
@@ -75,25 +81,38 @@ type MCPElicitationRecord struct {
 	ResolvedAt                string
 }
 
+// EffectiveElicitationMode returns "url" for URL-mode records and "form"
+// otherwise.
+func (r MCPElicitationRecord) EffectiveElicitationMode() string {
+	if r.ElicitationMode == mcpwire.ElicitationModeURL {
+		return mcpwire.ElicitationModeURL
+	}
+	return mcpwire.ElicitationModeForm
+}
+
 type CreateMCPElicitationInput struct {
-	ElicitationID        string
-	RunID                string
-	ToolCallID           string
-	DispatchAttemptID    string
-	OperationID          string
-	Mode                 string
-	RoundNumber          int
-	MCPServerID          string
-	ServerName           string
-	ToolName             string
-	PinnedEndpoint       string
-	PinnedEndpointHost   string
-	CredentialGeneration [32]byte
-	Requests             []mcpwire.ElicitationFormRequest
-	SealedRequestState   []byte
-	HasRequestState      bool
-	ExpiresAt            time.Time
-	Now                  time.Time
+	ElicitationID         string
+	RunID                 string
+	ToolCallID            string
+	DispatchAttemptID     string
+	OperationID           string
+	Mode                  string
+	ElicitationMode       string
+	TargetHost            string
+	ExternalElicitationID string
+	RoundNumber           int
+	MCPServerID           string
+	ServerName            string
+	ToolName              string
+	PinnedEndpoint        string
+	PinnedEndpointHost    string
+	CredentialGeneration  [32]byte
+	Requests              []mcpwire.ElicitationFormRequest
+	SealedRequestState    []byte
+	SealedTargetURL       []byte
+	HasRequestState       bool
+	ExpiresAt             time.Time
+	Now                   time.Time
 }
 
 type MCPElicitationTransitionResult struct {
@@ -136,13 +155,28 @@ func MCPElicitationDisclosureSummary(serverName, toolName, endpointHost string, 
 	)
 }
 
-func mcpElicitationSelect(sealedExpr string) string {
+// MCPElicitationURLDisclosureSummary builds the explicit orchestrator-authored
+// security disclosure for a URL-mode elicitation. Names ONLY the verified ASCII
+// target host and server metadata — NEVER the raw URL or query parameters.
+func MCPElicitationURLDisclosureSummary(serverName, toolName, endpointHost, targetHost string) string {
+	mcpHost := endpointHost
+	if mcpHost == "" {
+		mcpHost = "the configured endpoint"
+	}
+	return fmt.Sprintf(
+		"MCP server %q (%s) asks you to open an external HTTPS page on %s in your browser for safe tool %s. Turing will never open this link automatically. Review the destination host carefully before opening, then confirm completion or decline.",
+		serverName, mcpHost, targetHost, toolName,
+	)
+}
+
+func mcpElicitationSelect(sealedStateExpr, sealedURLExpr string) string {
 	return `
 	SELECT e.id, e.session_id, e.session_deletion_generation, e.run_id,
 		e.tool_call_id, e.dispatch_attempt_id, COALESCE(e.operation_id, ''),
-		e.mode, e.round_number, e.mcp_server_id, e.server_name, e.tool_name,
+		e.mode, e.elicitation_mode, e.target_host, e.external_elicitation_id,
+		e.round_number, e.mcp_server_id, e.server_name, e.tool_name,
 		e.pinned_endpoint, e.pinned_endpoint_host, e.credential_generation,
-		e.input_keys_json, e.requests_json, ` + sealedExpr + `, e.has_request_state,
+		e.input_keys_json, e.requests_json, ` + sealedStateExpr + `, ` + sealedURLExpr + `, e.has_request_state,
 		e.status, e.resolution_action, e.resolution_note, e.disclosure_summary,
 		e.created_at, e.created_at_ns, e.updated_at, e.expires_at, e.expires_at_ns,
 		COALESCE(e.resolved_at, '')
@@ -150,20 +184,21 @@ func mcpElicitationSelect(sealedExpr string) string {
 }
 
 var (
-	mcpElicitationPublicSelect   = mcpElicitationSelect("NULL")
-	mcpElicitationInternalSelect = mcpElicitationSelect("e.sealed_request_state")
+	mcpElicitationPublicSelect   = mcpElicitationSelect("NULL", "CASE WHEN e.status = 'pending' THEN e.sealed_target_url ELSE NULL END")
+	mcpElicitationInternalSelect = mcpElicitationSelect("e.sealed_request_state", "e.sealed_target_url")
 )
 
 func scanMCPElicitation(scan func(...any) error) (MCPElicitationRecord, error) {
 	var rec MCPElicitationRecord
 	var keysJSON, requestsJSON string
-	var sealed []byte
+	var sealed, sealedURL []byte
 	if err := scan(
 		&rec.ID, &rec.SessionID, &rec.SessionDeletionGeneration, &rec.RunID,
 		&rec.ToolCallID, &rec.DispatchAttemptID, &rec.OperationID,
-		&rec.Mode, &rec.RoundNumber, &rec.MCPServerID, &rec.ServerName, &rec.ToolName,
+		&rec.Mode, &rec.ElicitationMode, &rec.TargetHost, &rec.ExternalElicitationID,
+		&rec.RoundNumber, &rec.MCPServerID, &rec.ServerName, &rec.ToolName,
 		&rec.PinnedEndpoint, &rec.PinnedEndpointHost, &rec.CredentialGeneration,
-		&keysJSON, &requestsJSON, &sealed, &rec.HasRequestState,
+		&keysJSON, &requestsJSON, &sealed, &sealedURL, &rec.HasRequestState,
 		&rec.Status, &rec.ResolutionAction, &rec.ResolutionNote, &rec.DisclosureSummary,
 		&rec.CreatedAt, &rec.CreatedAtNS, &rec.UpdatedAt, &rec.ExpiresAt, &rec.ExpiresAtNS,
 		&rec.ResolvedAt,
@@ -172,6 +207,9 @@ func scanMCPElicitation(scan func(...any) error) (MCPElicitationRecord, error) {
 	}
 	if len(sealed) > 0 {
 		rec.SealedRequestState = append([]byte(nil), sealed...)
+	}
+	if len(sealedURL) > 0 {
+		rec.SealedTargetURL = append([]byte(nil), sealedURL...)
 	}
 	if err := json.Unmarshal([]byte(keysJSON), &rec.InputKeys); err != nil {
 		return MCPElicitationRecord{}, err
@@ -191,6 +229,7 @@ func mcpElicitationEventPayload(rec MCPElicitationRecord) map[string]any {
 		"toolName":          rec.ToolName,
 		"endpointHost":      rec.PinnedEndpointHost,
 		"mode":              rec.Mode,
+		"elicitationMode":   rec.EffectiveElicitationMode(),
 		"roundNumber":       rec.RoundNumber,
 		"maxRounds":         mcpwire.MaxElicitationRounds,
 		"status":            rec.Status,
@@ -198,6 +237,9 @@ func mcpElicitationEventPayload(rec MCPElicitationRecord) map[string]any {
 		"createdAt":         rec.CreatedAt,
 		"updatedAt":         rec.UpdatedAt,
 		"expiresAt":         rec.ExpiresAt,
+	}
+	if rec.TargetHost != "" {
+		payload["targetHost"] = rec.TargetHost
 	}
 	if rec.OperationID != "" {
 		payload["operationId"] = rec.OperationID
@@ -236,22 +278,45 @@ func (r *Repository) CreateMCPElicitation(ctx context.Context, input CreateMCPEl
 	if input.Mode == MCPElicitationModeDeferredTask && input.OperationID == "" {
 		return MCPElicitationTransitionResult{}, errors.New("deferred_task elicitation requires operation_id")
 	}
+	elicitMode := input.ElicitationMode
+	if elicitMode == "" {
+		elicitMode = mcpwire.ElicitationModeForm
+	}
+	switch elicitMode {
+	case mcpwire.ElicitationModeForm:
+	case mcpwire.ElicitationModeURL:
+		if input.TargetHost == "" || len(input.SealedTargetURL) == 0 || len(input.Requests) != 1 {
+			return MCPElicitationTransitionResult{}, errors.New("url-mode elicitation requires single prompt, verified target_host, and sealed target_url")
+		}
+	default:
+		return MCPElicitationTransitionResult{}, fmt.Errorf("invalid elicitation interaction mode %q", elicitMode)
+	}
 
 	inputKeys := mcpwire.ElicitationRequestKeys(input.Requests)
 	keysJSON, err := json.Marshal(inputKeys)
 	if err != nil {
 		return MCPElicitationTransitionResult{}, err
 	}
-	requestsJSON, err := json.Marshal(input.Requests)
+	sanitizedRequests := make([]mcpwire.ElicitationFormRequest, len(input.Requests))
+	for i, req := range input.Requests {
+		req.URL = ""
+		sanitizedRequests[i] = req
+	}
+	requestsJSON, err := json.Marshal(sanitizedRequests)
 	if err != nil {
 		return MCPElicitationTransitionResult{}, err
 	}
 
-	fieldCount := 0
-	for _, req := range input.Requests {
-		fieldCount += len(req.Fields)
+	var disclosure string
+	if elicitMode == mcpwire.ElicitationModeURL {
+		disclosure = MCPElicitationURLDisclosureSummary(input.ServerName, input.ToolName, input.PinnedEndpointHost, input.TargetHost)
+	} else {
+		fieldCount := 0
+		for _, req := range input.Requests {
+			fieldCount += len(req.Fields)
+		}
+		disclosure = MCPElicitationDisclosureSummary(input.ServerName, input.ToolName, input.PinnedEndpointHost, fieldCount)
 	}
-	disclosure := MCPElicitationDisclosureSummary(input.ServerName, input.ToolName, input.PinnedEndpointHost, fieldCount)
 
 	nowTime := input.Now.UTC()
 	if nowTime.IsZero() {
@@ -268,22 +333,30 @@ func (r *Repository) CreateMCPElicitation(ctx context.Context, input CreateMCPEl
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	var sessionID, traceID, sessionKind, deletionState, runStatus string
-	var unattended bool
+	var sessionID, traceID, sessionKind, deletionState, runStatus, triggerOrigin string
+	var unattended, channelOrExternal bool
 	err = tx.QueryRowContext(ctx, `
-		SELECT r.session_id, r.trace_id, r.status, s.kind, s.deletion_state, j.unattended
+		SELECT r.session_id, r.trace_id, r.status, s.kind, s.deletion_state, j.unattended,
+			r.trigger_origin,
+			CASE
+				WHEN r.trigger_origin <> 'chat' THEN 1
+				WHEN EXISTS (SELECT 1 FROM channel_inbound_events cie WHERE cie.run_id = r.id) THEN 1
+				WHEN COALESCE(json_extract(j.payload_json, '$.triggerOrigin'), '') NOT IN ('', 'chat') THEN 1
+				WHEN COALESCE(json_extract(j.payload_json, '$.memoryDestination.destinationKind'), '') IN ('channel', 'mcp_export', 'a2a') THEN 1
+				ELSE 0
+			END
 		FROM agent_runs r
 		JOIN sessions s ON s.id = r.session_id
 		JOIN jobs j ON j.run_id = r.id
 		WHERE r.id = ?`, input.RunID).
-		Scan(&sessionID, &traceID, &runStatus, &sessionKind, &deletionState, &unattended)
+		Scan(&sessionID, &traceID, &runStatus, &sessionKind, &deletionState, &unattended, &triggerOrigin, &channelOrExternal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return MCPElicitationTransitionResult{}, ErrMCPElicitationCustodyRevoked
 	}
 	if err != nil {
 		return MCPElicitationTransitionResult{}, err
 	}
-	if sessionKind != "chat" || deletionState != "active" || unattended {
+	if sessionKind != "chat" || deletionState != "active" || unattended || triggerOrigin != RunTriggerOriginChat || channelOrExternal {
 		return MCPElicitationTransitionResult{}, ErrMCPElicitationCustodyRevoked
 	}
 	if runStatus == lifecycleFailed || runStatus == lifecycleCancelled {
@@ -380,14 +453,19 @@ func (r *Repository) CreateMCPElicitation(ctx context.Context, input CreateMCPEl
 	if len(input.SealedRequestState) > 0 {
 		sealedParam = input.SealedRequestState
 	}
+	var sealedURLParam any
+	if len(input.SealedTargetURL) > 0 {
+		sealedURLParam = input.SealedTargetURL
+	}
 
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO mcp_elicitation_requests (
 			id, session_id, session_deletion_generation, run_id, tool_call_id,
-			dispatch_attempt_id, operation_id, mode, round_number,
+			dispatch_attempt_id, operation_id, mode, elicitation_mode,
+			target_host, external_elicitation_id, round_number,
 			mcp_server_id, server_name, tool_name,
 			pinned_endpoint, pinned_endpoint_host, credential_generation,
-			input_keys_json, requests_json, sealed_request_state, has_request_state,
+			input_keys_json, requests_json, sealed_request_state, sealed_target_url, has_request_state,
 			status, resolution_action, resolution_note, disclosure_summary,
 			created_at, created_at_ns, updated_at, expires_at, expires_at_ns
 		) VALUES (
@@ -395,15 +473,17 @@ func (r *Repository) CreateMCPElicitation(ctx context.Context, input CreateMCPEl
 			?, ?, ?, ?,
 			?, ?, ?,
 			?, ?, ?,
-			?, ?, ?, ?,
+			?, ?, ?,
+			?, ?, ?, ?, ?,
 			'pending', '', '', ?,
 			?, ?, ?, ?, ?
 		)`,
 		input.ElicitationID, sessionID, deletionGen, input.RunID, input.ToolCallID,
-		input.DispatchAttemptID, opParam, input.Mode, effectiveRound,
+		input.DispatchAttemptID, opParam, input.Mode, elicitMode,
+		input.TargetHost, input.ExternalElicitationID, effectiveRound,
 		input.MCPServerID, input.ServerName, input.ToolName,
 		input.PinnedEndpoint, input.PinnedEndpointHost, credGenHex,
-		string(keysJSON), string(requestsJSON), sealedParam, input.HasRequestState,
+		string(keysJSON), string(requestsJSON), sealedParam, sealedURLParam, input.HasRequestState,
 		disclosure,
 		ts, nowTime.UnixNano(), ts, expiresStr, expiresAt.UnixNano(),
 	); err != nil {
@@ -645,13 +725,28 @@ func (r *Repository) VerifyMCPElicitationCustody(
 		return MCPElicitationCustodyCheck{Elicitation: rec, Expired: true, RevokeCode: "elicitation_expired"}, tx.Commit()
 	}
 
-	var runStatus string
-	err = tx.QueryRowContext(ctx, `SELECT status FROM agent_runs WHERE id = ?`, rec.RunID).Scan(&runStatus)
+	var runStatus, triggerOrigin string
+	var channelOrExternal bool
+	err = tx.QueryRowContext(ctx, `
+		SELECT r.status, r.trigger_origin,
+			CASE
+				WHEN r.trigger_origin <> 'chat' THEN 1
+				WHEN EXISTS (SELECT 1 FROM channel_inbound_events cie WHERE cie.run_id = r.id) THEN 1
+				WHEN COALESCE(json_extract(j.payload_json, '$.triggerOrigin'), '') NOT IN ('', 'chat') THEN 1
+				WHEN COALESCE(json_extract(j.payload_json, '$.memoryDestination.destinationKind'), '') IN ('channel', 'mcp_export', 'a2a') THEN 1
+				ELSE 0
+			END
+		FROM agent_runs r
+		LEFT JOIN jobs j ON j.run_id = r.id
+		WHERE r.id = ?`, rec.RunID).Scan(&runStatus, &triggerOrigin, &channelOrExternal)
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && (runStatus == lifecycleFailed || runStatus == lifecycleCancelled)) {
 		return MCPElicitationCustodyCheck{Elicitation: rec, RevokeCode: "parent_run_ended"}, tx.Commit()
 	}
 	if err != nil {
 		return MCPElicitationCustodyCheck{}, err
+	}
+	if triggerOrigin != RunTriggerOriginChat || channelOrExternal {
+		return MCPElicitationCustodyCheck{Elicitation: rec, RevokeCode: "channel_or_external_run_refused"}, tx.Commit()
 	}
 	if rec.Mode != MCPElicitationModeDeferredTask {
 		if runStatus == lifecycleCompleted {
@@ -750,6 +845,7 @@ func terminalizeMCPElicitationTx(
 			resolution_action = ?,
 			resolution_note = ?,
 			sealed_request_state = NULL,
+			sealed_target_url = NULL,
 			updated_at = ?,
 			resolved_at = ?
 		WHERE id = ? AND status = 'pending'`,
@@ -903,6 +999,7 @@ func (r *Repository) MarkMCPElicitationDeliveryFailed(
 		SET status = 'failed',
 			resolution_note = ?,
 			sealed_request_state = NULL,
+			sealed_target_url = NULL,
 			updated_at = ?,
 			resolved_at = COALESCE(resolved_at, ?)
 		WHERE id = ? AND status IN ('submitted', 'declined')`,
@@ -1118,17 +1215,17 @@ func cancelPendingMCPElicitationsWhereTx(ctx context.Context, tx *sql.Tx, filter
 }
 
 // MCPElicitationSealedCount reports how many mcp_elicitation_requests rows
-// currently hold a non-null sealed_request_state.
+// currently hold a non-null sealed_request_state or sealed_target_url.
 func (r *Repository) MCPElicitationSealedCount(ctx context.Context) (int, error) {
 	var count int
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM mcp_elicitation_requests WHERE sealed_request_state IS NOT NULL`).Scan(&count)
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM mcp_elicitation_requests WHERE sealed_request_state IS NOT NULL OR sealed_target_url IS NOT NULL`).Scan(&count)
 	return count, err
 }
 
 // MCPElicitationPlaintextLeakCount counts occurrences of sentinel across
 // mcp_elicitation_requests (all text/blob columns), tool_calls, events, and
-// audit_logs to prove raw form answers and opaque requestState are never
-// persisted in plaintext.
+// audit_logs to prove raw form answers, opaque requestState, and sensitive URL
+// query parameters are never persisted in plaintext.
 func (r *Repository) MCPElicitationPlaintextLeakCount(ctx context.Context, sentinel string) (int, error) {
 	if sentinel == "" {
 		return 0, nil
@@ -1138,7 +1235,17 @@ func (r *Repository) MCPElicitationPlaintextLeakCount(ctx context.Context, senti
 		 WHERE instr(requests_json, ?) > 0
 		    OR instr(resolution_note, ?) > 0
 		    OR instr(disclosure_summary, ?) > 0
-		    OR (sealed_request_state IS NOT NULL AND instr(CAST(sealed_request_state AS TEXT), ?) > 0)`,
+		    OR instr(target_host, ?) > 0
+		    OR instr(external_elicitation_id, ?) > 0
+		    OR (sealed_request_state IS NOT NULL AND instr(CAST(sealed_request_state AS TEXT), ?) > 0)
+		    OR (sealed_target_url IS NOT NULL AND instr(CAST(sealed_target_url AS TEXT), ?) > 0)`,
+		`SELECT COUNT(*) FROM mcp_deferred_operations
+		 WHERE instr(status_message, ?) > 0
+		    OR instr(summary, ?) > 0
+		    OR instr(result_json, ?) > 0
+		    OR instr(cancel_receipt_summary, ?) > 0`,
+		`SELECT COUNT(*) FROM mcp_server_status
+		 WHERE instr(COALESCE(error, ''), ?) > 0`,
 		`SELECT COUNT(*) FROM tool_calls
 		 WHERE instr(args_json, ?) > 0
 		    OR instr(COALESCE(result_summary, ''), ?) > 0
@@ -1146,7 +1253,7 @@ func (r *Repository) MCPElicitationPlaintextLeakCount(ctx context.Context, senti
 		`SELECT COUNT(*) FROM events WHERE instr(COALESCE(payload_json, ''), ?) > 0`,
 		`SELECT COUNT(*) FROM audit_logs WHERE instr(COALESCE(payload_json, ''), ?) > 0`,
 	}
-	argCounts := []int{4, 3, 1, 1}
+	argCounts := []int{7, 4, 1, 3, 1, 1}
 	total := 0
 	for i, q := range queries {
 		args := make([]any, argCounts[i])

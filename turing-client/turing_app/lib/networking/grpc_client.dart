@@ -2891,6 +2891,7 @@ class TuringGrpcApi
     required String elicitationId,
     required Map<String, Map<String, dynamic>> answers,
     required bool egressAcknowledged,
+    bool urlCompleted = false,
   }) {
     return _statusCall('mcp_elicitation', () async {
       final wireAnswers = answers.entries
@@ -2906,6 +2907,7 @@ class TuringGrpcApi
           elicitationId: elicitationId,
           answers: wireAnswers,
           egressAcknowledged: egressAcknowledged,
+          urlCompleted: urlCompleted,
         ),
       );
       return GrpcMappers.mcpElicitationToModel(response.elicitation);

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fixnum/fixnum.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart'
@@ -717,6 +718,378 @@ void main() {
       },
     );
   });
+
+  group('URL-mode MCP elicitation', () {
+    McpElicitationRequest sampleUrlRequest() => const McpElicitationRequest(
+      elicitationId: 'mcpelicit_url_1',
+      sessionId: 'sess_1',
+      runId: 'run_1',
+      operationId: 'mcpop_url_1',
+      serverId: 'srv_oauth',
+      serverName: 'oauth-peer',
+      toolName: 'connect_account',
+      endpoint: 'https://mcp.oauth-peer.example/rpc',
+      endpointHost: 'mcp.oauth-peer.example',
+      mode: 'deferred_task',
+      elicitationMode: 'url',
+      targetUrl:
+          'https://auth.vendor.example/oauth/authorize?state=opaque-nonce',
+      targetHost: 'auth.vendor.example',
+      externalElicitationId: 'ext-url-1',
+      roundNumber: 1,
+      maxRounds: 3,
+      status: 'pending',
+      disclosureSummary:
+          'MCP server "oauth-peer" (mcp.oauth-peer.example) asks you to open an external HTTPS page on auth.vendor.example in your browser.',
+      prompts: [
+        McpElicitationFormPrompt(
+          requestKey: 'oauth_step',
+          message: 'Sign in on auth.vendor.example to authorize access.',
+          fields: [],
+        ),
+      ],
+    );
+
+    test('GrpcMappers maps additive URL-mode fields cleanly', () {
+      final pb = mcppb.McpElicitationRequest(
+        elicitationId: 'mcpelicit_url_9',
+        sessionId: 'sess_9',
+        runId: 'run_9',
+        serverName: 'oauth-peer',
+        toolName: 'connect',
+        endpointHost: 'mcp.oauth-peer.example',
+        mode: 'inline_mrtr',
+        elicitationMode: 'url',
+        targetUrl: 'https://auth.vendor.example/oauth?state=abc',
+        targetHost: 'auth.vendor.example',
+        externalElicitationId: 'ext-9',
+        status: mcppb.McpElicitationStatus.MCP_ELICITATION_STATUS_PENDING,
+      );
+      final model = GrpcMappers.mcpElicitationToModel(pb);
+      expect(model.isUrlMode, isTrue);
+      expect(model.elicitationMode, 'url');
+      expect(model.targetHost, 'auth.vendor.example');
+      expect(model.targetUrl, 'https://auth.vendor.example/oauth?state=abc');
+      expect(model.externalElicitationId, 'ext-9');
+
+      // Empty elicitationMode from older servers defaults cleanly to form.
+      final formModel = GrpcMappers.mcpElicitationToModel(
+        mcppb.McpElicitationRequest(elicitationId: 'mcpelicit_legacy'),
+      );
+      expect(formModel.isUrlMode, isFalse);
+      expect(formModel.elicitationMode, 'form');
+    });
+
+    testWidgets(
+      'ElicitationFormCard URL mode shows warning, verified host, copyable URL, NEVER auto-opens, gates continue on ack, and opens only on tap',
+      (tester) async {
+        final openedUrls = <String>[];
+        Map<String, Map<String, dynamic>>? submittedAnswers;
+        bool? submittedAck;
+        var declined = false;
+        String? copiedClipboard;
+
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copiedClipboard =
+                  (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            ElicitationFormCard(
+              request: sampleUrlRequest(),
+              onOpenUrl: (url) async {
+                openedUrls.add(url);
+                return true;
+              },
+              onSubmit: (answers, ack) async {
+                submittedAnswers = answers;
+                submittedAck = ack;
+              },
+              onDecline: () async {
+                declined = true;
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Security warning, verified host, and selectable full HTTPS URL visible.
+        expect(
+          find.byKey(const ValueKey('elicitation-url-warning-banner')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('elicitation-url-target-host')),
+          findsOneWidget,
+        );
+        expect(find.text('auth.vendor.example'), findsOneWidget);
+        expect(
+          find.text(
+            'https://auth.vendor.example/oauth/authorize?state=opaque-nonce',
+          ),
+          findsOneWidget,
+        );
+
+        // CRITICAL: URL MUST NEVER be auto-opened on render/pump!
+        expect(openedUrls, isEmpty);
+
+        // Copy URL copies exact HTTPS URL.
+        await tester.tap(
+          find.byKey(const ValueKey('elicitation-copy-url-button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          copiedClipboard,
+          'https://auth.vendor.example/oauth/authorize?state=opaque-nonce',
+        );
+        expect(find.text('URL copied to clipboard.'), findsOneWidget);
+
+        // Explicit user click opens the verified URL once.
+        await tester.tap(
+          find.byKey(const ValueKey('elicitation-open-url-button')),
+        );
+        await tester.pumpAndSettle();
+        expect(openedUrls, [
+          'https://auth.vendor.example/oauth/authorize?state=opaque-nonce',
+        ]);
+
+        // "I completed this — continue" stays disabled until acknowledgment checkbox is checked.
+        final submitFinder = find.byKey(
+          const ValueKey('elicitation-submit-button'),
+        );
+        expect(find.text('I completed this — continue'), findsOneWidget);
+        expect(tester.widget<FilledButton>(submitFinder).onPressed, isNull);
+
+        await tester.tap(
+          find.byKey(const ValueKey('elicitation-egress-ack-checkbox')),
+        );
+        await tester.pump();
+        expect(tester.widget<FilledButton>(submitFinder).onPressed, isNotNull);
+
+        await tester.tap(submitFinder);
+        await tester.pumpAndSettle();
+
+        expect(submittedAck, isTrue);
+        expect(submittedAnswers, isEmpty);
+        expect(declined, isFalse);
+      },
+    );
+
+    testWidgets(
+      'RemoteOperationCard waitingForUrl shows browser-step badge and embeds URL card',
+      (tester) async {
+        await tester.pumpWidget(
+          _wrap(
+            RemoteOperationCard(
+              operation: const RemoteOperation(
+                operationId: 'mcpop_url_1',
+                parentRunId: 'run_1',
+                serverName: 'oauth-peer',
+                toolName: 'connect_account',
+                endpointHost: 'mcp.oauth-peer.example',
+                state: 'waiting_input',
+                summary:
+                    'oauth-peer/connect_account is waiting for an external browser step',
+                pendingElicitationId: 'mcpelicit_url_1',
+              ),
+              waitingForUrl: true,
+              elicitation: ElicitationFormCard(
+                request: sampleUrlRequest(),
+                embedded: true,
+                onSubmit: (_, _) async {},
+                onDecline: () async {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Waiting for browser step'), findsOneWidget);
+        expect(find.text('auth.vendor.example'), findsOneWidget);
+        expect(find.text('Open in browser'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'NeedsYouPage submits URL-mode elicitation with urlCompleted=true and empty answers',
+      (tester) async {
+        final api = _ElicitationQueueApi()..customRequest = sampleUrlRequest();
+        final queue = AttentionQueue(api: api);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: NeedsYouPage(
+                apiClient: api,
+                queue: queue,
+                onOpenSession: (_) {},
+                onOpenAutomations: () {},
+                onRetryDeletion: (_) async {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Review'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('auth.vendor.example'), findsOneWidget);
+        expect(find.text('Open in browser'), findsOneWidget);
+
+        final ackFinder = find.byKey(
+          const ValueKey('elicitation-egress-ack-checkbox'),
+        );
+        await tester.ensureVisible(ackFinder);
+        await tester.tap(ackFinder);
+        await tester.pump();
+        final submitFinder = find.byKey(
+          const ValueKey('elicitation-submit-button'),
+        );
+        await tester.ensureVisible(submitFinder);
+        await tester.tap(submitFinder);
+        await tester.pumpAndSettle();
+
+        expect(api.submitCalls, 1);
+        expect(api.lastSubmittedAck, isTrue);
+        expect(api.lastSubmittedUrlCompleted, isTrue);
+        expect(api.lastSubmittedAnswers, isEmpty);
+        queue.dispose();
+      },
+    );
+
+    testWidgets(
+      'ChatScreen renders embedded URL-mode elicitation on RemoteOperationCard and submits urlCompleted=true',
+      (tester) async {
+        final urlReq = sampleUrlRequest();
+        final api = _ElicitationQueueApi()
+          ..customRequest = urlReq
+          ..remoteOps = [
+            const RemoteOperation(
+              operationId: 'mcpop_url_1',
+              parentRunId: 'run_1',
+              serverName: 'oauth-peer',
+              toolName: 'connect_account',
+              endpointHost: 'mcp.oauth-peer.example',
+              state: 'waiting_input',
+              summary:
+                  'oauth-peer/connect_account is waiting for an external browser step',
+              pendingElicitationId: 'mcpelicit_url_1',
+            ),
+          ];
+        final events = _FakeElicitEventSource();
+        addTearDown(events.close);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChatScreen(
+              sessionId: 'sess_1',
+              apiClient: api,
+              eventSource: events,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Waiting for browser step'), findsOneWidget);
+        expect(find.text('auth.vendor.example'), findsOneWidget);
+        expect(find.text('Open in browser'), findsOneWidget);
+
+        final ackFinder = find.byKey(
+          const ValueKey('elicitation-egress-ack-checkbox'),
+        );
+        await tester.ensureVisible(ackFinder);
+        await tester.tap(ackFinder);
+        await tester.pump();
+        final submitFinder = find.byKey(
+          const ValueKey('elicitation-submit-button'),
+        );
+        await tester.ensureVisible(submitFinder);
+        await tester.tap(submitFinder);
+        await tester.pumpAndSettle();
+
+        expect(api.submitCalls, 1);
+        expect(api.lastSubmittedAck, isTrue);
+        expect(api.lastSubmittedUrlCompleted, isTrue);
+        expect(api.lastSubmittedAnswers, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'ElicitationFormCard URL mode Decline works without ack or opening URL and disables Open for non-HTTPS URLs',
+      (tester) async {
+        var opened = false;
+        var declined = false;
+        final badUrlReq = const McpElicitationRequest(
+          elicitationId: 'mcpelicit_bad_url',
+          sessionId: 'sess_1',
+          runId: 'run_1',
+          serverName: 'oauth-peer',
+          toolName: 'connect',
+          endpointHost: 'mcp.oauth-peer.example',
+          elicitationMode: 'url',
+          targetUrl: 'http://insecure.example/oauth',
+          targetHost: 'insecure.example',
+          prompts: [
+            McpElicitationFormPrompt(
+              requestKey: 'k1',
+              message: 'External link',
+              fields: [],
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          _wrap(
+            ElicitationFormCard(
+              request: badUrlReq,
+              onOpenUrl: (_) async {
+                opened = true;
+                return true;
+              },
+              onSubmit: (_, _) async {},
+              onDecline: () async {
+                declined = true;
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Non-HTTPS URL keeps the Open in browser button disabled!
+        final openFinder = find.byKey(
+          const ValueKey('elicitation-open-url-button'),
+        );
+        expect(tester.widget<ButtonStyleButton>(openFinder).onPressed, isNull);
+
+        // Decline works without checking destination acknowledgment or opening URL.
+        await tester.tap(
+          find.byKey(const ValueKey('elicitation-decline-button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(declined, isTrue);
+        expect(opened, isFalse);
+      },
+    );
+  });
 }
 
 class _FakeElicitEventSource implements TuringEventSource {
@@ -751,27 +1124,31 @@ class _ElicitationQueueApi extends TuringApi
   int getElicitationCalls = 0;
   int submitCalls = 0;
   bool lastSubmittedAck = false;
+  bool lastSubmittedUrlCompleted = false;
+  Map<String, Map<String, dynamic>>? lastSubmittedAnswers;
   bool resolved = false;
   bool failSubmitWithInvalidArg = false;
+  McpElicitationRequest? customRequest;
   List<RemoteOperation> remoteOps = const [];
   Completer<McpElicitationRequest>? pendingFetchCompleter;
 
   @override
   Future<AttentionPage> listAttention({int limit = 100, String? cursor}) async {
     if (resolved) return const AttentionPage(rows: []);
+    final req = customRequest ?? _sampleRequest();
     return AttentionPage(
       rows: [
         AttentionRow(
           stage: AttentionStage.input,
           kind: AttentionSourceKind.mcpElicitation,
           since: DateTime.utc(2026, 12, 31, 10, 0),
-          sessionId: 'sess_1',
+          sessionId: req.sessionId,
           sessionTitle: 'Analytics chat',
-          runId: 'run_1',
-          elicitationId: 'mcpelicit_1',
-          operationId: 'mcpop_1',
-          serverName: 'analytics',
-          toolName: 'search_reports',
+          runId: req.runId,
+          elicitationId: req.elicitationId,
+          operationId: req.operationId,
+          serverName: req.serverName,
+          toolName: req.toolName,
         ),
       ],
     );
@@ -800,7 +1177,7 @@ class _ElicitationQueueApi extends TuringApi
   @override
   Future<List<McpElicitationRequest>> listPendingElicitations({
     String sessionId = '',
-  }) async => resolved ? const [] : [_sampleRequest()];
+  }) async => resolved ? const [] : [customRequest ?? _sampleRequest()];
 
   @override
   Future<McpElicitationRequest> getElicitation({
@@ -812,7 +1189,7 @@ class _ElicitationQueueApi extends TuringApi
       pendingFetchCompleter = null;
       return completer.future;
     }
-    return _sampleRequest();
+    return customRequest ?? _sampleRequest();
   }
 
   @override
@@ -820,9 +1197,12 @@ class _ElicitationQueueApi extends TuringApi
     required String elicitationId,
     required Map<String, Map<String, dynamic>> answers,
     required bool egressAcknowledged,
+    bool urlCompleted = false,
   }) async {
     submitCalls++;
     lastSubmittedAck = egressAcknowledged;
+    lastSubmittedUrlCompleted = urlCompleted;
+    lastSubmittedAnswers = answers;
     if (failSubmitWithInvalidArg) {
       throw const TuringApiException(
         code: 'invalid_argument',

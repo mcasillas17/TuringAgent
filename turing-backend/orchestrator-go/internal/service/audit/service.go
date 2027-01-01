@@ -1068,33 +1068,44 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 	case "mcp.elicitation.requested":
 		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
-		payload.EndpointHost = auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
+		payload.EndpointHost = auditElicitationHost(object)
 		payload.Method = auditString(object, "mode", maxAuditMethodBytes)
 		payload.Phase = auditElicitationRound(object)
+		payload.Status = auditString(object, "outcome", maxAuditStatusBytes)
 		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
 		payload.Scopes = auditElicitationFieldList(object, "field_names", maxAuditElicitationFields, maxAuditElicitationFieldBytes)
 	case "mcp.elicitation.submitted":
 		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
-		payload.EndpointHost = auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
+		payload.EndpointHost = auditElicitationHost(object)
 		payload.Method = auditString(object, "mode", maxAuditMethodBytes)
 		payload.Phase = auditElicitationRound(object)
-		payload.Status = auditString(object, "action", maxAuditStatusBytes)
+		if outcome := auditString(object, "outcome", maxAuditStatusBytes); outcome != nil {
+			payload.Status = outcome
+		} else {
+			payload.Status = auditString(object, "action", maxAuditStatusBytes)
+		}
 		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
 		payload.Scopes = auditElicitationFieldList(object, "answered_field_names", maxAuditElicitationFields, maxAuditElicitationFieldBytes)
 	case "mcp.elicitation.declined":
 		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
-		payload.EndpointHost = auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
+		payload.EndpointHost = auditElicitationHost(object)
 		payload.Method = auditString(object, "mode", maxAuditMethodBytes)
 		payload.Phase = auditElicitationRound(object)
-		payload.Status = auditString(object, "action", maxAuditStatusBytes)
+		if outcome := auditString(object, "outcome", maxAuditStatusBytes); outcome != nil {
+			payload.Status = outcome
+		} else {
+			payload.Status = auditString(object, "action", maxAuditStatusBytes)
+		}
 		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
 	case "mcp.elicitation.refused":
 		payload.ServerName = auditString(object, "server_name", maxAuditServerNameBytes)
 		payload.ToolName = auditString(object, "tool_name", maxAuditToolNameBytes)
-		payload.EndpointHost = auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
+		payload.EndpointHost = auditElicitationHost(object)
+		payload.Method = auditString(object, "mode", maxAuditMethodBytes)
 		payload.Phase = auditElicitationRound(object)
+		payload.Status = auditString(object, "outcome", maxAuditStatusBytes)
 		payload.Reason = auditString(object, "reason", maxAuditReasonBytes)
 		payload.RequestId = auditString(object, "operation_id", maxAuditRequestIDBytes)
 	case "watch.created", "watch.updated":
@@ -1484,6 +1495,20 @@ func auditElicitationRound(object map[string]any) *string {
 	}
 	formatted := "round " + strconv.FormatInt(*round, 10)
 	return &formatted
+}
+
+// auditElicitationHost projects url_host for URL-mode elicitations (strictly
+// refusing any value containing path, query, fragment, userinfo, or whitespace
+// so raw URLs/query secrets can never leak through AuditService) and falls
+// back to endpoint_host for form-mode elicitations.
+func auditElicitationHost(object map[string]any) *string {
+	if host := auditString(object, "url_host", maxAuditTargetMetadataBytes); host != nil {
+		if !strings.ContainsAny(*host, "/?#@\\ \t\r\n") {
+			return host
+		}
+		return nil
+	}
+	return auditString(object, "endpoint_host", maxAuditTargetMetadataBytes)
 }
 
 // auditNestedErrorCode reads only error.code, and only when error is itself a

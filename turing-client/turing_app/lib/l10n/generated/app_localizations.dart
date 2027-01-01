@@ -7214,6 +7214,12 @@ abstract class AppLocalizations {
   /// **'Waiting for input'**
   String get elicitationRemoteOpWaitingBadge;
 
+  /// No description provided for @elicitationRemoteOpWaitingUrlBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for browser step'**
+  String get elicitationRemoteOpWaitingUrlBadge;
+
   /// No description provided for @elicitationNeedsYouHeadline.
   ///
   /// In en, this message translates to:
@@ -7223,7 +7229,7 @@ abstract class AppLocalizations {
   /// No description provided for @elicitationNeedsYouDetail.
   ///
   /// In en, this message translates to:
-  /// **'A safe MCP tool is waiting for your form answers.'**
+  /// **'A safe MCP tool is waiting for your input or external browser step.'**
   String get elicitationNeedsYouDetail;
 
   /// No description provided for @elicitationLoadError.
@@ -7231,6 +7237,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This input request could not be loaded.'**
   String get elicitationLoadError;
+
+  /// No description provided for @elicitationUrlCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'External browser step requested by {tool}'**
+  String elicitationUrlCardTitle(String tool);
+
+  /// No description provided for @elicitationUrlWarningHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'External link — verify destination before opening'**
+  String get elicitationUrlWarningHeading;
+
+  /// No description provided for @elicitationUrlWarningDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'MCP server {server} ({host}) wants you to open an external HTTPS link. Turing will never open links automatically. Only open this link if you trust the verified destination host below.'**
+  String elicitationUrlWarningDetail(String server, String host);
+
+  /// No description provided for @elicitationUrlVerifiedHostLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified destination host'**
+  String get elicitationUrlVerifiedHostLabel;
+
+  /// No description provided for @elicitationUrlAddressLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'HTTPS URL'**
+  String get elicitationUrlAddressLabel;
+
+  /// No description provided for @elicitationUrlOpenInBrowserAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in browser'**
+  String get elicitationUrlOpenInBrowserAction;
+
+  /// No description provided for @elicitationUrlCopyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy URL'**
+  String get elicitationUrlCopyAction;
+
+  /// No description provided for @elicitationUrlCopiedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'URL copied to clipboard.'**
+  String get elicitationUrlCopiedNotice;
+
+  /// No description provided for @elicitationUrlOpenFailedError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not launch your browser automatically. Copy the URL above and open it manually.'**
+  String get elicitationUrlOpenFailedError;
+
+  /// No description provided for @elicitationUrlAcknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'I verified destination host {targetHost} and want to confirm completion to {server}.'**
+  String elicitationUrlAcknowledge(String targetHost, String server);
+
+  /// No description provided for @elicitationUrlConfirmAction.
+  ///
+  /// In en, this message translates to:
+  /// **'I completed this — continue'**
+  String get elicitationUrlConfirmAction;
+
+  /// No description provided for @elicitationUrlConfirmingAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming…'**
+  String get elicitationUrlConfirmingAction;
+
+  /// No description provided for @elicitationUrlSubmitGenericError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not confirm external browser completion. Try again.'**
+  String get elicitationUrlSubmitGenericError;
 
   /// No description provided for @voiceButtonLocalInputLabel.
   ///

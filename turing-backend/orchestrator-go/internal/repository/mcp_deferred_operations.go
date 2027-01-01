@@ -12,6 +12,7 @@ import (
 	"time"
 
 	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
+	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 )
 
 const (
@@ -90,6 +91,7 @@ type MCPDeferredOperation struct {
 	Joined                    bool
 	ContinuationRunID         string
 	PendingElicitationID      string
+	PendingElicitationMode    string
 	CreatedAt                 string
 	UpdatedAt                 string
 	FinishedAt                string
@@ -100,7 +102,7 @@ func (op MCPDeferredOperation) IsTerminal() bool {
 }
 
 // EffectiveStatus returns the public card state of op: a working/pending
-// deferred operation with a pending MCPP-007 form elicitation reports
+// deferred operation with a pending MCPP-007 elicitation reports
 // waiting_input without relaxing the underlying SQLite status constraint.
 func (op MCPDeferredOperation) EffectiveStatus() string {
 	if (op.Status == MCPDeferredStatusPending || op.Status == MCPDeferredStatusWorking) &&
@@ -114,6 +116,13 @@ func (op MCPDeferredOperation) EffectiveStatus() string {
 // effective public state.
 func (op MCPDeferredOperation) EffectiveSummary() string {
 	if op.EffectiveStatus() == MCPDeferredStatusWaitingInput {
+		if op.PendingElicitationMode == mcpwire.ElicitationModeURL {
+			label := strings.TrimSpace(op.ToolName)
+			if op.ServerName != "" {
+				label = op.ServerName + "/" + op.ToolName
+			}
+			return label + " is waiting for an external browser step"
+		}
 		return MCPDeferredOperationSummary(op.ServerName, op.ToolName, MCPDeferredStatusWaitingInput, false, "")
 	}
 	return op.Summary
@@ -220,6 +229,7 @@ func mcpDeferredOperationSelect(sealedExpr string) string {
 		op.joined,
 		COALESCE((SELECT c.id FROM agent_runs c WHERE c.continues_run_id = op.parent_run_id), ''),
 		COALESCE((SELECT e.id FROM mcp_elicitation_requests e WHERE e.operation_id = op.id AND e.status = 'pending' LIMIT 1), ''),
+		COALESCE((SELECT e.elicitation_mode FROM mcp_elicitation_requests e WHERE e.operation_id = op.id AND e.status = 'pending' LIMIT 1), ''),
 		op.created_at, op.updated_at, COALESCE(op.finished_at, '')
 	FROM mcp_deferred_operations op`
 }
@@ -243,7 +253,7 @@ func scanMCPDeferredOperation(scan func(...any) error) (MCPDeferredOperation, er
 		&op.StatusMessage, &op.Summary, &op.ResultJSON, &op.ResultIsError, &op.ErrorCode, &op.ResultBytes,
 		&op.PollIntervalMS, &op.TransientErrorCount, &op.NextPollAt, &op.NextPollAtNS,
 		&op.DeadlineAt, &op.DeadlineAtNS, &op.PollLeaseOwner, &op.PollLeaseExpiresAtNS,
-		&op.Joined, &op.ContinuationRunID, &op.PendingElicitationID, &op.CreatedAt, &op.UpdatedAt, &op.FinishedAt,
+		&op.Joined, &op.ContinuationRunID, &op.PendingElicitationID, &op.PendingElicitationMode, &op.CreatedAt, &op.UpdatedAt, &op.FinishedAt,
 	); err != nil {
 		return MCPDeferredOperation{}, err
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mcasillas17/TuringAgent/turing-backend/approvalpreview"
+	backendegress "github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/safejson"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
 	"github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/app"
@@ -57,6 +58,7 @@ type Config struct {
 	MCPDeferredResultsEnabled       bool
 	MCPDeferredTimeoutMS            int
 	MCPElicitationEnabled           bool
+	MCPURLElicitationEnabled        bool
 	TeamRoot                        string
 	AgentTeamEnabled                bool
 	ProactiveAutoEnabled            bool
@@ -182,6 +184,7 @@ func NewApp(cfg Config) (*App, error) {
 		MCPDeferredResultsEnabled:       cfg.MCPDeferredResultsEnabled,
 		MCPDeferredTimeoutMS:            cfg.MCPDeferredTimeoutMS,
 		MCPElicitationEnabled:           cfg.MCPElicitationEnabled,
+		MCPURLElicitationEnabled:        cfg.MCPURLElicitationEnabled,
 		TeamRoot:                        cfg.TeamRoot,
 		AgentTeamEnabled:                cfg.AgentTeamEnabled,
 		ProactiveAutoEnabled:            cfg.ProactiveAutoEnabled,
@@ -444,6 +447,10 @@ func (a *App) PollWatch(ctx context.Context, watchID string) error {
 
 func (a *App) SetMCPElicitationWaitTTL(ttl time.Duration) {
 	a.inner.MCPRegistryService.SetElicitationWaitTTL(ttl)
+}
+
+func (a *App) SetMCPElicitationURLLookupIP(lookup backendegress.LookupIP) {
+	a.inner.MCPRegistryService.SetElicitationURLLookupIP(lookup)
 }
 
 func (a *App) ExpirePendingElicitations(ctx context.Context) error {

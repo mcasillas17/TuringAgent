@@ -17,11 +17,15 @@ inline `io.modelcontextprotocol/tasks` polling via
 `TURING_MCP_TASKS_ENABLED=true`, opt-in deferred remote Tasks behind
 `TURING_MCP_DEFERRED_RESULTS_ENABLED=true` (`MCPP-005`/`MCPP-006`), and opt-in
 user-answered MRTR form elicitation behind `TURING_MCP_ELICITATION_ENABLED=true`
-(`MCPP-007`, safe non-mutating attended chat tools only; URL-mode and sensitive
-credential inputs refused fail-closed). See
+(`MCPP-007`, safe non-mutating attended native chat tools only; sensitive
+credential form fields refused fail-closed) plus separate opt-in URL-mode
+elicitation behind `TURING_MCP_URL_ELICITATION_ENABLED=true` (requires
+`TURING_MCP_ELICITATION_ENABLED=true`; refused fail-closed without downgrade
+when off; HTTPS-only, IDNA ASCII + `ResolvePublicAddress` SSRF validation,
+sealed `target_url` purged on terminalization, never auto-opened). See
 [MCP lifecycle conformance](#mcp-lifecycle-conformance) for the supported
-surface and what remains deliberately excluded (URL-mode elicitation,
-resources, prompts, sampling, roots, stdio). The
+surface and what remains deliberately excluded (resources, prompts, sampling,
+roots, stdio). The
 [canonical roadmap](NORTH_STAR.md#current-status) owns the status claim.
 
 **OAuth token endpoint egress note:** When OAuth 2.0/2.1 client authentication
@@ -1578,8 +1582,9 @@ and behave identically:
 - They `initialize` and send `notifications/initialized` before any
   operation-phase call, advertising an **empty** client capabilities object on
   legacy `2025-11-25` handshakes (modern `2026-07-28` form elicitation is
-  opt-in via `TURING_MCP_ELICITATION_ENABLED=true` on safe, attended chat
-  calls only; Turing implements no roots, sampling, or URL-mode elicitation).
+  opt-in via `TURING_MCP_ELICITATION_ENABLED=true` and URL-mode elicitation is
+  separately opt-in via `TURING_MCP_URL_ELICITATION_ENABLED=true`, both on safe,
+  attended native chat calls only; Turing implements no roots or sampling).
 - The handshake never carries `_meta`. Initialization and discovery consume no
   approval, execute no tool, register no permission and authorize no egress.
 - Every POST sends `Accept: application/json, text/event-stream`, and every
@@ -1777,12 +1782,16 @@ not what Turing's policy reads either.
 
 ### Not implemented, on purpose
 
-Resources, prompts, sampling, URL-mode elicitation (never downgraded to a form;
-form-only MRTR elicitation is opt-in via `TURING_MCP_ELICITATION_ENABLED=true`
-strictly for safe non-mutating attended chat tools with sealed `requestState`,
-explicit destination egress disclosure, and redacted audit logging with zero raw
-form values), completions, logging, bundled-server tasks,
+Resources, prompts, sampling, completions, logging, bundled-server tasks,
 roots, server-initiated requests, progress notifications,
+(note: MRTR/`tasks/update` form elicitation is opt-in via
+`TURING_MCP_ELICITATION_ENABLED=true` and URL-mode elicitation is separately
+opt-in via `TURING_MCP_URL_ELICITATION_ENABLED=true`, both strictly for safe
+non-mutating attended native chat tools with sealed `requestState`/`target_url`,
+HTTPS-only IDNA + `ResolvePublicAddress` SSRF validation, explicit destination
+disclosure, never auto-opening URLs, and redacted audit logging with zero raw
+form values or URL query secrets; when the URL flag is off, URL-mode flows are
+refused fail-closed and never downgraded to a form),
 `notifications/tools/list_changed`, resumable streams and `Last-Event-ID`
 replay, browser OAuth authorization-code / Dynamic Client Registration flows,
 stdio transport, public MCP ports, package installation and marketplace

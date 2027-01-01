@@ -1,3 +1,6 @@
+import 'dart:io' show Platform, Process, ProcessException;
+
+import 'package:flutter/services.dart';
 import 'package:grpc/grpc.dart' show GrpcError, StatusCode;
 import 'package:material_ui/material_ui.dart';
 
@@ -6,15 +9,18 @@ import '../../l10n/generated/app_localizations.dart';
 import '../../models/mcp_elicitation.dart';
 import '../../networking/api_client.dart';
 
-/// User-answered form widget for an MCP 2026-07-28 `input_required` elicitation
-/// request (MCPP-007).
+/// User-answered form or opt-in URL-mode widget for an MCP 2026-07-28
+/// `input_required` elicitation request (MCPP-007).
 ///
 /// Safety and UX boundaries:
 /// - Renders untrusted server prompt messages, titles, and descriptions strictly
 ///   as plain [Text].
 /// - Always presents an explicit destination disclosure naming the MCP server
-///   and endpoint host, and requires explicit owner acknowledgment before
-///   enabling submission.
+///   and endpoint host (and verified `targetHost` for URL mode), and requires
+///   explicit owner acknowledgment before enabling submission/continuation.
+/// - For URL-mode requests, displays a prominent external-link security warning,
+///   exact verified destination host, selectable/copyable HTTPS URL, and an
+///   explicit "Open in browser" button — NEVER opening any URL automatically.
 /// - Validates all bounded primitive field types (string, integer, number,
 ///   boolean, single-select enum, multi-select enum) before invoking [onSubmit].
 class ElicitationFormCard extends StatefulWidget {
@@ -23,6 +29,7 @@ class ElicitationFormCard extends StatefulWidget {
     required this.request,
     required this.onSubmit,
     required this.onDecline,
+    this.onOpenUrl,
     this.busy = false,
     this.embedded = false,
   });
@@ -34,6 +41,11 @@ class ElicitationFormCard extends StatefulWidget {
   )
   onSubmit;
   final Future<void> Function() onDecline;
+
+  /// Optional external browser launcher override (used by tests; production
+  /// defaults to launching verified HTTPS URLs via the desktop OS handler
+  /// strictly inside the explicit "Open in browser" button tap handler).
+  final Future<bool> Function(String url)? onOpenUrl;
   final bool busy;
   final bool embedded;
 
@@ -53,6 +65,9 @@ class _ElicitationFormCardState extends State<ElicitationFormCard>
   bool _egressAcknowledged = false;
   bool _submitting = false;
   bool _declining = false;
+  bool _openingUrl = false;
+  bool _urlCopied = false;
+  String? _urlActionError;
   String? _submitError;
 
   @override
@@ -74,6 +89,8 @@ class _ElicitationFormCardState extends State<ElicitationFormCard>
       _multiEnumValues.clear();
       _multiEnumErrors.clear();
       _egressAcknowledged = false;
+      _urlCopied = false;
+      _urlActionError = null;
       _submitError = null;
       _initFields();
     }
@@ -230,24 +247,101 @@ class _ElicitationFormCardState extends State<ElicitationFormCard>
         : explained;
   }
 
+  static bool get supportsBrowserLaunch =>
+      Platform.isMacOS || Platform.isLinux || Platform.isWindows;
+
+  static bool _isVerifiedHttpsUrl(String rawUrl) {
+    if (rawUrl.isEmpty || rawUrl.length > 2048 || rawUrl.contains('#')) {
+      return false;
+    }
+    final parsed = Uri.tryParse(rawUrl);
+    if (parsed == null) return false;
+    return parsed.scheme == 'https' &&
+        parsed.host.isNotEmpty &&
+        parsed.userInfo.isEmpty &&
+        !parsed.hasFragment;
+  }
+
+  static Future<bool> _launchExternalHttpsUrl(String rawUrl) async {
+    if (!_isVerifiedHttpsUrl(rawUrl)) return false;
+    try {
+      final result = switch (true) {
+        _ when Platform.isMacOS => await Process.run('open', [rawUrl]),
+        _ when Platform.isLinux => await Process.run('xdg-open', [rawUrl]),
+        _ when Platform.isWindows => await Process.run('rundll32.exe', [
+          'url.dll,FileProtocolHandler',
+          rawUrl,
+        ]),
+        _ => null,
+      };
+      return result != null && result.exitCode == 0;
+    } on ProcessException {
+      return false;
+    } on UnsupportedError {
+      return false;
+    }
+  }
+
+  Future<void> _handleOpenUrl(AppLocalizations l10n) async {
+    final url = widget.request.targetUrl;
+    if (_openingUrl || !_isVerifiedHttpsUrl(url)) return;
+    setState(() {
+      _openingUrl = true;
+      _urlActionError = null;
+    });
+    try {
+      final opener = widget.onOpenUrl ?? _launchExternalHttpsUrl;
+      final launched = await opener(url);
+      if (mounted && !launched) {
+        setState(() => _urlActionError = l10n.elicitationUrlOpenFailedError);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _openingUrl = false);
+      }
+    }
+  }
+
+  Future<void> _handleCopyUrl() async {
+    final url = widget.request.targetUrl;
+    if (url.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (mounted) {
+      setState(() {
+        _urlCopied = true;
+        _urlActionError = null;
+      });
+    }
+  }
+
   Future<void> _handleSubmit(AppLocalizations l10n) async {
     if (_submitting || _declining || widget.busy || !_egressAcknowledged) {
       return;
     }
-    final formValid = _formKey.currentState?.validate() ?? false;
-    final multiValid = _validateMultiEnums(l10n);
-    setState(() => _submitError = null);
-    if (!formValid || !multiValid) return;
+    final isUrlMode = widget.request.isUrlMode;
+    if (!isUrlMode) {
+      final formValid = _formKey.currentState?.validate() ?? false;
+      final multiValid = _validateMultiEnums(l10n);
+      setState(() => _submitError = null);
+      if (!formValid || !multiValid) return;
+    } else {
+      setState(() => _submitError = null);
+    }
 
     setState(() => _submitting = true);
     try {
-      await widget.onSubmit(_collectAnswers(), _egressAcknowledged);
+      await widget.onSubmit(
+        isUrlMode ? const {} : _collectAnswers(),
+        _egressAcknowledged,
+      );
     } on Exception catch (error) {
       if (mounted) {
         setState(
           () => _submitError = _formatActionError(
             error,
-            l10n.elicitationSubmitGenericError,
+            isUrlMode
+                ? l10n.elicitationUrlSubmitGenericError
+                : l10n.elicitationSubmitGenericError,
           ),
         );
       }
@@ -294,7 +388,331 @@ class _ElicitationFormCardState extends State<ElicitationFormCard>
         : (req.endpoint.isNotEmpty ? req.endpoint : 'configured endpoint');
     final isBusy = widget.busy || _submitting || _declining;
 
-    final formBody = Form(
+    final Widget cardContent = req.isUrlMode
+        ? _buildUrlModeBody(context, l10n, theme, palette, req, host, isBusy)
+        : _buildFormModeBody(context, l10n, theme, palette, req, host, isBusy);
+
+    if (widget.embedded) {
+      return Material(
+        color: palette.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: palette.warning.withValues(alpha: 0.40)),
+        ),
+        child: Padding(padding: const EdgeInsets.all(12), child: cardContent),
+      );
+    }
+
+    return Card(
+      color: palette.surface,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: palette.warning.withValues(alpha: 0.50)),
+      ),
+      child: Padding(padding: const EdgeInsets.all(14), child: cardContent),
+    );
+  }
+
+  Widget _buildUrlModeBody(
+    BuildContext context,
+    AppLocalizations l10n,
+    ThemeData theme,
+    AppPalette palette,
+    McpElicitationRequest req,
+    String mcpHost,
+    bool isBusy,
+  ) {
+    final targetHost = req.targetHost.isNotEmpty ? req.targetHost : 'unknown';
+    final showOpenButton =
+        widget.onOpenUrl != null || _ElicitationFormCardState.supportsBrowserLaunch;
+    final canOpenUrl =
+        !isBusy && !_openingUrl && _isVerifiedHttpsUrl(req.targetUrl);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.open_in_new, size: 18, color: palette.warning),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                l10n.elicitationUrlCardTitle(req.toolLabel),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: palette.text,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: palette.warning.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                l10n.elicitationRoundBadge(req.roundNumber, req.maxRounds),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: palette.warning,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        // Prominent external-browser security warning naming exact verified host.
+        Container(
+          key: const ValueKey('elicitation-url-warning-banner'),
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: palette.warning.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: palette.warning.withValues(alpha: 0.50),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.security_outlined,
+                    size: 16,
+                    color: palette.warning,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.elicitationUrlWarningHeading,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: palette.warning,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.elicitationUrlWarningDetail(req.serverName, mcpHost),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: palette.text,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${l10n.elicitationUrlVerifiedHostLabel}:',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: palette.textMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Container(
+                    key: const ValueKey('elicitation-url-target-host'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.background,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: palette.warning.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    child: SelectableText(
+                      targetHost,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: palette.text,
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (req.disclosureSummary.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  req.disclosureSummary,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+              ],
+              if (req.expiresAt.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  l10n.elicitationExpiresAt(req.expiresAt),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final prompt in req.prompts) ...[
+          Text(
+            prompt.message,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: palette.text,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (req.targetUrl.isNotEmpty) ...[
+          Container(
+            key: const ValueKey('elicitation-url-box'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: palette.background,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: palette.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.elicitationUrlAddressLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: palette.textMuted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  req.targetUrl,
+                  key: const ValueKey('elicitation-target-url-text'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: palette.text,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (showOpenButton)
+                      FilledButton.tonalIcon(
+                        key: const ValueKey('elicitation-open-url-button'),
+                        onPressed: canOpenUrl
+                            ? () => _handleOpenUrl(l10n)
+                            : null,
+                        icon: const Icon(Icons.open_in_browser, size: 16),
+                        label: Text(l10n.elicitationUrlOpenInBrowserAction),
+                      ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('elicitation-copy-url-button'),
+                      onPressed: isBusy ? null : _handleCopyUrl,
+                      icon: const Icon(Icons.copy_outlined, size: 16),
+                      label: Text(l10n.elicitationUrlCopyAction),
+                    ),
+                  ],
+                ),
+                if (_urlCopied) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.elicitationUrlCopiedNotice,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.success,
+                    ),
+                  ),
+                ],
+                if (_urlActionError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _urlActionError!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: palette.danger,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        CheckboxListTile(
+          key: const ValueKey('elicitation-egress-ack-checkbox'),
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          dense: true,
+          value: _egressAcknowledged,
+          onChanged: isBusy
+              ? null
+              : (checked) => setState(() {
+                  _egressAcknowledged = checked ?? false;
+                }),
+          title: Text(
+            l10n.elicitationUrlAcknowledge(targetHost, req.serverName),
+            style: theme.textTheme.bodySmall?.copyWith(color: palette.text),
+          ),
+        ),
+        if (_submitError != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            _submitError!,
+            style: theme.textTheme.bodySmall?.copyWith(color: palette.danger),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(
+              key: const ValueKey('elicitation-submit-button'),
+              onPressed: isBusy || !_egressAcknowledged
+                  ? null
+                  : () => _handleSubmit(l10n),
+              child: Text(
+                _submitting
+                    ? l10n.elicitationUrlConfirmingAction
+                    : l10n.elicitationUrlConfirmAction,
+              ),
+            ),
+            OutlinedButton(
+              key: const ValueKey('elicitation-decline-button'),
+              onPressed: isBusy ? null : () => _handleDecline(l10n),
+              child: Text(
+                _declining
+                    ? l10n.elicitationDecliningAction
+                    : l10n.elicitationDeclineAction,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFormModeBody(
+    BuildContext context,
+    AppLocalizations l10n,
+    ThemeData theme,
+    AppPalette palette,
+    McpElicitationRequest req,
+    String host,
+    bool isBusy,
+  ) {
+    return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -460,27 +878,6 @@ class _ElicitationFormCardState extends State<ElicitationFormCard>
           ),
         ],
       ),
-    );
-
-    if (widget.embedded) {
-      return Material(
-        color: palette.background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: palette.warning.withValues(alpha: 0.40)),
-        ),
-        child: Padding(padding: const EdgeInsets.all(12), child: formBody),
-      );
-    }
-
-    return Card(
-      color: palette.surface,
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: palette.warning.withValues(alpha: 0.50)),
-      ),
-      child: Padding(padding: const EdgeInsets.all(14), child: formBody),
     );
   }
 

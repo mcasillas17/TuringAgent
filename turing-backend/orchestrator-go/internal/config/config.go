@@ -259,6 +259,11 @@ type Config struct {
 	// form elicitation for safe (non-mutating) tools (default false; requires
 	// TURING_MCP_CLIENT_ERA=dual and TURING_INTEGRATION_KEY).
 	MCPElicitationEnabled bool
+	// MCPURLElicitationEnabled opts in to MCP 2026-07-28 URL-mode elicitation
+	// for safe (non-mutating) attended chat tools (default false; requires
+	// TURING_MCP_ELICITATION_ENABLED=true, TURING_MCP_CLIENT_ERA=dual, and
+	// TURING_INTEGRATION_KEY).
+	MCPURLElicitationEnabled bool
 	// MCPServerEnabled turns on the opt-in loopback-only inbound Turing MCP
 	// server (MCPX-001/MCPX-002) and OpenAI MCP Events publisher. Off by default.
 	MCPServerEnabled bool
@@ -549,6 +554,13 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	}
 	if mcpElicitationEnabled && mcpClientEra != mcpwire.ClientEraDual {
 		return Config{}, errors.New("TURING_MCP_ELICITATION_ENABLED requires TURING_MCP_CLIENT_ERA=dual")
+	}
+	mcpURLElicitationEnabled, err := boolValue("TURING_MCP_URL_ELICITATION_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
+	if mcpURLElicitationEnabled && !mcpElicitationEnabled {
+		return Config{}, errors.New("TURING_MCP_URL_ELICITATION_ENABLED requires TURING_MCP_ELICITATION_ENABLED=true")
 	}
 	mcpServerEnabled, err := boolValue("TURING_MCP_SERVER_ENABLED", false)
 	if err != nil {
@@ -1083,6 +1095,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		MCPDeferredResultsEnabled:   mcpDeferredResultsEnabled,
 		MCPDeferredTimeoutMS:        mcpDeferredTimeoutMS,
 		MCPElicitationEnabled:       mcpElicitationEnabled,
+		MCPURLElicitationEnabled:    mcpURLElicitationEnabled,
 		MCPServerEnabled:            mcpServerEnabled,
 		MCPServerPort:               mcpServerPort,
 		MCPServerAllowedOrigins:     mcpServerAllowedOrigins,

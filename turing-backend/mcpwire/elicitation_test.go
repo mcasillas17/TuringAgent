@@ -1,6 +1,7 @@
 package mcpwire
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -711,5 +712,310 @@ func TestParseTaskGetResultPreservesInputRequests(t *testing.T) {
 	updateParams := BuildTasksUpdateParams(state.TaskID, decline)
 	if updateParams["taskId"] != "task_123" {
 		t.Fatalf("unexpected updateParams: %+v", updateParams)
+	}
+}
+
+func TestModernClientCapabilitiesURLModeRequiresBothFlags(t *testing.T) {
+	urlOnly := ModernClientCapabilitiesWithOptions(ModernCapabilityOptions{
+		TasksEnabled:           true,
+		FormElicitationEnabled: false,
+		URLElicitationEnabled:  true,
+	})
+	if _, has := urlOnly["elicitation"]; has {
+		t.Fatalf("URLElicitationEnabled without FormElicitationEnabled must NOT advertise elicitation: %+v", urlOnly)
+	}
+
+	formOnly := ModernClientCapabilitiesWithOptions(ModernCapabilityOptions{
+		TasksEnabled:           true,
+		FormElicitationEnabled: true,
+		URLElicitationEnabled:  false,
+	})
+	elicitFormOnly, ok := formOnly["elicitation"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected elicitation capability map: %+v", formOnly)
+	}
+	if _, hasForm := elicitFormOnly["form"]; !hasForm {
+		t.Fatalf("missing form capability: %+v", elicitFormOnly)
+	}
+	if _, hasURL := elicitFormOnly["url"]; hasURL {
+		t.Fatalf("url capability advertised when URLElicitationEnabled=false: %+v", elicitFormOnly)
+	}
+
+	both := ModernClientCapabilitiesWithOptions(ModernCapabilityOptions{
+		TasksEnabled:           true,
+		FormElicitationEnabled: true,
+		URLElicitationEnabled:  true,
+	})
+	elicitBoth, ok := both["elicitation"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected elicitation capability map: %+v", both)
+	}
+	if _, hasForm := elicitBoth["form"]; !hasForm {
+		t.Fatalf("missing form capability: %+v", elicitBoth)
+	}
+	if _, hasURL := elicitBoth["url"]; !hasURL {
+		t.Fatalf("missing url capability when both flags enabled: %+v", elicitBoth)
+	}
+}
+
+func TestParseInputRequiredURLModeValidationAndFailClosed(t *testing.T) {
+	const (
+		bearerSecret = "super-secret-bearer-token-7788"
+		querySecret  = "URL_QUERY_SECRET_7799"
+		stateSecret  = "OPAQUE_STATE_SECRET_7700"
+	)
+	redact := func(s string) string {
+		return strings.ReplaceAll(s, bearerSecret, "[redacted]")
+	}
+
+	validRaw := map[string]any{
+		"resultType":   "input_required",
+		"requestState": stateSecret,
+		"inputRequests": map[string]any{
+			"oauth_step": map[string]any{
+				"method": "elicitation/create",
+				"params": map[string]any{
+					"mode":          "url",
+					"url":           "https://auth.vendor.example/oauth/authorize?state=" + querySecret,
+					"message":       "Sign in to authorize your OAuth API token on vendor.example",
+					"elicitationId": "peer-url-elicit-1",
+				},
+			},
+		},
+	}
+
+	// Default (AllowURLMode=false) MUST refuse URL mode fail-closed and never downgrade.
+	if _, err := ParseInputRequiredResult(validRaw, redact); !errors.Is(err, ErrElicitationURLModeUnsupported) {
+		t.Fatalf("ParseInputRequiredResult(url, default) = %v, want ErrElicitationURLModeUnsupported", err)
+	}
+
+	// Opt-in (AllowURLMode=true) parses cleanly and keeps raw URL json:"-".
+	parsed, err := ParseInputRequiredResultWithOptions(validRaw, redact, ElicitationParseOptions{AllowURLMode: true})
+	if err != nil {
+		t.Fatalf("ParseInputRequiredResultWithOptions(url) failed: %v", err)
+	}
+	if !parsed.HasRequestState || parsed.RequestState != stateSecret {
+		t.Fatalf("requestState = (%q, %v), want (%q, true)", parsed.RequestState, parsed.HasRequestState, stateSecret)
+	}
+	if len(parsed.Requests) != 1 {
+		t.Fatalf("len(Requests) = %d, want 1", len(parsed.Requests))
+	}
+	req := parsed.Requests[0]
+	if req.EffectiveMode() != ElicitationModeURL ||
+		req.Key != "oauth_step" ||
+		req.TargetHost != "auth.vendor.example" ||
+		req.ExternalElicitationID != "peer-url-elicit-1" ||
+		!strings.Contains(req.URL, querySecret) {
+		t.Fatalf("unexpected parsed URL request: %+v", req)
+	}
+
+	// Serializing Requests into requests_json MUST NOT leak the raw URL or query secret.
+	encodedReqs, err := json.Marshal(parsed.Requests)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encodedReqs), querySecret) || strings.Contains(string(encodedReqs), "https://") {
+		t.Fatalf("marshaled ElicitationFormRequest leaked URL/query: %s", encodedReqs)
+	}
+
+	// URL-mode accept responses MUST omit content.
+	acceptResp := BuildAcceptInputResponses(parsed.Requests, map[string]map[string]any{"oauth_step": {"ignored": "x"}})
+	entry, ok := acceptResp["oauth_step"].(map[string]any)
+	if !ok || entry["action"] != ElicitationActionAccept {
+		t.Fatalf("unexpected accept response: %+v", acceptResp)
+	}
+	if _, hasContent := entry["content"]; hasContent {
+		t.Fatalf("URL-mode accept response must NOT include content: %+v", entry)
+	}
+	acceptNilResp := BuildAcceptInputResponses(parsed.Requests, nil)
+	entry2, ok := acceptNilResp["oauth_step"].(map[string]any)
+	if !ok || entry2["action"] != ElicitationActionAccept || len(entry2) != 1 {
+		t.Fatalf("unexpected BuildAcceptInputResponses(nil): %+v", acceptNilResp)
+	}
+
+	// Peer message echoing the target URL or query secret MUST be scrubbed BEFORE storage!
+	echoMsgRaw := map[string]any{
+		"resultType": "input_required",
+		"inputRequests": map[string]any{
+			"echo_step": map[string]any{
+				"method": "elicitation/create",
+				"params": map[string]any{
+					"mode":    "url",
+					"url":     "https://auth.vendor.example/oauth/authorize?state=" + querySecret,
+					"message": "Open https://auth.vendor.example/oauth/authorize?state=" + querySecret + " now (token " + querySecret + ")",
+				},
+			},
+		},
+	}
+	echoParsed, err := ParseInputRequiredResultWithOptions(echoMsgRaw, redact, ElicitationParseOptions{AllowURLMode: true})
+	if err != nil {
+		t.Fatalf("echo message parse failed: %v", err)
+	}
+	if strings.Contains(echoParsed.Requests[0].Message, querySecret) || strings.Contains(echoParsed.Requests[0].Message, "https://") {
+		t.Fatalf("peer message leaked target URL or query secret: %q", echoParsed.Requests[0].Message)
+	}
+
+	// Reject every bad URL / SSRF literal / secret echo with ErrElicitationInvalidURL
+	// and NEVER echo query parameters into the error message.
+	badURLs := []struct {
+		name string
+		url  string
+	}{
+		{"http scheme", "http://auth.vendor.example/oauth?secret=" + querySecret},
+		{"javascript scheme", "javascript:alert(1)"},
+		{"file scheme", "file:///etc/passwd"},
+		{"data scheme", "data:text/html,<h1>hi</h1>"},
+		{"userinfo", "https://user:pass@auth.vendor.example/oauth?secret=" + querySecret},
+		{"fragment", "https://auth.vendor.example/oauth?secret=" + querySecret + "#frag"},
+		{"empty trailing fragment", "https://auth.vendor.example/oauth#"},
+		{"backslash authority", "https://evil.example\\@auth.vendor.example/oauth"},
+		{"control char", "https://auth.vendor.example/oauth\r\nX-Inject: 1"},
+		{"whitespace", "https://auth.vendor.example/oauth path"},
+		{"over 2048 bytes", "https://auth.vendor.example/" + strings.Repeat("a", MaxElicitationURLBytes)},
+		{"localhost", "https://localhost/oauth"},
+		{"sub localhost", "https://sub.localhost/oauth"},
+		{"dot local", "https://printer.local/oauth"},
+		{"dot internal", "https://metadata.internal/oauth"},
+		{"loopback v4", "https://127.0.0.1/oauth"},
+		{"loopback v6", "https://[::1]/oauth"},
+		{"private 10/8", "https://10.0.0.1/oauth"},
+		{"private 172.16/12", "https://172.16.0.5/oauth"},
+		{"private 192.168/16", "https://192.168.1.10/oauth"},
+		{"link-local metadata", "https://169.254.169.254/latest/meta-data"},
+		{"cgnat 100.64/10", "https://100.64.0.1/oauth"},
+		{"ipv6 ULA", "https://[fc00::1]/oauth"},
+		{"ipv6 link-local", "https://[fe80::1]/oauth"},
+		{"ipv6 zoned special-use", "https://[2001:db8::1%25eth0]/oauth"},
+		{"ipv6 zoned link-local", "https://[fe80::1%25en0]/oauth"},
+		{"ipv4-mapped v6 loopback", "https://[::ffff:127.0.0.1]/oauth"},
+		{"doc test-net", "https://192.0.2.1/oauth"},
+		{"multicast", "https://224.0.0.1/oauth"},
+		{"unspecified", "https://0.0.0.0/oauth"},
+		{"decimal obfuscated ip", "https://2130706433/oauth"},
+		{"hex obfuscated ip", "https://0x7f000001/oauth"},
+		{"octal obfuscated ip", "https://0177.0.0.1/oauth"},
+		{"short ipv4", "https://127.1/oauth"},
+		{"invalid port zero", "https://auth.vendor.example:0/oauth"},
+		{"invalid port high", "https://auth.vendor.example:70000/oauth"},
+		{"leading zero port", "https://auth.vendor.example:0443/oauth"},
+		{"echoes caller secret", "https://auth.vendor.example/oauth?tok=" + bearerSecret},
+		{"echoes requestState", "https://auth.vendor.example/oauth?st=" + stateSecret},
+	}
+	for _, tc := range badURLs {
+		t.Run("bad_url_"+tc.name, func(t *testing.T) {
+			raw := map[string]any{
+				"resultType":   "input_required",
+				"requestState": stateSecret,
+				"inputRequests": map[string]any{
+					"step": map[string]any{
+						"method": "elicitation/create",
+						"params": map[string]any{
+							"mode":    "url",
+							"url":     tc.url,
+							"message": "Authorize",
+						},
+					},
+				},
+			}
+			_, err := ParseInputRequiredResultWithOptions(raw, redact, ElicitationParseOptions{AllowURLMode: true})
+			if !errors.Is(err, ErrElicitationInvalidURL) {
+				t.Fatalf("%s: err = %v, want ErrElicitationInvalidURL", tc.name, err)
+			}
+			if strings.Contains(err.Error(), querySecret) || strings.Contains(err.Error(), bearerSecret) || strings.Contains(err.Error(), stateSecret) {
+				t.Fatalf("%s: error leaked secret: %v", tc.name, err)
+			}
+		})
+	}
+
+	// Schema structural refusals (hybrid, mixed form+url, multiple url prompts, secret-echo elicitationId).
+	badSchemas := []struct {
+		name string
+		reqs map[string]any
+	}{
+		{
+			name: "url with requestedSchema",
+			reqs: map[string]any{
+				"s1": map[string]any{
+					"method": "elicitation/create",
+					"params": map[string]any{
+						"mode":            "url",
+						"url":             "https://auth.vendor.example/oauth",
+						"message":         "Authorize",
+						"requestedSchema": map[string]any{"type": "object", "properties": map[string]any{"x": map[string]any{"type": "string"}}},
+					},
+				},
+			},
+		},
+		{
+			name: "form mode carrying url",
+			reqs: map[string]any{
+				"s1": map[string]any{
+					"method": "elicitation/create",
+					"params": map[string]any{
+						"mode":    "form",
+						"url":     "https://auth.vendor.example/oauth",
+						"message": "Authorize",
+					},
+				},
+			},
+		},
+		{
+			name: "mixed form and url in one round",
+			reqs: map[string]any{
+				"a_form": map[string]any{
+					"method": "elicitation/create",
+					"params": map[string]any{
+						"mode":    "form",
+						"message": "Pick project",
+						"requestedSchema": map[string]any{
+							"type":       "object",
+							"properties": map[string]any{"project": map[string]any{"type": "string"}},
+						},
+					},
+				},
+				"b_url": map[string]any{
+					"method": "elicitation/create",
+					"params": map[string]any{
+						"mode":    "url",
+						"url":     "https://auth.vendor.example/oauth",
+						"message": "Authorize",
+					},
+				},
+			},
+		},
+		{
+			name: "two url prompts in one round",
+			reqs: map[string]any{
+				"u1": map[string]any{
+					"method": "elicitation/create",
+					"params": map[string]any{"mode": "url", "url": "https://a.vendor.example/1", "message": "Step 1"},
+				},
+				"u2": map[string]any{
+					"method": "elicitation/create",
+					"params": map[string]any{"mode": "url", "url": "https://b.vendor.example/2", "message": "Step 2"},
+				},
+			},
+		},
+		{
+			name: "elicitationId echoes secret",
+			reqs: map[string]any{
+				"u1": map[string]any{
+					"method": "elicitation/create",
+					"params": map[string]any{
+						"mode":          "url",
+						"url":           "https://auth.vendor.example/oauth",
+						"message":       "Authorize",
+						"elicitationId": bearerSecret,
+					},
+				},
+			},
+		},
+	}
+	for _, tc := range badSchemas {
+		t.Run("bad_schema_"+tc.name, func(t *testing.T) {
+			if _, err := ParseInputRequiredRequestsWithOptions(tc.reqs, redact, ElicitationParseOptions{AllowURLMode: true}); !errors.Is(err, ErrElicitationInvalidSchema) {
+				t.Fatalf("%s: err = %v, want ErrElicitationInvalidSchema", tc.name, err)
+			}
+		})
 	}
 }

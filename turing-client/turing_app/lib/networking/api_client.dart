@@ -377,16 +377,18 @@ abstract class TuringApi implements RemoteEgressApi {
     );
   }
 
-  /// Submits validated user-entered form answers after explicit destination
-  /// disclosure acknowledgment.
+  /// Submits validated user-entered form answers (or explicit URL-mode
+  /// completion confirmation) after explicit destination disclosure
+  /// acknowledgment.
   Future<McpElicitationRequest> submitElicitationResponse({
     required String elicitationId,
     required Map<String, Map<String, dynamic>> answers,
     required bool egressAcknowledged,
+    bool urlCompleted = false,
   }) {
     throw const TuringApiException(
       code: 'mcp_elicitation_unsupported',
-      message: 'This client cannot submit MCP form elicitations',
+      message: 'This client cannot submit MCP elicitations',
     );
   }
 

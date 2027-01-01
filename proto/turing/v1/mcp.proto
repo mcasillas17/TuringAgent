@@ -320,10 +320,10 @@ message McpElicitationFormPrompt {
   repeated McpElicitationField fields = 3;
 }
 
-// Public projection of one MCP 2026-07-28 user-answered form elicitation
-// request (MCPP-007). Carries ONLY Turing's elicitation_id and bounded form
-// metadata — NEVER the peer's opaque requestState, remote taskId, or
-// previously submitted user answers.
+// Public projection of one MCP 2026-07-28 user-answered elicitation request
+// (MCPP-007 form mode and opt-in URL mode). Carries ONLY Turing's
+// elicitation_id and bounded metadata — NEVER the peer's opaque requestState,
+// remote taskId, or previously submitted user form answers.
 message McpElicitationRequest {
   string elicitation_id = 1;
   string session_id = 2;
@@ -341,13 +341,25 @@ message McpElicitationRequest {
   string resolution_action = 14;
   string resolution_note = 15;
   // Explicit orchestrator-authored egress disclosure explaining which
-  // destination MCP server and endpoint host will receive the user's answers.
+  // destination MCP server and endpoint host (or verified target_host for URL
+  // mode) are involved.
   string disclosure_summary = 16;
   repeated McpElicitationFormPrompt prompts = 17;
   string created_at = 18;
   string updated_at = 19;
   string expires_at = 20;
   string resolved_at = 21;
+  // Interaction mode for this elicitation: "form" (default) or "url".
+  string elicitation_mode = 22;
+  // Verified, IDNA-normalized public HTTPS URL for explicit user review and
+  // manual browser opening when elicitation_mode == "url" and status is
+  // PENDING. Cleared (empty) once terminal because the sealed URL is purged.
+  string target_url = 23;
+  // Verified, IDNA-normalized ASCII destination host (with non-default port if
+  // present) for URL-mode elicitations. Never carries query parameters.
+  string target_host = 24;
+  // Optional bounded server-assigned elicitationId from URL-mode params.
+  string external_elicitation_id = 25;
 }
 
 message ListPendingElicitationsRequest {
@@ -374,8 +386,12 @@ message SubmitElicitationResponseRequest {
   string elicitation_id = 1;
   repeated McpElicitationPromptAnswer answers = 2;
   // Must be true, confirming the user reviewed the destination MCP server and
-  // endpoint host disclosure before their form answers leave the machine.
+  // endpoint host (and verified target_host for URL mode) disclosure before
+  // submitting or confirming completion.
   bool egress_acknowledged = 3;
+  // Must be true for URL-mode elicitations to confirm the owner explicitly
+  // completed the external browser flow; must be false for form-mode requests.
+  bool url_completed = 4;
 }
 
 message SubmitElicitationResponseResponse {

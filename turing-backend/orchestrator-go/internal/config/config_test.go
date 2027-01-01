@@ -1243,8 +1243,22 @@ func TestLoadFromMapParsesMCPClientEraAndTasksFlag(t *testing.T) {
 	}
 	envElicit["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
 	cfgElicit, err := LoadFromMap(envElicit)
-	if err != nil || !cfgElicit.MCPElicitationEnabled {
-		t.Fatalf("elicitation valid config = (%v, %v), want (true, nil)", cfgElicit.MCPElicitationEnabled, err)
+	if err != nil || !cfgElicit.MCPElicitationEnabled || cfgElicit.MCPURLElicitationEnabled {
+		t.Fatalf("elicitation valid config = (%v, %v, %v), want (true, false, nil)", cfgElicit.MCPElicitationEnabled, cfgElicit.MCPURLElicitationEnabled, err)
+	}
+
+	// TURING_MCP_URL_ELICITATION_ENABLED requires TURING_MCP_ELICITATION_ENABLED=true.
+	envURLElicit := requiredEnv()
+	envURLElicit["TURING_MCP_CLIENT_ERA"] = "dual"
+	envURLElicit["TURING_INTEGRATION_KEY"] = strings.Repeat("ab", 32)
+	envURLElicit["TURING_MCP_URL_ELICITATION_ENABLED"] = "true"
+	if _, err := LoadFromMap(envURLElicit); err == nil || !strings.Contains(err.Error(), "TURING_MCP_URL_ELICITATION_ENABLED") {
+		t.Fatalf("url elicitation without form elicitation error = %v, want refusal", err)
+	}
+	envURLElicit["TURING_MCP_ELICITATION_ENABLED"] = "true"
+	cfgURLElicit, err := LoadFromMap(envURLElicit)
+	if err != nil || !cfgURLElicit.MCPElicitationEnabled || !cfgURLElicit.MCPURLElicitationEnabled {
+		t.Fatalf("url elicitation valid config = (%v, %v, %v), want (true, true, nil)", cfgURLElicit.MCPElicitationEnabled, cfgURLElicit.MCPURLElicitationEnabled, err)
 	}
 
 	// Above 24h refused.

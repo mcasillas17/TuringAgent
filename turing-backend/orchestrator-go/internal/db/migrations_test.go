@@ -250,6 +250,7 @@ func TestApplyMigrationsRecordsEmbeddedMigrationsInLexicalOrder(t *testing.T) {
 		"0060_provider_capabilities_summaries_and_reminders",
 		"0061_xtools",
 		"0062_skill_proposals",
+		"0065_mcp_url_elicitation",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("applied migrations = %v, want %v", got, want)
@@ -782,8 +783,8 @@ func TestCurrentSchemaVersionUsesLatestEmbeddedMigrationPrefix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "0062" {
-		t.Fatalf("CurrentSchemaVersion = %q, want 0062", got)
+	if got != "0065" {
+		t.Fatalf("CurrentSchemaVersion = %q, want 0065", got)
 	}
 }
 
@@ -2113,5 +2114,87 @@ func TestValidateMigrationNumberUniqueness(t *testing.T) {
 				lastIdx = idx
 			}
 		})
+	}
+}
+
+func TestMCPURLElicitationMigrationEnforcesModeCheckAndSealedURLPurge(t *testing.T) {
+	ctx := context.Background()
+	database, err := Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	if err := ApplyMigrations(ctx, database); err != nil {
+		t.Fatal(err)
+	}
+	insertTestSession(t, ctx, database, "sess_url_1")
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO messages (id, session_id, role, content, content_type, sequence, created_at)
+		VALUES ('msg_url_1', 'sess_url_1', 'user', 'hi', 'text', 1, '2026-01-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		INSERT INTO agent_runs (
+			id, session_id, user_message_id, agent_id, trace_id, status,
+			model_provider, model_name, created_at, state_version, state_updated_at,
+			outcome_reason, assistant_content_sha256
+		) VALUES (
+			'run_url_1', 'sess_url_1', 'msg_url_1', 'general_assistant', 'tr_1', 'running',
+			'ollama', 'qwen2.5:7b', '2026-01-01T00:00:00.000000000Z', 1, '2026-01-01T00:00:00.000000000Z',
+			'none', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+		)`); err != nil {
+		t.Fatal(err)
+	}
+
+	insertRow := func(id, elicitMode, targetHost, status string, sealedURL any) error {
+		_, err := database.ExecContext(ctx, `
+			INSERT INTO mcp_elicitation_requests (
+				id, session_id, run_id, mode, elicitation_mode, target_host, external_elicitation_id,
+				round_number, mcp_server_id, server_name, tool_name,
+				pinned_endpoint, pinned_endpoint_host, credential_generation,
+				input_keys_json, requests_json, sealed_target_url, status,
+				created_at, created_at_ns, updated_at, expires_at, expires_at_ns
+			) VALUES (
+				?, 'sess_url_1', 'run_url_1', 'inline_mrtr', ?, ?, 'ext_1',
+				1, 'srv_1', 'vendor', 'lookup',
+				'https://mcp.vendor.example', 'mcp.vendor.example', '00',
+				'["k1"]', '[]', ?, ?,
+				'2026-01-01T00:00:00Z', 1, '2026-01-01T00:00:00Z', '2026-01-01T00:05:00Z', 2
+			)`, id, elicitMode, targetHost, sealedURL, status)
+		return err
+	}
+
+	if err := insertRow("bad_mode", "hybrid", "auth.vendor.example", "pending", []byte("sealed")); err == nil {
+		t.Fatal("expected CHECK failure for invalid elicitation_mode")
+	}
+	if err := insertRow("missing_host", "url", "", "pending", []byte("sealed")); err == nil {
+		t.Fatal("expected trigger failure for url mode without target_host")
+	}
+	if err := insertRow("missing_sealed", "url", "auth.vendor.example", "pending", nil); err == nil {
+		t.Fatal("expected trigger failure for pending url mode without sealed_target_url")
+	}
+	if err := insertRow("terminal_with_sealed", "url", "auth.vendor.example", "submitted", []byte("sealed")); err == nil {
+		t.Fatal("expected trigger failure for terminal row carrying sealed_target_url")
+	}
+	if err := insertRow("good_url", "url", "auth.vendor.example", "pending", []byte("sealed-bytes")); err != nil {
+		t.Fatalf("valid pending URL row failed: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `
+		UPDATE mcp_elicitation_requests SET status = 'submitted' WHERE id = 'good_url'`); err == nil {
+		t.Fatal("expected trigger failure updating to terminal without purging sealed_target_url")
+	}
+	if _, err := database.ExecContext(ctx, `
+		UPDATE mcp_elicitation_requests SET status = 'submitted', sealed_target_url = NULL WHERE id = 'good_url'`); err != nil {
+		t.Fatalf("terminal transition with NULL sealed_target_url failed: %v", err)
+	}
+	if _, err := database.ExecContext(ctx, `DELETE FROM sessions WHERE id = 'sess_url_1'`); err != nil {
+		t.Fatal(err)
+	}
+	var remaining int
+	if err := database.QueryRowContext(ctx, `SELECT COUNT(*) FROM mcp_elicitation_requests WHERE id = 'good_url'`).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 0 {
+		t.Fatalf("expected cascade delete of URL elicitation row, got %d remaining", remaining)
 	}
 }
