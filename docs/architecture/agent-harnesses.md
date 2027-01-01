@@ -2,7 +2,7 @@
 
 Turing's local inference engines (Ollama, DS4, local OpenAI-compatible) keep every turn on this machine. External **Agent Harnesses** are an explicit opt-in capability allowing users to route individual chat conversations to third-party coding/agent harnesses — **Claude Code** (`claude`), **OpenAI Codex** (`codex`), **GitHub Copilot** (`copilot`), **Antigravity** (`antigravity`), or a custom **ACP** harness (`acp_custom`) — while preserving Turing's per-run remote egress consent, `MEM-017` memory sensitivity isolation, and audit guarantees.
 
-External agent harnesses are strictly separate from Turing's outbound integrations (GitHub, mail, calendar, Dots MCP Events, webhooks, A2A peers, or channel gateways).
+External agent harnesses are strictly separate from Turing's outbound integrations (GitHub, mail, calendar, Dots MCP Events, webhooks, A2A peers, or channel gateways). See [Providers, external agent harnesses, and other-agent integrations](providers-and-harnesses.md) for the four-plane overview and [docs/NORTH_STAR.md](../NORTH_STAR.md) for the canonical roadmap.
 
 ## Feature Flag and Least-Privilege Configuration
 

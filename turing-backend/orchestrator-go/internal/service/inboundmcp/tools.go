@@ -763,6 +763,11 @@ func (s *Server) callTasksSubmit(
 	if routed {
 		return toolErrorResult("external MCP clients cannot submit tasks to sessions routed to remote agents"), nil, "", sessionID, ""
 	}
+	if _, harnessRouted, err := s.repo.GetSessionAgentHarness(ctx, sessionID); err != nil {
+		return toolErrorResult("could not verify session routing"), nil, "", sessionID, ""
+	} else if harnessRouted {
+		return toolErrorResult("external MCP clients cannot submit tasks to sessions routed to external agent harnesses"), nil, "", sessionID, ""
+	}
 	if len(client.AllowedTools) > 0 {
 		hasRemote, err := s.repo.HasRemoteMCPServerInTools(ctx, client.AllowedTools)
 		if err != nil {

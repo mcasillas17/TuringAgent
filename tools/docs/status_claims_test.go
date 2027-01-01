@@ -30,6 +30,8 @@ func featureStatusClaims() []statusClaim {
 		has("proto/turing/v1/agents.proto", "rpc SetSessionAgent("),
 		function(runtime+"agent/external_agent_test.go", "TestExternalAgentProviderResolvesTheNamedKey", `provider.ID() != "openai_compatible"`),
 		has(backend+"agent-runtime-go/cmd/runtime/main.go", "executor.SetExternalAgentProvider(agent.NewExternalAgentProviderFunc("),
+		has(app+"lib/features/workspace/providers_page.dart", "CloudModelProvidersSection("),
+		has(app+"lib/features/workspace/providers_page.dart", "widget.apiClient.getLocalEnginesConfig()"),
 		has(app+"lib/features/workspace/agents_page.dart", "widget.apiClient.createExternalAgent("),
 		has(app+"lib/features/workspace/agents_page.dart", "widget.apiClient.updateExternalAgent("),
 		has(api, "_externalAgents.createExternalAgent("),
@@ -176,6 +178,15 @@ func featureStatusClaims() []statusClaim {
 			function(registry+"call.go", "CallTool", "go peer.releaseSession()"),
 		}},
 		{"remote-model-routing", true, remote},
+		{"agent-harnesses", false, []statusEvidence{
+			has("proto/turing/v1/harnesses.proto", "rpc SetSessionAgentHarness("),
+			has(orchestrator+"app/app.go", "turingv1.RegisterAgentHarnessServiceServer(publicServer, agentHarnessService)"),
+			function(orchestrator+"service/harnesses/service.go", "SetSessionAgentHarness", "s.repo.SetSessionAgentHarness("),
+			function(runtime+"agent/harness.go", "SetHarnessRegistry", "a.harnesses = registry"),
+			has(app+"lib/features/workspace/providers_page.dart", "CloudAgentHarnessesSection("),
+			has(app+"lib/features/workspace/session_agent_bar.dart", "widget.apiClient.setSessionAgentHarness("),
+			function(backend+"tests/providers_and_harnesses_e2e_test.go", "TestProvidersAndHarnessesACPLifecycleSecurityCancelAndDeletion", "SetSessionAgentHarness("),
+		}},
 		{"agent-delegation", true, []statusEvidence{
 			has("proto/turing/v1/a2a.proto", "rpc CallA2aTool("),
 			has(orchestrator+"app/app.go", "turingv1.RegisterA2AServiceServer(publicServer, a2asvc.NewPublicServer(a2aService))"),
@@ -300,24 +311,29 @@ func featureStatusClaims() []statusClaim {
 	// Read-side wiring for every current workspace surface, not the enum's
 	// implemented flag. Page tests exercise these calls through fake APIs; the
 	// normal Flutter/Go suites remain the behavioral gates.
-	for _, page := range []struct{ destination, class, file, method, client, service string }{
-		{"skills", "SkillsPage", "skills_page.dart", "listSkills", "_skills", "Skill"},
-		{"memory", "MemoryPage", "memory_page.dart", "listMemoryState", "_memory", "Memory"},
-		{"integrations", "IntegrationsPage", "integrations_page.dart", "listConnections", "_integrations", "Integration"},
-		{"mcps", "McpsPage", "workspace_pages.dart", "listMcpServers", "_mcpRegistry", "McpRegistry"},
-		{"automations", "AutomationsPage", "automations_page.dart", "listAutomations", "_automations", "Automation"},
-		{"agents", "AgentsPage", "agents_page.dart", "listExternalAgents", "_externalAgents", "ExternalAgent"},
-		{"telemetry", "TelemetryPage", "telemetry_page.dart", "getTelemetrySummary", "_telemetry", "Telemetry"},
-		{"audit", "AuditPage", "audit_page.dart", "listAuditEntries", "_audit", "Audit"},
+	for _, page := range []struct{ destination, class, file, method, client, service, testFile string }{
+		{"skills", "SkillsPage", "skills_page.dart", "listSkills", "_skills", "Skill", "skills_test.dart"},
+		{"memory", "MemoryPage", "memory_page.dart", "listMemoryState", "_memory", "Memory", "memory_test.dart"},
+		{"integrations", "IntegrationsPage", "integrations_page.dart", "listConnections", "_integrations", "Integration", "integrations_test.dart"},
+		{"mcps", "McpsPage", "workspace_pages.dart", "listMcpServers", "_mcpRegistry", "McpRegistry", "mcps_test.dart"},
+		{"automations", "AutomationsPage", "automations_page.dart", "listAutomations", "_automations", "Automation", "automations_test.dart"},
+		{"providers", "ProvidersPage", "providers_page.dart", "getLocalEnginesConfig", "_sessions", "Session", "providers_page_test.dart"},
+		{"agents", "AgentsPage", "agents_page.dart", "listAgents", "_sessions", "Session", "agents_test.dart"},
+		{"telemetry", "TelemetryPage", "telemetry_page.dart", "getTelemetrySummary", "_telemetry", "Telemetry", "telemetry_test.dart"},
+		{"audit", "AuditPage", "audit_page.dart", "listAuditEntries", "_audit", "Audit", "audit_test.dart"},
 	} {
 		addEvidence("flutter-workspace",
 			has(shell, "case ShellDestination."+page.destination+": return "+page.class+"(apiClient: widget.apiClient"),
 			has(app+"lib/features/workspace/"+page.file, "widget.apiClient."+page.method+"("),
-			has(api, page.client+"."+page.method+"("),
 			has(orchestrator+"app/app.go", "turingv1.Register"+page.service+"ServiceServer(publicServer,"),
-			has(app+"test/ui/"+page.destination+"_test.dart", "testWidgets("),
-			has(app+"test/ui/"+page.destination+"_test.dart", page.class+"("),
+			has(app+"test/ui/"+page.testFile, "testWidgets("),
+			has(app+"test/ui/"+page.testFile, page.class+"("),
 		)
+		if page.method != "getLocalEnginesConfig" {
+			addEvidence("flutter-workspace", has(api, page.client+"."+page.method+"("))
+		} else {
+			addEvidence("flutter-workspace", has(api, "_sessions.getConfig("))
+		}
 	}
 	for _, operation := range []struct{ method, rpc, implementation, testFile, testName string }{
 		{"reimportMcpJson", "ReimportMcpJson", "s.ReimportConfiguredJSON(", "reimport_rpc_test.go", "TestReimportMcpJsonRPCMapsReportFieldsAndSortsRefused"},

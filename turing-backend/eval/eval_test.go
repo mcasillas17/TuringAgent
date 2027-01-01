@@ -64,6 +64,8 @@ func allEvalScenarios() []evalScenario {
 		{id: "mob002-relaybridge-mcp-a2a-and-revocation", run: runScenarioMOB002RelayBridgeMCPA2AAndRevocation},
 		// Domain 18: MCPX-002 hybrid semantic search, turing.team.list, turing.tasks.delegate & turing.memory.traces isolation.
 		{id: "mcpx002-hybrid-search-specialist-delegate-and-traces", run: runScenarioMCPX002HybridSearchSpecialistDelegateAndTraces},
+		// Domain 19: Cross-plane concurrent local engines (DS4/Ollama), cloud models, ACP harness governance & other-agent bridge isolation.
+		{id: "providers-local-cloud-and-acp-harness-isolation", run: runScenarioProvidersLocalCloudAndACPHarnessIsolation},
 	}
 }
 
@@ -164,6 +166,7 @@ func TestEvalReportReproducibility(t *testing.T) {
 		{id: "mem014-session-summary-hardening", run: runScenarioMEM014SessionSummaryHardening},
 		{id: "mob002-relaybridge-mcp-a2a-and-revocation", run: runScenarioMOB002RelayBridgeMCPA2AAndRevocation},
 		{id: "mcpx002-hybrid-search-specialist-delegate-and-traces", run: runScenarioMCPX002HybridSearchSpecialistDelegateAndTraces},
+		{id: "providers-local-cloud-and-acp-harness-isolation", run: runScenarioProvidersLocalCloudAndACPHarnessIsolation},
 	}
 	var canonical [2][]byte
 	for i := range canonical {

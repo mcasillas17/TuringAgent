@@ -1,13 +1,19 @@
 # Local inference engines
 
-**Status:** shipped (#175, OPS-001 PR 3). Turing's local route runs on one
-engine on the machine that runs Turing: Ollama, the default, or any
-OpenAI-compatible server on that machine (`TURING_LOCAL_ENGINE=openai`), such
-as ds4, llama.cpp's `llama-server`, LM Studio, Lemonade or vLLM. This guide is
-what
+**Status:** shipped (#175, OPS-001 PR 3; concurrent multi-engine support shipped
+in #280). Turing's local route runs on one or more same-machine engines:
+**Ollama** (default), **DS4** (`TURING_LOCAL_ENGINE=ds4`), or any
+OpenAI-compatible server on this machine (`TURING_LOCAL_ENGINE=openai`), such
+as llama.cpp's `llama-server`, LM Studio, Lemonade, or vLLM. A single install
+can advertise and serve **DS4** and **Ollama** (plus a local OpenAI-compatible
+server) concurrently — with per-conversation selection in the app and zero
+remote-model egress consent. This guide is what
 `./turing engine detect` and `./turing setup` point at: which engine suits a
 machine, where an engine must listen on Linux, what `./turing engine check`
-proves, and what an engine keeps. The designs are
+proves, and what an engine keeps. See
+[Providers, external agent harnesses, and other-agent integrations](providers-and-harnesses.md)
+for how local engines sit beside Cloud Model Providers, Cloud Agent Harnesses,
+and Other-Agent Integrations. The designs are
 [local inference engines](../superpowers/specs/2026-10-25-turing-local-inference-engines-design.md)
 and the [host command](../superpowers/specs/2026-10-25-turing-host-command-design.md);
 the roadmap item is OPS-001 in the [canonical roadmap](../NORTH_STAR.md).
@@ -176,22 +182,36 @@ running yet, so the output says to run it after `./turing start`.
   names at `localhost` or `127.0.0.1`, which inside a container is the
   container itself, saves it at `host.docker.internal`; with `--yes` setup
   changes nothing and prints the `engine use` command that does.
-- **`./turing engine use <ollama|openai> [--url URL] [--model M] [--context N]
+- **`./turing engine use <ollama|ds4|openai> [--url URL] [--model M] [--context N]
   [--label L] [--api-key-stdin] [--yes] [--no-apply]`.** `openai` needs `--url`
-  and `--model`. It saves the choice the way `config set` does, checking it
+  and `--model`, while `ollama` and `ds4` use the runtime's defaults when
+  omitted. It saves the choice the way `config set` does, checking it
   with the services first, then applies it and runs `engine check`. For example,
   for ds4 on this machine:
 
   ```bash
-  ./turing engine use openai --url http://localhost:8000/v1 --model deepseek-chat
+  ./turing engine use ds4 --url http://localhost:8000/v1 --model deepseek-chat
   ```
 
-  That saves `http://host.docker.internal:8000/v1`, and the app labels the
-  engine ds4 because it is an OpenAI-compatible server on port 8000 (`--label`
-  names another). The engine's API key is never taken on the command line:
+  That saves `TURING_LOCAL_ENGINE=ds4` and `http://host.docker.internal:8000/v1`
+  (or use `openai` with `--label` for another OpenAI-compatible server). The
+  engine's API key is never taken on the command line:
   `--api-key-stdin` reads it from standard input, or asks with typing hidden at
   a terminal. A saved key is kept only for the server it was set for: choosing
   Ollama, or an OpenAI-compatible engine at another address, removes it.
+- **Running DS4 and Ollama concurrently:** Keep your primary engine in
+  `TURING_LOCAL_ENGINE` / `TURING_LOCAL_*` and add a secondary local engine in
+  `.env` via `TURING_DS4_URL` / `TURING_DS4_MODEL` (plus optional
+  `TURING_DS4_API_KEY`, `TURING_DS4_CONTEXT_WINDOW_TOKENS`,
+  `TURING_DS4_MAX_OUTPUT_TOKENS`, `TURING_DS4_VISION_ENABLED`) or
+  `TURING_OLLAMA_URL` / `TURING_OLLAMA_MODEL` (plus optional
+  `TURING_OLLAMA_CONTEXT_WINDOW_TOKENS`, `TURING_OLLAMA_MAX_OUTPUT_TOKENS`,
+  `TURING_OLLAMA_VISION_ENABLED`). The runtime advertises every configured local
+  engine through `SessionService.GetConfig` (`local_engines` +
+  `default_local_engine_id`); the app's **Providers** page displays available
+  local engines, and each conversation can pin its local engine via
+  `SessionService.SetSessionLocalEngine` (`0066_session_local_engine.sql`) or
+  the conversation route bar with zero remote egress consent.
 - **`./turing config set TURING_LOCAL_MODEL <model>`** (or another `TURING_LOCAL_*`
   key) changes one setting, then proves the engine the same way. Setting
   `TURING_LOCAL_ENGINE` or `TURING_LOCAL_ENGINE_URL` keeps the saved key only
@@ -199,8 +219,9 @@ running yet, so the output says to run it after `./turing start`.
 
 An engine URL must name this machine: `localhost`, `127.0.0.1` or `[::1]`
 (rewritten to `host.docker.internal`), `host.docker.internal`, with no user,
-password, query or fragment. `engine use` and `setup` refuse any other URL and
-save nothing.
+password, query or fragment. `engine use`, `setup`, and the secondary
+`TURING_DS4_URL` / `TURING_OLLAMA_URL` loaders refuse any other URL and save
+nothing.
 
 ## Engine caches
 
@@ -220,4 +241,7 @@ OpenAI-compatible engine.
 - **It does not support an engine on another machine.** That is remote egress,
   with its own per-send disclosure and consent, not a local engine. A LAN
   address is refused.
-- **One local engine and model per install.**
+- **One served model per configured local engine ID.** A single install can
+  serve `ollama`, `ds4`, and `openai` concurrently (selectable per
+  conversation), while each configured engine ID advertises its configured
+  served model.

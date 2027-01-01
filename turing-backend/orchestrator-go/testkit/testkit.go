@@ -61,6 +61,7 @@ type Config struct {
 	MCPURLElicitationEnabled        bool
 	TeamRoot                        string
 	AgentTeamEnabled                bool
+	AgentHarnessEnabled             bool
 	ProactiveAutoEnabled            bool
 	MaxDelegationsPerRun            int
 	DelegationResultMaxBytes        int
@@ -187,6 +188,7 @@ func NewApp(cfg Config) (*App, error) {
 		MCPURLElicitationEnabled:        cfg.MCPURLElicitationEnabled,
 		TeamRoot:                        cfg.TeamRoot,
 		AgentTeamEnabled:                cfg.AgentTeamEnabled,
+		AgentHarnessEnabled:             cfg.AgentHarnessEnabled,
 		ProactiveAutoEnabled:            cfg.ProactiveAutoEnabled,
 		MaxDelegationsPerRun:            cfg.MaxDelegationsPerRun,
 		DelegationResultMaxBytes:        cfg.DelegationResultMaxBytes,
@@ -575,6 +577,14 @@ func (r *Repository) ToolEvidenceCounts(ctx context.Context, token string) (int,
 
 func (r *Repository) EffectiveRunFlowTaints(ctx context.Context, runID string) ([]string, error) {
 	return r.inner.EffectiveRunFlowTaints(ctx, runID)
+}
+
+func (r *Repository) RunTeamRosterCount(ctx context.Context, runID string) (int, error) {
+	roster, err := r.inner.RunTeamRoster(ctx, runID)
+	if err != nil {
+		return 0, err
+	}
+	return len(roster), nil
 }
 
 func (r *Repository) MCPElicitationSealedCount(ctx context.Context) (int, error) {

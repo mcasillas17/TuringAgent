@@ -701,11 +701,21 @@ func (s *Server) IngestChannelEvent(ctx context.Context, req *turingv1.IngestCha
 			RejectionReason: "session_unavailable",
 		}, nil
 	}
-	// Remote-model use requires explicit TUR-003 per-run consent in the native
-	// app; a channel message never silently routes to a remote model.
+	// Remote-model and external-harness use require explicit TUR-003 per-run
+	// consent in the native app; a channel message never silently routes off-machine.
 	if _, routed, err := s.repo.GetSessionAgent(ctx, binding.SessionID); err != nil {
 		return nil, status.Error(codes.Internal, "verify session routing failed")
 	} else if routed {
+		s.rejectInboundAudit(ctx, platform, "remote_model_requires_native_consent")
+		return &turingv1.IngestChannelEventResponse{
+			Status:          turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_REJECTED,
+			BindingId:       binding.BindingID,
+			RejectionReason: "remote_model_requires_native_consent",
+		}, nil
+	}
+	if _, harnessRouted, err := s.repo.GetSessionAgentHarness(ctx, binding.SessionID); err != nil {
+		return nil, status.Error(codes.Internal, "verify session routing failed")
+	} else if harnessRouted {
 		s.rejectInboundAudit(ctx, platform, "remote_model_requires_native_consent")
 		return &turingv1.IngestChannelEventResponse{
 			Status:          turingv1.ChannelInboundStatus_CHANNEL_INBOUND_STATUS_REJECTED,
