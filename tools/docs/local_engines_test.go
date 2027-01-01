@@ -91,11 +91,15 @@ func TestTheEngineGuideStatesWhatTheCodeDoes(t *testing.T) {
 			t.Errorf("%s has no line for step %q with its %s timeout", engineGuide, label, seconds[step[2]])
 		}
 	}
-	for _, name := range []string{"aliasNote", "probeToolName"} {
+	for _, name := range []string{"aliasNote", "probeToolName", "checkEngineIDEnv"} {
 		value := extract(t, check, checkSource, name+`\s*=\s*"([^"]+)"`)
 		if !strings.Contains(guide, value) {
 			t.Errorf("%s does not state %q (check_engine.go's %s)", engineGuide, value, name)
 		}
+	}
+	headerPrefix := extract(t, check, checkSource, `fmt\.Fprintf\(progress,\s*"(==> Checking local engine )`)
+	if !strings.Contains(guide, headerPrefix) {
+		t.Errorf("%s does not state check-engine's targeted header prefix %q", engineGuide, headerPrefix)
 	}
 	success := extract(t, repoFile(t, "turing-backend/agent-runtime-go/cmd/runtime/main.go"),
 		"main.go", `Success: "([^"]+)"`)
@@ -109,7 +113,7 @@ func TestTheEngineGuideStatesWhatTheCodeDoes(t *testing.T) {
 func TestTheReadmeListsEveryCommandInTheUsage(t *testing.T) {
 	usage := extract(t, repoFile(t, cliSource), cliSource, "(?s)const Usage = `([^`]*)`")
 	readme := repoFile(t, "README.md")
-	commands := regexp.MustCompile(`(?m)^  ([a-z]+)(?: (detect|use|check))?`).FindAllStringSubmatch(usage, -1)
+	commands := regexp.MustCompile(`(?m)^  ([a-z]+)(?: (detect|use|check|status))?`).FindAllStringSubmatch(usage, -1)
 	if len(commands) < 10 {
 		t.Fatalf("found %d commands in the usage, want at least 10; this guard reads them from there", len(commands))
 	}

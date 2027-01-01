@@ -45,7 +45,7 @@ flowchart LR
 | --- | --- | --- | --- | --- | --- |
 | **Plane 1A: Local Model Engines** | Same-machine inference engines serving Turing | **DS4**, **Ollama**, local OpenAI-compatible (`llama.cpp`, LM Studio, Lemonade, vLLM) | Turing orchestrator + runtime | **Zero remote-model consent** (`ParseLocalEndpoint` enforced; LAN/remote refused). Full local memory access. | **Providers → Local Model Providers** & conversation route bar |
 | **Plane 1B: Cloud Model Providers** | External LLM APIs serving Turing | **Anthropic** (Messages), **OpenAI** (Responses/Chat), **Google Gemini**, **xAI**, Other OpenAI-compatible | Turing orchestrator + runtime | Mandatory per-run `PrepareRemoteEgress` + signed `RunEgressDecision`. `MEM-017` blocks `local_only` memory by default. | **Providers → Cloud Model Providers** & conversation route bar |
-| **Plane 2: Cloud Agent Harnesses** | Opt-in third-party coding/agent runtimes delegated a conversation | **Claude Code**, **Codex**, **GitHub Copilot**, **Antigravity**, **Custom ACP** | Governed by mode: `turing_mcp_only` (safe default) vs. `harness_managed_disclosed` | Opt-in (`TURING_AGENT_HARNESS_ENABLED=false` default). Mandatory per-run `PrepareRemoteEgress` + signed harness binding. `MEM-017` enforced; cross-session recall & delegation OFF; automations refused. | **Providers → Cloud Agent Providers**, conversation route bar, `./turing harness detect`, `cmd/turing-harness-worker` |
+| **Plane 2: Cloud Agent Harnesses** | Opt-in third-party coding/agent runtimes delegated a conversation | **Claude Code**, **Codex**, **GitHub Copilot**, **Antigravity**, **Custom ACP** | Governed by mode: `turing_mcp_only` (safe default) vs. `harness_managed_disclosed` | Opt-in (`TURING_AGENT_HARNESS_ENABLED=false` default). Mandatory per-run `PrepareRemoteEgress` + signed harness binding. `MEM-017` enforced; cross-session recall & delegation OFF; automations refused. | **Providers → Cloud Agent Providers (Harnesses)**, conversation route bar, `./turing harness detect`, `./turing harness status`, `cmd/turing-harness-worker` |
 | **Plane 3: Integrations with Other Agents** | Separate standalone agents talking *to* or *with* Turing | **OpenAI Dots**, **Claude Duet**, **Grok Bots**, **Gemini Spark**, **A2A v1.0 Peers**, governed **Webhooks** | Separate external agent; Turing enforces strict inbound/outbound scopes and native-app approvals | Scoped per-client tokens / OAuth 2.1 + PKCE / A2A peer credentials; `MEM-017` `agent_shareable` isolation. **Never** widens or bypasses Planes 1A/1B/2 routing or consent. | **Agents** & **MCPs** |
 
 ---
@@ -62,15 +62,21 @@ machine (migration `0066_session_local_engine.sql`, shipped in `#280`):
 - **Same-machine confinement:** Every local engine URL is validated with
   `ParseLocalEndpoint` (`localhost`, `127.0.0.1`, `[::1]`, or
   `host.docker.internal`). LAN and internet addresses are refused.
-- **Discovery and per-conversation switching:** `SessionService.GetConfig`
-  exposes `local_engines` (`LocalEngineDescriptor` list) and
-  `default_local_engine_id`. Conversations can pin an engine via
+- **Discovery, continuations, and per-conversation switching:**
+  `SessionService.GetConfig` exposes `local_engines` (`LocalEngineDescriptor`
+  list) and `default_local_engine_id`. Conversations can pin an engine via
   `SessionService.SetSessionLocalEngine` (`GetSessionLocalEngine` /
   `ClearSessionLocalEngine`) or override one turn with
   `SendMessageRequest.local_engine_id` — all with **zero remote-model egress
-  consent**.
+  consent**. Delegation and deferred-MCP continuations preserve a
+  conversation's pinned `local_engine_id`, and pin changes emit content-free
+  `session.local_engine.set` / `session.local_engine.cleared` audit rows (see
+  [Audit Read API](audit-read-api.md)).
 - **CLI:** `./turing engine detect`, `./turing engine use ds4|ollama|openai`,
-  and `./turing engine check`. See [Local inference engines](local-engines.md).
+  `./turing engine check [--engine ollama|ds4|openai|all]`
+  (`TURING_CHECK_ENGINE_ID`), and `./turing status` (probing both the primary
+  `Engine` and configured secondary `Engine (<engine>)` lines). See
+  [Local inference engines](local-engines.md).
 
 ---
 
@@ -105,12 +111,24 @@ third-party agent harness (**Claude Code**, **Codex**, **GitHub Copilot**,
 
 - **Off by default:** `TURING_AGENT_HARNESS_ENABLED=false` (orchestrator-only).
   When disabled, no session can route to or execute on a harness.
-- **Host-vetted allowlists only:** Harness commands, arguments, and endpoints
-  live exclusively in operator-configured `TURING_HARNESS_PROFILES_JSON` on the
-  runtime or standalone host worker (`cmd/turing-harness-worker`). SQLite
-  stores only the `profile_id` and governance preferences — never arbitrary
-  commands or credentials. Discover installed host CLIs without executing them
-  via `./turing harness detect`.
+- **Host-vetted allowlists & CLI diagnostics:** Harness commands, arguments,
+  and endpoints live exclusively in operator-configured
+  `TURING_HARNESS_PROFILES_JSON` on the runtime (`agent-runtime-go`) or
+  standalone host worker (`cmd/turing-harness-worker`). SQLite stores only the
+  `profile_id` and governance preferences — never arbitrary commands or
+  credentials. Discover installed host CLIs without executing them via
+  `./turing harness detect [--json]`, validate routing, profiles, and MCP
+  bridge settings without printing secrets via `./turing harness status`, and
+  inspect the secret-free `Harnesses` summary line in `./turing status`.
+- **Loopback Turing MCP bridge (`supports_mcp_bridge`):** Both
+  `agent-runtime-go` and `cmd/turing-harness-worker` parse
+  `TURING_HARNESS_MCP_BRIDGE_{URL,TOKEN,ALLOWED_TOOLS}` fail-closed via
+  `ParseMCPBridgeEnv` and advertise `supports_mcp_bridge = true` only when all
+  three validate; orchestrator routing/claiming, runtime execution
+  (`harness_governance_violation`), and Flutter **Providers** diagnostics
+  enforce bridge capability fail-closed whenever `turing_mcp_bridge_enabled` is
+  on (see [External agent harness providers](agent-harnesses.md) for full
+  networking and enforcement details).
 - **Two governance modes:**
   - `turing_mcp_only` (safe default): disables or restricts the harness's
     native host tools, denies reverse ACP `session/request_permission` requests
@@ -119,20 +137,29 @@ third-party agent harness (**Claude Code**, **Codex**, **GitHub Copilot**,
   - `harness_managed_disclosed` (explicit opt-in): allows the harness's own
     tools under elevated per-run egress disclosure (`TOOL_SCHEMAS`,
     `TOOL_ARGUMENTS`, `TOOL_RESULTS`).
-- **Signed consent & vendor session-retention caveats:** Every harness turn
-  requires `PrepareRemoteEgress` and a signed `RunEgressDecision` binding
-  harness ID, vendor, transport, profile, governance mode,
-  `turing_mcp_bridge_enabled`, `ephemeral_session_mode` (default `true` to
-  request vendor no-persistence/ephemeral mode; deleting a Turing conversation
-  does not erase vendor-side copies if a vendor persists transcripts), and
-  canonical destination host (`harness:<vendor>/<profile_id>`, plus
-  `@<remote_host>` for `http_acp`).
-- **Hard security invariants:** `F7` empty-allowlist env scrubbing on every
-  child process; `MEM-017` `local_only` exclusion; default-off cross-session
-  recall; zero specialist delegation; attachments refused before enqueue;
-  unattended automations refused fail-closed (`automation.remote_egress_blocked`);
-  `CXL-001` process-group termination on cancellation (`SIGTERM` -> `SIGKILL
-  -pgid`); and cascading `session_agent_harnesses` cleanup on `DeleteSession`.
+- **Signed consent, `turing-acp` harness disclosure, and vendor retention caveats:**
+  Every harness turn requires `PrepareRemoteEgress` and a signed
+  `RunEgressDecision` binding harness ID, vendor, transport, profile,
+  governance mode, `turing_mcp_bridge_enabled`, `ephemeral_session_mode`
+  (default `true` to request vendor no-persistence/ephemeral mode; deleting a
+  Turing conversation does not erase vendor-side copies if a vendor persists
+  transcripts), and canonical destination host
+  (`harness:<vendor>/<profile_id>`, plus `@<remote_host>` for `http_acp`). The
+  optional local editor adapter (`cmd/turing-acp`) exposes all 7 harness
+  identity, governance, bridge, and ephemeral-session disclosure fields (plus
+  `externalAgentId` for cloud model providers) on `RemoteEgressDisclosure`
+  (`-32010`), while per-item memory, skill, MCP, integration, web, webhook,
+  A2A, and attachment lists appear only through `dataCategories`.
+- **Hard security invariants & auditability:** `F7` empty-allowlist env
+  scrubbing on every child process; `MEM-017` `local_only` exclusion;
+  default-off cross-session recall; zero specialist delegation; attachments
+  refused before enqueue; unattended automations refused fail-closed
+  (`automation.remote_egress_blocked`); `CXL-001` process-group termination on
+  cancellation (`SIGTERM` -> `SIGKILL -pgid`); cascading
+  `session_agent_harnesses` cleanup on `DeleteSession`; and content-free
+  `agent_harness.created|updated|deleted` and
+  `session.agent_harness.set|cleared` audit rows projected by `AuditService`
+  (see [Audit Read API](audit-read-api.md)).
 - See [External agent harness providers](agent-harnesses.md) for full
   configuration, host-worker setup, and trust-boundary details.
 
