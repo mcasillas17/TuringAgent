@@ -2611,5 +2611,38 @@
     }
   },
   "xtoolSandboxContainerChip": "Isolated container · read-only root · no network",
-  "xtoolSandboxSubprocessChip": "Same-UID subprocess · ephemeral 0700 workspace"
+  "xtoolSandboxSubprocessChip": "Same-UID subprocess · ephemeral 0700 workspace",
+  "egressDialogAgentHarnessHeading": "Agent provider (harness):",
+  "egressDialogAgentHarnessDefaultModel": "host profile default",
+  "egressDialogAgentHarnessProfileLine": "{vendor} · profile {profileId} · {transport}",
+  "@egressDialogAgentHarnessProfileLine": {
+    "placeholders": {
+      "vendor": {
+        "type": "String"
+      },
+      "profileId": {
+        "type": "String"
+      },
+      "transport": {
+        "type": "String"
+      }
+    }
+  },
+  "egressDialogAgentHarnessGovernanceTuringMcpOnly": "Governance: Turing MCP only — Turing governs tool permissions.",
+  "egressDialogAgentHarnessGovernanceElevatedTitle": "Elevated authority: Harness-managed (disclosed)",
+  "egressDialogAgentHarnessGovernanceElevatedDetail": "This external agent harness may invoke its own built-in tools outside Turing's per-call approval gate. Tool schemas, arguments, and results may leave your machine.",
+  "egressDialogAgentHarnessGovernanceUnknownTitle": "Unrecognised governance mode: {mode}",
+  "@egressDialogAgentHarnessGovernanceUnknownTitle": {
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "egressDialogAgentHarnessGovernanceUnknownDetail": "This harness governance mode is not recognised by this app version; treat tool execution authority as elevated.",
+  "egressDialogAgentHarnessMcpBridgeEnabled": "Turing MCP bridge: Enabled — Turing MCP tool schemas, arguments, and results may be shared with this harness.",
+  "egressDialogAgentHarnessMcpBridgeDisabled": "Turing MCP bridge: Disabled",
+  "egressDialogAgentHarnessEphemeral": "Session persistence: Ephemeral per-turn — no persistent vendor harness session.",
+  "egressDialogAgentHarnessPersistentTitle": "Vendor session state may persist outside Turing",
+  "egressDialogAgentHarnessPersistentDetail": "Ephemeral session mode is off. The vendor harness may retain conversation state outside Turing's DeleteSession withdrawal lifecycle."
 }

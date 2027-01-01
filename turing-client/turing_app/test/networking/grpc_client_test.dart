@@ -20,6 +20,10 @@ import 'package:turing_flutter_app/generated/turing/v1/events.pb.dart'
     as eventpb;
 import 'package:turing_flutter_app/generated/turing/v1/events.pbgrpc.dart'
     as eventgrpc;
+import 'package:turing_flutter_app/generated/turing/v1/harnesses.pb.dart'
+    as harnesspb;
+import 'package:turing_flutter_app/generated/turing/v1/harnesses.pbgrpc.dart'
+    as harnessgrpc;
 import 'package:turing_flutter_app/generated/turing/v1/health.pb.dart'
     as healthpb;
 import 'package:turing_flutter_app/generated/turing/v1/health.pbgrpc.dart'
@@ -32,6 +36,7 @@ import 'package:turing_flutter_app/generated/turing/v1/sessions.pb.dart'
 import 'package:turing_flutter_app/generated/turing/v1/sessions.pbgrpc.dart'
     as sessiongrpc;
 import 'package:turing_flutter_app/models/a2a_peer.dart';
+import 'package:turing_flutter_app/models/agent_harness.dart';
 import 'package:turing_flutter_app/models/external_agent.dart';
 import 'package:turing_flutter_app/models/mcp_server.dart';
 import 'package:turing_flutter_app/models/model_provider.dart';
@@ -1825,6 +1830,178 @@ void main() {
       ),
     );
   });
+
+  group('AgentHarnessService', () {
+    test('maps all 8 AgentHarnessService RPCs and request/response fields', () async {
+      final service = _CapturingAgentHarnessService();
+      final server = grpc.Server.create(services: [service]);
+      await server.serve(address: '127.0.0.1', port: 0);
+      final channel = grpc.ClientChannel(
+        '127.0.0.1',
+        port: server.port!,
+        options: const grpc.ChannelOptions(
+          credentials: grpc.ChannelCredentials.insecure(),
+        ),
+      );
+      addTearDown(() async {
+        await channel.shutdown();
+        await server.shutdown();
+      });
+      final api = TuringGrpcApi(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        apiKey: 'client-key',
+        channel: channel,
+      );
+
+      final listed = await api.listAgentHarnesses();
+      expect(listed.featureEnabled, isTrue);
+      expect(listed.harnesses, hasLength(1));
+      expect(listed.harnesses.single.harnessId, 'harness_1');
+      expect(listed.harnesses.single.vendor, AgentHarnessVendor.antigravity);
+      expect(listed.harnesses.single.transport, AgentHarnessTransport.acpStdio);
+      expect(
+        listed.harnesses.single.governanceMode,
+        AgentHarnessGovernanceMode.turingMcpOnly,
+      );
+      expect(listed.harnesses.single.profileAvailable, isTrue);
+
+      final profiles = await api.listAvailableHarnessProfiles();
+      expect(profiles.featureEnabled, isTrue);
+      expect(profiles.profiles, hasLength(1));
+      expect(profiles.profiles.single.profileId, 'ag-remote');
+      expect(profiles.profiles.single.vendor, AgentHarnessVendor.antigravity);
+      expect(profiles.profiles.single.transport, AgentHarnessTransport.httpAcp);
+      expect(profiles.profiles.single.supportsTuringMcpOnly, isFalse);
+      expect(profiles.profiles.single.endpointHost, 'acp.example.com');
+
+      final created = await api.createAgentHarness(
+        displayName: 'Claude Code',
+        vendor: AgentHarnessVendor.claude,
+        transport: AgentHarnessTransport.cliExec,
+        profileId: 'claude-local',
+        modelOverride: 'claude-sonnet-4-5',
+        governanceMode: AgentHarnessGovernanceMode.harnessManagedDisclosed,
+        turingMcpBridgeEnabled: true,
+        ephemeralSessionMode: false,
+        enabled: true,
+      );
+      expect(
+        service.createRequest?.vendor,
+        harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_CLAUDE,
+      );
+      expect(
+        service.createRequest?.transport,
+        harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_CLI_EXEC,
+      );
+      expect(
+        service.createRequest?.governanceMode,
+        harnesspb.AgentHarnessGovernanceMode
+            .AGENT_HARNESS_GOVERNANCE_MODE_HARNESS_MANAGED_DISCLOSED,
+      );
+      expect(service.createRequest?.turingMcpBridgeEnabled, isTrue);
+      expect(service.createRequest?.ephemeralSessionMode, isFalse);
+      expect(created.harnessId, 'harness_created');
+
+      final updated = await api.updateAgentHarness(
+        harnessId: 'harness_created',
+        displayName: 'Claude Code Updated',
+        vendor: AgentHarnessVendor.copilot,
+        transport: AgentHarnessTransport.acpStdio,
+        profileId: 'copilot-local',
+        modelOverride: '',
+        governanceMode: AgentHarnessGovernanceMode.turingMcpOnly,
+        turingMcpBridgeEnabled: false,
+        ephemeralSessionMode: true,
+        enabled: false,
+      );
+      expect(service.updateRequest?.harnessId, 'harness_created');
+      expect(
+        service.updateRequest?.vendor,
+        harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_COPILOT,
+      );
+      expect(service.updateRequest?.enabled, isFalse);
+      expect(updated.displayName, 'Claude Code Updated');
+
+      await api.deleteAgentHarness(harnessId: 'harness_created');
+      expect(service.deleteRequest?.harnessId, 'harness_created');
+
+      final initialRoute = await api.getSessionAgentHarness(
+        sessionId: 'sess-1',
+      );
+      expect(initialRoute, isNull);
+      expect(service.getSessionDeadline, isNotNull);
+
+      final setRoute = await api.setSessionAgentHarness(
+        sessionId: 'sess-1',
+        harnessId: 'harness_1',
+      );
+      expect(service.setSessionRequest?.sessionId, 'sess-1');
+      expect(service.setSessionRequest?.harnessId, 'harness_1');
+      expect(setRoute?.harnessId, 'harness_1');
+
+      final clearedRoute = await api.clearSessionAgentHarness(
+        sessionId: 'sess-1',
+      );
+      expect(service.clearSessionRequest?.sessionId, 'sess-1');
+      expect(clearedRoute, isNull);
+    });
+
+    test(
+      'prepareRemoteEgress maps all 7 RemoteEgressDisclosure agent harness fields (20-26)',
+      () async {
+        final service = _HarnessRemoteEgressChatService();
+        final server = grpc.Server.create(services: [service]);
+        await server.serve(address: '127.0.0.1', port: 0);
+        final channel = grpc.ClientChannel(
+          '127.0.0.1',
+          port: server.port!,
+          options: const grpc.ChannelOptions(
+            credentials: grpc.ChannelCredentials.insecure(),
+          ),
+        );
+        addTearDown(() async {
+          await channel.shutdown();
+          await server.shutdown();
+        });
+        final api = TuringGrpcApi(
+          baseUrl: 'http://127.0.0.1:${server.port}',
+          apiKey: 'client-key',
+          channel: channel,
+        );
+
+        final disclosure = await api.prepareRemoteEgress(
+          sessionId: 'sess-harness',
+          content: 'refactor tests',
+          idempotencyKey: 'idem-h1',
+        );
+
+        expect(disclosure, isNotNull);
+        expect(disclosure!.hasAgentHarness, isTrue);
+        expect(disclosure.agentHarnessId, 'harness_42');
+        expect(disclosure.agentHarnessVendor, 'antigravity');
+        expect(disclosure.agentHarnessProfileId, 'ag-remote');
+        expect(
+          disclosure.agentHarnessGovernanceMode,
+          'harness_managed_disclosed',
+        );
+        expect(disclosure.agentHarnessEphemeralSession, isFalse);
+        expect(disclosure.agentHarnessMcpBridgeEnabled, isTrue);
+        expect(disclosure.agentHarnessTransport, 'http_acp');
+        expect(
+          disclosure.parsedAgentHarnessVendor,
+          AgentHarnessVendor.antigravity,
+        );
+        expect(
+          disclosure.parsedAgentHarnessTransport,
+          AgentHarnessTransport.httpAcp,
+        );
+        expect(
+          disclosure.parsedAgentHarnessGovernanceMode,
+          AgentHarnessGovernanceMode.harnessManagedDisclosed,
+        );
+      },
+    );
+  });
 }
 
 Future<TuringGrpcApi> _startA2aApi(_CapturingA2aService service) async {
@@ -2488,6 +2665,198 @@ class _CapturingExternalAgentService
       wireProtocol: request.wireProtocol,
       contextWindowTokens: request.contextWindowTokens,
       maxOutputTokens: request.maxOutputTokens,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CapturingAgentHarnessService extends harnessgrpc.AgentHarnessServiceBase {
+  harnesspb.CreateAgentHarnessRequest? createRequest;
+  harnesspb.UpdateAgentHarnessRequest? updateRequest;
+  harnesspb.DeleteAgentHarnessRequest? deleteRequest;
+  DateTime? getSessionDeadline;
+  harnesspb.SetSessionAgentHarnessRequest? setSessionRequest;
+  harnesspb.ClearSessionAgentHarnessRequest? clearSessionRequest;
+
+  harnesspb.AgentHarness _sampleHarness({
+    String id = 'harness_1',
+    String displayName = 'Antigravity',
+    harnesspb.AgentHarnessVendor vendor =
+        harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_ANTIGRAVITY,
+    harnesspb.AgentHarnessTransport transport =
+        harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_ACP_STDIO,
+    String profileId = 'antigravity-local',
+    String modelOverride = '',
+    harnesspb.AgentHarnessGovernanceMode governanceMode = harnesspb
+        .AgentHarnessGovernanceMode
+        .AGENT_HARNESS_GOVERNANCE_MODE_TURING_MCP_ONLY,
+    bool turingMcpBridgeEnabled = false,
+    bool ephemeralSessionMode = true,
+    bool enabled = true,
+    bool profileAvailable = true,
+  }) {
+    return harnesspb.AgentHarness(
+      harnessId: id,
+      displayName: displayName,
+      vendor: vendor,
+      transport: transport,
+      profileId: profileId,
+      modelOverride: modelOverride,
+      governanceMode: governanceMode,
+      turingMcpBridgeEnabled: turingMcpBridgeEnabled,
+      ephemeralSessionMode: ephemeralSessionMode,
+      enabled: enabled,
+      profileAvailable: profileAvailable,
+      createdAt: timestamppb.Timestamp.fromDateTime(DateTime.utc(2027, 1, 1)),
+      updatedAt: timestamppb.Timestamp.fromDateTime(DateTime.utc(2027, 1, 1)),
+    );
+  }
+
+  @override
+  Future<harnesspb.ListAgentHarnessesResponse> listAgentHarnesses(
+    grpc.ServiceCall call,
+    harnesspb.ListAgentHarnessesRequest request,
+  ) async {
+    return harnesspb.ListAgentHarnessesResponse(
+      harnesses: [_sampleHarness()],
+      featureEnabled: true,
+    );
+  }
+
+  @override
+  Future<harnesspb.ListAvailableHarnessProfilesResponse>
+  listAvailableHarnessProfiles(
+    grpc.ServiceCall call,
+    harnesspb.ListAvailableHarnessProfilesRequest request,
+  ) async {
+    return harnesspb.ListAvailableHarnessProfilesResponse(
+      profiles: [
+        harnesspb.AdvertisedHarnessProfile(
+          profileId: 'ag-remote',
+          vendor: harnesspb.AgentHarnessVendor.AGENT_HARNESS_VENDOR_ANTIGRAVITY,
+          transport:
+              harnesspb.AgentHarnessTransport.AGENT_HARNESS_TRANSPORT_HTTP_ACP,
+          displayName: 'Antigravity Remote',
+          defaultModel: 'default',
+          supportsTuringMcpOnly: false,
+          endpointHost: 'acp.example.com',
+        ),
+      ],
+      featureEnabled: true,
+    );
+  }
+
+  @override
+  Future<harnesspb.AgentHarness> createAgentHarness(
+    grpc.ServiceCall call,
+    harnesspb.CreateAgentHarnessRequest request,
+  ) async {
+    createRequest = request;
+    return _sampleHarness(
+      id: 'harness_created',
+      displayName: request.displayName,
+      vendor: request.vendor,
+      transport: request.transport,
+      profileId: request.profileId,
+      modelOverride: request.modelOverride,
+      governanceMode: request.governanceMode,
+      turingMcpBridgeEnabled: request.turingMcpBridgeEnabled,
+      ephemeralSessionMode: request.ephemeralSessionMode,
+      enabled: request.enabled,
+    );
+  }
+
+  @override
+  Future<harnesspb.AgentHarness> updateAgentHarness(
+    grpc.ServiceCall call,
+    harnesspb.UpdateAgentHarnessRequest request,
+  ) async {
+    updateRequest = request;
+    return _sampleHarness(
+      id: request.harnessId,
+      displayName: request.displayName,
+      vendor: request.vendor,
+      transport: request.transport,
+      profileId: request.profileId,
+      modelOverride: request.modelOverride,
+      governanceMode: request.governanceMode,
+      turingMcpBridgeEnabled: request.turingMcpBridgeEnabled,
+      ephemeralSessionMode: request.ephemeralSessionMode,
+      enabled: request.enabled,
+    );
+  }
+
+  @override
+  Future<harnesspb.DeleteAgentHarnessResponse> deleteAgentHarness(
+    grpc.ServiceCall call,
+    harnesspb.DeleteAgentHarnessRequest request,
+  ) async {
+    deleteRequest = request;
+    return harnesspb.DeleteAgentHarnessResponse();
+  }
+
+  @override
+  Future<harnesspb.SessionAgentHarnessResponse> getSessionAgentHarness(
+    grpc.ServiceCall call,
+    harnesspb.GetSessionAgentHarnessRequest request,
+  ) async {
+    getSessionDeadline = call.deadline;
+    return harnesspb.SessionAgentHarnessResponse();
+  }
+
+  @override
+  Future<harnesspb.SessionAgentHarnessResponse> setSessionAgentHarness(
+    grpc.ServiceCall call,
+    harnesspb.SetSessionAgentHarnessRequest request,
+  ) async {
+    setSessionRequest = request;
+    return harnesspb.SessionAgentHarnessResponse(
+      harness: _sampleHarness(id: request.harnessId),
+    );
+  }
+
+  @override
+  Future<harnesspb.SessionAgentHarnessResponse> clearSessionAgentHarness(
+    grpc.ServiceCall call,
+    harnesspb.ClearSessionAgentHarnessRequest request,
+  ) async {
+    clearSessionRequest = request;
+    return harnesspb.SessionAgentHarnessResponse();
+  }
+}
+
+class _HarnessRemoteEgressChatService extends chatgrpc.ChatServiceBase {
+  @override
+  Future<chatpb.PrepareRemoteEgressResponse> prepareRemoteEgress(
+    grpc.ServiceCall call,
+    chatpb.PrepareRemoteEgressRequest request,
+  ) async {
+    return chatpb.PrepareRemoteEgressResponse(
+      disclosure: commonpb.RemoteEgressDisclosure(
+        challenge: 'harness-challenge',
+        provider: commonpb.ModelProvider.MODEL_PROVIDER_OPENAI_COMPATIBLE,
+        model: 'default',
+        endpoint: '',
+        endpointHost: 'harness:antigravity/ag-remote@acp.example.com',
+        dataCategories: [
+          commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_CURRENT_MESSAGE,
+          commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_TOOL_SCHEMAS,
+          commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
+          commonpb.EgressDataCategory.EGRESS_DATA_CATEGORY_TOOL_RESULTS,
+        ],
+        agentHarnessId: 'harness_42',
+        agentHarnessVendor: 'antigravity',
+        agentHarnessProfileId: 'ag-remote',
+        agentHarnessGovernanceMode: 'harness_managed_disclosed',
+        agentHarnessEphemeralSession: false,
+        agentHarnessMcpBridgeEnabled: true,
+        agentHarnessTransport: 'http_acp',
+        expiresAt: timestamppb.Timestamp.fromDateTime(
+          DateTime.utc(2027, 1, 1, 12),
+        ),
+      ),
     );
   }
 

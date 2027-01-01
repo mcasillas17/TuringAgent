@@ -62,6 +62,17 @@ String _newIdempotencyKey(String purpose) {
   return '$purpose-${bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join()}';
 }
 
+bool _isHarnessAvailabilityPreflightError(Object error) {
+  if (error is GrpcError) {
+    return error.code == StatusCode.failedPrecondition ||
+        error.code == StatusCode.unavailable;
+  }
+  if (error is TuringApiException) {
+    return error.code == 'failed_precondition' || error.code == 'unavailable';
+  }
+  return false;
+}
+
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
@@ -71,6 +82,9 @@ class ChatScreen extends StatefulWidget {
     this.embedded = false,
     this.modelProvider = localModelProvider,
     this.localEngineId,
+    this.routingKnown = true,
+    this.isNonLocalRouted = false,
+    this.isAgentHarness = false,
     this.onSessionUpdated,
     this.onSessionDeleted,
     this.onBeforeReconnect,
@@ -99,6 +113,23 @@ class ChatScreen extends StatefulWidget {
   /// forwarded on local-provider sends when this session does not already pin
   /// its own local engine.
   final String? localEngineId;
+
+  /// False while the shell has not yet confirmed where this conversation goes
+  /// (e.g. while `SessionAgentBar` is loading or failed to read routing), so a
+  /// failed remote-egress preflight fails closed instead of sending without
+  /// consent.
+  final bool routingKnown;
+
+  /// True when the session bar confirms this conversation is routed to a
+  /// non-local destination (either a cloud model provider or an agent harness),
+  /// so a failed remote-egress preflight never falls through to an unconsented
+  /// send.
+  final bool isNonLocalRouted;
+
+  /// True when the conversation is routed to an external agent harness
+  /// (`AgentHarness`). Harness runs refuse attachments fail-closed on the
+  /// backend, so the composer disables attachment staging and guards sends.
+  final bool isAgentHarness;
 
   /// Delivers durable session metadata changes to the shell that owns the
   /// conversation list. The event payload is authoritative, so the shell does
@@ -2703,6 +2734,17 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         .map((a) => a.attachmentId)
         .toList(growable: false);
     if (text.isEmpty && attachmentIds.isEmpty) return;
+    if (widget.isAgentHarness && attachmentIds.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Attachments are not supported on agent harness conversations. '
+            'Remove staged attachments before sending.',
+          ),
+        ),
+      );
+      return;
+    }
     final modelProvider = _modelProvider;
     final rawLocalEngine = widget.localEngineId?.trim() ?? '';
     final String? localEngineId =
@@ -2777,19 +2819,28 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             acknowledgedDataCategories: disclosure.dataCategories,
           );
         }
-      } on Exception {
+      } on Exception catch (error) {
         if (!mounted) return;
-        if (modelProvider != localModelProvider) {
+        if (modelProvider != localModelProvider ||
+            !widget.routingKnown ||
+            widget.isNonLocalRouted ||
+            widget.isAgentHarness) {
           setState(() => _sending = false);
+          final message = widget.isAgentHarness &&
+                  _isHarnessAvailabilityPreflightError(error)
+              ? 'Could not prepare agent provider run — check that it is '
+                    'enabled and its host profile is available under Providers.'
+              : 'Could not prepare remote send';
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not prepare remote send')),
+            SnackBar(content: Text(message)),
           );
           _refocusComposerIfCurrent();
           return;
         }
-        // A local Ollama send must not depend on the disclosure preflight.
-        // If this session is actually routed away, SendMessage still rejects
-        // it server-side because no consent accompanies the request.
+        // A confirmed-local Ollama send must not depend on the disclosure
+        // preflight. If this session is actually routed away, SendMessage
+        // still rejects it server-side because no consent accompanies the
+        // request.
       }
     }
     _retryableSend = null;
@@ -3299,45 +3350,69 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Semantics(
-                          button: true,
-                          label: 'Attach image, audio, or file',
-                          child: Material(
-                            color: palette.surface,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              side: BorderSide(
-                                color: palette.border,
-                                width: 1.25,
-                              ),
-                            ),
-                            child: InkWell(
-                              key: const Key('chat-attach-button'),
-                              borderRadius: BorderRadius.circular(10),
-                              onTap: (_composerDisabled || _uploadingAttachment)
-                                  ? null
-                                  : _pickAndStageAttachment,
-                              child: SizedBox(
-                                width: 40,
-                                height: 44,
-                                child: Center(
-                                  child: _uploadingAttachment
-                                      ? SizedBox.square(
-                                          dimension: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: palette.cyan,
-                                          ),
-                                        )
-                                      : Icon(
-                                          Icons.attach_file,
-                                          size: 18,
-                                          color: palette.textMuted,
-                                        ),
+                        Builder(
+                          builder: (_) {
+                            final button = Semantics(
+                              button: true,
+                              enabled:
+                                  !widget.isAgentHarness &&
+                                  !_composerDisabled &&
+                                  !_uploadingAttachment,
+                              label: widget.isAgentHarness
+                                  ? 'Attachments are not supported on agent '
+                                        'harness conversations'
+                                  : 'Attach image, audio, or file',
+                              child: Material(
+                                color: palette.surface,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  side: BorderSide(
+                                    color: palette.border,
+                                    width: 1.25,
+                                  ),
+                                ),
+                                child: InkWell(
+                                  key: const Key('chat-attach-button'),
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap:
+                                      (widget.isAgentHarness ||
+                                          _composerDisabled ||
+                                          _uploadingAttachment)
+                                      ? null
+                                      : _pickAndStageAttachment,
+                                  child: SizedBox(
+                                    width: 40,
+                                    height: 44,
+                                    child: Center(
+                                      child: _uploadingAttachment
+                                          ? SizedBox.square(
+                                              dimension: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: palette.cyan,
+                                              ),
+                                            )
+                                          : Icon(
+                                              Icons.attach_file,
+                                              size: 18,
+                                              color: widget.isAgentHarness
+                                                  ? palette.textMuted
+                                                        .withValues(alpha: 0.4)
+                                                  : palette.textMuted,
+                                            ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
+                            );
+                            if (!widget.isAgentHarness) return button;
+                            return Tooltip(
+                              message:
+                                  'Attachments are not supported on agent '
+                                  'harness conversations',
+                              child: button,
+                            );
+                          },
                         ),
                         const SizedBox(width: 6),
                         VoiceRecordButton(
@@ -4211,7 +4286,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             displayName: captured.displayName,
             declaredMimeType: captured.mimeType,
             audioContent: captured.bytes,
-            stageAttachment: true,
+            stageAttachment: !widget.isAgentHarness,
             retention: AttachmentRetention.ephemeral,
             cancelToken: token,
           );
@@ -4256,7 +4331,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         displayName: picked.displayName,
         declaredMimeType: picked.declaredMimeType,
         audioContent: picked.bytes,
-        stageAttachment: true,
+        stageAttachment: !widget.isAgentHarness,
         retention: AttachmentRetention.ephemeral,
         cancelToken: cancelToken,
       );

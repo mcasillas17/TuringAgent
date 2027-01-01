@@ -31,6 +31,8 @@ import '../generated/turing/v1/devices.pb.dart' as devicepb;
 import '../generated/turing/v1/devices.pbgrpc.dart' as devicegrpc;
 import '../generated/turing/v1/events.pb.dart' as eventpb;
 import '../generated/turing/v1/events.pbgrpc.dart' as eventgrpc;
+import '../generated/turing/v1/harnesses.pb.dart' as harnesspb;
+import '../generated/turing/v1/harnesses.pbgrpc.dart' as harnessgrpc;
 import '../generated/turing/v1/health.pb.dart' as healthpb;
 import '../generated/turing/v1/health.pbgrpc.dart' as healthgrpc;
 import '../generated/turing/v1/inbound_a2a.pb.dart' as inbounda2apb;
@@ -63,6 +65,7 @@ import '../generated/turing/v1/xtools.pb.dart' as xtoolpb;
 import '../generated/turing/v1/xtools.pbgrpc.dart' as xtoolgrpc;
 import '../models/a2a_peer.dart';
 import '../models/agent_descriptor.dart';
+import '../models/agent_harness.dart';
 import '../models/agent_profile.dart';
 import '../models/channel.dart';
 import '../models/database_security.dart';
@@ -191,6 +194,10 @@ class TuringGrpcApi
       _channel,
       options: options,
     );
+    _agentHarnesses = harnessgrpc.AgentHarnessServiceClient(
+      _channel,
+      options: options,
+    );
     _integrations = integrationgrpc.IntegrationServiceClient(
       _channel,
       options: options,
@@ -246,6 +253,7 @@ class TuringGrpcApi
   late final teamgrpc.TeamServiceClient _team;
   late final attentiongrpc.AttentionServiceClient _attention;
   late final agentgrpc.ExternalAgentServiceClient _externalAgents;
+  late final harnessgrpc.AgentHarnessServiceClient _agentHarnesses;
   late final integrationgrpc.IntegrationServiceClient _integrations;
   late final automationgrpc.AutomationServiceClient _automations;
   late final telemetrygrpc.TelemetryServiceClient _telemetry;
@@ -886,6 +894,13 @@ class TuringGrpcApi
               disclosure.attachments,
             )
           : null,
+      agentHarnessId: disclosure.agentHarnessId,
+      agentHarnessVendor: disclosure.agentHarnessVendor,
+      agentHarnessProfileId: disclosure.agentHarnessProfileId,
+      agentHarnessGovernanceMode: disclosure.agentHarnessGovernanceMode,
+      agentHarnessEphemeralSession: disclosure.agentHarnessEphemeralSession,
+      agentHarnessMcpBridgeEnabled: disclosure.agentHarnessMcpBridgeEnabled,
+      agentHarnessTransport: disclosure.agentHarnessTransport,
       expiresAt: disclosure.expiresAt.toDateTime().toUtc(),
     );
   }
@@ -3340,6 +3355,135 @@ class TuringGrpcApi
   ExternalAgent? _sessionAgentOrLocal(agentpb.SessionAgentResponse response) {
     if (!response.hasAgent()) return null;
     return GrpcMappers.externalAgentToModel(response.agent);
+  }
+
+  @override
+  Future<AgentHarnessListResult> listAgentHarnesses() async {
+    final response = await _agentHarnesses.listAgentHarnesses(
+      harnesspb.ListAgentHarnessesRequest(),
+    );
+    return GrpcMappers.agentHarnessListResultToModel(response);
+  }
+
+  @override
+  Future<AvailableHarnessProfilesResult> listAvailableHarnessProfiles() async {
+    final response = await _agentHarnesses.listAvailableHarnessProfiles(
+      harnesspb.ListAvailableHarnessProfilesRequest(),
+    );
+    return GrpcMappers.availableHarnessProfilesResultToModel(response);
+  }
+
+  @override
+  Future<AgentHarness> createAgentHarness({
+    required String displayName,
+    required AgentHarnessVendor vendor,
+    required AgentHarnessTransport transport,
+    required String profileId,
+    String modelOverride = '',
+    AgentHarnessGovernanceMode governanceMode =
+        AgentHarnessGovernanceMode.turingMcpOnly,
+    bool turingMcpBridgeEnabled = false,
+    bool ephemeralSessionMode = true,
+    bool enabled = true,
+  }) async {
+    final response = await _agentHarnesses.createAgentHarness(
+      harnesspb.CreateAgentHarnessRequest(
+        displayName: displayName,
+        vendor: GrpcMappers.agentHarnessVendorToProto(vendor),
+        transport: GrpcMappers.agentHarnessTransportToProto(transport),
+        profileId: profileId,
+        modelOverride: modelOverride,
+        governanceMode: GrpcMappers.agentHarnessGovernanceModeToProto(
+          governanceMode,
+        ),
+        turingMcpBridgeEnabled: turingMcpBridgeEnabled,
+        ephemeralSessionMode: ephemeralSessionMode,
+        enabled: enabled,
+      ),
+    );
+    return GrpcMappers.agentHarnessToModel(response);
+  }
+
+  @override
+  Future<AgentHarness> updateAgentHarness({
+    required String harnessId,
+    required String displayName,
+    required AgentHarnessVendor vendor,
+    required AgentHarnessTransport transport,
+    required String profileId,
+    String modelOverride = '',
+    AgentHarnessGovernanceMode governanceMode =
+        AgentHarnessGovernanceMode.turingMcpOnly,
+    bool turingMcpBridgeEnabled = false,
+    bool ephemeralSessionMode = true,
+    bool enabled = true,
+  }) async {
+    final response = await _agentHarnesses.updateAgentHarness(
+      harnesspb.UpdateAgentHarnessRequest(
+        harnessId: harnessId,
+        displayName: displayName,
+        vendor: GrpcMappers.agentHarnessVendorToProto(vendor),
+        transport: GrpcMappers.agentHarnessTransportToProto(transport),
+        profileId: profileId,
+        modelOverride: modelOverride,
+        governanceMode: GrpcMappers.agentHarnessGovernanceModeToProto(
+          governanceMode,
+        ),
+        turingMcpBridgeEnabled: turingMcpBridgeEnabled,
+        ephemeralSessionMode: ephemeralSessionMode,
+        enabled: enabled,
+      ),
+    );
+    return GrpcMappers.agentHarnessToModel(response);
+  }
+
+  @override
+  Future<void> deleteAgentHarness({required String harnessId}) async {
+    await _agentHarnesses.deleteAgentHarness(
+      harnesspb.DeleteAgentHarnessRequest(harnessId: harnessId),
+    );
+  }
+
+  @override
+  Future<AgentHarness?> getSessionAgentHarness({
+    required String sessionId,
+  }) async {
+    final response = await _agentHarnesses.getSessionAgentHarness(
+      harnesspb.GetSessionAgentHarnessRequest(sessionId: sessionId),
+      options: grpc.CallOptions(timeout: _startupUnaryTimeout),
+    );
+    return _sessionAgentHarnessOrNull(response);
+  }
+
+  @override
+  Future<AgentHarness?> setSessionAgentHarness({
+    required String sessionId,
+    required String harnessId,
+  }) async {
+    final response = await _agentHarnesses.setSessionAgentHarness(
+      harnesspb.SetSessionAgentHarnessRequest(
+        sessionId: sessionId,
+        harnessId: harnessId,
+      ),
+    );
+    return _sessionAgentHarnessOrNull(response);
+  }
+
+  @override
+  Future<AgentHarness?> clearSessionAgentHarness({
+    required String sessionId,
+  }) async {
+    final response = await _agentHarnesses.clearSessionAgentHarness(
+      harnesspb.ClearSessionAgentHarnessRequest(sessionId: sessionId),
+    );
+    return _sessionAgentHarnessOrNull(response);
+  }
+
+  AgentHarness? _sessionAgentHarnessOrNull(
+    harnesspb.SessionAgentHarnessResponse response,
+  ) {
+    if (!response.hasHarness()) return null;
+    return GrpcMappers.agentHarnessToModel(response.harness);
   }
 
   @override

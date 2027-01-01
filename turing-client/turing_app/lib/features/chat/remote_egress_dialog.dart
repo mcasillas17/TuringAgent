@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../constants/app_colors.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/memory_localizations.dart';
+import '../../models/agent_harness.dart';
 import '../../models/attachment.dart';
 import '../../models/memory.dart';
 import '../../models/model_provider.dart';
@@ -47,10 +49,18 @@ Future<bool> showRemoteEgressDialog(
                       const SizedBox(height: 8),
                     ],
                     Text(
-                      '${disclosure.provider == localModelProvider ? l10n.egressDialogLocalProvider : disclosure.provider}'
-                      ' / ${disclosure.model}\n'
-                      '${disclosure.endpoint}',
+                      disclosure.hasAgentHarness
+                          ? '${_agentHarnessVendorLabel(disclosure)}'
+                                ' / ${disclosure.model == 'default' ? l10n.egressDialogAgentHarnessDefaultModel : disclosure.model}\n'
+                                '${disclosure.endpoint.isNotEmpty ? disclosure.endpoint : disclosure.endpointHost}'
+                          : '${disclosure.provider == localModelProvider ? l10n.egressDialogLocalProvider : disclosure.provider}'
+                                ' / ${disclosure.model}\n'
+                                '${disclosure.endpoint}',
                     ),
+                    if (disclosure.hasAgentHarness) ...[
+                      const SizedBox(height: 12),
+                      _AgentHarnessSection(disclosure: disclosure),
+                    ],
                     const SizedBox(height: 16),
                     _Heading(l10n.egressDialogMaySendHeading),
                     const SizedBox(height: 8),
@@ -451,6 +461,141 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(text, style: const TextStyle(fontWeight: FontWeight.bold));
+  }
+}
+
+String _agentHarnessVendorLabel(RemoteEgressDisclosure disclosure) {
+  final parsed = disclosure.parsedAgentHarnessVendor;
+  if (parsed != AgentHarnessVendor.unknown) return parsed.label;
+  if (disclosure.agentHarnessVendor.isNotEmpty) {
+    return disclosure.agentHarnessVendor;
+  }
+  return parsed.label;
+}
+
+class _AgentHarnessSection extends StatelessWidget {
+  const _AgentHarnessSection({required this.disclosure});
+
+  final RemoteEgressDisclosure disclosure;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final palette = AppColors.of(context);
+    final small = Theme.of(context).textTheme.bodySmall;
+
+    final vendorLabel = _agentHarnessVendorLabel(disclosure);
+
+    final parsedTransport = disclosure.parsedAgentHarnessTransport;
+    final transportLabel = parsedTransport != AgentHarnessTransport.unknown
+        ? parsedTransport.label
+        : (disclosure.agentHarnessTransport.isNotEmpty
+              ? disclosure.agentHarnessTransport
+              : parsedTransport.label);
+
+    final governance = disclosure.parsedAgentHarnessGovernanceMode;
+
+    return Column(
+      key: const Key('egress-agent-harness-section'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _Heading(l10n.egressDialogAgentHarnessHeading),
+        const SizedBox(height: 6),
+        Text(
+          l10n.egressDialogAgentHarnessProfileLine(
+            vendorLabel,
+            disclosure.agentHarnessProfileId,
+            transportLabel,
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (governance == AgentHarnessGovernanceMode.turingMcpOnly)
+          Text(
+            l10n.egressDialogAgentHarnessGovernanceTuringMcpOnly,
+            style: small,
+          )
+        else
+          _EgressWarningBanner(
+            key: const Key('egress-harness-governance-warning'),
+            palette: palette,
+            title:
+                governance == AgentHarnessGovernanceMode.harnessManagedDisclosed
+                ? l10n.egressDialogAgentHarnessGovernanceElevatedTitle
+                : l10n.egressDialogAgentHarnessGovernanceUnknownTitle(
+                    disclosure.agentHarnessGovernanceMode,
+                  ),
+            detail:
+                governance == AgentHarnessGovernanceMode.harnessManagedDisclosed
+                ? l10n.egressDialogAgentHarnessGovernanceElevatedDetail
+                : l10n.egressDialogAgentHarnessGovernanceUnknownDetail,
+          ),
+        const SizedBox(height: 6),
+        Text(
+          disclosure.agentHarnessMcpBridgeEnabled
+              ? l10n.egressDialogAgentHarnessMcpBridgeEnabled
+              : l10n.egressDialogAgentHarnessMcpBridgeDisabled,
+          style: small,
+        ),
+        const SizedBox(height: 6),
+        if (disclosure.agentHarnessEphemeralSession)
+          Text(l10n.egressDialogAgentHarnessEphemeral, style: small)
+        else
+          _EgressWarningBanner(
+            key: const Key('egress-harness-persistence-warning'),
+            palette: palette,
+            title: l10n.egressDialogAgentHarnessPersistentTitle,
+            detail: l10n.egressDialogAgentHarnessPersistentDetail,
+          ),
+      ],
+    );
+  }
+}
+
+class _EgressWarningBanner extends StatelessWidget {
+  const _EgressWarningBanner({
+    super.key,
+    required this.palette,
+    required this.title,
+    required this.detail,
+  });
+
+  final AppPalette palette;
+  final String title;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final warning = palette.warning;
+    final small = Theme.of(context).textTheme.bodySmall;
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: warning.withValues(alpha: palette.isDark ? 0.16 : 0.11),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: warning.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 17, color: warning),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Text(detail, style: small),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -1,3 +1,4 @@
+import 'agent_harness.dart';
 import 'attachment.dart';
 import 'memory.dart';
 
@@ -75,6 +76,13 @@ class RemoteEgressDisclosure {
     this.memoryProfileMayBeSent = false,
     this.remoteMcpDeferredPolling = false,
     this.attachments,
+    this.agentHarnessId = '',
+    this.agentHarnessVendor = '',
+    this.agentHarnessProfileId = '',
+    this.agentHarnessGovernanceMode = '',
+    this.agentHarnessEphemeralSession = false,
+    this.agentHarnessMcpBridgeEnabled = false,
+    this.agentHarnessTransport = '',
   }) : dataCategories = List.unmodifiable(dataCategories),
        remoteMcpServers = List.unmodifiable(remoteMcpServers),
        selectedTools = List.unmodifiable(selectedTools),
@@ -115,7 +123,30 @@ class RemoteEgressDisclosure {
   final bool remoteMcpDeferredPolling;
   /// Explicit attachment counts and sanitized metadata disclosed for this run.
   final AttachmentEgressDisclosure? attachments;
+
+  /// External agent harness disclosure fields (non-empty only when the
+  /// conversation is routed to a configured [AgentHarness]).
+  final String agentHarnessId;
+  final String agentHarnessVendor;
+  final String agentHarnessProfileId;
+  final String agentHarnessGovernanceMode;
+  final bool agentHarnessEphemeralSession;
+  final bool agentHarnessMcpBridgeEnabled;
+  final String agentHarnessTransport;
+
   final DateTime expiresAt;
+
+  /// True when this run is routed to a configured external agent harness.
+  bool get hasAgentHarness => agentHarnessId.isNotEmpty;
+
+  AgentHarnessVendor get parsedAgentHarnessVendor =>
+      AgentHarnessVendor.fromWireName(agentHarnessVendor);
+
+  AgentHarnessTransport get parsedAgentHarnessTransport =>
+      AgentHarnessTransport.fromWireName(agentHarnessTransport);
+
+  AgentHarnessGovernanceMode get parsedAgentHarnessGovernanceMode =>
+      AgentHarnessGovernanceMode.fromWireName(agentHarnessGovernanceMode);
 
   /// The memory tools frozen into this run, if any. Derived from the selected
   /// tool set rather than a separate field so it cannot disagree with it.

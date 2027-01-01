@@ -4765,4 +4765,60 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get xtoolSandboxSubprocessChip =>
       'Same-UID subprocess · ephemeral 0700 workspace';
+
+  @override
+  String get egressDialogAgentHarnessHeading => 'Agent provider (harness):';
+
+  @override
+  String get egressDialogAgentHarnessDefaultModel => 'host profile default';
+
+  @override
+  String egressDialogAgentHarnessProfileLine(
+    String vendor,
+    String profileId,
+    String transport,
+  ) {
+    return '$vendor · profile $profileId · $transport';
+  }
+
+  @override
+  String get egressDialogAgentHarnessGovernanceTuringMcpOnly =>
+      'Governance: Turing MCP only — Turing governs tool permissions.';
+
+  @override
+  String get egressDialogAgentHarnessGovernanceElevatedTitle =>
+      'Elevated authority: Harness-managed (disclosed)';
+
+  @override
+  String get egressDialogAgentHarnessGovernanceElevatedDetail =>
+      'This external agent harness may invoke its own built-in tools outside Turing\'s per-call approval gate. Tool schemas, arguments, and results may leave your machine.';
+
+  @override
+  String egressDialogAgentHarnessGovernanceUnknownTitle(String mode) {
+    return 'Unrecognised governance mode: $mode';
+  }
+
+  @override
+  String get egressDialogAgentHarnessGovernanceUnknownDetail =>
+      'This harness governance mode is not recognised by this app version; treat tool execution authority as elevated.';
+
+  @override
+  String get egressDialogAgentHarnessMcpBridgeEnabled =>
+      'Turing MCP bridge: Enabled — Turing MCP tool schemas, arguments, and results may be shared with this harness.';
+
+  @override
+  String get egressDialogAgentHarnessMcpBridgeDisabled =>
+      'Turing MCP bridge: Disabled';
+
+  @override
+  String get egressDialogAgentHarnessEphemeral =>
+      'Session persistence: Ephemeral per-turn — no persistent vendor harness session.';
+
+  @override
+  String get egressDialogAgentHarnessPersistentTitle =>
+      'Vendor session state may persist outside Turing';
+
+  @override
+  String get egressDialogAgentHarnessPersistentDetail =>
+      'Ephemeral session mode is off. The vendor harness may retain conversation state outside Turing\'s DeleteSession withdrawal lifecycle.';
 }
