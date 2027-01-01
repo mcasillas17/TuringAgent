@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 /// specialist/memory accents, Dimensional Rift Cyan for live streams and focus,
 /// Portal Emerald for local-only trust and completion, Solar Gold for
 /// approvals and remote egress, and Miles Spider-Crimson for failures, denials,
-/// and anaglyph registration splits.
+/// and chromatic polarity accents.
 ///
 /// Dark ("Beyond Void") is the primary target and light ("Earth-1610 Daylight
 /// Print") is derived from the luminous sky-lavender poster palette with

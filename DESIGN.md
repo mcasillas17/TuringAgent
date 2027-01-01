@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Turing Multiverse Workbench
-description: Local-first AI orchestration workbench inspired by Spider-Man Beyond the Spider-Verse — pairing Beyond Void cobalt-indigo ink surfaces and Earth-1610 Daylight Print paper with four-voice chromatic semantics (Prowler Magenta, Electric Ultraviolet, Dimensional Rift Cyan, Miles Spider-Crimson), anaglyph registration on the TuringMark crest, and strict Operate-mode legibility.
+description: Local-first AI orchestration workbench inspired by Spider-Man Beyond the Spider-Verse — pairing Beyond Void cobalt-indigo ink surfaces and Earth-1610 Daylight Print paper with four-voice chromatic semantics (Prowler Magenta, Electric Ultraviolet, Dimensional Rift Cyan, Miles Spider-Crimson), the faceted Sovereign Shutter TuringMark emblem, and strict Operate-mode legibility.
 colors:
   primary: "#C91282"
   on-primary: "#FFFFFF"
@@ -331,7 +331,7 @@ components:
 
 **Creative North Star: "Anaglyph Chromatic Portal Ledger"** — TuringAgent fuses the discipline of a local-first AI orchestration workbench with the graphic print-craft of **Spider-Man: Beyond the Spider-Verse**: deep **Beyond Void** cobalt-indigo ink panels, electric **Prowler Magenta** conviction, **Electric Ultraviolet** dimensional structure, **Dimensional Rift Cyan** execution energy, **Miles Spider-Crimson** failure and anaglyph registration accents, **Portal Emerald** local trust, and **Solar Gold** approval gates. Dark appearance (**Beyond Void**) is the primary target for long dim-room desktop sessions; light appearance (**Earth-1610 Daylight Print**) derives from the luminous sky-lavender skyline palette with dedicated WCAG AA contrast pairs, and theme choices persist across restarts through local client storage.
 
-The surface stays strictly in **Operate** mode. Chromatic registration splits, radial dimensional warp rays, concentric rift rings, and Ben-Day halftones live exclusively on the `TuringMark` crest, empty launchpad canvases, shell hairlines, and telemetry activity ramps — never over reading prose, diffs, hashes, or dense forms.
+The surface stays strictly in **Operate** mode. Faceted chromatic accents, radial dimensional warp rays, concentric rift rings, and Ben-Day halftones live exclusively on the `TuringMark` emblem, empty launchpad canvases, shell hairlines, and telemetry activity ramps — never over reading prose, diffs, hashes, or dense forms.
 
 ## Colors
 
@@ -342,7 +342,7 @@ Colors pair deep cobalt-indigo ink neutrals with a four-voice Beyond the Spider-
 - **Electric Ultraviolet (Dimensional & Specialist Structure):** Specialist continuation chips, memory/settings section glyphs, active pill tints, opaque user-prompt surfaces, full-bordered Markdown blockquotes, and the midpoint of the shell hairline and telemetry chart ramp use {colors.violet} (6.07:1 on surface).
 - **Dimensional Rift Cyan (Focus, Links & Live Execution):** Running tool calls, live delegation streams, markdown links, text buttons, connection probes, and input focus rings use {colors.cyan} (12.33:1 on surface).
 - **Typography Ink (Dark):** Cool comic white {colors.on-surface} (18.33:1 on canvas) paired with lavender-slate metadata {colors.on-surface-muted} (8.09:1 on surface).
-- **Semantic Portal Ink (Dark):** Portal Emerald {colors.success} (11.32:1) confirms local-only trust, healthy connections, copied state, and completed tools; Solar Gold {colors.warning} (11.85:1) marks approvals and remote egress; Miles Spider-Crimson {colors.danger} (5.86:1, with {colors.on-danger} at 6.12:1) signals failures, denials, and the crimson edge of the `TuringMark` registration split; error containers pair {colors.error-container} with {colors.on-error-container} (12.58:1).
+- **Semantic Portal Ink (Dark):** Portal Emerald {colors.success} (11.32:1) confirms local-only trust, healthy connections, copied state, and completed tools; Solar Gold {colors.warning} (11.85:1) marks approvals and remote egress; Miles Spider-Crimson {colors.danger} (5.86:1, with {colors.on-danger} at 6.12:1) signals failures and denials; error containers pair {colors.error-container} with {colors.on-error-container} (12.58:1). The `TuringMark` Sovereign Shutter emblem uses fixed calibrated dark/light gradient and facet hex values derived from these voices rather than dynamic UI tokens so the vector mark and exported platform icons stay identical.
 - **Earth-1610 Daylight Print (Light, WCAG AA):** Sky-lavender paper {colors.light-background}, print-white cards {colors.light-surface}, cobalt-lilac wells {colors.light-surface-raised}, ink-violet borders {colors.light-border}, comic-ink black {colors.light-on-surface}, slate muted {colors.light-on-surface-muted}, and print-saturated AA inks: Prowler Magenta {colors.light-primary} (6.22:1), Electric Ultraviolet {colors.light-violet} (7.40:1), Dimensional Rift Cyan {colors.light-cyan} (6.10:1), Portal Emerald {colors.light-success} (6.10:1), Solar Ochre {colors.light-warning} (5.94:1), Spider-Crimson {colors.light-danger} (6.28:1), and rose containers {colors.light-error-container} / {colors.light-on-error-container} (9.41:1).
 
 **The Single-Fill Action Rule.** Reserve solid Prowler Magenta fills exclusively for the single primary action per view (`New chat` on Home, `Send` when a draft is non-empty, `Approve`, `Save`); secondary and persistent utility controls (sidebar `New chat`, `Test connection`, `Pair device`, `Deny`, `Load earlier messages`, empty-composer `Send`) stay outlined, tonal, or text-only.
@@ -371,7 +371,7 @@ Depth uses **stepped cobalt-ink surfaces**, crisp `1.25px` full-perimeter border
 
 - **Three Ink Steps:** Beyond Void canvas ({colors.background}) -> Panel/Sidebar/Card ({colors.surface}) -> Raised code well/Notice ({colors.surface-raised}).
 - **The Zero-Nesting Rule.** Never place bordered stat tiles or sub-cards inside an outer bordered card; Telemetry's `Tokens` section sits directly on the canvas matching `Conversations` and `Automations`.
-- **Anaglyph & Dimensional Atmosphere:** `TuringMark` pairs a faceted hexagonal portal crest with a crisp Spider-Crimson / Rift Cyan anaglyph registration split and a four-voice sweep ring. Empty canvases (`_EmptyState` and `_EmptyConversation`) sit over a `RepaintBoundary`-isolated, bounds-clipped `SpiderVerseBackdrop` combining tri-corner Cyan/Ultraviolet/Magenta auras (`6–10%` alpha), radially faded warp rays (`5.5–6.5%` alpha), faint concentric rift rings, and dual-channel Ben-Day halftone stippling (`11–14%` peak alpha).
+- **Sovereign Shutter & Dimensional Atmosphere:** `TuringMark` renders the six-blade Sovereign Shutter hexagonal shield — bevelled ultraviolet/violet shutter blades with Spider-Crimson port and Rift Cyan starboard chromatic polarity closing around a glowing Portal Emerald local `T` core above a Solar Gold owner-consent sill — natively from the 128×128 vector grid in Dark, Light, and 1-color monochrome modes (shared with all desktop, mobile, and web app icons). Empty canvases (`_EmptyState` and `_EmptyConversation`) sit over a `RepaintBoundary`-isolated, bounds-clipped `SpiderVerseBackdrop` combining tri-corner Cyan/Ultraviolet/Magenta auras (`6–10%` alpha), radially faded warp rays (`5.5–6.5%` alpha), faint concentric rift rings, and dual-channel Ben-Day halftone stippling (`11–14%` peak alpha).
 
 ## Shapes
 
@@ -383,9 +383,9 @@ Sharp, architectural comic-panel geometry gives the workbench kinetic precision.
 
 ## Components
 
-### Anaglyph TuringMark & Grouped Navigation Rail
+### Sovereign Shutter TuringMark & Grouped Navigation Rail
 
-The sidebar opens beneath a `2.5px` Prowler Magenta -> Electric Ultraviolet -> Dimensional Rift Cyan -> Portal Emerald `ChromaticHairline` with the anaglyph-registered hexagonal **TuringMark** beside `Turing`, a clickable platform shortcut badge (`⌘K` / `Ctrl+K`), and an outlined `New chat` utility button so each canvas keeps its own single solid primary CTA. Selected navigation and session rows use a full `1.25px` Prowler Magenta perimeter border over an Electric Ultraviolet tint — never a one-sided bar — and keep true `28×28` shrink-wrapped row action icons (without compact density shrinkage) so hover/selection never jumps row height or crowds touch targets. Desktop shortcuts stay live inside a shell-owned `FocusScope`, and the sidebar footer persists Dark/Light appearance toggles across restarts.
+The sidebar opens beneath a `2.5px` Prowler Magenta -> Electric Ultraviolet -> Dimensional Rift Cyan -> Portal Emerald `ChromaticHairline` with the faceted hexagonal **TuringMark** (Sovereign Shutter) beside `Turing`, a clickable platform shortcut badge (`⌘K` / `Ctrl+K`), and an outlined `New chat` utility button so each canvas keeps its own single solid primary CTA. Selected navigation and session rows use a full `1.25px` Prowler Magenta perimeter border over an Electric Ultraviolet tint — never a one-sided bar — and keep true `28×28` shrink-wrapped row action icons (without compact density shrinkage) so hover/selection never jumps row height or crowds touch targets. Desktop shortcuts stay live inside a shell-owned `FocusScope`, and the sidebar footer persists Dark/Light appearance toggles across restarts.
 
 ### Conversation Stage, Multiline Composer & Pagination
 
@@ -401,9 +401,9 @@ The sidebar opens beneath a `2.5px` Prowler Magenta -> Electric Ultraviolet -> D
 
 ## Do's and Don'ts
 
-- **Do** resolve every brand, violet, cyan, and semantic ink through `AppPalette` (`AppColors.of(context)`) so both Beyond Void Dark and Earth-1610 Daylight Print exceed WCAG AA 4.5:1.
+- **Do** resolve every UI brand, violet, cyan, and semantic ink through `AppPalette` (`AppColors.of(context)`) so both Beyond Void Dark and Earth-1610 Daylight Print exceed WCAG AA 4.5:1 (except fixed calibrated emblem artwork in `TuringMark`, which matches exported platform icons).
 - **Do** clip custom backdrop painters to `Offset.zero & size` and shade radial rays along their own vector (`ui.Gradient.linear(start, end, ...)`).
-- **Do** keep chromatic registration splits, warp rays, and Ben-Day halftones strictly on `TuringMark`, empty canvases, hairlines, and telemetry bars — keeping transcript prose, diffs, and forms razor-clean.
+- **Do** keep faceted chromatic emblem gradients, warp rays, and Ben-Day halftones strictly on `TuringMark`, empty canvases, hairlines, and telemetry bars — keeping transcript prose, diffs, and forms razor-clean.
 - **Do** use opaque `Color.alphaBlend` fills behind elevated surfaces so shadows never muddy bubble hue.
 - **Don't** apply chromatic glitch text effects to body prose, diffs, hashes, or error messages.
 - **Don't** use one-sided accent bars inside rounded boxes, hard zero-blur block shadows, nested cards, uppercase eyebrow kickers, decorative glass blur, or fake telemetry.

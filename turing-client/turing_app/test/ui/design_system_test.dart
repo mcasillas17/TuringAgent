@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -206,66 +208,267 @@ void main() {
       for (final palette in const [AppPalette.dark(), AppPalette.light()]) {
         final fill = palette.userBubbleFill;
         expect(fill.a, 1.0);
-        expect(
-          _contrastRatio(palette.text, fill),
-          greaterThanOrEqualTo(4.5),
-        );
+        expect(_contrastRatio(palette.text, fill), greaterThanOrEqualTo(4.5));
       }
     });
 
-    test('ApprovalCard diff styling treats ---/+++ inside hunks as diff lines', () {
-      const palette = AppPalette.dark();
-      const base = TextStyle(color: AppColors.darkText);
-      const diff =
-          '--- a/query.sql\n'
-          '+++ b/query.sql\n'
-          '@@ -1,2 +1,2 @@\n'
-          '--- old sql comment\n'
-          '+++ new banner\n'
-          ' SELECT 1;';
-      final span = ApprovalCard.styledDiffSpan(diff, base, palette);
-      final children = span.children!.cast<TextSpan>();
+    test(
+      'ApprovalCard diff styling treats ---/+++ inside hunks as diff lines',
+      () {
+        const palette = AppPalette.dark();
+        const base = TextStyle(color: AppColors.darkText);
+        const diff =
+            '--- a/query.sql\n'
+            '+++ b/query.sql\n'
+            '@@ -1,2 +1,2 @@\n'
+            '--- old sql comment\n'
+            '+++ new banner\n'
+            ' SELECT 1;';
+        final span = ApprovalCard.styledDiffSpan(diff, base, palette);
+        final children = span.children!.cast<TextSpan>();
 
-      expect(span.toPlainText(), diff);
-      expect(children[0].style?.color, palette.textMuted);
-      expect(children[1].style?.color, palette.textMuted);
-      expect(children[2].style?.color, palette.cyan);
-      expect(children[3].style?.color, palette.danger);
-      expect(children[4].style?.color, palette.success);
-      expect(children[5].style?.color, base.color);
-    });
+        expect(span.toPlainText(), diff);
+        expect(children[0].style?.color, palette.textMuted);
+        expect(children[1].style?.color, palette.textMuted);
+        expect(children[2].style?.color, palette.cyan);
+        expect(children[3].style?.color, palette.danger);
+        expect(children[4].style?.color, palette.success);
+        expect(children[5].style?.color, base.color);
+      },
+    );
   });
 
   group('Spider-Verse x Turing visual primitives', () {
-    testWidgets('TuringMark, ChromaticHairline, and SpiderVerseBackdrop paint cleanly', (
-      tester,
-    ) async {
-      for (final theme in [ThemeData.dark(), ThemeData.light()]) {
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: const Scaffold(
-              body: Column(
-                children: [
-                  ChromaticHairline(),
-                  Expanded(
-                    child: SpiderVerseBackdrop(
-                      child: Center(child: TuringMark(size: 48)),
+    testWidgets(
+      'TuringMark, ChromaticHairline, and SpiderVerseBackdrop paint cleanly',
+      (tester) async {
+        for (final theme in [ThemeData.dark(), ThemeData.light()]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: const Scaffold(
+                body: Column(
+                  children: [
+                    ChromaticHairline(),
+                    Expanded(
+                      child: SpiderVerseBackdrop(
+                        child: Center(child: TuringMark(size: 48)),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
+          );
+          await tester.pumpAndSettle();
 
-        expect(find.byType(ChromaticHairline), findsOneWidget);
-        expect(find.byType(SpiderVerseBackdrop), findsOneWidget);
-        expect(find.byType(TuringMark), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      }
-    });
+          expect(find.byType(ChromaticHairline), findsOneWidget);
+          expect(find.byType(SpiderVerseBackdrop), findsOneWidget);
+          expect(find.byType(TuringMark), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'TuringMark Sovereign Shutter paints pixels across dark, light, single-ink, and non-square bounds',
+      (tester) async {
+        Future<ByteData> renderPainter(
+          CustomPainter painter,
+          int width,
+          int height,
+        ) async {
+          final recorder = ui.PictureRecorder();
+          final canvas = Canvas(recorder);
+          painter.paint(canvas, Size(width.toDouble(), height.toDouble()));
+          final picture = recorder.endRecording();
+          final image = await picture.toImage(width, height);
+          final data = await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          );
+          image.dispose();
+          picture.dispose();
+          return data!;
+        }
+
+        Color pixelAt(ByteData data, int width, int x, int y) {
+          final i = (y * width + x) * 4;
+          return Color.fromARGB(
+            data.getUint8(i + 3),
+            data.getUint8(i),
+            data.getUint8(i + 1),
+            data.getUint8(i + 2),
+          );
+        }
+
+        Future<CustomPainter> pumpAndGetPainter(
+          ThemeData theme,
+          TuringMark mark,
+        ) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(body: Center(child: mark)),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          return tester
+              .widget<CustomPaint>(
+                find.descendant(
+                  of: find.byType(TuringMark),
+                  matching: find.byType(CustomPaint),
+                ),
+              )
+              .painter!;
+        }
+
+        // Zero-size safety guard.
+        final zeroPainter = await pumpAndGetPainter(
+          ThemeData.dark(),
+          const TuringMark(size: 0),
+        );
+        final recorder = ui.PictureRecorder();
+        zeroPainter.paint(Canvas(recorder), Size.zero);
+        recorder.endRecording().dispose();
+
+        final darkPainter = await pumpAndGetPainter(
+          ThemeData.dark(),
+          const TuringMark(size: 128),
+        );
+        final lightPainter = await pumpAndGetPainter(
+          ThemeData.light(),
+          const TuringMark(size: 128),
+        );
+        final monoPainter = await pumpAndGetPainter(
+          ThemeData.dark(),
+          const TuringMark(size: 128, color: Color(0xFF00E5FF)),
+        );
+        final monoLightPainter = await pumpAndGetPainter(
+          ThemeData.light(),
+          const TuringMark(size: 128, color: Color(0xFF00E5FF)),
+        );
+
+        // Repaint contract: theme changes repaint color mode, not fixed single-ink mode.
+        expect(lightPainter.shouldRepaint(darkPainter), isTrue);
+        expect(darkPainter.shouldRepaint(darkPainter), isFalse);
+        expect(monoPainter.shouldRepaint(darkPainter), isTrue);
+        expect(monoLightPainter.shouldRepaint(monoPainter), isFalse);
+
+        // Real rendered pixel assertions (ensures paint() is non-empty and exact).
+        await tester.runAsync(() async {
+          final darkBytes = await renderPainter(darkPainter, 128, 128);
+          final lightBytes = await renderPainter(lightPainter, 128, 128);
+          final monoBytes = await renderPainter(monoPainter, 128, 128);
+
+          // Center of the even-odd carved T cutout (64, 62) stays transparent in all modes.
+          expect(pixelAt(darkBytes, 128, 64, 62).a, closeTo(0.0, 0.01));
+          expect(pixelAt(lightBytes, 128, 64, 62).a, closeTo(0.0, 0.01));
+          expect(pixelAt(monoBytes, 128, 64, 62).a, closeTo(0.0, 0.01));
+
+          // Outside top-left corner stays transparent.
+          expect(pixelAt(darkBytes, 128, 2, 2).a, closeTo(0.0, 0.01));
+
+          // Emerald core above T bar (64, 46): luminous green-cyan in dark, deeper green in light.
+          final darkCore = pixelAt(darkBytes, 128, 64, 46);
+          final lightCore = pixelAt(lightBytes, 128, 64, 46);
+          expect(darkCore.a, closeTo(1.0, 0.01));
+          expect(darkCore.g, greaterThan(darkCore.r));
+          expect(lightCore.a, closeTo(1.0, 0.01));
+          expect(lightCore.g, greaterThan(lightCore.r));
+          expect(darkCore, isNot(equals(lightCore)));
+
+          // Amber consent sill at bottom (64, 115): warm gold/amber in both themes.
+          final darkSill = pixelAt(darkBytes, 128, 64, 115);
+          final lightSill = pixelAt(lightBytes, 128, 64, 115);
+          expect(darkSill.a, closeTo(1.0, 0.01));
+          expect(darkSill.r, greaterThan(darkSill.b));
+          expect(lightSill.a, closeTo(1.0, 0.01));
+          expect(lightSill.r, greaterThan(lightSill.b));
+
+          // Port crimson-magenta blade (22, 58) & starboard cyan blade (104, 72).
+          final darkPort = pixelAt(darkBytes, 128, 22, 58);
+          final darkStarboard = pixelAt(darkBytes, 128, 104, 72);
+          expect(darkPort.r, greaterThan(darkPort.g));
+          expect(darkStarboard.b, greaterThan(darkStarboard.r));
+
+          // Single-ink mode paints only the requested cyan ink.
+          final monoCore = pixelAt(monoBytes, 128, 64, 46);
+          expect(monoCore, equals(const Color(0xFF00E5FF)));
+
+          // Non-square centering (200x100): horizontally centered 100x100 mark -> x=10 empty, x=100 painted.
+          final wideBytes = await renderPainter(darkPainter, 200, 100);
+          expect(pixelAt(wideBytes, 200, 10, 50).a, closeTo(0.0, 0.01));
+          expect(pixelAt(wideBytes, 200, 100, 36).a, closeTo(1.0, 0.01));
+          expect(pixelAt(wideBytes, 200, 100, 48).a, closeTo(0.0, 0.01));
+        });
+      },
+    );
+
+    test(
+      'shipped Sovereign Shutter icon assets preserve platform invariants',
+      () {
+        // Canonical vector sources exist.
+        for (final name in [
+          'sovereign_shutter_dark.svg',
+          'sovereign_shutter_light.svg',
+          'sovereign_shutter_mono.svg',
+          'app_icon.png',
+        ]) {
+          expect(
+            File('assets/icon/$name').existsSync(),
+            isTrue,
+            reason: 'Expected assets/icon/$name to exist',
+          );
+        }
+
+        List<File> visiblePngs(Directory dir) => dir
+            .listSync()
+            .whereType<File>()
+            .where((f) {
+              final name = f.uri.pathSegments.last;
+              return !name.startsWith('.') && name.endsWith('.png');
+            })
+            .toList();
+
+        // Every iOS PNG must be opaque RGB (PNG IHDR color type 2, no alpha channel).
+        final iosPngs = visiblePngs(
+          Directory('ios/Runner/Assets.xcassets/AppIcon.appiconset'),
+        );
+        expect(iosPngs.length, equals(21));
+        for (final png in iosPngs) {
+          final bytes = png.readAsBytesSync();
+          expect(bytes.length, greaterThan(30));
+          // PNG signature (8) + IHDR length (4) + 'IHDR' (4) + width (4) + height (4) + bitDepth (1) + colorType (1)
+          expect(
+            bytes[25],
+            equals(2),
+            reason: 'iOS icon ${png.path} must be opaque RGB (color type 2)',
+          );
+        }
+
+        // Every macOS PNG must carry an alpha channel (PNG IHDR color type 6) for the HIG squircle.
+        final macPngs = visiblePngs(
+          Directory('macos/Runner/Assets.xcassets/AppIcon.appiconset'),
+        );
+        expect(macPngs.length, equals(7));
+        for (final png in macPngs) {
+          final bytes = png.readAsBytesSync();
+          expect(
+            bytes[25],
+            equals(6),
+            reason: 'macOS icon ${png.path} must be RGBA (color type 6)',
+          );
+        }
+
+        // Windows ICO header must carry 4 icon layers (16, 32, 48, 256).
+        final icoBytes = File('windows/runner/resources/app_icon.ico')
+            .readAsBytesSync();
+        expect(icoBytes.length, greaterThan(22));
+        final imageCount = icoBytes[4] | (icoBytes[5] << 8);
+        expect(imageCount, equals(4));
+      },
+    );
   });
 
   group('TuringApp theme states and WorkspaceNotice light resolution', () {
@@ -437,38 +640,39 @@ void main() {
   });
 
   group('ChatScreen daily-driver UX upgrades', () {
-    testWidgets('clicking a starter prompt fills the composer without sending', (
-      tester,
-    ) async {
-      final api = _ChatUxApi();
-      final events = StreamController<TuringEvent>(sync: true);
-      addTearDown(events.close);
+    testWidgets(
+      'clicking a starter prompt fills the composer without sending',
+      (tester) async {
+        final api = _ChatUxApi();
+        final events = StreamController<TuringEvent>(sync: true);
+        addTearDown(events.close);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
-            sessionId: 'sess_1',
-            apiClient: api,
-            eventSource: _ChatUxEventSource(events.stream),
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChatScreen(
+              sessionId: 'sess_1',
+              apiClient: api,
+              eventSource: _ChatUxEventSource(events.stream),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('List sandbox files'));
-      await tester.pump();
+        await tester.tap(find.text('List sandbox files'));
+        await tester.pump();
 
-      final field = tester.widget<TextField>(find.byType(TextField));
-      expect(field.controller!.text, 'List sandbox files');
-      expect(api.sentContents, isEmpty);
+        final field = tester.widget<TextField>(find.byType(TextField));
+        expect(field.controller!.text, 'List sandbox files');
+        expect(api.sentContents, isEmpty);
 
-      // A second chip tap must not overwrite an existing draft.
-      await tester.tap(find.text('Check memory vault'));
-      await tester.pump();
-      expect(field.controller!.text, 'List sandbox files');
-    });
+        // A second chip tap must not overwrite an existing draft.
+        await tester.tap(find.text('Check memory vault'));
+        await tester.pump();
+        expect(field.controller!.text, 'List sandbox files');
+      },
+    );
 
     testWidgets('assistant copy button copies reply text to Clipboard', (
       tester,
@@ -991,8 +1195,7 @@ void main() {
         expect(
           list.controller!.position.pixels,
           lessThan(40),
-          reason:
-              'loading an inline delegated ApprovalCard must not yank reader to bottom',
+          reason: 'loading an inline delegated ApprovalCard must not yank reader to bottom',
         );
       },
     );
@@ -1320,10 +1523,7 @@ class _ChatUxApi extends TuringApi
   }) {
     final future = approvalDetails[approvalId];
     if (future != null) return future;
-    return super.getApprovalDetails(
-      approvalId,
-      refreshPreview: refreshPreview,
-    );
+    return super.getApprovalDetails(approvalId, refreshPreview: refreshPreview);
   }
 
   @override
@@ -1370,8 +1570,11 @@ class _ChatUxApi extends TuringApi
   }) async => const SessionPage(sessions: []);
 
   @override
-  Future<Session> getSession({required String sessionId}) async =>
-      Session(sessionId: sessionId, title: 'Chat', updatedAt: DateTime.utc(2026));
+  Future<Session> getSession({required String sessionId}) async => Session(
+    sessionId: sessionId,
+    title: 'Chat',
+    updatedAt: DateTime.utc(2026),
+  );
 
   @override
   Future<Session> renameSession({
