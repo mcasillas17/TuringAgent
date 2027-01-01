@@ -884,6 +884,11 @@ func applyAuditActionPolicy(payload *turingv1.AuditPayload, action string, objec
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 		payload.DisplayName = auditString(object, "displayName", maxAuditDisplayNameBytes)
 		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)
+	case "agent_harness.created", "agent_harness.updated", "agent_harness.deleted",
+		"session.agent_harness.set", "session.agent_harness.cleared":
+		payload.Provider = auditString(object, "vendor", maxAuditProviderBytes)
+		payload.ServerName = auditString(object, "profileId", maxAuditServerNameBytes)
+		payload.Status = auditString(object, "governanceMode", maxAuditStatusBytes)
 	case "webhook.triggered":
 		payload.ServerName = auditString(object, "name", maxAuditServerNameBytes)
 		payload.EndpointHost = auditString(object, "endpointHost", maxAuditTargetMetadataBytes)

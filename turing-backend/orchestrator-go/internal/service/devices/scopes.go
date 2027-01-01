@@ -97,6 +97,16 @@ var publicMethodScopes = map[string][]string{
 	turingv1.ExternalAgentService_UpdateExternalAgent_FullMethodName: {repository.DeviceScopeWorkspace},
 	turingv1.ExternalAgentService_DeleteExternalAgent_FullMethodName: {repository.DeviceScopeWorkspace},
 
+	// AgentHarnessService (public-only; worker profiles come from internal ConnectWorker capabilities)
+	turingv1.AgentHarnessService_ListAgentHarnesses_FullMethodName:           {repository.DeviceScopeRead},
+	turingv1.AgentHarnessService_ListAvailableHarnessProfiles_FullMethodName: {repository.DeviceScopeRead},
+	turingv1.AgentHarnessService_GetSessionAgentHarness_FullMethodName:       {repository.DeviceScopeRead},
+	turingv1.AgentHarnessService_SetSessionAgentHarness_FullMethodName:       {repository.DeviceScopeChat},
+	turingv1.AgentHarnessService_ClearSessionAgentHarness_FullMethodName:     {repository.DeviceScopeChat},
+	turingv1.AgentHarnessService_CreateAgentHarness_FullMethodName:           {repository.DeviceScopeWorkspace},
+	turingv1.AgentHarnessService_UpdateAgentHarness_FullMethodName:           {repository.DeviceScopeWorkspace},
+	turingv1.AgentHarnessService_DeleteAgentHarness_FullMethodName:           {repository.DeviceScopeWorkspace},
+
 	// IntegrationService (public facet only)
 	turingv1.IntegrationService_ListProviders_FullMethodName:                    {repository.DeviceScopeRead},
 	turingv1.IntegrationService_ListConnections_FullMethodName:                  {repository.DeviceScopeRead},

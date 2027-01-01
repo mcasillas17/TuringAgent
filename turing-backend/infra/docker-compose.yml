@@ -199,6 +199,9 @@ services:
       # Opt-in sandboxed executable custom tool runtime (XTOOL-001/XTOOL-002;
       # orchestrator only; disabled by default; zero Docker socket access).
       TURING_XTOOLS_ENABLED: ${TURING_XTOOLS_ENABLED:-false}
+      # Opt-in external agent harness provider routing (orchestrator only; off
+      # by default; host harness profiles live strictly on workers).
+      TURING_AGENT_HARNESS_ENABLED: ${TURING_AGENT_HARNESS_ENABLED:-false}
       TURING_XTOOLS_TIMEOUT_MS: ${TURING_XTOOLS_TIMEOUT_MS:-10000}
       TURING_XTOOLS_MAX_OUTPUT_BYTES: ${TURING_XTOOLS_MAX_OUTPUT_BYTES:-16384}
       TURING_XTOOLS_WORKSPACE_ROOT: ${TURING_XTOOLS_WORKSPACE_ROOT:-}
@@ -308,6 +311,9 @@ services:
       # The only process that actually calls an external agent, and so the only
       # one that needs the keys themselves rather than just their names.
       TURING_AGENT_API_KEYS: ${TURING_AGENT_API_KEYS:-}
+      # Optional JSON array of operator-configured external agent harness
+      # profiles (runtime/host-worker only; orchestrator never executes CLIs).
+      TURING_HARNESS_PROFILES_JSON: ${TURING_HARNESS_PROFILES_JSON:-}
     depends_on:
       turing-orchestrator:
         condition: service_started

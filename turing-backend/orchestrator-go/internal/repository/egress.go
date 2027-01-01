@@ -171,6 +171,13 @@ type PendingEgressDecision struct {
 	WebDestinations               []WebEgressDestination
 	WebhookEndpoints              []WebhookEndpointEgress
 	A2APeers                      []A2APeerEgress
+	AgentHarnessID                string
+	AgentHarnessVendor            string
+	AgentHarnessTransport         string
+	AgentHarnessProfileID         string
+	AgentHarnessGovernanceMode    string
+	AgentHarnessMCPBridgeEnabled  bool
+	AgentHarnessEphemeralSession  bool
 }
 
 type RunEgressDecision struct {
@@ -203,6 +210,13 @@ type RunEgressDecision struct {
 	WebDestinations               []WebEgressDestination      `json:"webDestinations,omitempty"`
 	WebhookEndpoints              []WebhookEndpointEgress     `json:"webhookEndpoints,omitempty"`
 	A2APeers                      []A2APeerEgress             `json:"a2aPeers"`
+	AgentHarnessID                string                      `json:"agentHarnessId,omitempty"`
+	AgentHarnessVendor            string                      `json:"agentHarnessVendor,omitempty"`
+	AgentHarnessTransport         string                      `json:"agentHarnessTransport,omitempty"`
+	AgentHarnessProfileID         string                      `json:"agentHarnessProfileId,omitempty"`
+	AgentHarnessGovernanceMode    string                      `json:"agentHarnessGovernanceMode,omitempty"`
+	AgentHarnessMCPBridgeEnabled  bool                        `json:"agentHarnessMcpBridgeEnabled,omitempty"`
+	AgentHarnessEphemeralSession  bool                        `json:"agentHarnessEphemeralSession,omitempty"`
 }
 
 func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgressDecision, error) {
@@ -242,16 +256,37 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 		hasEmptyOrDuplicate(normalized.SelectedTools) {
 		return nil, ErrEgressDecisionInvalid
 	}
-	if normalized.Provider == "openai_compatible" {
-		if normalized.Endpoint == "" || normalized.EndpointHost == "" {
+	if normalized.AgentHarnessID != "" {
+		if normalized.Provider != "openai_compatible" ||
+			normalized.ExternalAgentID != "" || normalized.ExternalCredentialRefHash != "" ||
+			normalized.Endpoint != "" ||
+			!backendegress.ValidHarnessVendorTransport(normalized.AgentHarnessVendor, normalized.AgentHarnessTransport) ||
+			backendegress.ValidateHarnessProfileID(normalized.AgentHarnessProfileID) != nil ||
+			!backendegress.ValidHarnessGovernanceMode(normalized.AgentHarnessGovernanceMode) ||
+			!validAgentHarnessEndpointHost(normalized.AgentHarnessVendor, normalized.AgentHarnessProfileID, normalized.AgentHarnessTransport, normalized.EndpointHost) ||
+			normalized.RemoteMCPDeferredPolling {
 			return nil, ErrEgressDecisionInvalid
 		}
-	} else if normalized.Endpoint != "" || normalized.EndpointHost != "" ||
-		normalized.ExternalAgentID != "" || normalized.ExternalCredentialRefHash != "" ||
-		(len(normalized.RemoteMCPServers) == 0 && len(normalized.IntegrationEndpoints) == 0 &&
-			len(normalized.WebDestinations) == 0 && len(normalized.WebhookEndpoints) == 0 &&
-			len(normalized.A2APeers) == 0) {
-		return nil, ErrEgressDecisionInvalid
+	} else {
+		if normalized.AgentHarnessVendor != "" ||
+			normalized.AgentHarnessTransport != "" ||
+			normalized.AgentHarnessProfileID != "" ||
+			normalized.AgentHarnessGovernanceMode != "" ||
+			normalized.AgentHarnessMCPBridgeEnabled ||
+			normalized.AgentHarnessEphemeralSession {
+			return nil, ErrEgressDecisionInvalid
+		}
+		if normalized.Provider == "openai_compatible" {
+			if normalized.Endpoint == "" || normalized.EndpointHost == "" {
+				return nil, ErrEgressDecisionInvalid
+			}
+		} else if normalized.Endpoint != "" || normalized.EndpointHost != "" ||
+			normalized.ExternalAgentID != "" || normalized.ExternalCredentialRefHash != "" ||
+			(len(normalized.RemoteMCPServers) == 0 && len(normalized.IntegrationEndpoints) == 0 &&
+				len(normalized.WebDestinations) == 0 && len(normalized.WebhookEndpoints) == 0 &&
+				len(normalized.A2APeers) == 0) {
+			return nil, ErrEgressDecisionInvalid
+		}
 	}
 	if len(normalized.DataCategories) == 0 {
 		return nil, ErrEgressDecisionInvalid
@@ -336,6 +371,18 @@ func normalizePendingEgressDecision(input *PendingEgressDecision) (*PendingEgres
 		return nil, ErrEgressDecisionInvalid
 	}
 	return &normalized, nil
+}
+
+func validAgentHarnessEndpointHost(vendor, profileID, transport, endpointHost string) bool {
+	base := backendegress.AgentHarnessEndpointHost(vendor, profileID)
+	if transport == backendegress.HarnessTransportHTTPACP {
+		prefix := base + "@"
+		if !strings.HasPrefix(endpointHost, prefix) {
+			return false
+		}
+		return backendegress.ValidateHarnessRemoteEndpointHost(strings.TrimPrefix(endpointHost, prefix)) == nil
+	}
+	return endpointHost == base
 }
 
 func hasEmptyOrDuplicate(values []string) bool {
@@ -492,6 +539,13 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		WebDestinations:               webDestinations,
 		WebhookEndpoints:              webhookEndpoints,
 		A2APeers:                      a2aPeers,
+		AgentHarnessID:                pending.AgentHarnessID,
+		AgentHarnessVendor:            pending.AgentHarnessVendor,
+		AgentHarnessTransport:         pending.AgentHarnessTransport,
+		AgentHarnessProfileID:         pending.AgentHarnessProfileID,
+		AgentHarnessGovernanceMode:    pending.AgentHarnessGovernanceMode,
+		AgentHarnessMCPBridgeEnabled:  pending.AgentHarnessMCPBridgeEnabled,
+		AgentHarnessEphemeralSession:  pending.AgentHarnessEphemeralSession,
 	}
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO run_egress_decisions (
@@ -503,8 +557,11 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
 			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
 			webhook_endpoints_json, a2a_peers_json, remote_mcp_deferred_polling,
-			attachment_snapshot_fingerprint, image_attachment_count, audio_attachment_count, file_attachment_count
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			attachment_snapshot_fingerprint, image_attachment_count, audio_attachment_count, file_attachment_count,
+			agent_harness_id, agent_harness_vendor, agent_harness_transport,
+			agent_harness_profile_id, agent_harness_governance_mode,
+			agent_harness_mcp_bridge_enabled, agent_harness_ephemeral_session
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		decision.DecisionID,
 		decision.Version,
@@ -535,6 +592,13 @@ func insertRunEgressDecisionTx(ctx context.Context, tx *sql.Tx, runID string, pe
 		decision.ImageAttachmentCount,
 		decision.AudioAttachmentCount,
 		decision.FileAttachmentCount,
+		decision.AgentHarnessID,
+		decision.AgentHarnessVendor,
+		decision.AgentHarnessTransport,
+		decision.AgentHarnessProfileID,
+		decision.AgentHarnessGovernanceMode,
+		boolToInt(decision.AgentHarnessMCPBridgeEnabled),
+		boolToInt(decision.AgentHarnessEphemeralSession),
 	)
 	if err != nil {
 		if isUniqueViolation(err) &&
@@ -553,6 +617,7 @@ func (r *Repository) GetRunEgressDecision(ctx context.Context, runID string) (Ru
 func getRunEgressDecision(ctx context.Context, q rowQuerier, runID string) (RunEgressDecision, error) {
 	var decision RunEgressDecision
 	var externalAgentID sql.NullString
+	var agentHarnessMCPBridge, agentHarnessEphemeral int
 	var categoriesJSON, toolsJSON, remoteMCPServersJSON, integrationEndpointsJSON, webDestinationsJSON, webhookEndpointsJSON, a2aPeersJSON string
 	err := q.QueryRowContext(ctx, `
 		SELECT decision_id, run_id, decision_version, challenge_nonce,
@@ -563,7 +628,10 @@ func getRunEgressDecision(ctx context.Context, q rowQuerier, runID string) (RunE
 			memory_profile_applicable, consent_granted_at, remote_mcp_servers_json,
 			integration_endpoints_json, memory_snapshot_fingerprint, web_destinations_json,
 			webhook_endpoints_json, a2a_peers_json, remote_mcp_deferred_polling,
-			attachment_snapshot_fingerprint, image_attachment_count, audio_attachment_count, file_attachment_count
+			attachment_snapshot_fingerprint, image_attachment_count, audio_attachment_count, file_attachment_count,
+			agent_harness_id, agent_harness_vendor, agent_harness_transport,
+			agent_harness_profile_id, agent_harness_governance_mode,
+			agent_harness_mcp_bridge_enabled, agent_harness_ephemeral_session
 		FROM run_egress_decisions
 		WHERE run_id = ?
 	`, runID).Scan(
@@ -596,10 +664,19 @@ func getRunEgressDecision(ctx context.Context, q rowQuerier, runID string) (RunE
 		&decision.ImageAttachmentCount,
 		&decision.AudioAttachmentCount,
 		&decision.FileAttachmentCount,
+		&decision.AgentHarnessID,
+		&decision.AgentHarnessVendor,
+		&decision.AgentHarnessTransport,
+		&decision.AgentHarnessProfileID,
+		&decision.AgentHarnessGovernanceMode,
+		&agentHarnessMCPBridge,
+		&agentHarnessEphemeral,
 	)
 	if err != nil {
 		return RunEgressDecision{}, err
 	}
+	decision.AgentHarnessMCPBridgeEnabled = agentHarnessMCPBridge != 0
+	decision.AgentHarnessEphemeralSession = agentHarnessEphemeral != 0
 
 	if externalAgentID.Valid {
 		decision.ExternalAgentID = externalAgentID.String

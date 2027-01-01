@@ -233,6 +233,10 @@ type Config struct {
 	// XToolsEnabled opts in to sandboxed out-of-process custom executable tools
 	// (XTOOL-001/XTOOL-002). Off by default.
 	XToolsEnabled bool
+	// AgentHarnessEnabled opts in to external agent harness providers (Claude,
+	// Codex, Copilot, Antigravity, custom ACP) backed by worker-advertised
+	// host profiles. Off by default.
+	AgentHarnessEnabled bool
 	// XToolsTimeoutMS bounds wall-clock execution time for any custom tool.
 	XToolsTimeoutMS int
 	// XToolsMaxOutputBytes bounds combined stdout+stderr captured from any custom tool.
@@ -1069,6 +1073,10 @@ func LoadFromMap(env map[string]string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	agentHarnessEnabled, err := boolValue("TURING_AGENT_HARNESS_ENABLED", false)
+	if err != nil {
+		return Config{}, err
+	}
 	xtoolsTimeoutMS, err := positiveIntValue("TURING_XTOOLS_TIMEOUT_MS", xtools.DefaultTimeoutMS)
 	if err != nil {
 		return Config{}, err
@@ -1223,6 +1231,7 @@ func LoadFromMap(env map[string]string) (Config, error) {
 		BlindRelayEnvelopeTTLMS:     blindRelayEnvelopeTTLMS,
 		BlindRelayMaxPayloadBytes:   blindRelayMaxPayloadBytes,
 		XToolsEnabled:               xtoolsEnabled,
+		AgentHarnessEnabled:         agentHarnessEnabled,
 		XToolsTimeoutMS:             xtoolsTimeoutMS,
 		XToolsMaxOutputBytes:        xtoolsMaxOutputBytes,
 		XToolsWorkspaceRoot:         xtoolsWorkspaceRoot,

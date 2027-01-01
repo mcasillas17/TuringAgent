@@ -149,6 +149,12 @@ var currentSchemaTablePolicies = []schemaTablePolicy{
 	{table: "session_external_agent", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 	{table: "session_local_engine", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
 	{
+		table:     "agent_harnesses",
+		kind:      schemaTableIndependent,
+		rationale: "Agent harnesses are user-managed routing destinations referencing host-configured profiles, not conversation-derived state.",
+	},
+	{table: "session_agent_harnesses", kind: schemaTableCascadeOwned, sourceTable: "sessions"},
+	{
 		table:     "integration_connections",
 		kind:      schemaTableIndependent,
 		rationale: "Integration connections are user-managed consent records with explicit revocation.",

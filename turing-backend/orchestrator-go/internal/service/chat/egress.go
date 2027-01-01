@@ -95,6 +95,13 @@ type egressContext struct {
 	WebDestinations               []repository.WebEgressDestination
 	WebhookEndpoints              []repository.WebhookEndpointEgress
 	A2APeers                      []repository.A2APeerEgress
+	AgentHarnessID                string
+	AgentHarnessVendor            string
+	AgentHarnessTransport         string
+	AgentHarnessProfileID         string
+	AgentHarnessGovernanceMode    string
+	AgentHarnessMCPBridgeEnabled  bool
+	AgentHarnessEphemeralSession  bool
 }
 
 type remoteMCPChallengeDestination struct {
@@ -135,6 +142,13 @@ type egressChallengePayload struct {
 	WebDestinations               []repository.WebEgressDestination      `json:"web_destinations,omitempty"`
 	WebhookEndpoints              []repository.WebhookEndpointEgress     `json:"webhook_endpoints,omitempty"`
 	A2APeers                      []repository.A2APeerEgress             `json:"a2a_peers,omitempty"`
+	AgentHarnessID                string                                 `json:"agent_harness_id,omitempty"`
+	AgentHarnessVendor            string                                 `json:"agent_harness_vendor,omitempty"`
+	AgentHarnessTransport         string                                 `json:"agent_harness_transport,omitempty"`
+	AgentHarnessProfileID         string                                 `json:"agent_harness_profile_id,omitempty"`
+	AgentHarnessGovernanceMode    string                                 `json:"agent_harness_governance_mode,omitempty"`
+	AgentHarnessMCPBridgeEnabled  bool                                   `json:"agent_harness_mcp_bridge_enabled,omitempty"`
+	AgentHarnessEphemeralSession  bool                                   `json:"agent_harness_ephemeral_session,omitempty"`
 }
 
 func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareRemoteEgressRequest) (*turingv1.PrepareRemoteEgressResponse, error) {
@@ -220,6 +234,13 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 		WebDestinations:               repository.CloneWebDestinations(resolved.WebDestinations),
 		WebhookEndpoints:              cloneChallengeWebhookEndpoints(resolved.WebhookEndpoints),
 		A2APeers:                      append([]repository.A2APeerEgress(nil), resolved.A2APeers...),
+		AgentHarnessID:                resolved.AgentHarnessID,
+		AgentHarnessVendor:            resolved.AgentHarnessVendor,
+		AgentHarnessTransport:         resolved.AgentHarnessTransport,
+		AgentHarnessProfileID:         resolved.AgentHarnessProfileID,
+		AgentHarnessGovernanceMode:    resolved.AgentHarnessGovernanceMode,
+		AgentHarnessMCPBridgeEnabled:  resolved.AgentHarnessMCPBridgeEnabled,
+		AgentHarnessEphemeralSession:  resolved.AgentHarnessEphemeralSession,
 	}
 	challenge, err := s.signEgressChallenge(payload)
 	if err != nil {
@@ -252,8 +273,15 @@ func (s *Server) PrepareRemoteEgress(ctx context.Context, req *turingv1.PrepareR
 			// category actually being claimed, so a disclosure can never say
 			// "memory may be sent" while naming nothing, or name a tier on a run
 			// that will send none of it.
-			MemoryProfileMayBeSent: resolved.MemoryProfileApplicable,
-			Attachments:            toProtoAttachmentEgressDisclosure(*resolved),
+			MemoryProfileMayBeSent:       resolved.MemoryProfileApplicable,
+			Attachments:                  toProtoAttachmentEgressDisclosure(*resolved),
+			AgentHarnessId:               resolved.AgentHarnessID,
+			AgentHarnessVendor:           resolved.AgentHarnessVendor,
+			AgentHarnessTransport:        resolved.AgentHarnessTransport,
+			AgentHarnessProfileId:        resolved.AgentHarnessProfileID,
+			AgentHarnessGovernanceMode:   resolved.AgentHarnessGovernanceMode,
+			AgentHarnessMcpBridgeEnabled: resolved.AgentHarnessMCPBridgeEnabled,
+			AgentHarnessEphemeralSession: resolved.AgentHarnessEphemeralSession,
 		},
 	}, nil
 }
@@ -462,6 +490,13 @@ func (s *Server) applyRemoteEgress(
 		WebDestinations:               repository.CloneWebDestinations(payload.WebDestinations),
 		WebhookEndpoints:              cloneChallengeWebhookEndpoints(payload.WebhookEndpoints),
 		A2APeers:                      append([]repository.A2APeerEgress(nil), payload.A2APeers...),
+		AgentHarnessID:                payload.AgentHarnessID,
+		AgentHarnessVendor:            payload.AgentHarnessVendor,
+		AgentHarnessTransport:         payload.AgentHarnessTransport,
+		AgentHarnessProfileID:         payload.AgentHarnessProfileID,
+		AgentHarnessGovernanceMode:    payload.AgentHarnessGovernanceMode,
+		AgentHarnessMCPBridgeEnabled:  payload.AgentHarnessMCPBridgeEnabled,
+		AgentHarnessEphemeralSession:  payload.AgentHarnessEphemeralSession,
 		ConsentGrantedAt:              repository.FormatTimestamp(s.now().UTC()),
 	}
 	currentModel := input.Model
@@ -647,11 +682,20 @@ func (s *Server) prepareEgressInput(req *turingv1.PrepareRemoteEgressRequest) (r
 	}, nil
 }
 
+type harnessRemoteEndpointHostResolver interface {
+	HarnessRemoteEndpointHost(profileID, vendor, transport string) string
+}
+
 func (s *Server) resolveEgressContext(ctx context.Context, input repository.EnqueueUserMessageInput) (*egressContext, error) {
 	resolved := &egressContext{}
 	externalCredentialRef := ""
 	rawEndpoint := ""
 	providerEgress := false
+	harnessRemoteEndpointHost := ""
+	harness, harnessRouted, err := s.repo.GetSessionAgentHarness(ctx, input.SessionID)
+	if err != nil {
+		return nil, mapSessionError(ctx, err)
+	}
 	agent, routed, err := s.repo.GetSessionAgent(ctx, input.SessionID)
 	if err != nil {
 		return nil, mapSessionError(ctx, err)
@@ -662,12 +706,37 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	if attachedWatch, wErr := s.repo.IsWatchThreadSession(ctx, input.SessionID); wErr != nil {
 		return nil, status.Error(codes.Internal, "check watch thread session failed")
 	} else if attachedWatch {
-		if routed || input.ModelProvider == "openai_compatible" {
+		if harnessRouted || routed || input.ModelProvider == "openai_compatible" {
 			return nil, status.Error(codes.FailedPrecondition, repository.ErrWatchThreadLocalOnly.Error())
 		}
 		return nil, nil
 	}
-	if routed {
+	if harnessRouted {
+		if !harness.Enabled {
+			return nil, status.Error(codes.FailedPrecondition, repository.ErrAgentHarnessDisabled.Error())
+		}
+		harnessModel := strings.TrimSpace(harness.ModelOverride)
+		if harnessModel == "" {
+			harnessModel = backendegress.HarnessDefaultModelLabel
+		}
+		if harness.Transport == backendegress.HarnessTransportHTTPACP && s.runtime != nil {
+			if resolver, ok := s.runtime.(harnessRemoteEndpointHostResolver); ok {
+				harnessRemoteEndpointHost = strings.TrimSpace(resolver.HarnessRemoteEndpointHost(harness.ProfileID, harness.Vendor, harness.Transport))
+			}
+		}
+		resolved.Provider = "openai_compatible"
+		resolved.Model = harnessModel
+		resolved.Endpoint = ""
+		resolved.EndpointHost = backendegress.AgentHarnessEndpointHostForTransport(harness.Vendor, harness.ProfileID, harness.Transport, harnessRemoteEndpointHost)
+		resolved.AgentHarnessID = harness.HarnessID
+		resolved.AgentHarnessVendor = harness.Vendor
+		resolved.AgentHarnessTransport = harness.Transport
+		resolved.AgentHarnessProfileID = harness.ProfileID
+		resolved.AgentHarnessGovernanceMode = harness.GovernanceMode
+		resolved.AgentHarnessMCPBridgeEnabled = harness.TuringMCPBridgeEnabled
+		resolved.AgentHarnessEphemeralSession = harness.EphemeralSessionMode
+		providerEgress = true
+	} else if routed {
 		resolved.Provider = "openai_compatible"
 		resolved.Model = agent.Model
 		resolved.ExternalAgentID = agent.AgentID
@@ -698,9 +767,10 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	if err != nil {
 		return nil, status.Error(codes.Internal, "resolve remote egress memory policy failed")
 	}
-	if routed {
-		// Routed ExternalAgent conversations withhold cross-session recall by
-		// default and include it only on explicit session or turn opt-in.
+	if harnessRouted || routed {
+		// Routed ExternalAgent and AgentHarness conversations withhold
+		// cross-session recall by default and include it only on explicit
+		// session or turn opt-in.
 		resolved.RecallApplicable = memoryPolicy.ExternalRecall
 	} else {
 		resolved.RecallApplicable = resolved.RecallApplicable && memoryPolicy.Recall
@@ -708,6 +778,9 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 	stagedAttachments, err := s.repo.ResolveStagedAttachments(ctx, input.SessionID, input.AttachmentIDs)
 	if err != nil {
 		return nil, mapEnqueueError(ctx, err)
+	}
+	if harnessRouted && len(stagedAttachments) > 0 {
+		return nil, status.Error(codes.FailedPrecondition, repository.ErrAgentHarnessAttachmentsUnsupported.Error())
 	}
 	hasImageAttachments := false
 	for _, att := range stagedAttachments {
@@ -717,12 +790,12 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 		}
 	}
 	var externalAgentCaps *repository.ProviderCapabilityRecord
-	if routed {
+	if !harnessRouted && routed {
 		eff := repository.EffectiveExternalAgentCapabilities(agent)
 		externalAgentCaps = eff.Clone()
 	}
 	routeLocalEngineID := ""
-	if !routed && resolved.Provider == backendegress.LocalProvider {
+	if !harnessRouted && !routed && resolved.Provider == backendegress.LocalProvider {
 		routeLocalEngineID = input.LocalEngineID
 	}
 	route := repository.RoutingRequirements{
@@ -733,11 +806,24 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 		RequiredModalities:             input.RequiredModalities,
 		ReasoningEffort:                input.ReasoningEffort,
 		MinimumWorkerMaxConcurrentRuns: input.MinimumWorkerMaxConcurrentRuns,
-		ExternalAgent:                  routed, ExternalAgentCredentialRef: externalCredentialRef,
-		ExternalAgentSupportsVision: agent.SupportsVision,
-		ExternalAgentCapabilities:   externalAgentCaps,
-		RequiresAttachments:         len(stagedAttachments) > 0,
-		RequiresVision:              hasImageAttachments,
+		ExternalAgent:                  !harnessRouted && routed, ExternalAgentCredentialRef: externalCredentialRef,
+		ExternalAgentSupportsVision:    agent.SupportsVision,
+		ExternalAgentCapabilities:      externalAgentCaps,
+		AgentHarness:                   harnessRouted,
+		AgentHarnessID:                 harness.HarnessID,
+		AgentHarnessVendor:             harness.Vendor,
+		AgentHarnessTransport:          harness.Transport,
+		AgentHarnessProfileID:          harness.ProfileID,
+		AgentHarnessGovernanceMode:     harness.GovernanceMode,
+		AgentHarnessRemoteEndpointHost: harnessRemoteEndpointHost,
+		RequiresAttachments:            len(stagedAttachments) > 0,
+		RequiresVision:                 hasImageAttachments,
+	}
+	if harnessRouted {
+		route.RemoteEgressDecision = true
+		if harness.Transport == backendegress.HarnessTransportHTTPACP && harnessRemoteEndpointHost == "" {
+			return nil, status.Error(codes.FailedPrecondition, "no unambiguous live worker endpoint host is available for this http_acp harness profile")
+		}
 	}
 	if !memoryPolicy.Recall {
 		route.MinimumTeamProtocolVersion = 1
@@ -761,7 +847,11 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			return nil, err
 		}
 	}
-	if source, ok := s.runtime.(egressToolSource); ok {
+	if harnessRouted {
+		// Agent harnesses run out-of-process rather than inside GeneralAssistant's
+		// local LLM tool-calling loop, so no local runtime tool snapshot is frozen.
+		resolved.SelectedTools = nil
+	} else if source, ok := s.runtime.(egressToolSource); ok {
 		offeredTeam := len(input.TeamRoster) > 0
 		if !providerEgress && input.EgressDecision != nil {
 			// A consented local send picks the set the consent covered. Reading
@@ -903,7 +993,7 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			return nil, err
 		}
 	}
-	if providerEgress {
+	if providerEgress && !harnessRouted {
 		endpoint, parseErr := backendegress.ParseKeyedEndpoint(rawEndpoint)
 		if parseErr != nil {
 			message := "configured OpenAI endpoint is insecure"
@@ -996,6 +1086,12 @@ func (s *Server) resolveEgressContext(ctx context.Context, input repository.Enqu
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_MEMORY_PROFILE)
 	}
 	if providerEgress && len(resolved.SelectedTools) > 0 {
+		resolved.DataCategories = append(resolved.DataCategories,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_SCHEMAS,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
+			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_RESULTS)
+	}
+	if harnessRouted && (resolved.AgentHarnessGovernanceMode == backendegress.HarnessGovernanceHarnessManagedDisclosed || resolved.AgentHarnessMCPBridgeEnabled) {
 		resolved.DataCategories = append(resolved.DataCategories,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_SCHEMAS,
 			turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_TOOL_ARGUMENTS,
@@ -1149,19 +1245,40 @@ func validChallengePayload(payload egressChallengePayload) bool {
 		!slices.IsSorted(payload.DataCategories) {
 		return false
 	}
-	if payload.Provider == "openai_compatible" {
-		if payload.Endpoint == "" || payload.EndpointHost == "" || payload.RemoteMCPDeferredPolling {
+	if payload.AgentHarnessID != "" {
+		if payload.Provider != "openai_compatible" ||
+			payload.ExternalAgentID != "" || payload.ExternalCredentialRefHash != "" ||
+			payload.Endpoint != "" || payload.RemoteMCPDeferredPolling ||
+			len(payload.AgentHarnessID) > maxEgressIDBytes ||
+			!backendegress.ValidHarnessVendorTransport(payload.AgentHarnessVendor, payload.AgentHarnessTransport) ||
+			backendegress.ValidateHarnessProfileID(payload.AgentHarnessProfileID) != nil ||
+			!backendegress.ValidHarnessGovernanceMode(payload.AgentHarnessGovernanceMode) ||
+			!validHarnessChallengeEndpointHost(payload.AgentHarnessVendor, payload.AgentHarnessProfileID, payload.AgentHarnessTransport, payload.EndpointHost) {
 			return false
 		}
-	} else if payload.Endpoint != "" || payload.EndpointHost != "" ||
-		payload.ExternalAgentID != "" || payload.ExternalCredentialRefHash != "" ||
-		payload.AttachmentSnapshotFingerprint != "" ||
-		payload.ImageAttachmentCount != 0 || payload.AudioAttachmentCount != 0 || payload.FileAttachmentCount != 0 ||
-		(payload.RemoteMCPDeferredPolling && len(payload.RemoteMCPServers) == 0) ||
-		(len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 &&
-			len(payload.WebDestinations) == 0 && len(payload.WebhookEndpoints) == 0 &&
-			len(payload.A2APeers) == 0) {
-		return false
+	} else {
+		if payload.AgentHarnessVendor != "" ||
+			payload.AgentHarnessTransport != "" ||
+			payload.AgentHarnessProfileID != "" ||
+			payload.AgentHarnessGovernanceMode != "" ||
+			payload.AgentHarnessMCPBridgeEnabled ||
+			payload.AgentHarnessEphemeralSession {
+			return false
+		}
+		if payload.Provider == "openai_compatible" {
+			if payload.Endpoint == "" || payload.EndpointHost == "" || payload.RemoteMCPDeferredPolling {
+				return false
+			}
+		} else if payload.Endpoint != "" || payload.EndpointHost != "" ||
+			payload.ExternalAgentID != "" || payload.ExternalCredentialRefHash != "" ||
+			payload.AttachmentSnapshotFingerprint != "" ||
+			payload.ImageAttachmentCount != 0 || payload.AudioAttachmentCount != 0 || payload.FileAttachmentCount != 0 ||
+			(payload.RemoteMCPDeferredPolling && len(payload.RemoteMCPServers) == 0) ||
+			(len(payload.RemoteMCPServers) == 0 && len(payload.IntegrationEndpoints) == 0 &&
+				len(payload.WebDestinations) == 0 && len(payload.WebhookEndpoints) == 0 &&
+				len(payload.A2APeers) == 0) {
+			return false
+		}
 	}
 	for index, category := range payload.DataCategories {
 		if category <= int32(turingv1.EgressDataCategory_EGRESS_DATA_CATEGORY_UNSPECIFIED) ||
@@ -1319,7 +1436,26 @@ func payloadMatchesEgressContext(payload egressChallengePayload, resolved egress
 				left.Endpoint == right.Endpoint && left.EndpointHost == right.EndpointHost && slices.Equal(left.Tools, right.Tools)
 		}) &&
 		slices.Equal(payload.A2APeers, resolved.A2APeers) &&
+		payload.AgentHarnessID == resolved.AgentHarnessID &&
+		payload.AgentHarnessVendor == resolved.AgentHarnessVendor &&
+		payload.AgentHarnessTransport == resolved.AgentHarnessTransport &&
+		payload.AgentHarnessProfileID == resolved.AgentHarnessProfileID &&
+		payload.AgentHarnessGovernanceMode == resolved.AgentHarnessGovernanceMode &&
+		payload.AgentHarnessMCPBridgeEnabled == resolved.AgentHarnessMCPBridgeEnabled &&
+		payload.AgentHarnessEphemeralSession == resolved.AgentHarnessEphemeralSession &&
 		slices.Equal(payload.DataCategories, categoryNumbers(resolved.DataCategories))
+}
+
+func validHarnessChallengeEndpointHost(vendor, profileID, transport, endpointHost string) bool {
+	base := backendegress.AgentHarnessEndpointHost(vendor, profileID)
+	if transport == backendegress.HarnessTransportHTTPACP {
+		prefix := base + "@"
+		if !strings.HasPrefix(endpointHost, prefix) {
+			return false
+		}
+		return backendegress.ValidateHarnessRemoteEndpointHost(strings.TrimPrefix(endpointHost, prefix)) == nil
+	}
+	return endpointHost == base
 }
 
 func cloneChallengeIntegrationEndpoints(destinations []repository.IntegrationEndpointEgress) []repository.IntegrationEndpointEgress {

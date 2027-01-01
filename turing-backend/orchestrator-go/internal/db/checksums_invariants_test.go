@@ -384,6 +384,7 @@ func TestShippedMigrationChecksumsArePinned(t *testing.T) {
 		"0064_xtool_sandbox_tests_and_revisions.sql":             "8e3b1f4580b84a2b49b43acb2027995ac87afa9c9bd4e0464bf3d2a9a38d25f6",
 		"0065_mcp_url_elicitation.sql":                           "d29e45b1b733621f75c42a569f11203efd1420c5ff6729f0224520648aa35b3c",
 		"0066_session_local_engine.sql":                          "0ac0997abb69661e47ff5ca4cf7547ed3037343e48fb39a3a44bf46af7185729",
+		"0067_agent_harnesses.sql":                               "75351c86ba59ef548b56fa8dc76eed67330d8c968d00254ecfafa6b9d4122bf2",
 	}
 
 	names, err := migrationNames()

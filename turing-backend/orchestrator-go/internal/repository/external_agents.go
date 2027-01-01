@@ -507,6 +507,17 @@ func (r *Repository) SetSessionAgent(ctx context.Context, sessionID string, agen
 	if _, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID); err != nil {
 		return ExternalAgent{}, err
 	}
+	clearedHarness, err := tx.ExecContext(ctx, `DELETE FROM session_agent_harnesses WHERE session_id = ?`, sessionID)
+	if err != nil {
+		return ExternalAgent{}, err
+	}
+	if affected, err := clearedHarness.RowsAffected(); err != nil {
+		return ExternalAgent{}, err
+	} else if affected > 0 {
+		if err := recordAuditTx(ctx, tx, "", "client", "", "session.agent_harness.cleared", sessionID, "{}"); err != nil {
+			return ExternalAgent{}, err
+		}
+	}
 	agent, err := scanExternalAgent(tx.QueryRowContext(ctx,
 		`SELECT `+externalAgentColumns+` FROM external_agents WHERE id = ?`, agentID))
 	if errors.Is(err, sql.ErrNoRows) {

@@ -18,6 +18,7 @@ import (
 	turingv1 "github.com/mcasillas17/TuringAgent/gen/turing/v1/go/turing/v1"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/agent"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/config"
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/harness"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/mcp"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/memory"
@@ -67,6 +68,11 @@ func checkConfig(environ []string, _ io.Writer) ([]string, error) {
 	if _, err := buildLocalProviders(cfg, offlineClient); err != nil {
 		return nil, err
 	}
+	if len(cfg.HarnessProfiles) > 0 {
+		if _, err := harness.NewRegistry(cfg.HarnessProfiles); err != nil {
+			return nil, err
+		}
+	}
 	return cfg.DeprecatedKeys, nil
 }
 
@@ -112,8 +118,27 @@ func run() error {
 		cfg.OpenAIMaxOutputTokens,
 		http.DefaultClient,
 	))
+	runnableHarnesses := make([]harness.Profile, 0, len(cfg.HarnessProfiles))
+	for _, prof := range cfg.HarnessProfiles {
+		if err := prof.ValidateWithLookup(nil); err != nil {
+			log.Printf("skipping unresolvable harness profile %q in this runtime environment: %v", prof.ProfileID, err)
+			continue
+		}
+		runnableHarnesses = append(runnableHarnesses, prof)
+	}
+	if len(runnableHarnesses) > 0 {
+		harnessRegistry, err := harness.NewRegistry(runnableHarnesses)
+		if err != nil {
+			return fmt.Errorf("configure agent harness registry: %w", err)
+		}
+		executor.SetHarnessRegistry(harnessRegistry)
+	}
 	opts := workerOptions(cfg, executor.AdvertisedTools)
 	opts.Models = discoverAdvertisedModels(ctx, cfg, local)
+	if len(runnableHarnesses) > 0 {
+		opts.SupportsAgentHarnesses = true
+		opts.AdvertisedHarnessProfiles = executor.AdvertisedHarnessProfiles()
+	}
 	runtimeWorker := worker.New(opts, runtimeClientAdapter{client: client}, executor)
 	return serve(ctx, runtimeWorker)
 }

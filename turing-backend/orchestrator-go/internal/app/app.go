@@ -43,6 +43,7 @@ import (
 	dbsecuritysvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/dbsecurity"
 	devicesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/devices"
 	eventsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/events"
+	harnessesvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/harnesses"
 	healthsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/health"
 	inbounda2asvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/inbounda2a"
 	inboundmcpsvc "github.com/mcasillas17/TuringAgent/turing-backend/orchestrator-go/internal/service/inboundmcp"
@@ -137,6 +138,7 @@ type App struct {
 	RelayBridge             *relaybridgesvc.Bridge
 	A2AService              *a2asvc.Server
 	SessionService          *sessionsvc.Server
+	AgentHarnessService     *harnessesvc.Server
 	EventService            *eventsvc.Server
 	ChatService             *chatsvc.Server
 	AttachmentService       *attachmentsvc.Server
@@ -341,6 +343,7 @@ func New(cfg config.Config) (*App, error) {
 		LeaseDuration:           time.Duration(cfg.JobTimeoutMS) * time.Millisecond,
 		MaxAttempts:             effectiveSettings.Queue.JobMaxAttempts,
 		SessionSummariesEnabled: cfg.SessionSummariesEnabled,
+		AgentHarnessEnabled:     cfg.AgentHarnessEnabled,
 		QueueWait: runtimesvc.QueueWaitPolicy{
 			MaxWait:         time.Duration(effectiveSettings.Queue.QueueMaxWaitMS) * time.Millisecond,
 			NoWorkerTimeout: time.Duration(effectiveSettings.Queue.QueueNoWorkerTimeoutMS) * time.Millisecond,
@@ -461,6 +464,7 @@ func New(cfg config.Config) (*App, error) {
 	skillService.SetApprovalEnforcer(approvalService)
 	skillService.SetUnattendedRefuser(runtimeService)
 	agentService := agentsvc.New(repo, cfg.AgentCredentialNames)
+	agentHarnessService := harnessesvc.New(repo, runtimeService, cfg.AgentHarnessEnabled)
 	automationService := automationsvc.New(repo)
 	automationService.SetAttentionHints(eventBus)
 	automationService.SetEventPublisher(eventBus)
@@ -1252,6 +1256,10 @@ func New(cfg config.Config) (*App, error) {
 	// Public only, for the same reason: the runtime is handed the destination
 	// on the job it claims and never asks for it.
 	turingv1.RegisterExternalAgentServiceServer(publicServer, agentService)
+	// Public only: external agent harnesses reference host-configured profiles
+	// advertised by connected workers; the runtime receives the frozen target on
+	// the job it claims.
+	turingv1.RegisterAgentHarnessServiceServer(publicServer, agentHarnessService)
 	// Public only: orchestrator settings are the owner's to change and must
 	// never be reachable by internal worker or tool-server identities (OPS-002).
 	turingv1.RegisterSettingsServiceServer(publicServer, settingsService)
@@ -1334,6 +1342,7 @@ func New(cfg config.Config) (*App, error) {
 		turingv1.RegisterSessionServiceServer(relayPublicServer, sessionService)
 		turingv1.RegisterSkillServiceServer(relayPublicServer, skillsvc.NewPublicServer(skillService))
 		turingv1.RegisterExternalAgentServiceServer(relayPublicServer, agentService)
+		turingv1.RegisterAgentHarnessServiceServer(relayPublicServer, agentHarnessService)
 		turingv1.RegisterSettingsServiceServer(relayPublicServer, settingsService)
 		turingv1.RegisterTeamServiceServer(relayPublicServer, teamsvc.NewPublicServer(teamService))
 		turingv1.RegisterIntegrationServiceServer(relayPublicServer, integrationsvc.NewPublicServer(integrationService))
@@ -1459,6 +1468,7 @@ func New(cfg config.Config) (*App, error) {
 		RelayBridge:             relayBridge,
 		A2AService:              a2aService,
 		SessionService:          sessionService,
+		AgentHarnessService:     agentHarnessService,
 		EventService:            eventService,
 		ChatService:             chatService,
 		AttachmentService:       attachmentService,

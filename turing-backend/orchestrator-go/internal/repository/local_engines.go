@@ -66,6 +66,17 @@ func (r *Repository) SetSessionLocalEngine(ctx context.Context, sessionID string
 			return err
 		}
 	}
+	clearedHarness, err := tx.ExecContext(ctx, `DELETE FROM session_agent_harnesses WHERE session_id = ?`, sessionID)
+	if err != nil {
+		return err
+	}
+	if harnessAffected, err := clearedHarness.RowsAffected(); err != nil {
+		return err
+	} else if harnessAffected > 0 {
+		if err := recordAuditTx(ctx, tx, "", "client", "", "session.agent_harness.cleared", sessionID, "{}"); err != nil {
+			return err
+		}
+	}
 
 	if localEngineID == "" {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM session_local_engine WHERE session_id = ?`, sessionID); err != nil {

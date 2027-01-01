@@ -42,6 +42,19 @@ func runtimeProducerPairs() map[producerPair]string {
 		{OriginExternalProvider, "external_agent_unavailable"}:      "external agent routing",
 		{OriginProviderConfiguration, "model_provider_unavailable"}: "unconfigured provider",
 
+		// internal/agent: external agent harnesses.
+		{OriginProviderConfiguration, "harness_unavailable"}:         "unconfigured or unknown harness profile",
+		{OriginProviderProtocol, "harness_auth_failed"}:              "external harness authentication failure",
+		{OriginProviderProtocol, "harness_protocol_error"}:           "external harness protocol error",
+		{OriginProviderProtocol, "harness_invalid_request"}:          "invalid external harness request",
+		{OriginProviderTransport, "harness_timeout"}:                 "external harness execution deadline",
+		{OriginProviderTransport, "harness_spawn_failed"}:            "external harness subprocess spawn failure",
+		{OriginProviderTransport, "harness_premature_eof"}:           "external harness exited without terminal event",
+		{OriginProviderTransport, "harness_process_failed"}:          "external harness process error",
+		{OriginProviderOutputGuard, "harness_output_limit_exceeded"}: "external harness output byte guard",
+		{OriginToolPolicy, "harness_governance_violation"}:           "external harness governance policy violation",
+		{OriginClientLifecycle, "harness_cancelled"}:                 "external harness run cancelled",
+
 		// internal/agent: the model stream itself.
 		{OriginProviderTransport, "model_timeout"}:                 "model deadline",
 		{OriginProviderTransport, "model_stream_failed"}:           "stream could not start",

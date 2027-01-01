@@ -16,11 +16,12 @@ import 'package:fixnum/fixnum.dart' as $fixnum;
 import 'package:protobuf/protobuf.dart' as $pb;
 import 'package:protobuf/well_known_types/google/protobuf/struct.pb.dart' as $2;
 
-import 'agents.pbenum.dart' as $5;
+import 'agents.pbenum.dart' as $6;
 import 'common.pb.dart' as $1;
-import 'events.pb.dart' as $3;
+import 'events.pb.dart' as $4;
+import 'harnesses.pb.dart' as $3;
 import 'runtime.pbenum.dart';
-import 'tools.pb.dart' as $4;
+import 'tools.pb.dart' as $5;
 
 export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
@@ -60,6 +61,7 @@ class AgentJob extends $pb.GeneratedMessage {
     $1.ProviderCapabilityRecord? frozenCapabilities,
     $1.ReasoningEffort? reasoningEffort,
     $core.String? localEngineId,
+    AgentHarnessTarget? agentHarness,
   }) {
     final result = AgentJob._();
     if (jobId != null) result.jobId = jobId;
@@ -104,6 +106,7 @@ class AgentJob extends $pb.GeneratedMessage {
       result.frozenCapabilities = frozenCapabilities;
     if (reasoningEffort != null) result.reasoningEffort = reasoningEffort;
     if (localEngineId != null) result.localEngineId = localEngineId;
+    if (agentHarness != null) result.agentHarness = agentHarness;
     return result;
   }
 
@@ -165,6 +168,8 @@ class AgentJob extends $pb.GeneratedMessage {
     ..aE<$1.ReasoningEffort>(31, _omitFieldNames ? '' : 'reasoningEffort',
         enumValues: $1.ReasoningEffort.values)
     ..aOS(32, _omitFieldNames ? '' : 'localEngineId')
+    ..aOM<AgentHarnessTarget>(33, _omitFieldNames ? '' : 'agentHarness',
+        subBuilder: AgentHarnessTarget.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -505,6 +510,181 @@ class AgentJob extends $pb.GeneratedMessage {
   $core.bool hasLocalEngineId() => $_has(31);
   @$pb.TagNumber(32)
   void clearLocalEngineId() => $_clearField(32);
+
+  /// Frozen external agent harness target for conversations routed to a
+  /// host-configured harness profile. Mutually exclusive with external_agent.
+  @$pb.TagNumber(33)
+  AgentHarnessTarget get agentHarness => $_getN(32);
+  @$pb.TagNumber(33)
+  set agentHarness(AgentHarnessTarget value) => $_setField(33, value);
+  @$pb.TagNumber(33)
+  $core.bool hasAgentHarness() => $_has(32);
+  @$pb.TagNumber(33)
+  void clearAgentHarness() => $_clearField(33);
+  @$pb.TagNumber(33)
+  AgentHarnessTarget ensureAgentHarness() => $_ensure(32);
+}
+
+/// Frozen external agent harness target carried on a queued job. Contains only
+/// routing and governance metadata (profile_id, never commands or secrets).
+class AgentHarnessTarget extends $pb.GeneratedMessage {
+  factory AgentHarnessTarget({
+    $core.String? harnessId,
+    $core.String? displayName,
+    $3.AgentHarnessVendor? vendor,
+    $3.AgentHarnessTransport? transport,
+    $core.String? profileId,
+    $core.String? modelOverride,
+    $3.AgentHarnessGovernanceMode? governanceMode,
+    $core.bool? turingMcpBridgeEnabled,
+    $core.bool? ephemeralSessionMode,
+  }) {
+    final result = AgentHarnessTarget._();
+    if (harnessId != null) result.harnessId = harnessId;
+    if (displayName != null) result.displayName = displayName;
+    if (vendor != null) result.vendor = vendor;
+    if (transport != null) result.transport = transport;
+    if (profileId != null) result.profileId = profileId;
+    if (modelOverride != null) result.modelOverride = modelOverride;
+    if (governanceMode != null) result.governanceMode = governanceMode;
+    if (turingMcpBridgeEnabled != null)
+      result.turingMcpBridgeEnabled = turingMcpBridgeEnabled;
+    if (ephemeralSessionMode != null)
+      result.ephemeralSessionMode = ephemeralSessionMode;
+    return result;
+  }
+
+  AgentHarnessTarget._();
+
+  factory AgentHarnessTarget.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentHarnessTarget()..mergeFromBuffer(data, registry);
+  factory AgentHarnessTarget.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AgentHarnessTarget()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AgentHarnessTarget',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'turing.v1'),
+      createEmptyInstance: AgentHarnessTarget.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'harnessId')
+    ..aOS(2, _omitFieldNames ? '' : 'displayName')
+    ..aE<$3.AgentHarnessVendor>(3, _omitFieldNames ? '' : 'vendor',
+        enumValues: $3.AgentHarnessVendor.values)
+    ..aE<$3.AgentHarnessTransport>(4, _omitFieldNames ? '' : 'transport',
+        enumValues: $3.AgentHarnessTransport.values)
+    ..aOS(5, _omitFieldNames ? '' : 'profileId')
+    ..aOS(6, _omitFieldNames ? '' : 'modelOverride')
+    ..aE<$3.AgentHarnessGovernanceMode>(
+        7, _omitFieldNames ? '' : 'governanceMode',
+        enumValues: $3.AgentHarnessGovernanceMode.values)
+    ..aOB(8, _omitFieldNames ? '' : 'turingMcpBridgeEnabled')
+    ..aOB(9, _omitFieldNames ? '' : 'ephemeralSessionMode')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentHarnessTarget clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AgentHarnessTarget copyWith(void Function(AgentHarnessTarget) updates) =>
+      super.copyWith((message) => updates(message as AgentHarnessTarget))
+          as AgentHarnessTarget;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AgentHarnessTarget() / AgentHarnessTarget.new instead')
+  static AgentHarnessTarget create() => AgentHarnessTarget._();
+  static $pb.GeneratedMessage $_createMessage() => AgentHarnessTarget._();
+  @$core.override
+  AgentHarnessTarget createEmptyInstance() => AgentHarnessTarget._();
+  @$core.pragma('dart2js:noInline')
+  static AgentHarnessTarget getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AgentHarnessTarget>(
+          AgentHarnessTarget.$_createMessage);
+  static AgentHarnessTarget? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get harnessId => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set harnessId($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasHarnessId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearHarnessId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get displayName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set displayName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasDisplayName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearDisplayName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $3.AgentHarnessVendor get vendor => $_getN(2);
+  @$pb.TagNumber(3)
+  set vendor($3.AgentHarnessVendor value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasVendor() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearVendor() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $3.AgentHarnessTransport get transport => $_getN(3);
+  @$pb.TagNumber(4)
+  set transport($3.AgentHarnessTransport value) => $_setField(4, value);
+  @$pb.TagNumber(4)
+  $core.bool hasTransport() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearTransport() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get profileId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set profileId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasProfileId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearProfileId() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get modelOverride => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set modelOverride($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasModelOverride() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearModelOverride() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $3.AgentHarnessGovernanceMode get governanceMode => $_getN(6);
+  @$pb.TagNumber(7)
+  set governanceMode($3.AgentHarnessGovernanceMode value) =>
+      $_setField(7, value);
+  @$pb.TagNumber(7)
+  $core.bool hasGovernanceMode() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearGovernanceMode() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $core.bool get turingMcpBridgeEnabled => $_getBF(7);
+  @$pb.TagNumber(8)
+  set turingMcpBridgeEnabled($core.bool value) => $_setBool(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasTuringMcpBridgeEnabled() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearTuringMcpBridgeEnabled() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $core.bool get ephemeralSessionMode => $_getBF(8);
+  @$pb.TagNumber(9)
+  set ephemeralSessionMode($core.bool value) => $_setBool(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasEphemeralSessionMode() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearEphemeralSessionMode() => $_clearField(9);
 }
 
 class JobAttachment extends $pb.GeneratedMessage {
@@ -1216,8 +1396,8 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
     $core.String? baseUrl,
     $core.String? credentialRef,
     $core.String? agentId,
-    $5.ExternalAgentProvider? provider,
-    $5.ExternalAgentWireProtocol? wireProtocol,
+    $6.ExternalAgentProvider? provider,
+    $6.ExternalAgentWireProtocol? wireProtocol,
     $core.int? contextWindowTokens,
     $core.int? maxOutputTokens,
     $core.bool? supportsVision,
@@ -1255,10 +1435,10 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'baseUrl')
     ..aOS(3, _omitFieldNames ? '' : 'credentialRef')
     ..aOS(4, _omitFieldNames ? '' : 'agentId')
-    ..aE<$5.ExternalAgentProvider>(5, _omitFieldNames ? '' : 'provider',
-        enumValues: $5.ExternalAgentProvider.values)
-    ..aE<$5.ExternalAgentWireProtocol>(6, _omitFieldNames ? '' : 'wireProtocol',
-        enumValues: $5.ExternalAgentWireProtocol.values)
+    ..aE<$6.ExternalAgentProvider>(5, _omitFieldNames ? '' : 'provider',
+        enumValues: $6.ExternalAgentProvider.values)
+    ..aE<$6.ExternalAgentWireProtocol>(6, _omitFieldNames ? '' : 'wireProtocol',
+        enumValues: $6.ExternalAgentWireProtocol.values)
     ..aI(7, _omitFieldNames ? '' : 'contextWindowTokens')
     ..aI(8, _omitFieldNames ? '' : 'maxOutputTokens')
     ..aOB(9, _omitFieldNames ? '' : 'supportsVision')
@@ -1327,18 +1507,18 @@ class ExternalAgentTarget extends $pb.GeneratedMessage {
   void clearAgentId() => $_clearField(4);
 
   @$pb.TagNumber(5)
-  $5.ExternalAgentProvider get provider => $_getN(4);
+  $6.ExternalAgentProvider get provider => $_getN(4);
   @$pb.TagNumber(5)
-  set provider($5.ExternalAgentProvider value) => $_setField(5, value);
+  set provider($6.ExternalAgentProvider value) => $_setField(5, value);
   @$pb.TagNumber(5)
   $core.bool hasProvider() => $_has(4);
   @$pb.TagNumber(5)
   void clearProvider() => $_clearField(5);
 
   @$pb.TagNumber(6)
-  $5.ExternalAgentWireProtocol get wireProtocol => $_getN(5);
+  $6.ExternalAgentWireProtocol get wireProtocol => $_getN(5);
   @$pb.TagNumber(6)
-  set wireProtocol($5.ExternalAgentWireProtocol value) => $_setField(6, value);
+  set wireProtocol($6.ExternalAgentWireProtocol value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasWireProtocol() => $_has(5);
   @$pb.TagNumber(6)
@@ -1623,6 +1803,8 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     $core.int? maxToolIterations,
     $core.bool? supportsAttachments,
     $core.String? defaultLocalEngineId,
+    $core.Iterable<$3.AdvertisedHarnessProfile>? advertisedHarnessProfiles,
+    $core.bool? supportsAgentHarnesses,
   }) {
     final result = WorkerCapabilities._();
     if (models != null) result.models.addAll(models);
@@ -1644,6 +1826,10 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
       result.supportsAttachments = supportsAttachments;
     if (defaultLocalEngineId != null)
       result.defaultLocalEngineId = defaultLocalEngineId;
+    if (advertisedHarnessProfiles != null)
+      result.advertisedHarnessProfiles.addAll(advertisedHarnessProfiles);
+    if (supportsAgentHarnesses != null)
+      result.supportsAgentHarnesses = supportsAgentHarnesses;
     return result;
   }
 
@@ -1677,6 +1863,10 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
     ..aI(10, _omitFieldNames ? '' : 'maxToolIterations')
     ..aOB(11, _omitFieldNames ? '' : 'supportsAttachments')
     ..aOS(12, _omitFieldNames ? '' : 'defaultLocalEngineId')
+    ..pPM<$3.AdvertisedHarnessProfile>(
+        13, _omitFieldNames ? '' : 'advertisedHarnessProfiles',
+        subBuilder: $3.AdvertisedHarnessProfile.$_createMessage)
+    ..aOB(14, _omitFieldNames ? '' : 'supportsAgentHarnesses')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -1806,6 +1996,22 @@ class WorkerCapabilities extends $pb.GeneratedMessage {
   $core.bool hasDefaultLocalEngineId() => $_has(11);
   @$pb.TagNumber(12)
   void clearDefaultLocalEngineId() => $_clearField(12);
+
+  /// Host-configured agent harness profiles this worker can execute.
+  @$pb.TagNumber(13)
+  $pb.PbList<$3.AdvertisedHarnessProfile> get advertisedHarnessProfiles =>
+      $_getList(12);
+
+  /// True when this worker honors AgentJob.agent_harness and validates harness
+  /// egress decisions before spawning or dialing any external harness.
+  @$pb.TagNumber(14)
+  $core.bool get supportsAgentHarnesses => $_getBF(13);
+  @$pb.TagNumber(14)
+  set supportsAgentHarnesses($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasSupportsAgentHarnesses() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearSupportsAgentHarnesses() => $_clearField(14);
 }
 
 class RuntimeWorkerReady extends $pb.GeneratedMessage {
@@ -2761,8 +2967,8 @@ class RuntimeUpdate extends $pb.GeneratedMessage {
   factory RuntimeUpdate({
     RuntimeWorkerReady? workerReady,
     RuntimeHeartbeat? heartbeat,
-    $3.TuringEvent? event,
-    $4.ToolCallBeacon? toolBeacon,
+    $4.TuringEvent? event,
+    $5.ToolCallBeacon? toolBeacon,
     RuntimeRunCompleted? runCompleted,
     RuntimeRunFailed? runFailed,
     RuntimeCancelledAck? runCancelledAck,
@@ -2815,10 +3021,10 @@ class RuntimeUpdate extends $pb.GeneratedMessage {
         subBuilder: RuntimeWorkerReady.$_createMessage)
     ..aOM<RuntimeHeartbeat>(2, _omitFieldNames ? '' : 'heartbeat',
         subBuilder: RuntimeHeartbeat.$_createMessage)
-    ..aOM<$3.TuringEvent>(3, _omitFieldNames ? '' : 'event',
-        subBuilder: $3.TuringEvent.$_createMessage)
-    ..aOM<$4.ToolCallBeacon>(4, _omitFieldNames ? '' : 'toolBeacon',
-        subBuilder: $4.ToolCallBeacon.$_createMessage)
+    ..aOM<$4.TuringEvent>(3, _omitFieldNames ? '' : 'event',
+        subBuilder: $4.TuringEvent.$_createMessage)
+    ..aOM<$5.ToolCallBeacon>(4, _omitFieldNames ? '' : 'toolBeacon',
+        subBuilder: $5.ToolCallBeacon.$_createMessage)
     ..aOM<RuntimeRunCompleted>(5, _omitFieldNames ? '' : 'runCompleted',
         subBuilder: RuntimeRunCompleted.$_createMessage)
     ..aOM<RuntimeRunFailed>(6, _omitFieldNames ? '' : 'runFailed',
@@ -2900,26 +3106,26 @@ class RuntimeUpdate extends $pb.GeneratedMessage {
   RuntimeHeartbeat ensureHeartbeat() => $_ensure(1);
 
   @$pb.TagNumber(3)
-  $3.TuringEvent get event => $_getN(2);
+  $4.TuringEvent get event => $_getN(2);
   @$pb.TagNumber(3)
-  set event($3.TuringEvent value) => $_setField(3, value);
+  set event($4.TuringEvent value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasEvent() => $_has(2);
   @$pb.TagNumber(3)
   void clearEvent() => $_clearField(3);
   @$pb.TagNumber(3)
-  $3.TuringEvent ensureEvent() => $_ensure(2);
+  $4.TuringEvent ensureEvent() => $_ensure(2);
 
   @$pb.TagNumber(4)
-  $4.ToolCallBeacon get toolBeacon => $_getN(3);
+  $5.ToolCallBeacon get toolBeacon => $_getN(3);
   @$pb.TagNumber(4)
-  set toolBeacon($4.ToolCallBeacon value) => $_setField(4, value);
+  set toolBeacon($5.ToolCallBeacon value) => $_setField(4, value);
   @$pb.TagNumber(4)
   $core.bool hasToolBeacon() => $_has(3);
   @$pb.TagNumber(4)
   void clearToolBeacon() => $_clearField(4);
   @$pb.TagNumber(4)
-  $4.ToolCallBeacon ensureToolBeacon() => $_ensure(3);
+  $5.ToolCallBeacon ensureToolBeacon() => $_ensure(3);
 
   @$pb.TagNumber(5)
   RuntimeRunCompleted get runCompleted => $_getN(4);
@@ -3517,7 +3723,7 @@ class RuntimeCommand extends $pb.GeneratedMessage {
     RuntimeRunCancelled? runCancelled,
     RuntimeApprovalUpdated? approvalUpdated,
     RuntimeShutdownRequested? shutdownRequested,
-    $4.ToolPolicyDecision? toolPolicyDecision,
+    $5.ToolPolicyDecision? toolPolicyDecision,
     RuntimeMcpRegistryChanged? mcpRegistryChanged,
     RuntimeApprovalResumeAccepted? approvalResumeAccepted,
   }) {
@@ -3573,8 +3779,8 @@ class RuntimeCommand extends $pb.GeneratedMessage {
     ..aOM<RuntimeShutdownRequested>(
         5, _omitFieldNames ? '' : 'shutdownRequested',
         subBuilder: RuntimeShutdownRequested.$_createMessage)
-    ..aOM<$4.ToolPolicyDecision>(6, _omitFieldNames ? '' : 'toolPolicyDecision',
-        subBuilder: $4.ToolPolicyDecision.$_createMessage)
+    ..aOM<$5.ToolPolicyDecision>(6, _omitFieldNames ? '' : 'toolPolicyDecision',
+        subBuilder: $5.ToolPolicyDecision.$_createMessage)
     ..aOM<RuntimeMcpRegistryChanged>(
         7, _omitFieldNames ? '' : 'mcpRegistryChanged',
         subBuilder: RuntimeMcpRegistryChanged.$_createMessage)
@@ -3681,15 +3887,15 @@ class RuntimeCommand extends $pb.GeneratedMessage {
   RuntimeShutdownRequested ensureShutdownRequested() => $_ensure(4);
 
   @$pb.TagNumber(6)
-  $4.ToolPolicyDecision get toolPolicyDecision => $_getN(5);
+  $5.ToolPolicyDecision get toolPolicyDecision => $_getN(5);
   @$pb.TagNumber(6)
-  set toolPolicyDecision($4.ToolPolicyDecision value) => $_setField(6, value);
+  set toolPolicyDecision($5.ToolPolicyDecision value) => $_setField(6, value);
   @$pb.TagNumber(6)
   $core.bool hasToolPolicyDecision() => $_has(5);
   @$pb.TagNumber(6)
   void clearToolPolicyDecision() => $_clearField(6);
   @$pb.TagNumber(6)
-  $4.ToolPolicyDecision ensureToolPolicyDecision() => $_ensure(5);
+  $5.ToolPolicyDecision ensureToolPolicyDecision() => $_ensure(5);
 
   @$pb.TagNumber(7)
   RuntimeMcpRegistryChanged get mcpRegistryChanged => $_getN(6);

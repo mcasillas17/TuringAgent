@@ -132,6 +132,7 @@ const RoutingRequirementKind$json = {
     {'1': 'ROUTING_REQUIREMENT_KIND_REASONING', '2': 12},
     {'1': 'ROUTING_REQUIREMENT_KIND_MAX_OUTPUT', '2': 13},
     {'1': 'ROUTING_REQUIREMENT_KIND_LOCAL_ENGINE', '2': 14},
+    {'1': 'ROUTING_REQUIREMENT_KIND_AGENT_HARNESS', '2': 15},
   ],
 };
 
@@ -148,7 +149,8 @@ final $typed_data.Uint8List routingRequirementKindDescriptor = $convert.base64De
     'RU5UX0tJTkRfTU9EQUxJVFkQChIpCiVST1VUSU5HX1JFUVVJUkVNRU5UX0tJTkRfVE9PTF9DQU'
     'xMSU5HEAsSJgoiUk9VVElOR19SRVFVSVJFTUVOVF9LSU5EX1JFQVNPTklORxAMEicKI1JPVVRJ'
     'TkdfUkVRVUlSRU1FTlRfS0lORF9NQVhfT1VUUFVUEA0SKQolUk9VVElOR19SRVFVSVJFTUVOVF'
-    '9LSU5EX0xPQ0FMX0VOR0lORRAO');
+    '9LSU5EX0xPQ0FMX0VOR0lORRAOEioKJlJPVVRJTkdfUkVRVUlSRU1FTlRfS0lORF9BR0VOVF9I'
+    'QVJORVNTEA8=');
 
 @$core.Deprecated('Use localEngineKindDescriptor instead')
 const LocalEngineKind$json = {
@@ -1062,6 +1064,49 @@ const RemoteEgressDisclosure$json = {
       '6': '.turing.v1.AttachmentEgressDisclosure',
       '10': 'attachments'
     },
+    {'1': 'agent_harness_id', '3': 20, '4': 1, '5': 9, '10': 'agentHarnessId'},
+    {
+      '1': 'agent_harness_vendor',
+      '3': 21,
+      '4': 1,
+      '5': 9,
+      '10': 'agentHarnessVendor'
+    },
+    {
+      '1': 'agent_harness_profile_id',
+      '3': 22,
+      '4': 1,
+      '5': 9,
+      '10': 'agentHarnessProfileId'
+    },
+    {
+      '1': 'agent_harness_governance_mode',
+      '3': 23,
+      '4': 1,
+      '5': 9,
+      '10': 'agentHarnessGovernanceMode'
+    },
+    {
+      '1': 'agent_harness_ephemeral_session',
+      '3': 24,
+      '4': 1,
+      '5': 8,
+      '10': 'agentHarnessEphemeralSession'
+    },
+    {
+      '1': 'agent_harness_mcp_bridge_enabled',
+      '3': 25,
+      '4': 1,
+      '5': 8,
+      '10': 'agentHarnessMcpBridgeEnabled'
+    },
+    {
+      '1': 'agent_harness_transport',
+      '3': 26,
+      '4': 1,
+      '5': 9,
+      '10': 'agentHarnessTransport'
+    },
   ],
 };
 
@@ -1087,7 +1132,14 @@ final $typed_data.Uint8List remoteEgressDisclosureDescriptor = $convert.base64De
     'VlcnMYESADKAsyIy50dXJpbmcudjEuQTJhUGVlckVncmVzc0Rlc3RpbmF0aW9uUghhMmFQZWVy'
     'cxI9ChtyZW1vdGVfbWNwX2RlZmVycmVkX3BvbGxpbmcYEiABKAhSGHJlbW90ZU1jcERlZmVycm'
     'VkUG9sbGluZxJHCgthdHRhY2htZW50cxgTIAEoCzIlLnR1cmluZy52MS5BdHRhY2htZW50RWdy'
-    'ZXNzRGlzY2xvc3VyZVILYXR0YWNobWVudHM=');
+    'ZXNzRGlzY2xvc3VyZVILYXR0YWNobWVudHMSKAoQYWdlbnRfaGFybmVzc19pZBgUIAEoCVIOYW'
+    'dlbnRIYXJuZXNzSWQSMAoUYWdlbnRfaGFybmVzc192ZW5kb3IYFSABKAlSEmFnZW50SGFybmVz'
+    'c1ZlbmRvchI3ChhhZ2VudF9oYXJuZXNzX3Byb2ZpbGVfaWQYFiABKAlSFWFnZW50SGFybmVzc1'
+    'Byb2ZpbGVJZBJBCh1hZ2VudF9oYXJuZXNzX2dvdmVybmFuY2VfbW9kZRgXIAEoCVIaYWdlbnRI'
+    'YXJuZXNzR292ZXJuYW5jZU1vZGUSRQofYWdlbnRfaGFybmVzc19lcGhlbWVyYWxfc2Vzc2lvbh'
+    'gYIAEoCFIcYWdlbnRIYXJuZXNzRXBoZW1lcmFsU2Vzc2lvbhJGCiBhZ2VudF9oYXJuZXNzX21j'
+    'cF9icmlkZ2VfZW5hYmxlZBgZIAEoCFIcYWdlbnRIYXJuZXNzTWNwQnJpZGdlRW5hYmxlZBI2Ch'
+    'dhZ2VudF9oYXJuZXNzX3RyYW5zcG9ydBgaIAEoCVIVYWdlbnRIYXJuZXNzVHJhbnNwb3J0');
 
 @$core.Deprecated('Use attachmentEgressDisclosureDescriptor instead')
 const AttachmentEgressDisclosure$json = {
@@ -1464,6 +1516,49 @@ const RunEgressDecision$json = {
       '5': 5,
       '10': 'fileAttachmentCount'
     },
+    {'1': 'agent_harness_id', '3': 27, '4': 1, '5': 9, '10': 'agentHarnessId'},
+    {
+      '1': 'agent_harness_vendor',
+      '3': 28,
+      '4': 1,
+      '5': 9,
+      '10': 'agentHarnessVendor'
+    },
+    {
+      '1': 'agent_harness_profile_id',
+      '3': 29,
+      '4': 1,
+      '5': 9,
+      '10': 'agentHarnessProfileId'
+    },
+    {
+      '1': 'agent_harness_governance_mode',
+      '3': 30,
+      '4': 1,
+      '5': 9,
+      '10': 'agentHarnessGovernanceMode'
+    },
+    {
+      '1': 'agent_harness_ephemeral_session',
+      '3': 31,
+      '4': 1,
+      '5': 8,
+      '10': 'agentHarnessEphemeralSession'
+    },
+    {
+      '1': 'agent_harness_mcp_bridge_enabled',
+      '3': 32,
+      '4': 1,
+      '5': 8,
+      '10': 'agentHarnessMcpBridgeEnabled'
+    },
+    {
+      '1': 'agent_harness_transport',
+      '3': 33,
+      '4': 1,
+      '5': 9,
+      '10': 'agentHarnessTransport'
+    },
   ],
 };
 
@@ -1495,7 +1590,14 @@ final $typed_data.Uint8List runEgressDecisionDescriptor = $convert.base64Decode(
     'ABKAlSHWF0dGFjaG1lbnRTbmFwc2hvdEZpbmdlcnByaW50EjQKFmltYWdlX2F0dGFjaG1lbnRf'
     'Y291bnQYGCABKAVSFGltYWdlQXR0YWNobWVudENvdW50EjQKFmF1ZGlvX2F0dGFjaG1lbnRfY2'
     '91bnQYGSABKAVSFGF1ZGlvQXR0YWNobWVudENvdW50EjIKFWZpbGVfYXR0YWNobWVudF9jb3Vu'
-    'dBgaIAEoBVITZmlsZUF0dGFjaG1lbnRDb3VudA==');
+    'dBgaIAEoBVITZmlsZUF0dGFjaG1lbnRDb3VudBIoChBhZ2VudF9oYXJuZXNzX2lkGBsgASgJUg'
+    '5hZ2VudEhhcm5lc3NJZBIwChRhZ2VudF9oYXJuZXNzX3ZlbmRvchgcIAEoCVISYWdlbnRIYXJu'
+    'ZXNzVmVuZG9yEjcKGGFnZW50X2hhcm5lc3NfcHJvZmlsZV9pZBgdIAEoCVIVYWdlbnRIYXJuZX'
+    'NzUHJvZmlsZUlkEkEKHWFnZW50X2hhcm5lc3NfZ292ZXJuYW5jZV9tb2RlGB4gASgJUhphZ2Vu'
+    'dEhhcm5lc3NHb3Zlcm5hbmNlTW9kZRJFCh9hZ2VudF9oYXJuZXNzX2VwaGVtZXJhbF9zZXNzaW'
+    '9uGB8gASgIUhxhZ2VudEhhcm5lc3NFcGhlbWVyYWxTZXNzaW9uEkYKIGFnZW50X2hhcm5lc3Nf'
+    'bWNwX2JyaWRnZV9lbmFibGVkGCAgASgIUhxhZ2VudEhhcm5lc3NNY3BCcmlkZ2VFbmFibGVkEj'
+    'YKF2FnZW50X2hhcm5lc3NfdHJhbnNwb3J0GCEgASgJUhVhZ2VudEhhcm5lc3NUcmFuc3BvcnQ=');
 
 @$core.Deprecated('Use agentDescriptorDescriptor instead')
 const AgentDescriptor$json = {

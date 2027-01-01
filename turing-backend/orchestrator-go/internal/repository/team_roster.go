@@ -42,7 +42,7 @@ type TeamRosterEntry struct {
 // memoryPolicy.ExternalDelegation AND covered by an egress decision that names
 // team/team.delegate. Direct OpenAI runs never carry a roster.
 func teamRosterForRoute(input EnqueueUserMessageInput, route RoutingRequirements, memoryPolicy EffectiveMemoryPolicy) []TeamRosterEntry {
-	if len(input.TeamRoster) == 0 {
+	if len(input.TeamRoster) == 0 || route.AgentHarness {
 		return nil
 	}
 	if route.ModelProvider == "openai_compatible" {

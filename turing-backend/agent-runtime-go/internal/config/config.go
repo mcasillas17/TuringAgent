@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/harness"
 	"github.com/mcasillas17/TuringAgent/turing-backend/agent-runtime-go/internal/llm"
 	"github.com/mcasillas17/TuringAgent/turing-backend/internal/egress"
 	"github.com/mcasillas17/TuringAgent/turing-backend/mcpwire"
@@ -100,7 +101,10 @@ type Config struct {
 	// This is the only place a third-party key exists in the whole system: it
 	// is never written to SQLite, never crosses the orchestrator, and never
 	// reaches a client.
-	AgentAPIKeys            map[string]string
+	AgentAPIKeys map[string]string
+	// HarnessProfiles holds optional host-operator-configured external agent
+	// harness profiles loaded from TURING_HARNESS_PROFILES_JSON (empty by default).
+	HarnessProfiles         []harness.Profile
 	MCPSystemBaseURL        string
 	MCPFilesBaseURL         string
 	MCPSystemToken          string
@@ -266,6 +270,10 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	harnessProfiles, err := harness.ParseProfilesJSON(getenv("TURING_HARNESS_PROFILES_JSON"))
+	if err != nil {
+		return Config{}, fmt.Errorf("TURING_HARNESS_PROFILES_JSON: %w", err)
+	}
 	return Config{
 		OrchestratorGRPCAddr:      grpcAddr(getenv),
 		RuntimeToken:              runtimeToken,
@@ -288,6 +296,7 @@ func LoadFromEnv(getenv func(string) string) (Config, error) {
 		OpenAIMaxOutputTokens:     openAIMaxOutputTokens,
 		OpenAIVisionEnabled:       openAIVisionEnabled,
 		AgentAPIKeys:              agentAPIKeys,
+		HarnessProfiles:           harnessProfiles,
 		MCPSystemBaseURL:          mcpSystemBaseURL,
 		MCPFilesBaseURL:           mcpFilesBaseURL,
 		MCPSystemToken:            getenv("MCP_SYSTEM_TOKEN_GENERAL"),
