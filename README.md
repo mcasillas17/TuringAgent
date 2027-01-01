@@ -61,7 +61,7 @@ powers Turing itself — concurrent local engines (DS4, Ollama, local
 OpenAI-compatible) with zero remote egress, cloud LLM APIs (Anthropic, OpenAI,
 Google Gemini, xAI, Other), and opt-in external agent harnesses
 (`TURING_AGENT_HARNESS_ENABLED=true`, Claude/Codex/Copilot/Antigravity/ACP via
-`AgentHarnessService`, `./turing harness detect`, and
+`AgentHarnessService`, `./turing harness detect`, `./turing harness status`, and
 `cmd/turing-harness-worker`) — while **Agents** manages Turing's specialist
 team (enablement and revision-bound grants; delegation is off by default and
 experimental) and integrations with other standalone agents (A2A peers, OpenAI
@@ -281,12 +281,18 @@ an engine running on the host; `./turing status` rejects loopback engine URLs
 rather than claiming the containers can reach them.
 On Linux, `host.docker.internal` is the Docker bridge's gateway, so the
 engine must listen there, not only on `127.0.0.1`; avoid `0.0.0.0` on a
-shared network. The app's model picker shows the local route as
-`Local · <engine>`, and Settings names the engine and model serving it.
-`./turing engine detect` shows which engine suits your machine and which are
-answering; [Local inference engines](docs/architecture/local-engines.md) has the
-recommendation table, the Linux networking, and what `./turing engine check`
-proves.
+shared network. In the app, **Providers** lists **Local Model Providers**
+(DS4, Ollama, local OpenAI-compatible), **Cloud Model Providers** (Anthropic,
+OpenAI, Google Gemini, xAI, Other), and opt-in **Cloud Agent Providers
+(Harnesses)**; **Settings** picks the default provider across available local
+engines (`Local · runs on this machine` / `Local · <engine>`) and the
+OpenAI-compatible cloud fallback; and each conversation's route bar switches
+per conversation between local engines (`Turing (<engine>) — this conversation
+stays on your machine`), Cloud Model Providers, and enabled Cloud Agent
+Harnesses. `./turing engine detect` shows which engine suits your machine and
+which are answering; [Local inference engines](docs/architecture/local-engines.md)
+has the recommendation table, the Linux networking, and what
+`./turing engine check [--engine ollama|ds4|openai|all]` proves.
 
 ## Install and run
 
@@ -441,7 +447,7 @@ your `PATH` to run it from anywhere. `./turing help` prints the full usage.
 | `./turing stop` | Stops Turing. It stays stopped after a reboot. |
 | `./turing restart [--build] [--yes]` | Stops, then starts. This ends a reply in progress, so it asks first. |
 | `./turing logs [service] [-f]` | Shows a service's recent log; `-f` follows it. The service is `orchestrator`, `runtime`, `files` or `system`; the default is all four. |
-| `./turing status` | One-screen health report. It never prints a secret, and exits 1 when a check fails. |
+| `./turing status` | One-screen health report, including primary (`Engine`) and configured secondary (`Engine (<engine>)`) local engines plus a secret-free `Harnesses` line. It never prints a secret, and exits 1 when a check fails. |
 | `./turing doctor` | First-run local-readiness preflight checking Docker/Colima, Compose v2, `.env` permissions/keys, bind-source directory hygiene, and local inference engine & model pull status, printing copy-pasteable fix commands and exiting 1 when action is needed (never opens SQLite). |
 | `./turing connect [--rotate-key] [--yes]` | Shows the backend URL and the key for the app. `--rotate-key` makes a new key and, when you agree, applies it by restarting the orchestrator. `scripts/rotate-client-key.sh` now calls this. |
 | `./turing config` | Changes settings from a menu, at a terminal. |
@@ -449,8 +455,9 @@ your `PATH` to run it from anywhere. `./turing help` prints the full usage.
 | `./turing config set KEY [VALUE]`, `unset KEY` | Changes one setting, as described below. `--no-apply` saves without restarting, and `--yes` answers the questions. `KEY` may be `TURING_AGENT_API_KEYS.<name>` for one agent's key. |
 | `./turing engine detect [--url URL]` | Shows this machine's memory and GPU, the local model engines that answer on it, and the one Turing recommends. It changes nothing. `--url` also asks that address; `localhost` and `127.0.0.1` become `host.docker.internal`, which is how the containers name this machine. |
 | `./turing engine use <ollama\|ds4\|openai> [--url URL] [--model M] [--context N] [--label L] [--api-key-stdin] [--yes] [--no-apply]` | Points Turing at a local engine, saved and applied as `config set` does, then runs `engine check`. `openai` needs `--url` and `--model`, while `ollama` and `ds4` use defaults when omitted. The engine's API key is never taken on the command line: `--api-key-stdin` reads it from standard input, or asks with typing hidden at a terminal. |
-| `./turing engine check` | Proves the configured engine works for Turing from inside the runtime: it answers, lists the model, streams a reply and calls a tool. |
+| `./turing engine check [--engine ollama\|ds4\|openai\|all]` | Proves a configured local engine works for Turing from inside the runtime (`TURING_CHECK_ENGINE_ID`): it answers, lists the model, streams a reply and calls a tool. `--engine` targets one configured engine or `all` configured engines (default is the primary local engine). |
 | `./turing harness detect [--json]` | Discovers installed external agent harness CLIs (`claude`, `codex`, `copilot`, `antigravity`) on this machine without executing them and prints example `TURING_HARNESS_PROFILES_JSON` configuration. |
+| `./turing harness status` | Shows external agent harness routing state (`Routing:`), validates configured profiles (`Profiles:`) and loopback MCP bridge settings (`MCP bridge:`) without printing secrets, and cross-references installed host CLIs (`Host CLIs:`) on `PATH`. |
 | `./turing export --out PATH [--session ID] [--no-sessions] [--no-memory] [--include-inbox]` | Streams allowlisted active chat sessions, user/assistant messages, and confined memory vault files to a private (0600) open JSONL file without credentials, tokens, or approval identifiers. |
 | `./turing backup [create\|list\|verify [BACKUP]]` | Creates a WAL-aware verified backup under `data/backups/`, lists managed backups offline, or verifies a backup directory read-only. |
 | `./turing restore <BACKUP> [--yes]` | Verifies a managed backup and atomically restores `data/turing.db` while Turing is stopped, saving any existing database aside first. |
@@ -495,11 +502,13 @@ client, for its health check.
   switches. Without a terminal and without `--yes`, `setup` exits 2. The remote
   model's key is read with typing hidden, or with `--remote-key-stdin`.
 - **`engine check` is the only check that uses the network, and only to reach
-  the configured engine.** The runtime's `check-engine` runs four steps in a
-  one-off runtime container (reachable, model present, streaming, tool
-  calling), sends a fixed prompt and no user data, and never contacts the
-  orchestrator. `check-config` makes no request at all. Its steps and what each
-  failure means are in
+  the configured local engine(s).** The runtime's `check-engine` runs four
+  steps in a one-off runtime container (reachable, model present, streaming,
+  tool calling), sends a fixed prompt and no user data, and never contacts the
+  orchestrator. Pass `--engine ollama|ds4|openai|all` (setting
+  `TURING_CHECK_ENGINE_ID`) to target a specific configured local engine or
+  every configured local engine. `check-config` makes no request at all. Its
+  steps and what each failure means are in
   [Local inference engines](docs/architecture/local-engines.md).
 - **Exit codes:** 0 on success, 1 on a failure or a refusal, 2 for a usage
   error.
@@ -620,10 +629,12 @@ Common values:
 | `TURING_QUEUE_TIMEOUT_POLICY` | What happens when a queue bound is reached: `fail` (default) or `cancel`. Both are final; there is no paused state to resume from |
 | `HOST_UID` / `HOST_GID` | Current canonical non-root host IDs, managed by `init.sh` and overridden safely by `scripts/compose.sh` at launch |
 | `ORCHESTRATOR_GRPC_ADDR` | Internal orchestrator gRPC address, usually `turing-orchestrator:3001` |
-| `TURING_LOCAL_ENGINE` | The local route's engine protocol: `ollama` (default) or `openai`, for any OpenAI-compatible server on this machine. Inference alone needs no remote-egress consent; enabled remote MCP, connected-account, or web tools still make each send ask. Any other engine value stops startup |
+| `TURING_LOCAL_ENGINE` | The primary local route's engine: `ollama` (default), `ds4`, or `openai`, for any OpenAI-compatible server on this machine. Inference alone needs no remote-egress consent; enabled remote MCP, connected-account, or web tools still make each send ask. Any other engine value stops startup |
 | `TURING_WEB_ENABLED` / `TURING_WEB_SEARCH_PROVIDER` / `TURING_WEB_SEARCH_ENDPOINT` / `TURING_WEB_SEARCH_API_KEY` | Orchestrator-owned `web.fetch` and `web.search` tools (default off; reserved pseudo-server name `web`). `web.fetch` enforces HTTPS-only, public-IP SSRF checks on every hop, domain allow/deny rules (`TURING_WEB_ALLOWED_DOMAINS`, `TURING_WEB_DENIED_DOMAINS`), size/timeout caps (`TURING_WEB_MAX_RESPONSE_BYTES`, `TURING_WEB_TIMEOUT_MS`), HTML sanitization, and per-call untrusted framing (`WEB_FETCH`). `web.search` supports `brave`, `tavily`, or `generic` HTTPS providers with credentials kept strictly in the orchestrator and redacted from outputs. Both default to `approval_required` (changeable via `UpdateToolPolicyByName`) and require per-run or per-delegation remote-egress consent |
-| `TURING_LOCAL_ENGINE_URL` / `TURING_LOCAL_MODEL` | The engine's address and the local model. The URL must use localhost, `host.docker.internal`, or a loopback IP literal; anything else is refused rather than treated as local. For `ollama` it defaults to `http://host.docker.internal:11434`; for `openai` it is required and is the base the API hangs off, such as `http://host.docker.internal:8000/v1`. Replaces `OLLAMA_BASE_URL` / `OLLAMA_MODEL`, which still work while the new key is empty and are logged as deprecated |
-| `TURING_LOCAL_ENGINE_API_KEY` / `TURING_LOCAL_ENGINE_LABEL` | A bearer value for a server that wants one (`openai` only; refused for `ollama`), and the engine's display name, such as `ds4` (default `Ollama` or `OpenAI-compatible`; 1–64 printable bytes). The label is shown in the app and never routed on |
+| `TURING_LOCAL_ENGINE_URL` / `TURING_LOCAL_MODEL` | The primary engine's address and local model. The URL must use localhost, `host.docker.internal`, or a loopback IP literal; anything else is refused rather than treated as local. Defaults to `http://host.docker.internal:11434` / `qwen2.5:7b` for `ollama` and `http://host.docker.internal:8000/v1` / `deepseek-chat` for `ds4`; required for `openai`. Replaces `OLLAMA_BASE_URL` / `OLLAMA_MODEL`, which still work while the new key is empty and are logged as deprecated |
+| `TURING_LOCAL_ENGINE_API_KEY` / `TURING_LOCAL_ENGINE_LABEL` | A bearer value for a server that wants one (`ds4` or `openai` only; refused for `ollama`), and the engine's display name, such as `ds4` (default `Ollama`, `ds4`, or `OpenAI-compatible`; 1–64 printable bytes). The label is shown in the app and never routed on |
+| `TURING_DS4_*` / `TURING_OLLAMA_*` | Optional concurrent secondary local engines alongside the primary engine (`TURING_DS4_URL`, `TURING_DS4_MODEL`, `TURING_DS4_API_KEY`, context/output/vision overrides; or `TURING_OLLAMA_URL`, `TURING_OLLAMA_MODEL`, context/output/vision overrides). Selectable per conversation with zero remote-egress consent and checked via `./turing status` and `./turing engine check --engine <id\|all>` |
+| `TURING_AGENT_HARNESS_ENABLED` / `TURING_HARNESS_PROFILES_JSON` / `TURING_HARNESS_MCP_BRIDGE_{URL,TOKEN,ALLOWED_TOOLS}` | Opt-in external agent harnesses (default `false`; orchestrator-only flag, runtime/host-worker-only profile allowlist). Optional local Turing MCP bridge on both `agent-runtime-go` and `cmd/turing-harness-worker` requires all three `TURING_HARNESS_MCP_BRIDGE_*` variables whenever any one is set (use `http://host.docker.internal:<port>/...` for the Compose runtime or `http://127.0.0.1:<port>/...` for the host worker, plus a non-empty bearer token and explicit comma-separated tool allowlist) and fails closed if partial or invalid. Inspect with `./turing harness status` and see [External agent harness providers](docs/architecture/agent-harnesses.md) |
 | `OLLAMA_KEEP_ALIVE` | How long Ollama holds the model in memory after a reply (default `2m`). Accepts a duration (`30s`, `2m`) or whole seconds (`-1` = forever); integer spellings are canonicalized before JSON encoding. Sent per request, so it does not depend on Ollama's own env var. Keep it above `TURING_APPROVAL_WAIT_TIMEOUT_MS` or the model unloads mid-run |
 | `TURING_LOCAL_CONTEXT_WINDOW_TOKENS` | Local context cap and advertised routing ceiling (default `32768`; replaces `OLLAMA_CONTEXT_WINDOW_TOKENS`). Must be `1`–`16777216`; invalid values fail startup. On Ollama every request sends an explicit `options.num_ctx` rounded up to a stable power-of-two bucket covering admitted prompt bytes plus output reserve, never above this cap. Small requests avoid the maximum allocation, nearby turns reuse the same runner, and the runtime never relies on the host default. For an OpenAI-compatible engine keep it at or below the context the server was started with |
 | `TURING_LOCAL_MAX_OUTPUT_TOKENS` | Answer reservation inside the local window (default `2048`; replaces `OLLAMA_MAX_OUTPUT_TOKENS`). Must be positive and smaller than the window; sent as Ollama's `options.num_predict` or an OpenAI-compatible engine's `max_tokens`. A `length` stop emits a durable run notice |
@@ -681,8 +692,17 @@ go build -o ./turing-acp ./turing-backend/cmd/turing-acp
 `::1`, or `localhost`), authenticates with `TURING_ACP_TOKEN` (including a
 `SEC-001` scoped device token), `TURING_CLIENT_API_KEY`, `--token-file`, or
 `--env-file`, and never imports SQLite or widens workspace roots, MCP servers,
-approvals, or `TUR-003` remote egress disclosure. Closing the editor tears
-down only the local stream subscription without cancelling durable runs.
+approvals, or `TUR-003` remote egress disclosure. On remote-egress challenges
+(`-32010`), `turing-acp` projects `externalAgentId` for Cloud Model Providers
+and all 7 harness identity, governance, bridge, and ephemeral-session fields
+(`agentHarnessId`, `agentHarnessVendor`, `agentHarnessTransport`,
+`agentHarnessProfileId`, `agentHarnessGovernanceMode`,
+`agentHarnessEphemeralSession`, `agentHarnessMcpBridgeEnabled`) for Cloud Agent
+Harnesses alongside the core challenge, destination, `dataCategories`, and
+`selectedTools` fields (per-item memory, skill, MCP, integration, web, webhook,
+A2A, and attachment details are surfaced only via `dataCategories`). Closing
+the editor tears down only the local stream subscription without cancelling
+durable runs.
 
 ## Troubleshooting
 
@@ -746,6 +766,9 @@ or migration.
 - [Stable session title lifecycle](docs/architecture/session-titles.md)
 - [Session lifecycle and pagination](docs/architecture/session-lifecycle.md)
 - [Audit read API](docs/architecture/audit-read-api.md)
+- [Providers, external agent harnesses, and other-agent integrations](docs/architecture/providers-and-harnesses.md)
+- [Local inference engines](docs/architecture/local-engines.md)
+- [External agent harness providers](docs/architecture/agent-harnesses.md)
 - [Remote-provider egress policy](docs/architecture/remote-egress-policy.md)
 - [MCP security and approval flow](docs/mcp-security-and-integration.md)
 - [Flutter client guide](turing-client/turing_app/README.md)

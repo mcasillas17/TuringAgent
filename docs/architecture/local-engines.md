@@ -129,13 +129,32 @@ same change, then `./turing engine check`.
 
 ## Proving an engine: `./turing engine check`
 
-`./turing engine check` runs the runtime's `check-engine` subcommand in a
-one-off runtime container (`compose run --rm --no-deps`), so the probe uses the
-real configuration, the container's network and the production provider code.
-It needs Docker, and it runs only in an image whose `org.turing.checks` label
-lists `engine`; an older image is told to run `./turing start --build` first,
-because an image that predates the check would ignore the argument and start
-the service.
+`./turing engine check [--engine ollama|ds4|openai|all]` runs the runtime's
+`check-engine` subcommand in a one-off runtime container
+(`compose run --rm --no-deps`), so the probe uses the real configuration, the
+container's network and the production provider code. It needs Docker, and it
+runs only in an image whose `org.turing.checks` label lists `engine`; an older
+image is told to run `./turing start --build` first, because an image that
+predates the check would ignore the argument and start the service.
+
+By default (without `--engine`), it checks the primary local engine
+(`TURING_LOCAL_ENGINE`). Passing `--engine <ollama|ds4|openai|all>` forwards
+`-e TURING_CHECK_ENGINE_ID=<target>` to the one-off runtime container so you
+can verify a specific configured local engine — including a secondary
+`TURING_DS4_URL` or `TURING_OLLAMA_URL` engine using its own `TURING_DS4_*` /
+`TURING_OLLAMA_*` keys — or every configured local engine in deterministic
+order (`all`, checking the default engine first and then secondary engines).
+When `TURING_CHECK_ENGINE_ID` is set, `check-engine` prints a
+`==> Checking local engine <id> (<default|secondary>, <url>, model <model>)`
+header before each engine's steps; in `all` mode, a failing engine prints
+`FAILED: ...` and the remaining engines still run before exiting 1. When
+`--engine` is passed, `./turing engine check` verifies that expected header is
+present when the container exits 0 so an older runtime image that ignores
+`TURING_CHECK_ENGINE_ID` (and passes on the primary engine) fails with
+`the images predate check-engine; run ./turing start --build first` instead of
+falsely reporting the targeted engine passed (on a failure, confirm the
+`==> Checking local engine <id>` header is present to be sure the image
+honoured `--engine`).
 
 The probe sends a fixed prompt and no user data, and it never dials the
 orchestrator. **`check-engine` is the only check that uses the network, and
@@ -156,13 +175,25 @@ large model may still be loading when the first completion arrives.
 Each passed step prints `N/4 <name>: ok` on stdout, with its note in
 parentheses when it has one. A failure is one sentence on stderr, naming the
 step, the reason and what to change, and exits 1:
-`step N/4 (<name>) failed: <reason>; <what to change>`. When all four pass the
-output ends with `the engine is usable for Turing`.
+`step N/4 (<name>) failed: <reason>; <what to change>` (prefixed with
+`engine <id>: ` when `--engine` / `TURING_CHECK_ENGINE_ID` is set, with `all`
+printing one prefixed failure line per failing engine). Secondary engines
+report their own `TURING_DS4_*` / `TURING_OLLAMA_*` setting names in step
+notes and failure messages (for example,
+`TURING_DS4_MODEL is not listed; treating it as an alias`). When all four pass
+the output ends with `the engine is usable for Turing`.
 
-`./turing engine check` exits 0 when the engine is usable and 1 when a step
-failed or the check could not run (Docker is not running, or the image predates
-`check-engine`). `./turing status` lists the engine's models from the host, but
-only `engine check` proves the engine works for Turing from inside the runtime.
+`./turing engine check [--engine ollama|ds4|openai|all]` exits 0 when every
+targeted engine is usable, 1 when a step failed, a targeted engine is not
+configured, or the check could not run (Docker is not running, or the image
+predates `check-engine` / `TURING_CHECK_ENGINE_ID`), and 2 on invalid CLI
+usage. `./turing status` lists the primary engine's models (`Engine`) and any
+configured secondary local engines (`Engine (ds4)` / `Engine (ollama)`) from
+the host — failing status when the primary engine (including the default
+Ollama) or any configured secondary engine is unreachable, and pointing each
+secondary engine at `./turing engine check --engine <engine>` —
+but only `engine check` proves an engine works for Turing from inside the
+runtime.
 
 A check never blocks startup. After `engine use`, `config set` of a local-engine
 setting and `setup`, the check runs once Turing is healthy; when it fails, the
@@ -211,7 +242,16 @@ running yet, so the output says to run it after `./turing start`.
   `default_local_engine_id`); the app's **Providers** page displays available
   local engines, and each conversation can pin its local engine via
   `SessionService.SetSessionLocalEngine` (`0066_session_local_engine.sql`) or
-  the conversation route bar with zero remote egress consent.
+  the conversation route bar with zero remote egress consent. Delegation and
+  deferred-MCP continuations preserve a conversation's pinned
+  `local_engine_id` so follow-up replies stay on the pinned local engine, and
+  per-session pin transitions emit content-free `session.local_engine.set` /
+  `session.local_engine.cleared` audit rows (see
+  [Audit Read API](audit-read-api.md)). Use
+  `./turing engine check --engine all` (or `--engine ds4` / `--engine ollama`)
+  to verify each configured local engine from inside the runtime, and
+  `./turing status` to inspect `Engine` and `Engine (<secondary>)` reachability
+  from the host.
 - **`./turing config set TURING_LOCAL_MODEL <model>`** (or another `TURING_LOCAL_*`
   key) changes one setting, then proves the engine the same way. Setting
   `TURING_LOCAL_ENGINE` or `TURING_LOCAL_ENGINE_URL` keeps the saved key only

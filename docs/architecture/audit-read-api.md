@@ -429,6 +429,8 @@ else in the JSON object is silently ignored, whatever the action:
 | `attachment.uploaded`, `attachment.deleted`, `attachment.expired`, `attachment.cleanup.failed` | phase (`kind`, rendered as "Attachment kind" in Flutter), method (`mimeType` on `uploaded`, rendered as "MIME type" in Flutter), status (`retention` on `uploaded`/`expired` rendered as "Retention" in Flutter; `state` on `cleanup.failed`), error code (`errorCode` on `cleanup.failed`) — never filenames, storage paths, transcripts, or raw bytes |
 | `reminder.created`, `reminder.updated`, `reminder.snoozed`, `reminder.completed`, `reminder.cancelled`, `reminder.deleted` | phase (`timezone`, rendered as "Timezone" in Flutter for `created`/`updated`), status (`channel_targeted` / `in_app_only` on `created`; `snoozed` / `completed` / `cancelled` when `stateVersion` is present); `reminder.deleted` is metadata only — never reminder title or body prose |
 | `local_import.committed`, `local_import.item_promoted`, `local_import.rolled_back` | method (`format` on `committed`, rendered as "Import format" in Flutter), request id (`importId` on `item_promoted`, rendered as "Import ID" in Flutter), status (`rolled_back` on `rolled_back`) — never imported source identity or item prose |
+| `agent_harness.created`, `agent_harness.updated`, `agent_harness.deleted`, `session.agent_harness.set`, `session.agent_harness.cleared` | provider (`vendor`, rendered as "Harness vendor" in Flutter), server name (`profileId`, rendered as "Host profile" in Flutter), status (`governanceMode`, rendered as "Governance mode" in Flutter) — `agent_harness.deleted` and `session.agent_harness.cleared` write `{}` on the current write path (metadata-only `PRESENT`); payload keys `transport`, `harnessId` (on `session.agent_harness.set`), `enabled`, command arguments, prompts, and credentials are never projected (for `agent_harness.*` rows the harness ID is in `target`; for `session.agent_harness.*` rows the session ID is in `target`). Rendered under the **Agent harness** family in Flutter ("Agent harness created", "Agent harness updated", "Agent harness deleted", "Conversation routed to agent harness", "Conversation agent harness cleared"). |
+| `session.local_engine.set`, `session.local_engine.cleared` | provider (`provider`, rendered as "Local engine" in Flutter — canonical local engine ID such as `ds4`, `ollama`, or `openai`); `session.local_engine.cleared` writes `{}` on the current write path (metadata-only `PRESENT`). Rendered under the **Local engine** family in Flutter ("Conversation local engine set", "Conversation local engine cleared"). |
 | `server.settings.updated` | phase (`group`), scopes (`changedFields` — rendered as "Changed fields" in Flutter) |
 | `unattended.quiet.changed` | status: `on` or `off`, the way the owner set the quiet switch (TUR-028a) — nothing else |
 | `session.routed`, `session.unrouted`, and any unknown or future action | metadata only — no payload fields at all |
@@ -527,9 +529,11 @@ started calling `Record`, and would already be *retrievable* — but strictly
 metadata-only, with the same `PRESENT` state and no fields, until someone adds
 a reviewed row to the table above. Generic proto fields reused across reviewed families
 (such as `scopes` for changed settings fields or `inbound_a2a.denied`'s
-required scope, `token_id` for OAuth token family IDs, and `request_id` for
+required scope, `token_id` for OAuth token family IDs, `request_id` for
 memory revision/note, skill proposal/import/rollback, OAuth client, or local
-import IDs) carry context-specific localized labels in the Flutter Audit viewer.
+import IDs, and `provider`/`server_name`/`status` for agent harness vendor,
+host profile, governance mode, and local engine IDs) carry context-specific
+localized labels in the Flutter Audit viewer.
 
 Every value copied out is additionally type- and shape-guarded, never
 truncated or coerced:
@@ -631,11 +635,18 @@ rows:
   runs — the ordinary case, since `correlation_id` is the run id at almost
   every writer; and
 - every row whose `target` is the session id and whose `correlation_id` is
-  `NULL` or empty. This covers `session.routed` / `session.unrouted` today,
-  because those writers identify the session through `target`, and it also
-  makes future uncorrelated session-level actions scrubbed by default. Without
-  this target path, routing payloads such as the third-party endpoint host,
-  model, and agent display name would outlive the conversation they describe.
+  `NULL` or empty — including `session.routed` / `session.unrouted`,
+  `session.agent_harness.set` / `session.agent_harness.cleared`, and
+  `session.local_engine.set` / `session.local_engine.cleared`, because
+  those writers identify the session through `target` with an empty
+  `correlation_id`, and it also makes future uncorrelated session-level actions
+  scrubbed by default. Without this target path, routing payloads such as the
+  third-party endpoint host, model, agent display name, harness profile, or
+  pinned local engine would outlive the conversation they describe. (Global
+  harness-definition lifecycle rows — `agent_harness.created`,
+  `agent_harness.updated`, and `agent_harness.deleted` — record the harness id
+  as `target`, not a session id, so deleting a conversation leaves those
+  global configuration rows unscrubbed.)
 
 Either way the payload is overwritten with the exact tombstone
 `{"scrubbed":true}`. The row itself — `audit_id`, `correlation_id`,
@@ -646,10 +657,11 @@ recoverable through it.
 
 The deletion is itself audited, and that record is **not** scrubbed:
 `session.deleted` is recorded with the session id as `target` and the exact
-run/message counts that were removed, and it stays `PRESENT` indefinitely. It
-is inserted *after* the scrub statement, in the same transaction, which is
-what keeps it out of the scrub's own target match even though it also carries
-the session id as `target`. The invariant this whole flow rests on is: audit
+run/message counts that were removed, and it stays `PRESENT` indefinitely.
+`scrubSessionAuditPayloadsSQL` explicitly excludes `session.deleted` by action
+name (`WHERE action <> 'session.deleted'`) because withdrawal spans multiple
+transactions (both begin and advance) and a retry re-runs the scrub over rows
+written by an earlier attempt. The invariant this whole flow rests on is: audit
 evidence that something happened must survive a deletion; only the withdrawn
 content itself may be
 removed. A correlated row's shape surviving deletion, with its content
